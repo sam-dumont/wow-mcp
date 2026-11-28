@@ -111,7 +111,9 @@ from wowstats.stores import (
 # later no longer erases its first sighting; and the state history
 # (wowstats.analysis.state: state, state_changes, state_now, state_one,
 # state_sources, state_by_session).
-PREP_VERSION = 19
+# 20: the level marks take Polestar's split dings, so a record before the
+# Recorder's first mark gets its level from the split, not the next mark.
+PREP_VERSION = 20
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
