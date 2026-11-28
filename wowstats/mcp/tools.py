@@ -683,7 +683,8 @@ def _ms_iso(t: float | None) -> str | None:
 
 def t_guide_steps(ctx: Ctx, args: dict) -> dict:
     """Polestar's step records through the semantic layer (records model:
-    steps_done, step_s, steps_skipped, steps_jumped, step_picks), on the
+    steps_done, steps_skipped, steps_jumped, step_picks; the time on a step
+    from the timeline, step_active_s, the planner's own), on the
     character's prep database (wowstats.analysis.drive.workspace), never
     its own reading of the events (owner, 2026-11-22)."""
     from ..analysis import drive, prep, semantic
@@ -707,24 +708,30 @@ def t_guide_steps(ctx: Ctx, args: dict) -> dict:
 
     steps_only = [{"dimension": "kind", "op": "=", "value": "step"}]
     both = [{"dimension": "kind", "op": "in", "values": ["step", "skip"]}]
-    glist = sorted(ask(metrics=["steps_done", "step_s", "step_picks", "steps_skipped", "steps_jumped",
+    glist = sorted(ask(metrics=["steps_done", "step_picks", "steps_skipped", "steps_jumped",
                                 "first_record_t", "last_record_t"], group_by=["guide"], where=both),
                    key=lambda r: r["first_record_t"])
+    # The time on each guide and step: one clock, the timeline's (step_active_s).
+    g_s = {r["guide"]: int(r["step_active_s"] or 0) for r in ask(metrics=["step_active_s"], group_by=["guide"])}
+    st_s = {(r["guide"], r["step"]): int(r["step_active_s"] or 0)
+            for r in ask(metrics=["step_active_s"], group_by=["guide", "step"])}
     guides = []
     for g in glist:
-        guides.append({"guide": g["guide"], "steps": g["steps_done"], "secs": int(g["step_s"]),
+        gs = g_s.get(g["guide"], 0)
+        guides.append({"guide": g["guide"], "steps": g["steps_done"], "secs": gs,
                        "skipped": g["steps_skipped"] + g["steps_jumped"], "first": _ms_iso(g["first_record_t"]),
                        "last": _ms_iso(g["last_record_t"]), **({"picks": g["step_picks"]} if g["step_picks"] else {}),
-                       "dur": dur(int(g["step_s"]))})
-    steps = sorted((r for r in ask(metrics=["steps_done", "step_s", "step_zone", "first_record_t"],
-                                   group_by=["guide", "step"], where=steps_only) if r["steps_done"]),
-                   key=lambda r: (-int(r["step_s"]), r["first_record_t"]))
-    secs = sorted(int(r["step_s"]) for r in steps if int(r["step_s"]) > 0)
+                       "dur": dur(gs)})
+    steps = sorted(({**r, "secs": st_s.get((r["guide"], r["step"]), 0)}
+                    for r in ask(metrics=["steps_done", "step_zone", "first_record_t"],
+                                 group_by=["guide", "step"], where=steps_only) if r["steps_done"]),
+                   key=lambda r: (-r["secs"], r["first_record_t"]))
+    secs = sorted(r["secs"] for r in steps if r["secs"] > 0)
     ref = route.reference()
     slow = []
     for r in steps[:limit]:
-        a = {"guide": r["guide"], "step": r["step"], "secs": int(r["step_s"]), "n": r["steps_done"],
-             "zone": r["step_zone"], "dur": dur(int(r["step_s"]))}
+        a = {"guide": r["guide"], "step": r["step"], "secs": r["secs"], "n": r["steps_done"],
+             "zone": r["step_zone"], "dur": dur(r["secs"])}
         exp = ref.step_seconds(a["guide"], a["step"]) if ref.available else None
         if exp:
             a["expected"] = dur(exp)

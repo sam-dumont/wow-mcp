@@ -228,6 +228,11 @@ timeline:
       description: "Time at a level, way 3: online seconds with the AFK flag off."
       metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
                  caveats: "The game sets AFK after 5 idle minutes: those 5 minutes still count as active."}
+    step_active_s:
+      expr: _.dur_s.sum(where=(_.afk == 0) & (_.instance.isnull() | _.guide.fill_null('').startswith('lookup/'))).fill_null(0)
+      description: "Time on a guide step: active_s while Polestar showed it, time inside a dungeon left out unless the step is a dungeon guide's (lookup/). By guide and step: the planner's pace and guide_steps."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "The pointer stays on the step it last showed: town time between two steps counts on it unless AFK. Offline time never counts."}
     afk_s:
       expr: _.dur_s.sum(where=_.afk == 1).fill_null(0)
       description: "Online seconds with the AFK flag on."
@@ -459,11 +464,6 @@ records:
       description: "Guide steps Polestar moved to (step records with a step number, the guide picks left out)."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: steps,
                  caveats: "A step shown twice (back, then next) counts twice. A step jumped over has no record: steps_jumped."}
-    step_s:
-      expr: (_.seconds * 1000).round().sum(where=(_.kind == 'step') & (_.reason.fill_null('') != 'pick') & _.at_step.notnull()).fill_null(0) / 1000
-      description: "Polestar's own step timer: the seconds since the previous step record, as the shipper computes them for each step record, summed on the step it moved to (the guide_steps tool's time), to the millisecond."
-      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: seconds,
-                 caveats: "Wall-clock time between two step records, as the shipper reads it: a logout or a break between them counts in full. For time played on a step, active_s grouped by guide and step (timeline)."}
     step_picks:
       expr: _.rec_id.count(where=(_.kind == 'step') & ((_.reason.fill_null('') == 'pick') | _.at_step.isnull()))
       description: "Guides picked or switched (step records with reason pick, or with no step number): not a step done."
@@ -2602,7 +2602,7 @@ views:
     entity: guide
     description: "One row per Polestar guide: time and XP while it was up, Polestar's steps (done, skipped, jumped, picks, its own step timer), skill-ups, first and last record."
     where: [{dimension: guide, op: is not null}]
-    metrics: [online_s, active_s, xp_gained, steps_done, step_s, steps_skipped, steps_jumped, step_picks, skill_ups,
+    metrics: [online_s, active_s, xp_gained, steps_done, step_active_s, steps_skipped, steps_jumped, step_picks, skill_ups,
               first_record_t, last_record_t]
   per_quest:
     entity: quest_id

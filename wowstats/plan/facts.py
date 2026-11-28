@@ -387,11 +387,15 @@ def ask(sem, **qy) -> list[dict]:
 
 
 def step_history(db, ref, sem=None) -> list[dict]:
-    """Every levelling-guide step he spent time on: online time without AFK
-    (active_s) and the XP the bar gained (xp_gained) per guide and step,
-    against the route's planned seconds, with the step's kind; in the order
-    the steps first came up (first_online_t)."""
-    rows = ask(semantic_of(db, sem), metrics=["active_s", "first_online_t", "xp_gained"], group_by=["guide", "step"],
+    """Every levelling-guide step he spent time on: the time on the step
+    (step_active_s: active time while Polestar showed it, a dungeon run
+    left out unless the step is the dungeon's) and the XP the bar gained
+    (xp_gained) per guide and step, against the route's planned seconds,
+    with the step's kind; in the order the steps first came up
+    (first_online_t). Before 2026-11-29 a pickup step held the dungeon run
+    after it (5,877 s on real data), and the planner's pace with it."""
+    rows = ask(semantic_of(db, sem), metrics=["step_active_s", "first_online_t", "xp_gained"],
+               group_by=["guide", "step"],
                where=[{"dimension": "guide", "op": "is not null"}, {"dimension": "step", "op": "is not null"}])
     kinds: dict[str, dict[int, str]] = {}
     planned: dict[str, dict[int, tuple]] = {}
@@ -407,7 +411,7 @@ def step_history(db, ref, sem=None) -> list[dict]:
         p, title = planned[g].get(st, (None, None))
         out.append({"guide": g, "step": st, "title": title, "kind": kinds[g].get(st, "dungeon" if
                     g.startswith("lookup/") else "questing"), "planned_s": p,
-                    "actual_s": round(r["active_s"] or 0, 1), "xp": int(r["xp_gained"] or 0),
+                    "actual_s": round(r["step_active_s"] or 0, 1), "xp": int(r["xp_gained"] or 0),
                     "t": r["first_online_t"]})
     return out
 

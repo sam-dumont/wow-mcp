@@ -122,16 +122,17 @@ def test_recorder_coverage_is_a_plain_column_of_per_level(built):
 def test_the_step_metrics_recount_polestars_step_records(built):
     """per_guide's step columns (records model, semantic wave 3) say what the
     guide_steps tool said when it read the events itself: steps done
-    (picks left out), Polestar's step timer, the explicit skips plus the
+    (picks left out), the time on its steps (the timeline's active time
+    outside a dungeon run, inside one for a lookup guide), the explicit skips plus the
     steps a record jumped over (2 to 25 ahead of the guide's previous step
     record, picks included), the picks. Recounted here from the prep's
     step records with that rule."""
     want: dict[str, dict] = {}
     last: dict[str, int] = {}
-    for g, kind, step, reason, secs in built["db"].execute(
-            "SELECT guide, kind, step, reason, seconds FROM records WHERE kind IN ('step', 'skip') AND guide IS NOT "
+    for g, kind, step, reason in built["db"].execute(
+            "SELECT guide, kind, step, reason FROM records WHERE kind IN ('step', 'skip') AND guide IS NOT "
             "NULL ORDER BY t, rec_id"):
-        w = want.setdefault(g, {"steps_done": 0, "step_s": 0.0, "skipped": 0, "step_picks": 0})
+        w = want.setdefault(g, {"steps_done": 0, "skipped": 0, "step_picks": 0})
         if kind == "skip":
             w["skipped"] += 1
             continue
@@ -141,7 +142,6 @@ def test_the_step_metrics_recount_polestars_step_records(built):
                 last[g] = step
             continue
         w["steps_done"] += 1
-        w["step_s"] += secs or 0
         if g in last and last[g] + 1 < step <= last[g] + 25:
             w["skipped"] += step - last[g] - 1
         last[g] = step
@@ -150,7 +150,10 @@ def test_the_step_metrics_recount_polestars_step_records(built):
         r = got[g]
         assert (r["steps_done"], r["steps_skipped"] + r["steps_jumped"], r["step_picks"]) == (
             w["steps_done"], w["skipped"], w["step_picks"]), (built["name"], g)
-        assert same(r["step_s"], w["step_s"]), (built["name"], g)
+        on = built["db"].execute(
+            "SELECT COALESCE(SUM(dur_s), 0) FROM timeline WHERE guide = ? AND afk = 0 AND (instance IS NULL OR "
+            "guide LIKE 'lookup/%')", (g,)).fetchone()[0]
+        assert same(r["step_active_s"], on), (built["name"], g)
     assert built["name"] == "seed" or any(w["skipped"] for w in want.values()), "the demo jumps over steps"
 
 

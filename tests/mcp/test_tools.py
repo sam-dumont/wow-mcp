@@ -94,7 +94,9 @@ class ToolsTest(unittest.TestCase):
     def test_guide_steps(self):
         out = self.call("guide_steps", char=fakes.CHAR, guide="barrens")
         self.assertEqual([g["guide"] for g in out["guides"]], ["Barrens 12-15"])
-        self.assertEqual(out["slowest_steps"][0]["step"], 2)
+        # The time on a step is the timeline's while the pointer showed it: step 6, shown from 20:50 to the
+        # session's end. The shipper's timer put step 1's 20 minutes on step 2, the step it moved to.
+        self.assertEqual(out["slowest_steps"][0]["step"], 6)
         how = {(s["how"], tuple(s["steps"])) for s in out["skipped"]}
         self.assertIn(("jumped", (3, 4, 5)), how)
         self.assertIn(("skipped", (7,)), how)
@@ -153,7 +155,7 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(out["level"]["expected_s"], 2400)
         self.assertEqual(out["guide"]["minutes"], 20)
         self.assertEqual(steps["guides"][0]["expected"], "20m")
-        self.assertEqual(steps["guides"][0]["vs_expected"], "150%")
+        self.assertEqual(steps["guides"][0]["vs_expected"], "275%")  # the timeline's time on its steps
         route._cached = None
 
     def test_bad_arguments(self):

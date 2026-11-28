@@ -167,7 +167,17 @@ def _compute(ask) -> dict:
     done = sorted(lv for lv, r in levels.items() if r["partial"] == 0)
     totals = (ask(metrics=["played_s"], where=[split]) or [{}])[0]
     runs = {r["run"]: r for r in ask(metrics=["run_s", "run_xp", "run_xp_per_hour"], group_by=["run"])}
+    # The time on each guide step (step_active_s), the one clock the planner
+    # and guide_steps read: the page's slowest steps take it (views.build_steps).
+    # One guide at a time: a page holds at most semantic.MAX_LIMIT rows.
+    step_s = {f"{g['guide']}#{r['step']}": r["step_active_s"]
+              for g in ask(metrics=["step_active_s"], group_by=["guide"],
+                           where=[{"dimension": "guide", "op": "is not null"}])
+              for r in ask(metrics=["step_active_s"], group_by=["step"],
+                           where=[{"dimension": "guide", "op": "=", "value": g["guide"]},
+                                  {"dimension": "step", "op": "is not null"}])}
     return {"levels": levels, "totals": totals, "runs": runs, "deaths": deaths(ask), "counts": climb(ask),
+            "step_s": step_s,
             "in_level_s": in_level(ask),
             "avg_level_s": one("avg_level_s", done[-5:]), "avg_levels": len(done[-5:]),
             "pace_xp_per_hour": pace_xp_per_hour(ask, levels)}
