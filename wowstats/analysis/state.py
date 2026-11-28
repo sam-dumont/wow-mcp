@@ -117,6 +117,10 @@ KINDS = {
 }
 
 # The source each one's coverage (wowstats.coverage, on every answer) is under.
+# Coverage's other sources hold no state of the character: quest history
+# (events), prices (the market), the combat log's fights (events) and
+# Battle.net (out of this history); none has a row in state_sources.
+NO_STATE = ("quests", "prices", "combatlog", "battlenet")
 COVERAGE_OF = {"recorder": "recorder", "polestar": "polestar", "syndicator": "gear"}
 
 REACTIONS = {1: "Hated", 2: "Hostile", 3: "Unfriendly", 4: "Neutral", 5: "Friendly", 6: "Honored", 7: "Revered",

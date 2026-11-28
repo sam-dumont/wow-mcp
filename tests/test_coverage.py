@@ -198,6 +198,8 @@ def test_query_metric_and_play_sql_carry_the_coverage(gap, monkeypatch, tmp_path
     assert q["coverage"] == m["coverage"]
     s = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n FROM state_changes"})
     assert s["coverage"] == m["coverage"]  # the state history (wowstats.analysis.state) too
+    for metric in ("changes", "state_spans"):  # the state history's two models (wowstats.analysis.state)
+        assert T.call(ctx, "query_metric", {"char": D.CHAR, "metrics": [metric]})["coverage"] == m["coverage"]
     assert "coverage" not in T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT 1 AS n", "page": 2})
     drive._WS.clear()
 

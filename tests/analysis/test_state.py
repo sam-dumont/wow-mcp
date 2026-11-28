@@ -139,3 +139,9 @@ def test_without_wowsims_no_talent_row_and_the_source_says_so(scenarios):
     assert {r[0] for r in db.execute("SELECT status FROM state_sources WHERE source = 'wowsims'")} == {"no_events"}
     full = scenarios["full"][0]
     assert full.execute("SELECT COUNT(*) FROM state_changes WHERE kind = 'talent_tree'").fetchone()[0] > 0
+
+
+def test_every_coverage_source_is_a_state_source_or_holds_no_state():
+    """The combat log (wow-fight) and Battle.net hold no state: coverage
+    tracks them, the history has no row for them, and nothing else is left out."""
+    assert set(coverage.SOURCES) == set(state.COVERAGE_OF.values()) | set(state.NO_STATE)
