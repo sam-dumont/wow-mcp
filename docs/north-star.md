@@ -137,10 +137,14 @@ How a prediction is kept:
 - **It states what counts as evidence** that the player started it and finished it (entered
   the instance, handed in the quests, bought the item). Seeing three options and taking one
   must not score all three just because XP arrived inside each window.
-- **Outcomes stay distinct:** completed, skipped, interrupted, unknown. Only completed ones
-  are scored, and the share that could be scored is reported.
-- **Each outcome is scored once**, including after a replay or late data, under the same
-  replay guarantees as the events themselves.
+- **Outcomes stay distinct:** completed, skipped, interrupted, unknown. Each measured quantity
+  is scored on its own as soon as its own evidence is complete. A trip whose timing is
+  complete gets its duration scored even while its XP is still unknown, as the dungeon matcher
+  already does (`wowstats/plan/forecast.py`, the `incomplete` status with `error_s`). The share
+  that could be scored is reported per quantity.
+- **Each quantity is scored once**, including after a replay or late data, under the same
+  replay guarantees as the events themselves. A late XP upload fills in the XP error and
+  leaves the duration sample count where it was.
 - **A baseline goes with every prediction.** The default forecast (no personalization) is
   saved beside the personalized one when it's issued. Both are scored on the same outcomes,
   so we can tell whether personalization helps, and a patch that makes everything easier
@@ -196,7 +200,9 @@ Each step is useful on its own, and each one makes the next one possible.
 matching. Take one trip forecast through the shared engine to the page and the MCP, record
 whether the trip happened (the evidence rule above), score it once after replay, and compare
 the personalized estimate with the default on that same trip. That exercises the engine, the
-profile and calibration in one place, before they spread to harder questions.
+profile and calibration in one place, before they spread to harder questions. Its acceptance
+includes a replay test: the trip ends with its XP unknown, the duration is scored exactly
+once, a late XP upload fills in the XP, and the duration sample count stays at one.
 
 Then, in order:
 
@@ -235,5 +241,8 @@ Then, in order:
 - The page and the AI never contradict each other on the same question.
 - A Forever change in the KB changes the affected numbers the same day.
 - A new character (Gorin) gets a plan from day one built on what the player's last character
-  taught, and its forecasts beat the default from the start: the same personalized-against-default
-  comparison, on Gorin's first scored outcomes.
+  taught. From Gorin's first trip, both forecasts are saved and scored, which checks the
+  machinery. The claim that Grimble's history helped Gorin waits for evidence: for duration,
+  the mean absolute error in minutes of both forecasts on the same trips, with the sample
+  count and coverage. With too few trips the result is "inconclusive", never a win from one
+  lucky run.
