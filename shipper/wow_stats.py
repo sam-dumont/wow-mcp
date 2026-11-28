@@ -2206,7 +2206,9 @@ def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out)
 FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "honorable_kills",
                       "honor_points",
                       # kind obs and kind quest_pos (extract_foreverdb_own)
-                      "obs_from", "obs_to", "obs_kills", "obs_looted", "obs_drops", "quest_id", "spots"})
+                      "obs_from", "obs_to", "obs_kills", "obs_looted", "obs_drops", "quest_id", "spots",
+                      # kind kill_speed (extract_kill_speed)
+                      "level", "ks_bands"})
 
 
 def _rank_num(v) -> int | None:
@@ -2360,6 +2362,74 @@ def extract_foreverdb(acct: Path, chars: dict[str, dict], state: dict, out: Out)
               "_msg": f"{char}: PvP rank {body['pvp_rank']} ({body['rank_from']}, {PVP_SOURCES[d['source']]})",
               **body}
         out.emit({k: v for k, v in ev.items() if k in EVENT_BASE or k in FDB_KEYS})
+
+
+# ForeverDB's kill speed (owner, 2026-11-28): how long a "kill N" objective takes
+# him, to tell whether a spec change made him kill faster. Read from the addon's
+# PlannerCalib.lua (0.77): ForeverDB_DB.planCalib[<character GUID>].bands
+# ["<floor(level / 5)>"] holds, per band of five levels (7 = 35-39, 8 = 40-44),
+# the last 9 samples (C.KEEP), oldest first, of each estimate; a sample is added
+# only to the band of the level the character is at, so a band stops changing
+# when he leaves it (band 7 vs band 8 is a before/after comparison):
+#   kill    seconds per kill on a "kill N" objective (the time between two
+#           progress ticks, still in the same area), clamped to 3-120
+#   item    seconds per kill while farming a drop (seconds per item x drop chance)
+#   object  seconds per object used or picked up
+# Not read: run (yards a second, not kill speed), ride, detour, other, the
+# hearth spot, the pooled legacy lists, and obsChar's `pace` samples (the same
+# samples again, per level) beyond its `lv`, the level the latest sample was
+# made at. The character comes from the armory snapshot under the same GUID
+# (name, surname; its level is the fallback); the GUID itself never leaves.
+KS_FIELDS = ("kill", "item", "object")
+
+
+def _samples(v) -> list:
+    return [x for x in _lua_list(v) if isinstance(x, int | float) and not isinstance(x, bool) and 0 < x <= 120]
+
+
+def extract_kill_speed(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-foreverdb event (kind kill_speed) per character each time its
+    planCalib samples or level change: `level`, `ks_bands` [[band, kill, item,
+    object]] (the samples, oldest first). Dated by the file's own time, so the
+    archive's versions replay as the series they were (backfill). Only the
+    roster; only the samples above."""
+    dbs = [d.get("ForeverDB_DB") for d in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")]
+    db = next((d for d in dbs if isinstance(d, dict) and isinstance(d.get("planCalib"), dict)), None)
+    if not db:
+        return
+    at, basis = dated(*observed(acct / "SavedVariables" / "ForeverDB.lua"))
+    seen = state.setdefault("foreverdb_ks", {})
+    armory = db.get("armory") if isinstance(db.get("armory"), dict) else {}
+    obs_char = db.get("obsChar") if isinstance(db.get("obsChar"), dict) else {}
+    for guid, calib in sorted(db["planCalib"].items(), key=lambda kv: str(kv[0])):
+        snap = armory.get(guid)
+        if not isinstance(calib, dict) or not isinstance(snap, dict) or not isinstance(snap.get("name"), str):
+            continue
+        surname = snap.get("surname") if isinstance(snap.get("surname"), str) else ""
+        char = char_of(f"{snap['name']} {surname}".strip())
+        if char not in chars or not isinstance(calib.get("bands"), dict):
+            continue
+        bands = []
+        for band, d in sorted(calib["bands"].items(), key=lambda kv: str(kv[0])):
+            if not (isinstance(band, str) and band.isdigit() and len(band) <= 2 and isinstance(d, dict)):
+                continue
+            row = [_samples(d.get(k)) for k in KS_FIELDS]
+            if any(row):
+                bands.append([band, *row])
+        if not bands:
+            continue
+        mine = obs_char.get(guid)
+        pace = mine.get("pace") if isinstance(mine, dict) else None
+        level = next((v for v in ((pace or {}).get("lv") if isinstance(pace, dict) else None, snap.get("level"))
+                      if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 100), None)
+        body = {"ks_bands": bands, **({"level": level} if level else {})}
+        digest = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+        if seen.get(char) == digest:
+            continue
+        seen[char] = digest
+        out.emit({"_time": iso(at), "feed": "wow-foreverdb", "kind": "kill_speed", "char": char, "at_basis": basis,
+                  "source_id": f"kill_speed:{char}:{digest}", **body,
+                  "_msg": f"{char}: kill speed, {len(bands)} bands" + (f" at level {level}" if level else "")})
 
 
 # ForeverDB's own records of what this player killed, looted and walked
@@ -3235,6 +3305,7 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True) -> list[di
         step("altoholic", extract_altoholic, acct, chars, state, out)
         step("foreverdb", extract_foreverdb, acct, chars, state, out)
         step("foreverdb-own", extract_foreverdb_own, acct, chars, state, out)
+        step("foreverdb-kill-speed", extract_kill_speed, acct, chars, state, out)
         step("foreverdb-groups", extract_foreverdb_groups, acct, chars, state, out)
         step("talents", extract_talents, acct, chars, state, out)
         step("auctionator", extract_auctionator, acct,
