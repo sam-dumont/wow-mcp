@@ -125,7 +125,8 @@ def test_replaced_log_replays_by_record_instead_of_offset(shipper, tmp_path, mon
     monkeypatch.setattr(shipper, "WOW", tmp_path)
     state = {}
     def take():
-        return emitted(shipper, lambda out: shipper.extract_combatlogs({"Testchar-Demo"}, None, state, out))
+        got = emitted(shipper, lambda out: shipper.extract_combatlogs({"Testchar-Demo"}, None, state, out))
+        return [e for e in got if e["feed"] == "wow-combatlog"]  # the fights: tests/test_shipper_fights.py
 
     own = LOG.splitlines()[2] + "\n"
     path.write_text(own)
@@ -194,7 +195,11 @@ def test_ingest_keeps_what_this_shipper_sends(shipper, tmp_path, monkeypatch):
     now = ingest.datetime(2026, 11, 20, tzinfo=ingest.UTC)
     stored, bad = ingest.parse("\n".join(json.dumps(e) for e in sent).encode(), now)
     assert bad == 0
-    assert [json.loads(x) for x in stored] == [{**e, "component": "wow"} for e in sent]
+    nested = (dict, list)  # one JSON string field each (ingest.screen), as every feed's lists
+    assert [json.loads(x) for x in stored] == [
+        {**{k: json.dumps(v, separators=(",", ":")) if isinstance(v, nested) else v for k, v in e.items()},
+         "component": "wow"} for e in sent]
+    assert any(e["feed"] == "wow-fight" for e in sent)
 
 
 # What a 0.6.x shipper sent for the same data: raw lines, `args`, realms.
@@ -260,7 +265,7 @@ def test_the_two_copies_are_equal(shipper):
     """wowstats/otherplayers.py copies the shipper's allow lists and the
     code that applies them: a change to one is a change to both."""
     for name in ("KINDS", "REC_DERIVED", "EVENT_BASE", "ANOTHER_PLAYER", "CL_KEYS", "PLAYER_KEYS", "AFFIL_MINE",
-                 "ALTO_STATS", "ALTO_KEYS"):
+                 "ALTO_STATS", "ALTO_KEYS", "FIGHT_KEYS"):
         assert getattr(otherplayers, name) == getattr(shipper, name), name
     for name in ("CL_LINE", "CL_GUID"):
         assert getattr(otherplayers, name).pattern == getattr(shipper, name).pattern, name

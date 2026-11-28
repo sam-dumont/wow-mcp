@@ -343,3 +343,30 @@ def test_the_page_says_the_split_is_missing(tmp_path, monkeypatch):
         assert pol["state"] == "partial" and pol["gaps"] == [{"level": 44}]
     finally:
         vl.close()
+
+
+def test_the_combat_logs_coverage():
+    """combatlog(): unavailable without a fight; a run of Recorder kills
+    outside every fight is one gap, a run of fights without damage another;
+    the fix is for now (the newest fight unread, or kills after it)."""
+    assert coverage.combatlog([], [100.0]) == {"state": "unavailable", "fix": coverage.COMBATLOG_FIX}
+    read = [(1000.0, 1020.0, 0, None), (2000.0, 2010.0, 0, None)]
+    assert coverage.combatlog(read, [1018.0, 1025.0, 2009.0]) == {"state": "complete",
+                                                                  "as_of": coverage._iso(2010)}
+    # A run of uncovered kills shorter than the Recorder's GAP_MIN_S is rounding (a kill the log
+    # missed), never a gap: a healthy log stays complete.
+    stray = coverage.combatlog(read, [1018.0, 1500.0, 1600.0, 2009.0])
+    assert stray == {"state": "complete", "as_of": coverage._iso(2010)}
+    early = [-coverage.GAP_MIN_S - 100.0, -50.0]  # kills over 15 minutes before logging began
+    late = coverage.combatlog(read, [*early, 1018.0, 2009.0])
+    assert late["gaps"] == [{"from": coverage._iso(early[0]), "to": coverage._iso(early[1]), "kills": 2}]
+    assert "fix" not in late
+    off_now = coverage.combatlog(read, [2009.0, 3000.0, 3000.0 + coverage.GAP_MIN_S])
+    assert off_now["fix"] == coverage.COMBATLOG_FIX  # logging off now
+    assert coverage.combatlog(read, [2009.0, 3000.0])["state"] == "complete"
+    off = [(1000.0, 1020.0, 0, None), (2000.0, 2010.0, 3, "22,ADVANCED_LOG_ENABLED,0")]
+    got = coverage.combatlog(off, [1018.0, 2009.0])
+    assert got["state"] == "partial" and got["fix"] == coverage.ADVANCED_FIX
+    assert got["gaps"] == [{"from": coverage._iso(2000), "to": coverage._iso(2010), "fights_without_damage": 1}]
+    other = [(2000.0, 2010.0, 3, "23,ADVANCED_LOG_ENABLED,1")]
+    assert coverage.combatlog(other, [])["fix"] == coverage.LAYOUT_FIX

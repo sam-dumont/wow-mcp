@@ -112,7 +112,12 @@ VIEWS = {
     "sem_snapshots": "SELECT *, {ts:t} AS at_local, {who} FROM snapshots",
     # Altoholic's character sheet stats (DataStore_Stats), one row per save.
     "sem_char_stats": "SELECT *, {ts:t} AS at_local, {who} FROM char_stats",
-    # ForeverDB's planner calibration: seconds per kill, one row per save and band.
+    # ForeverDB's planner calibration: seconds per quest kill, one row per save and band.
+    "sem_quest_kill_pace": "SELECT *, {ts:t} AS at_local, {who} FROM quest_kill_pace",
+    # The combat log's own fights, one row per fight.
+    "sem_fights": "SELECT *, {ts:t} AS at_local, {who}, CAST(ROUND(target_level) AS INTEGER) AS target_level_r, "
+                  "CAST(ROUND(target_level) AS INTEGER) - level AS target_vs_char FROM fights",
+    # Kill speed per login span and level: the fights', else the Recorder's.
     "sem_kill_speed": "SELECT *, {ts:t} AS at_local, {who} FROM kill_speed",
     # A lockout's time: its reset (Altoholic), else the last raid boss kill
     # (the Recorder's estimate, which has no reset time).

@@ -83,7 +83,7 @@ rounded to a whole number, the same in every tool and page.
 
 Every answer about one character carries `coverage`: what it stood on, one
 entry per source (`recorder`, `polestar`, `gear`, `quests`, `prices`,
-`battlenet`), each `{state, as_of, gaps, fix}` with `state` one of
+`battlenet`, `combatlog`), each `{state, as_of, gaps, fix}` with `state` one of
 `complete` (arrived, no hole found: only the Recorder and Battle.net are
 looked at for one), `partial` (arrived with a hole), `unavailable` (nothing arrived;
 `fix` is the one thing that brings it) or `unknown` (the store didn't
@@ -91,7 +91,11 @@ answer). The Recorder's `gaps` are exact: a finished level whose Polestar
 split (the game's own played time) is longer than the Recorder's sessions in
 it, `{level, from, to, off_s}`. `sessions` marks the newest session of such a
 level with `recorder_off`. Polestar's `gaps` are the finished levels after
-its first split that have none, `{level}`: any count over the climb misses them. `query_metric` and `play_sql` (its first page)
+its first split that have none, `{level}`: any count over the climb misses them. The combat log's (optional, off by
+default: the fights, so damage and dps) is `unavailable` without any fight, `partial` with `gaps` `{from, to, kills}`
+(a run of the Recorder's kills outside every fight spanning 15 minutes or more, the Recorder's own gap minimum: logging off then; a shorter run is a kill the log has no fight for, such as another player's kill near you) and `{from, to, fights_without_damage}` (Advanced Combat
+Logging off, or a layout the shipper doesn't read), its `fix` the step for now. The pages draw no line for it: no page
+shows fights. `query_metric` and `play_sql` (its first page)
 carry the same value for the prepared tables, without `battlenet` and
 `prices`, which they don't hold. A count from a source that sent nothing is
 `null`, never 0: `deaths` and `character_summary` without any Recorder

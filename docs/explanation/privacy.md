@@ -18,7 +18,10 @@ the computer you play on:
   [Shared auction scans](../self-host/friends.md#shared-auction-scans).
 - **The combat log** (`Logs/WoWCombatLog*.txt`), when you turn it on in game: its events,
   parsed. Only your own character and creatures are named; any other player is "another
-  player". The players it saw go to the People list by name only.
+  player". The players it saw go to the People list by name only. Your own fights, summed on
+  your computer: when, how long, the zone, your damage and your pet's, the damage you took,
+  how many of which creatures died (creature ids) and those creatures' levels. Never another
+  player's damage, name, level or id: they count nowhere in it.
 - **Other players**, everywhere: only what the People section of the Character tab shows (name, when, zone, how you
   met). No realm, no game id, and nothing a Recorder version records beyond what the shipper
   knows ([The event contract](../contract.md), `wow-player`).
@@ -36,8 +39,8 @@ the computer you play on:
 - **ForeverDB** (optional) also: how many of each creature you killed and looted and what
   dropped (creature and item ids and counts), and where the game's quest map and your own
   objectives put each quest (map, x, y). No names, no GUIDs, nothing from other players' installs
-  (its `relay` table is never read); and its planner's seconds per kill, per band of levels
-  (no names, no hearth spot), and not the rest of its outbox (vendors, nodes, census).
+  (its `relay` table is never read); and its planner's seconds per quest kill, per band of
+  levels (no names, no hearth spot), and not the rest of its outbox (vendors, nodes, census).
 - **ForeverDB_Helper** (optional): the players its journal names when they join your group,
   each once a day: name, level, class, race, role, and the zone or dungeon. Never their realm
   or guild, and nothing else of its journal.

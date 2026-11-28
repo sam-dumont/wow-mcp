@@ -9,8 +9,8 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
+from wowstats import coverage, ui
 from wowstats import plan as planmod
-from wowstats import ui
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
@@ -22,7 +22,7 @@ SKIP_TOOLS = {"propose_finding", "analysis_submit", "check_plan", "kb_get", "kb_
               "kb_search", "route_reference", "play_sql", "query_metric"}
 
 
-@pytest.fixture(scope="module", params=[(sc, b) for b in D.BACKENDS for sc in D.SCENARIOS],
+@pytest.fixture(scope="module", params=D.served_params(),
                 ids=lambda p: f"{p[0]}-{p[1]}")
 def served(request, tmp_path_factory, monkeypatch_module):
     sc, backend = request.param
@@ -274,3 +274,81 @@ def test_battlenet_linked_later(served, monkeypatch):
     assert g1["worn_from"] == "battle.net" and not g1["estimated"]
     m = T.call(_ctx(env), "gear", {"char": D.CHAR})
     assert m["worn_from"] == "battle.net" and not m["estimated"]
+
+
+# ---------------------------------------------------------------- the combat log
+#
+# Optional and off by default (/combatlog, or ForeverDB's Live mode), and so
+# is its damage (Advanced Combat Logging). Kill speed falls back to the
+# Recorder and every row says its basis; damage has no value; the answer's
+# coverage says which case it is and what brings the rest.
+
+
+@pytest.fixture(scope="module")
+def combatlog_cases(tmp_path_factory):
+    from wowstats.analysis import drive, prep
+
+    class Fake:
+        vl_url, vl_archive_url, logs_filter, hot_days, stream = "http://unused", "", "feed:wow-*", 89, "feed:wow-*"
+
+    mp = pytest.MonkeyPatch()
+    mp.setenv("ANALYSIS_STATE_DIR", str(tmp_path_factory.mktemp("combatlog")))
+    mp.setenv("KB_GAME_TABLES", "off")
+    out = {}
+    for sc in ("full", "no-combatlog", "combatlog-no-advanced", "combatlog-later"):
+        rows = [r for r in D.rows_for(sc) if r.get("char") in (D.CHAR, None)]
+        mp.setattr(prep, "query", lambda store, stream, char, rows=rows: [dict(r) for r in rows])
+        drive._WS.clear()
+        ctx = T.Ctx(store=Fake(), default_char=D.CHAR)
+        ask = lambda **q: T.call(ctx, "query_metric", {"char": D.CHAR, **q})  # noqa: E731
+        m = ask(metrics=["fights", "dps", "dps_fight", "seconds_per_kill", "combat_seconds_per_kill"])
+        ks = ask(metrics=["kill_speed_s"], group_by=["kill_speed_basis"])
+        sql = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n, COUNT(damage) AS d, "
+                                                                "MIN(t) AS t0 FROM fights"})
+        out[sc] = (m, ks, sql)
+    drive._WS.clear()
+    yield out
+    mp.undo()
+
+
+def _table(answer: dict) -> list[dict]:
+    head, *lines = answer["result"].split("\n")
+    cols = head.split("\t")
+    return [dict(zip(cols, line.split("\t"), strict=True)) for line in lines]
+
+
+def test_without_a_combat_log(combatlog_cases):
+    m, ks, sql = combatlog_cases["no-combatlog"]
+    [row] = _table(m)
+    assert row["fights"] == "0" and row["dps"] == row["dps_fight"] == row["seconds_per_kill"] == ""
+    assert float(row["combat_seconds_per_kill"]) > 0  # the Recorder's kill speed stands
+    assert [r["kill_speed_basis"] for r in _table(ks)] == ["recorder"]
+    cov = m["coverage"]["combatlog"]
+    assert cov == {"state": "unavailable", "fix": coverage.COMBATLOG_FIX} and sql["coverage"]["combatlog"] == cov
+    assert "/combatlog" in cov["fix"] and "advancedCombatLogging" in cov["fix"] and "no addon" in cov["fix"]
+
+
+def test_a_combat_log_without_damage(combatlog_cases):
+    m, ks, sql = combatlog_cases["combatlog-no-advanced"]
+    [row] = _table(m)
+    assert int(row["fights"]) > 0 and row["dps"] == row["dps_fight"] == "" and float(row["seconds_per_kill"]) > 0
+    assert "combatlog" in {r["kill_speed_basis"] for r in _table(ks)}  # time and kills read without damage
+    [counts] = _table(sql)
+    assert counts["d"] == "0" and int(counts["n"]) == int(row["fights"])
+    cov = m["coverage"]["combatlog"]
+    assert cov["state"] == "partial" and cov["fix"] == coverage.ADVANCED_FIX
+    assert [g["fights_without_damage"] for g in cov["gaps"]] == [int(row["fights"])]
+
+
+def test_a_combat_log_turned_on_later(combatlog_cases):
+    """The kills before the switch are one gap, from when to when: a model
+    reads the logged weeks as logged, never the whole climb."""
+    m, ks, sql = combatlog_cases["combatlog-later"]
+    full, _, full_sql = combatlog_cases["full"]
+    assert 0 < int(_table(m)[0]["fights"]) < int(_table(full)[0]["fights"])
+    assert {r["kill_speed_basis"] for r in _table(ks)} == {"combatlog", "recorder"}
+    cov = m["coverage"]["combatlog"]
+    [gap] = cov["gaps"]
+    assert cov["state"] == "partial" and "fix" not in cov  # on since: nothing to do now
+    assert gap["to"] < D.SWITCH <= cov["as_of"] and gap["kills"] > 0
+    assert full["coverage"]["combatlog"]["state"] == "complete" and "gaps" not in full["coverage"]["combatlog"]
