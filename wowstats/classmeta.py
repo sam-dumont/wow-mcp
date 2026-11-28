@@ -32,7 +32,7 @@ import threading
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from . import classguide
+from . import classguide, coverage
 from .links import wowhead_url
 
 _HERE = Path(__file__).resolve().parent
@@ -427,7 +427,7 @@ def talents_part(cls: str, level: int, tal: dict | None, header: dict, spec: str
         return {**base, "score": None, "known": False,
                 "gaps": [{"kind": "talents", "link": "#talents", "weight": 1,
                           "title": "Your talents aren't on your page yet",
-                          "action": "Save a WoWSims Exporter build, then reload or log out for the shipper."}]}
+                          "action": coverage.BNET_NEVER}]}
     total = sum(want.values())
     matched = sum(min(ranks.get(n, 0), r) for n, r in want.items())
     spent = sum(ranks.values())

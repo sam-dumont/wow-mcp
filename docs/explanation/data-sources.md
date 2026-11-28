@@ -26,9 +26,9 @@ Legacy points from levels and skills.
 Talent history: [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter)
 (optional), as of its v3.2.20, saves your build by itself on each talent or gear change only
 at the level cap, and the shipper sends one event per saved build. While you level it saves
-nothing, so the page shows the last 3 weeks' changes. It starts switched off: tick it in the
-AddOns list at character select. Without it, the page shows the same last 3 weeks, read live from the exporter's own series in vm-wow (23 days);
-nothing copies them. A talent the sim behind the addon doesn't know (a Forever-only one) isn't
+nothing. It starts switched off: tick it in the AddOns list at character select. While you
+level, or without it, the page shows the last 3 weeks' changes, read live from the exporter's
+own series in vm-wow (23 days); nothing copies them. A talent the sim behind the addon doesn't know (a Forever-only one) isn't
 in its saves: the page names it under the history instead of leaving it out.
 
 ## Without a Battle.net client
