@@ -56,6 +56,7 @@ const SECTIONS = [
     { src: "site/pages/demo.md", slug: "try", label: "The live demo" },
     { src: "docs/faq.md", slug: "faq", label: "Questions and answers" },
     { src: "docs/how-this-was-built.md", slug: "how-this-was-built", label: "How this was built" },
+    { src: "docs/north-star.md", slug: "north-star", label: "North Star" },
     { src: "docs/glossary.md", slug: "glossary", label: "Glossary" },
     { src: "docs/README.md", slug: "manual", label: "Every page" },
     { src: "site/pages/404.md", route: "404", label: "Not found", hidden: true, meta: { template: "splash", pagefind: false } },
