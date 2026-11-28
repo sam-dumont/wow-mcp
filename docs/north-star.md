@@ -167,16 +167,24 @@ The skills change to match. Today they script the answer: which tool, in which o
 sentence. They become briefs: what the player is asking, what data exists, and what must stay
 true (numbers from tools, sources said, something the player can do next).
 
-## Changes are events
+## One history, and changes read from it
 
 The question that matters most is "did that change help?": a talent build, Shadowform, a wand,
-a new zone, playing in a group. Today nothing records those changes as events. The switch to
+a new zone, playing in a group. Today most state is kept as "the latest". The switch to
 Shadow wasn't logged at all; we inferred it from a Battle.net read. So nothing can honestly
 credit a change yet.
 
-Every change becomes an event with a time: talents and spec, gear in the main slots, zone,
-group or solo, addons. A respec is found by keeping dated snapshots from every source that
-shows talents and comparing them, the same way for every class. Next to the events sits one
+Owner, 2026-11-28: "the data should show it, we should expose some kind of history so it's
+easy to analyze, for everything". So there is no detector per kind of change. Every piece of
+state the shipper or an API reads is kept with its date: talents, known spells, gear,
+professions, zone, group or solo, gold, addons. One history in the semantic layer answers two
+questions about any of them: what was it at this time, and what changed between these two
+times. A respec, a new wand and a first dungeon group are rows of the same table. Each row
+carries the two reads that bound it, so the time of a change is a window as wide as the gap
+between those reads. When two sources disagree about the same state, both are kept and the
+disagreement shows.
+
+Next to the history sits one
 before/after method that controls for what else moved (level, zone, mob levels, group play),
 states its sample sizes, and is allowed to say "can't tell yet". It's used everywhere: by the
 analysis, by the talent advice, by the learning step.
@@ -283,7 +291,7 @@ through the same tools. The learning itself is deterministic and reproducible.
 | Quest-kill pace (ForeverDB planner calibration) | released as "kill speed" in 0.13.5, renamed by PR #386 |
 | Talent rules from the client | done (0.13.5) |
 | One definition per quantity | partial: a live read on 2026-11-28 listed numbers that disagree between tools, each to confirm and fix |
-| Changes as events | **missing** (talents partly, through Battle.net reads) |
+| One history of state, changes read from it | **missing** (talents partly, through Battle.net reads) |
 | Rules callable from code | **mostly missing** (about 20 of 216 read by code) |
 | One player profile, goals included | **missing** (pieces in the planner; a wish goes through six patterns) |
 | Price any option | **missing** (`check_plan` checks numbers only) |
@@ -319,10 +327,10 @@ baseline, and is scored once. Sessions happen every day, so samples come fast. A
 
 Then, in order:
 
-1. **Changes as events, and the player profile.** Record talent, gear, zone and group changes
-   with their time, fights with the target's level, respecs from dated snapshots. Build one
-   profile (player and character levels) with confidence and the player's goals. Point the
-   planner at it.
+1. **One history, and the player profile.** Keep every piece of state with its date and
+   expose one history of it (what it was at a time, what changed between two), and fights
+   with the target's level. Build one profile (player and character levels) with confidence
+   and the player's goals. Point the planner at it.
 2. **Rules as functions.** The rules module, starting with XP per kill, dungeon kill XP (read
    from the KB's dated records), rested, regen and kill time against mob level.
 3. **Facts out, sentences on the page.** Every coaching tool returns facts, reasons and
