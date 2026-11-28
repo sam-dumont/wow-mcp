@@ -92,3 +92,34 @@ def test_the_renderer_leaves_out_the_semantic_layer_and_only_it():
     builder = next(st for st in stage if st.startswith("render-base AS render-builder"))
     skipped = set(re.findall(r"--no-install-package (\S+)", builder))
     assert core and skipped == core - render
+
+
+def _in_wheel(src: str, dest: str) -> bool:
+    """Does the wheel put the repo file `src` at `dest`? A file entry or a directory entry both count."""
+    cfg = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    for s, d in cfg["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"].items():
+        s, d = s.rstrip("/"), d.rstrip("/")
+        if (src, dest) == (s, d) or (src.startswith(s + "/") and dest == d + src[len(s):]):
+            return True
+    return False
+
+
+def test_the_wheel_carries_every_file_the_update_endpoint_serves():
+    """0.13.4 shipped with foreverdb_send.py in SHIPPER_FILES but not in the wheel: /install/update/shipper 500'd
+    for every shipper (the image installs the wheel, wowstats.account reads wowstats/data/shipper/)."""
+    from wowstats import account
+
+    for name in (*account.SHIPPER_FILES, account.SIGNATURE_FILE):
+        src, dest = (("LICENSE", "wowstats/data/LICENSE") if name == "LICENSE"
+                     else (f"shipper/{name}", f"wowstats/data/shipper/{name}"))
+        assert (ROOT / src).is_file(), src
+        assert _in_wheel(src, dest), f"{src} is served by the update endpoint but the wheel doesn't carry it"
+        assert _allowed(src), src
+
+
+def test_every_shipper_file_in_the_repo_is_served_or_signed():
+    """The wheel takes the whole shipper/ directory: a new file there must be named in SHIPPER_FILES (or be the signature)."""
+    from wowstats import account
+
+    here = {p.name for p in (ROOT / "shipper").iterdir() if p.is_file()}
+    assert here == (set(account.SHIPPER_FILES) - {"LICENSE"}) | {account.SIGNATURE_FILE}

@@ -137,13 +137,10 @@ packages = ["wowstats"]
 # one-line installer carries.
 "docs/videos/steps.json" = "wowstats/data/start-steps.json"
 "docs/videos/media" = "wowstats/data/start-media"
-"shipper/wow_stats.py" = "wowstats/data/shipper/wow_stats.py"
-"shipper/install-mac.sh" = "wowstats/data/shipper/install-mac.sh"
-"shipper/install-windows.ps1" = "wowstats/data/shipper/install-windows.ps1"
-"shipper/wow-stats.plist" = "wowstats/data/shipper/wow-stats.plist"
-"shipper/config.example.toml" = "wowstats/data/shipper/config.example.toml"
-# The release signature of the files above (tools/release/shipper_sign.py), served in the update manifest.
-"shipper/update-signature.json" = "wowstats/data/shipper/update-signature.json"
+# The whole shipper/ folder, so a file added to wowstats.account.SHIPPER_FILES can't miss the wheel (0.13.4 did:
+# foreverdb_send.py was served but not shipped, and the update endpoint 500'd). tests/test_docker_context.py
+# keeps the folder and SHIPPER_FILES equal. Its update-signature.json (tools/release/shipper_sign.py) rides along.
+"shipper" = "wowstats/data/shipper"
 # The MIT notices that come with the gear data travel with it.
 "THIRD_PARTY.md" = "wowstats/data/THIRD_PARTY.md"
 # The program's own license, which the one-line installers put next to the shipper (wowstats.account).

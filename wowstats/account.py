@@ -140,12 +140,18 @@ def shipper_manifest() -> bytes:
 def handle_shipper(h, rest: str) -> None:
     """/install/update/shipper[/<name>], for a caller the router already
     authenticated with an upload password: the manifest, or one file."""
-    if rest == "":
-        return h.send(200, shipper_manifest(), "application/json")
-    name = rest[1:] if rest.startswith("/") else ""
-    if name not in SHIPPER_FILES:
-        return h.not_found()
-    return h.send(200, shipper_file(name), "application/octet-stream")
+    try:
+        if rest == "":
+            return h.send(200, shipper_manifest(), "application/json")
+        name = rest[1:] if rest.startswith("/") else ""
+        if name not in SHIPPER_FILES:
+            return h.not_found()
+        return h.send(200, shipper_file(name), "application/octet-stream")
+    except FileNotFoundError as e:
+        # A build that lacks a file it lists (tests/test_docker_context.py keeps that from shipping): a plain
+        # 503 naming the file, not a traceback, and the shippers keep their version.
+        sys_log(f"shipper update: this build lacks {e.args[0] if e.args else 'a shipper file'}")
+        return h.send(503, b"shipper files unavailable", "text/plain")
 
 
 def license_note(comment: str = "#") -> str:
