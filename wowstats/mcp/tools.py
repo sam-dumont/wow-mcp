@@ -791,14 +791,21 @@ def t_deaths(ctx: Ctx, args: dict) -> dict:
             out["note"] = "The Recorder wasn't on for this period."
         return out
     rows.sort(key=lambda r: parse_t(r.get("_time")), reverse=True)
-    n = pages.deaths(layer_ask(ctx, char), local_when(start), local_when(end))
+    ask = layer_ask(ctx, char)
+    n = pages.deaths(ask, local_when(start), local_when(end))
+    # Each death's level as the layer places it (by_level's count): the
+    # Recorder's death records carry none of their own.
+    at = {round(float(r["death_t"]), 3): r["level"] for r in ask(
+        metrics=["deaths"], group_by=["death_t", "level"], where=[{"dimension": "kind", "op": "=", "value": "death"}])
+        if r.get("death_t") is not None}
     # Most deaths first, then the zone of the newest death (as the page lists them).
     newest: dict[str, int] = {}
     for i, r in enumerate(rows):
         newest.setdefault(r.get("zone") or "Unknown", i)
     by_zone = {(z or "Unknown"): int(c) for z, c in n["by_zone"].items()}
     return {"char": char, "total": n["total"],
-            "recent": [{"t": r.get("_time"), "zone": r.get("zone"), "level": opt_num(r.get("level")),
+            "recent": [{"t": r.get("_time"), "zone": r.get("zone"),
+                        "level": opt_num(at.get(round(parse_t(r.get("_time")).timestamp(), 3))),
                         "record": (r.get("_msg") or "")[:120] or None} for r in rows[:limit]],
             "by_zone": [{"zone": z, "n": c} for z, c in sorted(
                 by_zone.items(), key=lambda x: (-x[1], newest.get(x[0], len(newest))))][:limit],

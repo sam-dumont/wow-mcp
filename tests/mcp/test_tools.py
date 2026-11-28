@@ -292,3 +292,29 @@ class EmptyAccountTest(unittest.TestCase):
         with self.assertRaises(tools.ToolError) as e:
             tools.resolve_char(tools.Ctx(store=self.Empty()), {})
         self.assertIn("is the shipper sending?", str(e.exception))
+
+
+def test_deaths_say_the_level_the_layer_places_them_at():
+    """A death record without a level of its own (the Recorder's current
+    records: live 0.13.5 listed level null on every recent death while
+    by_level counted them): each row's level is the layer's, the one
+    by_level counts."""
+    from wowstats.analysis import drive
+
+    bare = [{k: v for k, v in r.items() if k != "level"} for r in fakes.DEATHS]
+    layer = [r for r in fakes.LAYER if r.get("kind") != "death"] + [
+        {**r, "feed": "wow-recorder", "kind": "death", "char": fakes.CHAR} for r in bare]
+    logs = [(q, layer if rows is fakes.LAYER else bare if rows is fakes.DEATHS else rows) for q, rows in fakes.LOGS]
+    drive._WS.clear()
+    fake = fakes.FakeStores(logs=fakes.PREP + logs)
+    try:
+        d = tools.call(tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url)), "deaths", {"char": fakes.CHAR})
+    finally:
+        fake.close()
+        drive._WS.clear()
+    levels = [r["level"] for r in d["recent"]]
+    assert levels and None not in levels
+    counted: dict[str, int] = {}
+    for lv in levels:
+        counted[str(lv)] = counted.get(str(lv), 0) + 1
+    assert counted == d["by_level"]
