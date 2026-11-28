@@ -793,11 +793,9 @@ def t_deaths(ctx: Ctx, args: dict) -> dict:
     rows.sort(key=lambda r: parse_t(r.get("_time")), reverse=True)
     ask = layer_ask(ctx, char)
     n = pages.deaths(ask, local_when(start), local_when(end))
-    # Each death's level as the layer places it (by_level's count): the
-    # Recorder's death records carry none of their own.
-    at = {round(float(r["death_t"]), 3): r["level"] for r in ask(
-        metrics=["deaths"], group_by=["death_t", "level"], where=[{"dimension": "kind", "op": "=", "value": "death"}])
-        if r.get("death_t") is not None}
+    from wowstats import insights
+
+    at = insights.death_levels(ask)  # each death's level as by_level counts it
     # Most deaths first, then the zone of the newest death (as the page lists them).
     newest: dict[str, int] = {}
     for i, r in enumerate(rows):

@@ -868,9 +868,17 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         if r.get("kind") == "map":
             frames.add(r)
 
-    # Levels over time: dings, and the level the session records carry.
-    marks = sorted((r["_t"], lv, r.get("kind")) for r in rec if r.get("kind") in ("level", "session")
-                   and (lv := _int(r.get("level"))))
+    # Levels over time: dings, the level the session records carry, and
+    # Polestar's splits (a required source): a split for level L ends with
+    # the ding to L + 1, so a record before the Recorder's first mark of its
+    # own still reads the level it was at. The Recorder's ding wins for a
+    # level both have (to the second).
+    marks = [(r["_t"], lv, r.get("kind")) for r in rec if r.get("kind") in ("level", "session")
+             and (lv := _int(r.get("level")))]
+    dinged = {lv for _t, lv, k in marks if k == "level"}
+    marks += [(r["_t"], lv + 1, "level") for r in rows if r.get("feed") == "wow-level"
+              and (lv := _int(r.get("level"))) is not None and lv + 1 not in dinged]
+    marks.sort()
     mark_t = [m[0] for m in marks]
 
     def level_at(t: float):
