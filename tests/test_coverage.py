@@ -124,20 +124,6 @@ def test_a_gap_goes_to_the_newest_session_of_its_level_once():
     assert coverage.attach(gaps, spans) == {1: {"off_s": gaps[0]["off_s"], "levels": [28]}}
 
 
-def test_the_demo_has_no_gap():
-    """The full demo: every level's split equals the Recorder's time."""
-    rows = D.base_rows()
-    assert coverage.from_rows(rows, D.CHAR)["recorder"]["state"] == "complete"
-
-
-def test_from_raw_rows_finds_the_gap():
-    cov = coverage.from_rows(D.rows_for("recorder-gap"), D.CHAR)
-    rec = cov["recorder"]
-    assert rec["state"] == "partial" and [g["level"] for g in rec["gaps"]] == [28]
-    assert 60 * 60 <= rec["gaps"][0]["off_s"] <= 75 * 60
-    assert "battlenet" not in cov and "prices" not in cov  # the prepared tables hold neither
-
-
 # ---------------------------------------------------------------- the page and the MCP with a gap
 
 
@@ -181,23 +167,39 @@ def test_the_mcp_answer_carries_the_coverage(gap):
     assert "coverage" not in T.call(ctx, "kb_topics", {})
 
 
-def test_query_metric_and_play_sql_carry_the_coverage(gap, monkeypatch, tmp_path):
-    rows = [r for r in D.rows_for("recorder-gap") if r.get("char") in (D.CHAR, None)]
-    monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
-    monkeypatch.setenv("ANALYSIS_STATE_DIR", str(tmp_path))
-    monkeypatch.setenv("KB_GAME_TABLES", "off")
+@pytest.mark.parametrize("case", ["recorder-gap", "split-missing", "base"])
+def test_query_metric_and_play_sql_carry_the_same_coverage_as_every_answer(case, monkeypatch, tmp_path):
+    """One coverage per character (tools.coverage_for): query_metric and
+    play_sql used to carry their own, worked out from the prep's rows
+    without the setup report and with gaps of their own, so the same
+    character could read complete there and partial in every other tool."""
+    monkeypatch.setenv("WOW_ITEMS", "off")
+    vl = D.VL(D.base_rows() if case == "base" else D.rows_for(case))
+    env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path),
+           "WOW_ITEMS": "off", "KB_GAME_TABLES": "off"}
     drive._WS.clear()
-
-    class Fake:
-        vl_url, vl_archive_url, logs_filter, hot_days, stream = "http://unused", "", "feed:wow-*", 89, "feed:wow-*"
-
-    ctx = T.Ctx(store=Fake(), default_char=D.CHAR)
-    m = T.call(ctx, "query_metric", {"char": D.CHAR, "metrics": ["deaths"]})
-    assert m["coverage"]["recorder"]["state"] == "partial"
-    q = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n FROM levels"})
-    assert q["coverage"] == m["coverage"]
-    assert "coverage" not in T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT 1 AS n", "page": 2})
-    drive._WS.clear()
+    T._MISSING.clear()
+    try:
+        ctx = T.Ctx(store=MStore(vl_url=vl.url), default_char=D.CHAR, env=env)
+        with D.clock():
+            m = T.call(ctx, "query_metric", {"char": D.CHAR, "metrics": ["deaths"]})
+            q = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n FROM levels"})
+            d = T.call(ctx, "deaths", {"char": D.CHAR})
+            p2 = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT 1 AS n", "page": 2})
+    finally:
+        vl.close()
+        drive._WS.clear()
+        T._MISSING.clear()
+    assert m["coverage"] == q["coverage"] == d["coverage"]
+    want = {"recorder-gap": ("partial", "complete"), "split-missing": ("complete", "partial"),
+            "base": ("complete", "complete")}[case]
+    assert (m["coverage"]["recorder"]["state"], m["coverage"]["polestar"]["state"]) == want
+    if case == "recorder-gap":  # the Recorder off for an hour of one evening at 28
+        gaps = m["coverage"]["recorder"]["gaps"]
+        assert [g["level"] for g in gaps] == [28] and 60 * 60 <= gaps[0]["off_s"] <= 75 * 60
+    if case == "split-missing":  # the level in play has no split yet by design
+        assert m["coverage"]["polestar"]["gaps"] == [{"level": 44}]
+    assert "coverage" not in p2
 
 
 # ---------------------------------------------------------------- zero vs unknown vs unavailable
@@ -262,13 +264,6 @@ def test_a_finished_level_without_a_split_keeps_its_row():
     assert got == [(44, None, None, None, 0)]
     lv = [r[0] for r in db.execute("SELECT level FROM levels ORDER BY level")]
     assert lv == list(range(lv[0], lv[-1] + 1)), "no level between the first and the one in play is left out"
-
-
-def test_a_finished_level_without_a_split_makes_polestar_partial():
-    cov = coverage.from_rows(D.rows_for("split-missing"), D.CHAR)
-    assert cov["polestar"]["state"] == "partial" and cov["polestar"]["gaps"] == [{"level": 44}]
-    # The level in play has no split yet by design, and the full demo has every one.
-    assert coverage.from_rows(D.base_rows(), D.CHAR)["polestar"]["state"] == "complete"
 
 
 def test_the_mcp_says_the_split_is_missing(tmp_path, monkeypatch):

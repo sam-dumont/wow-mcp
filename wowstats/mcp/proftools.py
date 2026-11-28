@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from wowstats import ahsource, crafting, forever
 from wowstats import gear as gearmod
+from wowstats.views import gear_args
 
 from . import tools as T
 
@@ -120,10 +121,8 @@ def _crafted_gear(ctx: T.Ctx, char: str, g: dict, line: int, rank: int, target: 
     """The gear the advice would have the character craft in this profession
     up to the target skill, best gain first, each with its plan."""
     try:
-        a = gearmod.advise(gearmod.reference(), g["sheet"], level=g["level"], done=set(g["done"]),
-                           every=True, weights=T.views_weights(ctx, char),
-                           held=gearmod.newest_bags(g["held"]), market=g["market"], log=g["log"],
-                           route=g["route_at"])
+        # The page's inputs and call (Views.gear_inputs, views.gear_args).
+        a = gearmod.advise(gearmod.reference(), g["sheet"], every=True, **gear_args(g))
     except gearmod.GearError:
         return []
     out, seen = [], set()
@@ -172,7 +171,7 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
     g = T._gear_inputs(ctx, char)
     if g["early"]:
         return g["early"]
-    who = crafting.who_from(g["sheet"], gearmod.newest_bags(g["held"]), g["market"])
+    who = crafting.who_from(g["sheet"], g["held"], g["market"])
     lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
     if not lines:
         return {"char": char, "professions": [], "why": "no crafting profession on the character sheet",

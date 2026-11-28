@@ -221,11 +221,14 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
     p = E.pace(inp)
     m = E.mounts(inp, p)
     dl = E.dungeons(inp, p, m)
+    # The rate every entry's vs_pace divides by, with its basis: one
+    # definition (E.recent_pace).
+    qxph, pace_from = E.recent_pace(inp, p)
     keep = ("rank", "name", "min", "max", "fits_now", "opens_at", "verdict", "why", "priority", "goals",
             "expected_gain_per_clear", "known_gain_per_clear", "top_items", "quest_rewards", "deferred_quest_rewards",
             "quests_open", "gain", "trip", "value", "redo", "vs_guide")
     return {"char": inp["who"]["char"], "level": inp["level"],
-            "questing_xp_per_hour": round(E.rate(p, "questing")),
+            "pace_xp_per_hour": round(qxph) if qxph else None, "pace_from": pace_from if qxph else None,
             "dungeons": [{**{k: d.get(k) for k in keep}, **_dungeon_links(d.get("name"))} for d in dl],
             "instance_limit": inp.get("instance_limit") or "unknown: no sourced Forever rule in the knowledge base",
             "note": "Lead with a high-priority trip that fits now. State its verdict and goals. A group_only trip is "
@@ -241,9 +244,9 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
                     "gain.trip has each part "
                     "(pickup_s, inside_s, handin_s, travel_s, lfg_s (an assumed wait to find a group), "
                     "total_s, xp_quests, xp_kills, xp_total, xp_per_hour, "
-                    "vs_questing) as {value, label}: 'measured' (its own runs), 'route' (Polestar's rules on its "
+                    "vs_pace) as {value, label}: 'measured' (its own runs), 'route' (Polestar's rules on its "
                     "quests) or 'estimate' (the kill model, the clear time): say 'about' and 'estimate' for those. "
-                    "The kill estimate counts in xp, vs_questing and the ranking. kills_unknown: no run and no kill "
+                    "The kill estimate counts in xp, vs_pace and the ranking. kills_unknown: no run and no kill "
                     "estimate, so the XP is the quests' alone and there is no verdict. gain.kill_xp is a run's kill "
                     "XP and time inside at the character's level: 'measured', 'estimate' (Classic's kill formula, "
                     "elites x2.5, players at its level and the wing's party size, Forever's dungeon factor 0.6; "

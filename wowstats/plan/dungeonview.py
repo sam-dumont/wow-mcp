@@ -272,7 +272,7 @@ def build(inp: dict) -> dict:
     who = inp.get("who") or {}
     p = E.pace(inp)
     m = E.mounts(inp, p)
-    quest_xph = E.questing_rate(inp, p)
+    pace_xph, pace_from = E.recent_pace(inp, p)
     known = known_areas()
     by_key = {key(a["name"]): aid for aid, a in known.items()}
     trips_by: dict[str, list[dict]] = {}
@@ -294,7 +294,8 @@ def build(inp: dict) -> dict:
                        if a["levels"][0] > level and not theirs(aid))
         pick |= {aid for *_, aid in ahead[:NEXT_UP]}
     every_trip = E.trip_stats(inp.get("trips") or [])
-    out = [block(inp, aid, known[aid], trips_by.get(aid) or [], every_trip, quest_xph, m) for aid in pick]
+    out = [block(inp, aid, known[aid], trips_by.get(aid) or [], every_trip, pace_xph, m, pace_from)
+           for aid in pick]
     # Polestar's dungeons for his level (vsguide): the other side's left
     # out, and the ones with nothing left for him named last of all.
     done = {aid for aid, b in zip(pick, out, strict=True) if b["value"] == "none"}
@@ -307,7 +308,8 @@ def build(inp: dict) -> dict:
     out.sort(key=trip_order)
     owned = inp.get("owned") or {}
     return {"char": who.get("char"), "level": level, "class": who.get("class"), "faction": who.get("faction"),
-            "spec": inp.get("gear_spec"), "questing_xp_per_hour": round(quest_xph) if quest_xph else None,
+            "spec": inp.get("gear_spec"), "pace_xp_per_hour": round(pace_xph) if pace_xph else None,
+            "pace_from": pace_from if pace_xph else None,
             "inventory_known": bool(owned.get("inventory_known")),
             # The planner's rested XP: the last bar reading plus what logging
             # out added since (the KB's accrual rule). An estimate, always.
@@ -319,7 +321,7 @@ def trip_order(b: dict) -> tuple:
     XP/h already includes its quests. Gear breaks ties, including at the level cap."""
     gain = b["gain"]
     return (not b["fits_now"], b["state"] == "soon", {"high": 0, "some": 1, "none": 2}[b["value"]],
-            -(gain.get("vs_questing") or 0), -(b.get("known_gain_per_clear") or b.get("expected_gain_per_clear") or 0),
+            -(gain.get("vs_pace") or 0), -(b.get("known_gain_per_clear") or b.get("expected_gain_per_clear") or 0),
             b["name"])
 
 
@@ -739,10 +741,10 @@ def drop_items(drops: list[dict]) -> list[dict]:
     for d in drops:
         if d["state"] != "missing" or not d["drops"]:
             continue
-        # A rate counted over a handful of kills is no rate (G.MIN_DROP_KILLS).
-        known = [s for s in d["drops"] if s.get("chance_pct") is not None and not G.thin_rate(s)]
-        # The rate counted over more kills; a source with no kill count loses
-        # to one with a count (a thin one is out already), then the higher rate.
+        # A rate counted over a handful of kills came in as None
+        # (wowstats.rates.drop_rate). The rate counted over more kills; a
+        # source with no kill count loses to one with a count, then the higher rate.
+        known = [s for s in d["drops"] if s.get("chance_pct") is not None]
         best = max(known, key=lambda s: (s.get("kills") or 0, s["chance_pct"]), default=d["drops"][0])
         if not known:
             best = {**best, "chance_pct": None}
@@ -773,8 +775,8 @@ def routed_contacts(quests: list[dict], route: dict | None) -> list[dict]:
             for q in quests]
 
 
-def quest_plan(inp: dict, name: str, mine: list[dict], quests: list[dict], quest_xph: float | None,
-               drops: list[dict] | None = None) -> tuple[list[dict], dict]:
+def quest_plan(inp: dict, name: str, mine: list[dict], quests: list[dict], pace_xph: float | None,
+               drops: list[dict] | None = None, pace_from: str | None = E.PACE_LEVELS) -> tuple[list[dict], dict]:
     """The quest instructions and one more run's XP, time and pace (wowstats.plan.dungeongain), from
     the same inputs wherever it is asked: the panel, the Overview's move,
     the MCP's dungeon_options. `drops`: the panel's (drops_for), for the
@@ -789,7 +791,8 @@ def quest_plan(inp: dict, name: str, mine: list[dict], quests: list[dict], quest
     g = G.estimate(level=level, xp_max=inp.get("xp_max") or E.xp_need(inp, level)[0],
                    current_xp=inp.get("xp") or 0, name=name, runs=mine,
                    others=inp.get("trips") or [], quests=[q for q in quests if not waits_on_other_wings(q)],
-                   questing_xph=quest_xph, rule=G.kill_rule(), route=route, drops=drop_items(drops or []),
+                   pace_xph=pace_xph, pace_from=pace_from, rule=G.kill_rule(), route=route,
+                   drops=drop_items(drops or []),
                    pace=pace(inp.get("trips") or []))
     if level == classguide.MAX_LEVEL:
         g["forecast_note"] = "At the level cap, this trip gives no levelling XP."
@@ -814,7 +817,7 @@ def quest_plan(inp: dict, name: str, mine: list[dict], quests: list[dict], quest
     return quests, g
 
 
-def gain_named(inp: dict, name: str, quest_xph: float | None) -> dict | None:
+def gain_named(inp: dict, name: str, pace_xph: float | None, pace_from: str | None = E.PACE_LEVELS) -> dict | None:
     """The gain for a dungeon by any of its names (the planner's list, a
     move's zone): None for a name no dungeon has."""
     known = known_areas()
@@ -826,7 +829,8 @@ def gain_named(inp: dict, name: str, quest_xph: float | None) -> dict | None:
     # The panel's quests exactly: the drops decide which of the quests
     # Polestar leaves out still count (one that pays an upgrade does).
     drops = drops_for(inp, aid, area["levels"][1], area)
-    _, gain = quest_plan(inp, area["name"], mine, quests_for(inp, aid, drops, _places(), area), quest_xph, drops)
+    _, gain = quest_plan(inp, area["name"], mine, quests_for(inp, aid, drops, _places(), area), pace_xph,
+                         drops, pace_from)
     return gain
 
 
@@ -865,7 +869,8 @@ def with_gain(moves: list[dict], panel: dict | None) -> list[dict]:
     return out
 
 
-def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, quest_xph: float, mount: dict) -> dict:
+def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_xph: float, mount: dict,
+          pace_from: str | None = E.PACE_LEVELS) -> dict:
     level = inp["level"]
     lo, hi = area["levels"]
     dungeon_aid = area.get("dungeon_area") or aid  # a wing's dungeon: its loot, zone page and area id
@@ -891,7 +896,7 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, quest_
         ent = entrance(places, area, side) or kb_way
         if ent and kb_way and kb_way.get("prep") and not ent.get("prep"):
             ent = {**ent, "prep": kb_way["prep"]}
-    quests, gain = quest_plan(inp, area["name"], mine, quests, quest_xph, drops)
+    quests, gain = quest_plan(inp, area["name"], mine, quests, pace_xph, drops, pace_from)
     rewards = quest_rewards(drops, quests)
     handins = {q["quest_id"] for q in gain["quests"]}
     exp_gain = gain["known_gain_per_clear"] or 0
@@ -899,7 +904,7 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, quest_
     state = "run" if mine else "now" if lo <= level else "soon"
     gs = inp.get("gear_score") or 0
     share = exp_gain / gs * 100 if gs > 0 else None
-    verdict, why, value, goals = judge(inp, state, lo, drops, quests, gain, quest_xph, mount,
+    verdict, why, value, goals = judge(inp, state, lo, drops, quests, gain, pace_xph, mount,
                                 trip, kb_fit)
     # Under Polestar's floor with no reason of his own (his quests there,
     # his runs there beating his questing): it waits for the floor, as
@@ -954,7 +959,7 @@ def _n(n: int, word: str) -> str:
     return f"{n} {word}{'s' if n != 1 else ''}"
 
 
-def judge(inp, state, lo, drops, quests, gain, quest_xph, mount, trip, kb_fit=0):
+def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0):
     """One line and its reason, and the block's value (high, some, none):
     gear, quests, XP and gold together. The gear counts when a clear's
     expected gain is HIGH_GAIN_SHARE percent of what he wears or more; the
@@ -990,7 +995,7 @@ def judge(inp, state, lo, drops, quests, gain, quest_xph, mount, trip, kb_fit=0)
         return (f"opens at {lo}", ("waiting there: " + " and ".join(waiting)) if waiting
                 else "nothing in it for you yet", "some" if waiting else "none", [])
     xph = gain["xp_per_hour"] if not gain["kills_unknown"] else None
-    good_xp = bool(xph and quest_xph and xph >= 0.9 * quest_xph)
+    good_xp = bool(xph and pace_xph and xph >= 0.9 * pace_xph)
     loop_gold = None
     if trip.get("measured") and trip.get("inside_s"):
         loop_gold = max(trip.get("vendor_copper") or 0, trip.get("ah_copper") or 0) / trip["inside_s"] * 3600
@@ -1009,7 +1014,7 @@ def judge(inp, state, lo, drops, quests, gain, quest_xph, mount, trip, kb_fit=0)
             attainable.append({**d, "drops": sources})
     points = G.drop_value(drop_items(attainable))["known_gain_per_clear"] or 0
     good_gear = points > 0 and points >= (inp.get("gear_score") or 0) * HIGH_GAIN_SHARE / 100
-    worth_quests = bool(q_up or (quest_xp and (not quest_xph or quest_xp >= quest_xph / 4)))
+    worth_quests = bool(q_up or (quest_xp and (not pace_xph or quest_xp >= pace_xph / 4)))
     goals = [name for name, met in (("xp", good_xp), ("gear", good_gear or bool(q_up)),
                                     ("quests", worth_quests), ("gold", gold)) if met]
     if good_gear and worth_quests:
@@ -1019,21 +1024,28 @@ def judge(inp, state, lo, drops, quests, gain, quest_xph, mount, trip, kb_fit=0)
     if worth_quests:
         return ("worth a run for its quests", quest_bit + (", one pays an upgrade" if q_up else ""), "high", goals)
     if good_xp:
-        return ("worth a run for XP", "another run's XP per hour matches your questing", "high", goals)
+        return ("worth a run for XP", f"another run's XP per hour matches {E.pace_words(gain.get('pace_from'))}",
+                "high", goals)
     if gold:
         return ("worth a loop for gold", "looping it earns twice your gold per hour, and the mount is behind",
                 "high", goals)
     if kb_fit:
         why = _n(kb_fit, "drop") + " made for you" + (f", and {quest_bit}" if handins else "")
         return ("worth a look for gear", why, "some", [])
+    # A drop of unknown chance is said, never the reason that wins: a known
+    # hand-in or drop chance first, then a quest waiting on other wings,
+    # then the drops nobody knows the chance of.
     small = [quest_bit if handins else None, ups if n_miss else None]
     small = [x for x in small if x]
-    if small:
+    if handins or n_miss > (gain.get("unknown_drop_rates") or 0):
         return ("only if a group is going", " and ".join(small) + ": not worth a trip of its own",
                 "some", ["group_only"])
     for q in quests:
         if waits_on_other_wings(q):
             return ("part of a multi-wing quest", wing_progress_text(q), "some", [])
+    if small:
+        return ("only if a group is going", " and ".join(small) + ": not worth a trip of its own",
+                "some", ["group_only"])
     if later:
         return ("not yet", f"{_n(len(later), 'upgrade')} once you're level {min(d['level'] for d in later)}",
                 "some", [])

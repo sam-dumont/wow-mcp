@@ -9,6 +9,8 @@ import copy
 
 import pytest
 
+from wowstats import gear as gearmod
+from wowstats import rates as R
 from wowstats.analysis import kb
 from wowstats.mcp import plantools, tools
 from wowstats.plan import dungeongain as G
@@ -40,7 +42,7 @@ def trip(level, xp_inside, kills=None, **kw):
 
 def est(**kw):
     base = {"level": 20, "xp_max": 30000, "name": "The Deadmines", "runs": [], "others": [], "quests": [],
-            "questing_xph": 12000, "rule": RULE}
+            "pace_xph": 12000, "rule": RULE}
     return G.estimate(**{**base, **kw})
 
 
@@ -64,8 +66,8 @@ def test_with_own_runs_at_the_same_level():
     assert g["xp_kills"] == 6000 and g["xp_quests"] == 4000 and g["xp"] == 10000
     assert g["level_pct"] == 33
     assert g["xp_per_hour"] == round(10000 / (4800 + G.LFG_WAIT_S) * 3600)
-    assert g["vs_questing"] == pytest.approx(6000 / 12000, abs=0.001)
-    assert g["summary"] == "~1h40 trip for ~10k XP, 0.5× your questing (15 min pickups · 40 min inside · 10 min hand-ins · 20 min to find a group (assumed))"
+    assert g["vs_pace"] == pytest.approx(6000 / 12000, abs=0.001)
+    assert g["summary"] == "~1h40 trip for ~10k XP, 0.5× your recent XP rate (15 min pickups · 40 min inside · 10 min hand-ins · 20 min to find a group (assumed))"
     assert g["lead"] == "~1h40 trip"
     assert [q["quest_id"] for q in g["quests"]] == [1]
     # His own runs: every part measured.
@@ -87,7 +89,7 @@ def test_runs_at_another_level_are_carried_by_the_creatures_killed():
     assert g["kills_unknown"] and g["xp"] is None and g["xp_quests"] == 3000
     # Kills unknown: the quests alone can't say faster or slower than questing.
     assert g["summary"] == "~1h40 + quests worth ~3k XP (10% of a level)"
-    assert g["vs_questing"] is None and g["lead"] == "~1h40 + quests worth ~3k XP"
+    assert g["vs_pace"] is None and g["lead"] == "~1h40 + quests worth ~3k XP"
 
 
 def test_without_runs_the_kill_estimates_time_and_his_own_travel():
@@ -95,17 +97,17 @@ def test_without_runs_the_kill_estimates_time_and_his_own_travel():
     qs = [quest(1, 9400), quest(2, 9400), quest(3, 9400, state="open")]
     other = trip(30, 3000, dungeon="Blackfathom Deeps")
     inside = D.estimate("City of Dalaran", 32, RULE)["inside_s"]
-    g = est(level=32, xp_max=54500, name="City of Dalaran", quests=qs, others=[other], questing_xph=15107)
+    g = est(level=32, xp_max=54500, name="City of Dalaran", quests=qs, others=[other], pace_xph=15107)
     # Owner, 2026-11-23: the kill estimate counts in the XP and the verdict, labelled.
     kx = D.estimate("City of Dalaran", 32, RULE)["xp"]
     assert g["basis"] == "kill_model" and not g["kills_unknown"] and g["xp_kills"] == kx
-    assert g["xp"] == 28200 + kx and g["vs_questing"] is not None
+    assert g["xp"] == 28200 + kx and g["vs_pace"] is not None
     assert g["trip"]["xp_kills"]["label"] == "estimate" and g["trip"]["xp_total"]["label"] == "estimate"
     assert g["trip"]["inside_s"]["label"] == "estimate" and g["trip"]["pickup_s"]["label"] == "measured"
     assert g["run_s"] == inside + 600 + 300 + 900 + 600 + G.LFG_WAIT_S
     assert g["kill_xp"]["inside_s"] == inside
     # Gnomeregan: ~1h15 inside by its kills, where the guide said ~40 min.
-    g = est(level=34, xp_max=54500, name="Gnomeregan", quests=qs, questing_xph=15107, others=[other])
+    g = est(level=34, xp_max=54500, name="Gnomeregan", quests=qs, pace_xph=15107, others=[other])
     gi = D.estimate("Gnomeregan", 34, RULE)["inside_s"]
     assert g["basis"] == "kill_model" and g["trip"]["inside_s"]["value"] == gi
     assert gi > G.clear_s("Gnomeregan") or G.clear_s("Gnomeregan") is None
@@ -122,14 +124,14 @@ def test_without_runs_or_a_kill_estimate_the_kb_clear_time():
     # time rather than a walk in 0 s.
     assert g["run_s"] is None and g["trip"]["unknown_legs"] == ["travel_to_s", "travel_back_s"]
     other = trip(30, 3000, dungeon="Blackfathom Deeps")
-    g = est(level=32, xp_max=54500, name="City of Dalaran", quests=qs, others=[other], questing_xph=15107,
+    g = est(level=32, xp_max=54500, name="City of Dalaran", quests=qs, others=[other], pace_xph=15107,
             clear=clear)
     assert g["basis"] == "rules" and not g["kills_unknown"]
     assert g["run_s"] == clear + 600 + 300 + 900 + 600 + G.LFG_WAIT_S
     assert g["xp_quests"] == 28200
     # No kill estimate (a dungeon the model has no data for): the quests alone, no verdict.
-    g = est(level=30, xp_max=54500, name="Excavation Site: Wetlands", quests=qs, questing_xph=15107, others=[other])
-    assert g["kills_unknown"] and g["xp"] is None and g["vs_questing"] is None
+    g = est(level=30, xp_max=54500, name="Excavation Site: Wetlands", quests=qs, pace_xph=15107, others=[other])
+    assert g["kills_unknown"] and g["xp"] is None and g["vs_pace"] is None
     from wowstats.plan import forecast
 
     # A group may still choose the dungeon for gear. The planner can show
@@ -142,9 +144,9 @@ def test_without_runs_or_a_kill_estimate_the_kb_clear_time():
     assert g["lead"] == f"~{G.about_s(g['run_s'])} + quests worth ~28k XP"
     # The quests without anything to time their pickups and hand-ins: their
     # XP, no time and no rate (28,200 XP over the clear time alone was the bug).
-    g = est(level=30, xp_max=54500, name="Excavation Site: Wetlands", quests=qs, questing_xph=15107)
+    g = est(level=30, xp_max=54500, name="Excavation Site: Wetlands", quests=qs, pace_xph=15107)
     assert g["run_s"] is None and g["xp_per_hour"] is None and g["xp_quests"] == 28200
-    assert g["summary"] == "Its quests pay ~28k XP (52% of a level), what 1h50 of your questing pays"
+    assert g["summary"] == "Its quests pay ~28k XP (52% of a level), what 1h50 at your recent XP rate pays"
 
 
 def per_hour(x, s):
@@ -158,7 +160,7 @@ def test_a_dungeon_above_his_level_counts_only_the_quests_he_can_take():
     g = est(level=25, name="Alcaz Prison", quests=qs)
     assert [q["quest_id"] for q in g["quests"]] == [1]
     assert g["xp_quests"] == 5000 and g["run_s"] is None  # no clear time in the KB, no kill estimate, no run
-    assert g["summary"] == "Its quests pay ~5k XP (17% of a level), what 25 min of your questing pays"
+    assert g["summary"] == "Its quests pay ~5k XP (17% of a level), what 25 min at your recent XP rate pays"
 
 
 def test_a_dungeon_below_his_level_pays_nothing_for_grey_creatures():
@@ -175,7 +177,7 @@ def test_no_quest_data():
     assert g["summary"] is None and g["xp"] is None and g["run_s"] is None and g["quests"] == []
     # His runs alone still give the kills.
     g = est(runs=[trip(20, 6000)])
-    assert g["xp"] == 6000 and g["summary"] == "~1h15 trip for ~6k XP, 0.4× your questing (40 min inside · 20 min to find a group (assumed))"
+    assert g["xp"] == 6000 and g["summary"] == "~1h15 trip for ~6k XP, 0.4× your recent XP rate (40 min inside · 20 min to find a group (assumed))"
 
 
 def test_rounding():
@@ -234,13 +236,45 @@ def test_the_panel_the_move_and_the_mcp_agree(monkeypatch, tmp_path, priest):
     assert f"({cd['gain']['xp_quests']:,} XP)" in cd["why"]
 
 
-def test_one_estimate_whatever_the_questing_rate_source(priest):
-    # The panel and the planner take the questing rate the same way.
+def test_one_estimate_whatever_the_pace_source(priest):
+    # The panel and the planner take the recent pace the same way.
     p = E.pace(priest)
-    q = E.questing_rate(priest, p) or p["xp_per_hour"]["value"]
-    assert V.build(priest)["questing_xp_per_hour"] == round(q)
+    q = E.recent_pace(priest, p)[0] or p["xp_per_hour"]["value"]
+    assert V.build(priest)["pace_xp_per_hour"] == round(q)
     for b in V.build(priest)["dungeons"]:
-        assert b["gain"]["questing_xp_per_hour"] == round(q)
+        assert b["gain"]["pace_xp_per_hour"] == round(q)
+
+
+def test_the_mcp_names_the_rate_its_ratios_divide_by(monkeypatch, tmp_path, priest):
+    """dungeon_options' top-level pace_xp_per_hour is the rate every
+    entry's vs_pace divides by (live 0.13.5 said 24,816 on top while
+    each "N x your questing" divided by 20,657): one rate, E.recent_pace."""
+    inp = {**priest, "xp_per_hour": 18015}
+    p = E.pace(inp)
+    assert round(E.rate(p, "questing")) != 18015  # the planner's rate, a different number
+    monkeypatch.setattr(plantools, "_inputs", lambda ctx, args: inp)
+    do = plantools.t_dungeon_options(tools.Ctx(store=None, env={"ANALYSIS_STATE_DIR": str(tmp_path)}),
+                                     {"char": "Testpriest-Fixture"})
+    assert do["pace_xp_per_hour"] == 18015
+    rated = [d for d in do["dungeons"] if d.get("gain")]
+    assert rated and all(d["gain"]["pace_xp_per_hour"] == do["pace_xp_per_hour"] for d in rated)
+
+
+def test_the_rate_is_named_for_what_it_measures(monkeypatch, tmp_path, priest):
+    """"N x your questing" divided by the XP per played hour over the last
+    three finished levels (every activity, idle time included), or by the
+    planner's questing rate before a level is finished: two bases, named.
+    The field says which (pace_from) and every sentence names it."""
+    monkeypatch.setattr(plantools, "_inputs", lambda ctx, args: inp)
+    ctx = tools.Ctx(store=None, env={"ANALYSIS_STATE_DIR": str(tmp_path)})
+    for xph, basis, words in ((18015, E.PACE_LEVELS, "your recent XP rate"),
+                              (None, E.PACE_PLANNER, "the planner's questing XP rate")):
+        inp = {**priest, "xp_per_hour": xph}
+        do = plantools.t_dungeon_options(ctx, {"char": "Testpriest-Fixture"})
+        assert do["pace_from"] == basis and "questing_xp_per_hour" not in do
+        gains = [d["gain"] for d in do["dungeons"] if d.get("gain") and d["gain"].get("vs_pace") is not None]
+        assert gains and all(g["pace_from"] == basis for g in gains)
+        assert all(words in g["summary"] and "your questing" not in g["summary"] for g in gains)
 
 
 def test_the_verdict_bands():
@@ -253,22 +287,22 @@ def test_the_line_says_the_trip_and_its_parts():
     # upgrades first, then the drops with the chance one drops in a run.
     t = {"pickup_s": {"value": 1200}, "inside_s": {"value": 4500}, "handin_s": {"value": 900}}
     g = dict(xp=58000, xp_quests=40000, run_s=6900, level_pct=99, upgrades=4, drop_upgrades=9, drop_chance_pct=88,
-             vs_questing=2.1, trip=t)
+             vs_pace=2.1, trip=t)
     assert G.summary(g) == "~1h55 trip for ~58k XP + 4 quest upgrades, at least one of 9 drop upgrades drops: " \
-                           "88% a run, 2.1× your questing (20 min pickups · 1h15 inside · 15 min hand-ins)"
+                           "88% a run, 2.1× your recent XP rate (20 min pickups · 1h15 inside · 15 min hand-ins)"
     assert g["lead"] == "~1h55 trip"
     # One quest upgrade and no drop left, no pickups left: a part with none is left out.
     g = {**g, "upgrades": 1, "drop_upgrades": 0, "drop_chance_pct": None, "trip": {**t, "pickup_s": {"value": None}}}
-    assert G.summary(g) == "~1h55 trip for ~58k XP + 1 quest upgrade, 2.1× your questing (1h15 inside · 15 min hand-ins)"
+    assert G.summary(g) == "~1h55 trip for ~58k XP + 1 quest upgrade, 2.1× your recent XP rate (1h15 inside · 15 min hand-ins)"
     # Drops only, chance unknown.
     g = {**g, "upgrades": 0, "drop_upgrades": 1}
     assert G.summary(g) == ("~1h55 trip for ~58k XP + 1 drop upgrade (drop chance unknown), "
-                            "2.1× your questing (1h15 inside · 15 min hand-ins)")
+                            "2.1× your recent XP rate (1h15 inside · 15 min hand-ins)")
     # Without a kill estimate the time and quests lead and no verdict follows:
     # the unknown kill XP could flip it.
     nk = dict(xp=None, xp_quests=10000, run_s=2100, level_pct=29, time="clear")
     for vs in (None, 0.5, 1.0, 1.5):
-        g = {**nk, "vs_questing": vs}
+        g = {**nk, "vs_pace": vs}
         assert G.summary(g) == "~35 min + quests worth ~10k XP (29% of a level)"
         assert g["lead"] == "~35 min + quests worth ~10k XP"
 
@@ -277,10 +311,10 @@ def test_a_kill_estimate_ranks_a_dungeon():
     # Owner, 2026-11-23: the kill estimate counts in the verdict. A dungeon
     # whose estimated kills beat questing comes out faster.
     walk = {**ROUTE, "pickup_s": 0, "handin_s": 0, "quests": [], "pickup": [], "handin": [], "xp_quests": 0}
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=1000, route=walk)
-    assert g["xp_kills"] and G.verdict(g["vs_questing"]) == "faster"
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=10 ** 7, route=walk)
-    assert G.verdict(g["vs_questing"]) == "slower"
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=1000, route=walk)
+    assert g["xp_kills"] and G.verdict(g["vs_pace"]) == "faster"
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=10 ** 7, route=walk)
+    assert G.verdict(g["vs_pace"]) == "slower"
 
 
 def test_a_route_trip_replaces_the_flat_means():
@@ -288,7 +322,7 @@ def test_a_route_trip_replaces_the_flat_means():
              "prereqs": [], "pickup": ["gn1"], "handin": ["tn1"], "from": "you", "xp_quests": 9000}
     qs = [quest(1, 5000), quest(2, 4000, state="open"), quest(3, 7000)]
     other = trip(30, 3000, dungeon="Blackfathom Deeps")
-    g = est(level=32, xp_max=54500, name="City of Dalaran", quests=qs, others=[other], questing_xph=15107,
+    g = est(level=32, xp_max=54500, name="City of Dalaran", quests=qs, others=[other], pace_xph=15107,
             route=route)
     inside = D.estimate("City of Dalaran", 32, RULE)["inside_s"]
     assert g["run_s"] == inside + 1500 + 240 + 120 + 1200 + G.LFG_WAIT_S
@@ -337,9 +371,9 @@ def test_the_pace_is_clamped():
 
 
 def test_his_pace_scales_the_routes_legs_and_not_the_time_inside():
-    straight = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, route=ROUTE)
+    straight = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, route=ROUTE)
     p = {"factor": 2.0, "trips": 3, "label": "your pace"}
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, route=ROUTE, pace=p)
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, route=ROUTE, pace=p)
     t, s = g["trip"], straight["trip"]
     assert t["inside_s"] == s["inside_s"] and t["inside_s"]["label"] == "estimate"
     assert t["pickup_s"] == {"value": 3000, "label": "your pace"}
@@ -351,7 +385,7 @@ def test_his_pace_scales_the_routes_legs_and_not_the_time_inside():
     assert "(50 min pickups · " in g["summary"] and " · 40 min hand-ins · 20 min to find a group (assumed))" in g["summary"]
     assert "pace" not in g["summary"]
     # Before his first trip: the straight run, labelled the rules'.
-    one = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, route=ROUTE,
+    one = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, route=ROUTE,
               pace={"factor": 1.0, "trips": 0, "label": "straight run"})
     assert one["trip"]["pickup_s"] == {"value": 1500, "label": "route"}
 
@@ -379,7 +413,7 @@ def test_a_run_seen_inside_only_takes_every_leg_outside_from_the_route():
     # (32m02s) all three times.
     totals = {}
     for minutes, legs in ((0, (0, 0, 0, 0)), (35, (600, 300, 300, 900)), (120, (2400, 1200, 1200, 2400))):
-        g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, runs=[DOOR],
+        g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, runs=[DOOR],
                 quests=[quest(1, 9682)], route=route_of(*legs))
         totals[minutes] = g["run_s"]
         assert g["xp_quests"] == 9682 and g["xp_kills"] == 5258 and g["xp"] == 14940
@@ -388,7 +422,7 @@ def test_a_run_seen_inside_only_takes_every_leg_outside_from_the_route():
         assert g["trip"]["unknown_legs"] == []
     assert totals == {0: 1922 + G.LFG_WAIT_S, 35: 4022 + G.LFG_WAIT_S, 120: 9122 + G.LFG_WAIT_S}
     # 14,940 XP over 9,122 s and 20 min for a group: 5,211 XP an hour, not 14,940 over 1,922 s (27,983).
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, runs=[DOOR],
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, runs=[DOOR],
             quests=[quest(1, 9682)], route=route_of(2400, 1200, 1200, 2400))
     assert g["xp_per_hour"] == 5211
 
@@ -397,20 +431,20 @@ def test_quest_xp_comes_with_the_time_to_earn_it():
     # Seen inside only and nothing to time the pickups and hand-ins (no
     # route, no other trip that saw them): the quests' XP is said, the trip's
     # time and its XP an hour are unknown. Never 14,940 XP over 1,922 s.
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, runs=[DOOR],
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, runs=[DOOR],
             quests=[quest(1, 9682)])
     assert g["xp_quests"] == 9682 and g["run_s"] is None and g["xp_per_hour"] is None
-    assert g["vs_questing"] is None
+    assert g["vs_pace"] is None
     assert g["trip"]["unknown_legs"] == ["travel_to_s", "travel_back_s", "pickup_s", "handin_s"]
     # Another trip that saw its legs fills them: 1,922 + 600 + 300 + 900 + 600 = 4,322 s.
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, runs=[DOOR],
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, runs=[DOOR],
             quests=[quest(1, 9682)], others=[trip(30, 3000, dungeon="Blackfathom Deeps")])
     assert g["run_s"] == 4322 + G.LFG_WAIT_S and g["trip"]["pickup_s"] == {"value": 900, "label": "measured"}
 
 
 def test_a_fully_seen_run_is_his_time_whatever_the_route_says():
     own = trip(32, 3000, dungeon="City of Dalaran")  # 900 + 600 + 2,400 + 300 + 600 seen
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, route=ROUTE, runs=[own],
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, route=ROUTE, runs=[own],
             quests=[quest(1, 5000)], pace={"factor": 2.0, "trips": 3, "label": "your pace"})
     assert g["run_s"] == 4800 + G.LFG_WAIT_S
     assert {k: g["trip"][k] for k in ("pickup_s", "travel_s", "handin_s")} == {
@@ -425,7 +459,7 @@ def test_a_partly_seen_run_mixes_his_legs_and_the_routes():
     # 900 + 600 + 2,400 + (120 + 1,200) x 2 = 6,540 s.
     own = trip(32, 3000, dungeon="City of Dalaran", travel_back_s=None, handin_s=None)
     p = {"factor": 2.0, "trips": 3, "label": "your pace"}
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, route=ROUTE, runs=[own],
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, route=ROUTE, runs=[own],
             quests=[quest(1, 5000)], pace=p)
     assert g["run_s"] == 6540 + G.LFG_WAIT_S
     assert g["trip"]["pickup_s"] == {"value": 900, "label": "measured"}
@@ -434,7 +468,7 @@ def test_a_partly_seen_run_mixes_his_legs_and_the_routes():
     assert g["trip"]["pace"] == p
     # Two runs, one saw the pickups (900 s) and one didn't: the mean is
     # 900 s over the run that saw it, not 450 s.
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, route=ROUTE,
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, route=ROUTE,
             runs=[own, {**own, "pickup_s": None, "travel_to_s": None}], quests=[quest(1, 5000)], pace=p)
     assert g["trip"]["pickup_s"] == {"value": 900, "label": "measured"}
 
@@ -507,14 +541,14 @@ def test_the_route_costs_only_what_his_quest_state_leaves(monkeypatch):
     assert r["xp_quests"] == 3000
     # A run there seen inside only (1,922 s): every leg outside from this
     # route. 1,922 + 106 + 900 + 800 + 112 = 3,840 s for 3,000 quest XP + its kills.
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, runs=[DOOR], quests=rows, route=r)
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, runs=[DOOR], quests=rows, route=r)
     assert g["run_s"] == 3840 + G.LFG_WAIT_S and g["xp_quests"] == 3000
     assert [q["quest_id"] for q in g["quests"]] == [1, 2]
     # Everything in the log: no pickup at all, whatever an old trip measured.
     t2 = tc.trip(w, 9001, side="Alliance", level=30, done={3}, log={1, 2}, at=(0, 0.0, 0.0))
     assert (t2["pickup_s"], t2["travel_to_s"]) == (0, 1000)
     seen = {**DOOR, "pickup_s": 1500, "travel_to_s": 300}
-    g = est(level=32, xp_max=54500, name="City of Dalaran", questing_xph=15107, runs=[seen], quests=rows,
+    g = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, runs=[seen], quests=rows,
             route={**t2, "xp_quests": 3000})
     assert g["trip"]["pickup_s"] == {"value": None, "label": None}
     # 1,922 inside + 300 there (seen) + 800 back + 112 hand-ins (the route's).
@@ -608,7 +642,7 @@ def test_only_the_reward_chosen_is_removed_from_random_drops():
 
 def test_finding_a_group_is_in_the_trip_and_the_ratio_and_said_so():
     """An assumption, not a measurement: 20 minutes for a group counts in the
-    trip's time, its XP an hour and so "N x your questing", labelled."""
+    trip's time, its XP an hour and so "N x your recent XP rate", labelled."""
     assert G.LFG_WAIT_MIN == 20
     g = est(runs=[trip(20, 6000)], quests=[])
     t = g["trip"]
@@ -617,21 +651,21 @@ def test_finding_a_group_is_in_the_trip_and_the_ratio_and_said_so():
     assert t["total_s"]["label"] == "measured"
     assert g["run_s"] == 600 + 2400 + 300 + 1200
     assert g["xp_per_hour"] == round(6000 / g["run_s"] * 3600)
-    assert g["vs_questing"] == pytest.approx(g["xp_per_hour"] / 12000, abs=0.001)
+    assert g["vs_pace"] == pytest.approx(g["xp_per_hour"] / 12000, abs=0.001)
     assert "20 min to find a group (assumed)" in g["summary"]
 
 
-def test_the_ratio_is_against_his_measured_pace_not_the_planners(priest):
-    """The page's "Next level in" tile and "N x your questing" use one rate:
-    the XP an hour over his last finished levels (inp["xp_per_hour"])."""
+def test_the_ratio_is_against_the_measured_pace_not_the_planners(priest):
+    """The page's "Next level in" tile and "N x your recent XP rate" use one
+    rate: the XP an hour over the last finished levels (inp["xp_per_hour"])."""
     inp = copy.deepcopy(priest)
     p = E.pace(inp)
-    assert E.questing_rate({**inp, "xp_per_hour": 18015}, p) == 18015
-    assert V.build({**inp, "xp_per_hour": 18015})["questing_xp_per_hour"] == 18015
-    # No finished level of his: the planner's rate, as before.
-    assert E.questing_rate({**inp, "xp_per_hour": None}, p) == E.rate(p, "questing")
+    assert E.recent_pace({**inp, "xp_per_hour": 18015}, p) == (18015, E.PACE_LEVELS)
+    assert V.build({**inp, "xp_per_hour": 18015})["pace_xp_per_hour"] == 18015
+    # No finished level: the planner's rate, said so.
+    assert E.recent_pace({**inp, "xp_per_hour": None}, p) == (E.rate(p, "questing"), E.PACE_PLANNER)
     # At the cap there is nothing to weigh against.
-    assert E.questing_rate({**inp, "level": 60, "xp_per_hour": 18015}, p) == 0
+    assert E.recent_pace({**inp, "level": 60, "xp_per_hour": 18015}, p) == (0, None)
 
 
 def _missing(item_id, *sources, value=10):
@@ -640,24 +674,46 @@ def _missing(item_id, *sources, value=10):
             "now": True, "state": "missing", "drops": list(sources), "quests": [], "gain": value}
 
 
-def test_a_rate_from_a_few_kills_is_unknown_not_a_sure_thing():
-    """One kill that dropped the item reads as 100%: that is no rate. With
-    MIN_DROP_KILLS kills it is."""
-    one_kill = {"chance_pct": 100, "kills": 1, "boss": "B"}
-    enough = {"chance_pct": 100, "kills": G.MIN_DROP_KILLS, "boss": "B"}
+def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
+    """One kill that dropped the item reads as 100%: that is no rate (under
+    MIN_DROP_KILLS kills it is unknown). ForeverDB.net's shipped data has one,
+    the Obsidian Sentinel's wand at 100% over 1 kill. The rule runs where a
+    rate comes in (wowstats.rates.drop_rate), so the gear answer, its effort,
+    its line and the dungeon's odds read the same unknown (live 0.13.5: gear
+    said "100% over 1 kills", effort easy, "100% per clear", while dungeons
+    said the rate was unknown)."""
+    assert R.drop_rate(100, 1) is None and R.drop_rate(100, R.MIN_DROP_KILLS) == 100
+    assert R.drop_rate(7, None) == 7 and R.drop_rate(None, 50) is None
+    ref = gearmod.reference()
+    raw = next(s for s in ref.data["sources"]["274425"] if s.get("kills"))
+    assert raw["kills"] < R.MIN_DROP_KILLS and raw["pct"] is None
+    who = gearmod.Who(cls="PRIEST", level=42, side=1, race_id=1, professions={}, done=set(), zone=None)
+    src = gearmod._source(ref, raw, who, ref.item(274425), 274425)
+    assert src["chance_pct"] is None and src["kills"] == raw["kills"]
+    assert gearmod.source_effort(src) == gearmod.HARD
+    # "hard" here is _drop_effort's assumption for a drop with no rate, not a
+    # measured rate: every place that shows the effort says so.
+    tagged = gearmod.by_effort([src])[0]
+    assert tagged["effort"] == "hard" and tagged["effort_basis"] == "drop rate unknown (1 kill counted)"
+    assert gearmod.item_effort_basis([src], gearmod.HARD) == tagged["effort_basis"]
+    counted = {**src, "chance_pct": 20.0, "kills": 80}
+    assert "effort_basis" not in gearmod.by_effort([counted])[0]
+    assert gearmod.item_effort_basis([src, counted], gearmod.source_effort(counted)) is None
+    line = gearmod.source_text(src)
+    assert "100%" not in line and "no drop rate known (1 kill counted)" in line
+    # The dungeon's odds: an unknown next to a counted rate, the counted one stands.
+    thin = {"chance_pct": raw["pct"], "kills": raw["kills"], "boss": "B"}
     other = {"chance_pct": 20, "kills": 80, "boss": "C"}
-    items = V.drop_items([_missing(1, one_kill), _missing(2, other)])
+    items = V.drop_items([_missing(1, thin), _missing(2, other)])
     assert [i["chance"] for i in items] == [None, 20]
     roll = G.drop_value(items)
     assert roll["drop_chance_pct"] is None and roll["known_drop_chance_pct"] == 20
     assert roll["unknown_drop_rates"] == 1
-    # A thin source next to a counted one: the counted rate stands.
-    items = V.drop_items([_missing(1, one_kill, other)])
-    assert items[0]["chance"] == 20
-    # Enough kills: a real 100%.
+    assert V.drop_items([_missing(1, thin, other)])[0]["chance"] == 20
+    # Enough kills: a real 100%. No kill count (older data) keeps its rate.
+    enough = {"chance_pct": R.drop_rate(100, R.MIN_DROP_KILLS), "kills": R.MIN_DROP_KILLS, "boss": "B"}
     items = V.drop_items([_missing(1, enough)])
     assert items[0]["chance"] == 100 and G.drop_value(items)["drop_chance_pct"] == 100
-    # No kill count (a source that carries none) keeps its rate.
     assert V.drop_items([_missing(1, {"chance_pct": 7, "boss": "B"})])[0]["chance"] == 7
 
 

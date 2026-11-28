@@ -234,13 +234,28 @@ def rate(p: dict, kind: str) -> float:
     return (p["xp_per_hour"]["value"] or p.get("route_xp_per_hour") or 0) / cal
 
 
-def questing_rate(inp: dict, p: dict) -> float:
-    """The XP an hour a dungeon trip is weighed against: his measured pace,
-    the one the "Next level in" tile uses (inp["xp_per_hour"]), else the
-    planner's rate (`rate`) when no level of his is finished."""
+# Where the recent pace comes from (recent_pace), and how a sentence names it.
+PACE_LEVELS, PACE_PLANNER = "last_3_levels", "planner"
+PACE_WORDS = {PACE_LEVELS: "your recent XP rate", PACE_PLANNER: "the planner's questing XP rate"}
+
+
+def recent_pace(inp: dict, p: dict) -> tuple[float, str | None]:
+    """The XP an hour a dungeon trip is weighed against, and its basis.
+    PACE_LEVELS: the character's XP per played hour over its last three
+    finished levels (inp["xp_per_hour"]: Polestar's splits, the level's XP
+    over its played time, so idle, AFK, travel and dungeon time all count),
+    the pace the "Next level in" tile shows. PACE_PLANNER: with no finished
+    level, the planner's questing rate (`rate`). (0, None) at the level cap."""
     if inp["level"] >= classguide.MAX_LEVEL:
-        return 0
-    return inp.get("xp_per_hour") or rate(p, "questing")
+        return 0, None
+    if inp.get("xp_per_hour"):
+        return inp["xp_per_hour"], PACE_LEVELS
+    return rate(p, "questing"), PACE_PLANNER
+
+
+def pace_words(basis: str | None) -> str:
+    """The recent pace in a sentence, by its basis: "your recent XP rate"."""
+    return PACE_WORDS.get(basis or PACE_LEVELS, PACE_WORDS[PACE_LEVELS])
 
 
 # ---------------------------------------------------------------- levels and XP
@@ -388,7 +403,7 @@ def dungeons(inp: dict, p: dict, mount: dict) -> list[dict]:
     blocks = {pkey(b["name"]): b for b in panel(inp)["dungeons"]}
     by_inst = dungeon_items(inp)
     ts = trip_stats(inp.get("trips") or [])
-    quest_xph = questing_rate(inp, p)
+    pace_xph, pace_from = recent_pace(inp, p)
     open_ids = {o["quest_id"]: o for o in inp.get("open_quests") or []}
     kb_runs = {dkey(k): v for k, v in (inp.get("dungeon_runs_kb") or {}).items()}
     names = {}
@@ -459,7 +474,7 @@ def dungeons(inp: dict, p: dict, mount: dict) -> list[dict]:
         # else the kill estimate's time inside and Polestar's pick-up and
         # hand-in rules on his quests (wowstats.plan.tripcost); the kill
         # estimate counts in the XP and the ranking, labelled.
-        g = b["gain"] if b else gain_named(inp, d["name"], quest_xph)
+        g = b["gain"] if b else gain_named(inp, d["name"], pace_xph, pace_from)
         entry["gain"] = g
         if g and g["run_s"]:
             xp_trip = g["xp"] if g["xp"] is not None else g["xp_quests"]
@@ -474,7 +489,7 @@ def dungeons(inp: dict, p: dict, mount: dict) -> list[dict]:
         g_per_h = (round(entry["expected_gain_per_clear"] * 3600 / entry["trip"]["time_s"], 1)
                    if entry.get("trip") and entry["expected_gain_per_clear"] is not None else None)
         entry["value"] = {"xp_per_hour": g["xp_per_hour"] if g and not g["kills_unknown"] else None,
-                          "gear_per_hour": g_per_h, "vs_questing_xp_per_hour": round(quest_xph)}
+                          "gear_per_hour": g_per_h, "vs_pace_xp_per_hour": round(pace_xph)}
         out.append(entry)
     # The same order as the panel. Its whole-trip XP/h already counts quest hand-ins.
     out.sort(key=lambda e: order.get(dkey(e["name"]), len(order)))
@@ -767,7 +782,7 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                 ch = s.get("chance_pct")
                 row.update(kind="world drop", source=gearmod.source_text(s), chance=ch,
                            cost=f"luck ({ch}% a kill)" if ch else "luck, no drop rate known", effort=s.get("effort"),
-                           lucky_bonus=True)
+                           effort_basis=gearmod.effort_basis(s), lucky_bonus=True)
                 if u.get("ah_copper"):
                     left = ((mount.get("current") or {}).get("left_copper")) or 0
                     row["ah_copper"] = u["ah_copper"]

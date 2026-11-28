@@ -11,7 +11,7 @@ one worth running now is also the Overview's Dungeon move.
 ## What to do with it
 
 1. Start with the dungeon of the Overview's Dungeon move. Comparing two cards: take the one
-   with more upgrades and the higher "× your questing".
+   with more upgrades and the higher "× your recent XP rate".
 2. Do its **Next** line first: the quests picked up before you go add their XP and rewards
    to the same run.
 3. Back from a run, `/reload`: the run, its loot and its time land on the card within
@@ -25,8 +25,8 @@ times you ran it ("ran it 1×").
 
 **The verdict**: the short answer, like "2 quests left (18,800 XP), and 12 missing upgrades at
 98% a clear", then the trip in one line: "~2h15 trip for ~58k XP + 4 quest upgrades, at least one of 9 drop upgrades drops: 88% a
-run, 1.8× your questing (20 min pickups · 1h15 inside · 15 min hand-ins · 20 min to find a group (assumed))". The last part is a guess: 20 minutes to find a group, counted in every trip because nothing records it. Quest upgrades come
-for sure with the quests; drop upgrades are the ones that can drop, with the chance one does. Above 1×, the run levels you faster than questing.
+run, 1.8× your recent XP rate (20 min pickups · 1h15 inside · 15 min hand-ins · 20 min to find a group (assumed))". The last part is a guess: 20 minutes to find a group, counted in every trip because nothing records it. Quest upgrades come
+for sure with the quests; drop upgrades are the ones that can drop, with the chance one does. Above 1×, the run levels you faster than your recent XP rate: your XP per played hour over your last 3 finished levels, everything you did in them counted (questing, travel, dungeons, time idle). Before you finish a level it is the planner's questing rate, and the line says "the planner's questing XP rate".
 The trip starts where you were last seen: the quests to pick up on the way (Polestar's pick-up
 rules, the same ones its "Pick up the quests" guide follows), the walk or flight to the door, the
 run, and the hand-ins after, at your pace: your past trips took longer than Polestar's

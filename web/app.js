@@ -1611,10 +1611,9 @@ function upLine(u) {
   return `${upText(u)}${u.now === false ? ` at level ${u.level}` : ''}`;
 }
 // One item can have several sources in the same run.
-// A rate counted over fewer kills than this is no rate (wowstats/plan/dungeongain.py MIN_DROP_KILLS).
-const MIN_DROP_KILLS = 5;
+// A rate counted over too few kills arrives as null (wowstats/rates.py drop_rate).
 function itemDropRate(sources) {
-  const known = sources.filter((s) => s.kills == null || s.kills >= MIN_DROP_KILLS).map((s) => s.chance_pct).filter((p) => p != null);
+  const known = sources.map((s) => s.chance_pct).filter((p) => p != null);
   const chance = known.length ? Math.max(...known) : null;
   return { chance, unknown_rate: known.length < sources.length && chance !== 100 };
 }

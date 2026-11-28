@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from wowstats import coverage, eventcache, logsql, stores
+from wowstats import eventcache, logsql, stores
 from wowstats.analysis import prep
 from wowstats.stores import SourceError, Store, parse_t
 
@@ -93,7 +93,6 @@ def test_healthy_reads_the_whole_history(two):
     _fake, st = two
     rows = read(st)
     assert (len(rows), deaths(rows)) == (4, 2)
-    assert coverage.from_rows(rows, CHAR)["recorder"]["state"] == "complete"
 
 
 def test_archive_down_on_the_first_read_is_an_error_not_a_shorter_history(two):

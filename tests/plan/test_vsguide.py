@@ -80,10 +80,10 @@ def test_route_says_rfk_we_say_sm_for_his_quests():
 
 
 def test_route_says_rfk_we_say_sm_for_his_own_pace():
-    gain = {"own_runs": 2, "xp_per_hour": 20800, "questing_xp_per_hour": 13000, "kills_unknown": False}
+    gain = {"own_runs": 2, "xp_per_hour": 20800, "pace_xp_per_hour": 13000, "kills_unknown": False}
     v = V.compare(32, "Scarlet Monastery", SM, ["Razorfen Kraul"], recommended=True, why="x", quests=[], gain=gain)
-    assert v["reason"] == "your runs there give 1.6× your questing XP per hour"
-    assert v["numbers"]["vs_questing"] == 1.6 and v["numbers"]["run_xp_per_hour"] == 20800
+    assert v["reason"] == "your runs there give 1.6× your recent XP rate"
+    assert v["numbers"]["vs_pace"] == 1.6 and v["numbers"]["run_xp_per_hour"] == 20800
     # Slower than his questing: no reason, follow Polestar.
     slow = {**gain, "xp_per_hour": 9000}
     assert V.compare(32, "Scarlet Monastery", SM, ["Razorfen Kraul"], recommended=True, why="x", quests=[],
