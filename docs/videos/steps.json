@@ -327,7 +327,7 @@
       "source": "curseforge",
       "note": null,
       "dir": "ForeverDB",
-      "feeds": []
+      "feeds": ["foreverdb:own"]
     }
   ],
   "data": [

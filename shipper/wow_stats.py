@@ -2206,7 +2206,8 @@ def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out)
 FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "honorable_kills",
                       "honor_points",
                       # kind obs and kind quest_pos (extract_foreverdb_own)
-                      "obs_from", "obs_to", "obs_kills", "obs_looted", "obs_drops", "quest_id", "spots",
+                      "obs_from", "obs_to", "obs_cursor", "obs_batches", "obs_kills", "obs_looted", "obs_drops",
+                      "quest_id", "spots",
                       # kind quest_kill_pace (extract_quest_kill_pace)
                       "level", "ks_bands"})
 
@@ -2507,6 +2508,10 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
     - kind obs: the K, k and d records of the batches not sent yet, summed
       (obs_kills, obs_looted: [[creature, n]]; obs_drops: [[creature, item, n]];
       obs_from and obs_to the seqs they cover), in chunks of OBS_CHUNK entries.
+      obs_cursor: the highest seq sent before this run; obs_batches: how
+      many batches this run read. A seq after the cursor up to obs_to that
+      isn't among them left the outbox before a save: its kills and drops
+      never reach us (the server's ForeverDB coverage says so).
       `source_id` is obs:<hash of the outbox id>:<last seq>:<part>.
     - kind quest_pos: one event per quest whose spots changed (`quest_id`,
       `spots`: [[source, objective, map, x, y]]), at most QPOS_PER_RUN a run."""
@@ -2543,6 +2548,7 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
                     body.setdefault(key, []).append(e)
                 out.emit({"_time": iso(now), "feed": "wow-foreverdb", "kind": "obs",
                           "source_id": f"obs:{tag}:{seqs[-1]}:{part}", "obs_from": seqs[0], "obs_to": seqs[-1],
+                          "obs_cursor": top, "obs_batches": len(seqs),
                           "_msg": f"ForeverDB records {seqs[0]}-{seqs[-1]}: {len(kills)} kills, {len(drops)} drops",
                           **body})
     quests = db.get("quests")

@@ -202,6 +202,44 @@ def test_the_start_page_splits_a_kind_by_fix():
     ]
 
 
+def _ticks(arrived_rows: list[dict]) -> dict[str, bool]:
+    """The start page's addon ticks (account.Status) on a store whose
+    events are `arrived_rows` (ARRIVED_Q's answer)."""
+    from wowstats import account
+
+    class Views:
+        stream = '{component="wow"}'
+
+        def vl(self, query, *_a):
+            if "stats by (char, feed, source, kind)" in query:
+                return arrived_rows
+            if "stats by (feed)" in query:
+                return [{"feed": r["feed"], "n": r["n"]} for r in arrived_rows]
+            return []
+
+        def chars(self):
+            return [{"char": HERO, "level": 20}]
+
+    app = type("App", (), {"views": Views()})()
+    return account.Status().of(app, "sub")["addons"]
+
+
+def test_foreverdb_ticks_on_its_own_records_only():
+    """ForeverDB's feed also carries the PvP rank Syndicator or Altoholic
+    saved (shipper extract_foreverdb, `source` says whose): that alone is
+    no sign of ForeverDB, the way Altoholic ticks on its own /played and
+    quests and not on a feed it shares."""
+    rank = {"char": HERO, "feed": "wow-foreverdb", "kind": "pvp", "n": "1"}
+    assert _ticks([{**rank, "source": "syndicator"}])["foreverdb"] is False
+    assert _ticks([{**rank, "source": "altoholic"}])["foreverdb"] is False
+    assert _ticks([{**rank, "source": "foreverdb"}])["foreverdb"] is True
+    for kind in ("obs", "quest_pos", "kill_speed", "quest_kill_pace"):
+        assert _ticks([{"feed": "wow-foreverdb", "kind": kind, "n": "2"}])["foreverdb"] is True, kind
+    # Altoholic's tick reads the same signals: its /played.
+    played = {"char": HERO, "feed": "wow-character", "kind": "played", "source": "altoholic", "n": "1"}
+    assert _ticks([played])["altoholic"] is True and _ticks([])["altoholic"] is False
+
+
 # ---------------------------------------------------------------- the MCP's `missing`
 
 

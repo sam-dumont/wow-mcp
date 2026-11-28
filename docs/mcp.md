@@ -83,7 +83,7 @@ rounded to a whole number, the same in every tool and page.
 
 Every answer about one character carries `coverage`: what it stood on, one
 entry per source (`recorder`, `polestar`, `gear`, `quests`, `prices`,
-`battlenet`, `combatlog`), each `{state, as_of, gaps, fix}` with `state` one of
+`battlenet`, `combatlog`, `foreverdb`), each `{state, as_of, gaps, fix}` with `state` one of
 `complete` (arrived, no hole found: only the Recorder and Battle.net are
 looked at for one), `partial` (arrived with a hole), `unavailable` (nothing arrived;
 `fix` is the one thing that brings it) or `unknown` (the store didn't
@@ -95,9 +95,11 @@ its first split that have none, `{level}`: any count over the climb misses them.
 default: the fights, so damage and dps) is `unavailable` without any fight, `partial` with `gaps` `{from, to, kills}`
 (a run of the Recorder's kills outside every fight spanning 15 minutes or more, the Recorder's own gap minimum: logging off then; a shorter run is a kill the log has no fight for, such as another player's kill near you) and `{from, to, fights_without_damage}` (Advanced Combat
 Logging off, or a layout the shipper doesn't read), its `fix` the step for now. The pages draw no line for it: no page
-shows fights. `query_metric` and `play_sql` (its first page)
-carry the same value for the prepared tables, without `battlenet` and
-`prices`, which they don't hold. A count from a source that sent nothing is
+shows fights. ForeverDB's (optional: your own kill and drop counts) is `unavailable` until
+one of its own records arrives (its PvP rank in the same feed may be Syndicator's or Altoholic's, which doesn't count),
+`partial` when batches of its outbox left before the game saved them, `gaps` `[{batches_lost, batches}]` since the
+shipper started counting, with the setting that causes it as the `fix`; a rate then reads over fewer kills, never a higher chance.
+`query_metric` and `play_sql` (its first page) carry the same value as every other answer. A count from a source that sent nothing is
 `null`, never 0: `deaths` and `character_summary` without any Recorder
 record. All of it comes from what is stored (`wowstats/coverage.py`).
 

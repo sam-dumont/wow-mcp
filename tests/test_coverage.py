@@ -56,6 +56,8 @@ def test_every_source_from_what_arrived():
         "quests": {"state": "complete", "as_of": "2026-11-17T19:20:00Z"},
         "prices": {"state": "complete", "as_of": "2026-11-17T17:50:00Z"},  # the account's
         "battlenet": {"state": "complete", "as_of": "2026-11-18T08:00:00Z"},
+        # Optional, and none of its own records came.
+        "foreverdb": {"state": "unavailable", "fix": missing.addons()["foreverdb"]["step"]},
     }
     assert cov["gear"]["fix"] == missing.WAIT  # Syndicator installed: its data just hasn't come
 
@@ -369,3 +371,57 @@ def test_the_combat_logs_coverage():
     assert got["gaps"] == [{"from": coverage._iso(2000), "to": coverage._iso(2010), "fights_without_damage": 1}]
     other = [(2000.0, 2010.0, 3, "23,ADVANCED_LOG_ENABLED,1")]
     assert coverage.combatlog(other, [])["fix"] == coverage.LAYOUT_FIX
+
+
+# ---------------------------------------------------------------- ForeverDB (optional)
+
+
+def test_foreverdbs_coverage():
+    """Unavailable without its own records (the install step); partial when
+    the runs' batch numbers skip (they left the outbox before a save), with
+    the setting that causes it; runs from a shipper before the cursor say
+    nothing either way."""
+    step = missing.addons()["foreverdb"]["step"]
+    assert coverage.foreverdb(None, {}) == {"state": "unavailable", "fix": step}
+    at = "2026-11-18T09:00:00Z"
+    assert coverage.foreverdb(at, {"top": 7, "low": 5, "n": 2}) == {"state": "complete", "as_of": at}
+    assert coverage.foreverdb(at, {"top": 40, "low": None, "n": None}) == {"state": "complete", "as_of": at}
+    lost = coverage.foreverdb(at, {"top": 3646, "low": 0, "n": 2443})  # the measured machine
+    assert lost["state"] == "partial" and lost["fix"] == coverage.FOREVERDB_PASS_FIX
+    assert lost["gaps"] == [{"batches_lost": 1203, "batches": 3646}]
+
+
+def test_every_answer_says_what_foreverdb_stood_on(tmp_path, monkeypatch):
+    """On a store: the PvP rank Syndicator saved in ForeverDB's feed is no
+    ForeverDB record (unavailable); its own records with skipped batches
+    read partial, the same in query_metric and every other answer. The
+    required sources read the same with or without it."""
+    monkeypatch.setenv("WOW_ITEMS", "off")
+    t = "2026-11-18T08:00:00Z"
+    rank = {"_time": t, "feed": "wow-foreverdb", "kind": "pvp", "char": D.CHAR, "source": "syndicator",
+            "pvp_rank": 3, "source_id": "syndicator:pvp:x"}
+    obs = {"_time": t, "feed": "wow-foreverdb", "kind": "obs", "source_id": "obs:ab:9:0", "obs_from": 3, "obs_to": 9,
+           "obs_cursor": 0, "obs_batches": 5, "obs_kills": "[[6,10]]"}
+    got = {}
+    for name, extra in (("rank", [rank]), ("own", [rank, obs])):
+        vl = D.VL(D.base_rows() + extra)
+        env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path / name),
+               "ANALYSIS_STATE_DIR": str(tmp_path / name), "WOW_ITEMS": "off", "KB_GAME_TABLES": "off"}
+        drive._WS.clear()
+        T._MISSING.clear()
+        try:
+            ctx = T.Ctx(store=MStore(vl_url=vl.url), default_char=D.CHAR, env=env)
+            with D.clock():
+                got[name] = (T.call(ctx, "deaths", {"char": D.CHAR})["coverage"],
+                             T.call(ctx, "query_metric", {"char": D.CHAR, "metrics": ["deaths"]})["coverage"])
+        finally:
+            vl.close()
+            drive._WS.clear()
+            T._MISSING.clear()
+    for d, m in got.values():
+        assert d == m
+    assert got["rank"][0]["foreverdb"]["state"] == "unavailable"
+    own = got["own"][0]["foreverdb"]
+    assert own["state"] == "partial" and own["gaps"] == [{"batches_lost": 4, "batches": 9}]
+    assert {k: v for k, v in got["rank"][0].items() if k != "foreverdb"} == \
+        {k: v for k, v in got["own"][0].items() if k != "foreverdb"}
