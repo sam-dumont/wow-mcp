@@ -20,8 +20,9 @@ from wowstats.plan import price as P
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
-# The design's budget (session-slice design C.6): three options of up to
-# four parts, the default among them, as the client gets it.
+# The budget, as the client gets it (session-slice design C.6, as ruled
+# 2026-11-28): the default answer under 6,000 characters, the largest call
+# (four options of the caller's beside the default) under twice that.
 BUDGET = 6000
 
 
@@ -235,10 +236,41 @@ def test_the_answer_fits_its_budget_and_stores_nothing(demo):
     three = T.call(ctx, "price_options", {"char": D.CHAR, "hours": 2, "options": four, "wish": "level fast"})
     assert len(three["options"]) == 3 and all(len(o["priced"]) == 4 for o in three["options"][1:])
     assert three["coverage"] and plain["coverage"]
-    assert sent(plain) < BUDGET and sent(three) < BUDGET, (sent(plain), sent(three))
+    assert sent(plain) < BUDGET and sent(three) < 2 * BUDGET, (sent(plain), sent(three))
     # A dungeon part counts its hand-ins; the quest list is the dungeons tool's.
     assert "quests" not in json.dumps(three["options"][2]["priced"][0]) and three["options"][2]["priced"][0]["counts"]
     assert not list(state.rglob("*")), "price_options wrote to the state"
+
+
+def test_the_largest_call_fits_twice_the_budget(demo):
+    """Four options of the caller's, the most there may be, beside the default."""
+    four = [MIXED[0], MIXED[1], MIXED[2], {"label": "Razorfen Downs, then more", "parts": [
+        {"do": "dungeon", "name": "Razorfen Downs"}, {"do": "other", "what": "town", "minutes": 10},
+        {"do": "dungeon", "name": "Uldaman", "legs": ["pickup", "handin"]}, {"do": "route"}]}]
+    out = T.call(demo["ctx"], "price_options", {"char": D.CHAR, "hours": 3, "options": four})
+    assert len(out["options"]) == 5
+    assert sent(out) < 2 * BUDGET, sent(out)
+
+
+def test_a_part_after_another_says_what_it_was_priced_from(demo):
+    """Nothing models what an earlier part changes for a later one; the
+    answer says so, as a fact on the part it touches: a dungeon after the
+    route is priced at the level the option starts at, and a route after a
+    dungeon spends the rested XP as it was before the dungeon."""
+    inp = {**copy.deepcopy(demo["inp"]), "rested_xp": 20000}
+    start = int(inp["level"])
+    out = P.price(inp, 3, [{"parts": [{"do": "route", "minutes": 60}, {"do": "dungeon", "name": "Uldaman"}]},
+                           {"parts": [{"do": "dungeon", "name": "Razorfen Downs"}, {"do": "route"}]},
+                           {"parts": [{"do": "dungeon", "name": "Razorfen Downs"}]}])
+    after_route, after_dungeon, alone = out["options"][-3:]
+    lv = [r for r in after_route.get("risk") or [] if "priced_at_level" in r]
+    assert [r["part"] for r in lv] == [1] and lv[0]["priced_at_level"]["v"] == start
+    assert lv[0]["priced_at_level"]["b"] == "level.now" and out["bases"]["level.now"]["kind"] == "measured"
+    rest = [r for r in after_dungeon.get("risk") or [] if "rested_before_dungeon" in r]
+    assert [r["part"] for r in rest] == [1] and rest[0]["rested_before_dungeon"]["v"] > 0
+    assert out["bases"][rest[0]["rested_before_dungeon"]["b"]]["kind"] == "model"
+    assert not [r for r in alone.get("risk") or [] if "priced_at_level" in r or "rested_before_dungeon" in r]
+    assert not [r for r in out["options"][0].get("risk") or [] if "rested_before_dungeon" in r]
 
 
 def test_bad_calls_are_the_callers(demo):

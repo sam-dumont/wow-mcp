@@ -141,14 +141,18 @@ class Ctx:
 
 
 class State:
-    """Where an option is: seconds used, level and XP, rested pool, next route step."""
+    """Where an option is: seconds used, level and XP, rested pool, next
+    route step, and whether a dungeon's kills came before (they spend no
+    rested XP here)."""
 
     def __init__(self, inp: dict):
         self.s: float | None = 0.0
         self.lv, self.x = inp["level"], float(inp["xp"])
+        self.start = (self.lv, self.x)
         self.level_known = True
         self.rested = float(inp.get("rested_xp") or 0)
         self.step = 0
+        self.after_dungeon = False
 
 
 # ---------------------------------------------------------------- route
@@ -238,6 +242,9 @@ def _price_route(c: Ctx, st: State, part: dict, budget: float) -> dict:
         _advance(st, span)
         return out
     played_b, xp_b = _route_bases(c)
+    if st.after_dungeon and st.rested > 0 and not c.clock:
+        out["risk"] = [{"rested_before_dungeon": num(round(st.rested), "xp", B.add(
+            "rested.kept", "model", what="rested XP before the dungeon, as if its kills spent none"))}]
     play = span * (1 - c.stops)
     here = {**c.inp, "level": st.lv, "xp": st.x}
     ses = E.Blocks(here, c.p, play, route_mode=c.clock, kill_share=c.kill_share, level=st.lv, xp=st.x,
@@ -420,10 +427,16 @@ def _price_dungeon(c: Ctx, st: State, part: dict) -> dict:
         B.add("level.now", "measured", what="your level and XP now", n=1, as_of=c.inp.get("as_of"), source="polestar")
         B.add("guide.floor", "rule", what="the level Polestar lists the dungeon from: the range's bottom or the "
               "level a quarter of players start it at", source="Polestar's Codex (forever-reference)")
+    if (st.lv, st.x) != st.start or not st.level_known:  # an earlier part gained XP
+        # priced at the level the option starts at (level.now), not the one the parts before reach
+        out.setdefault("risk", []).append({"priced_at_level": num(int(st.start[0]), "level", B.add(
+            "level.now", "measured", what="your level and XP now", n=1, as_of=c.inp.get("as_of"),
+            source="polestar"))})
     if total_xp is not None and st.level_known:
         st.lv, st.x, _ = E.add_xp(c.inp, st.lv, st.x, total_xp)
     else:
         st.level_known = False
+    st.after_dungeon = st.after_dungeon or "inside" in legs
     _advance(st, total_s)
     return out
 
