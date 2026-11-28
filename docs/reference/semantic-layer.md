@@ -1031,6 +1031,20 @@ The character sheet's stats as Altoholic saved them (DataStore_Stats): one row p
 
 Group or filter by: `character`, `class`, `level`, `time`, `week`.
 
+### kill_speed
+
+How long a kill objective takes the character, from ForeverDB's planner calibration (optional addon): seconds per kill, per band of five levels (band 7 is levels 35-39, 8 is 40-44). A band stops changing when the character leaves it, so two bands, or one band across a talent change (talent_changes has the dates), compare before and after.
+
+| Metric | Kind | Unit | Definition | Caveats | Read as |
+|---|---|---|---|---|---|
+| `kill_speed_saves` | simple | saves | Saves of ForeverDB's calibration whose numbers differed from the one before. | 0 without the ForeverDB addon, or before the shipper read it. One save per change, not per day. | count_distinct; time: snapshot_observation; observed. |
+| `seconds_per_kill` | simple | seconds | Seconds per kill on a kill objective: the median of the band's last 9 samples, as ForeverDB plans with it. Latest save of the group: group by band to read each band's final number, or by week or month for the trend. | A sample is the time between two progress ticks of one kill objective (within 240 s and 250 yards), 3-120 s, so it includes finding the next mob and looting: compare periods, not the absolute. Only the last 9 kills of a band count; a band is frozen once he leaves it (in_band 0). NULL without ForeverDB. Not recorded per kill: no kill-by-kill time exists. | latest; time: snapshot_observation; observed. |
+| `seconds_per_kill_best` | simple | seconds | The lowest median seconds per kill of the group's saves. | As seconds_per_kill: a median of the last 9 samples at each save, not a single kill. NULL without ForeverDB. | min; time: snapshot_observation; observed. |
+| `seconds_per_kill_worst` | simple | seconds | The highest median seconds per kill of the group's saves. | As seconds_per_kill: a median of the last 9 samples at each save, not a single kill. NULL without ForeverDB. | max; time: snapshot_observation; observed. |
+| `last_kill_seconds` | simple | seconds | The newest single kill sample of the band at the group's latest save, seconds. | One stretch between two progress ticks: noisy, read seconds_per_kill. NULL without ForeverDB. | latest; time: snapshot_observation; observed. |
+
+Group or filter by: `band`, `character`, `class`, `in_band`, `level`, `time`, `week`.
+
 ### lockouts
 
 Raid and dungeon lockouts: Altoholic's saved instances (exact: the reset time, the bosses), else an estimate from the Recorder's raid boss kills of the last 7 days.
@@ -1120,12 +1134,13 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 |---|---|---|
 | `achievement_id` | achievements | Achievement id (its Wowhead page: achievement=<id>). |
 | `attunement` | attunements | What the chain unlocks. |
+| `band` | kill_speed | floor(level / 5): 7 is levels 35-39, 8 is 40-44. |
 | `bracket` | dungeon_trips | guides (lookup guide steps bracket it) or instance (enter and leave only). |
 | `built_for` | worn | Who the item's stats are made for, in words (healers, damage casters...). |
 | `chain_step` | attunements | The quest's place in the chain, from 1 (each after the quests it needs). |
-| `character` | levels, timeline, records, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, lockouts | The character (one per query: the char argument). |
+| `character` | levels, timeline, records, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, kill_speed, lockouts | The character (one per query: the char argument). |
 | `chosen` | quest_rewards | For a choice: 1 picked at the hand-in, 0 another one picked, NULL not handed in or the pick unknown; NULL for a reward. |
-| `class` | levels, timeline, records, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, lockouts | The character's class, from its latest session record. |
+| `class` | levels, timeline, records, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, kill_speed, lockouts | The character's class, from its latest session record. |
 | `death_t` | records, revives | One death, named by when its death record was written (unix seconds); NULL on every other record. Group by it to list the deaths one by one (per_death). |
 | `ding_t` | levels | When the level ended, unix seconds (UTC): the Recorder's ding, else the split's own time (for a split still growing, its last update). NULL for the level in play without a split. Group by it to place a level in time. |
 | `dings` | gold_moves | Level-ups between the two snapshots: 0 for a move inside one level. |
@@ -1150,6 +1165,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `hour` | timeline, records, xp | Hour of day 0-23, local time. |
 | `house` | auction | The auction house: ruleset and side (Alliance, Horde or Neutral). |
 | `how` | revives | How the character came back: c at the corpse, s at a spirit healer, r resurrected by another player. NULL: no revive seen (logged out dead, or the Recorder stopped). |
+| `in_band` | kill_speed | 1 when the character was inside the band then (still collecting its samples), 0 when the band was already left behind: its numbers are what he left it with. |
 | `in_play` | levels | The climb's population: 1 for the level being played (the highest level known, with no ding out of it and no whole split), 0 for a completed level. Filter in_play = 0 for the completed levels, in_play = 1 for the current level so far; no filter counts both. |
 | `in_raid` | timeline | 1 in a raid, 0 not, from the same group record (NULL: unknown). |
 | `instance` | upgrades, lockouts | Dungeon or raid of an instance drop or quest, else NULL. |
@@ -1159,7 +1175,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `item_key` | auction | Auctionator's key: the item id, or gr:<id>:<suffix> for one random suffix. |
 | `kind` | records | Record kind (record_kinds: kill, death, turnin, accept...). |
 | `known_now` | flight_nodes | 1 when the newest flight map of the node's continent lists it, else 0 (a flight map lists its own continent's nodes only). |
-| `level` | levels, timeline, records, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, rested, loot, xp, progress, sheets, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, char_stats | Character level. |
+| `level` | levels, timeline, records, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, rested, loot, xp, progress, sheets, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, char_stats, kill_speed | Character level. |
 | `level_accepted` | quests | Level at the accept (NULL for untimed). |
 | `level_end` | sessions | Level at the end of the span (its last record with one). |
 | `level_start` | sessions | Level at the start of the span. |
@@ -1212,14 +1228,14 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `taken` | offers | 1 when the character accepted the quest at some point or it is known done (quests_done), else 0. |
 | `tier` | riding | The KB rule of the tier: riding.apprentice (level 40) or riding.journeyman (level 60). |
 | `tier_level` | riding | The level the tier is trained from. |
-| `time` | levels, timeline, records, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, rested, loot, xp, progress, sheets, done_quests, dings, revives, zone_levels, offers, quest_loot, loot_value, flight_nodes, reputation, achievements, char_stats, lockouts | When the level ended (the ding), local time. NULL while the level is in play. Grains: day, week, month. |
+| `time` | levels, timeline, records, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, rested, loot, xp, progress, sheets, done_quests, dings, revives, zone_levels, offers, quest_loot, loot_value, flight_nodes, reputation, achievements, char_stats, kill_speed, lockouts | When the level ended (the ding), local time. NULL while the level is in play. Grains: day, week, month. |
 | `trip` | dungeon_runs, dungeon_trips, quests | The dungeon trip around the run (dungeon_trips: the same dungeon, the run starting inside the trip), NULL for a run with no trip. |
 | `trip_end` | dungeon_trips | When the trip ended (unix seconds). |
 | `trip_id` | loot, loot_value | The dungeon trip it was looted on (dungeon_trips.trip_id), NULL outside one. |
 | `trip_loot` | dungeon_trips | What the trip's run looted inside the instance: a JSON list of [item_id, count] (an observation, not a number to add). |
 | `trip_quest` | records | On a hand-in: the dungeon trip whose quest XP it counts toward (dungeon_trips), wherever it was handed in (City of Dalaran's at the Silverpine grate); NULL for a hand-in that is its zone's own quest XP. |
 | `trip_start` | dungeon_trips | When the trip started (unix seconds). |
-| `week` | timeline, records, sessions, dungeon_runs, gold_moves, loot, xp, sheets, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, char_stats, lockouts | The week of the interval's start, local time, named by its Monday (YYYY-MM-DD). |
+| `week` | timeline, records, sessions, dungeon_runs, gold_moves, loot, xp, sheets, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, char_stats, kill_speed, lockouts | The week of the interval's start, local time, named by its Monday (YYYY-MM-DD). |
 | `weekday` | sessions | Mon..Sun of the start, local time. |
 | `with_item_id` | upgrades | For a one-hander: the item in the other hand it is scored with (a weapon is a whole setup), NULL alone or for any other slot. |
 | `zone` | timeline, records, zone_time, snapshots, quests, rested, loot, xp, upgrades, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements | Zone name, as the last zone record said (inside a dungeon, the game usually names the dungeon). |

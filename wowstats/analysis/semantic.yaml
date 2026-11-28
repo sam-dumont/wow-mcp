@@ -2150,6 +2150,45 @@ char_stats:
                  min_evidence: {count: "_.t.nunique(where=_.honorable_kills.notnull())", at_least: 2,
                    means: "two Altoholic saves with the honorable kills, at different times"}}
 
+kill_speed:
+  table: sem_kill_speed
+  description: "How long a kill objective takes the character, from ForeverDB's planner calibration (optional addon): seconds per kill, per band of five levels (band 7 is levels 35-39, 8 is 40-44). A band stops changing when the character leaves it, so two bands, or one band across a talent change (talent_changes has the dates), compare before and after."
+  dimensions:
+    band: {expr: _.band, is_entity: true, description: "floor(level / 5): 7 is levels 35-39, 8 is 40-44."}
+    level: {expr: _.level, description: "The character's level when the file was saved."}
+    in_band: {expr: _.in_band, description: "1 when the character was inside the band then (still collecting its samples), 0 when the band was already left behind: its numbers are what he left it with."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    week: {expr: _.at_local.truncate('W').date(), description: "The week the file was saved, local time, named by its Monday (YYYY-MM-DD)."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "When the addon's file was saved, local time (the series starts when the shipper first read it, or at the archive's oldest copy)."}
+  measures:
+    kill_speed_saves:
+      expr: _.t.nunique()
+      description: "Saves of ForeverDB's calibration whose numbers differed from the one before."
+      metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: observed, unit: saves,
+                 caveats: "0 without the ForeverDB addon, or before the shipper read it. One save per change, not per day."}
+    seconds_per_kill:
+      expr: _.kill_median_s.argmax(_.t)
+      description: "Seconds per kill on a kill objective: the median of the band's last 9 samples, as ForeverDB plans with it. Latest save of the group: group by band to read each band's final number, or by week or month for the trend."
+      metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: seconds,
+                 caveats: "A sample is the time between two progress ticks of one kill objective (within 240 s and 250 yards), 3-120 s, so it includes finding the next mob and looting: compare periods, not the absolute. Only the last 9 kills of a band count; a band is frozen once he leaves it (in_band 0). NULL without ForeverDB. Not recorded per kill: no kill-by-kill time exists."}
+    seconds_per_kill_best:
+      expr: _.kill_median_s.min()
+      description: "The lowest median seconds per kill of the group's saves."
+      metadata: {kind: simple, aggregation: min, time_meaning: snapshot_observation, evidence_basis: observed, unit: seconds,
+                 caveats: "As seconds_per_kill: a median of the last 9 samples at each save, not a single kill. NULL without ForeverDB."}
+    seconds_per_kill_worst:
+      expr: _.kill_median_s.max()
+      description: "The highest median seconds per kill of the group's saves."
+      metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: observed, unit: seconds,
+                 caveats: "As seconds_per_kill: a median of the last 9 samples at each save, not a single kill. NULL without ForeverDB."}
+    last_kill_seconds:
+      expr: _.kill_last_s.argmax(_.t)
+      description: "The newest single kill sample of the band at the group's latest save, seconds."
+      metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: seconds,
+                 caveats: "One stretch between two progress ticks: noisy, read seconds_per_kill. NULL without ForeverDB."}
+
 lockouts:
   table: sem_lockouts
   description: "Raid and dungeon lockouts: Altoholic's saved instances (exact: the reset time, the bosses), else an estimate from the Recorder's raid boss kills of the last 7 days."
