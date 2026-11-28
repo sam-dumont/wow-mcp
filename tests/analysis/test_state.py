@@ -86,7 +86,7 @@ def scenarios():
     return out
 
 
-RECORDER_KINDS = {"spell", "skill", "level", "group", "bind"}
+RECORDER_KINDS = {"spell", "skill", "level", "group", "bind_zone"}
 
 
 def test_every_scenario_builds_and_keeps_what_the_recorder_knows(scenarios):
@@ -114,6 +114,11 @@ def test_the_required_addons_alone_still_date_a_learned_spell(scenarios):
     assert {b for (_, _, b) in req.execute(q)} == {"event"}
     assert not req.execute("SELECT 1 FROM state WHERE source NOT IN ('recorder', 'polestar')").fetchall()
     assert req.execute("SELECT COUNT(*) FROM state WHERE kind = 'level' AND source = 'polestar'").fetchone()[0]
+    # Polestar's gear sheet, items unknown without Syndicator: its profession ranks stay.
+    q = "SELECT key, value FROM state WHERE kind = 'skill' AND source = 'polestar' ORDER BY key, from_t"
+    assert req.execute(q).fetchall() == full.execute(q).fetchall() != []
+    assert not req.execute("SELECT 1 FROM state WHERE kind IN ('gear', 'recipe', 'skill_cap', 'bag') "
+                           "AND source <> 'recorder'").fetchall()
 
 
 def test_state_sources_agrees_with_the_coverage(scenarios):

@@ -94,21 +94,42 @@ def _unread(rows: list[dict]) -> list[dict]:
             for r in rows]
 
 
-# The two required addons only, Polestar and its Recorder: no gear sheet or
-# bags (Syndicator), no auction scans (Auctionator), no quest history
-# (Questie, Altoholic), no Altoholic character kinds, no talents from
-# WoWSims, nothing from ForeverDB and no combat log; the setup report lists
-# the two alone. (One definition with feat/price-options'.)
+# The two required addons only, Polestar and its Recorder: no bags
+# (Syndicator), no auction scans (Auctionator), no quest history (Questie,
+# Altoholic), no Altoholic character kinds, no talents from WoWSims, nothing
+# from ForeverDB and no combat log; the setup report lists the two alone.
+# The gear sheet stays as the shipper sends it without Syndicator (gear_of):
+# Polestar's profession ranks and class trainer visit, no items. One
+# definition for every branch that uses the scenario.
 REQUIRED_ONLY_DROPPED = ("syndicator", "auctionator", "questie", "altoholic", "wowsims")
 
 
+def _polestar_sheet(r: dict) -> dict | None:
+    """A gear sheet as Polestar alone makes it: its professions (skill, name,
+    rank; the caps are Altoholic's), its class trainer visit; items unknown
+    (None, never []), and nothing from Syndicator, Altoholic, GearQuest or
+    ForeverLevelingBiS. None when that leaves nothing (the shipper sends none)."""
+    import json
+
+    raw = r.get("professions")
+    profs = [{k: p[k] for k in ("skill_id", "name", "rank") if k in p}
+             for p in (json.loads(raw) if isinstance(raw, str) else raw or []) if isinstance(p, dict)]
+    if not profs:
+        return None
+    drop = {"items", "item_level", "ammo_item_id", "recipes", "wanted", "spec", "spec_from", "class", "race",
+            "faction", "professions"}
+    return {**{k: v for k, v in r.items() if k not in drop}, "items": None, "item_level": None, "wanted": [],
+            "professions": json.dumps(profs) if isinstance(raw, str) else profs}
+
+
 def _required_only(rows: list[dict]) -> list[dict]:
-    keep = [r for r in _drop(rows, "wow-gear", "wow-bags", "wow-prices", "wow-quests", "wow-foreverdb",
-                             "wow-altoholic", "wow-fight")
+    keep = [r for r in _drop(rows, "wow-bags", "wow-prices", "wow-quests", "wow-foreverdb", "wow-altoholic",
+                             "wow-fight")
             if not (r["feed"] == "wow-character" and r.get("source") == "altoholic")
             and not (r["feed"] == "wow-talents" and r.get("source") == "wowsims")
             and not (r["feed"] == "wow-player" and r.get("source") == "foreverdb-helper")]
-    return _setup(keep, drop_addons=REQUIRED_ONLY_DROPPED)
+    keep = [_polestar_sheet(r) if r["feed"] == "wow-gear" else r for r in keep]
+    return _setup([r for r in keep if r is not None], drop_addons=REQUIRED_ONLY_DROPPED)
 
 
 SCENARIOS = {
