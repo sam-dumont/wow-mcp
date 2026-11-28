@@ -41,7 +41,7 @@ def test_options_and_groups_answer_what_the_old_tools_did(lab):  # noqa: F811
     assert g["slots"] and all("options" in s for s in g["slots"]) and "kinds" in g and "zone" in g
     d = tools.call(ctx, "dungeons", {"char": CHAR, "options": True})
     assert d["dungeons"] and {"rank", "fits_now", "gain"} <= set(d["dungeons"][0])
-    assert "questing_xp_per_hour" in d
+    assert "pace_xp_per_hour" in d
     runs = tools.call(ctx, "dungeons", {"char": CHAR})
     assert "runs" in runs and "total" in runs
     p = tools.call(ctx, "players", {"char": CHAR, "groups": True})

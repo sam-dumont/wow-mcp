@@ -6,7 +6,7 @@
 - 0.13.5's "kill speed" from ForeverDB is renamed quest-kill pace (`quest_kill_pace` table, `quest_kill_pace_s` metric): it times quest objectives, finding the next mob and drinking included, so it is for planning quest time, not a kill speed. Samples at the addon's 2-minute cap are left out of the median and counted (`quest_kill_capped`). Saves 0.13.5 sent are read as before.
 - `deaths` gives each recent death the level `by_level` counts it at (the semantic layer's), no longer null for the Recorder's death records, which carry no level.
 - A drop rate counted over fewer than 5 kills is unknown everywhere, not only on the Dungeons panel: `gear`, `next_moves` and the gear options no longer say "100% over 1 kills", rate it "easy" or count "100% per clear" trips for it. The line says how many kills were counted. One rule (`wowstats/rates.py` `drop_rate`), applied where ForeverDB.net's rates and your own come in.
-- `dungeons` names one questing rate: the top-level `questing_xp_per_hour` is the one each entry's "N× your questing" divides by (your measured XP an hour), no longer the planner's rate beside it.
+- `dungeons` compares a trip with one rate, named for what it measures: "N× your recent XP rate", your XP per played hour over your last 3 finished levels (questing, travel, dungeons and idle time all in it), the "Next level in" tile's pace. Before you finish a level it is the planner's questing rate, and the line says so. In the answer, `questing_xp_per_hour`, `vs_questing` and `questing_s` are now `pace_xp_per_hour`, `vs_pace` and `pace_s`, with `pace_from` (`last_3_levels` or `planner`); the top level is the same rate as every entry's, no longer the planner's beside it.
 
 ## 0.13.5 (2026-11-28)
 

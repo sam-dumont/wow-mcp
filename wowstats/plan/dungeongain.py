@@ -1,7 +1,8 @@
 """What one more run of a dungeon pays, in the numbers a player weighs
-against questing: the trip's time in its parts (pickups, travel, inside,
-hand-ins), its XP from quests and kills, its XP per hour against his own
-questing, and the dungeon's quests to pick up first.
+against the rest of their play: the trip's time in its parts (pickups,
+travel, inside, hand-ins), its XP from quests and kills, its XP per hour
+against the character's recent pace (estimate.recent_pace), and the
+dungeon's quests to pick up first.
 
 One function, `estimate`, for the three places that say it: the Overview's
 dungeon move, the Dungeons panel and the MCP's dungeon_options. They agree
@@ -34,8 +35,8 @@ Where the numbers come from, each part labelled (`trip`):
 The kill estimate counts in the run's XP, its pace and the verdict, labelled
 (owner, 2026-11-23: it replaced the rule that an estimate never ranks a
 dungeon). What isn't known is None, never guessed: with no kill estimate
-either the XP is the quests' alone and says so, with no pace against
-questing (vs_questing None) and no verdict.
+either the XP is the quests' alone and says so, with no ratio to the
+recent pace (vs_pace None) and no verdict.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ import re
 from wowstats.classguide import MAX_LEVEL
 from wowstats.rates import per_hour
 
-from .estimate import expected_best, fdur, seen_mean
+from .estimate import PACE_LEVELS, expected_best, fdur, pace_words, seen_mean
 
 SHOWN = 3  # quests the move lists before "N more" (the page's rule)
 
@@ -185,7 +186,7 @@ def about_s(s: float) -> str:
 
 
 def ratio(x: float) -> str:
-    """A pace against questing, as the Overview writes ratios: 1.4×."""
+    """A ratio to the recent pace, as the Overview writes ratios: 1.4×."""
     return f"{x:.1f}×" if x >= 0.05 else "under 0.1×"
 
 
@@ -203,14 +204,16 @@ def _ids(q: dict) -> set[int]:
 
 
 def estimate(*, level: int, xp_max: int | None, name: str, runs: list[dict], others: list[dict],
-             quests: list[dict], questing_xph: float | None, rule: dict | None = None,
+             quests: list[dict], pace_xph: float | None, pace_from: str | None = PACE_LEVELS,
+             rule: dict | None = None,
              clear: float | None = None, route: dict | None = None, drops: list[dict] | None = None,
              pace: dict | None = None, current_xp: int = 0) -> dict:
     """One more run at `level`. `runs`: his trips of this dungeon
     (facts.trips); `others`: every trip he made (their means stand in for
     the pickups and travel when there is no route); `quests`: the dungeon's
-    quests as dungeonview.quests_for gives them; `questing_xph`: his
-    questing XP per hour (estimate.rate); `route`: the trip Polestar's rules
+    quests as dungeonview.quests_for gives them; `pace_xph`, `pace_from`:
+    the recent pace a trip is weighed against and its basis
+    (estimate.recent_pace); `route`: the trip Polestar's rules
     make from where he stands (dungeonview.route_trip: tripcost.trip plus
     the XP of its quests), None when the reference has none; `drops`: his
     missing upgrades that drop there, each with its best chance
@@ -286,7 +289,7 @@ def estimate(*, level: int, xp_max: int | None, name: str, runs: list[dict], oth
     time = "trip" if run_s else None
     if level >= MAX_LEVEL:
         xp_q = xp_k = 0.0
-        questing_xph = None
+        pace_xph = None
         handins = [{**q, "xp": 0} for q in handins]
     elif level == MAX_LEVEL - 1 and xp_max:
         # Kills come before the hand-ins. Only the XP still on the bar pays.
@@ -296,7 +299,7 @@ def estimate(*, level: int, xp_max: int | None, name: str, runs: list[dict], oth
     xp = xp_q + xp_k if xp_k is not None else None
     shown = xp if xp is not None else xp_q
     xph = per_hour(shown, run_s) if run_s and shown else None
-    qx = questing_xph or None
+    qx = pace_xph or None
     vs = round(xph / qx, 3) if xph and qx and xp_k is not None else None
     # The group's wait is an assumption on its own label; it doesn't make the
     # measured legs an estimate.
@@ -309,11 +312,11 @@ def estimate(*, level: int, xp_max: int | None, name: str, runs: list[dict], oth
         "xp": round(xp) if xp is not None else None,
         "level_pct": round(shown / xp_max * 100) if xp_max and shown else None,
         "xp_per_hour": xph, "kills_unknown": xp_k is None,
-        "questing_xp_per_hour": round(qx) if qx else None,
-        # With the kills unknown (no run, no kill estimate) the pace is the
+        "pace_xp_per_hour": round(qx) if qx else None, "pace_from": pace_from if qx else None,
+        # With the kills unknown (no run, no kill estimate) the XP is the
         # quests' alone: no ratio to rank or judge on.
-        "vs_questing": vs,
-        "questing_s": round(shown / qx * 3600) if qx and shown else None,
+        "vs_pace": vs,
+        "pace_s": round(shown / qx * 3600) if qx and shown else None,
         "quests": [{**{k: q.get(k) for k in ("quest_id", "name", "url", "xp_now", "state", "level")},
                     "starts": q.get("starts") or [], **({"wings": q["wings"]} if q.get("wings") else {})}
                    for q in todo],
@@ -334,7 +337,7 @@ def estimate(*, level: int, xp_max: int | None, name: str, runs: list[dict], oth
                  "xp_kills": part(xp_k, k_label),
                  "xp_total": part(xp, xp_label),
                  "xp_per_hour": part(xph if xp is not None else None, _worst(xp_label, t_label)),
-                 "vs_questing": {"value": vs, "label": _worst(xp_label, t_label) if vs is not None else None},
+                 "vs_pace": {"value": vs, "label": _worst(xp_label, t_label) if vs is not None else None},
                  "from": route.get("from") if route else None,
                  "pace": ({k: v for k, v in (pace or {"factor": 1.0, "trips": 0, "label": "straight run"}).items()
                            if k in ("factor", "trips", "label")}
@@ -370,13 +373,13 @@ def run_kills(name: str, level: int, runs: list[dict], xp_k: float | None, rule:
     return dungeonxp.estimate(name, level, rule)
 
 
-# The verdict against his own questing: at or above FASTER it's worth the
+# The verdict against the recent pace: at or above FASTER it's worth the
 # trip, under SLOWER only the drops are (owner wording, 2026-11-19).
 FASTER, SLOWER = 1.2, 0.8
 
 
 def verdict(vs: float | None) -> str | None:
-    """"faster", "same" or "slower" from the pace against questing."""
+    """"faster", "same" or "slower" from the ratio to the recent pace."""
     if vs is None:
         return None
     return "faster" if vs >= FASTER else "slower" if vs < SLOWER else "same"
@@ -470,14 +473,15 @@ def split(g: dict) -> str:
 
 def summary(g: dict) -> str | None:
     """The estimate in one line, the way all three places say it: "~2h10
-    trip for ~54k XP + 3 upgrades, 1.6× your questing (25 min pickups ·
+    trip for ~54k XP + 3 upgrades, 1.6× your recent XP rate (25 min pickups ·
     1h15 inside · 20 min hand-ins)". g["lead"] is the part shown bold: the
     trip's time, or the time and quests."""
     g["lead"] = None
     partial = bool(g.get("unknown_handin_xp"))
     unit = "known XP" if partial else "XP"
     of = f" ({g['level_pct']}% of a level)" if g.get("level_pct") is not None else ""
-    vs = g.get("vs_questing")
+    vs = g.get("vs_pace")
+    words = pace_words(g.get("pace_from"))
     if g["xp"] is not None and g["run_s"]:
         g["lead"] = f"~{about_s(g['run_s'])} trip"
         parts = split(g)
@@ -486,15 +490,15 @@ def summary(g: dict) -> str | None:
             if partial:
                 return f"{g['lead']}, quest XP unknown{_upgrades(g)}{parts}"
             return f"{g['lead']}, no XP at your level{_upgrades(g)}{parts}"
-        pace = f", {ratio(vs)} your questing" if vs is not None else ""
+        pace = f", {ratio(vs)} {words}" if vs is not None else ""
         return f"{g['lead']} for ~{about_xp(g['xp'])} {unit}{_upgrades(g)}{pace}{parts}"
     quests = g["xp_quests"]
     if not quests:
         return "Quest XP unknown" if partial else None
     if g["run_s"]:
         # Kills unknown (no run, no kill estimate): no pace, no verdict. The
-        # quests alone can't say faster or slower than questing.
+        # quests alone can't say faster or slower than the recent pace.
         g["lead"] = f"~{about_s(g['run_s'])} + quests worth ~{about_xp(quests)} {unit}"
         return f"{g['lead']}{of}{_upgrades(g)}"
-    worth = f", what {about_s(g['questing_s'])} of your questing pays" if g.get("questing_s") else ""
+    worth = f", what {about_s(g['pace_s'])} at {words} pays" if g.get("pace_s") else ""
     return f"Its quests pay ~{about_xp(quests)} {unit}{of}{worth}"
