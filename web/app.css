@@ -1078,6 +1078,9 @@ a.whsmall { font: 500 12.5px/1 var(--sans); color: var(--muted); }
 .tchanges p { margin: 0 0 2px; }
 .tchk { color: var(--muted); }
 .thint { margin: 6px 0 0; max-width: 70ch; }
+.tsources { margin: 8px 0 0; padding-left: 0; list-style: none; max-width: 70ch; }
+.tsources li { padding: 2px 0; }
+.tshow { display: block; }
 .legacy p { margin: 0 0 6px; max-width: 70ch; }
 .legacy details { margin: 0 0 6px; }
 @media (max-width: 600px) {

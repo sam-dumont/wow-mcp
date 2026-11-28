@@ -1102,7 +1102,7 @@ Every piece of state the stored events show (talents, spells, gear, skills, reci
 | `state_from_t` | simple | unix_seconds | First read showing the group's values, unix seconds. | No earlier than the source's first read: basis open_start means it was already held then (since before). | min; time: snapshot_observation; observed. |
 | `state_last_t` | simple | unix_seconds | Newest read still showing the group's values, unix seconds. | A floor on when the source last looked: an unchanged read is not stored, and a source that stopped saving looks the same (compare with other sources' newer rows). | max; time: snapshot_observation; observed. |
 
-Group or filter by: `basis`, `character`, `class`, `held_from_t`, `held_until_t`, `in_force`, `level`, `session_id`, `state_key`, `state_kind`, `state_source`, `time`, `value`, `what`.
+Group or filter by: `basis`, `character`, `class`, `held_from_t`, `held_until_t`, `in_force`, `level`, `session_id`, `source_status`, `state_key`, `state_kind`, `state_source`, `time`, `value`, `what`.
 
 ### state_changes
 
@@ -1116,6 +1116,8 @@ Every change of state the history saw, any kind: a respec's talents and spells, 
 | `window_s_max` | simple | seconds | Widest window, seconds: 0 for an exact change. | Windows are bounded by stored reads, not by play: a wide one is a source that saved rarely (basis first_seen: the old value's only read), not a slow change. | max; time: snapshot_observation; observed. |
 | `online_s_max` | simple | seconds | Most play recorded inside one window, seconds. | Play the Recorder saw inside the window: a session it missed is not in it, so it narrows nothing. | max; time: snapshot_observation; reconstructed. |
 | `sessions_in_window_max` | simple | sessions | Most sessions one window overlaps. | Above 1, the change can't be put in one session: a before and after must not credit it to one. | max; time: snapshot_observation; reconstructed. |
+| `change_from` | simple | value | The number changed from: a rank, points. | Group by state_kind, state_key, state_source and seen_t for one change. NULL for a first read (unknown before) or a value that is no number. | max; time: snapshot_observation; observed. |
+| `change_to` | simple | value | The number changed to: a rank, points. | Group by state_kind, state_key, state_source and seen_t for one change. NULL for a removal or a value that is no number. | max; time: snapshot_observation; observed. |
 
 Group or filter by: `basis`, `change`, `character`, `class`, `level`, `op`, `seen_t`, `session_id`, `state_key`, `state_kind`, `state_source`, `time`, `what`, `window`, `window_start_t`, `zone`.
 
@@ -1281,6 +1283,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `source` | progress, upgrades | Which series: xp (the Recorder's XP bar readings, with online time) or snapshot (the logout and /reload character sheets, no online time). Filter on one: the two are measured apart. |
 | `source_elsewhere` | ah_upgrades | That source in the gear advice's words. |
 | `source_kind` | upgrades | quest, drop, craft, bags or bank (or another kind the gear data names: reputation, vendor...). |
+| `source_status` | state | The source's standing for this kind (state_sources.status): current, or outpaced (a snapshot source other sources moved past since its newest read: its value may be old). |
 | `source_wowhead` | upgrades | The source's Wowhead page (the quest, the boss, the craft's spell); NULL when it has none. |
 | `spell` | class_spells | The spell's name (the game client's). |
 | `spell_id` | class_spells | Spell id (its Wowhead page: spell=<id>). |
