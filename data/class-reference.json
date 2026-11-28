@@ -29,7 +29,11 @@
     "TraitCurrencySource",
     "Talent",
     "TalentTab",
-    "TraitEdge"
+    "TraitEdge",
+    "TraitCond",
+    "TraitNodeGroupXTraitCond",
+    "TraitNodeGroupXTraitNode",
+    "TraitCurrency"
    ],
    "hotfix": {
     "push": 114344,
