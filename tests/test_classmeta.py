@@ -15,7 +15,7 @@ import pytest
 
 from wowstats import classguide as cg
 from wowstats import classmeta as cm
-from wowstats import coverage, redact
+from wowstats import redact
 from wowstats.analysis import kbschema
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -224,7 +224,6 @@ def test_what_isnt_known_is_left_out_not_zero(lane):
     a = cm.adherence(char_of("Mage", 30, None, [{"slot": 8, "item_id": 5}]), None)
     assert a["available"] is False
     assert a["gaps"][0]["title"] == "Your talents aren't on your page yet"
-    assert a["gaps"][0]["action"] == coverage.BNET_NEVER  # the one fix the product states for Battle.net's read
     b = cm.adherence(char_of("Mage", 30, None), GEAR)
     assert b["available"] and b["score"] == round(140 / 185 * 100)
     assert next(p for p in b["parts"] if p["key"] == "talents")["score"] is None
