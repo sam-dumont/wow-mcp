@@ -243,6 +243,21 @@ def test_one_estimate_whatever_the_questing_rate_source(priest):
         assert b["gain"]["questing_xp_per_hour"] == round(q)
 
 
+def test_the_mcp_names_the_rate_its_ratios_divide_by(monkeypatch, tmp_path, priest):
+    """dungeon_options' top-level questing_xp_per_hour is the rate every
+    entry's vs_questing divides by (live 0.13.5 said 24,816 on top while
+    each "N x your questing" divided by 20,657): one rate, E.questing_rate."""
+    inp = {**priest, "xp_per_hour": 18015}
+    p = E.pace(inp)
+    assert round(E.rate(p, "questing")) != 18015  # the planner's rate, a different number
+    monkeypatch.setattr(plantools, "_inputs", lambda ctx, args: inp)
+    do = plantools.t_dungeon_options(tools.Ctx(store=None, env={"ANALYSIS_STATE_DIR": str(tmp_path)}),
+                                     {"char": "Testpriest-Fixture"})
+    assert do["questing_xp_per_hour"] == 18015
+    rated = [d for d in do["dungeons"] if d.get("gain")]
+    assert rated and all(d["gain"]["questing_xp_per_hour"] == do["questing_xp_per_hour"] for d in rated)
+
+
 def test_the_verdict_bands():
     assert (G.FASTER, G.SLOWER) == (1.2, 0.8)
     assert [G.verdict(x) for x in (None, 1.2, 1.19, 0.8, 0.79)] == [None, "faster", "same", "same", "slower"]

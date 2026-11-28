@@ -221,11 +221,14 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
     p = E.pace(inp)
     m = E.mounts(inp, p)
     dl = E.dungeons(inp, p, m)
+    # The rate every entry's vs_questing divides by, never the planner's
+    # questing rate beside it: one definition (E.questing_rate).
+    qxph = E.questing_rate(inp, p)
     keep = ("rank", "name", "min", "max", "fits_now", "opens_at", "verdict", "why", "priority", "goals",
             "expected_gain_per_clear", "known_gain_per_clear", "top_items", "quest_rewards", "deferred_quest_rewards",
             "quests_open", "gain", "trip", "value", "redo", "vs_guide")
     return {"char": inp["who"]["char"], "level": inp["level"],
-            "questing_xp_per_hour": round(E.rate(p, "questing")),
+            "questing_xp_per_hour": round(qxph) if qxph else None,
             "dungeons": [{**{k: d.get(k) for k in keep}, **_dungeon_links(d.get("name"))} for d in dl],
             "instance_limit": inp.get("instance_limit") or "unknown: no sourced Forever rule in the knowledge base",
             "note": "Lead with a high-priority trip that fits now. State its verdict and goals. A group_only trip is "
