@@ -319,3 +319,16 @@ def test_the_pvp_rank_is_one_merged_source():
     sp = table(db, "state", "WHERE kind = 'pvp_rank' ORDER BY from_t")
     assert [(s["value"], s["value_label"]) for s in sp] == [("3", "rank 3 (ForeverDB)"), ("4", "rank 4 (Altoholic)")]
     assert not table(db, "state_one", "WHERE kind = 'pvp_rank' AND disagree = 1")
+
+
+def test_a_build_with_no_events_still_has_the_state_tables():
+    """The gear answer of a character with no events reads a copy of the
+    advice alone (prep.advice_db): the state models' views bind on it, as on
+    every prep build, the state tables empty."""
+    from wowstats.analysis import copies
+
+    db = prep.advice_db({}, "Hero-Alpha", "PRIEST", [])
+    for t in state.TABLES:
+        assert db.execute(f"SELECT COUNT(*) FROM {t}").fetchone() == (0,)
+    with copies.temporary(db) as cp:
+        assert cp is not None

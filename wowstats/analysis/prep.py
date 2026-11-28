@@ -1246,6 +1246,9 @@ def _schema(db: sqlite3.Connection) -> None:
         achievement_id INTEGER);
     CREATE TABLE dictionary (table_name TEXT, column_name TEXT, description TEXT);
     """)
+    from wowstats.analysis import state  # the state history's tables: in every build, empty without events
+
+    db.executescript(state.SCHEMA)
 
 
 def _sessions(db: sqlite3.Connection) -> None:

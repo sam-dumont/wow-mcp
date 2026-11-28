@@ -514,8 +514,8 @@ def _loc(t):
 
 def build(db, rows: list[dict], char: str) -> None:
     """The six tables, from prep's rows (one per record, `_t` set) and the
-    tables prep already built (records, sessions, timeline)."""
-    db.executescript(SCHEMA)
+    tables prep already built (records, sessions, timeline), into the
+    empty tables prep's schema made (SCHEMA)."""
     rd = reads(rows)
     sp = spans(rd)
     names = {}
