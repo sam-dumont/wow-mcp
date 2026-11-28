@@ -863,7 +863,7 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
     # it is an estimate and what unlocks the step-by-step one.
     by_level = not inp.get("route_ahead")
     p = pace(inp)
-    if by_level and not p["xp_per_hour"]["value"] and not inp.get("route_levels"):
+    if nothing_to_plan(inp, p):
         out = unsupported(inp, context)
         out["message"] = ("Not enough to plan from yet: finish one level with Polestar on, then log out. "
                           + unlock(inp))
@@ -880,78 +880,22 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
     mount = mounts(inp, p)
     dl = dungeons(inp, p, mount)
     rested = float(inp.get("rested_xp") or 0)
-    # Rested XP his kills use, as measured (rested used per kill XP); none
-    # measured: no bonus counted (unknown, not assumed).
-    burn = (inp.get("rested_burn") or {}).get("per_kill_xp")
-    kill_share = (inp.get("kill_xp_share") or 0.0) * (burn or 0.0)
+    kill_share = rested_share(inp)
     gold_rate = (inp.get("gold_rate") or {}).get("copper_per_hour")
 
-    # Steps ahead, with his time for each.
-    steps = []
-    for s in inp.get("route_ahead") or []:
-        steps.append({**s, "est_s": step_s(p, s["kind"], s["planned_s"] or 0)})
-
+    steps, groups = step_groups(inp, p)
     long_ahead = []
     for s in steps[:120]:
         if s["est_s"] > LONG_STEP_S and s["kind"] == "questing":
             long_ahead.append(s)
 
-    # Group into blocks, cut at travel and at about BLOCK_S.
-    groups: list[list[dict]] = []
-    cur: list[dict] = []
-    acc = 0.0
-    for s in steps:
-        brk = cur and (s["kind"] == "travel" or acc >= BLOCK_S or s["guide"] != cur[-1]["guide"])
-        if brk and acc >= MIN_BLOCK_S:
-            groups.append(cur)
-            cur, acc = [], 0.0
-        cur.append(s)
-        acc += s["est_s"]
-    if cur:
-        groups.append(cur)
-
-    blocks: list[dict] = []
-    # A character with no finished level measured: levels from the route's clock.
-    route_lv = {int(k): v for k, v in (inp.get("route_levels") or {}).items()}
-    route_mode = p["xp_per_hour"]["value"] is None and route_lv != {}
-    t = 0.0
-    lv, x = level, xp
+    route_mode = clock_mode(inp, p)
+    ses = Blocks(inp, p, play, route_mode=route_mode, kill_share=kill_share, level=level, xp=xp, rested=rested)
+    blocks, add_block = ses.blocks, ses.add
     group_mode = cons.get("group") and not cons.get("no_dungeons")
     prof = cons.get("profession")
     fitting_trips = session_trips(dl, play, cons.get("dungeon_goal"), group_mode)
     best_d = next(iter(fitting_trips), None)
-
-    def add_block(kind, title, dur, xp_gain, why, extra=None):
-        nonlocal t, lv, x, rested
-        dur = min(dur, play - t)
-        if dur <= 0 or (dur <= 60 and not (extra or {}).get("ding")) or lv >= classguide.MAX_LEVEL:
-            return False
-        frac = dur / extra.pop("_full", dur) if extra and "_full" in extra else 1.0
-        if route_mode:  # levels from the route's clock; XP amounts unknown (no XP table past this level)
-            to = level_at(inp, route_lv, 1.0 * p["calibration"]["factor"], t + dur)
-            gain = bonus = None
-            lv2, x2, guessed = (int(to), (to - int(to)) * xp_need(inp, int(to))[0], False) if to else (lv, x, False)
-        else:
-            gain = xp_gain * frac
-            bonus = min(rested, gain * kill_share)
-            lv2, x2, guessed = add_xp(inp, lv, x, gain + bonus)
-            if lv2 == classguide.MAX_LEVEL:
-                room = sum(xp_need(inp, i)[0] for i in range(lv, lv2)) - x
-                gain = min(gain, room)
-                bonus = min(bonus, room - gain)
-            rested -= bonus
-        b = {"id": f"b{len(blocks) + 1}", "kind": kind, "title": title, "start_s": round(t),
-             "dur_s": round(t + dur) - round(t),
-             "xp": round(gain) if gain is not None else None,
-             "rested_bonus": round(bonus) if bonus is not None else None,
-             "level_from": round(lfloat(inp, lv, x), 2), "route_clock": route_mode,
-             "level_to": round(lfloat(inp, lv2, x2), 2), "xp_table_extrapolated": guessed, "why": why}
-        if extra:
-            b.update(extra)
-        blocks.append(b)
-        t += dur
-        lv, x = lv2, x2
-        return True
 
     if group_mode and best_d:
         tr = best_d["trip"]
@@ -974,39 +918,11 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
                       {"profession": prof, "skill_ups": round(per_h * dur / 3600) if per_h else None})
 
     if by_level:
-        level_blocks(inp, p, play, add_block, lambda: (t, lv, x), route_mode)
+        level_blocks(inp, p, play, add_block, ses.now, route_mode)
+    else:
+        route_blocks(p, groups, ses)
 
-    for g in [] if by_level else groups:
-        if t >= play - 60:
-            break
-        left = play - t
-        last_block = sum(s["est_s"] for s in g) > left
-        if last_block:  # the last block: only the steps that fit
-            acc, cut = 0.0, []
-            for s in g:
-                if cut and acc + s["est_s"] > left:
-                    break
-                cut.append(s)
-                acc += s["est_s"]
-            g = cut
-        dur = sum(s["est_s"] for s in g)
-        kinds = {s["kind"] for s in g}
-        xp_gain = sum(s["est_s"] / 3600 * rate(p, s["kind"]) for s in g)
-        kind = "travel" if kinds == {"travel"} else "town" if "town" in kinds and len(g) <= 3 else "questing"
-        first, last = g[0], g[-1]
-        title = (f"{first['guide_title']}: steps {first['step']} to {last['step']} "
-                 f"({first['title']} to {last['title']})" if len(g) > 1 else
-                 f"{first['guide_title']}: step {first['step']} ({first['title']})")
-        why = [{"text": f"Polestar plans {fdur(sum(s['planned_s'] for s in g))}; at your pace about {fdur(dur)}",
-                "from": "the route reference times your pace per kind of step: " + ", ".join(
-                    f"{k} {p[k]['factor']}x ({p[k]['from']}, {p[k]['n']} steps)" for k in KINDS if k in kinds)}]
-        extra = {"guide": first["guide"], "step_from": first["step"], "step_to": last["step"], "_full": dur,
-                 "town": "town" in kinds, "capital": any(c in (s["title"] or "") for s in g for c in CITIES)}
-        add_block(kind, title, dur, xp_gain, why, extra)
-        if last_block:
-            break
-
-    used = t
+    used, lv, x, rested = ses.t, ses.lv, ses.x, ses.rested
     buffer = budget - used
     gold = inp.get("gold_copper")
     gold_end = round(gold + (gold_rate or 0) * used / 3600) if gold is not None else None
@@ -1048,6 +964,137 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
                                            "group" if group_mode else "branch", fitting_trips[1:])
     est["facts"] = facts(est)
     return est
+
+
+def step_groups(inp: dict, p: dict) -> tuple[list[dict], list[list[dict]]]:
+    """The route's steps ahead with his time for each (`est_s`), and the
+    same steps grouped into blocks: cut at travel, at a change of guide and
+    at about BLOCK_S. The groups depend on the steps alone, never on the
+    session's length: a shorter session keeps the same first blocks."""
+    steps = [{**s, "est_s": step_s(p, s["kind"], s["planned_s"] or 0)} for s in inp.get("route_ahead") or []]
+    groups: list[list[dict]] = []
+    cur: list[dict] = []
+    acc = 0.0
+    for s in steps:
+        brk = cur and (s["kind"] == "travel" or acc >= BLOCK_S or s["guide"] != cur[-1]["guide"])
+        if brk and acc >= MIN_BLOCK_S:
+            groups.append(cur)
+            cur, acc = [], 0.0
+        cur.append(s)
+        acc += s["est_s"]
+    if cur:
+        groups.append(cur)
+    return steps, groups
+
+
+def rested_share(inp: dict) -> float:
+    """The share of the XP gained that rested doubles: his kills' share of
+    his XP times the rested used per kill XP, as measured; none measured:
+    no bonus counted (unknown, not assumed)."""
+    burn = (inp.get("rested_burn") or {}).get("per_kill_xp")
+    return (inp.get("kill_xp_share") or 0.0) * (burn or 0.0)
+
+
+def nothing_to_plan(inp: dict, p: dict) -> bool:
+    """No route step, no level of his timed and no route clock for his level."""
+    return not inp.get("route_ahead") and not p["xp_per_hour"]["value"] and not inp.get("route_levels")
+
+
+def clock_mode(inp: dict, p: dict) -> bool:
+    """A character with no finished level measured: levels from the route's clock."""
+    return p["xp_per_hour"]["value"] is None and bool(inp.get("route_levels"))
+
+
+class Blocks:
+    """A session's blocks as they fill `play` seconds from a level, its XP
+    and a rested pool: the one step loop of estimate() and of a priced
+    route part (wowstats.plan.price), so the two can't disagree. `add`
+    takes what fits of a block, its XP pro rata, the rested bonus on its
+    kill XP, and moves the clock, the level and the pool on."""
+
+    def __init__(self, inp: dict, p: dict, play: float, *, route_mode: bool, kill_share: float,
+                 level: int, xp: float, rested: float):
+        self.inp, self.p, self.play = inp, p, play
+        self.route_mode, self.kill_share = route_mode, kill_share
+        self.route_lv = {int(k): v for k, v in (inp.get("route_levels") or {}).items()}
+        self.blocks: list[dict] = []
+        self.t, self.lv, self.x, self.rested = 0.0, level, xp, rested
+
+    def now(self) -> tuple[float, int, float]:
+        return self.t, self.lv, self.x
+
+    def add(self, kind, title, dur, xp_gain, why, extra=None) -> bool:
+        inp, p, lv, x = self.inp, self.p, self.lv, self.x
+        dur = min(dur, self.play - self.t)
+        if dur <= 0 or (dur <= 60 and not (extra or {}).get("ding")) or lv >= classguide.MAX_LEVEL:
+            return False
+        frac = dur / extra.pop("_full", dur) if extra and "_full" in extra else 1.0
+        if self.route_mode:  # levels from the route's clock; XP amounts unknown (no XP table past this level)
+            to = level_at(inp, self.route_lv, 1.0 * p["calibration"]["factor"], self.t + dur)
+            gain = bonus = None
+            lv2, x2, guessed = (int(to), (to - int(to)) * xp_need(inp, int(to))[0], False) if to else (lv, x, False)
+        else:
+            gain = xp_gain * frac
+            bonus = min(self.rested, gain * self.kill_share)
+            lv2, x2, guessed = add_xp(inp, lv, x, gain + bonus)
+            if lv2 == classguide.MAX_LEVEL:
+                room = sum(xp_need(inp, i)[0] for i in range(lv, lv2)) - x
+                gain = min(gain, room)
+                bonus = min(bonus, room - gain)
+            self.rested -= bonus
+        t = self.t
+        b = {"id": f"b{len(self.blocks) + 1}", "kind": kind, "title": title, "start_s": round(t),
+             "dur_s": round(t + dur) - round(t),
+             "xp": round(gain) if gain is not None else None,
+             "rested_bonus": round(bonus) if bonus is not None else None,
+             "level_from": round(lfloat(inp, lv, x), 2), "route_clock": self.route_mode,
+             "level_to": round(lfloat(inp, lv2, x2), 2), "xp_table_extrapolated": guessed, "why": why}
+        if extra:
+            b.update(extra)
+        self.blocks.append(b)
+        self.t += dur
+        self.lv, self.x = lv2, x2
+        return True
+
+
+def route_blocks(p: dict, groups: list[list[dict]], ses: Blocks) -> int:
+    """The route's step groups (step_groups) into `ses` until its play time
+    is spent; the number of steps it took. The last block keeps only the
+    steps that fit whole (its first step always, cut at the time left): the
+    session ends at a step's end, so what is left of the time past it
+    stays unspent."""
+    taken = 0
+    for g in groups:
+        if ses.t >= ses.play - 60:
+            break
+        left = ses.play - ses.t
+        last_block = sum(s["est_s"] for s in g) > left
+        if last_block:  # the last block: only the steps that fit
+            acc, cut = 0.0, []
+            for s in g:
+                if cut and acc + s["est_s"] > left:
+                    break
+                cut.append(s)
+                acc += s["est_s"]
+            g = cut
+        dur = sum(s["est_s"] for s in g)
+        kinds = {s["kind"] for s in g}
+        xp_gain = sum(s["est_s"] / 3600 * rate(p, s["kind"]) for s in g)
+        kind = "travel" if kinds == {"travel"} else "town" if "town" in kinds and len(g) <= 3 else "questing"
+        first, last = g[0], g[-1]
+        title = (f"{first['guide_title']}: steps {first['step']} to {last['step']} "
+                 f"({first['title']} to {last['title']})" if len(g) > 1 else
+                 f"{first['guide_title']}: step {first['step']} ({first['title']})")
+        why = [{"text": f"Polestar plans {fdur(sum(s['planned_s'] for s in g))}; at your pace about {fdur(dur)}",
+                "from": "the route reference times your pace per kind of step: " + ", ".join(
+                    f"{k} {p[k]['factor']}x ({p[k]['from']}, {p[k]['n']} steps)" for k in KINDS if k in kinds)}]
+        extra = {"guide": first["guide"], "step_from": first["step"], "step_to": last["step"], "_full": dur,
+                 "town": "town" in kinds, "capital": any(c in (s["title"] or "") for s in g for c in CITIES)}
+        if ses.add(kind, title, dur, xp_gain, why, extra):
+            taken += len(g)
+        if last_block:
+            break
+    return taken
 
 
 def level_blocks(inp: dict, p: dict, play: float, add_block, now, route_mode: bool) -> None:
