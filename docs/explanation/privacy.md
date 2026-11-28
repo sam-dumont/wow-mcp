@@ -58,6 +58,21 @@ the computer you play on:
   What it says the character wears also proves quests done (by their rewards): that reading is
   live only, never stored and never in the analysis' database.
 
+What ForeverDB does on its own (version 0.77.3): it turns combat logging on inside dungeons, raids,
+battlegrounds and arenas and off when you leave, and sets Advanced Combat Logging, which stays on after;
+both "Log combat automatically" settings are on by default, and its Live mode, which keeps the log on in
+the open world, is off by default. It also passes anonymous game facts (quest, creature and item numbers
+and counts) to other ForeverDB players over a hidden addon channel, so a player running ForeverDB's
+uploader can send them on. That is the setting "Pass anonymous game facts to other ForeverDB players"
+(`relayShare`, on by default), under Recording and combat log in its settings; a second one, "When my
+Uploader runs: collect other players' anonymous facts" (`relayCollect`), is also on by default. The relay
+is the addon's way to contribute without an uploader. When you use wow-stats, untick "Pass anonymous game
+facts to other ForeverDB players": once another player's uploader acknowledges a batch, the addon drops
+it from memory, so it may never be written to the saved file wow-stats reads, and records passed on that
+way can leave before wow-stats sees them (in our own measurement on one machine, about a third of
+the batches). With it off nothing goes over the channel, and your records still reach foreverdb.net
+through the shipper's [foreverdb.net sending](../shipper.md#sending-to-foreverdbnet), if you turned that on.
+
 Never collected: your Battle.net account id or account folder name, or anything else outside
 the `_forever_` folder. Every addon: [Addons](../reference/addons.md). Every event and field:
 [The event contract](../contract.md).
