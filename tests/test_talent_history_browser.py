@@ -189,7 +189,7 @@ def test_without_the_addon_the_one_step_to_every_change(site, pw, engine):
         wait_count(pg, "#talents .tchanges li")
         hint = pg.locator("#talents .thistory .thint")
         assert hint.count() == 1
-        assert hint.inner_text() == ("Every change, not only 3 weeks: add WoWSims Exporter, "
+        assert hint.inner_text() == ("Every change at the level cap, not only 3 weeks: add WoWSims Exporter, "
                                      "then tick it in AddOns at character select.")
         assert hint.locator("a").get_attribute("href") == "https://www.curseforge.com/wow/addons/wowsims-exporter"
         assert not errors

@@ -220,7 +220,7 @@ TALENT_WHY = {
 def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
     """How the talents changed (wowstats.views.talent_history), for the
     caller's own account: WoWSims Exporter's saves when the player has the
-    addon (every change, their own events), else Battle.net's last 3 weeks,
+    addon (saved at the level cap only, their own events), else Battle.net's last 3 weeks,
     read live from vm-wow and never kept, behind the Battle.net switch.
     The same answer as the character page."""
     char = T.resolve_char(ctx, args)
@@ -239,8 +239,8 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
                 "Battle.net" if h["available"] else None),
             "changes": h["changes"] if h["available"] else None, "why": why,
             "not_recorded": h.get("not_recorded") or [],
-            "full_history": None if full or unread else "Install WoWSims Exporter and tick it in AddOns for every "
-                                                        "change, not only the last 3 weeks.",
+            "full_history": None if full or unread else "Install WoWSims Exporter and tick it in AddOns for the "
+                                                        "changes it saves at the level cap, not only the last 3 weeks.",
             "how": "Each change: the day, points per tree before and after, talents gained or dropped with their "
                    "rank before and after. Newest first. not_recorded: talents learned that the addon can't save."}
 
@@ -270,7 +270,7 @@ CLASS_TOOLS = (
                                "description": "Another class's level to ask about."}}),
            t_class_meta),
     T.Tool("talent_changes", "Talent changes",
-           "How the character's talents changed: every change when the player has WoWSims Exporter, else "
+           "How the character's talents changed: the changes WoWSims Exporter saved at the level cap, else "
            "the last 3 weeks of Battle.net's reads. Each: the day, the points per tree before and after, "
            "the talents gained or dropped (rank before and after). Newest first.",
            T.schema({"char": CHAR}), t_talent_changes),

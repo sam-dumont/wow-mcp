@@ -1029,11 +1029,11 @@ function talentChange(c) {
     list('Gained ', c.gained || []), list('Dropped ', c.dropped || []));
 }
 function renderTalentHistory(name, t) {
-  // WoWSims Exporter's saves: every change; else Battle.net's 3 weeks, and the one step to the full history.
+  // WoWSims Exporter's saves (level cap only); else Battle.net's 3 weeks, and the one step to the full history.
   const full = t && t.source === 'addon';
   const node = h('div', { class: 'thistory' }, h('h3', { text: full ? 'Talent changes' : THIST_TITLE }));
   const addon = !full && t && t.addon && t.addon.name;
-  const hint = addon ? h('p', { class: 'sub thint' }, 'Every change, not only 3 weeks: add ',
+  const hint = addon ? h('p', { class: 'sub thint' }, 'Every change at the level cap, not only 3 weeks: add ',
     t.addon.url ? h('a', { href: t.addon.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: t.addon.name }) : t.addon.name,
     ', then tick it in AddOns at character select.') : null;
   const gaps = full && (t.not_recorded || []).length
