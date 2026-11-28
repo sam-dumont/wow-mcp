@@ -47,7 +47,7 @@ import time
 from datetime import UTC, datetime
 
 from wowstats import missing
-from wowstats.stores import opt_num, parse_t, split_sessions
+from wowstats.stores import opt_num, parse_t
 
 # Source -> the kind in steps.json's list (wowstats.missing): its signals
 # date the source, its fix is the one action that brings it.
@@ -334,21 +334,6 @@ def combatlog(fights: list[tuple], kills: list[float]) -> dict:
     return entry("partial" if gaps else "complete", _iso(max(b for _a, b, *_ in fights)), gaps, fix)
 
 
-def combatlog_rows(rows: list[dict]) -> dict:
-    """combatlog() from raw events: the wow-fight events (one per
-    source_id, the highest rev: stores.dedupe) and the Recorder's kills."""
-    from wowstats.stores import dedupe
-
-    fights = []
-    for r in dedupe([r for r in rows if r.get("feed") == "wow-fight"]):
-        t, dur = _ts(r.get("_time")), opt_num(r.get("duration_s"))
-        if t is not None and dur is not None:
-            fights.append((t, t + dur, opt_num(r.get("unparsed")) or 0, r.get("layout")))
-    kills = [t for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") == "kill"
-             and (t := _ts(r.get("_time"))) is not None]
-    return combatlog(fights, kills)
-
-
 # ---------------------------------------------------------------- snapshot parts
 
 
@@ -388,40 +373,3 @@ def with_parts(cov: dict, parts: dict[str, dict[str, str]]) -> dict:
                 e["as_of"] = max(got.values(), key=parse_t)
             cov[src] = e
     return cov
-
-
-# ---------------------------------------------------------------- from raw events
-
-
-def from_rows(rows: list[dict], char: str) -> dict:
-    """The coverage of one character's raw events (the analysis's prep
-    input: every feed but other players, prices and combat log lines). The
-    same rules as build(), without a setup report (prep doesn't read it),
-    and without `battlenet` or `prices`: the prepared tables hold neither."""
-    agg: dict[tuple, dict] = {}
-    for r in rows:
-        k = (r.get("char"), r.get("feed"), r.get("source"), r.get("kind") if r.get("kind") == "played" else None)
-        a = agg.setdefault(k, {"char": k[0], "feed": k[1], "source": k[2], "kind": k[3], "n": 0, "last": None})
-        a["n"] += 1
-        t = r.get("_time")
-        if t and (a["last"] is None or parse_t(t) > parse_t(a["last"])):
-            a["last"] = t
-    last: dict = {}
-    per, acct = missing.arrived(lambda _q: list(agg.values()), last)
-    snap = {"per": {c: sorted(s) for c, s in per.items()}, "acct": sorted(acct), "setup": None, "last": last}
-    rec = [{"n": 1, "t0": r["_time"], "t1": r["_time"]} for r in rows if r.get("feed") == "wow-recorder"
-           and r.get("_time")]
-    levels = [r for r in rows if r.get("feed") == "wow-level"]
-    # The highest level known, as the prep reads it: the Recorder's session
-    # and ding records (a kill's `level` is the creature's), and the splits.
-    reached = max((n for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") in ("session", "level")
-                   and (n := opt_num(r.get("level"))) is not None), default=None)
-    split_lv = [opt_num(r.get("level")) for r in levels]
-    reached = max((n for n in [reached, *split_lv] if n is not None), default=None)
-    out = with_parts(build(snap, char, recorder_gaps(split_sessions(rec), levels),
-                           splits_missing=polestar_gaps(split_lv, reached)), parts_of(rows))
-    out["combatlog"] = combatlog_rows([r for r in rows if missing.norm(r.get("char", "")) == missing.norm(char)])
-    out.pop("battlenet", None)
-    out.pop("prices", None)
-    return out
-
