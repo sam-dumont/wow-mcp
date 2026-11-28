@@ -1,0 +1,43 @@
+"""tools/answer_review/shot.py in Chromium: the page's captures on the stack's clock, written in the run folder."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+
+ROOT = Path(__file__).resolve().parents[1]
+KIT = ROOT / "tools" / "answer_review"
+
+
+def test_shot_writes_the_captures_in_the_run_folder(tmp_path):
+    run = tmp_path / "full"
+    proc = subprocess.Popen([sys.executable, str(KIT / "stack.py"), str(run)], cwd=ROOT,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        deadline = time.monotonic() + 120
+        while not (run / "stack.json").exists():
+            assert proc.poll() is None, proc.stderr.read()[-2000:]
+            assert time.monotonic() < deadline, "the stack did not start in 120 s"
+            time.sleep(0.2)
+        r = subprocess.run([sys.executable, str(KIT / "shot.py"), str(run), "S0"], capture_output=True, text=True,
+                           timeout=120, cwd=tmp_path)
+        assert r.returncode == 0, r.stderr[-2000:]
+    finally:
+        (run / "stop").touch()
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    cap = run / "captures"
+    assert (cap / "S0-page.png").stat().st_size > 10_000
+    # No analysis yet on a fresh stack: the section is absent, and the capture says so.
+    assert (cap / "S0-analysis.txt").read_text() == "(no How you play section on the page)"
+    assert (cap / "S0-console.txt").exists()
+    # Nothing written where shot.py ran (the smoke run's browser tool left a console log in the repo).
+    assert list(tmp_path.iterdir()) == [run]
