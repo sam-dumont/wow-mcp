@@ -102,6 +102,7 @@ Look it up:
 
 ## Project and contributing
 
+- [North Star](north-star.md): where this is going: the four inputs, one player profile, and advice that learns from what happened.
 - [How this was built](how-this-was-built.md): the six days from a levelling question to this.
 - [Changelog](../CHANGELOG.md) and the [security policy](../SECURITY.md).
 - [How to contribute](../CONTRIBUTING.md) and [Development and releases](development.md).

@@ -1,0 +1,194 @@
+# North Star
+
+**For:** anyone building on wow-stats, people and agents alike. **At the end:** you know what
+the project is aiming at, how the pieces fit, and which order to build them in. Owner,
+2026-11-28: "a self learning loop and improvements based on the player is where this project
+would become more interesting".
+
+## What we're building
+
+A coach that thinks like an expert WoW Forever player who has watched you play. It knows the
+game's rules, it knows the current meta, and it knows how *you* play, measured rather than
+assumed. From those it works out advice, says how sure it is, and then checks whether the
+advice worked. When it was wrong, it learns, and the next advice is better for you
+specifically.
+
+Two things make this different from a guide. A guide copies an answer that was right for
+someone else on another server at another time. Forever's meta moves, and players differ, so
+here the answer is *derived* every time from the rules and your play. And a guide never
+finds out whether it helped. This one keeps score.
+
+## The loop
+
+Everything hangs off one loop:
+
+1. **Observe.** The shipper records what happened: XP, kills, quests, deaths, sessions, gear,
+   loot, prices, kill speed, and every change you make.
+2. **Model.** The server turns those records into a picture of the game state and of you.
+3. **Advise.** Code builds the options with their numbers. The AI ranks and explains them.
+4. **Act.** You play, follow the advice or not.
+5. **Measure.** Each piece of advice was a prediction ("this trip: about 1h40 for 52k XP"),
+   so we compare it with what happened.
+6. **Learn.** The error moves the player model and the weight of each kind of advice. The
+   next turn of the loop starts from there.
+
+Most of steps 1 to 3 exist today. Steps 5 and 6 exist in a small form: `how_did_my_plan_go`
+scores plan calibration and dungeon forecast error. The rest of this document is about
+closing the loop for every piece of advice.
+
+## The four inputs
+
+Every piece of advice comes from four inputs, never from a pre-made answer (owner,
+2026-11-28: "understanding the rules to generate results").
+
+**Game rules.** XP by mob level and group size, rested XP, quest XP, regen and drinking, kill
+time against mob level, drop mechanics, talent rules, skill-ups, riding costs. Today most
+of these are KB records (about 216, sourced and dated), but code reads only about 20, and the
+rest reach the AI through search. The target is one rules module that code and the AI both
+call: each rule returns its value with its source (client table, KB record or measurement)
+and the date it took effect. Forever changes are new KB records that supersede old ones by
+date, so when Forever changes dungeon kill XP, every number that depends on it changes the
+same day.
+
+**The meta.** What Forever changed and when: patch notes, class changes, hotfixes, drop
+table fixes. It's the input that goes stale first. It needs to stay fresh (the daily KB
+refresh, landing without a false red), structured (a change names the rule or talent it
+touches, not just prose), and complete for every class, since Gorin's class matters as
+much as Grimble's.
+
+**Game data.** The client tables (talents, spells, items, creatures), ForeverDB.net, the
+player's own ForeverDB records, the Polestar route and prices. These are facts, not advice.
+
+**The player.** How you actually play: solo or grouped, how often you run dungeons, how long
+your sessions are, how much risk you take (deaths, the mob levels you fight), downtime, kill
+speed, questing or grinding, how you make and spend gold. Today the session planner measures
+some of this, the other surfaces ignore it, and the analysis rebuilds its own picture on every
+run. The target is **one player profile**, computed from measurements, that every surface and
+the AI read. Each field carries its sample size and confidence. Below a minimum sample it
+falls back to a stated default and says so.
+
+The profile lives at two levels. The **player** level holds what's about you and carries over
+to your next character: pace against the route, risk, appetite for dungeons, session habits.
+The **character** level holds what's about the class and this run: kill speed by level band,
+talents, gear. That split is what lets Grimble's run make Gorin's plan better.
+
+## Changes are events
+
+The question that matters most is "did that change help?": a talent build, Shadowform, a wand,
+a new zone, playing in a group. Today nothing records those changes as events. The switch to
+Shadow wasn't logged at all; we inferred it from a Battle.net read. Kill speed comes as
+rolling samples with no timestamps. So nothing can honestly credit a change yet.
+
+Every change becomes an event with a time: talents and spec, gear in the main slots, zone,
+group or solo, addons. Next to them sits one before/after method that controls for what else
+moved (level, zone, mob levels, group play), states its sample sizes, and is allowed to say
+"can't tell yet". It's used everywhere: by the analysis, by the talent advice, by the
+learning step.
+
+## One engine, two voices
+
+The page's next moves and the AI's analysis must never disagree about the same question. So
+there's one place that builds the options (quest here, run this dungeon, buy this upgrade,
+train riding, respec) and computes their numbers from rules, data and profile. Each option
+cites the rule and profile fields it used. The page shows them as cards. The AI reads the
+same options, ranks them, explains the trade-offs and tells the story. It doesn't recompute
+them. The existing rule that the AI can't state a number the facts don't hold stays.
+
+This is also what makes it work for smaller models and keeps it testable. The hard parts
+(formulas, joins, benchmarks) are deterministic code in the semantic layer, checked by the
+eval. The model reads answers and reasons about them. It doesn't rebuild the game in its head.
+
+## The analysis: an expert's questions, not a tour of tables
+
+The analysis asks the questions an expert asks first: where did the hours go, which levels
+cost the most against the route, what is the single biggest lever and what is it worth, did
+the last change help, is the dungeon worth it once group search and travel count, what did
+the deaths cost. Each question has an answer computed in the semantic layer and a benchmark
+(the route, the player's own median, a measured before), and each must be able to come back
+"no effect" or "not enough data". A question that always finds a culprit is a bias, not
+an insight.
+
+It reads the class first. Downtime means drinking for a mage, health for a warrior, and
+Spirit Tap for a shadow priest. So every interpretation goes through the class's mechanics
+from the KB, never through wording baked in for one class.
+
+## Learning without a model on the server
+
+No model runs on the server (owner, 2026-11-18), and that stays. Learning here is
+bookkeeping, not training:
+
+- **Every piece of advice is a prediction** with an expected value and a window: time, XP,
+  gold, drop chance, kill speed.
+- **Outcomes are matched** when the window closes, the way dungeon forecasts already are.
+- **Errors adjust the player model** (pace factors, kill time, wait for a group) and the
+  weight of each kind of advice. Rules aren't touched: a rule only changes through the KB.
+- **Shrink toward the defaults** while samples are small, so a few lucky runs don't move
+  things. Keep minimum counts (like the 5 kills behind a drop rate). Keep the judge that
+  refuses unsupported numbers.
+- **Show the record.** The page can say "dungeon trips have run 20% longer than planned for
+  you, so they're now planned that way". That's how trust is earned and how overfitting gets
+  caught.
+
+The AI in the player's own client (or the server's own analysis run, which has a budget)
+reasons over this record. The learning itself is deterministic and reproducible.
+
+## What must not break
+
+- The guarantees in [guarantees.md](guarantees.md): placeholders, the judge, the nightly
+  recheck, held advice, privacy and consent.
+- Everything an AI reads goes through the semantic layer and the MCP tools, and stays within
+  their size budgets.
+- The eval stays green, and works with smaller models.
+- One release per batch of work.
+- The unattended chain: KB refresh, release, Renovate, lab.
+
+## Where we are
+
+| Piece | State |
+|---|---|
+| Observe: XP, quests, sessions, gear, loot, prices | done |
+| Observe: own kills, drops, quest positions (ForeverDB) | done (0.13.4) |
+| Observe: kill speed by level band, with history from the archive | merged, not released |
+| Changes as events | **missing** (talents partly, through Battle.net reads) |
+| Rules callable from code | **mostly missing** (about 20 of 216 read by code) |
+| Talent rules from the client | merged, not released |
+| One player profile | **missing** (pieces in the planner) |
+| One options engine for page and AI | **missing** (two engines today) |
+| Meta: dated, structured, every class | partial (dated news, thin class coverage) |
+| Analysis: expert questions | PR #382, on hold until its dry run reports |
+| Predictions and outcomes | partial (plans and dungeon forecasts only) |
+| Learning from outcomes | partial (plan calibration only) |
+
+## The path
+
+Each step is useful on its own, and each one makes the next one possible.
+
+1. **Changes as events, and the player profile.** Record talent, gear, zone and group changes
+   with their time. Build one profile (player and character levels) with confidence. Point the
+   planner at it.
+2. **Rules as functions.** The rules module, starting with XP per kill, dungeon kill XP (read
+   from the KB's dated records), rested, regen and kill time against mob level.
+3. **One options engine.** Next moves, dungeons, gear and riding build their options there,
+   with the profile and rules. The page and the AI read the same list.
+4. **Predictions everywhere.** Every option carries its prediction. Outcomes get matched
+   for all of them, not only plans and dungeons.
+5. **Learning.** Errors adjust the profile and advice weights, with shrinkage and the record
+   shown on the page.
+6. **Before/after as a method.** One function the analysis, talents and learning all use.
+7. **The analysis on top.** The expert questions read the profile, the rules and the
+   before/after method, instead of carrying their own logic in prompt text. This is where #382
+   lands, reshaped as needed.
+8. **The meta kept fresh.** Structured changes that name what they touch, class coverage for
+   all nine classes, and the refresh landing cleanly every day.
+9. **Generated advice per domain.** Talent builds scored from rules and profile, gear weights
+   checked against measured kill speed and role, professions and gold from how the player
+   actually plays.
+
+## How we'll know it's working
+
+- Forecast error per kind of advice goes down over weeks, for each player.
+- Advice that was followed paid off more often than not, and the page can show it.
+- The page and the AI never contradict each other on the same question.
+- A Forever change in the KB changes the affected numbers the same day.
+- A new character (Gorin) gets a plan from day one built on what the player's last character
+  taught, and it gets better faster than Grimble's did.
