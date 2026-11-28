@@ -261,7 +261,7 @@ TRAINER = {**_keys("npc", "name", "url", "x", "y"), "zone": PLACE}
 # them (game data: the NPC's spawn, never the character's place).
 WHO = _keys("kind", "id", "name", "url", "zone", "x", "y", "spawns", "inside")
 GAIN = {**_keys("own_runs", "level", "run_s", "time", "xp_kills", "xp_quests", "xp", "level_pct", "xp_per_hour",
-                "kills_unknown", "questing_xp_per_hour", "vs_questing", "questing_s", "quests_shown", "summary",
+                "kills_unknown", "pace_xp_per_hour", "pace_from", "vs_pace", "pace_s", "quests_shown", "summary",
                 "lead", "forecast_note", "upgrades", "drop_upgrades", "drop_chance_pct", "known_drop_chance_pct",
                 "unknown_drop_rates", "expected_gain_per_clear", "known_gain_per_clear", "unknown_handin_xp"),
         "quests": [{**_keys("quest_id", "name", "url", "xp_now", "state", "level"), "starts": [WHO]}],
@@ -273,7 +273,7 @@ GAIN = {**_keys("own_runs", "level", "run_s", "time", "xp_kills", "xp_quests", "
         # `from` says where it starts ("you", "entrance"), never the place.
         "trip": {**{k: _keys("value", "label") for k in ("pickup_s", "inside_s", "handin_s", "travel_s", "lfg_s",
                                                          "total_s", "xp_quests", "xp_kills", "xp_total",
-                                                         "xp_per_hour", "vs_questing")},
+                                                         "xp_per_hour", "vs_pace")},
                  "from": None, "stops": _keys("pickup", "handin")}}
 # A dungeon's quest rewards he could use (wowstats.plan.dungeonview
 # quest_rewards): the item, its gain, the quest and who gives it.
@@ -285,8 +285,8 @@ QUEST_REWARD = {**_keys("item_id", "name", "quality", "slot_name", "gain", "gain
 # dungeon names, levels and the character's own counts and paces.
 VS_GUIDE = {**_keys("agrees", "we_say", "reason", "under_floor", "text"), "guide_says": [None],
             "numbers": _keys("level", "floor", "from_level", "max", "quests_ready", "quests_in_log",
-                             "quest_xp_in_log", "own_runs", "run_xp_per_hour", "questing_xp_per_hour",
-                             "vs_questing")}
+                             "quest_xp_in_log", "own_runs", "run_xp_per_hour", "pace_xp_per_hour",
+                             "vs_pace")}
 MOVE = {**_keys("text", "link", "cite", "kind", "title", "detail", "action", "blocker", "item_id", "skill_id",
                 "weight"),
         "item": MOVE_ITEM, "items": [MOVE_ITEM], "zone": PLACE, "quest_rewards": [QUEST_REWARD],
@@ -320,7 +320,7 @@ SOURCE = _keys("kind", "quest_id", "name", "zone", "level", "req_level", "dungeo
                "via", "label", "basis", "kills", "world", "rare", "standing", "faction_id", "rank",
                "container_item_id", "object", "map", "x", "y",
                # How hard it is (wowstats.gear source_effort) and a drop's expected runs.
-               "effort", "expected_runs",
+               "effort", "effort_basis", "expected_runs",
                # What a quest takes (wowstats.questwork says): the route's
                # hand-in, the chain, the foe; and a creature's levels and rank.
                "work_says", "unplaced") | {"foe": {**_keys("rank", "elite"), "levels": [None]},
@@ -349,7 +349,8 @@ FIT = {**_keys("for_you", "label", "built_for", "wasted_pct", "tip", "factor"), 
                        "sources": [SOURCE]}}
 # No "here" (in the zone the character is in now).
 UPGRADE = {**ADVICE_ITEM, **_keys("level", "slot", "slot_name", "gain", "gain_pct", "gain_share_pct",
-                                  "fills_empty", "now", "vs_unknown", "setup_score", "value", "effort", *BADGE),
+                                  "fills_empty", "now", "vs_unknown", "setup_score", "value", "effort", "effort_basis",
+                                  *BADGE),
            "sources": [SOURCE],
            "bis": _keys("from_pct", "to_pct"),
            "gates": [_keys("kind", "profession", "need", "have")], "fit": FIT}
@@ -495,8 +496,8 @@ ZOGZOG: dict[str, dict] = {
                 "upgrades": [UPGRADE_PAIR]},
         "picture": PUBLIC["snapshot"]["picture"],
     },
-    "dungeons": {**_keys("char", "level", "class", "faction", "spec", "questing_xp_per_hour", "inventory_known",
-                         "available", "why", "generated_at", "stale"),
+    "dungeons": {**_keys("char", "level", "class", "faction", "spec", "pace_xp_per_hour", "pace_from",
+                         "inventory_known", "available", "why", "generated_at", "stale"),
                  "dungeons": [DUNGEON]},
     "loot": {**_keys("char", "generated_at", "total", "notable", "quality_known"),
              "groups": [{**_keys("kind", "name", "level", "t", "notable"), "items": [LOOT_ITEM]}]},

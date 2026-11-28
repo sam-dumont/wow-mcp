@@ -19,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
-from .. import ahsource, gearfit, quests
+from .. import ahsource, gearfit
 from .. import gear as gearmod
 from ..eventstore import generation_of
 from ..stores import (
@@ -791,14 +791,21 @@ def t_deaths(ctx: Ctx, args: dict) -> dict:
             out["note"] = "The Recorder wasn't on for this period."
         return out
     rows.sort(key=lambda r: parse_t(r.get("_time")), reverse=True)
-    n = pages.deaths(layer_ask(ctx, char), local_when(start), local_when(end))
+    ask = layer_ask(ctx, char)
+    n = pages.deaths(ask, local_when(start), local_when(end))
+    # Each death's level as the layer places it (by_level's count): the
+    # Recorder's death records carry none of their own.
+    at = {round(float(r["death_t"]), 3): r["level"] for r in ask(
+        metrics=["deaths"], group_by=["death_t", "level"], where=[{"dimension": "kind", "op": "=", "value": "death"}])
+        if r.get("death_t") is not None}
     # Most deaths first, then the zone of the newest death (as the page lists them).
     newest: dict[str, int] = {}
     for i, r in enumerate(rows):
         newest.setdefault(r.get("zone") or "Unknown", i)
     by_zone = {(z or "Unknown"): int(c) for z, c in n["by_zone"].items()}
     return {"char": char, "total": n["total"],
-            "recent": [{"t": r.get("_time"), "zone": r.get("zone"), "level": opt_num(r.get("level")),
+            "recent": [{"t": r.get("_time"), "zone": r.get("zone"),
+                        "level": opt_num(at.get(round(parse_t(r.get("_time")).timestamp(), 3))),
                         "record": (r.get("_msg") or "")[:120] or None} for r in rows[:limit]],
             "by_zone": [{"zone": z, "n": c} for z, c in sorted(
                 by_zone.items(), key=lambda x: (-x[1], newest.get(x[0], len(newest))))][:limit],
@@ -1211,75 +1218,17 @@ def t_inventory(ctx: Ctx, args: dict) -> dict:
 
 
 def _gear_inputs(ctx: Ctx, char: str) -> dict:
-    """What the gear advice reads for one character, as the gear page reads
-    it: the sheet (with its standings), the worn items, the level and zone,
-    the quests done, the bags and bank, the auction house. {"early": answer}
-    when there is nothing to advise on yet. Shared by gear and professions."""
-    st = ctx.store
-    picked = gearmod.pick_sheet(gearmod.sheet_rows(one_row(st), cf(char)))
-    rows = [picked] if picked else []
-    snap = [pick_sheet(sheet_rows(one_row(st), cf(char)))]
-    worn = gearmod.armory_worn(st, char)
-    worn_from = "sheet"
-    if not gearmod.sheet_has_items(rows[0] if rows else None):
-        # No items from Syndicator (no gear event, or one with the
-        # professions only): Battle.net's equipment, else every slot open
-        # (the best items for the level), said so with what unlocks the rest.
-        # The class, race and faction: the addons', else Battle.net's.
-        try:
-            prof = st.character_profile(char) or {}
-        except Exception:  # noqa: BLE001 - vm-wow down: the addons' alone
-            prof = {}
-        known = {k: (snap[0] if snap else {}).get(k) or (rows[0] if rows else {}).get(k) or prof.get(k)
-                 for k in ("class", "race", "faction")}
-        if not known["class"]:
-            # Not even the class (only level splits arrived): nothing to
-            # score items for. Say so with what unlocks it, never an error.
-            return {"early": {"char": char, "answer": None, "why": "no character sheet yet: the class isn't known",
-                              "unlock": "Log in once with Polestar on, then log out. " + gearmod.SHEET_UNLOCK}}
-        row, worn_from = gearmod.no_sheet({**(snap[0] if snap else {}), **known}, worn, rows[0] if rows else None)
-        rows = [row]
-    last = st.logs(f"{rec(char)} kind:in(xp, level, zone) | fields _time, level, zone "
-                   f"| sort by (_time desc) | limit 1", limit=1)
-    held = gearmod.held_rows(one_row(st), cf(char))
-    # The Gear page's answer (Views.quests_done): the whole history, so a
-    # reward sold or replaced since still counts, plus Battle.net's worn
-    # items when this person lets them reach the model (bnet_vm_url).
-    done = _views(ctx).quests_done(char)
-    # The quest log and the guide step, as the page reads them: a quest
-    # source's work (wowstats.questwork).
-    log = quests.in_log(st.logs(f"{rec(char)} {quests.Q_LOG}"), done)
-    route_at = quests.position(st.logs(f"{rec(char)} {quests.Q_STEP}", limit=1))
-    s, r = (snap or [{}])[0], (last or [{}])[0]
-    top = sheet_or_record(s, r)
-    level = opt_num(top.get("level")) or opt_num(s.get("level")) or opt_num(r.get("level"))
-    sheet = gearmod.sheet(rows[0])
-    sheet["worn_stats"] = worn
-    try:
-        # The standings the page reads (Views.gear_inputs): without them every
-        # reputation gate was unknown here, a Friendly cape a hard pick, and
-        # this tool's best back differed from the page's (Nibbet at 46).
-        sheet["reps"], sheet["pvp_rank"] = gearmod.standings_of(gearmod.standing_rows(st.logs, cf(char)))
-    except SourceError:
-        sheet["reps"], sheet["pvp_rank"] = None, None
-    try:
-        # The scans are the page's own read (Views.price_rows: one stats row
-        # per item and scan day). Read as raw rows here, a full Auctionator
-        # scan (thousands of items at one instant, the scan day's midnight)
-        # was more than one read may return: the store refused it, and the
-        # gear advice lost the auction house (live, 2026-11-24).
-        res = {k: st.logs(q) for k, (q, _k, _o) in ahsource.queries(cf(char), rec(char)).items()}
-        from wowstats import profcaps
-
-        sheet["professions"] = profcaps.fill(sheet["professions"], profcaps.newest_skills(res.get("skills", [])))
-        res["items"] = _views(ctx).character_price_rows(char)
-        market = ahsource.market(res, faction=sheet.get("faction"), money=opt_num(s.get("money_copper")),
-                                 who=sheet, done=done, log=log)
-    except SourceError:
-        market = None  # no prices is no reason to lose the advice
-    return {"early": None, "rows": rows, "snap": snap, "worn": worn, "worn_from": worn_from, "s": s, "r": r,
-            "level": level, "sheet": sheet, "done": done, "held": held, "market": market,
-            "log": log, "route_at": route_at}
+    """What the gear advice reads for one character: the page's own inputs
+    (Views.gear_inputs, the doll's, the planner's and the Dungeons panel's),
+    so an item has one gain wherever it shows. {"early": answer} when there
+    is nothing to advise on yet. Shared by gear and professions."""
+    gi = _views(ctx).gear_inputs(char)
+    if not gi.get("available"):
+        # Not even the class (only level splits arrived): nothing to score
+        # items for. Say so with what unlocks it, never an error.
+        return {"early": {"char": char, "answer": None, "why": "no character sheet yet: the class isn't known",
+                          "unlock": "Log in once with Polestar on, then log out. " + gearmod.SHEET_UNLOCK}}
+    return {"early": None, **gi}
 
 
 def t_gear(ctx: Ctx, args: dict) -> dict:
@@ -1332,20 +1281,14 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
     g = _gear_inputs(ctx, char)
     if g["early"]:
         return g["early"]
-    worn, worn_from, s, r = g["worn"], g["worn_from"], g["s"], g["r"]
-    level, sheet, done, held, market = g["level"], g["sheet"], g["done"], g["held"], g["market"]
-    log, route_at = g["log"], g["route_at"]
+    from wowstats.views import gear_args
+
+    worn_from = g["worn_from"]
     try:
-        a = gearmod.advise(gearmod.reference(), sheet, level=level,
-                           zone=zone_now(s, r),
-                           done=set(done),
-                           spec=(args.get("spec") or None), limit=(lim := limit_arg(args, 10, 40)),
-                           mode=mode, pvp=pvp,
-                           # The player's WEIGHTS, like the page, gear_options and the analysis: without
-                           # it this tool scored the add-on's spec (Shadow) while every other answer
-                           # scored the configured one (Holy) (seeded evaluation, wrong_spec_gear).
-                           weights=views_weights(ctx, char),
-                           held=gearmod.newest_bags(held), market=market, log=log, route=route_at)
+        # The page's call on the page's inputs (Views.gear): the player's
+        # WEIGHTS, the level, zone, quests done, bags, market, log and step.
+        a = gearmod.advise(gearmod.reference(), g["sheet"], spec=(args.get("spec") or None),
+                           limit=(lim := limit_arg(args, 10, 40)), mode=mode, **{**gear_args(g), "pvp": pvp})
     except gearmod.GearError as e:
         raise ToolError(str(e)) from None
     if args.get("export"):
@@ -1378,6 +1321,11 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                 "worn ones; gain_points then means the item's whole score.") + " Say so, and give `unlock`."}),
         "char": char, "level": a["level"], "zone": a["zone"], "class": a["class"],
         "spec": sp["label"], "spec_from": sp.get("why"), "gear_score": a.get("gear_score"),
+        # Whether Battle.net's read of the worn items' real stats stood behind
+        # the scores (wowstats.coverage states): without it a worn
+        # random-suffix item is scored on its likely suffix and its slot
+        # shows no standing.
+        "worn_stats": g["worn_stats"],
         "slots": [{"slot": x["slot_name"],
                    "worn": (x["current"] or {}).get("name") if x["current"] else None,
                    # BiS, 2nd or "N% of BiS"; null when nothing to measure against
@@ -1692,7 +1640,7 @@ TOOLS: tuple[Tool, ...] = (
     Tool("dungeons", "Dungeons",
          "Dungeon runs, newest first: level, time, XP and XP/h inside, `trip` (quest XP, quests turned in "
          "outside, trip XP/h) and `party` (who was in it, when known). With `options`: dungeons in range now "
-         "or soon, ranked: one more run now (time, XP, share of the level, XP/h against questing, quests to "
+         "or soon, ranked: one more run now (time, XP, share of the level, XP/h against the recent XP rate, quests to "
          "pick up, kill XP), gear per clear; for ones it "
          "did, looping it (gold/h, runs for the mount).",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(20),

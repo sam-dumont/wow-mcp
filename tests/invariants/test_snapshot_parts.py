@@ -27,7 +27,6 @@ import pytest
 from tests import degraded as D
 from tests.invariants import histories as H
 from tests.invariants.test_consumers import TenantVL, _fresh, _single
-from wowstats import coverage
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
@@ -98,6 +97,8 @@ def answers(rows: list[dict], tmp_path) -> dict:
         cov = app.coverage(CHAR)
         summary = call("character_summary", char=CHAR)
         gear = call("gear", char=CHAR)
+        # The analysis' tools carry the coverage every other answer does.
+        metric = call("query_metric", char=CHAR, metrics=["deaths"])
     finally:
         vl.close()
     facts = H.facts(H.build(rows, CHAR))
@@ -111,7 +112,7 @@ def answers(rows: list[dict], tmp_path) -> dict:
                 "coverage": _parts(summary.get("coverage"))},
         "prep": {"worn": sorted(r[2] for r in facts["gear"])},
         "coverage": _parts(cov),
-        "prep_coverage": _parts(coverage.from_rows(rows, CHAR)),
+        "prep_coverage": _parts(metric.get("coverage")),
     }
 
 

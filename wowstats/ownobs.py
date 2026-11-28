@@ -23,6 +23,7 @@ import json
 import logging
 
 from wowstats import forever
+from wowstats.rates import drop_rate
 
 log = logging.getLogger(__name__)
 
@@ -74,13 +75,15 @@ def totals(rows: list[dict]) -> dict:
 def rates(own: dict) -> dict[tuple[int, int], dict]:
     """{(npc, item): {pct, kills, drops}}: drops over kills, in percent, never
     above 100 (an item count above the corpse count is a stack). A creature
-    with no kill counted has no rate. Thin ones (kills under MIN_DROP_KILLS)
-    are in: wowstats.plan.dungeongain.thin_rate keeps them out of a number."""
+    with no kill counted has no rate, and one counted over fewer than
+    MIN_DROP_KILLS kills is unknown (pct None, wowstats.rates.drop_rate):
+    its kills and drops stay, for the line to say what was seen."""
     out = {}
     for (npc, item), n in (own.get("drops") or {}).items():
         kills = max((own.get("kills") or {}).get(npc, 0), (own.get("looted") or {}).get(npc, 0))
         if kills > 0:
-            out[npc, item] = {"pct": round(min(100.0, 100.0 * n / kills), 1), "kills": kills, "drops": n}
+            out[npc, item] = {"pct": drop_rate(round(min(100.0, 100.0 * n / kills), 1), kills), "kills": kills,
+                              "drops": n}
     return out
 
 

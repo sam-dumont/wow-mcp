@@ -555,7 +555,8 @@ class Views:
             advice = gearmod.advise(gearmod.reference(), gi["sheet"], spec=spec, mode=mode, **gear_args(gi))
         except gearmod.GearError as e:
             return {**gi["base"], "available": False, "why": str(e)}
-        return {**gi["base"], "available": True, "at": gi["at"], "talents": gi["sheet"].get("talents"), **advice,
+        return {**gi["base"], "available": True, "at": gi["at"], "talents": gi["sheet"].get("talents"),
+                "worn_stats": gi["worn_stats"], **advice,
                 **({} if gi["worn_from"] == "sheet" else gearmod.unknown_worn(gi["worn_from"]))}
 
     def gear_inputs(self, char: str) -> dict:
@@ -600,6 +601,7 @@ class Views:
         fill_from_battlenet(header, self.bnet_profile(char))
         base = {"char": char, "name": header["name"], "polestar": header["polestar"]}
         worn = gearmod.armory_worn(self.store, char)
+        worn_read = gearmod.worn_read(coverage.battlenet(coverage.bnet_of(self.store, char)), worn)
         worn_from = "sheet"
         if not gearmod.sheet_has_items(row):
             # No items from Syndicator (no gear event, or one with the
@@ -623,7 +625,8 @@ class Views:
                                      money=header.get("money_copper"), who=sheet, done=done, log=log)
         except SourceError:
             market = None  # no prices is no reason to lose the advice
-        return {"available": True, "base": base, "at": row.get("_time"), "worn_from": worn_from, "sheet": sheet,
+        return {"available": True, "base": base, "at": row.get("_time"), "worn_from": worn_from,
+                "worn_stats": worn_read, "sheet": sheet,
                 "level": header.get("level"), "zone": header.get("zone"), "done": done,
                 "log": log, "route": quests.position(res["step"]),
                 "weights": self.settings.weights.get(char), "held": gearmod.newest_bags(res["held"]),

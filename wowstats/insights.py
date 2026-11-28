@@ -497,7 +497,7 @@ def on_track(ask: Ask, header: dict) -> dict:
         out["eta_s"] = header["eta_s"]
         out["claims"].append(claim(
             f"Level {(header.get('level') or 0) + 1} in about {dur(header['eta_s'])} of play at your recent "
-            f"pace ({_n(header.get('xp_per_hour'))} XP an hour).", "#levels", "XP left / XP an hour, last 3 levels",
+            f"XP rate ({_n(header.get('xp_per_hour'))} XP an hour).", "#levels", "XP left / XP an hour, last 3 levels",
             kind="eta"))
     t_in = header.get("time_in_level_s")
     # No level anywhere (no snapshot, no ding, no split): nothing to say
