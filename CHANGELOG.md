@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixes 0.13.4's shipper auto-update, which answered HTTP 500 for every shipper: the image didn't carry `foreverdb_send.py`. The wheel now takes the whole `shipper/` folder, a test keeps it equal to what the endpoint serves, and a missing file answers 503 naming it.
+
 ## 0.13.4 (2026-11-28)
 
 - A dungeon drop's rate keeps the kills ForeverDB.net counted it over, so one lucky sighting (the Obsidian Sentinel's wand, 1 kill) is no longer "100% a clear". When ForeverDB.net's rate and yours both exist, the one counted over more kills stands, and the row says whose it is.

@@ -309,3 +309,33 @@ def test_setup_report_names_the_version(shipper, tmp_path):
     rows = [{"_time": "2026-11-19T10:00:00Z", "addons": "{}", "shipper": "0.5.1"}]
     assert missing.setup(lambda q: rows)["shipper"] == "0.5.1"
     assert missing.setup(lambda q: [{"_time": "2026-11-19T10:00:00Z", "addons": "{}"}])["shipper"] is None
+
+
+def test_a_file_the_server_lacks_answers_503_naming_it_not_a_500(monkeypatch, capsys):
+    """One missing file must not blow up the endpoint with a traceback: a clear 503, the file named in the log."""
+    real = account.shipper_file
+
+    def gone(name):
+        if name == "foreverdb_send.py":
+            raise FileNotFoundError(name)
+        return real(name)
+
+    sent = []
+
+    class H:
+        def send(self, code, body, ctype, **kw):
+            sent.append(code)
+
+        def not_found(self):
+            sent.append(404)
+
+    monkeypatch.setattr(account, "shipper_file", gone)
+    account.shipper_manifest.cache_clear()
+    try:
+        account.handle_shipper(H(), "")
+        account.handle_shipper(H(), "/foreverdb_send.py")
+        account.handle_shipper(H(), "/wow_stats.py")
+    finally:
+        account.shipper_manifest.cache_clear()
+    assert sent == [503, 503, 200]
+    assert "foreverdb_send.py" in capsys.readouterr().out
