@@ -3079,6 +3079,22 @@ function budgetTable(rows) {
       have.map(([k]) => h('td', { text: r[k] ? dur(r[k]) : '' })))))));
 }
 
+// Out of date (wowstats/analysis/auto.py, Service.age: the server's own
+// timer, no model): when it was made, the play since against the
+// threshold, the level then and now, and the one way to refresh it. The
+// findings below stay, as they were then. Nothing on a fresh one.
+function staleLine(g) {
+  if (!g || g.out_of_date === false) return null;
+  const lv = g.level_then != null && g.level_now != null && g.level_now !== g.level_then
+    ? ` You were level ${g.level_then} then, ${g.level_now} now.` : '';
+  const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+  const head = g.out_of_date
+    ? `Out of date: made ${day(g.made_at)}, ${dur(g.played_since_s)} of play ago (it counts as current for ${dur(g.refresh_after_s)}).`
+    : `May be out of date: made ${day(g.made_at)}, and the play since can’t be counted: ${g.unknown_why}.`;
+  return h('p', { class: 'stale', role: 'status' }, h('strong', { text: head }),
+    `${g.out_of_date ? lv : ''} What follows is from then. ${how}`);
+}
+
 function renderAnalysis(a) {
   const body = $('#analysis .body');
   const kids = [];
@@ -3109,6 +3125,7 @@ function renderAnalysis(a) {
   // When and who (owner, 2026-11-21): the player's own model, or the
   // server's (wowstats/analysis/auto.py, kind "server").
   else if (run.at) kids.push(h('p', { class: 'sub asof', text: `As of ${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}.` }));
+  if (run) { const old = staleLine(a.age); if (old) kids.push(old); }
   if ((a.nudges || []).length) kids.push(h('h3', { text: 'What to do' }), nudgeList(a.nudges));
   // A nudge on a finding to revalidate is held out of "What to do" until an
   // analysis judges the finding again (wowstats/analysis standing()): one line.
