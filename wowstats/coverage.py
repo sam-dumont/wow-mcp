@@ -62,6 +62,14 @@ SOURCES = (*KINDS, "battlenet", "combatlog")
 # its own rounding (a chunk's last seconds, a crash before the logout).
 GAP_MIN_S = 15 * 60
 GAP_SHARE = 0.10  # nor under a tenth of the level's time
+
+
+def a_gap(off_s: float, of_s: float | None = None) -> bool:
+    """Play a source missed that is a hole, not its rounding: GAP_MIN_S at
+    least and, when it is a share of a span (`of_s`: the Recorder's off time
+    is the level's played time less what it saw, so its rounding grows with
+    the level), GAP_SHARE of it too."""
+    return off_s >= GAP_MIN_S and (of_s is None or off_s >= GAP_SHARE * of_s)
 RECORDER_OFF_FIX = "Type /psrec on once in game, then /reload."
 BNET_NEVER = "Battle.net reads each character within 2 hours of its first upload."
 BNET_DOWN = "Battle.net's store didn't answer: this is its last read. It comes back on its own."
@@ -115,7 +123,7 @@ def recorder_gaps(spans: list[tuple[float, float]], levels: list[dict]) -> list[
         played = opt_num(b.get("seconds")) or 0
         seen = sum(max(0.0, min(e, t1) - max(s, t0)) for s, e in spans)
         off = played - seen
-        if off >= GAP_MIN_S and off >= GAP_SHARE * played:
+        if a_gap(off, played):
             out.append({"level": int(n1), "from": _iso(t0), "to": _iso(t1), "off_s": int(off)})
     return out
 
@@ -283,7 +291,10 @@ def combatlog(fights: list[tuple], kills: list[float]) -> dict:
       reads it), with COMBATLOG_FIX;
     - partial: kills the Recorder saw outside every fight (logging off then:
       turned on late, or on some days only), each run of them one gap
-      {from, to, kills}; and fights whose damage didn't read, each run one
+      {from, to, kills} when it spans a_gap's GAP_MIN_S (a shorter run is a
+      kill the log missed, as the Recorder's own rounding: no share applies,
+      the run's span is observed, not a difference of two clocks); and
+      fights whose damage didn't read (each one certain), each run one
       gap {from, to, fights_without_damage}. The fix is for now: the newest
       fight unread (ADVANCED_FIX or LAYOUT_FIX), else kills after the newest
       fight (COMBATLOG_FIX), else none (the gaps are the past);
@@ -294,19 +305,17 @@ def combatlog(fights: list[tuple], kills: list[float]) -> dict:
         return entry("unavailable", fix=COMBATLOG_FIX)
     gaps: list[dict] = []
     spans = [(a - KILL_BEFORE_S, b + KILL_AFTER_S) for a, b, *_ in fights]
-    run: list[float] = []
+    runs: list[list[float]] = [[]]
     i = 0
     for t in sorted(kills):
         while i < len(spans) and spans[i][1] < t:
             i += 1
         if i < len(spans) and spans[i][0] <= t:
-            if run:
-                gaps.append({"from": _iso(run[0]), "to": _iso(run[-1]), "kills": len(run)})
-            run = []
+            runs.append([])
         else:
-            run.append(t)
-    if run:
-        gaps.append({"from": _iso(run[0]), "to": _iso(run[-1]), "kills": len(run)})
+            runs[-1].append(t)
+    unlogged = [r for r in runs if r and a_gap(r[-1] - r[0])]
+    gaps += [{"from": _iso(r[0]), "to": _iso(r[-1]), "kills": len(r)} for r in unlogged]
     unread: list[tuple] = []
     for f in [*fights, None]:
         if f is not None and f[2]:
@@ -320,7 +329,7 @@ def combatlog(fights: list[tuple], kills: list[float]) -> dict:
     fix = None
     if newest[2]:
         fix = ADVANCED_FIX if ",ADVANCED_LOG_ENABLED,0" in f",{newest[3] or ''}" else LAYOUT_FIX
-    elif kills and max(kills) > newest[1] + KILL_AFTER_S:
+    elif unlogged and unlogged[-1][-1] > newest[1]:
         fix = COMBATLOG_FIX
     return entry("partial" if gaps else "complete", _iso(max(b for _a, b, *_ in fights)), gaps, fix)
 

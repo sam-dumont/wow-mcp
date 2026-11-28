@@ -353,9 +353,17 @@ def test_the_combat_logs_coverage():
     read = [(1000.0, 1020.0, 0, None), (2000.0, 2010.0, 0, None)]
     assert coverage.combatlog(read, [1018.0, 1025.0, 2009.0]) == {"state": "complete",
                                                                   "as_of": coverage._iso(2010)}
-    late = coverage.combatlog(read, [10.0, 20.0, 1018.0, 1500.0, 2009.0])
-    assert [g.get("kills") for g in late["gaps"]] == [2, 1] and "fix" not in late
-    assert coverage.combatlog(read, [2009.0, 3000.0])["fix"] == coverage.COMBATLOG_FIX  # logging off now
+    # A run of uncovered kills shorter than the Recorder's GAP_MIN_S is rounding (a kill the log
+    # missed), never a gap: a healthy log stays complete.
+    stray = coverage.combatlog(read, [1018.0, 1500.0, 1600.0, 2009.0])
+    assert stray == {"state": "complete", "as_of": coverage._iso(2010)}
+    early = [-coverage.GAP_MIN_S - 100.0, -50.0]  # kills over 15 minutes before logging began
+    late = coverage.combatlog(read, [*early, 1018.0, 2009.0])
+    assert late["gaps"] == [{"from": coverage._iso(early[0]), "to": coverage._iso(early[1]), "kills": 2}]
+    assert "fix" not in late
+    off_now = coverage.combatlog(read, [2009.0, 3000.0, 3000.0 + coverage.GAP_MIN_S])
+    assert off_now["fix"] == coverage.COMBATLOG_FIX  # logging off now
+    assert coverage.combatlog(read, [2009.0, 3000.0])["state"] == "complete"
     off = [(1000.0, 1020.0, 0, None), (2000.0, 2010.0, 3, "22,ADVANCED_LOG_ENABLED,0")]
     got = coverage.combatlog(off, [1018.0, 2009.0])
     assert got["state"] == "partial" and got["fix"] == coverage.ADVANCED_FIX
