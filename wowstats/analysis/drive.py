@@ -70,7 +70,7 @@ PER_LANE = 3
 PER_FOLLOWUP_LANE = 2
 FOLLOWUPS = 8
 MIN_QUESTIONS = 10
-MAX_QUESTIONS = 40
+MAX_QUESTIONS = 25
 RUN_FILE = "drive.json"
 _LOCK = threading.RLock()
 _WS: dict = {}
@@ -420,16 +420,17 @@ def _q(run: dict, qid: str) -> dict | None:
 
 def _lane_view(run: dict, ln: dict) -> dict:
     return {"lane": ln["id"], "round": ln["round"],
-            "questions": [{k: q[k] for k in ("id", "question", "tables")} for qid in ln["questions"]
-                          if (q := _q(run, qid))]}
+            "questions": [{k: q[k] for k in ("id", "question", "tables", "shape", "benchmark") if k in q}
+                          for qid in ln["questions"] if (q := _q(run, qid))]}
 
 
 def next_step(run: dict) -> dict:
     """What the driver does now, in words and with what it needs."""
     p = run["pass"]
     if p == "survey":
-        return {"pass": "survey", "do": "Read the brief sections schema, profile and kb, then survey; hand in "
-                "25 to 40 questions with analysis_submit(pass=\"survey\")."}
+        return {"pass": "survey", "do": "Read the brief sections schema, profile and kb, then survey (it lists "
+                "the playbook the server runs first); hand in 10 to 25 questions of your own with "
+                "analysis_submit(pass=\"survey\")."}
     if p == "lanes":
         ln = _open_lanes(run)
         first = ln[0]
@@ -508,12 +509,20 @@ SECTIONS = {
     "schema": "the views per grain (read first), then every table and column, with their descriptions (paged)",
     "profile": "a neutral profile of every table: counts, spans, distinct and most frequent values (paged)",
     "kb": "the knowledge base's contents: kinds and the documents that aren't single game records (paged)",
-    "survey": "the survey pass: task and answer shape",
+    "survey": "the survey pass: the playbook of expert questions the run asks first, the task and answer shape",
     "lane": "the lane pass: task, finding shape and answer shape",
     "followups": "the questions lanes proposed to ask next, numbered, and the pick task (paged)",
-    "coverage": "the tables no query has read yet",
+    "coverage": "the final check: the tables no query has read yet",
     "synthesis": "this run's kept findings, the questions asked, the synthesis task and answer shape (paged)",
 }
+
+
+def ranked(verified: dict) -> list[dict]:
+    """The run's kept findings by the hours at stake, the biggest lever first
+    (owner, 2026-11-28): `effect` is the played seconds a pace finding
+    measures against its benchmark; a finding with none comes after, in the
+    order it was kept."""
+    return sorted(verified.values(), key=lambda f: -float(f.get("effect") or 0))
 
 
 def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: str | None = None,
@@ -541,7 +550,9 @@ def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: st
         return {"char": w.char, **_paged(section, w.text(section), page)}
     if section == "survey":
         return {"char": w.char, "task": passes.SURVEY_TASK, "answer_shape": passes.SURVEY_SCHEMA,
-                "tables": w.tables, "next": next_step(run)}
+                "playbook": [{k: q[k] for k in ("playbook", "question", "shape", "benchmark")}
+                             for q in passes.playbook(w.tables, _present(w))],
+                "forever_first": passes.FOREVER_FIRST, "tables": w.tables, "next": next_step(run)}
     if section == "lane":
         return {"char": w.char, "task": passes.LANE_TASK, "finding_shape": passes.FINDING,
                 "answer_shape": passes.LANE_SCHEMA, "next": next_step(run)}
@@ -553,8 +564,9 @@ def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: st
     if section == "coverage":
         return {"char": w.char, "task": passes.COVERAGE_TASK, "untouched": _untouched(w, run),
                 "next": next_step(run)}
-    listing = "## Findings the judge kept this run\n\n" + "\n\n".join(
-        json.dumps(f, ensure_ascii=False) for f in run["verified"].values())
+    listing = ("## Findings the judge kept this run, by hours at stake (`effect`: played seconds against the "
+               "benchmark), the biggest lever first\n\n" + "\n\n".join(
+                   json.dumps(f, ensure_ascii=False) for f in ranked(run["verified"])))
     listing += "\n\n## Questions asked\n\n" + "\n".join(
         f"- [{q['id']}] {q['question']} (answered: {q.get('answered')})" for q in run["questions"])
     return {"char": w.char, "task": passes.SYNTH_TASK, "answer_shape": passes.SYNTH_SCHEMA,
@@ -860,7 +872,8 @@ def _store_finding(env: dict, w: Workspace, run: dict, got: dict) -> bool:
     save_state(env, w.char, {**state, "schema": SCHEMA, "char": w.char, "findings": kept, "updated": now,
                              "manifests": manifest.kept(state.get("manifests"), kept, w.manifest),
                              "goals": run.get("goals") or state.get("goals") or ""})
-    run["verified"][got["key"]] = {k: got.get(k) for k in ("key", "title", "text", "sql", "row", "kb", "metric_query")}
+    run["verified"][got["key"]] = {k: got.get(k) for k in ("key", "title", "text", "sql", "row", "kb", "metric_query",
+                                                            "effect", "observation")}
     if new and got["key"] not in run["new_keys"]:
         run["new_keys"].append(got["key"])
     return new
@@ -997,9 +1010,17 @@ def _clean_questions(raw, tables: list[str]) -> list[dict]:
     return out
 
 
-def _add_lanes(run: dict, qs: list[dict], tables: list[str], per: int, round_: str) -> None:
+def _present(w: Workspace) -> set[str]:
+    """The names a playbook question may use when they exist: the tables, the
+    views per grain and the model views (the kill_speed view, say)."""
+    from . import semantic
+
+    return set(w.tables) | set(semantic.views()) | set(semantic.VIEWS)
+
+
+def _add_lanes(run: dict, qs: list[dict], per: int, round_: str) -> None:
     n = len(run["lanes"])
-    for i, group in enumerate(passes.lanes_of(qs, tables, per)):
+    for i, group in enumerate(passes.lanes_of(qs, per)):
         run["lanes"].append({"id": f"L{n + i + 1}", "round": round_, "questions": [q["id"] for q in group],
                              "done": False})
     run["pass"] = "lanes"
@@ -1010,7 +1031,7 @@ def _add_questions(run: dict, qs: list[dict], round_: str, prefix: str) -> list[
     out = []
     for i, q in enumerate(qs):
         q = {"id": f"{prefix}{base + i + 1}", "question": q["question"], "tables": q["tables"], "round": round_,
-             **({"added": True} if q.get("added") else {})}
+             **{k: q[k] for k in ("shape", "benchmark", "playbook") if k in q}}
         run["questions"].append(q)
         out.append(q)
     return out
@@ -1026,13 +1047,14 @@ def _after_round(w: Workspace, run: dict) -> None:
         return
     untouched = _untouched(w, run)
     if untouched and not run["coverage_done"]:
+        # A final check, never a lane per table (owner, 2026-11-28): one
+        # question naming every table still unread.
         run["coverage_done"] = True
-        cq = []
-        for t in untouched:
-            q = next((q for q in run["questions"] if t in q["tables"] and q["round"] == "survey"), None)
-            cq.append({"question": (q or {}).get("question") or
-                       f"What does the {t} table show that bears on the goals?", "tables": [t]})
-        _add_lanes(run, _add_questions(run, cq, "coverage", "c"), w.tables, 1, "coverage")
+        cq = [{"question": "Final check: these tables were never read by any query of this run: "
+                           f"{', '.join(untouched)}. Run one query on each; propose a finding only where a table "
+                           "holds something that bears on the goals or contradicts a finding, and answer false "
+                           "for the rest.", "tables": untouched}]
+        _add_lanes(run, _add_questions(run, cq, "coverage", "c"), len(cq), "coverage")
         return
     run["pass"] = "synthesis"
 
@@ -1062,16 +1084,14 @@ def _submit_survey(env, w, run, answer):
     if len(qs) < MIN_QUESTIONS:
         return {"accepted": False, "why": f"{len(qs)} questions: write at least {MIN_QUESTIONS} (25 to 40 is the aim)"}
     qs = qs[:MAX_QUESTIONS]
-    covered = {t for q in qs for t in q["tables"]}
-    for t in w.tables:  # a table no question names gets one, in the same neutral words
-        if t not in covered:
-            qs.append({"question": f"What does the {t} table show that bears on the goals?", "tables": [t],
-                       "added": True})
+    # The playbook first (owner, 2026-11-28), then the model's own; a table
+    # no question reads is the final check's, not a question of its own.
+    expert = _add_questions(run, passes.playbook(w.tables, _present(w)), "playbook", "p")
+    _add_lanes(run, expert, PER_LANE, "playbook")
     added = _add_questions(run, qs, "survey", "q")
-    _add_lanes(run, added, w.tables, PER_LANE, "survey")
+    _add_lanes(run, added, PER_LANE, "survey")
     run["lane_queries"] = 0
-    return {"accepted": True, "questions": len(added), "added_for_coverage": sum(1 for q in added if q.get("added")),
-            "lanes": len(run["lanes"])}
+    return {"accepted": True, "questions": len(added), "playbook": len(expert), "lanes": len(run["lanes"])}
 
 
 def _submit_lane(env, w, run, answer):
@@ -1104,7 +1124,7 @@ def _submit_lane(env, w, run, answer):
         q["note"] = str(a.get("note") or "")[:300]
         q["findings"] = [k for k in a.get("findings") or [] if isinstance(k, str) and k in run["verified"]][:10]
         answered += q["answered"]
-    if ln["round"] == "survey":  # only the first round's "ask next" feeds the follow-ups
+    if ln["round"] in ("playbook", "survey"):  # only the first round's "ask next" feeds the follow-ups
         for a in (answer.get("ask_next") or [])[:5]:
             if isinstance(a, dict) and str(a.get("question") or "").strip():
                 run["ask_next"].append({"question": str(a["question"]).strip()[:400],
@@ -1123,7 +1143,7 @@ def _submit_pick(env, w, run, answer):
     run["picks"], run["picked"] = picks, True
     fq = [{"question": run["ask_next"][i]["question"], "tables": run["ask_next"][i]["tables"]} for i in picks]
     if fq:
-        _add_lanes(run, _add_questions(run, fq, "followup", "f"), w.tables, PER_FOLLOWUP_LANE, "followup")
+        _add_lanes(run, _add_questions(run, fq, "followup", "f"), PER_FOLLOWUP_LANE, "followup")
     else:
         _after_round(w, run)
     return {"accepted": True, "followups": len(fq)}
@@ -1216,7 +1236,7 @@ def _submit_synthesis(env, w, run, answer):
             "driver": str(drv.get("driver") or answer.get("driver") or "")[:80] or None,
             "run": run["id"], "manifest": w.manifest["id"], "passes": run["submits"] + 1,
             "questions": {"asked": len(asked), "answered": sum(1 for q in asked if q.get("answered")),
-                          "added_for_coverage": sum(1 for q in asked if q.get("added")),
+                          "playbook": sum(1 for q in asked if q["round"] == "playbook"),
                           "followups": sum(1 for q in asked if q["round"] == "followup"),
                           "coverage_round": sum(1 for q in asked if q["round"] == "coverage")},
             "coverage": {"tables": len(set(run["touched"])), "tables_total": len(w.tables),
@@ -1232,7 +1252,9 @@ def _submit_synthesis(env, w, run, answer):
                  w.manifest, (w.layer(), w.metrics), w.as_of)
     run["pass"] = "done"
     run["result"] = info
+    lever = next((f for f in ranked({k: verified[k] for k in keep_keys if k in verified}) if f.get("effect")), None)
     return {"accepted": True, "kept": sorted(out["findings"]),
+            "biggest_lever": {"key": lever["key"], "hours": round(lever["effect"] / 3600, 1)} if lever else None,
             "nudges": [{k: n.get(k) for k in ("text", "verdict", "at_level", "shareable", "why_not")}
                        for n in out["nudges"]],
             "patterns": [{k: p.get(k) for k in ("text", "shareable", "why_not")} for p in out["patterns"]],

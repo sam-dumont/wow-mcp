@@ -325,8 +325,8 @@ def walk(env, drive, findings=FINDINGS, synth=SYNTH, extra_lane_sql=()):
         if nx["pass"] == "pick":
             out = drive.submit(env, CHAR, "pick", {"picks": [0, 0, 99]})
             continue
-        assert drive.sql(env, CHAR, f"SELECT COUNT(*) AS n FROM {nx['questions'][0]['tables'][0]}")["rows"] == 1 \
-            if nx["questions"][0]["tables"] else True
+        for t in dict.fromkeys(t for q in nx["questions"] for t in q["tables"]):
+            assert drive.sql(env, CHAR, f"SELECT COUNT(*) AS n FROM {t}")["rows"] == 1
         if first:
             for q in extra_lane_sql:
                 drive.sql(env, CHAR, q)
@@ -413,8 +413,10 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     w = drive.workspace(env, CHAR)
     tables, ncols = w.tables, w.ncols
     q = run["questions"]
-    # Every table no survey question named got its own question; one follow-up was picked (0 twice, 99 ignored).
-    assert q["added_for_coverage"] == len(tables) - 2 and q["followups"] == 1
+    # The playbook's twelve questions ran first, the survey's twelve after; one follow-up was picked (0 twice,
+    # 99 ignored). The tables nothing read are one final check (one question), never a lane per table.
+    assert q["playbook"] == 12 and q["followups"] == 1 and q["coverage_round"] == 1
+    assert q["asked"] == 12 + len(QUESTIONS) + 1 + 1
     cov = run["coverage"]
     assert cov["tables_total"] == len(tables) and cov["columns_total"] == ncols and cov["untouched"] == []
     assert [n["text"] for n in out["nudges"]] == ["Keep the long sessions."]
@@ -579,20 +581,110 @@ def test_the_allowlist_names_every_source(db):
     assert "market" not in tools.BY_NAME
 
 
-def test_the_brief_holds_no_hint(driven):
-    """Neutral prep: every section is the schema, the profile, the tools,
-    the player's words and the pass' task. No hypothesis, no category."""
+def test_the_brief_holds_no_hint_outside_the_playbook(driven):
+    """Owner, 2026-11-28 (it replaces 2026-11-18's "no hypothesis, no
+    category"): the expert questions are the survey section's playbook, and
+    only there. Every other section is still the schema, the profile, the
+    tools, the player's words and the pass' task, with no earlier result."""
     env, drive = driven
     texts = []
-    for sec in drive.SECTIONS:
+    for sec in (s for s in drive.SECTIONS if s != "survey"):
         b = drive.brief(env, CHAR, sec)
         texts.append(json.dumps(b, ensure_ascii=False))
         for p in range(2, (b.get("pages") or 1) + 1):
             texts.append(json.dumps(drive.brief(env, CHAR, sec, p), ensure_ascii=False))
     rest = "\n".join(texts)
     # Whole words: game data in the profile (an item called "Treaty of Understanding") isn't a lead.
-    m = re.search(r"\b(standing|unexplain\w*|detour|wander(ing)?|idle|wast(e|ed|ing))\b", rest, re.I)
+    m = re.search(r"\b(standing|unexplain\w*|detour|wander(ing)?|wast(e|ed|ing))\b", rest, re.I)
     assert not m, rest[max(0, m.start() - 80):m.end() + 40] if m else ""
+
+
+def test_the_survey_section_lists_the_playbook_first(driven):
+    from wowstats.analysis import passes
+
+    env, drive = driven
+    b = drive.brief(env, CHAR, "survey")
+    ids = [q["playbook"] for q in b["playbook"]]
+    assert ids == [q["id"] for q in passes.PLAYBOOK] and len(ids) == 12
+    assert all(q["shape"] and q["benchmark"] for q in b["playbook"])
+    assert "Forever first" in b["forever_first"] and "Classic" in b["forever_first"]
+    assert "playbook" in b["task"] and "10 and 25" in b["task"]
+
+
+def test_the_playbook_runs_first_and_the_coverage_check_last(driven):
+    env, drive = driven
+    drive.brief(env, CHAR)
+    out = drive.submit(env, CHAR, "survey", {"questions": QUESTIONS})
+    assert out["accepted"] and out["playbook"] == 12 and "added_for_coverage" not in out
+    run = drive._load_run(env, CHAR)
+    rounds = [ln["round"] for ln in run["lanes"]]
+    assert rounds == ["playbook"] * 4 + ["survey"] * 4  # 12 and 12 questions, three a lane
+    first = out["next"]
+    assert first["round"] == "playbook"
+    assert [q["id"] for q in first["questions"]] == ["p1", "p2", "p3"]
+    assert all(q["shape"] and q["benchmark"] for q in first["questions"])
+    # No question per table: the 24 questions are all there is until the final check.
+    assert [q["id"][0] for q in run["questions"]] == ["p"] * 12 + ["q"] * 12
+
+
+def test_the_playbook_uses_the_kill_speed_view_only_when_it_exists():
+    from wowstats.analysis import passes
+
+    plain = next(q for q in passes.playbook(["records", "timeline"]) if q["playbook"] == "kill-speed-changes")
+    assert "kill_speed" not in plain["shape"] and "talent_changes" in plain["shape"]
+    with_view = next(q for q in passes.playbook(["records"], {"kill_speed"}) if q["playbook"] == "kill-speed-changes")
+    assert "`kill_speed` view" in with_view["shape"]
+
+
+PACE = {
+    "key": "level-pace", "title": "Level {level} took {played:dur}",
+    "claim": "Level {level} took {played:dur} of play, {gap:dur} more than the median level.",
+    "sql": "SELECT level, played_s AS played, played_s - (SELECT AVG(played_s) FROM levels WHERE partial = 0) AS gap "
+           "FROM levels WHERE partial = 0 ORDER BY played_s DESC, level LIMIT 1",
+    "expect": {"level": 23}, "relevance": 3, "effect": "gap",
+    "action": {"do": "Cut the time at this level with quests in one zone", "where": "Duskwood",
+               "blocked_by": "", "next_step": "Plan the level's quests before logging in"},
+}
+
+
+def test_a_pace_finding_with_an_action_names_its_effect(driven):
+    """Owner, 2026-11-28: the run ranks by the hours at stake, so a pace
+    finding (it reads the time a level took) with an action names the column
+    of its query with the played seconds against the benchmark. An
+    observation has nothing to rank and stays exempt."""
+    env, drive = driven
+    drive.brief(env, CHAR)
+    bare = {k: v for k, v in PACE.items() if k != "effect"}
+    got = drive.propose(env, CHAR, bare)
+    assert not got["stored"] and "names `effect`" in got["why"] and "hours at stake" in got["why"]
+    gone = drive.propose(env, CHAR, {**PACE, "effect": "nothing"})
+    assert not gone["stored"] and "effect names nothing" in gone["why"]
+    text = drive.propose(env, CHAR, {**PACE, "effect": "level"})  # a column, but not the seconds
+    assert text["stored"], text  # a number is a number: the judge checks it is there, the model chooses it well
+    ok = drive.propose(env, CHAR, PACE)
+    assert ok["stored"], ok
+    assert analysis.load_state(env, CHAR)["findings"]["level-pace"]["effect"] > 0
+    # An observation on the same query: no action, nothing to rank, no effect asked.
+    assert drive.propose(env, CHAR, {**bare, "key": "level-pace-obs", "action": None})["stored"]
+    # A finding that reads no pace table needs none either.
+    assert drive.propose(env, CHAR, finding())["stored"]
+
+
+def test_the_synthesis_lists_findings_by_hours_at_stake(driven):
+    env, drive = driven
+    drive.brief(env, CHAR)
+    for f in (XP_BY_LEVEL, PACE):
+        assert drive.propose(env, CHAR, f)["stored"]
+    run = drive._load_run(env, CHAR)
+    assert [f["key"] for f in drive.ranked(run["verified"])] == ["level-pace", "xp-by-level"]
+    run["pass"] = "synthesis"
+    drive._save_run(env, CHAR, run)
+    listing = drive.brief(env, CHAR, "synthesis")["text"]
+    assert listing.index('"key": "level-pace"') < listing.index('"key": "xp-by-level"')
+    assert "biggest lever first" in listing
+    res = drive.submit(env, CHAR, "synthesis", {"keep": ["xp-by-level", "level-pace"], "drop": [], "nudges": [],
+                                                "patterns": [], "clashes": []})
+    assert res["accepted"] and res["biggest_lever"]["key"] == "level-pace" and res["biggest_lever"]["hours"] > 0
 
 
 def test_clashing_findings_are_merged_or_doubtful(driven):

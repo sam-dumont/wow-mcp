@@ -123,13 +123,17 @@ finding. {goals}
 1. Call analysis_progress{char_arg}. If a run is open, go on from its `next`; if not, call analysis_brief{char_arg}\
 {goals_arg} to open one and read its procedure.
 2. Follow the passes in order: survey (read the schema, profile and kb sections, page by page if your context is \
-small, then hand in 25 to 40 open questions), the lanes the server hands you (play_sql or query_metric to look, \
+small, and the survey section's playbook of expert questions the server runs first, then hand in 10 to 25 open \
+questions of your own), the lanes the server hands you (the playbook's first) (play_sql or query_metric to look, \
 kb_search, kb_get and kb_lookup for game facts, each finding to propose_finding with every measured number a \
 placeholder over its query ({{n}}, {{rows[1].col}}) and any other number in `constants`: fix a refused one and retry \
 once), \
-the follow-up picks, the coverage lanes, then the synthesis. Hand in each pass with analysis_submit; its answer says \
-what is next.
-3. Ask your own questions: the brief is neutral on purpose and holds no hypothesis. A game rule or fact \
+the follow-up picks, the final coverage check, then the synthesis, which leads with the biggest lever in hours. \
+Hand in each pass with analysis_submit; its answer says what is next.
+3. Forever first: WoW Forever changes, so for each question check the knowledge base (kb_rule, class_meta, news) \
+for a dated Forever change that could explain a result and cite it. Benchmarks are the character's own data, the \
+Polestar route and the Forever KB; a Classic guide's number is a hypothesis the data must confirm, never a fact. A \
+pace finding with an action names its `effect` (played seconds at stake); the run ranks by it. A game rule or fact \
 comes from the knowledge base with its source, or is "unknown".
 4. If the chat runs long, stop after a handed-in lane and say "continue" works in a new chat (analysis_progress \
 picks it up).

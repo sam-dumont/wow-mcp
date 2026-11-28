@@ -301,6 +301,11 @@ timeline:
       description: "Online seconds as a ghost: from the first position after the release (flag 32) to the revive."
       metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
                  caveats: "The run back to the corpse or a spirit healer; lying dead before the release is dead_s, not here. Without the Recorder's positions: 0 (/psrec on, then /reload)."}
+    idle_s:
+      expr: _.dur_s.sum(where=(_.combat == 0) & (_.taxi == 0) & (_.ride == 0) & (_.dead == 0) & (_.afk == 0) & _.instance.isnull()).fill_null(0)
+      description: "Online seconds that are none of combat, flight path, ride, dead, AFK or inside a dungeon: walking, looting, in town, loading, doing nothing in particular."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "Counted per interval, so a second that is both in combat and AFK is taken off once: never below 0, and online_s minus the six states' sums can read lower. Walking and riding a mount are in it: it is the time no named state explains, not time doing nothing. Read it against the character's own median level, not as waste."}
   calculated_measures:
     group_share:
       expr: _.grouped_s / (_.grouped_s + _.solo_s)
@@ -321,6 +326,13 @@ timeline:
       description: "Share of online time with the AFK flag on: afk_s over online_s."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: interval_start, evidence_basis: reconstructed, unit: share,
                  caveats: "0 to 1.",
+                 eligibility: {where: "_.dur_s.notnull()",
+                   means: "Every interval: both sides cut the same online time."}}
+    idle_share:
+      expr: _.idle_s / _.online_s
+      description: "Share of online time that is none of combat, flight path, ride, dead, AFK or dungeon: idle_s over online_s."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: interval_start, evidence_basis: reconstructed, unit: share,
+                 caveats: "0 to 1. See idle_s: it includes walking and mounted travel.",
                  eligibility: {where: "_.dur_s.notnull()",
                    means: "Every interval: both sides cut the same online time."}}
     combat_share:
@@ -2304,11 +2316,11 @@ cross_model_metrics:
 views:
   per_level:
     entity: level
-    description: "One row per level: time played, wall clock and the longest silence, how much of it the Recorder saw, active and AFK time, deaths, the route plan against the play, quests, XP by source (kills, quests, discoveries), dungeon trips against questing, gold and its rate, the money at the level's end, loot, gear changes, and the rested XP the kills used."
+    description: "One row per level: time played, wall clock and the longest silence, how much of it the Recorder saw, active, AFK and idle time, deaths, the route plan against the play, quests, XP by source (kills, quests, discoveries), dungeon trips against questing, gold and its rate, the money at the level's end, loot, gear changes, and the rested XP the kills used."
     dimensions: [partial, ding_t]
     where: [{dimension: level, op: is not null}]
     metrics: [played_s, calendar_s, offline_s, longest_gap_s, longest_gap_from, longest_gap_to, recorder_missed_s,
-              recorder_coverage, online_s, active_s, afk_s, afk_share, deaths, deaths_per_online_hour, planned_s,
+              recorder_coverage, online_s, active_s, afk_s, afk_share, idle_s, idle_share, deaths, deaths_per_online_hour, planned_s,
               class_planned_s, vs_route, split_quests, quests_done, xp_gained, kill_xp, quest_xp, explore_xp,
               kills_without_xp, dungeon_vs_quest_xp_ratio, ride_s,
               gold_moved_copper, gold_delta_copper, gold_changes, gold_move_online_s, gold_per_online_hour, money_copper,
@@ -2324,9 +2336,9 @@ views:
               distance_yd]
   per_zone:
     entity: zone
-    description: "One row per zone the Recorder saw: online, combat, dungeon, dead, flight and ride time, kills (those that paid nothing apart), deaths, quests, XP by source and each source's XP per online hour (the zone's own quest XP apart from the dungeon quests handed in there, which count toward their runs), rides boarded, the zone records' own time and visits, and the XP bar's gain there."
+    description: "One row per zone the Recorder saw: online, combat, dungeon, dead, flight and ride time, idle time (none of those states), kills (those that paid nothing apart), deaths, quests, XP by source and each source's XP per online hour (the zone's own quest XP apart from the dungeon quests handed in there, which count toward their runs), rides boarded, the zone records' own time and visits, and the XP bar's gain there."
     where: [{dimension: zone, op: is not null}]
-    metrics: [online_s, active_s, combat_s, combat_share, dungeon_s, dead_s, taxi_s, ride_s, kills, zero_xp_kills,
+    metrics: [online_s, active_s, combat_s, combat_share, dungeon_s, dead_s, taxi_s, ride_s, idle_s, idle_share, kills, zero_xp_kills,
               deaths, quests_done, kill_xp, quest_xp, dungeon_quest_xp, zone_quest_xp, explore_xp,
               kill_xp_per_online_hour, quest_xp_per_online_hour, zone_quest_xp_per_online_hour,
               explore_xp_per_online_hour, deaths_per_online_hour, kills_per_combat_hour, rides, zone_s, zone_visits,

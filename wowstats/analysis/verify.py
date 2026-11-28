@@ -612,6 +612,34 @@ def _rounded(row: dict) -> dict:
     return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in row.items()}
 
 
+# What makes a finding a pace finding (owner, 2026-11-28: findings rank by
+# the hours at stake): its query reads the time a level, zone, trip,
+# dungeon or session took, or the route's plan for it.
+PACE_NAMES = frozenset({
+    "per_level", "per_zone", "per_trip", "per_dungeon", "per_session", "levels", "sem_levels", "played_s",
+    "planned_s", "class_planned_s", "over_route_s", "vs_route", "idle_s", "trip_s", "trip_xp_per_hour"})
+
+
+def effect_why(f: dict, key: str, sql_text: str, row: dict, action) -> str:
+    """Why a pace finding with an action has no usable `effect` ("" when it
+    does, or when it isn't one). `effect` is the played seconds at stake
+    against the benchmark (the character's own median level, the route's
+    planned_s): the column the run ranks by, so the biggest lever leads. An
+    observation has nothing to act on and is left out of the ranking."""
+    if action is None or not PACE_NAMES & set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", sql_text or "")):
+        return ""
+    col = f.get("effect")
+    if not isinstance(col, str) or not col:
+        return (f"{key}: a pace finding names `effect`: the column of its query with the played seconds at stake "
+                "against the benchmark (over_route_s, or the gap to the character's own median level, in seconds), "
+                "so the run can rank by hours at stake; or send action null to keep it as an observation")
+    if col not in row:
+        return f"{key}: effect names {col}, which the query doesn't return"
+    if not isinstance(row[col], (int, float)) or isinstance(row[col], bool):
+        return f"{key}: effect {col} is not a number (seconds at stake) on this row"
+    return ""
+
+
 def check(f: dict, ro: ReadOnly, kb_ids=None) -> tuple[dict | None, str]:
     """(the finding with `row` and rendered `text`, "") or (None, why)."""
     if not isinstance(f, dict):
@@ -659,6 +687,9 @@ def check(f: dict, ro: ReadOnly, kb_ids=None) -> tuple[dict | None, str]:
         if gendered(text):
             return None, (f"{key}: {part} says he or she: write \"the character\", the name or \"you\" "
                           "(for anyone else, their name)")
+    why = effect_why(f, key, sql_text, row, action)
+    if why:
+        return None, why
     exp = f.get("expect") or {}
     if not isinstance(exp, dict) or not exp:
         return None, f"{key}: no expect"

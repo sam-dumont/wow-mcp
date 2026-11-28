@@ -283,16 +283,30 @@ prompt, or the tool) gives the procedure, and each answer's `next` says what
 to do. `dashboard_refresh` is the same entry with the character picked for
 you (the one most out of date) and the server's automatic-refresh timers:
 
-1. **survey**: read `schema`, `profile` and `kb` (page by page on a small
-   context), then hand in 25 to 40 open questions. The server adds one
-   neutral question for any table no question names, and cuts them into
-   lanes of three.
+1. **survey**: the server runs a playbook of 12 expert questions first
+   (time waterfall per level and zone, the 3 levels most over the route, the
+   biggest lever in hours, kill speed around talent and gear changes, dungeon
+   trips against questing, death cost, idle share, skipped quests, unused
+   flight paths, rested XP, zone outliers, what the run teaches the next
+   character), each with its SQL shape over the views and its benchmark
+   (`analysis_brief` section `survey` lists them). You read `schema`,
+   `profile` and `kb` (page by page on a small context), then hand in 10 to
+   25 free questions of your own. The playbook's lanes come first, yours
+   after, three questions a lane.
 2. **lanes**: per lane, `play_sql` and the KB, each finding to
    `propose_finding`, then the lane's answers and up to five "ask next".
+   Each question checks WoW Forever's own changes first (`kb_rule`,
+   `class_meta`, `news`, with dates) and cites the KB document; the
+   benchmarks are the character's own data, the Polestar route and the
+   Forever KB, a Classic guide's number only a hypothesis the data confirms.
 3. **follow-ups**: pick the "ask next" items worth a second round (8 at
    most); they get lanes of two.
-4. **coverage**: a table no query has read yet gets its own lane.
-5. **synthesis**: the run's kept findings, against each other. A clash
+4. **coverage**: a final check, one lane naming the tables no query has
+   read yet (not a lane per table).
+5. **synthesis**: the run's kept findings, against each other and ranked by
+   the hours at stake (a pace finding with an action names its `effect`, the
+   played seconds against its benchmark, or the judge refuses it): "the
+   biggest lever is X, worth Y hours" comes first. A clash
    gets a reconciling query (the server re-runs it) and either one merged
    finding (judged like any) or both marked doubtful. `keep` decides what
    stays; nudges carry a verdict (`now`, `at_level`, `not_relevant`) and the
@@ -300,9 +314,11 @@ you (the one most out of date) and the server's automatic-refresh timers:
    character's level; the nudges meant for the shared page are screened
    (below).
 
-The brief is neutral on purpose: the schema, a profile of every table, the
-tools, the player's goals in their own words and the pass' task. No
-hypothesis, no category: the model asks its own questions.
+Owner decision, 2026-11-28: the brief is neutral in its schema, profile and
+tools (the player's goals in their own words, no earlier result), and the
+expert questions are the playbook, in the `survey` section only. The server
+still runs no model, and every number of a finding is a placeholder over its
+query.
 
 Auction House prices are in the data too, since 0.10.0 asked "which upgrades
 are cheapest on the AH" and got "no prices here". Two tables, from the same

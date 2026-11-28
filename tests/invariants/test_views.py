@@ -102,6 +102,30 @@ def test_no_fan_out_one_row_per_grain_key(built):
     assert built["name"] == "seed" or view_rows(built, "per_slot"), "the demo's gear gives per_slot rows"
 
 
+def test_idle_is_the_time_no_named_state_explains(built):
+    """idle_s (owner, 2026-11-28): the online intervals that are none of
+    combat, flight, ride, dead, AFK or inside a dungeon, counted per
+    interval so it never goes below 0 (a second in combat and AFK is taken
+    off once). On per_level and per_zone it equals the same count straight
+    from the timeline, stays within online_s, and idle_share is its share."""
+    db = built["db"]
+    per = {"per_level": "level", "per_zone": "zone"}
+    for view, col in per.items():
+        direct = dict(db.execute(
+            f"SELECT {col}, SUM(dur_s) FROM timeline WHERE combat = 0 AND taxi = 0 AND ride = 0 AND dead = 0 "
+            "AND afk = 0 AND instance IS NULL GROUP BY 1"))
+        rows = view_rows(built, view)
+        assert rows and "idle_s" in rows[0] and "idle_share" in rows[0], view
+        for r in rows:
+            idle = r["idle_s"]
+            if r["online_s"] is None:
+                continue
+            assert idle is not None and 0 <= idle <= r["online_s"] + 1e-6, (view, r[col], idle)
+            assert same(idle, direct.get(r[col], 0) or 0), (view, r[col], idle, direct.get(r[col]))
+            if r["online_s"]:
+                assert same(r["idle_share"], idle / r["online_s"]), (view, r[col])
+
+
 def test_recorder_coverage_is_a_plain_column_of_per_level(built):
     """Played time the Recorder saw, per level: (played_s - recorder_missed_s)
     / played_s where the gap is measured, NULL (unknown) where it isn't."""
