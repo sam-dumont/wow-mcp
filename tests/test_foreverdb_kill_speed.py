@@ -127,7 +127,7 @@ def test_prep_table_one_row_per_band_per_snapshot():
             ev("2026-11-27T20:00:00Z", {"7": [10, 20, 30], "8": [60, 40]}, level=41),
             ev("2026-11-27T20:00:00Z", {"7": [10, 20, 30], "8": [60, 40]}, level=41)]  # a replay: counted once
     db = prep.build(rows, CHAR, None, now=prep.datetime(2026, 11, 28, tzinfo=prep.UTC))
-    got = db.execute("SELECT band, level_from, level_to, level, in_band, kill_n, kill_median_s, kill_last_s "
+    got = db.execute("SELECT band, level_from, level_to, level, in_band, kill_n, seconds_per_kill, kill_last_s "
                      "FROM kill_speed ORDER BY t, band").fetchall()
     assert got == [(7, 35, 39, 39, 1, 3, 20.0, 30.0),
                    (7, 35, 39, 41, 0, 3, 20.0, 30.0),
