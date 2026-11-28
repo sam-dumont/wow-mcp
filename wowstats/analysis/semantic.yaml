@@ -2641,7 +2641,7 @@ store_models:
 
   talent_changes:
     table: sem_talent_changes
-    description: "The character's talent changes (wowstats.talents.history): one row per change between two saved builds, WoWSims Exporter's (every change) or Battle.net's daily reads (the last 3 weeks, read live, never kept). The trees and talents of each change are JSON lists."
+    description: "The character's talent changes (wowstats.talents.history): one row per change between two saved builds, WoWSims Exporter's (saved at the level cap only) or Battle.net's daily reads (the last 3 weeks, read live, never kept). The trees and talents of each change are JSON lists."
     columns: {t: TEXT, date: TEXT, before: TEXT, after: TEXT, gained: TEXT, dropped: TEXT, ranks_gained: INTEGER,
               ranks_dropped: INTEGER}
     dimensions:

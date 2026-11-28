@@ -308,13 +308,26 @@
       "name": "WoWSims Exporter",
       "required": false,
       "url": "https://www.curseforge.com/wow/addons/wowsims-exporter",
-      "what": "every talent change, for your full talent history (without it: the last 3 weeks)",
+      "what": "every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks)",
       "step": "Install it, then tick it in the AddOns list at character select: it starts switched off.",
       "then": "Tick it in the AddOns list at character select: it starts switched off.",
       "source": "curseforge",
       "note": null,
       "dir": "WowSimsExporter",
       "feeds": ["wow-talents"]
+    },
+    {
+      "id": "foreverdb",
+      "name": "ForeverDB",
+      "required": false,
+      "url": "https://foreverdb.net",
+      "what": "your own kill and drop counts, where quest objectives are, how long a kill takes you, and your PvP rank",
+      "step": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.",
+      "then": "Log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings.",
+      "source": "curseforge",
+      "note": null,
+      "dir": "ForeverDB",
+      "feeds": []
     }
   ],
   "data": [
@@ -493,7 +506,7 @@
         "title": "Character",
         "caption": "Your gear, your climb, everything recorded.",
         "body": [
-          "The second tab. At the top, the character sheet: gear and item level, professions, talents and how they changed (every change with WoWSims Exporter, else the last 3 weeks). Hover or tap an item for its card; the Wowhead link opens its page.",
+          "The second tab. At the top, the character sheet: gear and item level, professions, talents and how they changed (the changes WoWSims Exporter saved at the level cap, else the last 3 weeks). Hover or tap an item for its card; the Wowhead link opens its page.",
           "Under the sheet, a bar of sections. Each one jumps to its part of the page."
         ],
         "points": [

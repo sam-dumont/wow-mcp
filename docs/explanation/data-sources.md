@@ -24,11 +24,11 @@ API, not from an addon: the shipper doesn't send sex or guild, and the server do
 Legacy points from levels and skills.
 
 Talent history: [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter)
-(optional) saves your build by itself each time a talent changes, at every level, and the
-shipper sends one event per change: the page then shows every change since you installed it.
-It starts switched off: tick it in the AddOns list at character select. Without it, the page
-shows the last 3 weeks' changes, read live from the exporter's own series in vm-wow (23 days);
-nothing copies them. A talent the sim behind the addon doesn't know (a Forever-only one) isn't
+(optional), as of its v3.2.20, saves your build by itself on each talent or gear change only
+at the level cap, and the shipper sends one event per saved build. While you level it saves
+nothing. It starts switched off: tick it in the AddOns list at character select. While you
+level, or without it, the page shows the last 3 weeks' changes, read live from the exporter's
+own series in vm-wow (23 days); nothing copies them. A talent the sim behind the addon doesn't know (a Forever-only one) isn't
 in its saves: the page names it under the history instead of leaving it out.
 
 ## Without a Battle.net client
@@ -84,7 +84,7 @@ nobody here has called it on Forever yet.
 | Auction prices | Auctionator scans | no (the project reads no Auction House API) | history: price trends |
 | Legacy points earned | API (`/achievements`: each Legacy challenge is one) | yes, listed | - |
 | Legacy points spent | not shown | no | no addon saves them either |
-| Talent changes, every one | WoWSims Exporter, optional | no (your own file) | history: every change since you installed it |
+| Talent changes at the level cap | WoWSims Exporter, optional (v3.2.20: saves nothing while you level) | no (your own file) | history: every change at the level cap since you installed it |
 | Talent changes, last 3 weeks (without WoWSims Exporter) | API (`/specializations`, each read in vm-wow) | yes, live | - |
 | Reputations | Polestar Recorder (each change it saw); Altoholic (the standing of every faction, each character it saw logged in, the Recorder's or not) | yes (`/reputations`), not read | history: Altoholic's snapshots are your own data, kept like the rest |
 

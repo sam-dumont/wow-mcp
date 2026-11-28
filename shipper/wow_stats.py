@@ -4315,7 +4315,10 @@ ADDONS = [
      "what": "the quests you finished before Polestar (Altoholic does it too: one of the two is enough)"},
     {"id": "wowsims", "name": "WoWSims Exporter", "dir": "WowSimsExporter", "required": False,
      "url": "https://www.curseforge.com/wow/addons/wowsims-exporter",
-     "what": "every talent change, for your full talent history (without it: the last 3 weeks)"},
+     "what": "every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks)"},
+    {"id": "foreverdb", "name": "ForeverDB", "dir": "ForeverDB", "required": False,
+     "url": "https://foreverdb.net",
+     "what": "your own kill and drop counts, where quest objectives are, how long a kill takes you, and your PvP rank"},
 ]
 EITHER = [{"id": "quests", "addons": ["questie", "altoholic"], "what": "quests you did before installing"}]
 SETUP_FEED = "wow-setup"

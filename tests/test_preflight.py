@@ -86,7 +86,7 @@ def receiver():
 
 
 def make_wow(root: Path, addons=("Polestar", "Polestar_Recorder", "Questie", "Syndicator", "Auctionator",
-                                 "WowSimsExporter"),
+                                 "WowSimsExporter", "ForeverDB"),
              recorder: bool | None = True, played: bool = True) -> Path:
     wow = root / "World of Warcraft" / "_forever_"
     acct = wow / "WTF" / "Account" / "123456789#1"
@@ -159,11 +159,11 @@ def test_everything_in_place_is_all_ticks(tmp_path, receiver):
     assert receiver.got == [b""]  # the ping: an empty, authenticated send
     # one line per addon (Questie and Altoholic share one), the folder, the
     # switch, saved data, server, and the background program on macOS
-    assert len(body) == 1 + 2 + 1 + 1 + 3 + 1 + 1 + int(AGENT)
+    assert len(body) == 1 + 2 + 1 + 1 + 4 + 1 + 1 + int(AGENT)
 
 
 def test_two_optional_addons_missing_are_crosses_not_a_failure(tmp_path, receiver):
-    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "WowSimsExporter"))
+    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "WowSimsExporter", "ForeverDB"))
     rc, out = preflight(tmp_path, config(tmp_path / "c.toml", wow, receiver.url))
     assert rc == 0, out
     assert line(out, "Questie or Altoholic") == (
@@ -333,7 +333,7 @@ def test_the_mac_installer_ends_with_the_checklist(tmp_path, receiver):
     fake launchctl, the Recorder comes from a local fake release."""
     home = tmp_path / "home"
     home.mkdir()
-    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "WowSimsExporter"))
+    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "WowSimsExporter", "ForeverDB"))
     (home / ".config" / "wow-stats").mkdir(parents=True)
     conf = config(home / ".config" / "wow-stats" / "config.toml", wow, receiver.url)
     fake = fake_launchctl(tmp_path / "bin", True)
@@ -371,7 +371,7 @@ def test_the_one_line_mac_install_as_a_friend_sees_it(tmp_path, server):
     cmd = json.loads(body)["mac"]
     home = tmp_path / "home"
     home.mkdir()
-    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "WowSimsExporter"))
+    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "WowSimsExporter", "ForeverDB"))
     fake = fake_launchctl(tmp_path / "bin", True)
     penv = {k: v for k, v in os.environ.items() if not k.startswith("WOW_STATS")}
     for k, c in (("UV_CACHE_DIR", ["uv", "cache", "dir"]), ("UV_PYTHON_INSTALL_DIR", ["uv", "python", "dir"])):
