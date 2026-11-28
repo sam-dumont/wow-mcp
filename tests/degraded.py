@@ -94,6 +94,23 @@ def _unread(rows: list[dict]) -> list[dict]:
             for r in rows]
 
 
+# The two required addons only, Polestar and its Recorder: no gear sheet or
+# bags (Syndicator), no auction scans (Auctionator), no quest history
+# (Questie, Altoholic), no Altoholic character kinds, no talents from
+# WoWSims, nothing from ForeverDB and no combat log; the setup report lists
+# the two alone. (One definition with feat/price-options'.)
+REQUIRED_ONLY_DROPPED = ("syndicator", "auctionator", "questie", "altoholic", "wowsims")
+
+
+def _required_only(rows: list[dict]) -> list[dict]:
+    keep = [r for r in _drop(rows, "wow-gear", "wow-bags", "wow-prices", "wow-quests", "wow-foreverdb",
+                             "wow-altoholic", "wow-fight")
+            if not (r["feed"] == "wow-character" and r.get("source") == "altoholic")
+            and not (r["feed"] == "wow-talents" and r.get("source") == "wowsims")
+            and not (r["feed"] == "wow-player" and r.get("source") == "foreverdb-helper")]
+    return _setup(keep, drop_addons=REQUIRED_ONLY_DROPPED)
+
+
 SCENARIOS = {
     "full": lambda rows: rows,
     # The combat log (optional, off by default): never on; on without advanced
@@ -131,6 +148,8 @@ SCENARIOS = {
     "syndicator-later-before": lambda rows: _setup(_before(_drop(rows, "wow-gear", "wow-bags")),
                                                    drop_addons=("syndicator",)),
     "syndicator-later": lambda rows: _from(rows, ("wow-gear", "wow-bags")),
+    "required-only": _required_only,
+    "no-wowsims": lambda rows: _setup(_drop(rows, "wow-talents"), drop_addons=("wowsims",)),
 }
 
 _BASE: list[dict] = []
@@ -252,8 +271,9 @@ BACKENDS = ("vl", "sqlite")
 # Scenarios that only take one feed's events away, which both stores keep
 # alike: "full" already reads that feed from each store, so these run on the
 # first one alone (both made the CI part holding test_degraded.py pass its
-# 20 minutes, 2026-11-28).
-ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later")
+# 20 minutes, 2026-11-28). The state history's two (required-only,
+# no-wowsims) take feeds away the same way.
+ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later", "required-only", "no-wowsims")
 
 
 def served_params() -> list[tuple[str, str]]:

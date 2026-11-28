@@ -351,28 +351,6 @@ READERS = {"wow-gear": _gear, "wow-character": _sheet, "wow-talents": _talents, 
 
 # What Polestar and its Recorder alone send (the required addons): a
 # history built from these must still answer what they know.
-REQUIRED_FEEDS = ("wow-recorder", "wow-level", "wow-dungeon")
-
-
-def required_only(rows: list[dict]) -> list[dict]:
-    """The events the required addons alone would have sent: the Recorder,
-    Polestar's splits, runs and logout sheet, and the gear sheet with
-    Polestar's professions only (no Syndicator items, no Altoholic caps or
-    recipes)."""
-    out = []
-    for r in rows:
-        f = r.get("feed")
-        if f in REQUIRED_FEEDS or (f == "wow-character" and not r.get("source") and r.get("kind") != "played"):
-            out.append(r)
-        elif f == "wow-gear":
-            profs = [{k: v for k, v in p.items() if k in ("skill_id", "name", "rank")}
-                     for p in prep._json_list(r.get("professions")) if isinstance(p, dict)]
-            if profs:
-                out.append({k: v for k, v in r.items() if k not in ("items", "item_level", "recipes", "professions")}
-                           | {"professions": json.dumps(profs)})
-    return out
-
-
 # ---------------------------------------------------------------- spans
 
 def reads(rows: list[dict]) -> list[dict]:
@@ -762,10 +740,12 @@ DICTIONARY = {
         "reads": "stored reads of this kind by this source (0: none ever)",
         "first_t": "its first stored read: nothing before it is known from this source",
         "last_read_t": "its newest stored read (an unchanged read is not stored: a floor, not the last look)",
-        "spans": "rows in state", "changes_since": "changes other sources stored more than one session gap (prep.OFFLINE_S) after "
-                                    "last_read_t: the same logout's other saves don't count",
+        "spans": "rows in state",
+        "changes_since": "changes other sources stored more than one session gap (prep.OFFLINE_S) after "
+                         "last_read_t: the same logout's other saves don't count",
         "status": "no_events (reads 0: not installed, off, or never saved for this character; unknown, never "
-                  "'nothing changed'), outpaced (a source that saves snapshots, and changes_since > 0: it may be unchanged or have stopped saving, the store can't tell, so "
+                  "'nothing changed'), outpaced (a source that saves snapshots, and changes_since > 0: it "
+                  "may be unchanged or have stopped saving, the store can't tell, so "
                   "its newest value is no proof of now), current (an event source with records: it records each "
                   "change while it runs, see coverage; or a snapshot source no other source has changed since)",
         "coverage": "the answer's coverage state for this source (wowstats.coverage: complete, partial, "
