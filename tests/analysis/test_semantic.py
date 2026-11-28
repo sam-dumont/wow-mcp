@@ -556,10 +556,10 @@ def test_unexplained_gold_per_level(testchar):
 
 
 def test_a_ratio_across_two_models(demo):
-    """kills (records) over combat_s (timeline), by level and by week: each
-    model aggregates apart, the ratio runs on the joined row."""
+    """paid_kills (records) over combat_s (timeline), by level and by week:
+    each model aggregates apart, the ratio runs on the joined row."""
     db = demo["db"]
-    kills = dict(db.execute("SELECT level, COUNT(*) FROM records WHERE kind = 'kill' GROUP BY 1"))
+    kills = dict(db.execute("SELECT level, COUNT(*) FROM records WHERE kind = 'kill' AND xp_reward > 0 GROUP BY 1"))
     combat = dict(db.execute("SELECT level, SUM(dur_s) FROM timeline WHERE combat = 1 GROUP BY 1"))
     got = table(ask(demo, metrics=["kills_per_combat_hour"], group_by=["level"]))
     assert [r for r in got if r["kills_per_combat_hour"] is not None]
@@ -570,11 +570,11 @@ def test_a_ratio_across_two_models(demo):
     # Only the asked metric comes out; its parts stay inside.
     assert ask(demo, metrics=["kills_per_combat_hour"], group_by=["level"])["columns"] == [
         "level", "kills_per_combat_hour"]
-    week = table(ask(demo, metrics=["kills_per_combat_hour", "kills", "combat_s"], grain="week"))
+    week = table(ask(demo, metrics=["kills_per_combat_hour", "paid_kills", "combat_s"], grain="week"))
     for r in week:
-        assert r["kills_per_combat_hour"] == pytest.approx(r["kills"] / (r["combat_s"] / 3600))
+        assert r["kills_per_combat_hour"] == pytest.approx(r["paid_kills"] / (r["combat_s"] / 3600))
     d = ask(demo, metrics=["kills_per_combat_hour"])["definitions"]["kills_per_combat_hour"]
-    assert d["models"] == ["records", "timeline"] and d["of"] == ["kills", "combat_s"]
+    assert d["models"] == ["records", "timeline"] and d["of"] == ["paid_kills", "combat_s"]
 
 
 def test_a_cross_model_metric_keeps_to_shared_dimensions(demo):

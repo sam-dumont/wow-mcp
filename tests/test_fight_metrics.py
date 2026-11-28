@@ -85,9 +85,16 @@ def ask(lay, **q) -> list[dict]:
     return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
 
 
+def paid(rows):
+    """Testchar's kill records with the XP line the Recorder matches to a solo
+    kill: the fallback counts the kills that paid (paid_kills)."""
+    return [{**r, "xp_reward": 120} if r.get("kind") == "kill" and r.get("feed") == "wow-recorder" else r
+            for r in rows]
+
+
 @pytest.fixture(scope="module")
 def char(fights):
-    rows = [r for r in tc.rows() if r.get("char") == CHAR]
+    rows = paid([r for r in tc.rows() if r.get("char") == CHAR])
     # A replay or a second shipper: the same fights again, counted once.
     return layer(rows + fights + [dict(f) for f in fights])
 
@@ -152,9 +159,9 @@ def test_kill_speed_says_its_basis(char):
 
 
 def test_the_recorder_fallback(char):
-    [r] = [r for r in ask(char, metrics=["combat_seconds_per_kill", "combat_s", "kills"], group_by=["session_id"])
-           if r["session_id"] == 5]
-    assert r["combat_seconds_per_kill"] == pytest.approx(r["combat_s"] / r["kills"])
+    [r] = [r for r in ask(char, metrics=["combat_seconds_per_kill", "combat_s", "paid_kills"],
+                          group_by=["session_id"]) if r["session_id"] == 5]
+    assert r["combat_seconds_per_kill"] == pytest.approx(r["combat_s"] / r["paid_kills"])
     assert r["combat_seconds_per_kill"] > 4.0  # the combat clock reads slower than the fights
 
 

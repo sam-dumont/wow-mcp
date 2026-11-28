@@ -362,9 +362,14 @@ records:
   measures:
     kills:
       expr: _.rec_id.count(where=_.kind == 'kill')
-      description: "Creatures the player or pet killed (kill records)."
+      description: "Kill records: every creature the player or pet fought that died, paying XP or not. For the kills that paid XP read paid_kills; Polestar's count per level is split_kills."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kill records,
+                 caveats: "A third more than the kills that paid on the owner's data (3,513 against 2,291): another player's tag, grey mobs, and group kills whose XP line wasn't matched all count."}
+    paid_kills:
+      expr: _.rec_id.count(where=(_.kind == 'kill') & (_.xp_reward > 0))
+      description: "Kills that paid the player XP: kill records with the game's XP line. Equal to Polestar's split_kills on a solo level, and to the combat log's kills in fights."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
-                 caveats: "Includes kills tapped by another player (records.extra has tapped)."}
+                 caveats: "Undercounts in a group or a dungeon, where the XP line often isn't matched to its kill (split_kills counts those). 0 when the Recorder matched no XP line at all."}
     deaths:
       expr: _.rec_id.count(where=_.kind == 'death')
       description: "Deaths (death records)."
@@ -553,10 +558,10 @@ records:
                  eligibility: {where: "(_.kind == 'kill') | (_.kind == 'turnin')",
                    means: "Kill and turnin records: the top is a part of the bottom."}}
     deaths_per_100_kills:
-      expr: _.deaths * 100 / _.kills
-      description: "Deaths per 100 kills."
-      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: deaths/100 kills,
-                 caveats: "NULL without kills; a death to a fall or drowning counts too.",
+      expr: _.deaths * 100 / _.paid_kills
+      description: "Deaths per 100 kills that paid XP (paid_kills)."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: deaths/100 paid kills,
+                 caveats: "NULL without a paid kill; a death to a fall or drowning counts too. Reads high in groups (paid_kills undercounts there).",
                  eligibility: {where: "_.rec_id.notnull()",
                    means: "Every record of the group: deaths and kills are counted on the same records."}}
 
@@ -2257,7 +2262,7 @@ kill_speed:
   dimensions:
     level: {expr: _.level, is_entity: true, description: "Character level."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions); NULL for fights outside the spans the Recorder saw."}
-    kill_speed_basis: {expr: _.basis, description: "combatlog: fights from the combat log (fight seconds over their kills). recorder: no fight in that span and level, the Recorder's seconds in combat over kill records, which understates a damage change."}
+    kill_speed_basis: {expr: _.basis, description: "combatlog: fights from the combat log (fight seconds over their kills). recorder: no fight in that span and level, the Recorder's seconds in combat over the kills that paid XP (paid_kills), which understates a damage change."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
     class: {expr: _.char_class, description: "The character's class, from its latest session record."}
     week: {expr: _.at_local.truncate('W').date(), description: "The week of the row's first fight or combat, local time, named by its Monday (YYYY-MM-DD)."}
@@ -2271,7 +2276,7 @@ kill_speed:
                  caveats: "Two clocks: group by kill_speed_basis before comparing."}
     kill_speed_kills:
       expr: _.kills.sum()
-      description: "Its kills. What kill_speed_s reads: kills in fights (combatlog) or kill records (recorder)."
+      description: "Its kills. What kill_speed_s reads: kills in fights (combatlog) or kills that paid XP (recorder, paid_kills)."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
                  caveats: "As kill_speed_seconds."}
   calculated_measures:
@@ -2447,15 +2452,15 @@ state_changes:
 
 cross_model_metrics:
   combat_seconds_per_kill:
-    expr: combat_s / kills
-    description: "Combat s per kill. Kill speed's fallback, from the Recorder: seconds in combat (timeline) over kills (records). Read seconds_per_kill (the combat log's fights) when it has fights."
+    expr: combat_s / paid_kills
+    description: "Combat s per kill that paid XP. Kill speed's fallback, from the Recorder: seconds in combat (timeline) over paid_kills (records), the same kills the combat log's fights count. Read seconds_per_kill (the combat log's fights) when it has fights."
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: seconds,
-               caveats: "Understates a damage change: combat time includes running to the next mob while in combat, fights that ended in no kill and waiting to leave combat: a spec that triples the damage can show it a third shorter here. NULL without a kill.",
+               caveats: "Same kills as the fights, other seconds: combat time includes running to the next mob while in combat, fights that ended in no kill and waiting to leave combat, so it understates a damage change (a spec that triples the damage can show it a third shorter here). Reads slow in a group, where paid_kills undercounts. NULL without a paid kill.",
                eligibility: {where: {records: "_.session_id.notnull()", timeline: "_.session_id.notnull()"},
                  means: "Inside a login span the Recorder saw, on both sides."}}
   kills_per_combat_hour:
-    expr: kills / (combat_s / 3600)
-    description: "Kills per hour in combat: kills (records) over combat_s (timeline)."
+    expr: paid_kills / (combat_s / 3600)
+    description: "Kills that paid XP per hour in combat: paid_kills (records) over combat_s (timeline)."
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: kills/hour,
                caveats: "Combat time includes fights that ended in no kill (fleeing, dying, a tapped mob). NULL without combat time.",
                eligibility: {where: {records: "_.session_id.notnull()", timeline: "_.session_id.notnull()"},
