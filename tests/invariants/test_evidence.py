@@ -145,6 +145,27 @@ def test_a_sheet_sent_again_keeps_its_time():
     assert sheet_now([a, b, dict(a)]) == (iso(T2), 21, 900)
 
 
+@pytest.mark.parametrize("feed, kind, sid", [
+    ("wow-foreverdb", "pvp", f"foreverdb:pvp:{CHAR}:aaaa"),
+    ("wow-foreverdb", "pvp", f"syndicator:pvp:{CHAR}:aaaa"),
+    ("wow-altoholic", "spells", f"altoholic:spells:{CHAR}:aaaa"),
+    ("wow-altoholic", "lockouts", f"altoholic:lockouts:{CHAR}:aaaa"),
+    ("wow-character", None, f"altoholic:sheet:{CHAR}:aaaa"),
+    ("wow-foreverdb", "kill_speed", f"kill_speed:{CHAR}:aaaa"),
+    ("wow-foreverdb", "quest_kill_pace", f"quest_kill_pace:{CHAR}:aaaa"),
+])
+def test_a_a_state_seen_again_keeps_its_first_sighting(feed, kind, sid):
+    """A, B, A again: ids made of the content alone (Altoholic's modules and
+    sheet, the PvP rank, ForeverDB's kill speed) reuse A's id for the second
+    A. Read by the newest copy, that erased when A was first seen: 14 PvP
+    rank events of a real history read as 5. Keyed by `_time` too, the three
+    observations stay three; a resend of one line is still one."""
+    ev = [{"_time": iso(t), "feed": feed, "kind": kind, "char": CHAR, "source_id": s}
+          for t, s in ((T1, sid), (T2, sid.replace("aaaa", "bbbb")), (T3, sid))]
+    got = stores.dedupe([*ev, dict(ev[0]), dict(ev[2])])
+    assert sorted(r["_time"] for r in got) == [iso(T1), iso(T2), iso(T3)]
+
+
 # ---------------------------------------------------------------- (b) approximate doesn't beat exact
 
 

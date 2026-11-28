@@ -106,7 +106,10 @@ from wowstats.stores import (
 # ForeverDB's planCalib table becomes quest_kill_pace, its median without the
 # samples at the addon's 120 s cap (counted in capped), owner 2026-11-28:
 # "kill speed" from quest ticks was no measure of kill speed.
-PREP_VERSION = 18
+# 19: a content id (Altoholic's modules and sheet, the PvP rank, quest kill
+# pace) kept per observation time (stores.record_id): a state seen again
+# later no longer erases its first sighting.
+PREP_VERSION = 19
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -1991,12 +1994,13 @@ def _quest_kill_pace(db, rows) -> None:
     (shipper extract_quest_kill_pace, feed wow-foreverdb kind
     quest_kill_pace; kind kill_speed from the shippers of 0.13.5, the same
     content under the same id after its prefix, so a save sent under both
-    counts once)."""
+    counts once; the same content at another time is another observation,
+    stores.record_id)."""
     out, seen = [], set()
     for r in rows:
         if r.get("feed") != "wow-foreverdb" or r.get("kind") not in ("quest_kill_pace", "kill_speed"):
             continue
-        key = str(r.get("source_id") or "").partition(":")[2] or id(r)
+        key = (str(r.get("source_id") or "").partition(":")[2] or id(r), r.get("_time"))
         if key in seen:
             continue
         seen.add(key)

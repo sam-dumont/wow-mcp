@@ -59,7 +59,11 @@ itself.
   `player:<source>:<player>:<epoch>`,
   `price:<realm>:<item key>:<day>`,
   `cl:<file>:<byteOffset>`, `fight:<char>:<start, unix ms>`. The UI keeps the newest `_time` per `source_id`
-  (then the highest `rev`).
+  (then the highest `rev`). An id made of the content alone (the bags, a
+  quest set, Altoholic's `altoholic:<kind>:<char>:<hash>`, the PvP rank's
+  `<source>:pvp:<char>:<hash>`, `quest_kill_pace:<char>:<hash>` (`kill_speed:` from the shippers of 0.13.5)) is told apart by
+  its `_time` too: the same state seen again later is a second observation
+  and never erases the first (`wowstats/stores.py` `record_id`).
 - Numbers are JSON numbers, booleans JSON booleans, names in snake_case.
 - `demo: true` only on `dev/seed.py`'s made-up events: the UI shows a DEMO DATA
   banner for those characters.
