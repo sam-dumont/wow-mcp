@@ -1905,8 +1905,10 @@ def fight_events(p: Player) -> None:
     per kill record, a kill within 8 s of the fight before joining it (a
     chain pull). Discipline kills slowly, Shadow after the respec deals about
     three times the damage a second. A seed of its own: the rest of the demo
-    draws nothing more."""
+    draws nothing more. The mobs' levels (target_level) are the kill
+    record's level, give or take two, drawn from a seed of their own."""
     rnd = random.Random(SEED + 380)
+    mob = random.Random(SEED + 386)
     rows = sorted(p.out, key=lambda r: r["_time"])
     respec = respec_time(rows)
     fights: list[dict] = []
@@ -1921,9 +1923,11 @@ def fight_events(p: Player) -> None:
         f = fights[-1] if fights and t - fights[-1]["end"] <= 8 else None
         if f is None:
             f = {"start": t - dur, "end": t, "damage": 0, "active": 0.0, "npcs": {}, "zone": r.get("zone"),
-                 "level": lv}
+                 "level": lv, "levels": {}}
             fights.append(f)
         f["damage"] += round(hp)
+        at = lv + mob.randint(-2, 2)
+        f["levels"][at] = f["levels"].get(at, 0) + round(hp)
         f["active"] += min(dur, t - f["end"]) if f["end"] < t else dur
         f["end"] = t
         npc = int(r.get("npc_id") or 0)
@@ -1937,7 +1941,9 @@ def fight_events(p: Player) -> None:
                 end_time=iso(f["end"]), duration_s=round(dur, 3), active_s=round(active, 3), zone=f["zone"],
                 damage=f["damage"], damage_pet=0, overkill=0, damage_taken=round(f["damage"] * 0.3), hits=kills * 4,
                 kills=kills, kill_npcs=sorted([n, c] for n, c in f["npcs"].items()),
-                dps_active=round(f["damage"] / active, 1), dps_fight=round(f["damage"] / dur, 1))
+                dps_active=round(f["damage"] / active, 1), dps_fight=round(f["damage"] / dur, 1),
+                target_level=round(sum(k * v for k, v in f["levels"].items()) / f["damage"], 1),
+                target_level_min=min(f["levels"]), target_level_max=max(f["levels"]))
 
 
 def shipper_shapes(rows: list[dict]) -> list[dict]:

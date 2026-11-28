@@ -587,16 +587,22 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
                "damage is in no column.", {
         "t": "first damage, unix seconds", "t_end": "last damage dealt or taken, unix seconds",
         "time_local": "ISO time, local (meta.timezone)", "session_id": "login span (sessions), NULL outside one",
-        "level": "level then", "level_from": "combatlog (the log's advanced parameters) or recorder (the level "
-        "of the newest record)", "zone": "zone the log named last before the fight",
+        "level": "the character's level at the fight's start, from the Recorder (the combat log has no level "
+        "of the player)", "zone": "zone the log named last before the fight",
         "dur_s": "seconds from first to last damage, at least 1",
         "active_s": "seconds from the player's first to last damage dealt, a pause between two hits counted 3.5 "
         "s at most; at least 1", "damage": "damage dealt by the player and pets, less overkill (the health it "
-        "took)", "damage_pet": "the pets', guardians' and totems' part of damage",
+        "took); NULL when some of the fight's damage lines didn't read (unparsed above 0), never a part sum",
+        "damage_pet": "the pets', guardians' and totems' part of damage",
         "overkill": "damage past the creature's health, not in damage", "damage_taken": "damage the player took",
         "hits": "damage lines dealt", "kills": "creatures the player damaged that died during the fight, "
         "whoever killed them", "kill_npcs": "JSON list of [npc id, count]",
-        "dps_active": "damage over active_s", "dps_fight": "damage over dur_s", "source": "combatlog"}),
+        "dps_active": "damage over active_s", "dps_fight": "damage over dur_s",
+        "target_level": "the levels of the creatures the player and pets damaged, each weighted by the damage it "
+        "took (the log's advanced parameters); NULL without advanced combat logging",
+        "target_level_min": "the lowest of those creature levels", "target_level_max": "the highest",
+        "unparsed": "own damage lines dealt or taken that didn't read in the layout the log declared (0 normally; "
+        "above 0, damage is NULL)", "source": "combatlog"}),
     "kill_speed": ("Kill speed: seconds per kill, one row per login span and level. From the combat log's fights "
                    "when that span and level has any (basis combatlog: fight seconds over their kills), else from "
                    "the Recorder (basis recorder: seconds in combat over kill records), which understates a "
@@ -1202,10 +1208,10 @@ def _schema(db: sqlite3.Connection) -> None:
         level_to INTEGER, in_band INTEGER, kill_n INTEGER, capped INTEGER, quest_kill_pace_s REAL,
         kill_median_s REAL, kill_mean_s REAL, kill_last_s REAL, kill_samples TEXT, item_median_s REAL,
         object_median_s REAL, source TEXT);
-    CREATE TABLE fights (t REAL, t_end REAL, time_local TEXT, session_id INTEGER, level INTEGER,
-        level_from TEXT, zone TEXT, dur_s REAL, active_s REAL, damage INTEGER, damage_pet INTEGER, overkill INTEGER,
-        damage_taken INTEGER, hits INTEGER, kills INTEGER, kill_npcs TEXT, dps_active REAL, dps_fight REAL,
-        source TEXT);
+    CREATE TABLE fights (t REAL, t_end REAL, time_local TEXT, session_id INTEGER, level INTEGER, zone TEXT,
+        dur_s REAL, active_s REAL, damage INTEGER, damage_pet INTEGER, overkill INTEGER, damage_taken INTEGER,
+        hits INTEGER, kills INTEGER, kill_npcs TEXT, dps_active REAL, dps_fight REAL, target_level REAL,
+        target_level_min INTEGER, target_level_max INTEGER, unparsed INTEGER, source TEXT);
     CREATE TABLE kill_speed (session_id INTEGER, level INTEGER, t REAL, time_local TEXT, basis TEXT,
         seconds REAL, kills INTEGER, fights INTEGER, seconds_per_kill REAL);
     CREATE TABLE lockouts (instance TEXT, instance_id INTEGER, raid INTEGER, extended INTEGER, scan_t REAL,
@@ -2020,30 +2026,28 @@ def _session_at(db, t: float):
 
 
 def _fights(db, rows) -> None:
-    """The player's own fights from the combat log (shipper fight_close,
-    feed wow-fight): one row per fight, the newest copy of a source_id. Its
-    level: the event's own (advanced logging), else the Recorder's then."""
-    newest: dict = {}
-    for r in rows:
-        if r.get("feed") == "wow-fight" and _flt(r.get("duration_s")) is not None:
-            sid = r.get("source_id") or id(r)
-            if sid not in newest or r["_t"] >= newest[sid]["_t"]:
-                newest[sid] = r
+    """The player's own fights from the combat log (shipper fight_send,
+    feed wow-fight): one row per fight. A fight the shipper sent, then
+    reopened with lines the client wrote late, comes again whole under the
+    same source_id and a higher rev: build's dedupe keeps that copy. Its
+    level is the Recorder's at the fight's start (the log has no level of
+    the player)."""
+    fights = [r for r in rows if r.get("feed") == "wow-fight" and _flt(r.get("duration_s")) is not None]
     out = []
-    for r in sorted(newest.values(), key=lambda r: r["_t"]):
+    for r in sorted(fights, key=lambda r: r["_t"]):
         t, dur = r["_t"], _flt(r.get("duration_s"))
-        level = _int(r.get("level"))
-        level_from = "combatlog" if level else None
-        if level is None:
-            level = _level_then(db, t)
-            level_from = "recorder" if level is not None else None
         npcs = [e for e in _json_list(r.get("kill_npcs")) if isinstance(e, list) and len(e) == 2]
-        out.append((t, t + dur, _iso(t, TZ), _session_at(db, t), level, level_from, r.get("zone") or None, dur,
-                    _flt(r.get("active_s")), _int(r.get("damage")) or 0, _int(r.get("damage_pet")) or 0,
-                    _int(r.get("overkill")) or 0, _int(r.get("damage_taken")) or 0, _int(r.get("hits")) or 0,
-                    _int(r.get("kills")) or 0, json.dumps(npcs), _flt(r.get("dps_active")),
-                    _flt(r.get("dps_fight")), "combatlog"))
-    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * 19)})", out)
+        damage = _int(r.get("damage"))
+        # Without damage (lines that didn't read: unparsed), every damage column is NULL, never 0.
+        part = (lambda k: _int(r.get(k)) or 0) if damage is not None else (lambda k: None)
+        out.append((t, t + dur, _iso(t, TZ), _session_at(db, t), _level_then(db, t), r.get("zone") or None, dur,
+                    _flt(r.get("active_s")), damage, part("damage_pet"), part("overkill"), part("damage_taken"),
+                    _int(r.get("hits")) or 0, _int(r.get("kills")) or 0, json.dumps(npcs),
+                    _flt(r.get("dps_active")) if damage is not None else None,
+                    _flt(r.get("dps_fight")) if damage is not None else None,
+                    _flt(r.get("target_level")), _int(r.get("target_level_min")), _int(r.get("target_level_max")),
+                    _int(r.get("unparsed")) or 0, "combatlog"))
+    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * 22)})", out)
 
 
 def _kill_speed(db) -> None:

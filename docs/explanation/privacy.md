@@ -20,8 +20,8 @@ the computer you play on:
   parsed. Only your own character and creatures are named; any other player is "another
   player". The players it saw go to the People list by name only. Your own fights, summed on
   your computer: when, how long, the zone, your damage and your pet's, the damage you took,
-  and how many of which creatures died (creature ids). Never another player's damage, name or
-  id: they count nowhere in it.
+  how many of which creatures died (creature ids) and those creatures' levels. Never another
+  player's damage, name, level or id: they count nowhere in it.
 - **Other players**, everywhere: only what the People section of the Character tab shows (name, when, zone, how you
   met). No realm, no game id, and nothing a Recorder version records beyond what the shipper
   knows ([The event contract](../contract.md), `wow-player`).

@@ -5,6 +5,7 @@ review H1). Made-up names, GUIDs and numbers only.
 """
 
 import contextlib
+import csv
 import io
 import json
 
@@ -22,7 +23,17 @@ BEAR = 'Creature-0-1-2-3-1130-0000000003,"Fixture Bear",0x10a48,0x0'
 WOLF3 = 'Creature-0-1-2-3-299-0000000004,"Young Wolf",0x10a48,0x0'
 NEVER = ("Strangerfoo", "Othername", "Farrealm", "Fakerealm", "0AAAAAAA", "0CCCCCCC", "0BBBBBBB", "Player-",
          "Creature-", "Fixtureimp")
-SUFFIX = "0,0,0,nil,nil,nil"
+
+
+# The real layout (a Forever 1.60.1 log, 2026-11-28, COMBAT_LOG_VERSION 22 with
+# advanced logging; names and GUIDs made up): 19 advanced parameters, the
+# unit's GUID first and its level last (an item level for a player: 32 on a
+# level 42 character), then amount, base amount, overkill (-1 for none),
+# school, resisted, blocked, absorbed, critical, glancing, crushing, and for
+# a spell ST or AOE. 41 columns after the event, 37 for a swing.
+VERSION = "COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,BUILD_VERSION,1.60.1,PROJECT_ID,18"
+LEVEL = {"Creature-0-1-2-3-299-0000000001": 38, "Creature-0-1-2-3-299-0000000002": 37,
+         "Creature-0-1-2-3-1130-0000000003": 39, "Creature-0-1-2-3-299-0000000004": 36}
 
 
 def at(sec: float) -> str:
@@ -30,26 +41,42 @@ def at(sec: float) -> str:
     return f"11/17/2026 15:{int(m):02d}:{s:06.3f}+0  "
 
 
-def spell(sec, src, dst, amount, overkill=0, event="SPELL_DAMAGE", spell_id=589):
-    return f'{at(sec)}{event},{src},{dst},{spell_id},"Fixture Spell",0x20,{amount},{overkill},32,{SUFFIX}'
+def adv(unit: str) -> str:
+    guid = unit.split(",")[0]
+    return f"{guid},0000000000000000,1504,1897,132,0,1849,0,0,0,1,0,0,0,-8420.70,-4702.68,2548,4.3875,{LEVEL.get(guid, 32)}"
 
 
-def swing(sec, src, dst, amount, overkill=0):
-    return f"{at(sec)}SWING_DAMAGE,{src},{dst},{amount},{overkill},1,{SUFFIX}"
+def spell(sec, src, dst, amount, overkill=-1, event="SPELL_DAMAGE", spell_id=589, scope="ST"):
+    """A spell, range, DAMAGE_SHIELD or DAMAGE_SPLIT line: the dest's parameters."""
+    return (f'{at(sec)}{event},{src},{dst},{spell_id},"Fixture Spell",0x20,{adv(dst)},{amount},{amount},{overkill},'
+            f"32,0,0,0,nil,nil,nil,{scope}")
+
+
+def swing(sec, src, dst, amount, overkill=-1, event="SWING_DAMAGE"):
+    """SWING_DAMAGE carries the attacker's parameters, SWING_DAMAGE_LANDED the target's."""
+    unit = src if event == "SWING_DAMAGE" else dst
+    return f"{at(sec)}{event},{src},{dst},{adv(unit)},{amount},{amount + 9},{overkill},1,0,0,0,nil,nil,nil"
+
+
+def both(sec, src, dst, amount, overkill=-1):
+    """One swing as the client writes it: SWING_DAMAGE, then SWING_DAMAGE_LANDED."""
+    return [swing(sec, src, dst, amount, overkill), swing(sec, src, dst, amount, overkill, "SWING_DAMAGE_LANDED")]
 
 
 def died(sec, dst):
     return f"{at(sec)}UNIT_DIED,0000000000000000,nil,0x80000000,0x80000000,{dst}"
 
 
-HEAD = [f"{at(0)}COMBAT_LOG_VERSION,9,ADVANCED_LOG_ENABLED,0,BUILD_VERSION,1.15.8,PROJECT_ID,2",
+HEAD = [f"{at(0)}{VERSION}",
         f'{at(0.5)}ZONE_CHANGE,1429,"Elwynn Forest",0']
 # Fight 1, a chain pull: two wolves, the pet's swings, a DoT that ticks on
 # for 10 s after the last cast and kills the second wolf, a grouped player's
-# big hit on it (never counted).
+# big hit on it (never counted), the warlock's Soul Link and an absorb.
 CHAIN = [spell(10, ME, WOLF1, 100),
-         swing(11.5, PET, WOLF1, 20),
-         swing(12, WOLF1, ME, 15),
+         *both(11.5, PET, WOLF1, 20),
+         *both(12, WOLF1, ME, 15),
+         spell(12.5, ME, PET, 5, event="DAMAGE_SPLIT", spell_id=25228, scope="AOE"),
+         f"{at(12.6)}SPELL_ABSORBED,{WOLF1},{ME},{ME},17,\"Fixture Shield\",0x2,40,55,nil",
          spell(13, ME, WOLF1, 30, overkill=10, event="SPELL_PERIODIC_DAMAGE"),
          died(13, WOLF1),
          spell(15, ME, WOLF2, 200, spell_id=8092),
@@ -64,9 +91,10 @@ BEAR_FIGHT = [spell(50, ME, BEAR, 300),
               spell(51, STRANGER, BEAR, 900, spell_id=133),
               died(52, BEAR)]
 # Another player's own fight: nothing of it leaves.
-THEIRS = [spell(80, STRANGER, WOLF3, 50, spell_id=133), swing(81, WOLF3, STRANGER, 9), died(82, WOLF3),
+THEIRS = [spell(80, STRANGER, WOLF3, 50, spell_id=133), *both(81, WOLF3, STRANGER, 9), died(82, WOLF3),
           spell(83, GROUPED, STRANGER, 10)]
 LOG = HEAD + CHAIN + BEAR_FIGHT + THEIRS
+HALF = CHAIN.index(spell(15, ME, WOLF2, 200, spell_id=8092)) + 1  # the chain up to the second wolf's first hit
 
 
 def run(shipper, state):
@@ -80,6 +108,7 @@ def run(shipper, state):
 @pytest.fixture
 def logs(shipper, tmp_path, monkeypatch):
     monkeypatch.setattr(shipper, "WOW", tmp_path)
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
     (tmp_path / "Logs").mkdir()
     return tmp_path / "Logs"
 
@@ -96,9 +125,15 @@ def test_fights_sum_the_players_own_damage_and_kills(shipper, logs):
     assert chain["_time"] == "2026-11-17T15:00:10.000Z" and chain["end_time"] == "2026-11-17T15:00:25.000Z"
     assert chain["source_id"] == f"fight:Testchar-Demo:{round(t0 * 1000)}"
     assert chain["char"] == "Testchar-Demo" and chain["zone"] == "Elwynn Forest" and "level" not in chain
-    # 100 + 20 (pet) + 30 - 10 overkill + 200 + 25 + 25 + 25 - 5: the grouped player's 500 is not ours.
+    # 100 + 20 (pet) + 30 - 10 overkill + 200 + 25 + 25 + 25 - 5: the grouped player's 500 is not ours, a
+    # SWING_DAMAGE_LANDED is its SWING_DAMAGE again, Soul Link onto the own pet and the absorb are no damage.
     assert (chain["damage"], chain["damage_pet"], chain["overkill"], chain["damage_taken"]) == (410, 20, 15, 15)
     assert chain["hits"] == 7 and chain["kills"] == 2 and chain["kill_npcs"] == [[299, 2]]
+    assert "unparsed" not in chain
+    # The wolves' levels, weighted by the damage each took: 38 for 100 + 20 (the pet's swing, its LANDED
+    # line) + 20, 37 for 270; the player's own parameters (32, an item level) are never one.
+    assert (chain["target_level"], chain["target_level_min"], chain["target_level_max"]) == (37.3, 37, 38)
+    assert (bear["target_level"], bear["target_level_min"], bear["target_level_max"]) == (39, 39, 39)
     assert chain["duration_s"] == 15
     # Pauses between own hits: 1.5 1.5 2 3.5 (4, capped) 3 3.
     assert chain["active_s"] == 14.5
@@ -141,16 +176,51 @@ def test_a_fight_open_at_the_end_of_a_run_goes_on_in_the_next(shipper, logs, mon
     path.unlink()
     monkeypatch.setattr(shipper, "FIGHT_IDLE_S", 10 ** 10)
     state = {}
-    write(path, HEAD + CHAIN[:6])
+    write(path, HEAD + CHAIN[:HALF])
     assert run(shipper, state) == []
     state = json.loads(json.dumps(state))  # through state.json
     assert "Creature-0-1-2-3-299-0000000002" in json.dumps(state)  # creature GUIDs stay on the PC
-    write(path, CHAIN[6:] + BEAR_FIGHT, "a")
+    write(path, CHAIN[HALF:] + BEAR_FIGHT, "a")
     first = run(shipper, state)
     assert first == whole[:1]  # the bear's fight is still open
     monkeypatch.setattr(shipper, "FIGHT_IDLE_S", 300)
     assert run(shipper, state) == whole[1:]  # nothing new, the clock closes it
     assert run(shipper, state) == []
+
+
+def test_lines_written_after_the_idle_clock_sent_the_fight(shipper, logs, monkeypatch):
+    """The idle clock sent a fight, then the client wrote the rest of it (it
+    writes the log late): the fight reopens and goes again, whole, under the
+    same id, never as a second fight. A full read of the file later sends
+    that same whole fight under that id: the server keeps one copy."""
+    path = logs / "WoWCombatLog.txt"
+    write(path, HEAD + CHAIN + BEAR_FIGHT)
+    whole = run(shipper, {})
+    monkeypatch.setattr(shipper, "FIGHT_IDLE_S", 0)  # every run's end is minutes after the last line
+    path.unlink()
+    state = {}
+    write(path, HEAD + CHAIN[:HALF])
+    part, = run(shipper, state)
+    assert part["source_id"] == whole[0]["source_id"] and part["damage"] < whole[0]["damage"]
+    assert part["rev"] < whole[0]["rev"]  # the server keeps the highest rev of an id
+    assert run(shipper, state) == []  # sent once, kept for what may come
+    write(path, CHAIN[HALF:] + BEAR_FIGHT, "a")
+    assert run(shipper, state) == whole  # the chain again, whole; the bear's, closed by the clock
+    assert run(shipper, {}) == whole  # a full read: the same ids, the same content
+
+
+def test_a_pet_that_opens_the_fight_before_the_player_is_named(shipper, logs):
+    """Several characters on the account: until a line flags the player, the
+    log's character is unknown. A pet's first hit still opens the fight,
+    which is the character's the next line names."""
+    write(logs / "WoWCombatLog.txt", HEAD + [*both(10, PET, WOLF1, 20), spell(11, ME, WOLF1, 100), died(11, WOLF1)])
+    out = shipper.Out(dry=True)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        shipper.extract_combatlogs({"Testchar-Demo", "Otherchar-Demo"}, None, {}, out)
+        fights = [e for e in map(json.loads, buf.getvalue().splitlines()) if e["feed"] == "wow-fight"]
+    assert [(f["char"], f["damage"], f["damage_pet"], f["duration_s"], f["kills"]) for f in fights] == \
+        [("Testchar-Demo", 120, 20, 1, 1)]
 
 
 def test_rotation_and_replay_give_the_same_ids(shipper, logs):
@@ -185,16 +255,34 @@ def test_blocks_bound_the_memory(shipper, logs, monkeypatch):
     assert len(blocks) > 10 and all(b.endswith(b"\n") for b in blocks)
 
 
-def test_advanced_logging_and_the_level(shipper, logs):
-    """With advanced logging on, 17 parameters come before the amount; the
-    last is the level of their unit, read when it is the player."""
-    def adv(guid, level):
-        return f"{guid},0000000000000000,900,1000,0,0,0,0,0,100,100,0,-9000.5,100.25,1429,1.5,{level}"
-    write(logs / "WoWCombatLog.txt", [
-        f"{at(0)}COMBAT_LOG_VERSION,9,ADVANCED_LOG_ENABLED,1,BUILD_VERSION,1.15.8,PROJECT_ID,2",
-        f'{at(10)}SPELL_DAMAGE,{ME},{WOLF1},589,"Fixture Spell",0x20,{adv("Player-9999-0BBBBBBB", 40)},'
-        f"120,0,32,{SUFFIX}",
-        f"{at(11)}SWING_DAMAGE,{WOLF1},{ME},{adv('Creature-0-1-2-3-299-0000000001', 38)},7,0,1,{SUFFIX}",
-        f"{at(12)}SPELL_DAMAGE,{ME},{WOLF1},589,\"Fixture Spell\",0x20,not-a-number"])
+def test_the_layout_is_the_one_the_log_declares(shipper):
+    """Only a layout seen in a real log is read: COMBAT_LOG_VERSION 22 with
+    advanced logging on. A line short of its columns doesn't read."""
+    def cols(line):
+        return next(csv.reader([line.split("  ", 1)[1].partition(",")[2]]))
+
+    assert shipper.cl_layout(cols(f"{at(0)}{VERSION}")) == 19
+    off = f"{at(0)}COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,0,BUILD_VERSION,1.60.1,PROJECT_ID,18"
+    classic = f"{at(0)}COMBAT_LOG_VERSION,9,ADVANCED_LOG_ENABLED,1,BUILD_VERSION,1.15.8,PROJECT_ID,2"
+    assert shipper.cl_layout(cols(off)) is None and shipper.cl_layout(cols(classic)) is None
+    hit = cols(spell(10, ME, WOLF1, 393))
+    assert len(hit) == 41 and shipper.cl_damage("SPELL_DAMAGE", hit, 19) == (393, 0, WOLF1.split(",")[0], 38)
+    melee = cols(swing(10, WOLF1, ME, 46))
+    assert len(melee) == 37 and shipper.cl_damage("SWING_DAMAGE", melee, 19) == (46, 0, WOLF1.split(",")[0], 38)
+    assert shipper.cl_damage("SPELL_DAMAGE", hit[:-1], 19) is None
+    assert shipper.cl_damage("SPELL_DAMAGE", hit, None) is None
+
+
+def test_a_log_whose_damage_doesnt_read_says_so(shipper, logs):
+    """A layout not known (here advanced logging off): the fight the player
+    fought still goes, its time and kills, without damage numbers and with
+    the count of lines that didn't read; the run's log says why."""
+    old = [f"{at(0)}COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,0,BUILD_VERSION,1.60.1,PROJECT_ID,18",
+           f'{at(10)}SPELL_DAMAGE,{ME},{WOLF1},589,"Fixture Spell",0x20,120,0,32,0,0,0,nil,nil,nil',
+           f"{at(11)}SWING_DAMAGE,{WOLF1},{ME},7,0,1,0,0,0,nil,nil,nil", died(12, WOLF1)]
+    write(logs / "WoWCombatLog.txt", old)
     fight, = run(shipper, {})
-    assert (fight["damage"], fight["damage_taken"], fight["level"], fight["unparsed"]) == (120, 7, 40, 1)
+    assert (fight["hits"], fight["kills"], fight["unparsed"], fight["duration_s"]) == (1, 1, 2, 1)
+    assert not {"damage", "damage_taken", "dps_active", "dps_fight", "target_level"} & set(fight)
+    said = (logs.parent / "wow-stats.log").read_text()
+    assert "2 of the 2 damage lines" in said and "Advanced Combat Logging" in said

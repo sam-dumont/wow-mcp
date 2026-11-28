@@ -115,7 +115,8 @@ VIEWS = {
     # ForeverDB's planner calibration: seconds per quest kill, one row per save and band.
     "sem_quest_kill_pace": "SELECT *, {ts:t} AS at_local, {who} FROM quest_kill_pace",
     # The combat log's own fights, one row per fight.
-    "sem_fights": "SELECT *, {ts:t} AS at_local, {who} FROM fights",
+    "sem_fights": "SELECT *, {ts:t} AS at_local, {who}, CAST(ROUND(target_level) AS INTEGER) AS target_level_r, "
+                  "CAST(ROUND(target_level) AS INTEGER) - level AS target_vs_char FROM fights",
     # Kill speed per login span and level: the fights', else the Recorder's.
     "sem_kill_speed": "SELECT *, {ts:t} AS at_local, {who} FROM kill_speed",
     # A lockout's time: its reset (Altoholic), else the last raid boss kill

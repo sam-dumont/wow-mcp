@@ -493,36 +493,54 @@ events. Shippers before 0.7.0 sent the raw line: `/ingest` parses it again
 the same way and stores only these fields (`wowstats/otherplayers.py`).
 
 **`wow-fight`** (the player's own fights, from the same combat logs, read the same
-incremental way; shipper `fight_close`): one event per fight, summed on the PC, never a
+incremental way; shipper `fight_send`): one event per fight, summed on the PC, never a
 line. A fight runs from the first damage dealt or taken to the last one and ends after
 `FIGHT_GAP_S` (6) seconds with neither, at a new `COMBAT_LOG_VERSION` (a login) or another
-character, or, still open when a run ends, after 5 minutes of the PC's clock with no new
-line (it stays open in `state.json` until then, so a run that reads half of it sends the
-same fight). A chain pull is one fight with several kills. Own damage is a
-`SWING_DAMAGE`, `RANGE_DAMAGE`, `SPELL_DAMAGE`, `SPELL_PERIODIC_DAMAGE` or `DAMAGE_SHIELD`
-line whose source the client flags as its own (affiliation mine: the player, its pet,
-guardians and totems) onto a unit that isn't; damage taken is the same lines onto the
-player from anything not its own. `_time` is the first damage.
+character. Still open when a run ends, it stays open in `state.json`, so a run that reads
+half of it sends the same fight; after 5 minutes of the PC's clock with no new line it is
+sent and kept: a line of it the client writes later (it writes the log late) reopens it,
+and it goes again, whole, under the same `source_id` with a higher `rev` (the lines it
+holds), which is what a later full read of the file sends too. A chain pull is one fight
+with several kills. Own damage is a `SWING_DAMAGE`, `RANGE_DAMAGE`, `SPELL_DAMAGE`,
+`SPELL_PERIODIC_DAMAGE` or `DAMAGE_SHIELD` line whose source the client flags as its own
+(affiliation mine: the player, its pet, guardians and totems) onto a unit that isn't;
+damage taken is the same lines onto the player from anything not its own.
+`SWING_DAMAGE_LANDED` adds nothing: the client writes it beside the `SWING_DAMAGE` of the
+same swing, with the same amounts. `_time` is the first damage.
 
 - `end_time` (the last damage, RFC 3339), `duration_s` (at least 1), `active_s` (first to
   last own hit, a pause between two hits counted 3.5 s at most; at least 1).
 - `damage` (the player's and its pets', less overkill: the health it took), `damage_pet`
-  (their part), `overkill` (apart), `damage_taken`, `hits` (damage lines dealt).
+  (their part), `overkill` (apart), `damage_taken` (health lost), `hits` (damage lines
+  dealt).
 - `kills` and `kill_npcs` (`[[npc id, count]]`, from Creature or Vehicle GUIDs): the
   creatures the player or a pet damaged in the fight whose `UNIT_DIED` came while it was
   open, whoever landed the blow.
 - `dps_active` (damage over `active_s`), `dps_fight` (damage over `duration_s`).
-- `zone` (the log's last `ZONE_CHANGE`), `level` (only with advanced combat logging, from
-  the parameters of the player's own lines), `unparsed` (own damage lines whose amount
-  didn't read, when any).
+- `target_level`, `target_level_min`, `target_level_max`: the levels of the creatures the
+  player or a pet damaged, the first weighted by the damage each took, from the advanced
+  parameters of the lines whose unit is that creature (a spell's or range hit's dest, a
+  `SWING_DAMAGE_LANDED`'s).
+- `zone` (the log's last `ZONE_CHANGE`), `unparsed` (own damage lines dealt or taken that
+  didn't read, when any: the event then has no `damage`, `damage_pet`, `overkill`,
+  `damage_taken` or `dps_*`, never a part sum, and the run's log line says how many of how
+  many and why).
+- No level of the player: the log has none (the last advanced parameter of a player's
+  unit is not its level). The server takes the Recorder's level at `_time`.
 
 Nothing of another player: their damage counts nowhere, and no name, GUID, realm or
 number of theirs is in the event (`FIGHT_KEYS`, which `/ingest` applies too; security
-review H1). A fight with no damage dealt sends nothing. The format read is Forever's
-client's (`COMBAT_LOG_VERSION` 9, build 1.15.8): 8 source and dest columns, 3 more for a
-spell, 17 advanced parameters when advanced logging is on, then amount and overkill. The
-log is read in blocks of 4 MB, never whole. The server's `fights` table and the
-`kill_speed` table and metrics (`wowstats.analysis.prep`, the semantic layer's `fights` and
+review H1). A fight with no damage dealt sends nothing. The layout read is the one the
+log's `COMBAT_LOG_VERSION` line declares, only when a real log has shown it
+(`CL_LAYOUTS`): Forever's client (build 1.60.1, `PROJECT_ID` 18) writes version 22, and
+with advanced combat logging on (`ADVANCED_LOG_ENABLED,1`) a damage line has 8 source and
+dest columns, 3 more for a spell, 19 advanced parameters (their unit's GUID first, its
+level last), then amount, base amount, overkill (`-1` for none), school, resisted,
+blocked, absorbed, critical, glancing, crushing and, for a spell, `ST` or `AOE`: 37
+columns after the event for a swing, 41 for the others. Any other layout (advanced logging
+off, another version) isn't guessed: its fights go with `unparsed` and no damage. The log
+is read in blocks of 4 MB, never whole. The server's `fights` table and the `kill_speed`
+table and metrics (`wowstats.analysis.prep`, the semantic layer's `fights` and
 `kill_speed` models) read these; `wow-combatlog` itself stays out of the analysis.
 
 **Stored before 0.7.0.** Every shipper up to 0.6.1 sent other players' data

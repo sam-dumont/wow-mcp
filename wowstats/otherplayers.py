@@ -117,9 +117,10 @@ AFFIL_MINE = 0x1
 ANOTHER_PLAYER = "another player"
 CL_KEYS = frozenset({"event", "zone", "source_name", "dest_name"})
 PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source"})
-# A wow-fight event (shipper fight_close): the player's own fight, summed on the PC.
-FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "level", "damage", "damage_pet", "overkill",
-                        "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed"})
+# A wow-fight event (shipper fight_send): the player's own fight, summed on the PC.
+FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", "damage_pet", "overkill",
+                        "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed",
+                        "target_level", "target_level_min", "target_level_max"})
 
 
 def cl_standard(cols: list[str]) -> bool:

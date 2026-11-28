@@ -3203,8 +3203,8 @@ def cl_companion_tail(path: Path, end: int, fs: dict, state: dict) -> None:
 
 # The player's own fights, summed on the PC (owner, 2026-11-28: kill speed is
 # damage, and only the combat log has it). One wow-fight event per fight,
-# never a line: the player's own numbers and the creatures' npc ids only
-# (security review H1: no other player's name, GUID or numbers, ever).
+# never a line: the player's own numbers and the creatures' npc ids and
+# levels only (security review H1: no other player's name, GUID or numbers).
 #
 # Own damage: a SWING/RANGE/SPELL/SPELL_PERIODIC_DAMAGE or DAMAGE_SHIELD line
 # whose source the client flags as its own (COMBATLOG_OBJECT_AFFILIATION_MINE):
@@ -3212,36 +3212,58 @@ def cl_companion_tail(path: Path, end: int, fs: dict, state: dict) -> None:
 # part); a line onto one of its own units is not counted. Damage taken: the
 # same lines onto the player (own flags, type player) from anything not its own.
 # `damage` is the amount less its overkill (the health it took, so a 900 hit on
-# a 40 health mob is 40); the overkill is summed apart.
+# a 40 health mob is 40); the overkill is summed apart. SWING_DAMAGE_LANDED
+# adds no damage: the client writes it beside the SWING_DAMAGE of the same
+# swing (the same amounts), for every one of the player's and onto the player
+# in a real log, so counting both would count melee twice; only its advanced
+# parameters are read, which are the target's (a SWING_DAMAGE's are the
+# attacker's): an own swing's target level.
 #
 # A fight: from the first own damage dealt or taken to the last one, closed by
 # FIGHT_GAP_S seconds with neither (a chain pull, the next mob hit before the
 # gap runs out, is one fight with several kills; DoT ticks are own damage, so
 # a mob dying to them dies inside the fight), by a new COMBAT_LOG_VERSION (a
-# login) or another character, or, for the fight still open when a run ends,
-# by FIGHT_IDLE_S seconds of the PC's clock with no line (the client writes the
-# log with some delay). Its kills: the creatures (Creature or Vehicle GUIDs)
-# the player or a pet damaged in the fight whose UNIT_DIED comes while it is
-# open, whoever landed the blow. A fight with no damage dealt sends nothing.
-# Active seconds: first to last own damage dealt, a pause between two of them
-# counted FIGHT_PAUSE_S at most; at least 1 s.
+# login) or another character. A fight still open when a run ends stays in
+# the state; after FIGHT_IDLE_S seconds of the PC's clock with no line it is
+# sent, and kept: a line of it that the client writes later (it writes the
+# log with some delay) reopens it, and it is sent again, whole, under the same
+# id and a higher rev (the lines it holds), which is what a later full read of
+# the file sends too: the server keeps the highest rev of an id. Its kills: the creatures (Creature or
+# Vehicle GUIDs) the player or a pet damaged in the fight whose UNIT_DIED
+# comes while it is open, whoever landed the blow. A fight with no damage line
+# dealt sends nothing. Active seconds: first to last own damage dealt, a pause
+# between two of them counted FIGHT_PAUSE_S at most; at least 1 s.
 #
 # Its source_id is the character and the start to the millisecond, so a log
 # read again (a rotated copy, a rewritten file read from 0, --replay) gives
-# the same ids. The format: Forever's client (COMBAT_LOG_VERSION 9, build
-# 1.15.8): 8 source/dest columns, 3 more for a spell, 17 advanced parameters
-# when advanced logging is on (the first a GUID; the last the level of that
-# unit, read when it is the player), then amount and overkill.
+# the same ids.
+#
+# The layout is the one the log declares in its COMBAT_LOG_VERSION line, read
+# only when it is one in CL_LAYOUTS, the layouts seen in a real log: Forever's
+# client (build 1.60.1, PROJECT_ID 18) writes version 22, and with advanced
+# combat logging on (ADVANCED_LOG_ENABLED 1) a damage line is 8 source/dest
+# columns, 3 more for a spell (id, name, school), 19 advanced parameters (the
+# GUID of their unit first, its level last), then amount, base amount,
+# overkill (-1 for none), school, resisted, blocked, absorbed, critical,
+# glancing, crushing, and for a spell ST or AOE: 37 columns for a swing, 41
+# for the others, after the event. Their unit is the dest of a spell, range or
+# DAMAGE_SHIELD line or a SWING_DAMAGE_LANDED, the source of a SWING_DAMAGE. Its level is a creature's
+# level (`target_level`); for a player it is not (a level 42 character's
+# lines read 32), so the fight carries no level of the player: the server
+# takes it from the Recorder at that time. Any other layout (no advanced
+# logging, another version) is not guessed: its damage lines count as
+# unparsed, the fight is sent without damage, and the run's log says so.
 FIGHT_GAP_S = 6.0
 FIGHT_PAUSE_S = 3.5
 FIGHT_IDLE_S = 300.0
-CL_DAMAGE = {"SWING_DAMAGE": 8, "RANGE_DAMAGE": 11, "SPELL_DAMAGE": 11, "SPELL_PERIODIC_DAMAGE": 11,
-             "DAMAGE_SHIELD": 11}
-CL_ADVANCED = 17
+CL_LAYOUTS = {("22", "1"): 19}  # (COMBAT_LOG_VERSION, ADVANCED_LOG_ENABLED) -> advanced parameters
+CL_DAMAGE = {"SWING_DAMAGE": 8, "SWING_DAMAGE_LANDED": 8, "RANGE_DAMAGE": 11, "SPELL_DAMAGE": 11,
+             "SPELL_PERIODIC_DAMAGE": 11, "DAMAGE_SHIELD": 11}  # columns before the advanced parameters
 TYPE_MASK = 0xFC00
 CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f]+")
-FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "level", "damage", "damage_pet", "overkill",
-                        "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed"})
+FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", "damage_pet", "overkill",
+                        "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed",
+                        "target_level", "target_level_min", "target_level_max"})
 
 
 def _flags(v: str) -> int:
@@ -3251,91 +3273,138 @@ def _flags(v: str) -> int:
         return 0
 
 
-def cl_damage(event: str, cols: list[str]) -> tuple[int, int, int | None] | None:
-    """(amount, overkill, level) of a damage line, level the advanced
-    parameters' when their unit is the player (it is then the source or the
-    dest), else None. None for a line that doesn't parse as one."""
+def cl_layout(cols: list[str]) -> int | None:
+    """The advanced parameters' count a COMBAT_LOG_VERSION line declares
+    ("22,ADVANCED_LOG_ENABLED,1,BUILD_VERSION,..."), None for a layout no
+    real log has shown."""
+    head = dict(zip(cols[1::2], cols[2::2], strict=False))
+    return CL_LAYOUTS.get((cols[0] if cols else "", head.get("ADVANCED_LOG_ENABLED", "")))
+
+
+def cl_damage(event: str, cols: list[str], advanced: int | None) -> tuple[int, int, str, int | None] | None:
+    """(amount, overkill, unit, level) of a damage line in the layout the log
+    declared: `unit` the advanced parameters' GUID, `level` their last (a
+    creature's level; nothing for a player). None for a line that doesn't
+    have that layout's columns, or a layout not known."""
+    if advanced is None:
+        return None
     base = CL_DAMAGE[event]
-    level = None
-    if len(cols) > base and CL_GUID.match(cols[base]):
-        if len(cols) > base + CL_ADVANCED - 1 and cols[base].startswith("Player-") and cols[base] in (cols[0], cols[4]):
-            with contextlib.suppress(ValueError):
-                level = int(cols[base + CL_ADVANCED - 1])
-        base += CL_ADVANCED
+    at = base + advanced
+    if len(cols) != at + (10 if base == 8 else 11) or not CL_GUID.match(cols[base]):
+        return None
     try:
-        amount, overkill = int(cols[base]), int(cols[base + 1])
-    except (IndexError, ValueError):
+        amount, overkill, level = int(cols[at]), int(cols[at + 2]), int(cols[at - 1])
+    except ValueError:
         return None
     if amount < 0 or amount > 10_000_000:
         return None
-    return amount, max(0, min(overkill, amount)), level if level and 1 <= level <= 100 else None
+    return amount, max(0, min(overkill, amount)), cols[base], level if 1 <= level <= 99 else None
+
+
+def fight_grew(f: dict) -> None:
+    """A line went into the fight: it is (again) to be sent, and its rev,
+    the lines it holds, says which of two copies of it is the more complete
+    (the server keeps the highest rev of a source_id, docs/contract.md)."""
+    f["sent"], f["rev"] = False, f.get("rev", 0) + 1
 
 
 def fight_line(fs: dict, char: str | None, event: str, cols: list[str], t: float, out: Out) -> None:
     """One combat log line into the open fight (fs["fight"]), closing and
     sending it first when the gap ran out."""
     f = fs.get("fight")
-    if f and (t - f["end"] > FIGHT_GAP_S or event == "COMBAT_LOG_VERSION" or f["char"] != char):
+    if f and (t - f["end"] > FIGHT_GAP_S or event == "COMBAT_LOG_VERSION" or (f["char"] and char != f["char"])):
         fight_close(fs, out)
         f = None
+    if event == "COMBAT_LOG_VERSION":
+        fs["advanced"] = cl_layout(cols)
+        fs["layout"] = ",".join(cols[:3])
+        return
     if event == "UNIT_DIED" and f and cl_standard(cols) and f["mobs"].get(cols[4]) == 1:
         npc = CL_MOB.fullmatch(cols[4])[1]
         f["mobs"][cols[4]] = 2
         f["kills"][npc] = f["kills"].get(npc, 0) + 1
+        fight_grew(f)
         return
     if event not in CL_DAMAGE or not cl_standard(cols):
         return
     src, dst = _flags(cols[2]), _flags(cols[6])
     dealt = bool(src & AFFIL_MINE) and not dst & AFFIL_MINE
     taken = (dst & (AFFIL_MINE | TYPE_PLAYER)) == AFFIL_MINE | TYPE_PLAYER and not src & AFFIL_MINE
-    if not (dealt or taken) or not char:
+    if event == "SWING_DAMAGE_LANDED":  # an own swing's target level, its damage is the SWING_DAMAGE's
+        d = cl_damage(event, cols, fs.get("advanced")) if f and dealt else None
+        if d and d[3] and d[2] == cols[4] and CL_MOB.fullmatch(d[2]):
+            f["levels"][str(d[3])] = f["levels"].get(str(d[3]), 0) + d[0] - d[1]
+            fight_grew(f)
+        return
+    if not (dealt or taken):
         return
     if f is None:
-        f = fs["fight"] = {"char": char, "start": t, "end": t, "zone": fs.get("zone"), "level": None,
-                           "damage": 0, "damage_pet": 0, "overkill": 0, "taken": 0, "hits": 0, "active": 0.0,
-                           "last_hit": None, "unparsed": 0, "mobs": {}, "kills": {}}
+        f = fs["fight"] = {"char": char, "start": t, "end": t, "zone": fs.get("zone"), "damage": 0,
+                           "damage_pet": 0, "overkill": 0, "taken": 0, "hits": 0, "active": 0.0, "last_hit": None,
+                           "unparsed": 0, "mobs": {}, "kills": {}, "levels": {}}
+    # A pet's line can open a fight before a line names the player (several
+    # characters on the account): the fight is the next one named's.
+    f["char"] = f["char"] or char
     f["end"] = t
-    d = cl_damage(event, cols)
+    fight_grew(f)
+    d = cl_damage(event, cols, fs.get("advanced"))
+    fs["damage_lines"] = fs.get("damage_lines", 0) + 1
+    if dealt:
+        f["hits"] += 1
+        if f["last_hit"] is not None:
+            f["active"] += min(t - f["last_hit"], FIGHT_PAUSE_S)
+        f["last_hit"] = t
+        if CL_MOB.fullmatch(cols[4]) and cols[4] not in f["mobs"]:
+            f["mobs"][cols[4]] = 1  # a creature's GUID, kept in the state only until the fight closes
     if d is None:
         f["unparsed"] += 1
+        fs["unparsed"] = fs.get("unparsed", 0) + 1
         return
-    amount, overkill, level = d
-    if level:
-        f["level"] = level
+    amount, overkill, unit, level = d
     if taken:
         f["taken"] += amount - overkill
         return
     f["damage"] += amount - overkill
     f["overkill"] += overkill
-    f["hits"] += 1
     if src & TYPE_MASK != TYPE_PLAYER:
         f["damage_pet"] += amount - overkill
-    if f["last_hit"] is not None:
-        f["active"] += min(t - f["last_hit"], FIGHT_PAUSE_S)
-    f["last_hit"] = t
-    if CL_MOB.fullmatch(cols[4]) and cols[4] not in f["mobs"]:
-        f["mobs"][cols[4]] = 1  # a creature's GUID, kept in the state only until the fight closes
+    if level and unit == cols[4] and CL_MOB.fullmatch(unit):
+        f["levels"][str(level)] = f["levels"].get(str(level), 0) + amount - overkill
 
 
-def fight_close(fs: dict, out: Out) -> None:
-    """Send the open fight (if it dealt damage) and forget it."""
-    f = fs.pop("fight", None)
-    if not f or not f["damage"]:
+def fight_send(f: dict, out: Out) -> None:
+    """Send a fight (when it dealt damage and has a character). Without
+    damage numbers when any of its lines didn't read: never a part sum."""
+    f["sent"] = True
+    if not f["hits"] or not f["char"]:
         return
     dur = max(1.0, f["end"] - f["start"])
     active = max(1.0, f["active"])
     kills = sum(f["kills"].values())
     char = f["char"]
+    dmg = None if f["unparsed"] else f["damage"]
+    lv = {int(k): v for k, v in f["levels"].items()}
+    weight = sum(lv.values())
     out.emit({"_time": iso(f["start"]), "feed": "wow-fight", "char": char,
-              "source_id": f"fight:{char}:{round(f['start'] * 1000)}",
-              "_msg": f"{char}: fight, {f['damage']} damage in {dur:.0f} s, {kills} kills"
-                      + (f" in {f['zone']}" if f.get("zone") else ""),
+              "source_id": f"fight:{char}:{round(f['start'] * 1000)}", "rev": f["rev"],
+              "_msg": f"{char}: fight, " + (f"{dmg} damage" if dmg is not None else "damage unread")
+                      + f" in {dur:.0f} s, {kills} kills" + (f" in {f['zone']}" if f.get("zone") else ""),
               "end_time": iso(f["end"]), "duration_s": round(dur, 3), "active_s": round(active, 3),
-              "zone": f.get("zone"), "level": f.get("level"), "damage": f["damage"], "damage_pet": f["damage_pet"],
-              "overkill": f["overkill"], "damage_taken": f["taken"], "hits": f["hits"], "kills": kills,
+              "zone": f.get("zone"), "damage": dmg, "hits": f["hits"], "kills": kills,
               "kill_npcs": [[int(n), c] for n, c in sorted(f["kills"].items(), key=lambda kv: int(kv[0]))],
-              "dps_active": round(f["damage"] / active, 1), "dps_fight": round(f["damage"] / dur, 1),
+              **({} if dmg is None else {
+                  "damage_pet": f["damage_pet"], "overkill": f["overkill"], "damage_taken": f["taken"],
+                  "dps_active": round(dmg / active, 1), "dps_fight": round(dmg / dur, 1)}),
+              "target_level": round(sum(k * v for k, v in lv.items()) / weight, 1) if weight else None,
+              "target_level_min": min(lv) if lv else None, "target_level_max": max(lv) if lv else None,
               "unparsed": f["unparsed"] or None})
+
+
+def fight_close(fs: dict, out: Out) -> None:
+    """Send the open fight unless it went already, and forget it."""
+    f = fs.pop("fight", None)
+    if f and not f.get("sent"):
+        fight_send(f, out)
 
 
 def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: dict, out: Out) -> None:
@@ -3413,8 +3482,16 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
                               "_msg": f"{ctx} {player}" + (f" in {fs['zone']}" if fs.get("zone") else ""),
                               "player": player, "context": ctx, "source": "combatlog", "zone": fs.get("zone")})
             out.emit(ev)
-        if fs.get("fight") and time.time() - fs["fight"]["end"] > FIGHT_IDLE_S:
-            fight_close(fs, out)  # nothing came for minutes: the fight is over
+        f = fs.get("fight")
+        if f and not f.get("sent") and time.time() - f["end"] > FIGHT_IDLE_S:
+            fight_send(f, out)  # nothing came for minutes: sent, and kept should more of it come
+        lines, unread = fs.pop("damage_lines", 0), fs.pop("unparsed", 0)
+        if unread:
+            log(f"combat log {path.name}: {unread} of the {lines} damage lines of yours read in this run didn't "
+                + (f"read: a layout this shipper doesn't know (COMBAT_LOG_VERSION {fs.get('layout')}), "
+                   "so its fights go without damage; turn on Advanced Combat Logging in the game's options"
+                   if fs.get("advanced") is None else "have the columns of the layout the log declares: "
+                   "those fights go without damage"))
         st[path.name] = fs
     state["cl_companion_tail"] = True
     emit_companions(state, out)

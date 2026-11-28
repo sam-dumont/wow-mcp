@@ -2179,6 +2179,8 @@ fights:
   description: "The player's own fights from the combat log (combat logging on), summed on the PC: one row per fight, from the first damage dealt (the player, pets, guardians, totems) or taken to the last; 6 s with neither ends it, so a chain pull is one fight with several kills. The measure of kill speed and damage."
   dimensions:
     level: {expr: _.level, is_entity: true, description: "Character level."}
+    target_level: {expr: _.target_level_r, description: "The fight's creature level: the levels of the creatures the player and pets damaged, weighted by the damage each took, rounded (the combat log's advanced parameters). Group by it to compare damage or kill speed on the same mob levels."}
+    target_level_vs_char: {expr: _.target_vs_char, description: "target_level less the character's level then: -3 is mobs three levels below."}
     zone: {expr: _.zone, description: "Zone name (the combat log's last zone change before the fight)."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions); NULL for a fight outside the spans the Recorder saw."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
@@ -2204,9 +2206,19 @@ fights:
                  caveats: "At least 1 s a fight. Casting a long spell with nothing landing counts up to 3.5 s."}
     damage:
       expr: _.damage.sum()
-      description: "Damage dealt. By by the player and the player's pet, guardians and totems, less overkill (the health it took); the pets' part is the fights table's damage_pet."
+      description: "Damage dealt. By the player and the player's pet, guardians and totems, less overkill (the health it took); the pets' part is the fights table's damage_pet."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: damage,
-                 caveats: "Another player's damage on the same creature is never in it, so a grouped fight reads only your part. Overkill is apart (the fights table's overkill)."}
+                 caveats: "Another player's damage on the same creature is never in it, so a grouped fight reads only your part. Overkill is apart (the fights table's overkill). A fight whose damage lines didn't read (the fights table's unparsed above 0) has no damage and is left out of dps and dps_fight, never counted as 0."}
+    target_level_low:
+      expr: _.target_level_min.min()
+      description: "Lowest mob level. The lowest level of a creature the player or a pet damaged in the group's fights."
+      metadata: {kind: simple, aggregation: min, time_meaning: event, evidence_basis: observed, unit: level,
+                 caveats: "From the combat log's advanced parameters of the lines onto the creature: NULL without advanced combat logging. Read with target_level_high before comparing two periods: the same dps on higher mobs is more damage."}
+    target_level_high:
+      expr: _.target_level_max.max()
+      description: "Highest mob level. The highest level of a creature the player or a pet damaged in the group's fights."
+      metadata: {kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: level,
+                 caveats: "As target_level_low."}
     fight_kills:
       expr: _.kills.sum()
       description: "Kills in fights. Creatures the player (or a pet) damaged that died during the fight, whoever killed them."
@@ -2217,14 +2229,14 @@ fights:
       expr: _.damage / _.fight_active_s
       description: "Damage per active second. Damage over fight_active_s: the number a damage meter shows."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: damage/second,
-                 caveats: "Your damage only (pets included); compare it across specs, gear or levels at the same mobs. NULL without fights.",
-                 eligibility: {where: "_.active_s > 0", means: "Every fight (each has at least 1 active second)."}}
+                 caveats: "Your damage only (pets included); compare it across specs, gear or levels on the same mob levels (group by target_level). NULL without fights.",
+                 eligibility: {where: "_.damage.notnull()", means: "Fights whose damage lines read (unparsed 0)."}}
     dps_fight:
       expr: _.damage / _.fight_s
       description: "Damage per fight second. Damage over fight_s, the time taking damage and running between chain pulls included."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: damage/second,
                  caveats: "Below dps by the time in fights without a hit (waiting, running to the next mob within 6 s). NULL without fights.",
-                 eligibility: {where: "_.dur_s > 0", means: "Every fight (each lasts at least 1 s)."}}
+                 eligibility: {where: "_.damage.notnull()", means: "Fights whose damage lines read (unparsed 0)."}}
     seconds_per_kill:
       expr: _.fight_s / _.fight_kills
       description: "Fight seconds per kill. Kill speed from the combat log: seconds in fights over the kills in them."
