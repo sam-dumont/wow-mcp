@@ -184,6 +184,11 @@ carries the two reads that bound it, so the time of a change is a window as wide
 between those reads. When two sources disagree about the same state, both are kept and the
 disagreement shows.
 
+It stays cheap. A read that shows the same state as the last one stores nothing new: the
+first event of a state is the one kept, a duplicate is ignored, and an existing row is
+updated where that does the job. History costs one row per change, however often the state
+is read.
+
 Next to the history sits one
 before/after method that controls for what else moved (level, zone, mob levels, group play),
 states its sample sizes, and is allowed to say "can't tell yet". It's used everywhere: by the
