@@ -15,7 +15,7 @@ import pytest
 
 from wowstats import classguide as cg
 from wowstats import classmeta as cm
-from wowstats import redact
+from wowstats import coverage, redact
 from wowstats.analysis import kbschema
 
 DATA = Path(__file__).resolve().parent.parent / "data"
