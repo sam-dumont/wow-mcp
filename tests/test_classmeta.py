@@ -305,3 +305,25 @@ def test_one_patch_note_from_two_sources_is_one_shift(monkeypatch):
     c = {**SRC, "id": "w:c", "class": "Priest", "date": "2026-11-14", "text": "Holy Fire costs less mana."}
     monkeypatch.setattr(cm, "lanes", lambda: {"meta": {}, "weekly": [{"statements": [a, b, c]}]})
     assert [s["id"] for s in cm.shifts("PRIEST")] == ["w:b", "w:c"]
+
+
+def test_the_talents_gap_action_is_the_coverage_fix_or_none(lane):
+    """No talents known: the move is the fix of the source that would bring
+    them, from the answer's coverage (Battle.net's entry), never a fixed
+    sentence a levelling character can't follow (WoWSims Exporter saves only
+    at the level cap); nothing to do, no action (the page shows the gap
+    without a move)."""
+    from wowstats import coverage
+
+    def gap(cov):
+        a = cm.adherence(char_of("Mage", 30, None), None, cov=cov)
+        return next(g for g in a["gaps"] if g["kind"] == "talents")
+
+    off = {"battlenet": coverage.entry("unavailable", fix="Switch on Battle.net data to my AI in Settings.")}
+    assert gap(off)["action"] == "Switch on Battle.net data to my AI in Settings."
+    never = {"battlenet": coverage.battlenet({})}
+    assert gap(never)["action"] == coverage.BNET_NEVER
+    for cov in ({"battlenet": coverage.battlenet(None)}, None, {"battlenet": coverage.entry("complete")}):
+        g = gap(cov)
+        assert "action" not in g and g["title"] == "Your talents aren't on your page yet"
+    assert "WoWSims" not in str(gap(None))
