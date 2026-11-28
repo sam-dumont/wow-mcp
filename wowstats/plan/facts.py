@@ -78,8 +78,9 @@ def store_for(env: dict, like=None):
 
 
 def last_seen(store) -> str:
-    rows = store.vl(f"{store.stream} char:* | stats by (char) max(_time) as last_seen")
-    rows = [r for r in rows if r.get("char")]
+    from wowstats import names
+
+    rows = names.fold_chars(store.vl(f"{store.stream} char:* | stats by (char) max(_time) as last_seen"))
     if not rows:
         raise LookupError("no character has any events yet")
     return max(rows, key=lambda r: r.get("last_seen") or "")["char"].replace(" ", "-")

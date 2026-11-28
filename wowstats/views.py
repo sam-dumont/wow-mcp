@@ -26,6 +26,7 @@ from wowstats import (
     gearmode,
     insights,
     journal,
+    names,
     profcaps,
     quests,
     riding,
@@ -224,11 +225,14 @@ class Views:
         demo_chars = {norm_char(r.get("char") or "") for r in demo.result()}
         merged: dict[str, dict] = {}
         aliases: dict[str, list[str]] = {}
-        for r in seen.result():
+        seen_rows = seen.result()
+        alias = names.first_name_aliases(r.get("char") for r in seen_rows)
+        for r in seen_rows:
             raw = r.get("char")
             if not raw:
                 continue
             c = norm_char(raw)
+            c = alias.get(c, c)
             aliases.setdefault(c, []).append(raw)
             m = merged.setdefault(c, {"char": c, "events": 0, "last_seen": None})
             m["events"] += int(num(r.get("events")))
