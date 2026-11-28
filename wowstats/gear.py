@@ -887,11 +887,25 @@ def with_likely_suffix(ref: Reference, info: dict, w: dict) -> dict:
 
 def armory_worn(store, char: str) -> dict:
     """worn_stats() of what the store's Battle.net equipment says; {} when
-    vm-wow is down or absent (the likely suffix then)."""
+    vm-wow is down or absent (the likely suffix then: worn_read says so)."""
     try:
         return worn_stats(store.character_equipment(char))
     except Exception:  # noqa: BLE001
         return {}
+
+
+WORN_UNREAD = ("Battle.net's equipment didn't answer: a worn random-suffix item is scored on its likely "
+               "suffix, its slot without a standing.")
+
+
+def worn_read(bnet: dict, worn: dict) -> dict:
+    """Whether the worn items' real stats were read, in coverage's terms
+    (wowstats.coverage.battlenet's entry for the character's Battle.net
+    read): its state, except a read that says complete while the equipment
+    came back empty, which is unknown (WORN_UNREAD)."""
+    if bnet.get("state") == "complete" and not worn:
+        return {**bnet, "state": "unknown", "fix": WORN_UNREAD}
+    return bnet
 
 
 def sheet_has_items(row: dict | None) -> bool:

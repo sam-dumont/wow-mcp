@@ -318,3 +318,42 @@ def test_deaths_say_the_level_the_layer_places_them_at():
     for lv in levels:
         counted[str(lv)] = counted.get(str(lv), 0) + 1
     assert counted == d["by_level"]
+
+
+def test_gear_scores_a_worn_random_suffix_on_battlenet_stats_like_the_page():
+    """One item, one gain: `gear` and the page read the same inputs
+    (Views.gear_inputs). Live 0.13.5 gave a belt +8.2 in `gear` and 5.7 in
+    the options: the MCP's own builder read Battle.net's worn stats from a
+    store that has no equipment read, so a worn random-suffix item fell to
+    its likely suffix there and its real stats on the page. A Battle.net
+    read that fails says so (`worn_stats`) instead of silently guessing."""
+    import json as _json
+
+    from wowstats.analysis import drive
+
+    robe = {"slot": 5, "item_id": 9748, "name": "Simple Robe of the Owl"}
+    gear_rows = [{**g, "items": _json.dumps([robe, {"slot": 16, "item_id": 36, "name": "Worn Mace"}])}
+                 for g in fakes.GEAR]
+    raw = [({**r, "items": gear_rows[0]["items"]} if r.get("feed") == "wow-gear" else r) for r in fakes.RAW]
+    logs = [(q, gear_rows if rows is fakes.GEAR else rows) for q, rows in fakes.LOGS]
+    now = __import__("time").time()
+    metrics = [("refreshed_timestamp", [fakes._vec({"character": fakes.CHAR}, now - 3600)]),
+               ("wow_character_equipped_stat", [fakes._vec({"slot": "chest", "stat": "INTELLECT"}, 9),
+                                                fakes._vec({"slot": "chest", "stat": "SPIRIT"}, 9)]),
+               ("wow_character_equipped{", [fakes._vec({"slot": "chest"}, 9748)]), *fakes.METRICS]
+    drive._WS.clear()
+    fake = fakes.FakeStores(logs=fakes.PREP + logs, metrics=metrics, raw=raw)
+    try:
+        ctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url))
+        mcp = tools.call(ctx, "gear", {"char": fakes.CHAR, "limit": 40})
+        page = tools._views(ctx).gear(fakes.CHAR)
+    finally:
+        fake.close()
+        drive._WS.clear()
+    chest = next(s for s in mcp["slots"] if s["slot"] == "Chest")
+    assert chest["worn"] == "Simple Robe of the Owl" and chest["worn_standing"] is not None
+    assert mcp["worn_stats"]["state"] == "complete"
+    on_page = next(x for x in page["slots"] if x["slot"] == 5)
+    assert chest["worn_standing"] == (on_page.get("standing") or {}).get("label")
+    assert chest["best_now"]["item_id"] == on_page["best"]["item_id"]
+    assert chest["best_now"]["gain_points"] == round(on_page["best"]["gain"], 2)
