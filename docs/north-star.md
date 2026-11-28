@@ -29,8 +29,9 @@ Everything hangs off one loop:
 4. **Act.** You play, follow the advice or not.
 5. **Measure.** Each piece of advice was a prediction ("this trip: about 1h40 for 52k XP"),
    so we compare it with what happened.
-6. **Learn.** The error moves the player model and the weight of each kind of advice. The
-   next turn of the loop starts from there.
+6. **Learn.** The error calibrates the player model (how long things take you). Crediting a
+   change ("the respec helped") is a separate, stricter step, below. The next turn of the
+   loop starts from there.
 
 Most of steps 1 to 3 exist today. Steps 5 and 6 exist in a small form: `how_did_my_plan_go`
 scores plan calibration and dungeon forecast error. The rest of this document is about
@@ -115,19 +116,47 @@ from the KB, never through wording baked in for one class.
 ## Learning without a model on the server
 
 No model runs on the server (owner, 2026-11-18), and that stays. Learning here is
-bookkeeping, not training:
+bookkeeping, not training. And it is two different things that must not be mixed up.
 
-- **Every piece of advice is a prediction** with an expected value and a window: time, XP,
-  gold, drop chance, kill speed.
-- **Outcomes are matched** when the window closes, the way dungeon forecasts already are.
-- **Errors adjust the player model** (pace factors, kill time, wait for a group) and the
-  weight of each kind of advice. Rules aren't touched: a rule only changes through the KB.
+**Calibration** corrects an estimate from observations of the same thing. A dungeon trip
+forecast at 1h40 that took 2h10 moves your trip-duration estimate. The observation and the
+estimate measure the same quantity, so this is safe to learn from with enough samples.
+
+**Credit** says an action caused a change: "the respec made you kill faster". That is much
+harder. It needs observations on either side of the change that are comparable (same level
+band, similar zones and mob levels, solo or group alike), that don't overlap, and timing
+evidence that places them before or after. Kill speed shows the trap: each save holds a rolling
+window of up to nine samples per level band, so two saves around a respec share most of their
+kills. Until the before/after method can show that, the answer is "can't tell yet", and
+nothing gets credited.
+
+How a prediction is kept:
+
+- **Each issued prediction has an id**, its expected value and window, and the rule and
+  profile versions it was computed with.
+- **It states what counts as evidence** that the player started it and finished it (entered
+  the instance, handed in the quests, bought the item). Seeing three options and taking one
+  must not score all three just because XP arrived inside each window.
+- **Outcomes stay distinct:** completed, skipped, interrupted, unknown. Only completed ones
+  are scored, and the share that could be scored is reported.
+- **Each outcome is scored once**, including after a replay or late data, under the same
+  replay guarantees as the events themselves.
+- **A baseline goes with every prediction.** The default forecast (no personalization) is
+  saved beside the personalized one when it's issued. Both are scored on the same outcomes,
+  so we can tell whether personalization helps, and a patch that makes everything easier
+  doesn't look like learning.
+
+Then:
+
+- **Calibration adjusts the player model** (pace factors, trip duration, group wait). Rules
+  aren't touched: a rule only changes through the KB.
 - **Shrink toward the defaults** while samples are small, so a few lucky runs don't move
   things. Keep minimum counts (like the 5 kills behind a drop rate). Keep the judge that
   refuses unsupported numbers.
+- **Credit only through the before/after method**, never from forecast error alone.
 - **Show the record.** The page can say "dungeon trips have run 20% longer than planned for
-  you, so they're now planned that way". That's how trust is earned and how overfitting gets
-  caught.
+  you, so they're now planned that way", with the sample count. That's how trust is earned
+  and how overfitting gets caught.
 
 The AI in the player's own client (or the server's own analysis run, which has a budget)
 reasons over this record. The learning itself is deterministic and reproducible.
@@ -155,13 +184,21 @@ reasons over this record. The learning itself is deterministic and reproducible.
 | One player profile | **missing** (pieces in the planner) |
 | One options engine for page and AI | **missing** (two engines today) |
 | Meta: dated, structured, every class | partial (dated news, thin class coverage) |
-| Analysis: expert questions | PR #382, on hold until its dry run reports |
+| Analysis: expert questions | **missing**: PR #382 closed unmerged after a dry run on real data (8 of 12 query shapes named columns the views lack, the lever question ran before its inputs) |
 | Predictions and outcomes | partial (plans and dungeon forecasts only) |
 | Learning from outcomes | partial (plan calibration only) |
 
 ## The path
 
 Each step is useful on its own, and each one makes the next one possible.
+
+**First, one domain end to end: dungeon trip duration.** It already has forecasts and outcome
+matching. Take one trip forecast through the shared engine to the page and the MCP, record
+whether the trip happened (the evidence rule above), score it once after replay, and compare
+the personalized estimate with the default on that same trip. That exercises the engine, the
+profile and calibration in one place, before they spread to harder questions.
+
+Then, in order:
 
 1. **Changes as events, and the player profile.** Record talent, gear, zone and group changes
    with their time. Build one profile (player and character levels) with confidence. Point the
@@ -170,14 +207,18 @@ Each step is useful on its own, and each one makes the next one possible.
    from the KB's dated records), rested, regen and kill time against mob level.
 3. **One options engine.** Next moves, dungeons, gear and riding build their options there,
    with the profile and rules. The page and the AI read the same list.
-4. **Predictions everywhere.** Every option carries its prediction. Outcomes get matched
-   for all of them, not only plans and dungeons.
-5. **Learning.** Errors adjust the profile and advice weights, with shrinkage and the record
-   shown on the page.
-6. **Before/after as a method.** One function the analysis, talents and learning all use.
+4. **Predictions everywhere.** Every option carries its prediction, with its id, evidence rule
+   and baseline. Outcomes get matched for all of them, not only plans and dungeons.
+5. **Calibration.** Forecast errors adjust the profile, with shrinkage and the record shown on
+   the page. No crediting yet.
+6. **Before/after as a method.** One function that refuses overlapping or incomparable
+   observations and returns "can't tell yet" when the timing is unclear. Only from here does
+   anything get credited to an action.
 7. **The analysis on top.** The expert questions read the profile, the rules and the
-   before/after method, instead of carrying their own logic in prompt text. This is where #382
-   lands, reshaped as needed.
+   before/after method, instead of carrying their own logic in prompt text. Acceptance: each
+   question runs against the real semantic views on a full history and a sparse one, a test
+   checks that every column it uses exists, the final ranking consumes those results, and it
+   can return "not enough data".
 8. **The meta kept fresh.** Structured changes that name what they touch, class coverage for
    all nine classes, and the refresh landing cleanly every day.
 9. **Generated advice per domain.** Talent builds scored from rules and profile, gear weights
@@ -186,9 +227,13 @@ Each step is useful on its own, and each one makes the next one possible.
 
 ## How we'll know it's working
 
-- Forecast error per kind of advice goes down over weeks, for each player.
-- Advice that was followed paid off more often than not, and the page can show it.
+- On the same scored outcomes, the personalized forecast beats the default one, per kind of
+  advice and per player, with the sample count and the share of predictions that could be
+  scored. Falling error alone doesn't count: it could be easier sessions or a patch.
+- Advice that was followed (by the evidence rule, not by a window) paid off more often than
+  not, and the page can show it.
 - The page and the AI never contradict each other on the same question.
 - A Forever change in the KB changes the affected numbers the same day.
 - A new character (Gorin) gets a plan from day one built on what the player's last character
-  taught, and it gets better faster than Grimble's did.
+  taught, and its forecasts beat the default from the start: the same personalized-against-default
+  comparison, on Gorin's first scored outcomes.
