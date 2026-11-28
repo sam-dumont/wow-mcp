@@ -566,8 +566,11 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "band": "floor(level / 5): 7 is levels 35-39, 8 is 40-44", "level_from": "band's first level",
         "level_to": "band's last level",
         "in_band": "1 when level is inside the band (the band still collecting samples), 0 when he has left it",
-        "kill_n": "kill samples kept (at most 9)", "seconds_per_kill": "the band's seconds per kill: the same number as kill_median_s, the column to read and join on (one row per save and band)", "kill_median_s": "median of them, seconds per kill (the "
-        "number the addon itself plans with)", "kill_mean_s": "their mean", "kill_last_s": "the newest sample",
+        "kill_n": "kill samples kept (at most 9)",
+        "seconds_per_kill": "the band's seconds per kill (the same number as kill_median_s): the column to read "
+        "and join on, one row per save and band",
+        "kill_median_s": "median of them, seconds per kill (the number the addon itself plans with)",
+        "kill_mean_s": "their mean", "kill_last_s": "the newest sample",
         "kill_samples": "the samples as a JSON list, oldest first",
         "item_median_s": "median seconds per kill while farming a drop ('collect N' from creatures: seconds per "
         "item x drop chance), NULL when none", "object_median_s": "median seconds per object used or picked up, "
@@ -1162,7 +1165,8 @@ def _schema(db: sqlite3.Connection) -> None:
         mp5 INTEGER, dodge_pct REAL, parry_pct REAL, block_pct REAL, resilience INTEGER, honorable_kills INTEGER,
         dishonorable_kills INTEGER, source TEXT);
     CREATE TABLE kill_speed (t REAL, time_local TEXT, level INTEGER, band INTEGER, level_from INTEGER,
-        level_to INTEGER, in_band INTEGER, kill_n INTEGER, seconds_per_kill REAL, kill_median_s REAL, kill_mean_s REAL, kill_last_s REAL,
+        level_to INTEGER, in_band INTEGER, kill_n INTEGER, seconds_per_kill REAL, kill_median_s REAL, kill_mean_s REAL,
+        kill_last_s REAL,
         kill_samples TEXT, item_median_s REAL, object_median_s REAL, source TEXT);
     CREATE TABLE lockouts (instance TEXT, instance_id INTEGER, raid INTEGER, extended INTEGER, scan_t REAL,
         expires_t REAL, expires_local TEXT, active INTEGER, bosses_killed INTEGER, bosses_total INTEGER,
@@ -1948,7 +1952,8 @@ def _kill_speed(db, rows) -> None:
                 continue
             out.append((r["_t"], _iso(r["_t"], TZ), level, band, band * 5, band * 5 + 4,
                         None if level is None else int(band * 5 <= level <= band * 5 + 4), len(kill),
-                        _median(kill), _median(kill), (sum(kill) / len(kill)) if kill else None, kill[-1] if kill else None,
+                        _median(kill), _median(kill), (sum(kill) / len(kill)) if kill else None,
+                        kill[-1] if kill else None,
                         json.dumps(kill), _median(item), _median(obj), "foreverdb"))
     db.executemany(f"INSERT INTO kill_speed VALUES ({','.join('?' * 16)})", out)
 
