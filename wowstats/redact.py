@@ -320,7 +320,7 @@ SOURCE = _keys("kind", "quest_id", "name", "zone", "level", "req_level", "dungeo
                "via", "label", "basis", "kills", "world", "rare", "standing", "faction_id", "rank",
                "container_item_id", "object", "map", "x", "y",
                # How hard it is (wowstats.gear source_effort) and a drop's expected runs.
-               "effort", "expected_runs",
+               "effort", "effort_basis", "expected_runs",
                # What a quest takes (wowstats.questwork says): the route's
                # hand-in, the chain, the foe; and a creature's levels and rank.
                "work_says", "unplaced") | {"foe": {**_keys("rank", "elite"), "levels": [None]},
@@ -349,7 +349,8 @@ FIT = {**_keys("for_you", "label", "built_for", "wasted_pct", "tip", "factor"), 
                        "sources": [SOURCE]}}
 # No "here" (in the zone the character is in now).
 UPGRADE = {**ADVICE_ITEM, **_keys("level", "slot", "slot_name", "gain", "gain_pct", "gain_share_pct",
-                                  "fills_empty", "now", "vs_unknown", "setup_score", "value", "effort", *BADGE),
+                                  "fills_empty", "now", "vs_unknown", "setup_score", "value", "effort", "effort_basis",
+                                  *BADGE),
            "sources": [SOURCE],
            "bis": _keys("from_pct", "to_pct"),
            "gates": [_keys("kind", "profession", "need", "have")], "fit": FIT}

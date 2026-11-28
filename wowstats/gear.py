@@ -1304,6 +1304,19 @@ def _drop_effort(pct, label, harder: bool = False) -> int:
     return max(e, HARD) if harder else e
 
 
+def effort_basis(s: dict) -> str | None:
+    """Why a source's effort is what it is when no measurement says it: a
+    drop with no rate (none known, or one counted over too few kills,
+    wowstats.rates.drop_rate) is put at "hard" or "long shot" by
+    _drop_effort, an assumption, not a measured rate. "drop rate unknown"
+    (with the kills counted, when some were); None when the effort comes
+    from a rate or isn't a drop's."""
+    if s.get("kind") not in ("drop", "container") or s.get("chance_pct") is not None:
+        return None
+    n = s.get("kills")
+    return "drop rate unknown" + (f" ({n} kill{'s' if n != 1 else ''} counted)" if n else "")
+
+
 def source_effort(s: dict) -> int:
     """How hard one source is (EFFORT): something to buy, hand in or make,
     or already held, is easy; a drop by its chance (the rate players saw in
@@ -1381,6 +1394,14 @@ def item_effort(srcs: list[dict]) -> int:
     return min((source_effort(x) for x in srcs if not (gated and x["kind"] == "vendor")), default=LONG_SHOT)
 
 
+def item_effort_basis(srcs: list[dict], effort: int) -> str | None:
+    """effort_basis of the item's effort: set when every source at that
+    effort is a drop with no rate, so the effort is an assumption."""
+    at = [x for x in srcs if source_effort(x) == effort]
+    bases = [effort_basis(x) for x in at]
+    return bases[0] if at and all(bases) else None
+
+
 def _listing(sale: dict, money: int | None) -> dict:
     """An auction house source as the effort reads it: whether the
     character's gold covers it (None: the gold isn't known)."""
@@ -1419,6 +1440,8 @@ def by_effort(srcs: list[dict]) -> list[dict]:
     for x in srcs:
         e = max(source_effort(x), min(gated)) if gated and x["kind"] == "vendor" else source_effort(x)
         x = {**x, "effort": EFFORT[e]}
+        if effort_basis(x):
+            x["effort_basis"] = effort_basis(x)
         if x["kind"] in ("drop", "container") and x.get("chance_pct"):
             x["expected_runs"] = runs_for(x["chance_pct"])
         out.append(x)
@@ -2071,6 +2094,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                 "here": c["here"], "sources": priced(c["sources"], _r(r["delta"], 2)),
                 "gates": gates(c["at"], level, c["sources"]), "fit": fit_of(c),
                 "effort": EFFORT[c.get("effort", EASY)],
+                # An effort no rate measured (effort_basis): said beside it.
+                **({"effort_basis": b} if (b := item_effort_basis(c["sources"], c.get("effort", EASY))) else {}),
                 # What the ranking sorts on: the gain, a little less for an item
                 # built for someone else, less again when a group usually hands
                 # it to them, less again the harder it is to get while levelling

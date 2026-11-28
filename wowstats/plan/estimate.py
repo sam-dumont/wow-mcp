@@ -782,7 +782,7 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                 ch = s.get("chance_pct")
                 row.update(kind="world drop", source=gearmod.source_text(s), chance=ch,
                            cost=f"luck ({ch}% a kill)" if ch else "luck, no drop rate known", effort=s.get("effort"),
-                           lucky_bonus=True)
+                           effort_basis=gearmod.effort_basis(s), lucky_bonus=True)
                 if u.get("ah_copper"):
                     left = ((mount.get("current") or {}).get("left_copper")) or 0
                     row["ah_copper"] = u["ah_copper"]
