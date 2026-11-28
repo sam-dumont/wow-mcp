@@ -112,6 +112,8 @@ VIEWS = {
     "sem_snapshots": "SELECT *, {ts:t} AS at_local, {who} FROM snapshots",
     # Altoholic's character sheet stats (DataStore_Stats), one row per save.
     "sem_char_stats": "SELECT *, {ts:t} AS at_local, {who} FROM char_stats",
+    # ForeverDB's planner calibration: seconds per kill, one row per save and band.
+    "sem_kill_speed": "SELECT *, {ts:t} AS at_local, {who} FROM kill_speed",
     # A lockout's time: its reset (Altoholic), else the last raid boss kill
     # (the Recorder's estimate, which has no reset time).
     "sem_lockouts": ("SELECT *, {ts:at_t} AS at_local, {who} FROM (SELECT *, COALESCE(expires_t, scan_t) AS at_t "

@@ -36,7 +36,8 @@ the computer you play on:
 - **ForeverDB** (optional) also: how many of each creature you killed and looted and what
   dropped (creature and item ids and counts), and where the game's quest map and your own
   objectives put each quest (map, x, y). No names, no GUIDs, nothing from other players' installs
-  (its `relay` table is never read), and not the rest of its outbox (vendors, nodes, census).
+  (its `relay` table is never read); and its planner's seconds per kill, per band of levels
+  (no names, no hearth spot), and not the rest of its outbox (vendors, nodes, census).
 - **ForeverDB_Helper** (optional): the players its journal names when they join your group,
   each once a day: name, level, class, race, role, and the zone or dungeon. Never their realm
   or guild, and nothing else of its journal.

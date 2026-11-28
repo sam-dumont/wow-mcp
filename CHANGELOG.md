@@ -4,6 +4,7 @@
 
 - The play analysis asks expert questions first. A fixed playbook of 12 (time waterfall per level and zone, the 3 levels most over the route, the biggest lever in hours, kill speed around talent and gear changes, dungeon trips against questing, death cost, idle share, skipped quests, unused flight paths, rested XP, zone outliers, what the run teaches the next character) comes before the model's own questions, each checks WoW Forever's own changes in the knowledge base before blaming a habit, and unread tables are one final check instead of a lane each. Pace findings now name the played seconds at stake and the analysis ranks by it: "the biggest lever is X, worth Y hours". `per_level` and `per_zone` gain `idle_s` and `idle_share`.
 - Fixes 0.13.4's shipper auto-update, which answered HTTP 500 for every shipper: the image didn't carry `foreverdb_send.py`. The wheel now takes the whole `shipper/` folder, a test keeps it equal to what the endpoint serves, and a missing file answers 503 naming it.
+- Kill speed: the shipper sends the ForeverDB addon's seconds per kill, per band of five levels, and `play_sql` has a `kill_speed` table and `query_metric` a `seconds_per_kill` metric, so your AI can compare kills before and after a talent change (`talent_changes` has the date). `--backfill` rebuilds the series from the archived copies of the addon's file. Optional addon; no names or other players' data.
 
 ## 0.13.4 (2026-11-28)
 

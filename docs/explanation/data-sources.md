@@ -75,6 +75,7 @@ nobody here has called it on Forever yet.
 | Gear scores | ForeverDB.net's stat weights per spec, in the mode picked on the gear page (Leveling, PvP, PvE), shipped in the image | no | - |
 | Item stats | Forever's own client tables and hotfixes, shipped in the image | the API's item data is Classic's | - |
 | Your own drop rates | The ForeverDB addon's own records of your kills and drops (optional), beside ForeverDB.net's rate for the same creature and labelled "your kills"; under 5 kills counted, no rate | no | - |
+| How long a kill takes you (seconds per kill, per five-level band) | The ForeverDB addon's planner calibration (optional): the last 9 samples per band, which stops changing when you leave the band. `play_sql` table `kill_speed`, metric `seconds_per_kill`; compare it across a talent change (`talent_changes` has the date). A series from the day the shipper first read it, or from your archive's oldest copy of the file | no | - |
 | Where an objective is | The ForeverDB addon's quest spots, for a prerequisite quest the reference names no place for: "the objective is near Badlands 49.6, 66.2" | no | - |
 | Where an item comes from | ForeverDB.net's addon data first (drop rates, vendors, the reputation or PvP rank a source asks for; refreshed at most weekly), then Polestar's item table and forever-db's quest rewards, shipped in the image | no | - |
 | Reputation standings (for reputation gear) | Polestar Recorder's reputation records and Altoholic's snapshot, newest per faction | yes, not read | - |

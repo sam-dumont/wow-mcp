@@ -262,7 +262,7 @@ ForeverDB's battleground history, `dk` (-64 with no kill in the Forever
 client: not a count). The gear advice takes the newest event as the rank
 held (`gear.standings_of`).
 
-**`wow-foreverdb`, kinds `obs` and `quest_pos`** (optional, ForeverDB 0.58+;
+**`wow-foreverdb`, kinds `obs`, `quest_pos` and `kill_speed`** (optional, ForeverDB 0.58+;
 the account's, so no `char`; `extract_foreverdb_own`):
 
 - `kind: obs`: the new batches of `ForeverDB_DB.obs.out` (the addon's outbox,
@@ -284,6 +284,21 @@ the account's, so no `char`; `extract_foreverdb_own`):
   (where the game's own quest map put the quest: `ForeverDB_DB.quests[id].gs`;
   objective 0 is the hand-in) or `o` (where an objective advanced: `.obs`);
   `map` is the uiMap id, x and y percent with one decimal.
+- `kind: kill_speed` (ForeverDB 0.77+; one per character, `char`): how long the
+  character's kill objectives take, from `ForeverDB_DB.planCalib[<guid>].bands`
+  (PlannerCalib.lua). A band is `floor(level / 5)` (7: levels 35-39, 8: 40-44);
+  it keeps the last 9 samples, oldest first, and takes a sample only while the
+  character is in it, so it is frozen once he leaves. A `kill` sample is the
+  seconds between two progress ticks of one "kill N" objective (within 240 s
+  and 250 yards; clamped to 3-120); `item`: seconds per kill while farming a
+  drop; `object`: seconds per object. `level`: the level of the latest sample
+  (obsChar's `pace.lv`), else the armory snapshot's. `ks_bands`: `[[band, kill,
+  item, object]]`, each a list of seconds. `_time` is the file's own time, sent
+  again only when the samples or the level change (state `foreverdb_ks`), so
+  `--backfill` replays the archive's versions as the series they were. The run
+  speed, the hearth spot, the pooled lists and the GUID are not sent. The
+  server's `kill_speed` table and metrics (`wowstats.analysis.prep`): one row
+  per save and band.
 
 **`wow-gear`** (the character sheet): one event each time it changes, for
 every character of the account (its folder, Polestar's alts, Syndicator). `_time` is the character's logout snapshot in

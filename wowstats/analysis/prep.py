@@ -552,6 +552,29 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "dodge_pct": "dodge chance, percent", "parry_pct": "parry chance, percent", "block_pct": "block chance, "
         "percent", "resilience": "resilience", "honorable_kills": "lifetime honorable kills",
         "dishonorable_kills": "lifetime dishonorable kills", "source": "altoholic"}),
+    "kill_speed": ("How long the character's kill objectives take, from ForeverDB's planner calibration "
+                   "(ForeverDB_DB.planCalib, optional addon): one row per snapshot and band of five levels. Each band "
+                   "keeps the last 9 samples (oldest first) of seconds per kill on a 'kill N' objective, and gets "
+                   "samples only while the character is in that band: a band left behind stops changing, so two "
+                   "bands, or one band across a talent change (talent_changes has the dates), compare. The series "
+                   "starts when the shipper first read the file (or the archive's oldest copy). A sample is a "
+                   "stretch between two progress ticks of one objective (at most 240 s apart, within 250 yards), "
+                   "clamped to 3-120 s: it includes finding the next mob and any looting in between, so "
+                   "read the change between periods, not the absolute.", {
+        "t": "when the file was saved, unix seconds", "time_local": "ISO time, local (meta.timezone)",
+        "level": "the character's level then (the addon's latest sample's level, else its armory snapshot's)",
+        "band": "floor(level / 5): 7 is levels 35-39, 8 is 40-44", "level_from": "band's first level",
+        "level_to": "band's last level",
+        "in_band": "1 when level is inside the band (the band still collecting samples), 0 when he has left it",
+        "kill_n": "kill samples kept (at most 9)",
+        "seconds_per_kill": "the band's seconds per kill (the same number as kill_median_s): the column to read "
+        "and join on, one row per save and band",
+        "kill_median_s": "median of them, seconds per kill (the number the addon itself plans with)",
+        "kill_mean_s": "their mean", "kill_last_s": "the newest sample",
+        "kill_samples": "the samples as a JSON list, oldest first",
+        "item_median_s": "median seconds per kill while farming a drop ('collect N' from creatures: seconds per "
+        "item x drop chance), NULL when none", "object_median_s": "median seconds per object used or picked up, "
+        "NULL when none", "source": "foreverdb"}),
     "lockouts": ("Raid and dungeon lockouts as Altoholic saved them (DataStore_Agenda), one row per lockout "
                  "(instance and reset time), with its bosses (source altoholic). Without Altoholic's lockouts, an "
                  "estimate from the Recorder: one row per raid with a boss killed (encounter records of raid "
@@ -1034,6 +1057,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _spells_known(db, rows)
     _altoholic_reps(db, rows)
     _char_stats(db, rows)
+    _kill_speed(db, rows)
     _lockouts(db, rows, now)
     _flight_nodes(db)
     _achievements(db)
@@ -1140,6 +1164,10 @@ def _schema(db: sqlite3.Connection) -> None:
         spell_bonus_heal INTEGER, spell_hit_rating INTEGER, spell_crit_pct REAL, spell_haste_rating INTEGER,
         mp5 INTEGER, dodge_pct REAL, parry_pct REAL, block_pct REAL, resilience INTEGER, honorable_kills INTEGER,
         dishonorable_kills INTEGER, source TEXT);
+    CREATE TABLE kill_speed (t REAL, time_local TEXT, level INTEGER, band INTEGER, level_from INTEGER,
+        level_to INTEGER, in_band INTEGER, kill_n INTEGER, seconds_per_kill REAL, kill_median_s REAL, kill_mean_s REAL,
+        kill_last_s REAL,
+        kill_samples TEXT, item_median_s REAL, object_median_s REAL, source TEXT);
     CREATE TABLE lockouts (instance TEXT, instance_id INTEGER, raid INTEGER, extended INTEGER, scan_t REAL,
         expires_t REAL, expires_local TEXT, active INTEGER, bosses_killed INTEGER, bosses_total INTEGER,
         bosses TEXT, weekly_reset_day INTEGER, weekly_reset_hour INTEGER, source TEXT);
@@ -1897,6 +1925,37 @@ def _char_stats(db, rows) -> None:
         vals = [(_flt(r.get(k)) if k in _REAL_STATS else _int(r.get(k))) for k in CHAR_STATS]
         out.append((r["_t"], _iso(r["_t"], TZ), _level_then(db, r["_t"]), *vals, "altoholic"))
     db.executemany(f"INSERT INTO char_stats VALUES ({','.join('?' * (len(CHAR_STATS) + 4))})", out)
+
+
+def _median(v: list[float]) -> float | None:
+    v = sorted(v)
+    n = len(v)
+    return None if not n else (v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2)
+
+
+def _kill_speed(db, rows) -> None:
+    """ForeverDB's planner calibration: one row per snapshot and band
+    (shipper extract_kill_speed, feed wow-foreverdb kind kill_speed)."""
+    out, seen = [], set()
+    for r in rows:
+        if r.get("feed") != "wow-foreverdb" or r.get("kind") != "kill_speed" or r.get("source_id") in seen:
+            continue
+        seen.add(r.get("source_id"))
+        level = _int(r.get("level"))
+        for e in _json_list(r.get("ks_bands")):
+            if not (isinstance(e, list) and len(e) == 4 and str(e[0]).isdigit()):
+                continue
+            band = int(e[0])
+            kill, item, obj = ([x for x in (_flt(v) for v in (lst if isinstance(lst, list) else [])) if x is not None]
+                               for lst in e[1:])
+            if not (kill or item or obj):
+                continue
+            out.append((r["_t"], _iso(r["_t"], TZ), level, band, band * 5, band * 5 + 4,
+                        None if level is None else int(band * 5 <= level <= band * 5 + 4), len(kill),
+                        _median(kill), _median(kill), (sum(kill) / len(kill)) if kill else None,
+                        kill[-1] if kill else None,
+                        json.dumps(kill), _median(item), _median(obj), "foreverdb"))
+    db.executemany(f"INSERT INTO kill_speed VALUES ({','.join('?' * 16)})", out)
 
 
 def _lockouts(db, rows, now: datetime | None) -> None:
