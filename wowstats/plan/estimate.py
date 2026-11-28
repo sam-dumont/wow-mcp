@@ -162,10 +162,14 @@ def pace(inp: dict) -> dict:
     out["level_factor"] = {"factor": round(sum(x["played_s"] for x in lv) / sum(x["planned_s"] for x in lv), 2)
                            if lv else None, "n": len(lv), "levels": [x["level"] for x in lv],
                            "from": basis if lv else None}
+    # The recent rate: the last 3 finished levels' XP over their played
+    # time (facts.measured_xp_per_hour, the "Next level in" tile's, idle,
+    # travel and dungeon time in it), the one rate the route's steps and the
+    # dungeon comparison read. The levels are named for the basis.
     lvx = [x for x in inp.get("levels") or [] if x.get("played_s") and x.get("xp") and not x.get("partial")
-           and x["level"] < inp["level"]][-5:]
-    out["xp_per_hour"] = {"value": round(sum(x["xp"] for x in lvx) / sum(x["played_s"] for x in lvx) * 3600)
-                          if lvx else None, "n": len(lvx), "levels": [x["level"] for x in lvx]}
+           and x["level"] < inp["level"]][-RECENT_LEVELS:]
+    out["xp_per_hour"] = {"value": inp.get("xp_per_hour"), "n": len(lvx), "levels": [x["level"] for x in lvx],
+                          "from": RECENT_FROM.format(n=len(lvx)) if inp.get("xp_per_hour") else None}
     ss = [s for s in inp.get("sessions") or [] if (s.get("online_s") or 0) > 600]
     on = sum(s["online_s"] for s in ss)
     out["stops"] = {"share": round(sum(s.get("afk_s") or 0 for s in ss) / on, 3) if on else 0.0, "n": len(ss)}
@@ -222,11 +226,24 @@ def step_s(p: dict, kind: str, planned: float) -> float:
     return planned * p[kind]["factor"] * p["calibration"]["factor"]
 
 
+# The recent rate's window (wowstats.analysis.pages.pace_xp_per_hour) and
+# how a basis names it.
+RECENT_LEVELS = 3
+RECENT_FROM = ("your recent XP rate: your last {n} finished levels' XP over their played time, all "
+               "your play in it (the Next level in tile's)")
+
+
 def rate(p: dict, kind: str) -> float:
-    """XP per hour of a kind of step: his, else his overall, else the
-    route's (questing only; travel and town pay none unless he measured it),
-    over the calibration (earlier plans' time needed over time planned)."""
+    """XP per hour of a step of any kind: the recent rate (pace's
+    xp_per_hour), the same for every kind since it counts all his play;
+    with no finished level, his XP an hour on that kind of step, else the
+    route's (questing only; travel and town pay none unless measured).
+    Over the calibration (this estimator's earlier plans' time needed over
+    time planned). Per-kind averages over his whole history ran low as he
+    levelled (backtest 2026-11-28: 17% under on real sessions)."""
     cal = p["calibration"]["factor"] or 1.0
+    if p["xp_per_hour"]["value"]:
+        return p["xp_per_hour"]["value"] / cal
     if p[kind].get("xp_per_hour") is not None:
         return p[kind]["xp_per_hour"] / cal
     if kind != "questing":
@@ -244,7 +261,9 @@ def recent_pace(inp: dict, p: dict) -> tuple[float, str | None]:
     PACE_LEVELS: the character's XP per played hour over its last three
     finished levels (inp["xp_per_hour"]: Polestar's splits, the level's XP
     over its played time, so idle, AFK, travel and dungeon time all count),
-    the pace the "Next level in" tile shows. PACE_PLANNER: with no finished
+    the pace the "Next level in" tile shows, and the rate every route step
+    pays (pace's xp_per_hour reads the same inp["xp_per_hour"]: one rate for
+    the route and the dungeon comparison). PACE_PLANNER: with no finished
     level, the planner's questing rate (`rate`). (0, None) at the level cap."""
     if inp["level"] >= classguide.MAX_LEVEL:
         return 0, None
@@ -934,9 +953,12 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
     end = {"level": round(lfloat(inp, lv, x), 2), "level_int": lv, "xp": round(x), "route_clock": route_mode,
            "xp_gained": None if route_mode else round(sum(b["xp"] + b["rested_bonus"] for b in blocks)),
            "rested_used": 0 if route_mode else round(sum(b["rested_bonus"] for b in blocks)),
-        "rested_left": round(rested), "gold_copper": gold_end, "played_s": round(used)}
+        "rested_left": round(rested), "gold_copper": gold_end, "played_s": round(used),
+           # Play time no block fills: a town or travel step too long for what was left, or the end of the route.
+           "unplanned_s": max(0, round(play) - round(used))}
     est = {
-        "schema": 1, "char": inp["who"].get("char"), "made_t": inp["now_t"], "hours": hours, "constraints": cons,
+        "schema": 1, "estimator": ESTIMATOR, "char": inp["who"].get("char"), "made_t": inp["now_t"], "hours": hours,
+        "constraints": cons,
         "context": context, "supported": True,
         # by_level: estimated from level times, no route step known;
         # `unlock` is what makes it the step-by-step plan.
@@ -1057,26 +1079,47 @@ class Blocks:
         return True
 
 
+# The estimator's version, written on each saved plan: the calibration
+# learns only from plans this version made (plan/store.calibration). 2:
+# the last step taken partway, the route's XP from the recent pace
+# (2026-11-28); the plans before it carry none.
+ESTIMATOR = 2
+
+# The kinds of step a session may stop partway through: a questing step is
+# objectives or a grind to a level; a town or travel step (a hand-in, a
+# trainer, a flight) is whole or not done.
+DIVISIBLE = ("questing",)
+
+
 def route_blocks(p: dict, groups: list[list[dict]], ses: Blocks) -> int:
     """The route's step groups (step_groups) into `ses` until its play time
-    is spent; the number of steps it took. The last block keeps only the
-    steps that fit whole (its first step always, cut at the time left): the
-    session ends at a step's end, so what is left of the time past it
-    stays unspent."""
+    is spent; the number of steps it took. The last block takes the steps
+    that fit, then the next one by its kind: a questing step (objectives,
+    a grind to a level) partway, its time and XP pro rata, so the plan
+    fills the hours; a town or travel step (a hand-in, a flight) is whole
+    or left out, and the time it leaves is the estimate's unplanned_s.
+    Before 2026-11-28 the last block stopped at a whole step and a long
+    grind step left up to half a two-hour plan unpriced (backtest)."""
     taken = 0
     for g in groups:
         if ses.t >= ses.play - 60:
             break
         left = ses.play - ses.t
         last_block = sum(s["est_s"] for s in g) > left
-        if last_block:  # the last block: only the steps that fit
+        partial = None
+        if last_block:  # the last block: the steps that fit, a questing one partway
             acc, cut = 0.0, []
             for s in g:
-                if cut and acc + s["est_s"] > left:
+                if acc + s["est_s"] > left:
+                    if s["kind"] in DIVISIBLE and left - acc > 0:
+                        partial = {"step": s["step"], "share": round((left - acc) / s["est_s"], 2)}
+                        cut.append({**s, "est_s": left - acc})
                     break
                 cut.append(s)
                 acc += s["est_s"]
             g = cut
+            if not g:
+                break
         dur = sum(s["est_s"] for s in g)
         kinds = {s["kind"] for s in g}
         xp_gain = sum(s["est_s"] / 3600 * rate(p, s["kind"]) for s in g)
@@ -1088,8 +1131,15 @@ def route_blocks(p: dict, groups: list[list[dict]], ses: Blocks) -> int:
         why = [{"text": f"Polestar plans {fdur(sum(s['planned_s'] for s in g))}; at your pace about {fdur(dur)}",
                 "from": "the route reference times your pace per kind of step: " + ", ".join(
                     f"{k} {p[k]['factor']}x ({p[k]['from']}, {p[k]['n']} steps)" for k in KINDS if k in kinds)}]
+        if taken == 0 and p["xp_per_hour"]["value"]:
+            why.append({"text": f"XP at {fint(rate(p, 'questing'))} an hour", "from": p["xp_per_hour"]["from"]})
+        if partial:
+            why.append({"text": f"Stops partway through step {last['step']} ({last['title']}): about "
+                                f"{round(partial['share'] * 100)}% of it",
+                        "from": "a questing step can stop anywhere; a town or travel step is whole or left out"})
         extra = {"guide": first["guide"], "step_from": first["step"], "step_to": last["step"], "_full": dur,
-                 "town": "town" in kinds, "capital": any(c in (s["title"] or "") for s in g for c in CITIES)}
+                 "town": "town" in kinds, "capital": any(c in (s["title"] or "") for s in g for c in CITIES),
+                 **({"partial_step": partial} if partial else {})}
         if ses.add(kind, title, dur, xp_gain, why, extra):
             taken += len(g)
         if last_block:
@@ -1372,6 +1422,7 @@ def facts(e: dict) -> dict[str, str]:
     f["stops.share"] = fpct(p["stops"]["share"])
     f["stops.n"] = str(p["stops"]["n"])
     f["buffer"] = fdur(e["buffer_s"])
+    f["unplanned"] = fdur(e["end"]["unplanned_s"])
     pos = s.get("position") or {}
     if pos:
         f["pos.shown_step"] = str(pos.get("shown_step"))
@@ -1380,8 +1431,6 @@ def facts(e: dict) -> dict[str, str]:
     for k in KINDS:
         f[f"pace.{k}"] = f"{p[k]['factor']}x"
         f[f"pace.{k}.n"] = str(p[k]["n"])
-        if p[k].get("xp_per_hour"):
-            f[f"xph.{k}"] = fint(p[k]["xp_per_hour"])
     if p["level_factor"]["factor"]:
         f["pace.level"] = f"{p['level_factor']['factor']}x"
         f["pace.level.n"] = str(p["level_factor"]["n"])
