@@ -617,6 +617,17 @@ counts for nothing else.
   adds the players met and the gold change (the logout snapshot after the
   session against the last one before it).
 - Prices panel: `wow-prices`, full view only.
+- State history (the analysis' `state`, `state_changes`, `state_now`,
+  `state_one`, `state_sources`, `state_by_session`;
+  `wowstats/analysis/state.py`): every
+  snapshot feed above (`wow-gear`, `wow-bags`, `wow-character`,
+  `wow-altoholic`, `wow-talents`, `wow-foreverdb` kind `pvp`) and the
+  Recorder's `learn`, `skill`, `level`, `group` and `bind` records, as spans
+  of values per source. A change's window runs from the previous stored event
+  of the same feed and part (nothing is stored for an unchanged read), a
+  Recorder record is the change itself. Polestar and the Recorder alone fill
+  it; every optional addon only adds rows, and `state_sources` says which
+  sent nothing for the character.
 - `as_of` (the full view's `/api/char`, and every MCP answer about one
   character): the newest `_time` of the character's events the answer was
   computed from, UTC to the second. The page and the MCP read one snapshot

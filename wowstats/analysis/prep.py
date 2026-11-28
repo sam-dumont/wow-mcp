@@ -108,7 +108,9 @@ from wowstats.stores import (
 # "kill speed" from quest ticks was no measure of kill speed.
 # 19: a content id (Altoholic's modules and sheet, the PvP rank, quest kill
 # pace) kept per observation time (stores.record_id): a state seen again
-# later no longer erases its first sighting.
+# later no longer erases its first sighting; and the state history
+# (wowstats.analysis.state: state, state_changes, state_now, state_one,
+# state_sources, state_by_session).
 PREP_VERSION = 19
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
@@ -1114,6 +1116,9 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _gear_fit(db, advice)
     _ah(db, prices or [], _who(rows, rec).get("faction") if rows else None, _ruleset(rows), now)
     _meta(db, char, rows, rec, now, mark)
+    from wowstats.analysis import state  # the state history (its own module: it reads prep's tables)
+
+    state.build(db, rows, char)
     _aggregates(db)
     _dictionary(db)
     db.commit()
@@ -2642,8 +2647,10 @@ def _aggregates(db) -> None:
 
 
 def _dictionary(db) -> None:
+    from wowstats.analysis import state
+
     out = []
-    for table, (desc, cols) in DICTIONARY.items():
+    for table, (desc, cols) in (DICTIONARY | state.DICTIONARY).items():
         out.append((table, None, desc))
         for c, d in cols.items():
             out.append((table, c, d))
