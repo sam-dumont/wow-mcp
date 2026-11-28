@@ -739,10 +739,10 @@ def drop_items(drops: list[dict]) -> list[dict]:
     for d in drops:
         if d["state"] != "missing" or not d["drops"]:
             continue
-        # A rate counted over a handful of kills is no rate (G.MIN_DROP_KILLS).
-        known = [s for s in d["drops"] if s.get("chance_pct") is not None and not G.thin_rate(s)]
-        # The rate counted over more kills; a source with no kill count loses
-        # to one with a count (a thin one is out already), then the higher rate.
+        # A rate counted over a handful of kills came in as None
+        # (wowstats.rates.drop_rate). The rate counted over more kills; a
+        # source with no kill count loses to one with a count, then the higher rate.
+        known = [s for s in d["drops"] if s.get("chance_pct") is not None]
         best = max(known, key=lambda s: (s.get("kills") or 0, s["chance_pct"]), default=d["drops"][0])
         if not known:
             best = {**best, "chance_pct": None}

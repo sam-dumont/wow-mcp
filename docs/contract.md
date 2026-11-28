@@ -279,7 +279,7 @@ the account's, so no `char`; `extract_foreverdb_own`):
   out, and `ForeverDB_DB.relay` (other installs' facts) is never read.
   The server's drop rate of (creature, item) is drops over the larger of
   kills and looted corpses, and a rate over fewer than 5 is not used
-  (`wowstats.ownobs`, `MIN_DROP_KILLS`).
+  (`wowstats.rates.drop_rate`, `MIN_DROP_KILLS`, the same rule as ForeverDB.net's rates).
 - `kind: quest_pos`: one event per quest whose spots changed (at most 300 a
   run). `quest_id`; `spots`: `[[source, objective, map, x, y]]`, source `g`
   (where the game's own quest map put the quest: `ForeverDB_DB.quests[id].gs`;

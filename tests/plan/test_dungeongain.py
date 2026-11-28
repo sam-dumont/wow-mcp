@@ -9,6 +9,8 @@ import copy
 
 import pytest
 
+from wowstats import gear as gearmod
+from wowstats import rates as R
 from wowstats.analysis import kb
 from wowstats.mcp import plantools, tools
 from wowstats.plan import dungeongain as G
@@ -655,24 +657,38 @@ def _missing(item_id, *sources, value=10):
             "now": True, "state": "missing", "drops": list(sources), "quests": [], "gain": value}
 
 
-def test_a_rate_from_a_few_kills_is_unknown_not_a_sure_thing():
-    """One kill that dropped the item reads as 100%: that is no rate. With
-    MIN_DROP_KILLS kills it is."""
-    one_kill = {"chance_pct": 100, "kills": 1, "boss": "B"}
-    enough = {"chance_pct": 100, "kills": G.MIN_DROP_KILLS, "boss": "B"}
+def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
+    """One kill that dropped the item reads as 100%: that is no rate (under
+    MIN_DROP_KILLS kills it is unknown). ForeverDB.net's shipped data has one,
+    the Obsidian Sentinel's wand at 100% over 1 kill. The rule runs where a
+    rate comes in (wowstats.rates.drop_rate), so the gear answer, its effort,
+    its line and the dungeon's odds read the same unknown (live 0.13.5: gear
+    said "100% over 1 kills", effort easy, "100% per clear", while dungeons
+    said the rate was unknown)."""
+    assert R.drop_rate(100, 1) is None and R.drop_rate(100, R.MIN_DROP_KILLS) == 100
+    assert R.drop_rate(7, None) == 7 and R.drop_rate(None, 50) is None
+    ref = gearmod.reference()
+    raw = next(s for s in ref.data["sources"]["274425"] if s.get("kills"))
+    assert raw["kills"] < R.MIN_DROP_KILLS and raw["pct"] is None
+    who = gearmod.Who(cls="PRIEST", level=42, side=1, race_id=1, professions={}, done=set(), zone=None)
+    src = gearmod._source(ref, raw, who, ref.item(274425), 274425)
+    assert src["chance_pct"] is None and src["kills"] == raw["kills"]
+    assert gearmod.source_effort(src) == gearmod.HARD
+    line = gearmod.source_text(src)
+    assert "100%" not in line and "no drop rate known (1 kill counted)" in line
+    # The dungeon's odds: an unknown next to a counted rate, the counted one stands.
+    thin = {"chance_pct": raw["pct"], "kills": raw["kills"], "boss": "B"}
     other = {"chance_pct": 20, "kills": 80, "boss": "C"}
-    items = V.drop_items([_missing(1, one_kill), _missing(2, other)])
+    items = V.drop_items([_missing(1, thin), _missing(2, other)])
     assert [i["chance"] for i in items] == [None, 20]
     roll = G.drop_value(items)
     assert roll["drop_chance_pct"] is None and roll["known_drop_chance_pct"] == 20
     assert roll["unknown_drop_rates"] == 1
-    # A thin source next to a counted one: the counted rate stands.
-    items = V.drop_items([_missing(1, one_kill, other)])
-    assert items[0]["chance"] == 20
-    # Enough kills: a real 100%.
+    assert V.drop_items([_missing(1, thin, other)])[0]["chance"] == 20
+    # Enough kills: a real 100%. No kill count (older data) keeps its rate.
+    enough = {"chance_pct": R.drop_rate(100, R.MIN_DROP_KILLS), "kills": R.MIN_DROP_KILLS, "boss": "B"}
     items = V.drop_items([_missing(1, enough)])
     assert items[0]["chance"] == 100 and G.drop_value(items)["drop_chance_pct"] == 100
-    # No kill count (a source that carries none) keeps its rate.
     assert V.drop_items([_missing(1, {"chance_pct": 7, "boss": "B"})])[0]["chance"] == 7
 
 

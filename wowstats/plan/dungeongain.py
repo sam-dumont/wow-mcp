@@ -388,23 +388,11 @@ def _drop_upgrades(drops: list[dict], todo: list[dict]) -> dict:
     return drop_value([d for d in drops if d["now"] and d["item_id"] not in given])
 
 
-# A drop rate seen in fewer kills than this is no rate: one kill that dropped
-# the item reads as 100%. ForeverDB.net's item sources carry the kills a rate
-# was counted over ("kills"); a source without that count (older data) keeps its rate.
-MIN_DROP_KILLS = 5
-
-
 def reward_fits(r: dict) -> bool:
     """False for a quest reward made for another class (wowstats.gearfit's
     "class" fit): the drop list ranks such an item down, and the quests'
     reward lines never recommend it. Another spec of the class stays, noted."""
     return (r.get("fit") or {}).get("for_you") != "class"
-
-
-def thin_rate(source: dict) -> bool:
-    """True when a drop source's rate rests on too few kills to be one."""
-    kills = source.get("kills")
-    return kills is not None and kills < MIN_DROP_KILLS
 
 
 def drop_value(items: list[dict]) -> dict:

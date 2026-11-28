@@ -13,7 +13,6 @@ import json
 import pytest
 
 from wowstats import forever, ingest, ownobs
-from wowstats.plan import dungeongain as G
 from wowstats.plan import dungeonview as V
 
 NPC, ITEM, OTHER = 3000, 4000, 4001
@@ -132,8 +131,8 @@ def test_totals_add_up_across_syncs_and_count_a_replay_once():
 def test_a_rate_is_drops_over_kills_and_thin_under_five():
     four = ownobs.rates(ownobs.totals([obs_event("a", kills=[[NPC, 4]], drops=[[NPC, ITEM, 1]])]))
     five = ownobs.rates(ownobs.totals([obs_event("a", kills=[[NPC, 5]], drops=[[NPC, ITEM, 1]])]))
-    assert four[NPC, ITEM] == {"pct": 25.0, "kills": 4, "drops": 1}
-    assert G.thin_rate(four[NPC, ITEM]) and not G.thin_rate(five[NPC, ITEM])
+    # Under five kills the rate is unknown; the kills and drops stay to be said.
+    assert four[NPC, ITEM] == {"pct": None, "kills": 4, "drops": 1}
     assert five[NPC, ITEM]["pct"] == 20.0
     # Looted corpses stand in where no solo kill was counted (a dungeon boss),
     # and the larger of the two is the kill count.
@@ -142,7 +141,8 @@ def test_a_rate_is_drops_over_kills_and_thin_under_five():
     assert group[NPC, ITEM]["kills"] == 8 and group[NPC, ITEM]["pct"] == 25.0
     # No kill counted: no rate. A stack is never over 100.
     assert ownobs.rates(ownobs.totals([obs_event("a", drops=[[NPC, ITEM, 1]])])) == {}
-    assert ownobs.rates(ownobs.totals([obs_event("a", kills=[[NPC, 1]], drops=[[NPC, ITEM, 3]])]))[NPC, ITEM]["pct"] == 100.0
+    stack = ownobs.totals([obs_event("a", kills=[[NPC, 5]], drops=[[NPC, ITEM, 30]])])
+    assert ownobs.rates(stack)[NPC, ITEM]["pct"] == 100.0
 
 
 def loot_with(drops):
@@ -169,10 +169,13 @@ def missing(*sources):
 
 def test_a_rate_under_five_kills_is_no_rate_over_five_it_is():
     net = {"boss": "Boss", "npc_id": NPC, "chance_pct": None}
-    thin = {**net, "chance_pct": 25.0, "kills": 4, "source": ownobs.LABEL}
-    enough = {**net, "chance_pct": 20.0, "kills": 5, "source": ownobs.LABEL}
-    assert V.drop_items([missing(net, thin)])[0]["chance"] is None
-    got = V.drop_items([missing(net, enough)])[0]
+
+    def own(kills, drops):
+        rates = ownobs.rates(ownobs.totals([obs_event("a", kills=[[NPC, kills]], drops=[[NPC, ITEM, drops]])]))
+        return ownobs.merge_loot(loot_with([net]), {"rates": rates})["1"][0]
+
+    assert V.drop_items([{**missing(), **own(4, 1)}])[0]["chance"] is None
+    got = V.drop_items([{**missing(), **own(5, 1)}])[0]
     assert got["chance"] == 20.0 and got["unknown_rate"] is True  # the net row has none: not every source counted
 
 
@@ -217,14 +220,15 @@ def test_the_mcp_answer_keeps_what_the_page_shows(what):
 
 def test_one_kill_in_the_data_is_no_rate_for_the_obsidian_wand():
     """ForeverDB.net saw the White Obsidian Wand drop once in one kill: 100%
-    of one. The loot rows keep the kill count, so it is unknown, not a sure thing."""
+    of one. The loot rows keep the kill count and carry no rate (wowstats.rates.drop_rate):
+    unknown, not a sure thing."""
     from wowstats import gear
 
     ref = gear.reference()
     sheet = {"items": [], "class": "PRIEST", "race": "Gnome", "faction": "Alliance", "spec": "Shadow",
              "professions": []}
     rows = [r for items in gear.instance_loot(ref, sheet, level=60).values() for r in items if r["item_id"] == 274425]
-    assert rows and rows[0]["drops"][0]["kills"] == 1 and rows[0]["drops"][0]["chance_pct"] == 100
+    assert rows and rows[0]["drops"][0]["kills"] == 1 and rows[0]["drops"][0]["chance_pct"] is None
     got = V.drop_items([{**missing(*rows[0]["drops"]), "item_id": 274425}])[0]
     assert got["chance"] is None
 

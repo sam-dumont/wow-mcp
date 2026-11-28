@@ -48,6 +48,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from wowstats import ahsource, classguide, crafting, endgame, forever, quests, questwork, stores
+from wowstats.rates import drop_rate
 
 _HERE = Path(__file__).resolve()
 # An installed wheel carries it as wowstats/data/; a checkout has it at the root.
@@ -390,7 +391,7 @@ def foreverdb_sources(items: dict, quests: dict, gear_quests: dict, data: dict |
                 inst = insts.get(str(x.get("instance"))) or {}
                 aid = forever.area_of_map(x.get("instance"))
                 raw.append({**base, "kind": "drop", "npc": x.get("npc"), "npc_name": x.get("boss"),
-                            "pct": x.get("pct"), "kills": x.get("kills"), "zone": aid,
+                            "pct": drop_rate(x.get("pct"), x.get("kills")), "kills": x.get("kills"), "zone": aid,
                             "instance_map": x.get("instance"),
                             "zone_name": (forever.area(aid) or {}).get("name") or inst.get("name"),
                             "raid": bool(x.get("raid"))})
@@ -2878,7 +2879,9 @@ def source_text(s: dict, short: bool = False) -> str:
             who = f"{who}, not placed yet"
         where = f" in {s['zone']}" if s.get("zone") else ""
         if s.get("chance_pct") is None and s.get("npc_id"):
-            chance = ", no drop rate known"
+            # Under MIN_DROP_KILLS kills there is no rate: say the sample.
+            n = s.get("kills")
+            chance = ", no drop rate known" + (f" ({n} kill{'s' if n != 1 else ''} counted)" if n else "")
         return f"drop: {who}{where}{inst}{chance}{tail}"
     if s["kind"] == "ah":
         share = f", {s['gold_share_pct']:g}% of your gold" if s.get("gold_share_pct") is not None else ""
