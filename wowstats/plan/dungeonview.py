@@ -1032,14 +1032,20 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0):
     if kb_fit:
         why = _n(kb_fit, "drop") + " made for you" + (f", and {quest_bit}" if handins else "")
         return ("worth a look for gear", why, "some", [])
+    # A drop of unknown chance is said, never the reason that wins: a known
+    # hand-in or drop chance first, then a quest waiting on other wings,
+    # then the drops nobody knows the chance of.
     small = [quest_bit if handins else None, ups if n_miss else None]
     small = [x for x in small if x]
-    if small:
+    if handins or n_miss > (gain.get("unknown_drop_rates") or 0):
         return ("only if a group is going", " and ".join(small) + ": not worth a trip of its own",
                 "some", ["group_only"])
     for q in quests:
         if waits_on_other_wings(q):
             return ("part of a multi-wing quest", wing_progress_text(q), "some", [])
+    if small:
+        return ("only if a group is going", " and ".join(small) + ": not worth a trip of its own",
+                "some", ["group_only"])
     if later:
         return ("not yet", f"{_n(len(later), 'upgrade')} once you're level {min(d['level'] for d in later)}",
                 "some", [])

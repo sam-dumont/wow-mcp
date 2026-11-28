@@ -261,12 +261,13 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
     assert shown, "no pinned dungeon has a move"
     for rows in (blocks, options):
         armory = next(b for b in rows if b["name"] == "Scarlet Monastery: Armory")
-        # A trash drop with no rate (Crusader's Mace, +1.32) is one missing
-        # upgrade since a rate over under 5 kills became unknown
-        # (wowstats.rates.drop_rate). An upgrade of unknown chance is named
-        # before the multi-wing quest.
+        # A drop of unknown chance counts, as unknown, but is no reason to go:
+        # the known multi-wing quest is the verdict. (Crusader's Mace, +1.32
+        # with a Truesilver Conduit against the worn two-hander, became a listed
+        # setup once Mordresh's Lifeless Skull's 33% over 3 kills was unknown.)
         assert (armory["verdict"], armory["why"]) == (
-            "only if a group is going", "1 missing drop upgrade (drop chance unknown): not worth a trip of its own")
+            "part of a multi-wing quest", "finish Down the Scarlet Path first, then kill Herod for "
+            "In the Name of the Light. The hand-in also needs Library and Cathedral")
         assert armory["gain"]["handins"] == armory["quest_rewards"] == []
         assert armory["gain"]["upgrades"] == armory["gain"]["xp_quests"] == 0
         assert armory["gain"]["drop_upgrades"] == armory["gain"]["unknown_drop_rates"] == 1
