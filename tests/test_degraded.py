@@ -286,27 +286,34 @@ def test_battlenet_linked_later(served, monkeypatch):
 
 @pytest.fixture(scope="module")
 def combatlog_cases(tmp_path_factory):
-    from wowstats.analysis import drive, prep
-
-    class Fake:
-        vl_url, vl_archive_url, logs_filter, hot_days, stream = "http://unused", "", "feed:wow-*", 89, "feed:wow-*"
+    """Each case on one store (D.VL): the coverage is the one every answer
+    carries (tools.coverage_for), read from that store."""
+    from wowstats.analysis import drive
 
     mp = pytest.MonkeyPatch()
-    mp.setenv("ANALYSIS_STATE_DIR", str(tmp_path_factory.mktemp("combatlog")))
+    mp.setenv("WOW_ITEMS", "off")
     mp.setenv("KB_GAME_TABLES", "off")
     out = {}
     for sc in ("full", "no-combatlog", "combatlog-no-advanced", "combatlog-later"):
-        rows = [r for r in D.rows_for(sc) if r.get("char") in (D.CHAR, None)]
-        mp.setattr(prep, "query", lambda store, stream, char, rows=rows: [dict(r) for r in rows])
+        vl = D.VL(D.rows_for(sc))
+        tmp = tmp_path_factory.mktemp(sc)
+        env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp),
+               "WOW_ITEMS": "off", "KB_GAME_TABLES": "off"}
         drive._WS.clear()
-        ctx = T.Ctx(store=Fake(), default_char=D.CHAR)
-        ask = lambda **q: T.call(ctx, "query_metric", {"char": D.CHAR, **q})  # noqa: E731
-        m = ask(metrics=["fights", "dps", "dps_fight", "seconds_per_kill", "combat_seconds_per_kill"])
-        ks = ask(metrics=["kill_speed_s"], group_by=["kill_speed_basis"])
-        sql = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n, COUNT(damage) AS d, "
-                                                                "MIN(t) AS t0 FROM fights"})
+        T._MISSING.clear()
+        try:
+            ctx = T.Ctx(store=MStore(vl_url=vl.url), default_char=D.CHAR, env=env)
+            ask = lambda **q: T.call(ctx, "query_metric", {"char": D.CHAR, **q})  # noqa: E731
+            with D.clock():
+                m = ask(metrics=["fights", "dps", "dps_fight", "seconds_per_kill", "combat_seconds_per_kill"])
+                ks = ask(metrics=["kill_speed_s"], group_by=["kill_speed_basis"])
+                sql = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n, COUNT(damage) AS d, "
+                                                                        "MIN(t) AS t0 FROM fights"})
+        finally:
+            vl.close()
         out[sc] = (m, ks, sql)
     drive._WS.clear()
+    T._MISSING.clear()
     yield out
     mp.undo()
 
