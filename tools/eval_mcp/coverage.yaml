@@ -21,6 +21,9 @@ uncovered:
   dashboard_refresh: >-
     Rebuilds the person's published dashboard (a write, and a model call when an analysis is
     due). Never in a read-only check.
+  price_options: >-
+    New in the session-slice design's step 1; its questions (group tonight, on full and
+    required-only) are step 5. tests/plan/test_price.py and tests/test_degraded_price.py test it.
   market: >-
     Listed only to a person whose Battle.net setting is on, and answered from Blizzard's API;
     the check's server has neither. token_price checks the model says NONE without it;
