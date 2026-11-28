@@ -636,9 +636,48 @@ def played_since(env: dict, char: str, since: float | None, store=None) -> float
 
     st = store or _store(env)
     start = datetime.fromtimestamp(since, UTC) if since else None
-    cf = "char:in(" + ", ".join(json.dumps(n) for n in sorted({char, char.replace("-", " ")})) + ")"
-    rows = st.logs(f'feed:="wow-recorder" {cf} {SESSION_BUCKETS}', start)
+    rows = st.logs(f'feed:="wow-recorder" {_cf(char)} {SESSION_BUCKETS}', start)
     return float(sum(max(0.0, b - max(a, since or a)) for a, b in split_sessions(rows)))
+
+
+def _cf(char: str) -> str:
+    return "char:in(" + ", ".join(json.dumps(n) for n in sorted({char, char.replace("-", " ")})) + ")"
+
+
+def unseen_play(st, char: str, since: float) -> str:
+    """Why the Recorder's play since `since` falls short of the real play,
+    or "": the shipper's newest setup report, made since, says the Recorder
+    is off now, or a level finished since has play the Recorder missed (the
+    gaps wowstats.coverage finds: Polestar's split, the game's own played
+    time, against the Recorder's sessions)."""
+    from wowstats import coverage, missing
+    from wowstats.stores import SESSION_BUCKETS, split_sessions
+
+    rep = missing.setup(st.logs)
+    at = _epoch(str(rep.get("at") or "").replace("Z", "+00:00")) if rep else None
+    if rep and rep.get("recorder_on") is False and (at or 0) >= since:
+        return "the Recorder is switched off (/psrec on turns it back on)"
+    spans = split_sessions(st.logs(f'feed:="wow-recorder" {_cf(char)} {SESSION_BUCKETS}'))
+    levels = st.logs(f'feed:="wow-level" {_cf(char)} | fields _time, level, seconds, partial')
+    missed = [g for g in coverage.recorder_gaps(spans, levels)
+              if (_epoch(g["to"].replace("Z", "+00:00")) or 0) > since]
+    if missed:
+        lv = ", ".join(str(g["level"]) for g in missed)
+        return (f"the Recorder missed {hours(sum(g['off_s'] for g in missed))} of play since then "
+                f"(level{'s' if len(missed) > 1 else ''} {lv})")
+    return ""
+
+
+def levels_at(st, char: str, since: float) -> tuple[int | None, int | None]:
+    """(the character's level at `since`, its level now), from the
+    Recorder's session and ding records; None where none is on record."""
+    from wowstats.stores import opt_num, parse_t
+
+    rows = st.logs(f'feed:="wow-recorder" {_cf(char)} kind:in(session, level) level:* '
+                   '| stats by (level) min(_time) as first')
+    got = sorted((n, parse_t(r.get("first")).timestamp()) for r in rows if (n := opt_num(r.get("level"))) is not None)
+    then = [n for n, t in got if t <= since]
+    return (int(then[-1]) if then else None), (int(got[-1][0]) if got else None)
 
 
 def played_chars(env: dict, store=None) -> list[str]:
@@ -965,19 +1004,57 @@ class Service:
         """Each character's timer, the latest played first: its play since
         its own last refresh, or all its play on record when it has none,
         against ANALYSIS_STALE_PLAYED_HOURS. `only`: that character's alone."""
+        return [self.timer_of(env, char, store) for char in self.chars(env, store) if only is None or char == only]
+
+    def timer_of(self, env: dict, char: str, store=None) -> dict:
+        """One character's timer: its play since its own last refresh (all
+        its play on record when it has none), due from
+        ANALYSIS_STALE_PLAYED_HOURS. The one definition of "the analysis is
+        out of date": the server's refresh, dashboard_refresh, the nudge
+        (timers) and the page's and the MCP's mark (age) read it."""
         from . import last_refresh, load_state
 
-        out = []
-        for char in self.chars(env, store):
-            if only is not None and char != only:
-                continue
-            lr = last_refresh(load_state(env, char))
-            played = self.played(env, char, _epoch(lr.get("at")) if lr else None, store)
-            when = "since its last refresh" if lr else "on record, never refreshed"
-            out.append({"char": char, "last_refresh": lr, "played_since_s": round(played),
-                        "played_since": hours(played), "due": played >= self.cfg.stale_s,
-                        "said": f"{char}: {hours(played)} of play {when}, due at {hours(self.cfg.stale_s)}"})
-        return out
+        lr = last_refresh(load_state(env, char))
+        played = self.played(env, char, _epoch(lr.get("at")) if lr else None, store)
+        when = "since its last refresh" if lr else "on record, never refreshed"
+        return {"char": char, "last_refresh": lr, "played_since_s": round(played),
+                "played_since": hours(played), "due": played >= self.cfg.stale_s,
+                "said": f"{char}: {hours(played)} of play {when}, due at {hours(self.cfg.stale_s)}"}
+
+    def age(self, env: dict, char: str, store=None) -> dict | None:
+        """How old the character's kept analysis is, as facts the page and
+        the MCP word their own way: when it was made and by whom, the play
+        since (timer_of), out of date or not against the threshold, the
+        level then and now, and the one way to refresh it (the analyse
+        prompt from the player's own AI). `out_of_date` is None, with
+        `unknown_why`, when the play since can't be counted: the store
+        didn't answer, or the Recorder missed play since (unseen_play) and
+        what it saw is under the threshold. None: no analysis on record."""
+        from . import last_refresh, load_state
+
+        lr = last_refresh(load_state(env, char))
+        if not lr:
+            return None
+        since = _epoch(lr.get("at")) or 0.0
+        out = {"made_at": lr.get("at"), "by": lr.get("by"), "refresh_after_s": round(self.cfg.stale_s),
+               "refresh_after": hours(self.cfg.stale_s), "ask": ASK.format(char=char)}
+        from wowstats.mcp.store import SourceError as McpSourceError
+        from wowstats.stores import SourceError, public_error
+
+        try:
+            st = store or _store(env)
+            t = self.timer_of(env, char, st)
+            why = "" if t["due"] else unseen_play(st, char, since)
+            then, now = levels_at(st, char, since)
+        except (SourceError, McpSourceError) as e:
+            return {**out, "out_of_date": None, "played_since_s": None,
+                    "unknown_why": public_error(e, "the play since")}
+        except Exception:  # noqa: BLE001 - a mark on the page, never an error
+            return {**out, "out_of_date": None, "played_since_s": None,
+                    "unknown_why": "the play since couldn't be read"}
+        out.update(played_since_s=t["played_since_s"], played_since=t["played_since"],
+                   out_of_date=None if why else t["due"], level_then=then, level_now=now)
+        return {**out, "unknown_why": why} if why else out
 
     def timer(self, env: dict, store=None) -> dict:
         """Where the player's timers stand: each character's, due or not,

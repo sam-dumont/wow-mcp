@@ -29,6 +29,11 @@ The full view plays the MCP client itself: the same analysis tools, the same `an
 the same judge re-running every finding's SQL before it's kept. What it keeps looks like a
 client's run, marked `kind: "server"` with the model's name. The page says who wrote it under
 "How you play": "As of Thu 19 Nov, by the server.", or "by you." after the player's own AI.
+Once the character has played {{analysis_hours}} hours since, the same section says it is out of date,
+with or without a provider: when it was made, the play since, the level then and now, and how to
+refresh it. The findings stay below it, as they were then. When the Recorder missed play since
+(off for an evening), it says the play can't be counted rather than calling it current.
+`play_analysis` and `whats_new` carry the same facts as `age`.
 
 - **When:** once a character has been played {{analysis_hours}} hours (`ANALYSIS_STALE_PLAYED_HOURS`) since its
   analysis was last refreshed. Each character has its own timer. Play time is the journal's

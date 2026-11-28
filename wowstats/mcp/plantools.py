@@ -321,7 +321,7 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
             "confirmed_again": still[:10], "dropped": dropped[:10],
             # Held lines (on findings to revalidate) apart: analysis.standing.
             "nudges": (lines := analysis.standing(s))["nudges"], "on_hold": lines["on_hold"],
-            "updated": s.get("updated"),
+            "updated": s.get("updated"), "age": T.analysis_age(ctx, char),
             "note": "Each night every finding's SQL runs again on the latest data and its numbers are recomputed."}
 
 
@@ -422,7 +422,8 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "and in levels, whether the character is behind, and priced gold options.", S({"char": CHAR}), t_mount_goal),
     T.Tool("whats_new", "New this week",
            "The play analysis' findings new in the last days, those that held again on newer play, those "
-           "dropped, and the nudges.", S({"char": CHAR, "days": {"type": "integer", "minimum": 1, "maximum": 30,
+           "dropped, and the nudges. `age`: how old the analysis is, as in play_analysis.",
+           S({"char": CHAR, "days": {"type": "integer", "minimum": 1, "maximum": 30,
                                          "description": "How many days back."}}), t_whats_new),
     T.Tool("kb_search", "Search the knowledge base",
            "Full-text search of the knowledge base (Forever client tables, Polestar's data and guides, the "
