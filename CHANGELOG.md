@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.4 (2026-11-28)
+
 - A dungeon drop's rate keeps the kills ForeverDB.net counted it over, so one lucky sighting (the Obsidian Sentinel's wand, 1 kill) is no longer "100% a clear". When ForeverDB.net's rate and yours both exist, the one counted over more kills stands, and the row says whose it is.
 - Your own ForeverDB records count: a dungeon item's drop rate from your kills sits beside ForeverDB.net's, labelled "your kills" (under 5 kills it is no rate), and a prerequisite quest whose place the data lacks says where its objective is from your quest map ("the objective is near Badlands 49.6, 66.2"). The shipper sends the kill, looted-corpse and drop counts and the quest spots (optional addon; no names or other players' data); update it from your start page.
 - KB refresh run: goes red only for a change it refused or never landed. A kind it landed whose upstream moved again during the run gets an issue saying the next daily run lands it, and the run stays green.
