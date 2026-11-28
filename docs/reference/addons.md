@@ -14,7 +14,7 @@ wow-stats never ships an addon of its own. It reads the files well-known addons 
 | [Auctionator](https://www.curseforge.com/wow/addons/auctionator) | optional | prices from your own auction house scans | Install it, then scan the auction house once. | `Auctionator` | auction prices |
 | [Altoholic](https://www.curseforge.com/wow/addons/altoholic) | optional | your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character | Install it, then log in once with each character. | `Altoholic` | quests you did before installing |
 | [Questie](https://www.curseforge.com/wow/addons/questie) | optional | the quests you finished before Polestar (Altoholic does it too: one of the two is enough) | Install it, then log in once with each character. | `Questie` | quests you did before installing |
-| [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter) | optional | every talent change, for your full talent history (without it: the last 3 weeks) | Install it, then tick it in the AddOns list at character select: it starts switched off. | `WowSimsExporter` | no section of its own |
+| [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter) | optional | every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks) | Install it, then tick it in the AddOns list at character select: it starts switched off. | `WowSimsExporter` | no section of its own |
 
 ## What Altoholic adds
 
