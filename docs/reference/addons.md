@@ -15,6 +15,7 @@ wow-stats never ships an addon of its own. It reads the files well-known addons 
 | [Altoholic](https://www.curseforge.com/wow/addons/altoholic) | optional | your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character | Install it, then log in once with each character. | `Altoholic` | quests you did before installing |
 | [Questie](https://www.curseforge.com/wow/addons/questie) | optional | the quests you finished before Polestar (Altoholic does it too: one of the two is enough) | Install it, then log in once with each character. | `Questie` | quests you did before installing |
 | [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter) | optional | every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks) | Install it, then tick it in the AddOns list at character select: it starts switched off. | `WowSimsExporter` | no section of its own |
+| [ForeverDB](https://foreverdb.net) | optional | your own kill and drop counts, where quest objectives are, how long a kill takes you, and your PvP rank | Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. | `ForeverDB` | no section of its own |
 
 ## What Altoholic adds
 

@@ -47,6 +47,8 @@ CHECKED_ADDONS = {
     "questie": "https://www.curseforge.com/wow/addons/questie",
     # Checked 2026-11-20 in WebKit (page title "WoWSims Exporter"), project 590920.
     "wowsims": "https://www.curseforge.com/wow/addons/wowsims-exporter",
+    # The addon's own X-Website (its .toc, 0.77.3).
+    "foreverdb": "https://foreverdb.net",
 }
 # Every other https link the page code and the manual write (Ask links get
 # the prompt appended; the 3D viewer's credit is Wowhead's home page).
