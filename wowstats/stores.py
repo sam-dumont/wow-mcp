@@ -376,8 +376,16 @@ def _content_id(sid: str) -> bool:
     under the same id, and the newest copy erased when it was first seen:
     quest evidence then dated a reward from the later copy (evidence
     property (a), tests/invariants/test_evidence.py). Keyed by `_time` too,
-    each observation stays; a resend of one line still has its time."""
-    if sid.startswith(("bags:", "quests:")):
+    each observation stays; a resend of one line still has its time. The
+    same for every id of that form: Altoholic's modules and sheet
+    (altoholic:<kind>:<char>:<digest>), the PvP rank (<source>:pvp:<char>:
+    <digest>) and ForeverDB's quest kill pace (quest_kill_pace:<char>:
+    <digest>, kill_speed:<char>:<digest> from the shippers of 0.13.5): a
+    state seen again later (A, B, A) erased its first sighting (9 PvP rank
+    observations of a real history read as 5)."""
+    if sid.startswith(("bags:", "quests:", "altoholic:", "quest_kill_pace:", "kill_speed:")):
+        return True
+    if sid.split(":", 2)[1:2] == ["pvp"]:
         return True
     if sid.startswith("character:"):
         return not sid.rpartition(":")[2].isdigit()

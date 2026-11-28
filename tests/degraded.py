@@ -94,6 +94,44 @@ def _unread(rows: list[dict]) -> list[dict]:
             for r in rows]
 
 
+# The two required addons only, Polestar and its Recorder: no bags
+# (Syndicator), no auction scans (Auctionator), no quest history (Questie,
+# Altoholic), no Altoholic character kinds, no talents from WoWSims, nothing
+# from ForeverDB and no combat log; the setup report lists the two alone.
+# The gear sheet stays as the shipper sends it without Syndicator (gear_of):
+# Polestar's profession ranks and class trainer visit, no items. One
+# definition for every branch that uses the scenario.
+REQUIRED_ONLY_DROPPED = ("syndicator", "auctionator", "questie", "altoholic", "wowsims")
+
+
+def _polestar_sheet(r: dict) -> dict | None:
+    """A gear sheet as Polestar alone makes it: its professions (skill, name,
+    rank; the caps are Altoholic's), its class trainer visit; items unknown
+    (None, never []), and nothing from Syndicator, Altoholic, GearQuest or
+    ForeverLevelingBiS. None when that leaves nothing (the shipper sends none)."""
+    import json
+
+    raw = r.get("professions")
+    profs = [{k: p[k] for k in ("skill_id", "name", "rank") if k in p}
+             for p in (json.loads(raw) if isinstance(raw, str) else raw or []) if isinstance(p, dict)]
+    if not profs:
+        return None
+    drop = {"items", "item_level", "ammo_item_id", "recipes", "wanted", "spec", "spec_from", "class", "race",
+            "faction", "professions"}
+    return {**{k: v for k, v in r.items() if k not in drop}, "items": None, "item_level": None, "wanted": [],
+            "professions": json.dumps(profs) if isinstance(raw, str) else profs}
+
+
+def _required_only(rows: list[dict]) -> list[dict]:
+    keep = [r for r in _drop(rows, "wow-bags", "wow-prices", "wow-quests", "wow-foreverdb", "wow-altoholic",
+                             "wow-fight")
+            if not (r["feed"] == "wow-character" and r.get("source") == "altoholic")
+            and not (r["feed"] == "wow-talents" and r.get("source") == "wowsims")
+            and not (r["feed"] == "wow-player" and r.get("source") == "foreverdb-helper")]
+    keep = [_polestar_sheet(r) if r["feed"] == "wow-gear" else r for r in keep]
+    return _setup([r for r in keep if r is not None], drop_addons=REQUIRED_ONLY_DROPPED)
+
+
 SCENARIOS = {
     "full": lambda rows: rows,
     # The combat log (optional, off by default): never on; on without advanced
@@ -131,6 +169,8 @@ SCENARIOS = {
     "syndicator-later-before": lambda rows: _setup(_before(_drop(rows, "wow-gear", "wow-bags")),
                                                    drop_addons=("syndicator",)),
     "syndicator-later": lambda rows: _from(rows, ("wow-gear", "wow-bags")),
+    "required-only": _required_only,
+    "no-wowsims": lambda rows: _setup(_drop(rows, "wow-talents"), drop_addons=("wowsims",)),
 }
 
 _BASE: list[dict] = []
@@ -252,8 +292,9 @@ BACKENDS = ("vl", "sqlite")
 # Scenarios that only take one feed's events away, which both stores keep
 # alike: "full" already reads that feed from each store, so these run on the
 # first one alone (both made the CI part holding test_degraded.py pass its
-# 20 minutes, 2026-11-28).
-ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later")
+# 20 minutes, 2026-11-28). The state history's two (required-only,
+# no-wowsims) take feeds away the same way.
+ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later", "required-only", "no-wowsims")
 
 
 def served_params() -> list[tuple[str, str]]:

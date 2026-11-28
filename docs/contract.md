@@ -59,7 +59,11 @@ itself.
   `player:<source>:<player>:<epoch>`,
   `price:<realm>:<item key>:<day>`,
   `cl:<file>:<byteOffset>`, `fight:<char>:<start, unix ms>`. The UI keeps the newest `_time` per `source_id`
-  (then the highest `rev`).
+  (then the highest `rev`). An id made of the content alone (the bags, a
+  quest set, Altoholic's `altoholic:<kind>:<char>:<hash>`, the PvP rank's
+  `<source>:pvp:<char>:<hash>`, `quest_kill_pace:<char>:<hash>` (`kill_speed:` from the shippers of 0.13.5)) is told apart by
+  its `_time` too: the same state seen again later is a second observation
+  and never erases the first (`wowstats/stores.py` `record_id`).
 - Numbers are JSON numbers, booleans JSON booleans, names in snake_case.
 - `demo: true` only on `dev/seed.py`'s made-up events: the UI shows a DEMO DATA
   banner for those characters.
@@ -613,6 +617,17 @@ counts for nothing else.
   adds the players met and the gold change (the logout snapshot after the
   session against the last one before it).
 - Prices panel: `wow-prices`, full view only.
+- State history (the analysis' `state`, `state_changes`, `state_now`,
+  `state_one`, `state_sources`, `state_by_session`;
+  `wowstats/analysis/state.py`): every
+  snapshot feed above (`wow-gear`, `wow-bags`, `wow-character`,
+  `wow-altoholic`, `wow-talents`, `wow-foreverdb` kind `pvp`) and the
+  Recorder's `learn`, `skill`, `level`, `group` and `bind` records, as spans
+  of values per source. A change's window runs from the previous stored event
+  of the same feed and part (nothing is stored for an unchanged read), a
+  Recorder record is the change itself. Polestar and the Recorder alone fill
+  it; every optional addon only adds rows, and `state_sources` says which
+  sent nothing for the character.
 - `as_of` (the full view's `/api/char`, and every MCP answer about one
   character): the newest `_time` of the character's events the answer was
   computed from, UTC to the second. The page and the MCP read one snapshot

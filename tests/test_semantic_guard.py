@@ -32,6 +32,8 @@ MODULES = {
                                      "the store models' in-memory relation",
     "wowstats/analysis/prep.py": "ingest: builds the prep tables from the events, and the schema text and "
                                  "neutral profile the analysis brief describes them with",
+    "wowstats/analysis/state.py": "ingest, called by prep.build: writes the state history's prep tables and "
+                                  "reads prep's records, sessions and timeline to place each change",
     "wowstats/analysis/duck.py": "the DuckDB mirror of the prep and the read-only runner (play_sql and the "
                                  "layer run through it)",
     "wowstats/analysis/duckproc.py": "play_sql's query process: the runner in a child process",

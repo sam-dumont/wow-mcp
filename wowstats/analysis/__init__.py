@@ -113,6 +113,9 @@ TABLES = {
     "inventory": "game", "ah_prices": "game", "ah_upgrades": "game", "agg_session": "game",
     "agg_level": "game", "agg_zone": "game", "agg_hour": "game", "dictionary": "doc", "record_kinds": "doc",
     "meta": "doc",
+    # The state history (wowstats.analysis.state).
+    "state": "game", "state_changes": "game", "state_now": "game", "state_one": "game", "state_sources": "game",
+    "state_by_session": "game",
 }
 # The goals the owner gave the first analysis, in his words (2026-11-18):
 # carried over when the single-character state of 0.3.x moves to its
