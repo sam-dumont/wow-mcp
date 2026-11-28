@@ -35,6 +35,9 @@ CLASSES = ("WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", 
 TOPICS = ("spec", "talents", "stats", "spells", "solo", "dungeon", "quests", "mistakes", "respec", "habit")
 BRACKETS = ((1, 9), (10, 19), (20, 29), (30, 39), (40, 49), (50, 60))
 MAX_LEVEL = 60
+REFERENCE_LABEL = ("reference: guide consensus. The picks the guides take, in their order, not the points this "
+                   "character can or should spend: the rules of the trees (points, row gates, arrows) are the "
+                   "client's, see wowstats.talentgen.legal_space")
 # The capitals (uiMap ids) and the side each belongs to; Zephras Isle is the
 # Skyborne's home and trains both sides.
 CAPITALS = {1453: "A", 1455: "A", 1457: "A", 1454: "H", 1456: "H", 1458: "H"}
@@ -351,7 +354,10 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None) -> 
         "next": bracket_of(*nxt) if nxt else None,
         "train": train(c, level, race, faction, have),
         "trainers": trainers(c, race, faction),
-        "next_talents": next_talents(c, level, ranks, 6),
+        # The KB's consensus path is a reference (what the guides take), not the
+        # points to spend: the legal ones are wowstats.talentgen.legal_space's.
+        "reference_talents": next_talents(c, level, ranks, 6),
+        "reference_label": REFERENCE_LABEL,
         "talents_from": ("Battle.net's talents now" if ranks is not None
                          else "the class path (no talents from Battle.net)"),
         "respec": respec(c, level),
@@ -385,8 +391,11 @@ def _levelling(c: str) -> list[dict]:
 def check_path(cls: str, p: dict | None = None) -> list[str]:
     """Why a class's talent path can't be played on Forever's current trees
     ([] when it can): one pick per level from 10 to 60, each talent in that
-    class's tree, no rank past its max, a row only once 5 points per row are
-    in its tree, an arrow's target only after its source is maxed."""
+    class's tree, and each pick legal when its level comes. What is legal is
+    wowstats.talentgen.legal_space's: the client's row gates (points spent
+    in the tree), an arrow's source maxed first, no rank past its max."""
+    from . import talentgen
+
     p = path(cls) if p is None else p
     tal = ((reference().get("classes") or {}).get(cls) or {}).get("talents") or {}
     errs = []
@@ -394,22 +403,21 @@ def check_path(cls: str, p: dict | None = None) -> list[str]:
     if [x.get("level") for x in got] != list(range(10, MAX_LEVEL + 1)):
         errs.append("not one pick per level from 10 to 60")
     ranks: dict[str, int] = {}
-    spent: dict[str, int] = {}
     for x in got:
         name, t = x.get("talent"), tal.get(x.get("talent") or "")
+        lv = x.get("level")
         if not t:
-            errs.append(f"level {x.get('level')}: {name} is not a {cls.title()} talent on Forever's trees")
+            errs.append(f"level {lv}: {name} is not a {cls.title()} talent on Forever's trees")
             continue
         if x.get("tree") and x["tree"] != t["tree"]:
-            errs.append(f"level {x['level']}: {name} is in {t['tree']}, not {x['tree']}")
-        if spent.get(t["tree"], 0) < 5 * t["row"]:
-            errs.append(f"level {x['level']}: {name} (row {t['row'] + 1}) needs {5 * t['row']} points in "
-                        f"{t['tree']}, has {spent.get(t['tree'], 0)}")
-        need = t.get("needs")
-        if need and ranks.get(need, 0) < (tal.get(need) or {}).get("max", 1):
-            errs.append(f"level {x['level']}: {name} needs {need} maxed first")
+            errs.append(f"level {lv}: {name} is in {t['tree']}, not {x['tree']}")
+        space = talentgen.legal_space(cls, lv if isinstance(lv, int) else 0, ranks)["talents"][name]
+        for why in space["why_not"]:
+            if why["code"] == "row_gate":
+                errs.append(f"level {lv}: {name} (row {t['row'] + 1}) {why['text']}")
+            elif why["code"] == "max_rank":
+                errs.append(f"level {lv}: {name} past its {t['max']} ranks")
+            else:
+                errs.append(f"level {lv}: {name} {why['text']}")
         ranks[name] = ranks.get(name, 0) + 1
-        spent[t["tree"]] = spent.get(t["tree"], 0) + 1
-        if ranks[name] > t["max"]:
-            errs.append(f"level {x['level']}: {name} past its {t['max']} ranks")
     return errs

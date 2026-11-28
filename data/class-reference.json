@@ -38,6 +38,28 @@
   },
   "note": "trainers and training lists: Forever's (sniffed TrinityCore data, as Polestar ships them); costs in copper before reputation discounts; names and talents from the client build above; a level the lists miss from the client's class abilities, marked from: client, no cost"
  },
+ "talent_rules": {
+  "build": "1.60.1.71139",
+  "points": {
+   "first_level": 10,
+   "last_level": 60,
+   "per_level": 1,
+   "max": 51,
+   "bonus": [
+    "Talented Rank 1 (Level 9)",
+    "Talented Rank 2 (Level 8)",
+    "Talented Rank 3 (Level 7)",
+    "Talented Rank 4 (Level 6)",
+    "Talented Rank 5 (Level 5)"
+   ],
+   "source": "client: TraitCurrencySource (currency 3820), TraitCurrency.SourcedMax"
+  },
+  "gate": {
+   "source": "client: each talent's `gate`, the points spent before it opens (TraitCond SpentAmountRequired on its TraitNodeGroup)",
+   "scope": "tree",
+   "scope_status": "assumed: the client's tables guard each spec column's groups with their own conditions, but name no rule for what counts as spent; the game counts the points in that spec's tree, as Classic does"
+  }
+ },
  "classes": {
   "WARRIOR": {
    "trainers": [
@@ -1112,7 +1134,8 @@
       135482
      ],
      "icon": "spell_holy_blessingofstamina",
-     "needs": "Improved Tactical Mastery"
+     "needs": "Improved Tactical Mastery",
+     "gate": 10
     },
     "Anticipation": {
      "tree": "Protection",
@@ -1124,7 +1147,8 @@
       135506
      ],
      "icon": "spell_nature_mirrorimage",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Bastion": {
      "tree": "Protection",
@@ -1136,7 +1160,8 @@
       135493
      ],
      "icon": "inv_shield_04",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Blood Craze": {
      "tree": "Fury",
@@ -1148,7 +1173,8 @@
       135465
      ],
      "icon": "spell_shadow_summonimp",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Bloodthirst": {
      "tree": "Fury",
@@ -1160,7 +1186,8 @@
       135461
      ],
      "icon": "spell_nature_bloodlust",
-     "needs": "Death Wish"
+     "needs": "Death Wish",
+     "gate": 30
     },
     "Bloodthrill": {
      "tree": "Arms",
@@ -1172,7 +1199,8 @@
       141974
      ],
      "icon": "inv_sword_01",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Booming Voice": {
      "tree": "Fury",
@@ -1184,7 +1212,8 @@
       135469
      ],
      "icon": "spell_nature_purge",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Concussion Blow": {
      "tree": "Protection",
@@ -1196,7 +1225,8 @@
       135496
      ],
      "icon": "ability_thunderbolt",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Cruelty": {
      "tree": "Fury",
@@ -1208,7 +1238,8 @@
       135470
      ],
      "icon": "ability_rogue_eviscerate",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Death Wish": {
      "tree": "Fury",
@@ -1220,7 +1251,8 @@
       135458
      ],
      "icon": "spell_shadow_deathpact",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Deep Wounds": {
      "tree": "Arms",
@@ -1232,7 +1264,8 @@
       135481
      ],
      "icon": "ability_backstab",
-     "needs": "Improved Rend"
+     "needs": "Improved Rend",
+     "gate": 10
     },
     "Defiance": {
      "tree": "Protection",
@@ -1244,7 +1277,8 @@
       142602
      ],
      "icon": "ability_warrior_innerrage",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Deflection": {
      "tree": "Arms",
@@ -1256,7 +1290,8 @@
       135488
      ],
      "icon": "ability_parry",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Dual Wield Specialization": {
      "tree": "Fury",
@@ -1268,7 +1303,8 @@
       135464
      ],
      "icon": "ability_dualwield",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Enrage": {
      "tree": "Fury",
@@ -1280,7 +1316,8 @@
       135462
      ],
      "icon": "spell_shadow_unholyfrenzy",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Flurry": {
      "tree": "Fury",
@@ -1292,7 +1329,8 @@
       135459
      ],
      "icon": "ability_ghoulfrenzy",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Focused Rage": {
      "tree": "Protection",
@@ -1304,7 +1342,8 @@
       135492
      ],
      "icon": "ability_warrior_focusedrage",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Furious Precision": {
      "tree": "Fury",
@@ -1316,7 +1355,8 @@
       135484
      ],
      "icon": "ability_warrior_incite",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Gore Drinker": {
      "tree": "Fury",
@@ -1328,7 +1368,8 @@
       145863
      ],
      "icon": "racial_troll_berserk",
-     "needs": "Blood Craze"
+     "needs": "Blood Craze",
+     "gate": 20
     },
     "Impale": {
      "tree": "Arms",
@@ -1340,7 +1381,8 @@
       135478
      ],
      "icon": "ability_searingarrow",
-     "needs": "Deep Wounds"
+     "needs": "Deep Wounds",
+     "gate": 15
     },
     "Improved Berserker Rage": {
      "tree": "Fury",
@@ -1352,7 +1394,8 @@
       135509
      ],
      "icon": "spell_nature_ancestralguardian",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Improved Bloodrage": {
      "tree": "Protection",
@@ -1364,7 +1407,8 @@
       135505
      ],
      "icon": "ability_racial_bloodrage",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Charge": {
      "tree": "Arms",
@@ -1376,7 +1420,8 @@
       135486
      ],
      "icon": "ability_warrior_charge",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Disarm": {
      "tree": "Protection",
@@ -1388,7 +1433,8 @@
       135498
      ],
      "icon": "ability_warrior_disarm",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Execute": {
      "tree": "Fury",
@@ -1400,7 +1446,8 @@
       135463
      ],
      "icon": "inv_sword_48",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Hamstring": {
      "tree": "Arms",
@@ -1412,7 +1459,8 @@
       135473
      ],
      "icon": "ability_shockwave",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Improved Heroic Strike": {
      "tree": "Arms",
@@ -1424,7 +1472,8 @@
       135489
      ],
      "icon": "ability_rogue_ambush",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Intercept": {
      "tree": "Fury",
@@ -1436,7 +1485,8 @@
       135457
      ],
      "icon": "ability_rogue_sprint",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Improved Overpower": {
      "tree": "Arms",
@@ -1448,7 +1498,8 @@
       135483
      ],
      "icon": "inv_sword_05",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Rend": {
      "tree": "Arms",
@@ -1460,7 +1511,8 @@
       135487
      ],
      "icon": "ability_gouge",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Revenge": {
      "tree": "Protection",
@@ -1472,7 +1524,8 @@
       135500
      ],
      "icon": "ability_warrior_revenge",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Shield Bash": {
      "tree": "Protection",
@@ -1484,7 +1537,8 @@
       135494
      ],
      "icon": "ability_warrior_shieldbash",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Shield Wall": {
      "tree": "Protection",
@@ -1496,7 +1550,8 @@
       135495
      ],
      "icon": "ability_warrior_shieldwall",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Improved Slam": {
      "tree": "Arms",
@@ -1508,7 +1563,8 @@
       142604
      ],
      "icon": "ability_warrior_decisivestrike",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Improved Sunder Armor": {
      "tree": "Protection",
@@ -1520,7 +1576,8 @@
       135499
      ],
      "icon": "ability_warrior_sunder",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Tactical Mastery": {
      "tree": "Arms",
@@ -1532,7 +1589,8 @@
       135485
      ],
      "icon": "spell_nature_enchantarmor",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Thunder Clap": {
      "tree": "Protection",
@@ -1544,7 +1602,8 @@
       135503
      ],
      "icon": "ability_thunderclap",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Whirlwind": {
      "tree": "Fury",
@@ -1556,7 +1615,8 @@
       135508
      ],
      "icon": "ability_whirlwind",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Iron Will": {
      "tree": "Protection",
@@ -1568,7 +1628,8 @@
       145864
      ],
      "icon": "spell_magic_magearmor",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Last Stand": {
      "tree": "Protection",
@@ -1580,7 +1641,8 @@
       135501
      ],
      "icon": "spell_holy_ashestoashes",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Lingering Rage": {
      "tree": "Fury",
@@ -1592,7 +1654,8 @@
       142603
      ],
      "icon": "ability_warrior_secondwind",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Master of Defense": {
      "tree": "Protection",
@@ -1604,7 +1667,8 @@
       135502
      ],
      "icon": "ability_warrior_shieldguard",
-     "needs": "Shield Specialization"
+     "needs": "Shield Specialization",
+     "gate": 10
     },
     "Mortal Strike": {
      "tree": "Arms",
@@ -1616,7 +1680,8 @@
       135472
      ],
      "icon": "ability_warrior_savageblow",
-     "needs": "Sweeping Strikes"
+     "needs": "Sweeping Strikes",
+     "gate": 30
     },
     "Piercing Howl": {
      "tree": "Fury",
@@ -1628,7 +1693,8 @@
       135466
      ],
      "icon": "spell_shadow_deathscream",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Reckless Swings": {
      "tree": "Fury",
@@ -1640,7 +1706,8 @@
       145966
      ],
      "icon": "ability_warrior_bloodfrenzy",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Shield Slam": {
      "tree": "Protection",
@@ -1652,7 +1719,8 @@
       135490
      ],
      "icon": "inv_shield_05",
-     "needs": "Concussion Blow"
+     "needs": "Concussion Blow",
+     "gate": 30
     },
     "Shield Specialization": {
      "tree": "Protection",
@@ -1664,7 +1732,8 @@
       135507
      ],
      "icon": "inv_shield_06",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Spearing Strike": {
      "tree": "Arms",
@@ -1676,7 +1745,8 @@
       135480
      ],
      "icon": "inv_spear_01",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Sweeping Strikes": {
      "tree": "Arms",
@@ -1688,7 +1758,8 @@
       135476
      ],
      "icon": "ability_rogue_slicedice",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Two-Handed Weapon Specialization": {
      "tree": "Arms",
@@ -1700,7 +1771,8 @@
       135479
      ],
      "icon": "inv_axe_09",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Unbridled Wrath": {
      "tree": "Fury",
@@ -1712,7 +1784,8 @@
       135468
      ],
      "icon": "spell_nature_stoneclawtotem",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Vanguard": {
      "tree": "Protection",
@@ -1724,7 +1797,8 @@
       135497
      ],
      "icon": "ability_warrior_shieldcharge",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Weaponmaster": {
      "tree": "Arms",
@@ -1736,7 +1810,8 @@
       135475
      ],
      "icon": "garrison_weaponupgrade",
-     "needs": null
+     "needs": null,
+     "gate": 20
     }
    }
   },
@@ -3051,7 +3126,8 @@
       135161
      ],
      "icon": "spell_magic_lesserinvisibilty",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Benediction": {
      "tree": "Retribution",
@@ -3063,7 +3139,8 @@
       135236
      ],
      "icon": "spell_frost_windwalkon",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Boundless Light": {
      "tree": "Holy",
@@ -3075,7 +3152,8 @@
       145962
      ],
      "icon": "ability_paladin_sacredcleansing",
-     "needs": "Holy Shock"
+     "needs": "Holy Shock",
+     "gate": 20
     },
     "Champion of the Light": {
      "tree": "Retribution",
@@ -3087,7 +3165,8 @@
       142634
      ],
      "icon": "ability_paladin_enlightenedjudgements",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Consecrated Ground": {
      "tree": "Holy",
@@ -3099,7 +3178,8 @@
       142624
      ],
      "icon": "spell_holy_innerfire",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Conviction": {
      "tree": "Retribution",
@@ -3111,7 +3191,8 @@
       135233
      ],
      "icon": "spell_holy_retributionaura",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Deflection": {
      "tree": "Retribution",
@@ -3123,7 +3204,8 @@
       135237
      ],
      "icon": "ability_parry",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Divine Favor": {
      "tree": "Holy",
@@ -3135,7 +3217,8 @@
       134820
      ],
      "icon": "spell_holy_heal",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Divine Intellect": {
      "tree": "Protection",
@@ -3147,7 +3230,8 @@
       134827
      ],
      "icon": "spell_nature_sleep",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Divine Precision": {
      "tree": "Holy",
@@ -3159,7 +3243,8 @@
       134819
      ],
      "icon": "spell_holy_mindsooth",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Divine Strength": {
      "tree": "Holy",
@@ -3171,7 +3256,8 @@
       145961
      ],
      "icon": "ability_golemthunderclap",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Eye for an Eye": {
      "tree": "Retribution",
@@ -3183,7 +3269,8 @@
       135228
      ],
      "icon": "spell_holy_eyeforaneye",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Guardian's Favor": {
      "tree": "Protection",
@@ -3195,7 +3282,8 @@
       135162
      ],
      "icon": "spell_holy_sealofprotection",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Healing Light": {
      "tree": "Holy",
@@ -3207,7 +3295,8 @@
       134828
      ],
      "icon": "spell_holy_holybolt",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Holy Conduit": {
      "tree": "Holy",
@@ -3219,7 +3308,8 @@
       135234
      ],
      "icon": "spell_holy_devineaegis",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Holy Power": {
      "tree": "Holy",
@@ -3231,7 +3321,8 @@
       134816
      ],
      "icon": "spell_holy_power",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Holy Shield": {
      "tree": "Protection",
@@ -3243,7 +3334,8 @@
       135153
      ],
      "icon": "spell_holy_blessingofprotection",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Holy Shock": {
      "tree": "Holy",
@@ -3255,7 +3347,8 @@
       134818
      ],
      "icon": "spell_holy_searinglight",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Illumination": {
      "tree": "Holy",
@@ -3267,7 +3360,8 @@
       134824
      ],
      "icon": "spell_holy_greaterheal",
-     "needs": "Reverence"
+     "needs": "Reverence",
+     "gate": 10
     },
     "Improved Hammer of Justice": {
      "tree": "Protection",
@@ -3279,7 +3373,8 @@
       135158
      ],
      "icon": "spell_holy_sealofmight",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Judgement": {
      "tree": "Retribution",
@@ -3291,7 +3386,8 @@
       135235
      ],
      "icon": "spell_holy_righteousfury",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Righteous Fury": {
      "tree": "Protection",
@@ -3303,7 +3399,8 @@
       135159
      ],
      "icon": "spell_holy_sealoffury",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Seals": {
      "tree": "Holy",
@@ -3315,7 +3412,8 @@
       134829
      ],
      "icon": "ability_thunderbolt",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Infusion of Light": {
      "tree": "Holy",
@@ -3327,7 +3425,8 @@
       142625
      ],
      "icon": "ability_paladin_infusionoflight",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Iron Creed": {
      "tree": "Protection",
@@ -3339,7 +3438,8 @@
       142631
      ],
      "icon": "spell_holy_improvedresistanceauras",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Light's Vigil": {
      "tree": "Holy",
@@ -3351,7 +3451,8 @@
       134815
      ],
      "icon": "ability_paladin_judgementofthepure",
-     "needs": "Holy Shock"
+     "needs": "Holy Shock",
+     "gate": 30
     },
     "Oath of Light": {
      "tree": "Holy",
@@ -3363,7 +3464,8 @@
       134825
      ],
      "icon": "spell_holy_greaterblessingoflight",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Precision": {
      "tree": "Protection",
@@ -3375,7 +3477,8 @@
       135163
      ],
      "icon": "ability_rogue_ambush",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Purifying Power": {
      "tree": "Holy",
@@ -3387,7 +3490,8 @@
       134822
      ],
      "icon": "spell_holy_purifyingpower",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Pursuit of Justice": {
      "tree": "Retribution",
@@ -3399,7 +3503,8 @@
       135229
      ],
      "icon": "spell_holy_persuitofjustice",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Reckoning": {
      "tree": "Protection",
@@ -3411,7 +3516,8 @@
       135152
      ],
      "icon": "spell_holy_blessingofstrength",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Redoubt": {
      "tree": "Protection",
@@ -3423,7 +3529,8 @@
       135151
      ],
      "icon": "ability_defend",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Repentance": {
      "tree": "Retribution",
@@ -3435,7 +3542,8 @@
       135224
      ],
      "icon": "spell_holy_prayerofhealing",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Reverence": {
      "tree": "Holy",
@@ -3447,7 +3555,8 @@
       142623
      ],
      "icon": "spell_holy_divineillumination",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Sacred Arbiter": {
      "tree": "Retribution",
@@ -3459,7 +3568,8 @@
       135230
      ],
      "icon": "inv_sword_08",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Sacred Duty": {
      "tree": "Protection",
@@ -3471,7 +3581,8 @@
       135157
      ],
      "icon": "spell_holy_divineintervention",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Sanctified Judgement": {
      "tree": "Retribution",
@@ -3483,7 +3594,8 @@
       135231
      ],
      "icon": "ability_paladin_judgementblue",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Seal of Command": {
      "tree": "Retribution",
@@ -3495,7 +3607,8 @@
       135226
      ],
      "icon": "ability_warrior_innerrage",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Shield Specialization": {
      "tree": "Protection",
@@ -3507,7 +3620,8 @@
       142626
      ],
      "icon": "inv_shield_06",
-     "needs": "Redoubt"
+     "needs": "Redoubt",
+     "gate": 10
     },
     "Shieldsworn": {
      "tree": "Protection",
@@ -3519,7 +3633,8 @@
       142627
      ],
      "icon": "spell_holy_greaterblessingofsanctuary",
-     "needs": "Holy Shield"
+     "needs": "Holy Shield",
+     "gate": 30
     },
     "Spiritual Focus": {
      "tree": "Holy",
@@ -3531,7 +3646,8 @@
       134830
      ],
      "icon": "spell_arcane_blink",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Stoicism": {
      "tree": "Protection",
@@ -3543,7 +3659,8 @@
       135164
      ],
      "icon": "spell_holy_stoicism",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Swift Judgement": {
      "tree": "Protection",
@@ -3555,7 +3672,8 @@
       142630
      ],
      "icon": "ability_paladin_judgementred",
-     "needs": "Templar's Bulwark"
+     "needs": "Templar's Bulwark",
+     "gate": 15
     },
     "Templar's Bulwark": {
      "tree": "Protection",
@@ -3567,7 +3685,8 @@
       135150
      ],
      "icon": "ability_paladin_shieldofthetemplar",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Toughness": {
      "tree": "Protection",
@@ -3579,7 +3698,8 @@
       135155
      ],
      "icon": "spell_holy_devotion",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Turn Evil": {
      "tree": "Retribution",
@@ -3591,7 +3711,8 @@
       145960
      ],
      "icon": "spell_holy_turnundead",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Two-Handed Weapon Specialization": {
      "tree": "Retribution",
@@ -3603,7 +3724,8 @@
       135227
      ],
      "icon": "inv_hammer_04",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Unsealed Wrath": {
      "tree": "Retribution",
@@ -3615,7 +3737,8 @@
       135222
      ],
      "icon": "spell_holy_blessedresillience",
-     "needs": "Repentance"
+     "needs": "Repentance",
+     "gate": 30
     },
     "Unyielding Faith": {
      "tree": "Retribution",
@@ -3627,7 +3750,8 @@
       134826
      ],
      "icon": "spell_holy_unyieldingfaith",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Vengeance": {
      "tree": "Retribution",
@@ -3639,7 +3763,8 @@
       135223
      ],
      "icon": "ability_racial_avatar",
-     "needs": "Seal of Command"
+     "needs": "Seal of Command",
+     "gate": 20
     },
     "Vindication": {
      "tree": "Retribution",
@@ -3651,7 +3776,8 @@
       135232
      ],
      "icon": "spell_holy_vindication",
-     "needs": null
+     "needs": null,
+     "gate": 10
     }
    }
   },
@@ -4885,7 +5011,8 @@
       134466
      ],
      "icon": "ability_upgrademoonglaive",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Bestial Discipline": {
      "tree": "Beast Mastery",
@@ -4897,7 +5024,8 @@
       134425
      ],
      "icon": "spell_nature_abolishmagic",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Bestial Swiftness": {
      "tree": "Beast Mastery",
@@ -4909,7 +5037,8 @@
       134432
      ],
      "icon": "ability_druid_dash",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Bestial Wrath": {
      "tree": "Beast Mastery",
@@ -4921,7 +5050,8 @@
       134423
      ],
      "icon": "ability_druid_ferociousbite",
-     "needs": "Intimidation"
+     "needs": "Intimidation",
+     "gate": 30
     },
     "Careful Aim": {
      "tree": "Marksmanship",
@@ -4933,7 +5063,8 @@
       134473
      ],
      "icon": "ability_hunter_zenarchery",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Clever Traps": {
      "tree": "Survival",
@@ -4945,7 +5076,8 @@
       134456
      ],
      "icon": "spell_nature_timestop",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Counterattack": {
      "tree": "Survival",
@@ -4957,7 +5089,8 @@
       134454
      ],
      "icon": "ability_warrior_challange",
-     "needs": "Deterrence"
+     "needs": "Deterrence",
+     "gate": 15
     },
     "Deadly Aspects": {
      "tree": "Beast Mastery",
@@ -4969,7 +5102,8 @@
       134422
      ],
      "icon": "spell_nature_ravenform",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Deflection": {
      "tree": "Survival",
@@ -4981,7 +5115,8 @@
       134460
      ],
      "icon": "ability_parry",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Deterrence": {
      "tree": "Survival",
@@ -4993,7 +5128,8 @@
       134451
      ],
      "icon": "ability_whirlwind",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Efficiency": {
      "tree": "Marksmanship",
@@ -5005,7 +5141,8 @@
       134474
      ],
      "icon": "spell_frost_wizardmark",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Endurance Training": {
      "tree": "Beast Mastery",
@@ -5017,7 +5154,8 @@
       134438
      ],
      "icon": "spell_nature_reincarnation",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Entrapment": {
      "tree": "Survival",
@@ -5029,7 +5167,8 @@
       134459
      ],
      "icon": "spell_nature_stranglevines",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Expose Prey": {
      "tree": "Survival",
@@ -5041,7 +5180,8 @@
       134450
      ],
      "icon": "ability_hunter_swiftstrike",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Ferocity": {
      "tree": "Beast Mastery",
@@ -5053,7 +5193,8 @@
       134429
      ],
      "icon": "inv_misc_monsterclaw_04",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Focused Fire": {
      "tree": "Beast Mastery",
@@ -5065,7 +5206,8 @@
       134437
      ],
      "icon": "inv_weapon_crossbow_10",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Frenzy": {
      "tree": "Beast Mastery",
@@ -5077,7 +5219,8 @@
       134424
      ],
      "icon": "inv_misc_monsterclaw_03",
-     "needs": "Ferocity"
+     "needs": "Ferocity",
+     "gate": 25
     },
     "Hawk Eye": {
      "tree": "Marksmanship",
@@ -5089,7 +5232,8 @@
       134478
      ],
      "icon": "ability_townwatch",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Arcane Shot": {
      "tree": "Marksmanship",
@@ -5101,7 +5245,8 @@
       134471
      ],
      "icon": "ability_impalingbolt",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Aspect of the Monkey": {
      "tree": "Beast Mastery",
@@ -5113,7 +5258,8 @@
       134436
      ],
      "icon": "ability_hunter_aspectofthemonkey",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Concussive Shot": {
      "tree": "Marksmanship",
@@ -5125,7 +5271,8 @@
       134477
      ],
      "icon": "spell_frost_stun",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Mend Pet": {
      "tree": "Beast Mastery",
@@ -5137,7 +5284,8 @@
       134430
      ],
      "icon": "ability_hunter_mendpet",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Revive Pet": {
      "tree": "Beast Mastery",
@@ -5149,7 +5297,8 @@
       134434
      ],
      "icon": "ability_hunter_beastsoothe",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Serpent Sting": {
      "tree": "Marksmanship",
@@ -5161,7 +5310,8 @@
       134468
      ],
      "icon": "ability_hunter_quickshot",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Stings": {
      "tree": "Marksmanship",
@@ -5173,7 +5323,8 @@
       142622
      ],
      "icon": "ability_hunter_quickshot",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Tracking": {
      "tree": "Survival",
@@ -5185,7 +5336,8 @@
       134461
      ],
      "icon": "inv_misc_head_dragon_black",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Wing Clip": {
      "tree": "Survival",
@@ -5197,7 +5349,8 @@
       134455
      ],
      "icon": "ability_rogue_trip",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Intimidation": {
      "tree": "Beast Mastery",
@@ -5209,7 +5362,8 @@
       134426
      ],
      "icon": "ability_devour",
-     "needs": "Bestial Swiftness"
+     "needs": "Bestial Swiftness",
+     "gate": 20
     },
     "Lacerating Strikes": {
      "tree": "Survival",
@@ -5221,7 +5375,8 @@
       134449
      ],
      "icon": "ability_gouge",
-     "needs": "Expose Prey"
+     "needs": "Expose Prey",
+     "gate": 30
     },
     "Lethal Attacks": {
      "tree": "Marksmanship",
@@ -5233,7 +5388,8 @@
       134476
      ],
      "icon": "ability_searingarrow",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Lightning Reflexes": {
      "tree": "Survival",
@@ -5245,7 +5401,8 @@
       142605
      ],
      "icon": "spell_nature_invisibilty",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Lone Wolf": {
      "tree": "Marksmanship",
@@ -5257,7 +5414,8 @@
       134472
      ],
      "icon": "ability_mount_whitedirewolf",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Mortal Shots": {
      "tree": "Marksmanship",
@@ -5269,7 +5427,8 @@
       134467
      ],
      "icon": "ability_piercedamage",
-     "needs": "Careful Aim"
+     "needs": "Careful Aim",
+     "gate": 15
     },
     "Pathfinding": {
      "tree": "Beast Mastery",
@@ -5281,7 +5440,8 @@
       134435
      ],
      "icon": "ability_mount_jungletiger",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Predator's Edge": {
      "tree": "Survival",
@@ -5293,7 +5453,8 @@
       142607
      ],
      "icon": "ability_dualwield",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Ranged Weapon Specialization": {
      "tree": "Marksmanship",
@@ -5305,7 +5466,8 @@
       134463
      ],
      "icon": "inv_weapon_rifle_06",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Rapid Killing": {
      "tree": "Marksmanship",
@@ -5317,7 +5479,8 @@
       134470
      ],
      "icon": "ability_hunter_rapidkilling",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Rapid Recuperation": {
      "tree": "Marksmanship",
@@ -5329,7 +5492,8 @@
       134464
      ],
      "icon": "ability_hunter_rapidregeneration",
-     "needs": "Rapid Killing"
+     "needs": "Rapid Killing",
+     "gate": 20
     },
     "Resourcefulness": {
      "tree": "Survival",
@@ -5341,7 +5505,8 @@
       134448
      ],
      "icon": "ability_hunter_resourcefulness",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Savage Strikes": {
      "tree": "Survival",
@@ -5353,7 +5518,8 @@
       134458
      ],
      "icon": "ability_racial_bloodrage",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Scatter Shot": {
      "tree": "Marksmanship",
@@ -5365,7 +5531,8 @@
       134465
      ],
      "icon": "ability_golemstormbolt",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Sniper Shot": {
      "tree": "Marksmanship",
@@ -5377,7 +5544,8 @@
       134462
      ],
      "icon": "hunter_pvp_snipershot",
-     "needs": "Trueshot Aura"
+     "needs": "Trueshot Aura",
+     "gate": 30
     },
     "Spirit Bond": {
      "tree": "Beast Mastery",
@@ -5389,7 +5557,8 @@
       134427
      ],
      "icon": "ability_druid_demoralizingroar",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Strider Kick": {
      "tree": "Survival",
@@ -5401,7 +5570,8 @@
       134446
      ],
      "icon": "ability_hunter_pet_tallstrider",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Summon Hawk": {
      "tree": "Beast Mastery",
@@ -5413,7 +5583,8 @@
       134428
      ],
      "icon": "ability_hunter_animalhandler",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Surefooted": {
      "tree": "Survival",
@@ -5425,7 +5596,8 @@
       134452
      ],
      "icon": "ability_kick",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Survival Tactics": {
      "tree": "Survival",
@@ -5437,7 +5609,8 @@
       134453
      ],
      "icon": "ability_ensnare",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Survivalist": {
      "tree": "Survival",
@@ -5449,7 +5622,8 @@
       134457
      ],
      "icon": "spell_shadow_twilight",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Survivalist's Discipline": {
      "tree": "Survival",
@@ -5461,7 +5635,8 @@
       142606
      ],
      "icon": "ability_hunter_mastertactitian",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Trueshot Aura": {
      "tree": "Marksmanship",
@@ -5473,7 +5648,8 @@
       134469
      ],
      "icon": "ability_trueshot",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Unleashed Fury": {
      "tree": "Beast Mastery",
@@ -5485,7 +5661,8 @@
       134431
      ],
      "icon": "ability_bullrush",
-     "needs": null
+     "needs": null,
+     "gate": 10
     }
    }
   },
@@ -6601,7 +6778,8 @@
       135254
      ],
      "icon": "spell_shadow_shadowworddominate",
-     "needs": "Blade Flurry"
+     "needs": "Blade Flurry",
+     "gate": 30
     },
     "Aggression": {
      "tree": "Combat",
@@ -6613,7 +6791,8 @@
       135260
      ],
      "icon": "ability_racial_avatar",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Blade Flurry": {
      "tree": "Combat",
@@ -6625,7 +6804,8 @@
       135258
      ],
      "icon": "ability_warrior_punishingblow",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Blood Splatter": {
      "tree": "Assassination",
@@ -6637,7 +6817,8 @@
       135248
      ],
      "icon": "ability_rogue_rupture",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Boot Knife": {
      "tree": "Subtlety",
@@ -6649,7 +6830,8 @@
       135280
      ],
      "icon": "inv_sword_32",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Camouflage": {
      "tree": "Subtlety",
@@ -6661,7 +6843,8 @@
       135286
      ],
      "icon": "ability_stealth",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Cold Blood": {
      "tree": "Assassination",
@@ -6673,7 +6856,8 @@
       135245
      ],
      "icon": "spell_ice_lament",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Composure": {
      "tree": "Combat",
@@ -6685,7 +6869,8 @@
       135289
      ],
      "icon": "ability_rogue_fleetfooted",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Coup de Grace": {
      "tree": "Combat",
@@ -6697,7 +6882,8 @@
       135238
      ],
      "icon": "ability_rogue_eviscerate",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Death Mark": {
      "tree": "Subtlety",
@@ -6709,7 +6895,8 @@
       142618
      ],
      "icon": "ability_creature_cursed_02",
-     "needs": "Preparation"
+     "needs": "Preparation",
+     "gate": 30
     },
     "Deflection": {
      "tree": "Combat",
@@ -6721,7 +6908,8 @@
       135268
      ],
      "icon": "ability_parry",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Dirty Deeds": {
      "tree": "Subtlety",
@@ -6733,7 +6921,8 @@
       135275
      ],
      "icon": "spell_shadow_summonsuccubus",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Dirty Tricks": {
      "tree": "Subtlety",
@@ -6745,7 +6934,8 @@
       135287
      ],
      "icon": "ability_sap",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Dual Wield Specialization": {
      "tree": "Combat",
@@ -6757,7 +6947,8 @@
       145965
      ],
      "icon": "ability_dualwield",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Efficient Strikes": {
      "tree": "Combat",
@@ -6769,7 +6960,8 @@
       135271
      ],
      "icon": "spell_shadow_ritualofsacrifice",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Elusiveness": {
      "tree": "Subtlety",
@@ -6781,7 +6973,8 @@
       135283
      ],
      "icon": "spell_magic_lesserinvisibilty",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Endurance": {
      "tree": "Combat",
@@ -6793,7 +6986,8 @@
       135266
      ],
      "icon": "spell_shadow_shadowward",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Flash of Steel": {
      "tree": "Combat",
@@ -6805,7 +6999,8 @@
       135270
      ],
      "icon": "ability_rogue_restlessblades",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Flawless Execution": {
      "tree": "Combat",
@@ -6817,7 +7012,8 @@
       138268
      ],
      "icon": "inv_sword_35",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Ghostly Strike": {
      "tree": "Subtlety",
@@ -6829,7 +7025,8 @@
       135284
      ],
      "icon": "spell_shadow_curse",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Hack and Slash": {
      "tree": "Combat",
@@ -6841,7 +7038,8 @@
       135257
      ],
      "icon": "inv_sword_27",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Heightened Senses": {
      "tree": "Subtlety",
@@ -6853,7 +7051,8 @@
       135277
      ],
      "icon": "ability_ambush",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Hemorrhage": {
      "tree": "Subtlety",
@@ -6865,7 +7064,8 @@
       135278
      ],
      "icon": "spell_shadow_lifedrain",
-     "needs": "Serrated Blades"
+     "needs": "Serrated Blades",
+     "gate": 20
     },
     "Improved Ambush": {
      "tree": "Subtlety",
@@ -6877,7 +7077,8 @@
       135279
      ],
      "icon": "ability_rogue_ambush",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Expose Armor": {
      "tree": "Assassination",
@@ -6889,7 +7090,8 @@
       135247
      ],
      "icon": "ability_warrior_riposte",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Gouge": {
      "tree": "Assassination",
@@ -6901,7 +7103,8 @@
       135272
      ],
      "icon": "ability_gouge",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Kick": {
      "tree": "Combat",
@@ -6913,7 +7116,8 @@
       135263
      ],
      "icon": "ability_kick",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Kidney Shot": {
      "tree": "Assassination",
@@ -6925,7 +7129,8 @@
       135241
      ],
      "icon": "ability_rogue_kidneyshot",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Improved Poisons": {
      "tree": "Assassination",
@@ -6937,7 +7142,8 @@
       135243
      ],
      "icon": "ability_poisons",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Slice and Dice": {
      "tree": "Assassination",
@@ -6949,7 +7155,8 @@
       135269
      ],
      "icon": "ability_rogue_slicedice",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Sprint": {
      "tree": "Combat",
@@ -6961,7 +7168,8 @@
       135262
      ],
      "icon": "ability_rogue_sprint",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Initiative": {
      "tree": "Subtlety",
@@ -6973,7 +7181,8 @@
       135285
      ],
      "icon": "spell_shadow_fumble",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Lethality": {
      "tree": "Assassination",
@@ -6985,7 +7194,8 @@
       135246
      ],
      "icon": "ability_criticalstrike",
-     "needs": "Malice"
+     "needs": "Malice",
+     "gate": 10
     },
     "Lightning Reflexes": {
      "tree": "Combat",
@@ -6997,7 +7207,8 @@
       145370
      ],
      "icon": "spell_nature_invisibilty",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Malice": {
      "tree": "Assassination",
@@ -7009,7 +7220,8 @@
       135252
      ],
      "icon": "ability_racial_bloodrage",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Master of Deception": {
      "tree": "Subtlety",
@@ -7021,7 +7233,8 @@
       135291
      ],
      "icon": "spell_shadow_charm",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Mutilate": {
      "tree": "Assassination",
@@ -7033,7 +7246,8 @@
       135239
      ],
      "icon": "ability_rogue_deadlybrew",
-     "needs": "Venom"
+     "needs": "Venom",
+     "gate": 30
     },
     "Opportunity": {
      "tree": "Subtlety",
@@ -7045,7 +7259,8 @@
       135290
      ],
      "icon": "ability_warrior_warcry",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Precision": {
      "tree": "Combat",
@@ -7057,7 +7272,8 @@
       135267
      ],
      "icon": "ability_marksmanship",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Premeditation": {
      "tree": "Subtlety",
@@ -7069,7 +7285,8 @@
       135273
      ],
      "icon": "spell_shadow_possession",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Preparation": {
      "tree": "Subtlety",
@@ -7081,7 +7298,8 @@
       135276
      ],
      "icon": "spell_shadow_antishadow",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Puncturing Wounds": {
      "tree": "Combat",
@@ -7093,7 +7311,8 @@
       135249
      ],
      "icon": "ability_backstab",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Quick Getaway": {
      "tree": "Subtlety",
@@ -7105,7 +7324,8 @@
       142619
      ],
      "icon": "ability_rogue_blackjack",
-     "needs": "Dirty Tricks"
+     "needs": "Dirty Tricks",
+     "gate": 15
     },
     "Relentless Strikes": {
      "tree": "Assassination",
@@ -7117,7 +7337,8 @@
       145964
      ],
      "icon": "ability_warrior_decisivestrike",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Remorseless Attacks": {
      "tree": "Assassination",
@@ -7129,7 +7350,8 @@
       135253
      ],
      "icon": "ability_fiegndead",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Riposte": {
      "tree": "Combat",
@@ -7141,7 +7363,8 @@
       135265
      ],
      "icon": "ability_warrior_challange",
-     "needs": "Deflection"
+     "needs": "Deflection",
+     "gate": 10
     },
     "Ruthlessness": {
      "tree": "Assassination",
@@ -7153,7 +7376,8 @@
       135251
      ],
      "icon": "ability_druid_disembowel",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Seal Fate": {
      "tree": "Assassination",
@@ -7165,7 +7389,8 @@
       135240
      ],
      "icon": "spell_shadow_chilltouch",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Serrated Blades": {
      "tree": "Subtlety",
@@ -7177,7 +7402,8 @@
       135282
      ],
      "icon": "inv_sword_17",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Setup": {
      "tree": "Subtlety",
@@ -7189,7 +7415,8 @@
       135281
      ],
      "icon": "spell_nature_mirrorimage",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Venom": {
      "tree": "Assassination",
@@ -7201,7 +7428,8 @@
       135242
      ],
      "icon": "inv_sword_31",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Vigor": {
      "tree": "Assassination",
@@ -7213,7 +7441,8 @@
       135250
      ],
      "icon": "spell_nature_earthbindtotem",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Vile Poisons": {
      "tree": "Assassination",
@@ -7225,7 +7454,8 @@
       135244
      ],
      "icon": "ability_rogue_feigndeath",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Weapon Expertise": {
      "tree": "Combat",
@@ -7237,7 +7467,8 @@
       135256
      ],
      "icon": "spell_holy_blessingofstrength",
-     "needs": "Precision"
+     "needs": "Precision",
+     "gate": 15
     }
    }
   },
@@ -8822,7 +9053,8 @@
       135362
      ],
      "icon": "spell_shadow_gathershadows",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Blessed Recovery": {
      "tree": "Holy",
@@ -8834,7 +9066,8 @@
       135391
      ],
      "icon": "spell_holy_blessedrecovery",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Dark Inspiration": {
      "tree": "Shadow",
@@ -8846,7 +9079,8 @@
       135353
      ],
      "icon": "spell_warlock_demonsoul",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Darkness": {
      "tree": "Shadow",
@@ -8858,7 +9092,8 @@
       135348
      ],
      "icon": "spell_shadow_twilight",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Devouring Contagion": {
      "tree": "Shadow",
@@ -8870,7 +9105,8 @@
       135349
      ],
      "icon": "spell_shadow_devouringplague",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Divine Aegis": {
      "tree": "Discipline",
@@ -8882,7 +9118,8 @@
       135370
      ],
      "icon": "spell_holy_devineaegis",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Divine Fury": {
      "tree": "Holy",
@@ -8894,7 +9131,8 @@
       135393
      ],
      "icon": "spell_holy_sealofwrath",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Early Demise": {
      "tree": "Shadow",
@@ -8906,7 +9144,8 @@
       142600
      ],
      "icon": "spell_shadow_demonicfortitude",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Holy Binding": {
      "tree": "Holy",
@@ -8918,7 +9157,8 @@
       135386
      ],
      "icon": "spell_holy_blindingheal",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Holy Nova": {
      "tree": "Holy",
@@ -8930,7 +9170,8 @@
       135392
      ],
      "icon": "spell_holy_holynova",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Holy Precision": {
      "tree": "Discipline",
@@ -8942,7 +9183,8 @@
       142598
      ],
      "icon": "spell_holy_divineillumination",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Holy Reach": {
      "tree": "Holy",
@@ -8954,7 +9196,8 @@
       135389
      ],
      "icon": "spell_holy_purify",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Holy Specialization": {
      "tree": "Holy",
@@ -8966,7 +9209,8 @@
       142601
      ],
      "icon": "spell_holy_sealofsalvation",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Healing": {
      "tree": "Holy",
@@ -8978,7 +9222,8 @@
       135388
      ],
      "icon": "spell_holy_heal02",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Inner Fire": {
      "tree": "Discipline",
@@ -8990,7 +9235,8 @@
       135371
      ],
      "icon": "spell_holy_innerfire",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Mana Burn": {
      "tree": "Discipline",
@@ -9002,7 +9248,8 @@
       135368
      ],
      "icon": "spell_shadow_manaburn",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Mind Blast": {
      "tree": "Shadow",
@@ -9014,7 +9261,8 @@
       135361
      ],
      "icon": "spell_shadow_unholyfrenzy",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Mind Flay": {
      "tree": "Shadow",
@@ -9026,7 +9274,8 @@
       135355
      ],
      "icon": "spell_shadow_soulleech_2",
-     "needs": "Mind Flay"
+     "needs": "Mind Flay",
+     "gate": 10
     },
     "Improved Power Word: Shield": {
      "tree": "Discipline",
@@ -9038,7 +9287,8 @@
       135376
      ],
      "icon": "spell_holy_powerwordshield",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Psychic Scream": {
      "tree": "Shadow",
@@ -9050,7 +9300,8 @@
       135358
      ],
      "icon": "spell_shadow_psychicscream",
-     "needs": "Blackout"
+     "needs": "Blackout",
+     "gate": 10
     },
     "Improved Renew": {
      "tree": "Holy",
@@ -9062,7 +9313,8 @@
       135396
      ],
      "icon": "spell_holy_renew",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Shadow Word: Pain": {
      "tree": "Shadow",
@@ -9074,7 +9326,8 @@
       135360
      ],
      "icon": "spell_shadow_shadowwordpain",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Inner Focus": {
      "tree": "Discipline",
@@ -9086,7 +9339,8 @@
       135374
      ],
      "icon": "spell_frost_windwalkon",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Inspiration": {
      "tree": "Holy",
@@ -9098,7 +9352,8 @@
       135390
      ],
      "icon": "spell_holy_layonhands",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Litany of Light": {
      "tree": "Holy",
@@ -9110,7 +9365,8 @@
       135385
      ],
      "icon": "inv_scroll_07",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Martyrdom": {
      "tree": "Discipline",
@@ -9122,7 +9378,8 @@
       135375
      ],
      "icon": "spell_nature_tranquility",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Meditation": {
      "tree": "Discipline",
@@ -9134,7 +9391,8 @@
       135373
      ],
      "icon": "spell_nature_sleep",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Mental Agility": {
      "tree": "Discipline",
@@ -9146,7 +9404,8 @@
       135372
      ],
      "icon": "ability_hibernation",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Mental Strength": {
      "tree": "Discipline",
@@ -9158,7 +9417,8 @@
       135367
      ],
      "icon": "spell_nature_enchantarmor",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Mind Flay": {
      "tree": "Shadow",
@@ -9170,7 +9430,8 @@
       135356
      ],
      "icon": "spell_shadow_siphonmana",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Penance": {
      "tree": "Discipline",
@@ -9182,7 +9443,8 @@
       135364
      ],
      "icon": "spell_holy_penance",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Power Infusion": {
      "tree": "Discipline",
@@ -9194,7 +9456,8 @@
       135366
      ],
      "icon": "spell_holy_powerinfusion",
-     "needs": "Penance"
+     "needs": "Penance",
+     "gate": 30
     },
     "Power in Light": {
      "tree": "Discipline",
@@ -9206,7 +9469,8 @@
       142599
      ],
      "icon": "spell_holy_searinglight",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Prayer of Mending": {
      "tree": "Holy",
@@ -9218,7 +9482,8 @@
       135381
      ],
      "icon": "spell_holy_prayerofmendingtga",
-     "needs": "Spirit of Redemption"
+     "needs": "Spirit of Redemption",
+     "gate": 30
     },
     "Renewed Hope": {
      "tree": "Discipline",
@@ -9230,7 +9495,8 @@
       135365
      ],
      "icon": "spell_holy_holyprotection",
-     "needs": "Soul Warding"
+     "needs": "Soul Warding",
+     "gate": 20
     },
     "Searing Light": {
      "tree": "Holy",
@@ -9242,7 +9508,8 @@
       135387
      ],
      "icon": "spell_holy_searinglightpriest",
-     "needs": "Divine Fury"
+     "needs": "Divine Fury",
+     "gate": 15
     },
     "Shadow Focus": {
      "tree": "Shadow",
@@ -9254,7 +9521,8 @@
       142597
      ],
      "icon": "spell_shadow_burningspirit",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Shadow Reach": {
      "tree": "Shadow",
@@ -9266,7 +9534,8 @@
       135359
      ],
      "icon": "spell_shadow_chilltouch",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Shadow Weaving": {
      "tree": "Shadow",
@@ -9278,7 +9547,8 @@
       135351
      ],
      "icon": "spell_shadow_blackplague",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Shadowform": {
      "tree": "Shadow",
@@ -9290,7 +9560,8 @@
       135347
      ],
      "icon": "spell_shadow_shadowform",
-     "needs": "Vampiric Embrace"
+     "needs": "Vampiric Embrace",
+     "gate": 30
     },
     "Silence": {
      "tree": "Shadow",
@@ -9302,7 +9573,8 @@
       135354
      ],
      "icon": "spell_shadow_impphaseshift",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Silent Resolve": {
      "tree": "Discipline",
@@ -9314,7 +9586,8 @@
       135378
      ],
      "icon": "spell_nature_manaregentotem",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Soul Warding": {
      "tree": "Discipline",
@@ -9326,7 +9599,8 @@
       135369
      ],
      "icon": "spell_holy_pureofheart",
-     "needs": "Improved Power Word: Shield"
+     "needs": "Improved Power Word: Shield",
+     "gate": 15
     },
     "Spell Warding": {
      "tree": "Holy",
@@ -9338,7 +9612,8 @@
       135394
      ],
      "icon": "spell_holy_spellwarding",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Spirit Tap": {
      "tree": "Shadow",
@@ -9350,7 +9625,8 @@
       135363
      ],
      "icon": "spell_shadow_requiem",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Spirit of Redemption": {
      "tree": "Holy",
@@ -9362,7 +9638,8 @@
       135384
      ],
      "icon": "inv_enchant_essenceeternallarge",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Spiritual Guidance": {
      "tree": "Holy",
@@ -9374,7 +9651,8 @@
       135383
      ],
      "icon": "spell_holy_spiritualguidence",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Spiritual Healing": {
      "tree": "Holy",
@@ -9386,7 +9664,8 @@
       135382
      ],
      "icon": "spell_nature_moonglow",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Twilight Focus": {
      "tree": "Holy",
@@ -9398,7 +9677,8 @@
       135397
      ],
      "icon": "spell_holy_healingfocus",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Twin Disciplines": {
      "tree": "Discipline",
@@ -9410,7 +9690,8 @@
       135379
      ],
      "icon": "spell_holy_sealofvengeance",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Vampiric Embrace": {
      "tree": "Shadow",
@@ -9422,7 +9703,8 @@
       135350
      ],
      "icon": "spell_shadow_unsummonbuilding",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Wand Specialization": {
      "tree": "Discipline",
@@ -9434,7 +9716,8 @@
       135380
      ],
      "icon": "inv_wand_01",
-     "needs": null
+     "needs": null,
+     "gate": 0
     }
    }
   },
@@ -10959,7 +11242,8 @@
       134192
      ],
      "icon": "spell_nature_undyingstrength",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Ancestral Knowledge": {
      "tree": "Enhancement",
@@ -10971,7 +11255,8 @@
       134217
      ],
      "icon": "spell_shadow_grimward",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Anticipation": {
      "tree": "Enhancement",
@@ -10983,7 +11268,8 @@
       134209
      ],
      "icon": "spell_nature_mirrorimage",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Call of Flame": {
      "tree": "Elemental",
@@ -10995,7 +11281,8 @@
       134231
      ],
      "icon": "spell_fire_immolation",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Call of Thunder": {
      "tree": "Elemental",
@@ -11007,7 +11294,8 @@
       134221
      ],
      "icon": "spell_nature_callstorm",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Concussion": {
      "tree": "Elemental",
@@ -11019,7 +11307,8 @@
       134233
      ],
      "icon": "spell_nature_earthshock",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Convection": {
      "tree": "Elemental",
@@ -11031,7 +11320,8 @@
       134234
      ],
      "icon": "spell_nature_wispsplode",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Earth's Grasp": {
      "tree": "Enhancement",
@@ -11043,7 +11333,8 @@
       134218
      ],
      "icon": "spell_nature_stoneclawtotem",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Earthbound": {
      "tree": "Elemental",
@@ -11055,7 +11346,8 @@
       134223
      ],
      "icon": "spell_nature_stranglevines",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Elemental Alacrity": {
      "tree": "Elemental",
@@ -11067,7 +11359,8 @@
       134232
      ],
      "icon": "spell_lightning_lightningbolt01",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Elemental Devastation": {
      "tree": "Elemental",
@@ -11079,7 +11372,8 @@
       134230
      ],
      "icon": "spell_fire_elementaldevastation",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Elemental Focus": {
      "tree": "Elemental",
@@ -11091,7 +11385,8 @@
       134229
      ],
      "icon": "spell_shadow_manaburn",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Elemental Fury": {
      "tree": "Elemental",
@@ -11103,7 +11398,8 @@
       134227
      ],
      "icon": "spell_fire_volcano",
-     "needs": "Lightning Overload"
+     "needs": "Lightning Overload",
+     "gate": 25
     },
     "Elemental Reach": {
      "tree": "Elemental",
@@ -11115,7 +11411,8 @@
       134222
      ],
      "icon": "spell_nature_stormreach",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Elemental Warding": {
      "tree": "Elemental",
@@ -11127,7 +11424,8 @@
       134226
      ],
      "icon": "spell_nature_spiritarmor",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Elemental Weapons": {
      "tree": "Enhancement",
@@ -11139,7 +11437,8 @@
       134211
      ],
      "icon": "spell_fire_flametounge",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Eye of the Storm": {
      "tree": "Elemental",
@@ -11151,7 +11450,8 @@
       134224
      ],
      "icon": "spell_nature_eyeofthestorm",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Flurry": {
      "tree": "Enhancement",
@@ -11163,7 +11463,8 @@
       134208
      ],
      "icon": "ability_ghoulfrenzy",
-     "needs": "Mental Dexterity"
+     "needs": "Mental Dexterity",
+     "gate": 15
     },
     "Guardian Totems": {
      "tree": "Enhancement",
@@ -11175,7 +11476,8 @@
       134215
      ],
      "icon": "spell_nature_stoneskintotem",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Healing Focus": {
      "tree": "Restoration",
@@ -11187,7 +11489,8 @@
       134194
      ],
      "icon": "spell_nature_healingwavelesser",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Healing Way": {
      "tree": "Restoration",
@@ -11199,7 +11502,8 @@
       134188
      ],
      "icon": "spell_nature_healingway",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Improved Ghost Wolf": {
      "tree": "Enhancement",
@@ -11211,7 +11515,8 @@
       134213
      ],
      "icon": "spell_nature_spiritwolf",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Healing Wave": {
      "tree": "Restoration",
@@ -11223,7 +11528,8 @@
       134200
      ],
      "icon": "spell_nature_magicimmunity",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Lightning Shield": {
      "tree": "Enhancement",
@@ -11235,7 +11541,8 @@
       134212
      ],
      "icon": "spell_nature_lightningshield",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Reincarnation": {
      "tree": "Restoration",
@@ -11247,7 +11554,8 @@
       134198
      ],
      "icon": "spell_nature_reincarnation",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Stormstrike": {
      "tree": "Enhancement",
@@ -11259,7 +11567,8 @@
       134203
      ],
      "icon": "spell_shaman_improvedstormstrike",
-     "needs": "Stormstrike"
+     "needs": "Stormstrike",
+     "gate": 20
     },
     "Lightning Mastery": {
      "tree": "Elemental",
@@ -11271,7 +11580,8 @@
       134219
      ],
      "icon": "spell_nature_unrelentingstorm",
-     "needs": "Call of Thunder"
+     "needs": "Call of Thunder",
+     "gate": 30
     },
     "Lightning Overload": {
      "tree": "Elemental",
@@ -11283,7 +11593,8 @@
       134220
      ],
      "icon": "spell_nature_lightningoverload",
-     "needs": "Elemental Alacrity"
+     "needs": "Elemental Alacrity",
+     "gate": 20
     },
     "Maelstrom Weapon": {
      "tree": "Enhancement",
@@ -11295,7 +11606,8 @@
       134202
      ],
      "icon": "spell_shaman_maelstromweapon",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Mana Tide Totem": {
      "tree": "Restoration",
@@ -11307,7 +11619,8 @@
       134189
      ],
      "icon": "spell_frost_summonwaterelemental",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Mental Dexterity": {
      "tree": "Enhancement",
@@ -11319,7 +11632,8 @@
       134216
      ],
      "icon": "spell_nature_mentalquickness",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Mental Quickness": {
      "tree": "Enhancement",
@@ -11331,7 +11645,8 @@
       134205
      ],
      "icon": "spell_nature_sleep",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Mindfulness": {
      "tree": "Restoration",
@@ -11343,7 +11658,8 @@
       134195
      ],
      "icon": "spell_nature_sleep",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Natural Grace": {
      "tree": "Restoration",
@@ -11355,7 +11671,8 @@
       134197
      ],
      "icon": "spell_nature_healingtouch",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Nature's Swiftness": {
      "tree": "Restoration",
@@ -11367,7 +11684,8 @@
       134187
      ],
      "icon": "spell_nature_ravenform",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Purification": {
      "tree": "Restoration",
@@ -11379,7 +11697,8 @@
       134186
      ],
      "icon": "spell_frost_wizardmark",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Rage of the Farseer": {
      "tree": "Enhancement",
@@ -11391,7 +11710,8 @@
       134201
      ],
      "icon": "spell_nature_bloodlust",
-     "needs": "Mental Quickness"
+     "needs": "Mental Quickness",
+     "gate": 30
     },
     "Restorative Totems": {
      "tree": "Restoration",
@@ -11403,7 +11723,8 @@
       134191
      ],
      "icon": "spell_nature_manaregentotem",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Reverberation": {
      "tree": "Elemental",
@@ -11415,7 +11736,8 @@
       134228
      ],
      "icon": "spell_frost_frostward",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Riptide": {
      "tree": "Restoration",
@@ -11427,7 +11749,8 @@
       134185
      ],
      "icon": "spell_nature_riptide",
-     "needs": "Healing Way"
+     "needs": "Healing Way",
+     "gate": 30
     },
     "Shamanistic Focus": {
      "tree": "Enhancement",
@@ -11439,7 +11762,8 @@
       134210
      ],
      "icon": "spell_nature_elementalabsorption",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Spirit Weapons": {
      "tree": "Enhancement",
@@ -11451,7 +11775,8 @@
       134206
      ],
      "icon": "ability_parry",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Stormstrike": {
      "tree": "Enhancement",
@@ -11463,7 +11788,8 @@
       134204
      ],
      "icon": "ability_shaman_stormstrike",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Thundering Strikes": {
      "tree": "Enhancement",
@@ -11475,7 +11801,8 @@
       134214
      ],
      "icon": "ability_thunderbolt",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Tidal Focus": {
      "tree": "Restoration",
@@ -11487,7 +11814,8 @@
       134190
      ],
      "icon": "spell_frost_manarecharge",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Tidal Mastery": {
      "tree": "Restoration",
@@ -11499,7 +11827,8 @@
       134199
      ],
      "icon": "spell_nature_tranquility",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Totemic Focus": {
      "tree": "Restoration",
@@ -11511,7 +11840,8 @@
       134196
      ],
      "icon": "spell_nature_moonglow",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Toughness": {
      "tree": "Enhancement",
@@ -11523,7 +11853,8 @@
       134207
      ],
      "icon": "spell_holy_devotion",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Trial by Fire": {
      "tree": "Elemental",
@@ -11535,7 +11866,8 @@
       134225
      ],
      "icon": "spell_fire_sealoffire",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Water Shield": {
      "tree": "Restoration",
@@ -11547,7 +11879,8 @@
       134193
      ],
      "icon": "ability_shaman_watershield",
-     "needs": null
+     "needs": null,
+     "gate": 10
     }
    }
   },
@@ -13035,7 +13368,8 @@
       135325
      ],
      "icon": "spell_fire_flamebolt",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Arcane Blast": {
      "tree": "Arcane",
@@ -13047,7 +13381,8 @@
       135336
      ],
      "icon": "spell_arcane_blast",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Arcane Concentration": {
      "tree": "Arcane",
@@ -13059,7 +13394,8 @@
       135340
      ],
      "icon": "spell_shadow_manaburn",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Arcane Geometry": {
      "tree": "Arcane",
@@ -13071,7 +13407,8 @@
       135338
      ],
      "icon": "inv_ability_mage_radiantspark",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Arcane Impact": {
      "tree": "Arcane",
@@ -13083,7 +13420,8 @@
       135337
      ],
      "icon": "spell_nature_wispsplode",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Arcane Instability": {
      "tree": "Arcane",
@@ -13095,7 +13433,8 @@
       135329
      ],
      "icon": "spell_shadow_teleport",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Arcane Meditation": {
      "tree": "Arcane",
@@ -13107,7 +13446,8 @@
       135333
      ],
      "icon": "spell_shadow_siphonmana",
-     "needs": "Arcane Concentration"
+     "needs": "Arcane Concentration",
+     "gate": 15
     },
     "Arcane Mind": {
      "tree": "Arcane",
@@ -13119,7 +13459,8 @@
       135330
      ],
      "icon": "spell_shadow_charm",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Arcane Power": {
      "tree": "Arcane",
@@ -13131,7 +13472,8 @@
       135328
      ],
      "icon": "spell_nature_lightning",
-     "needs": "Presence of Mind"
+     "needs": "Presence of Mind",
+     "gate": 30
     },
     "Arcane Resilience": {
      "tree": "Arcane",
@@ -13143,7 +13485,8 @@
       135332
      ],
      "icon": "spell_arcane_arcaneresilience",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Arcane Shielding": {
      "tree": "Arcane",
@@ -13155,7 +13498,8 @@
       135335
      ],
      "icon": "spell_shadow_detectlesserinvisibility",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Arcane Subtlety": {
      "tree": "Arcane",
@@ -13167,7 +13511,8 @@
       135342
      ],
      "icon": "spell_holy_dispelmagic",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Arcane Wrath": {
      "tree": "Arcane",
@@ -13179,7 +13524,8 @@
       145958
      ],
      "icon": "ability_mage_netherwindpresence",
-     "needs": "Arcane Blast"
+     "needs": "Arcane Blast",
+     "gate": 15
     },
     "Arctic Reach": {
      "tree": "Frost",
@@ -13191,7 +13537,8 @@
       135300
      ],
      "icon": "spell_shadow_darkritual",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Blast Wave": {
      "tree": "Fire",
@@ -13203,7 +13550,8 @@
       135313
      ],
      "icon": "spell_holy_excorcism_02",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Burning Soul": {
      "tree": "Fire",
@@ -13215,7 +13563,8 @@
       135319
      ],
      "icon": "spell_fire_fire",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Cold Snap": {
      "tree": "Frost",
@@ -13227,7 +13576,8 @@
       135296
      ],
      "icon": "spell_frost_wizardmark",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Combustion": {
      "tree": "Fire",
@@ -13239,7 +13589,8 @@
       135311
      ],
      "icon": "spell_fire_sealoffire",
-     "needs": "Critical Mass"
+     "needs": "Critical Mass",
+     "gate": 30
     },
     "Critical Mass": {
      "tree": "Fire",
@@ -13251,7 +13602,8 @@
       135314
      ],
      "icon": "spell_nature_wispheal",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Fingers of Frost": {
      "tree": "Frost",
@@ -13263,7 +13615,8 @@
       135294
      ],
      "icon": "ability_mage_wintersgrasp",
-     "needs": "Ice Lance"
+     "needs": "Ice Lance",
+     "gate": 20
     },
     "Fire Power": {
      "tree": "Fire",
@@ -13275,7 +13628,8 @@
       135312
      ],
      "icon": "spell_fire_immolation",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Flame Throwing": {
      "tree": "Fire",
@@ -13287,7 +13641,8 @@
       135323
      ],
      "icon": "spell_fire_flare",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Frost Channeling": {
      "tree": "Frost",
@@ -13299,7 +13654,8 @@
       135302
      ],
      "icon": "spell_frost_stun",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Frost Warding": {
      "tree": "Frost",
@@ -13311,7 +13667,8 @@
       135310
      ],
      "icon": "spell_frost_frostward",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Frostbite": {
      "tree": "Frost",
@@ -13323,7 +13680,8 @@
       135304
      ],
      "icon": "spell_frost_frostarmor",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Heating Up": {
      "tree": "Fire",
@@ -13335,7 +13693,8 @@
       135316
      ],
      "icon": "spell_fire_firebolt",
-     "needs": "Pyroblast"
+     "needs": "Pyroblast",
+     "gate": 15
     },
     "Ice Barrier": {
      "tree": "Frost",
@@ -13347,7 +13706,8 @@
       135292
      ],
      "icon": "spell_ice_lament",
-     "needs": "Cold Snap"
+     "needs": "Cold Snap",
+     "gate": 30
     },
     "Ice Block": {
      "tree": "Frost",
@@ -13359,7 +13719,8 @@
       135299
      ],
      "icon": "spell_frost_frost",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Ice Lance": {
      "tree": "Frost",
@@ -13371,7 +13732,8 @@
       135297
      ],
      "icon": "spell_frost_frostblast",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Ice Shards": {
      "tree": "Frost",
@@ -13383,7 +13745,8 @@
       135307
      ],
      "icon": "spell_frost_iceshard",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Ignite": {
      "tree": "Fire",
@@ -13395,7 +13758,8 @@
       135324
      ],
      "icon": "spell_fire_incinerate",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Impact": {
      "tree": "Fire",
@@ -13407,7 +13771,8 @@
       135322
      ],
      "icon": "spell_fire_meteorstorm",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Blizzard": {
      "tree": "Frost",
@@ -13419,7 +13784,8 @@
       135301
      ],
      "icon": "spell_frost_icestorm",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Channeling": {
      "tree": "Arcane",
@@ -13431,7 +13797,8 @@
       135343
      ],
      "icon": "spell_nature_starfall",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Cone of Cold": {
      "tree": "Frost",
@@ -13443,7 +13810,8 @@
       135295
      ],
      "icon": "spell_frost_glacier",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Improved Counterspell": {
      "tree": "Arcane",
@@ -13455,7 +13823,8 @@
       135334
      ],
      "icon": "spell_frost_iceshock",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Fire Blast": {
      "tree": "Fire",
@@ -13467,7 +13836,8 @@
       135327
      ],
      "icon": "spell_fire_lavaspawn",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Fire Ward": {
      "tree": "Fire",
@@ -13479,7 +13849,8 @@
       135317
      ],
      "icon": "spell_fire_firearmor",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Flamestrike": {
      "tree": "Fire",
@@ -13491,7 +13862,8 @@
       135321
      ],
      "icon": "spell_fire_selfdestruct",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Frost Nova": {
      "tree": "Frost",
@@ -13503,7 +13875,8 @@
       135305
      ],
      "icon": "spell_frost_freezingbreath",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Frostbolt": {
      "tree": "Frost",
@@ -13515,7 +13888,8 @@
       135309
      ],
      "icon": "spell_frost_frostbolt02",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Scorch": {
      "tree": "Fire",
@@ -13527,7 +13901,8 @@
       135318
      ],
      "icon": "spell_fire_soulburn",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Incineration": {
      "tree": "Fire",
@@ -13539,7 +13914,8 @@
       135326
      ],
      "icon": "spell_fire_flameshock",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Magic Absorption": {
      "tree": "Arcane",
@@ -13551,7 +13927,8 @@
       135341
      ],
      "icon": "spell_nature_astralrecalgroup",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Master of Elements": {
      "tree": "Fire",
@@ -13563,7 +13940,8 @@
       135315
      ],
      "icon": "spell_fire_masterofelements",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Missile Barrage": {
      "tree": "Arcane",
@@ -13575,7 +13953,8 @@
       135339
      ],
      "icon": "ability_mage_missilebarrage",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Permafrost": {
      "tree": "Frost",
@@ -13587,7 +13966,8 @@
       135306
      ],
      "icon": "spell_frost_wisp",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Precision": {
      "tree": "Frost",
@@ -13599,7 +13979,8 @@
       135308
      ],
      "icon": "spell_ice_magicdamage",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Presence of Mind": {
      "tree": "Arcane",
@@ -13611,7 +13992,8 @@
       135331
      ],
      "icon": "spell_nature_enchantarmor",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Pyroblast": {
      "tree": "Fire",
@@ -13623,7 +14005,8 @@
       135320
      ],
      "icon": "spell_fire_fireball02",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Shatter": {
      "tree": "Frost",
@@ -13635,7 +14018,8 @@
       135298
      ],
      "icon": "spell_frost_frostshock",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Wand Specialization": {
      "tree": "Arcane",
@@ -13647,7 +14031,8 @@
       135345
      ],
      "icon": "inv_wand_01",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Winter's Chill": {
      "tree": "Frost",
@@ -13659,7 +14044,8 @@
       135293
      ],
      "icon": "spell_frost_chillingblast",
-     "needs": null
+     "needs": null,
+     "gate": 25
     }
    }
   },
@@ -15032,7 +15418,8 @@
       135417
      ],
      "icon": "spell_fire_fire",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Agonizing Flames": {
      "tree": "Destruction",
@@ -15044,7 +15431,8 @@
       135410
      ],
      "icon": "spell_fire_soulburn",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Amplify Curse": {
      "tree": "Affliction",
@@ -15056,7 +15444,8 @@
       135447
      ],
      "icon": "spell_shadow_contagion",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Bane": {
      "tree": "Destruction",
@@ -15068,7 +15457,8 @@
       135419
      ],
      "icon": "spell_shadow_deathpact",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Bane of Havoc": {
      "tree": "Destruction",
@@ -15080,7 +15470,8 @@
       135407
      ],
      "icon": "ability_warlock_baneofhavoc",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Cataclysm": {
      "tree": "Destruction",
@@ -15092,7 +15483,8 @@
       135418
      ],
      "icon": "spell_fire_windsofwoe",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Conflagrate": {
      "tree": "Destruction",
@@ -15104,7 +15496,8 @@
       135411
      ],
      "icon": "spell_fire_fireball",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Curse of Exhaustion": {
      "tree": "Affliction",
@@ -15116,7 +15509,8 @@
       135444
      ],
      "icon": "spell_shadow_grimward",
-     "needs": "Amplify Curse"
+     "needs": "Amplify Curse",
+     "gate": 15
     },
     "Decimation": {
      "tree": "Demonology",
@@ -15128,7 +15522,8 @@
       135428
      ],
      "icon": "spell_fire_fireball02",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Demonic Aegis": {
      "tree": "Demonology",
@@ -15140,7 +15535,8 @@
       135433
      ],
      "icon": "spell_shadow_ragingscream",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Demonic Brand": {
      "tree": "Demonology",
@@ -15152,7 +15548,8 @@
       135427
      ],
      "icon": "ability_demonhunter_chaoticimprint_fire",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Demonic Embrace": {
      "tree": "Demonology",
@@ -15164,7 +15561,8 @@
       135438
      ],
      "icon": "spell_shadow_metamorphosis",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Demonic Energies": {
      "tree": "Demonology",
@@ -15176,7 +15574,8 @@
       135430
      ],
      "icon": "spell_shadow_felmending",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Demonic Knowledge": {
      "tree": "Demonology",
@@ -15188,7 +15587,8 @@
       135424
      ],
      "icon": "spell_shadow_improvedvampiricembrace",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Demonic Pact": {
      "tree": "Demonology",
@@ -15200,7 +15600,8 @@
       135421
      ],
      "icon": "inv_ability_soulharvesterwarlock_demonicsoul",
-     "needs": "Soul Link"
+     "needs": "Soul Link",
+     "gate": 30
     },
     "Demonic Sacrifice": {
      "tree": "Demonology",
@@ -15212,7 +15613,8 @@
       135431
      ],
      "icon": "spell_shadow_psychicscream",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Destructive Reach": {
      "tree": "Destruction",
@@ -15224,7 +15626,8 @@
       135412
      ],
      "icon": "spell_shadow_corpseexplode",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Fel Concentration": {
      "tree": "Affliction",
@@ -15236,7 +15639,8 @@
       135449
      ],
      "icon": "spell_shadow_fingerofdeath",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Fel Domination": {
      "tree": "Demonology",
@@ -15248,7 +15652,8 @@
       135426
      ],
      "icon": "spell_nature_removecurse",
-     "needs": "Master Summoner"
+     "needs": "Master Summoner",
+     "gate": 15
     },
     "Fel Vitality": {
      "tree": "Demonology",
@@ -15260,7 +15665,8 @@
       135434
      ],
      "icon": "spell_shadow_demonictactics",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Fire and Brimstone": {
      "tree": "Destruction",
@@ -15272,7 +15678,8 @@
       135408
      ],
      "icon": "spell_fire_meteorstorm",
-     "needs": "Conflagrate"
+     "needs": "Conflagrate",
+     "gate": 20
     },
     "Grim Reach": {
      "tree": "Affliction",
@@ -15284,7 +15691,8 @@
       135454
      ],
      "icon": "spell_shadow_callofbone",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Bane of Agony": {
      "tree": "Affliction",
@@ -15296,7 +15704,8 @@
       135450
      ],
      "icon": "spell_shadow_curseofsargeras",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Corruption": {
      "tree": "Affliction",
@@ -15308,7 +15717,8 @@
       135455
      ],
      "icon": "spell_shadow_abominationexplosion",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Drains": {
      "tree": "Affliction",
@@ -15320,7 +15730,8 @@
       135451
      ],
      "icon": "spell_shadow_haunting",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Improved Felhunter": {
      "tree": "Demonology",
@@ -15332,7 +15743,8 @@
       135425
      ],
      "icon": "spell_shadow_summonfelhunter",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Improved Health Funnel": {
      "tree": "Demonology",
@@ -15344,7 +15756,8 @@
       135436
      ],
      "icon": "spell_shadow_lifedrain",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Imp": {
      "tree": "Demonology",
@@ -15356,7 +15769,8 @@
       135439
      ],
      "icon": "spell_shadow_summonimp",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Life Tap": {
      "tree": "Affliction",
@@ -15368,7 +15782,8 @@
       135452
      ],
      "icon": "spell_shadow_burningspirit",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Sayaad": {
      "tree": "Demonology",
@@ -15380,7 +15795,8 @@
       135432
      ],
      "icon": "ability_warlock_randomizesuccubusincubus",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Shadow Bolt": {
      "tree": "Destruction",
@@ -15392,7 +15808,8 @@
       135420
      ],
      "icon": "spell_shadow_shadowbolt",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Voidwalker": {
      "tree": "Demonology",
@@ -15404,7 +15821,8 @@
       135435
      ],
      "icon": "spell_shadow_summonvoidwalker",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Incinerate": {
      "tree": "Destruction",
@@ -15416,7 +15834,8 @@
       135405
      ],
      "icon": "spell_fire_burnout",
-     "needs": "Bane of Havoc"
+     "needs": "Bane of Havoc",
+     "gate": 30
     },
     "Intensity": {
      "tree": "Destruction",
@@ -15428,7 +15847,8 @@
       135413
      ],
      "icon": "spell_fire_lavaspawn",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Malevolence": {
      "tree": "Affliction",
@@ -15440,7 +15860,8 @@
       142628
      ],
      "icon": "spell_shadow_focusedpower",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Master Demonologist": {
      "tree": "Demonology",
@@ -15452,7 +15873,8 @@
       135422
      ],
      "icon": "spell_shadow_shadowpact",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Master Summoner": {
      "tree": "Demonology",
@@ -15464,7 +15886,8 @@
       135429
      ],
      "icon": "spell_shadow_impphaseshift",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Molten Skin": {
      "tree": "Destruction",
@@ -15476,7 +15899,8 @@
       135416
      ],
      "icon": "ability_mage_moltenarmor",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Nightfall": {
      "tree": "Affliction",
@@ -15488,7 +15912,8 @@
       135445
      ],
      "icon": "spell_shadow_twilight",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Pandemic": {
      "tree": "Affliction",
@@ -15500,7 +15925,8 @@
       135448
      ],
      "icon": "spell_shadow_unstableaffliction_2",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Pyroclasm": {
      "tree": "Destruction",
@@ -15512,7 +15938,8 @@
       135409
      ],
      "icon": "spell_fire_volcano",
-     "needs": "Intensity"
+     "needs": "Intensity",
+     "gate": 20
     },
     "Ruin": {
      "tree": "Destruction",
@@ -15524,7 +15951,8 @@
       135414
      ],
      "icon": "spell_shadow_shadowwordpain",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Shadow Mastery": {
      "tree": "Affliction",
@@ -15536,7 +15964,8 @@
       135441
      ],
      "icon": "spell_shadow_shadetruesight",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Shadow and Flame": {
      "tree": "Destruction",
@@ -15548,7 +15977,8 @@
       135406
      ],
      "icon": "spell_fire_playingwithfire",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Shadowburn": {
      "tree": "Destruction",
@@ -15560,7 +15990,8 @@
       135415
      ],
      "icon": "spell_shadow_scourgebuild",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Siphon Life": {
      "tree": "Affliction",
@@ -15572,7 +16003,8 @@
       135443
      ],
      "icon": "spell_shadow_requiem",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Soul Harvest": {
      "tree": "Affliction",
@@ -15584,7 +16016,8 @@
       135453
      ],
      "icon": "inv_elemental_primal_shadow",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Soul Link": {
      "tree": "Demonology",
@@ -15596,7 +16029,8 @@
       135423
      ],
      "icon": "spell_shadow_gathershadows",
-     "needs": "Demonic Sacrifice"
+     "needs": "Demonic Sacrifice",
+     "gate": 20
     },
     "Soul Siphon": {
      "tree": "Affliction",
@@ -15608,7 +16042,8 @@
       135442
      ],
      "icon": "spell_shadow_lifedrain02",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Suppression": {
      "tree": "Affliction",
@@ -15620,7 +16055,8 @@
       135456
      ],
      "icon": "spell_shadow_unsummonbuilding",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Unholy Power": {
      "tree": "Demonology",
@@ -15632,7 +16068,8 @@
       135437
      ],
      "icon": "spell_shadow_shadowworddominate",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Wrack": {
      "tree": "Affliction",
@@ -15644,7 +16081,8 @@
       135440
      ],
      "icon": "ability_deathknight_hemorrhagicfever",
-     "needs": "Siphon Life"
+     "needs": "Siphon Life",
+     "gate": 30
     }
    }
   },
@@ -17310,7 +17748,8 @@
       134408
      ],
      "icon": "ability_ghoulfrenzy",
-     "needs": "Sharpened Claws"
+     "needs": "Sharpened Claws",
+     "gate": 15
     },
     "Bloom": {
      "tree": "Restoration",
@@ -17322,7 +17761,8 @@
       134379
      ],
      "icon": "inv_misc_herb_felblossom",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Brutal Impact": {
      "tree": "Feral Combat",
@@ -17334,7 +17774,8 @@
       134402
      ],
      "icon": "ability_druid_bash",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Dreamstate": {
      "tree": "Balance",
@@ -17346,7 +17787,8 @@
       134397
      ],
      "icon": "ability_druid_dreamstate",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Eclipse": {
      "tree": "Balance",
@@ -17358,7 +17800,8 @@
       134396
      ],
      "icon": "ability_druid_eclipse",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Feral Charge": {
      "tree": "Feral Combat",
@@ -17370,7 +17813,8 @@
       134405
      ],
      "icon": "ability_hunter_pet_bear",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Feral Instinct": {
      "tree": "Feral Combat",
@@ -17382,7 +17826,8 @@
       134401
      ],
      "icon": "ability_ambush",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Feral Swiftness": {
      "tree": "Feral Combat",
@@ -17394,7 +17839,8 @@
       134404
      ],
      "icon": "spell_nature_spiritwolf",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Ferocity": {
      "tree": "Feral Combat",
@@ -17406,7 +17852,8 @@
       134399
      ],
      "icon": "ability_hunter_pet_hyena",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Furor": {
      "tree": "Feral Combat",
@@ -17418,7 +17865,8 @@
       134400
      ],
      "icon": "spell_holy_blessingofstamina",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Genesis": {
      "tree": "Balance",
@@ -17430,7 +17878,8 @@
       134385
      ],
      "icon": "spell_arcane_arcane03",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Gift of Nature": {
      "tree": "Restoration",
@@ -17442,7 +17891,8 @@
       134377
      ],
      "icon": "spell_nature_protectionformnature",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Heart of the Wild": {
      "tree": "Restoration",
@@ -17454,7 +17904,8 @@
       134419
      ],
      "icon": "spell_holy_blessingofagility",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Improved Entangling Roots": {
      "tree": "Balance",
@@ -17466,7 +17917,8 @@
       134387
      ],
      "icon": "spell_nature_stranglevines",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Improved Regrowth": {
      "tree": "Restoration",
@@ -17478,7 +17930,8 @@
       134374
      ],
      "icon": "spell_nature_resistnature",
-     "needs": "Improved Rejuvenation"
+     "needs": "Improved Rejuvenation",
+     "gate": 25
     },
     "Improved Rejuvenation": {
      "tree": "Restoration",
@@ -17490,7 +17943,8 @@
       134375
      ],
      "icon": "spell_nature_rejuvenation",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Starfire": {
      "tree": "Balance",
@@ -17502,7 +17956,8 @@
       134394
      ],
      "icon": "spell_arcane_starfire",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Improved Tranquility": {
      "tree": "Restoration",
@@ -17514,7 +17969,8 @@
       134370
      ],
      "icon": "spell_nature_tranquility",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Insect Swarm": {
      "tree": "Balance",
@@ -17526,7 +17982,8 @@
       134391
      ],
      "icon": "spell_nature_insectswarm",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Lacerate": {
      "tree": "Feral Combat",
@@ -17538,7 +17995,8 @@
       134410
      ],
      "icon": "ability_druid_lacerate",
-     "needs": "Savage Fury"
+     "needs": "Savage Fury",
+     "gate": 15
     },
     "Leader of the Pack": {
      "tree": "Feral Combat",
@@ -17550,7 +18008,8 @@
       134416
      ],
      "icon": "spell_nature_unyeildingstamina",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Living Spirit": {
      "tree": "Restoration",
@@ -17562,7 +18021,8 @@
       134372
      ],
      "icon": "spell_nature_giftofthewaterspirit",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Moon and Stars": {
      "tree": "Balance",
@@ -17574,7 +18034,8 @@
       134392
      ],
      "icon": "spell_nature_starfall",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Moonglow": {
      "tree": "Balance",
@@ -17586,7 +18047,8 @@
       134386
      ],
      "icon": "spell_nature_sentinal",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Moonkin Form": {
      "tree": "Balance",
@@ -17598,7 +18060,8 @@
       134398
      ],
      "icon": "spell_nature_forceofnature",
-     "needs": null
+     "needs": null,
+     "gate": 30
     },
     "Natural Instinct": {
      "tree": "Feral Combat",
@@ -17610,7 +18073,8 @@
       134411
      ],
      "icon": "ability_druid_predatoryinstincts",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Natural Reaction": {
      "tree": "Feral Combat",
@@ -17622,7 +18086,8 @@
       134415
      ],
      "icon": "ability_bullrush",
-     "needs": null
+     "needs": null,
+     "gate": 25
     },
     "Natural Shapeshifter": {
      "tree": "Restoration",
@@ -17634,7 +18099,8 @@
       134380
      ],
      "icon": "spell_nature_wispsplode",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Naturalist": {
      "tree": "Restoration",
@@ -17646,7 +18112,8 @@
       134383
      ],
      "icon": "spell_nature_healingtouch",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Nature's Focus": {
      "tree": "Restoration",
@@ -17658,7 +18125,8 @@
       134418
      ],
      "icon": "spell_nature_healingwavegreater",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Nature's Grace": {
      "tree": "Balance",
@@ -17670,7 +18138,8 @@
       134395
      ],
      "icon": "spell_nature_naturesblessing",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Nature's Majesty": {
      "tree": "Balance",
@@ -17682,7 +18151,8 @@
       134388
      ],
      "icon": "inv_staff_01",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Nature's Reach": {
      "tree": "Balance",
@@ -17694,7 +18164,8 @@
       134390
      ],
      "icon": "spell_nature_naturetouchgrow",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Nature's Splendor": {
      "tree": "Balance",
@@ -17706,7 +18177,8 @@
       134389
      ],
      "icon": "spell_nature_natureresistancetotem",
-     "needs": "Nature's Majesty"
+     "needs": "Nature's Majesty",
+     "gate": 10
     },
     "Nature's Swiftness": {
      "tree": "Restoration",
@@ -17718,7 +18190,8 @@
       134382
      ],
      "icon": "spell_nature_ravenform",
-     "needs": "Naturalist"
+     "needs": "Naturalist",
+     "gate": 20
     },
     "Overgrowth": {
      "tree": "Balance",
@@ -17730,7 +18203,8 @@
       142590
      ],
      "icon": "inv_misc_herb_15",
-     "needs": null
+     "needs": null,
+     "gate": 20
     },
     "Predatory Discipline": {
      "tree": "Feral Combat",
@@ -17742,7 +18216,8 @@
       134412
      ],
      "icon": "spell_druid_savagery",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Predatory Strikes": {
      "tree": "Feral Combat",
@@ -17754,7 +18229,8 @@
       134413
      ],
      "icon": "ability_hunter_pet_cat",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Primal Bite": {
      "tree": "Feral Combat",
@@ -17766,7 +18242,8 @@
       134417
      ],
      "icon": "ability_racial_cannibalize",
-     "needs": "Leader of the Pack"
+     "needs": "Leader of the Pack",
+     "gate": 30
     },
     "Reflection": {
      "tree": "Restoration",
@@ -17778,7 +18255,8 @@
       134381
      ],
      "icon": "spell_frost_windwalkon",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Rend and Tear": {
      "tree": "Feral Combat",
@@ -17790,7 +18268,8 @@
       134414
      ],
      "icon": "ability_druid_primalagression",
-     "needs": "Predatory Strikes"
+     "needs": "Predatory Strikes",
+     "gate": 25
     },
     "Savage Fury": {
      "tree": "Feral Combat",
@@ -17802,7 +18281,8 @@
       134409
      ],
      "icon": "ability_druid_ravage",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Sharpened Claws": {
      "tree": "Feral Combat",
@@ -17814,7 +18294,8 @@
       134407
      ],
      "icon": "inv_misc_monsterclaw_04",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Shifting Power": {
      "tree": "Feral Combat",
@@ -17826,7 +18307,8 @@
       145859
      ],
      "icon": "spell_druid_displacement",
-     "needs": "Predatory Discipline"
+     "needs": "Predatory Discipline",
+     "gate": 30
     },
     "Shredding Attacks": {
      "tree": "Feral Combat",
@@ -17838,7 +18320,8 @@
       134406
      ],
      "icon": "spell_shadow_vampiricaura",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Starlight Wrath": {
      "tree": "Balance",
@@ -17850,7 +18333,8 @@
       134384
      ],
      "icon": "spell_nature_abolishmagic",
-     "needs": null
+     "needs": null,
+     "gate": 0
     },
     "Subtlety": {
      "tree": "Restoration",
@@ -17862,7 +18346,8 @@
       134378
      ],
      "icon": "ability_eyeoftheowl",
-     "needs": null
+     "needs": null,
+     "gate": 10
     },
     "Swiftmend": {
      "tree": "Restoration",
@@ -17874,7 +18359,8 @@
       134373
      ],
      "icon": "inv_relics_idolofrejuvenation",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Thick Hide": {
      "tree": "Feral Combat",
@@ -17886,7 +18372,8 @@
       134403
      ],
      "icon": "inv_misc_pelt_bear_03",
-     "needs": null
+     "needs": null,
+     "gate": 5
     },
     "Tranquil Spirit": {
      "tree": "Restoration",
@@ -17898,7 +18385,8 @@
       134376
      ],
      "icon": "spell_holy_elunesgrace",
-     "needs": null
+     "needs": null,
+     "gate": 15
     },
     "Vengeance": {
      "tree": "Balance",
@@ -17910,7 +18398,8 @@
       134393
      ],
      "icon": "spell_nature_purge",
-     "needs": "Moon and Stars"
+     "needs": "Moon and Stars",
+     "gate": 15
     },
     "Wild Growth": {
      "tree": "Restoration",
@@ -17922,7 +18411,8 @@
       134371
      ],
      "icon": "ability_druid_flourish",
-     "needs": "Living Spirit"
+     "needs": "Living Spirit",
+     "gate": 30
     }
    }
   }

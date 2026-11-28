@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Talent rules now come from the game's tables, not a hard-coded 5 a row: `wowstats/talentgen.py` has `legal_space` (points a level earns, what each talent needs: row gate, arrow, max rank) and an `effects` table of what each rank does (98% of rank texts parse, the rest are flagged, never guessed). The client's gate is 5 points per row (Vampiric Embrace needs 15 spent in Shadow, so it is the 16th point) and 51 points from level 10 to 60. `class_guide` now labels the KB's talent path "reference: guide consensus" (`reference_talents`), not "next talent points".
 - Fixes 0.13.4's shipper auto-update, which answered HTTP 500 for every shipper: the image didn't carry `foreverdb_send.py`. The wheel now takes the whole `shipper/` folder, a test keeps it equal to what the endpoint serves, and a missing file answers 503 naming it.
 
 ## 0.13.4 (2026-11-28)
