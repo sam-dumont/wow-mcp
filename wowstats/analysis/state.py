@@ -118,7 +118,9 @@ KINDS = {
                                                           "another addon is not sent."),
 }
 
-# The source each one's coverage (wowstats.coverage, on every answer) is under.
+# The entry of the answer's coverage block (wowstats.coverage, on every
+# answer: tools.coverage_for) that speaks for each source. The prep holds no
+# copy of it: it is built from rows alone, without the store's setup report.
 # Coverage's other sources hold no state of the character: quest history
 # (events), prices (the market), the combat log's fights (events) and
 # Battle.net (out of this history); none has a row in state_sources.
@@ -496,7 +498,7 @@ CREATE TABLE state_one (kind TEXT, key TEXT, key_label TEXT, value TEXT, value_l
     from_t REAL, from_after_t REAL, to_t REAL, to_after_t REAL, basis TEXT, read_id TEXT, level INTEGER,
     session_id INTEGER, zone TEXT, from_local TEXT, to_local TEXT, sources TEXT, disagree INTEGER);
 CREATE TABLE state_sources (kind TEXT, source TEXT, cadence TEXT, reads INTEGER, first_t REAL, last_read_t REAL,
-    spans INTEGER, changes_since INTEGER, status TEXT, coverage TEXT, covers TEXT, caveat TEXT);
+    spans INTEGER, changes_since INTEGER, status TEXT, coverage_source TEXT, covers TEXT, caveat TEXT);
 CREATE TABLE state_by_session (session_id INTEGER, kind TEXT, key TEXT, key_label TEXT, value TEXT,
     value_label TEXT, source TEXT, held TEXT);
 CREATE INDEX state_kind ON state(kind, key, from_t);
@@ -547,7 +549,7 @@ def build(db, rows: list[dict], char: str) -> None:
     db.executemany(f"INSERT INTO state_changes VALUES ({','.join('?' * 23)})", change_rows)
     _now(db, sp)
     _one(db, sp, ctx)
-    _sources(db, rd, sp, change_rows, rows, char)
+    _sources(db, rd, sp, change_rows)
     _by_session(db, sp, ctx)
 
 
@@ -602,13 +604,7 @@ def _one(db, sp: list[dict], ctx: _Context) -> None:
     db.executemany(f"INSERT INTO state_one VALUES ({','.join('?' * 20)})", out)
 
 
-def _sources(db, rd, sp, change_rows, rows, char) -> None:
-    from wowstats import coverage
-
-    try:
-        cov = coverage.from_rows([r for r in rows if r.get("char")], char)
-    except Exception:  # noqa: BLE001 - no readable steps list: the column says unknown
-        cov = {}
+def _sources(db, rd, sp, change_rows) -> None:
     pairs = dict.fromkeys(KINDS)
     for x in rd:
         pairs.setdefault((x["kind"], x["source"]), None)
@@ -628,9 +624,8 @@ def _sources(db, rd, sp, change_rows, rows, char) -> None:
         # source stores a read only when it saves something new.
         status = "no_events" if not mine else ("outpaced" if since and cad != "event" else "current")
         covers, caveat = KINDS.get((kind, source), ("", ""))
-        c = cov.get(COVERAGE_OF.get(source, ""))
         out.append((kind, source, cad, len(mine), min(mine) if mine else None, last, n_spans, since, status,
-                    c.get("state") if c else None, covers, " ".join(x for x in (what + ".", caveat) if x).strip()))
+                    COVERAGE_OF.get(source), covers, " ".join(x for x in (what + ".", caveat) if x).strip()))
     db.executemany("INSERT INTO state_sources VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", out)
 
 
@@ -763,8 +758,9 @@ DICTIONARY = {
                   "may be unchanged or have stopped saving, the store can't tell, so "
                   "its newest value is no proof of now), current (an event source with records: it records each "
                   "change while it runs, see coverage; or a snapshot source no other source has changed since)",
-        "coverage": "the answer's coverage state for this source (wowstats.coverage: complete, partial, "
-                    "unavailable), NULL for a source coverage doesn't track",
+        "coverage_source": "the entry of the answer's own `coverage` block (every play_sql and query_metric "
+                           "answer carries it, tools.coverage_for) that says whether this source was on: "
+                           "recorder, polestar, gear; NULL for a source coverage doesn't track",
         "covers": "what the source sees", "caveat": "what the source is, and what it can't see"}),
     "state_by_session": ("The spans of state overlapping each session (sessions): what was held during it.", {
         "session_id": "the session", **{k: v for k, v in _SPAN_COLS.items() if k != "num"},

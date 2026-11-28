@@ -49,7 +49,7 @@ SQL_QUESTIONS = [
     "WHERE kind = 'talent_tree' ORDER BY key_label, source",
     "SELECT key_label, value_label, source, basis FROM state WHERE kind = 'gear' AND from_t <= {t1} "
     "AND (to_t IS NULL OR {t1} < to_t)",
-    "SELECT kind, source, cadence, reads, first_t, last_read_t, spans, changes_since, status, coverage, covers, "
+    "SELECT kind, source, cadence, reads, first_t, last_read_t, spans, changes_since, status, coverage_source, covers, "
     "caveat FROM state_sources ORDER BY kind, source",
     "SELECT kind, key, value, source, from_t, to_t, sources, disagree FROM state_one WHERE kind = 'level'",
 ]
@@ -82,7 +82,7 @@ def scenarios():
     out = {}
     for sc in D.SCENARIOS:
         rows = [r for r in D.rows_for(sc) if r.get("char") == D.CHAR]
-        out[sc] = (prep.build(rows, D.CHAR), coverage.from_rows(rows, D.CHAR), rows)
+        out[sc] = (prep.build(rows, D.CHAR), None, rows)
     return out
 
 
@@ -121,21 +121,58 @@ def test_the_required_addons_alone_still_date_a_learned_spell(scenarios):
                            "AND source <> 'recorder'").fetchall()
 
 
-def test_state_sources_agrees_with_the_coverage(scenarios):
-    """One definition of 'there': a source coverage tracks reads unavailable
-    exactly when the history has no read of it, and every optional source
-    with no event says no_events, never 'current'."""
-    for sc, (db, cov, _rows) in scenarios.items():
-        src = db.execute("SELECT source, MAX(reads), MAX(coverage), GROUP_CONCAT(DISTINCT status) "
-                         "FROM state_sources GROUP BY source").fetchall()
-        for source, reads, cov_state, statuses in src:
-            key = state.COVERAGE_OF.get(source)
-            if key in cov:
-                assert cov_state == cov[key]["state"], (sc, source)
-                if source != "polestar":  # Polestar's coverage is its splits; its reads here are its sheets
-                    assert (cov_state == "unavailable") == (reads == 0), (sc, source, cov_state, reads)
+def test_every_source_with_no_event_says_no_events(scenarios):
+    for sc, (db, _none, _rows) in scenarios.items():
+        for source, reads, statuses in db.execute("SELECT source, MAX(reads), GROUP_CONCAT(DISTINCT status) "
+                                                   "FROM state_sources GROUP BY source"):
             if reads == 0:
                 assert statuses == "no_events", (sc, source)
+
+
+def _answer(sc: str, tmp_path, monkeypatch) -> dict:
+    """state_sources on the workspace play_sql answers from, and the one
+    coverage every answer carries (tools.coverage_for)."""
+    from wowstats.analysis import drive
+    from wowstats.mcp import tools as T
+    from wowstats.mcp.store import Store as MStore
+
+    monkeypatch.setenv("WOW_ITEMS", "off")
+    vl = D.VL(D.rows_for(sc))
+    env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path),
+           "WOW_ITEMS": "off", "KB_GAME_TABLES": "off"}
+    drive._WS.clear()
+    T._MISSING.clear()
+    try:
+        ctx = T.Ctx(store=MStore(vl_url=vl.url), default_char=D.CHAR, env=env)
+        with D.clock():
+            cov = T.coverage_for(ctx, D.CHAR)
+            w = drive.workspace(env, D.CHAR, ctx.store)
+            cols, rows, _cut = w.ro.run("SELECT source, MAX(reads) AS reads, MAX(coverage_source) AS "
+                                        "coverage_source FROM state_sources GROUP BY source")
+            return {"coverage": cov, "rows": [dict(zip(cols, r, strict=True)) for r in rows]}
+    finally:
+        vl.close()
+        drive._WS.clear()
+        T._MISSING.clear()
+
+
+@pytest.mark.parametrize("sc", ["full", "required-only", "no-syndicator", "no-recorder"])
+def test_state_sources_names_the_answers_own_coverage_and_agrees_with_it(sc, tmp_path, monkeypatch):
+    """One definition of 'there': state_sources holds no copy of the
+    coverage, it names the entry of the answer's own block (coverage_for)
+    for each source, and that entry is there, so a coverage source that goes
+    missing fails here. A source coverage says unavailable has no read in the
+    history, and one it says is on has some (Polestar aside: its coverage is
+    its splits, its reads here its sheets)."""
+    got = _answer(sc, tmp_path, monkeypatch)
+    cov = got["coverage"]
+    assert cov, got
+    named = {r["source"]: r for r in got["rows"] if r["coverage_source"]}
+    assert set(named) == set(state.COVERAGE_OF), named
+    for source, r in named.items():
+        entry = cov[r["coverage_source"]]  # a KeyError when the coverage source went missing
+        if source != "polestar":
+            assert (entry["state"] == "unavailable") == (r["reads"] == 0), (sc, source, entry, r)
 
 
 def test_without_wowsims_no_talent_row_and_the_source_says_so(scenarios):
