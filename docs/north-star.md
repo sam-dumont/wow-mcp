@@ -303,7 +303,7 @@ through the same tools. The learning itself is deterministic and reproducible.
 | Tools return facts, the page words them | **missing** (the tools return sentences) |
 | Skills as briefs | **missing** (scripts today) |
 | Sources said for general game knowledge | **missing** |
-| Model-written parts dated on the page | partial (the date is shown; no out-of-date mark) |
+| Model-written parts dated on the page | done (the date, and an out-of-date mark from the server's timer) |
 | Meta: dated, structured, every class | partial (dated news, thin class coverage) |
 | Analysis: expert measures in the semantic layer | **missing**: PR #382 closed unmerged after a dry run on real data |
 | Predictions and outcomes | partial (plans and dungeon forecasts only) |

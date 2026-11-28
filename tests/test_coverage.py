@@ -186,11 +186,15 @@ def test_query_metric_and_play_sql_carry_the_same_coverage_as_every_answer(case,
             q = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n FROM levels"})
             d = T.call(ctx, "deaths", {"char": D.CHAR})
             p2 = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT 1 AS n", "page": 2})
+            # The state history (wowstats.analysis.state): its table and its two models.
+            hist = [T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n FROM state_changes"}),
+                    *(T.call(ctx, "query_metric", {"char": D.CHAR, "metrics": [k]}) for k in ("changes", "state_spans"))]
     finally:
         vl.close()
         drive._WS.clear()
         T._MISSING.clear()
     assert m["coverage"] == q["coverage"] == d["coverage"]
+    assert all(h["coverage"] == m["coverage"] for h in hist)
     want = {"recorder-gap": ("partial", "complete"), "split-missing": ("complete", "partial"),
             "base": ("complete", "complete")}[case]
     assert (m["coverage"]["recorder"]["state"], m["coverage"]["polestar"]["state"]) == want

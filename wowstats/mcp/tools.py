@@ -1563,10 +1563,20 @@ def t_play_analysis(ctx: Ctx, args: dict) -> dict:
     SQL that showed it, re-run on the latest data every night."""
     from wowstats import analysis
 
-    a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")},
-                        resolve_char(ctx, args).replace(" ", "-"), "full")
+    char = resolve_char(ctx, args).replace(" ", "-")
+    a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full")
     a.pop("runs", None)
+    if a.get("last_analysis"):
+        a["age"] = analysis_age(ctx, char)
     return a
+
+
+def analysis_age(ctx: Ctx, char: str) -> dict | None:
+    """How old the kept analysis is (wowstats.analysis.auto, Service.age),
+    for every answer that returns its findings or nudges."""
+    from wowstats.analysis import auto
+
+    return auto.service().age(ctx.environ(), char, ctx.store)
 
 
 # What a tool does to the person's state (the analysis run and kept
@@ -1738,10 +1748,10 @@ MARKET = Tool("market", "WoW Token and rulesets (API)",
 # Last: clients that list the tools show the long-standing ones first.
 TOOLS = TOOLS + (
     Tool("play_analysis", "Play analysis",
-         "The kept analysis of how the player plays: findings (each with its SQL, re-run nightly, and its KB "
-         "documents), nudges, time per level. A finding with `revalidate` isn't rechecked: treat it as unconfirmed; "
-         "advice resting on one is in `on_hold`, not `nudges`: don't give it. Quote a `carried_note` as is. Read it "
-         "before advising; the analyse tool runs a new analysis.",
+         "The kept analysis of how the player plays: findings (each with its SQL, re-run nightly), nudges, time per "
+         "level. `age`: out_of_date true, or null (unknown_why): say so, offer dashboard_refresh. A finding with "
+         "`revalidate` is unconfirmed; advice resting on one is in `on_hold`, not `nudges`: don't give it. Quote a "
+         "`carried_note` as is. Read it before advising.",
          schema({"char": CHAR}), t_play_analysis),
 )
 from .analysistools import ANALYSIS_TOOLS  # noqa: E402 - they build on the helpers above

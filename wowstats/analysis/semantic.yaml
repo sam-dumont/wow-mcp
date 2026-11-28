@@ -89,12 +89,12 @@ levels:
                  caveats: "NULL for the first tracked level and the level in play. A week off between two dings counts in full."}
     offline_s:
       expr: _.offline_s.sum()
-      description: "Time at a level, offline: calendar_s minus played_s, the seconds the game was closed between the two dings."
+      description: "Time at a level, offline. calendar_s minus played_s, the seconds the game was closed between the two dings."
       metadata: {kind: simple, aggregation: sum, time_meaning: level_completion, evidence_basis: inferred, unit: seconds,
                  caveats: "Whole splits only (NULL for a partial split, the first tracked level and the level in play). A level that took weeks on the calendar with its played time on plan was a break, not slow play: read played_s and vs_route for pace."}
     level_xp:
       expr: _.xp.sum()
-      description: "XP the level took: Polestar's split, or the XP bar's size at the level (the Recorder's xp_max) for a level timed from /played."
+      description: "XP the level took. Polestar's split, or the XP bar's size at the level (the Recorder's xp_max) for a level timed from /played."
       metadata: {kind: simple, aggregation: sum, time_meaning: level_completion, evidence_basis: observed, unit: xp,
                  caveats: "Missing for a level the split never closed and the Recorder never read the bar at."}
     split_quests:
@@ -139,17 +139,17 @@ levels:
                  caveats: "Time offline, or play the Recorder missed when recorder_missed_s is above 0. Not additive: over several levels it is the longest of them. NULL for the first tracked level."}
     recorder_missed_s:
       expr: _.recorder_missed_s.sum()
-      description: "Played seconds in the level that no Recorder session covers: the coverage's Recorder gap for the level."
+      description: "Played seconds in the level that no Recorder session covers. The coverage's Recorder gap for the level."
       metadata: {kind: simple, aggregation: sum, time_meaning: level_completion, evidence_basis: inferred, unit: seconds,
                  caveats: "0 when the Recorder saw the whole level. NULL when it can't be measured: a partial split, the first tracked level, the level in play, or a level before the Recorder's first session."}
     longest_gap_from:
       expr: _.longest_gap_from_local.argmax(_.longest_gap_s)
-      description: "When the longest silence (longest_gap_s) began: the end of the Recorder session before it, local time."
+      description: "When the longest silence (longest_gap_s) began, local time. It is the end of the Recorder session before it."
       metadata: {kind: simple, aggregation: top, time_meaning: level_completion, evidence_basis: reconstructed, unit: local time,
                  caveats: "Over several levels, the start of the longest of their silences. NULL where longest_gap_s is NULL."}
     longest_gap_to:
       expr: _.longest_gap_to_local.argmax(_.longest_gap_s)
-      description: "When the longest silence (longest_gap_s) ended: the start of the Recorder session after it, or the ding, local time."
+      description: "When the longest silence (longest_gap_s) ended, local time. It is the start of the Recorder session after it, or the ding."
       metadata: {kind: simple, aggregation: top, time_meaning: level_completion, evidence_basis: reconstructed, unit: local time,
                  caveats: "Over several levels, the end of the longest of their silences. NULL where longest_gap_s is NULL."}
   calculated_measures:
@@ -169,7 +169,7 @@ levels:
                    means: "A whole split (partial = 0, played time above 0) with a planned time. The level in play has no split and a partial split began partway through the level, so both stay out of both sides; planned_s on its own still counts them."}}
     offline_share:
       expr: _.offline_s / _.calendar_s
-      description: "Share of the calendar time at a level spent offline: offline_s over calendar_s (0.9: nine days in ten the game was closed)."
+      description: "Share of the calendar time at a level spent offline. offline_s over calendar_s (0.9: nine days in ten the game was closed)."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: level_completion, evidence_basis: inferred, unit: ratio,
                  caveats: "Says how much of a level's calendar was a break, nothing about the pace inside the game.",
                  eligibility: {where: "_.offline_s.notnull() & (_.calendar_s > 0)",
@@ -183,7 +183,7 @@ levels:
                    means: "A level with a split (the level in play has none)."}}
     recorder_coverage:
       expr: (_.played_s - _.recorder_missed_s) / _.played_s
-      description: "Share of the level's played time the Recorder saw: played_s minus recorder_missed_s, over played_s (1.0: every minute)."
+      description: "Share of the level's played time the Recorder saw. played_s minus recorder_missed_s, over played_s (1.0: every minute)."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: level_completion, evidence_basis: inferred, unit: share,
                  caveats: "The Recorder's counts for the level (deaths, kills, quests_done, online_s) cover this share of its play: below 1, a 0 there may be play it missed. NULL when it can't be measured (see recorder_missed_s): unknown, never full.",
                  eligibility: {where: "_.recorder_missed_s.notnull() & (_.played_s > 0)",
@@ -283,12 +283,12 @@ timeline:
       # (prep KINDS): a player still moving has a position under 20 s old.
       # The part of an interval past 20 s since the last position is a stop.
       expr: "(_.since_pos_s >= 20).ifelse(0, ((20 - _.since_pos_s) < _.dur_s).ifelse(20 - _.since_pos_s, _.dur_s)).sum(where=(_.mounted == 1) & (_.speed > 0) & (_.taxi == 0) & (_.ride == 0) & (_.dead == 0)).fill_null(0)"
-      description: "Online seconds moving on a mount: after a position record with the mount flag and a speed, up to 20 seconds past it."
+      description: "Online seconds moving on a mount. After a position record with the mount flag and a speed, up to 20 seconds past it."
       metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
                  caveats: "The Recorder writes a position at least every 20 seconds while the character moves, so time more than 20 s past the last one counts as a stop. Flights and boats are taxi_s and ride_s. Without the Recorder's positions: 0 (/psrec on, then /reload)."}
     unmounted_move_s:
       expr: "(_.since_pos_s >= 20).ifelse(0, ((20 - _.since_pos_s) < _.dur_s).ifelse(20 - _.since_pos_s, _.dur_s)).sum(where=(_.mounted == 0) & (_.speed > 0) & (_.taxi == 0) & (_.ride == 0) & (_.swimming == 0) & (_.ghost == 0) & (_.dead == 0)).fill_null(0)"
-      description: "Online seconds moving on foot, alive, out of water: after a position record with a speed and no mount, up to 20 seconds past it."
+      description: "Online seconds moving on foot, alive, out of water. After a position record with a speed and no mount, up to 20 seconds past it."
       metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
                  caveats: "Counted as mounted_move_s (stops past 20 s left out). Swimming is swim_s, the run back as a ghost ghost_s. Without the Recorder's positions: 0 (/psrec on, then /reload)."}
     swim_s:
@@ -406,7 +406,7 @@ records:
       # a kill someone else tapped read unknown (2026-11-24): a kill without
       # an XP line mostly paid nothing.
       expr: _.xp_reward.sum(where=_.kind == 'kill').fill_null(0)
-      description: "XP from kills: the kill records' xp_reward (the game's XP line the Recorder matched to the kill), a kill without one counted 0."
+      description: "XP from kills. The kill records' xp_reward (the game's XP line the Recorder matched to the kill), a kill without one counted 0."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: xp,
                  caveats: "Rested bonus included, as the game reports it. Read kills_without_xp beside it: the kills it counts 0 for, most of which paid nothing, a few an XP line the Recorder couldn't match. 0 without a kill."}
     quest_xp:
@@ -486,7 +486,7 @@ records:
                  caveats: "Not additive: over several groups it is the earliest."}
     last_record_t:
       expr: _.t.max()
-      description: "When the group's newest record was written, unix seconds (by zone: the last time the character was there)."
+      description: "When the group's newest record was written, unix seconds. By zone: the last time the character was there."
       metadata: {kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: unix seconds,
                  caveats: "Not additive: over several groups it is the newest. Only what the Recorder saw."}
     step_zone:
@@ -1279,12 +1279,12 @@ worn:
                  caveats: "The newest sheet only. The best is the gear reference's, dungeons and quests: at 60 a slot only raids fill can read 100 while a raid item would beat it. Read it with slots_scored: a slot the reference can't score is in neither."}
     slots_scored:
       expr: _.slot.nunique(where=_.bis_pct.notnull())
-      description: "Inventory slots worn with something to measure against (a worn_bis_pct): what slots_at_bis counts out of."
+      description: "Inventory slots worn with something to measure against (a worn_bis_pct). It is what slots_at_bis counts out of."
       metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: estimated, unit: slots,
                  caveats: "The newest sheet only. 0 without a sheet (no Syndicator) or a scored spec."}
     slots_unscored:
       expr: _.slot.nunique(where=_.bis_pct.isnull())
-      description: "Inventory slots worn that the gear reference can't score (no worn_bis_pct): name them rather than call them done."
+      description: "Inventory slots worn that the gear reference can't score (no worn_bis_pct). Name them rather than call them done."
       metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: estimated, unit: slots,
                  caveats: "The newest sheet only. A shirt or tabard counts: group by slot to see which."}
 
@@ -1447,12 +1447,12 @@ sheets:
                  caveats: "Group by sheet for what one sheet held. An empty slot has no row."}
     first_worn_t:
       expr: _.sheet_t.min()
-      description: "The first sheet that shows the group's item, unix seconds: group by item_id for when each item was first worn."
+      description: "The first sheet that shows the group's item, unix seconds. Group by item_id for when each item was first worn."
       metadata: {kind: simple, aggregation: min, time_meaning: snapshot_observation, evidence_basis: observed, unit: unix seconds,
                  caveats: "No earlier than the first sheet: an item worn before Syndicator ran shows on its first sheet. Not additive: over several groups it is the earliest."}
     last_worn_t:
       expr: _.sheet_t.max()
-      description: "The newest sheet that shows the group's item, unix seconds: before the newest sheet's time, the item was taken off."
+      description: "The newest sheet that shows the group's item, unix seconds. Before the newest sheet's time, the item was taken off."
       metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: observed, unit: unix seconds,
                  caveats: "Not additive: over several groups it is the newest."}
     gear_changes:
@@ -1499,7 +1499,7 @@ done_quests:
                  caveats: "A quest done before the Recorder ran is here only when another source says so; done_source reward, battlenet and inferred are deduced, not seen."}
     done_seen_t:
       expr: _.seen_t.min()
-      description: "When the quest was first seen done, unix seconds: the hand-in for turnin, else when the source first said so."
+      description: "When the quest was first seen done, unix seconds. The hand-in for turnin, else when the source first said so."
       metadata: {kind: simple, aggregation: min, time_meaning: event, evidence_basis: observed, unit: unix seconds,
                  caveats: "For a deduced source (questie, altoholic, reward, battlenet, inferred) it is when the data showed it, which can be long after the hand-in."}
 
@@ -2331,6 +2331,108 @@ lockouts:
       description: "The account's weekly reset day, 0 Sunday .. 6 Saturday (Altoholic's Agenda options)."
       metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: weekday,
                  caveats: "Altoholic only, and only once a lockout was saved: NULL before (install Altoholic)."}
+
+# The state history (wowstats.analysis.state): every piece of state the stored
+# events show as spans of values, and the changes read from them. One block,
+# two models.
+state:
+  table: sem_state
+  description: "Every piece of state the stored events show (talents, spells, gear, skills, recipes, bags, reputation, stats, money, zone, hearthstone, level, group, PvP rank), one row per value held by one source. What was X at time T: held_from_t <= T and held_until_t > T. Polestar and its Recorder are always there; every other source is optional and only adds rows (state_sources in play_sql says which sent nothing)."
+  dimensions:
+    state_kind: {expr: _.kind, description: "What kind of state: talent, talent_tree, talent_spec, spell, gear, skill, skill_cap, recipe, bag, bank, rep, stat, money, zone, subzone, bind (the inn), bind_zone (the zone the hearthstone was set in), rested_xp, level, group, pvp_rank."}
+    what: {expr: _.key_label, description: "Which one inside the kind: Shadowform, Main hand, Tailoring, Discipline; the kind's own name for a kind with one value (Level, Money)."}
+    state_key: {expr: _.key, description: "Its stable id: a spell id (talents and spells), an inventory slot 1-19 (16 main hand, 18 ranged), a skill line, an item id, a faction id, a stat or tree name; '' for a kind with one value."}
+    value: {expr: _.value_label, description: "The value held, in words: the item's name, '3/5', 'Friendly, 4200 points'. NULL: absent (unlearned, slot empty, item gone) per a source that lists the whole set."}
+    state_source: {expr: _.source, description: "Who read it: recorder (to the second), polestar (logout sheet); optional: syndicator, altoholic, wowsims (saves only when the player exports, below the level cap), foreverdb, pvp (the PvP rank the shipper merges from three addons). Two sources are two sets of rows, never merged."}
+    basis: {expr: _.basis, description: "How the change into the value is bounded: event (the change itself, to the second), reads (the previous stored read of the same source), first_seen (that previous read is the only one that showed the old value: wide), open_start (already held at the source's first read), approx (a read dated only by an archive commit)."}
+    in_force: {expr: _.in_force, description: "1 for the value each source shows now (no later value), else 0."}
+    held_from_t: {expr: _.from_t, description: "The first stored read showing the value, unix seconds."}
+    held_until_t: {expr: _.held_until_t, description: "The first stored read showing the next value, unix seconds; 4102444800 (year 2100) while in force, so held_until_t > T works."}
+    level: {expr: _.level, is_entity: true, description: "Character level when the value was first seen."}
+    session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions) the value was first seen in; NULL outside play (a logout save)."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "When the value was first seen, local time."}
+  measures:
+    state_spans:
+      expr: _.kind.count()
+      description: "Spans: one per value, key and source."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: observed, unit: spans,
+                 caveats: "Not changes (state_changes counts those). Two sources of one key count twice. Unchanged reads are not stored, so a value read many times is one span."}
+    state_value:
+      expr: _.num.argmax(_.from_t)
+      description: "The number held, on the group's newest span: a rank, a count, points, copper, a level."
+      metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: value,
+                 caveats: "Group by state_kind, what and state_source: over several keys or sources it is the newest one's. NULL for a value that is no number (an item, a zone): read value."}
+    state_source_count:
+      expr: _.source.nunique()
+      description: "Sources with a value in the group."
+      metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: observed, unit: sources,
+                 caveats: "Only sources that sent something: a source not installed has no row (state_sources says reads 0), which is unknown, never 'unchanged'."}
+    state_from_t:
+      expr: _.from_t.min()
+      description: "First read showing the group's values, unix seconds."
+      metadata: {kind: simple, aggregation: min, time_meaning: snapshot_observation, evidence_basis: observed, unit: unix_seconds,
+                 caveats: "No earlier than the source's first read: basis open_start means it was already held then (since before)."}
+    state_last_t:
+      expr: _.to_after_t.max()
+      description: "Newest read still showing the group's values, unix seconds."
+      metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: observed, unit: unix_seconds,
+                 caveats: "A floor on when the source last looked: an unchanged read is not stored, and a source that stopped saving looks the same (compare with other sources' newer rows)."}
+
+state_changes:
+  table: sem_state_changes
+  description: "Every change of state the history saw, any kind: a respec's talents and spells, a new wand, a skill-up, a first group, a ding. Each change happened inside (window_start_t, seen_t]: it belongs to an hour or a session when its window overlaps it (window_start_t < end AND seen_t >= start), not only when it was seen in it. A Recorder change is exact (window 0); a snapshot source's window runs from its previous stored read."
+  dimensions:
+    state_kind: {expr: _.kind, description: "What kind of state (as the state model's state_kind)."}
+    what: {expr: _.key_label, description: "Which one inside the kind: Shadowform, Main hand, Tailoring, Discipline."}
+    state_key: {expr: _.key, description: "Its stable id (as the state model's state_key): 16 main hand, 18 ranged; a spell id."}
+    change: {expr: _.change_text, description: "'old -> new' in words: '(absent)' for a value not held, '(unknown)' before an event source's first record."}
+    op: {expr: _.change_op, description: "add (absent before), remove (absent after), set (one value to another), first (an event source's first record of it: what came before is unknown)."}
+    window: {expr: _.window_text, description: "When it happened, local time: 'after .. seen' (one time for an exact change)."}
+    state_source: {expr: _.source, description: "Who saw it (as the state model's state_source)."}
+    basis: {expr: _.basis, description: "event (exact), reads (bounded by the previous stored read of the same source), first_seen (that read was the old value's only one: wide), approx (a read dated by an archive commit)."}
+    window_start_t: {expr: _.window_start_t, description: "The start of the change's window, unix seconds (the last stored read still showing the old state; seen_t for an exact change)."}
+    seen_t: {expr: _.seen_t, description: "The first stored read showing the new state, unix seconds: the end of the window."}
+    level: {expr: _.level, is_entity: true, description: "Character level when the change was seen."}
+    session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions) the change was seen in; NULL outside play."}
+    zone: {expr: _.zone, description: "Zone when the change was seen (the newest record of that session)."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "When the change was seen (seen_t), local time."}
+  measures:
+    changes:
+      expr: _.kind.count()
+      description: "Changes of state: one per key, source and change."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: observed, unit: changes,
+                 caveats: "A value held at both reads of a source: a change made and undone between them is invisible. Two sources that saw one change count it twice (filter state_source). A source not installed adds nothing, which is not 'no change' (state_sources in play_sql)."}
+    keys_changed:
+      expr: _.kind_key.nunique()
+      description: "Distinct kind and key pairs that changed, any source."
+      metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: observed, unit: keys,
+                 caveats: "A key changed several times counts once."}
+    change_seen_t:
+      expr: _.seen_t.max()
+      description: "When the group's newest change was seen, unix seconds. Order by it for the latest first."
+      metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: observed, unit: unix_seconds,
+                 caveats: "The end of the window, not the moment of the change (unless basis is event)."}
+    window_s_max:
+      expr: _.window_s.max()
+      description: "Widest window, seconds: 0 for an exact change."
+      metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: observed, unit: seconds,
+                 caveats: "Windows are bounded by stored reads, not by play: a wide one is a source that saved rarely (basis first_seen: the old value's only read), not a slow change."}
+    online_s_max:
+      expr: _.online_s.max()
+      description: "Most play recorded inside one window, seconds."
+      metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "Play the Recorder saw inside the window: a session it missed is not in it, so it narrows nothing."}
+    sessions_in_window_max:
+      expr: _.sessions_in_window.max()
+      description: "Most sessions one window overlaps."
+      metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: reconstructed, unit: sessions,
+                 caveats: "Above 1, the change can't be put in one session: a before and after must not credit it to one."}
 
 cross_model_metrics:
   combat_seconds_per_kill:

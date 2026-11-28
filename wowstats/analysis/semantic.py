@@ -244,6 +244,17 @@ VIEWS = {
     "sem_flight_nodes": "SELECT f.*, {ts:f.first_known_t} AS at_local, {who} FROM flight_nodes f",
     "sem_attunement_steps": "SELECT a.*, {who} FROM attunement_steps a",
     "sem_achievements_seen": "SELECT a.*, {ts:a.t} AS at_local, {who} FROM achievements_seen a",
+    # The state history (wowstats.analysis.state). held_until_t: the year 2100
+    # while in force, so `held_until_t > T` holds; change and window: a change
+    # and its window as one text each, so a listing fits in six group-bys.
+    "sem_state": ("SELECT s.*, COALESCE(s.to_t, 4102444800.0) AS held_until_t, "
+                  "CASE WHEN s.to_t IS NULL THEN 1 ELSE 0 END AS in_force, {ts:s.from_t} AS at_local, {who} "
+                  "FROM state s"),
+    "sem_state_changes": ("SELECT c.*, c.kind || ':' || c.key AS kind_key, c.op AS change_op, "
+                          "CASE WHEN c.op = 'first' THEN '(unknown)' ELSE COALESCE(c.old_label, '(absent)') END "
+                          "|| ' -> ' || COALESCE(c.new_label, '(absent)') AS change_text, "
+                          "CASE WHEN c.window_s > 0 THEN c.after_local || ' .. ' || c.seen_local ELSE c.seen_local "
+                          "END AS window_text, {ts:c.seen_t} AS at_local, {who} FROM state_changes c"),
 }
 
 
