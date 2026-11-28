@@ -2035,6 +2035,19 @@ def recorder_gaps(ctx: Ctx, char: str) -> tuple[list[tuple[float, float]], list[
     return _cached(ctx, (*_store_key(ctx), "gaps", char), read)
 
 
+def combatlog_rows(m: Metrics | None) -> tuple[list[tuple], list[float]]:
+    """wowstats.coverage.combatlog's inputs from the layer: each fight
+    (start, end, unread lines, the log's layout) and each kill record's time."""
+    if m is None:
+        return [], []
+    got = m.every("fight_t", metrics=["fight_s", "fight_lines_unread"], group_by=["fight_t", "log_layout"])
+    fights = [(r["fight_t"], r["fight_t"] + (r["fight_s"] or 0), r["fight_lines_unread"] or 0, r["log_layout"])
+              for r in got]
+    kills = [r["record_t"] for r in m.every("record_t", metrics=["kills"], group_by=["record_t"],
+                                             where=[{"dimension": "kind", "op": "=", "value": "kill"}]) if r["kills"]]
+    return fights, kills
+
+
 def splits_missing(ctx: Ctx, char: str) -> list[dict]:
     """The finished levels without a Polestar split (wowstats.coverage.
     polestar_gaps), from the layer: the prep has a row for every level from
@@ -2073,8 +2086,7 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
-        cp = copy_of(ctx, char)  # the fights and the Recorder's kills, as the metrics read them
-        cov["combatlog"] = coverage.combatlog_db(cp.execute) if cp is not None else coverage.combatlog([], [])
+        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)))
         return cov
 
     try:

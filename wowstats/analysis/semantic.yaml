@@ -2181,6 +2181,8 @@ fights:
     level: {expr: _.level, is_entity: true, description: "Character level."}
     target_level: {expr: _.target_level_r, description: "The fight's creature level: the levels of the creatures the player and pets damaged, weighted by the damage each took, rounded (the combat log's advanced parameters). Group by it to compare damage or kill speed on the same mob levels."}
     target_level_vs_char: {expr: _.target_vs_char, description: "target_level less the character's level then: -3 is mobs three levels below."}
+    fight_t: {expr: _.t, is_entity: true, description: "One fight, named by its first damage (unix seconds): group by it to list the fights one by one."}
+    log_layout: {expr: _.layout, description: "The combat log's own header on a fight whose damage lines didn't read (22,ADVANCED_LOG_ENABLED,0: advanced logging off); NULL on a fight that read."}
     zone: {expr: _.zone, description: "Zone name (the combat log's last zone change before the fight)."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions); NULL for a fight outside the spans the Recorder saw."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
@@ -2219,6 +2221,11 @@ fights:
       description: "Highest mob level. The highest level of a creature the player or a pet damaged in the group's fights."
       metadata: {kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: level,
                  caveats: "As target_level_low."}
+    fight_lines_unread:
+      expr: _.unparsed.sum()
+      description: "Unread damage lines. The player's damage lines in fights that didn't read in the log's layout: above 0, those fights have no damage."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: lines,
+                 caveats: "Advanced Combat Logging off, or a layout the shipper doesn't read: group by log_layout to tell which. coverage.combatlog says the same per stretch."}
     fight_kills:
       expr: _.kills.sum()
       description: "Kills in fights. Creatures the player (or a pet) damaged that died during the fight, whoever killed them."

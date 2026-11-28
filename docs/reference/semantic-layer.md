@@ -1054,12 +1054,13 @@ The player's own fights from the combat log (combat logging on), summed on the P
 | `damage` | simple | damage | Damage dealt. By the player and the player's pet, guardians and totems, less overkill (the health it took); the pets' part is the fights table's damage_pet. | Another player's damage on the same creature is never in it, so a grouped fight reads only your part. Overkill is apart (the fights table's overkill). A fight whose damage lines didn't read (the fights table's unparsed above 0) has no damage and is left out of dps and dps_fight, never counted as 0. | sum; time: event; observed. |
 | `target_level_low` | simple | level | Lowest mob level. The lowest level of a creature the player or a pet damaged in the group's fights. | From the combat log's advanced parameters of the lines onto the creature: NULL without advanced combat logging. Read with target_level_high before comparing two periods: the same dps on higher mobs is more damage. | min; time: event; observed. |
 | `target_level_high` | simple | level | Highest mob level. The highest level of a creature the player or a pet damaged in the group's fights. | As target_level_low. | max; time: event; observed. |
+| `fight_lines_unread` | simple | lines | Unread damage lines. The player's damage lines in fights that didn't read in the log's layout: above 0, those fights have no damage. | Advanced Combat Logging off, or a layout the shipper doesn't read: group by log_layout to tell which. coverage.combatlog says the same per stretch. | sum; time: event; observed. |
 | `fight_kills` | simple | kills | Kills in fights. Creatures the player (or a pet) damaged that died during the fight, whoever killed them. | A creature that dies after the fight ended (fled, finished by someone else later) is not counted. Grouped, a creature you hit once counts as yours. | sum; time: event; observed. |
 | `dps` | ratio | damage/second | Damage per active second. Damage over fight_active_s: the number a damage meter shows. | Your damage only (pets included); compare it across specs, gear or levels on the same mob levels (group by target_level). NULL without fights, or when the log has no damage numbers (Advanced Combat Logging off: coverage.combatlog partial, its gaps' fights_without_damage). | ratio_of_sums; time: event; observed. Rows: Fights whose damage lines read (unparsed 0). |
 | `dps_fight` | ratio | damage/second | Damage per fight second. Damage over fight_s, the time taking damage and running between chain pulls included. | Below dps by the time in fights without a hit (waiting, running to the next mob within 6 s). NULL as dps. | ratio_of_sums; time: event; observed. Rows: Fights whose damage lines read (unparsed 0). |
 | `seconds_per_kill` | ratio | seconds | Fight seconds per kill. Kill speed from the combat log: seconds in fights over the kills in them. | Fights with no kill count their seconds (a mob that fled, a death). Time between fights isn't in it: that is travel, drinking, looting. NULL without a kill. | ratio_of_sums; time: event; observed. Rows: Every fight, with or without a kill. |
 
-Group or filter by: `character`, `class`, `level`, `session_id`, `target_level`, `target_level_vs_char`, `time`, `week`, `zone`.
+Group or filter by: `character`, `class`, `fight_t`, `level`, `log_layout`, `session_id`, `target_level`, `target_level_vs_char`, `time`, `week`, `zone`.
 
 ### kill_speed
 
@@ -1185,6 +1186,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `end_t` | sessions | When the span ended, unix seconds (UTC): its last record. |
 | `faction` | attunements | Alliance or Horde: the character's side, both when it isn't known. |
 | `faction_id` | reputation | The game's faction id (its Wowhead page: faction=<id>). Its name: the KB's Faction table is a follow-up, so look the id up for now. |
+| `fight_t` | fights | One fight, named by its first damage (unix seconds): group by it to list the fights one by one. |
 | `fills_empty` | upgrades | 1 when the slot is empty now. |
 | `fit` | upgrades, worn, ah_upgrades | How the item fits the scored spec: yes (built for it), any, spec (built for another spec of the class), class (made for another class), unknown. |
 | `group_size` | timeline | The group then, from the session's last group record: 0 solo, 1-4 the other party members, or a raid's size with the character. NULL before the session's first group record: unknown, never solo. |
@@ -1211,6 +1213,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `level_start` | sessions | Level at the start of the span. |
 | `lockout_active` | lockouts | 1 when the lockout hadn't reset when the data was read, else 0. |
 | `lockouts_basis` | lockouts | altoholic: Altoholic's saved instances, exact. recorder: an estimate from the Recorder's raid boss kills (reset time and lockout id unknown). |
+| `log_layout` | fights | The combat log's own header on a fight whose damage lines didn't read (22,ADVANCED_LOG_ENABLED,0: advanced logging off); NULL on a fight that read. |
 | `needs_talent` | class_spells | The talent the spell's first rank comes from, NULL for a trainer spell. |
 | `node_id` | flight_nodes | The game's taxi node id. Its name and place: the KB's TaxiNodes table is a follow-up, so look the id up for now. |
 | `now` | upgrades, ah_upgrades | 1 when the character can wear it at its level now, 0 within 3 levels. |

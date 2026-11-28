@@ -349,14 +349,6 @@ def combatlog_rows(rows: list[dict]) -> dict:
     return combatlog(fights, kills)
 
 
-def combatlog_db(execute) -> dict:
-    """combatlog() from a prepared copy (`execute(sql)` gives a cursor):
-    its fights table and the Recorder's kill records."""
-    fights = [tuple(r) for r in execute("SELECT t, t_end, unparsed, layout FROM fights").fetchall()]
-    kills = [r[0] for r in execute("SELECT t FROM records WHERE kind = 'kill' AND t IS NOT NULL").fetchall()]
-    return combatlog(fights, kills)
-
-
 # ---------------------------------------------------------------- snapshot parts
 
 
