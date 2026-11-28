@@ -3263,7 +3263,7 @@ TYPE_MASK = 0xFC00
 CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f]+")
 FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", "damage_pet", "overkill",
                         "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed",
-                        "target_level", "target_level_min", "target_level_max"})
+                        "target_level", "target_level_min", "target_level_max", "layout"})
 
 
 def _flags(v: str) -> int:
@@ -3339,7 +3339,8 @@ def fight_line(fs: dict, char: str | None, event: str, cols: list[str], t: float
     if not (dealt or taken):
         return
     if f is None:
-        f = fs["fight"] = {"char": char, "start": t, "end": t, "zone": fs.get("zone"), "damage": 0,
+        f = fs["fight"] = {"char": char, "start": t, "end": t, "zone": fs.get("zone"), "layout": fs.get("layout"),
+                           "damage": 0,
                            "damage_pet": 0, "overkill": 0, "taken": 0, "hits": 0, "active": 0.0, "last_hit": None,
                            "unparsed": 0, "mobs": {}, "kills": {}, "levels": {}}
     # A pet's line can open a fight before a line names the player (several
@@ -3397,7 +3398,7 @@ def fight_send(f: dict, out: Out) -> None:
                   "dps_active": round(dmg / active, 1), "dps_fight": round(dmg / dur, 1)}),
               "target_level": round(sum(k * v for k, v in lv.items()) / weight, 1) if weight else None,
               "target_level_min": min(lv) if lv else None, "target_level_max": max(lv) if lv else None,
-              "unparsed": f["unparsed"] or None})
+              "unparsed": f["unparsed"] or None, "layout": f.get("layout") if f["unparsed"] else None})
 
 
 def fight_close(fs: dict, out: Out) -> None:

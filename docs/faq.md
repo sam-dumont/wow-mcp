@@ -32,6 +32,19 @@ Each optional one fills one more part of the page; a missing one leaves that par
 
 More on each: [Addons it reads](reference/addons.md).
 
+### Do I need the combat log?
+
+No. It is the game's own log, off by default, and needs no addon: type
+`/combatlog` in game to turn it on, and `/console advancedCombatLogging 1`
+once for the damage numbers (Advanced Combat Logging). ForeverDB's Live mode
+is one optional way to turn both on. With it, the shipper sums your fights on
+your computer: damage per second, seconds per kill, the mobs' levels.
+Without it, kill speed comes from the Recorder's time in combat, which moves
+less when your damage changes, and there is no damage per second. Every
+answer says which: `coverage.combatlog` is `unavailable` with no log,
+`partial` with the stretches it missed (logging turned on late, or fights
+without damage numbers), `complete` otherwise.
+
 ### Does it work on retail or Classic Era?
 
 It's built for WoW Forever: the route times, the gear data and the dungeon list are

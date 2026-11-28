@@ -524,7 +524,8 @@ same swing, with the same amounts. `_time` is the first damage.
 - `zone` (the log's last `ZONE_CHANGE`), `unparsed` (own damage lines dealt or taken that
   didn't read, when any: the event then has no `damage`, `damage_pet`, `overkill`,
   `damage_taken` or `dps_*`, never a part sum, and the run's log line says how many of how
-  many and why).
+  many and why), and with it `layout`, the log's own header (`22,ADVANCED_LOG_ENABLED,0`:
+  advanced logging off), which the answers' `coverage.combatlog` turns into the fix.
 - No level of the player: the log has none (the last advanced parameter of a player's
   unit is not its level). The server takes the Recorder's level at `_time`.
 

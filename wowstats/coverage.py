@@ -10,7 +10,9 @@ one `coverage`:
 Sources: `recorder` (Polestar's Recorder: sessions, zones, deaths, loot),
 `polestar` (the level splits and logout sheets), `gear` (Syndicator's gear
 sheet and bags: two kinds of wowstats.missing's list), `quests` (Questie or Altoholic: quests done before installing),
-`prices` (Auctionator, the account's) and `battlenet` (the exporter's read).
+`prices` (Auctionator, the account's), `battlenet` (the exporter's read) and
+`combatlog` (the game's own combat log, optional and off by default: the
+fights, so damage, dps and the combat log's kill speed; see combatlog()).
 
 States:
 - complete: it arrived, and no hole was found in it (only the Recorder's
@@ -54,7 +56,7 @@ from wowstats.stores import opt_num, parse_t, split_sessions
 KINDS = {"recorder": ("play",), "polestar": ("levels",), "gear": ("gear", "bags"), "quests": ("quests",),
          "prices": ("prices",)}
 STATES = ("complete", "partial", "unavailable", "unknown")
-SOURCES = (*KINDS, "battlenet")
+SOURCES = (*KINDS, "battlenet", "combatlog")
 
 # Smaller differences between a level's played time and the Recorder's are
 # its own rounding (a chunk's last seconds, a crash before the logout).
@@ -255,6 +257,97 @@ def bnet_of(store, char: str) -> dict | str | None:
         return {"error": True, "as_of": last} if last is not None else "unknown"
 
 
+# ---------------------------------------------------------------- the combat log
+
+# The game writes Logs/WoWCombatLog*.txt only while combat logging is on (off
+# by default, no addon needed: /combatlog; ForeverDB's Live mode is one
+# optional way), and the damage only with Advanced Combat Logging on (the
+# advancedCombatLogging setting, which the real client keeps in
+# WTF/Config.wtf). The shipper reads every layout a real log has shown and
+# sends a fight it can't read without damage (`unparsed`, and the log's
+# `layout` header).
+COMBATLOG_FIX = ("Type /combatlog in game to turn the combat log on, and /console advancedCombatLogging 1 once "
+                 "for the damage numbers; no addon needed (ForeverDB's Live mode is one optional way).")
+ADVANCED_FIX = ("The combat log has no damage numbers: type /console advancedCombatLogging 1 once in game "
+                "(Advanced Combat Logging).")
+LAYOUT_FIX = "The combat log's layout is one this shipper doesn't read: update the shipper."
+# A Recorder kill is the combat log's when it falls in a fight: from a few
+# seconds before its first hit to the gap (6 s) and a few more after its last.
+KILL_BEFORE_S, KILL_AFTER_S = 5.0, 11.0
+
+
+def combatlog(fights: list[tuple], kills: list[float]) -> dict:
+    """The combat log's coverage from the fights (t_start, t_end, unparsed,
+    layout) and the Recorder's kill times (unix seconds):
+    - unavailable: no fight at all (logging never on, or no shipper that
+      reads it), with COMBATLOG_FIX;
+    - partial: kills the Recorder saw outside every fight (logging off then:
+      turned on late, or on some days only), each run of them one gap
+      {from, to, kills}; and fights whose damage didn't read, each run one
+      gap {from, to, fights_without_damage}. The fix is for now: the newest
+      fight unread (ADVANCED_FIX or LAYOUT_FIX), else kills after the newest
+      fight (COMBATLOG_FIX), else none (the gaps are the past);
+    - complete: every Recorder kill inside a fight, every fight read.
+    `as_of` is the newest fight's end."""
+    fights = sorted(fights)
+    if not fights:
+        return entry("unavailable", fix=COMBATLOG_FIX)
+    gaps: list[dict] = []
+    spans = [(a - KILL_BEFORE_S, b + KILL_AFTER_S) for a, b, *_ in fights]
+    run: list[float] = []
+    i = 0
+    for t in sorted(kills):
+        while i < len(spans) and spans[i][1] < t:
+            i += 1
+        if i < len(spans) and spans[i][0] <= t:
+            if run:
+                gaps.append({"from": _iso(run[0]), "to": _iso(run[-1]), "kills": len(run)})
+            run = []
+        else:
+            run.append(t)
+    if run:
+        gaps.append({"from": _iso(run[0]), "to": _iso(run[-1]), "kills": len(run)})
+    unread: list[tuple] = []
+    for f in [*fights, None]:
+        if f is not None and f[2]:
+            unread.append(f)
+            continue
+        if unread:
+            gaps.append({"from": _iso(unread[0][0]), "to": _iso(unread[-1][1]), "fights_without_damage": len(unread)})
+        unread = []
+    gaps.sort(key=lambda g: g["from"])
+    newest = fights[-1]
+    fix = None
+    if newest[2]:
+        fix = ADVANCED_FIX if ",ADVANCED_LOG_ENABLED,0" in f",{newest[3] or ''}" else LAYOUT_FIX
+    elif kills and max(kills) > newest[1] + KILL_AFTER_S:
+        fix = COMBATLOG_FIX
+    return entry("partial" if gaps else "complete", _iso(max(b for _a, b, *_ in fights)), gaps, fix)
+
+
+def combatlog_rows(rows: list[dict]) -> dict:
+    """combatlog() from raw events: the wow-fight events (one per
+    source_id, the highest rev: stores.dedupe) and the Recorder's kills."""
+    from wowstats.stores import dedupe
+
+    fights = []
+    for r in dedupe([r for r in rows if r.get("feed") == "wow-fight"]):
+        t, dur = _ts(r.get("_time")), opt_num(r.get("duration_s"))
+        if t is not None and dur is not None:
+            fights.append((t, t + dur, opt_num(r.get("unparsed")) or 0, r.get("layout")))
+    kills = [t for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") == "kill"
+             and (t := _ts(r.get("_time"))) is not None]
+    return combatlog(fights, kills)
+
+
+def combatlog_db(execute) -> dict:
+    """combatlog() from a prepared copy (`execute(sql)` gives a cursor):
+    its fights table and the Recorder's kill records."""
+    fights = [tuple(r) for r in execute("SELECT t, t_end, unparsed, layout FROM fights").fetchall()]
+    kills = [r[0] for r in execute("SELECT t FROM records WHERE kind = 'kill' AND t IS NOT NULL").fetchall()]
+    return combatlog(fights, kills)
+
+
 # ---------------------------------------------------------------- snapshot parts
 
 
@@ -326,6 +419,7 @@ def from_rows(rows: list[dict], char: str) -> dict:
     reached = max((n for n in [reached, *split_lv] if n is not None), default=None)
     out = with_parts(build(snap, char, recorder_gaps(split_sessions(rec), levels),
                            splits_missing=polestar_gaps(split_lv, reached)), parts_of(rows))
+    out["combatlog"] = combatlog_rows([r for r in rows if missing.norm(r.get("char", "")) == missing.norm(char)])
     out.pop("battlenet", None)
     out.pop("prices", None)
     return out

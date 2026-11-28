@@ -120,7 +120,7 @@ PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", 
 # A wow-fight event (shipper fight_send): the player's own fight, summed on the PC.
 FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", "damage_pet", "overkill",
                         "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed",
-                        "target_level", "target_level_min", "target_level_max"})
+                        "target_level", "target_level_min", "target_level_max", "layout"})
 
 
 def cl_standard(cols: list[str]) -> bool:

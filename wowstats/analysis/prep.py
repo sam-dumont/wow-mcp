@@ -602,7 +602,9 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "took (the log's advanced parameters); NULL without advanced combat logging",
         "target_level_min": "the lowest of those creature levels", "target_level_max": "the highest",
         "unparsed": "own damage lines dealt or taken that didn't read in the layout the log declared (0 normally; "
-        "above 0, damage is NULL)", "source": "combatlog"}),
+        "above 0, damage is NULL)", "layout": "with unparsed: the log's own header (COMBAT_LOG_VERSION, "
+        "ADVANCED_LOG_ENABLED and its value), e.g. 22,ADVANCED_LOG_ENABLED,0: advanced logging off",
+        "source": "combatlog"}),
     "kill_speed": ("Kill speed: seconds per kill, one row per login span and level. From the combat log's fights "
                    "when that span and level has any (basis combatlog: fight seconds over their kills), else from "
                    "the Recorder (basis recorder: seconds in combat over kill records), which understates a "
@@ -1211,7 +1213,7 @@ def _schema(db: sqlite3.Connection) -> None:
     CREATE TABLE fights (t REAL, t_end REAL, time_local TEXT, session_id INTEGER, level INTEGER, zone TEXT,
         dur_s REAL, active_s REAL, damage INTEGER, damage_pet INTEGER, overkill INTEGER, damage_taken INTEGER,
         hits INTEGER, kills INTEGER, kill_npcs TEXT, dps_active REAL, dps_fight REAL, target_level REAL,
-        target_level_min INTEGER, target_level_max INTEGER, unparsed INTEGER, source TEXT);
+        target_level_min INTEGER, target_level_max INTEGER, unparsed INTEGER, layout TEXT, source TEXT);
     CREATE TABLE kill_speed (session_id INTEGER, level INTEGER, t REAL, time_local TEXT, basis TEXT,
         seconds REAL, kills INTEGER, fights INTEGER, seconds_per_kill REAL);
     CREATE TABLE lockouts (instance TEXT, instance_id INTEGER, raid INTEGER, extended INTEGER, scan_t REAL,
@@ -2046,8 +2048,8 @@ def _fights(db, rows) -> None:
                     _flt(r.get("dps_active")) if damage is not None else None,
                     _flt(r.get("dps_fight")) if damage is not None else None,
                     _flt(r.get("target_level")), _int(r.get("target_level_min")), _int(r.get("target_level_max")),
-                    _int(r.get("unparsed")) or 0, "combatlog"))
-    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * 22)})", out)
+                    _int(r.get("unparsed")) or 0, r.get("layout") or None, "combatlog"))
+    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * 23)})", out)
 
 
 def _kill_speed(db) -> None:

@@ -82,8 +82,25 @@ def _from(rows: list[dict], feeds: tuple[str, ...], t: str = SWITCH) -> list[dic
     return [r for r in rows if r["feed"] not in feeds or parse_t(r["_time"]) >= parse_t(t)]
 
 
+# What a fight event keeps when its damage lines didn't read (shipper
+# fight_send): advanced combat logging off, the header says so.
+UNREAD = ("damage", "damage_pet", "overkill", "damage_taken", "dps_active", "dps_fight", "target_level",
+          "target_level_min", "target_level_max")
+
+
+def _unread(rows: list[dict]) -> list[dict]:
+    return [r if r["feed"] != "wow-fight" else {**{k: v for k, v in r.items() if k not in UNREAD},
+                                                 "unparsed": r["hits"], "layout": "22,ADVANCED_LOG_ENABLED,0"}
+            for r in rows]
+
+
 SCENARIOS = {
     "full": lambda rows: rows,
+    # The combat log (optional, off by default): never on; on without advanced
+    # logging (fights without damage); turned on at SWITCH after days without.
+    "no-combatlog": lambda rows: _drop(rows, "wow-fight"),
+    "combatlog-no-advanced": _unread,
+    "combatlog-later": lambda rows: _from(rows, ("wow-fight",)),
     # The Recorder never installed: no events of it, and the report says so.
     "no-recorder": lambda rows: _setup(_drop(rows, "wow-recorder"), drop_addons=("recorder",)),
     # Installed, its switch never turned on (the friend who asked for a plan).

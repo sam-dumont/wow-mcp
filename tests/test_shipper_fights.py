@@ -129,7 +129,7 @@ def test_fights_sum_the_players_own_damage_and_kills(shipper, logs):
     # SWING_DAMAGE_LANDED is its SWING_DAMAGE again, Soul Link onto the own pet and the absorb are no damage.
     assert (chain["damage"], chain["damage_pet"], chain["overkill"], chain["damage_taken"]) == (410, 20, 15, 15)
     assert chain["hits"] == 7 and chain["kills"] == 2 and chain["kill_npcs"] == [[299, 2]]
-    assert "unparsed" not in chain
+    assert "unparsed" not in chain and "layout" not in chain
     # The wolves' levels, weighted by the damage each took: 38 for 100 + 20 (the pet's swing, its LANDED
     # line) + 20, 37 for 270; the player's own parameters (32, an item level) are never one.
     assert (chain["target_level"], chain["target_level_min"], chain["target_level_max"]) == (37.3, 37, 38)
@@ -284,5 +284,6 @@ def test_a_log_whose_damage_doesnt_read_says_so(shipper, logs):
     fight, = run(shipper, {})
     assert (fight["hits"], fight["kills"], fight["unparsed"], fight["duration_s"]) == (1, 1, 2, 1)
     assert not {"damage", "damage_taken", "dps_active", "dps_fight", "target_level"} & set(fight)
+    assert fight["layout"] == "22,ADVANCED_LOG_ENABLED,0"  # the server's coverage turns it into the fix
     said = (logs.parent / "wow-stats.log").read_text()
     assert "2 of the 2 damage lines" in said and "Advanced Combat Logging" in said

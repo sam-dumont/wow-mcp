@@ -2073,6 +2073,8 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
+        cp = copy_of(ctx, char)  # the fights and the Recorder's kills, as the metrics read them
+        cov["combatlog"] = coverage.combatlog_db(cp.execute) if cp is not None else coverage.combatlog([], [])
         return cov
 
     try:

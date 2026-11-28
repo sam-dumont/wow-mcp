@@ -2193,7 +2193,7 @@ fights:
       expr: _.t.count()
       description: "Fights. The combat log's fights that dealt damage."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights,
-                 caveats: "0 without the combat log (/combatlog in game, or ForeverDB's Live mode) or before a shipper that reads fights. A fight that only took damage isn't one."}
+                 caveats: "0 without the combat log (optional, off by default: the answer's coverage.combatlog is unavailable, never 'no fights'). Fights cover only the play logged: coverage.combatlog's gaps are the kills outside any fight (logging off then), so compare only periods both inside the log. A fight that only took damage isn't one."}
     fight_s:
       expr: _.dur_s.sum()
       description: "Seconds in fights. First to last damage dealt or taken, each fight at least 1 s."
@@ -2229,13 +2229,13 @@ fights:
       expr: _.damage / _.fight_active_s
       description: "Damage per active second. Damage over fight_active_s: the number a damage meter shows."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: damage/second,
-                 caveats: "Your damage only (pets included); compare it across specs, gear or levels on the same mob levels (group by target_level). NULL without fights.",
+                 caveats: "Your damage only (pets included); compare it across specs, gear or levels on the same mob levels (group by target_level). NULL without fights, or when the log has no damage numbers (Advanced Combat Logging off: coverage.combatlog partial, its gaps' fights_without_damage).",
                  eligibility: {where: "_.damage.notnull()", means: "Fights whose damage lines read (unparsed 0)."}}
     dps_fight:
       expr: _.damage / _.fight_s
       description: "Damage per fight second. Damage over fight_s, the time taking damage and running between chain pulls included."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: damage/second,
-                 caveats: "Below dps by the time in fights without a hit (waiting, running to the next mob within 6 s). NULL without fights.",
+                 caveats: "Below dps by the time in fights without a hit (waiting, running to the next mob within 6 s). NULL as dps.",
                  eligibility: {where: "_.damage.notnull()", means: "Fights whose damage lines read (unparsed 0)."}}
     seconds_per_kill:
       expr: _.fight_s / _.fight_kills
@@ -2272,7 +2272,7 @@ kill_speed:
       expr: _.kill_speed_seconds / _.kill_speed_kills
       description: "Kill speed: seconds per kill. The combat log's fights when the span and level has them, else the Recorder's combat time (kill_speed_basis says which)."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
-                 caveats: "Always say the basis: group by kill_speed_basis, or a group that mixes both reads both. Basis recorder (combat_seconds_per_kill) understates a damage change: its combat time holds the runs between pulls and fights with no kill, so a spec that doubles the damage shows a smaller drop there. NULL without a kill.",
+                 caveats: "Two bases in one metric: always group by kill_speed_basis (every row has it), else a group reads both clocks wherever the combat log covers only part of it (logging turned on late or on some days: coverage.combatlog's gaps). Without the combat log every row is basis recorder. Basis recorder (combat_seconds_per_kill) understates a damage change: its combat time holds the runs between pulls and fights with no kill, so a spec that doubles the damage shows a smaller drop there. NULL without a kill.",
                  eligibility: {where: "_.seconds.notnull()", means: "Every span and level row, with or without a kill."}}
 
 lockouts:

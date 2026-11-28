@@ -343,3 +343,22 @@ def test_the_page_says_the_split_is_missing(tmp_path, monkeypatch):
         assert pol["state"] == "partial" and pol["gaps"] == [{"level": 44}]
     finally:
         vl.close()
+
+
+def test_the_combat_logs_coverage():
+    """combatlog(): unavailable without a fight; a run of Recorder kills
+    outside every fight is one gap, a run of fights without damage another;
+    the fix is for now (the newest fight unread, or kills after it)."""
+    assert coverage.combatlog([], [100.0]) == {"state": "unavailable", "fix": coverage.COMBATLOG_FIX}
+    read = [(1000.0, 1020.0, 0, None), (2000.0, 2010.0, 0, None)]
+    assert coverage.combatlog(read, [1018.0, 1025.0, 2009.0]) == {"state": "complete",
+                                                                  "as_of": coverage._iso(2010)}
+    late = coverage.combatlog(read, [10.0, 20.0, 1018.0, 1500.0, 2009.0])
+    assert [g.get("kills") for g in late["gaps"]] == [2, 1] and "fix" not in late
+    assert coverage.combatlog(read, [2009.0, 3000.0])["fix"] == coverage.COMBATLOG_FIX  # logging off now
+    off = [(1000.0, 1020.0, 0, None), (2000.0, 2010.0, 3, "22,ADVANCED_LOG_ENABLED,0")]
+    got = coverage.combatlog(off, [1018.0, 2009.0])
+    assert got["state"] == "partial" and got["fix"] == coverage.ADVANCED_FIX
+    assert got["gaps"] == [{"from": coverage._iso(2000), "to": coverage._iso(2010), "fights_without_damage": 1}]
+    other = [(2000.0, 2010.0, 3, "23,ADVANCED_LOG_ENABLED,1")]
+    assert coverage.combatlog(other, [])["fix"] == coverage.LAYOUT_FIX
