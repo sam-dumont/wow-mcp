@@ -249,6 +249,17 @@ class VL:
 # with wowstats.logsql and nothing else.
 BACKENDS = ("vl", "sqlite")
 
+# Scenarios that only take one feed's events away, which both stores keep
+# alike: "full" already reads that feed from each store, so these run on the
+# first one alone (both made the CI part holding test_degraded.py pass its
+# 20 minutes, 2026-11-28).
+ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later")
+
+
+def served_params() -> list[tuple[str, str]]:
+    """(scenario, store) pairs the page and tool sweep runs on."""
+    return [(sc, b) for b in BACKENDS for sc in SCENARIOS if b == BACKENDS[0] or sc not in ONE_BACKEND]
+
 
 def store_env(backend: str, rows: list[dict], tmp: Path, metrics: dict | None = None) -> tuple[dict, VL]:
     """({VL_URL, VM_URL, and EVENTS_STORE for sqlite}, the stand-in) with

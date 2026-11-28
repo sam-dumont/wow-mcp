@@ -22,7 +22,7 @@ SKIP_TOOLS = {"propose_finding", "analysis_submit", "check_plan", "kb_get", "kb_
               "kb_search", "route_reference", "play_sql", "query_metric"}
 
 
-@pytest.fixture(scope="module", params=[(sc, b) for b in D.BACKENDS for sc in D.SCENARIOS],
+@pytest.fixture(scope="module", params=D.served_params(),
                 ids=lambda p: f"{p[0]}-{p[1]}")
 def served(request, tmp_path_factory, monkeypatch_module):
     sc, backend = request.param
