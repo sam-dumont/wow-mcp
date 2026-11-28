@@ -156,7 +156,10 @@ def test_the_full_view_shows_three_weeks_of_changes(site, pw, engine, width, sch
         assert rows.count() == 3  # two levels and the respec; the day without a change isn't one
         newest, _, respec = (rows.nth(i).inner_text() for i in range(3))
         assert "Frost 6 → 8" in newest and "Arctic Reach" in newest and "Gained" in newest
-        assert "Fire 3 → 0" in respec and "Frost 0 → 5" in respec and "Battle.net" in respec and "between" in respec
+        assert "Fire 3 → 0" in respec and "Frost 0 → 5" in respec
+        # When and who: between Battle.net's two daily reads around the respec.
+        when = rows.nth(2).locator(".tchw").inner_text()
+        assert when.startswith("between ") and when.endswith(", Battle.net"), when
         assert "Battle.net up to date" in box.locator(".tsources").inner_text()
         assert "Dropped" in respec and "Ignite" in respec and "Improved Frostbolt" in respec
         # Each talent links to its spell; the block sits between the frame and Legacy.
