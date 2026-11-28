@@ -459,6 +459,13 @@ class App:
         self._nudges[name] = (time.time(), n)
         return n
 
+    def analysis_age(self, name: str) -> dict | None:
+        """How old the character's analysis is (wowstats.analysis.auto,
+        Service.age): the full view's out-of-date mark."""
+        from wowstats.analysis import auto
+
+        return auto.service().age(self.env, name)
+
     def public_off(self) -> bool:
         """The person turned their public page off in Settings (public view only)."""
         return self.page_settings is not None and not self.page_settings.get().public
@@ -1328,7 +1335,10 @@ def make_handler(root: App, tenancy=None):
                     name = (qs.get("name", [""])[0] or "").replace(" ", "-")
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
-                    return self.json(200, analysis.answer(app.analysis_env, name, "full"))
+                    a = analysis.answer(app.analysis_env, name, "full")
+                    if a.get("last_analysis"):  # how old it is (auto.Service.age): the page marks it out of date
+                        a["age"] = app.analysis_age(name)
+                    return self.json(200, a)
                 if path == "/api/nudge":  # refresh from your own assistant before the server pays for it
                     name = (qs.get("name", [""])[0] or "").replace(" ", "-")
                     if not CHAR_RE.match(name):
