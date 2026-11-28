@@ -247,10 +247,10 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
 
 CLASS_TOOLS = (
     T.Tool("class_guide", "Class guide",
-           "How to level the character's class at its level on Forever: spec and talent picks for this bracket "
-           "and the next, trainer spells to buy now and next and where, stats, solo play, dungeon role, class "
-           "quests, mistakes, the respec moment. Each statement sourced (date, confidence, scope); contradictions "
-           "listed. `class` and `level` ask about another.",
+           "How to level the character's class at its level on Forever: spec, talent picks (reference: guide "
+           "consensus), trainer spells to buy now and next and where, stats, solo "
+           "play, dungeon role, class quests, mistakes, the respec moment. Each statement sourced (date, "
+           "confidence, scope); contradictions listed. `class` and `level` ask about another.",
            T.schema({"char": CHAR,
                      "class": {"type": "string", "description": "A class to ask about instead of the character's, "
                                                                 "e.g. mage."},

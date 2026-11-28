@@ -173,9 +173,10 @@ def _ranks(lv: dict) -> None:
 
 
 def talent_names(cat: dict) -> dict[str, dict[str, dict]]:
-    """{class: {talent name: {tree, max, row, col, spell, defs, icon, needs}}} from the
-    talent catalog; `needs` is the talent an arrow comes from (TraitEdge),
-    which must be maxed first."""
+    """{class: {talent name: {tree, max, row, col, spell, defs, icon, needs, gate}}} from
+    the talent catalog; `needs` is the talent an arrow comes from (TraitEdge),
+    which must be maxed first, `gate` the class points that must already be
+    spent in its tree (TraitCond, via TraitNodeGroup)."""
     out: dict[str, dict[str, dict]] = {}
     names = cat.get("spells") or {}
     for tr in cat.get("trees") or []:
@@ -193,7 +194,7 @@ def talent_names(cat: dict) -> dict[str, dict[str, dict]]:
                     at[(nd["col"], nd["row"])] = n
                     got[n] = {"tree": sec["name"], "max": nd["max"], "row": nd["row"], "col": nd["col"],
                               "spell": int(nd["spells"][0]), "defs": nd["defs"], "icon": spell.get("icon"),
-                              "needs": None}
+                              "needs": None, "gate": nd.get("gate", 0)}
             for e in sec.get("edges") or []:
                 a, b = at.get((e["fc"], e["fr"])), at.get((e["tc"], e["tr"]))
                 # Arrows point down or sideways; the table also holds a few
@@ -204,6 +205,24 @@ def talent_names(cat: dict) -> dict[str, dict[str, dict]]:
                     got[b]["needs"] = a
         out[tr["class"]] = dict(sorted(got.items()))
     return out
+
+
+def talent_rules(cat: dict, build: str) -> dict:
+    """The client's talent point rules: the class points by level and what
+    is read from the client against what is assumed."""
+    cp = cat["class_points"]
+    levels = cp["levels"]
+    if levels != list(range(levels[0], levels[-1] + 1)) or cp["max"] != len(levels):
+        raise SystemExit(f"class points are not one a level any more: {levels}, max {cp['max']}")
+    return {"build": build,
+            "points": {"first_level": levels[0], "last_level": levels[-1], "per_level": 1, "max": cp["max"],
+                       "bonus": cp["bonus"], "source": "client: TraitCurrencySource (currency 3820), "
+                       "TraitCurrency.SourcedMax"},
+            "gate": {"source": "client: each talent's `gate`, the points spent before it opens "
+                     "(TraitCond SpentAmountRequired on its TraitNodeGroup)",
+                     "scope": "tree", "scope_status": "assumed: the client's tables guard each spec column's "
+                     "groups with their own conditions, but name no rule for what counts as spent; the game "
+                     "counts the points in that spec's tree, as Classic does"}}
 
 
 def main(argv: list[str]) -> int:
@@ -261,6 +280,7 @@ def main(argv: list[str]) -> int:
                            "them); costs in copper before reputation discounts; names and talents from the "
                            "client build above; a level the lists miss from the client's class abilities, "
                            "marked from: client, no cost"},
+        "talent_rules": talent_rules(cat, build),
         "classes": {c: {"trainers": ts[c], "spells": by_class.get(c, {}), "talents": tal.get(c, {})}
                     for c in CLASSES},
         "zones": {str(k): v for k, v in sorted(zones.items())},

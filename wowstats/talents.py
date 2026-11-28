@@ -56,12 +56,15 @@ CLASS_BITS = {1: "WARRIOR", 2: "PALADIN", 4: "HUNTER", 8: "ROGUE", 16: "PRIEST",
               256: "WARLOCK", 1024: "DRUID"}
 ICON = upstream.ICON_NAME
 TABLES = ("TraitTree", "TraitNode", "TraitNodeXTraitNodeEntry", "TraitNodeEntry", "TraitDefinition",
-          "TraitTreeXTraitCurrency", "TraitCurrencySource", "Talent", "TalentTab", "TraitEdge")
+          "TraitTreeXTraitCurrency", "TraitCurrencySource", "Talent", "TalentTab", "TraitEdge",
+          # The row gates (a node's group, the group's spent-points condition) and the class point cap.
+          "TraitCond", "TraitNodeGroupXTraitCond", "TraitNodeGroupXTraitNode", "TraitCurrency")
 # The cached catalog's shape: a catalog written by an older build of this
 # module is rebuilt, not reused (2: the grid from the commonest step, off-grid
 # nodes dropped, the prerequisite edges; 3: each Legacy challenge's
 # achievement ids, both client versions').
-FORMAT = 7  # 7: build-matched hotfixes to the public trait definitions and rank descriptions.
+FORMAT = 8  # 7: build-matched hotfixes to the public trait definitions and rank descriptions;
+# 8: each node's spent-points gate and the class points by level (talentgen reads them).
 # Read in a second pass, only the rows the trees need (they're large).
 SPELL_TABLES = ("SpellName", "Spell", "SpellEffect", "SpellMisc", "ManifestInterfaceData",
                 "TraitDefinitionEffectPoints", "CurvePoint", "SpellDuration", "SpellAuraOptions", "SpellRadius")
@@ -155,14 +158,15 @@ def _calc(expr: str) -> float | None:
 
 
 def describe(text: str, values: list[float], times: int = 1, spell: dict | None = None,
-             spells: dict | None = None) -> str:
+             spells: dict | None = None, unresolved: list[str] | None = None) -> str:
     """A tooltip line from Spell.Description_lang: $s1..$s3 (and $/1000;S1)
     become the effect's numbers (EffectBasePointsF, times the rank for a
     trait talent whose rank spell is the same at every rank); `spell` has
     this spell's duration, stacks, proc chance... and `spells` the spells a
     token names by id ($15271s1). A number none of them has (a spell
     outside the catalog, the caster's spell power) is left out with the
-    words that only carry it, never shown as "?" or guessed."""
+    words that only carry it, never shown as "?" or guessed; `unresolved`,
+    when given, collects each such token ("$SPFR", "$15271s1") as written."""
     own = {**(spell or {}), "values": [v * times for v in values]}
     spells = spells or {}
 
@@ -204,6 +208,8 @@ def describe(text: str, values: list[float], times: int = 1, spell: dict | None 
             v = _calc(_INNER.sub(inner, m.group("expr")))
         except LookupError:
             v = None
+        if v is None and unresolved is not None:
+            unresolved.append(m.group(0))
         return _GONE if v is None else _number(abs(v), int(m.group("prec")) if m.group("prec") else 1)
 
     last: list[float | None] = [None]  # the number a plural follows ("1 spell", "2 spells")
@@ -219,8 +225,12 @@ def describe(text: str, values: list[float], times: int = 1, spell: dict | None 
             v = read(m)
             last[0] = None if v is None else abs(v)
             if v is None:
+                if unresolved is not None:
+                    unresolved.append(m.group(0))
                 return _GONE
             return _duration(v) if m.group("var").lower() == "d" else _number(abs(v))
+        if unresolved is not None:
+            unresolved.append(m.group(0))
         return _GONE
 
     out = _TOKEN.sub(sub, text or "")
@@ -267,6 +277,7 @@ def build_catalog(t: dict[str, list[dict]]) -> dict:
         node_entries.setdefault(r["TraitNodeID"], []).append(r["TraitNodeEntryID"])
     currency = {r["TraitTreeID"]: r["TraitCurrencyID"] for r in t["TraitTreeXTraitCurrency"]}
 
+    gates = node_gates(t)
     trees: dict[str, dict] = {}
     for n in t["TraitNode"]:
         tree = n["TraitTreeID"]
@@ -291,6 +302,7 @@ def build_catalog(t: dict[str, list[dict]]) -> dict:
             # TraitDefinition IDs: what C_Traits (and so WowSimsExporter's string) names a talent by.
             "defs": list(dict.fromkeys(dids)),
             "max": maxr or 1,
+            "gate": gates.get(_i(n["ID"]), 0),
             "tab": cls_tal[0]["TabID"] if cls_tal else None,
             # The classic talent's own spell per rank, when it has one.
             "ranks": [str(_i(cls_tal[0].get(f"SpellRank_{k}"))) for k in range(9)
@@ -360,7 +372,7 @@ def build_catalog(t: dict[str, list[dict]]) -> dict:
                     continue  # off the grid: a duplicate the game never draws (the stray above)
                 placed.append({"id": nd["id"], "col": round((nd["x"] - sp[0]) / step),
                                "row": row_at[round((nd["y"] - ys[0]) / ystep)], "spells": nd["spells"],
-                               "defs": nd["defs"], "max": nd["max"],
+                               "defs": nd["defs"], "max": nd["max"], "gate": nd.get("gate", 0),
                                "ranks": nd["ranks"]})
             # The game's prerequisite arrows (TraitEdge: left node -> right
             # node), between two talents of this tree.
@@ -388,7 +400,43 @@ def build_catalog(t: dict[str, list[dict]]) -> dict:
             legacy.append(cur)
         if _i(r.get("AchievementID")) > 0 and _i(r.get("AchievementID")) not in cur["achievements"]:
             cur["achievements"].append(_i(r.get("AchievementID")))
-    return {"trees": out_trees, "legacy_sources": legacy}
+    return {"trees": out_trees, "legacy_sources": legacy, "class_points": class_points(t)}
+
+
+def node_gates(t: dict[str, list[dict]]) -> dict[int, int]:
+    """{TraitNode ID: class points that must be spent before it opens}, from
+    the client's conditions: a TraitCond (currency 3820) with
+    SpentAmountRequired R guards a TraitNodeGroup, and a node listed in
+    several groups of one tree (R = 5, 10 ... 30) opens at the smallest R:
+    the group R holds every node from the first row that needs R on. A node
+    in no group is free."""
+    cond = {r["ID"]: _i(r.get("SpentAmountRequired")) for r in t.get("TraitCond") or []
+            if r.get("TraitCurrencyID") == CLASS_CURRENCY and _i(r.get("SpentAmountRequired")) > 0}
+    group_need: dict[str, int] = {}
+    for r in t.get("TraitNodeGroupXTraitCond") or []:
+        if r.get("TraitCondID") in cond:
+            g = r["TraitNodeGroupID"]
+            group_need[g] = min(group_need.get(g, 10**9), cond[r["TraitCondID"]])
+    out: dict[int, int] = {}
+    for r in t.get("TraitNodeGroupXTraitNode") or []:
+        need = group_need.get(r.get("TraitNodeGroupID"))
+        if need:
+            n = _i(r.get("TraitNodeID"))
+            out[n] = min(out.get(n, 10**9), need)
+    return out
+
+
+def class_points(t: dict[str, list[dict]]) -> dict:
+    """The class points the client grants: "levels" (the player levels that
+    give one each: TraitCurrencySource, currency 3820, no node), "max" (the
+    currency's SourcedMax) and "bonus" (the Legacy talent ranks that add
+    more: "Talented Rank 1 (Level 9)")."""
+    src = [r for r in t.get("TraitCurrencySource") or [] if r.get("TraitCurrencyID") == CLASS_CURRENCY]
+    cur = next((r for r in t.get("TraitCurrency") or [] if r.get("ID") == CLASS_CURRENCY), {})
+    return {"levels": sorted(_i(r["PlayerLevel"]) for r in src if _i(r.get("PlayerLevel")) > 0
+                             and _i(r.get("TraitNodeEntryID")) == 0 and _i(r.get("Amount")) == 1),
+            "max": _i(cur.get("SourcedMax")),
+            "bonus": [r["Requirement_lang"] for r in src if _i(r.get("TraitNodeEntryID")) > 0]}
 
 
 def needed_spells(cat: dict) -> set[str]:
@@ -611,6 +659,25 @@ def shared() -> Catalog:
 # ------------------------------------------------------------------ answers
 
 
+def rank_view(cat: dict, nd: dict, at: int) -> tuple[dict, list[float]]:
+    """The spell record and the numbers a node's tooltip reads at rank `at`:
+    the classic talent's spell for that rank when it has one (its own
+    numbers), else the trait's spell: its rank curve where it has one (Spirit
+    Tap's chance), else its effect times the rank."""
+    spells = cat.get("spells") or {}
+    curves = cat.get("curves") or {}
+    rs = nd["ranks"][min(at, len(nd["ranks"])) - 1] if nd["ranks"] else None
+    own = rs is not None and bool((spells.get(rs) or {}).get("desc"))
+    sp = spells[rs] if own else spells.get(nd["spells"][0]) or {}
+    values = [v * (1 if own else at) for v in sp.get("values") or []]
+    if not own or rs == nd["spells"][0]:  # the trait's own spell (rank 1's is, often)
+        for k, cv in (curves.get(str((nd.get("defs") or [None])[0])) or {}).items():
+            if cv and int(k) < 3:
+                values += [0.0] * (int(k) + 1 - len(values))
+                values[int(k)] = curve_at(cv, at)
+    return sp, values
+
+
 def frame(cat: dict | None, cls, ranks: dict[str, int], kind: str = "class") -> dict | None:
     """The talent frame of `cls` (or the Legacy trees) with `ranks` filled
     in: three sections (the classic trees) of nodes on a grid, each with its
@@ -623,7 +690,6 @@ def frame(cat: dict | None, cls, ranks: dict[str, int], kind: str = "class") -> 
     if not trees:
         return None
     spells = cat.get("spells") or {}
-    curves = cat.get("curves") or {}
     used: set[str] = set()
     sections = []
     for tr in trees:
@@ -645,15 +711,7 @@ def frame(cat: dict | None, cls, ranks: dict[str, int], kind: str = "class") -> 
                 # rank curve where it has one (Spirit Tap's chance), else
                 # its effect times the rank. Unlearned: rank 1's numbers.
                 at = max(rank, 1)
-                rs = nd["ranks"][min(at, len(nd["ranks"])) - 1] if nd["ranks"] else None
-                own = rs is not None and bool((spells.get(rs) or {}).get("desc"))
-                sp = spells[rs] if own else spells.get(nd["spells"][0]) or {}
-                values = [v * (1 if own else at) for v in sp.get("values") or []]
-                if not own or rs == nd["spells"][0]:  # the trait's own spell (rank 1's is, often)
-                    for k, cv in (curves.get(str((nd.get("defs") or [None])[0])) or {}).items():
-                        if cv and int(k) < 3:
-                            values += [0.0] * (int(k) + 1 - len(values))
-                            values[int(k)] = curve_at(cv, at)
+                sp, values = rank_view(cat, nd, at)
                 base = spells.get(nd["spells"][0]) or {}
                 nodes.append({"col": nd["col"], "row": nd["row"], "name": base.get("name") or sp.get("name"),
                               "icon": base.get("icon") or sp.get("icon"), "rank": rank, "max": nd["max"],

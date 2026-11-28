@@ -49,7 +49,8 @@ WAGO_TABLES = frozenset({
     "SpellDuration", "SpellEffect", "SpellEquippedItems", "SpellItemEnchantment", "SpellLevels", "SpellMisc",
     "SpellName", "SpellRadius", "SpellReagents", "Talent", "TalentTab", "TraitCurrencySource", "TraitDefinition",
     "TraitDefinitionEffectPoints", "TraitEdge", "TraitNode", "TraitNodeEntry", "TraitNodeXTraitNodeEntry",
-    "TraitTree", "TraitTreeXTraitCurrency",
+    "TraitTree", "TraitTreeXTraitCurrency", "TraitCond", "TraitNodeGroupXTraitCond", "TraitNodeGroupXTraitNode",
+    "TraitCurrency",
 })
 
 

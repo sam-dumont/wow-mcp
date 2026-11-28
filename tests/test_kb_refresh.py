@@ -851,7 +851,7 @@ def export_client(tmp_path, monkeypatch, build: str | None):
         (root / f).write_text("")
     monkeypatch.setattr(talents, "shared", lambda: SimpleNamespace(get=lambda: {"x": 1} if build else None,
                                                                    build=build or ""))
-    for name, value in (("zone_names", {}), ("spells", {}), ("talent_names", {}), ("fill_gaps", []),
+    for name, value in (("zone_names", {}), ("spells", {}), ("talent_names", {}), ("talent_rules", {}), ("fill_gaps", []),
                         ("wago_rows", [])):
         monkeypatch.setattr(exp, name, lambda *a, v=value, **k: v)
     monkeypatch.setattr(exp, "trainers", lambda *a, **k: {c: [] for c in exp.CLASSES})
