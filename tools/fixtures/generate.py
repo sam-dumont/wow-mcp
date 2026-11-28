@@ -1900,6 +1900,46 @@ def wowsims_events(p: Player) -> None:
                 **{"class": "PRIEST"}, spec="Shadow" if t >= respec else "Discipline", addon_version="1.2.3")
 
 
+def fight_events(p: Player) -> None:
+    """The combat log's fights, as the shipper sends them (wow-fight): one
+    per kill record, a kill within 8 s of the fight before joining it (a
+    chain pull). Discipline kills slowly, Shadow after the respec deals about
+    three times the damage a second. A seed of its own: the rest of the demo
+    draws nothing more."""
+    rnd = random.Random(SEED + 380)
+    rows = sorted(p.out, key=lambda r: r["_time"])
+    respec = respec_time(rows)
+    fights: list[dict] = []
+    for r in rows:
+        if r["feed"] != "wow-recorder" or r.get("kind") != "kill":
+            continue
+        t, lv = _epoch(r["_time"]), int(r.get("level") or 22)
+        shadow = t >= respec
+        dps = (3.2 if shadow else 1.1) * lv * rnd.uniform(0.85, 1.15)
+        hp = 42 * lv * rnd.uniform(0.9, 1.1)
+        dur = hp / dps
+        f = fights[-1] if fights and t - fights[-1]["end"] <= 8 else None
+        if f is None:
+            f = {"start": t - dur, "end": t, "damage": 0, "active": 0.0, "npcs": {}, "zone": r.get("zone"),
+                 "level": lv}
+            fights.append(f)
+        f["damage"] += round(hp)
+        f["active"] += min(dur, t - f["end"]) if f["end"] < t else dur
+        f["end"] = t
+        npc = int(r.get("npc_id") or 0)
+        f["npcs"][npc] = f["npcs"].get(npc, 0) + 1
+    for f in fights:
+        p.t = f["start"]
+        dur, active = max(1.0, f["end"] - f["start"]), max(1.0, min(f["active"], f["end"] - f["start"]))
+        kills = sum(f["npcs"].values())
+        p.other("wow-fight", source_id=f"fight:{p.char}:{round(f['start'] * 1000)}",
+                _msg=f"{p.char}: fight, {f['damage']} damage in {dur:.0f} s, {kills} kills",
+                end_time=iso(f["end"]), duration_s=round(dur, 3), active_s=round(active, 3), zone=f["zone"],
+                damage=f["damage"], damage_pet=0, overkill=0, damage_taken=round(f["damage"] * 0.3), hits=kills * 4,
+                kills=kills, kill_npcs=sorted([n, c] for n, c in f["npcs"].items()),
+                dps_active=round(f["damage"] / active, 1), dps_fight=round(f["damage"] / dur, 1))
+
+
 def shipper_shapes(rows: list[dict]) -> list[dict]:
     """What the shipper adds that the fixtures' events leave out
     (shipper/wow_stats.py): a source_id on every event (the pages count and
@@ -2106,6 +2146,7 @@ def build_demo(end_day: str | None = None) -> list[dict]:
     # weakest piece (the Inquisitor's Shawl, 43% of BiS).
     ah_scans(p, [end - 86400, end], upgrade=AH_UPGRADE, price=AH_PRICE)
     wowsims_events(p)
+    fight_events(p)
     # Questie's list: the hand-ins, and a made-up past before the recording.
     done = sorted(set(p.done) | {qid for qid, x in sorted(game.quests.items())
                                  if x["side"] in ("Alliance", "both") and 1 <= x["level"] <= 20

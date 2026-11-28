@@ -42,7 +42,8 @@ itself.
   snapshot had no time at all and carries the shipper's clock. Readers pick
   a snapshot with an exact time before an approximate one.
 - `feed`: `wow-recorder`, `wow-level`, `wow-dungeon`, `wow-character`,
-  `wow-gear`, `wow-bags`, `wow-quests`, `wow-player`, `wow-prices`, `wow-talents` or `wow-combatlog`.
+  `wow-gear`, `wow-bags`, `wow-quests`, `wow-player`, `wow-prices`, `wow-talents`, `wow-combatlog` or
+  `wow-fight`.
 - `char`: `Name-Surname` as in the WTF folder, `Testchar-Demo`. Polestar's
   account data writes `Testchar Demo` (a space): the UI treats both as one
   character.
@@ -57,7 +58,7 @@ itself.
   `gear:<char>:<hash>`, which the UI tells apart by `_time`),
   `player:<source>:<player>:<epoch>`,
   `price:<realm>:<item key>:<day>`,
-  `cl:<file>:<byteOffset>`. The UI keeps the newest `_time` per `source_id`
+  `cl:<file>:<byteOffset>`, `fight:<char>:<start, unix ms>`. The UI keeps the newest `_time` per `source_id`
   (then the highest `rev`).
 - Numbers are JSON numbers, booleans JSON booleans, names in snake_case.
 - `demo: true` only on `dev/seed.py`'s made-up events: the UI shows a DEMO DATA
@@ -262,7 +263,7 @@ ForeverDB's battleground history, `dk` (-64 with no kill in the Forever
 client: not a count). The gear advice takes the newest event as the rank
 held (`gear.standings_of`).
 
-**`wow-foreverdb`, kinds `obs`, `quest_pos` and `kill_speed`** (optional, ForeverDB 0.58+;
+**`wow-foreverdb`, kinds `obs`, `quest_pos` and `quest_kill_pace`** (optional, ForeverDB 0.58+;
 the account's, so no `char`; `extract_foreverdb_own`):
 
 - `kind: obs`: the new batches of `ForeverDB_DB.obs.out` (the addon's outbox,
@@ -284,8 +285,11 @@ the account's, so no `char`; `extract_foreverdb_own`):
   (where the game's own quest map put the quest: `ForeverDB_DB.quests[id].gs`;
   objective 0 is the hand-in) or `o` (where an objective advanced: `.obs`);
   `map` is the uiMap id, x and y percent with one decimal.
-- `kind: kill_speed` (ForeverDB 0.77+; one per character, `char`): how long the
-  character's kill objectives take, from `ForeverDB_DB.planCalib[<guid>].bands`
+- `kind: quest_kill_pace` (ForeverDB 0.77+; one per character, `char`; shippers of
+  0.13.5 sent it as `kind: kill_speed`, `source_id` `kill_speed:...`, which the server
+  reads as the same save): how long the character's "kill N" quest objectives take, for
+  planning quest time. Not kill speed: a sample includes finding the mob, respawns, taps and
+  drinking, quest kills only (kill speed is `wow-fight`). From `ForeverDB_DB.planCalib[<guid>].bands`
   (PlannerCalib.lua). A band is `floor(level / 5)` (7: levels 35-39, 8: 40-44);
   it keeps the last 9 samples, oldest first, and takes a sample only while the
   character is in it, so it is frozen once he leaves. A `kill` sample is the
@@ -297,8 +301,9 @@ the account's, so no `char`; `extract_foreverdb_own`):
   again only when the samples or the level change (state `foreverdb_ks`), so
   `--backfill` replays the archive's versions as the series they were. The run
   speed, the hearth spot, the pooled lists and the GUID are not sent. The
-  server's `kill_speed` table and metrics (`wowstats.analysis.prep`): one row
-  per save and band.
+  server's `quest_kill_pace` table and metrics (`wowstats.analysis.prep`): one row
+  per save and band; a sample at the 120 s clamp means "two minutes or more", so it is
+  left out of the median and counted (`capped`).
 
 **`wow-gear`** (the character sheet): one event each time it changes, for
 every character of the account (its folder, Polestar's alts, Syndicator). `_time` is the character's logout snapshot in
@@ -486,6 +491,39 @@ and counts identical lines within its timestamp, so appends and rotated
 copies keep their record IDs. The players it saw go out as `wow-player`
 events. Shippers before 0.7.0 sent the raw line: `/ingest` parses it again
 the same way and stores only these fields (`wowstats/otherplayers.py`).
+
+**`wow-fight`** (the player's own fights, from the same combat logs, read the same
+incremental way; shipper `fight_close`): one event per fight, summed on the PC, never a
+line. A fight runs from the first damage dealt or taken to the last one and ends after
+`FIGHT_GAP_S` (6) seconds with neither, at a new `COMBAT_LOG_VERSION` (a login) or another
+character, or, still open when a run ends, after 5 minutes of the PC's clock with no new
+line (it stays open in `state.json` until then, so a run that reads half of it sends the
+same fight). A chain pull is one fight with several kills. Own damage is a
+`SWING_DAMAGE`, `RANGE_DAMAGE`, `SPELL_DAMAGE`, `SPELL_PERIODIC_DAMAGE` or `DAMAGE_SHIELD`
+line whose source the client flags as its own (affiliation mine: the player, its pet,
+guardians and totems) onto a unit that isn't; damage taken is the same lines onto the
+player from anything not its own. `_time` is the first damage.
+
+- `end_time` (the last damage, RFC 3339), `duration_s` (at least 1), `active_s` (first to
+  last own hit, a pause between two hits counted 3.5 s at most; at least 1).
+- `damage` (the player's and its pets', less overkill: the health it took), `damage_pet`
+  (their part), `overkill` (apart), `damage_taken`, `hits` (damage lines dealt).
+- `kills` and `kill_npcs` (`[[npc id, count]]`, from Creature or Vehicle GUIDs): the
+  creatures the player or a pet damaged in the fight whose `UNIT_DIED` came while it was
+  open, whoever landed the blow.
+- `dps_active` (damage over `active_s`), `dps_fight` (damage over `duration_s`).
+- `zone` (the log's last `ZONE_CHANGE`), `level` (only with advanced combat logging, from
+  the parameters of the player's own lines), `unparsed` (own damage lines whose amount
+  didn't read, when any).
+
+Nothing of another player: their damage counts nowhere, and no name, GUID, realm or
+number of theirs is in the event (`FIGHT_KEYS`, which `/ingest` applies too; security
+review H1). A fight with no damage dealt sends nothing. The format read is Forever's
+client's (`COMBAT_LOG_VERSION` 9, build 1.15.8): 8 source and dest columns, 3 more for a
+spell, 17 advanced parameters when advanced logging is on, then amount and overkill. The
+log is read in blocks of 4 MB, never whole. The server's `fights` table and the
+`kill_speed` table and metrics (`wowstats.analysis.prep`, the semantic layer's `fights` and
+`kill_speed` models) read these; `wow-combatlog` itself stays out of the analysis.
 
 **Stored before 0.7.0.** Every shipper up to 0.6.1 sent other players' data
 that 0.7.0 no longer sends, and `/ingest` stored it as it came. To find it

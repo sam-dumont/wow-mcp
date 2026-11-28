@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Kill speed from the combat log: with combat logging on (or ForeverDB's Live mode), the shipper sums your own fights on your PC and sends one `wow-fight` event per fight: when, how long, your damage and your pet's, damage taken, which creatures died. `play_sql` has `fights` and `kill_speed` tables, `query_metric` has `dps`, `dps_fight`, `seconds_per_kill`, `damage` and `kill_speed_s`, which reads the fights where a session has them, else the Recorder's combat time (`combat_seconds_per_kill`, which understates a damage change) and says which (`kill_speed_basis`). Another player's damage, name or id never leaves your PC. The combat log is now read 4 MB at a time, never whole.
+- 0.13.5's "kill speed" from ForeverDB is renamed quest-kill pace (`quest_kill_pace` table, `quest_kill_pace_s` metric): it times quest objectives, finding the next mob and drinking included, so it is for planning quest time, not a kill speed. Samples at the addon's 2-minute cap are left out of the median and counted (`quest_kill_capped`). Saves 0.13.5 sent are read as before.
+
 ## 0.13.5 (2026-11-28)
 
 - Talent rules now come from the game's tables, not a hard-coded 5 a row: `wowstats/talentgen.py` has `legal_space` (points a level earns, what each talent needs: row gate, arrow, max rank) and an `effects` table of what each rank does (98% of rank texts parse, the rest are flagged, never guessed). The client's gate is 5 points per row (Vampiric Embrace needs 15 spent in Shadow, so it is the 16th point) and 51 points from level 10 to 60. `class_guide` now labels the KB's talent path "reference: guide consensus" (`reference_talents`), not "next talent points".

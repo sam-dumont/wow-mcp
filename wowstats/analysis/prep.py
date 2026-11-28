@@ -101,7 +101,12 @@ from wowstats.stores import (
 # 17: inventory, what the bags and the bank hold with counts (the newest
 # wow-bags event per container, wowstats.gear.newest_bags): "how many X do
 # I have" read nothing but item IDs (2026-11-25).
-PREP_VERSION = 17
+# 18: fights (the combat log's own fights, wow-fight) and kill_speed, its
+# seconds per kill (else the Recorder's combat time over kills: basis);
+# ForeverDB's planCalib table becomes quest_kill_pace, its median without the
+# samples at the addon's 120 s cap (counted in capped), owner 2026-11-28:
+# "kill speed" from quest ticks was no measure of kill speed.
+PREP_VERSION = 18
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -552,29 +557,56 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "dodge_pct": "dodge chance, percent", "parry_pct": "parry chance, percent", "block_pct": "block chance, "
         "percent", "resilience": "resilience", "honorable_kills": "lifetime honorable kills",
         "dishonorable_kills": "lifetime dishonorable kills", "source": "altoholic"}),
-    "kill_speed": ("How long the character's kill objectives take, from ForeverDB's planner calibration "
-                   "(ForeverDB_DB.planCalib, optional addon): one row per snapshot and band of five levels. Each band "
-                   "keeps the last 9 samples (oldest first) of seconds per kill on a 'kill N' objective, and gets "
-                   "samples only while the character is in that band: a band left behind stops changing, so two "
-                   "bands, or one band across a talent change (talent_changes has the dates), compare. The series "
-                   "starts when the shipper first read the file (or the archive's oldest copy). A sample is a "
-                   "stretch between two progress ticks of one objective (at most 240 s apart, within 250 yards), "
-                   "clamped to 3-120 s: it includes finding the next mob and any looting in between, so "
-                   "read the change between periods, not the absolute.", {
+    "quest_kill_pace": ("Quest-kill pace: how long the character's 'kill N' quest objectives take, from "
+                        "ForeverDB's planner calibration (ForeverDB_DB.planCalib, optional addon), for planning "
+                        "quest time. Not kill speed: a sample is the time between two progress ticks of one "
+                        "objective (at most 240 s apart, within 250 yards), so it includes finding the next mob, "
+                        "respawns, taps and drinking; only quest kills. Kill speed is the kill_speed and fights "
+                        "tables. One row per snapshot and band of five levels; each band keeps the last 9 samples "
+                        "(oldest first) and gets samples only while the character is in it. The addon clamps a "
+                        "sample to 3-120 s, so 120 means two minutes or more: those are left out of the median and "
+                        "counted in capped.", {
         "t": "when the file was saved, unix seconds", "time_local": "ISO time, local (meta.timezone)",
         "level": "the character's level then (the addon's latest sample's level, else its armory snapshot's)",
         "band": "floor(level / 5): 7 is levels 35-39, 8 is 40-44", "level_from": "band's first level",
         "level_to": "band's last level",
         "in_band": "1 when level is inside the band (the band still collecting samples), 0 when he has left it",
-        "kill_n": "kill samples kept (at most 9)",
-        "seconds_per_kill": "the band's seconds per kill (the same number as kill_median_s): the column to read "
-        "and join on, one row per save and band",
-        "kill_median_s": "median of them, seconds per kill (the number the addon itself plans with)",
-        "kill_mean_s": "their mean", "kill_last_s": "the newest sample",
-        "kill_samples": "the samples as a JSON list, oldest first",
+        "kill_n": "kill samples kept (at most 9), the capped ones included",
+        "capped": "samples at the addon's 120 s cap: two minutes or more, left out of the median and the mean",
+        "quest_kill_pace_s": "the band's seconds per quest kill: median of the samples under the cap (the column "
+        "to read and join on, one row per save and band; NULL when every sample is capped)",
+        "kill_median_s": "the same median", "kill_mean_s": "mean of the samples under the cap",
+        "kill_last_s": "the newest sample", "kill_samples": "every sample as a JSON list, oldest first",
         "item_median_s": "median seconds per kill while farming a drop ('collect N' from creatures: seconds per "
         "item x drop chance), NULL when none", "object_median_s": "median seconds per object used or picked up, "
         "NULL when none", "source": "foreverdb"}),
+    "fights": ("The player's own fights from the combat log (Logs/WoWCombatLog*.txt, combat logging on), summed "
+               "on the PC: one row per fight. A fight runs from the first damage the player (or the player's "
+               "pet, guardians, totems) dealt or the player took to the last one; 6 seconds with neither ends it, "
+               "so a chain pull is one fight with several kills. Only the player's own numbers: another player's "
+               "damage is in no column.", {
+        "t": "first damage, unix seconds", "t_end": "last damage dealt or taken, unix seconds",
+        "time_local": "ISO time, local (meta.timezone)", "session_id": "login span (sessions), NULL outside one",
+        "level": "level then", "level_from": "combatlog (the log's advanced parameters) or recorder (the level "
+        "of the newest record)", "zone": "zone the log named last before the fight",
+        "dur_s": "seconds from first to last damage, at least 1",
+        "active_s": "seconds from the player's first to last damage dealt, a pause between two hits counted 3.5 "
+        "s at most; at least 1", "damage": "damage dealt by the player and pets, less overkill (the health it "
+        "took)", "damage_pet": "the pets', guardians' and totems' part of damage",
+        "overkill": "damage past the creature's health, not in damage", "damage_taken": "damage the player took",
+        "hits": "damage lines dealt", "kills": "creatures the player damaged that died during the fight, "
+        "whoever killed them", "kill_npcs": "JSON list of [npc id, count]",
+        "dps_active": "damage over active_s", "dps_fight": "damage over dur_s", "source": "combatlog"}),
+    "kill_speed": ("Kill speed: seconds per kill, one row per login span and level. From the combat log's fights "
+                   "when that span and level has any (basis combatlog: fight seconds over their kills), else from "
+                   "the Recorder (basis recorder: seconds in combat over kill records), which understates a "
+                   "damage change: its combat time includes the run between pulls in combat and fights with no "
+                   "kill.", {
+        "session_id": "login span (NULL: fights outside any span the Recorder saw)", "level": "level then",
+        "t": "the row's first fight or combat interval, unix seconds", "time_local": "ISO time, local",
+        "basis": "combatlog or recorder", "seconds": "fight seconds (combatlog) or combat seconds (recorder)",
+        "kills": "kills in them", "fights": "fights (combatlog), NULL for recorder",
+        "seconds_per_kill": "seconds over kills, NULL without a kill"}),
     "lockouts": ("Raid and dungeon lockouts as Altoholic saved them (DataStore_Agenda), one row per lockout "
                  "(instance and reset time), with its bosses (source altoholic). Without Altoholic's lockouts, an "
                  "estimate from the Recorder: one row per raid with a boss killed (encounter records of raid "
@@ -1057,7 +1089,9 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _spells_known(db, rows)
     _altoholic_reps(db, rows)
     _char_stats(db, rows)
-    _kill_speed(db, rows)
+    _quest_kill_pace(db, rows)
+    _fights(db, rows)
+    _kill_speed(db)
     _lockouts(db, rows, now)
     _flight_nodes(db)
     _achievements(db)
@@ -1164,10 +1198,16 @@ def _schema(db: sqlite3.Connection) -> None:
         spell_bonus_heal INTEGER, spell_hit_rating INTEGER, spell_crit_pct REAL, spell_haste_rating INTEGER,
         mp5 INTEGER, dodge_pct REAL, parry_pct REAL, block_pct REAL, resilience INTEGER, honorable_kills INTEGER,
         dishonorable_kills INTEGER, source TEXT);
-    CREATE TABLE kill_speed (t REAL, time_local TEXT, level INTEGER, band INTEGER, level_from INTEGER,
-        level_to INTEGER, in_band INTEGER, kill_n INTEGER, seconds_per_kill REAL, kill_median_s REAL, kill_mean_s REAL,
-        kill_last_s REAL,
-        kill_samples TEXT, item_median_s REAL, object_median_s REAL, source TEXT);
+    CREATE TABLE quest_kill_pace (t REAL, time_local TEXT, level INTEGER, band INTEGER, level_from INTEGER,
+        level_to INTEGER, in_band INTEGER, kill_n INTEGER, capped INTEGER, quest_kill_pace_s REAL,
+        kill_median_s REAL, kill_mean_s REAL, kill_last_s REAL, kill_samples TEXT, item_median_s REAL,
+        object_median_s REAL, source TEXT);
+    CREATE TABLE fights (t REAL, t_end REAL, time_local TEXT, session_id INTEGER, level INTEGER,
+        level_from TEXT, zone TEXT, dur_s REAL, active_s REAL, damage INTEGER, damage_pet INTEGER, overkill INTEGER,
+        damage_taken INTEGER, hits INTEGER, kills INTEGER, kill_npcs TEXT, dps_active REAL, dps_fight REAL,
+        source TEXT);
+    CREATE TABLE kill_speed (session_id INTEGER, level INTEGER, t REAL, time_local TEXT, basis TEXT,
+        seconds REAL, kills INTEGER, fights INTEGER, seconds_per_kill REAL);
     CREATE TABLE lockouts (instance TEXT, instance_id INTEGER, raid INTEGER, extended INTEGER, scan_t REAL,
         expires_t REAL, expires_local TEXT, active INTEGER, bosses_killed INTEGER, bosses_total INTEGER,
         bosses TEXT, weekly_reset_day INTEGER, weekly_reset_hour INTEGER, source TEXT);
@@ -1933,14 +1973,25 @@ def _median(v: list[float]) -> float | None:
     return None if not n else (v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2)
 
 
-def _kill_speed(db, rows) -> None:
+# A quest-kill pace sample is clamped to 3-120 s by the addon, so 120 is "two
+# minutes or more": censored, left out of the median and counted (`capped`).
+PACE_CAP_S = 120
+
+
+def _quest_kill_pace(db, rows) -> None:
     """ForeverDB's planner calibration: one row per snapshot and band
-    (shipper extract_kill_speed, feed wow-foreverdb kind kill_speed)."""
+    (shipper extract_quest_kill_pace, feed wow-foreverdb kind
+    quest_kill_pace; kind kill_speed from the shippers of 0.13.5, the same
+    content under the same id after its prefix, so a save sent under both
+    counts once)."""
     out, seen = [], set()
     for r in rows:
-        if r.get("feed") != "wow-foreverdb" or r.get("kind") != "kill_speed" or r.get("source_id") in seen:
+        if r.get("feed") != "wow-foreverdb" or r.get("kind") not in ("quest_kill_pace", "kill_speed"):
             continue
-        seen.add(r.get("source_id"))
+        key = str(r.get("source_id") or "").partition(":")[2] or id(r)
+        if key in seen:
+            continue
+        seen.add(key)
         level = _int(r.get("level"))
         for e in _json_list(r.get("ks_bands")):
             if not (isinstance(e, list) and len(e) == 4 and str(e[0]).isdigit()):
@@ -1950,12 +2001,78 @@ def _kill_speed(db, rows) -> None:
                                for lst in e[1:])
             if not (kill or item or obj):
                 continue
+            free = [x for x in kill if x < PACE_CAP_S]
             out.append((r["_t"], _iso(r["_t"], TZ), level, band, band * 5, band * 5 + 4,
                         None if level is None else int(band * 5 <= level <= band * 5 + 4), len(kill),
-                        _median(kill), _median(kill), (sum(kill) / len(kill)) if kill else None,
-                        kill[-1] if kill else None,
+                        len(kill) - len(free), _median(free), _median(free),
+                        (sum(free) / len(free)) if free else None, kill[-1] if kill else None,
                         json.dumps(kill), _median(item), _median(obj), "foreverdb"))
-    db.executemany(f"INSERT INTO kill_speed VALUES ({','.join('?' * 16)})", out)
+    db.executemany(f"INSERT INTO quest_kill_pace VALUES ({','.join('?' * 17)})", out)
+
+
+def _session_at(db, t: float):
+    """The login span around t: the newest one started at or before it that
+    hadn't ended more than the session gap before (a fight's first hit can
+    come before the Recorder's next record)."""
+    row = db.execute("SELECT session_id, end_t FROM sessions WHERE start_t <= ? ORDER BY start_t DESC LIMIT 1",
+                     (t,)).fetchone()
+    return row[0] if row and t <= row[1] + SESSION_GAP_S else None
+
+
+def _fights(db, rows) -> None:
+    """The player's own fights from the combat log (shipper fight_close,
+    feed wow-fight): one row per fight, the newest copy of a source_id. Its
+    level: the event's own (advanced logging), else the Recorder's then."""
+    newest: dict = {}
+    for r in rows:
+        if r.get("feed") == "wow-fight" and _flt(r.get("duration_s")) is not None:
+            sid = r.get("source_id") or id(r)
+            if sid not in newest or r["_t"] >= newest[sid]["_t"]:
+                newest[sid] = r
+    out = []
+    for r in sorted(newest.values(), key=lambda r: r["_t"]):
+        t, dur = r["_t"], _flt(r.get("duration_s"))
+        level = _int(r.get("level"))
+        level_from = "combatlog" if level else None
+        if level is None:
+            level = _level_then(db, t)
+            level_from = "recorder" if level is not None else None
+        npcs = [e for e in _json_list(r.get("kill_npcs")) if isinstance(e, list) and len(e) == 2]
+        out.append((t, t + dur, _iso(t, TZ), _session_at(db, t), level, level_from, r.get("zone") or None, dur,
+                    _flt(r.get("active_s")), _int(r.get("damage")) or 0, _int(r.get("damage_pet")) or 0,
+                    _int(r.get("overkill")) or 0, _int(r.get("damage_taken")) or 0, _int(r.get("hits")) or 0,
+                    _int(r.get("kills")) or 0, json.dumps(npcs), _flt(r.get("dps_active")),
+                    _flt(r.get("dps_fight")), "combatlog"))
+    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * 19)})", out)
+
+
+def _kill_speed(db) -> None:
+    """Seconds per kill, one row per login span and level: from the combat
+    log's fights where that span and level has any (basis combatlog: fight
+    seconds over the kills in them), else from the Recorder (basis recorder:
+    seconds in combat over the kill records). Fights outside any span the
+    Recorder saw are one row per level with no session_id."""
+    out = []
+    have = set()
+    for sid, lv, t, secs, kills, n in db.execute(
+            "SELECT session_id, level, MIN(t), SUM(dur_s), SUM(kills), COUNT(*) FROM fights "
+            "GROUP BY session_id, level").fetchall():
+        have.add((sid, lv))
+        out.append((sid, lv, t, _iso(t, TZ), "combatlog", secs, kills, n, secs / kills if kills else None))
+    combat = {(sid, lv): (t, s) for sid, lv, t, s in db.execute(
+        "SELECT session_id, level, MIN(t0), SUM(dur_s) FROM timeline WHERE combat = 1 AND session_id IS NOT NULL "
+        "GROUP BY session_id, level").fetchall()}
+    kills = {(sid, lv): (t, k) for sid, lv, t, k in db.execute(
+        "SELECT session_id, level, MIN(t), COUNT(*) FROM records WHERE kind = 'kill' AND session_id IS NOT NULL "
+        "GROUP BY session_id, level").fetchall()}
+    for key in sorted(set(combat) | set(kills), key=lambda k: (k[0], k[1] if k[1] is not None else -1)):
+        if key in have:
+            continue
+        (t1, secs), (t2, k) = combat.get(key, (None, 0.0)), kills.get(key, (None, 0))
+        t = min(x for x in (t1, t2) if x is not None)
+        out.append((key[0], key[1], t, _iso(t, TZ), "recorder", secs or 0.0, k, None,
+                    (secs or 0.0) / k if k else None))
+    db.executemany(f"INSERT INTO kill_speed VALUES ({','.join('?' * 9)})", out)
 
 
 def _lockouts(db, rows, now: datetime | None) -> None:

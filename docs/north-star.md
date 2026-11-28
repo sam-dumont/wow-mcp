@@ -23,7 +23,7 @@ finds out whether it helped. This one keeps score.
 Everything hangs off one loop:
 
 1. **Observe.** The shipper records what happened: XP, kills, quests, deaths, sessions, gear,
-   loot, prices, kill speed, and every change you make.
+   loot, prices, kill speed and damage per fight, and every change you make.
 2. **Model.** The server turns those records into a picture of the game state and of you.
 3. **Advise.** Code builds the options with their numbers. The AI ranks and explains them.
 4. **Act.** You play, follow the advice or not.
@@ -70,15 +70,18 @@ falls back to a stated default and says so.
 
 The profile lives at two levels. The **player** level holds what's about you and carries over
 to your next character: pace against the route, risk, appetite for dungeons, session habits.
-The **character** level holds what's about the class and this run: kill speed by level band,
+The **character** level holds what's about the class and this run: kill speed and damage by level,
 talents, gear. That split is what lets Grimble's run make Gorin's plan better.
 
 ## Changes are events
 
 The question that matters most is "did that change help?": a talent build, Shadowform, a wand,
 a new zone, playing in a group. Today nothing records those changes as events. The switch to
-Shadow wasn't logged at all; we inferred it from a Battle.net read. Kill speed comes as
-rolling samples with no timestamps. So nothing can honestly credit a change yet.
+Shadow wasn't logged at all; we inferred it from a Battle.net read. ForeverDB's quest-kill pace
+comes as rolling samples with no timestamps, and it times quest objectives, not kills: Disc and
+Shadow read the same there while the damage meter went from about 30 to 120. Kill speed now
+comes from the combat log, one dated event per fight, when combat logging is on. Still, nothing
+can honestly credit a change yet.
 
 Every change becomes an event with a time: talents and spec, gear in the main slots, zone,
 group or solo, addons. Next to them sits one before/after method that controls for what else
@@ -125,7 +128,7 @@ estimate measure the same quantity, so this is safe to learn from with enough sa
 **Credit** says an action caused a change: "the respec made you kill faster". That is much
 harder. It needs observations on either side of the change that are comparable (same level
 band, similar zones and mob levels, solo or group alike), that don't overlap, and timing
-evidence that places them before or after. Kill speed shows the trap: each save holds a rolling
+evidence that places them before or after. Quest-kill pace shows the trap: each save holds a rolling
 window of up to nine samples per level band, so two saves around a respec share most of their
 kills. Until the before/after method can show that, the answer is "can't tell yet", and
 nothing gets credited.
@@ -181,7 +184,8 @@ reasons over this record. The learning itself is deterministic and reproducible.
 |---|---|
 | Observe: XP, quests, sessions, gear, loot, prices | done |
 | Observe: own kills, drops, quest positions (ForeverDB) | done (0.13.4) |
-| Observe: kill speed by level band, with history from the archive | merged, not released |
+| Observe: quest-kill pace by level band (ForeverDB), with history from the archive | done (0.13.5, as "kill speed") |
+| Observe: kill speed and damage per fight (combat log) | merged, not released |
 | Changes as events | **missing** (talents partly, through Battle.net reads) |
 | Rules callable from code | **mostly missing** (about 20 of 216 read by code) |
 | Talent rules from the client | merged, not released |

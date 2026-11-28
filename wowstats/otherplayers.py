@@ -117,6 +117,9 @@ AFFIL_MINE = 0x1
 ANOTHER_PLAYER = "another player"
 CL_KEYS = frozenset({"event", "zone", "source_name", "dest_name"})
 PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source"})
+# A wow-fight event (shipper fight_close): the player's own fight, summed on the PC.
+FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "level", "damage", "damage_pet", "overkill",
+                        "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed"})
 
 
 def cl_standard(cols: list[str]) -> bool:
@@ -182,6 +185,8 @@ def allowed(ev):
         keys = PLAYER_KEYS
     elif feed == "wow-companion":
         keys = ("display_id",)
+    elif feed == "wow-fight":
+        keys = FIGHT_KEYS
     elif feed == "wow-recorder":
         kind = ev.get("kind")
         keys = rec_keys(kind) if isinstance(kind, str) else frozenset()
