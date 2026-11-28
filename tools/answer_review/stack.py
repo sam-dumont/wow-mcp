@@ -3,7 +3,9 @@
   tools/answer_review/py tools/answer_review/stack.py RUN_DIR [--scenario full|required-only|<tests/degraded.py name>]
         [--until ISO] [--now ISO|wall] [--events FILE.ndjson --char NAME] [--env K=V ...]
 
-Writes RUN_DIR/stack.json; stops when RUN_DIR/stop exists.
+Writes RUN_DIR/stack.json; stops when RUN_DIR/stop exists. A scenario is one of tests/degraded.py's SCENARIOS and
+nothing else: the kit keeps no definition of its own. `required-only` (Polestar and its Recorder alone) is refused
+until that file defines it.
 """
 from __future__ import annotations
 
@@ -18,20 +20,18 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 KEEP = ("PATH", "TMPDIR", "LANG", "LC_ALL")
-# Polestar and its Recorder only: what the other addons send is dropped, and the setup report says so.
-OPTIONAL_FEEDS = ("wow-gear", "wow-bags", "wow-prices", "wow-quests", "wow-talents")
-REQUIRED_ADDONS = ("polestar", "recorder")
 
 
-def required_only(rows: list[dict]) -> list[dict]:
-    out = []
-    for r in rows:
-        if r["feed"] in OPTIONAL_FEEDS:
-            continue
-        if r["feed"] == "wow-setup":
-            r = {**r, "addons": json.dumps({k: v for k, v in json.loads(r["addons"]).items() if k in REQUIRED_ADDONS})}
-        out.append(r)
-    return out
+def scenario_rows(scenario: str) -> list[dict]:
+    """The demo's events for one scenario of the degraded harness, or an exit that says why not."""
+    sys.path.insert(0, str(REPO))
+    from tests import degraded as D
+
+    if scenario not in D.SCENARIOS:
+        why = (" The harness has no Polestar-and-Recorder-only scenario yet; required-addons questions wait for it."
+               if scenario == "required-only" else "")
+        sys.exit(f"stack.py: tests/degraded.py has no scenario {scenario!r}.{why} It has: {', '.join(D.SCENARIOS)}")
+    return D.rows_for(scenario)
 
 
 def main(argv: list[str]) -> int:
@@ -67,17 +67,13 @@ def main(argv: list[str]) -> int:
         rows = [json.loads(ln) for ln in Path(a.events).read_text(encoding="utf-8").splitlines() if ln.strip()]
         char = a.char
     else:
-        if a.scenario in D.SCENARIOS:
-            rows = D.rows_for(a.scenario)
-        elif a.scenario == "required-only":
-            # Until tests/degraded.py names this scenario itself; then its definition wins (one definition).
-            rows = required_only(D.base_rows())
-        else:
-            sys.exit(f"stack.py: no scenario {a.scenario!r}; tests/degraded.py has {sorted(D.SCENARIOS)}")
+        rows = scenario_rows(a.scenario)
         char = D.CHAR
     if a.until:
         cut = parse_t(a.until)
         played = [r for r in rows if r["feed"] != "wow-setup" and parse_t(r["_time"]) < cut]
+        if not played:
+            sys.exit(f"stack.py: no event before --until {a.until}")
         last = max(played, key=lambda r: parse_t(r["_time"]))["_time"]
         # The setup report is kept (as tests/degraded.py _before does), dated inside the cut.
         rows = played + [{**r, "_time": last} for r in rows if r["feed"] == "wow-setup"]

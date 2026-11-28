@@ -112,3 +112,25 @@ def test_every_question_names_a_scenario_the_stack_can_build():
     for q in qs:
         assert q["scenario"] in D.SCENARIOS or q["scenario"] == "required-only", q["id"]
         assert q.get("of", q["id"]) in ids and q["q"] and q["must"] and q["wrong_if"]
+
+
+# What only an optional addon sends (tests/degraded.py's required-only drops it): its own feeds, and the rows other
+# addons write into shared feeds.
+OPTIONAL_FEEDS = ("wow-gear", "wow-bags", "wow-prices", "wow-quests", "wow-foreverdb", "wow-altoholic", "wow-fight")
+OPTIONAL_ROWS = (("wow-character", "altoholic"), ("wow-talents", "wowsims"), ("wow-player", "foreverdb-helper"))
+
+
+def test_a_required_only_stack_serves_no_optional_feed():
+    import stack
+
+    if "required-only" not in D.SCENARIOS:
+        # The kit keeps no scenario of its own: until the harness defines it, the stack refuses it and says why.
+        with pytest.raises(SystemExit, match="no Polestar-and-Recorder-only scenario yet"):
+            stack.scenario_rows("required-only")
+        return
+    rows = stack.scenario_rows("required-only")
+    assert rows == D.rows_for("required-only")
+    assert not [r for r in rows if r["feed"] in OPTIONAL_FEEDS]
+    assert not [r for r in rows if (r["feed"], r.get("source")) in OPTIONAL_ROWS]
+    setup = [json.loads(r["addons"]) for r in rows if r["feed"] == "wow-setup"]
+    assert setup and all(set(a) <= {"polestar", "recorder"} for a in setup), setup[:1]

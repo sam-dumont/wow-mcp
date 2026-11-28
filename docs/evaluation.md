@@ -186,7 +186,7 @@ One run, three stages, all on a throwaway local stack:
 
 | File | What it does (no model) |
 |---|---|
-| `stack.py RUN_DIR [--scenario S] [--until ISO]` | the real UI and MCP endpoint on 127.0.0.1, demo events from `tests/degraded.py`, all state under `RUN_DIR`; stops when `RUN_DIR/stop` exists. `required-only` keeps Polestar and its Recorder only. Refuses a folder inside the repo |
+| `stack.py RUN_DIR [--scenario S] [--until ISO]` | the real UI and MCP endpoint on 127.0.0.1, demo events from `tests/degraded.py`, all state under `RUN_DIR`; stops when `RUN_DIR/stop` exists. A scenario is one of `tests/degraded.py`'s and nothing else; `required-only` (Polestar and its Recorder alone) is refused until that file defines it. Refuses a folder inside the repo |
 | `call.py RUN_DIR AGENT ...` | the bridge: `catalogue` (instructions, skills and tools in one page), `call`, `batch`, `skill`, `prompt`, `note question/answer` |
 | `numcheck.py RUN_DIR AGENT QID ANSWER.md` | every number of an answer, traced or not to that answer's own tool results (`check_plan`'s tokeniser) |
 | `sources.py RUN_DIR AGENT QID` | every Wowhead link and KB citation in an answer's results |
@@ -203,7 +203,7 @@ CI, in a few seconds; `tests/test_answer_review_browser.py` covers `shot.py` (br
 ### A smoke run and a full run
 
 A **smoke run** is three agents and about 20 minutes: one answerer on a1, b1, c1 (full data), a second on b1 with
-required addons only, the analyst on a short run (10 survey questions, two lanes, an early synthesis), one judge
+required addons only (once the harness has `required-only`), the analyst on a short run (10 survey questions, two lanes, an early synthesis), one judge
 with one plant. A **full run** is up to 8 agents and about an hour: every question in `questions.yaml`, answerers
 split by scenario and question group, the analyst, two or three judges with the items and plants spread between
 them.
@@ -221,6 +221,11 @@ Steps, for either:
    the false claims in the copies.
 6. Spawn the judges from `prompts/judge.md`. Then `quotes.py` over their output, `report.py`, and stop every stack
    (`touch $OUT/*/stop`; check no listener is left).
+
+Until `tests/degraded.py` defines `required-only`, leave the required-addons questions (`*-req`) out of a run and
+say so in its report. The first smoke run (2026-11-28) answered b1 "with required addons only" on a filter of its
+own that still served Altoholic, ForeverDB, combat log and WoWSims rows while the setup report said Polestar and
+the Recorder alone. That answer is not a baseline for anything.
 
 ### Run rules
 
