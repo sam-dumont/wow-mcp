@@ -381,8 +381,8 @@ def _content_id(sid: str) -> bool:
     (altoholic:<kind>:<char>:<digest>), the PvP rank (<source>:pvp:<char>:
     <digest>) and ForeverDB's quest kill pace (quest_kill_pace:<char>:
     <digest>, kill_speed:<char>:<digest> from the shippers of 0.13.5): a
-    state seen again later (A, B, A) erased its first sighting (14 PvP rank
-    events of a real history read as 5)."""
+    state seen again later (A, B, A) erased its first sighting (9 PvP rank
+    observations of a real history read as 5)."""
     if sid.startswith(("bags:", "quests:", "altoholic:", "quest_kill_pace:", "kill_speed:")):
         return True
     if sid.split(":", 2)[1:2] == ["pvp"]:

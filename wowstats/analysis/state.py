@@ -72,7 +72,8 @@ SOURCES = {
                              "at the level cap (its SavedDataManager); below it only when the player exports by "
                              "hand (optional addon)"),
     "foreverdb": ("logout", "ForeverDB's armory snapshot, taken at login, level-up and logout (optional addon)"),
-    "syndicator_pvp": ("login", "Syndicator's currency list, rescanned at login (optional addon)"),
+    "pvp": ("logout", "the PvP rank as the shipper merges it from ForeverDB, Altoholic and Syndicator (optional "
+                      "addons): sent only when the rank changes, from whichever saved last; the label names it"),
 }
 
 # (kind, source) -> (covers, caveat): every pair a reader below can give,
@@ -85,12 +86,14 @@ KINDS = {
     ("skill_cap", "recorder"): ("the skill's cap on each skill-up", "A training seen only at the next skill-up."),
     ("level", "recorder"): ("each ding, to the second", "Levels before the Recorder's first record are unknown."),
     ("group", "recorder"): ("each change of group size (0 solo; raid flagged)", ""),
-    ("bind", "recorder"): ("each hearthstone bind: the zone it was set in", ""),
+    ("bind_zone", "recorder"): ("each hearthstone bind: the zone it was set in, to the second",
+                                "The zone, not the inn: bind (the sheets) names the inn."),
     ("level", "polestar"): ("the level at each logout", ""),
     ("money", "polestar"): ("money carried at each logout, copper", ""),
     ("zone", "polestar"): ("the zone at each logout", ""),
     ("bind", "polestar"): ("the inn the hearthstone is bound to, at each logout", ""),
-    ("skill", "polestar"): ("profession ranks on each gear sheet", "Professions only, no weapon skills."),
+    ("skill", "polestar"): ("profession ranks on each gear sheet", "Professions only, no weapon skills. With "
+                            "Altoholic installed the shipper takes the higher of the two ranks."),
     ("gear", "syndicator"): ("the equipped item per inventory slot 1-19 at each sheet", ""),
     ("bag", "syndicator"): ("item counts in the bags at each save", ""),
     ("bank", "syndicator"): ("item counts in the bank", "As of the last time the bank was opened: the save gives "
@@ -111,9 +114,8 @@ KINDS = {
                                                                             "(wowstats.wowsims.unrecorded)."),
     ("talent_tree", "wowsims"): ("points spent per tree", ""),
     ("talent_spec", "wowsims"): ("the tree with the most points", ""),
-    ("pvp_rank", "foreverdb"): ("the PvP rank", ""),
-    ("pvp_rank", "altoholic"): ("the PvP rank (currency 3473)", ""),
-    ("pvp_rank", "syndicator_pvp"): ("the PvP rank (currency 3473)", ""),
+    ("pvp_rank", "pvp"): ("the PvP rank, on each change", "One merged read: the same rank saved again by "
+                                                          "another addon is not sent."),
 }
 
 # The source each one's coverage (wowstats.coverage, on every answer) is under.
@@ -217,6 +219,7 @@ def _gear(r: dict) -> list:
 SHEET = (("level", "level"), ("money_copper", "money"), ("zone", "zone"), ("subzone", "subzone"),
          ("bind", "bind"), ("rested_xp", "rested_xp"))
 LABELS = {"level": "Level", "money": "Money", "zone": "Zone", "subzone": "Subzone", "bind": "Hearthstone",
+          "bind_zone": "Hearthstone zone",
           "rested_xp": "Rested XP", "group": "Group", "talent_spec": "Spec", "pvp_rank": "PvP rank"}
 
 
@@ -301,12 +304,16 @@ def _altoholic(r: dict) -> list:
     return []
 
 
+PVP_ADDONS = {"foreverdb": "ForeverDB", "altoholic": "Altoholic", "syndicator": "Syndicator"}
+
+
 def _pvp(r: dict) -> list:
     if r.get("kind") != "pvp" or (n := prep._int(r.get("pvp_rank"))) is None:
         return []
-    src = r.get("source") or "foreverdb"
-    src = "syndicator_pvp" if src == "syndicator" else src
-    return [("pvp_rank", src, "pvp", False, {"": _num_atom(LABELS["pvp_rank"], n, f"rank {n}")})]
+    # The shipper already merged the three addons (extract_foreverdb: one
+    # event per change of rank, from whichever saved last): one source.
+    by = PVP_ADDONS.get(str(r.get("source") or "foreverdb"), str(r.get("source")))
+    return [("pvp_rank", "pvp", "pvp", False, {"": _num_atom(LABELS["pvp_rank"], n, f"rank {n} ({by})")})]
 
 
 def _bags(r: dict) -> list:
@@ -345,7 +352,7 @@ def _recorder(r: dict) -> list:
         label = "solo" if n == 0 else f"{'raid' if raid else 'party'} of {n}"
         return [("group", "recorder", "group", False, {"": _num_atom(LABELS["group"], n, label)})]
     if k == "bind" and r.get("zone"):
-        return [("bind", "recorder", "bind", False, {"": _atom(LABELS["bind"], r["zone"])})]
+        return [("bind_zone", "recorder", "bind", False, {"": _atom(LABELS["bind_zone"], r["zone"])})]
     return []
 
 
@@ -451,7 +458,7 @@ class _Context:
 
     def level(self, t):
         i = bisect.bisect_right(self.lv_t, t)
-        return self.lv[i - 1][1] if i else (self.lv[0][1] if self.lv else None)
+        return self.lv[i - 1][1] if i else None  # before the first record: unknown
 
     def session(self, t):
         i = bisect.bisect_right(self.ss_t, t)
@@ -605,9 +612,6 @@ def _sources(db, rd, sp, change_rows, rows, char) -> None:
     pairs = dict.fromkeys(KINDS)
     for x in rd:
         pairs.setdefault((x["kind"], x["source"]), None)
-    last_by_source: dict[str, float] = {}
-    for x in rd:
-        last_by_source[x["source"]] = max(last_by_source.get(x["source"], x["t"]), x["t"])
     out = []
     for kind, source in pairs:
         mine = [x["t"] for x in rd if x["kind"] == kind and x["source"] == source]
@@ -640,9 +644,12 @@ def held(s: dict, a: float, b: float) -> str:
         start = "inside"
     else:
         start = "maybe"
-    if s["to_t"] is None or s["to_after_t"] >= b:
+    # The change that ended it happened in (end_after, to_t]: for an event
+    # source the next record is that change, to the second.
+    end_after = s["to_t"] if s["basis"] == "event" and s["to_t"] is not None else s["to_after_t"]
+    if s["to_t"] is None or end_after >= b:
         end = "whole"
-    elif s["to_t"] <= b and s["to_after_t"] >= a:
+    elif s["to_t"] <= b and end_after >= a:
         end = "inside"
     else:
         end = "maybe"
@@ -663,7 +670,8 @@ def _by_session(db, sp, ctx: _Context) -> None:
 
 _SPAN_COLS = {
     "kind": "what kind of state: talent, talent_tree, talent_spec, spell, gear, skill, skill_cap, recipe, bag, "
-            "bank, rep, stat, money, zone, subzone, bind, rested_xp, level, group, pvp_rank",
+            "bank, rep, stat, money, zone, subzone, bind (the inn), bind_zone (the zone the hearthstone was set in), "
+            "rested_xp, level, group, pvp_rank",
     "key": "the stable id inside the kind: a talent's or spell's spell id, an inventory slot 1-19, a skill line "
            "id, an item id, a faction id, a stat or tree name; '' for a kind with one value (level, money...)",
     "key_label": "the key's name: Shadowform, Main hand, Tailoring",
@@ -672,11 +680,13 @@ _SPAN_COLS = {
     "value_label": "the value in words: the item's name, 'Friendly, 4200 points', '3/5'",
     "num": "the value as a number when it is one, else NULL",
     "source": "who read it: recorder, polestar (required addons); syndicator, altoholic, wowsims, foreverdb, "
-              "syndicator_pvp (optional). Two sources are two sets of spans, never merged",
+              "pvp (the PvP rank as the shipper merges three addons; optional). Two sources are two sets of "
+              "spans, never merged",
 }
 DICTIONARY = {
     "state": ("Every piece of state the stored events show, one row per value held by one source (a span). "
-              "Held for certain from from_t to to_after_t; changed into somewhere in (from_after_t, from_t]. "
+              "Held for certain from from_t to to_after_t (to to_t for basis event: the next record is the "
+              "change); changed into somewhere in (from_after_t, from_t]. "
               "State at time t: from_t <= t AND (to_t IS NULL OR t < to_t). Unchanged reads are not stored, so "
               "a value may have been read again after to_after_t without a row saying so.", {
         **_SPAN_COLS,
@@ -692,7 +702,8 @@ DICTIONARY = {
                  "been read again unstored any time after it), open_start (already there at the source's first "
                  "read: since before), approx (a read dated only by an archive commit or the shipper's clock)",
         "read_id": "source@from_t: the rows one read changed together (a respec's talents share one)",
-        "level": "the character's level at from_t (newest record at or before it)",
+        "level": "the character's level at from_t (newest record at or before it); NULL before the Recorder's "
+                 "first record with a level: unknown",
         "session_id": "the session from_t falls in (or ends within 330 s of), NULL outside play",
         "zone": "the zone of the newest record at or before from_t in that session",
         "from_local": "from_t, local ISO time (meta.timezone)", "to_local": "to_t, local ISO time"}),

@@ -256,3 +256,66 @@ def test_saves_of_the_same_logout_do_not_outpace_each_other():
     rows.append(gear(T0 + 2 * H, {16: 303}))
     src = {(r["kind"], r["source"]): r for r in table(build(rows), "state_sources")}
     assert (src[("level", "polestar")]["status"], src[("level", "polestar")]["changes_since"]) == ("outpaced", 1)
+
+
+# ---------------------------------------------------------------- review of #391
+
+def _session(t0: float, seq: int, n: int = 5) -> list[dict]:
+    """A Recorder session: a record every 200 s from t0 (one chunk header)."""
+    return [rec(t0 + 200 * i, "session" if i == 0 else "zone", seq, i, zone="Darkshore") for i in range(n)]
+
+
+def test_a_recorder_span_is_whole_across_a_session_with_no_record_of_a_change():
+    """The end of an event source's span is the next record, to the second:
+    a level dinged in session 0 and again in session 2 is held whole in
+    session 1, changed inside in sessions 0 and 2 (it read maybe_changed)."""
+    rows = [*_session(T0, 1), rec(T0 + 300, "level", 1, 50, level=10),
+            *_session(T0 + 2 * H, 2),
+            *_session(T0 + 4 * H, 3), rec(T0 + 4 * H + 300, "level", 3, 50, level=11)]
+    db = build(rows)
+    got = {(r["session_id"], r["value"]): r["held"] for r in table(db, "state_by_session", "WHERE kind = 'level'")}
+    sids = sorted({s for s, _ in got})
+    assert len(sids) == 3, got
+    assert got == {(sids[0], "10"): "changed_inside", (sids[1], "10"): "whole", (sids[2], "10"): "changed_inside",
+                   (sids[2], "11"): "changed_inside"}
+
+
+def test_the_hearthstone_zone_and_the_inn_are_two_kinds():
+    """The Recorder's bind record names the zone the hearthstone was set in
+    (Darkshore), Polestar's sheet the inn (Auberdine): two quantities, so
+    two kinds, and the required addons alone never read as disagreeing."""
+    rows = [*_session(T0, 1), rec(T0 + 300, "bind", 1, 50, zone="Darkshore"), sheet(T0 + 900, bind="Auberdine")]
+    db = build(rows)
+    now = {r["kind"]: r for r in table(db, "state_now", "WHERE kind LIKE 'bind%'")}
+    assert (now["bind_zone"]["source"], now["bind_zone"]["value"]) == ("recorder", "Darkshore")
+    assert (now["bind"]["source"], now["bind"]["value"]) == ("polestar", "Auberdine")
+    assert all(r["agrees"] == 1 for r in now.values())
+    assert not table(db, "state_one", "WHERE kind LIKE 'bind%' AND disagree = 1")
+
+
+def test_the_level_before_the_first_record_is_unknown():
+    """A sheet from before the Recorder's first record has no level: the
+    first record's level would be a default posing as a measurement."""
+    rows = [sheet(T0 - 3 * 24 * H, money_copper=100), *_session(T0, 1), rec(T0 + 300, "level", 1, 50, level=20)]
+    db = build(rows)
+    money = table(db, "state", "WHERE kind = 'money'")[0]
+    assert money["level"] is None
+    lv = table(db, "state", "WHERE kind = 'level' AND source = 'recorder'")[0]
+    assert lv["level"] == 20
+
+
+def pvp(t: float, rank: int, source: str) -> dict:
+    return {"_time": iso(t), "feed": "wow-foreverdb", "kind": "pvp", "char": CHAR, "source": source,
+            "pvp_rank": rank, "source_id": f"{source}:pvp:{CHAR}:{rank}"}
+
+
+def test_the_pvp_rank_is_one_merged_source():
+    """The shipper sends the rank only when it changes, from whichever addon
+    saved last: one observation with its addon named, never three sources
+    (ForeverDB's 3 then Altoholic's 4 read as a disagreement)."""
+    db = build([pvp(T0, 3, "foreverdb"), pvp(T0 + 5 * H, 4, "altoholic")])
+    now = table(db, "state_now", "WHERE kind = 'pvp_rank'")
+    assert [(r["source"], r["value"], r["agrees"]) for r in now] == [("pvp", "4", 1)]
+    sp = table(db, "state", "WHERE kind = 'pvp_rank' ORDER BY from_t")
+    assert [(s["value"], s["value_label"]) for s in sp] == [("3", "rank 3 (ForeverDB)"), ("4", "rank 4 (Altoholic)")]
+    assert not table(db, "state_one", "WHERE kind = 'pvp_rank' AND disagree = 1")
