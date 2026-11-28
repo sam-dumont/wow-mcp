@@ -1033,15 +1033,13 @@ Group or filter by: `character`, `class`, `level`, `time`, `week`.
 
 ### kill_speed
 
-How long a kill objective takes the character, from ForeverDB's planner calibration (optional addon): seconds per kill, per band of five levels (band 7 is levels 35-39, 8 is 40-44). A band stops changing when the character leaves it, so two bands, or one band across a talent change (talent_changes has the dates), compare before and after.
+Seconds per kill, per band of five levels (7 is levels 35-39, 8 is 40-44), from ForeverDB's planner calibration (optional addon). A band stops changing once the character leaves it: compare bands across a talent change (talent_changes has the dates).
 
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|
 | `kill_speed_saves` | simple | saves | Saves of ForeverDB's calibration whose numbers differed from the one before. | 0 without the ForeverDB addon, or before the shipper read it. One save per change, not per day. | count_distinct; time: snapshot_observation; observed. |
 | `seconds_per_kill` | simple | seconds | Seconds per kill on a kill objective: the median of the band's last 9 samples, as ForeverDB plans with it. Latest save of the group: group by band to read each band's final number, or by week or month for the trend. | A sample is the time between two progress ticks of one kill objective (within 240 s and 250 yards), 3-120 s, so it includes finding the next mob and looting: compare periods, not the absolute. Only the last 9 kills of a band count; a band is frozen once he leaves it (in_band 0). NULL without ForeverDB. Not recorded per kill: no kill-by-kill time exists. | latest; time: snapshot_observation; observed. |
 | `seconds_per_kill_best` | simple | seconds | The lowest median seconds per kill of the group's saves. | As seconds_per_kill: a median of the last 9 samples at each save, not a single kill. NULL without ForeverDB. | min; time: snapshot_observation; observed. |
-| `seconds_per_kill_worst` | simple | seconds | The highest median seconds per kill of the group's saves. | As seconds_per_kill: a median of the last 9 samples at each save, not a single kill. NULL without ForeverDB. | max; time: snapshot_observation; observed. |
-| `last_kill_seconds` | simple | seconds | The newest single kill sample of the band at the group's latest save, seconds. | One stretch between two progress ticks: noisy, read seconds_per_kill. NULL without ForeverDB. | latest; time: snapshot_observation; observed. |
 
 Group or filter by: `band`, `character`, `class`, `in_band`, `level`, `time`, `week`.
 

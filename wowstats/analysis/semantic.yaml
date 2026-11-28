@@ -2152,7 +2152,7 @@ char_stats:
 
 kill_speed:
   table: sem_kill_speed
-  description: "How long a kill objective takes the character, from ForeverDB's planner calibration (optional addon): seconds per kill, per band of five levels (band 7 is levels 35-39, 8 is 40-44). A band stops changing when the character leaves it, so two bands, or one band across a talent change (talent_changes has the dates), compare before and after."
+  description: "Seconds per kill, per band of five levels (7 is levels 35-39, 8 is 40-44), from ForeverDB's planner calibration (optional addon). A band stops changing once the character leaves it: compare bands across a talent change (talent_changes has the dates)."
   dimensions:
     band: {expr: _.band, is_entity: true, description: "floor(level / 5): 7 is levels 35-39, 8 is 40-44."}
     level: {expr: _.level, description: "The character's level when the file was saved."}
@@ -2178,16 +2178,6 @@ kill_speed:
       description: "The lowest median seconds per kill of the group's saves."
       metadata: {kind: simple, aggregation: min, time_meaning: snapshot_observation, evidence_basis: observed, unit: seconds,
                  caveats: "As seconds_per_kill: a median of the last 9 samples at each save, not a single kill. NULL without ForeverDB."}
-    seconds_per_kill_worst:
-      expr: _.kill_median_s.max()
-      description: "The highest median seconds per kill of the group's saves."
-      metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: observed, unit: seconds,
-                 caveats: "As seconds_per_kill: a median of the last 9 samples at each save, not a single kill. NULL without ForeverDB."}
-    last_kill_seconds:
-      expr: _.kill_last_s.argmax(_.t)
-      description: "The newest single kill sample of the band at the group's latest save, seconds."
-      metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: seconds,
-                 caveats: "One stretch between two progress ticks: noisy, read seconds_per_kill. NULL without ForeverDB."}
 
 lockouts:
   table: sem_lockouts
