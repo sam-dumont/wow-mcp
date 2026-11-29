@@ -301,9 +301,9 @@ def test_every_combat_log_event_carries_the_folder_key(shipper, logs):
         shipper.extract_combatlogs({"Testchar-Demo", "Otherchar-Demo"}, None, {}, out)
     sent = [json.loads(x) for x in buf.getvalue().splitlines()]
     assert {e["feed"] for e in sent} >= {"wow-fight", "wow-combatlog", "wow-player"}
-    # The lines before the owner's first one (the header, the zone) name no one.
-    assert {e.get("char") for e in sent} == {"Testchar-Demo", None}
-    assert {e["event"] for e in sent if not e.get("char")} == {"COMBAT_LOG_VERSION", "ZONE_CHANGE"}
+    # The lines before the owner's first one (the header, the zone) wait for
+    # it and carry its key too (ledger A1b).
+    assert {e.get("char") for e in sent} == {"Testchar-Demo"}
     # A player of the account's realm by name; one of another realm can't be
     # told from it, so never sent.
     assert {e["player"] for e in sent if e["feed"] == "wow-player"} == {"Nearby-Gamma"}
@@ -323,3 +323,31 @@ def test_every_combat_log_event_carries_the_folder_key(shipper, logs):
 ])
 def test_a_combat_log_name_to_its_key(shipper, name, realm, key):
     assert shipper.cl_player(name, {"Testchar-Demo"}, realm) == key
+
+
+def test_the_lines_before_the_owners_first_line_are_the_owners(shipper, logs):
+    """Two characters on the account: a log segment's first lines (its
+    header, the zone, a stranger's buff) come before any line flagged as the
+    player's own. They are the owner's log all the same (ledger A1b: 215
+    lines over 112 s of a login on the owner's data read as nobody's)."""
+    buff = f'{at(5)}SPELL_AURA_APPLIED,{STRANGER},{STRANGER},1243,"Fixture Buff",0x2,BUFF'
+    write(logs / "WoWCombatLog.txt", HEAD + [buff] + CHAIN)
+    out = shipper.Out(dry=True)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        shipper.extract_combatlogs({"Testchar-Demo", "Otheralt-Demo"}, None, {}, out)
+    lines = [e for e in map(json.loads, buf.getvalue().splitlines()) if e["feed"] == "wow-combatlog"]
+    assert len(lines) == len(HEAD) + 1 + len(CHAIN)
+    assert {e.get("char") for e in lines} == {"Testchar-Demo"}
+    times = [e["_time"] for e in lines]
+    assert times == sorted(times)
+
+
+def test_a_segment_with_no_line_of_the_owners_stays_nobodys(shipper, logs):
+    write(logs / "WoWCombatLog.txt", HEAD + THEIRS)
+    out = shipper.Out(dry=True)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        shipper.extract_combatlogs({"Testchar-Demo", "Otheralt-Demo"}, None, {}, out)
+    lines = [e for e in map(json.loads, buf.getvalue().splitlines()) if e["feed"] == "wow-combatlog"]
+    assert len(lines) == len(HEAD) + len(THEIRS) and {e.get("char") for e in lines} == {None}

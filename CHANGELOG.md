@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Shipper: a combat log segment's first lines (its header, the zone, what others did nearby) wait for the first line that is the player's own and carry that character. On the owner's log 171 of 215 such lines get their character; the other 44 are a 28 s segment with no line of the player's, and stay nobody's.
 - A line sent again under the same id and time keeps the first copy: arrival order never picks the answer when a second shipper run sends a line with a field it derives changed (a step's duration_s).
 - No span outlasts its session: a death before a logout is dead until the logout and again from the login to the revive, never through the break. Time dead on the owner's data went from 361,397 s to 3,603 s.
 - One zone at a time: the timeline, the records, the XP readings and the positions take the zone the last zone record named, and an inn's or subzone's name another record carries is the subzone. The owner's current zone had 9,633 s by zone records and 4,823 s online by zone; it now reads 9,722 s online (the rest is flight), one XP-an-hour value (33,443 against 33,752 by zone time, where it read 67,408), and three open-world deaths that read City of Dalaran read Alterac Mountains.

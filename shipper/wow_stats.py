@@ -3617,6 +3617,16 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
         char = fs.get("char", fallback_char)
         if not char and len(our_chars) == 1:
             char = next(iter(our_chars))
+        # A segment's lines before its first line flagged as the player's own
+        # (the header, the zone, a stranger's buff) wait for that line: they
+        # are the owner's log too (ledger A1b: 215 lines of a login read as
+        # nobody's). With no such line they go as nobody's, as before.
+        waiting: list[dict] = []
+
+        def flush(who):
+            for e in waiting:
+                out.emit({**e, "char": who})
+            waiting.clear()
         for raw in (raw for data in (cl_blocks(opened, fs) if opened else ()) for raw in data.splitlines()):
             line = raw.decode("utf-8", "replace")
             m = CL_LINE.match(line)
@@ -3626,6 +3636,7 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
             event, rest = m.group(9), m.group(10) or ""
             cols = next(csv.reader([rest]), []) if rest else []
             if event == "COMBAT_LOG_VERSION":
+                flush(None)
                 fs.pop("zone", None)
                 fs["char"] = char = next(iter(our_chars)) if len(our_chars) == 1 else None
             owner = cl_owner(cols)
@@ -3638,6 +3649,7 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
                 if char and char != owner:
                     fs.pop("zone", None)
                 fs["char"] = char = owner
+                flush(char)
             fight_line(fs, char, event, cols, t, out)
             # A rolled file may replay lines at other offsets. Identical
             # hits in the same tick remain distinct, including across polls.
@@ -3672,7 +3684,11 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
                     out.emit({"_time": iso(t), "feed": "wow-player", "char": char, "source_id": sid,
                               "_msg": f"{ctx} {player}" + (f" in {fs['zone']}" if fs.get("zone") else ""),
                               "player": player, "context": ctx, "source": "combatlog", "zone": fs.get("zone")})
-            out.emit(ev)
+            if char is None:
+                waiting.append(ev)
+            else:
+                out.emit(ev)
+        flush(None)
         f = fs.get("fight")
         if f and not f.get("sent") and time.time() - f["end"] > FIGHT_IDLE_S:
             fight_send(f, out)  # nothing came for minutes: sent, and kept should more of it come
