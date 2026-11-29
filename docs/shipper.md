@@ -352,16 +352,44 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
 - `--no-ship`: archive and extract, keep the spool.
 - `--backfill`: re-extract every archived version of WTF, for what this PC
   hasn't sent yet. Not needed after installing (the first run sends what is
-  there), and not needed after an update either: when a release starts
-  reading a file whose earlier states are in the archive, its first run
-  reads those versions by itself, once (`archive_history`: ForeverDB's
-  talent builds and worn gear, dated by ForeverDB's own times). Only the
-  versions that changed that file are read, 20 seconds of them a run until
-  it is done (the log says `archive history: ...`), and nothing this PC
-  already sent goes again. `--backfill` itself reads every version for
-  every feed and sends again what it finds, snapshots the server has
-  included (harmless: every event has a `source_id`). It is not a restore:
-  on a PC that sent everything, it finds next to nothing new.
+  there), and not needed after an update either: the archive's history
+  goes by itself (`archive_history`). Five readers can read a file's
+  earlier states from the archived versions: ForeverDB's talent builds and
+  worn gear, its PvP snapshot, its quest-kill pace, Altoholic's worn items
+  and bags, and Altoholic's spells, reputations, stats, lockouts and sheet.
+  Each has a revision, and `state.json` keeps the revision that last walked
+  this PC's archive (`archive_history.readers`). A reader with none there
+  (a PC that gets this release, a release that adds a reader) or a lower
+  one is owed: the next run reads the versions that changed its files, with
+  that reader alone, and sends what this PC never sent, under the addon's
+  own times. Nothing is typed, on your PC or a friend's.
+  - **Bounded.** 20 seconds of versions a run, then the next run goes on
+    from the version it reached. Every git call has 10 seconds and none of
+    a run goes past 60, so a git that hangs holds a run a minute at most.
+  - **A failed try is not done.** When git gives an error or no answer,
+    what was read before it is sent and kept, and `archive_history.failed`
+    keeps the count, the error and the time of the next try: a day later
+    at the soonest, and no run touches the archive until then. The log
+    says `archive history (...): ... failed (try 2): ...`, and the summary
+    line of every run that sends events repeats it until a try goes
+    through. It never gives up.
+  - **Nothing twice.** An event whose `source_id` is in `sent/`, in the
+    spool or made earlier in the same run is left out, under the id an
+    older shipper gave it too (0.13.5's `kill_speed:` for
+    `quest_kill_pace:`). If `sent/` was emptied, the history goes again
+    with the same ids, times and content, and the server keeps one of each
+    (`source_id`, [contract](contract.md)).
+  - **The state it shares with the normal run.** The run after an update
+    sends the file's current state at its latest capture; when that state
+    was captured before too, the history sends it at its first capture.
+    The analysis reads the two as one state that began at the first, with
+    no change between them. An id made of the content alone (the PvP
+    snapshot, the bags) goes once, at the normal run's time.
+
+  `--backfill` itself reads every version for every feed and sends again
+  what it finds, snapshots the server has included (harmless: every event
+  has a `source_id`). It is not a restore: on a PC that sent everything, it
+  finds next to nothing new.
 - `--replay`: send every event in `sent/` again, as it went the first time,
   then stop. For a new or emptied server
   ([Back up and restore](self-host/backup.md#restore)). Writes nothing on the PC
