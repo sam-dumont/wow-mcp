@@ -73,3 +73,13 @@ def level_directions(ask) -> dict:
     n = sum(int(dead[lv]["deaths"] or 0) for lv, _ in dpts)
     return {"xp_per_hour": direction([(lv, xph.get(lv)) for lv in win], what="xp_per_hour", unit="xp/hour"),
             "deaths_per_online_hour": direction(dpts, what="deaths_per_online_hour", unit="deaths/hour", events=n)}
+
+
+def words(d: dict) -> str:
+    """One direction in a line, its basis included, for the analysis brief:
+    "no_clear_direction (levels 36-45, 10 levels, p 0.525)", "too_few (3
+    levels; needs at least 5 levels)". The tools serve the whole dict."""
+    if d["state"] == "too_few":
+        return f"too_few ({d['points']} {d['over']}s; needs {d['threshold']})"
+    ev = f", {d['events']} events" if d.get("events") is not None else ""
+    return f"{d['state']} ({d['over']}s {d['from']}-{d['to']}, {d['points']} {d['over']}s{ev}, p {d['p']})"

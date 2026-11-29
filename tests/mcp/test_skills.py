@@ -30,7 +30,9 @@ MAX_DESCRIPTION = 400
 FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", "in_current_zone", "trip",
           "party", "next", "note", "constants", "pve", "pvp", "flb", "pawn", "level",
           # professions
-          "gold", "unpriced", "route", "why_incomplete", "mats", "trainer_ranks", "crafted_gear", "unlock"}
+          "gold", "unpriced", "route", "why_incomplete", "mats", "trainer_ranks", "crafted_gear", "unlock",
+          # levels' and deaths' computed trend (wowstats.trends; tests/test_trends.py)
+          "directions", "direction"}
 
 
 def frontmatter(path) -> dict:

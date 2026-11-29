@@ -615,8 +615,10 @@ def facts(db, layer=None, ro=None) -> dict:
     return {
         "auction_house": ah_line(layer, ro),
         # Whether XP/hour and deaths/hour rose or fell over the last whole
-        # levels: a trend word in a finding needs rising or falling here.
-        "directions": trends.level_directions(lambda **q: semantic.rows(layer, ro, q)),
+        # levels (Mann-Kendall at 5%), one line each; `levels` and `deaths`
+        # serve the whole basis. A trend word in a finding needs one here.
+        "directions": {k: trends.words(d) for k, d in
+                       trends.level_directions(lambda **q: semantic.rows(layer, ro, q)).items()},
         "level_calendar": {
             "about": f"levels with a silence of {BREAK_S // 86400} days or more between two sessions (levels: "
                      "calendar_s, offline_s, longest_gap_s, recorder_missed_s): calendar time that isn't play "

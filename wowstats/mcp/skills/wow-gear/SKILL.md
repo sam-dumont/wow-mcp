@@ -28,8 +28,7 @@ A world drop is a lucky bonus, never a plan step. A slot with no upgrade worth d
 
 - Every number comes from a tool result, quoted as given; never compute a new one. Nothing in the tools:
   say so.
-- A trend word (rising, falling, getting worse, improving) needs a computed direction that says so:
-  `directions` in levels, `direction` in deaths. no_clear_direction or too_few: the levels show none.
+- A trend word needs `directions` (`levels`) or `direction` (`deaths`) to say so.
 - Each upgrade says what, where (NPC, zone, dungeon boss, with its `wowhead` link), what blocks it and the
   next step.
 - Gold is the player's own: fine in this chat, never in text meant for anyone else.
