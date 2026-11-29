@@ -72,6 +72,8 @@ def signals_of(r: dict) -> list[str]:
         out.append("played")
     elif feed == "wow-foreverdb" and (kind in FOREVERDB_KINDS or (kind == "pvp" and r.get("source") == "foreverdb")):
         out.append(FOREVERDB_OWN)
+    elif feed == "wow-foreverdb" and kind in ("talents_format", "gear_format") and r.get("source") in ("unread", "ok"):
+        out.append(f"foreverdb:{kind}:{r['source']}")  # coverage.foreverdb_unread
     return out
 SETUP_Q = (f'feed:="{SETUP_FEED}" | fields _time, addons, recorder_on, saved_chars, off, shipper '
            '| sort by (_time desc) | limit 1')

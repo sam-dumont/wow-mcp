@@ -217,7 +217,8 @@ TALENT_HOW = ("Every source of the talent history, none hidden (sources): what e
               "first_seen: somewhere between window_start and t; open_start: already there at the source's first "
               "read), the points per tree before and after (WoWSims Exporter, Battle.net) and the talents gained "
               "or dropped (rank before and after; from and to null: a talent spell learned or removed, its rank "
-              "unknown). Two sources can show one respec twice, each with its own window. not_recorded: talents "
+              "unknown). Two sources can show one respec twice, each with its own window. disagree: where two "
+              "sources' current builds differ, both values (say both). not_recorded: talents "
               "Battle.net shows learned that WoWSims Exporter can't save.")
 
 
@@ -240,7 +241,7 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
     elif not h["changes"]:
         why = "No talent change in what the sources hold."
     return {"char": char, "days": h["days"], "sources": srcs, "changes": h["changes"], "why": why,
-            "not_recorded": h.get("not_recorded") or [], "how": TALENT_HOW}
+            "not_recorded": h.get("not_recorded") or [], "disagree": h.get("disagree") or [], "how": TALENT_HOW}
 
 
 CLASS_TOOLS = (

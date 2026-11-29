@@ -1011,6 +1011,7 @@ const THIST_STATUS = {
   no_events: 'nothing from it yet',
   unavailable: 'not available here',
 };
+const THIST_NAMES = { wowsims: 'WoWSims Exporter', foreverdb: 'ForeverDB' };
 const THIST_WHY = {
   unreachable: 'didn\u2019t answer: reload the page in a minute',
   no_client: 'not on this site (no Battle.net client)',
@@ -1068,6 +1069,8 @@ function renderTalentHistory(name, t) {
   }
   const src = talentSources(t);
   if (src) node.append(src);
+  const differ = (t && t.disagree || []).map((d) => `${d.what} (${d.values.map((v) => `${THIST_NAMES[v.source] || v.source} ${v.value}`).join(', ')})`);
+  if (differ.length) node.append(h('p', { class: 'sub thint tdiffer', text: `The sources differ now: ${differ.join('; ')}.` }));
   if (gaps) node.append(gaps);
   if (hint) node.append(hint);
   state.thist = { name, node };

@@ -17,7 +17,7 @@ import threading
 import time
 import urllib.parse
 from collections.abc import Callable, Iterator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -164,6 +164,44 @@ def _required_only(rows: list[dict]) -> list[dict]:
     return _setup([r for r in keep if r is not None], drop_addons=REQUIRED_ONLY_DROPPED)
 
 
+def _foreverdb_events(rows: list[dict]) -> list[dict]:
+    """ForeverDB's talents and worn gear as the shipper sends them
+    (extract_foreverdb_armory), made from the demo's own saves: each WoWSims
+    build as a capture 5 minutes later, each Syndicator sheet's items as an
+    armory snapshot a second later."""
+    out = []
+    for r in rows:
+        t = parse_t(r["_time"]).timestamp()
+        if r["feed"] == "wow-talents" and r.get("source") == "wowsims" and r.get("talents"):
+            at = t + 300
+            out.append({"_time": _iso(at), "feed": "wow-foreverdb", "kind": "talents", "char": r["char"],
+                        "source": "foreverdb", "talents": r["talents"], "layout": "1a2b3c", "class": r.get("class"),
+                        "level": r.get("level"), "addon_version": "0.77.3", "fdb_v": 1,
+                        "source_id": f"foreverdb:talents:{r['char']}:{int(at)}"})
+        elif r["feed"] == "wow-gear" and r.get("items"):
+            items = json.loads(r["items"]) if isinstance(r["items"], str) else r["items"]
+            worn = [[int(i["slot"]), int(i["item_id"]), None, None] for i in items if i.get("item_id")]
+            if worn:
+                out.append({"_time": _iso(t + 1), "feed": "wow-foreverdb", "kind": "gear", "char": r["char"],
+                            "source": "foreverdb", "items": worn, "addon_version": "0.77.3", "fdb_v": 1,
+                            "source_id": f"foreverdb:gear:{r['char']}:{int(t + 1)}"})
+    return out
+
+
+def _foreverdb_unread(rows: list[dict]) -> list[dict]:
+    """The shipper's notes that ForeverDB's talents and gear could not be
+    read (their shape changed), and nothing else of ForeverDB's."""
+    char = next(r["char"] for r in rows if r.get("char"))
+    return [{"_time": _iso(parse_t(SWITCH).timestamp() + i), "feed": "wow-foreverdb", "kind": f"{part}_format",
+             "char": char, "source": "unread", "at_basis": "run", "addon_version": "0.78.0", "fdb_v": 1,
+             "why": part, "source_id": f"foreverdb:{part}_format:{char}:{i}"}
+            for i, part in enumerate(("talents", "gear"))]
+
+
+def _iso(t: float) -> str:
+    return datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
 SCENARIOS = {
     "full": lambda rows: rows,
     # The combat log (optional, off by default): never on; on without advanced
@@ -203,6 +241,10 @@ SCENARIOS = {
     "syndicator-later": lambda rows: _from(rows, ("wow-gear", "wow-bags")),
     "required-only": _required_only,
     "no-wowsims": lambda rows: _setup(_drop(rows, "wow-talents"), drop_addons=("wowsims",)),
+    # ForeverDB (optional) beside the required addons: its talents and worn
+    # gear; and the same with a ForeverDB whose format the shipper can't read.
+    "foreverdb": lambda rows: _required_only(rows) + _foreverdb_events(rows),
+    "foreverdb-unread": lambda rows: _required_only(rows) + _foreverdb_unread(rows),
 }
 
 _BASE: list[dict] = []
@@ -326,7 +368,8 @@ BACKENDS = ("vl", "sqlite")
 # first one alone (both made the CI part holding test_degraded.py pass its
 # 20 minutes, 2026-11-28). The state history's two (required-only,
 # no-wowsims) take feeds away the same way.
-ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later", "required-only", "no-wowsims")
+ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later", "required-only", "no-wowsims",
+               "foreverdb", "foreverdb-unread")
 
 
 def served_params() -> list[tuple[str, str]]:

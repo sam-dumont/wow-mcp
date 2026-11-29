@@ -209,6 +209,32 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
         out["polestar"] = entry("partial", pol.get("as_of"), splits_missing)
     out["battlenet"] = battlenet(bnet)
     out["foreverdb"] = foreverdb(acct.get(missing.FOREVERDB_OWN), snap.get("foreverdb_obs") or {})
+    unread = foreverdb_unread(mine)
+    if unread:
+        e = out["foreverdb"]
+        out["foreverdb"] = entry("partial", e.get("as_of"), [*(e.get("gaps") or []), *unread],
+                                 " ".join(f for f in (e.get("fix") if e["state"] == "partial" else None,
+                                                      FOREVERDB_FORMAT_FIX) if f))
+    return out
+
+
+# ForeverDB's talents and worn gear (shipper extract_foreverdb_armory): read
+# by their shape, never their version number. A part whose shape the
+# shipper doesn't know sends a talents_format or gear_format note (source
+# "unread"); the first read after it one with source "ok". The newest says.
+# Kept short: coverage rides on every answer within tools.FOOTNOTE_CHARS.
+FOREVERDB_FORMAT_FIX = "Nothing to do: the shipper release that reads the new format brings it back."
+FOREVERDB_PARTS = {"talents": "talents", "gear": "worn gear"}
+
+
+def foreverdb_unread(mine: dict) -> list[dict]:
+    """The gaps for ForeverDB's parts whose newest format note says
+    unreadable: [{part, line}]."""
+    out = []
+    for part, what in FOREVERDB_PARTS.items():
+        bad, ok = mine.get(f"foreverdb:{part}_format:unread"), mine.get(f"foreverdb:{part}_format:ok")
+        if bad and (not ok or parse_t(bad) > parse_t(ok)):
+            out.append({"part": part, "line": f"ForeverDB's {what} could not be read: its format changed."})
     return out
 
 

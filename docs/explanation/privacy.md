@@ -40,7 +40,10 @@ the computer you play on:
   dropped (creature and item ids and counts), and where the game's quest map and your own
   objectives put each quest (map, x, y). No names, no GUIDs, nothing from other players' installs
   (its `relay` table is never read); and its planner's seconds per quest kill, per band of
-  levels (no names, no hearth spot), and not the rest of its outbox (vendors, nodes, census).
+  levels (no names, no hearth spot), and not the rest of its outbox (vendors, nodes, census);
+  and your own characters' talents (its talent capture) and worn items (item and enchant ids
+  from its armory snapshot), nothing else of the snapshot: never its guild roster, guild,
+  realm, pets or mounts, and no other player's record.
 - **ForeverDB_Helper** (optional): the players its journal names when they join your group,
   each once a day: name, level, class, race, role, and the zone or dungeon. Never their realm
   or guild, and nothing else of its journal.
@@ -108,7 +111,7 @@ apart.
 | The Overview's next moves | `overview` | yes | items, dungeons, professions and zones; no creatures | no |
 | The Dungeons panel | `dungeons` | yes | yes, without the party | no |
 | Loot history | `loot` | yes | yes | no |
-| Talent changes | `talents` | yes | only from your own addons (the Recorder, WoWSims Exporter, Altoholic); Battle.net's readings never leave the server (its 30-day rule) | no |
+| Talent changes | `talents` | yes | only from your own addons (the Recorder, WoWSims Exporter, Altoholic, ForeverDB); Battle.net's readings never leave the server (its 30-day rule) | no |
 | The play analysis' nudges | `analysis` | yes | screened nudges and time per level | no |
 | WoW Token, realm status (Battle.net, with the exporter) | `market` | yes | yes | no |
 | Your own Auctionator prices | `prices` | yes | yes | no |

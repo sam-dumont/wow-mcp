@@ -28,7 +28,9 @@ writes each talent spell you learn, to the second (Shadowform, Vampiric Embrace)
 points per tree or a passive talent. [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter)
 (optional) gives points per tree and ranks; as of its v3.2.20 it saves by itself only at the
 level cap (below it, when you export by hand), and the shipper sends one event per saved build.
-It starts switched off: tick it in the AddOns list at character select. A source that stopped
+It starts switched off: tick it in the AddOns list at character select. ForeverDB (optional)
+captures the build too, points per tree and ranks, saved at logout: a change shows between two
+captures. Where two builds differ, the history shows both. A source that stopped
 saving while the others moved on shows as possibly out of date, never as your current build.
 Battle.net's last 3 weeks are read live from the exporter's own series in vm-wow (23 days);
 nothing copies them. Which spell is a talent comes from the client's talent tables
@@ -104,7 +106,8 @@ the addon's.
 ## The MCP
 
 Your AI assistant gets the same current talents and talent changes (`talent_changes`) as the page: every source side by
-side (the Recorder's learned talent spells, WoWSims Exporter's saves, Altoholic's spellbook), each change with its source
+side (the Recorder's learned talent spells, WoWSims Exporter's saves, Altoholic's spellbook, ForeverDB's talent
+captures), each change with its source
 and window, a source that stopped saving marked as possibly out of date, and the API's last 3 weeks, which the MCP reads
 live from the same VictoriaMetrics (23 days) and keeps nothing.
 The quests done follow the same rule: the worn items the API reports count only when the

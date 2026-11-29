@@ -314,6 +314,38 @@ the account's, so no `char`; `extract_foreverdb_own`):
   per save and band; a sample at the 120 s clamp means "two minutes or more", so it is
   left out of the median and counted (`capped`).
 
+**`wow-foreverdb`, kinds `talents`, `gear`, `talents_format` and `gear_format`**
+(optional, ForeverDB 0.75+; shipper `extract_foreverdb_armory`): the player's own
+characters only (the roster), read by their shape, never by a version number
+(the record's `v` stayed 1 while the file went from 65 to 77 tables in five
+days).
+
+- `kind: talents`: ForeverDB's talent capture, `ForeverDB_DB.talents[<GUID>]`
+  (`seen`, `class`, `level`, `build`), rewritten at each capture. `talents`: the
+  build's digits after its layout prefix (`layout`), one per talent in the
+  client's order, three trees split by `-`: the same digits as WoWSims
+  Exporter's string, read by the server with the same table. When the armory
+  snapshot holds the same build, its nodes' ranks and its trees' points must
+  add up to the digits, tree by tree, or the part is not read. `_time` is
+  `seen`: the newest capture of that build, so a change lies between the
+  previous build's capture and it.
+- `kind: gear`: the armory snapshot's worn items (`ForeverDB_DB.armory[<GUID>]
+  .gear`, at login, level-up and logout): `items` `[[slot, item, enchant,
+  ilvl]]`, every worn slot (an empty one is left out). Of each link, the item
+  and enchant ids only. `_time` is the snapshot's `time`.
+- Each is sent again only when its content changes (state `foreverdb_armory`).
+  `addon_version` and `fdb_v` (the record's `v`) ride along for the server.
+- `kind: talents_format`, `kind: gear_format`: a part whose shape is not the
+  one above sends nothing for itself and one note with `source: unread` and
+  `why` (`capture`, `nodes`, `trees`, `gear`); the first read after it sends one
+  with `source: ok`. Dated by the run (`at_basis: run`). Coverage's
+  `foreverdb` entry reads the newest: "ForeverDB's talents could not be read:
+  its format changed."
+- Never read: the snapshot's guild, guild roster, realm, pets, mounts and the
+  rest of the record, and the tables `peerRoutes`, `relay`, `botDays`,
+  `botCounts`, `knowers` and the outbox records' `c`, `R`, `b`. The file is
+  only read; the uploader's ack file is never written.
+
 **`wow-gear`** (the character sheet): one event each time it changes, for
 every character of the account (its folder, Polestar's alts, Syndicator). `_time` is the character's logout snapshot in
 `PolestarDB.alts.chars` (the moment the game wrote these files), else the
