@@ -35,8 +35,11 @@ WORN = {"head": {"item_id": 10504, "stats": {}}, "chest": {"item_id": 14152, "st
 TIMED = {"as_of", "gaps", "off_s", "recorder_off", "from", "to", "fix"}
 
 
-def gap_rows() -> list[dict]:
-    return [r for r in D.rows_for("recorder-gap", short=True) if r["feed"] not in ("wow-gear", "wow-bags")]
+def gap_rows(short: bool = False) -> list[dict]:
+    """The demo with the Recorder off for an hour and no gear sheet; `short`:
+    its last days, where the hour is at level 45
+    (tests/test_coverage_browser.py reads the month's, at level 28)."""
+    return [r for r in D.rows_for("recorder-gap", short=short) if r["feed"] not in ("wow-gear", "wow-bags")]
 
 
 def stale_read():
@@ -88,7 +91,7 @@ class Built:
 
 @pytest.fixture(scope="module")
 def gap(tmp_path_factory):
-    b = Built(tmp_path_factory.mktemp("covgap"), gap_rows(), stale_read())
+    b = Built(tmp_path_factory.mktemp("covgap"), gap_rows(short=True), stale_read())
     yield b
     b.close()
 
