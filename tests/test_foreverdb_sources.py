@@ -222,3 +222,20 @@ def test_the_gate_refuses_churn_and_instructions(tmp_path, monkeypatch):
     assert "fewer sources" in text
     assert "picks with a source went from" in text
     assert "instructions:" in text
+
+
+def test_a_reputation_source_reads_the_clients_0_based_rank():
+    """Answer review 29 Nov (R15): Talisman of Arathor read "The League of
+    Arathor Neutral" where Wowhead and ForeverDB.net say Friendly.
+    GearSources.lua writes the client's RequiredReputationRank, 0-based (4
+    Friendly), and the export read it 1-based. Classic's requirements: the
+    Talisman Friendly, the Timbermaw pouch Honored, the Stormpike Guard
+    tomes Exalted."""
+    from wowstats import gear
+
+    src = gear.reference().data["sources"]
+
+    def standing(item):
+        return next(s["standing"] for s in src[str(item)] if s["kind"] == "reputation")
+
+    assert (standing(21118), standing(16768), standing(19308)) == ("Friendly", "Honored", "Exalted")

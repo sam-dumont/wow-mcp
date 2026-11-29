@@ -73,7 +73,11 @@ MAX_BYTES = 8_000_000  # one data file; the biggest today is 1.5 MB
 SCHEMA = 1
 
 LABELS = {"s": "seen in Forever", "c": "clue (unconfirmed)", "f": "Forever client", "k": "Classic data"}
-STANDINGS = {4: "Neutral", 5: "Friendly", 6: "Honored", 7: "Revered", 8: "Exalted"}
+# A reputation source's standing is the client's RequiredReputationRank,
+# 0-based (3 Neutral ... 7 Exalted): Talisman of Arathor 4 (Friendly), the
+# Timbermaw pouch 5 (Honored), the Stormpike Guard tomes 7 (Exalted). Read
+# 1-based until 2026-11-29, every reputation item one rank low.
+STANDINGS = {3: "Neutral", 4: "Friendly", 5: "Honored", 6: "Revered", 7: "Exalted"}
 KINDS = ("quest", "vendor", "drop", "creature", "rare", "craft", "reputation", "pvp", "world", "object", "container")
 
 
