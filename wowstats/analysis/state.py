@@ -552,7 +552,7 @@ CREATE TABLE state_one (kind TEXT, key TEXT, key_label TEXT, value TEXT, value_l
 CREATE TABLE state_sources (kind TEXT, source TEXT, cadence TEXT, reads INTEGER, first_t REAL, last_read_t REAL,
     spans INTEGER, changes_since INTEGER, status TEXT, coverage_source TEXT, covers TEXT, caveat TEXT);
 CREATE TABLE state_by_session (session_id INTEGER, kind TEXT, key TEXT, key_label TEXT, value TEXT,
-    value_label TEXT, source TEXT, held TEXT);
+    value_label TEXT, source TEXT, held TEXT, from_t REAL);
 CREATE INDEX state_kind ON state(kind, key, from_t);
 CREATE INDEX state_changes_kind ON state_changes(kind, seen_t);
 """
@@ -708,9 +708,11 @@ def _by_session(db, sp, ctx: _Context) -> None:
     for sid, a, b in ctx.ss:
         for s in sp:
             if s["from_t"] <= b and (s["to_t"] is None or s["to_t"] > a):
+                # from_t: one row per span, and two spans of one value in a session
+                # (solo, a party, solo again) were equal in every column without it.
                 out.append((sid, s["kind"], s["key"], s["key_label"], s["value"], s["value_label"], s["source"],
-                            held(s, a, b)))
-    db.executemany("INSERT INTO state_by_session VALUES (?,?,?,?,?,?,?,?)", out)
+                            held(s, a, b), s["from_t"]))
+    db.executemany("INSERT INTO state_by_session VALUES (?,?,?,?,?,?,?,?,?)", out)
 
 
 # ---------------------------------------------------------------- the dictionary
@@ -814,8 +816,12 @@ DICTIONARY = {
                            "answer carries it, tools.coverage_for) that says whether this source was on: "
                            "recorder, polestar, gear; NULL for a source coverage doesn't track",
         "covers": "what the source sees", "caveat": "what the source is, and what it can't see"}),
-    "state_by_session": ("The spans of state overlapping each session (sessions): what was held during it.", {
+    "state_by_session": ("The spans of state overlapping each session (sessions): what was held during it. One "
+                         "row per span and session: a value held twice in a session (solo, a party, solo again) "
+                         "is two rows, told apart by from_t.", {
         "session_id": "the session", **{k: v for k, v in _SPAN_COLS.items() if k != "num"},
         "held": "whole (held for the whole session), changed_inside (a change into or out of it fell inside the "
-                "session), maybe_changed (a change window straddles the session's edge: it can't be placed)"}),
+                "session), maybe_changed (a change window straddles the session's edge: it can't be placed)",
+        "from_t": "when the span began (state.from_t), unix seconds: with kind, key and source it names the span, "
+                  "and may be before the session"}),
 }

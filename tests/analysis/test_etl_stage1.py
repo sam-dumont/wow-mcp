@@ -124,3 +124,19 @@ def test_a_counted_bag_read_stands_over_an_uncounted_one_of_the_same_time():
     for order in (rows, rows[::-1]):
         got = {s["key"]: s["value"] for s in state.spans(state.reads(order)) if s["kind"] == "bag"}
         assert got == {"900001": "5", "900002": "1"}
+
+
+def test_two_spans_of_one_value_in_a_session_are_two_rows_told_apart():
+    """state_by_session had no start time: solo, a party, solo again in one
+    session gave two rows equal in every column (122 on real rows)."""
+    db = prep.build([
+        rec(0, "session", level=20), rec(10, "group", size=0, raid="false"),
+        rec(100, "group", size=3, raid="false"), rec(200, "group", size=0, raid="false"),
+        rec(300, "kill", npc_id=1),
+    ], CHAR)
+    rows = db.execute("SELECT value, held, from_t - ? FROM state_by_session WHERE kind = 'group' ORDER BY from_t",
+                      (T0,)).fetchall()
+    assert rows == [("0", "changed_inside", 10.0), ("3", "changed_inside", 100.0), ("0", "changed_inside", 200.0)]
+    n, distinct = db.execute("SELECT (SELECT COUNT(*) FROM state_by_session), (SELECT COUNT(*) FROM "
+                             "(SELECT DISTINCT * FROM state_by_session))").fetchone()
+    assert n == distinct
