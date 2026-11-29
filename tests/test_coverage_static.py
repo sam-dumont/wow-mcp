@@ -130,8 +130,9 @@ def test_zogzog_carries_what_the_full_views_lines_read(gap):
     full = gap.full.api_char(D.CHAR)["coverage"]
     zz = gap.zogzog(publish.data_path("char", D.CHAR))["coverage"]
     rec, bn = full["recorder"], full["battlenet"]
-    assert rec["state"] == "partial" and [g["level"] for g in rec["gaps"]] == [28]
-    assert zz["recorder"] == {"state": rec["state"], "fix": rec["fix"],
+    # A past gap with the Recorder on now: no fix line in either (ledger A12c).
+    assert rec["state"] == "partial" and [g["level"] for g in rec["gaps"]] == [28] and "fix" not in rec
+    assert zz["recorder"] == {"state": rec["state"],
                               "gaps": [{"level": g["level"], "off_s": g["off_s"]} for g in rec["gaps"]]}
     assert zz["battlenet"] == {"state": bn["state"], "as_of": bn["as_of"]} and bn["state"] == "partial"
     # The gap's own times stay on the server: the lines don't read them.

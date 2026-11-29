@@ -17,6 +17,24 @@ import json
 from wowstats.stores import num, opt_num, parse_t
 
 GROUPED = ("grouped", "dungeon")
+# The people met, as every reader of wow-player asks for them: a name the
+# combat log saw nearby (context "combat") is someone in a fight, not someone
+# met. A shipper up to 0.13.5 filed those under the first name alone; once
+# those rows were read as the character's (names.first_name_aliases, #393)
+# the People list went from 353 to 479 on the owner's data (2026-11-29).
+# The combat log's groupmates (context "grouped") are met and stay.
+MET = 'player:* -context:="combat"'
+
+
+def fold_names(rows: list[dict]) -> list[dict]:
+    """wow-player rows with a bare name read as the one player whose name
+    starts with it and a realm (names.first_name_aliases): an older shipper
+    cut the realm off, and the same person counted twice."""
+    from wowstats import names
+
+    alias = names.first_name_aliases(r.get("player") for r in rows)
+    return [{**r, "player": alias.get(r.get("player"), r.get("player"))} if r.get("player") in alias else r
+            for r in rows]
 
 
 def _read(model: str, rows: list[dict], q: dict) -> list[dict]:
@@ -43,7 +61,15 @@ def players(days: list[dict], info: list[dict], keep) -> dict[str, dict]:
     day) rows with their sightings `n`; `info`: its per-player summary;
     `keep(player)`: whether the player counts (not the character itself, a
     name filter)."""
-    meta = {r.get("player"): r for r in info}
+    from wowstats import names
+
+    alias = names.first_name_aliases([*(r.get("player") for r in days), *(r.get("player") for r in info)])
+    days = [{**r, "player": alias.get(r.get("player"), r.get("player"))} for r in days]
+    meta: dict = {}
+    for r in info:
+        p = alias.get(r.get("player"), r.get("player"))
+        if p not in meta or str(r.get("last_seen") or "") > str(meta[p].get("last_seen") or ""):
+            meta[p] = r
     rel = []
     for r in days:
         p = r.get("player")

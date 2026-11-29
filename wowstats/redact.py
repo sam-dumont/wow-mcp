@@ -374,8 +374,9 @@ DEATH_COUNTS = {"total": None, "by_zone": [_keys("zone", "n")], "by_level": {},
                 "per_level": _keys("value", "deaths", "n")}
 # The full view's coverage lines (wowstats.coverage, owner 2026-11-22): what
 # the Recorder missed, by level and length, and when Battle.net last read the
-# equipment. Only what the page's lines read: no gap's times.
-COVERAGE_Z = {"recorder": {**_keys("state", "fix"), "gaps": [_keys("level", "off_s")]},
+# equipment. Only what the page's lines read: no gap's times. A past gap has
+# no fix line (ledger A12c), so the fix goes only where coverage gives one.
+COVERAGE_Z = {"recorder": PresentFields({**_keys("state", "fix"), "gaps": [_keys("level", "off_s")]}),
               "battlenet": _keys("state", "as_of")}
 LOOT_ITEM = _keys("item_id", "name", "quality", "count", "t", "zone")
 

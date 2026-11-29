@@ -19,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
-from .. import ahsource, gearfit
+from .. import ahsource, gearfit, storemodels
 from .. import gear as gearmod
 from ..eventstore import generation_of
 from ..stores import (
@@ -580,9 +580,11 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
     mine = [{"dimension": "session_id", "op": "in", "values": ids}]
     # What happened in each: the records' counts, the XP bar, the time per
     # zone (zone_s: the zone records' rule) and the guides moved through.
-    counts = {r["session_id"]: r for r in m.ask(
-        metrics=["xp_gained", "quests_done", "quests_accepted", "kills", "deaths", "guide_steps", "steps_skipped",
-                 "flights"], group_by=["session_id"], where=mine)}
+    counts: dict = {}
+    for part in (["xp_gained", "quests_done", "quests_accepted", "kill_records", "paid_kills"],
+                 ["deaths", "guide_steps", "steps_skipped", "flights"]):  # 8 metrics a question at most
+        for r in m.ask(metrics=part, group_by=["session_id"], where=mine):
+            counts.setdefault(r["session_id"], {}).update(r)
     zones: dict[int, list[dict]] = {}
     for r in m.ask(metrics=["zone_s", "zone_visits"], group_by=["session_id", "zone"], where=[*mine, {
             "dimension": "zone", "op": "is not null"}]):
@@ -597,7 +599,8 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
     runs = m.ask(metrics=["run_s"], group_by=["dungeon", "run"], where=[
         {"dimension": "run", "op": ">=", "value": a0}, {"dimension": "run", "op": "<=", "value": b1}],
         order_by=["run"])
-    met = st.logs(f'feed:="wow-player" {cf(char)} player:* | fields _time, player, context', lo, hi)
+    met = storemodels.fold_names(st.logs(f'feed:="wow-player" {cf(char)} {storemodels.MET} '
+                                        f"| fields _time, player, context", lo, hi))
     out = []
     from wowstats.coverage import attach
 
@@ -620,7 +623,8 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
             "levels": f"{lv_from}->{lv_to}" if lv_from is not None else None,
             "xp_gained": int(c.get("xp_gained") or 0) or None,
             "quests_turned_in": int(c.get("quests_done") or 0), "quests_accepted": int(c.get("quests_accepted") or 0),
-            "kills": int(c.get("kills") or 0), "deaths": int(c.get("deaths") or 0),
+            "kill_records": int(c.get("kill_records") or 0), "paid_kills": int(c.get("paid_kills") or 0),
+            "deaths": int(c.get("deaths") or 0),
             "zones": [{"zone": z["zone"], "dur": dur(int(z["zone_s"] or 0))} for z in top],
             "guide_steps": int(c.get("guide_steps") or 0), "guides": sorted(guides.get(sid) or [])[:3],
             "skips": int(c.get("steps_skipped") or 0), "flights": int(c.get("flights") or 0),
@@ -649,7 +653,8 @@ def local_range(start: datetime | None, end: datetime | None) -> dict:
             for k, v in (("since", start), ("until", end)) if v is not None}
 
 
-ZONE_METRICS = ["zone_s", "zone_visits", "xp_gained", "kills", "quests_done", "deaths", "xp_per_zone_hour"]
+ZONE_METRICS = ["zone_s", "zone_visits", "xp_gained", "kill_records", "paid_kills", "quests_done", "deaths",
+                "xp_per_zone_hour"]
 
 
 def t_zones(ctx: Ctx, args: dict) -> dict:
@@ -663,11 +668,12 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
     rows = m.ask(metrics=ZONE_METRICS, group_by=["zone"], **local_range(start, end)) if m else []
     out = []
     for r in rows:
-        if not (r["zone_visits"] or r["xp_gained"] is not None or r["kills"] or r["quests_done"] or r["deaths"]):
+        if not (r["zone_visits"] or r["xp_gained"] is not None or r["kill_records"] or r["quests_done"] or r["deaths"]):
             continue  # records of other kinds only: not a place the tool lists
         secs, xp = int(r["zone_s"] or 0), int(r["xp_gained"] or 0)
         out.append({"zone": r["zone"] or "Unknown", "secs": secs, "visits": int(r["zone_visits"] or 0), "xp": xp,
-                    "kills": int(r["kills"] or 0), "quests": int(r["quests_done"] or 0),
+                    "kill_records": int(r["kill_records"] or 0), "paid_kills": int(r["paid_kills"] or 0),
+                    "quests": int(r["quests_done"] or 0),
                     "deaths": int(r["deaths"] or 0), "dur": dur(secs),
                     "xp_per_hour": round(r["xp_per_zone_hour"]) if xp and r["xp_per_zone_hour"] is not None else None})
     out.sort(key=lambda z: (-z["secs"], z["zone"]))
@@ -906,12 +912,11 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
     limit = limit_arg(args, 20)
     name = (args.get("name") or "").strip().lower()
     st = ctx.store
-    days = st.logs(f'feed:="wow-player" {cf(char)} player:* | stats by (player, context, _time:1d) '
+    days = st.logs(f'feed:="wow-player" {cf(char)} {storemodels.MET} | stats by (player, context, _time:1d) '
                    f"count_uniq(source_id) as n", start, end)
-    info = st.logs(f'feed:="wow-player" {cf(char)} player:* | stats by (player) max(_time) as last_seen, '
+    info = st.logs(f'feed:="wow-player" {cf(char)} {storemodels.MET} | stats by (player) max(_time) as last_seen, '
                    f"max(level) as level, uniq_values(class) limit 3 as classes, uniq_values(zone) limit 8 as zones",
                    start, end)
-    from wowstats import storemodels
 
     per = storemodels.players(days, info, lambda p: p != char and (not name or name in p.lower()))
     out = []
@@ -951,7 +956,6 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
                           "max(item_name) as item_name, max(item_id) as item_id, max(_time) as t",
                           {"price_copper": "min", "price_high_copper": "max", "item_name": "max",
                            "item_id": "max", "t": "maxtime"}, start, end)
-    from wowstats import storemodels
 
     char = None
     explicit = "ruleset" in args or "faction" in args
@@ -2011,9 +2015,27 @@ def combatlog_rows(m: Metrics | None) -> tuple[list[tuple], list[float]]:
     got = m.every("fight_t", metrics=["fight_s", "fight_lines_unread"], group_by=["fight_t", "log_layout"])
     fights = [(r["fight_t"], r["fight_t"] + (r["fight_s"] or 0), r["fight_lines_unread"] or 0, r["log_layout"])
               for r in got]
-    kills = [r["record_t"] for r in m.every("record_t", metrics=["kills"], group_by=["record_t"],
-                                             where=[{"dimension": "kind", "op": "=", "value": "kill"}]) if r["kills"]]
+    kills = [r["record_t"] for r in m.every("record_t", metrics=["kill_records"], group_by=["record_t"],
+                                             where=[{"dimension": "kind", "op": "=", "value": "kill"}])
+             if r["kill_records"]]
     return fights, kills
+
+
+def combatlog_lines(ctx: Ctx, char: str) -> tuple[int, str | None]:
+    """The character's stored combat log lines (wow-combatlog) and the
+    newest one's time, those under its first name alone included
+    (names.first_name_aliases). A line with no character counts for none."""
+    from wowstats import names
+
+    first = char.replace(" ", "-").split("-")[0]
+    spell = sorted({char, char.replace("-", " "), first})
+    got = ctx.store.logs(f'feed:="wow-combatlog" char:in({", ".join(lq(n) for n in spell)}) '
+                         "| stats by (char) count() as n, max(_time) as last")
+    keys = {*(r.get("char") for r in got), *_snapshot(ctx)["per"], char}
+    alias = names.first_name_aliases(keys)
+    mine = [r for r in got if r.get("char") and alias.get(r["char"], r["char"]) == char]
+    n = sum(int(r.get("n") or 0) for r in mine)
+    return n, (max(str(r.get("last") or "") for r in mine) or None) if n else None
 
 
 def splits_missing(ctx: Ctx, char: str) -> list[dict]:
@@ -2025,11 +2047,15 @@ def splits_missing(ctx: Ctx, char: str) -> list[dict]:
         m = metrics(ctx, char)
         if m is None:
             return []
-        lv = m.ask(metrics=["split_levels"], group_by=["level"], where=[
+        # A level timed from the game's /played (played_from altoholic or
+        # recorder) has a time and no split: split_levels counts it, so the
+        # owner's lost level-32 split read complete (ledger A12c). A split
+        # that arrived, whole or partial, carries its kill count.
+        lv = m.ask(metrics=["split_levels", "split_kills"], group_by=["level"], where=[
             {"dimension": "level", "op": "is not null"}], order_by=["level"])
         from wowstats import coverage
 
-        return coverage.polestar_gaps([r["level"] for r in lv if r["split_levels"]],
+        return coverage.polestar_gaps([r["level"] for r in lv if r["split_kills"] is not None],
                                       max((r["level"] for r in lv), default=None))
 
     return _cached(ctx, (*_store_key(ctx), "splits", char), read)
@@ -2054,7 +2080,7 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
-        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)))
+        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), combatlog_lines(ctx, char))
         return cov
 
     try:

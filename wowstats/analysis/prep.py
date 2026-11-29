@@ -118,7 +118,11 @@ from wowstats.stores import (
 # bar's rest on the old level (xp_parts), the new bar's XP on the new one; and
 # a taxi span with its landing lost closes at the first grounded record
 # (GROUNDED: a position, a kill, a quest; a combat start), not at the next landing.
-PREP_VERSION = 22
+# 23 (pre-release batch 2): kill_speed's recorder basis divides by the kills
+# that paid XP, the same kills the fights count (every kill record was 3,513
+# against 2,291 that paid, audit 2026-11-28), and one rule for the zone at a
+# time (the last zone record's).
+PREP_VERSION = 23
 
 # Records that prove a flight is over (prep's taxi state; a landing record
 # is the usual end).
@@ -226,8 +230,9 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "session_id": "the login span it belongs to (sessions)",
         "level": "the character's level at that moment",
         "kind": "record kind (record_kinds)",
-        "zone": "zone name where the record says or the last zone record said",
-        "subzone": "subzone text of the last zone record", "map_id": "the game's uiMapID, when the record has one",
+        "zone": "the zone the last zone record named (as zone_time)",
+        "subzone": "the subzone of the last zone record, or a newer inn or subzone name a record carried",
+        "map_id": "the game's uiMapID, when the record has one",
         "x": "map x in percent", "y": "map y in percent",
         "quest_id": "quest id", "quest_name": "quest title, when the record names it",
         "npc_id": "creature or object id (npc_kind c creature, o object)", "npc_kind": "c creature, o object",
@@ -623,13 +628,14 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "source": "combatlog"}),
     "kill_speed": ("Kill speed: seconds per kill, one row per login span and level. From the combat log's fights "
                    "when that span and level has any (basis combatlog: fight seconds over their kills), else from "
-                   "the Recorder (basis recorder: seconds in combat over kill records), which understates a "
-                   "damage change: its combat time includes the run between pulls in combat and fights with no "
-                   "kill.", {
+                   "the Recorder (basis recorder: seconds in combat over the kill records that paid XP), which "
+                   "understates a damage change: its combat time includes the run between pulls in combat and "
+                   "fights with no kill.", {
         "session_id": "login span (NULL: fights outside any span the Recorder saw)", "level": "level then",
         "t": "the row's first fight or combat interval, unix seconds", "time_local": "ISO time, local",
         "basis": "combatlog or recorder", "seconds": "fight seconds (combatlog) or combat seconds (recorder)",
-        "kills": "kills in them", "fights": "fights (combatlog), NULL for recorder",
+        "kills": "kills in the fights (combatlog) or kill records that paid XP (recorder)",
+        "fights": "fights (combatlog), NULL for recorder",
         "seconds_per_kill": "seconds over kills, NULL without a kill"}),
     "lockouts": ("Raid and dungeon lockouts as Altoholic saved them (DataStore_Agenda), one row per lockout "
                  "(instance and reset time), with its bosses (source altoholic). Without Altoholic's lockouts, an "
@@ -984,11 +990,16 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     for i, r in enumerate(rec):
         t, k, s_id = r["_t"], r.get("kind") or "", sess_of[i]
         if i and s_id != sess_of[i - 1]:
-            # Logged out: what doesn't survive a logout ends at the last record.
+            # Logged out: every span ends at the session's last record, so no
+            # span outlasts its session (ledger A8r). A death not yet revived
+            # goes on at the login: dead before the logout and after it,
+            # never through the break (one ran 358,021 s on the owner's data).
             tlast = rec[i - 1]["_t"]
+            pending = "dead" in open_spans
             for kk in list(open_spans):
-                if kk != "dead":
-                    close(kk, tlast, sess_of[i - 1])
+                close(kk, tlast, sess_of[i - 1])
+            if pending:
+                opn("dead", t, None, s_id)
             for f in ("afk", "combat", "taxi", "ride"):
                 st[f] = 0
             # The Recorder writes a group record at each session's start:
@@ -1008,13 +1019,23 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         if st["taxi"] and (k in GROUNDED or k == "combat" and _on(r.get("on"))):
             st["taxi"] = 0
             close("taxi", t, s_id)
-        if r.get("zone") and k != "map":
-            st["zone"] = r.get("zone")
+        # One rule for the zone at a time: the last zone record's (as
+        # zone_time). Other records carry the text the game shows, often an
+        # inn's or a subzone's name: that is the subzone, never the zone, or
+        # one zone read under two names and six open-world deaths read City
+        # of Dalaran (audit 2026-11-28, F5).
         if k == "zone":
+            st["zone"] = r.get("zone") or st["zone"]  # a flicker's empty text keeps the zone before it
             st["subzone"] = r.get("subzone") or None
             d = zone_secs.get((r.get("source_id"), r.get("_time")))
             if d:
                 span_rows.append(("zone", t, t + d, d, s_id, f"{r.get('zone') or ''}|{r.get('subzone') or ''}"))
+        elif r.get("zone") and k != "map" and st["zone"] is None:
+            # Before the session's first zone record the record's own text
+            # is the only word on where the character is.
+            st["zone"] = r.get("zone")
+        elif r.get("zone") and k != "map" and r.get("zone") != st["zone"]:
+            st["subzone"] = r.get("zone")
         m = _int(r.get("map_id"))
         if m is not None and k not in ("map", "poi"):
             st["map_id"] = m
@@ -1027,7 +1048,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                 dt = t - last_pos["t"]
                 if last_pos["m"] == m and m is not None:
                     dist = frames.dist(m, (x, y), (last_pos["x"], last_pos["y"]))
-            pos_rows.append((i, t, _iso(t, TZ), s_id, lv, m, r.get("zone"), x, y, spd, flags, dt, dist))
+            pos_rows.append((i, t, _iso(t, TZ), s_id, lv, m, st["zone"], x, y, spd, flags, dt, dist))
             last_pos = {"t": t, "m": m, "x": x, "y": y}
             st["speed"], st["mounted"], st["pos_t"] = spd, flags & 1, t
             st["swimming"], st["indoors"], st["ghost"] = (1 if flags & b else 0 for b in (2, 4, 32))
@@ -1053,7 +1074,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                 _flt(r.get("duration_s")) if r.get("duration_s") not in (None, "") else _flt(r.get("seconds")))
             lt = _local(t)
             rec_rows.append((i, t, _iso(t), lt.isoformat(timespec="seconds"), lt.hour, lt.strftime("%a"), s_id, lv,
-                             k, cols["zone"] or st["zone"], st["subzone"], cols["map_id"], cols["x"], cols["y"],
+                             k, st["zone"], st["subzone"], cols["map_id"], cols["x"], cols["y"],
                              cols["quest_id"], cols["quest_name"], cols["npc_id"], cols["npc_kind"],
                              cols["npc_level"], cols["item_id"], cols["spell_id"], cols["xp_reward"],
                              cols["money_copper"], _on(r.get("on")), cols["guide"], cols["step"], cols["reason"],
@@ -1478,6 +1499,11 @@ def _level_calendar(db, rows) -> None:
                                      for lv, d, p, q, _i in lv_rows if d is not None])}
     dings = {lv: d for lv, d, *_ in lv_rows}
     first = spans[0][0] if spans else None
+    # A whole level with no window (the ding into it lost: the owner's level
+    # 33 after a client lost level 32's save) is still timed by the game's
+    # /played; the Recorder's time at it is the timeline's. Without this its
+    # 10,358 unrecorded seconds read as no gap at all (ledger A12c).
+    online = dict(db.execute("SELECT level, SUM(dur_s) FROM timeline WHERE level IS NOT NULL GROUP BY level"))
     out = []
     for lv, ding, played, partial, in_play in lv_rows:
         a = dings.get(lv - 1)
@@ -1501,8 +1527,14 @@ def _level_calendar(db, rows) -> None:
         # The coverage's own rule (wowstats.coverage.recorder_gaps): measured
         # only for a whole level the Recorder was already on for.
         whole = cal is not None and played is not None and partial == 0 and first is not None and a >= first
+        lost = None
+        if not whole and a is None and lv - 1 in dings and played is not None and partial == 0 and not in_play \
+                and online.get(lv):
+            gone = played - online[lv]
+            lost = float(gone) if coverage.a_gap(gone, played) else 0.0
         out.append((cal, off, gap, _iso(gap_from, TZ) if gap is not None else None,
-                    _iso(gap_to, TZ) if gap is not None else None, float(missed.get(lv, 0)) if whole else None, lv))
+                    _iso(gap_to, TZ) if gap is not None else None,
+                    float(missed.get(lv, 0)) if whole else lost, lv))
     db.executemany("UPDATE levels SET calendar_s=?, offline_s=?, longest_gap_s=?, longest_gap_from_local=?, "
                    "longest_gap_to_local=?, recorder_missed_s=? WHERE level=?", out)
     # The level in play's time so far: its sessions since the ding out of
@@ -2121,7 +2153,8 @@ def _kill_speed(db) -> None:
     """Seconds per kill, one row per login span and level: from the combat
     log's fights where that span and level has any (basis combatlog: fight
     seconds over the kills in them), else from the Recorder (basis recorder:
-    seconds in combat over the kill records). Fights outside any span the
+    seconds in combat over the kill records that paid XP, the kills the
+    fights count: a third of the records paid nothing on real data). Fights outside any span the
     Recorder saw are one row per level with no session_id."""
     out = []
     have = set()
@@ -2134,7 +2167,8 @@ def _kill_speed(db) -> None:
         "SELECT session_id, level, MIN(t0), SUM(dur_s) FROM timeline WHERE combat = 1 AND session_id IS NOT NULL "
         "GROUP BY session_id, level").fetchall()}
     kills = {(sid, lv): (t, k) for sid, lv, t, k in db.execute(
-        "SELECT session_id, level, MIN(t), COUNT(*) FROM records WHERE kind = 'kill' AND session_id IS NOT NULL "
+        "SELECT session_id, level, MIN(t), COUNT(*) FROM records WHERE kind = 'kill' AND xp_reward > 0 "
+        "AND session_id IS NOT NULL "
         "GROUP BY session_id, level").fetchall()}
     for key in sorted(set(combat) | set(kills), key=lambda k: (k[0], k[1] if k[1] is not None else -1)):
         if key in have:

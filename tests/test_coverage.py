@@ -77,8 +77,8 @@ def test_the_recorder_is_partial_with_a_gap_or_switched_off():
     base = snap({c: ["wow-recorder"]}, {c: {"wow-recorder": "2026-11-18T09:05:00Z"}}, SETUP)
     gap = [{"level": 28, "from": "2026-11-05T17:11:28Z", "to": "2026-11-05T18:45:24Z", "off_s": 4200}]
     cov = coverage.build(base, c, gap)
-    assert cov["recorder"] == {"state": "partial", "as_of": "2026-11-18T09:05:00Z", "gaps": gap,
-                               "fix": coverage.RECORDER_OFF_FIX}
+    # A past gap: nothing to do in game (ledger A12c).
+    assert cov["recorder"] == {"state": "partial", "as_of": "2026-11-18T09:05:00Z", "gaps": gap}
     off = coverage.build({**base, "setup": {**SETUP, "recorder_on": False}}, c, [])
     assert off["recorder"]["state"] == "partial" and "gaps" not in off["recorder"]
 

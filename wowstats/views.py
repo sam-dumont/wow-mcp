@@ -30,6 +30,7 @@ from wowstats import (
     profcaps,
     quests,
     riding,
+    storemodels,
     talents,
 )
 from wowstats import gear as gearmod
@@ -362,10 +363,10 @@ class Views:
                                 f"seconds, xp, source_id"),
             "deaths": sub(vl, f"{rec} kind:=death | fields _time, zone, level, source_id"),
             "flights": sub(vl, f"{rec} {FLIGHT_RECORDS}"),
-            "player_days": sub(vl, f'{st} feed:="wow-player" {cf} player:* | stats by (player, context, '
+            "player_days": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | stats by (player, context, '
                                    f"_time:1d) count_uniq(source_id) as n",
                                ("player", "context", "_time"), {"n": "sum"}),
-            "players": sub(vl, f'{st} feed:="wow-player" {cf} player:* | stats by (player) max(_time) as '
+            "players": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | stats by (player) max(_time) as '
                                f"last_seen, max(level) as level, uniq_values(class) limit 3 as classes, "
                                f"uniq_values(race) limit 3 as races, uniq_values(zone) limit 12 as zones",
                            ("player",), {"last_seen": "maxtime", "level": "max", "classes": "union",
@@ -1115,7 +1116,7 @@ class Views:
                               f"source_id"),
             "dungeons": sub(vl, f'{st} feed:="wow-dungeon" {cf} | fields _time, name, level, seconds, xp, '
                                 f"source_id"),
-            "players": sub(vl, f'{st} feed:="wow-player" {cf} player:* | fields _time, player, context, '
+            "players": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | fields _time, player, context, '
                                f"source_id"),
             "snaps": sub(vl, f'{st} feed:="wow-character" {cf} -kind:=played | fields _time, money_copper, level, '
                              f"xp, source_id"),
@@ -1124,8 +1125,8 @@ class Views:
         xp = [{"_time": r.get("_time"), "xp": gained} for r, gained in prep.xp_gains(res["xp"])]
         sessions = journal.build(
             minutes=res["minutes"], xp=xp, events=dedupe(res["events"]),
-            dungeons=dedupe(res["dungeons"]), players=dedupe(res["players"]), snaps=dedupe(res["snaps"]),
-            own=char)
+            dungeons=dedupe(res["dungeons"]), players=storemodels.fold_names(dedupe(res["players"])),
+            snaps=dedupe(res["snaps"]), own=char)
         # Before the Recorder's first record (or without it): one entry per
         # logout sheet, the time played from the level splits (estimated).
         levels = self.vl(f'{st} feed:="wow-level" {cf} | fields _time, level, seconds, xp, partial')
@@ -1615,8 +1616,6 @@ def deaths_per_level(by_level: dict, climb: list[dict], spans: list[tuple], gaps
 def build_players(char: str, summary: list[dict], days: list[dict]) -> dict:
     """The People tab's players: the `players` store model's metrics per
     player (wowstats.storemodels.players), the regulars first."""
-    from wowstats import storemodels
-
     per = storemodels.players(days, summary, lambda p: norm_char(p) != char)
     out = []
     for p, d in per.items():
