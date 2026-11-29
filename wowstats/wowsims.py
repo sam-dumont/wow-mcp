@@ -42,6 +42,29 @@ def table() -> dict[str, list[list[int]]]:
     return {}
 
 
+def tabs(cls) -> list[str]:
+    """The class's talent trees in the client's tab order, by the client's
+    own names: ["Discipline", "Holy", "Shadow"] for a priest. The order is
+    the game's own build string's (table(), one list of talents per tab),
+    the names the client's talent list's (data/class-reference.json, each
+    talent's tree). Both are bundled: nothing is fetched, and no name is
+    written here. Every source's build is told in these trees (wowstats.
+    views: one build is one build whatever the source). [] when a tab's
+    talents don't all name one tree: unknown, never guessed."""
+    from wowstats import classguide
+
+    token = talents.class_token(cls) or ""
+    known = ((classguide.reference().get("classes") or {}).get(token) or {}).get("talents") or {}
+    tree_of = {d: t.get("tree") for t in known.values() for d in t.get("defs") or []}
+    out = []
+    for tab in table().get(token) or []:
+        names = {tree_of.get(d) for d in tab}
+        if len(names) != 1 or None in names:
+            return []
+        out.append(names.pop())
+    return out if len(set(out)) == len(out) else []
+
+
 def _nodes(cat: dict | None, cls) -> dict[int, tuple[str, dict]]:
     """TraitDefinition ID -> (frame section name, node) for the class's frame."""
     out: dict[int, tuple[str, dict]] = {}

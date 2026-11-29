@@ -884,6 +884,19 @@ def in_tab_order(trees: list[dict], tabs: list[str]) -> list[dict]:
     return out + left
 
 
+def in_tabs(trees: list[dict], tabs: list[str]) -> list[dict]:
+    """A build's trees as the client tells them: one entry per tab, in tab
+    order, under the tab's own name (Battle.net's "Shadow Magic" is Shadow),
+    a tab the source didn't list at 0 points. So one build reads the same
+    whatever the source spelled (wowsims.tabs: the tabs). A tree no tab
+    matches stays, after the tabs, under its own name; without tabs, the
+    trees as given."""
+    if not tabs:
+        return trees
+    got = in_tab_order(trees, tabs) if trees else [{"tree": t, "points": 0} for t in tabs]
+    return [{**t, "tree": tab} for tab, t in zip(tabs, got, strict=False)] + got[len(tabs):]
+
+
 def from_battlenet(cat: dict | None, cls, bnet: dict | None = None) -> tuple[dict, dict]:
     """The card's talents and its spec line, from Battle.net's readings
     (stores.character_talents: trees, ranks, refreshed), the only source

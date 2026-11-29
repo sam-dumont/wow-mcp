@@ -215,27 +215,52 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...])
     active_s, kills}, from the prepared copy; `builds`: Views.talent_history's
     spans, Battle.net's among them when the person lets them reach the
     model. Joined for this one answer: the relation lives for the call, so
-    nothing of Battle.net's reaches the prepared tables or the copy."""
-    rel = []
-    for f in fights:
+    nothing of Battle.net's reaches the prepared tables or the copy.
+
+    One build is one row whatever the source: fights one after the other
+    with the same build (the spans' `build`, every source's told in the
+    client's trees) are one row, from the first read that showed it to the
+    last, with `sources`: who read it for how many of the fights, and on
+    what basis. A row ends only where the next fight's build differs, so two
+    rows in a row are the before and after of a change."""
+    rel, runs = [], []
+    for f in sorted(fights, key=lambda f: float(f["fight_t"])):
         x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order)
         rel.append({"fight_t": f["fight_t"], "level": f.get("level"), "zone": f.get("zone"),
                     "damage": f.get("damage"), "active_s": f.get("active_s"), "kills": f.get("kills"),
                     "build_source": (x or {}).get("source"), "build": (x or {}).get("build"),
                     "spec": (x or {}).get("spec"), "points": (x or {}).get("points"), "basis": basis,
-                    "build_from": (x or {}).get("from"), "build_until": (x or {}).get("until"), "why": why})
+                    "build_from": None, "build_until": None, "why": why})
+        if x is not None:
+            if not runs or runs[-1][0]["build"] != x["build"]:
+                runs.append(({"build": x["build"]}, [], []))
+            runs[-1][1].append(rel[-1])
+            runs[-1][2].append(x)
+    for _, rows, spans in runs:
+        first, last = min(spans, key=lambda x: x["from_t"]), max(spans, key=lambda x: x["until_t"])
+        for row in rows:
+            row["build_from"], row["build_until"] = first["from"], last["until"]
     metrics = ["build_fights", "build_kills", "build_active_s", "build_damage", "build_dps", "build_s_per_kill"]
-    known = _read("fight_builds", rel, {
-        "metrics": metrics,
-        "group_by": ["build_from", "build_until", "build_source", "build", "build_spec", "build_basis"],
-        "where": [{"dimension": "build", "op": "is not null"}], "order_by": ["build_from", "build_source"]})
+    run = ["build_from", "build_until", "build", "build_spec"]
+    is_known = [{"dimension": "build", "op": "is not null"}]
+    known = _read("fight_builds", rel, {"metrics": metrics, "group_by": run, "where": is_known,
+                                        "order_by": ["build_from"]})
+    read_by: dict[tuple, list[dict]] = {}
+    for r in _read("fight_builds", rel, {"metrics": ["build_fights"], "where": is_known,
+                                         "group_by": [*run, "build_source", "build_basis"]}):
+        read_by.setdefault(tuple(r[k] for k in run), []).append(
+            {"source": r["build_source"], "basis": r["build_basis"], "fights": r["build_fights"]})
+    for rows in read_by.values():
+        rows.sort(key=lambda s: (order.index(s["source"]) if s["source"] in order else len(order),
+                                 s["basis"] != "reads"))
     unknown = _read("fight_builds", rel, {"metrics": ["build_fights", "build_kills"],
                                           "group_by": ["build_unknown_why"],
                                           "where": [{"dimension": "build", "op": "is null"}],
                                           "order_by": ["-build_fights"]})
     return {"fights": len(rel),
-            "builds": [{"build": r["build"], "spec": r["build_spec"], "source": r["build_source"],
-                        "basis": r["build_basis"], "from": r["build_from"], "until": r["build_until"],
+            "builds": [{"build": r["build"], "spec": r["build_spec"],
+                        "sources": read_by.get(tuple(r[k] for k in run)) or [],
+                        "from": r["build_from"], "until": r["build_until"],
                         "fights": r["build_fights"], "kills": r["build_kills"], "active_s": r["build_active_s"],
                         "damage": r["build_damage"], "dps": r["build_dps"], "s_per_kill": r["build_s_per_kill"]}
                        for r in known],

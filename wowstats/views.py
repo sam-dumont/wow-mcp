@@ -200,10 +200,20 @@ def _build_span(source: str, trees: list[dict], t0: float, t1: float, **more) ->
             "spec": trees[pts.index(top)]["tree"] if top and pts.count(top) == 1 else None, **more}
 
 
+def _held(spans: list[dict], sp: dict) -> None:
+    """`sp` after `spans`, one source's builds oldest first: a build equal to
+    the one before it is that span held longer, never a second build."""
+    if spans and spans[-1]["build"] == sp["build"]:
+        spans[-1]["until"], spans[-1]["until_t"] = sp["until"], sp["until_t"]
+    else:
+        spans.append(sp)
+
+
 def addon_builds(ask, trees: list[str]) -> list[dict]:
     """The whole builds the addons read (the state history's points per
     tree, ForeverDB's and WoWSims Exporter's), as spans oldest first: each
-    held from its first read to the last read that still showed it. `open`:
+    held from its first read to the last read that still showed it, told in
+    `trees` (the class's tabs, all of them, in the client's order). `open`:
     the source's newest build; `status`: the source's standing (outpaced:
     other sources stored changes after its newest read, so its newest build
     may be old)."""
@@ -214,8 +224,7 @@ def addon_builds(ask, trees: list[str]) -> list[dict]:
     out = []
     for source in BUILD_SOURCES:
         mine = [r for r in rows if r["state_source"] == source and r["held_from_t"] is not None]
-        names = [t for t in trees if any(r["what"] == t for r in mine)] + sorted(
-            {r["what"] for r in mine} - set(trees))
+        names = [*trees, *sorted({r["what"] for r in mine} - set(trees))]
         spans: list[dict] = []
         for f in sorted({float(r["held_from_t"]) for r in mine}):
             # Every tree's value at this read: the one first seen at or before it and still read at or after it.
@@ -223,13 +232,10 @@ def addon_builds(ask, trees: list[str]) -> list[dict]:
                     if float(r["held_from_t"]) <= f <= float(r["state_last_t"] or r["held_from_t"])}
             if not held:
                 continue
-            sp = _build_span(source, [{"tree": t, "points": (held.get(t) or {}).get("state_value")} for t in names],
-                             f, min(float(r["state_last_t"] or r["held_from_t"]) for r in held.values()),
-                             status=next(iter(held.values()))["source_status"], open=False)
-            if spans and spans[-1]["build"] == sp["build"]:
-                spans[-1]["until"], spans[-1]["until_t"] = sp["until"], sp["until_t"]
-            else:
-                spans.append(sp)
+            _held(spans, _build_span(
+                source, [{"tree": t, "points": (held.get(t) or {}).get("state_value")} for t in names],
+                f, min(float(r["state_last_t"] or r["held_from_t"]) for r in held.values()),
+                status=next(iter(held.values()))["source_status"], open=False))
         if spans:
             spans[-1]["open"] = True
         out += spans
@@ -579,7 +585,11 @@ class Views:
         tables (data/class-reference.json), for any class.
 
         `builds`: each build source's builds as spans, oldest first (build_spans),
-        what a fight's build is read from (fight_builds).
+        what a fight's build is read from (fight_builds). Every source's build
+        is told in the class's three trees, in the client's tab order and by
+        its names (wowsims.tabs, talents.in_tabs), so one build is the same
+        text whoever read it: ForeverDB's Shadow 31 and Battle.net's "Shadow
+        Magic" 31 with no Holy line are both 2/0/31.
 
         {"char", "available", "why", "sources": [...], "changes": [...] newest
         first, "builds", "days", "since", "not_recorded", "addon"}."""
@@ -591,7 +601,9 @@ class Views:
         ref = ((classguide.reference().get("classes") or {}).get(tok) or {}).get("talents") or {}
         by_spell = {str(t["spell"]): (name, t.get("tree"), int(t.get("max") or 1)) for name, t in ref.items()
                     if t.get("spell")}
-        trees = list(dict.fromkeys(t.get("tree") for t in ref.values() if t.get("tree")))
+        # The class's trees as the client orders and names them; a class the build table doesn't
+        # hold: the trees its talents name.
+        trees = wowsims.tabs(tok) or list(dict.fromkeys(t.get("tree") for t in ref.values() if t.get("tree")))
         ask = self.layer_ask(char)
         kinds = {"dimension": "state_kind", "op": "in", "values": ["talent", "talent_tree"]}
         rows = ask(metrics=["change_from", "change_to", "window_s_max"],
@@ -694,11 +706,13 @@ class Views:
                     bn["status"] = "current"
                     bn["first_read"] = _utc(parse_t(readings[0]["t"]).timestamp())
                     bn["last_read"] = _utc(max(parse_t(x.get("until") or x["t"]).timestamp() for x in readings))
+                    mine: list[dict] = []
                     for x in readings:
-                        builds.append(_build_span(
-                            "battlenet", x.get("trees") or [], parse_t(x["t"]).timestamp(),
-                            parse_t(x.get("until") or x["t"]).timestamp(), status="current",
-                            open=x is readings[-1]))
+                        _held(mine, _build_span(
+                            "battlenet", talents.in_tabs(x.get("trees") or [], trees), parse_t(x["t"]).timestamp(),
+                            parse_t(x.get("until") or x["t"]).timestamp(), status="current", open=False))
+                    mine[-1]["open"] = True
+                    builds += mine
                     # The addons first: an addon that read the whole build before the window and after it
                     # tells this change itself, between its own two reads.
                     reads = {}
@@ -712,6 +726,10 @@ class Views:
                         w0 = parse_t(prev.get("until") or prev["t"]).timestamp() if prev else None
                         if w0 is not None and any(lo <= w0 and hi >= t for lo, hi in reads.values()):
                             continue
+                        c["before"] = talents.in_tabs(c["before"], trees)
+                        c["after"] = talents.in_tabs(c["after"], trees)
+                        if c["before"] == c["after"] and not c["gained"] and not c["dropped"]:
+                            continue  # the same build, spelled another way by two reads
                         out.append({**c, "t": _utc(t), "source": "battlenet", "source_name": info["name"],
                                     "basis": "reads" if w0 is not None else "open_start",
                                     "window_start": _utc(w0) if w0 is not None else None,
@@ -746,8 +764,11 @@ class Views:
         from vm-wow per call and reach no prepared table, no copy on disk
         and no kept finding (wowstats.analysis.prep: nothing from Battle.net).
 
-        {"fights", "builds": [...] oldest first, "unknown": [{why, means,
-        fights, kills}], "sources": the build sources in the order tried}."""
+        {"fights", "builds": [...] oldest first, one per build whatever the
+        source ({build, spec, sources: [{source, basis, fights}], from, until,
+        fights, kills, active_s, damage, dps, s_per_kill}), "unknown": [{why,
+        means, fights, kills}], "sources": the build sources in the order
+        tried}."""
         from wowstats import storemodels
         from wowstats.analysis import semantic
 
