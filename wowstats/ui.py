@@ -1484,8 +1484,11 @@ def make_handler(root: App, tenancy=None):
                 if share is not None:
                     share(lines)
                 prebuilt.soon()  # the page catches up with the start page's "It works"
-            # Sightings left out for their player's name (per reason): said, never stored.
-            return self.json(200, {"accepted": len(lines), **({"names_dropped": dropped} if dropped else {})})
+            # Left out (per reason), said, never stored: sightings for their player's name, and a fight
+            # over its size (ingest.FIGHT_MAX_BYTES).
+            big = {k: dropped.pop(k) for k in [ingest.FIGHT_TOO_BIG] if k in dropped}
+            return self.json(200, {"accepted": len(lines), **({"names_dropped": dropped} if dropped else {}),
+                                   **({"left_out": big} if big else {})})
 
     return Handler
 

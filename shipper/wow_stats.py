@@ -620,6 +620,13 @@ def player_of(raw: str) -> tuple[str, str | None]:
     return char_of(name), (realm or None)
 
 
+def nfc(name):
+    """A name in one form (Unicode NFC) before the rule and before it is
+    kept: an accented letter sent decomposed is the same name. Letters of
+    any script stay letters (other regions' players have such names)."""
+    return unicodedata.normalize("NFC", name) if isinstance(name, str) else name
+
+
 def player_name(name) -> bool:
     """Another player's name as a fight may carry it: the game's rule, a
     name or a name and a surname joined by a hyphen, each 2 to 12 letters.
@@ -627,7 +634,7 @@ def player_name(name) -> bool:
     no punctuation (every one of the 911 names on the owner's store does)."""
     if not isinstance(name, str):
         return False
-    parts = name.split("-")
+    parts = nfc(name).split("-")
     return 1 <= len(parts) <= 2 and all(
         2 <= len(p) <= 12 and all(unicodedata.category(c).startswith("L") for c in p) for p in parts)
 
@@ -673,6 +680,8 @@ class Out:
         if "char" in ev and not valid_char(ev["char"]):
             self.skipped += 1  # the app would refuse the whole batch
             return
+        if ev.get("feed") == "wow-player" and "player" in ev:
+            ev["player"] = nfc(ev["player"])  # one form, as /ingest keeps it
         if ev.get("feed") == "wow-player" and "player" in ev and (why := name_refused(ev["player"])):
             self.unnamed[why] = self.unnamed.get(why, 0) + 1  # nobody's name, or no name: /ingest leaves it out too
             return
@@ -4215,7 +4224,7 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
 
     def key_of(guid: str) -> str | None:
         raw = fight_player(f, x, guid)["n"]
-        key = cl_player(raw, known, realm)[0] if raw else None
+        key = nfc(cl_player(raw, known, realm)[0]) if raw else None
         if not key or key in known:
             return None
         if why := name_refused(key):

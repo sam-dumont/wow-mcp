@@ -595,6 +595,51 @@ def test_ingest_drops_a_name_that_is_no_name(shipper, logs):
         None, "placeholder", "not a name"]
 
 
+def test_a_name_is_kept_in_one_form_and_a_players_row_name_follows_the_rule(shipper):
+    """An accented name sent decomposed (NFD) is the same name: kept, in one
+    form (NFC), by the shipper and by /ingest alike; letters of any script
+    stay letters. A row whose source is a player carries no free `name`: one
+    that comes is held to the rule, so a sentence there leaves the row."""
+    import unicodedata
+
+    nfd = unicodedata.normalize("NFD", "Élodie-Brûlé")
+    assert nfd != "Élodie-Brûlé" and otherplayers.player_name(nfd) and shipper.player_name(nfd)
+    seen = otherplayers.allowed({"_time": "2026-11-20T10:00:00Z", "feed": "wow-player", "char": CHAR,
+                                 "source_id": "player:x", "player": nfd, "context": "combat"})
+    assert seen["player"] == "Élodie-Brûlé" and otherplayers.player_name("Дмитрий")
+    got = otherplayers.allowed({"_time": "2026-11-20T10:00:00Z", "feed": "wow-fight", "char": CHAR,
+                                "source_id": "fight:x", "players": [{"player": nfd, "damage": 5}],
+                                "taken": [{"kind": "player", "player": "Rival-Delta", "name": SENTENCE, "damage": 9},
+                                          {"kind": "creature", "npc": 1, "name": "Young Wolf", "damage": 3}]})
+    assert got["players"] == [{"player": "Élodie-Brûlé", "damage": 5}]
+    assert got["taken"] == [{"kind": "player", "player": "Rival-Delta", "damage": 9},
+                            {"kind": "creature", "npc": 1, "name": "Young Wolf", "damage": 3}]
+    assert got["names_dropped"] == 1
+
+
+def test_a_fight_over_its_size_is_left_out_and_said(monkeypatch):
+    """A wow-fight line past FIGHT_MAX_BYTES (64 times the biggest real
+    one) is left out, counted, and the rest of the upload goes on; each
+    nested list keeps FIGHT_ROWS_MAX rows. Before, an 11 MB event went
+    through to a store that drops one near 1 MB and still answers 200."""
+    from wowstats import ingest
+
+    base = {"_time": "2026-11-20T10:00:00Z", "feed": "wow-fight", "char": CHAR, "source_id": "fight:big"}
+    big = {**base, "auras": [{"id": i, "name": "x" * 100, "on": "self", "up_s": 1.0} for i in range(3000)]}
+    many = {**base, "source_id": "fight:many", "auras": [{"id": i, "name": "Aura", "on": "self", "up_s": 1.0}
+                                                         for i in range(1000)]}
+    ok = {"_time": "2026-11-20T10:00:00Z", "feed": "wow-player", "char": CHAR, "source_id": "player:y",
+          "player": "Helper-Alpha", "context": "combat"}
+    body = b"\n".join(json.dumps(e).encode() for e in (big, many, ok))
+    assert len(json.dumps(big)) > ingest.FIGHT_MAX_BYTES > len(json.dumps(many))
+    dropped: dict = {}
+    lines, bad = ingest.parse(body, dropped=dropped)
+    assert bad == 0 and dropped == {ingest.FIGHT_TOO_BIG: 1}
+    kept = [json.loads(x) for x in lines]
+    assert [e["source_id"] for e in kept] == ["fight:many", "player:y"]
+    assert len(json.loads(kept[0]["auras"])) == otherplayers.FIGHT_ROWS_MAX
+
+
 def test_a_player_the_client_has_no_name_for_is_counted_not_named(shipper, logs):
     """The client writes Unknown for a unit whose name it hasn't got: that
     is nobody's name. The row stays, unnamed, and the fight says so."""

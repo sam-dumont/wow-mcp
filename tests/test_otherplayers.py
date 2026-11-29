@@ -271,5 +271,5 @@ def test_the_two_copies_are_equal(shipper):
         assert getattr(otherplayers, name) == getattr(shipper, name), name
     for name in ("CL_LINE", "CL_GUID"):
         assert getattr(otherplayers, name).pattern == getattr(shipper, name).pattern, name
-    for name in ("rec_keys", "rec_line", "cl_standard", "cl_player", "player_name", "name_refused"):
+    for name in ("rec_keys", "rec_line", "cl_standard", "cl_player", "nfc", "player_name", "name_refused"):
         assert inspect.getsource(getattr(otherplayers, name)) == inspect.getsource(getattr(shipper, name)), name

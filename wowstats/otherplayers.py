@@ -145,6 +145,16 @@ FIGHT_ROWS = {
     "last": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "amount"}),
 }
 FIGHT_NAMES = ("player", "kill_player")  # another player's key in a nested row
+# A nested list's rows kept (fight_rows): the owner's longest is 18 (auras); a
+# raid's players or a long pull's creatures stay well under it.
+FIGHT_ROWS_MAX = 256
+
+
+def nfc(name):
+    """A name in one form (Unicode NFC) before the rule and before it is
+    kept: an accented letter sent decomposed is the same name. Letters of
+    any script stay letters (other regions' players have such names)."""
+    return unicodedata.normalize("NFC", name) if isinstance(name, str) else name
 
 
 def player_name(name) -> bool:
@@ -154,7 +164,7 @@ def player_name(name) -> bool:
     no punctuation (every one of the 911 names on the owner's store does)."""
     if not isinstance(name, str):
         return False
-    parts = name.split("-")
+    parts = nfc(name).split("-")
     return 1 <= len(parts) <= 2 and all(
         2 <= len(p) <= 12 and all(unicodedata.category(c).startswith("L") for c in p) for p in parts)
 
@@ -198,14 +208,18 @@ def fight_rows(ev: dict) -> dict:
                     continue
             elif not isinstance(w, int | float | bool):
                 continue
-            if k in FIGHT_NAMES and (why := name_refused(w)):
-                dropped[why] += 1
-                continue
+            # A name another player chose, and the `name` of a row whose source is a player (the
+            # shipper sends none there: one that comes is held to the same rule).
+            if k in FIGHT_NAMES or k == "name" and v.get("kind") == "player":
+                w = nfc(w)
+                if why := name_refused(w):
+                    dropped[why] += 1
+                    continue
             out[k] = w
         return out
 
     def rows(v, keys):
-        return [r for r in (row(x, keys) for x in v) if r is not None] if isinstance(v, list) else None
+        return [r for r in (row(x, keys) for x in v[:FIGHT_ROWS_MAX]) if r is not None] if isinstance(v, list) else None
 
     out = dict(ev)
     for k, keys in FIGHT_ROWS.items():
@@ -316,6 +330,8 @@ def allowed(ev):
     feed, msg = ev.get("feed"), ev.get("_msg")
     if feed == "wow-player":
         keys = PLAYER_KEYS
+        if "player" in ev:
+            ev = {**ev, "player": nfc(ev["player"])}
         if "player" in ev and (why := name_refused(ev["player"])):
             return Dropped(why)  # a sighting of nobody, or of a name that is no name
     elif feed == "wow-companion":

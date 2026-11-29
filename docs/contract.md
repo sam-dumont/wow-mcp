@@ -712,6 +712,11 @@ follows (`name_refused`: the game's rule for a name, and never the placeholder
 `Unknown`). A name that fails leaves its row, which keeps its numbers; the event counts
 them in `names_dropped`, and in `names_placeholder` those that were the placeholder.
 
+`/ingest` keeps a fight of at most 231,872 bytes (`FIGHT_MAX_BYTES`: 64 times the biggest
+on the owner's logs, 3,623 bytes, and far under the store's limit on one event) and at most
+256 rows in each nested list (`FIGHT_ROWS_MAX`; the longest on those logs is 18). A bigger
+fight is left out, without refusing the upload, and the reply names it (`left_out`).
+
 They are text other people chose, and they read like any column (owner, 2026-11-29: "it's
 PLAYERS NAMES it's not real stuff or identifying data"). What holds them is declared once
 (`wowstats.analysis.prep.NAME_COLUMNS`: `fight_players.player` and `.kill_player`,
