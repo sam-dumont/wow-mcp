@@ -209,6 +209,32 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
         out["polestar"] = entry("partial", pol.get("as_of"), splits_missing)
     out["battlenet"] = battlenet(bnet)
     out["foreverdb"] = foreverdb(acct.get(missing.FOREVERDB_OWN), snap.get("foreverdb_obs") or {})
+    unread = foreverdb_unread(mine)
+    if unread:
+        e = out["foreverdb"]
+        out["foreverdb"] = entry("partial", e.get("as_of"), [*(e.get("gaps") or []), *unread],
+                                 " ".join(f for f in (e.get("fix") if e["state"] == "partial" else None,
+                                                      FOREVERDB_FORMAT_FIX) if f))
+    return out
+
+
+# ForeverDB's talents and worn gear (shipper extract_foreverdb_armory): read
+# by their shape, never their version number. A part whose shape the
+# shipper doesn't know sends a talents_format or gear_format note (source
+# "unread"); the first read after it one with source "ok". The newest says.
+# Kept short: coverage rides on every answer within tools.FOOTNOTE_CHARS.
+FOREVERDB_FORMAT_FIX = "Nothing to do: the shipper release that reads the new format brings it back."
+FOREVERDB_PARTS = {"talents": "talents", "gear": "worn gear"}
+
+
+def foreverdb_unread(mine: dict) -> list[dict]:
+    """The gaps for ForeverDB's parts whose newest format note says
+    unreadable: [{part, line}]."""
+    out = []
+    for part, what in FOREVERDB_PARTS.items():
+        bad, ok = mine.get(f"foreverdb:{part}_format:unread"), mine.get(f"foreverdb:{part}_format:ok")
+        if bad and (not ok or parse_t(bad) > parse_t(ok)):
+            out.append({"part": part, "line": f"ForeverDB's {what} could not be read: its format changed."})
     return out
 
 
@@ -225,16 +251,19 @@ FOREVERDB_PASS_FIX = ("Untick Pass anonymous game facts to other ForeverDB playe
 def foreverdb(own_at: str | None, obs: dict) -> dict:
     """ForeverDB's coverage: unavailable when none of its own records
     arrived (missing.FOREVERDB_OWN), with the install step; partial when
-    its outbox runs skip batch numbers: from the lowest cursor a run started
-    at to the highest seq sent, fewer batches read than numbered (they left
-    before a save), one gap {batches_lost, batches}; complete otherwise.
-    `obs`: missing.snapshot's {top, low, n}; runs from a shipper before the
-    cursor (0.13.5) carry no count and say nothing either way."""
+    its outboxes numbered more batches than the shipper read (they left
+    before a save), one gap {batches_lost, batches} over every outbox;
+    complete when none was lost. `obs`: missing.snapshot's {boxes,
+    uncounted}. Records from a shipper that sends no count (0.13.5 and
+    before) can't tell either way: unknown, unless an outbox counted."""
     if not own_at:
         return entry("unavailable", fix=(missing.addons().get("foreverdb") or {}).get("step"))
-    top, low, n = obs.get("top"), obs.get("low"), obs.get("n")
-    if None not in (top, low, n) and top > low and (lost := int(top - low - n)) > 0:
-        return entry("partial", own_at, [{"batches_lost": lost, "batches": int(top - low)}], FOREVERDB_PASS_FIX)
+    boxes = obs.get("boxes") or []
+    if not boxes:
+        return entry("unknown", own_at) if obs.get("uncounted") else entry("complete", own_at)
+    numbered = int(sum(b["numbered"] for b in boxes))
+    if (lost := numbered - int(sum(b["read"] for b in boxes))) > 0:
+        return entry("partial", own_at, [{"batches_lost": lost, "batches": numbered}], FOREVERDB_PASS_FIX)
     return entry("complete", own_at)
 
 

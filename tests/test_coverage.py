@@ -378,15 +378,16 @@ def test_the_combat_logs_coverage():
 
 def test_foreverdbs_coverage():
     """Unavailable without its own records (the install step); partial when
-    the runs' batch numbers skip (they left the outbox before a save), with
-    the setting that causes it; runs from a shipper before the cursor say
-    nothing either way."""
+    its outboxes numbered batches the shipper never read (they left before a
+    save), with the setting that causes it; unknown when the runs carry no
+    count (a shipper before it), complete when none was lost."""
     step = missing.addons()["foreverdb"]["step"]
     assert coverage.foreverdb(None, {}) == {"state": "unavailable", "fix": step}
     at = "2026-11-18T09:00:00Z"
-    assert coverage.foreverdb(at, {"top": 7, "low": 5, "n": 2}) == {"state": "complete", "as_of": at}
-    assert coverage.foreverdb(at, {"top": 40, "low": None, "n": None}) == {"state": "complete", "as_of": at}
-    lost = coverage.foreverdb(at, {"top": 3646, "low": 0, "n": 2443})  # the measured machine
+    assert coverage.foreverdb(at, {"boxes": [{"numbered": 2, "read": 2}]}) == {"state": "complete", "as_of": at}
+    assert coverage.foreverdb(at, {"uncounted": True}) == {"state": "unknown", "as_of": at}
+    assert coverage.foreverdb(at, {}) == {"state": "complete", "as_of": at}  # no outbox run, only quest spots
+    lost = coverage.foreverdb(at, {"boxes": [{"numbered": 3646, "read": 2443}], "uncounted": True})  # the measured machine
     assert lost["state"] == "partial" and lost["fix"] == coverage.FOREVERDB_PASS_FIX
     assert lost["gaps"] == [{"batches_lost": 1203, "batches": 3646}]
 
@@ -401,7 +402,7 @@ def test_every_answer_says_what_foreverdb_stood_on(tmp_path, monkeypatch):
     rank = {"_time": t, "feed": "wow-foreverdb", "kind": "pvp", "char": D.CHAR, "source": "syndicator",
             "pvp_rank": 3, "source_id": "syndicator:pvp:x"}
     obs = {"_time": t, "feed": "wow-foreverdb", "kind": "obs", "source_id": "obs:ab:9:0", "obs_from": 3, "obs_to": 9,
-           "obs_cursor": 0, "obs_batches": 5, "obs_kills": "[[6,10]]"}
+           "obs_box": "ab", "obs_numbered": 9, "obs_read": 5, "obs_kills": "[[6,10]]"}
     got = {}
     for name, extra in (("rank", [rank]), ("own", [rank, obs])):
         vl = D.VL(D.base_rows() + extra)

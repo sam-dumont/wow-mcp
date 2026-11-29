@@ -95,8 +95,14 @@ def site(tmp_path_factory):
     saves = [{"_time": _t(d), "feed": "wow-talents", "char": CHAR, "class": "MAGE", "talents": x, "level": "30",
               "source_id": f"talents:{CHAR}:{i}"} for i, (d, x) in enumerate(SAVES)]
     held = pages.asker(CHAR, copies.build(saves, CHAR))
+    # Mode "both": ForeverDB also captured each build, then a respec into
+    # Fire that WoWSims Exporter never saved (wow-foreverdb kind talents).
+    fdb = [{**r, "feed": "wow-foreverdb", "kind": "talents", "source": "foreverdb", "_time": _t(d - 0.01),
+            "source_id": f"foreverdb:talents:{CHAR}:{i}"} for i, (r, (d, _x)) in enumerate(zip(saves, SAVES, strict=True))]
+    fdb.append({**fdb[-1], "talents": "0002-005", "_time": _t(1), "source_id": f"foreverdb:talents:{CHAR}:9"})
+    both = pages.asker(CHAR, copies.build(saves + fdb, CHAR))
     mp.setattr(views.Views, "layer_ask",
-               lambda self, char: held if MODE["v"] == "addon" else pages.asker(char, None))
+               lambda self, char: {"addon": held, "both": both}.get(MODE["v"]) or pages.asker(char, None))
     mp.setattr(wowsims, "missing_from", lambda cat, cls, bnet: ["Arctic Reach"] if MODE["v"] == "addon" else [])
     env = {"VL_URL": "http://vl.invalid", "MODEL3D": "off", "PUBLISH_DIR": str(tmp / "site"),
            "ZOGZOG_KEY_FILE": str(tmp / "zogzog.key"), "MODEL3D_CACHE_DIR": str(tmp / "cache")}
@@ -253,3 +259,19 @@ def test_zogzog_has_no_talent_history(site, pw, engine):
     finally:
         b.close()
     assert not list(site["bundle"].rglob("*talents/*")), "a bundle holds a talent answer"
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_two_builds_that_differ_are_both_shown(site, pw, engine):
+    MODE["v"] = "both"
+    b, pg, errors = open_page(pw, engine, site["full"], 390)
+    try:
+        wait_count(pg, "#talents .tchanges li")
+        box = pg.locator("#talents .thistory")
+        differ = box.locator(".tdiffer").inner_text()
+        assert differ.startswith("The sources differ now: ") and "WoWSims Exporter" in differ and "ForeverDB" in differ
+        assert "Fire" in differ and "ForeverDB" in box.locator(".tsources").inner_text()
+        assert no_side_scroll(pg) and not errors
+    finally:
+        MODE["v"] = "history"
+        b.close()

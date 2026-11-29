@@ -168,6 +168,9 @@ TALENT_SOURCES = {
                                "only when you export by hand"},
     "altoholic": {"name": "Altoholic", "shows": "talent spells added and removed from the spellbook, at each "
                                                 "scan", "cannot_show": "points per tree, passive talents"},
+    "foreverdb": {"name": "ForeverDB", "shows": "points per tree and each talent's rank, at each capture of the "
+                                                "build (saved at logout)",
+                  "cannot_show": "the moment of a change: it shows between the two captures around it"},
     "battlenet": {"name": "Battle.net", "shows": "points per tree and each talent's rank, read once a day",
                   "cannot_show": "anything older than 3 weeks, and when inside a day a change happened"},
 }
@@ -175,6 +178,31 @@ TALENT_SOURCES = {
 
 # From the most certain to the least (wowstats.analysis.state's basis).
 BASIS_ORDER = ("event", "reads", "first_seen", "approx", "open_start")
+
+
+def _talent_disagreements(ask) -> list[dict]:
+    """Where the stored sources that hold the whole build (WoWSims Exporter,
+    ForeverDB) show different values now: [{kind, what, values: [{source,
+    value}]}], points per tree first. A talent a source doesn't list is 0 to
+    it; a source with no build stored says nothing. Both values shown, none
+    preferred: a source behind the other is `outpaced` in its sources line."""
+    rows = ask(metrics=["state_value"], group_by=["state_kind", "state_key", "what", "state_source"],
+               where=[{"dimension": "state_kind", "op": "in", "values": ["talent", "talent_tree"]},
+                      {"dimension": "in_force", "op": "=", "value": 1},
+                      {"dimension": "state_source", "op": "in", "values": ["wowsims", "foreverdb"]}])
+    have = {(r["state_kind"], r["state_source"]) for r in rows}
+    keys: dict[tuple, dict] = {}
+    for r in rows:
+        keys.setdefault((r["state_kind"], str(r["state_key"])), {"what": r["what"], "values": {}})["values"][
+            r["state_source"]] = int(r["state_value"] or 0)
+    out = []
+    for (kind, _key), v in sorted(keys.items(), key=lambda kv: (kv[0][0] != "talent_tree", kv[1]["what"] or "")):
+        srcs = sorted(s for k, s in have if k == kind)
+        vals = {s: v["values"].get(s, 0) for s in srcs}
+        if len(vals) > 1 and len(set(vals.values())) > 1:
+            out.append({"kind": kind, "what": v["what"],
+                        "values": [{"source": s, "value": n} for s, n in vals.items()]})
+    return out
 
 
 def _utc(t: float) -> str:
@@ -614,6 +642,7 @@ class Views:
         out.sort(key=lambda c: c["t"], reverse=True)
         res["changes"] = out
         res["since"] = min((x["last_read"] for x in sources if x["last_read"]), default=None)
+        res["disagree"] = _talent_disagreements(ask)
         if not res["available"]:
             res["why"] = "no_source"
         return res
