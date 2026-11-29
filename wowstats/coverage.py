@@ -333,7 +333,10 @@ def bnet_of(store, char: str) -> dict | str | None:
 # log's `layout` header).
 # Two ways keep it on by themselves, offered as alternatives, never both (at
 # its defaults AutoCombatLogger turns off what Live mode turned on), owner
-# 2026-11-29. Both read from the addons' code, not run on this client:
+# 2026-11-29. Both read from the addons' code, not run on this client. The
+# line stays this short: coverage rides on every answer within
+# tools.FOOTNOTE_CHARS, and a longer one cut class_meta's news in one
+# scenario and not the other; the FAQ has each way's settings.
 # - ForeverDB 0.77.3: Settings, "Live on your realm", the checkbox "Live mode:
 #   keep the combat log on in the open world" (off by default); it sets
 #   Advanced Combat Logging itself and re-applies it at every zone change.
@@ -344,10 +347,7 @@ def bnet_of(store, char: str) -> dict | str | None:
 #   open-world logging off, even after a /combatlog; it doesn't set Advanced
 #   Combat Logging.
 COMBATLOG_FIX = ("Type /combatlog in game to turn the combat log on, and /console advancedCombatLogging 1 once "
-                 "for the damage numbers. To keep it on by itself, pick one: if you use ForeverDB, its Live mode "
-                 "(Settings, Live on your realm, \"Live mode: keep the combat log on in the open world\"), which "
-                 "also sets the damage numbers; or instead the lightweight addon AutoCombatLogger, with /acl set to "
-                 "Log World Zones Yes and Log Instances Yes (both are No by default), plus the console line above.")
+                 "for the damage numbers. ForeverDB's Live mode or AutoCombatLogger keep it on (FAQ).")
 ADVANCED_FIX = ("The combat log has no damage numbers: type /console advancedCombatLogging 1 once in game "
                 "(Advanced Combat Logging).")
 # The log is on and its lines are stored (wow-combatlog), yet no fight came:

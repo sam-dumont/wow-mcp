@@ -6,6 +6,8 @@ The plan's own cases are in tests/test_degraded_plan.py."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from tests import degraded as D
@@ -322,10 +324,13 @@ def test_without_a_combat_log(combatlog_cases):
     assert [r["kill_speed_basis"] for r in _table(ks)] == ["recorder"]
     cov = m["coverage"]["combatlog"]
     assert cov == {"state": "unavailable", "fix": coverage.COMBATLOG_FIX} and sql["coverage"]["combatlog"] == cov
-    # The command first, standing alone; then two ways that keep it on, one or the other (owner 2026-11-29).
+    # The command first, standing alone; then the two ways that keep it on, whose settings the FAQ gives
+    # (owner 2026-11-29): the line stays short, coverage rides on every answer (tools.FOOTNOTE_CHARS).
     fix = cov["fix"]
     assert fix.index("/combatlog") < fix.index("advancedCombatLogging") < fix.index("ForeverDB") < fix.index(
-        "AutoCombatLogger") and "pick one" in fix and "Log World Zones Yes" in fix and "Log Instances Yes" in fix
+        "AutoCombatLogger")
+    faq = (Path(__file__).parents[1] / "docs" / "faq.md").read_text()
+    assert all(s in faq for s in ('"Log World Zones"', '"Log Instances"', "Live mode: keep the combat log on"))
 
 
 def test_a_combat_log_without_damage(combatlog_cases):
