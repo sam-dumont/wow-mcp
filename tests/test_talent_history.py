@@ -390,6 +390,11 @@ def fight(t, dur=20.0, damage=400, kills=1):
             "kill_npcs": [[1, kills]], "absorbed": 0, "creatures": []}
 
 
+def read_by(source, basis, fights):
+    """One line of a fight_builds row's `sources`."""
+    return {"source": source, "basis": basis, "fights": fights}
+
+
 class Counted(Plain):
     """Battle.net's readings, and how many times they were asked for."""
 
@@ -450,9 +455,10 @@ def test_a_fight_gets_the_build_whose_reads_hold_it_whole(cat):
     v = FightViews([], FIGHTS, store=Plain(readings=BNET))
     got = v.fight_builds("Testpriest-Fixture", v.talent_history("Testpriest-Fixture", "PRIEST"))
     assert got["fights"] == 6 and got["sources"] == ["battlenet"]
-    assert [(b["build"], b["spec"], b["source"], b["basis"], b["fights"], b["kills"], b["dps"], b["s_per_kill"])
-            for b in got["builds"]] == [("0/0/13", "Shadow", "battlenet", "reads", 2, 1, 20.0, 40.0),
-                                        ("13/0/0", "Discipline", "battlenet", "reads", 1, 1, 50.0, 10.0)]
+    assert [(b["build"], b["spec"], b["sources"], b["fights"], b["kills"], b["dps"], b["s_per_kill"])
+            for b in got["builds"]] == [("0/0/13", "Shadow", [read_by("battlenet", "reads", 2)], 2, 1, 20.0, 40.0),
+                                        ("13/0/0", "Discipline", [read_by("battlenet", "reads", 1)], 1, 1, 50.0,
+                                         10.0)]
     assert {u["why"]: u["fights"] for u in got["unknown"]} == {"before_first_read": 1, "change_window": 1,
                                                                "after_newest_read": 1}
     assert all(u["means"] for u in got["unknown"])
@@ -467,8 +473,8 @@ def test_an_addons_build_comes_first_and_stands_while_nothing_moved_past_it(cat)
     store = Counted(readings=BNET)
     v = FightViews(ROWS[:3], fights, store=store)
     got = v.fight_builds("Testpriest-Fixture", v.talent_history("Testpriest-Fixture", "PRIEST", live=False))
-    assert [(b["source"], b["basis"], b["fights"]) for b in got["builds"]] == [("wowsims", "reads", 1),
-                                                                             ("wowsims", "in_force", 1)]
+    assert [b["sources"] for b in got["builds"]] == [[read_by("wowsims", "reads", 1)],
+                                                     [read_by("wowsims", "in_force", 1)]]
     assert [(u["why"], u["fights"]) for u in got["unknown"]] == [("change_window", 1)]
     assert store.asked == 0 and got["sources"] == ["wowsims"]
 
@@ -486,6 +492,40 @@ def test_a_site_built_once_takes_nothing_from_battlenet(cat):
     assert store.asked == 0 and "battlenet" not in json.dumps(got) and got["sources"] == ["wowsims"]
     src = (Path(__file__).resolve().parents[1] / "wowstats" / "publish.py").read_text(encoding="utf-8")
     assert "talent_history(name, live=False)" in src and "fight_builds" not in src
+
+
+def test_one_build_is_one_build_whatever_the_source(cat):
+    """ForeverDB read Discipline 2, Shadow 31 on the 10th and the 11th.
+    Battle.net read the same build from the 10th to the 14th and spells it
+    its own way: "Shadow Magic", and no line for Holy (0 points). Told in
+    the client's three trees both are 2/0/31, Shadow: one build, no change,
+    no disagreement, and the fights each source's read holds are one row
+    that says who read it."""
+    char = "Testpriest-Fixture"
+    fdb = [{"_time": t, "feed": "wow-foreverdb", "kind": "talents", "char": char, "source": "foreverdb",
+            "talents": "02--10542001251202051", "layout": "1a2b3c", "class": "PRIEST", "level": 43,
+            "addon_version": "0.77.3", "fdb_v": 1, "source_id": f"foreverdb:talents:{char}:{i}"}
+           for i, t in enumerate(("2026-11-10T20:00:00Z", "2026-11-11T20:00:00Z"))]
+    bn = {"t": "2026-11-10T08:00:00Z", "until": "2026-11-14T12:00:00Z", "window_start": None, "window_s": None,
+          "outage": False, "ranks": {}, "trees": [{"tree": "Discipline", "points": 2, "order": 0},
+                                                  {"tree": "Shadow Magic", "points": 31, "order": 1}]}
+    fights = [fight("2026-11-10T10:00:00Z"),  # before ForeverDB's first read: Battle.net's read holds it
+              fight("2026-11-11T10:00:00Z"),  # between ForeverDB's two reads
+              fight("2026-11-12T10:00:00Z")]  # after its newest, nothing moved since
+    v = FightViews([], [*fdb, *fights], store=Plain(readings=[bn]))
+    h = v.talent_history(char, "PRIEST")
+    assert wowsims.tabs("PRIEST") == [s["name"] for s in talents.frame(cat, "PRIEST", {})["sections"]]
+    assert {(b["source"], b["build"], b["spec"]) for b in h["builds"]} == {("foreverdb", "2/0/31", "Shadow"),
+                                                                         ("battlenet", "2/0/31", "Shadow")}
+    assert all([t["tree"] for t in b["trees"]] == ["Discipline", "Holy", "Shadow"] for b in h["builds"])
+    assert h["disagree"] == [] and not [c for c in h["changes"] if c["source"] == "battlenet"]
+    got = v.fight_builds(char, h)
+    [row] = got["builds"]
+    assert (row["build"], row["spec"], row["fights"], row["from"], row["until"]) == (
+        "2/0/31", "Shadow", 3, "2026-11-10T08:00:00Z", "2026-11-14T12:00:00Z")
+    assert row["sources"] == [read_by("foreverdb", "reads", 1), read_by("foreverdb", "in_force", 1),
+                              read_by("battlenet", "reads", 1)]
+    assert got["unknown"] == [] and got["sources"] == ["foreverdb", "battlenet"]
 
 
 def test_an_addons_newest_build_yields_to_a_later_battlenet_read():
@@ -555,6 +595,6 @@ def test_nothing_of_battlenets_reaches_the_prepared_tables(cat):
     before = dump()
     h = v.talent_history("Testpriest-Fixture", "PRIEST")
     got = v.fight_builds("Testpriest-Fixture", h)
-    assert any(b["source"] == "battlenet" for b in got["builds"])  # it was in the answer
+    assert any(s["source"] == "battlenet" for b in got["builds"] for s in b["sources"])  # it was in the answer
     assert dump() == before and "battlenet" not in before.lower().replace("battle.net", "")
     assert "fights" in before and '"sem_fight_builds"' not in before

@@ -3380,13 +3380,13 @@ store_models:
               build_source: TEXT, build: TEXT, spec: TEXT, points: INTEGER, basis: TEXT, build_from: TEXT,
               build_until: TEXT, why: TEXT}
     dimensions:
-      build: {expr: _.build, description: "Points per tree in the game's tab order, as '22/0/8'. NULL: unknown (build_unknown_why)."}
-      build_spec: {expr: _.spec, description: "The tree with the most points; NULL when two trees are level."}
+      build: {expr: _.build, description: "Points per tree, the class's three trees in the game's tab order, as '22/0/8': the same text whichever source read the build. NULL: unknown (build_unknown_why)."}
+      build_spec: {expr: _.spec, description: "The tree with the most points, by the client's name for it; NULL when two trees are level."}
       build_points: {expr: _.points, description: "Points spent in the build."}
-      build_source: {expr: _.build_source, description: "Who read the build: foreverdb, wowsims or battlenet."}
+      build_source: {expr: _.build_source, description: "Who read the build for this fight: foreverdb, wowsims or battlenet. One build can be read by several."}
       build_basis: {expr: _.basis, description: "reads: the fight is between two reads that showed the build. in_force: after an addon's newest read, with no talent change stored since."}
-      build_from: {expr: _.build_from, description: "The first read that showed the build, UTC ISO time."}
-      build_until: {expr: _.build_until, description: "The last read that still showed it, UTC ISO time."}
+      build_from: {expr: _.build_from, description: "The first read that showed the build, by any source, UTC ISO time."}
+      build_until: {expr: _.build_until, description: "The last read that still showed it, by any source, UTC ISO time."}
       build_unknown_why: {expr: _.why, description: "Why a fight has no build: change_window (inside the window a change fell in), before_first_read, after_newest_read (Battle.net's next read settles it), source_outpaced, no_source."}
       build_fight: {expr: _.fight_t, description: "One fight, named by its first damage (unix seconds)."}
       build_level: {expr: _.level, description: "Character level at the fight."}
