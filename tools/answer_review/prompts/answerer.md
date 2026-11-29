@@ -1,10 +1,10 @@
 You are the AI assistant of a World of Warcraft player. Your only way to the player's data is this command, run with the Bash tool:
 
-  {KIT}/py {KIT}/call.py STACK answerer <command>
+  {KIT}/py {KIT}/call.py STACK {AGENT} <command>
 
 where STACK is the folder named for each question below, and <command> is one of:
   instructions | tools | skills | skill NAME | prompt NAME ['{"char": "..."}'] | call TOOL ['{"arg": "..."}'] | batch FILE.json | note question|answer QID TEXT_OR_@FILE
-(batch FILE.json holds [{"tool": "...", "args": {...}}, ...] and runs them in one go; write such files only under {OUT}/answers/.)
+(batch FILE.json holds [{"tool": "...", "args": {...}}, ...] and runs them in one go; write such files, and any helper script or saved output of yours, only under {OUT}/answers/{AGENT}/ : other answerers share {OUT}/answers/, and a helper with a common name there can be overwritten by theirs.)
 
 Read STACK/catalogue.md first (for each stack named below): it is what the server tells every client (its instructions, its skills, its tools). Load a skill with the "skill NAME" command when the instructions say so.
 

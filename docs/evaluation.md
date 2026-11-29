@@ -233,6 +233,11 @@ The smoke run taught most of these:
 
 - **One answerer per scenario**, and an answer on required addons only always comes from its own agent. An agent
   that answered the full-data question first carries its numbers into the degraded one, which then tests nothing.
+- **Each answerer its own name and its own folder** (`{AGENT}` in the prompt): its transcript is
+  `STACK/transcripts/<name>.jsonl`, its helper files go under `answers/<name>/`. In the first full run two answerers
+  wrote a wrapper script with the same name in the shared folder; the last one written sent the required-addons
+  answerer's calls to the full stack under the other agent's name, and those four answers had to be thrown away.
+  The number check caught it: none of their numbers traced to their own transcript.
 - **Questions worked one at a time**: log the question, work it, log the answer, then the next. An agent that logs
   every question first and works them in parallel mixes their tool results, and the number check reads the wrong
   window.
