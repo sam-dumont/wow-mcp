@@ -6,7 +6,7 @@ gain or BiS share, a standing, a dungeon's gain) either shows the credit
 itself (creditEl, or dollBadges, whose legend carries it) or is only used by
 functions that do, all the way up. A new surface that forgets the link fails
 here. The MCP side is tests/test_degraded.py
-test_every_gear_score_credits_foreverdb."""
+test_every_mcp_tool_answers."""
 
 from __future__ import annotations
 
