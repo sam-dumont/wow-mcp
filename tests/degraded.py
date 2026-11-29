@@ -88,20 +88,57 @@ UNREAD = ("damage", "damage_pet", "overkill", "damage_taken", "dps_active", "dps
           "target_level_min", "target_level_max")
 
 
+# Everything the combat log gives (the game's own log file, which the
+# shipper reads: extract_combatlogs): its lines, its fights, the combat
+# companion's look, and the players it saw. Optional (off by default).
+COMBATLOG_FEEDS = ("wow-combatlog", "wow-fight", "wow-companion")
+
+
+def from_combatlog(r: dict) -> bool:
+    return r["feed"] in COMBATLOG_FEEDS or (r["feed"] == "wow-player" and r.get("source") == "combatlog")
+
+
+def _no_combatlog(rows: list[dict]) -> list[dict]:
+    return [r for r in rows if not from_combatlog(r)]
+
+
+def _combatlog_later(rows: list[dict]) -> list[dict]:
+    return [r for r in rows if not from_combatlog(r) or parse_t(r["_time"]) >= parse_t(SWITCH)]
+
+
 def _unread(rows: list[dict]) -> list[dict]:
     return [r if r["feed"] != "wow-fight" else {**{k: v for k, v in r.items() if k not in UNREAD},
                                                  "unparsed": r["hits"], "layout": "22,ADVANCED_LOG_ENABLED,0"}
             for r in rows]
 
 
-# The two required addons only, Polestar and its Recorder: no bags
-# (Syndicator), no auction scans (Auctionator), no quest history (Questie,
-# Altoholic), no Altoholic character kinds, no talents from WoWSims, nothing
-# from ForeverDB and no combat log; the setup report lists the two alone.
-# The gear sheet stays as the shipper sends it without Syndicator (gear_of):
-# Polestar's profession ranks and class trainer visit, no items. One
-# definition for every branch that uses the scenario.
+# The two required addons only, Polestar and its Recorder: the rows they
+# and the shipper itself send are kept (REQUIRED_ROWS), every other row goes,
+# so a feed added later is an optional source's until it's listed here. No
+# bags (Syndicator), auction scans (Auctionator), quest history (Questie,
+# Altoholic), Altoholic's character kinds, talents (WoWSims), ForeverDB, or
+# combat log; the setup report lists the two alone. The gear sheet stays as
+# the shipper sends it without Syndicator (gear_of): Polestar's profession
+# ranks and class trainer visit, no items. One definition for every branch
+# that uses the scenario.
 REQUIRED_ONLY_DROPPED = ("syndicator", "auctionator", "questie", "altoholic", "wowsims")
+_ALL = lambda r: True  # noqa: E731
+REQUIRED_ROWS: dict[str, Callable[[dict], bool]] = {
+    "wow-setup": _ALL,      # the shipper's own report
+    "wow-recorder": _ALL,   # the Recorder
+    "wow-level": _ALL,      # Polestar's level splits
+    "wow-dungeon": _ALL,    # Polestar's dungeon runs
+    "wow-gear": _ALL,       # Polestar's sheet: _polestar_sheet keeps its part
+    # Polestar's logout snapshots (no source), and the roster's from the WTF
+    # folders and Polestar's alts (shipper extract_roster), not Syndicator's.
+    "wow-character": lambda r: not r.get("source") or set(str(r["source"]).split(",")) <= {"folder", "polestar"},
+    "wow-player": lambda r: r.get("source") == "polestar-probe",
+}
+
+
+def required(r: dict) -> bool:
+    keep = REQUIRED_ROWS.get(r["feed"])
+    return bool(keep and keep(r))
 
 
 def _polestar_sheet(r: dict) -> dict | None:
@@ -123,12 +160,7 @@ def _polestar_sheet(r: dict) -> dict | None:
 
 
 def _required_only(rows: list[dict]) -> list[dict]:
-    keep = [r for r in _drop(rows, "wow-bags", "wow-prices", "wow-quests", "wow-foreverdb", "wow-altoholic",
-                             "wow-fight")
-            if not (r["feed"] == "wow-character" and r.get("source") == "altoholic")
-            and not (r["feed"] == "wow-talents" and r.get("source") == "wowsims")
-            and not (r["feed"] == "wow-player" and r.get("source") == "foreverdb-helper")]
-    keep = [_polestar_sheet(r) if r["feed"] == "wow-gear" else r for r in keep]
+    keep = [_polestar_sheet(r) if r["feed"] == "wow-gear" else r for r in rows if required(r)]
     return _setup([r for r in keep if r is not None], drop_addons=REQUIRED_ONLY_DROPPED)
 
 
@@ -136,9 +168,9 @@ SCENARIOS = {
     "full": lambda rows: rows,
     # The combat log (optional, off by default): never on; on without advanced
     # logging (fights without damage); turned on at SWITCH after days without.
-    "no-combatlog": lambda rows: _drop(rows, "wow-fight"),
+    "no-combatlog": _no_combatlog,
     "combatlog-no-advanced": _unread,
-    "combatlog-later": lambda rows: _from(rows, ("wow-fight",)),
+    "combatlog-later": _combatlog_later,
     # The Recorder never installed: no events of it, and the report says so.
     "no-recorder": lambda rows: _setup(_drop(rows, "wow-recorder"), drop_addons=("recorder",)),
     # Installed, its switch never turned on (the friend who asked for a plan).
