@@ -161,3 +161,114 @@ and a right and a wrong answer in the shipped-truths test.
 A run needs a model client, and hosted CI has none. The scenario loader and the grader are tested in CI; the
 runs themselves are for a contributor's machine, when a change to how the analysis reasons is worth a check. A
 server-runner batch also spends real money on the server's model: never in `ci.yml`, never per pull request.
+
+## The answer review
+
+The checks above prove the numbers agree with themselves. The answer review checks three other things: is an
+answer right about the game, is it useful to the player, and does the page say when its model-written parts are
+out of date. It is a procedure an orchestrating assistant (Claude Code or another agent runner with sub-agents)
+follows, with no-model scripts in `tools/answer_review/` doing every step that has one right answer. It runs on the
+demo character; a run on a player's real archive waits for that player's decision.
+
+Who does what (owner, 2026-11-29: "it's the agent that needs to send requests not a static file. The judge is a one
+shot to validate before we release"):
+
+- **The kit** simulates the answers on a local stack and builds the report. It runs with the network off: no script
+  in `tools/answer_review/` opens a connection outside 127.0.0.1 (`tests/test_answer_review.py` fails on a module
+  that imports a network client).
+- **The judges and the quote verifier are agents** with web access. They run one time before a release, on a
+  pre-release build, as a validation step. They are not part of CI, and this page gives no way to run them there.
+- **Nothing about the owner goes outside.** The answers are about a made-up demo character, the judges see
+  placeholders, and the verifier sends nothing but the URL a judge cited.
+
+One run, three stages, all on a throwaway local stack:
+
+1. **Answer.** Answerer agents play the player's AI. Their only way to the data is the bridge,
+   `tools/answer_review/py tools/answer_review/call.py RUN_DIR AGENT call TOOL '{...}'`, which talks to the real MCP
+   endpoint on loopback and logs every call, with its whole result, in `RUN_DIR/transcripts` and `RUN_DIR/results`.
+2. **Refresh.** An analyst agent runs the real analysis flow on a store cut before the demo's end
+   (`stack.py --until`). The page is captured before, after the analysis, and after the rest of the play is loaded
+   (`shot.py`, plus the JSON of `/api/analysis` and `dashboard_refresh`).
+3. **Judge.** Judge agents with web access split each answer into claims, check them against Forever sources,
+   score usefulness, and classify the numbers the number check could not trace. Planted false claims measure
+   whether they catch anything.
+
+### The kit
+
+| File | What it does (no model) |
+|---|---|
+| `stack.py RUN_DIR [--scenario S] [--until ISO]` | the real UI and MCP endpoint on 127.0.0.1, demo events from `tests/degraded.py`, all state under `RUN_DIR`; stops when `RUN_DIR/stop` exists. A scenario is one of `tests/degraded.py`'s and nothing else; `required-only` (Polestar and its Recorder alone) is refused until that file defines it. Refuses a folder inside the repo |
+| `call.py RUN_DIR AGENT ...` | the bridge: `catalogue` (instructions, skills and tools in one page), `call`, `batch`, `skill`, `prompt`, `note question/answer` |
+| `numcheck.py RUN_DIR AGENT QID ANSWER.md` | every number of an answer, traced or not to that answer's own tool results (`check_plan`'s tokeniser) |
+| `sources.py RUN_DIR AGENT QID` | every Wowhead link and KB citation in an answer's results |
+| `delta.py` | the Forever delta sheet: where Forever differs from Classic, from `data/kb`, with a warning that it is not independent evidence |
+| `quotes.py RUN_DIR VERIFIED.json JUDGE.json ...` | re-checks every quote a judge gave, offline: a result file's quote here, a web page's from the verifier's `VERIFIED.json` (`prompts/verifier.md`: per quote the URL, the quote, found or not, when it was checked). A quote not found downgrades the verdict to `could_not_verify`; one nobody checked reads "not checked" and counts as `could_not_verify` too, never as found |
+| `report.py OUT_DIR META.json` | `report.html` (one self-contained file, readable on a phone) and `results.json` |
+| `shot.py RUN_DIR NAME` | page captures in Chromium on the stack's clock; needs the `browser` group in your own checkout's environment |
+| `questions.yaml`, `rubric.md`, `prompts/` | the question set, the judges' rubric, the answerer, analyst, judge and verifier prompts (fill the `{...}` fields) |
+
+`py` runs a script in this checkout's environment with `--no-sync`, so a run never reinstalls an environment another
+session is using. `tests/test_answer_review.py` covers the stack, the bridge, the number check and the refusals in
+CI, in a few seconds; `tests/test_answer_review_browser.py` covers `shot.py` (browser tests run before a release).
+
+### A smoke run and a full run
+
+A **smoke run** is three agents and about 20 minutes: one answerer on a1, b1, c1 (full data), a second on b1 with
+required addons only (once the harness has `required-only`), the analyst on a short run (10 survey questions, two lanes, an early synthesis), one judge
+with one plant. A **full run** is up to 8 agents and about an hour: every question in `questions.yaml`, answerers
+split by scenario and question group, the analyst, two or three judges with the items and plants spread between
+them.
+
+Steps, for either:
+
+1. A run folder outside the repo (`$OUT`). Start `stack.py $OUT/full`, `stack.py $OUT/required --scenario
+   required-only` and `stack.py $OUT/dash --until <a date before the demo's end>`, each in the background. Write
+   each stack's `catalogue.md` with `call.py ... catalogue`. Capture S0 of `dash`.
+2. Compute the truth of the one-right-answer questions with no model (`tools/eval_mcp/answers.py`, the ids in each
+   question's `truth`).
+3. Spawn the answerers and the analyst, from `prompts/answerer.md` and `prompts/analyst.md`.
+4. Capture S1. Stop `dash`, start it again on the whole demo, capture S2 and the `dashboard_refresh` timers.
+5. Per answer: `numcheck.py`, `sources.py`; once `delta.py`. Copy each answer to the judges' item folder and plant
+   the false claims in the copies.
+6. Spawn the judges from `prompts/judge.md`. Then one quote verifier from `prompts/verifier.md`, which writes
+   `$OUT/checks/verified.json`; then `quotes.py $OUT $OUT/checks/verified.json $OUT/judge/out/*.json >
+   $OUT/checks/quotes.json`, `report.py`, and stop every stack (`touch $OUT/*/stop`; check no listener is left).
+
+Until `tests/degraded.py` defines `required-only`, leave the required-addons questions (`*-req`) out of a run and
+say so in its report. The first smoke run (2026-11-28) answered b1 "with required addons only" on a filter of its
+own that still served Altoholic, ForeverDB, combat log and WoWSims rows while the setup report said Polestar and
+the Recorder alone. That answer is not a baseline for anything.
+
+### Run rules
+
+The smoke run taught most of these:
+
+- **One answerer per scenario**, and an answer on required addons only always comes from its own agent. An agent
+  that answered the full-data question first carries its numbers into the degraded one, which then tests nothing.
+- **Each answerer its own name and its own folder** (`{AGENT}` in the prompt): its transcript is
+  `STACK/transcripts/<name>.jsonl`, its helper files go under `answers/<name>/`. In the first full run two answerers
+  wrote a wrapper script with the same name in the shared folder; the last one written sent the required-addons
+  answerer's calls to the full stack under the other agent's name, and those four answers had to be thrown away.
+  The number check caught it: none of their numbers traced to their own transcript.
+- **Questions worked one at a time**: log the question, work it, log the answer, then the next. An agent that logs
+  every question first and works them in parallel mixes their tool results, and the number check reads the wrong
+  window.
+- **Models**: answerers and the analyst on a mid-size model (what a player is likely to run), judges on a stronger
+  one.
+- **Judges never see the answerer's reasoning**: only the question, the answer the player read, the number check,
+  the source list and the raw tool results.
+- **Planted false claims in every run**, at least one per judge, written from a real KB rule with a twisted value.
+  A run whose judges miss them says nothing about the other answers. The plant key (which sentence, in which answer) stays
+  outside the run folder: in the first full run a judge looking for result files opened it before judging, and its
+  catches stopped counting as blind. A missed plant changes the rubric or the
+  prompt, never the product.
+- **One right answer**: for a question with a computed truth, the computed answer is the truth. An answer may lead
+  with something else only if it says why with numbers that trace to its own tool results; the judge marks it
+  `matches`, `departed_with_reason` or `departed_without_reason` (`rubric.md`).
+- **The live coach is off limits.** Every tool call goes through the local stack and the bridge, so it is logged.
+  No agent calls a connected live server's tools (in Claude Code, `mcp__claude_ai_WoW__*`), and every prompt says
+  so. An answer whose numbers do not trace to its own transcript is thrown out.
+- **Web access is for judges** and the quote re-check only: public game sites, a generic user agent, no character
+  or player name in any request.
+- **Nothing from a run is committed**: transcripts, answers, captures, reports. The stack and the report refuse a
+  folder inside the repo. No paid model run is part of it (`make eval-mcp` is a separate check).
