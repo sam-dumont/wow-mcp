@@ -518,6 +518,7 @@ ZOGZOG: dict[str, dict] = {
                              "after": [_keys("tree", "points")],
                              "gained": [_keys("name", "spell", "from", "to")],
                              "dropped": [_keys("name", "spell", "from", "to")]}],
+                "disagree": [{**_keys("kind", "what"), "values": [_keys("source", "value")]}],
                 "not_recorded": [None]},
     "analysis": {**_keys("available", "char"),
                  "nudges": [_keys("text", "where", "blocked_by", "next_step", "verdict", "at_level")],

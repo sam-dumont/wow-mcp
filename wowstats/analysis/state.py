@@ -71,7 +71,8 @@ SOURCES = {
     "wowsims": ("on_demand", "WoWSims Exporter's saved build. It saves by itself on a talent or gear change only "
                              "at the level cap (its SavedDataManager); below it only when the player exports by "
                              "hand (optional addon)"),
-    "foreverdb": ("logout", "ForeverDB's armory snapshot, taken at login, level-up and logout (optional addon)"),
+    "foreverdb": ("login", "ForeverDB's talent capture (each read of the build, saved at logout) and its armory "
+                           "snapshot's worn items (login, level-up and logout) (optional addon)"),
     "pvp": ("logout", "the PvP rank as the shipper merges it from ForeverDB, Altoholic and Syndicator (optional "
                       "addons): sent only when the rank changes, from whichever saved last; the label names it"),
 }
@@ -114,6 +115,11 @@ KINDS = {
                                                                             "(wowstats.wowsims.unrecorded)."),
     ("talent_tree", "wowsims"): ("points spent per tree", ""),
     ("talent_spec", "wowsims"): ("the tree with the most points", ""),
+    ("talent", "foreverdb"): ("the talents and their ranks at each capture", "A change shows at its next capture: "
+                                                                        "between the two captures around it."),
+    ("talent_tree", "foreverdb"): ("points spent per tree", ""),
+    ("talent_spec", "foreverdb"): ("the tree with the most points", ""),
+    ("gear", "foreverdb"): ("the equipped item per inventory slot 1-19 at each snapshot", ""),
     ("pvp_rank", "pvp"): ("the PvP rank, on each change", "One merged read: the same rank saved again by "
                                                           "another addon is not sent."),
 }
@@ -251,11 +257,13 @@ def _sheet(r: dict) -> list:
     return out
 
 
-def _talents(r: dict) -> list:
+def _talents(r: dict, source: str = "wowsims") -> list:
     """A WoWSims save, read with the addon's own table (data/wowsims-talents.
     json) and the client's talent list (data/class-reference.json): a talent
     keyed by its spell id, as the Recorder and the spellbook key it. A save
-    that can't be read with them is skipped, never guessed."""
+    that can't be read with them is skipped, never guessed. ForeverDB's
+    talent capture holds the same digits in the same order (shipper
+    extract_foreverdb_armory): `source` foreverdb."""
     from wowstats import talents
 
     token = talents.class_token(r.get("class")) or ""
@@ -278,12 +286,38 @@ def _talents(r: dict) -> list:
             name, tree, spell, mx = got
             ranks[str(spell)] = _num_atom(name, int(ch), f"{ch}/{mx}")
             points[tree] = points.get(tree, 0) + int(ch)
-    out = [("talent", "wowsims", "talents", True, ranks),
-           ("talent_tree", "wowsims", "trees", True, {t: _num_atom(t, n, f"{n} points") for t, n in points.items()})]
+    out = [("talent", source, "talents", True, ranks),
+           ("talent_tree", source, "trees", True, {t: _num_atom(t, n, f"{n} points") for t, n in points.items()})]
     if any(points.values()):
         top = max(points.items(), key=lambda kv: (kv[1], kv[0]))[0]
-        out.append(("talent_spec", "wowsims", "spec", False, {"": _atom(LABELS["talent_spec"], top)}))
+        out.append(("talent_spec", source, "spec", False, {"": _atom(LABELS["talent_spec"], top)}))
     return out
+
+
+# Inventory slots as the shipper names them on Syndicator's sheet (gear_of),
+# so the two gear sources label a slot alike.
+SLOT_NAMES = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest", 6: "Waist", 7: "Legs", 8: "Feet",
+              9: "Wrist", 10: "Hands", 11: "Finger", 12: "Finger", 13: "Trinket", 14: "Trinket", 15: "Back",
+              16: "Main hand", 17: "Off hand", 18: "Ranged", 19: "Tabard"}
+
+
+def _foreverdb(r: dict) -> list:
+    """ForeverDB's events: the PvP rank (merged with two other addons), its
+    talent capture (kind talents) and the armory snapshot's worn items (kind
+    gear: [[slot, item, enchant, ilvl]], every worn slot, so a slot left out
+    is empty). A kind this reader doesn't know, and the shipper's format
+    notes (talents_format, gear_format: coverage reads those), hold no state."""
+    kind = r.get("kind")
+    if kind == "pvp":
+        return _pvp(r)
+    if kind == "talents":
+        return _talents(r, "foreverdb")
+    if kind == "gear":
+        items = [x for x in prep._json_list(r.get("items")) if isinstance(x, list) and len(x) >= 2]
+        worn = {str(s): _atom(SLOT_NAMES.get(s, f"Slot {s}"), iid, f"item {iid}") for x in items
+                if (s := prep._int(x[0])) is not None and (iid := prep._int(x[1])) is not None}
+        return [("gear", "foreverdb", "items", True, worn)] if worn else []
+    return []
 
 
 def _altoholic(r: dict) -> list:
@@ -362,7 +396,7 @@ def _recorder(r: dict) -> list:
 
 # (feed) -> reader. Only feeds the shipper already sends.
 READERS = {"wow-gear": _gear, "wow-character": _sheet, "wow-talents": _talents, "wow-altoholic": _altoholic,
-           "wow-foreverdb": _pvp, "wow-bags": _bags, "wow-recorder": _recorder}
+           "wow-foreverdb": _foreverdb, "wow-bags": _bags, "wow-recorder": _recorder}
 
 # What Polestar and its Recorder alone send (the required addons): a
 # history built from these must still answer what they know.

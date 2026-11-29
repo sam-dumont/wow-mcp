@@ -113,7 +113,8 @@ from wowstats.stores import (
 # state_sources, state_by_session).
 # 20: the level marks take Polestar's split dings, so a record before the
 # Recorder's first mark gets its level from the split, not the next mark.
-PREP_VERSION = 20
+# 21: ForeverDB's talents and worn gear in the state history (source foreverdb).
+PREP_VERSION = 21
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.

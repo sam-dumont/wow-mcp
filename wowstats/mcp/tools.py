@@ -1923,7 +1923,11 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     if at and isinstance(out, dict) and "as_of" not in out:
         out = {"as_of": at, **out}
     if name in KB_TOOLS and isinstance(out, dict):
-        out = fit(out, KB_CHARS - FOOTNOTE_CHARS)
+        # The reserve is the footnotes' own: the fixed note added below to a
+        # knowledge-base text answer is set aside too, or it took ~330 of the
+        # 1,500 and a longer coverage line cut the answer.
+        note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
+        out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note)
     if isinstance(out, dict) and not tool.writes and "missing" not in out:
         gap = missing_for(ctx, tool, args, out)
         if gap is not None:

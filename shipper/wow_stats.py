@@ -2206,10 +2206,12 @@ def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out)
 FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "honorable_kills",
                       "honor_points",
                       # kind obs and kind quest_pos (extract_foreverdb_own)
-                      "obs_from", "obs_to", "obs_cursor", "obs_batches", "obs_kills", "obs_looted", "obs_drops",
+                      "obs_from", "obs_to", "obs_box", "obs_numbered", "obs_read", "obs_kills", "obs_looted", "obs_drops",
                       "quest_id", "spots",
                       # kind quest_kill_pace (extract_quest_kill_pace)
-                      "level", "ks_bands"})
+                      "level", "ks_bands",
+                      # kinds talents, gear, talents_format, gear_format (extract_foreverdb_armory)
+                      "talents", "layout", "class", "items", "addon_version", "fdb_v", "why"})
 
 
 def _rank_num(v) -> int | None:
@@ -2502,16 +2504,168 @@ def _spots(e: dict) -> list[list]:
     return out
 
 
+# ForeverDB's talents and worn gear (owner, 2026-11-29: "Foreverdb in the
+# shipper okay if optional"), for the player's own characters only:
+# - ForeverDB_DB.talents[<GUID>] = {seen, class, level, build}: the addon's
+#   talent capture (talentCapture), rewritten at each capture, so `seen` is
+#   the newest time it read that build. `build` is "<layout>.<tree>-<tree>-
+#   <tree>", one digit per talent in the client's order, the same digits as
+#   WoWSims Exporter's string (checked on 32 saves of one account: the same
+#   talents and ranks as the armory's nodes in every one).
+# - ForeverDB_DB.armory[<GUID>]: the snapshot taken at login, level-up and
+#   logout. Read: name and surname (whose character), time, level, its
+#   talents' trees (points per tree) and nodes ([node, entry, rank, max]) to
+#   check the build against, and gear {<inventory slot>: {link, ilvl}, or
+#   false for an empty slot}: of a link, the item and enchant ids only.
+# Nothing else of either record (guildRoster, guild, realm, pets, mounts,
+# reps, stats...) and no other table (peerRoutes, relay, botDays, botCounts,
+# knowers, the outbox's c, R, b) is read here. The file is only read: the
+# addon's folder and the uploader's ack file are never written.
+# The format moves under a fixed version (65 to 77 tables in five days, the
+# record's `v` 1 throughout): each part is read only when its shape is the
+# one below, never by its version number. A part whose shape differs sends
+# nothing for itself and one <part>_format event (source "unread"); the
+# first read after it sends one with source "ok". Coverage says which.
+FDB_PARTS = ("talents", "gear")
+FDB_BUILD = re.compile(r"^([0-9a-z]{1,16})\.([0-9]*(?:-[0-9]*){0,2})$")
+FDB_LINK = re.compile(r"\|Hitem:(\d+):(\d*):")
+
+
+def _int_in(v, lo: int, hi: int) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else None
+
+
+def _fdb_talents(cap, snap: dict) -> tuple[dict | None, str | None]:
+    """(the talents part, None) from a talent capture, checked against the
+    armory snapshot's nodes and trees when the snapshot holds the same
+    build; (None, why) when the shape is not this reader's; (None, None)
+    when there is nothing to read."""
+    if cap is None:
+        return None, None
+    if not isinstance(cap, dict):
+        return None, "capture"
+    m = FDB_BUILD.match(cap.get("build")) if isinstance(cap.get("build"), str) else None
+    seen = cap.get("seen")
+    level = _int_in(cap.get("level"), 1, 100)
+    cls = cap.get("class") if isinstance(cap.get("class"), str) and cap["class"].isalpha() else None
+    if not m or not isinstance(seen, (int, float)) or isinstance(seen, bool) or seen < 1e9 or not level or not cls:
+        return None, "capture"
+    segs = m.group(2).split("-")
+    per_tree = [sum(int(c) for c in seg) for seg in segs]
+    tal = snap.get("talents")
+    if isinstance(tal, dict) and tal.get("code") == cap["build"]:
+        nodes = _lua_list(tal.get("nodes"))
+        rows = [_lua_list(n) for n in nodes]
+        if not nodes or any(len(r) != 4 or any(_int_in(x, 0, 10**7) is None for x in r) or r[2] > r[3] for r in rows):
+            return None, "nodes"
+        if sum(r[2] for r in rows) != sum(per_tree):
+            return None, "nodes"
+        tree = next(iter(_lua_list(tal.get("trees"))), None)
+        groups = _lua_list(tree.get("groups")) if isinstance(tree, dict) else []
+        spent = [_int_in(g.get("spent", 0), 0, 100) if isinstance(g, dict) else None for g in groups]
+        if not groups or None in spent or len(segs) > len(groups) \
+                or per_tree + [0] * (len(groups) - len(segs)) != spent:
+            return None, "trees"
+    return {"talents": m.group(2), "layout": m.group(1), "class": cls.upper(), "level": level, "at": float(seen)}, None
+
+
+def _fdb_gear(snap: dict) -> tuple[dict | None, str | None]:
+    """(the worn items part, None) from the armory snapshot: [[slot, item,
+    enchant, ilvl]]; (None, why) when the shape is not this reader's."""
+    gear, at = snap.get("gear"), snap.get("time")
+    if gear is None:
+        return None, None
+    if not isinstance(gear, dict) or not isinstance(at, (int, float)) or isinstance(at, bool) or at < 1e9:
+        return None, "gear"
+    items = []
+    for slot, it in sorted(gear.items(), key=lambda kv: str(kv[0])):
+        if it in (False, None) and _int_in(slot, 1, 19) is not None:
+            continue  # the addon's mark for an empty slot
+        m = FDB_LINK.search(it.get("link")) if isinstance(it, dict) and isinstance(it.get("link"), str) else None
+        if _int_in(slot, 1, 19) is None or not m or (it.get("ilvl") is not None and _int_in(it["ilvl"], 0, 1000) is None):
+            return None, "gear"
+        items.append([slot, int(m.group(1)), int(m.group(2)) if m.group(2) else None, it.get("ilvl")])
+    if not items:
+        return None, None
+    items.sort()
+    return {"items": items, "level": _int_in(snap.get("level"), 1, 100), "at": float(at)}, None
+
+
+def foreverdb_armory(acct: Path, chars: dict[str, dict]) -> tuple[dict[str, dict], str | None, int | None]:
+    """({char: {part: (body, why)}}, addon version, record version) for the
+    roster's characters, from the newest readable copy of ForeverDB.lua
+    (the file, else the client's .bak). A character absent from the roster
+    is never read."""
+    dbs = [d.get("ForeverDB_DB") for d in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")]
+    db = next((d for d in dbs if isinstance(d, dict) and isinstance(d.get("armory"), dict)), None)
+    if not db:
+        return {}, None, None
+    caps = db.get("talents") if isinstance(db.get("talents"), dict) else {}
+    version = db.get("addonVersion") if isinstance(db.get("addonVersion"), str) else None
+    out: dict[str, dict] = {}
+    rec_v = None
+    for guid, snap in sorted(db["armory"].items(), key=lambda kv: str(kv[0])):
+        if not isinstance(snap, dict) or not isinstance(snap.get("name"), str):
+            continue
+        surname = snap.get("surname") if isinstance(snap.get("surname"), str) else ""
+        char = char_of(f"{snap['name']} {surname}".strip())
+        if char not in chars:
+            continue
+        rec_v = _int_in(snap.get("v"), 0, 10**6)
+        out[char] = {"talents": _fdb_talents(caps.get(guid), snap), "gear": _fdb_gear(snap)}
+    return out, version, rec_v
+
+
+def extract_foreverdb_armory(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-foreverdb event (kind talents, kind gear) per own character
+    each time that part's content changes, dated by ForeverDB's own time
+    (the capture's `seen`, the snapshot's `time`); the same content is never
+    sent twice. A part this reader can't read sends one <part>_format event
+    (source "unread", the run's time) and nothing else; reading it again
+    later sends one with source "ok". Optional: no ForeverDB, no event."""
+    got, version, rec_v = foreverdb_armory(acct, chars)
+    seen = state.setdefault("foreverdb_armory", {})
+    for char, parts in sorted(got.items()):
+        for part in FDB_PARTS:
+            body, why = parts[part]
+            if body is None and why is None:
+                continue
+            fmt_key, fmt = f"{part}_format:{char}", "unread" if why else "ok"
+            if seen.get(fmt_key, "ok") != fmt:
+                seen[fmt_key] = fmt
+                at, basis = dated(None)
+                out.emit({"_time": iso(at), "feed": "wow-foreverdb", "kind": f"{part}_format", "char": char,
+                          "source": fmt, "at_basis": basis, "addon_version": version, "fdb_v": rec_v, "why": why,
+                          "source_id": f"foreverdb:{part}_format:{char}:{int(at)}",
+                          "_msg": f"{char}: ForeverDB's {part} " + (f"could not be read ({why})" if why
+                                                                     else "read again")})
+            if body is None:
+                continue
+            content = {k: v for k, v in body.items() if k not in ("at", "level")}
+            digest = hashlib.sha1(json.dumps(content, sort_keys=True).encode()).hexdigest()[:12]
+            if seen.get(f"{part}:{char}") == digest:
+                continue
+            seen[f"{part}:{char}"] = digest
+            ev = {"_time": iso(body["at"]), "feed": "wow-foreverdb", "kind": part, "char": char,
+                  "source": "foreverdb", "addon_version": version, "fdb_v": rec_v,
+                  "source_id": f"foreverdb:{part}:{char}:{int(body['at'])}",
+                  "_msg": f"{char}: ForeverDB {part}", **{k: v for k, v in body.items() if k != "at"}}
+            out.emit({k: v for k, v in ev.items() if k in EVENT_BASE or k in FDB_KEYS})
+
+
 def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
     """wow-foreverdb events from ForeverDB's own records, for the account (no
     `char`: the outbox and the quest table are the account's):
     - kind obs: the K, k and d records of the batches not sent yet, summed
       (obs_kills, obs_looted: [[creature, n]]; obs_drops: [[creature, item, n]];
       obs_from and obs_to the seqs they cover), in chunks of OBS_CHUNK entries.
-      obs_cursor: the highest seq sent before this run; obs_batches: how
-      many batches this run read. A seq after the cursor up to obs_to that
-      isn't among them left the outbox before a save: its kills and drops
-      never reach us (the server's ForeverDB coverage says so).
+      obs_box: the hash of the outbox id; obs_numbered, obs_read: the
+      outbox's running totals since this shipper started counting, the
+      batches numbered after the cursor and those read. A batch numbered but
+      never read left the outbox before a save: its kills and drops never
+      reach us (the server's ForeverDB coverage says so). Every part of a run
+      carries the same totals, so the server takes the largest per outbox:
+      parts and a line stored twice count once.
       `source_id` is obs:<hash of the outbox id>:<last seq>:<part>.
     - kind quest_pos: one event per quest whose spots changed (`quest_id`,
       `spots`: [[source, objective, map, x, y]]), at most QPOS_PER_RUN a run."""
@@ -2537,6 +2691,9 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
                     into[key] = into.get(key, 0) + n
         if seqs:
             sent[oid] = seqs[-1]
+            numbered, read = state.setdefault("foreverdb_obs_count", {}).get(oid) or (0, 0)
+            numbered, read = numbered + seqs[-1] - top, read + len(seqs)
+            state["foreverdb_obs_count"][oid] = [numbered, read]
             tag = hashlib.sha1(oid.encode()).hexdigest()[:10]
             rows = ([("obs_kills", [[a, n] for a, n in sorted(kills.items())])]
                     + [("obs_looted", [[a, n] for a, n in sorted(looted.items())])]
@@ -2548,7 +2705,7 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
                     body.setdefault(key, []).append(e)
                 out.emit({"_time": iso(now), "feed": "wow-foreverdb", "kind": "obs",
                           "source_id": f"obs:{tag}:{seqs[-1]}:{part}", "obs_from": seqs[0], "obs_to": seqs[-1],
-                          "obs_cursor": top, "obs_batches": len(seqs),
+                          "obs_box": tag, "obs_numbered": numbered, "obs_read": read,
                           "_msg": f"ForeverDB records {seqs[0]}-{seqs[-1]}: {len(kills)} kills, {len(drops)} drops",
                           **body})
     quests = db.get("quests")
@@ -3587,6 +3744,7 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True) -> list[di
         step("foreverdb-own", extract_foreverdb_own, acct, chars, state, out)
         step("foreverdb-quest-kill-pace", extract_quest_kill_pace, acct, chars, state, out)
         step("foreverdb-groups", extract_foreverdb_groups, acct, chars, state, out)
+        step("foreverdb-armory", extract_foreverdb_armory, acct, chars, state, out)
         step("talents", extract_talents, acct, chars, state, out)
         step("auctionator", extract_auctionator, acct,
              latest or (char_of(cdirs[-1].parent.name) if cdirs else None), state, out)

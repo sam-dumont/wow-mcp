@@ -38,14 +38,15 @@ SETUP_FEED = "wow-setup"
 # feeds by character, plus the two that are a field of a feed (quests by
 # source, Altoholic's /played); rows without a char are the account's.
 # The newest record of each (`last`) dates every source for wowstats.coverage.
-# `obs_*`: ForeverDB's outbox runs (coverage.foreverdb): the highest seq
-# sent, the lowest cursor a run started from, the batches read.
+# `obs_*`: ForeverDB's outbox (coverage.foreverdb), one row per outbox
+# (obs_box): its running totals of batches numbered and read. They only
+# grow, so the largest is the newest run's, whatever the parts of a run or a
+# line stored twice (a sum counted each part: #396's review).
 # `ilvl`: a gear sheet with items carries their average item level; one
 # with the professions only (Polestar's, no Syndicator) doesn't: the `gear`
 # kind's signal is a sheet with items (GEAR_ITEMS), never the feed alone.
-ARRIVED_Q = ("feed:* | stats by (char, feed, source, kind) count() as n, max(_time) as last, "
-             "max(item_level) as ilvl, max(obs_to) as obs_top, min(obs_cursor) as obs_low, "
-             "sum(obs_batches) as obs_n")
+ARRIVED_Q = ("feed:* | stats by (char, feed, source, kind, obs_box) count() as n, max(_time) as last, "
+             "max(item_level) as ilvl, max(obs_numbered) as obs_numbered, max(obs_read) as obs_read")
 GEAR_ITEMS = "wow-gear:items"
 # ForeverDB's own records (shipper extract_foreverdb_own, the quest-kill
 # pace): never the feed alone, which also carries the PvP rank that
@@ -71,6 +72,8 @@ def signals_of(r: dict) -> list[str]:
         out.append("played")
     elif feed == "wow-foreverdb" and (kind in FOREVERDB_KINDS or (kind == "pvp" and r.get("source") == "foreverdb")):
         out.append(FOREVERDB_OWN)
+    elif feed == "wow-foreverdb" and kind in ("talents_format", "gear_format") and r.get("source") in ("unread", "ok"):
+        out.append(f"foreverdb:{kind}:{r['source']}")  # coverage.foreverdb_unread
     return out
 SETUP_Q = (f'feed:="{SETUP_FEED}" | fields _time, addons, recorder_on, saved_chars, off, shipper '
            '| sort by (_time desc) | limit 1')
@@ -100,7 +103,9 @@ def arrived(q: Query, last: dict | None = None, obs: dict | None = None) -> tupl
     signals count for the account too: prices come with the character who
     scanned, and an account-wide kind is there once anyone has it. `last`,
     when given, gets {char or "": {signal: newest record's time}}; `obs`
-    ForeverDB's outbox runs {top, low, n} (ARRIVED_Q)."""
+    ForeverDB's outboxes {"boxes": [{numbered, read}], "uncounted": bool}:
+    each outbox's totals, and whether some runs carried none (a shipper
+    before the count)."""
     per: dict[str, set[str]] = {}
     acct: set[str] = set()
 
@@ -118,7 +123,11 @@ def arrived(q: Query, last: dict | None = None, obs: dict | None = None) -> tupl
         for sig in signals_of(r):
             add(r.get("char"), sig, r.get("last"))
         if obs is not None and r.get("feed") == "wow-foreverdb" and r.get("kind") == "obs":
-            obs.update({k: opt_num(r.get(f)) for k, f in (("top", "obs_top"), ("low", "obs_low"), ("n", "obs_n"))})
+            numbered, read = opt_num(r.get("obs_numbered")), opt_num(r.get("obs_read"))
+            if None in (numbered, read):
+                obs["uncounted"] = True
+            else:
+                obs.setdefault("boxes", []).append({"numbered": numbered, "read": read})
     return per, acct
 
 

@@ -252,25 +252,115 @@ def test_the_rate_over_more_kills_stands_and_says_whose_it_is():
     assert got["chance"] == 40.0 and got["rate_source"] == "your kills" and "own_kills" not in got
 
 
-def test_each_run_says_its_cursor_and_how_many_batches_it_read(shipper, tmp_path):
+def test_each_run_says_its_outboxs_running_totals(shipper, tmp_path):
     """The server's ForeverDB coverage counts the batches that left the
-    outbox before a save (seqs after the cursor that never showed up): a
-    run says the cursor it started from and how many it read."""
+    outbox before a save (numbered after the cursor, never read): each run
+    carries the outbox's totals so far."""
     state: dict = {}
     first = account(tmp_path, {1: f"K:{NPC}:2", 2: f"d:{NPC}:{ITEM}:1", 5: f"K:{NPC}:1"})
     [ev] = run(shipper, first, state)
-    assert (ev["obs_cursor"], ev["obs_to"], ev["obs_batches"]) == (0, 5, 3)  # 3 and 4 never saved
+    assert (ev["obs_to"], ev["obs_numbered"], ev["obs_read"]) == (5, 5, 3)  # 3 and 4 never saved
     second = account(tmp_path, {5: f"K:{NPC}:1", 6: f"K:{NPC}:1", 7: f"K:{NPC}:1"})
     [ev] = run(shipper, second, state)
-    assert (ev["obs_cursor"], ev["obs_to"], ev["obs_batches"]) == (5, 7, 2)
-    assert set(ev) <= shipper.EVENT_BASE | shipper.FDB_KEYS and ingest.screen(ev)["obs_batches"] == 2
+    assert (ev["obs_to"], ev["obs_numbered"], ev["obs_read"]) == (7, 7, 5)
+    assert set(ev) <= shipper.EVENT_BASE | shipper.FDB_KEYS and ingest.screen(ev)["obs_read"] == 5
+    assert state["foreverdb_obs_count"] == {"AbCdEf012345": [7, 5]}
 
 
-def test_kills_and_drops_of_a_rate_come_from_the_same_batches():
-    """A lost batch takes its kills and its drops together: the rate reads
-    over fewer kills, never higher. ownobs reads both from the obs events
-    only (no running total of drops from the addon's file)."""
-    rows = [{"source_id": "obs:a:2:0", "obs_kills": json.dumps([[NPC, 10]]), "obs_drops": json.dumps([[NPC, ITEM, 2]])},
-            {"source_id": "obs:a:9:0", "obs_kills": json.dumps([[NPC, 10]]), "obs_drops": json.dumps([[NPC, ITEM, 2]])}]
-    one, both = (ownobs.rates(ownobs.totals(x))[NPC, ITEM] for x in (rows[:1], rows))
-    assert one["pct"] == both["pct"] == 20.0 and (one["kills"], both["kills"]) == (10, 20)
+# ---------------------------------------------------------------- lost batches, counted once
+#
+# Coverage counts the batches that left the outbox before a save: numbered
+# after the first cursor, never read. A run longer than OBS_CHUNK is several
+# events and the store can hold a line twice, so the count can't be one per
+# event: each event carries its outbox's running totals, and the server takes
+# the newest (the largest) per outbox.
+
+
+@pytest.fixture
+def fdb_coverage(tmp_path):
+    """ForeverDB's coverage as every answer carries it (T.coverage_for), the
+    shipper's events stored as the server stores them (ingest.screen)."""
+    from tests import degraded as D
+    from wowstats.mcp import tools as T
+    from wowstats.mcp.store import Store as MStore
+
+    def of(events: list[dict]) -> dict:
+        vl = D.VL([ingest.screen(e) for e in events])
+        env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path),
+               "WOW_ITEMS": "off", "KB_GAME_TABLES": "off"}
+        T._MISSING.clear()
+        try:
+            return T.coverage_for(T.Ctx(store=MStore(vl_url=vl.url), default_char=D.CHAR, env=env), D.CHAR)["foreverdb"]
+        finally:
+            vl.close()
+            T._MISSING.clear()
+
+    return of
+
+
+def lossy(first: int, last: int, lost: int) -> dict[int, str]:
+    """Batches `first` to `last`, the first `lost` of them gone before a
+    save; each batch kills a creature of its own, so a run has many entries."""
+    return {s: f"K:{NPC + s}:1^d:{NPC + s}:{ITEM}:1" for s in range(first + lost, last + 1)}
+
+
+def test_a_run_in_several_parts_counts_its_batches_once(shipper, tmp_path, monkeypatch, fdb_coverage):
+    """The review's case on #396: a first run, 100 batches numbered and 60
+    present, sent in parts. Summed per part it read n = 180 and coverage
+    said complete."""
+    monkeypatch.setattr(shipper, "OBS_CHUNK", 50)
+    sent = run(shipper, account(tmp_path, lossy(1, 100, 40)), {})
+    assert len(sent) == 3  # 120 entries in parts of 50
+    assert {(e["obs_numbered"], e["obs_read"]) for e in sent} == {(100, 60)}
+    assert len({e["obs_box"] for e in sent}) == 1 and "AbCdEf012345" not in json.dumps(sent)
+    assert all(set(e) <= shipper.EVENT_BASE | shipper.FDB_KEYS for e in sent)
+    got = fdb_coverage(sent)
+    assert got["state"] == "partial" and got["gaps"] == [{"batches_lost": 40, "batches": 100}]
+
+
+def test_a_line_stored_twice_counts_once(shipper, tmp_path, monkeypatch, fdb_coverage):
+    monkeypatch.setattr(shipper, "OBS_CHUNK", 50)
+    sent = run(shipper, account(tmp_path, lossy(1, 100, 40)), {})
+    got = fdb_coverage(sent + [dict(sent[0]), dict(sent[-1])])
+    assert got["gaps"] == [{"batches_lost": 40, "batches": 100}]
+
+
+def test_two_runs_add_up(shipper, tmp_path, monkeypatch, fdb_coverage):
+    """The second run starts at the first's last seq: 100 numbered and 60
+    read, then 50 more numbered and 45 read: 45 lost of 150, whichever of
+    the runs' events arrived first."""
+    monkeypatch.setattr(shipper, "OBS_CHUNK", 50)
+    state: dict = {}
+    one = run(shipper, account(tmp_path, lossy(1, 100, 40)), state)
+    two = run(shipper, account(tmp_path, lossy(101, 150, 5)), state)
+    assert {(e["obs_numbered"], e["obs_read"]) for e in two} == {(150, 105)}
+    for events in (one + two, two + one):
+        assert fdb_coverage(events)["gaps"] == [{"batches_lost": 45, "batches": 150}]
+    whole = run(shipper, account(tmp_path, lossy(151, 160, 0)), state)
+    assert fdb_coverage(one + two + whole)["gaps"] == [{"batches_lost": 45, "batches": 160}]
+
+
+def test_two_outboxes_add_up(shipper, tmp_path, fdb_coverage):
+    """A reinstalled addon starts a new outbox (a new id, seqs from 1): its
+    totals are its own, added to the old one's."""
+    state: dict = {}
+    old = run(shipper, account(tmp_path, lossy(1, 10, 4)), state)
+    acct = tmp_path / "WTF" / "Account" / "ACCT" / "SavedVariables" / "ForeverDB.lua"
+    acct.write_text(lua(lossy(1, 20, 2), oid="ZyXwVu987654"), encoding="utf-8")
+    new = run(shipper, acct.parents[1], state)
+    assert old[0]["obs_box"] != new[0]["obs_box"]
+    assert fdb_coverage(old + new)["gaps"] == [{"batches_lost": 6, "batches": 30}]
+
+
+def test_nothing_lost_reads_complete(shipper, tmp_path, fdb_coverage):
+    sent = run(shipper, account(tmp_path, lossy(1, 30, 0)), {})
+    assert fdb_coverage(sent) == {"state": "complete", "as_of": sent[0]["_time"]}
+
+
+def test_runs_without_a_count_read_unknown(shipper, tmp_path, fdb_coverage):
+    """A shipper that sends no count (0.13.5 and before): its records
+    arrived, but whether batches were lost can't be told: unknown, never
+    complete."""
+    sent = run(shipper, account(tmp_path, lossy(1, 100, 40)), {})
+    old = [{k: v for k, v in e.items() if k not in ("obs_box", "obs_numbered", "obs_read")} for e in sent]
+    assert fdb_coverage(old) == {"state": "unknown", "as_of": sent[0]["_time"]}
