@@ -322,7 +322,10 @@ def test_without_a_combat_log(combatlog_cases):
     assert [r["kill_speed_basis"] for r in _table(ks)] == ["recorder"]
     cov = m["coverage"]["combatlog"]
     assert cov == {"state": "unavailable", "fix": coverage.COMBATLOG_FIX} and sql["coverage"]["combatlog"] == cov
-    assert "/combatlog" in cov["fix"] and "advancedCombatLogging" in cov["fix"] and "no addon" in cov["fix"]
+    # The command first, standing alone; then two ways that keep it on, one or the other (owner 2026-11-29).
+    fix = cov["fix"]
+    assert fix.index("/combatlog") < fix.index("advancedCombatLogging") < fix.index("ForeverDB") < fix.index(
+        "AutoCombatLogger") and "pick one" in fix and "Log World Zones Yes" in fix and "Log Instances Yes" in fix
 
 
 def test_a_combat_log_without_damage(combatlog_cases):

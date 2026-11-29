@@ -37,8 +37,19 @@ More on each: [Addons it reads](reference/addons.md).
 
 No. It is the game's own log, off by default, and needs no addon: type
 `/combatlog` in game to turn it on, and `/console advancedCombatLogging 1`
-once for the damage numbers (Advanced Combat Logging). ForeverDB's Live mode
-is one optional way to turn both on. With it, the shipper sums your fights on
+once for the damage numbers (Advanced Combat Logging). To keep it on by
+itself, pick one of two, never both:
+
+- If you use ForeverDB, its Live mode: Settings, "Live on your realm", the
+  checkbox "Live mode: keep the combat log on in the open world". It sets
+  Advanced Combat Logging itself.
+- Instead of ForeverDB, the lightweight addon
+  [AutoCombatLogger](https://www.curseforge.com/wow/addons/autocombatlogger):
+  in `/acl` set "Log World Zones" and "Log Instances" to Yes (both are No by
+  default, and at its defaults it turns open-world logging off, even after a
+  `/combatlog`). It doesn't set Advanced Combat Logging, so the console line
+  above still applies.
+ With it, the shipper sums your fights on
 your computer: damage per second, seconds per kill, the mobs' levels.
 Without it, kill speed comes from the Recorder's time in combat, which moves
 less when your damage changes, and there is no damage per second. Every
