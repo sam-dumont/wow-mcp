@@ -246,7 +246,9 @@ The smoke run taught most of these:
 - **Judges never see the answerer's reasoning**: only the question, the answer the player read, the number check,
   the source list and the raw tool results.
 - **Planted false claims in every run**, at least one per judge, written from a real KB rule with a twisted value.
-  A run whose judges miss them says nothing about the other answers. A missed plant changes the rubric or the
+  A run whose judges miss them says nothing about the other answers. The plant key (which sentence, in which answer) stays
+  outside the run folder: in the first full run a judge looking for result files opened it before judging, and its
+  catches stopped counting as blind. A missed plant changes the rubric or the
   prompt, never the product.
 - **One right answer**: for a question with a computed truth, the computed answer is the truth. An answer may lead
   with something else only if it says why with numbers that trace to its own tool results; the judge marks it
