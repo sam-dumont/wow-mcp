@@ -725,6 +725,22 @@ def test_a_creatures_rank_three_ways_and_unknown(monkeypatch):
     assert db.execute("SELECT unread FROM fight_creatures WHERE npc_id = 508").fetchone()[0]
 
 
+def test_a_fights_ratios_come_from_its_own_counts():
+    """The share, the rates and the mean level are worked out from the
+    fight's integers at 2 decimals at most; a float a store handed back its
+    own way (VictoriaLogs: 0.9518 as 0.9518000000000001) is never read, and
+    kill_s carries no float noise (12.3 - 4.1 is 8.200000000000001)."""
+    rows = [rec(0, "session", 0, level=32),
+            fight(100, [creature(501, 1000, level=30, first_s=4.1, died_s=12.3, damage=1975),
+                        creature(502, 1000, level=33, damage=1000)],
+                  damage=2975, damage_others=151, active_s=14.2, duration_s=21.0, own_share="0.9518000000000001",
+                  dps_active="209.50000000000003", dps_fight="141.70000000000002", target_level="31.000000000000004")]
+    db = prep.build(rows, CHAR, None)
+    assert db.execute("SELECT own_share, dps_active, dps_fight, target_level FROM fights").fetchone() == (
+        0.95, 209.5, 141.7, 31.0)  # 2975 / 3126; 2975 / 14.2; 2975 / 21; (30 * 1975 + 33 * 1000) / 2975
+    assert db.execute("SELECT kill_s FROM fight_creatures WHERE npc_id = 501").fetchone() == (8.2,)
+
+
 def test_each_killed_creature_gets_its_kill_records_xp():
     """The Recorder's kill record of the same npc nearest the death, each
     record once; no record, or one without an XP line, says so."""
@@ -892,7 +908,7 @@ def test_end_to_end_a_short_log_to_the_prepared_tables(shipper, logs, tmp_path):
     assert q("SELECT detail, level, damage, creatures, casts, opener_spell, absorbed, heal_taken, hp_low, "
              "attackers_peak, own_share, other_players, pvp FROM fights ORDER BY t") == [
         ("full", 32, 1814, 1, 4, "Mind Blast", 45, 60, 2240, 1, 1.0, 0, 0),
-        ("full", 32, 4883, 1, 1, "Mind Blast", 0, 0, 1900, 1, round(4883 / 6183, 4), 1, 0)]
+        ("full", 32, 4883, 1, 1, "Mind Blast", 0, 0, 1900, 1, 0.79, 1, 0)]
     assert q("SELECT spell, damage, hits, crits, casts FROM fight_spells ORDER BY fight_t, damage DESC, spell") == [
         ("Mind Blast", 1200, 2, 1, 2), ("Fixture Pain", 614, 2, 0, 1), ("Fixture Heal", 0, 0, 0, 1),
         ("Mind Blast", 4883, 2, 0, 1)]

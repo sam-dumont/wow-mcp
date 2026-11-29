@@ -56,6 +56,21 @@ def test_a_line_is_kept_as_victorialogs_keeps_it(tmp_path):
                          "obj": '{"b":2}', "component": "wow", "_msg": "wow-level Testchar-Demo"}]
 
 
+def test_two_copies_of_a_record_on_one_time_stand_by_what_they_hold():
+    """A fresh install sends its history again over the rows of the install
+    before it: same id, same time, no rev. Which copy stands is decided by
+    the two copies, in either order: the one that fills more fields, then
+    the greater canonical row. It went to whichever was read last."""
+    bare = {"_time": "2026-11-17T15:00:00Z", "feed": "wow-recorder", "char": "A-B", "kind": "kill",
+            "source_id": "rec:1:7:42", "npc_id": "299", "zone": "Fixture Vale"}
+    named = {**bare, "npc_name": "Young Wolf"}
+    other = {**bare, "zone": "Fixture Woods"}  # as many fields, another value
+    for a, b, wins in ((bare, named, named), (bare, {**bare, "npc_name": ""}, bare), (bare, other, other),
+                       (named, other, named), ({**named, "rev": "1"}, {**bare, "rev": "2"}, {**bare, "rev": "2"})):
+        assert stores.dedupe([a, b]) == stores.dedupe([b, a]) == [wins]
+    assert stores.dedupe([other, named, bare]) == stores.dedupe([bare, other, named]) == [named]
+
+
 def test_the_same_line_twice_is_stored_once_a_changed_record_is_kept(tmp_path):
     """A resent file adds nothing; a record sent again with a change (the
     current level's split, a higher rev) or a snapshot seen again later is
