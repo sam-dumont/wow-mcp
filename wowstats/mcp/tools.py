@@ -2011,7 +2011,10 @@ def combatlog_lines(ctx: Ctx, char: str) -> tuple[int, str | None]:
     (names.first_name_aliases). A line with no character counts for none."""
     from wowstats import names
 
-    got = ctx.store.logs('feed:="wow-combatlog" char:* | stats by (char) count() as n, max(_time) as last')
+    first = char.replace(" ", "-").split("-")[0]
+    spell = sorted({char, char.replace("-", " "), first})
+    got = ctx.store.logs(f'feed:="wow-combatlog" char:in({", ".join(lq(n) for n in spell)}) '
+                         "| stats by (char) count() as n, max(_time) as last")
     keys = {*(r.get("char") for r in got), *_snapshot(ctx)["per"], char}
     alias = names.first_name_aliases(keys)
     mine = [r for r in got if r.get("char") and alias.get(r["char"], r["char"]) == char]
