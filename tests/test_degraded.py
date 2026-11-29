@@ -76,7 +76,7 @@ def test_every_mcp_tool_answers(served):
         if t.name in SKIP_TOOLS:
             continue
         args = {"char": D.CHAR} if "char" in t.input_schema["properties"] else {}
-        if t.name == "plan_session":
+        if t.name in ("plan_session", "price_options"):
             args["hours"] = 2
         out = T.call(ctx, t.name, args)  # a ToolError fails the test
         assert out, f"{sc}: {t.name} answered nothing"

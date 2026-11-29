@@ -432,7 +432,7 @@ class Views:
             "route_source": ref.source if ref and ref.available else None,
             "climb": climb,
             "zones": zone_totals(zone_time(res["zones"], split_sessions(res["minutes"]))),
-            "steps": build_steps(dedupe(res["steps"]), ref),
+            "steps": build_steps(dedupe(res["steps"]), ref, (layer or {}).get("step_s")),
             "dungeons": dungeons,
             "deaths": deaths,
             "players": build_players(char, res["players"], res["player_days"]),
@@ -1509,10 +1509,12 @@ def build_climb(levels: list[dict], dings: list[dict]) -> list[dict]:
     return [{"level": k, "t": pts[k]} for k in sorted(pts)]
 
 
-def build_steps(rows: list[dict], ref=None) -> dict:
+def build_steps(rows: list[dict], ref=None, step_s: dict | None = None) -> dict:
     """Guide steps from Polestar_Recorder. A `step` record is written when
-    the guide moves to a step; its duration_s is the time since the last
-    one. `reason` says why: auto (a step completed), next/back (clicked),
+    the guide moves to a step. The time on a step is the semantic layer's
+    (`step_s`: step_active_s by "guide#step", pages._compute), the planner's
+    and guide_steps' clock; without the layer, none (never the shipper's
+    duration_s, a second clock). `reason` says why: auto (a step completed), next/back (clicked),
     done, or pick: the player picked or switched guide, which isn't a step
     done (its step index is often empty) and is listed apart."""
     rows.sort(key=lambda r: parse_t(r.get("_time")))
@@ -1542,7 +1544,6 @@ def build_steps(rows: list[dict], ref=None) -> dict:
                                "title": ref.step_title(guide, s) if ref is not None and getattr(
                                    ref, "available", False) else None,
                                "guide_title": insights.guide_title(guide, ref)})
-        a["secs"] += int(num(r.get("duration_s")))
         a["n"] += 1
         prev = last.get(guide)
         # A jump forward by more than one step: the ones in between were
@@ -1551,12 +1552,17 @@ def build_steps(rows: list[dict], ref=None) -> dict:
             skipped.append({"guide": guide, "steps": list(range(prev[0] + 1, s)), "t": r.get("_time"),
                             "zone": r.get("zone"), "how": "jumped"})
         last[guide] = (s, r.get("_time"))
+    for a in agg.values():
+        a["secs"] = int((step_s or {}).get(f"{a['guide']}#{a['step']}") or 0)
     for sk in skipped:
         sk["guide_title"] = insights.guide_title(sk["guide"], ref)
     slow = sorted(agg.values(), key=lambda a: -a["secs"])[:12]
     secs = sorted(a["secs"] for a in agg.values() if a["secs"] > 0)
     median = secs[len(secs) // 2] if secs else None
+    # The counts over every skip and jump: the list itself is cut to the last 30.
     return {"slowest": slow, "skipped": skipped[-30:][::-1], "skipped_total": sum(len(s["steps"]) for s in skipped),
+            "clicked_total": sum(len(s["steps"]) for s in skipped if s["how"] == "skipped"),
+            "jumped_total": sum(len(s["steps"]) for s in skipped if s["how"] == "jumped"),
             "total": total, "median_s": median, "picks": picks[-12:][::-1], "picks_total": len(picks),
             "guides": sorted({a["guide"] for a in agg.values()})}
 

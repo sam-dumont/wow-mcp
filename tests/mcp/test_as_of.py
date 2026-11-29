@@ -31,7 +31,7 @@ READERS = [
     ("professions", {}, ()),
     ("next_moves", {}, ()), ("sanity_check", {}, ()), ("route_reference", {}, ()), ("class_guide", {}, ()),
     ("class_meta", {}, ()), ("talent_changes", {}, ()), ("news", {}, ()), ("dashboard_refresh", {}, ()),
-    ("plan_session", {"hours": 2}, ()), ("next_step", {}, ()), ("mount_goal", {}, ()), ("how_did_my_plan_go", {}, ()),
+    ("plan_session", {"hours": 2}, ()), ("next_step", {}, ()), ("price_options", {"hours": 2}, ()), ("mount_goal", {}, ()), ("how_did_my_plan_go", {}, ()),
     ("check_plan", {"text": "No dungeons."}, (("plan_session", {"hours": 2}),)),
     ("analyse", {"goals": "Gear for dungeons."}, ()), BRIEF + ((),),
     ("analysis_progress", {}, (BRIEF,)), ("play_sql", {"query": "SELECT COUNT(*) AS n FROM levels"}, (BRIEF,)),

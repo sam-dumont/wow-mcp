@@ -230,7 +230,7 @@ def _strip_coverage(v):
 
 
 SKIP = {"propose_finding", "analysis_submit", "check_plan", "kb_get", "kb_lookup", "kb_rule", "kb_topics",
-        "kb_search", "route_reference", "play_sql", "query_metric", "plan_session"}
+        "kb_search", "route_reference", "play_sql", "query_metric", "plan_session", "price_options"}
 
 
 def test_an_unreadable_foreverdb_changes_no_answer_but_coverage(tmp_path, monkeypatch):

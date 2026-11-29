@@ -10,7 +10,8 @@ needs no 30-day expiry; the newest MAX_PLANS per character are kept.
 `review()` lays a plan over the XP the character really made after it: the
 online time at which he reached each checkpoint's level against the time
 the plan gave it. `calibration()` turns the reviewed plans into one factor
-(the median of time actually needed over time planned) that the estimator
+(the median of time actually needed over the time the plan would have given
+before its own calibration, which each plan keeps) that the estimator
 multiplies its step times by, with how many plans it rests on.
 """
 
@@ -64,6 +65,9 @@ def record(est: dict) -> dict:
     """What is kept of a plan: numbers and labels the estimator derived from
     game data, nothing else."""
     return {"made_t": est["made_t"], "estimator": est.get("estimator"), "hours": est["hours"],
+            # The calibration its step times were multiplied by: a review's
+            # ratio is the error left after it (calibration()).
+            "calibration": est["pace"]["calibration"]["factor"],
             "context": est.get("context"),
             "constraints": (est.get("constraints") or {}).get("text") or "",
             "stops_share": est["pace"]["stops"]["share"],
@@ -158,7 +162,8 @@ def review(plan: dict, progress: list[dict]) -> dict | None:
     end_planned = plan["end"]["played_s"] / stop if stop > 0 else plan["end"]["played_s"]
     at_end = next((p for p in after if p["online_s"] - on0 >= end_planned), None)
     ratios = [r["ratio"] for r in rows if r["ratio"]]
-    return {"made_t": plan["made_t"], "estimator": plan.get("estimator"), "hours": plan["hours"],
+    return {"made_t": plan["made_t"], "estimator": plan.get("estimator"), "calibration": plan.get("calibration"),
+            "hours": plan["hours"],
             "constraints": plan.get("constraints"),
             "start_level": plan["start"]["level"], "played_since_s": round(played), "checkpoints": rows,
             "end_planned_level": plan["end"]["level"],
@@ -180,14 +185,20 @@ def reviews(env: dict, char: str, progress: list[dict]) -> list[dict]:
 
 
 def calibration(env: dict, char: str, progress: list[dict] | None = None) -> dict:
-    """The median ratio of time needed over time planned, over reviewed
-    plans this estimator's version made (estimate.ESTIMATOR), clamped; 1.0
-    with n=0 before any was reviewed. An older plan is still reviewed, but
-    its ratio measures the older estimator's error: learning from it would
-    correct the new one for a bias it no longer has (backtest 2026-11-28)."""
+    """The median, over reviewed plans this estimator's version made
+    (estimate.ESTIMATOR), of time needed over the time the plan would have
+    given uncalibrated: the review's ratio times the factor the plan was
+    made with. A calibrated plan's ratio is only the error left after its
+    factor; taking that leftover for the whole factor pulled a player
+    steadily 1.5x slower back to 1.23 over ten plans (review of #395).
+    Clamped; 1.0 with n=0 before any was reviewed. An older plan is still
+    reviewed, but its ratio measures the older estimator's error (backtest
+    2026-11-28); a plan saved without its factor (this version, before the
+    factor was kept) is reviewed and shown, never learned from."""
     from .estimate import ESTIMATOR
 
-    rs = [r["ratio"] for r in reviews(env, char, progress or []) if r.get("ratio") and r.get("estimator") == ESTIMATOR]
+    rs = [round(r["ratio"] * r["calibration"], 2) for r in reviews(env, char, progress or [])
+          if r.get("ratio") and r.get("estimator") == ESTIMATOR and r.get("calibration")]
     if not rs:
         return {"factor": 1.0, "n": 0}
     return {"factor": round(min(CAL_MAX, max(CAL_MIN, statistics.median(rs))), 2), "n": len(rs),

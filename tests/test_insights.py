@@ -326,10 +326,13 @@ def test_guide_picks_are_not_steps():
         {"_time": "2026-11-17T12:04:00Z", "kind": "step", "guide": "forever/lookup/pickup/stormwind-stockade",
          "step": "4", "reason": "pick", "duration_s": "60"},
     ]
-    st = build_steps(rows, Views.route_ref())
+    # The layer's step_active_s by guide and step (pages._compute): the time
+    # after a pick has no step number, so it sits on no step.
+    times = {f"{g}#None": 900.0, f"{g}#1": 60.0, f"{g}#2": 120.0}
+    st = build_steps(rows, Views.route_ref(), times)
     assert st["total"] == 2 and st["picks_total"] == 2
     assert all(isinstance(a["step"], int) for a in st["slowest"])
-    assert st["median_s"] == 120, "the 900 s before the pick isn't a step"
+    assert st["median_s"] == 120 and 900 not in {a["secs"] for a in st["slowest"]}, "a pick's 900 s isn't a step"
     assert st["picks"][1]["title"] == "Darkshore"
     assert st["picks"][0]["title"] == "Pickup: Stormwind Stockade"
     assert st["slowest"][0]["title"], "a numbered step carries the guide's own text"

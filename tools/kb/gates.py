@@ -40,7 +40,8 @@ started from) and checks:
   its notice, schema and licence files (tools/foreverdb_sources/export.py
   `problems`), its size (budget.json `foreverdb`), churn against the base
   (at most FDB_LOST_SHARE of its items gone, no source kind or label
-  dropping out, at most FDB_SOURCES_DROP fewer sources), the coverage of
+  dropping out, at most FDB_SOURCES_DROP fewer sources, no table and no
+  filled field of a source kind going from some to none: fdb_emptied), the coverage of
   ForeverDB's own picks (tests/data/foreverdb-picks.json: never under the
   budget's floor, never FDB_COVERAGE_DROP below the base), and the
   instruction patterns on every name in it (the gear advice hands them to
@@ -368,6 +369,29 @@ def picks_covered(doc: dict) -> tuple[int, int]:
     return sum(1 for i in ids if i in items), len(ids)
 
 
+def fdb_emptied(was: dict, doc: dict) -> list[str]:
+    """A table that held rows and came back empty, or a filled field of a
+    source kind that came back filled nowhere: refused whole, no number to
+    tune. ForeverDB.net's export of 2026-11-29.87a1a642 shipped a Loot.lua
+    with an empty `inst` table: its drops with a kill count went from 729
+    to 0, and the refresh would have merged it on its own."""
+    def filled(d: dict) -> dict:
+        c: dict = {}
+        for e in (d.get("items") or {}).values():
+            for x in e.get("sources") or []:
+                for k, v in x.items():
+                    if v not in (None, "", 0, [], {}):
+                        c[(x.get("kind"), k)] = c.get((x.get("kind"), k), 0) + 1
+        return c
+
+    out = [f"foreverdb: the `{t}` table went from {len(was[t])} rows to none"
+           for t in ("items", "npcs", "instances", "labels") if was.get(t) and not doc.get(t)]
+    f0, f1 = filled(was), filled(doc)
+    out += [f"foreverdb: {kind} sources with `{k}` went from {n} to 0"
+            for (kind, k), n in sorted(f0.items(), key=str) if not f1.get((kind, k))]
+    return out
+
+
 def foreverdb_gate(base_ref: str, root: Path = ROOT) -> tuple[list[str], dict]:
     """ForeverDB's item sources, when this tree changed them: ([refusals], counts)."""
     path = root / FDB
@@ -419,6 +443,7 @@ def foreverdb_gate(base_ref: str, root: Path = ROOT) -> tuple[list[str], dict]:
             out.append(f"foreverdb: no source left of {', '.join(map(str, gone))}")
         if s1 < (1 - FDB_SOURCES_DROP) * s0:
             out.append(f"foreverdb: {s0 - s1} fewer sources (more than {FDB_SOURCES_DROP:.0%} of {s0})")
+        out += fdb_emptied(was, doc)
         had, _ = picks_covered(was)
         counts["picks_covered_before"] = had
         if n and (had - have) / n > FDB_COVERAGE_DROP:
