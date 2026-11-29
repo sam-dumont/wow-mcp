@@ -683,14 +683,16 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "names_dropped": "other players' names left out of this fight's rows, by the shipper or the server: "
         "not a name the game allows, or the game's placeholder for a unit it hasn't named",
         "names_placeholder": "of them, the placeholder (Unknown)"}),
-    "fight_spells": ("A fight's damage and casts per spell: one row per fight, spell and who dealt it. Sums to "
-                     "the fight's damage, overkill and hits.", {
+    "fight_spells": ("A fight's damage and casts per spell: one row per fight, spell and who dealt it. For a "
+                     "fight this project's shipper read whole, the rows sum to its damage, overkill and hits (so "
+                     "on the owner's logs); the server doesn't check it.", {
         "fight_t": "the fight (fights.t)", "spell_id": "spell id (0: melee)", "spell": "spell name",
         "by": "player, or pet (the player's pets, guardians and totems)", "damage": "damage less overkill",
         "overkill": "overkill, apart", "hits": "damage lines", "crits": "of them critical",
         "casts": "the player's casts of it in the fight (fights.casts); 0 for a pet"}),
-    "fight_damage_sources": ("The damage the player took in a fight, one row per fight, source and spell. Sums "
-                             "to the fight's damage_taken.", {
+    "fight_damage_sources": ("The damage the player took in a fight, one row per fight, source and spell. For "
+                             "a fight this project's shipper read whole, the rows sum to its damage_taken (so on the "
+                             "owner's logs); the server doesn't check it.", {
         "fight_t": "the fight (fights.t)", "kind": "creature, player, or pet (a player's pet with no owner known)",
         "npc_id": "the creature's npc id", "name": "the creature's name",
         "player": "the other player (as fight_players.player); NULL when the name couldn't be "
