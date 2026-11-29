@@ -244,3 +244,21 @@ def test_the_priest_sees_razorfen_krauls_quests(priest):
     rfk = next(b for b in D.build(priest)["dungeons"] if b["name"] == "Razorfen Kraul")
     assert {q["name"] for q in rfk["quests"]} >= {"The Crone of the Kraul", "Mortality Wanes"}
     assert rfk["value"] == "high" and rfk["vs_guide"]["agrees"] and rfk["gain"]["xp_quests"] > 0
+
+
+def test_a_dungeon_he_ran_says_why_it_waits(priest):
+    """Answer review 29 Nov (R12): Zul'Farrak read "from level 47; you're 46"
+    for a character who had run it, so the answer said it wasn't open yet.
+    It waits because his run there gave less than his questing: the why
+    says so, with the ratio vs_guide already measured."""
+    inp = copy.deepcopy(priest)
+    t = copy.deepcopy(inp["trips"][0])
+    t.update(dungeon="Scarlet Monastery: Graveyard", trip_id=99, level_start=31, xp_inside=3000, run_xp=3000,
+             xp_quests=0, xp_quests_outside=0, quests_handed_in=0, quests_outside=0, handin_ids=[])
+    for k in ("start_t", "entry_t", "exit_t", "end_t"):
+        t[k] += 86400
+    inp["trips"].append(t)
+    gy = next(b for b in D.build(inp)["dungeons"] if b["name"] == "Scarlet Monastery: Graveyard")
+    n = gy["vs_guide"]["numbers"]
+    assert gy["verdict"] == "from level 36" and n["own_runs"] == 1 and n["vs_pace"] < 1
+    assert gy["why"] == f"Polestar lists it from level 36; you're 32. Your 1 run there gave {n['vs_pace']:.1f}× your recent XP rate"

@@ -922,10 +922,19 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
     # his runs there beating his questing): it waits for the floor, as
     # Polestar's list has it (wowstats.plan.vsguide). Gear alone isn't one.
     wait = None
-    if state != "soon" and level < V.floor(area) and value != "none" and V.measured(quests, gain)[0] is None:
+    reason, nums = V.measured(quests, gain)
+    if state != "soon" and level < V.floor(area) and value != "none" and reason is None:
         goals = []
         wait = V.from_level(area)
         verdict, why, value = (f"from level {wait}", f"Polestar lists it from level {wait}; you're {level}", "some")
+        if nums["own_runs"] and nums["vs_pace"]:
+            # The run he made there is why it waits, not that he can't go:
+            # it gave less than his questing (wowstats.plan.vsguide.measured).
+            from .estimate import pace_words
+
+            n = nums["own_runs"]
+            why += (f". Your {n} run{'s' if n > 1 else ''} there gave {nums['vs_pace']:.1f}×"
+                    f" {pace_words((gain or {}).get('pace_from'))}")
     history = [{"t": E_iso(t.get("start_t")), "level": t.get("level_start"), "inside_s": round(t.get("inside_s") or 0),
                 "total_s": round(t.get("online_s") or 0), "xp_kills": t.get("xp_inside"),
                 "xp_quests": t.get("xp_quests"), "quests_handed_in": t.get("quests_handed_in"),
