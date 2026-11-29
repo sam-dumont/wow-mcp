@@ -297,7 +297,10 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                       for t in m["tiers"]],
             "current": (m.get("current") or {}).get("name"), "behind": m["behind"], "discount": m.get("discount"),
             "unknown": m.get("unknown"), "gold_options": E.gold_options(inp, m, dl),
-            "note": "need is the selected route's remaining cost. A class quest has no training fee; unfinished "
+            "trainer": _riding_trainer(inp.get("who") or {}),
+            "note": "trainer is the race's riding trainer (Polestar's riding reminder), unknown without the race: "
+                    "send the player there, never to another race's. need is the selected route's remaining cost. "
+                    "A class quest has no training fee; unfinished "
                     "epic quest costs can be unknown. trainer_alternative_copper is the paid alternative. A tier's "
                     "left and eta_played include earlier unpurchased tiers. When comes_with_mount is true the "
                     "training includes the mount; "
@@ -306,6 +309,19 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                     "over to the next tier once one is bought. may_be_trained: the tier counts as not bought, but "
                     "nothing that reads the game saw it either way (no Altoholic spellbook with riding in it): say "
                     "\"if not trained yet\", never that it isn't. Gold options are priced, never required. " + CITE}
+
+
+def _riding_trainer(who: dict) -> dict:
+    """The race's riding trainer (wowstats.trainers.riding: name, zone, x, y)
+    or where unknown and why: answer review 29 Nov (R13), a Gnome sent to
+    Stormwind's trainer because the answer had no race."""
+    from wowstats import trainers
+
+    r = trainers.riding(who.get("race"), who.get("faction"))
+    if r:
+        return r["trainer"]
+    return {"where": "unknown", "why": "the character's race isn't known" if not who.get("race")
+            else f"no riding trainer is known for {who['race']}"}
 
 
 def t_whats_new(ctx: T.Ctx, args: dict) -> dict:

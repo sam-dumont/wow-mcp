@@ -130,3 +130,14 @@ def test_the_estimators_own_text_keeps_the_constraints(request, who, asked):
     assert out["ok"], out["problems"]
     if "no dungeons" in asked:
         assert not any(g["what"].startswith("loop ") for g in e["gold_options"])
+
+
+def test_mount_goal_names_the_races_riding_trainer():
+    """Answer review 29 Nov (R13): a Gnome was sent to Stormwind's riding
+    trainer; mount_goal held no trainer, so the answer guessed one. It now
+    carries the race's (Polestar's riding reminder), unknown without it."""
+    from wowstats.mcp import plantools
+
+    gnome = plantools._riding_trainer({"race": "Gnome", "faction": "Alliance"})
+    assert (gnome["name"], gnome["zone"]["name"]) == ("Binjy Featherwhistle", "Dun Morogh")
+    assert plantools._riding_trainer({}) == {"where": "unknown", "why": "the character's race isn't known"}
