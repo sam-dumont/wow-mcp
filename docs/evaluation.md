@@ -170,6 +170,17 @@ out of date. It is a procedure an orchestrating assistant (Claude Code or anothe
 follows, with no-model scripts in `tools/answer_review/` doing every step that has one right answer. It runs on the
 demo character; a run on a player's real archive waits for that player's decision.
 
+Who does what (owner, 2026-11-29: "it's the agent that needs to send requests not a static file. The judge is a one
+shot to validate before we release"):
+
+- **The kit** simulates the answers on a local stack and builds the report. It runs with the network off: no script
+  in `tools/answer_review/` opens a connection outside 127.0.0.1 (`tests/test_answer_review.py` fails on a module
+  that imports a network client).
+- **The judges and the quote verifier are agents** with web access. They run one time before a release, on a
+  pre-release build, as a validation step. They are not part of CI, and this page gives no way to run them there.
+- **Nothing about the owner goes outside.** The answers are about a made-up demo character, the judges see
+  placeholders, and the verifier sends nothing but the URL a judge cited.
+
 One run, three stages, all on a throwaway local stack:
 
 1. **Answer.** Answerer agents play the player's AI. Their only way to the data is the bridge,
@@ -191,10 +202,10 @@ One run, three stages, all on a throwaway local stack:
 | `numcheck.py RUN_DIR AGENT QID ANSWER.md` | every number of an answer, traced or not to that answer's own tool results (`check_plan`'s tokeniser) |
 | `sources.py RUN_DIR AGENT QID` | every Wowhead link and KB citation in an answer's results |
 | `delta.py` | the Forever delta sheet: where Forever differs from Classic, from `data/kb`, with a warning that it is not independent evidence |
-| `quotes.py RUN_DIR JUDGE.json ...` | re-fetches every quote a judge gave; a quote that is not on the page downgrades the verdict to `could_not_verify` |
+| `quotes.py RUN_DIR VERIFIED.json JUDGE.json ...` | re-checks every quote a judge gave, offline: a result file's quote here, a web page's from the verifier's `VERIFIED.json` (`prompts/verifier.md`: per quote the URL, the quote, found or not, when it was checked). A quote not found downgrades the verdict to `could_not_verify`; one nobody checked reads "not checked" and counts as `could_not_verify` too, never as found |
 | `report.py OUT_DIR META.json` | `report.html` (one self-contained file, readable on a phone) and `results.json` |
 | `shot.py RUN_DIR NAME` | page captures in Chromium on the stack's clock; needs the `browser` group in your own checkout's environment |
-| `questions.yaml`, `rubric.md`, `prompts/` | the question set, the judges' rubric, the answerer, analyst and judge prompts (fill the `{...}` fields) |
+| `questions.yaml`, `rubric.md`, `prompts/` | the question set, the judges' rubric, the answerer, analyst, judge and verifier prompts (fill the `{...}` fields) |
 
 `py` runs a script in this checkout's environment with `--no-sync`, so a run never reinstalls an environment another
 session is using. `tests/test_answer_review.py` covers the stack, the bridge, the number check and the refusals in
@@ -219,8 +230,9 @@ Steps, for either:
 4. Capture S1. Stop `dash`, start it again on the whole demo, capture S2 and the `dashboard_refresh` timers.
 5. Per answer: `numcheck.py`, `sources.py`; once `delta.py`. Copy each answer to the judges' item folder and plant
    the false claims in the copies.
-6. Spawn the judges from `prompts/judge.md`. Then `quotes.py` over their output, `report.py`, and stop every stack
-   (`touch $OUT/*/stop`; check no listener is left).
+6. Spawn the judges from `prompts/judge.md`. Then one quote verifier from `prompts/verifier.md`, which writes
+   `$OUT/checks/verified.json`; then `quotes.py $OUT $OUT/checks/verified.json $OUT/judge/out/*.json >
+   $OUT/checks/quotes.json`, `report.py`, and stop every stack (`touch $OUT/*/stop`; check no listener is left).
 
 Until `tests/degraded.py` defines `required-only`, leave the required-addons questions (`*-req`) out of a run and
 say so in its report. The first smoke run (2026-11-28) answered b1 "with required addons only" on a filter of its

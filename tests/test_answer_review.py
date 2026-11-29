@@ -137,3 +137,55 @@ def test_a_required_only_stack_serves_no_optional_feed():
     assert gear and not [r for r in gear if r.get("items") or r.get("item_level") or r.get("bags")]
     setup = [json.loads(r["addons"]) for r in rows if r["feed"] == "wow-setup"]
     assert setup and all(set(a) <= {"polestar", "recorder"} for a in setup), setup[:1]
+
+
+# Owner, 2026-11-29: "it's the agent that needs to send requests not a static file". The kit runs with the network
+# off: its only clients are the MCP bridge (fastmcp) and the page captures (Playwright), both to the stack on
+# 127.0.0.1.
+NETWORK = {"urllib", "http", "requests", "httpx", "socket", "aiohttp", "urllib3", "websocket", "websockets",
+           "ftplib", "smtplib", "telnetlib", "ssl", "pycurl"}
+
+
+def test_no_module_of_the_kit_imports_a_network_client():
+    import ast
+
+    found = []
+    for f in sorted(KIT.rglob("*.py")):
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            names = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                     else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+            found += [(f.name, n) for n in names if n.split(".")[0] in NETWORK]
+    assert not found, found
+
+
+def test_quotes_read_the_verifiers_file_and_an_unchecked_quote_is_never_found(tmp_path):
+    import quotes
+
+    run = tmp_path / "run"
+    (run / "results").mkdir(parents=True)
+    (run / "results" / "r1.json").write_text('{"level": 22, "zone": "Darkshore"}')
+    judge = tmp_path / "a1.json"
+    claims = [
+        {"n": 1, "verdict": "supported", "url": "results/r1.json", "quote": '"zone": "Darkshore"'},
+        {"n": 2, "verdict": "supported", "url": "https://example.org/a", "quote": "Rested XP  doubles"},
+        {"n": 3, "verdict": "contradicted", "url": "https://example.org/b", "quote": "not there"},
+        {"n": 4, "verdict": "supported", "url": "https://example.org/c", "quote": "nobody opened it"},
+        {"n": 5, "verdict": "could_not_verify"},
+        {"n": 6, "verdict": "supported", "url": "results/gone.json", "quote": "x"},
+    ]
+    judge.write_text(json.dumps({"qid": "a1", "claims": claims}))
+    verified = tmp_path / "verified.json"
+    verified.write_text(json.dumps([
+        {"url": "https://example.org/a", "quote": "rested xp doubles", "found": True, "checked_at": "2026-11-29T10:00:00Z"},
+        {"url": "https://example.org/b", "quote": "not there", "found": False, "checked_at": "2026-11-29T10:01:00Z"}]))
+    r = _kit("quotes.py", str(run), str(verified), str(judge))
+    assert r.returncode == 0, r.stderr
+    got = {q["n"]: (q["recheck"], q.get("final")) for q in json.loads(r.stdout)}
+    assert got == {1: ("quote found", "supported"), 2: ("quote found", "supported"),
+                   3: ("quote not found", "could_not_verify"), 4: ("not checked", "could_not_verify"),
+                   5: ("n/a", None), 6: ("file missing", "could_not_verify")}
+    # No verifier file at all: every web quote is not checked.
+    none = {q["n"]: q["recheck"] for q in json.loads(_kit("quotes.py", str(run), str(tmp_path / "absent.json"),
+                                                            str(judge)).stdout)}
+    assert none[2] == none[3] == none[4] == "not checked" and none[1] == "quote found"
+    assert quotes.verified(None) == {}

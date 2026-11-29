@@ -1,9 +1,13 @@
-"""Answer review: re-check every judge quote against its URL or result file (whitespace-normalised substring).
+"""Answer review: re-check every judge quote, with no network.
 
-  tools/answer_review/py tools/answer_review/quotes.py RUN_DIR JUDGE.json [JUDGE.json ...] > quotes.json
+  tools/answer_review/py tools/answer_review/quotes.py RUN_DIR VERIFIED.json JUDGE.json [JUDGE.json ...] > quotes.json
 
-A quote that is not found downgrades its verdict to could_not_verify (quote not found). A refused page (403, 429,
-network error) says nothing: the claim is marked `unreachable` and keeps the judge's verdict, shown apart.
+A quote from a result file (a path under RUN_DIR) is re-read here, a whitespace-normalised substring. A quote from a
+web page is re-checked by the quote verifier, an agent with web access (prompts/verifier.md): it re-opens each cited
+page once and writes VERIFIED.json, a list of {url, quote, found: true|false, checked_at}. This script only reads
+that file (owner, 2026-11-29: "it's the agent that needs to send requests not a static file"). A quote found keeps
+its verdict; one not found downgrades it to could_not_verify (quote not found); one nobody checked reads
+"not checked" and could_not_verify too, never as found.
 """
 from __future__ import annotations
 
@@ -11,11 +15,7 @@ import html
 import json
 import re
 import sys
-import urllib.request
 from pathlib import Path
-
-UA = "Mozilla/5.0 (compatible; review-check/0.1)"
-_cache: dict[str, tuple[int, str]] = {}
 
 
 def norm(s: str) -> str:
@@ -25,56 +25,55 @@ def norm(s: str) -> str:
     return " ".join(s.split()).lower()
 
 
-def page(url: str) -> tuple[int, str]:
-    if url not in _cache:
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                body = r.read(3_000_000).decode("utf-8", "replace")
-                _cache[url] = (r.status, body)
-        except urllib.error.HTTPError as e:
-            _cache[url] = (e.code, "")
-        except Exception:  # noqa: BLE001
-            _cache[url] = (0, "")
-    return _cache[url]
-
-
 def text_of(body: str) -> str:
     body = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", body) if "<html" in body[:2000].lower() else body
     return norm(re.sub(r"<[^>]+>", " ", body)) + " " + norm(body)
 
 
-def check(run: Path, c: dict) -> dict:
+def key(url: str, quote: str) -> tuple[str, str]:
+    return (url or "").strip(), norm(quote or "").strip(" .\"'")
+
+
+def verified(path: Path | None) -> dict[tuple[str, str], dict]:
+    """The verifier's file by (url, quote); nothing when there is no file."""
+    if path is None or not path.is_file():
+        return {}
+    return {key(v.get("url"), v.get("quote")): v for v in json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(v, dict) and isinstance(v.get("found"), bool)}
+
+
+def check(run: Path, c: dict, seen: dict[tuple[str, str], dict]) -> dict:
     url, quote = (c.get("url") or "").strip(), (c.get("quote") or "").strip()
     if c.get("verdict") not in ("supported", "contradicted"):
         return {"recheck": "n/a"}
     if not url or not quote:
         return {"recheck": "no url or quote", "final": "could_not_verify"}
-    local = run / url if not url.startswith("http") else None
-    if local is not None:
-        if not local.resolve().is_file():
-            return {"recheck": "file missing", "final": "could_not_verify"}
-        body = text_of(local.resolve().read_text(encoding="utf-8"))
-        status = 200
+    if url.startswith("http"):
+        v = seen.get(key(url, quote))
+        if v is None:
+            return {"recheck": "not checked", "final": "could_not_verify"}
+        found = v["found"]
+        at = {"checked_at": v["checked_at"]} if v.get("checked_at") else {}
     else:
-        status, raw = page(url)
-        if status != 200:
-            return {"recheck": f"unreachable ({status})", "final": c["verdict"]}
-        body = text_of(raw)
-    q = norm(quote).strip(" .\"'")
-    found = q in body or all(part in body for part in re.split(r"\s*(?:\.\.\.|…)\s*", q) if part)
+        local = (run / url).resolve()
+        if not local.is_file():
+            return {"recheck": "file missing", "final": "could_not_verify"}
+        body = text_of(local.read_text(encoding="utf-8"))
+        q = key(url, quote)[1]
+        found = q in body or all(part in body for part in re.split(r"\s*(?:\.\.\.|…)\s*", q) if part)
+        at = {}
     return {"recheck": "quote found" if found else "quote not found",
-            "final": c["verdict"] if found else "could_not_verify"}
+            "final": c["verdict"] if found else "could_not_verify", **at}
 
 
 def main(argv: list[str]) -> int:
-    run = Path(argv[0])
+    run, seen = Path(argv[0]), verified(Path(argv[1]))
     out = []
-    for f in argv[1:]:
+    for f in argv[2:]:
         j = json.loads(Path(f).read_text(encoding="utf-8"))
         for c in j.get("claims") or []:
             out.append({"file": f, "qid": j.get("qid"), "n": c.get("n"), "verdict": c.get("verdict"),
-                        "url": c.get("url"), **check(run, c)})
+                        "url": c.get("url"), **check(run, c, seen)})
     print(json.dumps(out, indent=1, ensure_ascii=False))
     return 0
 

@@ -137,7 +137,13 @@ def main(argv: list[str]) -> int:
         h.append(f"<tr><td>{E(it['qid'])}</td><td>{c.get('supported', 0)} / {c.get('contradicted', 0)} / "
                  f"{c.get('could_not_verify', 0)}</td><td>{it['numcheck']['traced']} of {it['numcheck']['numbers']}"
                  f"</td><td>{E(marks)}</td><td>{E(skills)}</td></tr>")
-    h.append("</table></div><p class=mut>Useful: the five marks in order (answers the question, uses the player's "
+    rc = [c["recheck"] for it in items for c in it["judge"].get("claims") or [] if c["recheck"] != "n/a"]
+    shown = {"quote found": "re-found", "quote not found": "not found", "not checked": "not checked"}
+    other = sum(1 for r in rc if r not in shown)
+    h.append("</table></div><p><b>Quotes:</b> " + ", ".join(f"{rc.count(k)} {v}" for k, v in shown.items())
+             + (f", {other} without a quote or file" if other else "")
+             + ". A quote nobody re-checked counts as could_not_verify.</p>")
+    h.append("<p class=mut>Useful: the five marks in order (answers the question, uses the player's "
              "data, says its limits, a concrete next step, says where claims come from); Y yes, P partly, N no. "
              "Claims after the quote re-check.</p>")
     for it in items:

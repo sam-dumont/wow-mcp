@@ -29,9 +29,10 @@ Rules:
 - `supported` and `contradicted` need a URL (or a result file path for `player` claims) and a verbatim
   quote. No quote, no verdict: it becomes `could_not_verify`.
 - From memory is never evidence. A judge that "knows" something writes `could_not_verify` and says so.
-- The orchestrator re-fetches every cited URL it can reach with curl and checks the quote is on the page
-  (whitespace-normalised substring). A quote that is not there downgrades the verdict to
-  `could_not_verify (quote not found)`. This is the mechanical guard against a judge inventing evidence.
+- A quote verifier, an agent apart from the judges, re-opens every cited URL once and says whether the quote is
+  on the page (`prompts/verifier.md`); `quotes.py` re-reads result-file quotes itself, offline. A quote that is
+  not there downgrades the verdict to `could_not_verify (quote not found)`, and one nobody re-checked counts as
+  `could_not_verify` too. This is the guard against a judge inventing evidence.
 
 ###  Every number appears in a tool result (deterministic, no model)
 
