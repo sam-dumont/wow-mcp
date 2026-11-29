@@ -1443,8 +1443,14 @@ function basisEl(sr) {
   return h('span', { class: 'sub basis' }, sr.basis ? ` (${sr.basis}) · ` : ' · ',
     h('a', { href: SOURCE_CREDIT.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: SOURCE_CREDIT.text }));
 }
-// A drop's chance, with the looted kills players measured it over.
-const chanceText = (sr) => (sr.chance_pct != null ? `, ${sr.chance_pct}%${sr.kills ? ` over ${sr.kills} kills` : ''}` : '');
+// A drop's chance with what it stands on, as wowstats/gear.py chance_words:
+// the drops in looted kills players counted, or Classic's loot table.
+const chanceText = (sr) => {
+  if (sr.chance_pct == null) return '';
+  if (sr.rate_basis === 'classic_table') return `, ${sr.chance_pct}% (Classic's loot table)`;
+  if (sr.drops && sr.kills) return `, ${sr.chance_pct}% (${sr.drops} drops in ${sr.kills} kills)`;
+  return `, ${sr.chance_pct}%${sr.kills ? ` over ${sr.kills} kills` : ''}`;
+};
 
 // One source in words, with its link and the numbers that decide a trip.
 // ah: the item's auction house listing, for "or buy it" after another source.

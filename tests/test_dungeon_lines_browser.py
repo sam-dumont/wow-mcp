@@ -147,8 +147,10 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         mask = page.locator("#advice .srcgroup .cand[data-up='1-9470']").first
         mask.locator("xpath=ancestor::details").evaluate_all("els => els.forEach(e => e.open = true)")
         line = mask.locator(".srcline").inner_text()
-        assert "Nekrum Gutchewer" in line and "25%" in line
-        assert "Shadowpriest Sezz'ziz" in line and "drop rate unknown" in line
+        # Each boss's own rate and its basis: Nekrum's is ForeverDB.net's count,
+        # Sezz'ziz's (npc 7275, no kill count) is Classic's table in Loot.lua.
+        assert "Nekrum Gutchewer" in line and "25% (2 drops in 8 kills)" in line
+        assert "Shadowpriest Sezz'ziz" in line and "25% (Classic's loot table)" in line
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         assert not errors
     finally:

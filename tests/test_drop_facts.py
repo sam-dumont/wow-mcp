@@ -104,6 +104,19 @@ def test_the_boss_players_saw_drop_it_most_comes_first(ref):
     assert first["npc_name"] == "Shadowpriest Sezz'ziz"
 
 
+
+def test_each_mask_boss_keeps_its_own_rate_and_basis(ref):
+    """Bad Mojo Mask's two bosses each read their own Loot.lua row: Nekrum
+    Gutchewer (npc 7796) ForeverDB.net's 2 drops in 8 kills, Shadowpriest
+    Sezz'ziz (npc 7275) no kill count, so Classic's table. Both say 25,
+    neither copied from the other."""
+    by = {s["npc_name"]: s for i, s in _drops(ref) if i == "9470"}
+    nek, sez = by["Nekrum Gutchewer"], by["Shadowpriest Sezz'ziz"]
+    assert (nek["pct"], nek["rate_basis"], nek["kills"], nek["drops"]) == (25, "forever_kills", 8, 2)
+    assert (sez["pct"], sez["rate_basis"], sez.get("kills"), sez["seen"]) == (25, "classic_table", None, 16)
+    assert gear.chance_words({"chance_pct": 25, **gear.rate_facts(sez)}).startswith("25% (Classic's loot table)")
+
+
 # --- the links
 
 
