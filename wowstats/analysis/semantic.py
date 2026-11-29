@@ -248,13 +248,15 @@ VIEWS = {
     # while in force, so `held_until_t > T` holds; change and window: a change
     # and its window as one text each, so a listing fits in six group-bys.
     "sem_state": ("SELECT s.*, COALESCE(s.to_t, 4102444800.0) AS held_until_t, "
-                  "CASE WHEN s.to_t IS NULL THEN 1 ELSE 0 END AS in_force, {ts:s.from_t} AS at_local, {who} "
-                  "FROM state s"),
+                  "CASE WHEN s.to_t IS NULL THEN 1 ELSE 0 END AS in_force, {ts:s.from_t} AS at_local, {who}, "
+                  "ss.status AS source_status "
+                  "FROM state s LEFT JOIN state_sources ss ON ss.kind = s.kind AND ss.source = s.source"),
     "sem_state_changes": ("SELECT c.*, c.kind || ':' || c.key AS kind_key, c.op AS change_op, "
                           "CASE WHEN c.op = 'first' THEN '(unknown)' ELSE COALESCE(c.old_label, '(absent)') END "
                           "|| ' -> ' || COALESCE(c.new_label, '(absent)') AS change_text, "
                           "CASE WHEN c.window_s > 0 THEN c.after_local || ' .. ' || c.seen_local ELSE c.seen_local "
-                          "END AS window_text, {ts:c.seen_t} AS at_local, {who} FROM state_changes c"),
+                          "END AS window_text, TRY_CAST(c.old AS DOUBLE) AS old_num, TRY_CAST(c.new AS DOUBLE) AS "
+                          "new_num, {ts:c.seen_t} AS at_local, {who} FROM state_changes c"),
 }
 
 

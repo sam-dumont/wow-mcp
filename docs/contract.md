@@ -381,7 +381,9 @@ dropped, `"0"` for none), with `level`, `class`, `spec` and
 `addon_version`; `source` is `wowsims`, `_time` the save's own time. A save
 the shipper can't match to one character of the account is skipped, never
 guessed. The server reads the string with the addon's talent table
-(`data/wowsims-talents.json`) into the character page's talent history.
+(`data/wowsims-talents.json`) into the state history (`talent` and
+`talent_tree` rows, source `wowsims`), which the page's talent history and
+`talent_changes` read beside the Recorder's learned talent spells.
 
 **`wow-bags`** (what the character holds): one event each time the item
 IDs or their counts in its bags or its bank change, from the account's `Syndicator.lua`

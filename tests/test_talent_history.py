@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from wowstats import redact, talents, views, wowsims
+from wowstats.analysis import copies, pages
 from wowstats.stores import Store
 
 NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
@@ -123,36 +124,42 @@ class Plain:
 def hist(store):
     v = views.Views.__new__(views.Views)
     v.store = store
-    # No WoWSims Exporter saves: these cases are Battle.net's alone (a stand-in
-    # with no logs store used to fall into talent_history's catch-all).
-    v.addon_talents = lambda char, cls: []
+    # No stored history (no events): these cases are Battle.net's alone.
+    v.layer_ask = lambda char: pages.asker(char, None)
     return v.talent_history("Testpriest-Fixture", "PRIEST")
+
+
+def bnet(h: dict) -> dict:
+    return next(s for s in h["sources"] if s["source"] == "battlenet")
 
 
 def test_every_missing_source_says_one_honest_thing():
     """Degraded mode: never a blank. No Battle.net client on the site, no
     reading of the character, vm-wow down, or no change: each its own why."""
-    assert hist(Plain(url=""))["why"] == "no_client"
-    assert hist(Plain())["why"] == "no_battlenet" and not hist(Plain())["available"]
-    assert hist(Plain(boom=True))["why"] == "unreachable"
+    assert (bnet(hist(Plain(url="")))["status"], bnet(hist(Plain(url="")))["why"]) == ("unavailable", "no_client")
+    h = hist(Plain())
+    assert bnet(h)["status"] == "no_events" and not h["available"] and h["why"] == "no_source"
+    assert all(s["status"] == "no_events" for s in h["sources"] if s["source"] != "battlenet")
+    assert bnet(hist(Plain(boom=True)))["why"] == "unreachable"
     one = [{"t": "2026-11-18T23:00:00Z", "trees": [{"tree": "Holy", "points": 3}], "ranks": {}}]
     h = hist(Plain(readings=one * 2))
-    assert h["available"] and h["changes"] == [] and h["since"] == "2026-11-18" and h["why"] is None
+    assert h["available"] and h["changes"] == [] and h["since"] == "2026-11-18T23:00:00Z" and h["why"] is None
+    assert bnet(h)["status"] == "current"
 
 
 def test_no_bundle_carries_battle_nets_readings():
     """Blizzard's 30 days: Battle.net's talent readings are the live full
     view's own answer (/api/talents), never in a bundle. The sealed bundle
     may carry the changes only when they come from the player's own WoWSims
-    Exporter saves (wowstats/publish.py checks the source); the public one
-    never has them."""
+    Exporter saves and the rest of the stored history (wowstats/publish.py
+    asks without the live reads); the public one never has them."""
     assert "changes" not in json.dumps(redact.PUBLIC, default=str) and "talents" not in redact.PUBLIC
     assert "talents" in redact.ZOGZOG and "talent_history" not in json.dumps(redact.ZOGZOG, default=str)
     d = {"char": "X", "header": {}, "talent_history": {"changes": [{"date": "2026-11-01"}]}}
     for tier in (redact.public, redact.zogzog):
         assert "talent_history" not in json.dumps(tier("char", d))
     src = (Path(__file__).resolve().parents[1] / "wowstats" / "publish.py").read_text(encoding="utf-8")
-    assert 'th.get("source") == "addon"' in src  # the only way into a bundle
+    assert "app.talent_history(name, live=False)" in src  # the only way into a bundle
 
 
 def test_the_exporter_reads_the_build_daily_and_pushes_it_every_minute():
@@ -193,14 +200,17 @@ def test_the_addons_string_reads_back_to_talents(cat):
 
 
 class AddonViews(views.Views):
-    """Views over canned wow-talents rows and Battle.net's current read."""
+    """Views over canned wow-talents events (the state history, through the
+    semantic layer) and Battle.net's current read."""
 
     def __init__(self, rows, store=None, bnet=None):
-        self.store, self._rows, self._bnet, self._aliases = store or Plain(url=""), rows, bnet, {}
+        self.store, self._bnet, self._aliases = store or Plain(url=""), bnet, {}
+        ev = [{**r, "feed": "wow-talents", "char": "Testpriest-Fixture", "class": "PRIEST", "source": "wowsims",
+               "source_id": f"talents:Testpriest-Fixture:{i}"} for i, r in enumerate(rows)]
+        self._ask = pages.asker("Testpriest-Fixture", copies.build(ev, "Testpriest-Fixture") if ev else None)
 
-    def q(self, query):
-        assert 'feed:="wow-talents"' in query and 'char:="Testpriest-Fixture"' in query
-        return self._rows
+    def layer_ask(self, char):
+        return self._ask
 
     def bnet_talents(self, char):
         return self._bnet
@@ -215,8 +225,11 @@ ROWS = [{"_time": "2026-09-01T20:00:00Z", "talents": "0050", "level": 12},
 
 def test_the_addon_gives_every_change_without_battlenet(cat):
     h = AddonViews(ROWS).talent_history("Testpriest-Fixture", "PRIEST")
-    assert h["available"] and h["source"] == "addon" and h["days"] is None and h["since"] == "2026-09-01"
+    ws = next(s for s in h["sources"] if s["source"] == "wowsims")
+    assert h["available"] and ws["status"] == "current" and ws["last_read"] == "2026-11-18T20:00:00Z"
     assert [c["date"] for c in h["changes"]] == ["2026-11-18", "2026-09-03"]
+    # 09-03: the old build read twice (reads); 11-18: the 09-03 build read once (first_seen).
+    assert [(c["source"], c["basis"]) for c in h["changes"]] == [("wowsims", "first_seen"), ("wowsims", "reads")]
     assert [(g["name"], g["from"], g["to"]) for g in h["changes"][1]["gained"]] == [("Wand Specialization", 0, 2)]
     assert h["not_recorded"] == []
 
@@ -242,5 +255,5 @@ def test_a_talent_the_addon_cant_save_is_named(cat, monkeypatch):
 def test_without_the_addon_battlenet_and_the_one_step(cat):
     one = [{"t": "2026-11-18T23:00:00Z", "trees": [{"tree": "Holy", "points": 3}], "ranks": {}}]
     h = AddonViews([], store=Plain(readings=one * 2)).talent_history("Testpriest-Fixture", "PRIEST")
-    assert h["source"] == "battlenet" and h["days"] == 21
+    assert bnet(h)["status"] == "current" and h["days"] == 21
     assert h["addon"] == {"name": "WoWSims Exporter", "url": "https://www.curseforge.com/wow/addons/wowsims-exporter"}
