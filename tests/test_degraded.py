@@ -295,7 +295,7 @@ def combatlog_cases(tmp_path_factory):
             ctx = T.Ctx(store=MStore(vl_url=vl.url), default_char=D.CHAR, env=env)
             ask = lambda **q: T.call(ctx, "query_metric", {"char": D.CHAR, **q})  # noqa: E731
             with D.clock():
-                m = ask(metrics=["fights", "dps", "dps_fight", "seconds_per_kill", "combat_seconds_per_kill"])
+                m = ask(metrics=["fights", "dps", "dps_fight", "fight_seconds_per_kill", "combat_seconds_per_kill"])
                 ks = ask(metrics=["kill_speed_fight_s", "kill_speed_combat_s"], group_by=["kill_speed_basis"])
                 sql = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n, COUNT(damage) AS d, "
                                                                         "MIN(t) AS t0 FROM fights"})
@@ -317,7 +317,7 @@ def _table(answer: dict) -> list[dict]:
 def test_without_a_combat_log(combatlog_cases):
     m, ks, sql = combatlog_cases["no-combatlog"]
     [row] = _table(m)
-    assert row["fights"] == "0" and row["dps"] == row["dps_fight"] == row["seconds_per_kill"] == ""
+    assert row["fights"] == "0" and row["dps"] == row["dps_fight"] == row["fight_seconds_per_kill"] == ""
     assert float(row["combat_seconds_per_kill"]) > 0  # the Recorder's kill speed stands
     assert [r["kill_speed_basis"] for r in _table(ks)] == ["recorder"]
     cov = m["coverage"]["combatlog"]
@@ -331,7 +331,7 @@ def test_without_a_combat_log(combatlog_cases):
 def test_a_combat_log_without_damage(combatlog_cases):
     m, ks, sql = combatlog_cases["combatlog-no-advanced"]
     [row] = _table(m)
-    assert int(row["fights"]) > 0 and row["dps"] == row["dps_fight"] == "" and float(row["seconds_per_kill"]) > 0
+    assert int(row["fights"]) > 0 and row["dps"] == row["dps_fight"] == "" and float(row["fight_seconds_per_kill"]) > 0
     assert "combatlog" in {r["kill_speed_basis"] for r in _table(ks)}  # time and kills read without damage
     [counts] = _table(sql)
     assert counts["d"] == "0" and int(counts["n"]) == int(row["fights"])

@@ -105,3 +105,24 @@ def test_a_finding_kept_with_kills_still_renders(both):
     assert got["row"]["kills"] == want[0] and f"{want[0]:,}".replace(",", " ") in got["text"]
     assert verify.column_units({"metrics": ["kills"]}, "")["kills"] == "kill records"
     assert "metric:kill_records" in definitions.names_of(stored)
+
+
+@pytest.mark.parametrize("old, new", [("seconds_per_kill", "quest_kill_pace_s"),
+                                      ("seconds_per_kill_best", "quest_kill_pace_s"),
+                                      ("kill_speed_s", "kill_speed_fight_s"),
+                                      ("kill_speed_seconds", "kill_speed_fight_seconds"),
+                                      ("kill_speed_kills", "kill_speed_fight_kills")])
+def test_an_old_kill_speed_name_says_its_new_names_never_an_empty_answer(both, old, new):
+    """0.13.5's seconds_per_kill (33.11 on the owner's data, ForeverDB's
+    quest objectives) read empty on main, where the name had gone to the
+    combat log's fights (regression check 2026-11-29). A new question gets
+    the names to read; a kept finding reads its successor's definition."""
+    from wowstats.analysis.sql import QueryError
+
+    _, ask = both[0]
+    with pytest.raises(QueryError) as e:
+        ask(metrics=[old])
+    msg = str(e.value)
+    assert "renamed" in msg and all(n in msg for n in ("quest_kill_pace_s", "kill_speed_fight_s", "kill_speed_combat_s"))
+    assert semantic.kept_name(old) == new
+    ask(metrics=[new])  # the successor is a metric of today's layer

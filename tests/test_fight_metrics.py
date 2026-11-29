@@ -1,6 +1,6 @@
 """Kill speed from the combat log, end to end (owner, 2026-11-28): a made-up
 log read by the shipper, its wow-fight events through /ingest's screen into
-the prep, then the semantic layer: dps, dps_fight, seconds_per_kill, the
+the prep, then the semantic layer: dps, dps_fight, fight_seconds_per_kill, the
 main kill speed (the fights where a span and level has them, else the
 Recorder's combat time: kill_speed_basis) and the Recorder's fallback,
 combat_seconds_per_kill. On Testchar (tests/testchar.py), whose last login
@@ -127,8 +127,8 @@ def test_a_fight_without_damage_is_left_out_of_dps(fights):
                                                                 "dps_active", "dps_fight")} | {"unparsed": 3}
     lay = layer([r for r in tc.rows() if r.get("char") == CHAR] + [fights[0], unread])
     assert lay[0].execute("SELECT damage, unparsed FROM fights ORDER BY t").fetchall() == [(390, 0), (None, 3)]
-    [row] = ask(lay, metrics=["fights", "fight_kills", "damage", "dps", "seconds_per_kill"], group_by=["level"])
-    assert row == {"level": 32, "fights": 2, "fight_kills": 3, "damage": 390, "dps": pytest.approx(390 / 9), "seconds_per_kill": 4.0}
+    [row] = ask(lay, metrics=["fights", "fight_kills", "damage", "dps", "fight_seconds_per_kill"], group_by=["level"])
+    assert row == {"level": 32, "fights": 2, "fight_kills": 3, "damage": 390, "dps": pytest.approx(390 / 9), "fight_seconds_per_kill": 4.0}
 
 
 def test_by_mob_level(char):
@@ -142,10 +142,10 @@ def test_by_mob_level(char):
 
 def test_damage_metrics(char):
     [row] = ask(char, metrics=["fights", "damage", "fight_s", "fight_active_s", "fight_kills", "dps", "dps_fight",
-                               "seconds_per_kill"], group_by=["level"])
+                               "fight_seconds_per_kill"], group_by=["level"])
     # Active: 2 + 2 + 2 + 3 (chain) and 3 (bear) seconds between own hits.
     assert row == {"level": 32, "fights": 2, "damage": 780, "fight_s": 12.0, "fight_active_s": 12.0,
-                   "fight_kills": 3, "dps": 65.0, "dps_fight": 65.0, "seconds_per_kill": 4.0}
+                   "fight_kills": 3, "dps": 65.0, "dps_fight": 65.0, "fight_seconds_per_kill": 4.0}
     [z] = ask(char, metrics=["damage"], group_by=["zone"])
     assert z == {"zone": "Elwynn Forest", "damage": 780}
 

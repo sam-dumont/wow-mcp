@@ -954,11 +954,25 @@ def reads(names) -> set[str]:
 # new question reads instead. The one place a retired id is known: stored
 # findings (their metric_query, their semantic_reads) read through
 # kept_name(); a new question gets the error that names what to read.
+_KILL_SPEED = ("renamed: quest_kill_pace_s is ForeverDB's quest-kill pace; kill speed is kill_speed_fight_s (the "
+               "combat log's fights, also fight_seconds_per_kill) or kill_speed_combat_s (the Recorder's combat "
+               "time, where no fight is)")
 RETIRED = {
     # Every kill record, a third of which paid nothing on the owner's data:
     # "kills" read as kills that paid (audit 2026-11-28, owner 2026-11-29).
     "kills": ("kill_records", "kill_records counts every kill record (paid or not), paid_kills the kills that "
                               "paid XP"),
+    # 0.13.5's seconds_per_kill was ForeverDB's quest objectives (now
+    # quest_kill_pace_s); main then gave the name to the combat log's fights
+    # (now fight_seconds_per_kill), which read empty without fights, so a
+    # 0.13.5 client asking for 33.11 got nothing (regression check
+    # 2026-11-29). A kept finding reads as its 0.13.5 quantity.
+    "seconds_per_kill": ("quest_kill_pace_s", _KILL_SPEED),
+    "seconds_per_kill_best": ("quest_kill_pace_s", _KILL_SPEED),
+    # The blended kill speed of #386, split by its two clocks.
+    "kill_speed_s": ("kill_speed_fight_s", _KILL_SPEED),
+    "kill_speed_seconds": ("kill_speed_fight_seconds", _KILL_SPEED),
+    "kill_speed_kills": ("kill_speed_fight_kills", _KILL_SPEED),
 }
 
 

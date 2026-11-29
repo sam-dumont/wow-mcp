@@ -2242,7 +2242,7 @@ fights:
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: damage/second,
                  caveats: "Below dps by the time in fights without a hit (waiting, running to the next mob within 6 s). NULL as dps.",
                  eligibility: {where: "_.damage.notnull()", means: "Fights whose damage lines read (unparsed 0)."}}
-    seconds_per_kill:
+    fight_seconds_per_kill:
       expr: _.fight_s / _.fight_kills
       description: "Fight seconds per kill. Kill speed from the combat log: seconds in fights over the kills in them."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
@@ -2476,7 +2476,7 @@ cross_model_metrics:
                  means: "The XP readings, and the records that name a source."}}
   combat_seconds_per_kill:
     expr: combat_s / paid_kills
-    description: "Combat s per paid kill. Kill speed's fallback, from the Recorder: seconds in combat (timeline) over paid_kills (records), the same kills the combat log's fights count. Read seconds_per_kill (the combat log's fights) when it has fights."
+    description: "Combat s per paid kill. Kill speed's fallback, from the Recorder: seconds in combat (timeline) over paid_kills (records), the same kills the combat log's fights count. Read fight_seconds_per_kill (the combat log's fights) when it has fights."
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: seconds,
                caveats: "Same kills as the fights, other seconds: combat time includes running to the next mob while in combat, fights that ended in no kill and waiting to leave combat, so it understates a damage change (a spec that triples the damage can show it a third shorter here). Reads slow in a group, where paid_kills undercounts. NULL without a paid kill.",
                eligibility: {where: {records: "_.session_id.notnull()", timeline: "_.session_id.notnull()"},
