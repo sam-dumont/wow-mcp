@@ -45,9 +45,8 @@ import re
 import urllib.parse
 
 from wowstats import classguide, dungeonquests, forever, gear, ownobs
-from wowstats.gear import BADGE, badge_of, drop_order, gain_words
+from wowstats.gear import BADGE, badge_of, gain_words
 from wowstats.links import WOWHEAD_BASE, dungeon_guides, dungeon_url, wowhead_url
-from wowstats.rates import interval_95
 
 from . import dungeongain as G
 from . import estimate as E
@@ -742,30 +741,19 @@ def drop_items(drops: list[dict]) -> list[dict]:
     for d in drops:
         if d["state"] != "missing" or not d["drops"]:
             continue
-        # The source every reader names first (wowstats.gear.drop_order:
-        # the boss players saw drop it most), with what its chance stands
-        # on; a rate counted over a handful of kills came in as None with
-        # its count (wowstats.rates.drop_chance).
+        # A rate counted over a handful of kills came in as None
+        # (wowstats.rates.drop_rate). The rate counted over more kills; a
+        # source with no kill count loses to one with a count, then the higher rate.
         known = [s for s in d["drops"] if s.get("chance_pct") is not None]
-        best = min(d["drops"], key=drop_order)
+        best = max(known, key=lambda s: (s.get("kills") or 0, s["chance_pct"]), default=d["drops"][0])
+        if not known:
+            best = {**best, "chance_pct": None}
         chance = best.get("chance_pct")
-        counted = best.get("rate_basis") in ("forever_kills", "own_kills", "too_few_kills")
         items.append({"item_id": d["item_id"], "item": d["name"], "slot": d["slot_name"],
                       "gain": d["value"], "req_level": d["level"], "now": d["now"],
-                      **badge_of(d), "line": gain_words(d),
-                      # A boss is one of the dungeon's encounters in the client's
-                      # list; a trash creature is named apart.
-                      "boss": best.get("boss") if best.get("is_boss") else "trash",
-                      **({"creature": best["boss"]} if best.get("boss") and not best.get("is_boss") else {}),
-                      "chance": chance, "rate_basis": best.get("rate_basis"),
-                      **({k: best[k] for k in ("kills", "drops") if best.get(k)} if counted else {}),
-                      **({"interval_95": interval_95(best.get("drops"), best.get("kills"))}
-                         if chance is not None and counted and best.get("drops") is not None else {}),
-                      "rate_source": best.get("source") if chance is not None or counted else None,
-                      # The player's own count beside a public rate, never instead of it.
-                      **({"own_kills": {k: own.get(k) for k in ("chance_pct", "drops", "kills")}}
-                         if (own := next((x for x in d["drops"] if x.get("source") == gear.OWN_KILLS), None))
-                         and own is not best else {}),
+                      **badge_of(d), "line": gain_words(d), "boss": best.get("boss") or "trash",
+                      "chance": chance,
+                      "rate_source": (best.get("source") or "ForeverDB.net") if chance is not None else None,
                       "unknown_rate": len(known) != len(d["drops"]) and chance != 100})
     return items
 

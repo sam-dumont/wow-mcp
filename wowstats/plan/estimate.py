@@ -817,8 +817,6 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                                  if s["kind"] == "vendor" and s.get("price_copper") else "see the source"))
             if s.get("basis"):
                 row["basis"] = s["basis"]
-            if s["kind"] == "drop":  # what the chance stands on (wowstats.gear.rate_facts)
-                row.update({k: s[k] for k in ("rate_basis", "kills", "drops") if s.get(k)})
             slots.setdefault(u.get("slot_name") or "?", []).append(row)
     out = []
     for slot, rows in slots.items():
@@ -843,8 +841,7 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                 alternatives = kept[k].setdefault("alternatives", [])
                 if not any(a["source"] == r["source"] for a in alternatives):
                     alternatives.append({field: r.get(field) for field in
-                                         ("source", "chance", "rate_basis", "kills", "drops", "cost_s", "cost",
-                                          "basis")})
+                                         ("source", "chance", "cost_s", "cost", "basis")})
         out.append({"slot": slot, "options": list(kept.values())[:4]})
     out.sort(key=lambda s: -max((o["value"] for o in s["options"] if o["now"]), default=0))
     _ = level

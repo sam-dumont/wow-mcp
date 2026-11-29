@@ -22,12 +22,12 @@ from __future__ import annotations
 import json
 import logging
 
-from wowstats import forever, gear
+from wowstats import forever
 from wowstats.rates import drop_rate
 
 log = logging.getLogger(__name__)
 
-LABEL = gear.OWN_KILLS  # one name for the player's own count
+LABEL = "your kills"
 Q_OBS = 'feed:="wow-foreverdb" kind:="obs" | fields _time, source_id, obs_kills, obs_looted, obs_drops'
 Q_POS = 'feed:="wow-foreverdb" kind:="quest_pos" | fields _time, source_id, quest_id, spots'
 
@@ -140,11 +140,10 @@ def merge_loot(loot: dict, own: dict) -> dict:
             for d in it.get("drops") or []:
                 r = rate.get((d.get("npc_id"), it.get("item_id")))
                 if r:
-                    added.append({**{k: d[k] for k in ("boss", "is_boss", "npc_id", "wing") if k in d},
-                                  "chance_pct": r["pct"], "kills": r["kills"], "drops": r["drops"],
-                                  "rate_basis": "own_kills" if r["pct"] is not None else "too_few_kills",
-                                  "source": LABEL})
-            rows.append({**it, "drops": sorted([*it["drops"], *added], key=gear.drop_order)} if added else it)
+                    added.append({**{k: d[k] for k in ("boss", "npc_id", "wing") if k in d},
+                                  "chance_pct": r["pct"], "kills": r["kills"], "source": LABEL})
+            rows.append({**it, "drops": sorted([*it["drops"], *added], key=lambda x: -(x["chance_pct"] or 0))}
+                        if added else it)
         out[aid] = rows
     return out
 

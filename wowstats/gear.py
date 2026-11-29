@@ -48,7 +48,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from wowstats import ahsource, classguide, crafting, endgame, forever, quests, questwork, stores
-from wowstats.rates import drop_chance
+from wowstats.rates import drop_rate
 
 _HERE = Path(__file__).resolve()
 # An installed wheel carries it as wowstats/data/; a checkout has it at the root.
@@ -384,27 +384,21 @@ def foreverdb_sources(items: dict, quests: dict, gear_quests: dict, data: dict |
                 # players saw there (Gloom Reaper in Scarlet Monastery), not
                 # a reason to run that dungeon.
                 inst = insts.get(str(x.get("instance"))) or {}
-                pct, basis = drop_chance(x.get("pct"), x.get("kills"), x.get("classic_pct"), x.get("label"))
-                raw.append({**base, "kind": "drop", "world": True, "pct": pct, "rate_basis": basis,
+                raw.append({**base, "kind": "drop", "world": True, "pct": x.get("pct"),
                             "zone_name": inst.get("name") or (forever.area(forever.area_of_map(x.get("instance")))
                                                               or {}).get("name")})
             elif k == "drop":
                 inst = insts.get(str(x.get("instance"))) or {}
                 aid = forever.area_of_map(x.get("instance"))
-                # The chance and what it stands on (wowstats.rates.drop_chance):
-                # Forever's count over enough kills, else Classic's table.
-                pct, basis = drop_chance(x.get("pct"), x.get("kills"), x.get("classic_pct"), x.get("label"))
                 raw.append({**base, "kind": "drop", "npc": x.get("npc"), "npc_name": x.get("boss"),
-                            "pct": pct, "rate_basis": basis, "kills": x.get("kills"), "drops": x.get("drops"),
-                            "seen": x.get("seen"), "zone": aid,
+                            "pct": drop_rate(x.get("pct"), x.get("kills")), "kills": x.get("kills"), "zone": aid,
                             "instance_map": x.get("instance"),
                             "zone_name": (forever.area(aid) or {}).get("name") or inst.get("name"),
                             "raid": bool(x.get("raid"))})
             elif k in ("creature", "rare"):
                 aid, zname = (npc_zone or {}).get(x.get("npc")) or (None, None)
                 raw.append({**base, "kind": "drop", "npc": x.get("npc"), "npc_name": x.get("name"),
-                            **dict(zip(("pct", "rate_basis"), drop_chance(x.get("pct"), label=x.get("label")),
-                                       strict=True)), "rare": k == "rare", "zone": aid,
+                            "pct": x.get("pct"), "rare": k == "rare", "zone": aid,
                             "zone_name": zname or (npcs.get(str(x.get("npc"))) or {}).get("zone")})
             elif k == "world":
                 raw.append({**base, "kind": "drop", "world": True, "level_min": x.get("level_min"),
@@ -429,14 +423,7 @@ def foreverdb_sources(items: dict, quests: dict, gear_quests: dict, data: dict |
                 raw.append({**base, "kind": "pvp", "rank": x.get("rank"), "side": x.get("side")})
             elif k in ("container", "object"):
                 raw.append({**base, "kind": "container", "name": x.get("name"), "item": x.get("item"),
-                            "object": k == "object",
-                            **dict(zip(("pct", "rate_basis"), drop_chance(x.get("pct"), label=x.get("label")),
-                                       strict=True))})
-        # The drops among themselves in the order every reader names them
-        # (drop_order), each other source where it stood.
-        at = [i for i, r in enumerate(raw) if r["kind"] == "drop"]
-        for i, r in zip(at, sorted((raw[i] for i in at), key=drop_order), strict=True):
-            raw[i] = r
+                            "object": k == "object", "pct": x.get("pct")})
         if raw:
             out[iid] = raw
     src = data.get("source") or {}
@@ -1495,40 +1482,9 @@ def _basis(s: dict) -> dict:
     out = {"via": "foreverdb", "label": s.get("label"), "basis": BASIS.get(s.get("label") or "")}
     if s.get("reviewed"):
         out["basis"] = "earlier ForeverDB.net sighting, independently corroborated"
-    return {**out, **(rate_facts(s, "rate_source") if s.get("kind") in ("drop", "container") else {})}
-
-
-# Who counted a drop's chance, by the source's `via` (wowstats.ownobs: "your kills").
-RATE_SOURCES = {"foreverdb": "ForeverDB.net", "forever-db": "forever-db", "polestar-recording": "Polestar recordings",
-                "eg-link": "Efficient Games", "reviewed-loot": "Efficient Games"}
-
-
-def rate_facts(s: dict, who: str = "source") -> dict:
-    """What a drop's chance stands on, for every row that serves one:
-    `rate_basis` (wowstats.rates.RATE_BASES), the looted `kills` and `drops`
-    it was counted over, the drops players `seen`, and who counted it
-    (`who`: `source`, `rate_source`). Only the keys the source has."""
-    out = {k: s[k] for k in ("rate_basis", "kills", "drops", "seen") if s.get(k)}
-    if s.get("via") in RATE_SOURCES:
-        out[who] = RATE_SOURCES[s["via"]]
+    if s.get("kills"):
+        out["kills"] = s["kills"]
     return out
-
-
-def drop_order(d: dict) -> tuple:
-    """Which of an item's drop sources comes first, the one every reader
-    names and whose chance is the item's: a source with a chance before one
-    without; a public source (ForeverDB.net's players, a loot table) before
-    the player's own kills, which stand in only when no public source has a
-    chance and are otherwise shown beside it; then the boss players saw drop
-    it most in Forever (its counted drops, else the drops seen), the one
-    counted over more kills, the higher chance. Bad Mojo Mask: Shadowpriest
-    Sezz'ziz (seen 16 times) before Nekrum Gutchewer (2 drops in 8 kills)."""
-    pct = d.get("chance_pct", d.get("pct"))
-    own = d.get("rate_basis") == "own_kills" or d.get("source") == OWN_KILLS
-    return (pct is None, own, -(d.get("drops") or d.get("seen") or 0), -(d.get("kills") or 0), -(pct or 0))
-
-
-OWN_KILLS = "your kills"  # wowstats.ownobs.LABEL: the player's own ForeverDB records
 
 
 def basis_words(s: dict) -> str:
@@ -1538,17 +1494,11 @@ def basis_words(s: dict) -> str:
 
 
 def chance_words(s: dict) -> str:
-    """A drop's chance, with what it stands on: the drops and looted kills
-    players counted in Forever, "43.75% (7 drops in 16 kills)", or Classic's
-    table, "25% (Classic's loot table)"; "" when unknown."""
+    """A drop's chance, with the looted kills it was measured over when
+    players saw it in Forever: "43.75% over 16 kills"; "" when unknown."""
     if s.get("chance_pct") is None:
         return ""
-    if s.get("rate_basis") == "classic_table":
-        out = f"{s['chance_pct']}% (Classic's loot table)"
-    elif s.get("drops") and s.get("kills"):
-        out = f"{s['chance_pct']}% ({s['drops']} drops in {s['kills']} kills)"
-    else:
-        out = f"{s['chance_pct']}%" + (f" over {s['kills']} kills" if s.get("kills") else "")
+    out = f"{s['chance_pct']}%" + (f" over {s['kills']} kills" if s.get("kills") else "")
     runs = runs_for(s["chance_pct"])
     if runs and runs > 1:
         # What 1 / p means at the keyboard (owner, 2026-11-24): "about 3,333 runs".
@@ -3503,15 +3453,8 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
                 if a.get("instance") != "dungeon":
                     continue
                 d = by_area.setdefault(str(s["zone"]), {"drops": [], "quests": []})
-                # A boss by its name when ForeverDB's loot table has no
-                # creature id for it (City of Dalaran's Lyn the Ignored): the
-                # client's encounter list for the dungeon says it is one.
-                # `is_boss`: one of the dungeon's encounters, not a trash
-                # creature that also drops it (Scarlet Myrmidon).
-                is_boss = s.get("npc_name") in (a.get("bosses") or ())
-                boss = s.get("npc_name") if s.get("npc") or is_boss else None
-                drop = {"boss": boss, "is_boss": is_boss, "npc_id": s.get("npc") or None,
-                        "chance_pct": s.get("pct"), **rate_facts(s),
+                drop = {"boss": s.get("npc_name") if s.get("npc") else None, "npc_id": s.get("npc") or None,
+                        "chance_pct": s.get("pct"), **({"kills": s["kills"]} if s.get("kills") else {}),
                         "wing": (_wing_area(a, s.get("npc")) or {}).get("name") or s.get("zone_name") or a.get("name")}
                 if summon:
                     drop["summon"] = summon["note"]
@@ -3552,7 +3495,7 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
                "gain_pct": None if vs & cx.worn.unknown else _r(r.get("pct")), "fills_empty": bool(r["empty"]),
                "equipped": bool(r.get("equipped")), "fit": f, "value": _r(r["delta"] * f["factor"], 2)}
         for area_id, d in by_area.items():
-            d["drops"].sort(key=drop_order)
+            d["drops"].sort(key=lambda x: -(x["chance_pct"] or 0))
             out.setdefault(area_id, []).append({**row, **d})
     for items in out.values():
         items.sort(key=lambda x: (-(x["score"] or 0), x["item_id"]))

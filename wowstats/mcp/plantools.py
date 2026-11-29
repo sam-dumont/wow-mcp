@@ -223,16 +223,14 @@ def t_gear_options(ctx: T.Ctx, args: dict) -> dict:
 
 def _dungeon_links(name: str | None) -> dict:
     """A dungeon's Wowhead Forever page (its guide, else its zone, else a
-    search, as the page links it), its own zone page (`wowhead`, from its
-    area id: each row carries its own link, so none is borrowed from the
-    row next to it) and, for one split in wings, each wing's guide."""
+    search, as the page links it) and, for one split in wings, each wing's
+    guide."""
     from wowstats import forever, trainers
-    from wowstats.links import dungeon_guides, dungeon_url, wowhead_url
+    from wowstats.links import dungeon_guides, dungeon_url
 
     gs = dungeon_guides(name)
-    aid = forever.area_id(name) if name else None
-    return {"url": dungeon_url(name, aid) or (trainers.search_url(name) if name else None),
-            **({"wowhead": wowhead_url("zone", aid)} if aid else {}),
+    return {"url": dungeon_url(name, forever.area_id(name) if name else None) or (
+        trainers.search_url(name) if name else None),
             **({"guides": gs} if len(gs) > 1 else {})}
 
 
@@ -290,12 +288,6 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
                     "gain.upgrades counts the quests' reward upgrades, gain.drop_upgrades the missing upgrades that "
                     "drop there. gain.drop_chance_pct is the estimated chance one drops per run, or null when unknown. "
                     "known_drop_chance_pct and known_gain_per_clear cover only published rates. "
-                    "top_items[].chance says what it stands on in rate_basis: 'forever_kills' or 'own_kills' "
-                    "(drops in kills counted in Forever, with interval_95, the 95% range that count allows), "
-                    "'classic_table' (Classic's loot table, may differ in "
-                    "Forever), 'too_few_kills' (chance null: only the drops and kills seen), null (no source has "
-                    "a rate). boss is one of the dungeon's encounters; a trash drop is 'trash' with its creature. "
-                    "Link a dungeon with its own row's url or wowhead. "
                     "deferred_quest_rewards lists rewards this trip cannot collect, with the other wings or "
                     "prerequisites still needed. " + CITE}
 

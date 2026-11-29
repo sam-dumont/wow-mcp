@@ -80,8 +80,7 @@ finding if they differ. The SQL must read the character's tables: a constant (`S
 For common counts and times (deaths, kills, time played) prefer a query_metric call as evidence. Describe \
 what the player chose to do by what it cost and what it paid, never as a fault; describe interruptions \
 neutrally and never guess why a session stopped. List in `kb` the ids of the knowledge base documents a \
-finding relies on. A trend word (rising, falling, worse, better) needs the brief's `facts.directions` to say \
-rising or falling for that rate; no_clear_direction or too_few means the levels show none.
+finding relies on.
 
 Two measurements to read before judging (the brief's `facts` lists where they stand out). Pace: a level's \
 pace is its played time (levels.played_s against planned_s, or the metric vs_route); its calendar time \

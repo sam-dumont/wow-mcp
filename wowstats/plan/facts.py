@@ -1164,12 +1164,9 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     st = state or {}
     findings = sorted((st.get("findings") or {}).values(), key=lambda f: -float(f.get("score") or 0))
     dungeons = []
-    # One area per instance map (forever.instance_areas, the panel's list):
-    # the areas list name every room too, and Sunken Temple's map has two
-    # dungeon areas, so it was ranked twice under two names.
-    for aid, a in forever.instance_areas("dungeon").items():
+    for aid, a in ((forever.data() or {}).get("areas") or {}).items():
         lv = a.get("levels") or []
-        if len(lv) == 2 and lv[1] >= level - 2 and lv[0] <= level + 5:
+        if a.get("instance") == "dungeon" and len(lv) == 2 and lv[1] >= level - 2 and lv[0] <= level + 5:
             dungeons.append({"area_id": int(aid), "name": a["name"], "min": lv[0], "max": lv[1]})
     from .dungeonview import kb_areas
 

@@ -489,8 +489,7 @@ def summary_talents(ctx: Ctx, char: str) -> dict:
 
 def t_levels(ctx: Ctx, args: dict) -> dict:
     char = resolve_char(ctx, args)
-    m = metrics(ctx, char)
-    levels = level_rows(m)
+    levels = level_rows(metrics(ctx, char))
     lo, hi = opt_num(args.get("from_level")), opt_num(args.get("to_level"))
     sel = [lv for lv in levels if (lo is None or lv["level"] >= lo) and (hi is None or lv["level"] <= hi)]
     done = [lv for lv in sel if not lv["partial"]]
@@ -517,12 +516,6 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
         out["no_split"] = [lv["level"] for lv in done if lv["seconds"] is None]
     if not sel:
         out["note"] = "no level splits in that range (Polestar's XP splits feed wow-level)"
-    elif m is not None:
-        # Whether XP an hour and deaths an hour went up or down over the
-        # last whole levels: one test for every reader (wowstats.trends).
-        from wowstats import trends
-
-        out["directions"] = trends.level_directions(lambda **q: m.ask(**q))
     return out
 
 
@@ -829,19 +822,7 @@ def t_deaths(ctx: Ctx, args: dict) -> dict:
                 by_zone.items(), key=lambda x: (-x[1], newest.get(x[0], len(newest))))][:limit],
             # Highest level first, as the newest deaths came first before.
             "by_level": {str(lv): int(c) for lv, c in sorted(((lv, c) for lv, c in n["by_level"].items()
-                                                                if lv is not None), reverse=True)},
-            **_death_direction(ctx, char)}
-
-
-def _death_direction(ctx: Ctx, char: str) -> dict:
-    """Deaths an online hour over the last whole levels, rising or not
-    (wowstats.trends, the levels tool's own)."""
-    m = metrics(ctx, char)
-    if m is None:
-        return {}
-    from wowstats import trends
-
-    return {"direction": trends.level_directions(lambda **q: m.ask(**q))["deaths_per_online_hour"]}
+                                                                if lv is not None), reverse=True)}}
 
 
 def t_dungeons(ctx: Ctx, args: dict) -> dict:
@@ -1657,8 +1638,7 @@ TOOLS: tuple[Tool, ...] = (
     Tool("levels", "Time per level",
          "Time, XP, quests and kills per level from Polestar's XP splits, with median, fastest and slowest. A level "
          "whose split is missing or partial is timed from the game's /played (`from`: altoholic). The current "
-         "level is marked partial. `directions`: whether XP/hour and deaths/hour rose or fell over the last whole "
-         "levels (rising, falling, no_clear_direction, too_few, with its levels, counts and test).",
+         "level is marked partial.",
          schema({"char": CHAR, "from_level": {"type": "integer", "minimum": 1, "maximum": 80,
                                        "description": "First level to include."},
                  "to_level": {"type": "integer", "minimum": 1, "maximum": 80,
@@ -1676,8 +1656,7 @@ TOOLS: tuple[Tool, ...] = (
          "step to do next is next_step's.",
          schema({"char": CHAR, "guide": {"type": "string", "description": "Part of a guide name to filter on."},
                  "since": SINCE, "until": UNTIL, "limit": lim(12, 100)}), t_guide_steps),
-    Tool("deaths", "Deaths", "Deaths: the latest ones with zone and level, and counts per zone and per level. "
-         "`direction`: whether deaths/hour rose or fell over the last whole levels (the levels tool's).",
+    Tool("deaths", "Deaths", "Deaths: the latest ones with zone and level, and counts per zone and per level.",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(15)}), t_deaths),
     Tool("dungeons", "Dungeons",
          "Dungeon runs, newest first: level, time, XP and XP/h inside, `trip` (quest XP, quests turned in "

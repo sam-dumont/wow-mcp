@@ -28,8 +28,6 @@ a source; on Forever, endgame content counts as open only when the knowledge bas
 
 - Every number comes from a tool result, quoted as given; never compute a new one. Nothing in the tools:
   say so.
-- A trend word (rising, falling, getting worse, improving) needs a computed direction that says so:
-  `directions` in levels, `direction` in deaths. no_clear_direction or too_few: the levels show none.
 - Each point says what to do, where, what blocks it and the next step.
 - `party` names are other players' names: say them only when the player asks who they ran with.
 - Say "the character", its name or "you", never he or she.
