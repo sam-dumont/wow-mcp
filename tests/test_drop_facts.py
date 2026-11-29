@@ -222,3 +222,19 @@ def test_each_dungeon_row_links_its_own_place_once(served):
         if m:
             assert (forever.area(m.group(1)) or {}).get("map") == (forever.area(str(b["area_id"]).split(":")[0])
                                                                     or {}).get("map"), b["name"]
+
+
+# --- where a dungeon's quests are handed in (R10)
+
+
+def test_a_dungeon_trips_hand_ins_say_where_they_are_handed_in():
+    """Answer review 29 Nov (R10): Uldaman's hand-ins carried no place, so an
+    answer said the necklace chain "turns in here". Each hand-in names who
+    takes it and where they stand from the trip's own route; one no source
+    places reads `where: unknown`, never the dungeon."""
+    from wowstats.plan import dungeonview as D
+
+    inp = {"level": 42, "who": {"faction": "Alliance", "race": "Dwarf", "class": "Warrior"}}
+    hands = {h["quest_id"]: h["hand_in"] for h in D.route_trip(inp, "Uldaman", [])["handins"]}
+    assert hands[2198] == {"npc": 6826, "name": "Talvash del Kissel", "where": "unknown"}
+    assert hands[1360]["zone"] == "Ironforge"

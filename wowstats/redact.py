@@ -265,7 +265,9 @@ GAIN = {**_keys("own_runs", "level", "run_s", "time", "xp_kills", "xp_quests", "
                 "lead", "forecast_note", "upgrades", "drop_upgrades", "drop_chance_pct", "known_drop_chance_pct",
                 "unknown_drop_rates", "expected_gain_per_clear", "known_gain_per_clear", "unknown_handin_xp"),
         "quests": [{**_keys("quest_id", "name", "url", "xp_now", "state", "level"), "starts": [WHO]}],
-        "handins": [_keys("quest_id", "name", "url", "xp", "prerequisite")],
+        # Who takes each hand-in and where they stand (game data, as WHO).
+        "handins": [{**_keys("quest_id", "name", "url", "xp", "prerequisite"),
+                     "hand_in": _keys("npc", "object", "name", "zone", "x", "y", "spawns", "inside", "where")}],
         # A wing's quests its trip doesn't finish (game data: the wings it still needs).
         "quests_needing_other_wings": [{**_keys("quest_id", "name", "url", "xp_now", "state"),
                                         "other_wings": [None], "objectives_here": [None]}],

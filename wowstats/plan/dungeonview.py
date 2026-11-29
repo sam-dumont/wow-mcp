@@ -165,6 +165,19 @@ def place(places: dict, kind: str, id_) -> dict | None:
     return None
 
 
+def hand_in_at(ender: str | None, places: dict) -> dict:
+    """Who takes a trip's hand-in and where they stand, from the trip's
+    route (`ends`: "n<npc id>" or "o<object id>"): {npc or object, name,
+    zone, x, y} on a zone map, {inside: dungeon}, or `where: unknown` when no
+    source places them. A dungeon's quest is often handed in back in town
+    (The Shattered Necklace: Ironforge, not Uldaman)."""
+    if not ender or ender[0] not in "no" or not ender[1:].isdigit():
+        return {"where": "unknown"}
+    kind, id_ = ("npc", "object")[ender[0] == "o"], int(ender[1:])
+    out = {kind: id_, **({"name": forever.npc_name(id_)} if kind == "npc" and forever.npc_name(id_) else {})}
+    return {**out, **(place(places, kind, id_) or {"where": "unknown"})}
+
+
 def entrance(places: dict, area: dict, side: str | None) -> dict | None:
     """The way in for his side: zone, map point, the nearest flight path of
     his side on that map, the source the point comes from."""
@@ -665,6 +678,8 @@ def route_trip(inp: dict, name: str, quests: list[dict], skip=()) -> dict | None
     catalogue_rows = {i: q for q in catalogue.get("quests") or [] for i in q.get("variants") or [q["quest_id"]]}
     done = set(inp.get("quests_done") or [])
     data = tripcost.quests_of(trips)
+    ends = t.get("ends") or {}
+    places = _places() if ends else {}
     handins = []
     paid = set()
     for prerequisite, ids in ((True, t["prereqs"]), (False, t["quests"])):
@@ -690,7 +705,7 @@ def route_trip(inp: dict, name: str, quests: list[dict], skip=()) -> dict | None
                     share = E.share(inp, level, raw.get("level"))
                     xp = round(raw["xp"] * (share if share is not None else 1))
             handins.append({"quest_id": chosen, "name": name, "url": wowhead_url("quest", chosen),
-                            "xp": xp, "prerequisite": prerequisite})
+                            "xp": xp, "prerequisite": prerequisite, "hand_in": hand_in_at(ends.get(qid), places)})
             paid.update(variant_ids)
     return {**t, "handins": handins, "xp_quests": sum(q["xp"] or 0 for q in handins)}
 
