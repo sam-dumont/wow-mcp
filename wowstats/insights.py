@@ -535,8 +535,9 @@ def guide_following(steps: dict, ref, rows: list[dict]) -> dict:
     that took far longer than the route plans for them."""
     total = steps.get("total") or 0
     skipped = steps.get("skipped") or []
-    jumped = sum(len(s["steps"]) for s in skipped if s["how"] == "jumped")
-    clicked = sum(len(s["steps"]) for s in skipped if s["how"] == "skipped")
+    # Over every skip and jump (build_steps' totals; its list holds the last 30 only).
+    jumped = steps.get("jumped_total", sum(len(s["steps"]) for s in skipped if s["how"] == "jumped"))
+    clicked = steps.get("clicked_total", sum(len(s["steps"]) for s in skipped if s["how"] == "skipped"))
     over, over_s = [], 0
     if ref and ref.available:
         for a in steps.get("slowest") or []:
