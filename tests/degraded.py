@@ -395,6 +395,7 @@ class VL:
         self.metrics = metrics or {}
         self.clock = clock
         self.unsupported: list[str] = []
+        self._times: tuple = (None, [])
         fake = self
 
         class H(BaseHTTPRequestHandler):
@@ -419,8 +420,7 @@ class VL:
                         return self._send(400, b"unsupported in the stand-in")
                     lo = parse_t(q["start"]) if q.get("start") else None
                     hi = parse_t(q["end"]) if q.get("end") else None
-                    rows = [r for r in fake.rows if (lo is None or lo <= parse_t(r["_time"]))
-                            and (hi is None or parse_t(r["_time"]) <= hi)]
+                    rows = fake.between(lo, hi)
                     out = parsed.run(rows, now=fake.clock() if fake.clock else None)[:int(q.get("limit") or 10 ** 9)]
                     return self._send(200, "".join(json.dumps(r) + "\n" for r in out).encode(),
                                       "application/stream+json")
@@ -441,6 +441,18 @@ class VL:
         self.httpd = srv(("127.0.0.1", 0), H)
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def between(self, lo: datetime | None, hi: datetime | None) -> list[dict]:
+        """The rows from `lo` to `hi`, in their stored order. Each row's time
+        is parsed once per set of rows, not once per query: a page of the
+        demo asks 386 queries over 47,004 rows."""
+        rows = self.rows
+        if lo is None and hi is None:
+            return list(rows)
+        if self._times[0] is not rows or len(self._times[1]) != len(rows):  # a test replaced the rows, or added some
+            self._times = (rows, [parse_t(r["_time"]) for r in rows])
+        return [r for r, t in zip(rows, self._times[1], strict=True)
+                if (lo is None or lo <= t) and (hi is None or t <= hi)]
 
     def close(self) -> None:
         self.httpd.shutdown()
