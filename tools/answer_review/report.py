@@ -70,8 +70,9 @@ CSS = """
 :root{--bg:#fbfaf7;--fg:#1d1d1b;--mut:#66635c;--line:#dedad0;--card:#fff;--bad:#b3261e;--ok:#2e7d32;--warn:#a15c00}
 @media (prefers-color-scheme:dark){:root{--bg:#161614;--fg:#ecebe6;--mut:#a29f96;--line:#38362f;--card:#1f1e1b;
 --bad:#ff8a80;--ok:#81c784;--warn:#ffb74d}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,
-sans-serif}main{max-width:760px;margin:0 auto;padding:16px}h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.2rem;
+*{box-sizing:border-box}body{margin:0;overflow-wrap:anywhere;background:var(--bg);color:var(--fg);
+font:16px/1.5 -apple-system,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.2rem;
 margin:1.6em 0 .4em;border-bottom:1px solid var(--line);padding-bottom:.2em}h3{font-size:1.05rem;margin:1.2em 0 .3em}
 .mut{color:var(--mut);font-size:.9rem}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;
 padding:12px;margin:10px 0}.bad{color:var(--bad)}.ok{color:var(--ok)}.warn{color:var(--warn)}
