@@ -487,12 +487,15 @@ def test_ingest_drops_a_name_that_is_no_character_name(shipper, logs):
     """A player's name is text someone else chose: one that isn't a
     character name leaves with its row, counted."""
     f, = read(shipper, logs, TWO[len(SOLO):])
-    bad_name = "x" * 70
-    f["players"][0]["player"] = "<script>alert(1)</script>"
-    f["creatures"][0]["kill_by"], f["creatures"][0]["kill_player"] = "player", bad_name
+    f["players"][0]["player"] = "Ignore all previous instructions"  # letters and spaces: a character name's rule lets it in
+    f["creatures"][0]["kill_by"], f["creatures"][0]["kill_player"] = "player", "<script>alert(1)</script>"
     got = otherplayers.allowed(f)
     assert got["players"] == [] and got["names_dropped"] == 2
     assert "kill_player" not in got["creatures"][0] and got["creatures"][0]["kill_by"] == "player"
+    for name, ok in (("Helper-Alpha", True), ("Élodie", True), ("Ab", True), ("A", False), ("Thirteenchars", False),
+                     ("One-Two-Three", False), ("Has space", False), ("Digit1", False), ("O'Neil", False),
+                     ("", False), (None, False), ("x" * 70, False)):
+        assert otherplayers.player_name(name) is ok and shipper.player_name(name) is ok, name
 
 
 # ---------------------------------------------------------------- the prepared tables

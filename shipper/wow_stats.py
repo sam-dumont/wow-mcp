@@ -620,6 +620,18 @@ def player_of(raw: str) -> tuple[str, str | None]:
     return char_of(name), (realm or None)
 
 
+def player_name(name) -> bool:
+    """Another player's name as a fight may carry it: the game's rule, a
+    name or a name and a surname joined by a hyphen, each 2 to 12 letters.
+    Text someone else chose, so nothing else passes: no space, no digit,
+    no punctuation (every one of the 911 names on the owner's store does)."""
+    if not isinstance(name, str):
+        return False
+    parts = name.split("-")
+    return 1 <= len(parts) <= 2 and all(
+        2 <= len(p) <= 12 and all(unicodedata.category(c).startswith("L") for c in p) for p in parts)
+
+
 def valid_char(name) -> bool:
     """A character name the app accepts (wowstats/names.py, the same rule:
     tests/test_names.py keeps them equal). The publisher writes each
@@ -4156,7 +4168,7 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
     def key_of(guid: str) -> str | None:
         raw = fight_player(f, x, guid)["n"]
         key = cl_player(raw, known, realm)[0] if raw else None
-        return key if key and valid_char(key) and key not in known else None
+        return key if key and player_name(key) and key not in known else None
 
     def killer(u: dict) -> dict:
         if "t1" not in u:

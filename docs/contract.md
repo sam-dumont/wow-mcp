@@ -679,9 +679,9 @@ Other players' names are in the event since the fight detail (owner, 2026-11-29:
 actually what is going to give a history of who you bump into"), which reverses that part
 of security review H1 for this feed ([security](security.md)): a name, never a GUID or a
 realm, in `players[].player`, `creatures[].kill_player`, `taken[].player` and
-`deaths[].last.player`. `/ingest` holds each to the rule a character name follows
-(`wowstats.names.valid_char`) and drops the row or the key when it fails, counted in
-`names_dropped`. They are text other people chose: whatever shows them marks them
+`deaths[].last.player`. `/ingest` holds each to the game's rule for a name (`player_name`:
+a name, or a name and a surname joined by a hyphen, each 2 to 12 letters, nothing else)
+and drops the row or the key when it fails, counted in `names_dropped`. They are text other people chose: whatever shows them marks them
 `untrusted`. A fight with no damage dealt sends nothing. The layout read is the one the
 log's `COMBAT_LOG_VERSION` line declares, only when a real log has shown it
 (`CL_LAYOUTS`): Forever's client (build 1.60.1, `PROJECT_ID` 18) writes version 22, and

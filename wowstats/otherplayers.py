@@ -143,15 +143,25 @@ FIGHT_ROWS = {
 FIGHT_NAMES = ("player", "kill_player")  # another player's key in a nested row
 
 
+def player_name(name) -> bool:
+    """Another player's name as a fight may carry it: the game's rule, a
+    name or a name and a surname joined by a hyphen, each 2 to 12 letters.
+    Text someone else chose, so nothing else passes: no space, no digit,
+    no punctuation (every one of the 911 names on the owner's store does)."""
+    if not isinstance(name, str):
+        return False
+    parts = name.split("-")
+    return 1 <= len(parts) <= 2 and all(
+        2 <= len(p) <= 12 and all(unicodedata.category(c).startswith("L") for c in p) for p in parts)
+
+
 def fight_rows(ev: dict) -> dict:
     """A wow-fight event's nested lists as they may be stored: each row cut
     to the keys its list has (FIGHT_ROWS: no GUID, realm or anything else
     rides along), its values plain (a number, a short text, a flag). Another
-    player's name is text someone else chose: one that isn't a character
-    name (names.valid_char, the rule `char` has) is dropped, with its row
-    when the row is that player's, and counted in `names_dropped`."""
-    from wowstats.names import valid_char
-
+    player's name is text someone else chose: one that isn't a name the
+    game allows (player_name) is dropped, with its row when the row is that
+    player's, and counted in `names_dropped`."""
     dropped = 0
 
     def row(v, keys):
@@ -171,7 +181,7 @@ def fight_rows(ev: dict) -> dict:
                     continue
             elif not isinstance(w, int | float | bool):
                 continue
-            if k in FIGHT_NAMES and not valid_char(w):
+            if k in FIGHT_NAMES and not player_name(w):
                 dropped += 1
                 if k == "player" and keys is FIGHT_ROWS["players"]:
                     return None
