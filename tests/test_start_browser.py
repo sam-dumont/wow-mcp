@@ -97,13 +97,13 @@ MAIN, ALT = "Testfriend-Otherhall", "Freshalt-Otherhall"
 def alt_rules() -> list:
     """The owner's case (2026-11-19): a main with every feed, and a level 1
     alt played a minute (the Recorder's data, bags, no level split, no quest).
-    Questie is installed but unticked on both; Syndicator unticked on the alt."""
+    Questie is installed but unticked on both; Altoholic unticked on the alt."""
     main = [{"char": MAIN, "feed": f, "n": "5"} for f in ("wow-level", "wow-dungeon", "wow-recorder", "wow-bags")]
     main += [{"char": MAIN, "feed": "wow-gear", "n": "5", "ilvl": "40"}]  # Syndicator's sheet, with items
     main += [{"char": MAIN, "feed": "wow-quests", "source": "altoholic", "n": "120"}, {"feed": "wow-prices", "n": "9"}]
     alt = [{"char": ALT, "feed": f, "n": "2"} for f in ("wow-recorder", "wow-gear", "wow-character")]
     rep = {"addons": json.dumps({**SETUP, "auctionator": "349"}), "recorder_on": "true", "saved_chars": "2",
-           "off": json.dumps({MAIN: ["questie"], ALT: ["questie", "syndicator"]}), "_time": iso(timedelta(hours=1))}
+           "off": json.dumps({MAIN: ["questie"], ALT: ["questie", "altoholic"]}), "_time": iso(timedelta(hours=1))}
     return [("stats by (char, feed, source, kind, obs_box, obs_since)", main + alt), ("fields _time, addons, recorder_on", [rep])]
 
 
@@ -300,7 +300,9 @@ def test_working_and_broken_say_so_in_one_line(site, pw, engine):
     assert re.search(r"Your addons: \d+ sending", pg.locator("#f-addons summary").inner_text())
     open_folds(pg)
     # Every older function, one fold away.
-    assert pg.locator("#f-addons li.seen > a", has_text=re.compile("^Questie$")).count() == 1
+    # Questie, the exporter and Syndicator: read when there, never listed (owner, 2026-11-29).
+    for gone in ("questie", "wowsims", "syndicator"):
+        assert pg.locator(f"#f-addons li[data-addon={gone}]").count() == 0, gone
     assert pg.locator("#f-addons li.seen > a", has_text=re.compile("^Altoholic$")).count() == 1
     assert pg.locator("#f-addons li.unseen > a", has_text=re.compile("^Auctionator$")).count() == 1
     # The setup report: a tick and the version per installed addon, a cross
@@ -312,10 +314,6 @@ def test_working_and_broken_say_so_in_one_line(site, pw, engine):
     assert li.locator(".inst").inner_text() == "optional, not installed" and li.locator(".what").is_visible()
     assert "opt" in li.locator(".inst").get_attribute("class").split()
     assert li.locator(".step1").inner_text() == "Install it, then scan the auction house once."
-    # Installed but not sending: only the step left, never "Install it".
-    li = pg.locator("#f-addons li[data-addon=syndicator]")
-    assert li.locator(".inst").inner_text().startswith("\u2713") and "unseen" in li.get_attribute("class")
-    assert li.locator(".step1").inner_text() == "Log in once with each character."
     assert pg.locator("#f-addons li[data-addon=recorder] .note").inner_text() == "Recording is on."
     # What the pages can't show yet, each line with its fix and the addon's link.
     gap = pg.locator("#f-addons ul.gaps li[data-kind=prices]")
@@ -326,9 +324,8 @@ def test_working_and_broken_say_so_in_one_line(site, pw, engine):
         "Missing for Testfriend-Otherhall: your gear and your bags. Log in with this character, then log out or "
         "type /reload once.")
     assert pg.locator("#f-addons ul.gaps li").count() == 2
-    # The summary counts the rows: 4 green, Syndicator quiet, Auctionator, WoWSims Exporter and ForeverDB to add.
-    assert pg.locator("#f-addons summary").inner_text() == (
-        "Your addons: 4 sending \u00b7 1 installed, not sending yet \u00b7 3 optional to add")
+    # The summary counts the rows: Polestar, the Recorder and Altoholic green, Auctionator and ForeverDB to add.
+    assert pg.locator("#f-addons summary").inner_text() == "Your addons: 3 sending \u00b7 2 optional to add"
     # One block per AI app, picked like Mac/Windows; the address is shared.
     ai = pg.locator("#f-ai")
     assert "https://wow-full.m.example/mcp" in ai.inner_text()
@@ -492,10 +489,9 @@ def test_the_addon_gaps_name_the_character_and_never_blame_an_installed_addon(si
         gaps = pg.locator("#f-addons ul.gaps li")
         assert sorted(gaps.all_inner_texts()) == [
             f"Missing for {ALT}: level times, dungeon runs and gear advice. Play to your next level, then log out.",
-            f"Missing for {ALT}: quests you did before installing. Finish a quest with this character, "
-            "then log out or type /reload once.",
-            f"Missing for {ALT}: your gear and your bags. Syndicator is installed but not ticked for this character: "
-            "tick it in AddOns at character select, then log in.",
+            # Altoholic unticked on the alt: its gear, bags and older quests, one step.
+            f"Missing for {ALT}: your gear and your bags and quests you did before installing. Altoholic is "
+            "installed but not ticked for this character: tick it in AddOns at character select, then log in.",
         ]
         assert MAIN not in pg.locator("#f-addons ul.gaps").inner_text()
         assert pg.evaluate(OVER) <= 0

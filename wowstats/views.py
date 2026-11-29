@@ -599,6 +599,8 @@ class Views:
             if key == "battlenet":
                 continue
             r = seen.get(key)
+            if r is None and key == "wowsims":
+                continue  # read when there, never suggested (owner, 2026-11-29): no "nothing from it yet"
             sources.append({"source": key, "name": info["name"], "status": (r or {}).get("source_status") or
                             "no_events", "last_read": _utc(float(r["state_last_t"])) if r and r["state_last_t"]
                             else None, "cadence": state.SOURCES.get(key, ("",))[0], "shows": info["shows"],
