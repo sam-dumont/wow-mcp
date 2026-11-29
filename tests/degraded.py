@@ -102,8 +102,8 @@ def _no_combatlog(rows: list[dict]) -> list[dict]:
     return [r for r in rows if not from_combatlog(r)]
 
 
-def _combatlog_later(rows: list[dict]) -> list[dict]:
-    return [r for r in rows if not from_combatlog(r) or parse_t(r["_time"]) >= parse_t(SWITCH)]
+def _combatlog_later(rows: list[dict], t: str = SWITCH) -> list[dict]:
+    return [r for r in rows if not from_combatlog(r) or parse_t(r["_time"]) >= parse_t(t)]
 
 
 def _unread(rows: list[dict]) -> list[dict]:
@@ -244,11 +244,11 @@ def _without_altoholic(rows: list[dict]) -> list[dict]:
             and not (r["feed"] == "wow-character" and r.get("kind") == "played")]
 
 
-def _foreverdb_unread(rows: list[dict]) -> list[dict]:
+def _foreverdb_unread(rows: list[dict], t: str = SWITCH) -> list[dict]:
     """The shipper's notes that ForeverDB's talents and gear could not be
     read (their shape changed), and nothing else of ForeverDB's."""
     char = next(r["char"] for r in rows if r.get("char"))
-    return [{"_time": _iso(parse_t(SWITCH).timestamp() + i), "feed": "wow-foreverdb", "kind": f"{part}_format",
+    return [{"_time": _iso(parse_t(t).timestamp() + i), "feed": "wow-foreverdb", "kind": f"{part}_format",
              "char": char, "source": "unread", "at_basis": "run", "addon_version": "0.78.0", "fdb_v": 1,
              "why": part, "source_id": f"foreverdb:{part}_format:{char}:{i}"}
             for i, part in enumerate(("talents", "gear"))]
@@ -258,55 +258,75 @@ def _iso(t: float) -> str:
     return datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-SCENARIOS = {
-    "full": lambda rows: rows,
-    # The combat log (optional, off by default): never on; on without advanced
-    # logging (fights without damage); turned on at SWITCH after days without.
-    "no-combatlog": _no_combatlog,
-    "combatlog-no-advanced": _unread,
-    "combatlog-later": _combatlog_later,
-    # The Recorder never installed: no events of it, and the report says so.
-    "no-recorder": lambda rows: _setup(_drop(rows, "wow-recorder"), drop_addons=("recorder",)),
-    # Installed, its switch never turned on (the friend who asked for a plan).
-    "recorder-off": lambda rows: _setup(_drop(rows, "wow-recorder"), recorder_on="false"),
-    "no-syndicator": _no_syndicator,
-    "no-auctionator": lambda rows: _setup(_drop(rows, "wow-prices"), drop_addons=("auctionator",)),
-    "no-quests-addon": lambda rows: _setup(_drop(rows, "wow-quests"), drop_addons=("questie", "altoholic")),
-    "old-shipper": _old,
-    # Polestar alone, Recorder off: splits, the character sheet, dungeon runs.
-    "polestar-only": lambda rows: _setup([r for r in rows if r["feed"] in (
-        "wow-level", "wow-character", "wow-dungeon", "wow-setup")], recorder_on="false",
-        drop_addons=("auctionator", "questie", "altoholic")),
-    "only-level-splits": lambda rows: [r for r in rows if r["feed"] == "wow-level"],
-    # The Recorder switched on at SWITCH, after days without it: before and after.
-    "recorder-later-before": lambda rows: _setup(_before(_drop(rows, "wow-recorder")), recorder_on="false"),
-    "recorder-later": lambda rows: _from(rows, ("wow-recorder",)),
-    # The Recorder off for an hour in the middle of one evening (/psrec off,
-    # then on again): level 28's split is longer than the Recorder saw.
-    "recorder-gap": lambda rows: [r for r in rows if r["feed"] != "wow-recorder" or not (
-        parse_t(GAP[0]) <= parse_t(r["_time"]) < parse_t(GAP[1]))],
-    # Level 44 finished with neither Polestar's split nor the Recorder's ding
-    # out of it (the split lost, the Recorder off at the ding): its records
-    # are there, the level in play is 46.
-    "split-missing": lambda rows: [r for r in rows if not (
-        r["feed"] == "wow-level" and str(r.get("level")) == "44"
-        or r["feed"] == "wow-recorder" and r.get("kind") == "level" and str(r.get("level")) == "45")],
-    # Syndicator installed at SWITCH.
-    "syndicator-later-before": lambda rows: _setup(_before(_no_syndicator(rows)), drop_addons=("syndicator",)),
-    "syndicator-later": _syndicator_from,
-    "required-only": _required_only,
-    "no-wowsims": lambda rows: _setup(_drop(rows, "wow-talents"), drop_addons=("wowsims",)),
-    # ForeverDB (optional) beside the required addons: its talents and worn
-    # gear; and the same with a ForeverDB whose format the shipper can't read.
-    "foreverdb": lambda rows: _required_only(rows) + _foreverdb_events(rows),
-    "foreverdb-unread": lambda rows: _required_only(rows) + _foreverdb_unread(rows),
-    # The suggested set (Altoholic's worn items and bags, no Syndicator), and
-    # it with Altoholic alone removed (the gear from ForeverDB, no bags). Two
-    # scenarios only: CI's part 1 holds this file alone within 20 minutes.
-    "suggested": _suggested,
-    "no-altoholic": lambda rows: _setup(_without_altoholic(_suggested(rows)),
-                                        drop_addons=("syndicator", "questie", "wowsims", "altoholic")),
-}
+def scenarios(switch: str = SWITCH, gap: tuple[str, str] = GAP) -> dict[str, Callable[[list[dict]], list[dict]]]:
+    """Every scenario, its "later" ones switching on at `switch` and the
+    Recorder's hour off being `gap`: the demo's own (SCENARIOS), or the short
+    history's (SHORT_SCENARIOS)."""
+    return {
+        "full": lambda rows: rows,
+        # The combat log (optional, off by default): never on; on without advanced
+        # logging (fights without damage); turned on at `switch` after days without.
+        "no-combatlog": _no_combatlog,
+        "combatlog-no-advanced": _unread,
+        "combatlog-later": lambda rows: _combatlog_later(rows, switch),
+        # The Recorder never installed: no events of it, and the report says so.
+        "no-recorder": lambda rows: _setup(_drop(rows, "wow-recorder"), drop_addons=("recorder",)),
+        # Installed, its switch never turned on (the friend who asked for a plan).
+        "recorder-off": lambda rows: _setup(_drop(rows, "wow-recorder"), recorder_on="false"),
+        "no-syndicator": _no_syndicator,
+        "no-auctionator": lambda rows: _setup(_drop(rows, "wow-prices"), drop_addons=("auctionator",)),
+        "no-quests-addon": lambda rows: _setup(_drop(rows, "wow-quests"), drop_addons=("questie", "altoholic")),
+        "old-shipper": _old,
+        # Polestar alone, Recorder off: splits, the character sheet, dungeon runs.
+        "polestar-only": lambda rows: _setup([r for r in rows if r["feed"] in (
+            "wow-level", "wow-character", "wow-dungeon", "wow-setup")], recorder_on="false",
+            drop_addons=("auctionator", "questie", "altoholic")),
+        "only-level-splits": lambda rows: [r for r in rows if r["feed"] == "wow-level"],
+        # The Recorder switched on at `switch`, after days without it: before and after.
+        "recorder-later-before": lambda rows: _setup(_before(_drop(rows, "wow-recorder"), switch),
+                                                     recorder_on="false"),
+        "recorder-later": lambda rows: _from(rows, ("wow-recorder",), switch),
+        # The Recorder off for an hour in the middle of one evening (/psrec off,
+        # then on again): that level's split is longer than the Recorder saw.
+        "recorder-gap": lambda rows: [r for r in rows if r["feed"] != "wow-recorder" or not (
+            parse_t(gap[0]) <= parse_t(r["_time"]) < parse_t(gap[1]))],
+        # Level 44 finished with neither Polestar's split nor the Recorder's ding
+        # out of it (the split lost, the Recorder off at the ding): its records
+        # are there, the level in play is 46.
+        "split-missing": lambda rows: [r for r in rows if not (
+            r["feed"] == "wow-level" and str(r.get("level")) == "44"
+            or r["feed"] == "wow-recorder" and r.get("kind") == "level" and str(r.get("level")) == "45")],
+        # Syndicator installed at `switch`.
+        "syndicator-later-before": lambda rows: _setup(_before(_no_syndicator(rows), switch),
+                                                       drop_addons=("syndicator",)),
+        "syndicator-later": lambda rows: _syndicator_from(rows, switch),
+        "required-only": _required_only,
+        "no-wowsims": lambda rows: _setup(_drop(rows, "wow-talents"), drop_addons=("wowsims",)),
+        # ForeverDB (optional) beside the required addons: its talents and worn
+        # gear; and the same with a ForeverDB whose format the shipper can't read.
+        "foreverdb": lambda rows: _required_only(rows) + _foreverdb_events(rows),
+        "foreverdb-unread": lambda rows: _required_only(rows) + _foreverdb_unread(rows, switch),
+        # The suggested set (Altoholic's worn items and bags, no Syndicator), and
+        # it with Altoholic alone removed (the gear from ForeverDB, no bags).
+        "suggested": _suggested,
+        "no-altoholic": lambda rows: _setup(_without_altoholic(_suggested(rows)),
+                                            drop_addons=("syndicator", "questie", "wowsims", "altoholic")),
+    }
+
+
+SCENARIOS = scenarios()
+
+# The short history: the demo's last four days (levels 44 to 46: two level
+# splits, a dungeon run, gear sheets, bags, auction scans, talents, fights,
+# the quest list, the setup report), 6,695 rows of its 47,004. What a test
+# of one mechanism reads (a missing source becomes a coverage entry, an
+# answer says it is an estimate): every page of it answers in 2 s where the
+# demo's take 11. The whole demo is for the tests that walk the whole
+# product once (tests/test_degraded.py's two walks, tests/slices).
+SHORT_FROM = "2026-11-15"
+SHORT_SWITCH = "2026-11-17T00:00:00Z"
+SHORT_GAP = ("2026-11-16T17:20:00Z", "2026-11-16T18:30:00Z")
+SHORT_SCENARIOS = scenarios(SHORT_SWITCH, SHORT_GAP)
 
 _BASE: list[dict] = []
 
@@ -317,8 +337,16 @@ def base_rows() -> list[dict]:
     return [dict(r) for r in _BASE]
 
 
-def rows_for(scenario: str) -> list[dict]:
-    return SCENARIOS[scenario](base_rows())
+def short_rows() -> list[dict]:
+    """The short history (SHORT_FROM): the demo from that day on, and the
+    setup report (the demo's is on its last day already)."""
+    return [r for r in base_rows() if r["_time"][:10] >= SHORT_FROM or r["feed"] == "wow-setup"]
+
+
+def rows_for(scenario: str, short: bool = False) -> list[dict]:
+    """The demo with `scenario`'s sources taken away; `short`: the short
+    history with them taken away (SHORT_SCENARIOS: its own switch-on day)."""
+    return SHORT_SCENARIOS[scenario](short_rows()) if short else SCENARIOS[scenario](base_rows())
 
 
 def now() -> datetime:
@@ -423,20 +451,6 @@ class VL:
 # stand-in for VictoriaLogs, and the SQLite files, which answer every query
 # with wowstats.logsql and nothing else.
 BACKENDS = ("vl", "sqlite")
-
-# Scenarios that only take one feed's events away, which both stores keep
-# alike: "full" already reads that feed from each store, so these run on the
-# first one alone (both made the CI part holding test_degraded.py pass its
-# 20 minutes, 2026-11-28). The state history's two (required-only,
-# no-wowsims) take feeds away the same way.
-ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later", "required-only", "no-wowsims",
-               "foreverdb", "foreverdb-unread", "suggested", "no-altoholic")
-
-
-def served_params() -> list[tuple[str, str]]:
-    """(scenario, store) pairs the page and tool sweep runs on."""
-    return [(sc, b) for b in BACKENDS for sc in SCENARIOS if b == BACKENDS[0] or sc not in ONE_BACKEND]
-
 
 def store_env(backend: str, rows: list[dict], tmp: Path, metrics: dict | None = None) -> tuple[dict, VL]:
     """({VL_URL, VM_URL, and EVENTS_STORE for sqlite}, the stand-in) with

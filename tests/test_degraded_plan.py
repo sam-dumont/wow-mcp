@@ -20,14 +20,23 @@ from wowstats.plan import write
 # The demo days are fixed: read them on the demo's clock, not the wall clock.
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
-NO_RECORDER = ("no-recorder", "recorder-off", "polestar-only", "only-level-splits", "recorder-later-before")
+NO_RECORDER = ("no-recorder", "recorder-off", "polestar-only", "only-level-splits")
+# The plan has two rungs: the step-by-step one from the Recorder's guide
+# steps, and the one by level without them. One set-up per way of landing on
+# each: everything installed and the two required addons alone (steps); the
+# Recorder never installed, installed and off, Polestar alone, and the level
+# splits with no setup report (by level). The other scenarios of
+# tests/degraded.py take away a source the rung does not read (a plan was
+# built on each of the 24, 589 s of CI for these two outcomes); the switch-on
+# day is tests/test_degraded.py's.
+SERVED = ("full", "required-only", *NO_RECORDER)
 
 
 @pytest.fixture(scope="module")
 def served(tmp_path_factory):
     """One stand-in store per scenario, and the plan made on each."""
     out = {}
-    for sc in D.SCENARIOS:
+    for sc in SERVED:
         vl = D.VL(D.rows_for(sc))
         tmp = tmp_path_factory.mktemp(sc)
         env = {"VL_URL": vl.url, "VM_URL": vl.url, "ANALYSIS_STATE_DIR": str(tmp), "DEFAULT_CHAR": D.CHAR}
@@ -40,7 +49,7 @@ def served(tmp_path_factory):
     planmod._CACHE.clear()
 
 
-@pytest.mark.parametrize("sc", list(D.SCENARIOS))
+@pytest.mark.parametrize("sc", SERVED)
 def test_a_plan_whatever_is_missing(served, sc):
     out = served[sc]["plan"]
     e = out["estimate"]
