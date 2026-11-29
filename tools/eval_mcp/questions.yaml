@@ -864,7 +864,7 @@
   forbid_answers: worn_feet
   tools: [gear|character_summary]
   probes:
-    - {tool: gear, path: "missing[0].fix", contains: Syndicator}
+    - {tool: gear, path: "missing[0].fix", contains: Altoholic}
 
 - id: polestar_only_level_time
   group: degraded
