@@ -282,7 +282,8 @@ def test_the_setup_report_goes_with_a_send_and_holds_nothing_personal(shipper, t
     assert ev["feed"] == "wow-setup" and "char" not in ev
     assert ev["addons"] == {"polestar": "1.0.8", "recorder": "1.0.17", "altoholic": "1.0.9"}
     assert ev["recorder_on"] is False and ev["saved_chars"] == 1 and ev["off"] == {}
-    assert set(ev) == {"_time", "feed", "_msg", "source_id", "addons", "recorder_on", "saved_chars", "off", "shipper"}
+    assert set(ev) == {"_time", "feed", "_msg", "source_id", "addons", "recorder_on", "saved_chars", "off", "shipper",
+                       "versions"}  # how many file versions this PC keeps: a count, no name
     assert ev["shipper"] == shipper.VERSION  # /start asks a shipper without it to update once
     assert str(tmp_path) not in lines[0] and "Living Flame" not in lines[0]
     # Unchanged and nothing else to send: not again. Something to send, or a change: again.

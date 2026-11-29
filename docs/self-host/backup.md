@@ -118,13 +118,14 @@ and the run exits 1. The events in those bytes can't be counted. A crash in the 
 copy is the usual cause, and then the next run copied the same events again, so nothing is
 missing; `--reextract` (below) brings back what the archive holds either way.
 
-`sent/` gone too, but `wtf/` is there? Use `--reextract` instead:
+`sent/` gone too, but `versions/` is there (or `wtf/`, the git archive a shipper up to 0.13.5
+made, on a PC that still has git: it is taken over first)? Use `--reextract` instead:
 
 ```sh
 uv run --script ~/.local/share/wow-stats/wow_stats.py --reextract
 ```
 
-It reads every archived version of the game files again from scratch and sends what it finds,
+It reads every kept version of the addon files again from scratch and sends what it finds,
 with a record of its own. It never reads or writes `state.json`, so the next background run
 carries on where it stopped (and sends the 3D files and item facts, which `--reextract` leaves
 to it). Never delete `state.json` for a restore.

@@ -362,11 +362,9 @@ def test_friend_installs_ships_updates_and_uninstalls(fresh_policy, lab, recorde
     wait_idle(env)
     archive = Path(env["USERPROFILE"]) / "WoWArchive"
     assert not list((archive / "spool").glob("*.ndjson")) and list((archive / "sent").glob("*.gz"))
-    if zoe:  # no Git: no history, the events go all the same
-        assert not (archive / "wtf").exists()
-        assert "git not found" in (local / "wow-stats.log").read_text(encoding="utf-8")
-    else:
-        assert (archive / "wtf" / ".git").is_dir()
+    # With Git or without: the shipper keeps the versions itself, and no git repository.
+    assert list((archive / "versions" / "list").glob("*.json.z")) and not (archive / "wtf" / ".git").exists()
+    assert "file versions kept: " in (local / "wow-stats.log").read_text(encoding="utf-8")
 
     # Update: the code-free line; the program is replaced, the config kept.
     _, _, me = lab.get("/api/me", headers=h)

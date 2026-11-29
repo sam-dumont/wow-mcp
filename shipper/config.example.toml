@@ -11,15 +11,16 @@
 #   C:\Program Files\World of Warcraft\_forever_
 # wow_dir = 'D:\Games\World of Warcraft\_forever_'
 
-# Where the WTF history (a git repo, when git is installed), the spool and
-# the sent files go. Default: WoWArchive in your home folder.
+# Where the versions of your addon files, the spool and the sent files go.
+# Default: WoWArchive in your home folder.
 # archive_dir = "~/WoWArchive"
 
-# The WTF history: with git installed, every run commits a copy of your whole
-# WTF folder (all addons' saves and settings) to <archive_dir>/wtf, so every
-# version is kept and --backfill can re-read them. It grows with whatever
-# your addons save. false: stats only, no copy of the folder; the events are
-# still read, sent, and kept in <archive_dir>/sent (gzipped).
+# The versions: each time an addon file the shipper reads changed, a run keeps
+# a version of those files in <archive_dir>/versions, so --backfill can read
+# them again. The shipper writes them itself (no git needed), and no other
+# file of WTF is copied. About 1 MB per day played on the PC measured.
+# false: stats only, no version kept; the events are still read, sent, and
+# kept in <archive_dir>/sent (gzipped).
 # wtf_archive = false
 
 # Auto-update: every 2 hours at most, the shipper asks the server in [ship]

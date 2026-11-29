@@ -10,7 +10,7 @@ itself.
 ```
  the PC you play on                           server
  shipper (launchd / Task Scheduler)  --POST-->  ui /ingest --> VictoriaLogs /insert/jsonline
-   1 archive WTF/ to a git repo                 (validates, all or nothing)
+   1 keep a version of the addon files          (validates, all or nothing)
    2 extract new events to a spool
    3 ship the spool, then move it to sent/
 ```
@@ -79,7 +79,7 @@ shipper knows exactly:
 |---|---|---|
 | event time | when it happened in the game | a Recorder `turnin` at 19:02:11 |
 | observation time | when a source wrote down what it saw: a snapshot file's modification time, a logout stamp in its content | Questie's file saved at logout, 2026-11-17T07:20 |
-| capture time | when the shipper archived that file (the commit in `~/WoWArchive/wtf`) | a few minutes after the logout |
+| capture time | when the shipper kept that version of the file (in `~/WoWArchive/versions`) | a few minutes after the logout |
 | processing time | when the shipper extracted or sent it | the run, or a re-extraction weeks later |
 
 Recorder records, levels and dungeons carry their event time. Snapshots
@@ -88,15 +88,17 @@ carry their observation time: the quest was done by then, maybe long before.
 Processing time is never an event's `_time`, except as a last resort when a
 snapshot has no time at all (then `at_basis: "run"`).
 
-Git keeps no file times, so a re-extraction from the archive can't read them
-from the rebuilt files. Each archive commit carries a capture manifest,
-`_capture.json` next to the WTF mirror: every file a re-extraction reads, with
-the modification time (ns) the live run saw, and each character folder with
-its newest file's time (what dates a character Polestar doesn't track). A
-re-extraction puts them back, so the same archive gives the same `_time` (and
-the same `gear:` id) every time, and the same events the live runs sent.
+A file rebuilt from a kept version would read as written at rebuild time.
+So each version carries, for every file a re-extraction reads, the
+modification time (ns) the live run saw, and for each character folder its
+newest file's time (what dates a character Polestar doesn't track). A
+re-extraction puts them back, so the same versions give the same `_time`
+(and the same `gear:` id) every time, and the same events the live runs
+sent. A version taken over from a git archive (shippers up to 0.13.5) has
+the times of that commit's capture manifest, `_capture.json`: the same rule,
+the same times.
 
-An archive commit made before the manifest existed (shippers up to
+A git commit made before the manifest existed (shippers up to
 0.7.0-rc.7) has nothing to put back: its files are dated by the commit's
 time, the capture time, and those events carry `at_basis: "commit"`. Read
 that `_time` as "seen by then", never as the moment. wowstats.quests words
@@ -788,8 +790,14 @@ addons of `docs/videos/steps.json` found in `Interface/AddOns`, id to its
 `PolestarRecorderDB.enabled`; missing when no account saved it yet),
 `saved_chars` (how many characters have Polestar's saved data), `shipper`
 (the shipper's own version; missing from one older than its auto-update,
-which `/start` then asks to update once by hand). Sent with
-each send, when it changes, and once a day; no folder, name or character.
+which `/start` then asks to update once by hand), and `versions` (how many
+versions of the addon files this PC keeps) or `versions_off` (why it keeps
+none: `wtf_archive = false`, or the error that stopped the last run's;
+neither from a shipper up to 0.13.5, which kept them only on a PC with
+git). The owner's overview flags a person whose newest report has
+`versions_off`. Sent with
+each send, when it changes (the count of versions alone is no change), and
+once a day; no folder, name or character.
 The start page (`/api/me/status` `setup`) and the "Missing:" lines
 (`wowstats/missing.py`) read the newest one; it is not game data, so it
 counts for nothing else.

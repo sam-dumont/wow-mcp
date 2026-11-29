@@ -231,8 +231,8 @@ def test_real_overlap_archive_vs_client(shipper, no_addons, capsys):
 
 def test_kept_copy_outlives_the_client_pruning(shipper, no_addons, tmp_path, monkeypatch, capsys):
     """The client prunes sent.jsonl to 8 days; our copy keeps every chunk
-    once (by install, charId, seq), the archive step leaves it in the repo,
-    and a fresh state still sends the pruned chunks from it."""
+    once (by install, charId, seq), a plain file that only grows, and a
+    fresh state still sends the pruned chunks from it."""
     client = tmp_path / "client"
     monkeypatch.setattr(shipper, "CONFIG", {"polestar_client_dir": str(client)})
     monkeypatch.setattr(shipper, "REPO", tmp_path / "repo")
@@ -261,15 +261,3 @@ def test_kept_copy_outlives_the_client_pruning(shipper, no_addons, tmp_path, mon
     shipper.CLIENT.clear()
 
 
-@pytest.mark.skipif(not __import__("shutil").which("git"), reason="no git")
-def test_archive_keeps_the_kept_copy(shipper, tmp_path, monkeypatch):
-    monkeypatch.setattr(shipper, "WOW", tmp_path / "wow")
-    monkeypatch.setattr(shipper, "REPO", tmp_path / "repo")
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "log")
-    (tmp_path / "wow" / "WTF").mkdir(parents=True)
-    (tmp_path / "wow" / "WTF" / "Config.wtf").write_text("x\n")
-    (tmp_path / "repo" / "_polestar-client").mkdir(parents=True)
-    (tmp_path / "repo" / "_polestar-client" / "sent.jsonl").write_text("{}\n")
-    assert shipper.archive()
-    tracked = shipper.git("ls-files").stdout.split()
-    assert "_polestar-client/sent.jsonl" in tracked and "Config.wtf" in tracked

@@ -12,7 +12,7 @@ character, all to say how fast you levelled.
  │ shipper          │  POST    │ wow-stats ui (:8080)                     │
  │ wow_stats.py     │ ───────► │   /ingest ──► VictoriaLogs (events)      │
  │ reads WTF/, Logs/│  NDJSON  │   /api/*  ◄── VictoriaLogs               │
- │ git archive,spool│          │           ◄── VictoriaMetrics (full only)│
+ │ versions, spool  │          │           ◄── VictoriaMetrics (full only)│
  └──────────────────┘          │                                          │
                                │ + FastMCP (:8090, full only): /mcp, OAuth│
                                │                                          │
@@ -300,7 +300,7 @@ character the API doesn't know gets its race's default look.
 |---|---|---|
 | VictoriaLogs (or the SQLite files) | the shipper's events (the player's own game files) | as long as the player wants (compose: 100 years; the files: until deleted) |
 | VictoriaMetrics | the exporter's Battle.net data, characters' looks included | 23 days, daily force-merge, never copied (Blizzard's API terms allow 30) |
-| shipper archive | git history of WTF, sent files | on the player's PC, until they delete it |
+| shipper archive | versions of the addon files it reads, sent files | on the player's PC, until they delete it |
 
 ## Caching
 

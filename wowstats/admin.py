@@ -43,7 +43,8 @@ EXPORTER_LATE_S = 6 * 3600
 REPORT_MAX_BYTES = 256 * 1024
 REPORT_FILE = "publisher.json"
 DISK_MAX_ENTRIES = 200_000
-SETUP_Q = 'feed:="wow-setup" | fields _time, addons, recorder_on, shipper | sort by (_time desc) | limit 1'
+SETUP_Q = ('feed:="wow-setup" | fields _time, addons, recorder_on, shipper, versions, versions_off '
+           '| sort by (_time desc) | limit 1')
 
 _cache: dict[str, tuple[float, dict]] = {}
 _lock = threading.Lock()
@@ -242,6 +243,16 @@ def update_refused(rep: dict | None) -> str:
     return f"auto-update refused: {why[:160]}" if why else ""
 
 
+def versions_not_kept(rep: dict | None) -> str:
+    """A shipper that keeps no version of the addon files (its setup
+    report's `versions_off`, shipper/wow_stats.py versions_report): the
+    setting, or what stopped its last run's. "" when it keeps them (it sends
+    `versions`, how many) or is too old to say (up to 0.13.5, which kept
+    them only on a PC with git)."""
+    why = str((rep or {}).get("versions_off") or "").strip()
+    return f"file versions not kept: {why[:160]}" if why else ""
+
+
 def person(t: T.Tenancy, u: T.User, listed: dict | None, sites: dict, now: float) -> dict:
     act = t.activity.get(u)
     upload, install = act.get("upload") or {}, act.get("install") or {}
@@ -269,6 +280,9 @@ def person(t: T.Tenancy, u: T.User, listed: dict | None, sites: dict, now: float
             refused = update_refused(rep)
             if refused:
                 row["stale"].append(refused)
+            unkept = versions_not_kept(rep)
+            if unkept:
+                row["stale"].append(unkept)
         except Exception as e:  # noqa: BLE001 - one store down: that row says so
             row["error"] = f"store: {type(e).__name__}"
     row["analysis"] = analysis_row(t, u, row) if u.active else None
