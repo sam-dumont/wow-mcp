@@ -197,3 +197,31 @@ def test_every_coverage_source_is_a_state_source_or_holds_no_state():
     """The combat log (wow-fight) and Battle.net hold no state: coverage
     tracks them, the history has no row for them, and nothing else is left out."""
     assert set(coverage.SOURCES) == set(state.COVERAGE_OF.values()) | set(state.NO_STATE)
+
+
+# ---------------------------------------------------------------- play time in a window
+
+
+def test_play_time_in_a_window_is_the_whole_timelines_sum():
+    """online() walks only the spans that can touch the window: the same
+    sum, to the last bit, as a walk of every span. The spans here overlap,
+    one long span holds short ones (their ends go down while their starts
+    go up), and two begin together. Floats: the spans are added in the
+    timeline's order, as before."""
+    import sqlite3
+
+    spans = [(0.0, 10.1), (5.0, 300.7), (20.3, 25.9), (30.0, 31.1), (30.0, 90.2), (100.5, 100.5), (120.0, 130.3),
+             (400.0, 410.6), (405.0, 406.1), (900.1, 1000.7)]
+    db = sqlite3.connect(":memory:")
+    db.executescript("CREATE TABLE records (t REAL, level INT, zone TEXT, session_id INT);"
+                     "CREATE TABLE sessions (session_id INT, start_t REAL, end_t REAL);"
+                     "CREATE TABLE timeline (t0 REAL, t1 REAL, dur_s REAL);")
+    db.executemany("INSERT INTO timeline VALUES (?, ?, ?)", [(a, b, b - a) for a, b in spans[::-1]])
+    ctx = state._Context(db)
+    edges = sorted({x + d for span in spans for x in span for d in (-0.1, 0.0, 0.1)} | {-50.0, 2000.0})
+    for a in edges:
+        for b in edges:
+            whole = float(sum(min(t1, b) - max(t0, a) for t0, t1, _ in ctx.tl if t1 > a and t0 < b)) if b > a else 0.0
+            assert ctx.online(a, b) == whole, (a, b)
+    assert ctx.online(26.0, 29.0) == 3.0  # inside the long span only: the short ones around it are over or not begun
+    assert ctx.online(310.0, 399.0) == 0.0 and ctx.online(1000.7, 2000.0) == 0.0
