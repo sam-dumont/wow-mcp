@@ -113,9 +113,9 @@ from wowstats.stores import (
 # state_sources, state_by_session).
 # 20: the level marks take Polestar's split dings, so a record before the
 # Recorder's first mark gets its level from the split, not the next mark.
-# 22: a reading across a ding splits at the bar: the old bar's rest on the old
+# 21: a reading across a ding splits at the bar: the old bar's rest on the old
 # level (xp_parts), the new bar's XP on the new one.
-PREP_VERSION = 22
+PREP_VERSION = 21
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
