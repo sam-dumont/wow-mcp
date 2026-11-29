@@ -967,11 +967,16 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     for i, r in enumerate(rec):
         t, k, s_id = r["_t"], r.get("kind") or "", sess_of[i]
         if i and s_id != sess_of[i - 1]:
-            # Logged out: what doesn't survive a logout ends at the last record.
+            # Logged out: every span ends at the session's last record, so no
+            # span outlasts its session (ledger A8r). A death not yet revived
+            # goes on at the login: dead before the logout and after it,
+            # never through the break (one ran 358,021 s on the owner's data).
             tlast = rec[i - 1]["_t"]
+            pending = "dead" in open_spans
             for kk in list(open_spans):
-                if kk != "dead":
-                    close(kk, tlast, sess_of[i - 1])
+                close(kk, tlast, sess_of[i - 1])
+            if pending:
+                opn("dead", t, None, s_id)
             for f in ("afk", "combat", "taxi", "ride"):
                 st[f] = 0
             # The Recorder writes a group record at each session's start:
