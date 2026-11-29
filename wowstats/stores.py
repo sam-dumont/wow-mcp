@@ -1054,7 +1054,7 @@ class Store:
 
     def character_talents(self, name: str) -> dict | None:
         """Battle.net's talents for a character, from the exporter's gauges in
-        vm-wow (23 days there, refreshed daily; never copied into a store
+        vm-wow (23 days there, read every 2 hours; never copied into a store
         that keeps them longer): {"trees": [{tree, points}] in the game's
         order, "ranks": [{spell, rank, name}], "refreshed"}, or None when
         vm-wow holds none."""
@@ -1092,22 +1092,39 @@ class Store:
     # cap, less VictoriaMetrics' merge delay), so 3 weeks are always whole.
     TALENT_HISTORY_DAYS = 21
 
+    # The exporter reads a character's /specializations every 2 hours
+    # (wowstats.exporter INTERVALS["profile"]): a window between two reads
+    # wider than that plus a late read means reads were missed (the exporter,
+    # Battle.net or vm-wow was down), and the reading says so.
+    TALENT_READ_S = 7200
+    TALENT_OUTAGE_S = 3 * 3600
+
     def talent_readings(self, name: str, days: int = TALENT_HISTORY_DAYS,
                         now: datetime | None = None) -> list[dict]:
-        """The talents as vm-wow held them over the last `days`, one reading
-        per UTC day (the day's last), oldest first: [{"t", "trees": [{tree,
-        points, order}], "ranks": {key: {spell, name, rank}}}]. Read live from
-        the exporter's own series and never kept (owner, 2026-11-20): the
-        exporter reads /specializations once a day and pushes the build every
-        minute, so the series themselves are the history.
+        """The builds vm-wow held over the last `days`, one reading per
+        change of build, oldest first: [{"t", "window_start", "window_s",
+        "outage", "until", "trees": [{tree, points, order}], "ranks": {key:
+        {spell, name, rank}}}]. `t` is the first Battle.net read that showed
+        the build and `until` the last one that still did: the build was in
+        force from `t` to `until`. It was changed into somewhere between
+        `window_start` (the last read that showed the build before; None on
+        the oldest reading: already there) and `t`: 2 hours apart while the
+        exporter is up, wider across an outage (`outage`, over 3 hours).
+        Read live from the exporter's own series and never kept (owner,
+        2026-11-20): the exporter reads /specializations every 2 hours and
+        pushes the build every minute, so the series themselves are the
+        history.
 
         Sampled hourly over a 3-minute window (the push is every minute): a
         respec's dropped talents leave their series at once, so a sample is
-        the build at that moment. One taken while a read lands can hold both
-        builds; a day's reading is its last sample whose ranks add up to its
-        points (Classic: every point is one rank), else its last sample. An
-        hour with nothing (the exporter or vm-wow down) is no reading, never
-        an empty build."""
+        the build of the read before it. Each sample is dated by the read it
+        shows, the specializations part's own refreshed series; one without
+        that series (an exporter before it had one) was read at most 2 hours
+        before the sample, and its window is that much wider. A sample taken
+        while a read lands can hold both builds: one whose ranks don't add up
+        to its points (Classic: every point is one rank) is passed over
+        while any sample adds up. An hour with nothing (the exporter or
+        vm-wow down) is no reading, never an empty build."""
         if not self.profile_vm_url:
             return []
         end = now or datetime.now(UTC)
@@ -1117,6 +1134,11 @@ class Store:
         if not pts:
             return []
         rks = self.profile_range(f"last_over_time(wow_character_talent_rank{sel}[3m])", start, end, "1h")
+        part = sel[:-1] + ',part="specializations"}'
+        read_at = {int(float(ts)): float(v)
+                   for r in self.profile_range(
+                       f"last_over_time(wow_character_part_refreshed_timestamp_seconds{part}[3m])", start, end, "1h")
+                   for ts, v in r.get("values") or []}
         at: dict[int, dict] = {}
         for r in pts:
             m = r.get("metric") or {}
@@ -1141,17 +1163,35 @@ class Store:
                 rank = int(float(v))
                 if rank > s["ranks"].get(key, {}).get("rank", 0):
                     s["ranks"][key] = {"spell": int(spell), "name": m.get("talent") or None, "rank": rank}
-        last: dict[str, tuple[int, dict, bool]] = {}
-        for ts in sorted(at):
+
+        def whole(s: dict) -> bool:
+            return sum(t["points"] for t in s["trees"].values()) == sum(x["rank"] for x in s["ranks"].values())
+
+        samples = [ts for ts in sorted(at) if whole(at[ts])] or sorted(at)
+        spans: list[dict] = []  # one per run of samples showing the same build
+        for ts in samples:
             s = at[ts]
-            day = datetime.fromtimestamp(ts, UTC).strftime("%Y-%m-%d")
-            whole = sum(t["points"] for t in s["trees"].values()) == sum(x["rank"] for x in s["ranks"].values())
-            have = last.get(day)
-            if have is None or whole or not have[2]:
-                last[day] = (ts, s, whole)
-        return [{"t": iso(datetime.fromtimestamp(ts, UTC)),
-                 "trees": sorted(s["trees"].values(), key=lambda t: t["order"]), "ranks": s["ranks"]}
-                for _, (ts, s, _w) in sorted(last.items())]
+            build = (tuple(sorted((t["tree"], t["points"]) for t in s["trees"].values())),
+                     tuple(sorted((k, x["rank"]) for k, x in s["ranks"].items())))
+            # The read the sample shows: no later than the sample, no earlier than one interval before it.
+            read = read_at.get(ts)
+            lo, hi = (read, read) if read is not None and read <= ts else (ts - self.TALENT_READ_S, float(ts))
+            if spans and spans[-1]["build"] == build:
+                spans[-1]["until"] = max(spans[-1]["until"], lo)
+            else:
+                spans.append({"build": build, "from": hi, "until": max(lo, hi), "s": s})
+        out = []
+        for prev, sp in zip([None, *spans], spans, strict=False):
+            # A build read again after another one starts no earlier than that one's last read.
+            w0 = min(prev["until"], sp["from"]) if prev else None
+            out.append({"t": iso(datetime.fromtimestamp(sp["from"], UTC)),
+                        "window_start": iso(datetime.fromtimestamp(w0, UTC)) if prev else None,
+                        "window_s": int(sp["from"] - w0) if prev else None,
+                        "outage": bool(prev) and sp["from"] - w0 > self.TALENT_OUTAGE_S,
+                        "until": iso(datetime.fromtimestamp(sp["until"], UTC)),
+                        "trees": sorted(sp["s"]["trees"].values(), key=lambda t: t["order"]),
+                        "ranks": sp["s"]["ranks"]})
+        return out
 
     def character_profile(self, name: str) -> dict | None:
         """Sex and guild as Battle.net's profile gives them (owner,

@@ -173,13 +173,67 @@ TALENT_SOURCES = {
     "foreverdb": {"name": "ForeverDB", "shows": "points per tree and each talent's rank, at each capture of the "
                                                 "build (saved at logout)",
                   "cannot_show": "the moment of a change: it shows between the two captures around it"},
-    "battlenet": {"name": "Battle.net", "shows": "points per tree and each talent's rank, read once a day",
-                  "cannot_show": "anything older than 3 weeks, and when inside a day a change happened"},
+    "battlenet": {"name": "Battle.net", "shows": "points per tree and each talent's rank, read every 2 hours",
+                  "cannot_show": "anything older than 3 weeks or before its first read of the character, and when "
+                                 "between two reads a change happened (2 hours apart, wider when reads were "
+                                 "missed)"},
 }
 
 
 # From the most certain to the least (wowstats.analysis.state's basis).
 BASIS_ORDER = ("event", "reads", "first_seen", "approx", "open_start")
+
+
+# The addons that read the whole build (points per tree), in the order a
+# build is taken from them: the player's own client first, Battle.net last.
+BUILD_SOURCES = ("foreverdb", "wowsims")
+
+
+def _build_span(source: str, trees: list[dict], t0: float, t1: float, **more) -> dict:
+    """One build in force from `t0` to `t1` (its first and last read)."""
+    pts = [int(t.get("points") or 0) for t in trees]
+    top = max(pts, default=0)
+    return {"source": source, "from": _utc(t0), "until": _utc(t1), "from_t": float(t0), "until_t": float(t1),
+            "trees": [{"tree": t["tree"], "points": n} for t, n in zip(trees, pts, strict=True)],
+            "build": "/".join(map(str, pts)), "points": sum(pts),
+            # The tree with the most points; two level trees are no spec.
+            "spec": trees[pts.index(top)]["tree"] if top and pts.count(top) == 1 else None, **more}
+
+
+def addon_builds(ask, trees: list[str]) -> list[dict]:
+    """The whole builds the addons read (the state history's points per
+    tree, ForeverDB's and WoWSims Exporter's), as spans oldest first: each
+    held from its first read to the last read that still showed it. `open`:
+    the source's newest build; `status`: the source's standing (outpaced:
+    other sources stored changes after its newest read, so its newest build
+    may be old)."""
+    rows = ask(metrics=["state_value", "state_last_t"],
+               group_by=["what", "state_source", "held_from_t", "source_status"],
+               where=[{"dimension": "state_kind", "op": "=", "value": "talent_tree"},
+                      {"dimension": "state_source", "op": "in", "values": list(BUILD_SOURCES)}])
+    out = []
+    for source in BUILD_SOURCES:
+        mine = [r for r in rows if r["state_source"] == source and r["held_from_t"] is not None]
+        names = [t for t in trees if any(r["what"] == t for r in mine)] + sorted(
+            {r["what"] for r in mine} - set(trees))
+        spans: list[dict] = []
+        for f in sorted({float(r["held_from_t"]) for r in mine}):
+            # Every tree's value at this read: the one first seen at or before it and still read at or after it.
+            held = {r["what"]: r for r in mine
+                    if float(r["held_from_t"]) <= f <= float(r["state_last_t"] or r["held_from_t"])}
+            if not held:
+                continue
+            sp = _build_span(source, [{"tree": t, "points": (held.get(t) or {}).get("state_value")} for t in names],
+                             f, min(float(r["state_last_t"] or r["held_from_t"]) for r in held.values()),
+                             status=next(iter(held.values()))["source_status"], open=False)
+            if spans and spans[-1]["build"] == sp["build"]:
+                spans[-1]["until"], spans[-1]["until_t"] = sp["until"], sp["until_t"]
+            else:
+                spans.append(sp)
+        if spans:
+            spans[-1]["open"] = True
+        out += spans
+    return out
 
 
 def _talent_disagreements(ask) -> list[dict]:
@@ -511,9 +565,12 @@ class Views:
         saves (points per tree and talent ranks), the Recorder's learned
         talent spells (to the second; no points per tree, no passive
         talent), Altoholic's spellbook (talent spells added and removed);
-        with `live`, Battle.net's daily reads of the last 3 weeks too, read
-        from vm-wow per call and kept nowhere (Blizzard's 30-day cap: never a
-        bundle). Each change names its source, its basis (event: the change
+        with `live`, Battle.net's reads of the last 3 weeks too (every 2
+        hours), read from vm-wow per call and kept nowhere (Blizzard's 30-day
+        cap: never a bundle). The addons' builds come first: a Battle.net
+        change is listed only where no addon that reads the whole build
+        (ForeverDB, then WoWSims Exporter) has a read on both sides of its
+        window, so one respec isn't told twice. Each change names its source, its basis (event: the change
         itself; reads, first_seen: between two stored reads) and its window;
         each source says what it can and can't show and its standing
         (current, outpaced: other sources moved past its newest read, so its
@@ -521,8 +578,11 @@ class Views:
         character). Which spell is a talent comes from the client's talent
         tables (data/class-reference.json), for any class.
 
+        `builds`: each build source's builds as spans, oldest first (build_spans),
+        what a fight's build is read from (fight_builds).
+
         {"char", "available", "why", "sources": [...], "changes": [...] newest
-        first, "days", "since", "not_recorded", "addon"}."""
+        first, "builds", "days", "since", "not_recorded", "addon"}."""
         from wowstats import classguide, missing, storemodels, wowsims
         from wowstats.analysis import state
 
@@ -614,10 +674,11 @@ class Views:
         if not any(x["source"] in ("wowsims", "foreverdb") and x["status"] != "no_events" for x in sources) and a:
             res["addon"] = {"name": a.get("name"), "url": a.get("url"), "then": a.get("then")}
         cat = None
+        builds = addon_builds(ask, trees)
         if live:
             info = TALENT_SOURCES["battlenet"]
             bn = {"source": "battlenet", "name": info["name"], "status": "no_events", "last_read": None,
-                  "cadence": "daily", "shows": info["shows"], "cannot_show": info["cannot_show"]}
+                  "cadence": "every 2 hours", "shows": info["shows"], "cannot_show": info["cannot_show"]}
             if not getattr(self.store, "profile_vm_url", ""):
                 bn["status"], bn["why"] = "unavailable", "no_client"
             else:
@@ -627,15 +688,36 @@ class Views:
                     bn["status"], bn["why"], readings = "unavailable", "unreachable", []
                 if readings:
                     cat = talents.shared().get()
-                    ts = [parse_t(x["t"]).timestamp() for x in readings]
-                    bn["status"], bn["last_read"] = "current", _utc(max(ts))
+                    # Each reading with the one before it: a change lies between the last read
+                    # that showed the build before and the first that showed this one.
+                    by_t = {x["t"]: (x, prev) for prev, x in zip(readings, readings[1:], strict=False)}
+                    bn["status"] = "current"
+                    bn["first_read"] = _utc(parse_t(readings[0]["t"]).timestamp())
+                    bn["last_read"] = _utc(max(parse_t(x.get("until") or x["t"]).timestamp() for x in readings))
+                    for x in readings:
+                        builds.append(_build_span(
+                            "battlenet", x.get("trees") or [], parse_t(x["t"]).timestamp(),
+                            parse_t(x.get("until") or x["t"]).timestamp(), status="current",
+                            open=x is readings[-1]))
+                    # The addons first: an addon that read the whole build before the window and after it
+                    # tells this change itself, between its own two reads.
+                    reads = {}
+                    for b in builds:
+                        if b["source"] in BUILD_SOURCES:
+                            lo, hi = reads.get(b["source"], (b["from_t"], b["until_t"]))
+                            reads[b["source"]] = (min(lo, b["from_t"]), max(hi, b["until_t"]))
                     for c in storemodels.talent_changes(talents.history(cat, cls, readings)):
+                        x, prev = by_t.get(c["t"]) or ({}, None)
                         t = parse_t(c["t"]).timestamp()
-                        prev = max((x for x in ts if x < t), default=None)
+                        w0 = parse_t(prev.get("until") or prev["t"]).timestamp() if prev else None
+                        if w0 is not None and any(lo <= w0 and hi >= t for lo, hi in reads.values()):
+                            continue
                         out.append({**c, "t": _utc(t), "source": "battlenet", "source_name": info["name"],
-                                    "basis": "reads" if prev is not None else "open_start",
-                                    "window_start": _utc(prev) if prev is not None else None,
-                                    "window_s": int(t - prev) if prev is not None else None})
+                                    "basis": "reads" if w0 is not None else "open_start",
+                                    "window_start": _utc(w0) if w0 is not None else None,
+                                    "window_s": int(t - w0) if w0 is not None else None,
+                                    # Reads were missed inside the window: wider than the 2 hours between two reads.
+                                    "outage": bool(x.get("outage"))})
             sources.append(bn)
             res["available"] = res["available"] or bn["status"] == "current"
             if any(x["source"] == "wowsims" and x["status"] != "no_events" for x in sources):
@@ -646,11 +728,47 @@ class Views:
                     res["not_recorded"] = []
         out.sort(key=lambda c: c["t"], reverse=True)
         res["changes"] = out
+        res["builds"] = sorted(builds, key=lambda b: (b["from_t"], b["source"]))
         res["since"] = min((x["last_read"] for x in sources if x["last_read"]), default=None)
         res["disagree"] = _talent_disagreements(ask)
         if not res["available"]:
             res["why"] = "no_source"
         return res
+
+    def fight_builds(self, char: str, history: dict) -> dict:
+        """The talent build in force at each of the character's fights (the
+        combat log's, from the prepared copy), from the best source whose
+        build holds the whole fight: an addon's read of the whole build
+        (ForeverDB, then WoWSims Exporter), else Battle.net's (in `history`,
+        talent_history's answer, only when it was asked with `live`). Joined
+        for this one answer through the `fight_builds` store model
+        (wowstats.storemodels.fight_builds): Battle.net's builds are read
+        from vm-wow per call and reach no prepared table, no copy on disk
+        and no kept finding (wowstats.analysis.prep: nothing from Battle.net).
+
+        {"fights", "builds": [...] oldest first, "unknown": [{why, means,
+        fights, kills}], "sources": the build sources in the order tried}."""
+        from wowstats import storemodels
+        from wowstats.analysis import semantic
+
+        cp, fights, last = self.layer_copy(char), [], None
+        while cp is not None:  # every fight, a page at a time: the layer hands out MAX_LIMIT rows a question
+            got = cp.run({"metrics": ["damage", "fight_s", "fight_active_s", "fight_kills"],
+                          "group_by": ["fight_t", "level", "zone"], "order_by": ["fight_t"],
+                          "limit": semantic.MAX_LIMIT,
+                          "where": [] if last is None else [{"dimension": "fight_t", "op": ">", "value": last}]})
+            rows = [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
+            fights += [{"fight_t": r["fight_t"], "t_end": float(r["fight_t"]) + float(r["fight_s"] or 0),
+                        "level": r["level"], "zone": r["zone"], "damage": r["damage"],
+                        "active_s": r["fight_active_s"], "kills": r["fight_kills"]}
+                       for r in rows if r["fight_t"] is not None]
+            if not got["more"] or not rows:
+                break
+            last = rows[-1]["fight_t"]
+        order = (*BUILD_SOURCES, "battlenet")
+        out = storemodels.fight_builds(fights, history.get("builds") or [], order)
+        have = {b["source"] for b in history.get("builds") or []}
+        return {**out, "sources": [s for s in order if s in have]}
 
     def bnet_profile(self, char: str) -> dict:
         """Battle.net's profile (stores.character_profile), {} when vm-wow

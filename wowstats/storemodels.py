@@ -146,6 +146,83 @@ def talent_changes(changes: list[dict]) -> list[dict]:
              "gained": json.loads(r["gained"]), "dropped": json.loads(r["dropped"])} for r in got]
 
 
+# ---------------------------------------------------------------- the build at a fight
+
+# Why a fight has no build beside it (the `fight_builds` model's
+# build_unknown_why), most telling first.
+BUILD_WHY = {
+    "change_window": "the build changed between two reads and the fight is inside that window",
+    "before_first_read": "before the source's first read of the build (Battle.net: 21 days back at most, never "
+                         "before its first read of the character)",
+    "after_newest_read": "after Battle.net's newest read: the next one (2 hours apart) settles it",
+    "source_outpaced": "after the addon's newest read, and other sources stored talent changes since",
+    "no_source": "no source has read the whole build",
+}
+
+
+def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...]) -> tuple[dict | None, str, str | None]:
+    """(the build in force over a fight from `a` to `b`, its basis, why not):
+    from the first source of `order` (the addons that read the whole build,
+    then Battle.net) with a build whose span holds the whole fight: `reads`,
+    between two reads that showed it; `in_force`, after an addon's newest
+    read while nothing was stored after it (never for Battle.net: its next
+    read is 2 hours away). No such build: (None, None, why), by the last
+    source of `order` that has builds."""
+    why = "no_source"
+    for source in order:
+        mine = [x for x in builds if x["source"] == source]
+        if not mine:
+            continue
+        for x in mine:
+            if x["from_t"] <= a and b <= x["until_t"]:
+                return x, "reads", None
+            if x["from_t"] <= a and x.get("open") and source != "battlenet" and x.get("status") == "current":
+                return x, "in_force", None
+        if a < min(x["from_t"] for x in mine):
+            why = "before_first_read"
+        elif b > max(x["until_t"] for x in mine):
+            why = "after_newest_read" if source == "battlenet" else "source_outpaced"
+        else:
+            why = "change_window"
+    return None, None, why
+
+
+def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...]) -> dict:
+    """Each fight with the build in force (build_at), read back through the
+    `fight_builds` model: per build, oldest first, its fights, kills, active
+    seconds, damage, damage per second and seconds per kill, then the fights
+    with no build by reason. `fights`: {fight_t, t_end, level, zone, damage,
+    active_s, kills}, from the prepared copy; `builds`: Views.talent_history's
+    spans, Battle.net's among them when the person lets them reach the
+    model. Joined for this one answer: the relation lives for the call, so
+    nothing of Battle.net's reaches the prepared tables or the copy."""
+    rel = []
+    for f in fights:
+        x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order)
+        rel.append({"fight_t": f["fight_t"], "level": f.get("level"), "zone": f.get("zone"),
+                    "damage": f.get("damage"), "active_s": f.get("active_s"), "kills": f.get("kills"),
+                    "build_source": (x or {}).get("source"), "build": (x or {}).get("build"),
+                    "spec": (x or {}).get("spec"), "points": (x or {}).get("points"), "basis": basis,
+                    "build_from": (x or {}).get("from"), "build_until": (x or {}).get("until"), "why": why})
+    metrics = ["build_fights", "build_kills", "build_active_s", "build_damage", "build_dps", "build_s_per_kill"]
+    known = _read("fight_builds", rel, {
+        "metrics": metrics,
+        "group_by": ["build_from", "build_until", "build_source", "build", "build_spec", "build_basis"],
+        "where": [{"dimension": "build", "op": "is not null"}], "order_by": ["build_from", "build_source"]})
+    unknown = _read("fight_builds", rel, {"metrics": ["build_fights", "build_kills"],
+                                          "group_by": ["build_unknown_why"],
+                                          "where": [{"dimension": "build", "op": "is null"}],
+                                          "order_by": ["-build_fights"]})
+    return {"fights": len(rel),
+            "builds": [{"build": r["build"], "spec": r["build_spec"], "source": r["build_source"],
+                        "basis": r["build_basis"], "from": r["build_from"], "until": r["build_until"],
+                        "fights": r["build_fights"], "kills": r["build_kills"], "active_s": r["build_active_s"],
+                        "damage": r["build_damage"], "dps": r["build_dps"], "s_per_kill": r["build_s_per_kill"]}
+                       for r in known],
+            "unknown": [{"why": r["build_unknown_why"], "means": BUILD_WHY.get(r["build_unknown_why"]),
+                         "fights": r["build_fights"], "kills": r["build_kills"]} for r in unknown]}
+
+
 # ---------------------------------------------------------------- dungeon runs
 
 

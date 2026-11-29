@@ -3346,7 +3346,7 @@ store_models:
 
   talent_changes:
     table: sem_talent_changes
-    description: "The character's talent changes (wowstats.talents.history): one row per change between two saved builds, WoWSims Exporter's (saved by itself at the level cap, below it when the player exports by hand) or Battle.net's daily reads (the last 3 weeks, read live, never kept). The trees and talents of each change are JSON lists."
+    description: "The character's talent changes (wowstats.talents.history): one row per change between two saved builds, WoWSims Exporter's (saved by itself at the level cap, below it when the player exports by hand) or Battle.net's reads every 2 hours (the last 3 weeks, read live, never kept). The trees and talents of each change are JSON lists."
     columns: {t: TEXT, date: TEXT, before: TEXT, after: TEXT, gained: TEXT, dropped: TEXT, ranks_gained: INTEGER,
               ranks_dropped: INTEGER}
     dimensions:
@@ -3361,7 +3361,7 @@ store_models:
         expr: _.t.count()
         description: "Changes: builds that differ from the one before."
         metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: observed, unit: changes,
-                   caveats: "Battle.net reads once a day: two changes in a day are one."}
+                   caveats: "Battle.net reads every 2 hours: two changes between two reads are one."}
       talent_ranks_gained:
         expr: _.ranks_gained.sum()
         description: "Ranks gained: each gained talent's new rank minus its old one, summed."
@@ -3372,6 +3372,58 @@ store_models:
         description: "Ranks dropped: each dropped talent's old rank minus its new one, summed."
         metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: observed, unit: ranks,
                    caveats: "Read it with talent_ranks_gained."}
+
+  fight_builds:
+    table: sem_fight_builds
+    description: "The combat log's fights, each with the talent build in force during it (wowstats.storemodels.fight_builds): the build an addon read (ForeverDB, then WoWSims Exporter), else Battle.net's, whose span between two reads holds the whole fight. Joined when asked and kept nowhere: Battle.net's builds live 3 weeks and never enter the prepared tables, so no kept finding can quote this model."
+    columns: {fight_t: REAL, level: INTEGER, zone: TEXT, damage: INTEGER, active_s: REAL, kills: INTEGER,
+              build_source: TEXT, build: TEXT, spec: TEXT, points: INTEGER, basis: TEXT, build_from: TEXT,
+              build_until: TEXT, why: TEXT}
+    dimensions:
+      build: {expr: _.build, description: "Points per tree in the game's tab order, as '22/0/8'. NULL: unknown (build_unknown_why)."}
+      build_spec: {expr: _.spec, description: "The tree with the most points; NULL when two trees are level."}
+      build_points: {expr: _.points, description: "Points spent in the build."}
+      build_source: {expr: _.build_source, description: "Who read the build: foreverdb, wowsims or battlenet."}
+      build_basis: {expr: _.basis, description: "reads: the fight is between two reads that showed the build. in_force: after an addon's newest read, with no talent change stored since."}
+      build_from: {expr: _.build_from, description: "The first read that showed the build, UTC ISO time."}
+      build_until: {expr: _.build_until, description: "The last read that still showed it, UTC ISO time."}
+      build_unknown_why: {expr: _.why, description: "Why a fight has no build: change_window (inside the window a change fell in), before_first_read, after_newest_read (Battle.net's next read settles it), source_outpaced, no_source."}
+      build_fight: {expr: _.fight_t, description: "One fight, named by its first damage (unix seconds)."}
+      build_level: {expr: _.level, description: "Character level at the fight."}
+      build_zone: {expr: _.zone, description: "Zone of the fight."}
+    measures:
+      build_fights:
+        expr: _.fight_t.count()
+        description: "Fights with that build in force (or with none: group by build_unknown_why)."
+        metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights,
+                   caveats: "Only fights the combat log holds. A fight inside a change's window counts for no build."}
+      build_kills:
+        expr: _.kills.sum()
+        description: "Creatures that died in those fights."
+        metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
+                   caveats: "As fight_kills."}
+      build_active_s:
+        expr: _.active_s.sum()
+        description: "Active seconds of those fights (as fight_active_s)."
+        metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: seconds,
+                   caveats: "As fight_active_s."}
+      build_damage:
+        expr: _.damage.sum()
+        description: "Damage dealt in those fights, less overkill."
+        metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: damage,
+                   caveats: "As damage."}
+      build_dps:
+        expr: (_.damage.sum() / _.active_s.sum(where=_.damage.notnull())).round(1)
+        description: "Damage per active second with that build, 1 decimal."
+        metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: damage/second,
+                   caveats: "Two builds are also two periods: other levels, zones, creatures and gear. Read the fights and kills beside it; a different dps is no proof the build did it.",
+                   eligibility: {where: "_.damage.notnull()", means: "Fights whose damage lines read."}}
+      build_s_per_kill:
+        expr: (_.active_s.sum() / _.kills.sum().nullif(0)).round(1)
+        description: "Active seconds per kill with that build, 1 decimal."
+        metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
+                   caveats: "As build_dps. NULL without a kill.",
+                   eligibility: {where: "_.active_s.notnull()", means: "Every fight, with or without a kill."}}
 
   run_groups:
     table: sem_run_groups

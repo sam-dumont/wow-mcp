@@ -66,7 +66,7 @@ How your talents changed, day by day.
 
 | Tool | What it answers | Arguments | Kind |
 |---|---|---|---|
-| `talent_changes` | How the character's talents changed, from every source (none hidden): the Recorder's learned talent spells (to the second), WoWSims Exporter's saves, Altoholic's spellbook, Battle.net's last 3 weeks. Each change: its source, how exact it is and its window, points per tree and talents gained or dropped. Each source: what it can show and whether it is current or outpaced. Newest first. | none | reads |
+| `talent_changes` | How the character's talents changed, from every source (none hidden): the Recorder's learned talent spells (to the second), WoWSims Exporter's saves, Altoholic's spellbook, Battle.net's last 3 weeks. Each change: its source, how exact it is and its window, points per tree and talents gained or dropped. Each source: what it can show and whether it is current or outpaced. Newest first. Also the build in force at the combat log's fights (fight_builds): fights, kills, dps and seconds per kill per build, read now and never kept. | none | reads |
 
 ## Gold
 

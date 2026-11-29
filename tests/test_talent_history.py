@@ -1,7 +1,9 @@
 """The talent history (owner, 2026-11-20): the last 3 weeks of Battle.net's
-daily talent reads, straight from vm-wow (23 days there), never copied into
-a log store, a file, a bundle or a cache. What changed each day: the points
-per tree before and after, the talents gained or dropped.
+talent reads (every 2 hours), straight from vm-wow (23 days there), never
+copied into a log store, a file, a bundle or a cache. What changed between
+two reads: the points per tree before and after, the talents gained or
+dropped. And the build in force at a fight, joined when asked (owner,
+2026-11-29: a player on the required addons alone has no other build).
 
 vm-wow is faked at the query_range level, shaped as VictoriaMetrics answers
 (the exporter's series: wow_character_talent_points per tree,
@@ -64,11 +66,21 @@ SERIES = [
 ]
 
 
-def test_readings_one_whole_build_a_day_for_the_callers_account():
+def read(values):
+    """The specializations part's refreshed series: at each sample, the time of the read it shows."""
+    return {"metric": {"__name__": "wow_character_part_refreshed_timestamp_seconds", "part": "specializations"},
+            "values": [[t, str(v)] for t, v in values]}
+
+
+def at(t):
+    return datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_readings_one_per_change_of_build_for_the_callers_account():
     vm = FakeVM(SERIES)
     got = vm.talent_readings("Testpriest-Fixture", now=NOW)
-    assert [r["t"][:10] for r in got] == sorted({datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%d")
-                                                 for t in (d0, d1, d3, d5)})
+    # Day 1 shows day 0's build: no reading of its own. Three builds, three readings.
+    assert [r["t"] for r in got] == [at(d0), at(d3), at(d5 + HOUR)]
     day5 = got[-1]
     # The mixed sample (new trees, old talents) is passed over for the day's whole one.
     assert {k: v["rank"] for k, v in day5["ranks"].items()} == {"wand specialization": 2, "unbreakable will": 4}
@@ -81,7 +93,7 @@ def test_readings_one_whole_build_a_day_for_the_callers_account():
 def test_history_is_what_moved_newest_first():
     readings = FakeVM(SERIES).talent_readings("Testpriest-Fixture", now=NOW)
     ch = talents.history(None, "PRIEST", readings)
-    assert [c["date"] for c in ch] == [readings[-1]["t"][:10], readings[2]["t"][:10]]  # day 1: no change
+    assert [c["date"] for c in ch] == [readings[2]["t"][:10], readings[1]["t"][:10]]
     respec, level = ch
     assert [(t["tree"], t["points"]) for t in respec["before"]] == [("Discipline", 0), ("Shadow Magic", 6),
                                                                      ("Holy", 0)]
@@ -93,6 +105,58 @@ def test_history_is_what_moved_newest_first():
                                                                            ("Improved Shadow Word: Pain", 1, 0)}
     assert [(g["name"], g["from"], g["to"]) for g in level["gained"]] == [("Improved Shadow Word: Pain", 0, 1)]
     assert level["dropped"] == []
+
+
+# A read every 2 hours, a sample every hour: each sample shows the read before it.
+R = [T0 + i * 2 * HOUR for i in range(12)]
+
+
+def hourly(build_at_read, down=()):
+    """(sample time, the read it shows, the points that read found), a sample
+    every hour; none while the exporter is down (the reads of `down`)."""
+    out = []
+    for s in range(R[0], R[-1] + HOUR, HOUR):
+        due = max(r for r in R if r <= s)
+        if due not in down:
+            out.append((s, due, build_at_read(due)))
+    return out
+
+
+def series(samples):
+    return [pts("Discipline", 0, [(s, v) for s, _r, v in samples]),
+            pts("Shadow Magic", 1, [(s, 5 - v) for s, _r, v in samples]),
+            rank(14522, "Unbreakable Will", [(s, v) for s, _r, v in samples if v]),
+            rank(15270, "Spirit Tap", [(s, 5 - v) for s, _r, v in samples if 5 - v]),
+            read([(s, r) for s, r, _v in samples])]
+
+
+def test_a_change_lies_between_two_real_reads():
+    """The respec shows at the read of R[4]: it happened after the read of
+    R[3], the last one with the old build. Two hours, whatever the hour the
+    samples are taken at; not "some time that day"."""
+    got = FakeVM(series(hourly(lambda r: 5 if r >= R[4] else 0))).talent_readings("Testpriest-Fixture", now=NOW)
+    old, new = got
+    assert (old["t"], old["until"], old["window_start"]) == (at(R[0]), at(R[3]), None)
+    assert (new["window_start"], new["t"], new["window_s"], new["outage"]) == (at(R[3]), at(R[4]), 7200, False)
+    assert new["until"] == at(R[-1]) and [t["points"] for t in new["trees"]] == [5, 0]
+
+
+def test_an_outage_widens_the_window_and_says_so():
+    """The exporter was down over the reads of R[4] to R[6]: the change is
+    somewhere in 8 hours, and the reading says reads were missed."""
+    down = (R[4], R[5], R[6])
+    got = FakeVM(series(hourly(lambda r: 5 if r >= R[4] else 0, down=down))).talent_readings(
+        "Testpriest-Fixture", now=NOW)
+    new = got[-1]
+    assert (new["window_start"], new["t"], new["window_s"], new["outage"]) == (at(R[3]), at(R[7]), 8 * HOUR, True)
+
+
+def test_a_sample_with_no_read_time_is_dated_no_tighter_than_it_can_be():
+    """An exporter without the part's refreshed series: a sample shows a read
+    of the 2 hours before it, so the window starts that much earlier."""
+    s = [x for x in series(hourly(lambda r: 5 if r >= R[4] else 0)) if "part" not in x["metric"]]
+    new = FakeVM(s).talent_readings("Testpriest-Fixture", now=NOW)[-1]
+    assert (new["window_start"], new["t"]) == (at(R[4] - HOUR - 2 * HOUR), at(R[4]))
 
 
 def test_a_rank_up_is_gained_and_a_rank_down_dropped():
@@ -260,3 +324,152 @@ def test_without_the_addon_battlenet_and_the_one_step(cat):
     # never WoWSims Exporter (read when there, no longer suggested).
     fdb = next(a for a in account.steps()["addons"] if a["id"] == "foreverdb")
     assert h["addon"] == {"name": "ForeverDB", "url": fdb["url"], "then": fdb["then"]}
+
+
+# ------------------------------------------------------------ the build at a fight
+
+
+def reading(t, disc, shadow, until=None, window_start=None):
+    w = (parse(t) - parse(window_start)).total_seconds() if window_start else None
+    return {"t": t, "until": until or t, "window_start": window_start, "window_s": w and int(w),
+            "outage": bool(w and w > 3 * HOUR),
+            "trees": [{"tree": "Discipline", "points": disc, "order": 0}, {"tree": "Holy", "points": 0, "order": 1},
+                      {"tree": "Shadow", "points": shadow, "order": 2}], "ranks": {}}
+
+
+def parse(t):
+    return datetime.fromisoformat(t.replace("Z", "+00:00"))
+
+
+def fight(t, dur=20.0, damage=400, kills=1):
+    ms = int(parse(t).timestamp() * 1000)
+    return {"_time": t, "char": "Testpriest-Fixture", "feed": "wow-fight", "source_id": f"fight:Testpriest-Fixture:{ms}",
+            "rev": 2_000_009, "duration_s": dur, "active_s": dur, "damage": damage, "hits": 3, "kills": kills,
+            "kill_npcs": [[1, kills]], "absorbed": 0, "creatures": []}
+
+
+class Counted(Plain):
+    """Battle.net's readings, and how many times they were asked for."""
+
+    asked = 0
+
+    def talent_readings(self, name, days):
+        self.asked += 1
+        return self._r
+
+
+class FightViews(AddonViews):
+    """AddonViews with the combat log's fights in the same prepared copy."""
+
+    def __init__(self, rows, fights, store=None):
+        self.store, self._bnet, self._aliases = store or Plain(url=""), None, {}
+        ev = [{**r, "feed": "wow-talents", "char": "Testpriest-Fixture", "class": "PRIEST", "source": "wowsims",
+               "source_id": f"talents:Testpriest-Fixture:{i}"} for i, r in enumerate(rows)]
+        self.copy = copies.build([*ev, *fights], "Testpriest-Fixture")
+        self._ask = pages.asker("Testpriest-Fixture", self.copy)
+
+    def layer_copy(self, char):
+        return self.copy
+
+
+# Battle.net: Shadow from the 10th, a respec to Discipline between the reads of the 12th 10:00 and 12:00.
+BNET = [reading("2026-11-10T08:00:00Z", 0, 13, until="2026-11-12T10:00:00Z"),
+        reading("2026-11-12T12:00:00Z", 13, 0, until="2026-11-14T12:00:00Z", window_start="2026-11-12T10:00:00Z")]
+FIGHTS = [fight("2026-11-09T20:00:00Z"),  # before Battle.net's first read
+          fight("2026-11-11T20:00:00Z", damage=600), fight("2026-11-11T20:05:00Z", damage=200, kills=0),
+          fight("2026-11-12T11:00:00Z"),  # inside the change's window
+          fight("2026-11-13T20:00:00Z", dur=10.0, damage=500),
+          fight("2026-11-14T13:00:00Z")]  # after the newest read
+
+
+def test_a_battlenet_change_is_shown_where_no_addon_read_covers_it(cat):
+    """WoWSims Exporter saved on 09-01, 09-03 and 11-18. Battle.net's change
+    of 09-02 lies between two of its reads (the addon tells that change
+    itself, the same respec isn't listed twice); the one of 11-19, after its
+    last save, is Battle.net's alone: listed, with its two reads."""
+    covered = reading("2026-09-02T14:00:00Z", 3, 0, until="2026-11-19T10:00:00Z",
+                      window_start="2026-09-02T12:00:00Z")
+    after = reading("2026-11-19T12:00:00Z", 9, 0, window_start="2026-11-19T10:00:00Z")
+    store = Plain(readings=[reading("2026-09-02T10:00:00Z", 0, 3, until="2026-09-02T12:00:00Z"), covered, after])
+    h = AddonViews(ROWS, store=store).talent_history("Testpriest-Fixture", "PRIEST")
+    [bn] = [c for c in h["changes"] if c["source"] == "battlenet"]
+    assert (bn["t"], bn["basis"], bn["window_start"], bn["window_s"], bn["outage"]) == (
+        "2026-11-19T12:00:00Z", "reads", "2026-11-19T10:00:00Z", 7200, False)
+    assert h["changes"][0] == bn and {c["source"] for c in h["changes"][1:]} == {"wowsims"}
+    assert bnet(h)["cadence"] == "every 2 hours" and "once a day" not in json.dumps(h)
+
+
+def test_a_fight_gets_the_build_whose_reads_hold_it_whole(cat):
+    """Required addons only: Battle.net is the one build source. A fight
+    between two reads that showed a build has it; one inside the window the
+    change fell in, before the first read or after the newest has none, and
+    says which. Two builds one after the other are the change's before and
+    after."""
+    v = FightViews([], FIGHTS, store=Plain(readings=BNET))
+    got = v.fight_builds("Testpriest-Fixture", v.talent_history("Testpriest-Fixture", "PRIEST"))
+    assert got["fights"] == 6 and got["sources"] == ["battlenet"]
+    assert [(b["build"], b["spec"], b["source"], b["basis"], b["fights"], b["kills"], b["dps"], b["s_per_kill"])
+            for b in got["builds"]] == [("0/0/13", "Shadow", "battlenet", "reads", 2, 1, 20.0, 40.0),
+                                        ("13/0/0", "Discipline", "battlenet", "reads", 1, 1, 50.0, 10.0)]
+    assert {u["why"]: u["fights"] for u in got["unknown"]} == {"before_first_read": 1, "change_window": 1,
+                                                               "after_newest_read": 1}
+    assert all(u["means"] for u in got["unknown"])
+
+
+def test_an_addons_build_comes_first_and_stands_while_nothing_moved_past_it(cat):
+    """WoWSims Exporter read the whole build on 09-01 and 09-03: a fight
+    between two saves of one build has it (reads), one after its newest save
+    too while no other source stored a talent change since (in_force), and
+    one between the saves of two builds has none. Battle.net is not asked."""
+    fights = [fight("2026-09-01T20:30:00Z"), fight("2026-09-02T20:00:00Z"), fight("2026-09-04T20:00:00Z")]
+    store = Counted(readings=BNET)
+    v = FightViews(ROWS[:3], fights, store=store)
+    got = v.fight_builds("Testpriest-Fixture", v.talent_history("Testpriest-Fixture", "PRIEST", live=False))
+    assert [(b["source"], b["basis"], b["fights"]) for b in got["builds"]] == [("wowsims", "reads", 1),
+                                                                             ("wowsims", "in_force", 1)]
+    assert [(u["why"], u["fights"]) for u in got["unknown"]] == [("change_window", 1)]
+    assert store.asked == 0 and got["sources"] == ["wowsims"]
+
+
+def test_with_the_switch_off_the_tool_reads_no_battlenet_build(cat, monkeypatch):
+    """"Battle.net data to my AI" off: the tool never asks vm-wow for the
+    readings, the fights have no build, and the answer says Battle.net is
+    off, not that there is no build. On: the builds, marked not keepable."""
+    from types import SimpleNamespace
+
+    from wowstats.mcp import classtools
+    from wowstats.mcp import tools as T
+
+    store = Counted(readings=BNET)
+    v = FightViews([], FIGHTS, store=store)
+    monkeypatch.setattr(T, "resolve_char", lambda ctx, args: "Testpriest-Fixture")
+    monkeypatch.setattr(T, "_views", lambda ctx: v)
+    monkeypatch.setattr(classtools, "_who", lambda ctx, char: {"class": "PRIEST"})
+    off = classtools.t_talent_changes(SimpleNamespace(bnet=False, store=SimpleNamespace(vm_url="http://vm.invalid")), {})
+    assert store.asked == 0 and off["fight_builds"]["builds"] == []
+    assert off["fight_builds"]["unknown"] == [{"why": "no_source", "means": "no source has read the whole build",
+                                               "fights": 6, "kills": 5}]
+    assert off["fight_builds"]["battlenet"] == {"status": "unavailable", "why": T.BNET_OFF}
+    on = classtools.t_talent_changes(SimpleNamespace(bnet=True, store=SimpleNamespace(vm_url="http://vm.invalid")), {})
+    assert store.asked == 1 and len(on["fight_builds"]["builds"]) == 2
+    assert on["fight_builds"]["keepable"] is False and on["fight_builds"]["battlenet"]["status"] == "current"
+
+
+def test_nothing_of_battlenets_reaches_the_prepared_tables(cat):
+    """The standing rule (wowstats.analysis.prep: nothing from Battle.net):
+    the prepared copy holds the same rows, byte for byte, before and after
+    an answer that joined Battle.net's builds to its fights, and names
+    Battle.net in no table."""
+    v = FightViews(ROWS, FIGHTS, store=Plain(readings=BNET))
+
+    def dump():
+        names = [r[0] for r in v.copy.execute("SELECT table_name FROM information_schema.tables "
+                                              "WHERE table_schema = 'main' ORDER BY 1").fetchall()]
+        return json.dumps({n: v.copy.execute(f'SELECT * FROM "{n}"').fetchall() for n in names}, default=str)
+
+    before = dump()
+    h = v.talent_history("Testpriest-Fixture", "PRIEST")
+    got = v.fight_builds("Testpriest-Fixture", h)
+    assert any(b["source"] == "battlenet" for b in got["builds"])  # it was in the answer
+    assert dump() == before and "battlenet" not in before.lower().replace("battle.net", "")
+    assert "fights" in before and '"sem_fight_builds"' not in before
