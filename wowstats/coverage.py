@@ -227,18 +227,23 @@ def foreverdb(own_at: str | None, obs: dict) -> dict:
     arrived (missing.FOREVERDB_OWN), with the install step; partial when
     its outboxes numbered more batches than the shipper read (they left
     before a save), one gap {batches_lost, batches} over every outbox;
-    complete when none was lost. `obs`: missing.snapshot's {boxes,
-    uncounted}. Records from a shipper that sends no count (0.13.5 and
-    before) can't tell either way: unknown, unless an outbox counted."""
+    complete otherwise: its records arrived and are read. Batch loss is
+    said apart, in `loss`, only as far as it was measured: "none" when the
+    outboxes counted and lost nothing, "unknown" when no run carried a
+    count (a shipper before it, 0.13.5 and before), with no fix: until a
+    shipper release there is nothing to do about a loss nobody measured.
+    `unknown` as the state would say the store didn't answer, on every
+    answer of every ForeverDB player (v0.13.5 had no ForeverDB entry at
+    all). `obs`: missing.snapshot's {boxes}."""
     if not own_at:
         return entry("unavailable", fix=(missing.addons().get("foreverdb") or {}).get("step"))
     boxes = obs.get("boxes") or []
     if not boxes:
-        return entry("unknown", own_at) if obs.get("uncounted") else entry("complete", own_at)
+        return {**entry("complete", own_at), "loss": "unknown"}
     numbered = int(sum(b["numbered"] for b in boxes))
     if (lost := numbered - int(sum(b["read"] for b in boxes))) > 0:
         return entry("partial", own_at, [{"batches_lost": lost, "batches": numbered}], FOREVERDB_PASS_FIX)
-    return entry("complete", own_at)
+    return {**entry("complete", own_at), "loss": "none"}
 
 
 def battlenet(bnet: dict | str | None) -> dict:

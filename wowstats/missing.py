@@ -101,9 +101,8 @@ def arrived(q: Query, last: dict | None = None, obs: dict | None = None) -> tupl
     signals count for the account too: prices come with the character who
     scanned, and an account-wide kind is there once anyone has it. `last`,
     when given, gets {char or "": {signal: newest record's time}}; `obs`
-    ForeverDB's outboxes {"boxes": [{numbered, read}], "uncounted": bool}:
-    each outbox's totals, and whether some runs carried none (a shipper
-    before the count)."""
+    ForeverDB's outboxes {"boxes": [{numbered, read}]}, each outbox's totals
+    (a run from a shipper before the count carries none and adds no box)."""
     per: dict[str, set[str]] = {}
     acct: set[str] = set()
 
@@ -122,9 +121,7 @@ def arrived(q: Query, last: dict | None = None, obs: dict | None = None) -> tupl
             add(r.get("char"), sig, r.get("last"))
         if obs is not None and r.get("feed") == "wow-foreverdb" and r.get("kind") == "obs":
             numbered, read = opt_num(r.get("obs_numbered")), opt_num(r.get("obs_read"))
-            if None in (numbered, read):
-                obs["uncounted"] = True
-            else:
+            if None not in (numbered, read):
                 obs.setdefault("boxes", []).append({"numbered": numbered, "read": read})
     return per, acct
 
