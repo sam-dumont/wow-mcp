@@ -107,3 +107,20 @@ def test_a_flight_with_a_lost_landing_is_air_time_once():
         299.0, 100.0)
     assert dict(db.execute("SELECT zone, SUM(dur_s) FROM timeline WHERE taxi = 0 AND zone IS NOT NULL "
                            "GROUP BY 1")) == {"Mistvale": 99.0, "Glasshaven": 100.0}
+
+
+def test_a_counted_bag_read_stands_over_an_uncounted_one_of_the_same_time():
+    """B3: an older shipper's row lists the bag's item ids, a newer one's the
+    counts too, both dated by the same saved file. The row whose source id
+    sorted last stood, so the history said "held, count unknown" where the
+    count is stored."""
+    from wowstats.analysis import state
+
+    def bags(sid: str, **f) -> dict:
+        return {"feed": "wow-bags", "char": CHAR, "_time": iso(0), "_t": T0, "source_id": sid, **f}
+
+    rows = [bags("bags:x:1", bags="[900001, 900002]", bags_n="[[900001, 5], [900002, 1]]"),
+            bags("bags:x:9", bags="[900001, 900002]")]  # ids only, and the greater source id
+    for order in (rows, rows[::-1]):
+        got = {s["key"]: s["value"] for s in state.spans(state.reads(order)) if s["kind"] == "bag"}
+        assert got == {"900001": "5", "900002": "1"}
