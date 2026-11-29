@@ -13,10 +13,10 @@ import pytest
 
 from wowstats import ingest, otherplayers
 
-ME = 'Player-9999-0BBBBBBB,"Testchar Demo-Homerealm",0x511,0x0'
+ME = 'Player-9999-0BBBBBBB,"Testchar-Demo-Homerealm-EU",0x511,0x0'
 PET = 'Pet-0-1-2-3-416-00000000AA,"Fixtureimp",0x1111,0x0'
-STRANGER = 'Player-9999-0CCCCCCC,"Strangerfoo Beta-Farrealm",0x548,0x0'
-GROUPED = 'Player-9999-0AAAAAAA,"Othername Alpha-Fakerealm",0x512,0x0'
+STRANGER = 'Player-9999-0CCCCCCC,"Strangerfoo-Beta-Farrealm-EU",0x548,0x0'
+GROUPED = 'Player-9999-0AAAAAAA,"Othername-Alpha-Fakerealm-EU",0x512,0x0'
 WOLF1 = 'Creature-0-1-2-3-299-0000000001,"Young Wolf",0x10a48,0x0'
 WOLF2 = 'Creature-0-1-2-3-299-0000000002,"Young Wolf",0x10a48,0x0'
 BEAR = 'Creature-0-1-2-3-1130-0000000003,"Fixture Bear",0x10a48,0x0'
@@ -287,3 +287,39 @@ def test_a_log_whose_damage_doesnt_read_says_so(shipper, logs):
     assert fight["layout"] == "22,ADVANCED_LOG_ENABLED,0"  # the server's coverage turns it into the fix
     said = (logs.parent / "wow-stats.log").read_text()
     assert "2 of the 2 damage lines" in said and "Advanced Combat Logging" in said
+
+
+# The combat log writes a player as the character-folder key and the realm,
+# every part joined by a hyphen ("First-Surname-Realm-Region" on Forever,
+# 2026-11-28): cut at the first hyphen, the owner's fights went to the first
+# name alone, a key no other feed has, and the character read 0 fights.
+def test_every_combat_log_event_carries_the_folder_key(shipper, logs):
+    neighbour = 'Player-9999-0DDDDDDD,"Nearby-Gamma-Homerealm-EU",0x548,0x0'
+    write(logs / "WoWCombatLog.txt", [*LOG, spell(200, neighbour, WOLF3, 7)])
+    out, buf = shipper.Out(dry=True), io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        shipper.extract_combatlogs({"Testchar-Demo", "Otherchar-Demo"}, None, {}, out)
+    sent = [json.loads(x) for x in buf.getvalue().splitlines()]
+    assert {e["feed"] for e in sent} >= {"wow-fight", "wow-combatlog", "wow-player"}
+    # The lines before the owner's first one (the header, the zone) name no one.
+    assert {e.get("char") for e in sent} == {"Testchar-Demo", None}
+    assert {e["event"] for e in sent if not e.get("char")} == {"COMBAT_LOG_VERSION", "ZONE_CHANGE"}
+    # A player of the account's realm by name; one of another realm can't be
+    # told from it, so never sent.
+    assert {e["player"] for e in sent if e["feed"] == "wow-player"} == {"Nearby-Gamma"}
+
+
+@pytest.mark.parametrize(("name", "realm", "key"), [
+    ("Testchar-Demo-Homerealm-EU", None, ("Testchar-Demo", "Homerealm-EU")),  # a known key, the realm learned
+    ("Testchar Demo-Homerealm", None, ("Testchar-Demo", "Homerealm")),  # the space form other clients write
+    ("Strangerfoo Beta-Farrealm", None, ("Strangerfoo-Beta", "Farrealm")),
+    ("Arrow", None, ("Arrow", None)),
+    ("Testchar-Demo", None, ("Testchar-Demo", None)),
+    ("Strangerfoo-Beta-Homerealm-EU", "Homerealm-EU", ("Strangerfoo-Beta", "Homerealm-EU")),  # the realm known
+    # Never guessed: which hyphen ends the name is unknown, and a realm is never sent.
+    ("Strangerfoo-Beta-Farrealm-EU", "Homerealm-EU", (None, None)),
+    ("Strangerfoo-Beta-Homerealm-EU", None, (None, None)),
+    ("Testchar-Demox-Homerealm-EU", None, (None, None)),  # a key's prefix is not that key
+])
+def test_a_combat_log_name_to_its_key(shipper, name, realm, key):
+    assert shipper.cl_player(name, {"Testchar-Demo"}, realm) == key

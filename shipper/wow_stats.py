@@ -2942,9 +2942,32 @@ def cl_standard(cols: list[str]) -> bool:
     return len(cols) >= 8 and bool(CL_GUID.match(cols[0])) and cols[2][:2] == cols[6][:2] == "0x"
 
 
-def cl_fields(event: str, cols: list[str], mine: set[str]) -> dict:
+def cl_player(raw: str, known: set[str], realm: str | None) -> tuple[str | None, str | None]:
+    """A player as the combat log names them -> (character key, realm), or
+    (None, None) when it can't be told. A name with a space, or with no
+    hyphen, ends at the first hyphen ("First Surname-Realm"). Forever's log
+    joins every part with a hyphen, the realm's too: "First-Surname-Realm-
+    Region" for the folder "First-Surname" (2026-11-28: cut at the first
+    hyphen, the owner's fights went to a key no other feed has). There
+    `known`, the account's folder keys, gives the key and the realm, and
+    `realm`, the one learned so, tells another player's name from it.
+    Nothing is guessed: a realm is never sent."""
+    name = unicodedata.normalize("NFC", raw.strip())
+    if " " in name or "-" not in name:
+        head, _, rest = name.partition("-")
+        return head.replace(" ", "-"), rest or None
+    for key in sorted(known, key=len, reverse=True):
+        if name == key or name.startswith(key + "-"):
+            return key, name[len(key) + 1:] or None
+    if realm and name.endswith("-" + realm) and len(name) > len(realm) + 1:
+        return name[:-len(realm) - 1], realm
+    return None, None
+
+
+def cl_fields(event: str, cols: list[str], mine: set[str], realm: str | None = None) -> dict:
     """A combat log line's sent fields (CL_KEYS and `_msg`) from its event and
-    columns. `mine`: our characters, in the character-folder form."""
+    columns. `mine`: our characters, in the character-folder form; `realm`:
+    the realm part the log writes after them (cl_player)."""
     ev = {"event": event}
     if event == "ZONE_CHANGE" and len(cols) >= 2:
         ev["zone"] = cols[1]
@@ -2957,8 +2980,7 @@ def cl_fields(event: str, cols: list[str], mine: set[str]) -> dict:
                     own = int(flags, 16) & AFFIL_MINE
                 except ValueError:
                     own = 0
-                folder = unicodedata.normalize("NFC", name.partition("-")[0].strip()).replace(" ", "-")
-                if not own and folder not in mine:
+                if not own and cl_player(name, mine, realm)[0] not in mine:
                     name = ANOTHER_PLAYER
             ev[key] = name
     who = " > ".join(ev[k] for k in ("source_name", "dest_name") if k in ev)
@@ -2983,13 +3005,14 @@ def cl_time(m: re.Match) -> float:
 
 
 def cl_owner(cols: list[str]) -> str | None:
-    """A character the client flags as its own player (never its pet)."""
+    """The name of the player the client flags as its own (never its pet),
+    as the log writes it: cl_player gives its key."""
     if cl_standard(cols):
         for guid, name, flags in (cols[:3], cols[4:7]):
             if guid.startswith("Player-") and re.fullmatch("0x[0-9a-fA-F]+", flags):
                 own = AFFIL_MINE | TYPE_PLAYER
                 if int(flags, 16) & own == own:
-                    return player_of(name)[0]
+                    return name
     return None
 
 
@@ -3449,6 +3472,10 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
                 fs.pop("zone", None)
                 fs["char"] = char = next(iter(our_chars)) if len(our_chars) == 1 else None
             owner = cl_owner(cols)
+            if owner:
+                owner, realm = cl_player(owner, our_chars, state.get("cl_realm"))
+                if realm:
+                    state["cl_realm"] = realm  # the account's realm as the log writes it
             cl_companion(event, cols, owner, t, fs, state)
             if owner:
                 if char and char != owner:
@@ -3465,7 +3492,7 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
             copies[line_id] = copies.get(line_id, 0) + 1
             ev = {"_time": iso(t), "feed": "wow-combatlog", "char": char,
                   "source_id": f"cl:{line_id}:{copies[line_id]}", "zone": fs.get("zone"),
-                  **cl_fields(event, cols, our_chars | {char} if char else our_chars)}
+                  **cl_fields(event, cols, our_chars | {char} if char else our_chars, state.get("cl_realm"))}
             if event == "ZONE_CHANGE" and len(cols) >= 2:
                 fs["zone"] = cols[1]
             if cl_standard(cols):
@@ -3476,9 +3503,9 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
                         fl = int(flags, 16)
                     except ValueError:
                         continue
-                    player = player_of(name)[0]
-                    if fl & AFFIL_MINE or player in our_chars:
-                        continue
+                    player = cl_player(name, our_chars, state.get("cl_realm"))[0]
+                    if fl & AFFIL_MINE or player is None or player in our_chars:
+                        continue  # ours, or a name that can't be told from its realm
                     bucket = int(t // PLAYER_BUCKET_S * PLAYER_BUCKET_S)
                     sid = f"player:combatlog:{char or ''}:{player}:{bucket}"
                     if sid in seen_players:
