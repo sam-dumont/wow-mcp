@@ -51,6 +51,15 @@ _NAME = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
 # calendar time per level is the prep's own column (levels.calendar_s).
 _WHO = ("(SELECT value FROM meta WHERE key = 'char') AS character, "
         "(SELECT value FROM meta WHERE key = 'class') AS char_class")
+# The dated changes a kill time is compared across: a spell learned, the gear
+# worn, the talents. w0 to w1 is the window the change fell in (one instant
+# for a change the Recorder dated). change_id numbers them in time order.
+_CHANGES = ("SELECT ROW_NUMBER() OVER (ORDER BY seen_t, kind, key, source, new) AS change_id, kind, key, key_label, "
+            "CASE WHEN op = 'first' THEN '(unknown)' ELSE COALESCE(old_label, '(absent)') END || ' -> ' || "
+            "COALESCE(new_label, '(absent)') AS change_text, source, window_start_t AS w0, seen_t AS w1, window_s, "
+            "level, session_id, zone FROM state_changes WHERE kind IN ('spell', 'gear', 'talent', 'talent_spec') "
+            "AND level IS NOT NULL")
+
 VIEWS = {
     "sem_levels": "SELECT l.*, {ts:l.ding_t} AS at_local, {who} FROM levels l",
     # The guide's and the step's titles from the route reference (route_steps,
@@ -86,7 +95,8 @@ VIEWS = {
                     "CASE WHEN r.kind IN ('step', 'skip') THEN r.guide WHEN r.t <= tl.t1 THEN tl.guide END "
                     "AS at_guide, "
                     "CASE WHEN r.kind IN ('step', 'skip') THEN r.step WHEN r.t <= tl.t1 THEN tl.step END AS at_step, "
-                    "COALESCE(j.jump, 0) AS step_jump, {ts:r.t} AS at_local, {who} FROM records r "
+                    "COALESCE(j.jump, 0) AS step_jump, CASE WHEN r.t <= tl.t1 THEN tl.instance END AS instance, "
+                    "{ts:r.t} AS at_local, {who} FROM records r "
                     "LEFT JOIN levels l ON l.level = r.level "
                     "ASOF LEFT JOIN timeline tl ON r.t > tl.t0 "
                     "LEFT JOIN (SELECT rec_id, CASE WHEN COALESCE(reason, '') <> 'pick' AND d BETWEEN 2 AND 25 "
@@ -113,7 +123,11 @@ VIEWS = {
     # Altoholic's character sheet stats (DataStore_Stats), one row per save.
     "sem_char_stats": "SELECT *, {ts:t} AS at_local, {who} FROM char_stats",
     # ForeverDB's planner calibration: seconds per quest kill, one row per save and band.
-    "sem_quest_kill_pace": "SELECT *, {ts:t} AS at_local, {who} FROM quest_kill_pace",
+    # ord: the rows in the order they were written (a save's bands in
+    # order), so "the latest" of two rows of one save is one row whatever
+    # order the table is read in.
+    "sem_quest_kill_pace": ("SELECT *, ROW_NUMBER() OVER (ORDER BY t, band) AS ord, {ts:t} AS at_local, {who} "
+                            "FROM quest_kill_pace"),
     # The combat log's own fights, one row per fight.
     "sem_fights": "SELECT *, {ts:t} AS at_local, {who}, CAST(ROUND(target_level) AS INTEGER) AS target_level_r, "
                   "CAST(ROUND(target_level) AS INTEGER) - level AS target_vs_char FROM fights",
@@ -163,7 +177,7 @@ VIEWS = {
     # weak_rank 1 is the item an upgrade replaces: the slot's only one, or
     # the weaker of two rings or trinkets (wowstats.gear.bis_badge's rule).
     "sem_gear": ("SELECT *, ROW_NUMBER() OVER (PARTITION BY slot_name ORDER BY score ASC NULLS LAST, slot) "
-                 "AS weak_rank, {who} FROM gear WHERE name IS NOT NULL"),
+                 "AS weak_rank, slot AS inv_slot, {who} FROM gear WHERE name IS NOT NULL"),
     # The level over time (the plan's review reads it): each XP bar reading
     # with its level and fraction, and the online time up to it; the
     # snapshots apart (source), with none. online_to_s: the timeline
@@ -173,13 +187,13 @@ VIEWS = {
     # level + xp / xp_max in double precision, as the plan computed it.
     "sem_progress": (
         "SELECT p.*, {ts:p.t} AS at_local, {who} FROM ("
-        "SELECT 'xp' AS source, ROW_NUMBER() OVER (ORDER BY x.t, x.rowid) AS reading, x.t, x.level, x.xp, "
+        "SELECT 'xp' AS source, ROW_NUMBER() OVER (ORDER BY x.t, x.rowid) AS reading, x.t, x.level, x.xp, x.at_ding, "
         "CASE WHEN x.xp_max <> 0 THEN x.level + COALESCE(x.xp, 0) / CAST(x.xp_max AS DOUBLE) "
         "ELSE CAST(x.level AS DOUBLE) END AS level_frac, COALESCE(o.online_to_s, 0) AS online_to_s FROM xp x "
         "ASOF LEFT JOIN (SELECT reach, MAX(online_to_s) AS online_to_s FROM (SELECT MAX(t1) OVER w AS reach, "
         "COALESCE(SUM(dur_s) OVER w, 0) AS online_to_s FROM timeline WINDOW w AS (ORDER BY t0, seg_id ROWS "
         "UNBOUNDED PRECEDING)) GROUP BY reach) o ON x.t >= o.reach WHERE x.level IS NOT NULL "
-        "UNION ALL SELECT 'snapshot', ROW_NUMBER() OVER (ORDER BY s.t, s.rowid), s.t, s.level, s.xp, "
+        "UNION ALL SELECT 'snapshot', ROW_NUMBER() OVER (ORDER BY s.t, s.rowid), s.t, s.level, s.xp, 0, "
         "CASE WHEN s.xp_max <> 0 THEN s.level + COALESCE(s.xp, 0) / CAST(s.xp_max AS DOUBLE) "
         "ELSE CAST(s.level AS DOUBLE) END, NULL FROM snapshots s WHERE s.level IS NOT NULL) p"),
     # Every character sheet the shipper sent (Syndicator's, wow-gear), one row
@@ -262,7 +276,8 @@ VIEWS = {
     # The state history (wowstats.analysis.state). held_until_t: the year 2100
     # while in force, so `held_until_t > T` holds; change and window: a change
     # and its window as one text each, so a listing fits in six group-bys.
-    "sem_state": ("SELECT s.*, COALESCE(s.to_t, 4102444800.0) AS held_until_t, "
+    "sem_state": ("SELECT s.*, ROW_NUMBER() OVER (ORDER BY s.from_t, s.kind, s.key, s.source, s.value) AS ord, "
+                  "COALESCE(s.to_t, 4102444800.0) AS held_until_t, "
                   "CASE WHEN s.to_t IS NULL THEN 1 ELSE 0 END AS in_force, {ts:s.from_t} AS at_local, {who}, "
                   "ss.status AS source_status "
                   "FROM state s LEFT JOIN state_sources ss ON ss.kind = s.kind AND ss.source = s.source"),
@@ -272,6 +287,94 @@ VIEWS = {
                           "CASE WHEN c.window_s > 0 THEN c.after_local || ' .. ' || c.seen_local ELSE c.seen_local "
                           "END AS window_text, TRY_CAST(c.old AS DOUBLE) AS old_num, TRY_CAST(c.new AS DOUBLE) AS "
                           "new_num, {ts:c.seen_t} AS at_local, {who} FROM state_changes c"),
+    # XP by source on the level it filled: the records, the one that crossed
+    # a ding as two rows, its part on the level before (records.xp_prev_level,
+    # the bar's own cut) and the rest. Every record, so a level and zone the
+    # Recorder saw with no paying record reads 0 XP, never unknown. bar_read:
+    # 1 up to the newest bar reading, what the residual against the bar counts.
+    "sem_xp_sources": ("SELECT r.* REPLACE (r.xp_reward - COALESCE(r.xp_prev_level, 0) AS xp_reward), "
+                       "CASE WHEN r.t <= (SELECT MAX(t) FROM xp) THEN 1 ELSE 0 END AS bar_read FROM sem_records r "
+                       "UNION ALL SELECT r.* REPLACE (r.level - 1 AS level, r.xp_prev_level AS xp_reward, "
+                       "CASE WHEN l.played_s > 0 AND l.partial = 0 THEN 1 ELSE 0 END AS level_whole), "
+                       "CASE WHEN r.t <= (SELECT MAX(t) FROM xp) THEN 1 ELSE 0 END FROM sem_records r "
+                       "LEFT JOIN levels l ON l.level = r.level - 1 "
+                       "WHERE r.kind IN ('kill', 'turnin', 'explore') AND r.xp_prev_level > 0"),
+    # Before and after a dated change, from the Recorder alone: the kills
+    # that paid XP and the seconds in combat, both outside instances, at the
+    # character level of the change, each side of its window.
+    "sem_change_kills": (
+        "WITH chg AS (" + _CHANGES + "), "
+        "pk AS (SELECT r.t, r.level FROM records r ASOF LEFT JOIN timeline tl ON r.t > tl.t0 WHERE r.kind = 'kill' "
+        "AND r.xp_reward > 0 AND (r.t > tl.t1 OR tl.instance IS NULL)), "
+        "ka AS (SELECT c.change_id, COUNT(*) FILTER (WHERE p.t < c.w0) AS kills_before, COUNT(*) FILTER "
+        "(WHERE p.t > c.w1) AS kills_after, COUNT(*) FILTER (WHERE p.t >= c.w0 AND p.t <= c.w1) AS kills_in_window "
+        "FROM chg c JOIN pk p ON p.level = c.level GROUP BY c.change_id), "
+        "ca AS (SELECT c.change_id, SUM(GREATEST(0, LEAST(m.t1, c.w0) - m.t0)) AS combat_s_before, "
+        "SUM(GREATEST(0, m.t1 - GREATEST(m.t0, c.w1))) AS combat_s_after FROM chg c JOIN timeline m "
+        "ON m.level = c.level AND m.combat = 1 AND m.instance IS NULL GROUP BY c.change_id) "
+        "SELECT c.*, COALESCE(ka.kills_before, 0) AS kills_before, COALESCE(ka.kills_after, 0) AS kills_after, "
+        "COALESCE(ka.kills_in_window, 0) AS kills_in_window, ROUND(COALESCE(ca.combat_s_before, 0), 1) AS "
+        "combat_s_before, ROUND(COALESCE(ca.combat_s_after, 0), 1) AS combat_s_after, "
+        "CASE WHEN COALESCE(ka.kills_in_window, 0) = 0 AND COALESCE(ka.kills_before, 0) >= 10 AND "
+        "COALESCE(ka.kills_after, 0) >= 10 THEN 1 ELSE 0 END AS comparable, {ts:c.w1} AS at_local, {who} "
+        "FROM chg c LEFT JOIN ka ON ka.change_id = c.change_id LEFT JOIN ca ON ca.change_id = c.change_id"),
+    # The same on the combat log's fights: the kills nobody helped with, of
+    # normal creatures of one level, each side of the change.
+    "sem_change_fights": (
+        "WITH chg AS (SELECT c.*, (SELECT COUNT(*) FROM fights f WHERE f.t <= c.w1 AND f.t_end >= c.w0) AS "
+        "fights_in_window FROM (" + _CHANGES + ") c), "
+        "solo AS (SELECT fc.fight_t, f.t_end, fc.level AS npc_level, fc.kill_s, fc.hp_max FROM fight_creatures fc "
+        "JOIN fights f ON f.t = fc.fight_t WHERE fc.died = 1 AND fc.other_sources = 0 AND fc.kill_s > 0 AND "
+        "fc.hp_max > 0 AND fc.rank = 'normal' AND fc.level IS NOT NULL) "
+        "SELECT g.*, CAST(g.change_id AS VARCHAR) || ':' || CAST(g.npc_level AS VARCHAR) AS change_mob, "
+        "CASE WHEN g.fights_in_window = 0 AND g.kills_before > 0 AND g.kills_after > 0 THEN 1 ELSE 0 END AS "
+        "comparable, {ts:g.w1} AS at_local, {who} FROM (SELECT c.change_id, c.kind, c.key, c.key_label, "
+        "c.change_text, c.source, c.w0, c.w1, c.window_s, c.level, c.fights_in_window, s.npc_level, "
+        "COUNT(*) FILTER (WHERE s.t_end < c.w0) AS kills_before, COUNT(*) FILTER (WHERE s.fight_t > c.w1) AS "
+        "kills_after, ROUND(COALESCE(SUM(s.kill_s) FILTER (WHERE s.t_end < c.w0), 0), 1) AS kill_s_before, "
+        "ROUND(COALESCE(SUM(s.kill_s) FILTER (WHERE s.fight_t > c.w1), 0), 1) AS kill_s_after, "
+        "CAST(COALESCE(SUM(s.hp_max) FILTER (WHERE s.t_end < c.w0), 0) AS BIGINT) AS hp_before, "
+        "CAST(COALESCE(SUM(s.hp_max) FILTER (WHERE s.fight_t > c.w1), 0) AS BIGINT) AS hp_after "
+        "FROM chg c JOIN solo s ON TRUE GROUP BY ALL) g WHERE g.kills_before + g.kills_after > 0"),
+    # A fight's creatures with the fight's level, zone and login span. solo:
+    # it died and nobody else damaged it, the kills a kill time is read on.
+    "sem_fight_kills": (
+        "SELECT fc.fight_t, fc.idx, fc.npc_id, fc.level AS npc_level, fc.hp_max, fc.kill_s, fc.died, fc.kill_by, "
+        "fc.rank, fc.damage, fc.damage_others, fc.other_sources, fc.damage_to_me, fc.kill_rec_id, "
+        "CASE WHEN fc.kill_by = 'player' THEN 1 ELSE 0 END AS by_other, "
+        "CASE WHEN fc.kill_by = 'player' AND COALESCE(k.xp_reward, 0) = 0 THEN 1 ELSE 0 END AS by_other_unpaid, "
+        "CASE WHEN fc.died = 1 AND fc.other_sources = 0 AND fc.kill_s > 0 THEN 1 ELSE 0 END AS solo, "
+        "f.level, f.zone, f.session_id, {ts:fc.fight_t} AS at_local, {who} FROM fight_creatures fc "
+        "JOIN fights f ON f.t = fc.fight_t LEFT JOIN records k ON k.rec_id = fc.kill_rec_id"),
+    # Pulls and the time between them, within a login span: the Recorder's
+    # combat spans (basis recorder), and the combat log's fights (basis
+    # combatlog). gap_s: from this pull's end to the next one's start, NULL
+    # on the span's last pull.
+    "sem_pulls": (
+        "SELECT p.* EXCLUDE (gap), CASE WHEN p.gap IS NOT NULL THEN GREATEST(0, p.gap) END AS gap_s, "
+        "{ts:p.t0} AS at_local, {who} FROM ("
+        "SELECT 'recorder' AS basis, s.t0, s.t1, s.dur_s, s.session_id, CASE WHEN s.t0 <= tl.t1 THEN tl.level END "
+        "AS level, CASE WHEN s.t0 <= tl.t1 THEN tl.zone END AS zone, LEAD(s.t0) OVER (PARTITION BY "
+        "s.session_id ORDER BY s.t0, s.t1) - s.t1 AS gap FROM spans s ASOF LEFT JOIN timeline tl "
+        "ON s.t0 >= tl.t0 WHERE s.kind = 'combat' AND s.session_id IS NOT NULL "
+        "UNION ALL SELECT 'combatlog', f.t, f.t_end, f.dur_s, f.session_id, f.level, f.zone, LEAD(f.t) "
+        "OVER (PARTITION BY f.session_id ORDER BY f.t) - f.t_end FROM fights f WHERE f.session_id IS NOT NULL) p"),
+    # The damage taken, one row per fight, source and spell.
+    "sem_damage_sources": (
+        "SELECT d.fight_t, d.kind, d.npc_id, d.name, d.spell_id, d.spell, d.damage, d.hits, f.level, f.zone, "
+        "f.session_id, {ts:d.fight_t} AS at_local, {who} FROM fight_damage_sources d JOIN fights f "
+        "ON f.t = d.fight_t"),
+    # The damage dealt, one row per fight and spell. all_damage: every row's
+    # damage, the whole a spell's share is read against.
+    "sem_fight_spells": (
+        "SELECT s.*, CAST(SUM(s.damage) OVER () AS BIGINT) AS all_damage, f.level, f.zone, f.session_id, "
+        "{ts:s.fight_t} AS at_local, {who} FROM fight_spells s JOIN fights f ON f.t = s.fight_t"),
+    # The other players in the player's fights, one row per fight and player.
+    "sem_fight_players": (
+        "SELECT p.fight_t, p.player, p.side, p.affiliation, p.reaction, p.damage, p.died, f.level, f.zone, "
+        "f.session_id, {ts:p.fight_t} AS at_local, {who} FROM fight_players p JOIN fights f ON f.t = p.fight_t"),
+    # The spec each build read stands for now, with its evidence (state.spec_now).
+    "sem_spec_now": "SELECT s.*, {ts:s.read_t} AS at_local, {who} FROM spec_now s",
 }
 
 
@@ -453,18 +556,42 @@ OURS = (CROSS_KEY, VIEWS_KEY, STORE_KEY)
 # min: the smallest, a price's low or the first of a window; earliest: the
 # value on the group's first row in time, as latest is on its last; count_distinct:
 # how many different values, a player's days; top: the value on the slot's
-# top row, its best upgrade or weakest worn item). time_meaning: what the model's
+# top row, its best upgrade or weakest worn item; median: the middle value, a
+# pull's or a kill's seconds). time_meaning: what the model's
 # `time` is for this metric. evidence_basis: how the number was obtained.
 # eligibility: {where, means}, the rows every side of a two-sided metric reads
 # (a predicate over the model's row; for a cross-model metric one per model).
 # min_evidence: {count, at_least, means}: fewer observations in a row than
 # at_least and the value is NULL, with the count beside it (<name>_evidence).
 AGGREGATIONS = ("sum", "ratio_of_sums", "latest", "earliest", "endpoint_difference", "max", "min", "count_distinct",
-                "top")
+                "top", "median")
 TIME_MEANINGS = ("interval_start", "level_completion", "snapshot_observation", "quest_closure", "event")
 EVIDENCE_BASES = ("observed", "reconstructed", "allocated", "inferred", "estimated")
 FIELDS = ("aggregation", "time_meaning", "evidence_basis", "eligibility", "min_evidence")
-_AGG_CALL = re.compile(r"\.(sum|count|nunique|mean|min|max|argmax|argmin)\(")
+# Two more, on the metrics that need them. needs_group: the dimensions a
+# question must group by or pin to one value (=), else it is refused: a
+# faction's standing "now" over every faction is one faction's, picked by
+# the engine (it changed between two runs, semantic check 2026-11-29).
+# decimals: the digits the value is shown with, where the rule below
+# doesn't fit.
+EXTRA = ("needs_group", "decimals")
+# The owner's rule (2026-11-29): a ratio or a rate carries 2 decimals at
+# most, a sum of measured seconds or yards 1, as the game shows them. A
+# float sum's last digits change with the order its rows are read in; the
+# rounded value doesn't.
+RATIO_DECIMALS, SUM_DECIMALS = 2, 1
+
+
+def decimals_of(m: dict) -> int | None:
+    """The digits a metric's value is rounded to, None for one left as it
+    is (a count, a time, a latest value)."""
+    if m.get("decimals") is not None:
+        return int(m["decimals"])
+    if m["model"] == "cross" or m.get("calculated") or m.get("kind") in ("ratio", "derived") \
+            or m.get("aggregation") == "ratio_of_sums":
+        return RATIO_DECIMALS
+    return SUM_DECIMALS if m.get("aggregation") == "sum" else None
+_AGG_CALL = re.compile(r"\.(sum|count|nunique|mean|median|min|max|argmax|argmin)\(")
 
 
 def prepare(con, tz: str | None = None, views: dict[str, str] | None = None) -> dict[str, str]:
@@ -511,7 +638,7 @@ def _view_sql(sig: tuple) -> tuple:
     out = []
     for name, v in views().items():
         c = layer.compile({"metrics": v["metrics"], "group_by": [v["entity"]], "where": v["where"]},
-                          attrs=v["dimensions"], view=True)
+                          attrs=v["dimensions"], view=True, no_key=v["no_key"])
         if c["params"]:
             raise ValueError(f"view {name}: a view binds no value (its where tests for null only)")
         out.append((name, c["sql"]))
@@ -586,6 +713,9 @@ def _expand(models: dict) -> dict:
                 meta = m.get("metadata") or {}
                 if meta.get("eligibility") and section == "calculated_measures":
                     m["expr"] = _paired(cfg, name, m["expr"], meta["eligibility"]["where"])
+                elif meta.get("eligibility"):
+                    # A measure written as a ratio of two aggregations: each reads the eligible rows.
+                    m["expr"] = _with_where(m["expr"], meta["eligibility"]["where"])
                 if meta.get("min_evidence"):
                     cfg["measures"][f"{name}__evidence"] = {
                         "expr": meta["min_evidence"]["count"], "description": f"{name}: its evidence count."}
@@ -672,6 +802,14 @@ def check_metric(m: dict) -> None:
     if ev and not (isinstance(ev, dict) and ev.get("count") and isinstance(ev.get("at_least"), int)
                    and ev["at_least"] >= 1 and ev.get("means")):
         raise ValueError(f"{name}: min_evidence is {{count, at_least, means}}")
+    if ev and m["model"] == "cross" and ev["count"] not in m["of"]:
+        raise ValueError(f"{name}: a cross-model metric's evidence count is one of the metrics it reads")
+    need = m.get("needs_group")
+    if need is not None and not (isinstance(need, list) and need and set(need) <= set(m["group_by"])):
+        raise ValueError(f"{name}: needs_group lists dimensions of the metric")
+    d = m.get("decimals")
+    if d is not None and not (isinstance(d, int) and 0 <= d <= 2):
+        raise ValueError(f"{name}: decimals is 0, 1 or 2")
 
 
 _ARITH = (ast.Add, ast.Sub, ast.Mult, ast.Div)
@@ -739,6 +877,7 @@ def _listed(s: dict) -> tuple[list[dict], dict]:
                 metrics.append({"name": name, "model": model, "kind": meta.get("kind"), "unit": meta.get("unit"),
                                 "description": m.get("description"), "caveats": meta.get("caveats"),
                                 **{f: meta.get(f) for f in FIELDS}, "calculated": section == "calculated_measures",
+                                **{f: meta[f] for f in EXTRA if meta.get(f) is not None},
                                 "expr": m.get("expr"), "group_by": sorted(own)})
     return metrics, dims
 
@@ -762,6 +901,7 @@ def catalogue() -> dict:
         metrics.append({"name": name, "model": "cross", "models": models, "of": used, "kind": meta.get("kind"),
                         "unit": meta.get("unit"), "description": m.get("description"),
                         "caveats": meta.get("caveats"), **{f: meta.get(f) for f in FIELDS}, "calculated": True,
+                        **{f: meta[f] for f in EXTRA if meta.get(f) is not None},
                         "expr": m.get("expr"), "group_by": sorted(shared)})
     for m in metrics:
         check_metric(m)
@@ -876,6 +1016,13 @@ def views() -> dict[str, dict]:
         where = [dict(w) for w in v.get("where") or []]
         if any(w.get("op") not in ("is null", "is not null") for w in where):
             raise ValueError(f"view {name}: where tests for null only (a view binds no value)")
+        no_key = v.get("no_key")
+        if no_key is not None and not (isinstance(no_key, str) and _NAME.match(no_key)
+                                       and not any(w.get("dimension") == entity for w in where)):
+            raise ValueError(f"view {name}: no_key is a word, on a view that keeps the rows with no {entity}")
+        for n in metrics:
+            if not set(by_name[n].get("needs_group") or []) <= {entity}:
+                raise ValueError(f"view {name}: {n} needs a group the view doesn't have: leave it out")
         cols = [{"name": entity, "description": dims[entity]["description"], "grain": True}]
         cols += [{"name": a, "description": dims[a]["description"]} for a in attrs]
         for n in metrics:
@@ -886,7 +1033,8 @@ def views() -> dict[str, dict]:
                              "description": f"How many observations {n} rests on: below "
                                             f"{m['min_evidence']['at_least']} it is NULL (0: none, unavailable)."})
         out[name] = {"name": name, "entity": entity, "description": v.get("description"), "metrics": metrics,
-                     "dimensions": attrs, "where": where, "models": sorted(models), "columns": cols}
+                     "dimensions": attrs, "where": where, "no_key": no_key, "models": sorted(models),
+                     "columns": cols}
     return out
 
 
@@ -988,6 +1136,11 @@ RETIRED = {
     "kill_speed_s": ("kill_speed_fight_s", _KILL_SPEED),
     "kill_speed_seconds": ("kill_speed_fight_seconds", _KILL_SPEED),
     "kill_speed_kills": ("kill_speed_fight_kills", _KILL_SPEED),
+    # It tested xp_reward = 0, a value no kill record holds: 0 everywhere,
+    # shown as "kills that paid nothing" beside 1,258 that did (semantic
+    # check 2026-11-29).
+    "zero_xp_kills": ("kills_without_xp", "kills_without_xp counts the kill records with no XP line (a kill that "
+                                          "paid nothing has no xp_reward at all, never 0)"),
 }
 
 
@@ -1052,10 +1205,11 @@ class Layer:
         _, self.models, self._parts = _compiled(sig if sig is not None else signature(con), store)
         self.cat = store_catalogue() if store else None
 
-    def _one(self, model: str, measures: list[str], label: str, q: dict, values: list, attrs=()) -> str:
+    def _one(self, model: str, measures: list[str], label: str, q: dict, values: list, attrs=()) -> tuple:
         """One model's part: its metrics aggregated to the question's
         group_by (and a view's dimensions this model has), filters on its own
-        dimensions; columns named plainly."""
+        dimensions; columns named plainly. With the columns that are floats
+        (the ones a rounding rule applies to)."""
         import ibis
 
         sem = self.models[model]
@@ -1084,25 +1238,29 @@ class Layer:
             return hit
         try:
             expr = sem.query(dimensions=dims or None, measures=measures,
-                             filters=filters or None, **kw)
-            sql = str(ibis.to_sql(expr.to_untagged(), dialect="duckdb"))
+                             filters=filters or None, **kw).to_untagged()
+            sql = str(ibis.to_sql(expr, dialect="duckdb"))
+            floats = frozenset(n for n, t in expr.schema().items() if t.is_floating() or t.is_decimal())
             if len(self._parts) >= _PARTS_MAX:
                 self._parts.clear()
-            self._parts[key] = sql
-            return sql
+            self._parts[key] = sql, floats
+            return sql, floats
         except QueryError:
             raise
         except Exception as e:  # BSL's and ibis' own errors: the caller's mix doesn't fit the model
             raise QueryError(f"can't compile that: {str(e).splitlines()[0][:240]}") from None
 
-    def compile(self, q: dict, attrs=(), view: bool = False, max_limit: int | None = None) -> dict:
+    def compile(self, q: dict, attrs=(), view: bool = False, max_limit: int | None = None,
+                no_key: str | None = None) -> dict:
         """The query checked and compiled: {sql, params, columns, definitions, query}.
         One model: its aggregate. Several: each model's aggregate, joined on
         the group_by columns (a full outer join, so a level with time but no
         kills keeps its row). For a view per grain (`view`): any number of
         metrics, no limit, and `attrs`, dimensions grouped in the models that
         have them and joined on group_by only (one value per key: the views'
-        test checks no key comes out twice)."""
+        test checks no key comes out twice). `no_key`: the label a view
+        shows its rows with no key under (per_zone's XP with no zone), where
+        a NULL key would read as a row to skip."""
         q = normalise(q, max_metrics=None if view else MAX_METRICS, cat=self.cat, max_limit=max_limit)
         cat = self.cat
 
@@ -1131,6 +1289,12 @@ class Layer:
                 if measure not in by_model.setdefault(model, []):
                     by_model[model].append(measure)
                 label.setdefault(model, m["name"])
+        pinned = {w["dimension"] for w in q["where"] if w["op"] == "="}
+        for m in metrics:
+            miss = [d for d in m.get("needs_group") or [] if d not in q["group_by"] and d not in pinned]
+            if miss:
+                raise QueryError(f"{m['name']} is one {miss[0]}'s value: group by {miss[0]} or filter on one "
+                                 f"(where {miss[0]} = ...)")
         for m in metrics:
             if m["model"] == "cross":
                 bad = [d for d in q["group_by"] + [w["dimension"] for w in q["where"]] if d not in m["group_by"]]
@@ -1154,7 +1318,9 @@ class Layer:
 
         values = [[sentinel(x) for x in w["values"]] if "values" in w else sentinel(w["value"]) if "value" in w
                   else None for w in q["where"]]
-        parts = {model: self._one(model, ms, label[model], q, values, attrs) for model, ms in by_model.items()}
+        built = {model: self._one(model, ms, label[model], q, values, attrs) for model, ms in by_model.items()}
+        parts = {model: sql for model, (sql, _) in built.items()}
+        floats = {model: fl for model, (_, fl) in built.items()}
         for tok, ph in tokens.items():
             hits = [m for m, sql in parts.items() if tok in sql]
             if len(hits) != len(parts):
@@ -1174,6 +1340,8 @@ class Layer:
 
         def col(d: str) -> str:
             c = key(d, len(names))
+            if no_key and d != "time":
+                c = f"COALESCE(CAST({c} AS VARCHAR), {_lit(no_key)})"
             # A day, week or month comes out as its first day: 2026-11-09, not a midnight timestamp.
             return f"CAST({c} AS DATE) AS {_q(out(d))}" if d == "time" else f"{c} AS {_q(out(d))}"
 
@@ -1191,20 +1359,27 @@ class Layer:
             p = parts_of(m)
             if m["model"] == "cross":
                 tree, _ = _cross_terms(m["name"], m["expr"], {n: _m(n)["model"] for n in m["of"]})
-                sel.append(f"{_sql_of(tree, lambda n, p=p: part_col(*p[n]))} AS {_q(m['name'])}")
-            elif m.get("min_evidence"):
+                value = _sql_of(tree, lambda n, p=p: part_col(*p[n]))
+            else:
+                value = part_col(*p[m["name"]])
+            # A float only: a count or a whole sum reads as it is (floats).
+            digits = decimals_of(m)
+            if digits is not None and (m["model"] == "cross" or m["name"] in floats.get(m["model"], ())):
+                value = f"ROUND({value}, {digits})"
+            if m.get("min_evidence"):
                 # Too few observations: NULL, never the number they happen to
                 # give (one snapshot's difference with itself is 0), and the
-                # count beside it says why.
-                ev = f"COALESCE({part_col(*p['__evidence'])}, 0)"
+                # count beside it says why. A cross-model metric counts one of
+                # the metrics it reads, on the rows it reads.
+                count = p[m["min_evidence"]["count"]] if m["model"] == "cross" else p["__evidence"]
+                ev = f"COALESCE({part_col(*count)}, 0)"
                 need = int(m["min_evidence"]["at_least"])
-                sel.append(f"CASE WHEN {ev} >= {need} THEN {part_col(*p[m['name']])} END AS {_q(m['name'])}")
+                sel.append(f"CASE WHEN {ev} >= {need} THEN {value} END AS {_q(m['name'])}")
                 sel.append(f"{ev} AS {_q(m['name'] + '_evidence')}")
                 columns.append(m["name"])
                 columns.append(m["name"] + "_evidence")
                 continue
-            else:
-                sel.append(f"{part_col(*p[m['name']])} AS {_q(m['name'])}")
+            sel.append(f"{value} AS {_q(m['name'])}")
             columns.append(m["name"])
         frm = "m0"
         for i in range(1, len(names)):
@@ -1220,7 +1395,7 @@ class Layer:
             sql += f"\nLIMIT {int(q['limit']) + 1}"  # one row past the limit: run() says `more` from it
         return {"sql": sql, "params": params, "columns": columns,
                 "definitions": {m["name"]: {k: m[k] for k in ("kind", "unit", "description", "caveats", *FIELDS,
-                                                             "model", "models", "of", "expr") if k in m and (
+                                                             *EXTRA, "model", "models", "of", "expr") if k in m and (
                                     m["model"] == "cross" or k not in ("expr",))}
                                 for m in metrics},
                 "query": q}

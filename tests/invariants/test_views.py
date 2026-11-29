@@ -66,7 +66,9 @@ def test_every_view_column_equals_query_metric_at_its_grain(built):
     """Each metric of a view, asked alone through query_metric grouped by the
     view's entity (with the view's where): the same value on every key. A
     key the metric has no row for is NULL in the view (0 for an evidence
-    count), never a made-up number."""
+    count), never a made-up number. The rows with no key are the view's
+    `no_key` row (per_zone, per_guide: "unknown"), where query_metric's
+    group has NULL."""
     checked = 0
     for name, v in semantic.views().items():
         got = {r[v["entity"]]: r for r in view_rows(built, name)}
@@ -74,7 +76,8 @@ def test_every_view_column_equals_query_metric_at_its_grain(built):
             ans = semantic.run(built["layer"], built["ro"], {"metrics": [m], "group_by": [v["entity"]],
                                                              "where": v["where"], "limit": semantic.MAX_LIMIT})
             assert not ans["more"], (name, m)
-            want = {r[0]: dict(zip(ans["columns"], r, strict=True)) for r in ans["rows"]}
+            want = {v["no_key"] if r[0] is None else r[0]: dict(zip(ans["columns"], r, strict=True))
+                    for r in ans["rows"]}
             for key, row in got.items():
                 for col in [c for c in ans["columns"] if c != v["entity"]]:
                     expect = want[key][col] if key in want else (0 if col.endswith("_evidence") else None)
@@ -98,7 +101,7 @@ def test_no_fan_out_one_row_per_grain_key(built):
                                                              "where": v["where"], "limit": semantic.MAX_LIMIT})
             union |= {r[0] for r in ans["rows"]}
         assert len(keys) == len(set(keys)) == len(union), (built["name"], name)
-        assert None not in union, name
+        assert None not in union or v["no_key"], name
     assert built["name"] == "seed" or view_rows(built, "per_slot"), "the demo's gear gives per_slot rows"
 
 
@@ -246,10 +249,14 @@ def test_the_progress_series_is_the_plans_old_series_and_query_metric_by_day(bui
     ans = semantic.run(*sem, {"metrics": ["progress_level", "progress_online_s", "progress_readings"],
                               "grain": "day", "where": xp, "limit": semantic.MAX_LIMIT})
     assert not ans["more"] and len(ans["rows"]) == len(last)
+    # The point the series adds at a ding (the old bar, full) is no reading: not counted.
+    added = {n for (n,) in built["db"].execute(
+        "SELECT n FROM (SELECT ROW_NUMBER() OVER (ORDER BY t, rowid) AS n, at_ding FROM xp WHERE level IS NOT NULL) "
+        "WHERE at_ding = 1")}
     for day, level, online, n in ans["rows"]:
         want = reading[last[str(day)]]
         assert (level, online) == (want["progress_level"], want["progress_online_s"]), (built["name"], day)
-        assert n == sum(1 for r in days if r["day"] == str(day))
+        assert n == sum(1 for r in days if r["day"] == str(day) and r["reading"] not in added)
 
 
 def test_views_hold_in_the_query_process(built):
@@ -297,7 +304,9 @@ def call(store, name, args):
 def test_list_metrics_lists_the_views_and_play_sql_reads_them_first(lab):
     names = list(call(lab, "list_metrics", {})["views"])
     assert names == ["per_level", "per_session", "per_zone", "per_dungeon", "per_trip", "per_guide", "per_quest",
-                     "per_death", "per_week", "per_slot", "per_faction", "per_flight_node", "per_quest_giver"]
+                     "per_death", "per_week", "per_slot", "per_faction", "per_flight_node", "per_quest_giver",
+                     "per_change", "per_change_mob", "per_creature_level", "per_pull_size", "per_opener",
+                     "per_spell", "per_damage_source", "per_player_met", "per_spec_source"]
     level = call(lab, "list_metrics", {"names": ["per_level"]})["views"][0]
     assert level["one_row_per"] == "level" and "recorder_coverage" in [c["name"] for c in level["columns"]]
     desc = next(t for t in tools.TOOLS if t.name == "play_sql").description

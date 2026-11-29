@@ -567,11 +567,14 @@ CREATE TABLE state_sources (kind TEXT, source TEXT, cadence TEXT, reads INTEGER,
     spans INTEGER, changes_since INTEGER, status TEXT, coverage_source TEXT, covers TEXT, caveat TEXT);
 CREATE TABLE state_by_session (session_id INTEGER, kind TEXT, key TEXT, key_label TEXT, value TEXT,
     value_label TEXT, source TEXT, held TEXT, from_t REAL);
+CREATE TABLE spec_now (source TEXT, spec_read TEXT, read_t REAL, read_local TEXT, source_status TEXT,
+    talent_spells_since INTEGER, spells_since TEXT, trees_since TEXT, spell_last_t REAL, aura_fights INTEGER,
+    fights_read INTEGER, auras_up TEXT, spec TEXT);
 CREATE INDEX state_kind ON state(kind, key, from_t);
 CREATE INDEX state_changes_kind ON state_changes(kind, seen_t);
 """
 
-TABLES = ("state", "state_changes", "state_now", "state_one", "state_sources", "state_by_session")
+TABLES = ("state", "state_changes", "state_now", "state_one", "state_sources", "state_by_session", "spec_now")
 
 
 def _loc(t):
@@ -617,6 +620,7 @@ def build(db, rows: list[dict], char: str) -> None:
     _one(db, sp, ctx)
     _sources(db, rd, sp, change_rows)
     _by_session(db, sp, ctx)
+    _spec_now(db)
 
 
 def _now(db, sp: list[dict]) -> None:
@@ -729,6 +733,53 @@ def _by_session(db, sp, ctx: _Context) -> None:
     db.executemany("INSERT INTO state_by_session VALUES (?,?,?,?,?,?,?,?,?)", out)
 
 
+def spec_verdict(spec_read, status, talent_spells_since) -> str | None:
+    """The spec a read stands for now: the build's own (the tree with the
+    most points), or None, unknown, when its source is outpaced and the
+    Recorder saw talent spells learned after the read. The owner's build
+    read Discipline two days after Shadowform was learned (semantic check
+    2026-11-29); which tree the new talents make is the reader's call, the
+    evidence beside it."""
+    return None if status == "outpaced" and talent_spells_since else spec_read
+
+
+def _spec_now(db) -> None:
+    """One row per source that read a build: its spec with what speaks for
+    or against it now. Talent spells are the class's talents with a spell of
+    their own (data/class-reference.json): the Recorder's learn records date
+    them to the second, and a fight's auras show the ones that are up."""
+    from wowstats import talents as talentsmod
+
+    row = db.execute("SELECT value FROM meta WHERE key = 'class'").fetchone()
+    token = talentsmod.class_token(row[0] if row else None) or ""
+    of = {spell: (name, tree) for name, tree, spell, _ in _talent_defs(token).values() if spell}
+    learned = [(prep._int(k), t) for k, t in db.execute(
+        "SELECT key, seen_t FROM state_changes WHERE kind = 'spell' AND source = 'recorder' AND new IS NOT NULL "
+        "ORDER BY seen_t, key")]
+    learned = [(k, t) for k, t in learned if k in of]
+    out = []
+    for source, spec, read_t, status in db.execute(
+            "SELECT n.source, n.value_label, s.last_read_t, s.status FROM state_now n JOIN state_sources s "
+            "ON s.kind = n.kind AND s.source = n.source WHERE n.kind = 'talent_spec' ORDER BY n.source").fetchall():
+        since = [(k, t) for k, t in learned if read_t is None or t > read_t]
+        # Fights after the read whose auras are whole, and those with a talent's aura up on the player.
+        fights = {t for (t,) in db.execute("SELECT t FROM fights WHERE COALESCE(auras_partial, 0) = 0 AND t > ?",
+                                           (read_t or 0,))}
+        up: dict[int, set] = {}
+        for t, spell in db.execute("SELECT fight_t, spell_id FROM fight_auras WHERE on_unit = 'self' AND up_s > 0 "
+                                   "AND fight_t > ?", (read_t or 0,)):
+            if spell in of and t in fights:
+                up.setdefault(spell, set()).add(t)
+        names = sorted({of[k][0] for k, _ in since})
+        trees = sorted({of[k][1] for k, _ in since if of[k][1]})
+        auras = sorted(f"{of[k][0]} ({of[k][1]}) {len(v)}/{len(fights)}" for k, v in up.items())
+        out.append((source, spec, read_t, _loc(read_t), status, len(since), ", ".join(names) or None,
+                    ", ".join(trees) or None, max((t for _, t in since), default=None),
+                    len(set().union(*up.values())) if up else (0 if fights else None), len(fights) or None,
+                    ", ".join(auras) or None, spec_verdict(spec, status, len(since))))
+    db.executemany(f"INSERT INTO spec_now VALUES ({','.join('?' * 13)})", out)
+
+
 # ---------------------------------------------------------------- the dictionary
 
 _SPAN_COLS = {
@@ -830,6 +881,24 @@ DICTIONARY = {
                            "answer carries it, tools.coverage_for) that says whether this source was on: "
                            "recorder, polestar, gear; NULL for a source coverage doesn't track",
         "covers": "what the source sees", "caveat": "what the source is, and what it can't see"}),
+    "spec_now": ("The spec each build read stands for now, with its evidence: one row per source that read a "
+                 "build. A build is a snapshot (WoWSims saves on demand, ForeverDB at logout): the Recorder's "
+                 "learn records and the combat log's auras say whether it still holds.", {
+        "source": "who read the build (state.source)",
+        "spec_read": "the tree with the most points on that source's newest build",
+        "read_t": "when that build was read, unix seconds (state_sources.last_read_t)",
+        "read_local": "the same, ISO local time",
+        "source_status": "state_sources.status for the build: current or outpaced",
+        "talent_spells_since": "talent spells the Recorder saw learned after read_t (a respec, or points spent "
+                               "since); 0: none",
+        "spells_since": "their names, comma separated", "trees_since": "the trees they belong to",
+        "spell_last_t": "when the newest of them was learned, unix seconds",
+        "aura_fights": "fights after read_t with a talent's aura up on the player (NULL: no fight with whole "
+                       "auras after the read)",
+        "fights_read": "fights after read_t whose auras are whole (fights.auras_partial 0); NULL: none",
+        "auras_up": "each talent aura seen, its tree and in how many of those fights",
+        "spec": "the spec now: spec_read, or NULL (unknown) when the source is outpaced and talent spells were "
+                "learned after its read. Never guessed from the evidence"}),
     "state_by_session": ("The spans of state overlapping each session (sessions): what was held during it. One "
                          "row per span and session: a value held twice in a session (solo, a party, solo again) "
                          "is two rows, told apart by from_t.", {

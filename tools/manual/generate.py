@@ -734,6 +734,9 @@ def block_semantic() -> str:
             out.append(f"Rows: {m['eligibility']['means']}")
         if m.get("min_evidence"):
             out.append(f"Needs {m['min_evidence']['means']} (else NULL; `{m['name']}_evidence` counts them).")
+        if m.get("needs_group"):
+            keys = ", ".join(f"`{k}`" for k in m["needs_group"])
+            out.append(f"One {keys}'s value: group by it or filter on one (refused otherwise).")
         return cell(" ".join(out))
 
     out = []

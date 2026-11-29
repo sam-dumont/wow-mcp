@@ -551,11 +551,15 @@ def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: st
     if section == "coverage":
         return {"char": w.char, "task": passes.COVERAGE_TASK, "untouched": _untouched(w, run),
                 "next": next_step(run)}
+    from . import names_mark
+
     listing = "## Findings the judge kept this run\n\n" + "\n\n".join(
         json.dumps(f, ensure_ascii=False) for f in run["verified"].values())
     listing += "\n\n## Questions asked\n\n" + "\n".join(
         f"- [{q['id']}] {q['question']} (answered: {q.get('answered')})" for q in run["questions"])
-    return {"char": w.char, "task": passes.SYNTH_TASK, "answer_shape": passes.SYNTH_SCHEMA,
+    # A kept finding's text may hold a name its row gave it: the listing says so, first.
+    note = next((m for m in map(names_mark, run["verified"].values()) if m), {})
+    return {**note, "char": w.char, "task": passes.SYNTH_TASK, "answer_shape": passes.SYNTH_SCHEMA,
             **_paged("synthesis", listing, page)}
 
 
@@ -999,7 +1003,9 @@ def propose(env: dict, char: str, finding: dict, store=None) -> dict:
             return {"stored": False, "why": why, "do": "fix it and propose it once more, or move on"}
         new = _store_finding(env, w, run, got)
         _save_run(env, w.char, run)
-    out = {"stored": True, "new": new,
+    from . import names_mark
+
+    out = {**names_mark(got), "stored": True, "new": new,
            "finding": {k: got.get(k) for k in ("key", "title", "text", "action", "row", "constants")},
            "checked_at": _now()}
     if got["observation"]:

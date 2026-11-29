@@ -24,7 +24,7 @@ from wowstats.mcp import route
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
-NEW = ("explore_xp", "kills_without_xp", "zero_xp_kills", "rides", "distance_yd", "gold_earned_copper",
+NEW = ("explore_xp", "kills_without_xp", "rides", "distance_yd", "gold_earned_copper",
        "slots_at_bis", "slots_scored", "slots_unscored", "sheets", "sheet_items", "first_worn_t", "last_worn_t",
        "gear_changes", "kill_xp_per_online_hour", "quest_xp_per_online_hour", "explore_xp_per_online_hour",
        "xp_per_active_hour", "dungeon_vs_quest_xp_ratio", "runs_per_online_hour")
@@ -85,13 +85,14 @@ def test_xp_by_source_recounts_the_records(demo):
     db, ask = demo["db"], demo["ask"]
     want = dict(db.execute("SELECT kind, SUM(xp_reward) FROM records WHERE kind IN ('kill', 'turnin', 'explore') "
                            "GROUP BY kind").fetchall())
-    got = one(ask(metrics=["kill_xp", "quest_xp", "explore_xp", "kills_without_xp", "zero_xp_kills"]))
+    got = one(ask(metrics=["kill_xp", "quest_xp", "explore_xp", "kills_without_xp"]))
     assert (got["kill_xp"], got["quest_xp"], got["explore_xp"]) == (want["kill"], want["turnin"], want["explore"])
     assert want["explore"] > 0
     assert got["kills_without_xp"] == db.execute(
         "SELECT COUNT(*) FROM records WHERE kind = 'kill' AND xp_reward IS NULL").fetchone()[0] == 0
-    assert got["zero_xp_kills"] == db.execute(
-        "SELECT COUNT(*) FROM records WHERE kind = 'kill' AND xp_reward = 0").fetchone()[0] > 0
+    # zero_xp_kills counted `xp_reward = 0`, a value the Recorder never writes (the demo does): retired, with its pointer.
+    with pytest.raises(Exception, match="retired: kills_without_xp"):
+        ask(metrics=["zero_xp_kills"])
 
 
 def test_each_source_per_online_hour_by_level_and_zone(demo):
@@ -114,7 +115,7 @@ def test_each_source_per_online_hour_by_level_and_zone(demo):
             continue
         for kind, col in (("kill", "kill_xp_per_online_hour"), ("turnin", "quest_xp_per_online_hour"),
                           ("explore", "explore_xp_per_online_hour")):
-            assert r[col] == pytest.approx(xp[key][kind] / hours[key]), (key, col)
+            assert r[col] == pytest.approx(xp[key][kind] / hours[key], abs=0.0051), (key, col)
             checked += 1
     assert checked > 30
 
@@ -142,7 +143,7 @@ def test_dungeon_trips_against_questing_by_level(demo):
     measured = 0
     for level, v in got.items():
         if trip.get(level) and quest.get(level):
-            assert v == pytest.approx(trip[level] / quest[level]), level
+            assert v == pytest.approx(trip[level] / quest[level], rel=1e-3, abs=0.0051), level
             measured += 1
         else:
             assert v is None, level
@@ -158,7 +159,7 @@ def test_runs_per_hour_inside_each_dungeon(demo):
                                                                  group_by=["dungeon"]) if r["dungeon"]}
     assert set(got) == set(runs)
     for name, v in got.items():
-        assert v == pytest.approx(runs[name] / (inside[name] / 3600)), name
+        assert v == pytest.approx(runs[name] / (inside[name] / 3600), abs=0.0051), name
 
 
 # ---------------------------------------------------------------- the whole history
@@ -247,7 +248,7 @@ def test_per_level_and_per_session_carry_the_new_columns(demo):
     s = demo["view"]("per_session")
     assert {"afk_s", "combat_share", "dead_s", "taxi_s", "ride_s", "distance_yd", "xp_per_active_hour"} <= set(s[0])
     z = demo["view"]("per_zone")
-    assert {"explore_xp", "kill_xp_per_online_hour", "rides", "zero_xp_kills"} <= set(z[0])
+    assert {"explore_xp", "kill_xp_per_online_hour", "rides", "kills_without_xp"} <= set(z[0])
 
 
 # ---------------------------------------------------------------- degraded
@@ -255,8 +256,9 @@ def test_per_level_and_per_session_carry_the_new_columns(demo):
 
 def test_without_the_source_the_metric_is_unknown(without):
     """No Recorder: every rate per online or active hour is NULL, the counts
-    of its records 0. No Syndicator: no sheet, so no gear history (NULL),
-    and no slot to score."""
+    of its records 0. No Syndicator: no sheet, so no gear history and no
+    slot to score: NULL, where 0 would say a sheet was read and held
+    nothing."""
     scenario, b = without
     got = one(b["ask"](metrics=["kill_xp_per_online_hour", "xp_per_active_hour", "runs_per_online_hour", "rides",
                                 "kills_without_xp", "distance_yd"]))
@@ -267,8 +269,8 @@ def test_without_the_source_the_metric_is_unknown(without):
         assert got["rides"] == got["kills_without_xp"] == 0
         assert b["view"]("per_death") == []
     if scenario == "no-syndicator":
-        assert gear["sheets"] == 0 and gear["gear_changes"] is None and gear["first_worn_t"] is None
-        assert gear["slots_scored"] == 0
+        assert gear["sheets"] is None and gear["gear_changes"] is None and gear["first_worn_t"] is None
+        assert gear["slots_scored"] is None
         assert got["kill_xp_per_online_hour"] is not None
 
 

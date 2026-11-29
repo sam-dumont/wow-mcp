@@ -82,14 +82,19 @@ def test_every_metric_and_dimension_resolves_and_runs(demo):
     for m in cat["metrics"]:
         assert m["kind"] in ("simple", "ratio", "derived"), m["name"]
         assert m["unit"] and m["description"] and m["caveats"], m["name"]
-        ask(demo, metrics=[m["name"]])
+        # A metric that is one key's value (needs_group) is asked by that key, and refused without.
+        ask(demo, metrics=[m["name"]], group_by=m.get("needs_group") or [])
+        if m.get("needs_group"):
+            with pytest.raises(QueryError, match="group by"):
+                ask(demo, metrics=[m["name"]])
     seen = set()
     for d in cat["dimensions"]:
         assert d["description"], d["name"]
         for model in d["models"]:
             m = next(x for x in cat["metrics"] if x["model"] == model)
-            got = ask(demo, metrics=[m["name"]], group_by=[d["name"]], limit=3)
-            assert got["columns"][-1] == m["name"]
+            by = list(dict.fromkeys([d["name"], *(m.get("needs_group") or [])]))
+            got = ask(demo, metrics=[m["name"]], group_by=by, limit=3)
+            assert m["name"] in got["columns"][len(by):]
             seen.add(d["name"])
     assert seen == {d["name"] for d in cat["dimensions"]}
     # Every model reads one of the layer's views, and every view is read.
@@ -125,7 +130,9 @@ def test_metrics_of_two_models_aggregate_apart_then_join(demo):
     kills = dict(db.execute("SELECT level, COUNT(*) FROM records WHERE kind = 'kill' GROUP BY level"))
     assert got and {r["level"] for r in got} == set(online) | set(played)
     for r in got:
-        assert r["online_s"] == online.get(r["level"]) and r["played_s"] == played.get(r["level"])
+        # A sum of measured seconds carries 1 decimal, as the game shows a time.
+        assert r["online_s"] == pytest.approx(online.get(r["level"]), abs=0.051)
+        assert r["played_s"] == played.get(r["level"])
         assert (r["kill_records"] or 0) == kills.get(r["level"], 0)
     sql = ask(demo, metrics=["online_s", "played_s"], group_by=["level"])["sql"]
     assert "FULL OUTER JOIN" in sql and "sem_timeline" in sql and "sem_levels" in sql
@@ -514,7 +521,10 @@ def test_quest_xp_per_minute(demo):
     rows = table(ask(demo, metrics=["quest_xp_per_min", "done_quest_xp", "done_quest_s"], group_by=["quest"],
                      order_by=["-quest_xp_per_min"], limit=500))
     top = rows[0]
-    assert top["quest_xp_per_min"] == pytest.approx(top["done_quest_xp"] / (top["done_quest_s"] / 60))
+    # From the quests' own seconds: the answer's done_quest_s carries 1 decimal, and the quickest quest took 0.3 s.
+    best = demo["db"].execute("SELECT MAX(xp / (quest_s / 60)) FROM quests WHERE status = 'done' AND quest_s > 0 "
+                              "AND xp IS NOT NULL").fetchone()[0]
+    assert top["quest_xp_per_min"] == pytest.approx(best, abs=0.0051)
     # Open, abandoned and untimed quests have no rate (NULL, last), never NaN.
     rates = [r["quest_xp_per_min"] for r in rows]
     assert all(x is None or x == x for x in rates) and rates[-1] is None
@@ -559,20 +569,27 @@ def test_a_ratio_across_two_models(demo):
     """paid_kills (records) over combat_s (timeline), by level and by week:
     each model aggregates apart, the ratio runs on the joined row."""
     db = demo["db"]
-    kills = dict(db.execute("SELECT level, COUNT(*) FROM records WHERE kind = 'kill' AND xp_reward > 0 GROUP BY 1"))
-    combat = dict(db.execute("SELECT level, SUM(dur_s) FROM timeline WHERE combat = 1 GROUP BY 1"))
+    # Outside instances on both sides (inside one a group's kills mostly carry no XP line),
+    # and unknown under 10 paid kills, the count beside it.
+    kills = dict(db.execute(
+        "SELECT r.level, COUNT(*) FROM records r WHERE r.kind = 'kill' AND r.xp_reward > 0 AND r.session_id IS NOT "
+        "NULL AND (SELECT CASE WHEN r.t <= tl.t1 THEN tl.instance END FROM timeline tl WHERE tl.t0 < r.t "
+        "ORDER BY tl.t0 DESC LIMIT 1) IS NULL GROUP BY 1"))
+    combat = dict(db.execute("SELECT level, SUM(dur_s) FROM timeline WHERE combat = 1 AND instance IS NULL "
+                             "AND session_id IS NOT NULL GROUP BY 1"))
     got = table(ask(demo, metrics=["kills_per_combat_hour"], group_by=["level"]))
     assert [r for r in got if r["kills_per_combat_hour"] is not None]
     for r in got:
         k, c = kills.get(r["level"], 0), combat.get(r["level"])
-        want = k / (c / 3600) if c else None
-        assert r["kills_per_combat_hour"] == (pytest.approx(want) if want is not None else None), r
-    # Only the asked metric comes out; its parts stay inside.
+        want = k / (c / 3600) if c and k >= 10 else None
+        assert r["kills_per_combat_hour_evidence"] == k, r
+        assert r["kills_per_combat_hour"] == (pytest.approx(want, abs=0.0051) if want is not None else None), r
+    # Only the asked metric and its evidence come out; its parts stay inside.
     assert ask(demo, metrics=["kills_per_combat_hour"], group_by=["level"])["columns"] == [
-        "level", "kills_per_combat_hour"]
-    week = table(ask(demo, metrics=["kills_per_combat_hour", "paid_kills", "combat_s"], grain="week"))
-    for r in week:
-        assert r["kills_per_combat_hour"] == pytest.approx(r["paid_kills"] / (r["combat_s"] / 3600))
+        "level", "kills_per_combat_hour", "kills_per_combat_hour_evidence"]
+    week = table(ask(demo, metrics=["kills_per_combat_hour"], grain="week"))
+    assert week and all((r["kills_per_combat_hour"] is None) == (r["kills_per_combat_hour_evidence"] < 10)
+                        for r in week)
     d = ask(demo, metrics=["kills_per_combat_hour"])["definitions"]["kills_per_combat_hour"]
     assert d["models"] == ["records", "timeline"] and d["of"] == ["paid_kills", "combat_s"]
 

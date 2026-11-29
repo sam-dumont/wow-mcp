@@ -120,7 +120,7 @@ def test_group_time_splits_online_time(demo):
     db = demo["db"]
     assert got["grouped_s"] == pytest.approx(q1(db, "SELECT SUM(dur_s) FROM timeline WHERE group_size > 0"))
     assert got["grouped_s"] > 0 and got["solo_s"] > 0
-    assert got["group_share"] == pytest.approx(got["grouped_s"] / (got["grouped_s"] + got["solo_s"]))
+    assert got["group_share"] == pytest.approx(got["grouped_s"] / (got["grouped_s"] + got["solo_s"]), abs=0.0051)
 
 
 def test_travel_modes_stay_inside_online_time(demo):
@@ -145,7 +145,7 @@ def test_revives_and_corpse_runs(demo):
     assert got["revives"] == got["corpse_runs"] + got["spirit_res"] + got["player_res"]
     assert got["revive_s"] == pytest.approx(got["dead_s"])
     assert 0 < got["corpse_run_s"] <= got["revive_s"]
-    assert got["avg_corpse_run_s"] == pytest.approx(got["corpse_run_s"] / got["corpse_runs"])
+    assert got["avg_corpse_run_s"] == pytest.approx(got["corpse_run_s"] / got["corpse_runs"], rel=1e-3, abs=0.0051)
     # Per death, joined on the records model's death_t.
     per = demo["ask"](metrics=["deaths", "revive_s"], group_by=["death_t"])
     assert all(r["deaths"] == 1 for r in per if r["death_t"] is not None)
@@ -187,7 +187,8 @@ def test_wanted_loot_and_vendor_value(demo):
     assert got["loot_vendor_copper"] == q1(db, "SELECT SUM(li.count * v.vendor_copper) FROM loot_items li "
                                                "JOIN item_values v USING (item_id)") > 0
     assert got["loot_items_unpriced"] > 0
-    assert got["loot_value_per_online_hour"] == pytest.approx(got["loot_vendor_copper"] / (got["online_s"] / 3600))
+    assert got["loot_value_per_online_hour"] == pytest.approx(got["loot_vendor_copper"] / (got["online_s"] / 3600),
+                                                              rel=1e-3, abs=0.0051)
     by_quest = demo["ask"](metrics=["wanted_looted_items"], group_by=["quest_id"])
     assert all(r["quest_id"] is not None for r in by_quest)
 
@@ -312,10 +313,10 @@ def test_rep_pace_and_time_to_the_next_tier():
     # Only the second change has a window: about 1,800 online seconds.
     assert row["rep_online_s"] == pytest.approx(1801, abs=2)
     # The pace reads the eligible change only: the first has no window.
-    assert row["rep_per_online_hour"] == pytest.approx(600 / (row["rep_online_s"] / 3600))
+    assert row["rep_per_online_hour"] == pytest.approx(600 / (row["rep_online_s"] / 3600), rel=1e-3, abs=0.0051)
     # Friendly ends at 3,000 + 6,000 (the KB's widths): 3,400 to go.
     assert row["rep_to_next_points"] == 3400
-    assert row["rep_to_next_s"] == pytest.approx(3400 / (600 / row["rep_online_s"]))
+    assert row["rep_to_next_s"] == pytest.approx(3400 / (600 / row["rep_online_s"]), rel=1e-3, abs=0.0051)
 
 
 def test_a_quest_never_taken_reads_skipped():

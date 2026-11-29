@@ -118,7 +118,7 @@ TABLES = {
     "meta": "doc",
     # The state history (wowstats.analysis.state).
     "state": "game", "state_changes": "game", "state_now": "game", "state_one": "game", "state_sources": "game",
-    "state_by_session": "game",
+    "state_by_session": "game", "spec_now": "game",
 }
 # The goals the owner gave the first analysis, in his words (2026-11-18):
 # carried over when the single-character state of 0.3.x moves to its
@@ -1093,6 +1093,28 @@ def last_refresh(state: dict) -> dict | None:
     return {"at": r.get("at"), "by": by, "via": r.get("via") or ("auto" if by == "server" else "client")}
 
 
+def names_mark(finding: dict) -> dict:
+    """The `untrusted` field of a finding whose text may hold another
+    player's name: its evidence reads a table with a name column
+    (prep.NAME_COLUMNS), itself, under a view, or through a metric of a
+    model on one, so a placeholder ({player}) renders the name into the
+    text. By table, as a query's answer is marked (drive.names_note): the
+    text is rendered again at every run, and the mark doesn't depend on
+    what it holds today. A finding's SQL was read by no runner here, so
+    its relations are the ones its text names (semantic.relations_in)."""
+    from . import prep, semantic
+
+    read = semantic.relations_in((finding or {}).get("sql") or "")
+    mq = (finding or {}).get("metric_query")
+    if isinstance(mq, dict):
+        by = {m["name"]: m for m in semantic.catalogue()["metrics"]}
+        models = semantic.spec()
+        for n in mq.get("metrics") or []:
+            m = by.get(semantic.kept_name(n)) if isinstance(n, str) else None
+            read |= {models[mo]["table"] for mo in ((m.get("models") or [m["model"]]) if m else [])}
+    return {"untrusted": prep.NAMES_NOTE} if semantic.reads(read) & set(prep.NAME_COLUMNS) else {}
+
+
 def answer(env: dict, char: str, tier: str = "full") -> dict:
     """GET /api/analysis: one character's kept state for the full view, or
     the shareable lines only (tier "zogzog")."""
@@ -1121,10 +1143,20 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
                 "time_budget": [{k: r.get(k) for k in ("level", "online_s", "instance_s", "taxi_s", "dead_s",
                                                        "afk_s", "planned_s")} for r in s.get("time_budget") or []]}
     explored_run = explored(runs)
-    return {"available": True, "char": s.get("char"), "updated": s.get("updated"),
+    # A finding that may hold another player's name says so, and so does a
+    # line that quotes its row and the answer that carries them: first, as
+    # the People list's answers do.
+    named = {f.get("key"): names_mark(f) for f in findings}
+    note = next((m for m in named.values() if m), {})
+
+    def quoted(line: dict) -> dict:
+        return note if any(named.get(k) for k in line.get("findings") or []) else {}
+
+    return {**note, "available": True, "char": s.get("char"), "updated": s.get("updated"),
             **({"as_of": s["as_of"]} if s.get("as_of") else {}),
             "newest_event": s.get("newest_event"),
-            "findings": [{k: f.get(k) for k in ("key", "title", "text", "action", "observation", "sql", "kb", "row",
+            "findings": [named[f.get("key")] |
+                         {k: f.get(k) for k in ("key", "title", "text", "action", "observation", "sql", "kb", "row",
                                                  "rows", "constants", "doubtful", "reconciles", "relevance", "effect",
                                                  "sample", "weight", "score", "confirmations", "first_seen",
                                                  "last_confirmed", "last_checked", "misses", "manifest",
@@ -1137,10 +1169,12 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
             # with. The rest wait for an analysis to judge them again.
             "checked": sum(1 for f in findings if not f.get("revalidate")),
             "to_revalidate": sum(1 for f in findings if f.get("revalidate")),
-            "nudges": [{k: n.get(k) for k in ("text", "gist", "where", "blocked_by", "next_step", "findings",
-                                              "shareable", "verdict", "at_level", "constraints")}
+            "nudges": [quoted(n) | {k: n.get(k) for k in ("text", "gist", "where", "blocked_by", "next_step",
+                                                          "findings", "shareable", "verdict", "at_level",
+                                                          "constraints")}
                        for n in nudges],
-            "patterns": patterns, "on_hold": lines["on_hold"], "time_budget": s.get("time_budget") or [],
+            "patterns": [quoted(p) | p for p in patterns], "on_hold": lines["on_hold"],
+            "time_budget": s.get("time_budget") or [],
             "refresh": refresh_policy(env),
             "last_run": {k: last.get(k) for k in RUN_KEYS},
             "last_analysis": {k: explored_run.get(k) for k in RUN_KEYS} if explored_run else None,

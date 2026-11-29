@@ -640,7 +640,8 @@ def _table(answer: dict) -> list[dict]:
 def test_without_a_combat_log(combatlog_cases):
     m, ks, sql = combatlog_cases["no-combatlog"]
     [row] = _table(m)
-    assert row["fights"] == "0" and row["dps"] == row["dps_fight"] == row["fight_seconds_per_kill"] == ""
+    # No fight table row: the count is unknown too, never a 0 that says a log was read and held none.
+    assert row["fights"] == row["dps"] == row["dps_fight"] == row["fight_seconds_per_kill"] == ""
     assert float(row["combat_seconds_per_kill"]) > 0  # the Recorder's kill speed stands
     assert [r["kill_speed_basis"] for r in _table(ks)] == ["recorder"]
     cov = m["coverage"]["combatlog"]
