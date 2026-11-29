@@ -19,8 +19,9 @@ CHAR = fakes.CHAR
 # Claude Code's default MCP output limit is about 25,000 tokens; the server's
 # own analysis runner cuts a tool result at 40,000 characters (auto.RESULT_CHARS),
 # counted with json.dumps' default separators: about 1,100 more than this compact
-# size on the index. 386 metrics at a line each are 36,900 (the nine measures over
-# fights and changes added 44), so the next 10 need a second level in the index.
+# size on the index. 403 metrics at a line each are 36,900 (the nine measures over
+# fights and changes added 61, a ratio's two sides included), so the next 10 need a
+# second level in the index.
 INDEX_BUDGET = 38_000
 
 

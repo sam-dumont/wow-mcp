@@ -245,7 +245,9 @@ def test_latest_of_two_rows_of_one_time_is_one_row_in_any_order():
 
 def test_ratios_carry_two_decimals_and_measured_sums_one(play):
     assert semantic.decimals_of({"model": "cross"}) == 2
-    assert semantic.decimals_of({"model": "timeline", "kind": "simple", "aggregation": "sum"}) == 1
+    assert semantic.decimals_of({"model": "timeline", "kind": "simple", "aggregation": "sum", "unit": "seconds"}) == 1
+    # A sum that is no time keeps 2 digits: a gear score of 5.59 stays 5.59.
+    assert semantic.decimals_of({"model": "worn", "kind": "simple", "aggregation": "sum", "unit": "points"}) == 2
     assert semantic.decimals_of({"model": "levels", "kind": "simple", "aggregation": "latest"}) is None
     assert semantic.decimals_of({"model": "pulls", "kind": "simple", "aggregation": "median", "decimals": 1}) == 1
     got = semantic.run(play.layer, play.ro, {"metrics": ["quest_xp_share", "combat_s", "paid_kills"]})
@@ -335,9 +337,9 @@ def test_lowest_health_by_pull_size(play, bare):
 
 def test_what_the_damage_is_made_of(play, bare):
     by = {r["fight_spell"]: r for r in play("spell_damage", "spell_damage_share", "spell_damage_per_cast",
-                                            "spell_overkill_share", "spell_crit_share", by=["fight_spell"])}
+                                            "spell_overkill_share", by=["fight_spell"])}
     assert by["Bolt"] == {"fight_spell": "Bolt", "spell_damage": 4500, "spell_damage_share": 0.75,
-                          "spell_damage_per_cast": 300.0, "spell_overkill_share": 0.1, "spell_crit_share": 0.33}
+                          "spell_damage_per_cast": 300.0, "spell_overkill_share": 0.1}
     assert (by["Burn"]["spell_damage"], by["Burn"]["spell_damage_share"]) == (1500, 0.25)
     # An opener reads under 5 fights as unknown, with the count beside it.
     assert play("opener_s_per_kill", by=["opener"]) == [

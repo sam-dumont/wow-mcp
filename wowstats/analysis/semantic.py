@@ -590,7 +590,9 @@ def decimals_of(m: dict) -> int | None:
     if m["model"] == "cross" or m.get("calculated") or m.get("kind") in ("ratio", "derived") \
             or m.get("aggregation") == "ratio_of_sums":
         return RATIO_DECIMALS
-    return SUM_DECIMALS if m.get("aggregation") == "sum" else None
+    if m.get("aggregation") == "sum":  # measured seconds as the game shows a time; a score keeps its 2 digits
+        return SUM_DECIMALS if m.get("unit") == "seconds" else RATIO_DECIMALS
+    return None
 _AGG_CALL = re.compile(r"\.(sum|count|nunique|mean|median|min|max|argmax|argmin)\(")
 
 
@@ -1251,7 +1253,7 @@ class Layer:
             raise QueryError(f"can't compile that: {str(e).splitlines()[0][:240]}") from None
 
     def compile(self, q: dict, attrs=(), view: bool = False, max_limit: int | None = None,
-                no_key: str | None = None) -> dict:
+                no_key: str | None = None, exact: bool = False) -> dict:
         """The query checked and compiled: {sql, params, columns, definitions, query}.
         One model: its aggregate. Several: each model's aggregate, joined on
         the group_by columns (a full outer join, so a level with time but no
@@ -1260,7 +1262,9 @@ class Layer:
         have them and joined on group_by only (one value per key: the views'
         test checks no key comes out twice). `no_key`: the label a view
         shows its rows with no key under (per_zone's XP with no zone), where
-        a NULL key would read as a row to skip."""
+        a NULL key would read as a row to skip. `exact`: the values before
+        their rounding, for a check that works a ratio out again from its
+        sides (tests/invariants/test_paired.py); no answer shown uses it."""
         q = normalise(q, max_metrics=None if view else MAX_METRICS, cat=self.cat, max_limit=max_limit)
         cat = self.cat
 
@@ -1364,7 +1368,8 @@ class Layer:
                 value = part_col(*p[m["name"]])
             # A float only: a count or a whole sum reads as it is (floats).
             digits = decimals_of(m)
-            if digits is not None and (m["model"] == "cross" or m["name"] in floats.get(m["model"], ())):
+            if digits is not None and not exact and (m["model"] == "cross"
+                                                     or m["name"] in floats.get(m["model"], ())):
                 value = f"ROUND({value}, {digits})"
             if m.get("min_evidence"):
                 # Too few observations: NULL, never the number they happen to
@@ -1514,14 +1519,14 @@ def normalise(q: dict, max_metrics: int | None = MAX_METRICS, cat: dict | None =
             "order_by": order, "limit": limit}
 
 
-def run(layer: Layer, ro, q: dict, max_rows: int = MAX_LIMIT) -> dict:
+def run(layer: Layer, ro, q: dict, max_rows: int = MAX_LIMIT, exact: bool = False) -> dict:
     """Compile and run: rows plus the SQL, parameters and definitions. The SQL
     asks for one row past the limit, so `more` is true only when one exists.
     A metric with min_evidence gets an `evidence` entry: how many rows are
     measured, unknown (some evidence, not enough) and unavailable (none)."""
     # A reader of the app's own (not a caller's question) may ask for every
     # key: max_rows past MAX_LIMIT lifts the limit to it.
-    c = layer.compile(q, max_limit=max_rows if max_rows > MAX_LIMIT else None)
+    c = layer.compile(q, max_limit=max_rows if max_rows > MAX_LIMIT else None, exact=exact)
     cols, rows, cut = ro.run(c["sql"], min(max_rows, c["query"]["limit"]), c["params"])
     out = {"columns": cols, "rows": [list(r) for r in rows], "more": cut, "sql": c["sql"], "params": c["params"],
            "definitions": c["definitions"], "query": c["query"]}
