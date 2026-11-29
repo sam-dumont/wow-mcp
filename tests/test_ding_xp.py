@@ -68,7 +68,7 @@ def test_the_bar_after_a_ding_is_the_new_levels():
     rows = D.rows_for("full")
     xs = sorted((r for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") == "xp"),
                 key=lambda r: parse_t(r["_time"]))
-    cross = next(b for a, b in zip(xs, xs[1:]) if a.get("xp_max") != b.get("xp_max"))
+    cross = next(b for a, b in zip(xs, xs[1:], strict=False) if a.get("xp_max") != b.get("xp_max"))
     t = parse_t(cross["_time"])
     got = _ask([r for r in rows if parse_t(r["_time"]) <= t], ["bar_level", "bar_xp", "bar_xp_max", "level_max"])
     assert got["bar_level"] == got["level_max"]
