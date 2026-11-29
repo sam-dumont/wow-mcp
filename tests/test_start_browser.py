@@ -59,11 +59,16 @@ def status_rules(last: timedelta, recorder: bool = True) -> list:
     first, last_ = iso(timedelta(days=9)), iso(last)
     span = {"first": first, "last": last_}
     feeds = (("wow-level", "420"), ("wow-recorder", "3100"), ("wow-gear", "80"))
-    return [("stats by (feed) count() as n", [{"feed": f, "n": n, **span} for f, n in feeds
-                                              if recorder or f != "wow-recorder"]),
+    shown = [(f, n) for f, n in feeds if recorder or f != "wow-recorder"]
+    return [("stats by (feed) count() as n", [{"feed": f, "n": n, **span} for f, n in shown]),
             ("stats min(_time) as first", [span]),
             ("kind:=played", [{"n": "4"}]),
-            ('feed:="wow-quests"', [{"source": "questie", "n": "120"}])]
+            ('feed:="wow-quests"', [{"source": "questie", "n": "120"}]),
+            # The same events as what arrived (missing.signals_of), which the
+            # ticks read: a rule set that has its own (preflight_rules) comes first.
+            ("stats by (char, feed, source, kind)", [{"feed": f, "n": n, "last": last_} for f, n in shown]
+             + [{"feed": "wow-character", "kind": "played", "n": "4", "last": last_},
+                {"feed": "wow-quests", "source": "questie", "n": "120", "last": last_}])]
 
 
 # The shipper's setup report (wowstats.missing): what is installed, with its
@@ -74,8 +79,9 @@ SETUP = {"polestar": "1.4.2", "recorder": "0.9.1", "syndicator": "0.6", "questie
 
 def preflight_rules(char: str, recorder_on: bool | str = True) -> list:
     """The setup report and what arrived per character, for status.setup and status.missing."""
-    arrived = [{"char": char, "feed": f, "n": "5"} for f in ("wow-level", "wow-recorder", "wow-bags")]
-    arrived += [{"char": char, "feed": "wow-gear", "n": "5", "ilvl": "40"}]  # Syndicator's sheet, with items
+    # Syndicator installed, nothing of it yet: Polestar's professions sheet
+    # only (no items), no bags.
+    arrived = [{"char": char, "feed": f, "n": "5"} for f in ("wow-level", "wow-recorder", "wow-gear")]
     arrived += [{"char": char, "feed": "wow-quests", "source": "questie", "n": "120"},
                 {"char": char, "feed": "wow-character", "kind": "played", "n": "4"}]
     return [("stats by (char, feed, source, kind)", arrived),
@@ -315,10 +321,14 @@ def test_working_and_broken_say_so_in_one_line(site, pw, engine):
     gap = pg.locator("#f-addons ul.gaps li[data-kind=prices]")
     assert gap.inner_text() == "Missing: auction prices. Add Auctionator."
     assert gap.locator("a", has_text="Auctionator").get_attribute("href").startswith("https://www.curseforge.com/")
-    assert pg.locator("#f-addons ul.gaps li").count() == 1
-    # The summary counts the rows: 4 green, Syndicator quiet, Auctionator and WoWSims Exporter to add.
+    # Syndicator's gear and bags haven't come: one line, what brings them.
+    assert pg.locator("#f-addons ul.gaps li[data-kind=gear]").inner_text() == (
+        "Missing for Testfriend-Otherhall: your gear and your bags. Log in with this character, then log out or "
+        "type /reload once.")
+    assert pg.locator("#f-addons ul.gaps li").count() == 2
+    # The summary counts the rows: 4 green, Syndicator quiet, Auctionator, WoWSims Exporter and ForeverDB to add.
     assert pg.locator("#f-addons summary").inner_text() == (
-        "Your addons: 4 sending \u00b7 1 installed, not sending yet \u00b7 2 optional to add")
+        "Your addons: 4 sending \u00b7 1 installed, not sending yet \u00b7 3 optional to add")
     # One block per AI app, picked like Mac/Windows; the address is shared.
     ai = pg.locator("#f-ai")
     assert "https://wow-full.m.example/mcp" in ai.inner_text()

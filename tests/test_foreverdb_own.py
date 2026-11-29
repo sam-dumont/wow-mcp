@@ -244,3 +244,27 @@ def test_the_rate_over_more_kills_stands_and_says_whose_it_is():
     nocount = {"boss": "B", "npc_id": NPC, "chance_pct": 90.0}
     assert V.drop_items([missing(nocount, mine)])[0]["chance"] == 40.0
     assert V.drop_items([missing(nocount)])[0]["chance"] == 90.0
+
+
+def test_each_run_says_its_cursor_and_how_many_batches_it_read(shipper, tmp_path):
+    """The server's ForeverDB coverage counts the batches that left the
+    outbox before a save (seqs after the cursor that never showed up): a
+    run says the cursor it started from and how many it read."""
+    state: dict = {}
+    first = account(tmp_path, {1: f"K:{NPC}:2", 2: f"d:{NPC}:{ITEM}:1", 5: f"K:{NPC}:1"})
+    [ev] = run(shipper, first, state)
+    assert (ev["obs_cursor"], ev["obs_to"], ev["obs_batches"]) == (0, 5, 3)  # 3 and 4 never saved
+    second = account(tmp_path, {5: f"K:{NPC}:1", 6: f"K:{NPC}:1", 7: f"K:{NPC}:1"})
+    [ev] = run(shipper, second, state)
+    assert (ev["obs_cursor"], ev["obs_to"], ev["obs_batches"]) == (5, 7, 2)
+    assert set(ev) <= shipper.EVENT_BASE | shipper.FDB_KEYS and ingest.screen(ev)["obs_batches"] == 2
+
+
+def test_kills_and_drops_of_a_rate_come_from_the_same_batches():
+    """A lost batch takes its kills and its drops together: the rate reads
+    over fewer kills, never higher. ownobs reads both from the obs events
+    only (no running total of drops from the addon's file)."""
+    rows = [{"source_id": "obs:a:2:0", "obs_kills": json.dumps([[NPC, 10]]), "obs_drops": json.dumps([[NPC, ITEM, 2]])},
+            {"source_id": "obs:a:9:0", "obs_kills": json.dumps([[NPC, 10]]), "obs_drops": json.dumps([[NPC, ITEM, 2]])}]
+    one, both = (ownobs.rates(ownobs.totals(x))[NPC, ITEM] for x in (rows[:1], rows))
+    assert one["pct"] == both["pct"] == 20.0 and (one["kills"], both["kills"]) == (10, 20)

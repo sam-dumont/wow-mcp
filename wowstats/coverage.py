@@ -12,7 +12,9 @@ Sources: `recorder` (Polestar's Recorder: sessions, zones, deaths, loot),
 sheet and bags: two kinds of wowstats.missing's list), `quests` (Questie or Altoholic: quests done before installing),
 `prices` (Auctionator, the account's), `battlenet` (the exporter's read) and
 `combatlog` (the game's own combat log, optional and off by default: the
-fights, so damage, dps and the combat log's kill speed; see combatlog()).
+fights, so damage, dps and the combat log's kill speed; see combatlog()) and
+`foreverdb` (the ForeverDB addon's own kill and drop counts, optional; see
+foreverdb()).
 
 States:
 - complete: it arrived, and no hole was found in it (only the Recorder's
@@ -56,7 +58,7 @@ from wowstats.stores import opt_num, parse_t
 KINDS = {"recorder": ("play",), "polestar": ("levels",), "gear": ("gear", "bags"), "quests": ("quests",),
          "prices": ("prices",)}
 STATES = ("complete", "partial", "unavailable", "unknown")
-SOURCES = (*KINDS, "battlenet", "combatlog")
+SOURCES = (*KINDS, "battlenet", "combatlog", "foreverdb")
 
 # Smaller differences between a level's played time and the Recorder's are
 # its own rounding (a chunk's last seconds, a crash before the logout).
@@ -206,7 +208,34 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
     if pol and pol["state"] == "complete" and splits_missing:
         out["polestar"] = entry("partial", pol.get("as_of"), splits_missing)
     out["battlenet"] = battlenet(bnet)
+    out["foreverdb"] = foreverdb(acct.get(missing.FOREVERDB_OWN), snap.get("foreverdb_obs") or {})
     return out
+
+
+# ---------------------------------------------------------------- ForeverDB
+
+# Optional: the player's own kill and drop counts (shipper
+# extract_foreverdb_own). Its outbox loses batches when the addon passes them
+# to other players before the game saves: their kills and drops never reach
+# us (one machine: 1,203 of 3,646 batches). A rate loses kills and drops of a
+# batch together (both come from the same batches, wowstats.ownobs), so it
+# reads from fewer kills, not a higher chance.
+FOREVERDB_PASS_FIX = ("Untick Pass anonymous game facts to other ForeverDB players in ForeverDB's settings "
+                      "(Recording and combat log): records passed on that way can leave before they are saved.")
+def foreverdb(own_at: str | None, obs: dict) -> dict:
+    """ForeverDB's coverage: unavailable when none of its own records
+    arrived (missing.FOREVERDB_OWN), with the install step; partial when
+    its outbox runs skip batch numbers: from the lowest cursor a run started
+    at to the highest seq sent, fewer batches read than numbered (they left
+    before a save), one gap {batches_lost, batches}; complete otherwise.
+    `obs`: missing.snapshot's {top, low, n}; runs from a shipper before the
+    cursor (0.13.5) carry no count and say nothing either way."""
+    if not own_at:
+        return entry("unavailable", fix=(missing.addons().get("foreverdb") or {}).get("step"))
+    top, low, n = obs.get("top"), obs.get("low"), obs.get("n")
+    if None not in (top, low, n) and top > low and (lost := int(top - low - n)) > 0:
+        return entry("partial", own_at, [{"batches_lost": lost, "batches": int(top - low)}], FOREVERDB_PASS_FIX)
+    return entry("complete", own_at)
 
 
 def battlenet(bnet: dict | str | None) -> dict:
