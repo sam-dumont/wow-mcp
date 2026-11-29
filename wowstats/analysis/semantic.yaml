@@ -413,7 +413,7 @@ records:
       expr: _.xp_reward.sum(where=_.kind == 'kill').fill_null(0)
       description: "XP from kills. The kill records' xp_reward (the game's XP line the Recorder matched to the kill), a kill without one counted 0."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: xp,
-                 caveats: "Rested bonus included, as the game reports it. Read kills_without_xp beside it: the kills it counts 0 for, most of which paid nothing, a few an XP line the Recorder couldn't match. 0 without a kill."}
+                 caveats: "Rested bonus included, as the game reports it. Undercounts in a group, where a kill's XP line often isn't matched to its record (1,115 of 39,311 XP inside the owner's dungeon runs): that XP is in unattributed_xp. 0 without a kill."}
     quest_xp:
       expr: _.xp_reward.sum(where=_.kind == 'turnin').fill_null(0)
       description: "XP from quest hand-ins (turnin records' xp_reward)."
@@ -550,13 +550,6 @@ records:
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: rides,
                  caveats: "Counted where the ride began; its time is ride_s. Flight paths are flights."}
   calculated_measures:
-    quest_xp_share:
-      expr: _.quest_xp / (_.quest_xp + _.kill_xp)
-      description: "Share of kill and quest XP that came from quests: quest_xp over quest_xp + kill_xp."
-      metadata: {kind: derived, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: share,
-                 caveats: "Leaves out discovery XP and dungeon bonus XP.",
-                 eligibility: {where: "(_.kind == 'kill') | (_.kind == 'turnin')",
-                   means: "Kill and turnin records: the top is a part of the bottom."}}
     deaths_per_100_kills:
       expr: _.deaths * 100 / _.paid_kills
       description: "Deaths per 100 kills that paid XP (paid_kills)."
@@ -2467,6 +2460,20 @@ state_changes:
                  caveats: "Group by state_kind, state_key, state_source and seen_t for one change. NULL for a removal or a value that is no number."}
 
 cross_model_metrics:
+  unattributed_xp:
+    expr: xp_gained - kill_xp - quest_xp - explore_xp
+    description: "XP with no known source: the bar's XP (xp_gained) less kill_xp, quest_xp and explore_xp. Mostly group kills whose XP line wasn't matched, and any rested bonus not on a record."
+    metadata: {kind: derived, aggregation: sum, time_meaning: event, evidence_basis: reconstructed, unit: xp,
+               caveats: "Its own bucket, never folded into a source or a share: 9.1% of all XP on the owner's data, 7.5% on the levels with no dungeon run (grouped questing too). Can read below 0 for a group whose XP reading falls outside it (a hand-in read on the next bar reading).",
+               eligibility: {where: {xp: "_.xp_gained.notnull()", records: "(_.kind == 'kill') | (_.kind == 'turnin') | (_.kind == 'explore')"},
+                 means: "The XP readings, and the records that name a source."}}
+  quest_xp_share:
+    expr: quest_xp / xp_gained
+    description: "Share of the bar's XP that came from quest hand-ins: quest_xp over xp_gained."
+    metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: reconstructed, unit: share,
+               caveats: "Over all the bar's XP, the unattributed part included (unattributed_xp): quest XP over quest and kill XP read 63.3% where quests were 56.3% of all XP on the owner's data. NULL without an XP reading.",
+               eligibility: {where: {xp: "_.xp_gained.notnull()", records: "(_.kind == 'kill') | (_.kind == 'turnin') | (_.kind == 'explore')"},
+                 means: "The XP readings, and the records that name a source."}}
   combat_seconds_per_kill:
     expr: combat_s / paid_kills
     description: "Combat s per paid kill. Kill speed's fallback, from the Recorder: seconds in combat (timeline) over paid_kills (records), the same kills the combat log's fights count. Read seconds_per_kill (the combat log's fights) when it has fights."
