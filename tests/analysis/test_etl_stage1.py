@@ -76,3 +76,34 @@ def test_agg_hour_counts_the_positions_in_the_local_hour(monkeypatch):
     ], CHAR)
     hour = datetime.fromtimestamp(T0, ZoneInfo("Etc/GMT-3")).hour
     assert db.execute("SELECT hour_local, positions, distance_yd FROM agg_hour").fetchall() == [(hour, 3, 70.0)]
+
+
+def test_a_flight_with_a_lost_landing_is_air_time_once():
+    """B2: the timeline ended such a flight at the first record that can't
+    happen in the air, the zone records' time only at a stored landing: its
+    seconds counted as air and as zone."""
+    from wowstats.stores import taxi_time, zone_time
+
+    rows = [
+        rec(0, "session", level=20), rec(1, "zone", zone="Mistvale"),
+        rec(100, "taxi", from_node=1, to_node=2), rec(120, "zone", zone="Overflown"), rec(150, "zone", zone="Glasshaven"),
+        rec(200, "pos", map_id=7001, x=1, y=1),  # on the ground: the landing record never came
+        rec(300, "kill", npc_id=1),
+    ]
+    spans = [(T0, T0 + 300)]
+    # One rule, in stores: a reader with every record of the sessions gets the flight's end.
+    assert [f["end"] - T0 for f in taxi_time(rows, spans)] == [200.0]
+    assert [(z["zone"], z["secs"]) for z in zone_time(rows, spans, whole=True)] == [
+        ("Mistvale", 99.0), ("Overflown", 0.0), ("Glasshaven", 100.0)]
+    # A reader with the flight records alone can't tell: nothing ends it, nothing is cut.
+    flights = [r for r in rows if r["kind"] in ("zone", "taxi", "land")]
+    assert [f["end"] for f in taxi_time(flights)] == [None]
+    assert [z["secs"] for z in zone_time(flights, spans)] == [119.0, 30.0, 150.0]
+    # The prepared tables read that one rule: zone time plus air time is the time online.
+    db = prep.build([dict(r) for r in rows], CHAR)
+    by_kind = dict(db.execute("SELECT kind, SUM(dur_s) FROM spans WHERE kind IN ('zone', 'taxi') GROUP BY 1"))
+    assert by_kind == {"taxi": 100.0, "zone": 199.0}
+    assert db.execute("SELECT SUM(dur_s), SUM(dur_s * taxi) FROM timeline WHERE zone IS NOT NULL").fetchone() == (
+        299.0, 100.0)
+    assert dict(db.execute("SELECT zone, SUM(dur_s) FROM timeline WHERE taxi = 0 AND zone IS NOT NULL "
+                           "GROUP BY 1")) == {"Mistvale": 99.0, "Glasshaven": 100.0}

@@ -117,16 +117,12 @@ from wowstats.stores import (
 # 22 (pre-release batch 1): a reading across a ding splits at the bar, the old
 # bar's rest on the old level (xp_parts), the new bar's XP on the new one; and
 # a taxi span with its landing lost closes at the first grounded record
-# (GROUNDED: a position, a kill, a quest; a combat start), not at the next landing.
+# (stores.GROUNDED: a position, a kill, a quest; a combat start), not at the next landing.
 # 23 (pre-release batch 2): kill_speed's recorder basis divides by the kills
 # that paid XP, the same kills the fights count (every kill record was 3,513
 # against 2,291 that paid, audit 2026-11-28), and one rule for the zone at a
 # time (the last zone record's).
 PREP_VERSION = 23
-
-# Records that prove a flight is over (prep's taxi state; a landing record
-# is the usual end).
-GROUNDED = frozenset({"pos", "kill", "loot", "accept", "turnin", "death", "taxi"})
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -956,14 +952,18 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         b = bounds.setdefault(s_id, [r["_t"], r["_t"]])
         b[1] = r["_t"]
     # The flights go in too: the time in the air is cut out, and a zone a
-    # flight only crossed, or the game's text flickering, is no visit.
+    # flight only crossed, or the game's text flickering, is no visit. Every
+    # record goes in (whole): a flight whose landing was lost ends where the
+    # walk below ends it, stores.taxi_time's one rule.
+    sess_spans = [tuple(b) for b in bounds.values()]
     zone_of = {(z.get("source_id"), z.get("_time")): z for z in zone_time(
-        [r for r in rec if r.get("kind") in ("zone", "taxi", "land")], [tuple(b) for b in bounds.values()])}
+        [r for r in rec if r.get("kind")], sess_spans, whole=True)}
     zone_secs = {k: z["secs"] for k, z in zone_of.items()}
     # A taxi record's time: from its land record (stores.taxi_time, the
     # page's flights), never the shipper's duration_s, which it set only when
-    # the land record came in the same run.
-    taxi_secs = {(f.get("source_id"), f.get("_time")): f["secs"] for f in taxi_time(rec)}
+    # the land record came in the same run. And where its flight ends.
+    flights = {(f.get("source_id"), f.get("_time")): f for f in taxi_time(rec, sess_spans)}
+    taxi_secs = {k: f["secs"] for k, f in flights.items()}
 
     # Dungeon runs (Polestar's instanceRuns).
     runs = []
@@ -990,6 +990,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
           "dead": 0, "taxi": 0, "ride": 0, "mounted": 0, "speed": None, "pos_t": None, "group_size": None,
           "in_raid": None, "swimming": 0, "ghost": 0, "indoors": 0}
     open_spans: dict[str, tuple[float, str | None]] = {}
+    air_end = math.inf  # when the flight in the air ends (flights)
     last_pos: dict | None = None
     bar: tuple[int, int] | None = None  # the previous xp record's (xp, xp_max): xp_gained
     bar_lv: int | None = None  # the level that reading was at
@@ -1022,13 +1023,12 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
             # owner's death in Thousand Needles read Stormwind (2026-11-24).
             st["zone"] = st["subzone"] = None
             last_pos = None
-        # A flight with no landing record ends at the first record that can't
-        # happen in the air (a position, a kill, loot, a quest, a death,
-        # combat, another take-off): never at the logout. The Recorder writes
-        # no position on a flight path (none in 48 landed flights on real
-        # data), so the first one is on the ground. 8 take-offs with no
-        # landing doubled taxi_s on real data (audit 2026-11-28).
-        if st["taxi"] and (k in GROUNDED or k == "combat" and _on(r.get("on"))):
+        # The flight ends where stores.taxi_time says: at its land record, or,
+        # the landing lost, at the first record that can't happen in the air
+        # (a position, a kill, loot, a quest, a death, combat, another
+        # take-off). 8 take-offs with no landing doubled taxi_s on real data
+        # (audit 2026-11-28); zone_time above cuts the same seconds.
+        if st["taxi"] and t >= air_end:
             st["taxi"] = 0
             close("taxi", t, s_id)
         # One rule for the place at a time: the last zone record's (as
@@ -1039,15 +1039,23 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         # of Dalaran (audit 2026-11-28, F5), and never the subzone, or 2,623
         # records read a zone's name where the zone record named the real
         # subzone (ETL check 2026-11-29, A1).
+        own = None  # a flicker's own text, for its own row
         if k == "zone":
             zone, sub = zone_place(r.get("zone"), r.get("subzone"),
                                    forever.ui_map(_int(r.get("map_id"))) if _int(r.get("map_id")) in zone_maps
                                    else None)
-            st["zone"] = zone or st["zone"]  # a flicker's empty text keeps the zone before it
-            st["subzone"] = sub or None
-            d = zone_secs.get((r.get("source_id"), r.get("_time")))
-            if d:
-                span_rows.append(("zone", t, t + d, d, s_id, f"{zone or ''}|{sub or ''}"))
+            if zone_of.get((r.get("source_id"), r.get("_time")), {}).get("flicker"):
+                # The game's text flickering for a second or two: no change
+                # of place. zone_time gives those seconds to the zone before
+                # it, and the timeline said the flicker's zone for them (19.6 s
+                # in 4 zones on real data, ETL check 2026-11-29, B2).
+                own = (zone or st["zone"], sub or None)
+            else:
+                st["zone"] = zone or st["zone"]  # an empty text keeps the zone before it
+                st["subzone"] = sub or None
+                d = zone_secs.get((r.get("source_id"), r.get("_time")))
+                if d:
+                    span_rows.append(("zone", t, t + d, d, s_id, f"{zone or ''}|{sub or ''}"))
         elif r.get("zone") and k != "map" and st["zone"] is None:
             # Before the session's first zone record the record's own text
             # is the only word on where the character is.
@@ -1090,7 +1098,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                 _flt(r.get("duration_s")) if r.get("duration_s") not in (None, "") else _flt(r.get("seconds")))
             lt = _local(t)
             rec_rows.append((i, t, _iso(t), lt.isoformat(timespec="seconds"), lt.hour, lt.strftime("%a"), s_id, lv,
-                             k, st["zone"], st["subzone"], cols["map_id"], cols["x"], cols["y"],
+                             k, *(own or (st["zone"], st["subzone"])), cols["map_id"], cols["x"], cols["y"],
                              cols["quest_id"], cols["quest_name"], cols["npc_id"], cols["npc_kind"],
                              cols["npc_level"], cols["item_id"], cols["spell_id"], cols["xp_reward"],
                              cols["money_copper"], _on(r.get("on")), cols["guide"], cols["step"], cols["reason"],
@@ -1140,10 +1148,8 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                 close("dead", t, s_id)
             elif k == "taxi":
                 st["taxi"] = 1
+                air_end = (flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end") or math.inf
                 opn("taxi", t, f"{r.get('from_node') or ''}>{r.get('to_node') or ''}", s_id)
-            elif k == "land":
-                st["taxi"] = 0
-                close("taxi", t, s_id)
             elif k == "rest":
                 d = _flt(r.get("seconds"))
                 if d:
