@@ -511,7 +511,7 @@ ZOGZOG: dict[str, dict] = {
     # live reads: publish never bundles Battle.net's).
     "talents": {**_keys("char", "days", "available", "why", "since"),
                 "sources": [_keys("source", "name", "status", "last_read", "cadence", "shows", "cannot_show")],
-                "addon": _keys("name", "url"),
+                "addon": _keys("name", "url", "then"),
                 "changes": [{**_keys("date", "t", "source", "source_name", "basis", "window_start", "window_s"),
                              "before": [_keys("tree", "points")],
                              "after": [_keys("tree", "points")],

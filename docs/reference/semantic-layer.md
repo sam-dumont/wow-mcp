@@ -877,7 +877,7 @@ What each quest giver offered when its window opened (the Recorder's offer recor
 |---|---|---|---|---|---|
 | `giver_windows` | simple | windows | Quest giver windows opened (offer records). | Only windows that listed a quest. Without the Recorder: 0 (/psrec on, then /reload). | count_distinct; time: event; observed. |
 | `quests_offered` | simple | quests | Quests a giver offered to pick up, each counted once. | Not additive across givers: a quest two givers offer counts in each. Only givers whose window the character opened with the Recorder on (/psrec on, then /reload). | count_distinct; time: event; observed. |
-| `quests_skipped` | simple | quests | Quests offered to pick up that the character never accepted and isn't known to have done. | Accepted means an accept record or a known done quest (quests_done): a quest taken with the Recorder off and still in the log reads skipped: install Questie, whose completed list fills quests_done. Group by quest_id for which; their text stays in the game. | count_distinct; time: event; inferred. |
+| `quests_skipped` | simple | quests | Quests offered to pick up that the character never accepted and isn't known to have done. | Accepted means an accept record or a known done quest (quests_done): a quest taken with the Recorder off and still in the log reads skipped: install Altoholic, whose completed list fills quests_done. Group by quest_id for which; their text stays in the game. | count_distinct; time: event; inferred. |
 | `quests_held_back` | simple | quests | Quests a giver starts in Polestar's data but didn't show: a prerequisite, level or side missing. | Polestar's list of what the giver starts, against what the game showed: a quest of the other side counts too. Group by quest_id and look each up (kb tools) for what it needs. Only givers opened with the Recorder on (/psrec on, then /reload). | count_distinct; time: event; inferred. |
 | `giver_zone` | simple | zone | The zone of the group's newest window: by npc_id, where the quest giver stands. | A point, not a sum. NULL when the window's record had no zone. No windows without the Recorder (/psrec on, then /reload). | latest; time: event; observed. |
 
@@ -954,10 +954,10 @@ The quest chains that unlock a raid (Onyxia's Lair: the Drakefire Amulet) for th
 
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|
-| `attunement_steps` | simple | quests | Quests in the chain. | forever-db's prerequisites, for the character's side. Group by attunement. Which are done comes from quests_done: install Questie for the ones before tracking. | sum; time: quest_closure; observed. |
-| `attunement_steps_done` | simple | quests | Quests of the chain known done. | A quest done before any tracking reads not done: install Questie, whose completed list fills quests_done. | sum; time: quest_closure; observed. |
-| `attunement_next_quest` | simple | quest id | The chain's first quest not known done (its Wowhead page: quest=<id>). | Group by attunement. Can be one done before any tracking: install Questie, whose completed list fills quests_done. NULL when every step is done. | top; time: quest_closure; inferred. |
-| `attunement_next_min_level` | simple | level | The level that quest needs. | forever-db's minimum level, as attunement_next_quest. A step done before any tracking reads not done: install Questie. | top; time: quest_closure; observed. |
+| `attunement_steps` | simple | quests | Quests in the chain. | forever-db's prerequisites, for the character's side. Group by attunement. Which are done comes from quests_done: install Altoholic for the ones before tracking. | sum; time: quest_closure; observed. |
+| `attunement_steps_done` | simple | quests | Quests of the chain known done. | A quest done before any tracking reads not done: install Altoholic, whose completed list fills quests_done. | sum; time: quest_closure; observed. |
+| `attunement_next_quest` | simple | quest id | The chain's first quest not known done (its Wowhead page: quest=<id>). | Group by attunement. Can be one done before any tracking: install Altoholic, whose completed list fills quests_done. NULL when every step is done. | top; time: quest_closure; inferred. |
+| `attunement_next_min_level` | simple | level | The level that quest needs. | forever-db's minimum level, as attunement_next_quest. A step done before any tracking reads not done: install Altoholic. | top; time: quest_closure; observed. |
 
 Group or filter by: `attunement`, `chain_step`, `character`, `class`, `done`, `done_source`, `faction`, `quest_id`.
 

@@ -1702,7 +1702,7 @@ offers:
       expr: _.quest_id.nunique(where=(_.state == 'available') & (_.taken == 0))
       description: "Quests offered to pick up that the character never accepted and isn't known to have done."
       metadata: {kind: simple, aggregation: count_distinct, time_meaning: event, evidence_basis: inferred, unit: quests,
-                 caveats: "Accepted means an accept record or a known done quest (quests_done): a quest taken with the Recorder off and still in the log reads skipped: install Questie, whose completed list fills quests_done. Group by quest_id for which; their text stays in the game."}
+                 caveats: "Accepted means an accept record or a known done quest (quests_done): a quest taken with the Recorder off and still in the log reads skipped: install Altoholic, whose completed list fills quests_done. Group by quest_id for which; their text stays in the game."}
     quests_held_back:
       expr: _.quest_id.nunique(where=_.state == 'not_offered')
       description: "Quests a giver starts in Polestar's data but didn't show: a prerequisite, level or side missing."
@@ -1910,22 +1910,22 @@ attunements:
       expr: _.quest_id.count()
       description: "Quests in the chain."
       metadata: {kind: simple, aggregation: sum, time_meaning: quest_closure, evidence_basis: observed, unit: quests,
-                 caveats: "forever-db's prerequisites, for the character's side. Group by attunement. Which are done comes from quests_done: install Questie for the ones before tracking."}
+                 caveats: "forever-db's prerequisites, for the character's side. Group by attunement. Which are done comes from quests_done: install Altoholic for the ones before tracking."}
     attunement_steps_done:
       expr: _.quest_id.count(where=_.done == 1)
       description: "Quests of the chain known done."
       metadata: {kind: simple, aggregation: sum, time_meaning: quest_closure, evidence_basis: observed, unit: quests,
-                 caveats: "A quest done before any tracking reads not done: install Questie, whose completed list fills quests_done."}
+                 caveats: "A quest done before any tracking reads not done: install Altoholic, whose completed list fills quests_done."}
     attunement_next_quest:
       expr: _.quest_id.argmin(_.step, where=_.done == 0)
       description: "The chain's first quest not known done (its Wowhead page: quest=<id>)."
       metadata: {kind: simple, aggregation: top, time_meaning: quest_closure, evidence_basis: inferred, unit: quest id,
-                 caveats: "Group by attunement. Can be one done before any tracking: install Questie, whose completed list fills quests_done. NULL when every step is done."}
+                 caveats: "Group by attunement. Can be one done before any tracking: install Altoholic, whose completed list fills quests_done. NULL when every step is done."}
     attunement_next_min_level:
       expr: _.min_level.argmin(_.step, where=_.done == 0)
       description: "The level that quest needs."
       metadata: {kind: simple, aggregation: top, time_meaning: quest_closure, evidence_basis: observed, unit: level,
-                 caveats: "forever-db's minimum level, as attunement_next_quest. A step done before any tracking reads not done: install Questie."}
+                 caveats: "forever-db's minimum level, as attunement_next_quest. A step done before any tracking reads not done: install Altoholic."}
 
 achievements:
   table: sem_achievements_seen

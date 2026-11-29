@@ -605,9 +605,12 @@ class Views:
                             "cannot_show": info["cannot_show"]})
         res = {"char": char, "days": days, "available": bool(out) or any(x["status"] != "no_events" for x in sources),
                "why": None, "sources": sources, "changes": [], "since": None, "not_recorded": []}
-        a = missing.addons().get("wowsims") or {}
-        if not any(x["source"] == "wowsims" and x["status"] != "no_events" for x in sources) and a:
-            res["addon"] = {"name": a.get("name"), "url": a.get("url")}
+        # The one addon that gives points per tree, from the suggested list
+        # (ForeverDB; WoWSims Exporter is read when there, never suggested,
+        # owner 2026-11-29), named only while no build source sent anything.
+        a = missing.addons().get("foreverdb") or {}
+        if not any(x["source"] in ("wowsims", "foreverdb") and x["status"] != "no_events" for x in sources) and a:
+            res["addon"] = {"name": a.get("name"), "url": a.get("url"), "then": a.get("then")}
         cat = None
         if live:
             info = TALENT_SOURCES["battlenet"]

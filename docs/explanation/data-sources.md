@@ -25,12 +25,11 @@ Legacy points from levels and skills.
 
 Talent history: every source side by side, none hidden. The Polestar Recorder (required)
 writes each talent spell you learn, to the second (Shadowform, Vampiric Embrace), but not
-points per tree or a passive talent. [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter)
-(optional) gives points per tree and ranks; as of its v3.2.20 it saves by itself only at the
-level cap (below it, when you export by hand), and the shipper sends one event per saved build.
-It starts switched off: tick it in the AddOns list at character select. ForeverDB (optional)
-captures the build too, points per tree and ranks, saved at logout: a change shows between two
-captures. Where two builds differ, the history shows both. A source that stopped
+points per tree or a passive talent. ForeverDB (optional) captures the build, points per tree
+and ranks, saved at logout: a change shows between two captures. WoWSims Exporter is no longer
+suggested (its v3.2.20 saves by itself only at the level cap, and wherever both are at the same
+level its build equals ForeverDB's), but a player who has it keeps it read, one event per saved
+build. Where two builds differ, the history shows both. A source that stopped
 saving while the others moved on shows as possibly out of date, never as your current build.
 Battle.net's last 3 weeks are read live from the exporter's own series in vm-wow (23 days);
 nothing copies them. Which spell is a talent comes from the client's talent tables
@@ -74,7 +73,7 @@ nobody here has called it on Forever yet.
 | Spells known, and the class's spells still to come with their level | Altoholic's spellbook; without it, an estimate from the Recorder's learn records (spells learned before it: unknown) | no | no API |
 | Character sheet stats (base stats, attack power, crit, hit rating, spell power, mp5, dodge, parry, block), lifetime honorable kills | Altoholic | `/statistics`, `/pvp-summary`: not read | no resistances anywhere: Altoholic doesn't save them |
 | Raid and dungeon lockouts, bosses killed, the weekly reset day | Altoholic | no | no API |
-| Quests done | Polestar Recorder (hand-ins, the game's "done" flags at quest givers); Questie or Altoholic; a reward only one quest gives, worn or held on any gear or bags sheet ever sent; then what the API says you wear now (read live, never kept, only adds quests); and the quests a done one needed first | yes (`/quests/completed`), not read | the history is kept past the API terms' 30 days, so it holds only addon data |
+| Quests done | Polestar Recorder (hand-ins, the game's "done" flags at quest givers); Altoholic (Questie's list too when you have it, read but not suggested); a reward only one quest gives, worn or held on any gear or bags sheet ever sent; then what the API says you wear now (read live, never kept, only adds quests); and the quests a done one needed first | yes (`/quests/completed`), not read | the history is kept past the API terms' 30 days, so it holds only addon data |
 | `/played` since level 1 | Altoholic | no | no API |
 | Gold, bags, bank | Syndicator, Polestar; gold, XP and rested XP of every character at logout also from Altoholic | no | no API |
 | The gear advice's spec | the gear page's pick, ForeverLevelingBiS, GearQuestForever; the talents only as a hint. Polestar's Stat weights, Adjust weights and smallest upgrade are no longer read | no (they're your settings) | no API |
@@ -91,7 +90,7 @@ nobody here has called it on Forever yet.
 | Legacy points earned | API (`/achievements`: each Legacy challenge is one) | yes, listed | - |
 | Legacy points spent | not shown | no | no addon saves them either |
 | Talent spells learned, to the second | Polestar Recorder (required: each talent spell you learn; no points per tree, no passive talent) | no (your own file) | history |
-| Talent changes, points per tree | WoWSims Exporter, optional (v3.2.20: saves by itself only at the level cap, below it when you export) | no (your own file) | history: every save since you installed it |
+| Talent changes, points per tree | ForeverDB, optional (its build at each logout); WoWSims Exporter's saves too when you have it (read, not suggested) | no (your own file) | history: every save since you installed it |
 | Talent changes, last 3 weeks | API (`/specializations`, each read in vm-wow) | yes, live | - |
 | Reputations | Polestar Recorder (each change it saw); Altoholic (the standing of every faction, each character it saw logged in, the Recorder's or not) | yes (`/reputations`), not read | history: Altoholic's snapshots are your own data, kept like the rest |
 

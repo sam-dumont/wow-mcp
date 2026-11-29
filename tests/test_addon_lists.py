@@ -16,6 +16,12 @@ from wowstats.mcp import helppage
 
 ROOT = Path(__file__).resolve().parent.parent
 REMOVED = ("CharacterExport", "Narcissus", "SimBench")
+# Still read when a player has them, never suggested (owner, 2026-11-29):
+# other sources cover what they give (scratchpad audit: Questie's list frozen
+# at 183 ids, the exporter equal to ForeverDB's build wherever comparable).
+NOT_SUGGESTED = ("Questie", "WoWSims Exporter")
+ASKS = re.compile(r"\b(add|install|get|tick|turn|enable)\s+(?:it\s+)?(?:the\s+)?({})".format(
+    "|".join(re.escape(n) for n in NOT_SUGGESTED)), re.I)
 # What a player reads: the pages, the help, the player docs. contract.md
 # and the changelog keep the history on purpose (old events' fields).
 USER_FACING = ["README.md", "docs/install.md", "docs/faq.md", "docs/reference/addons.md",
@@ -32,9 +38,6 @@ def test_every_addon_has_what_it_unlocks_and_one_step():
         assert a["what"] and a.get("step") and a.get("then"), a["id"]
         assert "install" not in a["then"].lower(), a["id"]  # what's left once it's installed
         assert a["url"] and a["url"].startswith("https://"), a["id"]
-    wse = next(a for a in account.steps()["addons"] if a["id"] == "wowsims")
-    assert wse["name"] == "WoWSims Exporter" and not wse["required"]
-    assert "AddOns list" in wse["step"] and "switched off" in wse["step"]
 
 
 @pytest.mark.parametrize("where", ["help", "start-print", "start-live", "docs-addons", "docs-faq", "shipper"])
@@ -67,3 +70,23 @@ def test_no_dropped_addon_where_players_read():
             t = p.read_text(encoding="utf-8")
             hits += [f"{p.relative_to(ROOT)}: {n}" for n in REMOVED if n.lower() in t.lower()]
     assert not hits
+
+
+def test_no_line_asks_for_an_addon_no_longer_suggested():
+    """Questie and WoWSims Exporter: in no list, no fix line, no page or
+    doc telling a player to add them; the readers stay."""
+    from shipper import wow_stats as shipper
+    from wowstats import missing
+
+    assert not set(NOT_SUGGESTED) & set(names())
+    assert not set(NOT_SUGGESTED) & {a["name"] for a in shipper.ADDONS}
+    for k in missing.kinds():
+        assert not {"questie", "wowsims"} & set(k["addons"]), k["id"]
+    hits = []
+    for pat in [*USER_FACING, "wowstats/*.py", "wowstats/*/*.py", "wowstats/analysis/semantic.yaml",
+                "docs/reference/*.md", "shipper/wow_stats.py"]:
+        for p in ROOT.glob(pat):
+            for i, ln in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                if ASKS.search(ln):
+                    hits.append(f"{p.relative_to(ROOT)}:{i}: {ln.strip()[:120]}")
+    assert not hits, "\n".join(hits)

@@ -4,7 +4,7 @@ One list drives it: steps.json's `data` (each kind of data, the addons that
 give it, the signals that show it arrived, the page sections it fills, the
 fix) next to its `addons` (names, links, AddOns folders). /start, /help/,
 the installers' preflight (the shipper's copy of the list) and this module
-read the same file, so a page never hardcodes "add Questie".
+read the same file, so a page never hardcodes "add Altoholic".
 
 A kind is missing for a character when none of its signals arrived for it
 (for the account, for `scope: account` kinds such as prices). The fix comes
@@ -173,16 +173,13 @@ WAIT = "Log in with this character, then log out or type /reload once."
 
 
 def evident(signals: set[str]) -> set[str]:
-    """The addons whose own data arrived: an addon that is a kind's only
-    source and one of that kind's signals is there, or a quests source. It
-    is installed whatever the setup report says (an older report, a renamed
-    folder): no line tells the player to add it."""
-    out = set()
-    for k in kinds():
-        if len(k["addons"]) == 1 and any(s in signals for s in k["signals"]):
-            out.add(k["addons"][0])
-    out |= {s.split(":", 1)[1] for s in signals if s.startswith("quests:")}
-    return out
+    """The addons whose own data arrived: one of the addon's own `feeds`
+    (steps.json, the start page's ticks) is there. It is installed whatever
+    the setup report says (an older report, a renamed folder): no line tells
+    the player to add it. Never a kind's signals: a kind has several
+    sources (Altoholic's quest list or Questie's, read but not suggested),
+    and one source's data says nothing of another's install."""
+    return {a["id"] for a in addons().values() if any(f in signals for f in a.get("feeds") or ())}
 
 
 def line_for(kind: dict, rep: dict | None, known: dict[str, dict] | None = None,

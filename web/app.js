@@ -390,7 +390,7 @@ const MISSING_AT = { advice: '#advice', moves: '#home .ovmoves' };
 const missingTarget = (sec) => document.querySelector(MISSING_AT[sec] || `#${sec}`);
 
 function missingLine(m) {
-  // The fix names its addons ("Add Questie or Altoholic."): each name links to the addon's page.
+  // The fix names its addons ("Add Altoholic."): each name links to the addon's page.
   let rest = m.fix;
   const fix = [];
   for (;;) {
@@ -1055,9 +1055,9 @@ function talentSources(t) {
 function renderTalentHistory(name, t) {
   const node = h('div', { class: 'thistory' }, h('h3', { text: THIST_TITLE }));
   const addon = t && t.addon && t.addon.name;
-  const hint = addon ? h('p', { class: 'sub thint' }, 'Points per tree from every save: add ',
+  const hint = addon ? h('p', { class: 'sub thint' }, 'Points per tree at every logout: add ',
     t.addon.url ? h('a', { href: t.addon.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: t.addon.name }) : t.addon.name,
-    ', then tick it in AddOns at character select (it saves by itself at the level cap; below it, export by hand).') : null;
+    t.addon.then ? `. ${t.addon.then}` : '.') : null;
   const gaps = (t && t.not_recorded || []).length
     ? h('p', { class: 'sub thint', text: `Not saved by WoWSims Exporter: ${t.not_recorded.join(', ')}.` }) : null;
   if (!t || !t.available) {

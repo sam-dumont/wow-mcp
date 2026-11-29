@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Questie and WoWSims Exporter leave the suggested addons: the start page, the help, the docs, the wizard and the installer's check stop asking for them, and no Missing line or hint names them. Altoholic's completed list covers the quests (Questie's own list stayed at 183 ids on one 11-day archive, 38 of them only Questie's), and ForeverDB's capture covers the talents (its build equalled the exporter's wherever both were at the same level). A player who has them keeps them read. The talent history's hint now names ForeverDB.
 - ForeverDB (optional) is one more talent and gear source: the shipper reads its talent capture and its armory snapshot's worn items for your own characters, by their shape, never by its version number, and the history shows its changes next to the Recorder's and WoWSims Exporter's. Where two builds differ, `talent_changes` and the page say so with both. A ForeverDB the shipper can't read changes no answer; coverage says "ForeverDB's talents could not be read: its format changed." Nothing reaches players until the next shipper release.
 - Knowledge-base answers keep room for their fixed reference-data note: it used to eat the footnotes' share, so a longer coverage line could cut the answer.
 

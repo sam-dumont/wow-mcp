@@ -4486,7 +4486,9 @@ def install_recorder(wow: Path, fetch=_download, url: str | None = None, sha256:
 # The addons and what each gives, as docs/videos/steps.json lists them
 # ("addons" and "data"): the start page, the help and the pages' "Missing:"
 # lines read that file; this copy is for the PC, and tests/test_preflight.py
-# keeps it equal. EITHER: data that one of several optional addons gives.
+# keeps it equal. Questie and WoWSims Exporter are still read when a player
+# has them, but no longer suggested (owner, 2026-11-29): Altoholic's list
+# covers the quests, ForeverDB's capture the talents.
 ADDONS = [
     {"id": "polestar", "name": "Polestar", "dir": "Polestar", "required": True,
      "url": "https://www.curseforge.com/wow/addons/polestar",
@@ -4501,17 +4503,10 @@ ADDONS = [
      "url": "https://www.curseforge.com/wow/addons/altoholic",
      "what": "your full /played from level 1, the quests you finished before Polestar, the recipes and spells you "
              "know, and the reputations, stats, lockouts, money and XP of every character"},
-    {"id": "questie", "name": "Questie", "dir": "Questie", "required": False,
-     "url": "https://www.curseforge.com/wow/addons/questie",
-     "what": "the quests you finished before Polestar (Altoholic does it too: one of the two is enough)"},
-    {"id": "wowsims", "name": "WoWSims Exporter", "dir": "WowSimsExporter", "required": False,
-     "url": "https://www.curseforge.com/wow/addons/wowsims-exporter",
-     "what": "every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks)"},
     {"id": "foreverdb", "name": "ForeverDB", "dir": "ForeverDB", "required": False,
      "url": "https://foreverdb.net",
      "what": "your own kill and drop counts, where quest objectives are, how long a kill takes you, and your PvP rank"},
 ]
-EITHER = [{"id": "quests", "addons": ["questie", "altoholic"], "what": "quests you did before installing"}]
 SETUP_FEED = "wow-setup"
 HARD = 2  # the preflight's exit code when the install can't work as it is
 
@@ -4678,7 +4673,6 @@ def preflight() -> int:
     else:
         lines.append((True, f"WoW Forever folder: {WOW}"))
         have = installed_addons(WOW)
-    by_id = {a["id"]: a for a in ADDONS}
     for a in (a for a in ADDONS if a["required"]):
         if a["id"] in have:
             lines.append((True, f"{a['name']} {have[a['id']]}".rstrip()))
@@ -4689,16 +4683,8 @@ def preflight() -> int:
             lines.append((True, "Recorder is on") if on else
                          (False, "Recorder is off. Type /psrec on once in game.") if on is False else
                          (False, "Recorder: can't tell yet. Type /psrec on once in game."))
-    grouped = {i for e in EITHER for i in e["addons"]}
-    for e in EITHER:
-        got = [by_id[i]["name"] for i in e["addons"] if i in have]
-        names = " or ".join(by_id[i]["name"] for i in e["addons"])
-        first = by_id[e["addons"][0]]
-        lines.append((True, f"{' and '.join(got)}: {e['what']}") if got else
-                     (False, f"{names} (optional): without one, {e['what']} stay unknown. "
-                             f"Get {first['name']}: {first['url']}"))
     for a in ADDONS:
-        if a["required"] or a["id"] in grouped:
+        if a["required"]:
             continue
         lines.append((True, f"{a['name']}: {a['what']}") if a["id"] in have else
                      (False, f"{a['name']} (optional) adds {a['what']}. Get it: {a['url']}"))

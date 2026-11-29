@@ -291,32 +291,6 @@
       ]
     },
     {
-      "id": "questie",
-      "name": "Questie",
-      "required": false,
-      "url": "https://www.curseforge.com/wow/addons/questie",
-      "what": "the quests you finished before Polestar (Altoholic does it too: one of the two is enough)",
-      "step": "Install it, then log in once with each character.",
-      "then": "Log in once with each character.",
-      "source": "curseforge",
-      "note": null,
-      "dir": "Questie",
-      "feeds": ["quests:questie"]
-    },
-    {
-      "id": "wowsims",
-      "name": "WoWSims Exporter",
-      "required": false,
-      "url": "https://www.curseforge.com/wow/addons/wowsims-exporter",
-      "what": "every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks)",
-      "step": "Install it, then tick it in the AddOns list at character select: it starts switched off.",
-      "then": "Tick it in the AddOns list at character select: it starts switched off.",
-      "source": "curseforge",
-      "note": null,
-      "dir": "WowSimsExporter",
-      "feeds": ["wow-talents"]
-    },
-    {
       "id": "foreverdb",
       "name": "ForeverDB",
       "required": false,
@@ -335,7 +309,7 @@
     {"id": "play", "addons": ["recorder"], "signals": ["wow-recorder"], "what": "play sessions, zones, deaths and loot", "sections": ["zones", "guide", "deaths", "loot", "people", "flights", "journal"], "fix": "Type /psrec on once in game, then /reload.", "wait": "Log in with this character, then log out or type /reload once."},
     {"id": "gear", "addons": ["syndicator"], "signals": ["wow-gear:items"], "what": "your gear", "sections": ["gear"], "fix": "Tick Syndicator in AddOns at character select, log in with this character, then log out.", "wait": "Log in with this character, then log out or type /reload once."},
     {"id": "bags", "addons": ["syndicator"], "signals": ["wow-bags"], "what": "your bags", "sections": ["gear"], "partial": true, "fix": "Tick Syndicator in AddOns at character select, log in with this character, then log out.", "wait": "Log in with this character, then log out or type /reload once."},
-    {"id": "quests", "addons": ["questie", "altoholic"], "signals": ["quests:questie", "quests:altoholic"], "what": "quests you did before installing", "sections": ["dungeons", "moves"], "partial": true, "fix": "Log in once with it ticked in AddOns, then log out.", "wait": "Finish a quest with this character, then log out or type /reload once."},
+    {"id": "quests", "addons": ["altoholic"], "signals": ["quests:questie", "quests:altoholic"], "what": "quests you did before installing", "sections": ["dungeons", "moves"], "partial": true, "fix": "Log in once with it ticked in AddOns, then log out.", "wait": "Finish a quest with this character, then log out or type /reload once."},
     {"id": "prices", "addons": ["auctionator"], "signals": ["wow-prices"], "scope": "account", "what": "auction prices", "sections": ["prices"], "fix": "Scan the auction house with Auctionator, then log out.", "wait": "Scan the auction house with Auctionator, then log out."}
   ],
   "needs": [
@@ -506,7 +480,7 @@
         "title": "Character",
         "caption": "Your gear, your climb, everything recorded.",
         "body": [
-          "The second tab. At the top, the character sheet: gear and item level, professions, talents and how they changed (the changes WoWSims Exporter saved at the level cap, else the last 3 weeks). Hover or tap an item for its card; the Wowhead link opens its page.",
+          "The second tab. At the top, the character sheet: gear and item level, professions, talents and how they changed (every build ForeverDB saved, else the last 3 weeks). Hover or tap an item for its card; the Wowhead link opens its page.",
           "Under the sheet, a bar of sections. Each one jumps to its part of the page."
         ],
         "points": [

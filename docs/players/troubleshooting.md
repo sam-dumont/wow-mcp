@@ -81,7 +81,7 @@ empty part; this table is the same list.
 | play sessions, zones, deaths and loot | Polestar Recorder | Type `/psrec on` once in game, then `/reload`. |
 | your gear | Syndicator | Tick Syndicator in AddOns at character select, log in with this character, then log out. |
 | your bags | Syndicator | Tick Syndicator in AddOns at character select, log in with this character, then log out. |
-| quests you did before installing | Questie or Altoholic | Log in once with it ticked in AddOns, then log out. |
+| quests you did before installing | Altoholic | Log in once with it ticked in AddOns, then log out. |
 | auction prices | Auctionator | Scan the auction house with Auctionator, then log out. |
 
 <!-- /generated:player-missing -->

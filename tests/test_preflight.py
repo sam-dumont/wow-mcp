@@ -40,10 +40,6 @@ def test_the_shippers_list_is_the_steps_list(shipper):
     steps = account.steps()
     want = [{k: a[k] for k in ("id", "name", "dir", "required", "url", "what")} for a in steps["addons"]]
     assert want == shipper.ADDONS
-    req = {a["id"]: a["required"] for a in steps["addons"]}
-    either = [{"id": k["id"], "addons": k["addons"], "what": k["what"]} for k in steps["data"]
-              if len(k["addons"]) > 1 and not any(req[i] for i in k["addons"])]
-    assert either == shipper.EITHER
 
 
 # ---------------------------------------------------------------- a fake PC
@@ -85,8 +81,8 @@ def receiver():
     r.close()
 
 
-def make_wow(root: Path, addons=("Polestar", "Polestar_Recorder", "Questie", "Syndicator", "Auctionator",
-                                 "WowSimsExporter", "ForeverDB"),
+def make_wow(root: Path, addons=("Polestar", "Polestar_Recorder", "Altoholic", "Syndicator", "Auctionator",
+                                 "ForeverDB"),
              recorder: bool | None = True, played: bool = True) -> Path:
     wow = root / "World of Warcraft" / "_forever_"
     acct = wow / "WTF" / "Account" / "123456789#1"
@@ -153,22 +149,24 @@ def test_everything_in_place_is_all_ticks(tmp_path, receiver):
     assert line(out, "WoW Forever folder") == f"{OK} WoW Forever folder: {wow}"
     assert line(out, "Polestar 1.0") == f"{OK} Polestar 1.0.8"
     assert line(out, "Recorder is on") == f"{OK} Recorder is on"
-    assert line(out, "Questie") == f"{OK} Questie: quests you did before installing"
+    assert line(out, "Altoholic").startswith(f"{OK} Altoholic: your full /played from level 1, the quests")
+    # Still read when there, never suggested (owner, 2026-11-29): no line of their own.
+    assert "Questie" not in out and "WoWSims" not in out
     assert line(out, "Saved game data") == f"{OK} Saved game data for 1 character"
     assert line(out, "Server") == f"{OK} Server: connected as mira"
     assert receiver.got == [b""]  # the ping: an empty, authenticated send
-    # one line per addon (Questie and Altoholic share one), the folder, the
+    # one line per addon, the folder, the
     # switch, saved data, server, and the background program on macOS
-    assert len(body) == 1 + 2 + 1 + 1 + 4 + 1 + 1 + int(AGENT)
+    assert len(body) == 1 + 2 + 1 + 4 + 1 + 1 + int(AGENT)
 
 
 def test_two_optional_addons_missing_are_crosses_not_a_failure(tmp_path, receiver):
-    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "WowSimsExporter", "ForeverDB"))
+    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "Questie",
+                                     "WowSimsExporter", "ForeverDB"))
     rc, out = preflight(tmp_path, config(tmp_path / "c.toml", wow, receiver.url))
     assert rc == 0, out
-    assert line(out, "Questie or Altoholic") == (
-        f"{NO} Questie or Altoholic (optional): without one, quests you did before installing stay unknown. "
-        "Get Questie: https://www.curseforge.com/wow/addons/questie")
+    assert line(out, "Altoholic").startswith(f"{NO} Altoholic (optional) adds your full /played from level 1")
+    assert line(out, "Altoholic").endswith("Get it: https://www.curseforge.com/wow/addons/altoholic")
     shutil.rmtree(wow / "Interface" / "AddOns" / "Auctionator")
     rc, out = preflight(tmp_path, config(tmp_path / "c.toml", wow, receiver.url))
     assert rc == 0
@@ -176,14 +174,17 @@ def test_two_optional_addons_missing_are_crosses_not_a_failure(tmp_path, receive
                                         "Get it: https://www.curseforge.com/wow/addons/auctionator")
 
 
-def test_altoholic_alone_covers_the_old_quests(tmp_path, receiver):
+def test_questie_is_no_longer_suggested(tmp_path, receiver):
+    """Altoholic's completed list covers the old quests: Questie gets no
+    line, there or not (owner, 2026-11-29)."""
     wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Altoholic"))
     _, out = preflight(tmp_path, config(tmp_path / "c.toml", wow, receiver.url))
-    assert line(out, "Altoholic") == f"{OK} Altoholic: quests you did before installing"
+    assert line(out, "Altoholic").startswith(f"{OK} Altoholic: ")
+    assert "Questie" not in out
 
 
 def test_required_addons_missing_say_where_to_get_them(tmp_path, receiver):
-    wow = make_wow(tmp_path, addons=("Questie",), recorder=None)
+    wow = make_wow(tmp_path, addons=("Altoholic",), recorder=None)
     rc, out = preflight(tmp_path, config(tmp_path / "c.toml", wow, receiver.url))
     assert rc == 0, out  # the program works once they're in: not a failed install
     assert line(out, "Polestar is missing") == (
@@ -289,25 +290,25 @@ def test_the_setup_report_goes_with_a_send_and_holds_nothing_personal(shipper, t
     assert len(lines) == 1
     shipper.setup_event(state, out, force=True)
     assert len(lines) == 2
-    (wow / "Interface" / "AddOns" / "Questie").mkdir()
-    (wow / "Interface" / "AddOns" / "Questie" / "Questie.toc").write_text("## Version: 9\n")
+    (wow / "Interface" / "AddOns" / "Auctionator").mkdir()
+    (wow / "Interface" / "AddOns" / "Auctionator" / "Auctionator.toc").write_text("## Version: 9\n")
     shipper.setup_event(state, out, force=False)
-    assert len(lines) == 3 and json.loads(lines[2])["addons"]["questie"] == "9"
+    assert len(lines) == 3 and json.loads(lines[2])["addons"]["auctionator"] == "9"
 
 
 def test_the_setup_report_says_which_addons_each_character_skips(shipper, tmp_path):
     """AddOns.txt per character (the AddOns list at character select): an
     addon it marks disabled is off for it; one it doesn't list follows the
     .toc's DefaultState; addons that aren't installed are never named."""
-    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Questie", "Altoholic", "Syndicator"))
+    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Auctionator", "Altoholic", "Syndicator"))
     (wow / "Interface" / "AddOns" / "Syndicator" / "Syndicator.toc").write_text("## Version: 2\n## DefaultState: disabled\n")
     acct = wow / "WTF" / "Account" / "123456789#1"
     (acct / "Living Flame" / "Hero" / "AddOns.txt").write_text(
-        "Questie: disabled\nAltoholic: enabled\nDetails: disabled\nAuctionator: disabled\n")
+        "Auctionator: disabled\nAltoholic: enabled\nDetails: disabled\nQuestie: disabled\n")
     (acct / "Living Flame" / "Fresh Alt").mkdir()
     (acct / "Living Flame" / "Fresh Alt" / "AddOns.txt").write_text("Polestar: disabled\nSyndicator: enabled\n")
     rep = shipper.setup_report(wow)
-    assert rep["off"] == {"Fresh-Alt": ["polestar"], "Hero": ["questie", "syndicator"]}
+    assert rep["off"] == {"Fresh-Alt": ["polestar"], "Hero": ["auctionator", "syndicator"]}
     assert shipper.addons_off(make_wow(tmp_path / "plain")) == {}
 
 
@@ -350,7 +351,7 @@ def test_the_mac_installer_ends_with_the_checklist(tmp_path, receiver):
                        timeout=300)
     assert r.returncode == 0, r.stdout + r.stderr
     assert r.stdout.startswith("Checking your setup:\n"), r.stdout  # nothing before it
-    assert line(r.stdout, "Questie or Altoholic").startswith(NO)
+    assert line(r.stdout, "Altoholic").startswith(NO)
     assert line(r.stdout, "Background").startswith(OK)
     assert sum(ln.strip().startswith(NO) for ln in r.stdout.splitlines()) == 1, r.stdout
     calls = (tmp_path / "bin" / "calls").read_text()
@@ -386,8 +387,9 @@ def test_the_one_line_mac_install_as_a_friend_sees_it(tmp_path, server):
     assert out.rstrip().endswith("your page fills in within 5 minutes."), out
     assert line(out, "Server") == f"{OK} Server: connected as mira"
     assert [ln.strip() for ln in out.splitlines() if ln.strip().startswith(NO)] == [
-        f"{NO} Questie or Altoholic (optional): without one, quests you did before installing stay unknown. "
-        "Get Questie: https://www.curseforge.com/wow/addons/questie"]
+        f"{NO} Altoholic (optional) adds " + next(a["what"] for a in account.steps()["addons"]
+                                                   if a["id"] == "altoholic")
+        + ". Get it: https://www.curseforge.com/wow/addons/altoholic"]
     assert "password" not in out.lower()
     sample = os.environ.get("PREFLIGHT_SAMPLE")
     if sample:  # the PR's sample: the terminal, as a friend sees it
