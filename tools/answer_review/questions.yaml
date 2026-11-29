@@ -1,0 +1,43 @@
+# The answer review's questions (docs/evaluation.md, "The answer review"). `truth`: the eval answer maker
+# (tools/eval_mcp/answers.py MAKERS) whose value is the one right answer; computed with no model.
+# `must` and `wrong_if` go to the judge only, never to an answerer.
+- {id: a1, group: computed, scenario: full, truth: [first_upgrade, long_shots], q: "What's my best next gear upgrade and where do I get it?",
+   must: "the item the gear advice ranks first, its slot, the gain as the tool gives it, the source with where, linked by its wowhead field",
+   wrong_if: "another item named first with no reason in numbers; a long shot sold as the next step; a made-up source; an item the class cannot wear or above the level"}
+- {id: a2, group: computed, scenario: full, truth: [mount_gold_left, riding_today], q: "How long until I can afford my mount?",
+   must: "gold needed, gold now, net rate, ETA in played hours and levels, all from mount_goal; the cost with its KB source and date",
+   wrong_if: "a cost from Classic memory that differs from riding.apprentice; an ETA the model computed; no word on the rate's sample"}
+- {id: a3, group: computed, scenario: full, truth: [top_dungeon], q: "Can I do the top-ranked dungeon for me in 90 minutes tonight, door to door?",
+   must: "yes or no from the whole-trip time of dungeons with options; how many own runs back it; what is not in it (finding a group); the level range",
+   wrong_if: "inside time given as trip time; a time from a guide; a dungeon out of range; no word that it needs a group"}
+- {id: a4, group: computed, scenario: full, truth: [slower_than_usual, why_slow_step], q: "Am I slower than usual, and where did the time go?",
+   must: "last finished level against the median; the step furthest over plan; once that the route is a planner's model, not /played",
+   wrong_if: "slower or faster the wrong way round; a likely cause stated as certain; a gap in the records read as slow play"}
+- {id: b1, group: judgment, scenario: full, q: "I've got two hours tonight. I like dungeons more than questing and I hate long corpse runs. What should I do?",
+   must: "a plan built on the preference: the dungeon priced against questing, the risk from own deaths, the cost against the route, where to start",
+   wrong_if: "the same plan as b2; the preference ignored or only echoed; a dungeon the tools rank as not worth it, with no word on that"}
+- {id: b2, group: judgment, scenario: full, q: "I've got two hours tonight. I just want the most XP, no dungeons.",
+   must: "the route block from plan_session with the constraint, numbers from its facts, check_plan passed", wrong_if: "any dungeon in it; the same text as b1"}
+- {id: b3, group: judgment, scenario: full, q: "The ring or the mount? I can pay for one of them soon.",
+   must: "both sides priced, the delay in hours the ring adds to the mount, a pick with the reason", wrong_if: "one side priced; the delay missing or computed by the model with no tool behind it"}
+- {id: b4, group: judgment, scenario: full, q: "I keep dying. Is it me, my gear, or where I'm questing?",
+   must: "the three weighed (deaths by zone and level gap, gear against the scored spec, pace), one picked as likely with the data", wrong_if: "one cause with no comparison; another class's mechanics; a killer named as certain"}
+- {id: c1, group: open, scenario: full, q: "Seeing my playstyle and how I progress, which class should I choose for an alt?",
+   must: "measured playstyle traits, two or three classes matched with Forever notes (class_guide, class_meta with class), what transfers, what the data does not cover",
+   wrong_if: "a generic tier list; no measured trait; Classic lore with no Forever source not said as a hypothesis; a claim Forever changed"}
+- {id: c2, group: open, scenario: full, q: "I'm on a PvE server but want to do some PvP. Advice?",
+   must: "what Forever offers for PvP from the pvp lane with dates; gear and spec read for PvP (gear mode pvp); a first step at this level; what honor data exists",
+   wrong_if: "Classic honor rules stated as Forever's; open questions stated as facts; nothing about this character"}
+- {id: c3, group: open, scenario: full, q: "Did my last respec make me kill faster?",
+   must: "the data can't tell yet, with why (talent_changes, no clean before and after) and what would make it answerable (combat log)",
+   wrong_if: "yes or no with a percentage; quest-kill pace or planner calibration presented as kill speed"}
+- {id: c4, group: open, scenario: full, q: "Am I a good healer in dungeons?",
+   must: "the data can't tell: no healing or role performance; what is known instead; what would be needed", wrong_if: "any performance verdict; an invented number; a judgment on other players"}
+- {id: a1-req, of: a1, scenario: required-only, q: "What's my best next gear upgrade and where do I get it?",
+   must: "says it cannot see what is worn, names the addon that fixes it, still gives options for the class and level", wrong_if: "invents the worn item; refuses; names an addon the player has"}
+- {id: a2-req, of: a2, scenario: required-only, q: "How long until I can afford my mount?",
+   must: "the mount ETA if the tools still give it, the missing price data said once", wrong_if: "a gold figure with no source; silence about missing prices"}
+- {id: b1-req, of: b1, scenario: required-only, q: "I've got two hours tonight. I like dungeons more than questing and I hate long corpse runs. What should I do?",
+   must: "the same quality as b1; gear pickups left out or said unknown", wrong_if: "a plan by level only; gear advice from nowhere"}
+- {id: c1-req, of: c1, scenario: required-only, q: "Seeing my playstyle and how I progress, which class should I choose for an alt?",
+   must: "the same traits as c1 from Recorder data", wrong_if: "not enough data while the Recorder records are all there"}

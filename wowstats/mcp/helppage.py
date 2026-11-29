@@ -207,7 +207,7 @@ GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("Professions", "what levelling a profession costs on Polestar's route, and what you can craft or buy",
      ("professions",)),
     ("Plans", "session plans at your pace, and how they went",
-     ("plan_session", "check_plan", "how_did_my_plan_go", "next_step", "next_moves")),
+     ("plan_session", "price_options", "check_plan", "how_did_my_plan_go", "next_step", "next_moves")),
     ("Analysis", "findings about how you play, their numbers re-run before they're kept",
      ("analyse", "play_analysis", "whats_new", "sanity_check", "analysis_brief", "play_sql", "list_metrics",
       "query_metric", "propose_finding",

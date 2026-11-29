@@ -1,0 +1,58 @@
+"""Answer review: screenshots of the page, on the stack's clock, written inside the run folder only.
+
+  tools/answer_review/py tools/answer_review/shot.py RUN_DIR NAME
+
+Needs the `browser` group in this checkout's environment (`uv sync --extra mcp --group browser` in your own
+worktree, never in a checkout other agents share) and Chromium (`uv run --no-sync playwright install chromium`).
+
+The browser's clock is set to the stack's "now" (stack.json), so the page's "N days ago" counts from the demo's
+date, not the wall clock (the smoke run's S2 said "19 days ago" for a nine-day-old analysis). The page scrolls
+inside a container, so the section is shot by locator, never by scrolling the window. NAME-page.png is the first
+screen of the overview tab, NAME-analysis.png the "How you play" section when the page shows one. Browser console
+lines go to RUN_DIR/captures/NAME-console.txt; nothing is written in the working directory.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+def main(argv: list[str]) -> int:
+    run, name = Path(argv[0]).resolve(), argv[1]
+    info = json.loads((run / "stack.json").read_text(encoding="utf-8"))
+    cap = run.parent / "captures" if (run.parent / "captures").is_dir() else run / "captures"
+    cap.mkdir(exist_ok=True)
+    console: list[str] = []
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx = b.new_context(viewport={"width": 390, "height": 844})
+        ctx.clock.install(time=datetime.fromisoformat(info["now"]))
+        pg = ctx.new_page()
+        pg.on("console", lambda m: console.append(f"{m.type}: {m.text}"))
+        pg.goto(info["page"])
+        pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=30000)
+        # "How you play" is on the overview tab, and hidden while there is no analysis (S0).
+        pg.click("#tab-overview")
+        pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=30000)
+        pg.wait_for_timeout(1500)
+        pg.screenshot(path=str(cap / f"{name}-page.png"))
+        sec = pg.locator("#analysis")
+        if sec.is_visible():
+            sec.screenshot(path=str(cap / f"{name}-analysis.png"))
+            text = sec.inner_text()
+        else:
+            text = "(no How you play section on the page)"
+        (cap / f"{name}-analysis.txt").write_text(text, encoding="utf-8")
+        if pg.locator("#nudgebox").is_visible():
+            pg.locator("#nudgebox").screenshot(path=str(cap / f"{name}-nudge.png"))
+        b.close()
+    (cap / f"{name}-console.txt").write_text("\n".join(console), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

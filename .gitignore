@@ -20,6 +20,8 @@ eval-analysis-out/
 eval-mcp-out/
 # Local checks of the built site (screenshots for a PR), never committed
 .shots/
+# The Playwright MCP browser tool's console logs and snapshots, written in its working folder
+.playwright-mcp/
 # Blizzard's game files: the demo's real model (tools/fixtures/demo3d.py)
 # lives in the `demo-3d` release only, never in git (THIRD_PARTY.md).
 .demo3d/

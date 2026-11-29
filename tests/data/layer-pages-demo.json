@@ -1588,6 +1588,7 @@
    "split": null
   },
   "steps": {
+   "clicked_total": 0,
    "guides": [
     "forever/alliance/03-darkshore-return",
     "forever/alliance/04-redridge-mountains",
@@ -1607,7 +1608,8 @@
     "lookup/pickup/blackfathom-deeps",
     "lookup/pickup/stormwind-stockade"
    ],
-   "median_s": 228,
+   "jumped_total": 57,
+   "median_s": 240,
    "picks": [
     {
      "guide": "forever/professions/tailoring",
@@ -1785,17 +1787,8 @@
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
      "secs": 5515,
-     "step": 31,
-     "title": "Howin Kindfeather",
-     "zone": null
-    },
-    {
-     "guide": "lookup/handin/blackfathom-deeps",
-     "guide_title": "Handin: Blackfathom Deeps",
-     "n": 1,
-     "secs": 5040,
-     "step": 1,
-     "title": null,
+     "step": 30,
+     "title": "Dragonmaw Retreat",
      "zone": null
     },
     {
@@ -1803,8 +1796,8 @@
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
      "secs": 4897,
-     "step": 18,
-     "title": "Direforge Hill",
+     "step": 17,
+     "title": "The Dark Iron War",
      "zone": null
     },
     {
@@ -1812,8 +1805,8 @@
      "guide_title": "Tanaris",
      "n": 1,
      "secs": 4327,
-     "step": 28,
-     "title": "Steamwheedle Port",
+     "step": 27,
+     "title": "Tooga's escort",
      "zone": null
     },
     {
@@ -1821,7 +1814,7 @@
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
      "secs": 4028,
-     "step": 36,
+     "step": 35,
      "title": "Menethil Harbor",
      "zone": null
     },
@@ -1830,8 +1823,8 @@
      "guide_title": "Tanaris",
      "n": 1,
      "secs": 3156,
-     "step": 11,
-     "title": "Steamwheedle Port",
+     "step": 10,
+     "title": "Lost Rigger Cove: kill these as you meet them",
      "zone": null
     },
     {
@@ -1839,17 +1832,26 @@
      "guide_title": "Swamp of Sorrows, Hillsbrad Foothills, Alterac Mountains & Arathi Highlands",
      "n": 1,
      "secs": 2650,
-     "step": 52,
-     "title": "Faldir's Cove",
+     "step": 51,
+     "title": "The Drowned Reef: kill these as you meet them",
      "zone": null
     },
     {
-     "guide": "forever/alliance/30-40/05-arathi-highlands",
-     "guide_title": "Swamp of Sorrows, Hillsbrad Foothills, Alterac Mountains & Arathi Highlands",
+     "guide": "forever/alliance/40-50/01-stranglethorn-vale",
+     "guide_title": "Dustwallow Marsh, Stranglethorn Vale & Swamp of Sorrows",
      "n": 1,
-     "secs": 2162,
-     "step": 65,
-     "title": "Dalaran",
+     "secs": 2481,
+     "step": 15,
+     "title": "Foothold Citadel",
+     "zone": null
+    },
+    {
+     "guide": "forever/alliance/30-40/04-stranglethorn-vale",
+     "guide_title": "Stranglethorn Vale",
+     "n": 1,
+     "secs": 2332,
+     "step": 20,
+     "title": "The Savage Coast",
      "zone": null
     },
     {
@@ -1857,8 +1859,8 @@
      "guide_title": "Feralas",
      "n": 1,
      "secs": 2158,
-     "step": 21,
-     "title": "Jer'kai Moonweaver",
+     "step": 20,
+     "title": "Grimtotem tauren",
      "zone": null
     },
     {
@@ -1866,8 +1868,8 @@
      "guide_title": "Swamp of Sorrows, Hillsbrad Foothills, Alterac Mountains & Arathi Highlands",
      "n": 1,
      "secs": 2071,
-     "step": 25,
-     "title": "Southshore",
+     "step": 24,
+     "title": "Fly to Southshore",
      "zone": null
     },
     {
@@ -1875,8 +1877,8 @@
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
      "secs": 1974,
-     "step": 45,
-     "title": "Bartolo Ginsetti",
+     "step": 44,
+     "title": "Southshore",
      "zone": null
     },
     {
@@ -1884,8 +1886,8 @@
      "guide_title": "Duskwood",
      "n": 1,
      "secs": 1935,
-     "step": 15,
-     "title": "Defias Strongbox",
+     "step": 14,
+     "title": "Vul'Gol Ogre Mound: kill these as you meet them",
      "zone": null
     }
    ],
@@ -5628,11 +5630,11 @@
     {
      "action": "Once a step runs past 3× its plan, look at what holds it up: skip it only if no later step needs it.",
      "cite": "step durations vs the route's per-step plan",
-     "detail": "9h 28m more than planned in all. The worst: step 31 (Howin Kindfeather) of Wetlands & Hillsbrad Foothills, 1h 31m against 2m.",
+     "detail": "6h 08m more than planned in all. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 31m against 23m.",
      "kind": "slow_steps",
      "link": "#guide",
-     "text": "11 steps took over 3× their planned time, 9h 28m more than planned. The worst: step 31 (Howin Kindfeather) of Wetlands & Hillsbrad Foothills, 1h 31m against 2m.",
-     "title": "11 guide steps took over 3× their plan",
+     "text": "9 steps took over 3× their planned time, 6h 08m more than planned. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 31m against 23m.",
+     "title": "9 guide steps took over 3× their plan",
      "zone": null
     }
    ],
@@ -5651,54 +5653,54 @@
      "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
-     "route_s": 120,
+     "route_s": 1401,
      "secs": 5515,
-     "step": 31,
-     "title": "Howin Kindfeather",
-     "zone": null
-    },
-    {
-     "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
-     "guide_title": "Wetlands & Hillsbrad Foothills",
-     "n": 1,
-     "route_s": 110,
-     "secs": 4897,
-     "step": 18,
-     "title": "Direforge Hill",
+     "step": 30,
+     "title": "Dragonmaw Retreat",
      "zone": null
     },
     {
      "guide": "forever/alliance/40-50/04-tanaris",
      "guide_title": "Tanaris",
      "n": 1,
-     "route_s": 14,
+     "route_s": 614,
      "secs": 4327,
-     "step": 28,
-     "title": "Steamwheedle Port",
+     "step": 27,
+     "title": "Tooga's escort",
      "zone": null
     },
     {
      "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
-     "route_s": 8,
+     "route_s": 238,
      "secs": 4028,
-     "step": 36,
+     "step": 35,
      "title": "Menethil Harbor",
      "zone": null
     },
     {
-     "guide": "forever/alliance/40-50/04-tanaris",
-     "guide_title": "Tanaris",
+     "guide": "forever/alliance/30-40/05-arathi-highlands",
+     "guide_title": "Swamp of Sorrows, Hillsbrad Foothills, Alterac Mountains & Arathi Highlands",
      "n": 1,
-     "route_s": 174,
-     "secs": 3156,
-     "step": 11,
-     "title": "Steamwheedle Port",
+     "route_s": 608,
+     "secs": 2650,
+     "step": 51,
+     "title": "The Drowned Reef: kill these as you meet them",
+     "zone": null
+    },
+    {
+     "guide": "forever/alliance/40-50/01-stranglethorn-vale",
+     "guide_title": "Dustwallow Marsh, Stranglethorn Vale & Swamp of Sorrows",
+     "n": 1,
+     "route_s": 321,
+     "secs": 2481,
+     "step": 15,
+     "title": "Foothold Citadel",
      "zone": null
     }
    ],
-   "over_plan_s": 34117,
+   "over_plan_s": 22083,
    "skipped": 0,
    "total": 478
   },
@@ -6377,11 +6379,11 @@
     {
      "action": "Once a step runs past 3× its plan, look at what holds it up: skip it only if no later step needs it.",
      "cite": "step durations vs the route's per-step plan",
-     "detail": "9h 28m more than planned in all. The worst: step 31 (Howin Kindfeather) of Wetlands & Hillsbrad Foothills, 1h 31m against 2m.",
+     "detail": "6h 08m more than planned in all. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 31m against 23m.",
      "kind": "slow_steps",
      "link": "#guide",
-     "text": "11 steps took over 3× their planned time, 9h 28m more than planned. The worst: step 31 (Howin Kindfeather) of Wetlands & Hillsbrad Foothills, 1h 31m against 2m.",
-     "title": "11 guide steps took over 3× their plan",
+     "text": "9 steps took over 3× their planned time, 6h 08m more than planned. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 31m against 23m.",
+     "title": "9 guide steps took over 3× their plan",
      "weight": 2,
      "zone": null
     },

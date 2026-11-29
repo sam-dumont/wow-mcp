@@ -207,23 +207,38 @@ VIEWS = {
     # revive's how, NULL when none came), with the death record's level and
     # zone and the online seconds spent a ghost inside it (timeline ghost:
     # the position flag 32 after the release, so the run back).
-    "sem_revives": ("SELECT s.t0 AS death_t, s.t1 AS revive_t, s.dur_s AS revive_s, s.detail AS how, s.session_id, "
+    # revive_s is the online time inside the span (the timeline's intervals
+    # from the death to the revive): a death at a logout keeps its span open
+    # across the break, and its wall clock read 358,032 s for one death
+    # (audit 2026-11-28).
+    "sem_revives": ("SELECT s.t0 AS death_t, s.t1 AS revive_t, COALESCE(o.online_s, 0) AS revive_s, "
+                    "s.detail AS how, s.session_id, "
                     "d.level, d.zone, COALESCE(g.ghost_s, 0) AS ghost_s, {ts:s.t0} AS at_local, {who} FROM spans s "
                     "LEFT JOIN (SELECT t, MIN(level) AS level, MIN(zone) AS zone FROM records WHERE kind = 'death' "
                     "GROUP BY t) d ON d.t = s.t0 "
                     "LEFT JOIN (SELECT s2.t0, SUM(tl.dur_s) AS ghost_s FROM spans s2 JOIN timeline tl ON tl.ghost = 1 "
                     "AND tl.t0 >= s2.t0 AND tl.t0 < s2.t1 WHERE s2.kind = 'dead' GROUP BY s2.t0) g ON g.t0 = s.t0 "
+                    "LEFT JOIN (SELECT s3.t0, SUM(tl.dur_s) AS online_s FROM spans s3 JOIN timeline tl ON "
+                    "tl.t0 >= s3.t0 AND tl.t0 < s3.t1 WHERE s3.kind = 'dead' GROUP BY s3.t0) o ON o.t0 = s.t0 "
                     "WHERE s.kind = 'dead'"),
     # The zone records' time (as sem_zone_time) cut at each ding: a span
     # over a level-up counts on both levels. A level's edges are the levels
-    # table's dings (the previous level's ding to its own); no level known:
-    # the span whole, level NULL.
+    # table's dings (the previous level's ding to its own); a ding missing
+    # (the Recorder off at it, no split) is the first record at the next
+    # level, so the window stays closed: open, it took the whole history
+    # (level 32 read 129,959 s against 9,756 s online, 2026-11-28). Only the
+    # first level's start and the level in play's end stay open. No level
+    # known: the span whole, level NULL.
     "sem_zone_levels": ("SELECT z.*, {ts:z.t0} AS at_local, {who} FROM (SELECT s.session_id, "
                         "NULLIF(split_part(s.detail, '|', 1), '') AS zone, lv.level, "
                         "GREATEST(s.t0, COALESCE(lv.start_t, s.t0)) AS t0, "
                         "LEAST(s.t1, COALESCE(lv.end_t, s.t1)) - GREATEST(s.t0, COALESCE(lv.start_t, s.t0)) AS dur_s "
-                        "FROM spans s LEFT JOIN (SELECT level, LAG(ding_t) OVER (ORDER BY level) AS start_t, "
-                        "ding_t AS end_t FROM levels) lv ON (lv.start_t IS NULL OR lv.start_t < s.t1) AND "
+                        "FROM spans s LEFT JOIN (SELECT l.level, "
+                        "COALESCE(CASE WHEN LAG(l.level) OVER w = l.level - 1 THEN LAG(l.ding_t) OVER w END, "
+                        "(SELECT MIN(r.t) FROM records r WHERE r.level = l.level)) AS start_t, "
+                        "COALESCE(l.ding_t, (SELECT MIN(r.t) FROM records r WHERE r.level = l.level + 1)) AS end_t "
+                        "FROM levels l WINDOW w AS (ORDER BY l.level)) lv "
+                        "ON (lv.start_t IS NULL OR lv.start_t < s.t1) AND "
                         "(lv.end_t IS NULL OR lv.end_t > s.t0) WHERE s.kind = 'zone') z"),
     # A quest giver's window (offers), with taken: 1 when the character
     # accepted the quest at some point or it is known done.
