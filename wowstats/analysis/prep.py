@@ -113,7 +113,9 @@ from wowstats.stores import (
 # state_sources, state_by_session).
 # 20: the level marks take Polestar's split dings, so a record before the
 # Recorder's first mark gets its level from the split, not the next mark.
-PREP_VERSION = 20
+# 22: a reading across a ding splits at the bar: the old bar's rest on the old
+# level (xp_parts), the new bar's XP on the new one.
+PREP_VERSION = 22
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -828,6 +830,19 @@ def xp_step(bar: tuple[int, int] | None, xp: int | None, xp_max: int | None):
     return max(0, pmax - pxp) + xp, (xp, xp_max)  # a level went by: the rest of the old bar plus the new one
 
 
+def xp_parts(bar: tuple[int, int] | None, xp: int | None, xp_max: int | None) -> tuple[int, int] | None:
+    """A reading across a ding (xp_step's "a level went by"): (the rest of
+    the old bar, the new bar's XP), so each goes on the level it filled;
+    None when no level went by. The whole delta on the new level put up to
+    26% of a level on the wrong one (audit 2026-11-28)."""
+    if bar is None or xp is None or xp_max is None:
+        return None
+    pxp, pmax = bar
+    if xp_max == pmax and xp >= pxp:
+        return None
+    return max(0, pmax - pxp), xp
+
+
 def xp_gains(rows: list[dict]) -> list[tuple[dict, int]]:
     """(record, xp_gained) for each of one character's xp records that
     gained any: the readings once each (dedupe), in the order the game wrote
@@ -947,6 +962,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     open_spans: dict[str, tuple[float, str | None]] = {}
     last_pos: dict | None = None
     bar: tuple[int, int] | None = None  # the previous xp record's (xp, xp_max): xp_gained
+    bar_lv: int | None = None  # the level that reading was at
     rec_rows, pos_rows, loot_rows, xp_rows, tl_rows, span_rows = [], [], [], [], [], []
 
     def close(kind: str, t: float, sid_: int):
@@ -1034,9 +1050,18 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                     if a.isdigit():
                         loot_rows.append((i, t, int(a), _int(b) or 1, None))
             elif k == "xp":
+                parts = xp_parts(bar, _int(r.get("xp")), _int(r.get("xp_max")))
+                old_bar = bar
                 gained, bar = xp_step(bar, _int(r.get("xp")), _int(r.get("xp_max")))
+                if parts and parts[0] and lv is not None and bar_lv is not None and bar_lv < lv:
+                    # The rest of the old bar on the old level, as a full bar read at the ding.
+                    xp_rows.append((t, s_id, bar_lv, st["zone"], lt.hour, old_bar[1], old_bar[1], parts[0],
+                                    _int(r.get("rested_xp"))))
+                    gained = parts[1]
                 xp_rows.append((t, s_id, lv, st["zone"], lt.hour, _int(r.get("xp")), _int(r.get("xp_max")),
                                 gained, _int(r.get("rested_xp"))))
+                if _int(r.get("xp_max")) is not None:
+                    bar_lv = lv
             elif k == "step":
                 st["guide"], st["step"] = r.get("guide") or None, _int(r.get("step"))
             elif k == "group":
