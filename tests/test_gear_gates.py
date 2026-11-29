@@ -126,4 +126,4 @@ def test_a_quest_given_in_town_for_a_dungeon_is_a_dungeon_quest():
     src = gear._source(ref, {"kind": "quest", "quest": 92456}, who, {})
     assert src["dungeon"] and src["work"]["dungeon"] == "City of Dalaran"
     assert "a dungeon quest: City of Dalaran" in src["work_says"]
-    assert not gear.in_zone(src, "Stormwind City") and gear.in_zone(src, "City of Dalaran")
+    assert src["work_effort"] >= gear.EFFORT.index("some effort")

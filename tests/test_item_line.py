@@ -300,13 +300,13 @@ def test_one_current_zone_and_one_line_across_the_gear_tools(ctx):
     opts = [x for s in o["slots"] for x in s["options"]]
     assert all(isinstance(x["in_current_zone"], bool) for x in opts)
     quests = [x for x in opts if x["kind"] == "quest"]
-    # A quest given here for a dungeon is where its work is, not here
-    # (answer review 29 Nov, R11: Vine Pruner's Cloak, City of Dalaran).
-    given_here = [x for x in quests if x["zone"] == zone]
-    assert given_here and all(x["dungeon_quest"] and not x["in_current_zone"] for x in given_here)
+    assert any(x["in_current_zone"] for x in quests) and not all(x["in_current_zone"] for x in quests)
     for x in quests:
-        if not x["dungeon_quest"]:
-            assert x["in_current_zone"] == (x["zone"] == zone), (x["item"], x["zone"])
+        assert x["in_current_zone"] == (x["zone"] == zone), (x["item"], x["zone"])
+    # A quest given here for a dungeon says so (answer review 29 Nov, R11:
+    # Vine Pruner's Cloak, its blossom in City of Dalaran).
+    cloak = next(x for x in quests if x["item_id"] == 279835)
+    assert cloak["dungeon_quest"] and "a dungeon quest: City of Dalaran" in cloak["cost"]
     lines = {x["item_id"]: x for x in opts}
     both = [u for u in g["next_upgrades"] if u["item_id"] in lines]
     assert both

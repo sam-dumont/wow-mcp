@@ -1700,12 +1700,9 @@ def gates(at: int, level: int, sources: list[dict]) -> list[dict]:
 
 def in_zone(src: dict, zone: str | None) -> bool:
     """A source in the zone the character is in now: the advice's `here`,
-    gear_options' `in_current_zone`, one rule. A dungeon quest is where its
-    work is, the dungeon, not the town that gives it."""
-    where = src.get("zone")
-    if src.get("kind") == "quest" and src.get("dungeon"):
-        where = (src.get("work") or {}).get("dungeon")
-    return bool(zone and where and where.lower() == zone.lower())
+    gear_options' `in_current_zone`, one rule. A quest's is where it is
+    given; a dungeon quest says its dungeon apart (work, dungeon_quest)."""
+    return bool(zone and src.get("zone") and src["zone"].lower() == zone.lower())
 
 
 # --- the character sheet -----------------------------------------------------
