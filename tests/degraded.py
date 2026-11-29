@@ -300,18 +300,12 @@ SCENARIOS = {
     # gear; and the same with a ForeverDB whose format the shipper can't read.
     "foreverdb": lambda rows: _required_only(rows) + _foreverdb_events(rows),
     "foreverdb-unread": lambda rows: _required_only(rows) + _foreverdb_unread(rows),
-    # Altoholic (optional) beside the required addons: its worn items and
-    # bags, no Syndicator. Then the suggested set, and it with Altoholic
-    # alone removed (the gear from ForeverDB, no bags).
-    "altoholic": lambda rows: _required_only(rows) + _altoholic_events(rows),
+    # The suggested set (Altoholic's worn items and bags, no Syndicator), and
+    # it with Altoholic alone removed (the gear from ForeverDB, no bags). Two
+    # scenarios only: CI's part 1 holds this file alone within 20 minutes.
     "suggested": _suggested,
     "no-altoholic": lambda rows: _setup(_without_altoholic(_suggested(rows)),
                                         drop_addons=("syndicator", "questie", "wowsims", "altoholic")),
-    # ForeverDB_Helper's groupmates alone removed; the spec source alone
-    # removed (ForeverLevelingBiS or GearQuestForever: the gear sheet's spec).
-    "no-helper": lambda rows: [r for r in rows if r.get("source") != "foreverdb-helper"],
-    "no-spec-source": lambda rows: [{k: v for k, v in r.items() if k not in ("spec", "spec_from")}
-                                    if r["feed"] == "wow-gear" else r for r in rows],
 }
 
 _BASE: list[dict] = []
@@ -436,8 +430,7 @@ BACKENDS = ("vl", "sqlite")
 # 20 minutes, 2026-11-28). The state history's two (required-only,
 # no-wowsims) take feeds away the same way.
 ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later", "required-only", "no-wowsims",
-               "foreverdb", "foreverdb-unread", "altoholic", "suggested", "no-altoholic", "no-helper",
-               "no-spec-source")
+               "foreverdb", "foreverdb-unread", "suggested", "no-altoholic")
 
 
 def served_params() -> list[tuple[str, str]]:

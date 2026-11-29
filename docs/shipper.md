@@ -359,8 +359,8 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
   the server still lacks, now (the background runs wait up to a day), prints how many
   went and exits. Events stay with the background runs.
 - `--preflight`: the installers' last step, a checklist with one line per
-  check (the WoW folder, Polestar, Polestar Recorder and its switch, Questie
-  or Altoholic, each other optional addon, saved game data, the server with
+  check (the WoW folder, Polestar, Polestar Recorder and its switch, each
+  optional addon (Auctionator, Altoholic, ForeverDB), saved game data, the server with
   your password, the background program): a check mark, or a cross with the
   one thing that fixes it. Exits 2 only when the install can't work as it is
   (no WoW folder, the password refused, no background program); a missing

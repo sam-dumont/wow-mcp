@@ -41,14 +41,18 @@ NO_GUIDE = ("Krol'dok Stronghold", "Blackmaw Hold", "Shaper's Terrace")
 CHECKED_ADDONS = {
     "polestar": "https://www.curseforge.com/wow/addons/polestar",
     "recorder": "https://github.com/fitzforge/polestar/releases/latest",
-    "syndicator": "https://www.curseforge.com/wow/addons/syndicator",
     "auctionator": "https://www.curseforge.com/wow/addons/auctionator",
     "altoholic": "https://www.curseforge.com/wow/addons/altoholic",
+    # The addon's own X-Website (its .toc, 0.77.3).
+    "foreverdb": "https://foreverdb.net",
+}
+# Read when a player has them, no longer suggested (owner, 2026-11-29): off
+# the manual's list, their checked links kept for the pages that name them.
+READ_ADDONS = {
+    "syndicator": "https://www.curseforge.com/wow/addons/syndicator",
     "questie": "https://www.curseforge.com/wow/addons/questie",
     # Checked 2026-11-20 in WebKit (page title "WoWSims Exporter"), project 590920.
     "wowsims": "https://www.curseforge.com/wow/addons/wowsims-exporter",
-    # The addon's own X-Website (its .toc, 0.77.3).
-    "foreverdb": "https://foreverdb.net",
 }
 # Every other https link the page code and the manual write (Ask links get
 # the prompt appended; the 3D viewer's credit is Wowhead's home page).
@@ -62,7 +66,7 @@ CHECKED_FIXED = {
     "https://efficient.games", "https://creativecommons.org/licenses/by/4.0/",
     # wowstats/account.py's pinned uv, UV_URL: fetched and checked against UV_SHA256.
     "https://github.com/astral-sh/uv/releases/download/",
-    *CHECKED_ADDONS.values(),
+    *CHECKED_ADDONS.values(), *READ_ADDONS.values(),
 }
 URL = re.compile(r"https://[^\s\"'`<>)\\]+")
 

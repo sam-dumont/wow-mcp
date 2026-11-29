@@ -125,14 +125,14 @@ def test_gear_known_from_another_addon_is_no_estimate(served):
     import json
 
     sc, env, app, pub = served
-    want = {"altoholic": "altoholic", "suggested": "altoholic", "foreverdb": "foreverdb",
-            "no-altoholic": "foreverdb"}.get(sc)
+    want = {"suggested": "altoholic", "foreverdb": "foreverdb", "no-altoholic": "foreverdb"}.get(sc)
     if want is None:
         pytest.skip("no other addon's worn items here")
     g = app.views.gear(D.CHAR, None)
     assert g["available"] and not g.get("estimated") and not g.get("unlock"), g.get("unlock")
     page = app.char(D.CHAR)["gear"]
-    assert page["items"] and page["items_from"] == want
+    # The page's items_from is Battle.net's alone (views.battlenet_gear): the addon is the answer's.
+    assert page["items"] and page.get("items_from") is None
     m = T.call(_ctx(env), "gear", {"char": D.CHAR})
     assert not m.get("estimated") and m["worn_items_from"] == {"altoholic": "Altoholic", "foreverdb": "ForeverDB"}[want]
     assert "Syndicator" not in json.dumps(m)

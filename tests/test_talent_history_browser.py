@@ -222,7 +222,7 @@ def test_without_the_addon_the_one_step_to_every_change(site, pw, engine):
                                      "character, and untick Pass anonymous game facts to other ForeverDB players "
                                      "in its settings.")
         assert hint.locator("a").get_attribute("href") == "https://foreverdb.net"
-        assert "WoWSims" not in pg.locator("#talents .thistory").inner_text()
+        assert "WoWSims" not in hint.inner_text()  # read when there, never the step (owner, 2026-11-29)
         assert not errors
     finally:
         b.close()
