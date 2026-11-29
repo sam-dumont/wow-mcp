@@ -738,8 +738,11 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "on_unit": "self, or target (summed over the fight's creatures)",
         "up_s": "seconds up inside the fight", "since_log_start": "1 when the log never showed it going up: it "
         "was up since the log began, and the fights of that log before this one miss it (fights.auras_partial)"}),
-    "fight_deaths": ("The player's own deaths in a fight, one row each: what hit last and the 10 s before.", {
-        "fight_t": "the fight (fights.t)", "t": "death, unix seconds", "time_local": "ISO time, local",
+    "fight_deaths": ("The player's own deaths while the combat log was on, one row each: what hit last and the "
+                     "10 s before. In a fight, or outside one: no fight open then (more than 6 s after the last "
+                     "damage line, a fall), or one the player dealt no damage in, which is no row of fights.", {
+        "fight_t": "the fight (fights.t); NULL for a death outside one", "t": "death, unix seconds",
+        "time_local": "ISO time, local",
         "last_kind": "the last hit's source: creature, player, pet or environment",
         "last_npc_id": "its npc id", "last_name": "the creature's name, or the kind of environment damage",
         "last_player": "the player, when named", "last_spell_id": "spell id (0: melee)",
@@ -2322,6 +2325,16 @@ def _fights(db, rows) -> None:
     says why."""
     fights = [r for r in rows if r.get("feed") == "wow-fight" and _flt(r.get("duration_s")) is not None]
     out, spells, sources, creatures, players, auras, deaths = [], [], [], [], [], [], []
+
+    def add_deaths(fight_t, r) -> None:
+        for d in _dicts(r.get("deaths")):
+            last, taken = _json_dict(d.get("last")), _dicts(d.get("taken"))
+            dt = r["_t"] + (_flt(d.get("s")) or 0.0)
+            deaths.append((fight_t, dt, _iso(dt, TZ), last.get("kind"), _int(last.get("npc")), last.get("name"),
+                           last.get("player"), _int(last.get("spell")), last.get("spell_name"),
+                           _int(last.get("amount")), sum(_int(x.get("damage")) or 0 for x in taken),
+                           json.dumps(taken)))
+
     late: set[float] = set()  # the logs that didn't list the player's auras when they began
     for r in sorted(fights, key=lambda r: r["_t"]):
         t, dur = r["_t"], _flt(r.get("duration_s"))
@@ -2390,13 +2403,11 @@ def _fights(db, rows) -> None:
         for a in _dicts(r.get("auras")):
             auras.append((t, _int(a.get("id")), a.get("name"), a.get("on"), _flt(a.get("up_s")),
                           int(a.get("on") == "self" and _int(a.get("id")) in known)))
-        for d in _dicts(r.get("deaths")):
-            last, taken = _json_dict(d.get("last")), _dicts(d.get("taken"))
-            dt = t + (_flt(d.get("s")) or 0.0)
-            deaths.append((t, dt, _iso(dt, TZ), last.get("kind"), _int(last.get("npc")), last.get("name"),
-                           last.get("player"), _int(last.get("spell")), last.get("spell_name"),
-                           _int(last.get("amount")), sum(_int(x.get("damage")) or 0 for x in taken),
-                           json.dumps(taken)))
+        add_deaths(t, r)
+    # A death no fight carries (shipper death_send): no fight open, or one the player dealt no damage in.
+    for r in sorted((r for r in rows if r.get("feed") == "wow-fight" and truthy(r.get("lone_death"))),
+                    key=lambda r: r["_t"]):
+        add_deaths(None, r)
     # A log that didn't begin by listing the player's auras: any of its fights may miss one.
     for f in out:
         if f[-3] is not None:  # auras_partial, with log_start_t before it

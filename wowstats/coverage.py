@@ -367,24 +367,33 @@ COMBATLOG_FIX = ("Type /combatlog in game to turn the combat log on, and /consol
                  "for the damage numbers. ForeverDB's Live mode or AutoCombatLogger keep it on (FAQ).")
 ADVANCED_FIX = ("The combat log has no damage numbers: type /console advancedCombatLogging 1 once in game "
                 "(Advanced Combat Logging).")
-# The log is on and its lines are stored (wow-combatlog), yet no fight came:
-# a shipper up to 0.13.5 sends the lines, without damage amounts, and never
-# sums a fight. Nothing for the player to turn on (2026-11-29).
-LINES_FIX = ("Nothing to do in game: the combat log is on and its lines are stored, but no fights are summed from "
-             "them yet, so damage, dps and the combat log's kill speed aren't measured.")
+# The log is on and its lines are stored (wow-combatlog, one event a line),
+# yet no fight came: a shipper up to 0.13.5 sent the lines, without damage
+# amounts, and never summed a fight. Nothing for the player to turn on
+# (2026-11-29). The shipper since sums the fights on the PC, reads the logs
+# it had read again for them by itself, and sends no line.
+LINES_FIX = ("Nothing to do in game: the combat log is on and an older shipper stored its lines, but no fights "
+             "are summed from them, so damage, dps and the combat log's kill speed aren't measured. They come "
+             "when the shipper updates itself.")
 LAYOUT_FIX = "The combat log's layout is one this shipper doesn't read: update the shipper."
 # A Recorder kill is the combat log's when it falls in a fight: from a few
 # seconds before its first hit to the gap (6 s) and a few more after its last.
 KILL_BEFORE_S, KILL_AFTER_S = 5.0, 11.0
 
 
-def combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | None] = (0, None)) -> dict:
+def combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | None] = (0, None),
+              logged: dict | None = None) -> dict:
     """The combat log's coverage from the fights (t_start, t_end, unparsed,
-    layout) and the Recorder's kill times (unix seconds):
-    - unavailable: no fight and no stored line (`lines`: the character's
-      wow-combatlog lines and the newest one's time), with COMBATLOG_FIX;
-    - partial with no fight: lines stored, none summed into a fight, with
-      `lines` and LINES_FIX (the log is on: no /combatlog);
+    layout), the Recorder's kill times (unix seconds) and what the shipper
+    says it read. `logged`: the runs' own account, one event per log file
+    and run ({from, to, lines, unread, logs, advanced, version}): the log
+    was on between those times; the entry carries it as `logged` whenever
+    there is one. `lines`: the lines a shipper up to 0.13.5 stored and the
+    newest one's time, read only when nothing newer says the log is on.
+    - unavailable: no fight, nothing read, no stored line, with COMBATLOG_FIX;
+    - partial with no fight and nothing read: lines stored by an older
+      shipper, none summed into a fight, with `lines` and LINES_FIX (the
+      log is on: no /combatlog);
     - partial: kills the Recorder saw outside every fight (logging off then:
       turned on late, or on some days only), each run of them one gap
       {from, to, kills} when it spans a_gap's GAP_MIN_S (a shorter run is a
@@ -392,12 +401,19 @@ def combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | N
       the run's span is observed, not a difference of two clocks); and
       fights whose damage didn't read (each one certain), each run one
       gap {from, to, fights_without_damage}. The fix is for now: the newest
-      fight unread (ADVANCED_FIX or LAYOUT_FIX), else kills after the newest
-      fight (COMBATLOG_FIX), else none (the gaps are the past);
+      fight unread (ADVANCED_FIX or LAYOUT_FIX), or with no fight a log read
+      without advanced logging (ADVANCED_FIX), else kills after the newest
+      fight and after the last line read (COMBATLOG_FIX), else none (the
+      gaps are the past);
     - complete: every Recorder kill inside a fight, every fight read.
-    `as_of` is the newest fight's end."""
+    `as_of` is the newest fight's end, or the last line read when later."""
     fights = sorted(fights)
-    if not fights:
+    read_to = _ts(logged.get("to")) if logged else None
+    if read_to is None:
+        logged = None
+    facts = {"logged": {**logged, "from": _iso(_ts(logged.get("from")) or read_to), "to": _iso(read_to)}} \
+        if logged else {}
+    if not fights and not logged:
         if lines[0]:
             newest = _ts(lines[1])
             return {**entry("partial", _iso(newest) if newest else None), "lines": lines[0], "fix": LINES_FIX}
@@ -424,13 +440,16 @@ def combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | N
             gaps.append({"from": _iso(unread[0][0]), "to": _iso(unread[-1][1]), "fights_without_damage": len(unread)})
         unread = []
     gaps.sort(key=lambda g: g["from"])
-    newest = fights[-1]
+    newest = fights[-1] if fights else None
+    ends = [b for _a, b, *_ in fights] + ([read_to] if read_to else [])
     fix = None
-    if newest[2]:
+    if newest and newest[2]:
         fix = ADVANCED_FIX if ",ADVANCED_LOG_ENABLED,0" in f",{newest[3] or ''}" else LAYOUT_FIX
-    elif unlogged and unlogged[-1][-1] > newest[1]:
+    elif not newest and logged and logged.get("advanced") is False:
+        fix = ADVANCED_FIX
+    elif unlogged and unlogged[-1][-1] > max(ends):
         fix = COMBATLOG_FIX
-    return entry("partial" if gaps else "complete", _iso(max(b for _a, b, *_ in fights)), gaps, fix)
+    return {**entry("partial" if gaps or (fix and not fights) else "complete", _iso(max(ends)), gaps, fix), **facts}
 
 
 # ---------------------------------------------------------------- snapshot parts

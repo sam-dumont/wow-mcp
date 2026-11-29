@@ -325,29 +325,21 @@ def test_a_combat_log_name_to_its_key(shipper, name, realm, key):
     assert shipper.cl_player(name, {"Testchar-Demo"}, realm) == key
 
 
-def test_the_lines_before_the_owners_first_line_are_the_owners(shipper, logs):
-    """Two characters on the account: a log segment's first lines (its
-    header, the zone, a stranger's buff) come before any line flagged as the
-    player's own. They are the owner's log all the same (ledger A1b: 215
-    lines over 112 s of a login on the owner's data read as nobody's)."""
+def test_what_a_run_read_goes_to_the_logs_owner_or_to_nobody(shipper, logs):
+    """Two characters on the account: the log is the one's a line flags as
+    the client's own player. The run's one wow-combatlog event counts every
+    line it read, those before that line too; with no such line the log is
+    nobody's and nothing is said of it."""
     buff = f'{at(5)}SPELL_AURA_APPLIED,{STRANGER},{STRANGER},1243,"Fixture Buff",0x2,BUFF'
-    write(logs / "WoWCombatLog.txt", HEAD + [buff] + CHAIN)
-    out = shipper.Out(dry=True)
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        shipper.extract_combatlogs({"Testchar-Demo", "Otheralt-Demo"}, None, {}, out)
-    lines = [e for e in map(json.loads, buf.getvalue().splitlines()) if e["feed"] == "wow-combatlog"]
-    assert len(lines) == len(HEAD) + 1 + len(CHAIN)
-    assert {e.get("char") for e in lines} == {"Testchar-Demo"}
-    times = [e["_time"] for e in lines]
-    assert times == sorted(times)
 
+    def runs(lines):
+        write(logs / "WoWCombatLog.txt", lines)
+        out = shipper.Out(dry=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            shipper.extract_combatlogs({"Testchar-Demo", "Otheralt-Demo"}, None, {}, out)
+        return [e for e in map(json.loads, buf.getvalue().splitlines()) if e["feed"] == "wow-combatlog"]
 
-def test_a_segment_with_no_line_of_the_owners_stays_nobodys(shipper, logs):
-    write(logs / "WoWCombatLog.txt", HEAD + THEIRS)
-    out = shipper.Out(dry=True)
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        shipper.extract_combatlogs({"Testchar-Demo", "Otheralt-Demo"}, None, {}, out)
-    lines = [e for e in map(json.loads, buf.getvalue().splitlines()) if e["feed"] == "wow-combatlog"]
-    assert len(lines) == len(HEAD) + len(THEIRS) and {e.get("char") for e in lines} == {None}
+    got, = runs(HEAD + [buff] + CHAIN)
+    assert (got["char"], got["kind"], got["lines"]) == ("Testchar-Demo", "run", len(HEAD) + 1 + len(CHAIN))
+    assert runs(HEAD + THEIRS) == []

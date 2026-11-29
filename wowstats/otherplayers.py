@@ -4,9 +4,11 @@ Other players' data leaves a player's PC only where a feature uses it. The
 shipper builds its events that way since 0.7.0; this screens the events a
 0.6.x shipper still sends until it updates, before anything is stored:
 
-- `wow-combatlog`: the parsed fields only (CL_KEYS), never the raw line.
-  Another player is ANOTHER_PLAYER; their name, realm and GUID are dropped.
-  A raw line (a 0.6.x `_msg`) is parsed again with the shipper's own code.
+- `wow-combatlog`: what one run read of one log (CL_RUN_KEYS), the only
+  event of this feed a shipper sends now. A shipper up to 0.13.5 sent one
+  per line: the parsed fields only (CL_KEYS), never the raw line. Another
+  player is ANOTHER_PLAYER; their name, realm and GUID are dropped. A raw
+  line (a 0.6.x `_msg`) is parsed again (cl_fields, here only since).
 - `wow-recorder`: the kind's known fields (KINDS) plus what the shipper
   derives (REC_DERIVED); `args` (fields past a kind's spec, or a kind the
   shipper didn't know) is dropped and `_msg` is cut to the known fields.
@@ -109,13 +111,15 @@ def rec_line(kind: str, line: str) -> str:
     return "\t".join(line.split("\t")[:2 + sum(3 if n == "P" else 1 for n in spec)])
 
 
-# Combat log lines: shipper/wow_stats.py CL_LINE, CL_GUID, ANOTHER_PLAYER, CL_KEYS, PLAYER_KEYS,
-# cl_standard, cl_fields.
+# The combat log: shipper/wow_stats.py CL_LINE, CL_GUID, CL_RUN_KEYS, PLAYER_KEYS, cl_standard, cl_player.
+# ANOTHER_PLAYER, CL_KEYS and cl_fields were the shipper's too while it sent the lines (up to 0.13.5).
 CL_LINE = re.compile(r"^(\d{1,2})/(\d{1,2})(?:/(\d{4}))? (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))?([+-]\d{1,4})?\s+([A-Z0-9_]+)(?:,(.*))?$")  # noqa: E501
 CL_GUID = re.compile(r"^(?:[A-Za-z]+-\d|0000000000000000$)")
 AFFIL_MINE = 0x1
 ANOTHER_PLAYER = "another player"
-CL_KEYS = frozenset({"event", "zone", "source_name", "dest_name"})
+CL_KEYS = frozenset({"event", "zone", "source_name", "dest_name"})  # a line, as a shipper up to 0.13.5 sent it
+# What one run read of one log (shipper cl_run): the only wow-combatlog event since.
+CL_RUN_KEYS = frozenset({"kind", "log", "first", "last", "lines", "unread", "version", "advanced"})
 PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source"})
 # A wow-fight event (shipper fight_send): the player's own fight, summed on the PC.
 FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", "damage_pet", "overkill",
@@ -125,7 +129,7 @@ FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", 
                         "overheal_done", "hp_low", "hp_low_max", "hp_low_time", "attackers", "attackers_peak",
                         "damage_others", "own_share", "others", "other_pets", "players", "creatures", "auras",
                         "auras_late", "auras_listed", "log_start", "deaths", "pvp", "pvp_outcome",
-                        "names_dropped", "names_placeholder"})
+                        "names_dropped", "names_placeholder", "lone_death"})
 # The keys of a nested row, per list: /ingest keeps these only (fight_rows).
 FIGHT_ROWS = {
     "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts"}),
@@ -324,6 +328,8 @@ def allowed(ev):
         keys = rec_keys(kind) if isinstance(kind, str) else frozenset()
         if isinstance(kind, str) and isinstance(msg, str):
             ev = {**ev, "_msg": rec_line(kind, msg)}
+    elif feed == "wow-combatlog" and ev.get("kind") == "run":
+        keys = CL_RUN_KEYS
     elif feed == "wow-combatlog":
         keys = CL_KEYS
         m = CL_LINE.match(msg) if isinstance(msg, str) else None

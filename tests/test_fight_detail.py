@@ -274,6 +274,45 @@ def test_his_death(shipper, logs):
     assert f["damage_taken"] == 300 + 900 + 700 + 200  # the fall is not in it, as before
 
 
+def test_a_death_no_fight_carries_is_a_record_of_its_own(shipper, logs):
+    """No death in a logged stretch is lost: one that comes with no fight
+    open (the 6 s ran out, or nothing but a fall), or in a fight that isn't
+    sent because the player dealt no damage in it, goes as a small event
+    of its own, with the last hit and the 10 s before. The prep lists it in
+    fight_deaths with no fight, and makes no fight of it."""
+    ogre = {"kind": "creature", "npc": 8801, "name": "Fixture Ogre", "spell": 0, "spell_name": "Melee"}
+    falling = {"kind": "environment", "name": "Falling", "spell": 0, "spell_name": "Falling"}
+    # 8 s after the last damage line: the fight closed without it.
+    f, late = read(shipper, logs, [spell(10, ME, OGRE, 500), *swing(11, OGRE, ME, 900, hp=1400),
+                                   fall(15, ME, 250, hp=50), died(19, ME)])
+    assert "deaths" not in f and f["damage"] == 500
+    assert late == {"_time": "2026-11-17T15:00:19.000Z", "feed": "wow-fight", "char": CHAR,
+                    "source_id": f"death:{CHAR}:{round((T0 + 19) * 1000)}", "rev": 2_000_001, "lone_death": True,
+                    "_msg": f"{CHAR}: died outside a fight in Fixture Vale", "zone": "Fixture Vale",
+                    "deaths": [{"s": 0, "last": {**falling, "amount": 250},
+                                "taken": [{**ogre, "damage": 900, "hits": 1}, {**falling, "damage": 250, "hits": 1}]}]}
+    # Nothing but a fall: no fight at all.
+    fell, = read(shipper, logs, [fall(40, ME, 2400, hp=0), died(40, ME)])
+    assert fell["lone_death"] and fell["deaths"] == [
+        {"s": 0, "last": {**falling, "amount": 2400}, "taken": [{**falling, "damage": 2400, "hits": 1}]}]
+    # Killed without hitting back: a fight with no damage dealt is never sent, its death is.
+    beaten, = read(shipper, logs, [*swing(10, OGRE, ME, 1200, hp=1100), *swing(12, OGRE, ME, 1300, overkill=200, hp=0),
+                                   died(12, ME)])
+    assert beaten["lone_death"] and "duration_s" not in beaten and beaten["_time"] == "2026-11-17T15:00:12.000Z"
+    assert beaten["deaths"] == [{"s": 0, "last": {**ogre, "amount": 1100},
+                                 "taken": [{**ogre, "damage": 2300, "hits": 2}]}]
+
+    stored, bad = ingest.parse("\n".join(json.dumps(e) for e in (f, late, fell, beaten)).encode(),
+                               datetime(2026, 11, 20, tzinfo=UTC))
+    assert bad == 0 and [json.loads(x).get("lone_death") for x in stored] == [None, True, True, True]
+    db = prep.build([rec(0, "session", 0, level=32), *(json.loads(x) for x in stored)], CHAR, None)
+    assert db.execute("SELECT COUNT(*), SUM(damage) FROM fights").fetchone() == (1, 500)
+    assert db.execute("SELECT fight_t, t - ?, last_kind, last_name, last_amount, taken_10s FROM fight_deaths "
+                      "ORDER BY t", (T0,)).fetchall() == [
+        (None, 12.0, "creature", "Fixture Ogre", 1100, 2300), (None, 19.0, "environment", "Falling", 250, 1150),
+        (None, 40.0, "environment", "Falling", 2400, 2400)]
+
+
 def test_an_aura_up_since_before_the_log(shipper, logs):
     """The log never showed it going up: its first mention (a removal) says
     it was up since the log began, and names it late."""
@@ -386,8 +425,8 @@ def older(state):
 
 def test_a_log_an_older_reader_read_is_read_again_for_its_fights_only(shipper, logs, monkeypatch):
     """After the upgrade: the fights already on the disk come again with the
-    detail, under their ids and a higher rev; not one wow-combatlog line or
-    sighting is built again; and the next run sends nothing."""
+    detail, under their ids and a higher rev; no sighting and no word of
+    what was read is built again; and the next run sends nothing."""
     path = logs / "WoWCombatLog.txt"
     write(path, HEAD + TWO[:-3])  # the ogre's fight still open
     monkeypatch.setattr(shipper, "FIGHT_IDLE_S", 10 ** 10)
@@ -404,7 +443,7 @@ def test_a_log_an_older_reader_read_is_read_again_for_its_fights_only(shipper, l
     write(path, TWO[-3:], "a")
     monkeypatch.setattr(shipper, "FIGHT_IDLE_S", 0)
     rest = run(shipper, old)
-    assert [e["feed"] for e in rest].count("wow-combatlog") == 3  # the new lines only
+    assert [e["lines"] for e in rest if e["feed"] == "wow-combatlog"] == [3]  # the new lines only
     ogre, = fights_of(rest)
     write(path, HEAD + TWO)
     assert ogre == fights_of(run(shipper, {}))[1]  # the state the re-read left is a full read's
@@ -422,7 +461,7 @@ def test_a_rewritten_log_is_not_read_again_as_the_old_one(shipper, logs):
     old["cl"][path.name]["prefix"] = "0" * 64
     old["cl"][path.name]["version"] = None
     got = run(shipper, old)
-    assert len(fights_of(got)) == 1 and [e["feed"] for e in got].count("wow-combatlog") == len(HEAD + SOLO)
+    assert len(fights_of(got)) == 1 and [e["lines"] for e in got if e["feed"] == "wow-combatlog"] == [len(HEAD + SOLO)]
 
 
 def unzip(path):

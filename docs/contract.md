@@ -558,18 +558,29 @@ player's own auction house scans.
   `--backfill`), never writes it. Full view only.
 
 **`wow-combatlog`** (`Logs/WoWCombatLog*.txt`, when combat logging is on):
-parsed fields only, never the raw line (`CL_KEYS`): `event`
-(`SPELL_DAMAGE`...), `zone`, and `source_name`/`dest_name` when the line has
-the standard prefix. A name is your own character's or a creature's;
-any other player is `another player`, with no name, realm or GUID. `_msg`
-is built from those (`SPELL_DAMAGE Testchar Demo-Realm > Young Wolf`),
-`_time` from the line's own timestamp (the PC's local time, converted to
-UTC). A player flagged as the client's own character sets the active
-character for subsequent records. The source ID hashes the original line
-and counts identical lines within its timestamp, so appends and rotated
-copies keep their record IDs. The players it saw go out as `wow-player`
-events. Shippers before 0.7.0 sent the raw line: `/ingest` parses it again
-the same way and stores only these fields (`wowstats/otherplayers.py`).
+what a run read of one log, in one event (`kind: run`, shipper `cl_run`,
+`CL_RUN_KEYS`): `log` (the file's name), `first` and `last` (the first and
+last line's own time among those this run read), `lines` (how many it
+read), `unread` (the player's damage lines among them whose columns didn't
+read), and the header's `version` and `advanced` (Advanced Combat Logging
+on or off) as they stand at the end. `_time` is `last`; the character is
+the one the log is on at the run's end, and a log with no line of yours on
+an account of several characters says nothing. The id is the digest of the
+bytes read so far, so the same bytes read again are the same event. The
+combat log's coverage reads these (`coverage.combatlog`, `logged`): the log
+was on from when to when, with advanced logging or not.
+
+No line of the log is sent (owner, 2026-11-29: "what we need is the useful
+data so raw is not necessary"). What the lines hold goes as the fights
+(`wow-fight`), the sightings (`wow-player`) and the companions, all built
+on the PC. A shipper up to 0.13.5 sent one event per line: `event`,
+`zone`, `source_name` and `dest_name` (`CL_KEYS`), any player but you as
+`another player`; shippers before 0.7.0 sent the raw line, which `/ingest`
+still parses again the same way (`wowstats/otherplayers.py`). Those rows
+stay stored. One place still reads them: the combat log's coverage counts
+them for a character no fight and no run speaks for (`lines`, the log was
+on and an older shipper stored it), and the People model's first-name rule
+covers the sightings that shipper keyed by the first name alone.
 
 **`wow-fight`** (the player's own fights, from the same combat logs, read the same
 incremental way; shipper `fight_send`): one event per fight, summed on the PC, never a
@@ -712,7 +723,7 @@ columns after the event for a swing, 41 for the others. Any other layout (advanc
 off, another version) isn't guessed: its fights go with `unparsed` and no damage. The log
 is read in blocks of 4 MB, never whole. The server's `fights` table and the `kill_speed`
 table and metrics (`wowstats.analysis.prep`, the semantic layer's `fights` and
-`kill_speed` models) read these; `wow-combatlog` itself stays out of the analysis. The
+`kill_speed` models) read these; `wow-combatlog` stays out of the analysis. The
 detail is the prepared tables `fight_spells`, `fight_damage_sources`, `fight_creatures`
 (with each killed creature's XP from the Recorder's kill record of the same npc within
 5 s of its death, and its rank: the Recorder's classification, else forever-db's, else
@@ -721,10 +732,18 @@ with its basis), `fight_players`, `fight_auras` and `fight_deaths`, all joined t
 `fights` on `fight_t`. A fight an older shipper read has `fights.detail = 'older
 reader'` and no rows there.
 
+A death no sent fight carries goes as a small `wow-fight` event of its own (`lone_death`,
+shipper `death_send`): one with no fight open (more than 6 s after the last damage line,
+or after nothing but a fall), and one in a fight that is never sent because you dealt no
+damage in it. It has the death's time, `zone` and `deaths` (one row: the last hit, the
+10 s before per source), no `duration_s` and no damage. The prep lists it in
+`fight_deaths` with `fight_t` NULL and makes no fight of it, so no death in a logged
+stretch is lost.
+
 **Reading a log again.** A log an older reader read up to some offset (its state has no
 `reader`, or a lower one) is read once more from its start, for the fights alone
-(`cl_reread`): they go again under their ids with the detail, and not one `wow-combatlog`
-line or sighting is built again. Only while the bytes are the ones that were read (the
+(`cl_reread`): they go again under their ids with the detail, and no sighting and no
+`wow-combatlog` event is built again. Only while the bytes are the ones that were read (the
 state's prefix digest); a rewritten log starts over as it always did. With the archive
 on, each run also appends the lines it read to `<archive>/combatlog/<log name>.gz`
 (`cl_archive`), whole lines only, and `--reextract` reads the fights of every log kept

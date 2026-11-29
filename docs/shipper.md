@@ -362,7 +362,8 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
 - `--reextract`: read every archived version again from scratch, with a
   record of its own, and send it all. For a server to refill when `sent/` is
   gone too. `state.json` stays byte for byte as it was. The fights come from the
-  combat logs kept in `combatlog/`; the log's lines themselves are only in `sent/`.
+  combat logs kept in `combatlog/`. No line of a log is sent; the ones a shipper up to
+  0.13.5 sent are only in `sent/`.
 - `--prefill`: sends the [3D view's files](#the-3d-views-files) and the [item facts](#item-facts)
   the server still lacks, now (the background runs wait up to a day), prints how many
   went and exits. Events stay with the background runs.

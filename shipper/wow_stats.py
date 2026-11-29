@@ -3270,15 +3270,14 @@ CL_PET_GUID = re.compile(r"(Pet|Creature)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9a-fA-F]
 CREATURE_CACHE_MAX = 16 * 1024 * 1024
 COMPANION_TAIL = 256 * 1024
 PLAYER_BUCKET_S = 600
-# What a combat log line sends (security review H1): its event, the zone, and
-# who did it to whom, where "who" is your own character or a creature. Any
-# other player is ANOTHER_PLAYER: no name, realm or GUID of theirs leaves the
-# PC in wow-combatlog, and never the raw line (`_msg` is built from these).
-# The People tab's names come from the wow-player events (PLAYER_KEYS).
-# wowstats/otherplayers.py holds the same code for 0.6.x shippers' raw lines;
-# tests/test_otherplayers.py keeps the two equal.
-ANOTHER_PLAYER = "another player"
-CL_KEYS = frozenset({"event", "zone", "source_name", "dest_name"})
+# What the combat log sends (security review H1, and the owner on 2026-11-29:
+# "what we need is the useful data so raw is not necessary"): the player's
+# fights (wow-fight), the sightings of other players (wow-player,
+# PLAYER_KEYS), the companions, and one line per log file and run saying what
+# was read (wow-combatlog, CL_RUN_KEYS). Never a line of the log: a shipper
+# up to 0.13.5 sent one event per line (wowstats/otherplayers.py still
+# screens those). tests/test_otherplayers.py keeps the two copies equal.
+CL_RUN_KEYS = frozenset({"kind", "log", "first", "last", "lines", "unread", "version", "advanced"})
 PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source"})
 
 
@@ -3308,30 +3307,6 @@ def cl_player(raw: str, known: set[str], realm: str | None) -> tuple[str | None,
     if realm and name.endswith("-" + realm) and len(name) > len(realm) + 1:
         return name[:-len(realm) - 1], realm
     return None, None
-
-
-def cl_fields(event: str, cols: list[str], mine: set[str], realm: str | None = None) -> dict:
-    """A combat log line's sent fields (CL_KEYS and `_msg`) from its event and
-    columns. `mine`: our characters, in the character-folder form; `realm`:
-    the realm part the log writes after them (cl_player)."""
-    ev = {"event": event}
-    if event == "ZONE_CHANGE" and len(cols) >= 2:
-        ev["zone"] = cols[1]
-    if cl_standard(cols):
-        for key, guid, name, flags in (("source_name", *cols[0:3]), ("dest_name", *cols[4:7])):
-            if not name or name == "nil":
-                continue
-            if guid.startswith("Player-"):
-                try:
-                    own = int(flags, 16) & AFFIL_MINE
-                except ValueError:
-                    own = 0
-                if not own and cl_player(name, mine, realm)[0] not in mine:
-                    name = ANOTHER_PLAYER
-            ev[key] = name
-    who = " > ".join(ev[k] for k in ("source_name", "dest_name") if k in ev)
-    ev["_msg"] = " ".join(x for x in (event, ev.get("zone"), who) if x)
-    return ev
 
 
 def cl_time(m: re.Match) -> float:
@@ -3675,7 +3650,8 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 #   (auras_listed); one that starts on /combatlog or a reload doesn't, and an
 #   aura never mentioned in it (a form the player stays in) is in none of its fights.
 # - deaths: the player's own, with the fight open: the last hit and the damage of the
-#   DEATH_S seconds before, per source (falls and the like included).
+#   DEATH_S seconds before, per source (falls and the like included). A death no
+#   sent fight carries goes as an event of its own (death_send, `lone_death`).
 #
 # FIGHT_READER is this reader's rev: a fight's `rev` is FIGHT_READER *
 # FIGHT_REV + the lines it holds, so a fight read again by a newer reader
@@ -3706,7 +3682,7 @@ FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", 
                         "overheal_done", "hp_low", "hp_low_max", "hp_low_time", "attackers", "attackers_peak",
                         "damage_others", "own_share", "others", "other_pets", "players", "creatures", "auras",
                         "auras_late", "auras_listed", "log_start", "deaths", "pvp", "pvp_outcome",
-                        "names_dropped", "names_placeholder"})
+                        "names_dropped", "names_placeholder", "lone_death"})
 # The keys of a nested row, per list: /ingest keeps these only (otherplayers.FIGHT_ROWS, the same).
 FIGHT_ROWS = {
     "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts"}),
@@ -3910,6 +3886,12 @@ def fight_aura(f: dict | None, x: dict, event: str, cols: list[str], src: int, d
             fight_grew(f)
 
 
+def fight_hit(x: dict, hit: list) -> None:
+    """A hit on the player, kept DEATH_S seconds whether a fight is open or
+    not: what a death says hit the player before it."""
+    x["rc"] = [h for h in x.get("rc") or [] if hit[0] - h[0] <= DEATH_S] + [hit]
+
+
 def fight_open(fs: dict, x: dict, char: str | None, t: float) -> dict:
     f = fs["fight"] = {"char": char, "start": t, "end": t, "zone": fs.get("zone"), "layout": fs.get("layout"),
                        "damage": 0,
@@ -3917,7 +3899,7 @@ def fight_open(fs: dict, x: dict, char: str | None, t: float) -> dict:
                        "unparsed": 0, "mobs": {}, "kills": {}, "levels": {},
                        # the detail: units fought, spells, damage taken, other players, closed auras, the last
                        # seconds' hits on the player, the player's deaths, the lowest health, the opener
-                       "u": {}, "sp": {}, "tk": {}, "pl": {}, "au": [], "rc": [], "dth": [], "late": x.pop("late", []),
+                       "u": {}, "sp": {}, "tk": {}, "pl": {}, "au": [], "dth": [], "late": x.pop("late", []),
                        "abs": 0, "ht": 0, "oht": 0, "hd": 0, "ohd": 0, "hp": None, "op": None}
     return f
 
@@ -3943,6 +3925,10 @@ def fight_line(fs: dict, char: str | None, event: str, cols: list[str], t: float
     src, dst = _flags(cols[2]), _flags(cols[6])
     fight_seen(x, cols, src, dst, t)
     if event == "UNIT_DIED":
+        if f is None and dst & OWN == OWN and char:  # no fight open: the gap ran out, or nothing but a fall
+            lone = fight_open({"zone": fs.get("zone")}, {}, char, t)
+            lone["dth"].append([t, [h for h in x.get("rc") or [] if t - h[0] <= DEATH_S]])
+            death_send(lone, x, out, known, realm)
         fight_died(f, x, cols, dst, t)
     elif event in CL_DAMAGE:
         fight_damage(fs, f, x, char, event, cols, src, dst, t)
@@ -3973,7 +3959,7 @@ def fight_died(f: dict | None, x: dict, cols: list[str], dst: int, t: float) -> 
         u["t1"] = t
         grew = True
     if dst & OWN == OWN:
-        f["dth"].append([t, [h for h in f["rc"] if t - h[0] <= DEATH_S]])
+        f["dth"].append([t, [h for h in x.get("rc") or [] if t - h[0] <= DEATH_S]])
         grew = True
     if grew:
         fight_grew(f)
@@ -4069,8 +4055,7 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
         s = f["tk"].setdefault(k, [cols[1] if m else None, name, 0, 0])
         s[2] += amount - overkill
         s[3] += 1
-        f["rc"] = [h for h in f["rc"] if t - h[0] <= DEATH_S]
-        f["rc"].append([t, "c" + m[1] if m else cols[0], cols[1] if m else None, spell, name, amount - overkill])
+        fight_hit(x, [t, "c" + m[1] if m else cols[0], cols[1] if m else None, spell, name, amount - overkill])
         fight_block(f, x, block, cols, src, dst, t)
         return
     f["damage"] += amount - overkill
@@ -4113,10 +4098,9 @@ def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, 
                 hostile = cols[4] != ZERO_GUID and not dst & AFFIL_MINE and bool(dst & 0x60)
                 x.setdefault("casts", []).append([t, cols[8], cols[9], hostile])
         elif event == "ENVIRONMENTAL_DAMAGE":
-            if f and dst & OWN == OWN and cols[28].isdigit():
-                f["rc"] = [h for h in f["rc"] if t - h[0] <= DEATH_S]
-                f["rc"].append([t, "env", cols[27], "0", cols[27], int(cols[28])])
-                grew = True
+            if dst & OWN == OWN and cols[28].isdigit():  # a fall opens no fight, and can still end the player
+                fight_hit(x, [t, "env", cols[27], "0", cols[27], int(cols[28])])
+                grew = f is not None
         elif f:  # a heal
             try:
                 over = max(0, int(cols[32]))
@@ -4337,6 +4321,8 @@ def fight_send(f: dict, out: Out, fs: dict | None = None, known: frozenset | set
     fight_casts(f, x, f["end"])  # a cast on the tick of the last damage, written after it
     f["sent"] = True
     if not f["hits"] or not f["char"]:
+        if f["char"] and f["dth"]:
+            death_send(f, x, out, known, realm)
         return
     dur = max(1.0, f["end"] - f["start"])
     active = max(1.0, f["active"])
@@ -4359,6 +4345,24 @@ def fight_send(f: dict, out: Out, fs: dict | None = None, known: frozenset | set
               "target_level": round(sum(k * v for k, v in lv.items()) / weight, 1) if weight else None,
               "target_level_min": min(lv) if lv else None, "target_level_max": max(lv) if lv else None,
               "unparsed": f["unparsed"] or None, "layout": f.get("layout") if f["unparsed"] else None})
+
+
+def death_send(f: dict, x: dict, out: Out, known: frozenset | set, realm: str | None) -> None:
+    """The player's deaths that no fight carries, each as its own small
+    wow-fight event (`lone_death`: the time, the last hit, the DEATH_S
+    seconds before by source): a death with no fight open (more than
+    FIGHT_GAP_S after the last damage line, or after nothing but a fall),
+    and those of a fight that isn't sent because the player dealt no damage
+    in it. So no death in a logged stretch is lost."""
+    d = fight_detail(f, x, known, realm)
+    char, zone = f["char"], f.get("zone")
+    for row in d["deaths"] or []:
+        t = f["start"] + row["s"]
+        out.emit({"_time": iso(t), "feed": "wow-fight", "char": char, "source_id": f"death:{char}:{round(t * 1000)}",
+                  "rev": FIGHT_READER * FIGHT_REV + 1, "lone_death": True,
+                  "_msg": f"{char}: died outside a fight" + (f" in {zone}" if zone else ""), "zone": zone,
+                  "deaths": [{**row, "s": 0}], "names_dropped": d["names_dropped"],
+                  "names_placeholder": d["names_placeholder"]})
 
 
 def fight_close(fs: dict, out: Out, known: frozenset | set = frozenset(), realm: str | None = None) -> None:
@@ -4390,7 +4394,7 @@ def cl_turn(event: str, cols: list[str], fs: dict, char: str | None, our_chars: 
 
 
 def cl_fights(blocks, fs: dict, our_chars: set[str], fallback_char: str | None, state: dict, out: Out) -> None:
-    """The fights of a log's lines and nothing else: no wow-combatlog line,
+    """The fights of a log's lines and nothing else: no wow-combatlog event,
     no sighting, no companion (a log read again for its fights sends none of
     those twice). `blocks`: its complete lines as bytes; `fs`: this read's
     own state, which ends as a full read's would."""
@@ -4526,11 +4530,27 @@ def cl_archived_fights(our_chars: set[str], fallback_char: str | None, state: di
         fight_close(fs, out, known, state.get("cl_realm"))  # history: its last fight is over
 
 
+def cl_run(path: Path, fs: dict, char: str, read: int, first: float, last: float, unread: int, out: Out) -> None:
+    """What this run read of one log, in one event (wow-combatlog, `kind:
+    run`): the log was on from `first` to `last`, `lines` lines, of which
+    `unread` damage lines of the player's didn't read, under the header's
+    version and advanced flag as they stand at the end. The combat log's
+    coverage reads these; nothing of a line is in it. Its id is the digest
+    of the bytes read so far: the same bytes read again are the same event."""
+    head = (fs.get("layout") or "").split(",")
+    out.emit({"_time": iso(last), "feed": "wow-combatlog", "char": char, "source_id": f"cl-run:{fs['prefix'][:32]}",
+              "kind": "run", "_msg": f"{char}: combat log {path.name}, {read} lines read", "log": path.name,
+              "first": iso(first), "last": iso(last), "lines": read, "unread": unread,
+              "version": int(head[0]) if head[0].isdigit() else None,
+              "advanced": head[2] == "1" if len(head) > 2 and head[1] == "ADVANCED_LOG_ENABLED" else None})
+
+
 def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: dict, out: Out,
                        keep: bool = False) -> None:
-    """Logs/WoWCombatLog*.txt: the new lines of each (wow-combatlog, the
-    sightings, the companions) and the fights (wow-fight). `keep`: copy what
-    was read into the archive too (cl_archive)."""
+    """Logs/WoWCombatLog*.txt: from the new lines of each, the fights
+    (wow-fight), the sightings, the companions, and one event saying what was
+    read (cl_run). No line is sent. `keep`: copy what was read into the
+    archive too (cl_archive)."""
     logs = sorted((WOW / "Logs").glob("WoWCombatLog*.txt"))
     st = state.setdefault("cl", {})
     seen_players = state.setdefault("cl_players", {})
@@ -4540,8 +4560,8 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
         legacy = max(checked, key=lambda p: st[p.name]["version"][3], default=None)
     for path in logs:
         fs = dict(st.get(path.name) or {})
-        if "copies" in fs:
-            fs["copies"] = dict(fs["copies"])
+        for k in ("tick", "copies"):  # a shipper up to 0.13.5 numbered the lines it sent
+            fs.pop(k, None)
         for k in ("fight", "x"):  # the fight still open at the last run's end goes on from where it was
             if k in fs:
                 fs[k] = json.loads(json.dumps(fs[k]))
@@ -4557,43 +4577,20 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
         char = fs.get("char", fallback_char)
         if not char and len(our_chars) == 1:
             char = next(iter(our_chars))
-        # A segment's lines before its first line flagged as the player's own
-        # (the header, the zone, a stranger's buff) wait for that line: they
-        # are the owner's log too (ledger A1b: 215 lines of a login read as
-        # nobody's). With no such line they go as nobody's, as before.
-        waiting: list[dict] = []
-
-        def flush(who):
-            for e in waiting:
-                out.emit({**e, "char": who})
-            waiting.clear()
+        read, first, last = 0, None, None
         for raw in (raw for data in (cl_blocks(opened, fs) if opened else ()) for raw in data.splitlines()):
             line = raw.decode("utf-8", "replace")
             m = CL_LINE.match(line)
             if not m:
                 continue
             t = cl_time(m)
+            read, first, last = read + 1, t if first is None else first, t
             event, rest = m.group(9), m.group(10) or ""
             cols = next(csv.reader([rest]), []) if rest else []
-            if event == "COMBAT_LOG_VERSION":
-                flush(None)
             char, owner = cl_turn(event, cols, fs, char, our_chars, state)
             cl_companion(event, cols, owner, t, fs, state)
-            if owner:
-                flush(char)
             fight_line(fs, char, event, cols, t, out, our_chars | {char} if char else our_chars,
                        state.get("cl_realm"))
-            # A rolled file may replay lines at other offsets. Identical
-            # hits in the same tick remain distinct, including across polls.
-            tick = line[:m.start(9)].strip()
-            if fs.get("tick") != tick:
-                fs.update(tick=tick, copies={})
-            line_id = hashlib.sha256(raw).hexdigest()[:32]
-            copies = fs["copies"]
-            copies[line_id] = copies.get(line_id, 0) + 1
-            ev = {"_time": iso(t), "feed": "wow-combatlog", "char": char,
-                  "source_id": f"cl:{line_id}:{copies[line_id]}", "zone": fs.get("zone"),
-                  **cl_fields(event, cols, our_chars | {char} if char else our_chars, state.get("cl_realm"))}
             if event == "ZONE_CHANGE" and len(cols) >= 2:
                 fs["zone"] = cols[1]
             if cl_standard(cols):
@@ -4616,11 +4613,6 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
                     out.emit({"_time": iso(t), "feed": "wow-player", "char": char, "source_id": sid,
                               "_msg": f"{ctx} {player}" + (f" in {fs['zone']}" if fs.get("zone") else ""),
                               "player": player, "context": ctx, "source": "combatlog", "zone": fs.get("zone")})
-            if char is None:
-                waiting.append(ev)
-            else:
-                out.emit(ev)
-        flush(None)
         f = fs.get("fight")
         if f and not f.get("sent") and time.time() - f["end"] > FIGHT_IDLE_S:
             # nothing came for minutes: sent, and kept should more of it come
@@ -4628,6 +4620,8 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
         if keep:
             cl_archive(path, fs)
         lines, unread = fs.pop("damage_lines", 0), fs.pop("unparsed", 0)
+        if read and char:
+            cl_run(path, fs, char, read, first, last, unread, out)
         if unread:
             log(f"combat log {path.name}: {unread} of the {lines} damage lines of yours read in this run didn't "
                 + (f"read: a layout this shipper doesn't know (COMBAT_LOG_VERSION {fs.get('layout')}), "
@@ -4922,8 +4916,8 @@ def reextract(tree: Path, out: Out) -> None:
     times it had the first time (archived_versions). The normal checkpoint
     (state.json) is never read or written here, so the next normal run goes
     on where it was. Combat logs: the fights of every archived copy
-    (cl_archived_fights), which is as far as the normal runs read; their
-    lines are in sent/ (--replay)."""
+    (cl_archived_fights), which is as far as the normal runs read. The
+    lines a shipper up to 0.13.5 sent are in sent/ only (--replay)."""
     own: dict = {}
     if not REPO.joinpath(".git").is_dir():
         log("reextract: no archive (wtf_archive = false or no git): the current files only")
