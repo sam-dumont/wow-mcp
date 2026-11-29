@@ -236,5 +236,6 @@ def test_a_dungeon_trips_hand_ins_say_where_they_are_handed_in():
 
     inp = {"level": 42, "who": {"faction": "Alliance", "race": "Dwarf", "class": "Warrior"}}
     hands = {h["quest_id"]: h["hand_in"] for h in D.route_trip(inp, "Uldaman", [])["handins"]}
-    assert hands[2198] == {"npc": 6826, "name": "Talvash del Kissel", "where": "unknown"}
+    assert {k: v for k, v in hands[2198].items() if v is not None} == {
+        "npc": 6826, "name": "Talvash del Kissel", "where": "unknown"}
     assert hands[1360]["zone"] == "Ironforge"

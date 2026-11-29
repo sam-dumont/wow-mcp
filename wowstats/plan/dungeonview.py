@@ -171,11 +171,17 @@ def hand_in_at(ender: str | None, places: dict) -> dict:
     zone, x, y} on a zone map, {inside: dungeon}, or `where: unknown` when no
     source places them. A dungeon's quest is often handed in back in town
     (The Shattered Necklace: Ironforge, not Uldaman)."""
+    out = dict.fromkeys(HAND_IN_KEYS)
     if not ender or ender[0] not in "no" or not ender[1:].isdigit():
-        return {"where": "unknown"}
+        return {**out, "where": "unknown"}
     kind, id_ = ("npc", "object")[ender[0] == "o"], int(ender[1:])
-    out = {kind: id_, **({"name": forever.npc_name(id_)} if kind == "npc" and forever.npc_name(id_) else {})}
-    return {**out, **(place(places, kind, id_) or {"where": "unknown"})}
+    out.update({kind: id_, "name": forever.npc_name(id_) if kind == "npc" else None})
+    spot = place(places, kind, id_)
+    return {**out, **spot} if spot else {**out, "where": "unknown"}
+
+
+# Every hand-in carries the same keys (the redacted copy has all of them).
+HAND_IN_KEYS = ("npc", "object", "name", "zone", "x", "y", "spawns", "inside", "where")
 
 
 def entrance(places: dict, area: dict, side: str | None) -> dict | None:
