@@ -59,7 +59,8 @@ def test_older_plans_dont_feed_the_calibration(tmp_path):
     plan = {"hours": 2, "stops_share": 0, "start": {"level": 30.0}, "end": {"level": 31.0, "played_s": 3600},
             "checkpoints": [{"at_s": 3600, "level": 31.0}]}
     old = {**plan, "made_t": 1000.0}  # no version: the estimator before 2026-11-28
-    new = {**plan, "made_t": 10000.0, "estimator": E.ESTIMATOR, "checkpoints": [{"at_s": 3600, "level": 32.0}]}
+    new = {**plan, "made_t": 10000.0, "estimator": E.ESTIMATOR, "calibration": 1.0,
+           "checkpoints": [{"at_s": 3600, "level": 32.0}]}
     store._save(env, {"schema": store.SCHEMA, "plans": {"X": [old, new]}})
     progress = [{"t": 1000.0, "level": 30.0, "online_s": 0}, {"t": 2000.0, "level": 31.0, "online_s": 1800},
                 {"t": 10000.0, "level": 31.0, "online_s": 5000}, {"t": 11000.0, "level": 32.0, "online_s": 7700}]
@@ -103,3 +104,49 @@ def test_a_calibrated_rate_is_named_with_its_calibration(priest, cal):
     w = next(w for w in first["why"] if w["text"].startswith("XP at"))
     assert w["text"] == f"XP at {E.fint(rate / cal)} an hour"
     assert f"({E.fint(rate)} an hour)" in w["from"] and f"{cal}x over 3 plans" in w["from"]
+
+
+def _steady(env, slower, plans):
+    """A player who always needs `slower` times the uncalibrated plan's time:
+    each plan is made with the calibration the plans before it give, saved
+    the way store.save keeps it, and reviewed once he has played it."""
+    base = [{"at_s": 3600.0 * (i + 1), "level": 31.0 + i} for i in range(2)]
+    stored, progress, t = [], [], 0.0
+    for _ in range(plans):
+        cal = store.calibration(env, "X", progress)
+        est = {"made_t": t, "estimator": E.ESTIMATOR, "hours": 2, "start": {"level": 30.0},
+               "pace": {"stops": {"share": 0}, "calibration": cal,
+                        **{k: {"factor": 1.0} for k in ("questing", "travel", "town", "dungeon")}},
+               "checkpoints": [{"at_s": c["at_s"] * cal["factor"], "level": c["level"]} for c in base],
+               "end": {"level": 32.0, "played_s": 7200 * cal["factor"]}}
+        stored.append(store.record(est))
+        store._save(env, {"schema": store.SCHEMA, "plans": {"X": stored}})
+        on0 = progress[-1]["online_s"] if progress else 0
+        progress += [{"t": t, "level": 30.0, "online_s": on0}] + [
+            {"t": t + c["at_s"] * slower, "level": c["level"], "online_s": on0 + c["at_s"] * slower} for c in base]
+        t += 100_000
+    return store.calibration(env, "X", progress)
+
+
+@pytest.mark.parametrize("slower", [1.5, 0.8])
+def test_a_steady_player_settles_at_his_own_factor(tmp_path, slower):
+    """A plan made with a calibration of 1.5 that took 1.5x its uncalibrated
+    time reviews at 1.0: the leftover error. The factor learns from that
+    ratio times the plan's own factor, so a player steadily 1.5x slower
+    settles at 1.5 and stays there (review of #395)."""
+    cal = _steady({"ANALYSIS_STATE_DIR": str(tmp_path)}, slower, 10)
+    assert cal["n"] == 10 and cal["factor"] == pytest.approx(slower, abs=0.02)
+    assert all(r == pytest.approx(slower, abs=0.02) for r in cal["ratios"])
+
+
+def test_a_plan_saved_without_its_factor_is_reviewed_not_learned_from(tmp_path):
+    """A plan of this estimator stored before the factor was kept: its ratio
+    can't be turned into a whole factor, so it is still reviewed and shown
+    and the calibration skips it."""
+    env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
+    plan = {"made_t": 0.0, "estimator": E.ESTIMATOR, "hours": 2, "stops_share": 0, "start": {"level": 30.0},
+            "end": {"level": 31.0, "played_s": 3600}, "checkpoints": [{"at_s": 3600, "level": 31.0}]}
+    store._save(env, {"schema": store.SCHEMA, "plans": {"X": [plan]}})
+    progress = [{"t": 0.0, "level": 30.0, "online_s": 0}, {"t": 5400.0, "level": 31.0, "online_s": 5400}]
+    assert [r["ratio"] for r in store.reviews(env, "X", progress)] == [1.5]
+    assert store.calibration(env, "X", progress) == {"factor": 1.0, "n": 0}

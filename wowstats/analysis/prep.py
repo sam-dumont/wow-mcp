@@ -115,8 +115,14 @@ from wowstats.stores import (
 # Recorder's first mark gets its level from the split, not the next mark.
 # 21: ForeverDB's talents and worn gear in the state history (source foreverdb).
 # 22 (pre-release batch 1): a reading across a ding splits at the bar, the old
-# bar's rest on the old level (xp_parts), the new bar's XP on the new one.
+# bar's rest on the old level (xp_parts), the new bar's XP on the new one; and
+# a taxi span with its landing lost closes at the first grounded record
+# (GROUNDED: a position, a kill, a quest; a combat start), not at the next landing.
 PREP_VERSION = 22
+
+# Records that prove a flight is over (prep's taxi state; a landing record
+# is the usual end).
+GROUNDED = frozenset({"pos", "kill", "loot", "accept", "turnin", "death", "taxi"})
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -993,6 +999,15 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
             # owner's death in Thousand Needles read Stormwind (2026-11-24).
             st["zone"] = st["subzone"] = None
             last_pos = None
+        # A flight with no landing record ends at the first record that can't
+        # happen in the air (a position, a kill, loot, a quest, a death,
+        # combat, another take-off): never at the logout. The Recorder writes
+        # no position on a flight path (none in 48 landed flights on real
+        # data), so the first one is on the ground. 8 take-offs with no
+        # landing doubled taxi_s on real data (audit 2026-11-28).
+        if st["taxi"] and (k in GROUNDED or k == "combat" and _on(r.get("on"))):
+            st["taxi"] = 0
+            close("taxi", t, s_id)
         if r.get("zone") and k != "map":
             st["zone"] = r.get("zone")
         if k == "zone":

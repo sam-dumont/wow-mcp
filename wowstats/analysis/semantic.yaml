@@ -1635,9 +1635,9 @@ revives:
                  caveats: "Never who: the Recorder doesn't say. 0 without the Recorder (/psrec on, then /reload)."}
     revive_s:
       expr: _.revive_s.sum(where=_.how.notnull())
-      description: "Seconds from each death to its revive: what the deaths cost, summed."
+      description: "Online seconds from each death to its revive: what the deaths cost, summed."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: reconstructed, unit: seconds,
-                 caveats: "Deaths with a revive seen only (revives). Wall clock inside one session: lying dead, the release, the run back. NULL without one (no Recorder: /psrec on, then /reload)."}
+                 caveats: "Deaths with a revive seen only (revives). Online time only: lying dead, the release, the run back; a logout while dead counts none of the break. NULL without one (no Recorder: /psrec on, then /reload)."}
     corpse_run_s:
       expr: _.ghost_s.sum(where=_.how == 'c')
       description: "Online seconds as a ghost in the deaths ended at the corpse: the runs back, summed."
