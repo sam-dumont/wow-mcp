@@ -24,6 +24,20 @@ def test_a_reading_over_a_ding_splits_at_the_bar():
     assert xp_parts(None, 500, 12000) is None
 
 
+def _ask(rows, metrics):
+    vl = D.VL(rows)
+    try:
+        env = {"VL_URL": vl.url, "VM_URL": vl.url, "ANALYSIS_STATE_DIR": tempfile.mkdtemp(), "DEFAULT_CHAR": D.CHAR}
+        st = F.store_for(env)
+        got = prep.query(st, st.stream, D.CHAR)
+        with copies.holding():
+            cp = copies.of(st, D.CHAR, rows=got)
+            with cp.scored(None, D.CHAR) as sem:
+                return F.ask(sem, metrics=metrics)[0]
+    finally:
+        vl.close()
+
+
 def test_each_whole_level_gains_its_bar():
     vl = D.VL(D.rows_for("full"))
     try:
@@ -42,3 +56,20 @@ def test_each_whole_level_gains_its_bar():
     assert whole
     off = {k: round(got[k] / bars[k] - 1, 3) for k in whole if abs(got[k] / bars[k] - 1) > 0.02}
     assert not off, off
+
+
+def test_the_bar_after_a_ding_is_the_new_levels():
+    """The old bar's rest is dated just before the reading that crossed the
+    ding, so the newest reading stays the bar's "now": cut the demo right
+    after its first crossing, the bar reads the new level and that reading's
+    XP, never the old level's full bar (review of #399)."""
+    from wowstats.stores import parse_t
+
+    rows = D.rows_for("full")
+    xs = sorted((r for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") == "xp"),
+                key=lambda r: parse_t(r["_time"]))
+    cross = next(b for a, b in zip(xs, xs[1:]) if a.get("xp_max") != b.get("xp_max"))
+    t = parse_t(cross["_time"])
+    got = _ask([r for r in rows if parse_t(r["_time"]) <= t], ["bar_level", "bar_xp", "bar_xp_max", "level_max"])
+    assert got["bar_level"] == got["level_max"]
+    assert (got["bar_xp"], got["bar_xp_max"]) == (int(cross["xp"]), int(cross["xp_max"]))

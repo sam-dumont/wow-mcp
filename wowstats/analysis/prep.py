@@ -1054,8 +1054,10 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                 old_bar = bar
                 gained, bar = xp_step(bar, _int(r.get("xp")), _int(r.get("xp_max")))
                 if parts and parts[0] and lv is not None and bar_lv is not None and bar_lv < lv:
-                    # The rest of the old bar on the old level, as a full bar read at the ding.
-                    xp_rows.append((t, s_id, bar_lv, st["zone"], lt.hour, old_bar[1], old_bar[1], parts[0],
+                    # The rest of the old bar on the old level, as a full bar read at the
+                    # ding: dated a millisecond before the reading, so that reading stays
+                    # the bar's "now" (bar_level, bar_xp: arg_max(t) keeps the first of a tie).
+                    xp_rows.append((t - 0.001, s_id, bar_lv, st["zone"], lt.hour, old_bar[1], old_bar[1], parts[0],
                                     _int(r.get("rested_xp"))))
                     gained = parts[1]
                 xp_rows.append((t, s_id, lv, st["zone"], lt.hour, _int(r.get("xp")), _int(r.get("xp_max")),
