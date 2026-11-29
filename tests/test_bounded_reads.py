@@ -188,7 +188,9 @@ def test_recent_rows_do_not_need_stream_metadata():
     rows = [_ev(stamp, "old", _stream="known", _stream_id="old-id"),
             _ev(stamp, "ding", feed="wow-level", level="28", future_field="keep", _stream="pending", _stream_id="id")]
     cache = eventcache.EventCache(NewStreams(rows))
-    assert cache.rows(CHAR) == tuple({k: v for k, v in r.items() if k not in ("_stream", "_stream_id")} for r in rows)
+    # Two rows on one time: in the cache's own order (their ids), not the store's (tests/test_row_order.py).
+    assert cache.rows(CHAR) == tuple({k: v for k, v in r.items() if k not in ("_stream", "_stream_id")}
+                                     for r in rows[::-1])
 
 
 def test_an_hour_over_a_page_is_read_by_the_minute():

@@ -45,6 +45,11 @@ def _shutdown_now(self):
 
 socketserver.BaseServer.shutdown = _shutdown_now
 
+# A host that cannot exist fails at once, with no resolver asked (tests/nodns.py).
+from tests import nodns  # noqa: E402
+
+nodns.install()
+
 
 @pytest.fixture(scope="session", autouse=True)
 def sealed_names():

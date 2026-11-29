@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import bisect
 import functools
+import itertools
 import json
 from pathlib import Path
 
@@ -509,6 +510,12 @@ class _Context:
         self.ss_t = [r[1] for r in self.ss]
         tl = db.execute("SELECT t0, t1, dur_s FROM timeline ORDER BY t0").fetchall()
         self.tl = tl
+        # online(): the spans that can touch a window stand between two
+        # places in `tl`. Those before the first are all over by its start
+        # (_tl_end: the latest end so far, which only grows); those after
+        # the last begin at or after its end (_tl_t0).
+        self._tl_t0 = [r[0] for r in tl]
+        self._tl_end = list(itertools.accumulate((r[1] for r in tl), max))
 
     def level(self, t):
         i = bisect.bisect_right(self.lv_t, t)
@@ -526,9 +533,16 @@ class _Context:
         return self.zn[i - 1][1] if i and sid is not None and self.zn[i - 1][2] == sid else None
 
     def online(self, a, b) -> float:
+        """Play time inside [a, b]: the timeline's spans cut to the window.
+        Only the spans that can touch it are walked, in the timeline's
+        order, so the sum is the one a walk of every span gives, to the
+        last bit. Walking them all for each change was 1.95 million turns
+        and 0.9 s of a 3.4 s build on 58,000 events (2026-11-29)."""
         if b <= a:
             return 0.0
-        return float(sum(min(t1, b) - max(t0, a) for t0, t1, _ in self.tl if t1 > a and t0 < b))
+        lo = bisect.bisect_right(self._tl_end, a)
+        hi = bisect.bisect_left(self._tl_t0, b)
+        return float(sum(min(t1, b) - max(t0, a) for t0, t1, _ in self.tl[lo:hi] if t1 > a and t0 < b))
 
     def sessions_in(self, a, b) -> int:
         return sum(1 for _sid, t0, t1 in self.ss if t0 <= b and t1 >= a)
