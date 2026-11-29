@@ -242,8 +242,9 @@ without it, or with the setting off, nothing happens.
 
 By default, when git is installed, every run commits your whole `WTF`
 folder to `~/WoWArchive/wtf`: every version of every SavedVariables file,
-other addons' included. That history is what `--backfill` reads again after
-an update that reads something new, what `--reextract` rebuilds a server
+other addons' included. That history is what the shipper reads again by
+itself after an update that reads something new (`--backfill` by hand, for
+everything), what `--reextract` rebuilds a server
 from, and the only copy of the Recorder chunks an uploader already deleted.
 Each commit also carries `_capture.json`, the files' times as the shipper
 saw them, since git keeps none ([the contract's "Times"](contract.md#times)). It grows with `WTF`: 8 MiB of unrelated
@@ -265,6 +266,13 @@ What stays either way, all under `archive_dir`:
 | `sent/` | every event sent, gzipped: your own copy, for a new server | grows with your play |
 | `state.json` | what was already sent, so nothing goes twice; `state.json.prev` is the one before, used when a power cut leaves the new one unreadable | small |
 | `wtf/_polestar-client/sent.jsonl` | the Polestar Client chunks kept beyond its 8 days (only with Polestar Client) | grows with your play |
+
+With the archive on there is also `combatlog/`: each combat log in `Logs/`, gzipped, as
+far as it was read (a 13.2 MB log of 49 minutes is 0.87 MB there, about 1 MB per hour
+of play with the log on). The game's `Logs` folder is the only other copy, and
+`--reextract` reads your fights again from here. It holds the log as the game wrote it,
+other players' names included, and never leaves your PC. Not kept with
+`wtf_archive = false`.
 
 Without the archive, `--backfill` and `--reextract` have nothing to read:
 events a past run missed can only come back while the game files still
@@ -344,9 +352,16 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
 - `--no-ship`: archive and extract, keep the spool.
 - `--backfill`: re-extract every archived version of WTF, for what this PC
   hasn't sent yet. Not needed after installing (the first run sends what is
-  there); use it after an update that reads something new (quest names,
-  Auctionator). Duplicates are harmless: every event has a `source_id`. It
-  is not a restore: on a PC that sent everything, it finds next to nothing.
+  there), and not needed after an update either: when a release starts
+  reading a file whose earlier states are in the archive, its first run
+  reads those versions by itself, once (`archive_history`: ForeverDB's
+  talent builds and worn gear, dated by ForeverDB's own times). Only the
+  versions that changed that file are read, 20 seconds of them a run until
+  it is done (the log says `archive history: ...`), and nothing this PC
+  already sent goes again. `--backfill` itself reads every version for
+  every feed and sends again what it finds, snapshots the server has
+  included (harmless: every event has a `source_id`). It is not a restore:
+  on a PC that sent everything, it finds next to nothing new.
 - `--replay`: send every event in `sent/` again, as it went the first time,
   then stop. For a new or emptied server
   ([Back up and restore](self-host/backup.md#restore)). Writes nothing on the PC
@@ -354,7 +369,9 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
   reads whole; the log names it and the run exits 1.
 - `--reextract`: read every archived version again from scratch, with a
   record of its own, and send it all. For a server to refill when `sent/` is
-  gone too. `state.json` stays byte for byte as it was.
+  gone too. `state.json` stays byte for byte as it was. The fights come from the
+  combat logs kept in `combatlog/`. No line of a log is sent; the ones a shipper up to
+  0.13.5 sent are only in `sent/`.
 - `--prefill`: sends the [3D view's files](#the-3d-views-files) and the [item facts](#item-facts)
   the server still lacks, now (the background runs wait up to a day), prints how many
   went and exits. Events stay with the background runs.

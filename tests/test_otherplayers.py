@@ -71,22 +71,20 @@ def combatlog_events(shipper, tmp_path, monkeypatch) -> list[dict]:
     return emitted(shipper, lambda out: shipper.extract_combatlogs({"Testchar-Demo"}, None, {}, out))
 
 
-def test_combat_log_sends_parsed_fields_and_no_other_player(shipper, tmp_path, monkeypatch):
+def test_combat_log_sends_what_it_read_and_no_line(shipper, tmp_path, monkeypatch):
+    """Not one line of the log leaves the PC (owner, 2026-11-29: "what we
+    need is the useful data so raw is not necessary"): the fights, the
+    sightings, and one event saying what this run read of the file."""
     got = combatlog_events(shipper, tmp_path, monkeypatch)
     assert_no_other_players(got)
-    cl = [e for e in got if e["feed"] == "wow-combatlog"]
-    assert len(cl) == 9
-    for e in cl:
-        assert set(e) <= otherplayers.EVENT_BASE | otherplayers.CL_KEYS, e
-        assert e["char"] == "Testchar-Demo" and e.get("zone") == ("Elwynn Forest" if e["event"] != "COMBAT_LOG_VERSION" else None)
-        assert not e["_msg"][:1].isdigit()  # never the raw line
-    who = [(e["event"], e.get("source_name"), e.get("dest_name")) for e in cl if "source_name" in e or "dest_name" in e]
-    assert who == [("SPELL_DAMAGE", OURS, "Young Wolf"),
-                   ("SPELL_DAMAGE", "another player", "Young Wolf"),
-                   ("SPELL_HEAL", "another player", "another player"),
-                   ("SWING_DAMAGE", "Young Wolf", "another player"),
-                   ("UNIT_DIED", None, "another player")]
-    assert cl[1]["_msg"] == "ZONE_CHANGE Elwynn Forest" and cl[2]["_msg"] == f"SPELL_DAMAGE {OURS} > Young Wolf"
+    run, = [e for e in got if e["feed"] == "wow-combatlog"]
+    assert set(run) <= otherplayers.EVENT_BASE | otherplayers.CL_RUN_KEYS
+    assert {k: run[k] for k in sorted(otherplayers.CL_RUN_KEYS)} == {
+        "kind": "run", "log": "WoWCombatLog-111726_151400.txt", "first": "2026-11-17T20:14:00.000Z",
+        "last": "2026-11-17T20:14:07.000Z", "lines": 9, "unread": 1, "version": 9, "advanced": False}
+    assert run["char"] == "Testchar-Demo" and run["_time"] == run["last"] and "event" not in run
+    assert otherplayers.allowed(run) == run  # /ingest keeps it whole
+    assert {e["feed"] for e in got} == {"wow-combatlog", "wow-fight", "wow-player"}
     # The People tab keeps its players: the name, how and where; no realm.
     people = sorted((e["player"], e["context"], e.get("zone")) for e in got if e["feed"] == "wow-player")
     assert people == [("Othername-Alpha", "grouped", "Elwynn Forest"), ("Strangerfoo-Beta", "combat", "Elwynn Forest")]
@@ -110,15 +108,19 @@ def test_combat_switch_uses_player_flags_and_scopes_sightings(shipper, tmp_path,
     with file.open("a") as f:
         f.write(stranger + "\n" + own.replace(OURS, "Other Fixture-Homerealm") + "\n" + stranger + "\n")
     second = take()
-    assert [r["char"] for r in second if r["feed"] == "wow-combatlog"] == [
-        "Testchar-Demo", "Other-Fixture", "Other-Fixture"]
+    # what the run read goes under the character the log is on at its end
+    assert [(r["char"], r["lines"]) for r in second if r["feed"] == "wow-combatlog"] == [("Other-Fixture", 3)]
     assert not any(r.get("zone") for r in second if r["char"] == "Other-Fixture")
     assert {r["source_id"] for r in first if r["feed"] == "wow-player"}.isdisjoint(
         r["source_id"] for r in second if r["feed"] == "wow-player" and r["char"] == "Other-Fixture")
 
 
 @pytest.mark.parametrize("lines", [1, 2, 3])
-def test_replaced_log_replays_by_record_instead_of_offset(shipper, tmp_path, monkeypatch, lines):
+def test_a_replaced_log_is_read_again_from_its_start(shipper, tmp_path, monkeypatch, lines):
+    """Same inode, new contents, shorter, equal or longer than what was read:
+    the file is read again from its first byte. What a run read is named by
+    the bytes read so far, so the same bytes read again (a rolled file, a
+    lost checkpoint) are the same event."""
     logs = tmp_path / "Logs"
     logs.mkdir()
     path = logs / "WoWCombatLog.txt"
@@ -133,18 +135,18 @@ def test_replaced_log_replays_by_record_instead_of_offset(shipper, tmp_path, mon
     first, = take()
     with path.open("a") as f:
         f.write(own)
-    duplicate, = take()
-    assert duplicate["source_id"] != first["source_id"]
-    # Same inode, new contents, shorter/equal/longer than the two original lines.
+    second, = take()
+    assert (first["lines"], second["lines"]) == (1, 1) and second["source_id"] != first["source_id"]
     path.write_text(own.replace("15:14:", "15:21:") * lines)
-    changed = take()
-    assert len(changed) == lines and len({r["source_id"] for r in changed}) == lines
-    assert {first["source_id"], duplicate["source_id"]}.isdisjoint(r["source_id"] for r in changed)
+    changed, = take()
+    assert changed["lines"] == lines and changed["first"] == "2026-11-17T20:21:01.000Z"
+    assert changed["source_id"] not in (first["source_id"], second["source_id"])
     assert take() == []
     path.rename(logs / "WoWCombatLog-rotated.txt")
     path.write_text(own * 2)
     replay = take()
-    assert {r["source_id"] for r in replay} == {r["source_id"] for r in [first, duplicate, *changed]}
+    assert sorted(r["lines"] for r in replay) == sorted([lines, 2])
+    assert {r["source_id"] for r in replay} == {changed["source_id"], second["source_id"]}
 
 
 def recorder_events(shipper) -> list[dict]:
@@ -264,10 +266,10 @@ def test_companion_keeps_the_display_and_drops_extra_pet_details():
 def test_the_two_copies_are_equal(shipper):
     """wowstats/otherplayers.py copies the shipper's allow lists and the
     code that applies them: a change to one is a change to both."""
-    for name in ("KINDS", "REC_DERIVED", "EVENT_BASE", "ANOTHER_PLAYER", "CL_KEYS", "PLAYER_KEYS", "AFFIL_MINE",
-                 "ALTO_STATS", "ALTO_KEYS", "FIGHT_KEYS"):
+    for name in ("KINDS", "REC_DERIVED", "EVENT_BASE", "CL_RUN_KEYS", "PLAYER_KEYS", "AFFIL_MINE",
+                 "ALTO_STATS", "ALTO_KEYS", "FIGHT_KEYS", "FIGHT_ROWS", "PLACEHOLDER"):
         assert getattr(otherplayers, name) == getattr(shipper, name), name
     for name in ("CL_LINE", "CL_GUID"):
         assert getattr(otherplayers, name).pattern == getattr(shipper, name).pattern, name
-    for name in ("rec_keys", "rec_line", "cl_standard", "cl_player", "cl_fields"):
+    for name in ("rec_keys", "rec_line", "cl_standard", "cl_player", "player_name", "name_refused"):
         assert inspect.getsource(getattr(otherplayers, name)) == inspect.getsource(getattr(shipper, name)), name
