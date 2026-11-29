@@ -33,7 +33,6 @@ import contextlib
 import contextvars
 import json
 import os
-import re
 import tempfile
 import threading
 import time
@@ -534,7 +533,10 @@ def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: st
             out["to_revalidate"] = {"findings": stale, "do": REVALIDATE_DO}
         return out
     if section in ("schema", "profile", "kb"):
-        return {"char": w.char, **_paged(section, w.text(section), page)}
+        from . import prep
+
+        note = {"untrusted": prep.NAMES_NOTE} if section == "profile" and _names_held(w) else {}
+        return {**note, "char": w.char, **_paged(section, w.text(section), page)}
     if section == "survey":
         return {"char": w.char, "task": passes.SURVEY_TASK, "answer_shape": passes.SURVEY_SCHEMA,
                 "tables": w.tables, "next": next_step(run)}
@@ -782,6 +784,7 @@ def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PA
         except QueryError as e:
             cols, rows, cut, err = [], [], False, str(e)
         touched = set(w.ro.touched)
+        read = _read_by(w.ro, touched)  # under the lock: the next query resets it
         run = _count_query(env, w, touched, query, err)
     if err is not None:
         return {"error": err}
@@ -789,7 +792,8 @@ def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PA
 
     cols, got = with_gold(cols, rows[skip:], {c: {"unit": u} for c, u in units(query).items()})
     text, short = as_text_cut(cols, got, False, SQL_CHARS)
-    out = {**names_note(w, touched, query), "result": text, "page": page, "rows": len(got), "more": bool(cut) or short}
+    out = {**names_note(read), "result": text, "page": page, "rows": len(got),
+           "more": bool(cut) or short}
     if cut:
         out["next"] = f"play_sql with page={page + 1} (or aggregate)"
     if run["pass"] == "lanes":
@@ -797,20 +801,32 @@ def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PA
     return out
 
 
-def names_note(w: Workspace, touched: set[tuple[str, str]], query: str) -> dict:
+def names_note(read: set[str]) -> dict:
     """The `untrusted` field of an answer that may hold another player's
     name, as the People list's answers carry it (wowstats.mcp.tools
-    OUTSIDER_NOTE): the query reads a table with a name column
-    (prep.NAME_COLUMNS), itself or through a view, and names that column
-    or takes every column (`*`). A view that shows a name column keeps its
-    name, or this misses it."""
+    OUTSIDER_NOTE): the query read a table with a name column
+    (prep.NAME_COLUMNS), itself or under a view. By table, never by the
+    columns its text names: a struct of the row, COLUMNS(...), a quoted or
+    upper-case name or a JSON path returns a name without naming its column
+    (review of #409). `read` is the engine's own account of the tables a
+    query read: the runner's `last_read` (DuckDB's plan, SQLite's
+    authorizer) and its `touched`."""
     from . import prep
     from .semantic import reads
 
-    read = {t for t, _ in touched} | passes.tables_in(query, w.tables)
-    cols = {c for t in (read | reads(read)) & set(prep.NAME_COLUMNS) for c in prep.NAME_COLUMNS[t]}
-    said = "*" in query or cols & set(re.findall(r"[A-Za-z_]\w*", query))
-    return {"untrusted": prep.NAMES_NOTE} if cols and said else {}
+    return {"untrusted": prep.NAMES_NOTE} if (read | reads(read)) & set(prep.NAME_COLUMNS) else {}
+
+
+def _read_by(runner, touched: set[tuple[str, str]]) -> set[str]:
+    """The tables the runner's last query read, by the engine's account."""
+    return set(getattr(runner, "last_read", ()) or ()) | {t for t, _ in touched}
+
+
+def _names_held(w: Workspace) -> bool:
+    """A table with a name column holds a row (the profile quotes its values)."""
+    from . import prep
+
+    return any(w.db.execute(f'SELECT 1 FROM "{t}" LIMIT 1').fetchone() for t in prep.NAME_COLUMNS if t in w.tables)
 
 
 def _count_query(env: dict, w: Workspace, touched: set[tuple[str, str]], query: str, err: str | None) -> dict:
@@ -949,12 +965,13 @@ def metric(env: dict, char: str, query: dict, store=None) -> dict:
         except QueryError as e:
             got, err = None, str(e)
         touched = set(w.metrics.touched)
+        read = _read_by(w.metrics, touched)  # under the lock: the next query resets it
         _count_query(env, w, touched, (got or {}).get("sql") or "", err)
     if err is not None:
         return {"error": err}
     cols, rows = with_gold(got["columns"], [tuple(r) for r in got["rows"]], got["definitions"])
     text, short = as_text_cut(cols, rows, got["more"], SQL_CHARS)
-    out = {**names_note(w, touched, got["sql"]), "char": w.char, "result": text, "rows": len(got["rows"]),
+    out = {**names_note(read), "char": w.char, "result": text, "rows": len(got["rows"]),
            "more": got["more"] or short, "query": got["query"], "definitions": got["definitions"],
            "sql": got["sql"], "params": got["params"],
            "evidence": "propose_finding takes this call as evidence: finding.metric_query = query"}
