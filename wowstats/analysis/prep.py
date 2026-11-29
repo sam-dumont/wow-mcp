@@ -135,6 +135,11 @@ from wowstats.stores import (
 # fight_damage_sources, fight_creatures (each killed creature joined to the
 # Recorder's kill record: its XP and the game's own rank), fight_players,
 # fight_auras and fight_deaths hold its rows.
+# also 24 (ETL verdict of 2026-11-29): a fight's ratios and rates are worked
+# out here from its own counts, at 2 decimals at most (own_share, dps_active,
+# dps_fight, target_level, hp_ratio), none read as a float a store carried:
+# VictoriaLogs handed 0.9518 back as 0.9518000000000001. Two copies of one
+# record level on time and rev stand by what they hold (stores.stands_over).
 PREP_VERSION = 24
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
@@ -628,7 +633,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
                "pet, guardians, totems) dealt or the player took to the last one; 6 seconds with neither ends it, "
                "so a chain pull is one fight with several kills. Only the player's own numbers: another player's "
                "damage is in no column.", {
-        "t": "first damage, unix seconds", "t_end": "last damage dealt or taken, unix seconds",
+        "t": "first damage, unix seconds", "t_end": "last damage dealt or taken, unix seconds (t + dur_s, to "
+        "the millisecond)",
         "time_local": "ISO time, local (meta.timezone)", "session_id": "login span (sessions), NULL outside one",
         "level": "the character's level at the fight's start, from the Recorder (the combat log has no level "
         "of the player)", "zone": "zone the log named last before the fight",
@@ -640,9 +646,9 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "overkill": "damage past the creature's health, not in damage", "damage_taken": "damage the player took",
         "hits": "damage lines dealt", "kills": "creatures the player damaged that died during the fight, "
         "whoever killed them", "kill_npcs": "JSON list of [npc id, count]",
-        "dps_active": "damage over active_s", "dps_fight": "damage over dur_s",
+        "dps_active": "damage over active_s, 1 decimal", "dps_fight": "damage over dur_s, 1 decimal",
         "target_level": "the levels of the creatures the player and pets damaged, each weighted by the damage it "
-        "took (the log's advanced parameters); NULL without advanced combat logging",
+        "took (the log's advanced parameters), 1 decimal; NULL without advanced combat logging",
         "target_level_min": "the lowest of those creature levels", "target_level_max": "the highest",
         "unparsed": "own damage lines dealt or taken that didn't read in the layout the log declared (0 normally; "
         "above 0, damage is NULL)", "layout": "with unparsed: the log's own header (COMBAT_LOG_VERSION, "
@@ -668,7 +674,7 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "attackers_peak": "the most of them at once, each from its first to its last attack",
         "damage_others": "damage on the fight's creatures and opponents by anyone but the player and pets, the "
         "30 s before the player touched each included",
-        "own_share": "damage over damage + damage_others: 1.0 is a solo fight; NULL when both are 0",
+        "own_share": "damage over damage + damage_others, 2 decimals: 1.0 is a solo fight; NULL when both are 0",
         "other_players": "other players in the fight (fight_players rows)",
         "other_pets": "other players' pets in it whose owner no line named",
         "deaths": "the player's own deaths with the fight open (fight_deaths)",
@@ -706,7 +712,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "unread": "why level or hp_max is NULL (no line of the fight described the creature)",
         "first_s": "seconds from the fight's start to the player's first damage on it; NULL when only it attacked",
         "died_s": "seconds from the fight's start to its death; NULL when it didn't die in the fight",
-        "kill_s": "seconds from the player's first damage on it to its death",
+        "kill_s": "seconds from the player's first damage on it to its death (died_s less first_s, to the "
+        "millisecond)",
         "damage": "the player's and pets' damage on it, less overkill",
         "damage_others": "everyone else's damage on it", "other_sources": "how many other sources damaged it "
         "(0: a solo kill)", "damage_to_me": "damage it did to the player", "died": "1 when it died in the fight",
@@ -719,8 +726,9 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "rank": "normal, elite, rare, rare elite, boss, or unknown", "rank_basis": "recorder (the game's own "
         "classification, from the Recorder's record of that kill or of that npc), forever-db, inferred from "
         "health (elite from hp_ratio 2.0), or why it is unknown",
-        "hp_ratio": "hp_max over hp_typical", "hp_typical": "the median max health of the normal creatures of its "
-        "level in the player's fights outside instances", "hp_typical_n": "how many such creatures there "
+        "hp_ratio": "hp_max over hp_typical, 2 decimals",
+        "hp_typical": "the median max health of the normal creatures of its level in the player's fights outside "
+        "instances", "hp_typical_n": "how many such creatures there "
         "are; under 3 there is no median, hp_typical and hp_ratio are NULL"}),
     "fight_players": ("The other players in a fight, one row per fight and player: who fought beside the player, "
                       "who tagged the same creatures, who was fought. player is the People list's name.", {
@@ -2348,6 +2356,17 @@ def _dicts(v) -> list[dict]:
     return [e for e in _json_list(v) if isinstance(e, dict)]
 
 
+def _ratio(over, under, digits: int) -> float | None:
+    """`over` / `under` at `digits` decimals; None when either is missing or
+    `under` is 0. A fight's ratios and rates are worked out from its own
+    counts, never read as a float a store carried: each store writes a
+    float its own way (0.9518 came back from VictoriaLogs as
+    0.9518000000000001), and nothing the game shows has more digits."""
+    if over is None or not under:
+        return None
+    return round(over / under, digits)
+
+
 def _fights(db, rows) -> None:
     """The player's own fights from the combat log (shipper fight_send,
     feed wow-fight): one row per fight, and its detail's rows (fight_spells,
@@ -2383,18 +2402,24 @@ def _fights(db, rows) -> None:
         level = _level_then(db, t)
         crs, pls, sps = _dicts(r.get("creatures")), _dicts(r.get("players")), _dicts(r.get("spells"))
         opener, hp_t = _json_dict(r.get("opener")), r.get("hp_low_time")
+        active, others = _flt(r.get("active_s")), _int(r.get("damage_others")) or 0
+        by_level = [(_int(c.get("level")), _int(c.get("damage")) or 0) for c in crs]
+        weight = sum(d for lv, d in by_level if lv)
         start = parse_t(r["log_start"]).timestamp() if has and r.get("log_start") else None
         gone = _dicts(r.get("auras_late"))
         if start is not None and (gone or not truthy(r.get("auras_listed"))):
             late.add(start)
         pvp = truthy(r.get("pvp")) if has else None
         foes = sum(1 for p in pls if p.get("side") == "opponent")
-        out.append([t, t + dur, _iso(t, TZ), _session_at(db, t), level, r.get("zone") or None, dur,
-                    _flt(r.get("active_s")), damage, part("damage_pet"), part("overkill"), part("damage_taken"),
+        out.append([t, round(t + dur, 3), _iso(t, TZ), _session_at(db, t), level, r.get("zone") or None, dur,
+                    active, damage, part("damage_pet"), part("overkill"), part("damage_taken"),
                     _int(r.get("hits")) or 0, _int(r.get("kills")) or 0, json.dumps(npcs),
-                    _flt(r.get("dps_active")) if damage is not None else None,
-                    _flt(r.get("dps_fight")) if damage is not None else None,
-                    _flt(r.get("target_level")), _int(r.get("target_level_min")), _int(r.get("target_level_max")),
+                    _ratio(damage, active, 1), _ratio(damage, dur, 1),
+                    # From the creatures' own rows where the fight has them; an older reader's fight
+                    # (no detail) has only the mean its shipper sent.
+                    _ratio(sum(lv * d for lv, d in by_level if lv), weight, 1) if weight
+                    else _flt(r.get("target_level")),
+                    _int(r.get("target_level_min")), _int(r.get("target_level_max")),
                     _int(r.get("unparsed")) or 0, r.get("layout") or None, "combatlog",
                     "full" if has else "damage lines unread" if damage is None else "older reader",
                     "recorder" if level is not None else "no level record at or before the fight",
@@ -2403,7 +2428,7 @@ def _fights(db, rows) -> None:
                     num("overheal_taken"), num("heal_done"), num("overheal_done"), _int(r.get("hp_low")),
                     _int(r.get("hp_low_max")), parse_t(hp_t).timestamp() if has and hp_t else None,
                     num("attackers"), num("attackers_peak"), num("damage_others"),
-                    _flt(r.get("own_share")) if has else None, num("others"), num("other_pets"),
+                    _ratio(damage, damage + others, 2) if has else None, num("others"), num("other_pets"),
                     len(_dicts(r.get("deaths"))) if has else None, int(pvp) if has else None,
                     r.get("pvp_outcome") if pvp else None, foes if pvp else None, len(pls) - foes if pvp else None,
                     start, 0 if has else None, num("names_dropped"), num("names_placeholder")])
@@ -2422,7 +2447,8 @@ def _fights(db, rows) -> None:
             lv, hp = _int(c.get("level")), _int(c.get("hp_max"))
             creatures.append([t, i, _int(c.get("npc")), c.get("name"), lv, hp,
                               None if lv and hp else "no line of the fight described this creature",
-                              first, died, died - first if died is not None and first is not None else None,
+                              first, died,
+                              round(died - first, 3) if died is not None and first is not None else None,
                               _int(c.get("damage")) or 0, _int(c.get("damage_others")) or 0,
                               _int(c.get("others")) or 0, _int(c.get("damage_to_me")) or 0,
                               int(died is not None), c.get("kill_by"), c.get("kill_player"),
@@ -2518,7 +2544,7 @@ def _fight_ranks(db) -> None:
     for rowid, _t, _npc, lv, hp, _rec in rows:
         peers = by_level.get(lv) or []
         typical = _median([float(x) for x in peers]) if len(peers) >= HP_TYPICAL_MIN else None
-        ratio = round(hp / typical, 3) if hp and typical else None
+        ratio = _ratio(hp, typical, 2) if hp else None
         if rowid in rank:
             got = rank[rowid]
         elif ratio is not None:
