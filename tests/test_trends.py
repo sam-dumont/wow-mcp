@@ -99,3 +99,11 @@ def test_kill_speed_has_a_direction_per_clock(ctx):
             assert x["state"] != "too_few" or x["points"] < trends.MIN_POINTS or x["events"] < trends.MIN_EVENTS
     # The demo's Recorder combat time covers one level: too few to say.
     assert lv["directions"]["kill_speed_s_recorder"]["state"] == "too_few"
+
+
+def test_past_runs_say_the_characters_own_role_is_unknown(ctx):
+    """Answer review 29 Nov (R13): an answer said "all 11 runs as damage",
+    inferred from the groupmates' roles. No source records the character's
+    own role, and the runs say so."""
+    runs = T.call(ctx, "dungeons", {"char": D.CHAR})
+    assert any(r.get("party") for r in runs["runs"]) and runs["own_role"] == T.OWN_ROLE

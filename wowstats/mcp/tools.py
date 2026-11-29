@@ -913,7 +913,17 @@ def t_dungeons(ctx: Ctx, args: dict) -> dict:
                 r["party"] = p["party"]
                 r["names_known"] = p.get("names_known")
     total = (ask(metrics=["run_count"], **when) or [{}])[0].get("run_count")
-    return {"char": char, "runs": runs, "total": int(total or 0)}
+    out = {"char": char, "runs": runs, "total": int(total or 0)}
+    if any(r.get("party") for r in runs):
+        # Answer review 29 Nov (R13): "all 11 runs as damage" was inferred
+        # from who else healed. ForeverDB_Helper's journal names groupmates
+        # only (the shipper skips the player's own characters).
+        out["own_role"] = OWN_ROLE
+    return out
+
+
+OWN_ROLE = ("unknown: no addon the kit reads records the character's own role in a run (`party` is the "
+            "groupmates); never infer it from theirs")
 
 
 def t_players(ctx: Ctx, args: dict) -> dict:
