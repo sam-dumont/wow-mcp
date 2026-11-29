@@ -423,6 +423,52 @@ def older(state):
     return state
 
 
+def test_a_failed_read_again_drops_the_older_fight_and_the_feed_goes_on(shipper, logs, monkeypatch):
+    """The upgrade's read again fails (the log can't be read from its start,
+    or its bytes changed): the fight an older reader left open has another
+    shape, so it is dropped, and the next lines read as usual. Kept, it
+    raised in every run that touched it (KeyError 'u'), for good."""
+    path = logs / "WoWCombatLog.txt"
+    write(path, HEAD + TWO[:-3])  # the ogre's fight still open
+    monkeypatch.setattr(shipper, "FIGHT_IDLE_S", 10 ** 10)
+    state = {}
+    run(shipper, state)
+    old = older(state)
+    assert "u" not in old["cl"][path.name]["fight"]
+
+    def unreadable(*a, **k):
+        raise OSError("locked")
+    monkeypatch.setattr(shipper, "cl_fights", unreadable)
+    write(path, TWO[-3:], "a")
+    monkeypatch.setattr(shipper, "FIGHT_IDLE_S", 0)
+    rest = run(shipper, old)
+    fs = old["cl"][path.name]
+    assert fs["reader"] == shipper.FIGHT_READER and fs["offset"] == path.stat().st_size
+    assert [e["lines"] for e in rest if e["feed"] == "wow-combatlog"] == [3]
+    assert run(shipper, old) == []  # nothing left that raises
+
+
+def test_an_archive_that_cant_be_written_stops_no_feed(shipper, logs, monkeypatch):
+    """The archive copy is a convenience beside the feed: a copy that fails
+    (a read-only folder, a full disk) is logged and counted, and the fights,
+    the sightings and the log's offset go on. Before, the error skipped the
+    log's saved offset and every log after it."""
+    path = logs / "WoWCombatLog.txt"
+    write(path, HEAD + TWO)
+    monkeypatch.setattr(shipper, "FIGHT_IDLE_S", 0)
+
+    def full(*a, **k):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(shipper, "cl_archive", full)
+    state, out = {}, shipper.Out(dry=True)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        shipper.extract_combatlogs({CHAR}, None, state, out, keep=True)
+    got = [json.loads(x) for x in buf.getvalue().splitlines()]
+    assert len(fights_of(got)) == 2 and state["cl"][path.name]["offset"] == path.stat().st_size
+    assert out.failed == {"combat log archive copy": 1} and "failed, the feed went on" in out.summary()
+
+
 def test_a_log_an_older_reader_read_is_read_again_for_its_fights_only(shipper, logs, monkeypatch):
     """After the upgrade: the fights already on the disk come again with the
     detail, under their ids and a higher rev; no sighting and no word of

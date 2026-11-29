@@ -663,6 +663,7 @@ class Out:
         self.counts: dict[str, int] = {}
         self.skipped = 0
         self.unnamed: dict[str, int] = {}  # sightings left out, per reason (name_refused)
+        self.failed: dict[str, int] = {}  # a step beside the feed that failed this run (fail), the feed went on
         self.chars: dict[str, int] = {}
         self.fh = None
         self.tmp: Path | None = None
@@ -688,6 +689,10 @@ class Out:
             self.fh, self.tmp = os.fdopen(fd, "w", encoding="utf-8"), Path(name)
         self.fh.write(line + "\n")
 
+    def fail(self, what: str) -> None:
+        """Count a failure of a step beside the feed (the run summary says it)."""
+        self.failed[what] = self.failed.get(what, 0) + 1
+
     def close(self) -> Path | None:
         if self.fh is None:
             return None
@@ -708,7 +713,9 @@ class Out:
                 f"per character {json.dumps(dict(sorted(self.chars.items())), ensure_ascii=False)}"
                 + (f"; {self.skipped} skipped (a character name the app refuses)" if self.skipped else "")
                 + (f"; sightings left out for the player's name: {json.dumps(dict(sorted(self.unnamed.items())))}"
-                   if self.unnamed else ""))
+                   if self.unnamed else "")
+                + (f"; failed, the feed went on: {json.dumps(dict(sorted(self.failed.items())))}"
+                   if self.failed else ""))
 
     def discard(self) -> None:
         if self.fh is not None:
@@ -4463,7 +4470,9 @@ def cl_reread(path: Path, fs: dict, our_chars: set[str], fallback_char: str | No
     the disk come with this reader's fields. Their ids are the ones they
     had, their rev higher (FIGHT_READER). The reader's state at that offset
     replaces the older one's, and the normal read goes on from there. Only
-    when the bytes are still the ones read (the prefix digest)."""
+    when the bytes are still the ones read (the prefix digest); a failed
+    read or other bytes drop the older state (cl_drop_older), as nothing
+    of this reader's can go on from it."""
     upto, digest = fs["offset"], hashlib.sha256()
 
     def blocks(fh):
@@ -4489,10 +4498,12 @@ def cl_reread(path: Path, fs: dict, our_chars: set[str], fallback_char: str | No
     try:
         with path.open("rb") as fh:
             cl_fights(blocks(fh), own, our_chars, fallback_char, state, held)
-    except OSError:
+    except OSError as e:
+        cl_drop_older(path, fs, f"its start could not be read again ({type(e).__name__})")
         return
     if digest.hexdigest() != fs.get("prefix"):
-        return  # not the bytes that were read: cl_open starts this file again, with this reader
+        cl_drop_older(path, fs, "its bytes changed between two reads")
+        return
     events = held.events
     for ev in events:
         out.emit(ev)
@@ -4503,6 +4514,18 @@ def cl_reread(path: Path, fs: dict, our_chars: set[str], fallback_char: str | No
     fs["reader"] = FIGHT_READER
     log(f"combat log {path.name}: read again from its start for its fights ({len(events)} sent again with their "
         "detail); its lines were not sent again")
+
+
+def cl_drop_older(path: Path, fs: dict, why: str) -> None:
+    """An older reader's state of a log that wasn't read again (cl_reread):
+    its open fight has another shape (no `u`, no detail), and this reader
+    can't go on with it. Dropped; the next lines are read as usual, so only
+    that fight's detail is lost, never the feed."""
+    dropped = "fight" in fs
+    for k in FIGHT_STATE:
+        fs.pop(k, None)
+    log(f"combat log {path.name}: not read again for its fights: {why}"
+        + ("; the fight an older shipper left open is dropped" if dropped else ""))
 
 
 CL_KEEP = "combatlog"  # in the archive folder: each combat log, gzipped
@@ -4655,7 +4678,12 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
             # nothing came for minutes: sent, and kept should more of it come
             fight_send(f, out, fs, our_chars | {char} if char else our_chars, state.get("cl_realm"))
         if keep:
-            cl_archive(path, fs)
+            try:
+                cl_archive(path, fs)
+            except OSError as e:  # a convenience beside the feed: logged and counted, the feed goes on
+                out.fail("combat log archive copy")
+                log(f"combat log {path.name}: the archive copy failed ({type(e).__name__}: {e}); "
+                    "its fights and sightings went on, the next run copies it again")
         lines, unread = fs.pop("damage_lines", 0), fs.pop("unparsed", 0)
         if read and char:
             cl_run(path, fs, char, read, first, last, unread, out)
