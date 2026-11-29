@@ -104,5 +104,7 @@ def test_required_only_is_polestar_and_the_recorder(answered):
     assert cov["recorder"]["state"] == cov["polestar"]["state"] == "complete"
     assert all(cov[s]["state"] == "unavailable" for s in ("gear", "quests", "prices"))
     assert {m["source"] for m in missing(asked)} == {"quests"}
-    feeds = {r["feed"] for r in D.rows_for(sc)}
-    assert not feeds & {"wow-gear", "wow-bags", "wow-prices", "wow-quests", "wow-foreverdb"}
+    rows = D.rows_for(sc)
+    assert not {r["feed"] for r in rows} & {"wow-bags", "wow-prices", "wow-quests", "wow-foreverdb"}
+    # Polestar's own sheet (tests/degraded.py _polestar_sheet): no items.
+    assert all(r.get("items") is None for r in rows if r["feed"] == "wow-gear")

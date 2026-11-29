@@ -132,7 +132,7 @@ class Ctx:
         d = next((d for d in self.dl() if E.dkey(d["name"]) == k), None)
         if d is not None and d.get("gain"):
             return d, d["gain"]
-        return d, gain_named(self.inp, name, E.questing_rate(self.inp, self.p))
+        return d, gain_named(self.inp, name, *E.recent_pace(self.inp, self.p))
 
     def known_dungeons(self) -> list[str]:
         from .dungeonview import known_areas
