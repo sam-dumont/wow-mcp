@@ -266,6 +266,13 @@ What stays either way, all under `archive_dir`:
 | `state.json` | what was already sent, so nothing goes twice; `state.json.prev` is the one before, used when a power cut leaves the new one unreadable | small |
 | `wtf/_polestar-client/sent.jsonl` | the Polestar Client chunks kept beyond its 8 days (only with Polestar Client) | grows with your play |
 
+With the archive on there is also `combatlog/`: each combat log in `Logs/`, gzipped, as
+far as it was read (a 13.2 MB log of 49 minutes is 0.87 MB there, about 1 MB per hour
+of play with the log on). The game's `Logs` folder is the only other copy, and
+`--reextract` reads your fights again from here. It holds the log as the game wrote it,
+other players' names included, and never leaves your PC. Not kept with
+`wtf_archive = false`.
+
 Without the archive, `--backfill` and `--reextract` have nothing to read:
 events a past run missed can only come back while the game files still
 hold them. `--replay` still works: it only needs `sent/`. An
@@ -354,7 +361,8 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
   reads whole; the log names it and the run exits 1.
 - `--reextract`: read every archived version again from scratch, with a
   record of its own, and send it all. For a server to refill when `sent/` is
-  gone too. `state.json` stays byte for byte as it was.
+  gone too. `state.json` stays byte for byte as it was. The fights come from the
+  combat logs kept in `combatlog/`; the log's lines themselves are only in `sent/`.
 - `--prefill`: sends the [3D view's files](#the-3d-views-files) and the [item facts](#item-facts)
   the server still lacks, now (the background runs wait up to a day), prints how many
   went and exits. Events stay with the background runs.

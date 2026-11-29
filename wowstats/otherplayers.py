@@ -120,7 +120,81 @@ PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", 
 # A wow-fight event (shipper fight_send): the player's own fight, summed on the PC.
 FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", "damage_pet", "overkill",
                         "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed",
-                        "target_level", "target_level_min", "target_level_max", "layout"})
+                        "target_level", "target_level_min", "target_level_max", "layout",
+                        "spells", "opener", "taken", "absorbed", "heal_taken", "overheal_taken", "heal_done",
+                        "overheal_done", "hp_low", "hp_low_max", "hp_low_time", "attackers", "attackers_peak",
+                        "damage_others", "own_share", "others", "other_pets", "players", "creatures", "auras",
+                        "auras_late", "auras_listed", "log_start", "deaths", "pvp", "pvp_outcome",
+                        "names_dropped"})
+# The keys of a nested row, per list: /ingest keeps these only (fight_rows).
+FIGHT_ROWS = {
+    "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts"}),
+    "opener": frozenset({"id", "name"}),
+    "taken": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "damage", "hits"}),
+    "creatures": frozenset({"npc", "name", "level", "hp_max", "first_s", "died_s", "damage", "damage_others",
+                            "others", "damage_to_me", "kill_by", "kill_player"}),
+    "players": frozenset({"player", "aff", "reaction", "side", "damage", "heal_to_me", "heal_from_me",
+                          "damage_to_me", "damage_from_me", "hp_max", "died", "kill_by", "kill_player"}),
+    "auras": frozenset({"id", "name", "on", "up_s"}),
+    "auras_late": frozenset({"id", "name"}),
+    "deaths": frozenset({"s", "last", "taken"}),
+    "last": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "amount"}),
+}
+FIGHT_NAMES = ("player", "kill_player")  # another player's key in a nested row
+
+
+def fight_rows(ev: dict) -> dict:
+    """A wow-fight event's nested lists as they may be stored: each row cut
+    to the keys its list has (FIGHT_ROWS: no GUID, realm or anything else
+    rides along), its values plain (a number, a short text, a flag). Another
+    player's name is text someone else chose: one that isn't a character
+    name (names.valid_char, the rule `char` has) is dropped, with its row
+    when the row is that player's, and counted in `names_dropped`."""
+    from wowstats.names import valid_char
+
+    dropped = 0
+
+    def row(v, keys):
+        nonlocal dropped
+        if not isinstance(v, dict):
+            return None
+        out = {}
+        for k, w in v.items():
+            if k not in keys:
+                continue
+            if k in ("last", "taken"):
+                w = row(w, FIGHT_ROWS["last"]) if k == "last" else rows(w, FIGHT_ROWS["taken"])
+                if w is None:
+                    continue
+            elif isinstance(w, str):
+                if len(w) > 120:
+                    continue
+            elif not isinstance(w, int | float | bool):
+                continue
+            if k in FIGHT_NAMES and not valid_char(w):
+                dropped += 1
+                if k == "player" and keys is FIGHT_ROWS["players"]:
+                    return None
+                continue
+            out[k] = w
+        return out
+
+    def rows(v, keys):
+        return [r for r in (row(x, keys) for x in v) if r is not None] if isinstance(v, list) else None
+
+    out = dict(ev)
+    for k, keys in FIGHT_ROWS.items():
+        if k not in out:
+            continue
+        v = row(out[k], keys) if k == "opener" else rows(out[k], keys)
+        if v is None:
+            del out[k]
+        else:
+            out[k] = v
+    out.pop("names_dropped", None)
+    if dropped:
+        out["names_dropped"] = dropped
+    return out
 
 
 def cl_standard(cols: list[str]) -> bool:
@@ -210,6 +284,7 @@ def allowed(ev):
         keys = ("display_id",)
     elif feed == "wow-fight":
         keys = FIGHT_KEYS
+        ev = fight_rows(ev)
     elif feed == "wow-recorder":
         kind = ev.get("kind")
         keys = rec_keys(kind) if isinstance(kind, str) else frozenset()

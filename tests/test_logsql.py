@@ -415,3 +415,107 @@ def test_outside_the_subset_the_sqlite_store_says_so(sqlite_store):
     for q in OUTSIDE:
         with pytest.raises(eventstore.Unanswerable):
             sqlite_store.vl(scoped(DEMO, q))
+
+
+# ---------------------------------------------------------------- a fight's nested detail
+
+# The biggest fight event of the owner's two logged sessions (2026-11-28 and
+# 29), in bytes as the shipper sends it; its biggest field (the auras) 1,259.
+BIG_FIGHT_BYTES = 3623
+FIGHT_CHAR = "Fighter-Test"
+NESTED = ("spells", "opener", "taken", "creatures", "players", "auras", "auras_late", "deaths", "kill_npcs")
+
+
+def big_fight(times: int = 1) -> dict:
+    """A wow-fight event with its detail (shipper fight_detail), every name
+    made up, at least `times` the biggest real one's size."""
+    n = 0
+    while True:
+        n += 1
+        ev = {
+            "_time": "2026-11-17T15:00:10.000Z", "char": FIGHT_CHAR, "feed": "wow-fight",
+            "source_id": f"fight:{FIGHT_CHAR}:1794927610000", "rev": 2_000_000 + 40 * n,
+            "_msg": f"fight 30.0s 2 kills {FIGHT_CHAR}", "end_time": "2026-11-17T15:00:40.000Z", "duration_s": 30.0,
+            "active_s": 28.5, "zone": "Fixture Vale", "damage": 5200, "damage_pet": 0, "overkill": 86,
+            "damage_taken": 640, "hits": 31, "kills": 2, "kill_npcs": [[299, 2]], "dps_active": 182.46,
+            "dps_fight": 173.33, "unparsed": 0, "target_level": 38.4, "target_level_min": 38, "target_level_max": 41,
+            "layout": "22,ADVANCED_LOG_ENABLED,1",
+            "spells": [{"id": 8000 + i, "name": f"Fixture Spell {i} é", "damage": 900 - i, "overkill": i, "hits": 5,
+                        "crits": 1, "casts": 3} for i in range(2 * n)],
+            "opener": {"id": 8000, "name": "Fixture Spell 0 é"},
+            "taken": [{"kind": "creature", "npc": 299 + i, "name": f'Fixture "Wolf" {i}', "spell": 0,
+                       "spell_name": "Melee", "damage": 160, "hits": 4} for i in range(n)],
+            "absorbed": 45, "heal_taken": 60, "overheal_taken": 68, "heal_done": 60, "overheal_done": 68,
+            "hp_low": 43, "hp_low_max": 2368, "hp_low_time": "2026-11-17T15:00:31.250Z", "attackers": 3,
+            "attackers_peak": 2, "damage_others": 1300, "own_share": 0.8, "others": 2, "other_pets": 0,
+            "players": [{"player": f"Helper-{'abcdefghij'[i % 10].upper()}lpha", "aff": "party",
+                         "reaction": "friendly", "side": "ally", "damage": 650, "heal_to_me": 80}
+                        for i in range(min(n, 10))],
+            "creatures": [{"npc": 299 + i, "name": f'Fixture "Wolf" {i}', "level": 38, "hp_max": 1814,
+                           "first_s": 0.5 * i, "died_s": 9.5 + i, "damage": 1814, "damage_others": 0, "others": 0,
+                           "damage_to_me": 160, "kill_by": "self"} for i in range(n)],
+            "auras": [{"id": 15000 + i, "name": f"Fixture Aura {i}", "on": "self" if i % 3 else "target",
+                       "up_s": 30.0 - i / 10} for i in range(6 * n)],
+            "auras_late": [{"id": 15001, "name": "Fixture Aura 1"}], "auras_listed": True,
+            "log_start": "2026-11-17T14:58:00.000Z",
+        }
+        if len(json.dumps(ev, separators=(",", ":"))) >= times * BIG_FIGHT_BYTES:
+            return ev
+
+
+@pytest.fixture(scope="module", params=["vl", "sqlite"])
+def fight_store(request, tmp_path_factory):
+    """A fight at the biggest real one's size and one ten times that, through
+    /ingest's screen (wowstats.ingest.parse) into each store."""
+    from wowstats import ingest
+
+    sent = [big_fight(), {**big_fight(10), "_time": "2026-11-17T15:05:00.000Z",
+                          "source_id": f"fight:{FIGHT_CHAR}:1794927900000"}]
+    lines, bad = ingest.parse("\n".join(json.dumps(e) for e in sent).encode(), datetime(2026, 11, 20, tzinfo=UTC))
+    assert bad == 0 and len(lines) == 2
+    if request.param == "sqlite":
+        where = "sqlite:" + str(tmp_path_factory.mktemp("fights"))
+        assert eventstore.get(where).append(7, lines) == 2
+        return sent, stores.Store(where, account_id=7)
+    if not _reachable():
+        pytest.skip("no VictoriaLogs: set WOW_TEST_VL_URL (make test-vl)")
+    tenant = random.randint(1_000_000, 2_000_000_000)
+    _post("/insert/jsonline", b"\n".join(lines), tenant, _stream_fields=STREAM_FIELDS, _time_field="_time",
+          _msg_field="_msg")
+    urllib.request.urlopen(urllib.request.Request(f"{VL_URL}/internal/force_flush", data=b"", method="POST"),
+                           timeout=60).read()
+    return sent, stores.Store(VL_URL, account_id=tenant)
+
+
+def test_a_fights_nested_detail_comes_back_whole(fight_store):
+    """The nested lists travel as one JSON text field each (as kill_npcs
+    does): what the store gives back is what the shipper sent, at the size
+    of the biggest real fight and at ten times it, and prep builds the same
+    rows from it."""
+    from wowstats.analysis import prep
+
+    sent, store = fight_store
+    assert len(json.dumps(sent[0], separators=(",", ":"))) >= BIG_FIGHT_BYTES
+    assert len(json.dumps(sent[1], separators=(",", ":"))) >= 10 * BIG_FIGHT_BYTES
+    got = sorted(store.vl_raw(store.vl_url, f'feed:wow-fight char:="{FIGHT_CHAR}"', HISTORY_START,
+                              datetime.now(UTC), 100), key=lambda r: r["_time"])
+    assert len(got) == 2
+    for want, row in zip(sent, got, strict=True):
+        for k, v in want.items():
+            if k == "_time":  # VictoriaLogs writes a whole second without its fraction
+                assert stores.parse_t(row[k]) == stores.parse_t(v)
+            elif k in NESTED:
+                assert json.loads(row[k]) == v, k
+            elif isinstance(v, bool):
+                assert stores.truthy(row[k]) is v, k
+            elif isinstance(v, int | float):
+                assert float(row[k]) == v, k
+            else:
+                assert row[k] == v, k
+    db = prep.build(prep.query(store, store.stream, FIGHT_CHAR), FIGHT_CHAR, None)
+    for table, key in (("fight_spells", "spells"), ("fight_damage_sources", "taken"), ("fight_creatures", "creatures"),
+                       ("fight_players", "players"), ("fight_auras", "auras")):
+        assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == sum(len(e[key]) for e in sent), table
+    assert db.execute("SELECT SUM(damage), SUM(hits) FROM fights").fetchone() == (10400, 62)
+    assert db.execute("SELECT COUNT(*), MIN(spell) FROM fight_spells WHERE spell LIKE '%é'").fetchone() == (
+        sum(len(e["spells"]) for e in sent), "Fixture Spell 0 é")

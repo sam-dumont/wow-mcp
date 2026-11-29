@@ -572,8 +572,11 @@ line. A fight runs from the first damage dealt or taken to the last one and ends
 character. Still open when a run ends, it stays open in `state.json`, so a run that reads
 half of it sends the same fight; after 5 minutes of the PC's clock with no new line it is
 sent and kept: a line of it the client writes later (it writes the log late) reopens it,
-and it goes again, whole, under the same `source_id` with a higher `rev` (the lines it
-holds), which is what a later full read of the file sends too. A chain pull is one fight
+and it goes again, whole, under the same `source_id` with a higher `rev`, which is what a
+later full read of the file sends too. `rev` is the reader's own revision times 1,000,000
+plus the lines the fight holds (`FIGHT_READER`, 2 since the fight detail; a shipper before
+it sent the line count alone), so a fight read again by a newer reader replaces the older
+copy whatever its line count. A chain pull is one fight
 with several kills. Own damage is a `SWING_DAMAGE`, `RANGE_DAMAGE`, `SPELL_DAMAGE`,
 `SPELL_PERIODIC_DAMAGE` or `DAMAGE_SHIELD` line whose source the client flags as its own
 (affiliation mine: the player, its pet, guardians and totems) onto a unit that isn't;
@@ -602,9 +605,84 @@ same swing, with the same amounts. `_time` is the first damage.
 - No level of the player: the log has none (the last advanced parameter of a player's
   unit is not its level). The server takes the Recorder's level at `_time`.
 
-Nothing of another player: their damage counts nowhere, and no name, GUID, realm or
-number of theirs is in the event (`FIGHT_KEYS`, which `/ingest` applies too; security
-review H1). A fight with no damage dealt sends nothing. The layout read is the one the
+The fight's detail (reader 2, shipper `fight_detail`), only when every damage line read
+(no `unparsed`). Lists are nested in the one event, so a fight sent again replaces all of
+its rows at once; `/ingest` stores each as one JSON text field, as `kill_npcs`, and keeps
+only the keys below per row (`FIGHT_ROWS`). A key with no value is left out of a row.
+
+- `spells`: `[{id, name, by, damage, overkill, hits, crits, casts}]`, one per spell and
+  per who dealt it (`by: "pet"` for the player's pets, guardians and totems, absent for
+  the player). Melee is id 0 (`Melee`), a wand its own spell (`Shoot`). `damage` is less
+  overkill and sums to the event's `damage`; `crits` are the lines whose critical column
+  is `1`; `casts` are the player's `SPELL_CAST_SUCCESS` lines from 6 s before the first
+  damage (when no other fight was open) to the last, so an instant spell that does no
+  damage (a shield, a heal) is a row with casts alone. `opener`: `{id, name}`, the first
+  spell the player cast onto a unit that isn't friendly in that window, else the first
+  to land.
+- `taken`: `[{kind, npc, name, player, spell, spell_name, damage, hits}]`, the damage
+  the player took per source and spell; sums to `damage_taken`. `kind` is `creature`
+  (`npc`, `name`), `player` (`player`) or `pet` (another player's pet whose owner no line
+  named). `absorbed`: damage a shield took for the player (`SPELL_ABSORBED`), not in
+  `damage_taken`.
+- `heal_taken`, `overheal_taken` (heals onto the player, the player's own included, the
+  first less the second), `heal_done`, `overheal_done` (the player's heals onto anyone).
+  These, `absorbed`, `hp_low` and `attackers` count every line read with the fight open:
+  from its first damage to 6 s after its last, or to the next fight. `duration_s` stops
+  at the last damage, so a heal that ticks on after the kill is in the fight's heals.
+- `hp_low`, `hp_low_max`, `hp_low_time`: the player's lowest health in a line of the
+  fight whose advanced parameters describe the player (a hit taken, a heal received, the
+  player's own cast or swing).
+- `attackers` (distinct creatures that attacked the player, a hit or a miss) and
+  `attackers_peak` (the most at once, each from its first to its last attack).
+- `creatures`: `[{npc, name, level, hp_max, first_s, died_s, damage, damage_others,
+  others, damage_to_me, kill_by, kill_player}]`, one per creature the player or a pet
+  damaged or that attacked the player, never its GUID. `first_s` and `died_s` are seconds
+  from the fight's start to the player's first damage on it and to its death.
+  `damage_others` is everyone else's damage on it, the 30 s before the player touched it
+  included (`NEAR_S`), `others` how many sources that was. `kill_by` is `self`, `own pet`,
+  `player`, `creature` or `unknown`: the source of the damage line that carries an
+  overkill, else the `PARTY_KILL` line's; the log has no other line that says, and a
+  creature that died to a DoT tick written without overkill and without `PARTY_KILL` is
+  `unknown`.
+- `damage_others`, `own_share` (`damage` over `damage` + `damage_others`: 1.0 is a solo
+  fight), `others` (other players in it) and `other_pets` (their pets whose owner no line
+  named: counted, in no row).
+- `players`: `[{player, aff, reaction, side, damage, heal_to_me, heal_from_me,
+  damage_to_me, damage_from_me, hp_max, died, kill_by, kill_player}]`, the other players
+  in the fight: anyone who damaged one of its creatures or opponents, healed the player
+  or was healed by the player, and anyone the player damaged or who damaged the player
+  (`side: "opponent"`, else `ally`). `player` is the name a `wow-player` sighting has
+  (`Name-Surname`, the realm cut by the same `cl_player`, no GUID); a name the log writes
+  with a realm that can't be told from it has no `player` and still counts. `aff` is
+  `party`, `raid` or `outsider`, `reaction` `friendly`, `neutral` or `hostile`, both from
+  the log's unit flags (on a PvE realm the other faction reads hostile and still hits
+  the same creature). A pet's damage is its owner's once a line's advanced parameters
+  name the owner.
+- `pvp` (true when there is an opponent) and `pvp_outcome`: `killed` (an opponent's
+  `UNIT_DIED` came with the fight open), `died`, `both` or `neither`. `kills` stays the
+  creatures. The log has no duel flag and no class or level of a player: a duel and
+  world PvP are not told apart, and an opponent's class is the People list's. Never yet
+  read from a real PvP log (2026-11-29: the owner's two logs hold none).
+- `auras`: `[{id, name, on, up_s}]`, seconds up inside the fight, `on: "self"` (any
+  source) or `on: "target"` (the player's on the fight's creatures, summed). A log that
+  starts at a login lists the player's auras in its first lines (`auras_listed`). One
+  that starts on `/combatlog` or a reload doesn't: an aura already up is unknown until a
+  line mentions it, that fight then lists it in `auras_late` (up since `log_start`, the
+  log's `COMBAT_LOG_VERSION` line), and one never mentioned (a form the player stays in)
+  is in none of that log's fights.
+- `deaths`: `[{s, last, taken}]`, the player's own deaths with the fight open: seconds
+  from its start, the last hit (`{kind, npc, name, player, spell, spell_name, amount}`)
+  and the damage of the 10 s before per source and spell (`taken`, rows as above; a fall
+  is `kind: "environment"`).
+
+Other players' names are in the event since the fight detail (owner, 2026-11-29: "this is
+actually what is going to give a history of who you bump into"), which reverses that part
+of security review H1 for this feed ([security](security.md)): a name, never a GUID or a
+realm, in `players[].player`, `creatures[].kill_player`, `taken[].player` and
+`deaths[].last.player`. `/ingest` holds each to the rule a character name follows
+(`wowstats.names.valid_char`) and drops the row or the key when it fails, counted in
+`names_dropped`. They are text other people chose: whatever shows them marks them
+`untrusted`. A fight with no damage dealt sends nothing. The layout read is the one the
 log's `COMBAT_LOG_VERSION` line declares, only when a real log has shown it
 (`CL_LAYOUTS`): Forever's client (build 1.60.1, `PROJECT_ID` 18) writes version 22, and
 with advanced combat logging on (`ADVANCED_LOG_ENABLED,1`) a damage line has 8 source and
@@ -615,7 +693,23 @@ columns after the event for a swing, 41 for the others. Any other layout (advanc
 off, another version) isn't guessed: its fights go with `unparsed` and no damage. The log
 is read in blocks of 4 MB, never whole. The server's `fights` table and the `kill_speed`
 table and metrics (`wowstats.analysis.prep`, the semantic layer's `fights` and
-`kill_speed` models) read these; `wow-combatlog` itself stays out of the analysis.
+`kill_speed` models) read these; `wow-combatlog` itself stays out of the analysis. The
+detail is the prepared tables `fight_spells`, `fight_damage_sources`, `fight_creatures`
+(with each killed creature's XP from the Recorder's kill record of the same npc within
+5 s of its death, and its rank: the Recorder's classification, else forever-db's, else
+its max health against the typical normal creature's of its level, else unknown, each
+with its basis), `fight_players`, `fight_auras` and `fight_deaths`, all joined to
+`fights` on `fight_t`. A fight an older shipper read has `fights.detail = 'older
+reader'` and no rows there.
+
+**Reading a log again.** A log an older reader read up to some offset (its state has no
+`reader`, or a lower one) is read once more from its start, for the fights alone
+(`cl_reread`): they go again under their ids with the detail, and not one `wow-combatlog`
+line or sighting is built again. Only while the bytes are the ones that were read (the
+state's prefix digest); a rewritten log starts over as it always did. With the archive
+on, each run also appends the lines it read to `<archive>/combatlog/<log name>.gz`
+(`cl_archive`), whole lines only, and `--reextract` reads the fights of every log kept
+there.
 
 **Stored before 0.7.0.** Every shipper up to 0.6.1 sent other players' data
 that 0.7.0 no longer sends, and `/ingest` stored it as it came. To find it
