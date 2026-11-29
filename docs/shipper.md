@@ -242,8 +242,9 @@ without it, or with the setting off, nothing happens.
 
 By default, when git is installed, every run commits your whole `WTF`
 folder to `~/WoWArchive/wtf`: every version of every SavedVariables file,
-other addons' included. That history is what `--backfill` reads again after
-an update that reads something new, what `--reextract` rebuilds a server
+other addons' included. That history is what the shipper reads again by
+itself after an update that reads something new (`--backfill` by hand, for
+everything), what `--reextract` rebuilds a server
 from, and the only copy of the Recorder chunks an uploader already deleted.
 Each commit also carries `_capture.json`, the files' times as the shipper
 saw them, since git keeps none ([the contract's "Times"](contract.md#times)). It grows with `WTF`: 8 MiB of unrelated
@@ -351,9 +352,16 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
 - `--no-ship`: archive and extract, keep the spool.
 - `--backfill`: re-extract every archived version of WTF, for what this PC
   hasn't sent yet. Not needed after installing (the first run sends what is
-  there); use it after an update that reads something new (quest names,
-  Auctionator). Duplicates are harmless: every event has a `source_id`. It
-  is not a restore: on a PC that sent everything, it finds next to nothing.
+  there), and not needed after an update either: when a release starts
+  reading a file whose earlier states are in the archive, its first run
+  reads those versions by itself, once (`archive_history`: ForeverDB's
+  talent builds and worn gear, dated by ForeverDB's own times). Only the
+  versions that changed that file are read, 20 seconds of them a run until
+  it is done (the log says `archive history: ...`), and nothing this PC
+  already sent goes again. `--backfill` itself reads every version for
+  every feed and sends again what it finds, snapshots the server has
+  included (harmless: every event has a `source_id`). It is not a restore:
+  on a PC that sent everything, it finds next to nothing new.
 - `--replay`: send every event in `sent/` again, as it went the first time,
   then stop. For a new or emptied server
   ([Back up and restore](self-host/backup.md#restore)). Writes nothing on the PC
