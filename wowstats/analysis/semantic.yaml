@@ -201,7 +201,7 @@ timeline:
   description: "The online time cut at every record: each row an interval inside a login span, with the state at its start."
   dimensions:
     level: {expr: _.level, is_entity: true, description: "Character level."}
-    zone: {expr: _.zone, description: "Zone name, as the last zone record said (inside a dungeon, the game usually names the dungeon)."}
+    zone: {expr: _.zone, description: "Zone name, as the last zone record said, the same names as zone_time (inside a dungeon, the game usually names the dungeon). An inn or subzone name a record carries is in subzone."}
     subzone: {expr: _.subzone, description: "Subzone text."}
     dungeon: {expr: _.instance, description: "Dungeon name while inside a dungeon run, else NULL."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}
@@ -626,7 +626,7 @@ zone_time:
       expr: _.dur_s.sum()
       description: "Seconds in a zone: from its zone record to the next zone record of the session, else to the session's last record, less the time in the air (taxi to land: taxi_s has it). The game's text flickering to another zone and back within 3 s stays the zone's."
       metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
-                 caveats: "The zone records' own times, the zones the journal and the zones tool list. online_s by zone cuts the timeline at every record instead, by the zone or subzone text each record carries: the two differ. A flight whose land record hasn't come yet isn't cut."}
+                 caveats: "The zone records' own times, the zones the journal and the zones tool list. online_s by zone outside the air (taxi = 0) is the same seconds. A flight whose land record hasn't come yet isn't cut."}
 
 dungeon_runs:
   table: sem_dungeon_runs
@@ -2499,7 +2499,7 @@ cross_model_metrics:
     expr: xp_gained / (zone_s / 3600)
     description: "XP an hour in a zone: xp_gained (the XP bar's readings) over zone_s (the zone records' time)."
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: xp/hour,
-               caveats: "An XP reading carries the zone or subzone text the game shows, a zone record the zone: XP read under a subzone's name has no zone time and reads NULL there. Group by zone (or session_id, time). NULL without zone time.",
+               caveats: "Group by zone (or session_id, time): the XP readings and zone_time name a zone by the same zone records. NULL without zone time.",
                eligibility: {where: {xp: "_.xp_gained.notnull()", zone_time: "_.dur_s > 0"},
                  means: "XP readings with a change, and zone records with time: both sides only count what was measured."}}
   quest_xp_per_played_hour:
@@ -2542,9 +2542,9 @@ cross_model_metrics:
   xp_per_active_hour:
     expr: xp_gained / (active_s / 3600)
     description: "XP per hour with the AFK flag off: xp_gained (the XP bar's readings) over active_s (timeline)."
-    dimensions: [level, session_id, hour, guide, step, character, class, week, time]
+    dimensions: [level, zone, session_id, hour, guide, step, character, class, week, time]
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: xp/hour,
-               caveats: "Not by zone: an XP reading carries the subzone text where the timeline has the zone (kill_xp_per_online_hour and its two siblings are by zone). The game sets AFK after 5 idle minutes, so those minutes count as active. NULL without active time.",
+               caveats: "The game sets AFK after 5 idle minutes, so those minutes count as active. NULL without active time.",
                eligibility: {where: {xp: "_.session_id.notnull() & _.xp_gained.notnull()", timeline: "_.session_id.notnull()"},
                  means: "XP readings with a change and online intervals, both inside a login span the Recorder saw."}}
   dungeon_vs_quest_xp_ratio:

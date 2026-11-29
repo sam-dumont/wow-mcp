@@ -221,8 +221,9 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "session_id": "the login span it belongs to (sessions)",
         "level": "the character's level at that moment",
         "kind": "record kind (record_kinds)",
-        "zone": "zone name where the record says or the last zone record said",
-        "subzone": "subzone text of the last zone record", "map_id": "the game's uiMapID, when the record has one",
+        "zone": "the zone the last zone record named (as zone_time)",
+        "subzone": "the subzone of the last zone record, or a newer inn or subzone name a record carried",
+        "map_id": "the game's uiMapID, when the record has one",
         "x": "map x in percent", "y": "map y in percent",
         "quest_id": "quest id", "quest_name": "quest title, when the record names it",
         "npc_id": "creature or object id (npc_kind c creature, o object)", "npc_kind": "c creature, o object",
@@ -981,13 +982,23 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
             # owner's death in Thousand Needles read Stormwind (2026-11-24).
             st["zone"] = st["subzone"] = None
             last_pos = None
-        if r.get("zone") and k != "map":
-            st["zone"] = r.get("zone")
+        # One rule for the zone at a time: the last zone record's (as
+        # zone_time). Other records carry the text the game shows, often an
+        # inn's or a subzone's name: that is the subzone, never the zone, or
+        # one zone read under two names and six open-world deaths read City
+        # of Dalaran (audit 2026-11-28, F5).
         if k == "zone":
+            st["zone"] = r.get("zone") or st["zone"]  # a flicker's empty text keeps the zone before it
             st["subzone"] = r.get("subzone") or None
             d = zone_secs.get((r.get("source_id"), r.get("_time")))
             if d:
                 span_rows.append(("zone", t, t + d, d, s_id, f"{r.get('zone') or ''}|{r.get('subzone') or ''}"))
+        elif r.get("zone") and k != "map" and st["zone"] is None:
+            # Before the session's first zone record the record's own text
+            # is the only word on where the character is.
+            st["zone"] = r.get("zone")
+        elif r.get("zone") and k != "map" and r.get("zone") != st["zone"]:
+            st["subzone"] = r.get("zone")
         m = _int(r.get("map_id"))
         if m is not None and k not in ("map", "poi"):
             st["map_id"] = m
@@ -1000,7 +1011,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                 dt = t - last_pos["t"]
                 if last_pos["m"] == m and m is not None:
                     dist = frames.dist(m, (x, y), (last_pos["x"], last_pos["y"]))
-            pos_rows.append((i, t, _iso(t, TZ), s_id, lv, m, r.get("zone"), x, y, spd, flags, dt, dist))
+            pos_rows.append((i, t, _iso(t, TZ), s_id, lv, m, st["zone"], x, y, spd, flags, dt, dist))
             last_pos = {"t": t, "m": m, "x": x, "y": y}
             st["speed"], st["mounted"], st["pos_t"] = spd, flags & 1, t
             st["swimming"], st["indoors"], st["ghost"] = (1 if flags & b else 0 for b in (2, 4, 32))
@@ -1026,7 +1037,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                 _flt(r.get("duration_s")) if r.get("duration_s") not in (None, "") else _flt(r.get("seconds")))
             lt = _local(t)
             rec_rows.append((i, t, _iso(t), lt.isoformat(timespec="seconds"), lt.hour, lt.strftime("%a"), s_id, lv,
-                             k, cols["zone"] or st["zone"], st["subzone"], cols["map_id"], cols["x"], cols["y"],
+                             k, st["zone"], st["subzone"], cols["map_id"], cols["x"], cols["y"],
                              cols["quest_id"], cols["quest_name"], cols["npc_id"], cols["npc_kind"],
                              cols["npc_level"], cols["item_id"], cols["spell_id"], cols["xp_reward"],
                              cols["money_copper"], _on(r.get("on")), cols["guide"], cols["step"], cols["reason"],
