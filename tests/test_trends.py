@@ -1,0 +1,72 @@
+"""Whether a rate rose or fell is computed, once (wowstats.trends): the
+answer review of 2026-11-29 read "death rate rising" off a per-level table
+where levels 44 and 45 had no deaths and 22-23 ran higher than 46. The
+levels tool, the deaths tool and the analysis brief serve the same
+direction beside the series."""
+
+from __future__ import annotations
+
+import pytest
+
+from tests import degraded as D
+from wowstats import trends
+from wowstats.mcp import tools as T
+from wowstats.mcp.store import Store as MStore
+
+pytestmark = pytest.mark.usefixtures("demo_clock")
+
+# The review's table: deaths per online hour, levels 22 to 46.
+REVIEWED = [(22, .756), (23, .869), (24, .565), (25, 0), (26, 0), (27, .349), (28, .406), (29, .484), (30, 0),
+            (31, 0), (32, .221), (33, .503), (34, .267), (35, .381), (36, .845), (37, 0), (38, .693), (39, .629),
+            (40, .838), (41, 1.014), (42, .729), (43, .779), (44, 0), (45, 0), (46, .809)]
+
+
+def test_the_reviewed_deaths_show_no_direction():
+    d = trends.direction(REVIEWED, what="deaths_per_online_hour", unit="deaths/hour", events=13)
+    assert d["state"] == "no_clear_direction" and (d["from"], d["to"], d["points"]) == (37, 46, 10)
+
+
+def test_a_steady_climb_rises_and_a_fall_falls():
+    up = [(lv, lv * 100) for lv in range(30, 40)]
+    assert trends.direction(up, what="xp_per_hour", unit="xp/hour")["state"] == "rising"
+    down = [(lv, -v) for lv, v in up]
+    assert trends.direction(down, what="xp_per_hour", unit="xp/hour")["state"] == "falling"
+
+
+def test_too_few_is_a_state_with_its_threshold():
+    four = [(lv, lv) for lv in range(1, 5)]
+    d = trends.direction(four, what="xp_per_hour", unit="xp/hour")
+    assert d["state"] == "too_few" and str(trends.MIN_POINTS) in d["threshold"]
+    rising_but_rare = [(lv, lv / 10) for lv in range(1, 11)]
+    d = trends.direction(rising_but_rare, what="deaths_per_online_hour", unit="deaths/hour", events=4)
+    assert d["state"] == "too_few" and str(trends.MIN_EVENTS) in d["threshold"]
+
+
+def test_mann_kendall_matches_its_table():
+    # 5 points in order: S 10, p 0.027 (two-sided, with continuity); 4 can't reach 5%.
+    s, p = trends.mann_kendall([1, 2, 3, 4, 5])
+    assert s == 10 and round(p, 3) == 0.027
+    assert trends.mann_kendall([1, 2, 3, 4])[1] > trends.ALPHA
+
+
+@pytest.fixture(scope="module")
+def ctx(tmp_path_factory, demo_clock):
+    vl = D.VL(D.rows_for("full"))
+    tmp = tmp_path_factory.mktemp("trend")
+    env = {"VIEW": "full", "AUTH": "none", "VL_URL": vl.url, "VM_URL": vl.url, "HOME": str(tmp),
+           "ANALYSIS_STATE_DIR": str(tmp)}
+    yield T.Ctx(store=MStore(vl_url=vl.url, vm_url=vl.url), default_char=D.CHAR, env=env)
+    vl.close()
+
+
+def test_levels_and_deaths_serve_one_direction(ctx):
+    lv = T.call(ctx, "levels", {"char": D.CHAR})
+    dt = T.call(ctx, "deaths", {"char": D.CHAR})
+    d = lv["directions"]
+    assert set(d) == {"xp_per_hour", "deaths_per_online_hour"}
+    assert dt["direction"] == d["deaths_per_online_hour"]
+    whole = [r["level"] for r in lv["levels"] if not r["partial"]][-trends.WINDOW:]
+    for x in d.values():
+        assert x["state"] in trends.STATES and (x["from"], x["to"]) == (whole[0], whole[-1])
+    # The demo's deaths: levels 36 to 45, 10 deaths, no direction.
+    assert d["deaths_per_online_hour"]["events"] == sum(int(dt["by_level"].get(str(n), 0)) for n in whole)

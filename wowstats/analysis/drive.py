@@ -610,8 +610,13 @@ def facts(db, layer=None, ro=None) -> dict:
                "longest_gap_days": h(r["longest_gap_s"], 86400), "gap_from": r["longest_gap_from"],
                "gap_to": r["longest_gap_to"], "recorder_missed_h": h(r["recorder_missed_s"], 3600)} for r in long]
     spec, worn, query = gear_fit(layer, ro)
+    from wowstats import trends
+
     return {
         "auction_house": ah_line(layer, ro),
+        # Whether XP/hour and deaths/hour rose or fell over the last whole
+        # levels: a trend word in a finding needs rising or falling here.
+        "directions": trends.level_directions(lambda **q: semantic.rows(layer, ro, q)),
         "level_calendar": {
             "about": f"levels with a silence of {BREAK_S // 86400} days or more between two sessions (levels: "
                      "calendar_s, offline_s, longest_gap_s, recorder_missed_s): calendar time that isn't play "
