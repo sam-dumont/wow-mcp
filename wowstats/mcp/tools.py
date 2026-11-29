@@ -156,8 +156,9 @@ def resolve_char(ctx: Ctx, args: dict) -> str:
         return known_char(ctx, c)
     if ctx.default_char:
         return ctx.default_char
-    rows = ctx.store.logs("char:* | stats by (char) max(_time) as last_seen")
-    rows = [r for r in rows if r.get("char")]
+    from wowstats import names
+
+    rows = names.fold_chars(ctx.store.logs("char:* | stats by (char) max(_time) as last_seen"))
     if not rows:
         if ctx.who:
             raise ToolError(f"No character has any events yet for {ctx.who}. If that isn't you, sign in again "
@@ -383,7 +384,7 @@ def t_data_status(ctx: Ctx, args: dict) -> dict:
 
 
 def t_character_summary(ctx: Ctx, args: dict) -> dict:
-    from wowstats import dataversions
+    from wowstats import dataversions, names
     from wowstats.analysis import pages
 
     char = resolve_char(ctx, args)
@@ -391,7 +392,7 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
     snap = sheet_rows(one_row(st), cf(char))
     last = st.logs(f"{rec(char)} kind:in(xp, level, zone) | fields _time, kind, level, xp, xp_max, money_copper, "
                    f"zone | sort by (_time desc) | limit 1", limit=1)
-    chars = st.logs("char:* | stats by (char) max(_time) as last_seen")
+    chars = names.fold_chars(st.logs("char:* | stats by (char) max(_time) as last_seen"))
     # The pace and the counts are the layer's metrics (the page's own:
     # wowstats.analysis.pages): played_s, xp_per_hour and avg_level_s over
     # the splits, the climb's kills and quests in their populations

@@ -39,6 +39,41 @@ def valid_char(name) -> bool:
     return all(c in SEPARATORS or c in DIGITS or unicodedata.category(c).startswith("L") for c in name)
 
 
+def first_name_aliases(keys) -> dict[str, str]:
+    """Each stored character key that is only the first part of exactly one
+    other key, to that key. A shipper up to 0.13.5 filed the combat log's
+    rows (wow-combatlog, wow-player) under the first name alone: Forever's
+    log writes "First-Surname-Realm-Region" and it cut that at the first
+    hyphen (shipper cl_player, 2026-11-28). The store is append-only, so
+    those rows are read as the one character they can only be; with two
+    characters of that first name they can't be told and stay apart."""
+    ks = {k.strip().replace(" ", "-") for k in keys if isinstance(k, str) and k.strip()}
+    out = {}
+    for k in ks:
+        if "-" in k:
+            continue
+        longer = [o for o in ks if o.startswith(k + "-")]
+        if len(longer) == 1:
+            out[k] = longer[0]
+    return out
+
+
+def fold_chars(rows: list[dict]) -> list[dict]:
+    """`stats by (char)` rows with first_name_aliases folded into the
+    character they belong to: one row a character, `last_seen` the newest."""
+    alias = first_name_aliases(r.get("char") for r in rows)
+    out: dict[str, dict] = {}
+    for r in rows:
+        c = r.get("char")
+        if not c:
+            continue
+        c = alias.get(c.strip().replace(" ", "-"), c)
+        m = out.setdefault(c, {**r, "char": c})
+        if str(r.get("last_seen") or "") > str(m.get("last_seen") or ""):
+            m["last_seen"] = r.get("last_seen")
+    return list(out.values())
+
+
 class Escape(ValueError):
     """A bundle path that would land outside the bundle."""
 

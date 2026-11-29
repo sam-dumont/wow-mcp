@@ -234,6 +234,13 @@ def pytest_addoption(parser):
 # Seconds each test file takes, summed over its tests (setup and teardown
 # included), from a run of the whole suite: tools/shard_times.py writes it.
 SHARD_TIMES = ROOT / "tests" / "shard_times.json"
+# Files ci.yml runs on their own before a part's run, on one process, with
+# that part: {path: part}. Their table time is wall time, so it counts that
+# part's load once per worker (a runner's 4 cores). Without it part 2 got
+# an equal share plus test_eval_mcp.py's 3 minutes, and was the slowest
+# part on main (13 to 20 minutes, cancelled once, 2026-11-28).
+RUN_ALONE = {"tests/test_eval_mcp.py": 2}
+RUNNER_WORKERS = 4
 
 
 def _shards(paths: set[str], n: int) -> dict[str, int]:
@@ -242,16 +249,20 @@ def _shards(paths: set[str], n: int) -> dict[str, int]:
     every job of the matrix computes the same split). A file the table
     doesn't know weighs the table's median until it's measured. The browser
     files are split on their own: a run keeps either them or the rest, so
-    each pool is balanced by itself."""
+    each pool is balanced by itself. RUN_ALONE's files start their part's
+    load."""
     import json
     import statistics
 
     times = json.loads(SHARD_TIMES.read_text()) if SHARD_TIMES.exists() else {}
     default = statistics.median(times.values()) if times else 1.0
     out: dict[str, int] = {}
-    for pool in (sorted(p for p in paths if "browser" in Path(p).name),
-                 sorted(p for p in paths if "browser" not in Path(p).name)):
+    for browser in (True, False):
+        pool = sorted(p for p in paths if ("browser" in Path(p).name) == browser)
         load = [0.0] * n
+        for path, k in ({} if browser else RUN_ALONE).items():
+            if path not in paths and k <= n:
+                load[k - 1] += float(times.get(path, 0)) * RUNNER_WORKERS
         for path in sorted(pool, key=lambda p: -float(times.get(p, default))):
             k = min(range(n), key=lambda i: load[i])
             load[k] += float(times.get(path, default))
