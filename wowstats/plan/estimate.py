@@ -169,7 +169,7 @@ def pace(inp: dict) -> dict:
     lvx = [x for x in inp.get("levels") or [] if x.get("played_s") and x.get("xp") and not x.get("partial")
            and x["level"] < inp["level"]][-RECENT_LEVELS:]
     out["xp_per_hour"] = {"value": inp.get("xp_per_hour"), "n": len(lvx), "levels": [x["level"] for x in lvx],
-                          "from": RECENT_FROM.format(n=len(lvx)) if inp.get("xp_per_hour") else None}
+                          "from": RECENT_FROM.format(n=len(lvx) or RECENT_LEVELS) if inp.get("xp_per_hour") else None}
     ss = [s for s in inp.get("sessions") or [] if (s.get("online_s") or 0) > 600]
     on = sum(s["online_s"] for s in ss)
     out["stops"] = {"share": round(sum(s.get("afk_s") or 0 for s in ss) / on, 3) if on else 0.0, "n": len(ss)}
@@ -1132,7 +1132,11 @@ def route_blocks(p: dict, groups: list[list[dict]], ses: Blocks) -> int:
                 "from": "the route reference times your pace per kind of step: " + ", ".join(
                     f"{k} {p[k]['factor']}x ({p[k]['from']}, {p[k]['n']} steps)" for k in KINDS if k in kinds)}]
         if taken == 0 and p["xp_per_hour"]["value"]:
-            why.append({"text": f"XP at {fint(rate(p, 'questing'))} an hour", "from": p["xp_per_hour"]["from"]})
+            cal = p["calibration"]
+            why.append({"text": f"XP at {fint(rate(p, 'questing'))} an hour",
+                        "from": p["xp_per_hour"]["from"] + (
+                            f" ({fint(p['xp_per_hour']['value'])} an hour), over your reviewed plans' "
+                            f"calibration ({cal['factor']}x over {cal['n']} plans)" if cal["factor"] != 1 else "")})
         if partial:
             why.append({"text": f"Stops partway through step {last['step']} ({last['title']}): about "
                                 f"{round(partial['share'] * 100)}% of it",

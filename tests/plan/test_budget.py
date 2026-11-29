@@ -87,3 +87,19 @@ def test_the_route_pays_the_recent_rate(priest):
     first = next(b for b in e["blocks"] if b.get("step_from"))
     assert any("last" in w["from"] and "finished level" in w["from"] for w in first["why"])
     assert e["facts"]["xph"] == E.fint(rate) and not any(k.startswith("xph.") and k != "xph.n" for k in e["facts"])
+
+
+@pytest.mark.parametrize("cal", [0.7, 1.5])
+def test_a_calibrated_rate_is_named_with_its_calibration(priest, cal):
+    """With plans of this estimator reviewed, the route's XP an hour is the
+    recent rate over their calibration (their residual error, the version
+    filter keeps older plans out), and the block's basis says both numbers
+    (review of #395)."""
+    inp = {**copy.deepcopy(priest), "calibration": {"factor": cal, "n": 3}, "rested_xp": 0}
+    e = E.estimate(inp, 2)
+    rate = inp["xp_per_hour"]
+    assert e["end"]["xp_gained"] == pytest.approx(e["end"]["played_s"] / 3600 * rate / cal, rel=0.002)
+    first = next(b for b in e["blocks"] if b.get("step_from"))
+    w = next(w for w in first["why"] if w["text"].startswith("XP at"))
+    assert w["text"] == f"XP at {E.fint(rate / cal)} an hour"
+    assert f"({E.fint(rate)} an hour)" in w["from"] and f"{cal}x over 3 plans" in w["from"]
