@@ -663,8 +663,6 @@ class Out:
         self.counts: dict[str, int] = {}
         self.skipped = 0
         self.unnamed: dict[str, int] = {}  # sightings left out, per reason (name_refused)
-        self.watch: tuple[str, ...] = ()  # source_id prefixes whose ids this run remembers (archive_history)
-        self.ids: set[str] = set()
         self.chars: dict[str, int] = {}
         self.fh = None
         self.tmp: Path | None = None
@@ -677,8 +675,6 @@ class Out:
         if ev.get("feed") == "wow-player" and "player" in ev and (why := name_refused(ev["player"])):
             self.unnamed[why] = self.unnamed.get(why, 0) + 1  # nobody's name, or no name: /ingest leaves it out too
             return
-        if self.watch and str(ev.get("source_id", "")).startswith(self.watch):
-            self.ids.add(ev["source_id"])
         key = ev["feed"] + (":" + ev["kind"] if "kind" in ev else "")
         self.counts[key] = self.counts.get(key, 0) + 1
         self.chars[ev.get("char") or "?"] = self.chars.get(ev.get("char") or "?", 0) + 1
@@ -4690,17 +4686,12 @@ def char_sv_dirs(acct: Path) -> list[Path]:
     return sorted(p for p in acct.glob("*/*/SavedVariables") if p.is_dir())
 
 
-def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True, only: frozenset | None = None) -> list[dict]:
+def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True) -> list[dict]:
     """live=False for an archived version whose character folders aren't
     dated (no capture manifest, archived_versions): characters dated by
     their folder (the ones Polestar doesn't track) are left to the current
-    tree. `only`: those steps and no other (archive_history); the roster is
-    always read, it sends nothing."""
+    tree."""
     char_ids = state.setdefault("char_ids", {})
-
-    def run(name: str, fn, *args):
-        return step(name, fn, *args) if only is None or name in only else None
-
     all_sessions = []
     for acct in accounts(wtf):
         cdirs = char_sv_dirs(acct)
@@ -4717,28 +4708,28 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True, only: froz
             extract_recorder(found, map_types, char_ids, state, out)
             return found
 
-        sessions = run("recorder", recorder) or []
+        sessions = step("recorder", recorder) or []
         chars = step("roster", roster, acct) or {}
         classes = state.setdefault("cl_classes", {})
         classes.update({name: char["class"].lower() for name, char in chars.items()
                         if isinstance(char.get("class"), str) and char["class"]})
-        latest = run("polestar", extract_polestar, acct, cdirs, sessions, char_ids, state, out)
+        latest = step("polestar", extract_polestar, acct, cdirs, sessions, char_ids, state, out)
         if not live:
             chars = {k: c for k, c in chars.items() if "polestar" in c["sources"]}
-        run("roster", extract_roster, chars, state, out)
-        run("gear", extract_gear, acct, chars, state, out)
-        run("inventory", extract_inventory, acct, chars, state, out)
-        run("played", extract_played, acct, chars, state, out)
-        run("quests", extract_quests, acct, chars, state, out)
-        run("altoholic", extract_altoholic, acct, chars, state, out)
-        run("altoholic-gear", extract_altoholic_gear, acct, chars, state, out)
-        run("foreverdb", extract_foreverdb, acct, chars, state, out)
-        run("foreverdb-own", extract_foreverdb_own, acct, chars, state, out)
-        run("foreverdb-quest-kill-pace", extract_quest_kill_pace, acct, chars, state, out)
-        run("foreverdb-groups", extract_foreverdb_groups, acct, chars, state, out)
-        run("foreverdb-armory", extract_foreverdb_armory, acct, chars, state, out)
-        run("talents", extract_talents, acct, chars, state, out)
-        run("auctionator", extract_auctionator, acct,
+        step("roster", extract_roster, chars, state, out)
+        step("gear", extract_gear, acct, chars, state, out)
+        step("inventory", extract_inventory, acct, chars, state, out)
+        step("played", extract_played, acct, chars, state, out)
+        step("quests", extract_quests, acct, chars, state, out)
+        step("altoholic", extract_altoholic, acct, chars, state, out)
+        step("altoholic-gear", extract_altoholic_gear, acct, chars, state, out)
+        step("foreverdb", extract_foreverdb, acct, chars, state, out)
+        step("foreverdb-own", extract_foreverdb_own, acct, chars, state, out)
+        step("foreverdb-quest-kill-pace", extract_quest_kill_pace, acct, chars, state, out)
+        step("foreverdb-groups", extract_foreverdb_groups, acct, chars, state, out)
+        step("foreverdb-armory", extract_foreverdb_armory, acct, chars, state, out)
+        step("talents", extract_talents, acct, chars, state, out)
+        step("auctionator", extract_auctionator, acct,
              latest or (char_of(cdirs[-1].parent.name) if cdirs else None), state, out)
         all_sessions += sessions
     return all_sessions
@@ -4898,12 +4889,9 @@ def _show(c: str, path: str) -> bytes | None:
     return r.stdout if r.returncode == 0 else None
 
 
-def archived_versions(after: str | None = None, paths: tuple[str, ...] = ()):
+def archived_versions():
     """Each archived version, oldest first, rebuilt in a temp folder: yields
-    (its commit, that folder's WTF tree, whether its character folders are
-    dated). `paths`: only the versions that changed one of these (git
-    pathspecs); `after`: only those after that commit, all of them when it
-    isn't among them. Each
+    (that folder's WTF tree, whether its character folders are dated). Each
     rebuilt file gets back the mtime it had when it was captured (the
     commit's capture manifest), so the extractors date it as the live run
     did, and each character folder gets a `_captured` file at its newest
@@ -4911,11 +4899,8 @@ def archived_versions(after: str | None = None, paths: tuple[str, ...] = ()):
     manifest (an archive from before it) dates its files at the commit's
     time and lists them in APPROX: observed() labels those events
     `at_basis: "commit"`."""
-    log_args = ("log", "--reverse", "--format=%H %ct", *(("--", *paths) if paths else ()))
-    versions = [line.split() for line in git(*log_args, check=False).stdout.splitlines()]  # none yet: nothing
-    if after in [c for c, _ct in versions]:
-        versions = versions[[c for c, _ct in versions].index(after) + 1:]
-    for c, ct in versions:
+    for line in git("log", "--reverse", "--format=%H %ct", check=False).stdout.splitlines():  # none yet: nothing
+        c, ct = line.split()
         try:
             capture = json.loads(_show(c, CAPTURE_FILE) or b"{}")
         except ValueError:
@@ -4942,7 +4927,7 @@ def archived_versions(after: str | None = None, paths: tuple[str, ...] = ()):
                     mark.touch()
                     os.utime(mark, ns=(ns, ns))
             try:
-                yield c, Path(tmp), folders is not None
+                yield Path(tmp), folders is not None
             finally:
                 APPROX.clear()
 
@@ -4955,98 +4940,10 @@ def backfill(state: dict, out: Out) -> None:
     if not REPO.joinpath(".git").is_dir():
         log("backfill: no archive yet" if archive_on() else "backfill: no archive (wtf_archive = false)")
         return
-    for _commit, tree, dated in archived_versions():
+    for tree, dated in archived_versions():
         # Without dated folders, a character Polestar doesn't track would read
         # as seen at rebuild time: those are left to the current tree.
         extract_tree(tree, state, out, live=dated)
-
-
-# What an upgrade owes without anyone typing --backfill. A release that
-# begins to read a file sends its current state from then on; the states it
-# had before are in the archive's versions, and only --backfill read those
-# (found 2026-11-29: ForeverDB's talent builds and worn gear, dated by
-# ForeverDB's own time, went from the day the reader arrived and never from
-# before). ARCHIVE_HISTORY names such a reader: its extract_tree step, the
-# file whose versions hold its history, and the ids of the events that are
-# history (a `<part>_format` event says what this reader can't read now, not
-# what was). ARCHIVE_LEVEL goes up when that changes, and each PC then reads
-# its archive once more for it (archive_history).
-ARCHIVE_LEVEL = 1
-ARCHIVE_HISTORY = ("foreverdb-armory", ":(glob)Account/*/SavedVariables/ForeverDB.lua",
-                   ("foreverdb:talents:", "foreverdb:gear:"))
-ARCHIVE_HISTORY_S = 20.0  # of one run; the next run goes on from the version it stopped at
-
-
-class Held(Out):
-    """Events kept in memory, as Out would write them."""
-
-    def __init__(self):
-        super().__init__(dry=True)
-        self.events: list[dict] = []
-
-    def emit(self, ev: dict) -> None:
-        self.events.append({k: v for k, v in ev.items() if v is not None and v != ""})
-
-
-def sent_ids(prefixes: tuple[str, ...]) -> set[str]:
-    """The source_ids beginning with one of `prefixes` among what this PC
-    sent (sent/) or still has to send (spool/)."""
-    needles = [b'"source_id":"' + p.encode() for p in prefixes]
-    ids: set[str] = set()
-    lines: list[bytes] = []
-    for f in sorted(SENT.glob("*.gz")) if SENT.is_dir() else []:
-        lines += sent_lines(f)[0]
-    for f in sorted(SPOOL.glob("*.ndjson")) if SPOOL.is_dir() else []:
-        lines += f.read_bytes().splitlines()
-    for ln in lines:
-        if any(n in ln for n in needles):
-            try:
-                ids.add(json.loads(ln)["source_id"])
-            except (ValueError, KeyError, TypeError):
-                continue
-    return ids
-
-
-def archive_due(state: dict) -> bool:
-    return (state.get("archive_history") or {}).get("level", 0) < ARCHIVE_LEVEL
-
-
-def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S) -> None:
-    """Once per ARCHIVE_LEVEL: the history ARCHIVE_HISTORY names, from the
-    archive's versions, by itself. Only the versions that changed that file
-    are rebuilt and only that step runs on them, with a checkpoint of its
-    own (state["archive_history"]), so the run's own checkpoint and every
-    other feed are as they were. Nothing goes twice: an event whose id this
-    PC already sent, has in the spool, or made earlier in this run (`out`
-    remembers those: out.watch) is left out. Bounded: `budget` seconds a
-    run, then it stops at the version it reached and the next run goes on,
-    so a long archive never holds a run back; the mark is set when the last
-    version is read, and it never runs again."""
-    step_name, path, prefixes = ARCHIVE_HISTORY
-    if not REPO.joinpath(".git").is_dir():
-        return  # no archive (yet): asked again when there is one
-    walk = json.loads(json.dumps(state.get("archive_history") or {}))  # a copy: a failed read leaves the mark as it was
-    if walk.get("to") != ARCHIVE_LEVEL:
-        walk = {"level": walk.get("level", 0), "to": ARCHIVE_LEVEL, "after": None, "own": {}, "read": 0, "sent": 0}
-    held = Held()
-    began, done, read = time.monotonic(), True, 0
-    for commit, tree, dated in archived_versions(walk["after"], (path,)):
-        if read and time.monotonic() - began > budget:  # one version a run at least: it always ends
-            done = False
-            break
-        extract_tree(tree, walk["own"], held, live=dated, only=frozenset({step_name}))
-        walk["after"], read = commit, read + 1
-    walk["read"] += read
-    events = [e for e in held.events if str(e.get("source_id", "")).startswith(prefixes)]
-    known = (sent_ids(prefixes) | out.ids) if events else set()
-    fresh = [e for e in events if e["source_id"] not in known]
-    for e in fresh:
-        out.emit(e)
-    walk["sent"] += len(fresh)
-    log(f"archive history: {walk['read']} archived versions of ForeverDB's file read"
-        + ("" if done else " so far (the next run goes on)")
-        + f", {len(fresh)} events this PC never sent ({len(events) - len(fresh)} it had)")
-    state["archive_history"] = {"level": ARCHIVE_LEVEL, "read": walk["read"], "sent": walk["sent"]} if done else walk
 
 
 def reextract(tree: Path, out: Out) -> None:
@@ -7750,9 +7647,6 @@ def main() -> int:
 
     state = load_state()
     out = Out(dry=False)
-    owed = archive_due(state)  # the archive's history a newer reader never sent: once, by itself
-    if owed:
-        out.watch = ARCHIVE_HISTORY[2]
     failed = False
     try:
         if a.backfill:
@@ -7761,8 +7655,6 @@ def main() -> int:
         extract_tree(tree, state, out)
         ours, latest = our_characters(tree)
         step("combat log", extract_combatlogs, ours, latest, state, out, archive_on())
-        if owed:
-            step("archive history", archive_history, state, out)
         setup_event(state, out, force=bool(out.counts))
     except Exception:  # noqa: BLE001 - what is spooled still ships, and an update may bring the fix
         out.discard()
