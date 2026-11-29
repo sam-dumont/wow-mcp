@@ -170,6 +170,27 @@ def t_next_step(ctx: T.Ctx, args: dict) -> dict:
 
 
 @answers
+def t_price_options(ctx: T.Ctx, args: dict) -> dict:
+    """wowstats.plan.price on the character's inputs; nothing is stored."""
+    from wowstats.plan import price
+
+    hours = T.opt_num(args.get("hours"))
+    if hours is None:
+        raise T.ToolError("hours is required: a number from 0.5 to 8")
+    options = args.get("options")
+    if options is not None and not isinstance(options, list):
+        raise T.ToolError("options is a list of {label, parts}")
+    if options and len(options) > price.MAX_OPTIONS:
+        raise T.ToolError(f"at most {price.MAX_OPTIONS} options")
+    if any(isinstance(o, dict) and len(o.get("parts") or []) > price.MAX_PARTS for o in options or []):
+        raise T.ToolError(f"at most {price.MAX_PARTS} parts an option")
+    inp = _inputs(ctx, args)
+    cov = T.coverage_for(ctx, inp["who"]["char"])
+    out = price.price(inp, hours, options or None, args.get("wish"), cov)
+    return {**out, "coverage": cov} if cov is not None else out
+
+
+@answers
 def t_gear_options(ctx: T.Ctx, args: dict) -> dict:
     from wowstats import gear as gearmod
     from wowstats.plan import estimate as E
@@ -391,6 +412,19 @@ def _iso(t) -> str | None:
 
 
 S = T.schema
+# One part of an option (wowstats.plan.price). `do` is free text: a part the
+# server can't price comes back with cant_price, never an error.
+PART = {"type": "object", "properties": {
+    "do": {"type": "string", "maxLength": 40, "description": "route, dungeon or other."},
+    "minutes": {"type": "number", "minimum": 0, "description": "route: its share of the budget (default: the "
+                "rest); other: its length."},
+    "name": {"type": "string", "maxLength": 80, "description": "dungeon: its name."},
+    "legs": {"type": "array", "items": {"type": "string"}, "description": "dungeon: any of pickup, travel_to, "
+             "group, inside, travel_back, handin (default: all)."},
+    "group_wait_min": {"type": "number", "minimum": 0, "description": "dungeon: the group wait (default: 20, "
+                       "assumed)."},
+    "what": {"type": "string", "maxLength": 80, "description": "other: what it is."}},
+    "required": ["do"]}
 PLAN_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("plan_session", "Plan my next hours",
            "A plan for the next N hours (default 3): blocks, checkpoints, the level, XP and gold at "
@@ -414,6 +448,20 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "level, and the calibration it feeds into the next plans. Dungeon forecast errors compare whole trips "
            "by modeled or personal-run basis. xp_order counts observed pairs that kept or reversed their predicted "
            "XP/hour order.", S({"char": CHAR}), t_how_did_my_plan_go),
+    T.Tool("price_options", "Price options for tonight",
+           "Prices up to 4 options for the next N hours: each a list of parts (route, dungeon by legs, other) "
+           "run in order. Per part and option: seconds, XP and level, each {v, t, b} with b a key of `bases`; "
+           "fits, left_s, the route's XP over the same seconds (vs_default), and cant_price. No options: the "
+           "route (o0) and the best dungeon trip. Stores nothing.",
+           S({"char": CHAR, "hours": {"type": "number", "minimum": 0.5, "maximum": 8,
+                                 "description": "The time budget, in hours."},
+              "options": {"type": "array", "maxItems": 4, "description": "Options to price; o0, the route, is "
+                          "always priced first.", "items": {"type": "object", "properties": {
+                              "label": {"type": "string", "maxLength": 80},
+                              "parts": {"type": "array", "maxItems": 6, "items": PART}}}},
+              "wish": {"type": "string", "maxLength": 300,
+                       "description": "The player's words for tonight, echoed back unread."}}, ("hours",)),
+           t_price_options),
     T.Tool("next_step", "Next 45 minutes",
            "The first 45 minutes of a plan: the block(s), why, a town stop if it falls there, the two quests "
            "most worth dropping.", S({"char": CHAR}), t_next_step),
