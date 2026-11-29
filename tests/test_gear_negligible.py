@@ -107,7 +107,7 @@ def test_trinkets_that_score_keep_their_badges(ref, level):
 
 
 def test_the_demo_has_nothing_negligible():
-    a = gear.advise_rows(D.rows_for("full"))
+    a = gear.advise_rows(D.rows_for("full", short=True))
     assert not [s["slot_name"] for s in a["slots"] if s["negligible"]]
     assert all(st.get("negligible") is None for st in a["bis_by_slot"].values())
 

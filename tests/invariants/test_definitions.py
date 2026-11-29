@@ -5,15 +5,12 @@ marks it to revalidate, says which, and keeps it so every night until it is
 judged again (#78). A finding kept before manifests is carried over once,
 never twice, whatever comes after (#80).
 
-The changes are every one alone plus pairs drawn from seeds, over several
-nights. Builds on tests/analysis/test_analysis.py's run-manifest tests (one
+The changes are one of each kind alone and all of them together, over
+several nights. Builds on tests/analysis/test_analysis.py's run-manifest tests (one
 change each).
 """
 
 from __future__ import annotations
-
-import itertools
-import random
 
 import pytest
 
@@ -37,12 +34,15 @@ def legacy(env, drive, **kw):
     return A.legacy(env, drive, base=finding, **kw)
 
 
-REFERENCE = ("kb_polestar", "forever_db", "route", "gear")
-CHANGES = ("prep", "semantic", *(f"reference:{k}" for k in REFERENCE))
 
 
-def _pairs(n: int, seed: int = 10) -> list[tuple[str, ...]]:
-    return random.Random(seed).sample(list(itertools.combinations(CHANGES, 2)), n)
+# One case per kind of change the manifest tells apart, and all of them
+# together. The four reference keys are one loop over one dict
+# (manifest.changes): one of them alone, another in the combination. (The
+# other three alone and four pairs drawn from a seed ran too, 3.5 s each:
+# the same loop and the same list of reasons.)
+CASES = [(), ("prep",), ("semantic",), ("reference:kb_polestar",), ("settings",),
+         ("settings", "prep", "semantic", "reference:gear")]
 
 
 @pytest.fixture
@@ -92,8 +92,7 @@ def _why_matches(got: list[str], want: list[str]) -> bool:
             and all(any(g.startswith(p) and g.endswith("-> v9.9.9") for g in rest) for p in prefixes))
 
 
-@pytest.mark.parametrize("which", [(), *((c,) for c in CHANGES), ("settings",), ("settings", "prep"), *_pairs(4)],
-                         ids=lambda w: "+".join(w) or "none")
+@pytest.mark.parametrize("which", CASES, ids=lambda w: "+".join(w) or "none")
 def test_a_finding_rechecks_as_before_only_while_its_definitions_hold(driven, rows, knowledge, change, which):
     env, drive = driven
     drive.brief(env, CHAR)

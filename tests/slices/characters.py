@@ -5,8 +5,9 @@ sends the same events; their last day is the demo's (tests/degraded.py END),
 so one fixed clock serves all of them.
 
 - nibbet: the docs site's demo (build_demo), every source.
-- nibbet-gear-no-bags: the demo before Syndicator scanned his bags: the gear
-  sheet with its items, no wow-bags yet (Syndicator installed).
+- nibbet-gear-no-bags: the demo's last four days (tests/degraded.py
+  short_rows: nibbet above is the whole of it) before Syndicator scanned his
+  bags: the gear sheet with its items, no wow-bags yet (Syndicator installed).
 - gorvak: a level 60 warrior who dinged on the last evening (raid prep, the
   time in the level from the Recorder after the ding).
 - tilly: a fresh level 10 mage, no ding yet (no Polestar split at all).
@@ -69,7 +70,7 @@ def tilly() -> list[dict]:
 
 
 def nibbet_gear_no_bags() -> list[dict]:
-    return [r for r in D.base_rows() if r["feed"] != "wow-bags"]
+    return [r for r in D.short_rows() if r["feed"] != "wow-bags"]
 
 
 def nibbet_bare() -> list[dict]:

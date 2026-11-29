@@ -1,6 +1,8 @@
 import contextlib
 import importlib.util
 import os
+import socket
+import socketserver
 import sys
 import threading
 import urllib.error
@@ -14,6 +16,34 @@ ROOT = Path(__file__).resolve().parent.parent
 # WoW folder outside a temp directory, never the real install of the machine
 # running the tests (2026-11-20).
 os.environ["NO_REAL_WOW"] = "1"
+
+# A server's shutdown() waits for serve_forever's next look at its flag,
+# every 0.5 s by default: up to half a second for each of the HTTP servers
+# the tests start in a thread and close, all through a run. Here shutdown()
+# wakes the server's select with a connection, which serve_forever answers
+# by leaving (it reads the flag before it accepts anything), so a close
+# takes about 10 ms. Looking more often instead (poll_interval=0.02) cost a
+# busy thread 27% with 100 servers alive. The product's servers outside
+# this process keep their own shutdown.
+_shutdown = socketserver.BaseServer.shutdown
+
+
+def _shutdown_now(self):
+    done = threading.Event()
+
+    def wake():
+        while not done.wait(0.01):  # after shutdown() below has set the flag
+            with contextlib.suppress(OSError, TypeError, ValueError):
+                socket.create_connection(self.server_address[:2], timeout=0.2).close()
+
+    threading.Thread(target=wake, daemon=True).start()
+    try:
+        _shutdown(self)
+    finally:
+        done.set()
+
+
+socketserver.BaseServer.shutdown = _shutdown_now
 
 
 @pytest.fixture(scope="session", autouse=True)

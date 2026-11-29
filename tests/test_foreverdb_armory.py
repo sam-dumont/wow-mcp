@@ -163,9 +163,9 @@ def test_without_foreverdb_nothing(shipper, tmp_path):
 
 # ------------------------------------------------------------------- server
 
-def call(sc: str, tmp_path, monkeypatch, *tools: str, frozen: bool = False) -> list[dict]:
+def call(sc: str, tmp_path, monkeypatch, *tools: str, frozen: bool = False, short: bool = False) -> list[dict]:
     monkeypatch.setenv("WOW_ITEMS", "off")
-    vl = D.VL(D.rows_for(sc))
+    vl = D.VL(D.rows_for(sc, short=short))
     env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path),
            "WOW_ITEMS": "off", "KB_GAME_TABLES": "off"}
     drive._WS.clear()
@@ -192,7 +192,7 @@ def test_foreverdb_is_one_more_talent_source(tmp_path, monkeypatch):
 
 
 def test_two_build_sources_that_differ_say_so_with_both(tmp_path, monkeypatch):
-    rows = D.rows_for("full")
+    rows = D.rows_for("full", short=True)
     last = max((r for r in rows if r["feed"] == "wow-talents"), key=lambda r: r["_time"])
     later = D.parse_t(last["_time"]).timestamp() + 3600
     # ForeverDB captured every build WoWSims saved, then a respec WoWSims never saved.
@@ -240,8 +240,8 @@ def test_an_unreadable_foreverdb_changes_no_answer_but_coverage(tmp_path, monkey
     ForeverDB the shipper couldn't read: byte-equal once coverage is set
     aside, and coverage differs only by ForeverDB's format line."""
     names = [t.name for t in T.TOOLS if t.name not in SKIP and "char" in t.input_schema["properties"]]
-    base = call("required-only", tmp_path / "a", monkeypatch, *names, frozen=True)
-    unread = call("foreverdb-unread", tmp_path / "b", monkeypatch, *names, frozen=True)
+    base = call("required-only", tmp_path / "a", monkeypatch, *names, frozen=True, short=True)
+    unread = call("foreverdb-unread", tmp_path / "b", monkeypatch, *names, frozen=True, short=True)
     for name, x, y in zip(names, base, unread, strict=True):
         assert json.dumps(_strip_coverage(x), sort_keys=True, default=str) == \
             json.dumps(_strip_coverage(y), sort_keys=True, default=str), name

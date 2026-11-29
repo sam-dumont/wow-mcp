@@ -77,10 +77,17 @@ def test_the_dictionary_names_every_column_and_no_other():
 
 # ---------------------------------------------------------------- degraded
 
+# One set-up per answer the tests below can give: every Recorder record
+# there (full, and two with an optional source missing), none, and a part.
+# The other 20 scenarios of tests/degraded.py are one of these three again
+# (the prep was built for all 25: 24 s).
+BUILT = ("full", "required-only", "no-wowsims", "no-recorder", "recorder-off")
+
+
 @pytest.fixture(scope="module")
 def scenarios():
     out = {}
-    for sc in D.SCENARIOS:
+    for sc in BUILT:
         rows = [r for r in D.rows_for(sc) if r.get("char") == D.CHAR]
         out[sc] = (prep.build(rows, D.CHAR), None, rows)
     return out
@@ -137,7 +144,7 @@ def _answer(sc: str, tmp_path, monkeypatch) -> dict:
     from wowstats.mcp.store import Store as MStore
 
     monkeypatch.setenv("WOW_ITEMS", "off")
-    vl = D.VL(D.rows_for(sc))
+    vl = D.VL(D.rows_for(sc, short=True))
     env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path),
            "WOW_ITEMS": "off", "KB_GAME_TABLES": "off"}
     drive._WS.clear()
@@ -156,7 +163,10 @@ def _answer(sc: str, tmp_path, monkeypatch) -> dict:
         T._MISSING.clear()
 
 
-@pytest.mark.parametrize("sc", ["full", "required-only", "no-syndicator", "no-recorder"])
+# Every source on, every optional one off, the Recorder off: each source's
+# entry is seen both there and unavailable. (no-syndicator ran too: one of
+# the sources required-only already takes away.)
+@pytest.mark.parametrize("sc", ["full", "required-only", "no-recorder"])
 def test_state_sources_names_the_answers_own_coverage_and_agrees_with_it(sc, tmp_path, monkeypatch):
     """One definition of 'there': state_sources holds no copy of the
     coverage, it names the entry of the answer's own block (coverage_for)

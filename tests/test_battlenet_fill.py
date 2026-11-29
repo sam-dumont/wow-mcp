@@ -46,15 +46,15 @@ def professions_only(rows):
     """A friend without Syndicator: the shipper still sends a gear event,
     with the professions and no item."""
     out = []
-    for r in D.rows_for("no-syndicator") if rows is None else rows:
+    for r in D.rows_for("no-syndicator", short=True) if rows is None else rows:
         out.append(r)
-    gear = [dict(r, items="[]") for r in D.base_rows() if r["feed"] == "wow-gear"]
+    gear = [dict(r, items="[]") for r in D.short_rows() if r["feed"] == "wow-gear"]
     return out + gear
 
 
 def test_the_addons_gear_wins(monkeypatch, tmp_path):
     """Syndicator's items: Battle.net's equipment isn't used for them."""
-    app, vl = app_on(D.rows_for("full"), monkeypatch, tmp_path)
+    app, vl = app_on(D.rows_for("full", short=True), monkeypatch, tmp_path)
     try:
         g = app.char(D.CHAR)["gear"]
         assert g["items"] and g.get("items_from") is None and not g.get("items_note")
@@ -70,7 +70,7 @@ def test_the_addons_gear_wins(monkeypatch, tmp_path):
 
 
 def test_no_gear_event_takes_battlenets(monkeypatch, tmp_path):
-    app, vl = app_on(D.rows_for("no-syndicator"), monkeypatch, tmp_path)
+    app, vl = app_on(D.rows_for("no-syndicator", short=True), monkeypatch, tmp_path)
     try:
         g = app.char(D.CHAR)["gear"]
         assert g["items_from"] == "battle.net" and {i["item_id"] for i in g["items"]} == {10504, 1317}
@@ -100,7 +100,7 @@ def test_professions_only_mixes_the_two(monkeypatch, tmp_path):
 def test_missing_class_comes_from_battlenet_the_rest_stays(monkeypatch, tmp_path):
     """Level splits only: no class from any addon, so Battle.net's; the
     level the splits give stays theirs."""
-    app, vl = app_on(D.rows_for("only-level-splits"), monkeypatch, tmp_path)
+    app, vl = app_on(D.rows_for("only-level-splits", short=True), monkeypatch, tmp_path)
     try:
         h = app.char(D.CHAR)["header"]
         assert h["class"] == "Mage" and h["faction"] == "Alliance" and h["race"] == "Gnome"
@@ -113,7 +113,7 @@ def test_missing_class_comes_from_battlenet_the_rest_stays(monkeypatch, tmp_path
 
 def test_nothing_from_either_says_whats_coming(monkeypatch, tmp_path):
     """No Syndicator, nothing from Battle.net yet: the page says when it comes."""
-    app, vl = app_on(D.rows_for("no-syndicator"), monkeypatch, tmp_path, worn={}, profile=None)
+    app, vl = app_on(D.rows_for("no-syndicator", short=True), monkeypatch, tmp_path, worn={}, profile=None)
     try:
         g = app.char(D.CHAR)["gear"]
         assert g["items"] == [] and "within about 10 minutes" in g["items_note"] and "2 hours" in g["items_note"]
@@ -121,7 +121,7 @@ def test_nothing_from_either_says_whats_coming(monkeypatch, tmp_path):
         vl.close()
     # Without an exporter at all: Polestar's sheet (its professions) stays, with
     # the addon that fills the items.
-    app, vl = app_on(D.rows_for("no-syndicator"), monkeypatch, tmp_path, worn={}, profile=None, exporter=False)
+    app, vl = app_on(D.rows_for("no-syndicator", short=True), monkeypatch, tmp_path, worn={}, profile=None, exporter=False)
     try:
         g = app.char(D.CHAR)["gear"]
         assert g["items"] == [] and g["professions"] and "Altoholic shows them" in g["items_note"]
@@ -161,7 +161,7 @@ def test_battlenet_data_is_never_shown_past_30_days():
 def test_a_battlenet_read_is_never_copied_into_the_analysis_files(monkeypatch, tmp_path):
     """The page's Battle.net items live in its answers only: the analysis
     folders (kept for good) never hold an item only Battle.net named."""
-    app, vl = app_on(D.rows_for("no-syndicator"), monkeypatch, tmp_path)
+    app, vl = app_on(D.rows_for("no-syndicator", short=True), monkeypatch, tmp_path)
     try:
         app.char(D.CHAR)
         kept = [p.read_text(errors="replace") for p in tmp_path.rglob("*.json")]

@@ -53,9 +53,9 @@ def _items(ids: list[int]) -> str:
 def history(n_partial: int) -> list[dict]:
     """The demo with its snapshots replaced: one complete of each source at
     T_FULL, then n_partial of each lacking the part (items, bank, money)."""
-    rows = [r for r in D.rows_for("full") if r["feed"] not in SNAP_FEEDS or r.get("kind") == "played"]
-    sheet = next(r for r in reversed(D.rows_for("full")) if r["feed"] == "wow-character" and r.get("kind") != "played")
-    gear = next(r for r in reversed(D.rows_for("full")) if r["feed"] == "wow-gear")
+    rows = [r for r in D.rows_for("full", short=True) if r["feed"] not in SNAP_FEEDS or r.get("kind") == "played"]
+    sheet = next(r for r in reversed(D.rows_for("full", short=True)) if r["feed"] == "wow-character" and r.get("kind") != "played")
+    gear = next(r for r in reversed(D.rows_for("full", short=True)) if r["feed"] == "wow-gear")
     common = {"char": CHAR, "component": "wow", "layer": "app"}
     rows.append({**gear, "_time": iso(T_FULL), "items": _items(WORN), "source_id": f"gear:{CHAR}:full"})
     rows.append({**common, "_time": iso(T_FULL), "feed": "wow-bags", "bags": json.dumps(BAGS),

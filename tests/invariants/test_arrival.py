@@ -29,7 +29,11 @@ from wowstats import views as V
 from wowstats.analysis import prep
 from wowstats.stores import parse_t, record_order
 
-SEEDS = (1, 2)
+# One seeded variation of the demo (its ties cross the record and chunk
+# boundaries: tests/invariants/histories.py). A second seed ran the same
+# four schedules, the resend and the order check again on another draw of
+# the same ties: 160 s here for both, no case the first lacks.
+SEEDS = (1,)
 # Small pages: the cache's busy hours are read by the minute, some by the second.
 PAGE = 120
 
@@ -105,9 +109,7 @@ def test_a_resent_batch_changes_no_total(history, monkeypatch):
     got = through_cache([rows, batch], monkeypatch)
     assert len(got) > len(_analysed(rows)), "the resend is in the store"
     db = H.build(got)
-    assert H.facts(db) == facts
-    if seed == SEEDS[-1]:
-        assert H.metrics(db) == metrics()
+    assert H.facts(db) == facts  # equal facts give equal metrics: asked once, by the "late" schedule above
 
 
 # ---------------------------------------------------------------- the shipper's side

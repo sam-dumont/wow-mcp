@@ -50,7 +50,7 @@ def test_every_source_is_shown_and_the_quiet_one_is_outpaced(tmp_path, monkeypat
     """The demo's WoWSims Exporter last saved days before the Recorder's and
     the gear sheets' newer reads: its changes are listed, and it reads
     outpaced, never current. The Recorder, seen to the end, is current."""
-    (a,) = call(D.rows_for("full"), tmp_path, monkeypatch, "talent_changes")
+    (a,) = call(D.rows_for("full", short=True), tmp_path, monkeypatch, "talent_changes")
     src = by_source(a)
     assert set(src) >= {"recorder", "wowsims", "altoholic"}
     assert src["wowsims"]["status"] == "outpaced" and src["wowsims"]["last_read"]
@@ -67,7 +67,7 @@ def test_every_source_is_shown_and_the_quiet_one_is_outpaced(tmp_path, monkeypat
 
 
 def test_the_required_addons_alone_date_a_talent_spell_to_the_second(tmp_path, monkeypatch):
-    (a,) = call(_learn(D.rows_for("required-only")), tmp_path, monkeypatch, "talent_changes")
+    (a,) = call(_learn(D.rows_for("required-only", short=True)), tmp_path, monkeypatch, "talent_changes")
     src = by_source(a)
     assert src["wowsims"]["status"] == "no_events" and src["recorder"]["status"] == "current"
     assert "points per tree" in src["recorder"]["cannot_show"]
@@ -78,7 +78,7 @@ def test_the_required_addons_alone_date_a_talent_spell_to_the_second(tmp_path, m
 
 
 def test_without_wowsims_its_source_says_nothing_came(tmp_path, monkeypatch):
-    (a,) = call(D.rows_for("no-wowsims"), tmp_path, monkeypatch, "talent_changes")
+    (a,) = call(D.rows_for("no-wowsims", short=True), tmp_path, monkeypatch, "talent_changes")
     assert by_source(a)["wowsims"]["status"] == "no_events"
     assert not any(c["source"] == "wowsims" for c in a["changes"])
 

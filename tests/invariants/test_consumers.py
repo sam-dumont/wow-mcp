@@ -178,7 +178,7 @@ def _single(vl_url: str, tmp_path, extra: dict) -> tuple:
 
 @pytest.fixture(scope="module")
 def demo_vl():
-    vl = TenantVL({"0": D.rows_for("full")})
+    vl = TenantVL({"0": D.rows_for("full", short=True)})
     yield vl
     vl.close()
 
@@ -240,7 +240,7 @@ def two_people(tmp_path_factory):
     from wowstats import tenancy
 
     tmp = tmp_path_factory.mktemp("people")
-    vl = TenantVL({"0": D.rows_for("full"), "1": renamed(D.rows_for("full"))})
+    vl = TenantVL({"0": D.rows_for("full", short=True), "1": renamed(D.rows_for("full", short=True))})
     master = tmp / "master.key"
     master.write_text(tenancy.b64u(b"m" * 32))
     friends = tmp / "friends.json"

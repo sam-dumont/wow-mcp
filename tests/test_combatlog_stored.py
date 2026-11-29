@@ -42,14 +42,14 @@ def cov(tmp, rows):
 
 
 def test_stored_lines_and_no_fight_say_the_log_is_on(tmp_path):
-    rows = [r for r in D.rows_for("full") if r.get("feed") != "wow-fight"]
+    rows = [r for r in D.rows_for("full", short=True) if r.get("feed") != "wow-fight"]
     got = cov(tmp_path, rows + lines(rows, FIRST, 3, 5))
     assert got["state"] == "partial" and got["fix"] == coverage.LINES_FIX
     assert "/combatlog" not in got["fix"] and got["lines"] == 3 and got["as_of"]
 
 
 def test_lines_with_no_character_count_for_nobody(tmp_path):
-    rows = [r for r in D.rows_for("full") if r.get("feed") != "wow-fight"]
+    rows = [r for r in D.rows_for("full", short=True) if r.get("feed") != "wow-fight"]
     assert cov(tmp_path, rows + lines(rows, None, 3, 5)) == {"state": "unavailable", "fix": coverage.COMBATLOG_FIX}
 
 

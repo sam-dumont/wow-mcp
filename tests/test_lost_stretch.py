@@ -26,7 +26,7 @@ SAVES = [(44, "2026-11-15T20:30:00Z", 500_600, 600), (44, "2026-11-15T21:00:00Z"
 
 def lost_rows():
     rows = []
-    for r in D.rows_for("split-missing"):
+    for r in D.rows_for("split-missing", short=True):
         if r["feed"] == "wow-recorder" and parse_t(OFF[0]) <= parse_t(r["_time"]) < parse_t(OFF[1]):
             continue
         if r["feed"] == "wow-level" and str(r.get("level")) == "45":

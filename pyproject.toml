@@ -166,7 +166,13 @@ testpaths = ["tests"]
 # release: `make test-browser`) and nothing CI-only. A later `-m` on the command
 # line replaces this. Parallelism is the Makefile's `-n`, so a debugger can still
 # run one process.
-addopts = "-m 'not browser and not ci_only'"
+# --dist loadfile: with -n, a file's tests stay on one worker. xdist's default
+# deals them out one by one, so every worker that got a test of a file built
+# that file's module fixtures and filled its own cold caches again: the same
+# stores, plans and prepared tables up to once per worker (the degraded
+# files alone: 384 s summed at -n 6, 150 s grouped by file, 2026-11-29).
+# Without -n it does nothing.
+addopts = "-m 'not browser and not ci_only' --dist loadfile"
 markers = [
     "browser: drives Chromium/WebKit through Playwright (files named *browser*; tests/conftest.py)",
     "ci_only: needs docker compose, a Polestar checkout or Windows; CI and releases run it (tests/conftest.py)",

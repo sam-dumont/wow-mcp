@@ -38,7 +38,7 @@ PARTS = ["kill_xp", "quest_xp", "explore_xp", "unattributed_xp", "xp_gained", "q
 
 @pytest.fixture(scope="module")
 def grouped():
-    rows = [r for r in D.rows_for("full") if r.get("char") in (D.CHAR, None)]
+    rows = [r for r in D.rows_for("full", short=True) if r.get("char") in (D.CHAR, None)]
     runs = []
     for r in rows:
         if r.get("feed") == "wow-dungeon" and r.get("seconds"):

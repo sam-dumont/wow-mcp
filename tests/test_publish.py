@@ -51,27 +51,55 @@ def own_planner_inputs(monkeypatch):
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
 
 
-@pytest.fixture
-def site(tmp_path, monkeypatch):
-    def store(vl, archive="", vm="", *a, **k):
-        s = PoisonStore()
-        s.vm_url = vm
-        return s
+def _poisoned(vl, archive="", vm="", *a, **k):
+    s = PoisonStore()
+    s.vm_url = vm
+    return s
 
-    monkeypatch.setattr(ui, "Store", store)
+
+def _publish(tmp_path, monkeypatch, name="site", **more):
+    monkeypatch.setattr(ui, "Store", _poisoned)
     # The Dungeons panel reads the planner's inputs from a store of its own
     # (no vm-wow): here, the same poisoned one.
     from wowstats.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
     env = {"VL_URL": "http://vl.invalid", "VM_URL": "http://vm.invalid", "MODEL3D": "off",
-           "PUBLISH_DIR": str(tmp_path / "site"), "ZOGZOG_KEY_FILE": str(tmp_path / "zogzog.key")}
+           "PUBLISH_DIR": str(tmp_path / name), "ZOGZOG_KEY_FILE": str(tmp_path / f"{name}.key"), **more}
     out = io.StringIO()
     with redirect_stdout(out):
         res = publish.publish(env)
-    key = (tmp_path / "zogzog.key").read_text().strip()
+    key = (tmp_path / f"{name}.key").read_text().strip()
     assert key not in out.getvalue()  # never in the publisher's output
-    return env, res, key, tmp_path / "site" / "current"
+    return env, res, key, tmp_path / name / "current"
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    """A site of this test's own: for the tests that publish again or change it."""
+    return _publish(tmp_path, monkeypatch)
+
+
+def _once(tmp_path_factory, **more):
+    from wowstats import itemcard, items, plan, talents
+
+    with pytest.MonkeyPatch.context() as mp:
+        # What the per-test fixtures set, which run after a module's: no item
+        # tables from the network (conftest's no_item_tables) and the
+        # planner's inputs from this store (own_planner_inputs).
+        mp.setenv("WOW_ITEMS", "off")
+        for mod in (itemcard, items, talents):
+            mp.setattr(mod, "_shared", None)
+        mp.setattr(talents, "_icons", {})
+        mp.setattr(plan, "_CACHE", {})
+        return _publish(tmp_path_factory.mktemp("site"), mp, **more)
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """The same site published once for the tests that only read its files
+    (2.5 s a publish here, and 16 tests read it)."""
+    return _once(tmp_path_factory)
 
 
 def files(root):
@@ -80,11 +108,11 @@ def files(root):
     return sealed.plain_names({p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()})
 
 
-def test_sealed_files_are_named_by_a_keyed_hash(site):
+def test_sealed_files_are_named_by_a_keyed_hash(built):
     """On disk, /zogzog/'s data files say nothing of the characters: one
     flat folder of HMAC names (security review 2026-11-20, finding 4), each
     the HMAC-SHA256 of its path under a key derived from the link's key."""
-    _, _, key, cur = site
+    _, _, key, cur = built
     k = publish.unb64u(key)
     on_disk = [p.relative_to(cur / "zogzog").as_posix() for p in (cur / "zogzog" / "data").rglob("*") if p.is_file()]
     assert on_disk and all(re.fullmatch(r"data/[A-Za-z0-9_-]{43}\.enc", p) for p in on_disk), on_disk[:5]
@@ -98,8 +126,8 @@ def test_sealed_files_are_named_by_a_keyed_hash(site):
     assert publish.sealed_name(b"\x01" * 32, "data/chars.json") != want
 
 
-def test_public_bundle_has_no_full_data(site):
-    _, res, _, cur = site
+def test_public_bundle_has_no_full_data(built):
+    _, res, _, cur = built
     assert res["built"] and res["public_files"] > 10
     pub = files(cur / "public")
     assert "index.html" in pub and "data/config.json" in pub
@@ -165,8 +193,8 @@ def test_the_three_dashboard_paths_agree_on_the_climb_and_worn_items(site, run_a
     assert friends_gear["upgrades"] and upgrade_facts(friends_gear) == upgrade_facts(owner_gear)
 
 
-def test_zogzog_bundle_is_sealed_full_content(site):
-    _, res, key, cur = site
+def test_zogzog_bundle_is_sealed_full_content(built):
+    _, res, key, cur = built
     zz = files(cur / "zogzog")
     data = {p: b for p, b in zz.items() if p.startswith("data/")}
     assert data and all(p.endswith(".json.enc") for p in data), "only ciphertext under data/"
@@ -193,10 +221,10 @@ def test_zogzog_bundle_is_sealed_full_content(site):
     assert 'data-sealed="1"' in page and 'id="askbox"' not in page and 'id="debug"' not in page
 
 
-def test_zogzog_has_no_other_players_and_no_location_now(site):
+def test_zogzog_has_no_other_players_and_no_location_now(built):
     """Owner, 2026-11-18: other players are /full/ only; /zogzog/ also leaves
     out where the character is now and the deaths' killers."""
-    _, _, key, cur = site
+    _, _, key, cur = built
     plain = opened(key, files(cur / "zogzog"))
     assert not any(p.startswith("data/people/") for p in plain)
     assert any(p.startswith("data/loot/") for p in plain)
@@ -222,12 +250,12 @@ def test_zogzog_has_no_other_players_and_no_location_now(site):
     assert "now" not in ov and "deaths" not in ov and "current" not in ov["guide"]
 
 
-def test_zogzog_bundle_holds_only_its_allowlist(site):
+def test_zogzog_bundle_holds_only_its_allowlist(built):
     """Every key of every decrypted file is in redact.ZOGZOG's shape for it:
     nothing reaches the bundle around the allow-list."""
     from wowstats import redact
 
-    _, _, key, cur = site
+    _, _, key, cur = built
     for path, body in opened(key, files(cur / "zogzog")).items():
         if image_file(path, body):
             continue
@@ -489,15 +517,15 @@ def assert_public_allowlist(pub: dict) -> set:
     return seen
 
 
-def test_public_bundle_holds_only_the_allowlist(site):
-    _, _, _, cur = site
+def test_public_bundle_holds_only_the_allowlist(built):
+    _, _, _, cur = built
     seen = assert_public_allowlist(files(cur / "public"))
     assert seen == {"config", "chars", "char", "timeline", "snapshot", "items"}  # 3D off in this fixture
 
 
-def test_allowlist_walk_catches_a_new_field(site, monkeypatch):
+def test_allowlist_walk_catches_a_new_field(built, monkeypatch):
     """The walk itself works: a field slipped past redact fails it."""
-    _, _, _, cur = site
+    _, _, _, cur = built
     pub = files(cur / "public")
     rel = next(p for p in pub if p.startswith("data/char/"))
     d = json.loads(pub[rel])
@@ -583,8 +611,8 @@ def test_rebuilds_every_24_hours_whatever_happened(site):
 
 
 @pytest.fixture
-def server(site):
-    env, _, key, cur = site
+def server(built):
+    env, _, key, cur = built
     s = static.Site({"SITE_DIR": str(cur.parent), "ZOGZOG_PATH": "/zogzog/"})
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), static.make_handler(s))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -638,13 +666,13 @@ def upload_server(tmp_path, name):
     return s, up
 
 
-def test_push_reaches_every_pod(site, tmp_path, monkeypatch):
+def test_push_reaches_every_pod(built, tmp_path, monkeypatch):
     """The 0.2.1 rollout: through a load-balanced Service the check and the
     push each landed on a random pod, and the new one stayed unready (no
     bundle, 404 on /) until chance sent it a build. Every address the name
     resolves to (a headless Service: every pod, ready or not) gets it, on
     every pass."""
-    env, _, _, cur = site
+    env, _, _, cur = built
     a, up_a = upload_server(tmp_path, "pod-a")
     b, up_b = upload_server(tmp_path, "pod-b")
     ports = [up_a.server_address[1], up_b.server_address[1]]
@@ -705,26 +733,14 @@ def test_push_keeps_the_name_for_https(monkeypatch):
     assert publish.push_targets("https://site.example/") == ["https://site.example"]
 
 
-@pytest.fixture
-def site_stats(tmp_path, monkeypatch):
-    def store(vl, archive="", vm="", *a, **k):
-        s = PoisonStore()
-        s.vm_url = vm
-        return s
-
-    monkeypatch.setattr(ui, "Store", store)
-    env = {"VL_URL": "http://vl.invalid", "VM_URL": "http://vm.invalid", "MODEL3D": "off",
-           "PUBLISH_DIR": str(tmp_path / "site-stats"), "ZOGZOG_KEY_FILE": str(tmp_path / "zogzog-stats.key"),
-           "PLAUSIBLE_DOMAIN": "wow.example.com"}
-    out = io.StringIO()
-    with redirect_stdout(out):
-        res = publish.publish(env)
-    key = Path(env["ZOGZOG_KEY_FILE"]).read_text().strip()  # never printed
-    return env, res, key, tmp_path / "site-stats" / "current"
+@pytest.fixture(scope="module")
+def site_stats(tmp_path_factory):
+    """The site with analytics on, published once: its two tests read it."""
+    return _once(tmp_path_factory, PLAUSIBLE_DOMAIN="wow.example.com")
 
 
-def test_analytics_off_by_default(site):
-    cur = site[3]
+def test_analytics_off_by_default(built):
+    cur = built[3]
     for bundle in ("public", "zogzog"):
         assert not (cur / bundle / "stats.js").exists()
         html = (cur / bundle / "index.html").read_text()
@@ -774,8 +790,8 @@ def test_analytics_setting_rebuilds(site):
     assert res["built"] and res["why"] == "new version or page settings"
 
 
-def test_push_to_the_upload_port(site, tmp_path):
-    env, _, _, cur = site
+def test_push_to_the_upload_port(built, tmp_path):
+    env, _, _, cur = built
     (tmp_path / "token").write_text("t" * 40)
     s = static.Site({"SITE_DIR": str(tmp_path / "pod"), "UPLOAD_PORT": "1",
                      "UPLOAD_TOKEN_FILE": str(tmp_path / "token")})
@@ -794,13 +810,13 @@ def test_push_to_the_upload_port(site, tmp_path):
     up.shutdown()
 
 
-def test_pages_load_nothing_from_elsewhere(site, site_stats):
+def test_pages_load_nothing_from_elsewhere(built, site_stats):
     # Every script, style, font and frame the pages name is in the bundle:
     # relative paths, no scheme, no leading slash (the bundle may sit under a
     # prefix). Links people click (the Wowhead credit) aren't loads. With
     # analytics on, one more: Plausible's script, a path on the site's own
     # origin that the proxy in front sends to Plausible.
-    for cur, own in ((site[3], set()), (site_stats[3], {"/js/script.js"})):
+    for cur, own in ((built[3], set()), (site_stats[3], {"/js/script.js"})):
         check_loads(cur, own)
 
 
@@ -1070,16 +1086,16 @@ def test_bundles_carry_cards_and_icons_of_their_own_items_only(site_items):
     assert named_ids(plain) >= named_ids(pub)
 
 
-def test_bundles_always_carry_items_json(site):
+def test_bundles_always_carry_items_json(built):
     """No catalog (WOW_ITEMS=off here): the file is there, empty, so the
     page's request never 404s."""
-    key, cur = site[2], site[3]
+    key, cur = built[2], built[3]
     assert json.loads(files(cur / "public")["data/items.json"]) == {"items": []}
     assert json.loads(opened(key, files(cur / "zogzog"))["data/items.json"]) == {"items": []}
 
 
-def test_static_page_loads_items_js(site):
-    cur = site[3]
+def test_static_page_loads_items_js(built):
+    cur = built[3]
     for bundle in ("public", "zogzog"):
         html = (cur / bundle / "index.html").read_text()
         assert '<script src="items.js" defer></script>' in html
@@ -1165,13 +1181,13 @@ def test_bundles_never_carry_blizzards_render(tmp_path, monkeypatch):
     assert not any(p.startswith("data/render/") for p in opened(key, files(cur / "zogzog")))
 
 
-def test_og_tags_carry_the_title_line(site):
+def test_og_tags_carry_the_title_line(built):
     """The public page's link preview says what the window title says: the
     character's name and views.card_title."""
     import html as _html
     import json as _json
 
-    cur = site[3]
+    cur = built[3]
     pub = _json.loads(next((cur / "public" / "data" / "char").glob("*.json")).read_text())
     hd = pub["header"]
     assert hd.get("title"), hd
@@ -1397,10 +1413,10 @@ def test_a_view_that_skips_the_quest_lookup_fails_the_publish(tmp_path, monkeypa
         publish_items(tmp_path, monkeypatch, FakeCatalog(), UnnamedQuestStore)
 
 
-def test_zogzog_has_the_dungeons_panel(site):
+def test_zogzog_has_the_dungeons_panel(built):
     """The Dungeons panel ships in /zogzog/ (dungeons are a zogzog part),
     never in the public bundle, and holds no other player."""
-    _, _, key, cur = site
+    _, _, key, cur = built
     assert not any(p.startswith("data/dungeons/") for p in files(cur / "public"))
     plain = opened(key, files(cur / "zogzog"))
     got = [json.loads(b) for p, b in plain.items() if p.startswith("data/dungeons/")]

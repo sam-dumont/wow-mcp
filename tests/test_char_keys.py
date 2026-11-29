@@ -38,7 +38,7 @@ def test_a_first_name_alone_is_the_one_character_it_starts():
 def short_key_store(tmp_path_factory):
     """The demo, and the combat log's rows under the first name alone after
     the demo's last event (an old shipper's, as the real store has them)."""
-    rows = D.rows_for("full")
+    rows = D.rows_for("full", short=True)
     last = max(parse_t(r["_time"]) for r in rows if r.get("char") == D.CHAR)
     late = (last + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     rows += [{"_time": late, "feed": "wow-combatlog", "char": FIRST, "source_id": "cl:fixture:1",

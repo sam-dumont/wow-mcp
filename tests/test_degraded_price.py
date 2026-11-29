@@ -16,12 +16,20 @@ from wowstats.plan import price as P
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
-NO_RECORDER = ("no-recorder", "recorder-off", "polestar-only", "only-level-splits", "recorder-later-before")
+NO_RECORDER = ("recorder-off", "only-level-splits")
+# One set-up per rung a number can stand on: the Recorder's pace (everything
+# installed, and the two required addons alone, where the quests' source is
+# the one missing); Polestar's splits without the Recorder (from the dungeon's
+# entrance); the splits with no character sheet (no side: no trip rules); and
+# the quests' own source missing. The price was asked twice on each of the
+# 24 scenarios of tests/degraded.py (247 s of CI) for these rungs. On the
+# whole demo: the short history has too few trips for the measured rung.
+SERVED = ("full", "required-only", "no-quests-addon", *NO_RECORDER)
 OPTIONS = [{"label": "Uldaman pickups, then the route", "parts": [
     {"do": "dungeon", "name": "Uldaman", "legs": ["pickup"]}, {"do": "route"}]}]
 
 
-@pytest.fixture(scope="module", params=list(D.SCENARIOS))
+@pytest.fixture(scope="module", params=SERVED)
 def answered(request, tmp_path_factory):
     sc = request.param
     vl = D.VL(D.rows_for(sc))

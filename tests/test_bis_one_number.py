@@ -53,7 +53,7 @@ def _with_a_high_kill(rows: list[dict]) -> list[dict]:
 def app(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("WOW_ITEMS", "off")
-    vl = D.VL(_with_a_high_kill(D.rows_for("full")), metrics=_talents())
+    vl = D.VL(_with_a_high_kill(D.rows_for("full", short=True)), metrics=_talents())
     tmp = tmp_path_factory.mktemp("bis")
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp),
@@ -158,7 +158,7 @@ def app_ah(tmp_path_factory):
                 "items": {**(m.get("items") or {}), 20099: on}}
 
     mp.setattr(ahsource, "market", market)
-    vl = D.VL(D.rows_for("full"), metrics=_talents())
+    vl = D.VL(D.rows_for("full", short=True), metrics=_talents())
     tmp = tmp_path_factory.mktemp("bis-ah")
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp),
