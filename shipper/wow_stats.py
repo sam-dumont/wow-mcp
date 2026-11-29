@@ -154,6 +154,7 @@ ARCHIVED_SOURCES = re.compile(
     r"^Account/[^/]+/(SavedVariables/(Polestar|Polestar_Recorder|Auctionator|Syndicator"
     r"|ForeverLevelingBiS|DataStore|DataStore_Characters|DataStore_Crafts|DataStore_Quests"
     r"|DataStore_Reputations|DataStore_Currencies|DataStore_Inventory|DataStore_Containers"
+    r"|DataStore_Spells|DataStore_Stats|DataStore_Agenda"
     r"|Questie|ForeverDB|ForeverDB_Helper"
     r"|WowSimsExporter)\.lua(\.bak)?"
     r"|[^/]+/[^/]+/SavedVariables/(Polestar|Polestar_Recorder"
@@ -4543,8 +4544,8 @@ def load_client(state: dict) -> None:
 # with the version): set both from https://github.com/fitzforge/polestar/releases
 # (the Polestar_Recorder-<v>.zip line of SHA256SUMS), then run
 # tests/test_recorder_install.py.
-RECORDER_VERSION = "0.4.1.1"
-RECORDER_SHA256 = "90bc192be92ea245aa55eb4aea5b339f10c5e170d0ea82598f8f811ef0a87fec"
+RECORDER_VERSION = "0.4.3.1"
+RECORDER_SHA256 = "685f9c6fc22db8c5be453723443fd73d268b11613a96adfcd2b7b7f87b7c773c"
 RECORDER_URL = ("https://github.com/fitzforge/polestar/releases/download/"
                 f"v{RECORDER_VERSION}/Polestar_Recorder-{RECORDER_VERSION}.zip")
 RECORDER_DIR = "Polestar_Recorder"
@@ -4649,7 +4650,7 @@ ADDONS = [
              "the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character"},
     {"id": "foreverdb", "name": "ForeverDB", "dir": "ForeverDB", "required": False,
      "url": "https://foreverdb.net",
-     "what": "your own kill and drop counts, where quest objectives are, how long a kill takes you, and your PvP rank"},
+     "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, your talents and worn gear, and your PvP rank"},
 ]
 SETUP_FEED = "wow-setup"
 HARD = 2  # the preflight's exit code when the install can't work as it is
