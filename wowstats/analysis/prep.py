@@ -122,7 +122,14 @@ from wowstats.stores import (
 # that paid XP, the same kills the fights count (every kill record was 3,513
 # against 2,291 that paid, audit 2026-11-28), and one rule for the zone at a
 # time (the last zone record's).
-PREP_VERSION = 23
+# 24 (ETL check of 2026-11-29, main against v0.13.5 on real rows): the subzone
+# is the last zone record's, never a map name stamped on another record; a
+# zone record that names a building reads its map's zone (zone_place); a
+# flicker moves no place; agg_hour's positions by the local hour; a flight's
+# end is stores.taxi_time's for the timeline and the zone spans alike; a
+# counted bag read stands over an uncounted one of its time (state);
+# state_by_session carries from_t.
+PREP_VERSION = 24
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
