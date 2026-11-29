@@ -167,8 +167,20 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...]) -> 
     between two reads that showed it; `in_force`, after an addon's newest
     read while nothing was stored after it (never for Battle.net: its next
     read is 2 hours away). No such build: (None, None, why), by the last
-    source of `order` that has builds."""
-    why = "no_source"
+    source of `order` that has builds.
+
+    An addon's `in_force` build yields to Battle.net's reads. The addons
+    save at logout and a fight is sent in the middle of a session, so after
+    a respec the addon's newest build is the old one, and its standing
+    (`current`) only knows the stored sources, which Battle.net is not.
+    When Battle.net shows another build after the addon's newest read, the
+    addon's build holds only up to the last Battle.net read that still
+    showed it (the start of the window the change fell in; the addon's own
+    newest read when Battle.net has none in between). A later fight gets
+    Battle.net's build when its span holds the whole fight, else none
+    (`source_outpaced`)."""
+    bnet = sorted((x for x in builds if x["source"] == "battlenet"), key=lambda x: x["from_t"])
+    why, outpaced = "no_source", False
     for source in order:
         mine = [x for x in builds if x["source"] == source]
         if not mine:
@@ -177,14 +189,22 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...]) -> 
             if x["from_t"] <= a and b <= x["until_t"]:
                 return x, "reads", None
             if x["from_t"] <= a and x.get("open") and source != "battlenet" and x.get("status") == "current":
-                return x, "in_force", None
+                # Battle.net's first build after the addon's newest read that isn't the addon's.
+                moved = next((y for y in bnet if y["until_t"] > x["until_t"] and y["build"] != x["build"]), None)
+                if moved is None:
+                    return x, "in_force", None
+                still = max((y["until_t"] for y in bnet if y["build"] == x["build"]
+                             and y["from_t"] < moved["from_t"]), default=x["until_t"])
+                if b <= still:
+                    return x, "in_force", None
+                outpaced = True
         if a < min(x["from_t"] for x in mine):
             why = "before_first_read"
         elif b > max(x["until_t"] for x in mine):
             why = "after_newest_read" if source == "battlenet" else "source_outpaced"
         else:
             why = "change_window"
-    return None, None, why
+    return None, None, "source_outpaced" if outpaced else why
 
 
 def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...]) -> dict:

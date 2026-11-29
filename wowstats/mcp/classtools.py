@@ -290,10 +290,9 @@ CLASS_TOOLS = (
     T.Tool("talent_changes", "Talent changes",
            "How the character's talents changed, from every source (none hidden): the Recorder's learned talent "
            "spells (to the second), WoWSims Exporter's saves, Altoholic's spellbook, Battle.net's last 3 weeks. "
-           "Each change: its source, how exact it is and its window, points per tree and talents gained or "
-           "dropped. Each source: what it can show and whether it is current or outpaced. Newest first. Also "
-           "the build in force at the combat log's fights (fight_builds): fights, kills, dps and seconds per "
-           "kill per build, read now and never kept.",
+           "Each change: source, how exact, its window, points per tree, talents gained or dropped. Each "
+           "source: current or outpaced. Newest first. And fight_builds: the build in force at each fight, "
+           "never kept.",
            T.schema({"char": CHAR}), t_talent_changes),
     T.Tool("news", "This week on Forever",
            "New on Forever: this week's news digest (patches, hotfixes, class changes, openings, phases, "

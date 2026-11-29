@@ -159,6 +159,48 @@ def test_a_sample_with_no_read_time_is_dated_no_tighter_than_it_can_be():
     assert (new["window_start"], new["t"]) == (at(R[4] - HOUR - 2 * HOUR), at(R[4]))
 
 
+def test_a_build_whose_ranks_never_add_up_is_still_read():
+    """Battle.net doesn't list one talent: the ranks never add up to the
+    points, sample after sample. That is the build, not a sample taken while
+    a read landed, and its change is dated like any other."""
+    s = [x for x in series(hourly(lambda r: 5 if r >= R[4] else 0)) if x["metric"].get("talent") != "Spirit Tap"]
+    old, new = FakeVM(s).talent_readings("Testpriest-Fixture", now=NOW)
+    assert old["ranks"] == {} and [t["points"] for t in old["trees"]] == [0, 5]
+    assert (new["window_start"], new["t"], new["outage"]) == (at(R[3]), at(R[4]), False)
+
+
+def test_asked_often_the_readings_are_worked_out_once_per_read_of_the_exporters(monkeypatch):
+    """A private page or a tool may ask many times a minute. vm-wow is the
+    only thing read (the exporter alone calls Battle.net), and its three
+    range reads run once: again only when it holds a newer read of the
+    character's talents, which moves every 2 hours at most. Another
+    character, or another account, never gets these readings."""
+    from wowstats import stores
+
+    monkeypatch.setattr(stores, "_TALENT_READINGS", {})
+
+    class Refreshed(FakeVM):
+        stamp = R[5]
+
+        def profile_query(self, q):
+            self.queries.append((q, "instant", None))
+            return [{"metric": {}, "value": [0, str(self.stamp)]}] if "part_refreshed" in q else []
+
+    vm = Refreshed(series(hourly(lambda r: 5 if r >= R[4] else 0)))
+    first = vm.talent_readings("Testpriest-Fixture")
+    assert [vm.talent_readings("Testpriest-Fixture") for _ in range(5)] == [first] * 5 and len(first) == 2
+    ranges = [q for q, step, _ in vm.queries if step == "1h"]
+    assert len(ranges) == 3 and len(vm.queries) == 3 + 6  # one instant query a call, the range reads once
+    first[0]["trees"].clear()  # a caller's own copy: the next answer is whole
+    assert vm.talent_readings("Testpriest-Fixture")[0]["trees"]
+    vm.stamp = R[6]  # the exporter read again
+    vm.talent_readings("Testpriest-Fixture")
+    assert len([q for q, step, _ in vm.queries if step == "1h"]) == 6
+    vm.talent_readings("Othermage-Fixture")
+    assert len([q for q, step, _ in vm.queries if step == "1h"]) == 9
+    assert all("vm.invalid" in k[0] and k[1] == "3" for k in stores._TALENT_READINGS)
+
+
 def test_a_rank_up_is_gained_and_a_rank_down_dropped():
     r = [{"t": "2026-11-01T23:00:00Z", "trees": [{"tree": "Fire", "points": 2}],
           "ranks": {"x": {"spell": 1, "name": "Ignite", "rank": 2}}},
@@ -429,6 +471,49 @@ def test_an_addons_build_comes_first_and_stands_while_nothing_moved_past_it(cat)
                                                                              ("wowsims", "in_force", 1)]
     assert [(u["why"], u["fights"]) for u in got["unknown"]] == [("change_window", 1)]
     assert store.asked == 0 and got["sources"] == ["wowsims"]
+
+
+def test_a_site_built_once_takes_nothing_from_battlenet(cat):
+    """The public site and the demo are built once and then static: their
+    talent history is asked with live=False (wowstats/publish.py, the only
+    way into a bundle). Then vm-wow is never asked, no change, source or
+    build of Battle.net's is in the answer, and no fight gets one."""
+    store = Counted(readings=BNET)
+    v = FightViews(ROWS, FIGHTS, store=store)
+    h = v.talent_history("Testpriest-Fixture", "PRIEST", live=False)
+    assert store.asked == 0 and "battlenet" not in json.dumps(h).lower() and h["builds"]
+    got = v.fight_builds("Testpriest-Fixture", h)
+    assert store.asked == 0 and "battlenet" not in json.dumps(got) and got["sources"] == ["wowsims"]
+    src = (Path(__file__).resolve().parents[1] / "wowstats" / "publish.py").read_text(encoding="utf-8")
+    assert "talent_history(name, live=False)" in src and "fight_builds" not in src
+
+
+def test_an_addons_newest_build_yields_to_a_later_battlenet_read():
+    """A respec in the middle of a session: ForeverDB saves at logout, so its
+    newest build (31/0/0, read at 1000, nothing stored since) is the old
+    one, while Battle.net read 31/0/0 until 5000 and 0/31/0 from 7200. A
+    fight at 10000 was fought with 0/31/0, Battle.net's; one inside the
+    window the change fell in has no build; one before Battle.net's last
+    read of the old build keeps the addon's."""
+    from wowstats import storemodels
+
+    def span(source, build, t0, t1, **more):
+        return {"source": source, "build": build, "from_t": float(t0), "until_t": float(t1), **more}
+
+    builds = [span("foreverdb", "31/0/0", 100, 1000, open=True, status="current"),
+              span("battlenet", "31/0/0", 500, 5000), span("battlenet", "0/31/0", 7200, 20000, open=True)]
+    order = ("foreverdb", "wowsims", "battlenet")
+
+    def at(a, b):
+        x, basis, why = storemodels.build_at(a, b, builds, order)
+        return (x or {}).get("source"), (x or {}).get("build"), basis, why
+
+    assert at(10000, 10100) == ("battlenet", "0/31/0", "reads", None)
+    assert at(6000, 6100) == (None, None, None, "source_outpaced")
+    assert at(3000, 3100) == ("foreverdb", "31/0/0", "in_force", None)
+    assert at(21000, 21100) == (None, None, None, "source_outpaced")
+    # No Battle.net at all (the switch off): the addon's build stands, as before.
+    assert storemodels.build_at(10000, 10100, builds[:1], order)[1] == "in_force"
 
 
 def test_with_the_switch_off_the_tool_reads_no_battlenet_build(cat, monkeypatch):

@@ -8,6 +8,7 @@ terms cap at 30 days: that one runs with a short retention of its own.
 from __future__ import annotations
 
 import bisect
+import copy
 import hashlib
 import itertools
 import json
@@ -742,6 +743,13 @@ def hour_pages(buckets: list[int], counts: dict[int, int], step: int, page: int)
     return [(lo, hi, n) for lo, hi, n in out]
 
 
+# Store.talent_readings' answers, per vm-wow, account and character: (the
+# read of the exporter's they were worked out from and the UTC day, the
+# readings). In memory only, replaced when vm-wow holds a newer read.
+_TALENT_READINGS: dict[tuple, tuple] = {}
+TALENT_READINGS_MAX = 512
+
+
 class Store:
     """The events (VictoriaLogs, plus optionally an archive VictoriaLogs for
     older days, or the SQLite files: wowstats.eventstore; `vl_url` is
@@ -1092,6 +1100,20 @@ class Store:
     # cap, less VictoriaMetrics' merge delay), so 3 weeks are always whole.
     TALENT_HISTORY_DAYS = 21
 
+    def talent_read_at(self, name: str) -> float | None:
+        """When the exporter last read the character's talents from
+        Battle.net, as vm-wow holds it (the specializations part's refreshed
+        series; the character's own for an exporter before it had one), or
+        None when it holds neither. One instant query: what talent_readings
+        keys its reuse on."""
+        sel = self.profile_sel(name)
+        for series in ("wow_character_part_refreshed_timestamp_seconds" + sel[:-1] + ',part="specializations"}',
+                       "wow_character_profile_refreshed_timestamp_seconds" + sel):
+            rows = self.profile_query(f"last_over_time({series}[2d])")
+            if rows:
+                return max(float((r.get("value") or [0, 0])[1]) for r in rows)
+        return None
+
     # The exporter reads a character's /specializations every 2 hours
     # (wowstats.exporter INTERVALS["profile"]): a window between two reads
     # wider than that plus a late read means reads were missed (the exporter,
@@ -1110,10 +1132,20 @@ class Store:
         `window_start` (the last read that showed the build before; None on
         the oldest reading: already there) and `t`: 2 hours apart while the
         exporter is up, wider across an outage (`outage`, over 3 hours).
-        Read live from the exporter's own series and never kept (owner,
-        2026-11-20): the exporter reads /specializations every 2 hours and
+        Read from the exporter's own series in vm-wow, the server's own
+        store of Battle.net's data (23 days, under Blizzard's 30), and never
+        from Battle.net: the exporter alone calls it, every 2 hours, and
         pushes the build every minute, so the series themselves are the
-        history.
+        history (owner, 2026-11-20). Copied nowhere else: no log store, no
+        file, no bundle.
+
+        Asked often (a private page, a tool), worked out once: the readings
+        of a character are reused in this process until vm-wow holds a newer
+        read of its talents (talent_read_at, one instant query a call; it
+        moves every 2 hours at most) or the UTC day turns (the window
+        slides), so the three range reads run once per read of the
+        exporter's. With no read time in vm-wow, or with `now` given,
+        nothing is reused.
 
         Sampled hourly over a 3-minute window (the push is every minute): a
         respec's dropped talents leave their series at once, so a sample is
@@ -1122,14 +1154,20 @@ class Store:
         that series (an exporter before it had one) was read at most 2 hours
         before the sample, and its window is that much wider. A sample taken
         while a read lands can hold both builds: one whose ranks don't add up
-        to its points (Classic: every point is one rank) is passed over
-        while any sample adds up. An hour with nothing (the exporter or
-        vm-wow down) is no reading, never an empty build."""
+        to its points (Classic: every point is one rank) and that is like
+        neither the sample before it nor the one after is passed over. An
+        hour with nothing (the exporter or vm-wow down) is no reading, never
+        an empty build."""
         if not self.profile_vm_url:
             return []
         end = now or datetime.now(UTC)
         start = end - timedelta(days=days)
         sel = self.profile_sel(name)
+        memo = (self.profile_vm_url, str(self.account_id), name, days)
+        stamp = (self.talent_read_at(name), end.strftime("%Y-%m-%d")) if now is None else (None, "")
+        have = _TALENT_READINGS.get(memo)
+        if stamp[0] is not None and have is not None and have[0] == stamp:
+            return copy.deepcopy(have[1])
         pts = self.profile_range(f"last_over_time(wow_character_talent_points{sel}[3m])", start, end, "1h")
         if not pts:
             return []
@@ -1167,12 +1205,29 @@ class Store:
         def whole(s: dict) -> bool:
             return sum(t["points"] for t in s["trees"].values()) == sum(x["rank"] for x in s["ranks"].values())
 
-        samples = [ts for ts in sorted(at) if whole(at[ts])] or sorted(at)
+        def build_of(s: dict) -> tuple:
+            return (tuple(sorted((t["tree"], t["points"]) for t in s["trees"].values())),
+                    tuple(sorted((k, x["rank"]) for k, x in s["ranks"].items())))
+
+        # A sample in the 3 minutes after a read holds both builds (the new
+        # trees, the old talents too): its ranks don't add up, and it is like
+        # neither the sample before nor the one after. A build whose ranks
+        # never add up (a talent Battle.net doesn't list) is seen sample
+        # after sample, and stays.
+        times, samples = sorted(at), []
+        for i, ts in enumerate(times):
+            if not whole(at[ts]) and len(times) > 1:
+                mine = build_of(at[ts])
+                before = build_of(at[samples[-1]]) if samples else None
+                after = build_of(at[times[i + 1]]) if i + 1 < len(times) else None
+                just_read = read_at.get(ts) is not None and 0 <= ts - read_at[ts] <= 180
+                if mine != before and (mine != after if after is not None else just_read):
+                    continue
+            samples.append(ts)
         spans: list[dict] = []  # one per run of samples showing the same build
         for ts in samples:
             s = at[ts]
-            build = (tuple(sorted((t["tree"], t["points"]) for t in s["trees"].values())),
-                     tuple(sorted((k, x["rank"]) for k, x in s["ranks"].items())))
+            build = build_of(s)
             # The read the sample shows: no later than the sample, no earlier than one interval before it.
             read = read_at.get(ts)
             lo, hi = (read, read) if read is not None and read <= ts else (ts - self.TALENT_READ_S, float(ts))
@@ -1191,6 +1246,10 @@ class Store:
                         "until": iso(datetime.fromtimestamp(sp["until"], UTC)),
                         "trees": sorted(sp["s"]["trees"].values(), key=lambda t: t["order"]),
                         "ranks": sp["s"]["ranks"]})
+        if stamp[0] is not None:
+            if len(_TALENT_READINGS) >= TALENT_READINGS_MAX:
+                _TALENT_READINGS.clear()
+            _TALENT_READINGS[memo] = (stamp, copy.deepcopy(out))
         return out
 
     def character_profile(self, name: str) -> dict | None:
