@@ -52,8 +52,10 @@ def _grouping(m: dict) -> list[str]:
 def test_more_is_true_exactly_when_rows_are_left_out(demo_layer):
     checked = 0
     for m in H.catalogue():
-        by = _grouping(m)
-        q = {"metrics": [m["name"]], "group_by": by} | ({"grain": "day"} if by == ["time"] else {})
+        grain = {"grain": "day"} if _grouping(m) == ["time"] else {}
+        # A metric that is one key's value (needs_group) is asked by that key too.
+        by = list(dict.fromkeys(_grouping(m) + (m.get("needs_group") or [])))
+        q = {"metrics": [m["name"]], "group_by": by} | grain
         every = H.ask(*demo_layer, **q, limit=500)
         n = len(every["rows"])
         assert not every["more"] or n == 500, m["name"]

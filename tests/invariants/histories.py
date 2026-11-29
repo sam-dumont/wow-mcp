@@ -134,14 +134,16 @@ def catalogue() -> list[dict]:
 
 def metrics(db, tz: str | None = None) -> dict:
     """Every metric's answer: on its own, by level where it has one, and by
-    day where it has a time."""
+    day where it has a time. A metric that is one key's value (needs_group:
+    a faction's standing) is asked with that key too."""
     lay, ro = layer(db, tz)
     out = {}
     for m in catalogue():
         for by in ([], ["level"], ["time"]):
             if not set(by) <= set(m["group_by"]):
                 continue
-            q = {"metrics": [m["name"]], "group_by": by, "limit": 500} | ({"grain": "day"} if by == ["time"] else {})
+            keyed = list(dict.fromkeys(by + (m.get("needs_group") or [])))
+            q = {"metrics": [m["name"]], "group_by": keyed, "limit": 500} | ({"grain": "day"} if by == ["time"] else {})
             got = ask(lay, ro, **q)
             out[(m["name"], *by)] = (got["columns"], got["rows"], got["more"])
     return out

@@ -5,7 +5,9 @@ Checked for every ratio of the catalogue, not a list: the metric's answer
 on the whole history must equal its own expression computed from the plain
 measures over the eligible rows alone (each model's view cut to the rows
 `eligibility.where` holds). A side that read rows the other doesn't
-changes the ratio, and the two answers part.
+changes the ratio, and the two answers part. Both are read before the
+layer's rounding (`exact`): a ratio at 2 decimals against sides at 1 would
+hide a side that moved a little.
 
 Builds on tests/analysis/test_semantic_evidence.py (vs_route by hand).
 """
@@ -35,7 +37,7 @@ def _filtered(con, preds: dict[str, str]):
     from wowstats.analysis import duck, semantic
 
     spec = semantic.spec()
-    dropped, was = {}, {}
+    dropped, was, total = {}, {}, {}
     try:
         for model, pred in preds.items():
             view = spec[model]["table"]
@@ -50,7 +52,8 @@ def _filtered(con, preds: dict[str, str]):
             con.execute(f'CREATE VIEW "{view}" AS {sql}')
             n = lambda v: con.execute(f'SELECT COUNT(*) FROM "{v}"').fetchone()[0]  # noqa: E731
             dropped[model] = n(f"{view}__all") - n(view)
-        yield semantic.Layer(con), duck.ReadOnlyDuck(con), dropped
+            total[model] = n(f"{view}__all")
+        yield semantic.Layer(con), duck.ReadOnlyDuck(con), dropped, total
     finally:
         for view, sql in was.items():
             con.execute(f'DROP VIEW IF EXISTS "{view}"')
@@ -171,14 +174,22 @@ def test_both_sides_read_the_eligible_rows(cut, whole, metric):
     preds = m["eligibility"]["where"]
     preds = preds if isinstance(preds, dict) else {m["model"]: preds}
     terms = _terms(m)
-    with _filtered(cut, preds) as (lay, ro, dropped):
+    from wowstats.analysis import semantic
+
+    need = m.get("needs_group") or []  # one key's value (a faction's standing, a change's sides): asked by that key
+    with _filtered(cut, preds) as (lay, ro, dropped, total):
+        if not sum(total.values()):
+            # The demo's fights come from the older reader: no spell, creature or source row, so nothing to
+            # cut. tests/analysis/test_semantic_stage2.py checks these ratios on hand-written rows.
+            pytest.skip(f"{metric}: the demo holds no row of {', '.join(preds)}")
         if metric not in ALWAYS_ELIGIBLE:
             assert sum(dropped.values()) > 0, f"{metric}: no row its eligibility leaves out, the check proves nothing"
         for by in ([], ["level"]):
             if not set(by) <= set(m["group_by"]):
                 continue
-            got = H.ask(*whole, metrics=[metric], group_by=by, limit=500)
-            sides = H.ask(lay, ro, metrics=terms, group_by=by, limit=500)
+            by = need + [d for d in by if d not in need]
+            got = semantic.run(*whole, {"metrics": [metric], "group_by": by, "limit": 500}, exact=True)
+            sides = semantic.run(lay, ro, {"metrics": terms, "group_by": by, "limit": 500}, exact=True)
             want = {tuple(r[:len(by)]): _value(m["expr"], dict(zip(sides["columns"][len(by):], r[len(by):],
                                                                     strict=True)))
                     for r in sides["rows"]}

@@ -88,7 +88,7 @@ def test_without_altoholic_unknown_or_the_recorders_estimate():
     base = [polestar("2026-11-20T18:39:30Z", 5)]
     got = one(ask(base, metrics=["sheet_strength", "honorable_kills_lifetime", "stat_saves", "lockouts_active",
                                  "lockout_next_reset_t", "weekly_reset_day", "rested_xp"]))
-    assert got["stat_saves"] == 0 and got["sheet_strength"] is None and got["honorable_kills_lifetime"] is None
+    assert got["stat_saves"] is None and got["sheet_strength"] is None and got["honorable_kills_lifetime"] is None
     assert got["lockouts_active"] == 0 and got["lockout_next_reset_t"] is None and got["weekly_reset_day"] is None
     assert got["rested_xp"] is None
     # A raid boss killed 2 days ago, a five-player one, and one a month ago.
@@ -147,5 +147,5 @@ def test_reputation_without_the_recorder(alto):
 def test_without_altoholic_reputation_is_the_recorders():
     rows = [polestar("2026-11-20T18:39:30Z", 5),
             rec("2026-11-20T18:00:00Z", "rep", faction_id=72, reaction=5, standing=4000, rep_gained=25)]
-    got = one(ask(rows, metrics=["rep_changes", "rep_standing_now"], group_by=["rep_source"]))
-    assert got == {"rep_source": "recorder", "rep_changes": 1, "rep_standing_now": 4000}
+    got = one(ask(rows, metrics=["rep_changes", "rep_standing_now"], group_by=["rep_source", "faction_id"]))
+    assert got == {"rep_source": "recorder", "faction_id": 72, "rep_changes": 1, "rep_standing_now": 4000}

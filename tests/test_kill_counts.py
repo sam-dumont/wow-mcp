@@ -53,11 +53,18 @@ def test_kill_records_and_the_kills_that_paid_are_two_counts(both):
 
 
 def test_every_kill_rate_reads_the_kills_that_paid(both):
-    (_, plain), (_, more), _ = both
+    (_, plain), (db, more), _ = both
     assert more(metrics=RATES) == plain(metrics=RATES)
-    [r] = more(metrics=["combat_s", "paid_kills", "combat_seconds_per_kill"],
-               where=[{"dimension": "session_id", "op": "is not null"}])
-    assert r["combat_seconds_per_kill"] == pytest.approx(r["combat_s"] / r["paid_kills"])
+    [r] = more(metrics=["combat_seconds_per_kill"])
+    # Outside instances on both sides: inside one, a group's kills mostly carry no XP line.
+    kills = db.execute(
+        "SELECT COUNT(*) FROM records r WHERE r.kind = 'kill' AND r.xp_reward > 0 AND r.session_id IS NOT NULL AND "
+        "(SELECT CASE WHEN r.t <= tl.t1 THEN tl.instance END FROM timeline tl WHERE tl.t0 < r.t ORDER BY tl.t0 DESC "
+        "LIMIT 1) IS NULL").fetchone()[0]
+    combat = db.execute("SELECT SUM(dur_s) FROM timeline WHERE combat = 1 AND instance IS NULL AND session_id IS "
+                        "NOT NULL").fetchone()[0]
+    assert r["combat_seconds_per_kill"] == pytest.approx(combat / kills, abs=0.0051)
+    assert r["combat_seconds_per_kill_evidence"] == kills
 
 
 def test_the_fallback_kill_speed_counts_the_kills_that_paid(both):

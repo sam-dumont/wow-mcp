@@ -23,6 +23,9 @@ trip"; they now come from the route at his pace, "~1h00 trip (20 min pickups · 
 and `gain.trip.unknown_legs` is added). The level snapshots now use the climb's split
 counts and count Recorder events in a half-open interval so an event at a ding counts
 once. Nibbet's gear history also waits for Whitemane's Chapeau's required level.
+Retaken once for the layer's rounding (2026-11-29: a sum of seconds carries 1 decimal,
+a ratio 2, so both stores and any row order give the same digits): one dungeon's XP an
+hour moved from 20,991 to 20,992, nothing else.
 This test builds the answers again and compares them number for number.
 
 The snapshot leaves out what isn't the layer's (NOT_LAYER): the gear advice

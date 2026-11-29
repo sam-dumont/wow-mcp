@@ -63,4 +63,5 @@ def test_the_sources_and_the_unattributed_xp_add_up_to_the_bar(grouped, by):
 def test_the_quest_share_is_over_the_bar(grouped):
     [r] = grouped(metrics=PARTS)
     assert r["unattributed_xp"] > 0  # the runs' kill XP
-    assert r["quest_xp_share"] == pytest.approx(r["quest_xp"] / r["xp_gained"])
+    # A share carries 2 decimals: 0.0951 reads 0.1.
+    assert r["quest_xp_share"] == pytest.approx(r["quest_xp"] / r["xp_gained"], abs=0.0051)

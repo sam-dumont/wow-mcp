@@ -63,6 +63,13 @@ def close(a, b) -> bool:
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-6)
 
 
+def near(a, b) -> bool:
+    """A ratio or a rate: the layer's answer carries 2 decimals."""
+    if a is None or b is None:
+        return a is b
+    return math.isclose(a, b, rel_tol=0, abs_tol=0.0051)
+
+
 def test_the_new_metrics_carry_the_contract():
     by = {m["name"]: m for m in semantic.catalogue()["metrics"]}
     for name in NEW:
@@ -109,7 +116,7 @@ def test_the_snapshot_edges_and_the_gold_moves_equal_the_snapshots(built):
     # The rate: only the moves with online time, on both sides.
     seen = [(b[1] - a[1], b[2]) for a, b in zip(snaps, snaps[1:], strict=False) if (b[2] or 0) > 0]
     hours = sum(o for _, o in seen) / 3600
-    assert close(g["gold_per_online_hour"], sum(d for d, _ in seen) / hours if hours else None)
+    assert near(g["gold_per_online_hour"], sum(d for d, _ in seen) / hours if hours else None)
 
 
 def test_the_rested_intervals_equal_the_xp_records(built):
@@ -131,7 +138,7 @@ def test_the_rested_intervals_equal_the_xp_records(built):
     ok = [(u, k) for u, k, inside in rows if inside == 0]
     kills = sum(k for _, k in ok)
     assert r["rested_per_kill_xp_evidence"] == len(ok)
-    assert close(r["rested_per_kill_xp"], sum(u for u, _ in ok) / kills if kills and len(ok) >= 3 else None)
+    assert near(r["rested_per_kill_xp"], sum(u for u, _ in ok) / kills if kills and len(ok) >= 3 else None)
 
 
 def test_looted_items_equal_the_loot_outside_trips(built):
