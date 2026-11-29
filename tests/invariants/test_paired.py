@@ -13,6 +13,7 @@ Builds on tests/analysis/test_semantic_evidence.py (vs_route by hand).
 from __future__ import annotations
 
 import ast
+import contextlib
 import math
 import re
 
@@ -23,30 +24,38 @@ from tests.invariants import histories as H
 RATIOS = [m for m in H.catalogue() if m["aggregation"] == "ratio_of_sums"]
 
 
-def _filtered(db, preds: dict[str, str], tz: str | None = None):
-    """The layer over a copy where each named model's view holds only the
-    rows its predicate keeps; how many rows each cut dropped."""
+@contextlib.contextmanager
+def _filtered(con, preds: dict[str, str]):
+    """The layer over `con` while each named model's view holds only the
+    rows its predicate keeps, and how many rows each cut dropped; the views
+    are put back after. One copy of the prep serves every ratio: a copy per
+    ratio was 0.9 s of each test's 1 s."""
     import ibis
 
-    from wowstats.analysis import TABLES, duck, semantic
+    from wowstats.analysis import duck, semantic
 
-    con = duck.mirror(db, TABLES)
-    semantic.prepare(con, tz)
     spec = semantic.spec()
-    dropped = {}
-    for model, pred in preds.items():
-        view = spec[model]["table"]
-        cols = con.execute(f'DESCRIBE "{view}"').fetchall()
-        types = {"BIGINT": "int64", "INTEGER": "int64", "DOUBLE": "float64", "VARCHAR": "string",
-                 "TIMESTAMP": "timestamp", "TIMESTAMP WITH TIME ZONE": "timestamp", "BOOLEAN": "boolean"}
-        t = ibis.table({c[0]: types.get(c[1], "string") for c in cols}, name=f"{view}__all")
-        sql = ibis.to_sql(t.filter(eval(pred, {"_": ibis._})), dialect="duckdb")  # noqa: S307 (our own yaml)
-        con.execute(f'CREATE TABLE "{view}__all" AS SELECT * FROM "{view}"')
-        con.execute(f'DROP VIEW "{view}"')
-        con.execute(f'CREATE VIEW "{view}" AS {sql}')
-        n = lambda v: con.execute(f'SELECT COUNT(*) FROM "{v}"').fetchone()[0]  # noqa: E731
-        dropped[model] = n(f"{view}__all") - n(view)
-    return semantic.Layer(con), duck.ReadOnlyDuck(con), dropped
+    dropped, was = {}, {}
+    try:
+        for model, pred in preds.items():
+            view = spec[model]["table"]
+            cols = con.execute(f'DESCRIBE "{view}"').fetchall()
+            types = {"BIGINT": "int64", "INTEGER": "int64", "DOUBLE": "float64", "VARCHAR": "string",
+                     "TIMESTAMP": "timestamp", "TIMESTAMP WITH TIME ZONE": "timestamp", "BOOLEAN": "boolean"}
+            t = ibis.table({c[0]: types.get(c[1], "string") for c in cols}, name=f"{view}__all")
+            sql = ibis.to_sql(t.filter(eval(pred, {"_": ibis._})), dialect="duckdb")  # noqa: S307 (our own yaml)
+            [(was[view],)] = con.execute("SELECT sql FROM duckdb_views() WHERE view_name = ?", [view]).fetchall()
+            con.execute(f'CREATE TABLE "{view}__all" AS SELECT * FROM "{view}"')
+            con.execute(f'DROP VIEW "{view}"')
+            con.execute(f'CREATE VIEW "{view}" AS {sql}')
+            n = lambda v: con.execute(f'SELECT COUNT(*) FROM "{v}"').fetchone()[0]  # noqa: E731
+            dropped[model] = n(f"{view}__all") - n(view)
+        yield semantic.Layer(con), duck.ReadOnlyDuck(con), dropped
+    finally:
+        for view, sql in was.items():
+            con.execute(f'DROP VIEW IF EXISTS "{view}"')
+            con.execute(sql)
+            con.execute(f'DROP TABLE IF EXISTS "{view}__all"')
 
 
 def ineligible(db, seed: int) -> None:
@@ -131,10 +140,11 @@ def test_every_ratio_is_a_calculated_pair():
         assert m.get("eligibility"), m["name"]
 
 
-@pytest.fixture(scope="module", params=["demo", "variant3+ineligible"])
-def prep_db(request):
-    if request.param == "demo":
-        return H.build(H.rows_of(None))
+@pytest.fixture(scope="module")
+def prep_db():
+    """A seeded variation of the demo with, for every column an eligibility
+    reads, a row that fails it. (The plain demo ran too: the same ratios
+    with fewer rows to leave out, so nothing this one doesn't check.)"""
     db = H.build(H.rows_of(3))
     ineligible(db, 3)
     return db
@@ -145,28 +155,38 @@ def whole(prep_db):
     return H.layer(prep_db)
 
 
+@pytest.fixture(scope="module")
+def cut(prep_db):
+    """A second copy of the prep, whose views the tests cut one ratio at a time."""
+    from wowstats.analysis import TABLES, duck, semantic
+
+    con = duck.mirror(prep_db, TABLES)
+    semantic.prepare(con, None)
+    return con
+
+
 @pytest.mark.parametrize("metric", [m["name"] for m in RATIOS])
-def test_both_sides_read_the_eligible_rows(prep_db, whole, metric, request):
+def test_both_sides_read_the_eligible_rows(cut, whole, metric):
     m = next(x for x in RATIOS if x["name"] == metric)
     preds = m["eligibility"]["where"]
     preds = preds if isinstance(preds, dict) else {m["model"]: preds}
-    lay, ro, dropped = _filtered(prep_db, preds)
-    if "ineligible" in request.node.callspec.id and metric not in ALWAYS_ELIGIBLE:
-        assert sum(dropped.values()) > 0, f"{metric}: no row its eligibility leaves out, the check proves nothing"
     terms = _terms(m)
-    for by in ([], ["level"]):
-        if not set(by) <= set(m["group_by"]):
-            continue
-        got = H.ask(*whole, metrics=[metric], group_by=by, limit=500)
-        sides = H.ask(lay, ro, metrics=terms, group_by=by, limit=500)
-        want = {tuple(r[:len(by)]): _value(m["expr"], dict(zip(sides["columns"][len(by):], r[len(by):],
-                                                                strict=True)))
-                for r in sides["rows"]}
-        have = {tuple(r[:len(by)]): r[len(by)] for r in got["rows"]}
-        if m.get("min_evidence"):  # below its evidence the metric is NULL by contract, whatever its sides say
-            ev = got["columns"].index(f"{metric}_evidence")
-            short = {tuple(r[:len(by)]) for r in got["rows"] if (r[ev] or 0) < m["min_evidence"]["at_least"]}
-            want = {k: None if k in short else v for k, v in want.items()}
-        keys = {k for k, v in have.items() if v is not None} | {k for k, v in want.items() if v is not None}
-        bad = {k: (have.get(k), want.get(k)) for k in keys if not _close(have.get(k), want.get(k))}
-        assert not bad, f"{metric} by {by or 'nothing'}: the ratio differs from its sides over the eligible rows {bad}"
+    with _filtered(cut, preds) as (lay, ro, dropped):
+        if metric not in ALWAYS_ELIGIBLE:
+            assert sum(dropped.values()) > 0, f"{metric}: no row its eligibility leaves out, the check proves nothing"
+        for by in ([], ["level"]):
+            if not set(by) <= set(m["group_by"]):
+                continue
+            got = H.ask(*whole, metrics=[metric], group_by=by, limit=500)
+            sides = H.ask(lay, ro, metrics=terms, group_by=by, limit=500)
+            want = {tuple(r[:len(by)]): _value(m["expr"], dict(zip(sides["columns"][len(by):], r[len(by):],
+                                                                    strict=True)))
+                    for r in sides["rows"]}
+            have = {tuple(r[:len(by)]): r[len(by)] for r in got["rows"]}
+            if m.get("min_evidence"):  # below its evidence the metric is NULL by contract, whatever its sides say
+                ev = got["columns"].index(f"{metric}_evidence")
+                short = {tuple(r[:len(by)]) for r in got["rows"] if (r[ev] or 0) < m["min_evidence"]["at_least"]}
+                want = {k: None if k in short else v for k, v in want.items()}
+            keys = {k for k, v in have.items() if v is not None} | {k for k, v in want.items() if v is not None}
+            bad = {k: (have.get(k), want.get(k)) for k in keys if not _close(have.get(k), want.get(k))}
+            assert not bad, f"{metric} by {by or 'nothing'}: the ratio differs from its sides over the eligible rows {bad}"
