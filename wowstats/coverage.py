@@ -225,16 +225,19 @@ FOREVERDB_PASS_FIX = ("Untick Pass anonymous game facts to other ForeverDB playe
 def foreverdb(own_at: str | None, obs: dict) -> dict:
     """ForeverDB's coverage: unavailable when none of its own records
     arrived (missing.FOREVERDB_OWN), with the install step; partial when
-    its outbox runs skip batch numbers: from the lowest cursor a run started
-    at to the highest seq sent, fewer batches read than numbered (they left
-    before a save), one gap {batches_lost, batches}; complete otherwise.
-    `obs`: missing.snapshot's {top, low, n}; runs from a shipper before the
-    cursor (0.13.5) carry no count and say nothing either way."""
+    its outboxes numbered more batches than the shipper read (they left
+    before a save), one gap {batches_lost, batches} over every outbox;
+    complete when none was lost. `obs`: missing.snapshot's {boxes,
+    uncounted}. Records from a shipper that sends no count (0.13.5 and
+    before) can't tell either way: unknown, unless an outbox counted."""
     if not own_at:
         return entry("unavailable", fix=(missing.addons().get("foreverdb") or {}).get("step"))
-    top, low, n = obs.get("top"), obs.get("low"), obs.get("n")
-    if None not in (top, low, n) and top > low and (lost := int(top - low - n)) > 0:
-        return entry("partial", own_at, [{"batches_lost": lost, "batches": int(top - low)}], FOREVERDB_PASS_FIX)
+    boxes = obs.get("boxes") or []
+    if not boxes:
+        return entry("unknown", own_at) if obs.get("uncounted") else entry("complete", own_at)
+    numbered = int(sum(b["numbered"] for b in boxes))
+    if (lost := numbered - int(sum(b["read"] for b in boxes))) > 0:
+        return entry("partial", own_at, [{"batches_lost": lost, "batches": numbered}], FOREVERDB_PASS_FIX)
     return entry("complete", own_at)
 
 
