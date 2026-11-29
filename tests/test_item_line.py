@@ -326,3 +326,17 @@ def test_plan_facts_name_items_by_their_line(ctx):
     for k, v in items.items():
         assert re.search(r"\((empty|\d+%) → \d+% on your [a-z ]+[,)]|\(\+\d+\.\d points[,)]", v), (k, v)
         assert not re.search(r", \+\d+(\.\d)?[,)]", v), (k, v)
+
+
+def test_an_off_hand_scored_with_a_main_hand_to_get_says_so(ctx):
+    """Answer review 29 Nov (R16): beside a worn two-hander, every off hand
+    is scored with the main hand it would need (Totem of Infliction with
+    Death Speaker Scepter, 37% → 60% on your weapons), and the answer read
+    the pair's gain as the quest's. The option's cost is both halves, as a
+    bag item's already was: its own, and first get the other hand."""
+    c, _app = ctx
+    o = T.call(c, "gear", {"char": D.CHAR, "options": True, "limit": 20})
+    paired = [x for s in o["slots"] for x in s["options"] if x.get("worn_with") and "(main hand," in x["worn_with"]]
+    assert paired
+    for x in paired:
+        assert x["cost"].endswith(f", and first get {x['worn_with']}"), (x["item"], x["cost"])

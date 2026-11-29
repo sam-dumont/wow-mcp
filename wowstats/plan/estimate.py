@@ -819,6 +819,12 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                 row["basis"] = s["basis"]
             if s["kind"] == "drop":  # what the chance stands on (wowstats.gear.rate_facts)
                 row.update({k: s[k] for k in ("rate_basis", "kills", "drops") if s.get(k)})
+            if partner_to_get(u) and row["kind"] != "setup":
+                # Half a weapon setup: its gain is the pair's, so its cost
+                # is both halves, as a bag item's above (answer review 29
+                # Nov, R16: Totem of Infliction read "a quest in Duskwood",
+                # its gain needing Death Speaker Scepter).
+                row["cost"] = f"{row.get('cost') or 'see the source'}, and first get {with_text(u)}"
             slots.setdefault(u.get("slot_name") or "?", []).append(row)
     out = []
     for slot, rows in slots.items():
