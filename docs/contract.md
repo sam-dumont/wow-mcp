@@ -748,8 +748,10 @@ shipper `death_send`): one with no fight open (more than 6 s after the last dama
 or after nothing but a fall), and one in a fight that is never sent because you dealt no
 damage in it. It has the death's time, `zone` and `deaths` (one row: the last hit, the
 10 s before per source), no `duration_s` and no damage. The prep lists it in
-`fight_deaths` with `fight_t` NULL and makes no fight of it, so no death in a logged
-stretch is lost.
+`fight_deaths` with `fight_t` NULL and makes no fight of it. A death is kept unless its
+log file is removed or emptied before the next run reads it: the fight still open at the
+end of a run lives in the shipper's state, and a log that is gone or cut short takes it
+with it.
 
 **Reading a log again.** A log an older reader read up to some offset (its state has no
 `reader`, or a lower one) is read once more from its start, for the fights alone
