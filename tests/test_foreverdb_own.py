@@ -153,9 +153,10 @@ def test_the_rate_sits_beside_foreverdbnet_and_is_labelled():
     net = {"boss": "Boss", "npc_id": NPC, "chance_pct": 12.0, "wing": "Wing"}
     own = {"rates": {(NPC, ITEM): {"pct": 40.0, "kills": 5, "drops": 2}, (NPC, OTHER): {"pct": 1.0, "kills": 9, "drops": 1}}}
     merged = ownobs.merge_loot(loot_with([net]), own)["1"][0]["drops"]
-    assert merged[0] == {"boss": "Boss", "npc_id": NPC, "wing": "Wing", "chance_pct": 40.0, "kills": 5,
-                         "source": "your kills"}
-    assert merged[1] == net
+    # ForeverDB.net's rate first; the player's own count beside it.
+    assert merged[0] == net
+    assert merged[1] == {"boss": "Boss", "npc_id": NPC, "wing": "Wing", "chance_pct": 40.0, "kills": 5, "drops": 2,
+                         "rate_basis": "own_kills", "source": "your kills"}
     # A creature the dungeon's loot doesn't list for the item gets nothing; the input is not touched.
     other = {"boss": "Other", "npc_id": 1, "chance_pct": 3.0}
     src = loot_with([other])
@@ -234,16 +235,21 @@ def test_one_kill_in_the_data_is_no_rate_for_the_obsidian_wand():
 
 
 def test_the_rate_over_more_kills_stands_and_says_whose_it_is():
-    net = {"boss": "B", "npc_id": NPC, "chance_pct": 12.0, "kills": 80}
+    net = {"boss": "B", "npc_id": NPC, "chance_pct": 12.0, "kills": 80, "source": "ForeverDB.net"}
     mine = {"boss": "B", "npc_id": NPC, "chance_pct": 40.0, "kills": 6, "source": ownobs.LABEL}
     got = V.drop_items([missing(net, mine)])[0]
     assert got["chance"] == 12.0 and got["rate_source"] == "ForeverDB.net"
-    got = V.drop_items([missing(net, {**mine, "kills": 200})])[0]
-    assert got["chance"] == 40.0 and got["rate_source"] == "your kills"
-    # No kill count loses to one with at least 5.
+    # A public rate is the rate however many kills the player counted: theirs
+    # is shown beside it, as what it is (review on real data, 2026-11-29).
+    got = V.drop_items([missing(net, {**mine, "kills": 200, "drops": 80})])[0]
+    assert got["chance"] == 12.0 and got["rate_source"] == "ForeverDB.net"
+    assert got["own_kills"] == {"chance_pct": 40.0, "drops": 80, "kills": 200}
     nocount = {"boss": "B", "npc_id": NPC, "chance_pct": 90.0}
-    assert V.drop_items([missing(nocount, mine)])[0]["chance"] == 40.0
-    assert V.drop_items([missing(nocount)])[0]["chance"] == 90.0
+    assert V.drop_items([missing(nocount, mine)])[0]["chance"] == 90.0
+    # The player's count stands in only when no public source has a rate.
+    unrated = {"boss": "B", "npc_id": NPC, "chance_pct": None, "kills": 3, "source": "ForeverDB.net"}
+    got = V.drop_items([missing(unrated, mine)])[0]
+    assert got["chance"] == 40.0 and got["rate_source"] == "your kills" and "own_kills" not in got
 
 
 def test_each_run_says_its_cursor_and_how_many_batches_it_read(shipper, tmp_path):

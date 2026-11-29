@@ -14,7 +14,8 @@ Only the files read here are downloaded:
   f the Forever client, k Classic data (CMaNGOS classic-db). Plus the
   vendors' and rares' places and the instances.
 - Data/Loot.lua: how many looted kills a dungeon drop's chance was measured
-  over, and the boss's creature ID.
+  over (and so its drops), how many drops players saw, Classic's table
+  chance where Forever's isn't counted, and the boss's creature ID.
 - Data/GearFinder.lua: the stat weights (tools/foreverdb_weights reads it;
   downloaded here so both exports read the same build).
 - Data/Meta.lua: the data version and build, checked against the manifest.
@@ -240,9 +241,19 @@ def source_of(p: list[str], item: int, loot: dict) -> dict:
             if b["npc"]:
                 s["npc"] = b["npc"]
             hit = b["items"].get(item)
-            # The kills a measured chance stands on: only Forever's (f), never Classic's.
+            # Loot.lua's "pct ... measured over `kills` looted kills (else
+            # Classic's)": a chance with kills is Forever's, counted, and its
+            # drops follow from the two; one without is CMaNGOS classic-db's
+            # table, which GearSources.lua leaves at 0 for an item players saw
+            # (Bad Mojo Mask from Shadowpriest Sezz'ziz: 25%, seen 16 times).
             if hit and hit[1] == "f" and hit[2]:
                 s["kills"] = hit[2]
+                if hit[0] is not None:
+                    s["drops"] = round(hit[0] * hit[2] / 100)
+            elif hit and hit[0] and s["pct"] is None:
+                s["classic_pct"] = hit[0]
+            if hit and hit[3]:
+                s["seen"] = hit[3]
         return s
     if k in ("m", "R"):
         return {"kind": "creature" if k == "m" else "rare", "npc": int(p[1]), "name": p[2], "pct": num(p[3]) or None,

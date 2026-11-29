@@ -155,10 +155,12 @@ def test_the_mcp_dungeon_rows_link_the_guide_or_the_wings():
     from wowstats.mcp import plantools
 
     assert plantools._dungeon_links("City of Dalaran") == {
-        "url": "https://www.wowhead.com/forever/guide/city-of-dalaran-dungeon-overview-location-rewards"}
+        "url": "https://www.wowhead.com/forever/guide/city-of-dalaran-dungeon-overview-location-rewards",
+        "wowhead": "https://www.wowhead.com/forever/zone=16544"}
     sm = plantools._dungeon_links("Scarlet Monastery")
     assert sm["url"] == f"https://www.wowhead.com/forever/zone={forever.area_id('Scarlet Monastery')}"
     assert [g["name"] for g in sm["guides"]] == ["Graveyard", "Library", "Armory", "Cathedral"]
     # No guide: its zone page, now that the client's newest build names it.
-    assert plantools._dungeon_links("Blackmaw Hold") == {"url": "https://www.wowhead.com/forever/zone=16554"}
+    assert plantools._dungeon_links("Blackmaw Hold") == {"url": "https://www.wowhead.com/forever/zone=16554",
+                                                         "wowhead": "https://www.wowhead.com/forever/zone=16554"}
     assert plantools._dungeon_links("Nowhere Keep") == {"url": "https://www.wowhead.com/forever/search?q=Nowhere%20Keep"}
