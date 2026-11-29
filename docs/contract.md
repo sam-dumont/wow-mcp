@@ -282,8 +282,11 @@ the account's, so no `char`; `extract_foreverdb_own`):
   seqs covered; `obs_box`: the hash of the outbox id; `obs_numbered`,
   `obs_read`: the outbox's running totals since the shipper started
   counting (shippers after 0.13.5), the batches numbered after the cursor
-  and those it read. Every part of a run carries the same totals, so the
-  server takes the largest per outbox. A batch numbered but never read left
+  and those it read. A count starts at the first batch the shipper sees:
+  batches numbered before it (before the install, or before a lost state
+  file) left unseen and are no loss. `obs_since` is when that count started.
+  Every part of a run carries the same totals, so the server takes the
+  largest per outbox and count (`obs_box`, `obs_since`), and adds the counts. A batch numbered but never read left
   the outbox before a save (`coverage.foreverdb`). `obs_kills`: `[[creature, n]]` from `K:<creature>:<n>`, kills
   that gave the XP line (solo only); `obs_looted`: `[[creature, n]]` from
   `k:<creature>:<n>`, corpses the player looted; `obs_drops`: `[[creature,

@@ -209,7 +209,7 @@ def _ticks(arrived_rows: list[dict]) -> dict[str, bool]:
         stream = '{component="wow"}'
 
         def vl(self, query, *_a):
-            if "stats by (char, feed, source, kind, obs_box)" in query:
+            if "stats by (char, feed, source, kind, obs_box, obs_since)" in query:
                 return arrived_rows
             if "stats by (feed)" in query:
                 return [{"feed": r["feed"], "n": r["n"]} for r in arrived_rows]
@@ -245,7 +245,7 @@ def test_foreverdb_ticks_on_its_own_records_only():
 def ctx():
     gap = [("feed:=\"wow-setup\"", [{"_time": "2026-11-19T10:00:00Z", "addons": '{"polestar":"1","recorder":"1"}',
                                      "recorder_on": "true", "saved_chars": "1"}]),
-           ("stats by (char, feed, source, kind, obs_box) count() as n", [{"char": fakes.CHAR, "feed": f, "n": "5"}
+           ("stats by (char, feed, source, kind, obs_box, obs_since) count() as n", [{"char": fakes.CHAR, "feed": f, "n": "5"}
                                                    for f in ("wow-level", "wow-recorder", "wow-dungeon")])]
     s = fakes.FakeStores(logs=gap + fakes.LOGS)
     tools._MISSING.clear()

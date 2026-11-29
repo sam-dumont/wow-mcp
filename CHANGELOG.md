@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- ForeverDB's lost-batch count starts at the first batch the shipper sees. Batches numbered before a new install are no longer counted as lost. A lost state file starts a new count that adds to the old one instead of mixing totals with it (`obs_since`). Needs the next shipper release.
 - Coverage has a `foreverdb_armory` entry for ForeverDB's talents and worn gear, apart from `foreverdb` (its kill and drop records). A player with the armory and no kill record read "unavailable" for a ForeverDB that was there. A talents or gear format the shipper can't read is now that entry's gap.
 - ForeverDB's honorable kill count goes as `foreverdb_hk`, never `honorable_kills`: it read 0 at a logout where Altoholic's lifetime count read 2, so the one lifetime count is Altoholic's. Older events keep the old name; no reader takes it from ForeverDB's feed. Needs the next shipper release.
 - The shipper installs the Recorder 0.4.3.1 (was 0.4.1.1), its SHA-256 from the release's SHA256SUMS. A backfill now rebuilds Altoholic's spells, stats and lockouts too (`DataStore_Spells`, `_Stats`, `_Agenda` were read live and left out of the archive's list). ForeverDB's description says what it gives today: the pace between quest kills (not "how long a kill takes you"), talents and worn gear. Needs the next shipper release.

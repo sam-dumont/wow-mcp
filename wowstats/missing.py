@@ -39,13 +39,14 @@ SETUP_FEED = "wow-setup"
 # source, Altoholic's /played); rows without a char are the account's.
 # The newest record of each (`last`) dates every source for wowstats.coverage.
 # `obs_*`: ForeverDB's outbox (coverage.foreverdb), one row per outbox
-# (obs_box): its running totals of batches numbered and read. They only
-# grow, so the largest is the newest run's, whatever the parts of a run or a
-# line stored twice (a sum counted each part: #396's review).
+# and count (obs_box, obs_since: a lost state file starts a new count): its
+# running totals of batches numbered and read. They only grow within a
+# count, so the largest is the newest run's, whatever the parts of a run or
+# a line stored twice (a sum counted each part: #396's review); counts add.
 # `ilvl`: a gear sheet with items carries their average item level; one
 # with the professions only (Polestar's, no Syndicator) doesn't: the `gear`
 # kind's signal is a sheet with items (GEAR_ITEMS), never the feed alone.
-ARRIVED_Q = ("feed:* | stats by (char, feed, source, kind, obs_box) count() as n, max(_time) as last, "
+ARRIVED_Q = ("feed:* | stats by (char, feed, source, kind, obs_box, obs_since) count() as n, max(_time) as last, "
              "max(item_level) as ilvl, max(obs_numbered) as obs_numbered, max(obs_read) as obs_read")
 GEAR_ITEMS = "wow-gear:items"
 # ForeverDB's own records (shipper extract_foreverdb_own, the quest-kill

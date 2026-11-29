@@ -2354,7 +2354,7 @@ def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out)
 FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "foreverdb_hk",
                       "honor_points",
                       # kind obs and kind quest_pos (extract_foreverdb_own)
-                      "obs_from", "obs_to", "obs_box", "obs_numbered", "obs_read", "obs_kills", "obs_looted", "obs_drops",
+                      "obs_from", "obs_to", "obs_box", "obs_numbered", "obs_read", "obs_since", "obs_kills", "obs_looted", "obs_drops",
                       "quest_id", "spots",
                       # kind quest_kill_pace (extract_quest_kill_pace)
                       "level", "ks_bands",
@@ -2808,8 +2808,10 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
       (obs_kills, obs_looted: [[creature, n]]; obs_drops: [[creature, item, n]];
       obs_from and obs_to the seqs they cover), in chunks of OBS_CHUNK entries.
       obs_box: the hash of the outbox id; obs_numbered, obs_read: the
-      outbox's running totals since this shipper started counting, the
-      batches numbered after the cursor and those read. A batch numbered but
+      outbox's running totals since this shipper started counting (from
+      the first batch it saw: earlier ones are no loss), the batches
+      numbered after the cursor and those read; obs_since: when that count
+      started (a lost state file starts a new one). A batch numbered but
       never read left the outbox before a save: its kills and drops never
       reach us (the server's ForeverDB coverage says so). Every part of a run
       carries the same totals, so the server takes the largest per outbox:
@@ -2839,9 +2841,17 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
                     into[key] = into.get(key, 0) + n
         if seqs:
             sent[oid] = seqs[-1]
-            numbered, read = state.setdefault("foreverdb_obs_count", {}).get(oid) or (0, 0)
+            counts = state.setdefault("foreverdb_obs_count", {})
+            # A count starts at the first batch this shipper sees: those
+            # numbered before (before it was installed, or before a lost
+            # state file) left unseen, not lost. Each count carries the time
+            # it started (obs_since): the server sums counts, never mixes them.
+            if oid not in counts:
+                counts[oid] = [0, 0, int(now)]
+                top = max(top, seqs[0] - 1)
+            numbered, read, since = (counts[oid] + [0])[:3]
             numbered, read = numbered + seqs[-1] - top, read + len(seqs)
-            state["foreverdb_obs_count"][oid] = [numbered, read]
+            counts[oid] = [numbered, read, since]
             tag = hashlib.sha1(oid.encode()).hexdigest()[:10]
             rows = ([("obs_kills", [[a, n] for a, n in sorted(kills.items())])]
                     + [("obs_looted", [[a, n] for a, n in sorted(looted.items())])]
@@ -2853,7 +2863,7 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
                     body.setdefault(key, []).append(e)
                 out.emit({"_time": iso(now), "feed": "wow-foreverdb", "kind": "obs",
                           "source_id": f"obs:{tag}:{seqs[-1]}:{part}", "obs_from": seqs[0], "obs_to": seqs[-1],
-                          "obs_box": tag, "obs_numbered": numbered, "obs_read": read,
+                          "obs_box": tag, "obs_numbered": numbered, "obs_read": read, "obs_since": since,
                           "_msg": f"ForeverDB records {seqs[0]}-{seqs[-1]}: {len(kills)} kills, {len(drops)} drops",
                           **body})
     quests = db.get("quests")
