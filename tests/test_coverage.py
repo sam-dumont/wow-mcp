@@ -58,6 +58,7 @@ def test_every_source_from_what_arrived():
         "battlenet": {"state": "complete", "as_of": "2026-11-18T08:00:00Z"},
         # Optional, and none of its own records came.
         "foreverdb": {"state": "unavailable", "fix": missing.addons()["foreverdb"]["step"]},
+        "foreverdb_armory": {"state": "unavailable", "fix": missing.addons()["foreverdb"]["step"]},
     }
     assert cov["gear"]["fix"] == missing.WAIT  # Altoholic installed: its data just hasn't come
 

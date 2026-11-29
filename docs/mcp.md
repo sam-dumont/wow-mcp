@@ -83,7 +83,7 @@ rounded to a whole number, the same in every tool and page.
 
 Every answer about one character carries `coverage`: what it stood on, one
 entry per source (`recorder`, `polestar`, `gear`, `quests`, `prices`,
-`battlenet`, `combatlog`, `foreverdb`), each `{state, as_of, gaps, fix}` with `state` one of
+`battlenet`, `combatlog`, `foreverdb`, `foreverdb_armory`), each `{state, as_of, gaps, fix}` with `state` one of
 `complete` (arrived, no hole found: only the Recorder and Battle.net are
 looked at for one), `partial` (arrived with a hole), `unavailable` (nothing arrived;
 `fix` is the one thing that brings it) or `unknown` (the store didn't
@@ -100,8 +100,10 @@ one of its own records arrives (its PvP rank in the same feed may be Syndicator'
 `partial` when batches of its outbox left before the game saved them, `gaps` `[{batches_lost, batches}]` since the
 shipper started counting, with the setting that causes it as the `fix`; a rate then reads over fewer kills, never a higher chance;
 `unknown` when its outbox records come from a shipper that doesn't count batches (0.13.5 and before).
-It is also `partial` when the shipper could not read ForeverDB's talents or worn gear because their format changed: one gap
-per part, `{part, line}` ("ForeverDB's talents could not be read: its format changed."), until a shipper reads it again.
+ForeverDB's talents and worn gear have their own entry, `foreverdb_armory`, since a player can have them without any kill
+or drop record: `complete` once either arrived for the character, `unavailable` with the install step before, and
+`partial` when the shipper could not read them because their format changed: one gap per part, `{part, line}`
+("ForeverDB's talents could not be read: its format changed."), until a shipper reads it again.
 `query_metric` and `play_sql` (its first page) carry the same value as every other answer. A count from a source that sent nothing is
 `null`, never 0: `deaths` and `character_summary` without any Recorder
 record. All of it comes from what is stored (`wowstats/coverage.py`).

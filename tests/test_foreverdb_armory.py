@@ -217,8 +217,10 @@ def test_an_unreadable_format_is_said_in_coverage_with_its_fix():
     assert gap["line"] == "ForeverDB's talents could not be read: its format changed."
     assert coverage.foreverdb_unread({**mine, "foreverdb:talents_format:ok": "2026-11-28T11:00:00Z"}) == []
     snap = {"per": {}, "acct": [], "setup": None, "last": {"Testpriest-Fixture": mine}, "foreverdb_obs": {}}
-    e = coverage.build(snap, "Testpriest-Fixture")["foreverdb"]
+    cov = coverage.build(snap, "Testpriest-Fixture")
+    e = cov["foreverdb_armory"]
     assert e["state"] == "partial" and e["gaps"] == [gap] and e["fix"] == coverage.FOREVERDB_FORMAT_FIX
+    assert cov["foreverdb"]["state"] == "unavailable"  # the kill and drop records: none came
 
 
 def _strip_coverage(v):
@@ -245,7 +247,26 @@ def test_an_unreadable_foreverdb_changes_no_answer_but_coverage(tmp_path, monkey
             json.dumps(_strip_coverage(y), sort_keys=True, default=str), name
         cx, cy = x.get("coverage"), y.get("coverage")
         if cx is not None:
-            assert {k: v for k, v in cx.items() if k != "foreverdb"} == {k: v for k, v in cy.items() if k != "foreverdb"}
-            assert [g["line"] for g in cy["foreverdb"]["gaps"]] == [
+            assert ({k: v for k, v in cx.items() if k != "foreverdb_armory"}
+                    == {k: v for k, v in cy.items() if k != "foreverdb_armory"})
+            assert [g["line"] for g in cy["foreverdb_armory"]["gaps"]] == [
                 "ForeverDB's talents could not be read: its format changed.",
                 "ForeverDB's worn gear could not be read: its format changed."], name
+
+
+def test_talents_and_gear_without_kill_records_are_their_own_coverage():
+    """A player with ForeverDB's talents and worn gear but no kill or drop
+    record: the records read unavailable, the armory complete. One label
+    for two things said "no ForeverDB" of a ForeverDB that was there (V403n)."""
+    from wowstats import missing
+
+    at = "2026-11-28T10:00:00Z"
+    rows = [{"char": "Testpriest-Fixture", "feed": "wow-foreverdb", "kind": k, "source": "foreverdb", "n": "1",
+             "last": at} for k in ("talents", "gear")]
+    sigs = {s for r in rows for s in missing.signals_of(r)}
+    assert missing.FOREVERDB_ARMORY in sigs and missing.FOREVERDB_OWN not in sigs
+    snap = {"per": {}, "acct": [], "setup": None, "last": {"Testpriest-Fixture": {missing.FOREVERDB_ARMORY: at}},
+            "foreverdb_obs": {}}
+    cov = coverage.build(snap, "Testpriest-Fixture")
+    assert cov["foreverdb_armory"] == {"state": "complete", "as_of": at}
+    assert cov["foreverdb"]["state"] == "unavailable"

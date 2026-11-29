@@ -134,9 +134,10 @@ KINDS = {
 # (events), prices (the market), the combat log's fights (events) and
 # Battle.net (out of this history); none has a row in state_sources.
 # ForeverDB's entry speaks for its own shared records (kills, drops, quest
-# positions: events), not its armory snapshot, which has its own row here.
+# positions: events); its armory snapshot (talents, worn gear), which has
+# its own row here, has its own entry, foreverdb_armory.
 NO_STATE = ("quests", "prices", "combatlog", "battlenet", "foreverdb")
-COVERAGE_OF = {"recorder": "recorder", "polestar": "polestar", "syndicator": "gear"}
+COVERAGE_OF = {"recorder": "recorder", "polestar": "polestar", "syndicator": "gear", "foreverdb": "foreverdb_armory"}
 
 REACTIONS = {1: "Hated", 2: "Hostile", 3: "Unfriendly", 4: "Neutral", 5: "Friendly", 6: "Honored", 7: "Revered",
              8: "Exalted"}

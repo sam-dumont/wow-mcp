@@ -53,6 +53,10 @@ GEAR_ITEMS = "wow-gear:items"
 # Syndicator or Altoholic saved (`source` says whose).
 FOREVERDB_OWN = "foreverdb:own"
 FOREVERDB_KINDS = ("obs", "quest_pos", "kill_speed", "quest_kill_pace")
+# Its armory's talents and worn gear (shipper extract_foreverdb_armory): a
+# player can have them without any kill or drop record, so they date their
+# own coverage entry (coverage.foreverdb_armory), never FOREVERDB_OWN.
+FOREVERDB_ARMORY = "foreverdb:armory"
 
 
 def signals_of(r: dict) -> list[str]:
@@ -75,6 +79,8 @@ def signals_of(r: dict) -> list[str]:
         out.append("played")
     elif feed == "wow-foreverdb" and (kind in FOREVERDB_KINDS or (kind == "pvp" and r.get("source") == "foreverdb")):
         out.append(FOREVERDB_OWN)
+    elif feed == "wow-foreverdb" and kind in ("talents", "gear") and r.get("source") == "foreverdb":
+        out.append(FOREVERDB_ARMORY)
     elif feed == "wow-foreverdb" and kind in ("talents_format", "gear_format") and r.get("source") in ("unread", "ok"):
         out.append(f"foreverdb:{kind}:{r['source']}")  # coverage.foreverdb_unread
     return out
