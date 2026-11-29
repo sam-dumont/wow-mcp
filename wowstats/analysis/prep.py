@@ -1610,12 +1610,27 @@ def _items(g: dict) -> list:
     return [it for it in items if isinstance(it, dict)] if isinstance(items, list) else []
 
 
+def _slots_of(sheet: dict) -> dict:
+    return {_int(it.get("slot")): _int(it.get("item_id")) for it in _items(sheet)}
+
+
 def _gear(db, rows) -> None:
-    sheets = sorted((r for r in rows if r.get("feed") == "wow-gear"), key=lambda r: r["_t"])
+    sheets = sorted(gear.worn_rows(rows), key=lambda r: r["_t"])
     if not sheets:
         return
-    # The shipper can send the same sheet twice (same time): one each.
-    sheets = [sh for i, sh in enumerate(sheets) if i == 0 or sh["_t"] != sheets[i - 1]["_t"]]
+    # The shipper can send the same sheet twice (same time): one each. Two
+    # addons saving the same outfit at one logout (Syndicator's and
+    # Altoholic's or ForeverDB's, seconds apart) are one sheet too: the
+    # first kept, so a second source never doubles the history.
+    kept: list[dict] = []
+    for sh in sheets:
+        prev = kept[-1] if kept else None
+        if prev and (sh["_t"] == prev["_t"] or (
+                gear.worn_source(sh) != gear.worn_source(prev) and sh["_t"] - prev["_t"] <= OFFLINE_S
+                and _slots_of(sh) == _slots_of(prev))):
+            continue
+        kept.append(sh)
+    sheets = kept
     hist = []
     for sh in sheets:
         lv = db.execute("SELECT level FROM records WHERE t <= ? AND level IS NOT NULL ORDER BY t DESC LIMIT 1",
@@ -1628,7 +1643,7 @@ def _gear(db, rows) -> None:
     # The sheet in force, as the page and the MCP pick it (gear.pick_sheet):
     # an exact one before one dated by a commit or the run, and the items
     # of the newest sheet that has any when the newest has none to say.
-    g = gear.pick_sheet(sheets)
+    g = gear.pick_sheet(gear.worn_rows(rows))
     out = []
     for it in _items(g):
         iid = _int(it.get("item_id"))

@@ -25,15 +25,17 @@ the computer you play on:
 - **Other players**, everywhere: only what the People section of the Character tab shows (name, when, zone, how you
   met). No realm, no game id, and nothing a Recorder version records beyond what the shipper
   knows ([The event contract](../contract.md), `wow-player`).
-- **Syndicator** and the `WTF` character folders: every character of the account with its
+- **Syndicator** (when you have it; no longer suggested) and the `WTF` character folders: every character of the account with its
   race, class, gold and the gear it wears, and its PvP rank (one currency, "Renown - PvP Rank";
   no other currency). Sex and guild come from Battle.net, when you set it
   up.
-- **Altoholic**, **Questie**: your `/played` from level 1, the quests finished before Polestar.
+- **Altoholic**, and **Questie** when you have it (no longer suggested): your `/played` from level 1, the quests
+  finished before Polestar.
 - **Altoholic** also: the recipes and spells each character knows (and the spells still to come),
   its reputations, its character sheet stats and lifetime honorable kills, its PvP rank (the same
   one currency), its raid and dungeon
-  lockouts, and its money, XP, rested XP and hearthstone at each logout. Never its friends list,
+  lockouts, its money, XP, rested XP and hearthstone at each logout, and the items each character
+  wears and holds in its bags, keyring and bank. Never its friends list,
   calendar, guild tables (name, rank, bank, members' gear), mail or auction bidders: the shipper
   doesn't read them, and the server drops any of it an older or modified shipper sends.
 - **ForeverDB** (optional) also: how many of each creature you killed and looted and what
@@ -47,7 +49,7 @@ the computer you play on:
 - **ForeverDB_Helper** (optional): the players its journal names when they join your group,
   each once a day: name, level, class, race, role, and the zone or dungeon. Never their realm
   or guild, and nothing else of its journal.
-- **WoWSims Exporter**: your own characters' talent builds, each time one is saved (by itself at the level cap only). Never the
+- **WoWSims Exporter**, when you have it (no longer suggested): your own characters' talent builds, each time one is saved (by itself at the level cap only). Never the
   other players it keeps in its file (the people you inspected or grouped with).
 - **Polestar Client's `sent.jsonl`**, read only: the Recorder chunks it uploaded in the last 8
   days.

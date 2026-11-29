@@ -5,7 +5,7 @@ after a section redraws; none when the data is there.
 
 The live full view on the poisoned store (tests/test_public_view.py): its
 rows are all Polestar Recorder records and its setup report names no addon,
-so wowstats.missing finds Polestar, Syndicator, Questie/Altoholic and
+so wowstats.missing finds Polestar, Altoholic and
 Auctionator missing, end to end. Same browsers as tests/test_browser.py
 (the `browser` group)."""
 
@@ -73,8 +73,8 @@ def test_the_server_says_what_is_missing(live):
     got = {m["id"]: m["line"] for m in json.loads(body)["missing"]}
     assert got == {
         "levels": "Missing: level times, dungeon runs and gear advice. Add Polestar.",
-        "gear": "Missing: your gear and your bags. Add Syndicator.",
-        "quests": "Missing: quests you did before installing. Add Questie or Altoholic.",
+        # Altoholic's two kinds, one step: one line.
+        "gear": "Missing: your gear and your bags and quests you did before installing. Add Altoholic.",
         "prices": "Missing: auction prices. Add Auctionator.",
     }
 
@@ -93,15 +93,15 @@ def test_one_line_per_section_with_the_fix(live, pw, engine, width):
         got = lines(pg)
         assert got["levels"] == ["Missing: level times, dungeon runs and gear advice. Add Polestar."]
         assert got["dungeons"] == got["levels"]  # the first kind that names the section, once
-        assert got["gear"] == ["Missing: your gear and your bags. Add Syndicator."]
+        assert got["gear"] == ["Missing: your gear and your bags and quests you did before installing. Add Altoholic."]
         assert got["advice"] == got["levels"]  # the advice, inside the gear panel, is its own section
         assert got["prices"] == ["Missing: auction prices. Add Auctionator."]
         assert all(len(v) == 1 for v in got.values()), got
         assert "zones" not in got and "deaths" not in got  # the Recorder's data is there
         # The addon's name is its link, opened like every outside link.
         a = pg.locator('#gear p.missing[data-kind="gear"] a')
-        assert a.inner_text() == "Syndicator"
-        assert a.get_attribute("href") == "https://www.curseforge.com/wow/addons/syndicator"
+        assert a.inner_text() == "Altoholic"
+        assert a.get_attribute("href") == "https://www.curseforge.com/wow/addons/altoholic"
         assert a.get_attribute("rel") == "noopener noreferrer" and a.get_attribute("target") == "_blank"
         # An emptied section: the line stands in for its own empty note.
         assert pg.locator("#gear.has-missing p.empty:visible").count() == 0

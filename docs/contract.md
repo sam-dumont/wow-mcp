@@ -259,8 +259,12 @@ Only the account's own roster; the fields below only (the shipper's
 - `renown`: currency 3473 "Renown - PvP Rank" (0-14), the Forever client's
   rank track. The client of 2026-11 has no UnitPVPRank, so this is the
   rank there.
-- `highest_rank`, `honorable_kills`, `honor_points` when ForeverDB saved
-  them, whichever source gave the rank.
+- `highest_rank`, `foreverdb_hk`, `honor_points` when ForeverDB saved
+  them, whichever source gave the rank. `foreverdb_hk` is ForeverDB's `hk`
+  (GetPVPLifetimeStats at its snapshot). It is not a lifetime count: it read
+  0 where Altoholic's lifetime count read 2, and it falls back to 0 between
+  snapshots. Shippers up to 0.13.5 sent it as `honorable_kills`. The
+  lifetime count is Altoholic's (`wow-altoholic` kind `stats`).
 
 Never read: the rest of the snapshot (guild roster, gear, talents),
 ForeverDB's battleground history, `dk` (-64 with no kill in the Forever
@@ -278,8 +282,11 @@ the account's, so no `char`; `extract_foreverdb_own`):
   seqs covered; `obs_box`: the hash of the outbox id; `obs_numbered`,
   `obs_read`: the outbox's running totals since the shipper started
   counting (shippers after 0.13.5), the batches numbered after the cursor
-  and those it read. Every part of a run carries the same totals, so the
-  server takes the largest per outbox. A batch numbered but never read left
+  and those it read. A count starts at the first batch the shipper sees:
+  batches numbered before it (before the install, or before a lost state
+  file) left unseen and are no loss. `obs_since` is when that count started.
+  Every part of a run carries the same totals, so the server takes the
+  largest per outbox and count (`obs_box`, `obs_since`), and adds the counts. A batch numbered but never read left
   the outbox before a save (`coverage.foreverdb`). `obs_kills`: `[[creature, n]]` from `K:<creature>:<n>`, kills
   that gave the XP line (solo only); `obs_looted`: `[[creature, n]]` from
   `k:<creature>:<n>`, corpses the player looted; `obs_drops`: `[[creature,
@@ -408,6 +415,20 @@ Never sent in `wow-gear`: the money Syndicator keeps next to the gear (it
 goes in `wow-character`, for characters Polestar doesn't track), bag and
 bank contents (`wow-bags`, below).
 
+**`wow-gear` with `source: "altoholic"`** (Altoholic's worn items, optional;
+shipper after 0.13.5): one event per character each time its worn items
+change in the account's `DataStore_Inventory.lua`
+(`DataStore_Inventory_Characters[id].Inventory[slot 1-19]`: the item link
+when enchanted, else the item id; never `DataStore_Inventory_Guilds`).
+Only `items` (the shape above, `enchant_id` 0 for an id without a link; no
+ammo slot) and `item_level`; `_time` is the row's `lastUpdate`, exact. A
+character with two DataStore ids reads the row with the newest `lastUpdate`.
+Readers keep Syndicator's, Altoholic's and ForeverDB's worn items apart (the
+state history's sources `syndicator`, `altoholic`, `foreverdb`); the page and
+`gear` take the newest read of any of them, with the rest of the sheet from
+the newest Polestar/Syndicator `wow-gear`, and name the slots where the
+sources' newest reads differ (`items_differ`, `worn_sources_differ`).
+
 **`wow-talents`** (the build, optional): one event each time a character's
 build or level changes in the account's `WowSimsExporter.lua` (WoWSims
 Exporter: `WSEDB.profiles.*.savedCharacters`, which keeps each character's
@@ -447,6 +468,15 @@ MCP's `inventory` and the analysis' `inventory` table list the items with
 their counts. No page shows the lists themselves. Both tiers' allow lists stay as they were:
 `/zogzog/` already has the advice's `sources[].kind` and the panel's
 `where`; the public site has no advice.
+
+`wow-bags` with `source: "altoholic"` (shipper after 0.13.5): the same
+fields from the account's `DataStore_Containers.lua`
+(`DataStore_Containers_Characters[id].Containers[bag].items[slot]` = stack
+count + item id << 16, older saves 10 bits for the count): `bags` are bags
+0 to 5 and the keyring (bag -1 on Forever), `bank` bags 6 to 12, left out
+until the row has a `bankInfo` (the bank never opened). Never the guild
+banks, the account bank, void storage or keystones. `_time` is the row's
+`lastUpdate`, exact.
 
 **`wow-quests`** (the quests the game says are completed): `kind` is
 `completed`, one event per character and `source` each time that source's

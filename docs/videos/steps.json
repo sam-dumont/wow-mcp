@@ -30,16 +30,16 @@
       "audience": "both",
       "icon": "puzzle",
       "title": "Install the addons",
-      "caption": "Polestar, and Syndicator for your gear. The install command adds Polestar Recorder.",
+      "caption": "Polestar is the one to install. The install command adds Polestar Recorder.",
       "body": [
-        "Install Polestar and Syndicator with the CurseForge app (https://www.curseforge.com/download/app), under WoW Forever."
+        "Install Polestar with the CurseForge app (https://www.curseforge.com/download/app), under WoW Forever. The other addons are optional: your start page says what each adds."
       ],
-      "check": "Character select, AddOns: Polestar, Polestar Recorder and Syndicator are ticked, and you typed /psrec on once in game (not needed with the Polestar Client). Syndicator sends your own gear and bags (without it, Battle.net's copy, no bags); the others are optional. Once data arrives (step 4), each addon turns green in the list on this page.",
+      "check": "Character select, AddOns: Polestar and Polestar Recorder are ticked, and you typed /psrec on once in game (not needed with the Polestar Client). The others are optional: Altoholic sends your own gear and bags (without it, Battle.net's copy of your gear, no bags). Once data arrives (step 4), each addon turns green in the list on this page.",
       "if_not": "Missing from the AddOns list: the folder is one level too deep (Interface/AddOns/Polestar/Polestar/...). Move it up so Interface/AddOns/Polestar/Polestar.toc exists, then restart WoW.",
       "media": null,
       "clip": "browser#addons",
       "generic": {
-        "check": "Character select, AddOns: Polestar, Polestar Recorder and Syndicator are ticked, and you typed /psrec on once in game (not needed with the Polestar Client). Syndicator sends your own gear and bags (without it, Battle.net's copy, no bags); the others are optional: your start page says what each adds."
+        "check": "Character select, AddOns: Polestar and Polestar Recorder are ticked, and you typed /psrec on once in game (not needed with the Polestar Client). The others are optional: Altoholic sends your own gear and bags (without it, Battle.net's copy of your gear, no bags); your start page says what each adds."
       }
     },
     {
@@ -104,7 +104,7 @@
       "caption": "Your character, your climb and your gear.",
       "body": [
         "Open My page: each character you played with the addons on is in the list at the top, with level, gear and time per level.",
-        "Battle.net's copy (their look, and your gear without Syndicator) comes within minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings."
+        "Battle.net's copy (their look, and your gear without Altoholic) comes within minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings."
       ],
       "check": "Your character is in the list at the top of My page.",
       "if_not": "Step 4 ticked but no character: Polestar Recorder is off for that character. Tick it in AddOns at character select, /reload, wait 5 minutes.",
@@ -114,7 +114,7 @@
         "body": [
           "Open {base}: your characters are in the list at the top."
         ],
-        "check": "Your character is in the list at the top of your page. Battle.net's copy (their look, and your gear without Syndicator) comes within minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings.",
+        "check": "Your character is in the list at the top of your page. Battle.net's copy (their look, and your gear without Altoholic) comes within minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings.",
         "if_not": "\"It works\" but no character: Polestar Recorder is off for that character. Tick it in AddOns at character select, /reload, wait 5 minutes."
       }
     },
@@ -238,19 +238,6 @@
       "feeds": ["wow-recorder"]
     },
     {
-      "id": "syndicator",
-      "name": "Syndicator",
-      "required": false,
-      "url": "https://www.curseforge.com/wow/addons/syndicator",
-      "what": "gear and gold on every character",
-      "step": "Install it, then log in once with each character.",
-      "then": "Log in once with each character.",
-      "source": "curseforge",
-      "note": null,
-      "dir": "Syndicator",
-      "feeds": ["wow-bags"]
-    },
-    {
       "id": "auctionator",
       "name": "Auctionator",
       "required": false,
@@ -268,7 +255,7 @@
       "name": "Altoholic",
       "required": false,
       "url": "https://www.curseforge.com/wow/addons/altoholic",
-      "what": "your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character",
+      "what": "your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character",
       "step": "Install it, then log in once with each character.",
       "then": "Log in once with each character.",
       "source": "curseforge",
@@ -291,37 +278,11 @@
       ]
     },
     {
-      "id": "questie",
-      "name": "Questie",
-      "required": false,
-      "url": "https://www.curseforge.com/wow/addons/questie",
-      "what": "the quests you finished before Polestar (Altoholic does it too: one of the two is enough)",
-      "step": "Install it, then log in once with each character.",
-      "then": "Log in once with each character.",
-      "source": "curseforge",
-      "note": null,
-      "dir": "Questie",
-      "feeds": ["quests:questie"]
-    },
-    {
-      "id": "wowsims",
-      "name": "WoWSims Exporter",
-      "required": false,
-      "url": "https://www.curseforge.com/wow/addons/wowsims-exporter",
-      "what": "every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks)",
-      "step": "Install it, then tick it in the AddOns list at character select: it starts switched off.",
-      "then": "Tick it in the AddOns list at character select: it starts switched off.",
-      "source": "curseforge",
-      "note": null,
-      "dir": "WowSimsExporter",
-      "feeds": ["wow-talents"]
-    },
-    {
       "id": "foreverdb",
       "name": "ForeverDB",
       "required": false,
       "url": "https://foreverdb.net",
-      "what": "your own kill and drop counts, where quest objectives are, how long a kill takes you, and your PvP rank",
+      "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, your talents and worn gear, and your PvP rank",
       "step": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.",
       "then": "Log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings.",
       "source": "curseforge",
@@ -333,9 +294,9 @@
   "data": [
     {"id": "levels", "addons": ["polestar"], "signals": ["wow-level", "wow-dungeon"], "what": "level times, dungeon runs and gear advice", "sections": ["levels", "dungeons", "advice"], "fix": "Tick Polestar in AddOns at character select, play to your next level, then log out.", "wait": "Play to your next level, then log out."},
     {"id": "play", "addons": ["recorder"], "signals": ["wow-recorder"], "what": "play sessions, zones, deaths and loot", "sections": ["zones", "guide", "deaths", "loot", "people", "flights", "journal"], "fix": "Type /psrec on once in game, then /reload.", "wait": "Log in with this character, then log out or type /reload once."},
-    {"id": "gear", "addons": ["syndicator"], "signals": ["wow-gear:items"], "what": "your gear", "sections": ["gear"], "fix": "Tick Syndicator in AddOns at character select, log in with this character, then log out.", "wait": "Log in with this character, then log out or type /reload once."},
-    {"id": "bags", "addons": ["syndicator"], "signals": ["wow-bags"], "what": "your bags", "sections": ["gear"], "partial": true, "fix": "Tick Syndicator in AddOns at character select, log in with this character, then log out.", "wait": "Log in with this character, then log out or type /reload once."},
-    {"id": "quests", "addons": ["questie", "altoholic"], "signals": ["quests:questie", "quests:altoholic"], "what": "quests you did before installing", "sections": ["dungeons", "moves"], "partial": true, "fix": "Log in once with it ticked in AddOns, then log out.", "wait": "Finish a quest with this character, then log out or type /reload once."},
+    {"id": "gear", "addons": ["altoholic"], "signals": ["wow-gear:items"], "what": "your gear", "sections": ["gear"], "fix": "Tick Altoholic in AddOns at character select, log in with this character, then log out.", "wait": "Log in with this character, then log out or type /reload once."},
+    {"id": "bags", "addons": ["altoholic"], "signals": ["wow-bags"], "what": "your bags", "sections": ["gear"], "partial": true, "fix": "Tick Altoholic in AddOns at character select, log in with this character, then log out.", "wait": "Log in with this character, then log out or type /reload once."},
+    {"id": "quests", "addons": ["altoholic"], "signals": ["quests:questie", "quests:altoholic"], "what": "quests you did before installing", "sections": ["dungeons", "moves"], "partial": true, "fix": "Log in once with it ticked in AddOns, then log out.", "wait": "Finish a quest with this character, then log out or type /reload once."},
     {"id": "prices", "addons": ["auctionator"], "signals": ["wow-prices"], "scope": "account", "what": "auction prices", "sections": ["prices"], "fix": "Scan the auction house with Auctionator, then log out.", "wait": "Scan the auction house with Auctionator, then log out."}
   ],
   "needs": [
@@ -506,7 +467,7 @@
         "title": "Character",
         "caption": "Your gear, your climb, everything recorded.",
         "body": [
-          "The second tab. At the top, the character sheet: gear and item level, professions, talents and how they changed (the changes WoWSims Exporter saved at the level cap, else the last 3 weeks). Hover or tap an item for its card; the Wowhead link opens its page.",
+          "The second tab. At the top, the character sheet: gear and item level, professions, talents and how they changed (every build ForeverDB saved, else the last 3 weeks). Hover or tap an item for its card; the Wowhead link opens its page.",
           "Under the sheet, a bar of sections. Each one jumps to its part of the page."
         ],
         "points": [

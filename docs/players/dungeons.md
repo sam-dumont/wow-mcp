@@ -56,7 +56,7 @@ its drop chance. Forever's newest dungeons list each boss's drops without a badg
 item data has them.
 
 **Already yours**: drops you have, worn or looted ("looted" may mean sold since, without
-Syndicator).
+Altoholic).
 
 **What a trip is worth** and **Your runs**: from your own runs there, the time and the loot's
 value, plus "Gear a clear": the chance a clear drops at least one of your upgrades ("17%: at least

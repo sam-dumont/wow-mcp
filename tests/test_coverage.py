@@ -36,7 +36,7 @@ def snap(per: dict, last: dict, setup: dict | None = None, acct: list | None = N
     return {"per": per, "acct": acct, "setup": setup, "last": last}
 
 
-SETUP = {"at": "2026-11-18T09:00:00Z", "addons": {"recorder": "1", "polestar": "1", "syndicator": "1",
+SETUP = {"at": "2026-11-18T09:00:00Z", "addons": {"recorder": "1", "polestar": "1", "altoholic": "1",
                                                    "questie": "1", "auctionator": "1"},
          "recorder_on": True, "saved_chars": 1, "off": {}, "shipper": "0.7.0"}
 
@@ -58,8 +58,9 @@ def test_every_source_from_what_arrived():
         "battlenet": {"state": "complete", "as_of": "2026-11-18T08:00:00Z"},
         # Optional, and none of its own records came.
         "foreverdb": {"state": "unavailable", "fix": missing.addons()["foreverdb"]["step"]},
+        "foreverdb_armory": {"state": "unavailable", "fix": missing.addons()["foreverdb"]["step"]},
     }
-    assert cov["gear"]["fix"] == missing.WAIT  # Syndicator installed: its data just hasn't come
+    assert cov["gear"]["fix"] == missing.WAIT  # Altoholic installed: its data just hasn't come
 
 
 def test_a_missing_source_names_its_fix_and_nothing_at_all_says_so():

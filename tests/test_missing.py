@@ -59,8 +59,8 @@ def test_each_missing_source_one_line_with_its_fix():
     q = store({HERO: ["wow-level", "wow-dungeon", "wow-gear", "wow-character"]}, setup=rep)
     assert lines(q) == {
         "play": "Missing: play sessions, zones, deaths and loot. Type /psrec on once in game, then /reload.",
-        "gear": "Missing: your gear and your bags. Add Syndicator.",
-        "quests": "Missing: quests you did before installing. Add Questie or Altoholic.",
+        # One addon, one thing to do: Altoholic's three kinds are one line.
+        "gear": "Missing: your gear and your bags and quests you did before installing. Add Altoholic.",
         "prices": "Missing: auction prices. Scan the auction house with Auctionator, then log out.",
     }
 
@@ -112,12 +112,10 @@ def test_installed_but_not_ticked_for_this_character_says_so():
     assert lines(q, ALT) == {
         "levels": "Missing: level times, dungeon runs and gear advice. Polestar is installed but not ticked for "
                   "this character: tick it in AddOns at character select, then log in.",
-        "gear": "Missing: your gear and your bags. Syndicator is installed but not ticked for this character: "
-                "tick it in AddOns at character select, then log in.",
-        "quests": "Missing: quests you did before installing. Questie and Altoholic are installed but not ticked "
-                  "for this character: tick one in AddOns at character select, then log in.",
+        "gear": "Missing: your gear and your bags and quests you did before installing. Altoholic is installed but not ticked "
+                "for this character: tick it in AddOns at character select, then log in.",
     }
-    # One of the two ticked is enough: then it's the wait, not the tick.
+    # Questie, no longer suggested, is never named; Altoholic ticked: the wait.
     rep["off"][ALT] = ["questie"]
     assert lines(store({ALT: ["wow-level", "wow-recorder", "wow-bags", "wow-gear:items"]}, {}, rep, account=["wow-prices"]), ALT) == {
         "quests": "Missing: quests you did before installing. Finish a quest with this character, "
@@ -128,8 +126,8 @@ def test_not_installed_keeps_the_install_advice():
     rep = {"addons": {"polestar": "1", "recorder": "1"}, "recorder_on": True, "off": {}}
     q = store({HERO: ["wow-level", "wow-recorder"]}, {}, rep)
     got = lines(q)
-    assert got["gear"] == "Missing: your gear and your bags. Add Syndicator."
-    assert got["quests"] == "Missing: quests you did before installing. Add Questie or Altoholic."
+    assert got["gear"] == "Missing: your gear and your bags and quests you did before installing. Add Altoholic."
+    assert "quests" not in got  # in the gear line: the same addon, the same step
 
 
 def test_prices_are_the_accounts_not_each_characters():
@@ -145,8 +143,8 @@ def test_an_older_shipper_without_a_setup_report():
     q = store({HERO: ["wow-level", "wow-dungeon"]})
     got = lines(q)
     assert got["quests"] == ("Missing: quests you did before installing. Finish a quest with this character, then "
-                             "log out or type /reload once. Still nothing after that? Check that Questie or Altoholic "
-                             "is installed and ticked in AddOns at character select.")
+                             "log out or type /reload once. Still nothing after that? Check that Altoholic is installed "
+                             "and ticked in AddOns at character select.")
     assert got["play"].endswith("Check that Polestar Recorder is installed and ticked in AddOns at character select.")
     assert not any(" Add " in v for v in got.values())
 
@@ -172,7 +170,7 @@ def test_the_lines_carry_their_sections_and_addon_links():
               account=["wow-prices"])
     m = {x["id"]: x for x in missing.for_char(missing.snapshot(q), HERO)}["quests"]
     assert m["sections"] == ["dungeons", "moves"] and m["partial"] is True
-    assert [a["name"] for a in m["addons"]] == ["Questie", "Altoholic"]
+    assert [a["name"] for a in m["addons"]] == ["Altoholic"]
     assert all(a["url"].startswith("https://www.curseforge.com/") for a in m["addons"])
 
 
@@ -183,20 +181,20 @@ def test_the_start_page_gets_the_setup_and_each_gap_once():
     assert out["setup"] == {"at": "2026-11-19T10:00:00Z", "addons": rep["addons"], "recorder_on": True,
                             "saved_chars": 1, "off": None, "shipper": None}
     by = {m["id"]: m for m in out["missing"]}
-    assert by["gear"]["chars"] == [HERO] and by["quests"]["chars"] == [ALT, HERO]
+    assert by["gear"]["chars"] == [HERO] and by["quests"]["chars"] == [ALT]
     # The account page names whose gap it is, except the account's own.
-    assert by["gear"]["line"] == f"Missing for {HERO}: your gear and your bags. Add Syndicator."
-    assert by["quests"]["who"] == f"{ALT} and {HERO}"
+    assert by["gear"]["line"] == f"Missing for {HERO}: your gear and your bags and quests you did before installing. Add Altoholic."
+    assert by["quests"]["who"] == ALT
     assert by["prices"]["line"] == "Missing: auction prices. Add Auctionator." and by["prices"]["who"] == ""
 
 
 def test_the_start_page_splits_a_kind_by_fix():
-    rep = {"addons": {**ALL_ADDONS}, "recorder_on": True, "off": {ALT: ["syndicator"]}}
+    rep = {"addons": {**ALL_ADDONS}, "recorder_on": True, "off": {ALT: ["altoholic"]}}
     q = store({HERO: ["wow-level", "wow-recorder"], ALT: ["wow-level", "wow-recorder"]},
               {HERO: ["questie"], ALT: ["questie"]}, rep, account=["wow-prices"])
     got = sorted(m["line"] for m in missing.for_account(missing.snapshot(q))["missing"])
     assert got == [
-        f"Missing for {ALT}: your gear and your bags. Syndicator is installed but not ticked for this character: "
+        f"Missing for {ALT}: your gear and your bags. Altoholic is installed but not ticked for this character: "
         "tick it in AddOns at character select, then log in.",
         f"Missing for {HERO}: your gear and your bags. Log in with this character, then log out or type /reload once.",
     ]
@@ -211,7 +209,7 @@ def _ticks(arrived_rows: list[dict]) -> dict[str, bool]:
         stream = '{component="wow"}'
 
         def vl(self, query, *_a):
-            if "stats by (char, feed, source, kind, obs_box)" in query:
+            if "stats by (char, feed, source, kind, obs_box, obs_since)" in query:
                 return arrived_rows
             if "stats by (feed)" in query:
                 return [{"feed": r["feed"], "n": r["n"]} for r in arrived_rows]
@@ -247,7 +245,7 @@ def test_foreverdb_ticks_on_its_own_records_only():
 def ctx():
     gap = [("feed:=\"wow-setup\"", [{"_time": "2026-11-19T10:00:00Z", "addons": '{"polestar":"1","recorder":"1"}',
                                      "recorder_on": "true", "saved_chars": "1"}]),
-           ("stats by (char, feed, source, kind, obs_box) count() as n", [{"char": fakes.CHAR, "feed": f, "n": "5"}
+           ("stats by (char, feed, source, kind, obs_box, obs_since) count() as n", [{"char": fakes.CHAR, "feed": f, "n": "5"}
                                                    for f in ("wow-level", "wow-recorder", "wow-dungeon")])]
     s = fakes.FakeStores(logs=gap + fakes.LOGS)
     tools._MISSING.clear()
@@ -257,9 +255,9 @@ def ctx():
 
 def test_mcp_answers_say_what_they_cant_see(ctx):
     out = tools.call(ctx, "levels", {"char": fakes.CHAR})
-    assert [m["id"] for m in out["missing"]] == ["gear", "quests", "prices"]
-    assert out["missing"][0] == {"id": "gear", "what": "your gear and your bags", "fix": "Add Syndicator.",
-                                 "line": "Missing: your gear and your bags. Add Syndicator."}
+    assert [m["id"] for m in out["missing"]] == ["gear", "prices"]
+    assert out["missing"][0] == {"id": "gear", "what": "your gear and your bags and quests you did before installing", "fix": "Add Altoholic.",
+                                 "line": "Missing: your gear and your bags and quests you did before installing. Add Altoholic."}
     out = tools.call(ctx, "prices", {})
     assert out["char"] == fakes.CHAR and all("chars" not in m for m in out["missing"])
     # An explicit auction house carries the account's gaps even with a default character.

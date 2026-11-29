@@ -25,12 +25,11 @@ Legacy points from levels and skills.
 
 Talent history: every source side by side, none hidden. The Polestar Recorder (required)
 writes each talent spell you learn, to the second (Shadowform, Vampiric Embrace), but not
-points per tree or a passive talent. [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter)
-(optional) gives points per tree and ranks; as of its v3.2.20 it saves by itself only at the
-level cap (below it, when you export by hand), and the shipper sends one event per saved build.
-It starts switched off: tick it in the AddOns list at character select. ForeverDB (optional)
-captures the build too, points per tree and ranks, saved at logout: a change shows between two
-captures. Where two builds differ, the history shows both. A source that stopped
+points per tree or a passive talent. ForeverDB (optional) captures the build, points per tree
+and ranks, saved at logout: a change shows between two captures. WoWSims Exporter is no longer
+suggested (its v3.2.20 saves by itself only at the level cap, and wherever both are at the same
+level its build equals ForeverDB's), but a player who has it keeps it read, one event per saved
+build. Where two builds differ, the history shows both. A source that stopped
 saving while the others moved on shows as possibly out of date, never as your current build.
 Battle.net's last 3 weeks are read live from the exporter's own series in vm-wow (23 days);
 nothing copies them. Which spell is a talent comes from the client's talent tables
@@ -58,8 +57,8 @@ nobody here has called it on Forever yet.
 | The 3D look | API (`/appearance`) | yes, live | - |
 | The paperdoll's picture | our renderer, from your game files, the API's look and your gear (never Blizzard's render) | yes (`/character-media`), not read | its renders sit on paths shared by character id across the Classic games: one showed another player's character |
 | Armory item level | API (profile) | yes, live | - |
-| Worn items | Syndicator; without its items (not installed, or a gear event with the professions only), the API's whole set; API for random-suffix stats | yes, live (`/equipment`) | history: gear per level, after 30 days |
-| Item level (our average) | Syndicator + Polestar_ItemDB | yes, live (profile) | history |
+| Worn items | Altoholic (`DataStore_Inventory`), ForeverDB's armory snapshot, Syndicator when you have it (read, no longer suggested): the newest read wins, and where two differ the page and `gear` show both; without any, the API's whole set; API for random-suffix stats | yes, live (`/equipment`) | history: gear per level, after 30 days |
+| Item level (our average) | the worn items above + Polestar_ItemDB | yes, live (profile) | history |
 | Stats of items newer than our reference (a dungeon added in a patch) | the game's hotfix cache, read by the shipper | no | no API |
 | Level, class, race, faction | Polestar, Syndicator, Altoholic (level); each one they didn't send, the API's | yes, live (profile) | history: the level curve |
 | Sex | API (profile `gender`) | yes, live | - |
@@ -74,9 +73,9 @@ nobody here has called it on Forever yet.
 | Spells known, and the class's spells still to come with their level | Altoholic's spellbook; without it, an estimate from the Recorder's learn records (spells learned before it: unknown) | no | no API |
 | Character sheet stats (base stats, attack power, crit, hit rating, spell power, mp5, dodge, parry, block), lifetime honorable kills | Altoholic | `/statistics`, `/pvp-summary`: not read | no resistances anywhere: Altoholic doesn't save them |
 | Raid and dungeon lockouts, bosses killed, the weekly reset day | Altoholic | no | no API |
-| Quests done | Polestar Recorder (hand-ins, the game's "done" flags at quest givers); Questie or Altoholic; a reward only one quest gives, worn or held on any gear or bags sheet ever sent; then what the API says you wear now (read live, never kept, only adds quests); and the quests a done one needed first | yes (`/quests/completed`), not read | the history is kept past the API terms' 30 days, so it holds only addon data |
+| Quests done | Polestar Recorder (hand-ins, the game's "done" flags at quest givers); Altoholic (Questie's list too when you have it, read but not suggested); a reward only one quest gives, worn or held on any gear or bags sheet ever sent; then what the API says you wear now (read live, never kept, only adds quests); and the quests a done one needed first | yes (`/quests/completed`), not read | the history is kept past the API terms' 30 days, so it holds only addon data |
 | `/played` since level 1 | Altoholic | no | no API |
-| Gold, bags, bank | Syndicator, Polestar; gold, XP and rested XP of every character at logout also from Altoholic | no | no API |
+| Gold, bags, bank | Bags (the keyring with them) and bank from Altoholic (`DataStore_Containers`), or Syndicator when you have it (read, no longer suggested); gold from Polestar, Altoholic and Syndicator; XP and rested XP of every character at logout from Altoholic | no | no API |
 | The gear advice's spec | the gear page's pick, ForeverLevelingBiS, GearQuestForever; the talents only as a hint. Polestar's Stat weights, Adjust weights and smallest upgrade are no longer read | no (they're your settings) | no API |
 | Gear scores | ForeverDB.net's stat weights per spec, in the mode picked on the gear page (Leveling, PvP, PvE), shipped in the image | no | - |
 | Item stats | Forever's own client tables and hotfixes, shipped in the image | the API's item data is Classic's | - |
@@ -91,7 +90,7 @@ nobody here has called it on Forever yet.
 | Legacy points earned | API (`/achievements`: each Legacy challenge is one) | yes, listed | - |
 | Legacy points spent | not shown | no | no addon saves them either |
 | Talent spells learned, to the second | Polestar Recorder (required: each talent spell you learn; no points per tree, no passive talent) | no (your own file) | history |
-| Talent changes, points per tree | WoWSims Exporter, optional (v3.2.20: saves by itself only at the level cap, below it when you export) | no (your own file) | history: every save since you installed it |
+| Talent changes, points per tree | ForeverDB, optional (its build at each logout); WoWSims Exporter's saves too when you have it (read, not suggested) | no (your own file) | history: every save since you installed it |
 | Talent changes, last 3 weeks | API (`/specializations`, each read in vm-wow) | yes, live | - |
 | Reputations | Polestar Recorder (each change it saw); Altoholic (the standing of every faction, each character it saw logged in, the Recorder's or not) | yes (`/reputations`), not read | history: Altoholic's snapshots are your own data, kept like the rest |
 
@@ -99,7 +98,7 @@ The rule per kind: when an addon sent it, the addon's value is used and
 the API's isn't, even when the exporter read one. When no addon did, the API's fills it. An
 API value read 30 days ago or more is never shown, whatever a store still holds (Blizzard's
 terms), and it never goes into VictoriaLogs, the analysis folders or a backup. Worn items come
-as a whole set, never slot by slot: a Syndicator sheet with items lists every slot worn, so an
+as a whole set, never slot by slot: an addon's read with items lists every slot worn, so an
 empty slot there is really empty. Professions have no Classic profile endpoint, so they stay
 the addon's.
 

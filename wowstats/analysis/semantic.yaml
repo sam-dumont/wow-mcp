@@ -1279,7 +1279,7 @@ worn:
       expr: _.slot.nunique(where=_.bis_pct.notnull())
       description: "Inventory slots worn with something to measure against (a worn_bis_pct). It is what slots_at_bis counts out of."
       metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: estimated, unit: slots,
-                 caveats: "The newest sheet only. 0 without a sheet (no Syndicator) or a scored spec."}
+                 caveats: "The newest sheet only. 0 without a sheet (no gear addon) or a scored spec."}
     slots_unscored:
       expr: _.slot.nunique(where=_.bis_pct.isnull())
       description: "Inventory slots worn that the gear reference can't score (no worn_bis_pct). Name them rather than call them done."
@@ -1399,7 +1399,7 @@ ah_upgrades:
 # the item would put today's count next to numbers from other times.
 inventory:
   table: sem_inventory
-  description: "What the character holds in its bags and bank now (Syndicator): one row per item with its count in each. The bank is as of the last time the character opened it."
+  description: "What the character holds in its bags and bank now (Altoholic or Syndicator): one row per item with its count in each. The bank is as of the last time the character opened it."
   dimensions:
     item_id: {expr: _.item_id, description: "Item id (its Wowhead page: item=<id>)."}
     item: {expr: _.name, description: "Item name."}
@@ -1435,9 +1435,9 @@ sheets:
   measures:
     sheets:
       expr: _.sheet_t.nunique()
-      description: "Character sheets saved: one per logout or /reload with Syndicator on."
+      description: "Character sheets saved: one per logout or /reload with a gear addon on."
       metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: observed, unit: sheets,
-                 caveats: "0 without Syndicator: the gear history then is today's gear only (worn). Not additive across groups: a sheet with items in two slots counts in each."}
+                 caveats: "0 without a gear addon: the gear history then is today's gear only (worn). Not additive across groups: a sheet with items in two slots counts in each."}
     sheet_items:
       expr: _.item_id.count()
       description: "Items worn, summed over the sheets: one per item and sheet."
@@ -1700,7 +1700,7 @@ offers:
       expr: _.quest_id.nunique(where=(_.state == 'available') & (_.taken == 0))
       description: "Quests offered to pick up that the character never accepted and isn't known to have done."
       metadata: {kind: simple, aggregation: count_distinct, time_meaning: event, evidence_basis: inferred, unit: quests,
-                 caveats: "Accepted means an accept record or a known done quest (quests_done): a quest taken with the Recorder off and still in the log reads skipped: install Questie, whose completed list fills quests_done. Group by quest_id for which; their text stays in the game."}
+                 caveats: "Accepted means an accept record or a known done quest (quests_done): a quest taken with the Recorder off and still in the log reads skipped: install Altoholic, whose completed list fills quests_done. Group by quest_id for which; their text stays in the game."}
     quests_held_back:
       expr: _.quest_id.nunique(where=_.state == 'not_offered')
       description: "Quests a giver starts in Polestar's data but didn't show: a prerequisite, level or side missing."
@@ -1908,22 +1908,22 @@ attunements:
       expr: _.quest_id.count()
       description: "Quests in the chain."
       metadata: {kind: simple, aggregation: sum, time_meaning: quest_closure, evidence_basis: observed, unit: quests,
-                 caveats: "forever-db's prerequisites, for the character's side. Group by attunement. Which are done comes from quests_done: install Questie for the ones before tracking."}
+                 caveats: "forever-db's prerequisites, for the character's side. Group by attunement. Which are done comes from quests_done: install Altoholic for the ones before tracking."}
     attunement_steps_done:
       expr: _.quest_id.count(where=_.done == 1)
       description: "Quests of the chain known done."
       metadata: {kind: simple, aggregation: sum, time_meaning: quest_closure, evidence_basis: observed, unit: quests,
-                 caveats: "A quest done before any tracking reads not done: install Questie, whose completed list fills quests_done."}
+                 caveats: "A quest done before any tracking reads not done: install Altoholic, whose completed list fills quests_done."}
     attunement_next_quest:
       expr: _.quest_id.argmin(_.step, where=_.done == 0)
       description: "The chain's first quest not known done (its Wowhead page: quest=<id>)."
       metadata: {kind: simple, aggregation: top, time_meaning: quest_closure, evidence_basis: inferred, unit: quest id,
-                 caveats: "Group by attunement. Can be one done before any tracking: install Questie, whose completed list fills quests_done. NULL when every step is done."}
+                 caveats: "Group by attunement. Can be one done before any tracking: install Altoholic, whose completed list fills quests_done. NULL when every step is done."}
     attunement_next_min_level:
       expr: _.min_level.argmin(_.step, where=_.done == 0)
       description: "The level that quest needs."
       metadata: {kind: simple, aggregation: top, time_meaning: quest_closure, evidence_basis: observed, unit: level,
-                 caveats: "forever-db's minimum level, as attunement_next_quest. A step done before any tracking reads not done: install Questie."}
+                 caveats: "forever-db's minimum level, as attunement_next_quest. A step done before any tracking reads not done: install Altoholic."}
 
 achievements:
   table: sem_achievements_seen

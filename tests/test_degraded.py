@@ -102,11 +102,59 @@ def test_gear_without_syndicator(served):
     if sc not in ("no-syndicator", "polestar-only"):
         pytest.skip("Syndicator's sheet is there")
     g = app.gear(D.CHAR, None)
-    assert g["available"] and g["estimated"] and g["worn_from"] is None and "Syndicator" in g["unlock"]
+    assert g["available"] and g["estimated"] and g["worn_from"] is None and "Altoholic" in g["unlock"]
+    assert "Syndicator" not in g["unlock"]  # read when there, no longer suggested (owner, 2026-11-29)
     assert any(sl.get("best") for sl in g["slots"])
     ctx = T.Ctx(store=MStore.from_env(env), default_char=D.CHAR, env=env)
     m = T.call(ctx, "gear", {"char": D.CHAR})
     assert m["estimated"] and m["next_upgrades"] and m["unlock"] == g["unlock"]
+
+
+def test_polestars_sheet_stays_without_syndicator(served):
+    """V391a: without Syndicator the gear sheet still carries Polestar's own
+    professions (the scenario used to drop the whole wow-gear feed)."""
+    sc, env, app, pub = served
+    if sc not in ("no-syndicator", "syndicator-later-before", "required-only"):
+        pytest.skip("Syndicator's sheet is there")
+    g = app.char(D.CHAR)["gear"]
+    assert g and g["professions"] and not g["items"] or g.get("items_from") == "battle.net"
+
+
+def test_gear_known_from_another_addon_is_no_estimate(served):
+    """O2: worn items from Altoholic or ForeverDB with no Syndicator: upgrades
+    over what is worn, never "estimated" or "Add Syndicator"; the answer
+    names whose read it is."""
+    import json
+
+    sc, env, app, pub = served
+    want = {"altoholic": "altoholic", "suggested": "altoholic", "foreverdb": "foreverdb",
+            "no-altoholic": "foreverdb"}.get(sc)
+    if want is None:
+        pytest.skip("no other addon's worn items here")
+    g = app.views.gear(D.CHAR, None)
+    assert g["available"] and not g.get("estimated") and not g.get("unlock"), g.get("unlock")
+    page = app.char(D.CHAR)["gear"]
+    assert page["items"] and page["items_from"] == want
+    m = T.call(_ctx(env), "gear", {"char": D.CHAR})
+    assert not m.get("estimated") and m["worn_items_from"] == {"altoholic": "Altoholic", "foreverdb": "ForeverDB"}[want]
+    assert "Syndicator" not in json.dumps(m)
+    # The demo's Syndicator saves equal the copies: nothing to show as differing.
+    assert not m.get("worn_sources_differ")
+
+
+def test_the_suggested_set_without_altoholic_asks_for_it_once(served):
+    """Altoholic alone removed from the suggested set: the gear stays
+    (ForeverDB's), the bags go, and the one line names Altoholic."""
+    sc, env, app, pub = served
+    if sc not in ("no-altoholic", "suggested"):
+        pytest.skip("another set")
+    lines = {i: m["line"] for m in app.missing(D.CHAR) for i in m["ids"]}
+    if sc == "suggested":
+        assert "gear" not in lines and "bags" not in lines
+        return
+    assert "gear" not in lines
+    # Altoholic's other gap, the quests before installing, is the same step: one line.
+    assert lines["bags"] == lines["quests"] == "Missing: your bags and quests you did before installing. Add Altoholic."
 
 
 def test_without_the_recorder(served):
@@ -247,7 +295,7 @@ def test_syndicator_installed_later(switch):
     assert gb["available"] and gb["estimated"] and gb["unlock"]
     assert ga["available"] and not ga.get("estimated") and not ga.get("unlock")
     # (The demo profile ships no wow-bags, so its "bags" line stays in both.)
-    assert "Syndicator" in gb["unlock"]
+    assert "Altoholic" in gb["unlock"] and "Syndicator" not in gb["unlock"]
 
 
 def test_battlenet_linked_later(served, monkeypatch):

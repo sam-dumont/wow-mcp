@@ -190,7 +190,7 @@ PUBLIC: dict[str, dict] = {
         # Cleared, when, at what level: no group, no bosses, no time or XP.
         "dungeons": [{"name": None, "level": None, "t": None}],
         "gear": {"item_level": None, "armory_item_level": None, "armory_item_level_source": None,
-                 # Battle.net's items when Syndicator sent none, and the line that says so.
+                 # Battle.net's items when no addon sent any, and the line that says so.
                  "items_from": None, "items_note": None,
                  "render": {"ext": None, "pending": None}, "items": [ITEM],
                  "professions": [PROFESSION],
@@ -512,7 +512,7 @@ ZOGZOG: dict[str, dict] = {
     # live reads: publish never bundles Battle.net's).
     "talents": {**_keys("char", "days", "available", "why", "since"),
                 "sources": [_keys("source", "name", "status", "last_read", "cadence", "shows", "cannot_show")],
-                "addon": _keys("name", "url"),
+                "addon": _keys("name", "url", "then"),
                 "changes": [{**_keys("date", "t", "source", "source_name", "basis", "window_start", "window_s"),
                              "before": [_keys("tree", "points")],
                              "after": [_keys("tree", "points")],

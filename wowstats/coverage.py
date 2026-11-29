@@ -8,13 +8,15 @@ one `coverage`:
     {source: {"state": ..., "as_of": iso?, "gaps": [...]?, "fix": str?}}
 
 Sources: `recorder` (Polestar's Recorder: sessions, zones, deaths, loot),
-`polestar` (the level splits and logout sheets), `gear` (Syndicator's gear
-sheet and bags: two kinds of wowstats.missing's list), `quests` (Questie or Altoholic: quests done before installing),
+`polestar` (the level splits and logout sheets), `gear` (the worn items
+of Altoholic, ForeverDB or Syndicator, and the bags: two kinds of wowstats.missing's list), `quests`
+(Altoholic, or Questie's list when there: quests done before installing),
 `prices` (Auctionator, the account's), `battlenet` (the exporter's read) and
 `combatlog` (the game's own combat log, optional and off by default: the
 fights, so damage, dps and the combat log's kill speed; see combatlog()) and
 `foreverdb` (the ForeverDB addon's own kill and drop counts, optional; see
-foreverdb()).
+foreverdb()) and `foreverdb_armory` (its talents and worn gear, apart: a
+player can have them without a kill or drop record; see foreverdb_armory()).
 
 States:
 - complete: it arrived, and no hole was found in it (only the Recorder's
@@ -58,7 +60,7 @@ from wowstats.stores import opt_num, parse_t
 KINDS = {"recorder": ("play",), "polestar": ("levels",), "gear": ("gear", "bags"), "quests": ("quests",),
          "prices": ("prices",)}
 STATES = ("complete", "partial", "unavailable", "unknown")
-SOURCES = (*KINDS, "battlenet", "combatlog", "foreverdb")
+SOURCES = (*KINDS, "battlenet", "combatlog", "foreverdb", "foreverdb_armory")
 
 # Smaller differences between a level's played time and the Recorder's are
 # its own rounding (a chunk's last seconds, a crash before the logout).
@@ -212,12 +214,7 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
         out["polestar"] = entry("partial", pol.get("as_of"), splits_missing)
     out["battlenet"] = battlenet(bnet)
     out["foreverdb"] = foreverdb(acct.get(missing.FOREVERDB_OWN), snap.get("foreverdb_obs") or {})
-    unread = foreverdb_unread(mine)
-    if unread:
-        e = out["foreverdb"]
-        out["foreverdb"] = entry("partial", e.get("as_of"), [*(e.get("gaps") or []), *unread],
-                                 " ".join(f for f in (e.get("fix") if e["state"] == "partial" else None,
-                                                      FOREVERDB_FORMAT_FIX) if f))
+    out["foreverdb_armory"] = foreverdb_armory(mine.get(missing.FOREVERDB_ARMORY), foreverdb_unread(mine))
     return out
 
 
@@ -228,6 +225,18 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
 # Kept short: coverage rides on every answer within tools.FOOTNOTE_CHARS.
 FOREVERDB_FORMAT_FIX = "Nothing to do: the shipper release that reads the new format brings it back."
 FOREVERDB_PARTS = {"talents": "talents", "gear": "worn gear"}
+
+
+def foreverdb_armory(at: str | None, unread: list[dict]) -> dict:
+    """ForeverDB's talents and worn gear: complete once either arrived for
+    the character, partial while a part's format can't be read (one gap
+    per part, the fix says nothing is to do), unavailable with the install
+    step otherwise. Its kill and drop records are foreverdb()'s."""
+    if unread:
+        return entry("partial", at, unread, FOREVERDB_FORMAT_FIX)
+    if not at:
+        return entry("unavailable", fix=(missing.addons().get("foreverdb") or {}).get("step"))
+    return entry("complete", at)
 
 
 def foreverdb_unread(mine: dict) -> list[dict]:

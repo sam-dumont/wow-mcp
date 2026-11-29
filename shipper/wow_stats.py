@@ -153,7 +153,9 @@ CAPTURE_FILE = "_capture.json"
 ARCHIVED_SOURCES = re.compile(
     r"^Account/[^/]+/(SavedVariables/(Polestar|Polestar_Recorder|Auctionator|Syndicator"
     r"|ForeverLevelingBiS|DataStore|DataStore_Characters|DataStore_Crafts|DataStore_Quests"
-    r"|DataStore_Reputations|DataStore_Currencies|Questie|ForeverDB|ForeverDB_Helper"
+    r"|DataStore_Reputations|DataStore_Currencies|DataStore_Inventory|DataStore_Containers"
+    r"|DataStore_Spells|DataStore_Stats|DataStore_Agenda"
+    r"|Questie|ForeverDB|ForeverDB_Helper"
     r"|WowSimsExporter)\.lua(\.bak)?"
     r"|[^/]+/[^/]+/SavedVariables/(Polestar|Polestar_Recorder"
     r"|GearQuestForever)\.lua(\.bak)?)$")
@@ -1680,11 +1682,19 @@ def ds_names(acct: Path) -> dict[int, str]:
 
 def _ds_rows(acct: Path, file: str, table: str, names: dict[int, str]) -> dict[str, dict]:
     """char -> its row of one DataStore module's per-character table, from
-    the newest save (the file, else its .bak). Nothing without the file."""
+    the newest save (the file, else its .bak). Nothing without the file.
+    DataStore can keep two ids for one character (one key with an empty
+    realm, one with it: datastore_crafts), the older row no longer
+    updated: the row with the newest lastUpdate wins, never the last id
+    read (on one real archive the stale row matched Syndicator's worn gear
+    in 39 of 111 versions, the newest in 111 of 111)."""
     db = next(iter(read_sv_versions(acct / "SavedVariables" / file)), None) or {}
     out: dict[str, dict] = {}
-    for i, row in _by_id(db.get(table)).items():
-        if isinstance(row, dict) and names.get(i):
+    for i, row in sorted(_by_id(db.get(table)).items()):
+        if not (isinstance(row, dict) and names.get(i)):
+            continue
+        have = out.get(names[i])
+        if have is None or (_ds_time(row) or 0) > (_ds_time(have) or 0):
             out[names[i]] = row
     return out
 
@@ -1851,6 +1861,141 @@ def altoholic_lockouts(acct: Path, names: dict[int, str] | None = None) -> dict[
     return out
 
 
+# Altoholic's worn gear and bags (optional; owner, 2026-11-29: they replace
+# Syndicator's on the suggested list). Thaoky's 2026.10.14 sources:
+# - DataStore_Inventory.lua: DataStore_Inventory_Characters[id].Inventory
+#   [slot 1-19] = the item link when the item is enchanted, else its item
+#   id (ScanInventorySlot); an empty slot holds nothing. No ammo slot.
+# - DataStore_Containers.lua: DataStore_Containers_Characters[id].Containers
+#   [bag id].items[slot] = stack count + item id << 16 (ScanContainer; saves
+#   from before 10.2.013 kept 10 bits for the count: bits 13-15 set,
+#   _GetItemCountPosition). Forever runs the mainline branch: bags 0-5
+#   (the backpack, four bags and the reagent bag, as Syndicator's
+#   AllBagIndexes on Forever), the bank 6-12, scanned only while the bank is
+#   open (`bankInfo` is written then: no bankInfo, no bank read yet).
+#   The keyring: bag -1 on Forever (Syndicator counts its keyring with the
+#   bags; on one real archive its keyring ids were in Altoholic's bag -1
+#   in 101 of 101 versions, in no other bag).
+# Both keep `lastUpdate` (time()) per character: the read's exact time.
+# Never read: DataStore_Inventory_Guilds (guild members' gear) and every
+# other Containers table (guild banks, the account bank, void storage,
+# keystones).
+ALTO_BAGS = range(0, 6)
+ALTO_BANK = range(6, 13)
+ALTO_KEYRING = (-1,)
+_LINK_ID = re.compile(r"item:(\d+)")
+
+
+def _ds_bags(v) -> dict[int, object]:
+    """DataStore's containers by bag id, negative ids too (_by_id keeps
+    only the positive ones)."""
+    if isinstance(v, list):
+        return {i + 1: x for i, x in enumerate(v)}
+    if isinstance(v, dict):
+        return {int(k): x for k, x in v.items() if str(k).lstrip("-").isdigit()}
+    return {}
+
+
+def _ds_slot(v) -> tuple[int, int] | None:
+    """(item id, count) of one DataStore container slot, None for anything else."""
+    if not isinstance(v, int) or isinstance(v, bool) or v <= 0:
+        return None
+    pos = 10 if (v >> 13) & 0x7 else 16
+    iid, n = v >> pos, v & ((1 << pos) - 1)
+    return (iid, n or 1) if iid > 0 else None
+
+
+def altoholic_worn(acct: Path, names: dict[int, str]) -> dict[str, dict]:
+    """char -> {items, item_level, at} from DataStore_Inventory: every worn
+    slot 1-19 (gear_of's item shape; an unenchanted item's enchant is 0).
+    A character whose row lists no item is left out: nothing scanned yet."""
+    out = {}
+    for char, row in _ds_rows(acct, "DataStore_Inventory.lua", "DataStore_Inventory_Characters", names).items():
+        items = []
+        for slot, v in sorted(_by_id(row.get("Inventory")).items()):
+            if slot not in SLOTS:
+                continue
+            if isinstance(v, int) and not isinstance(v, bool) and v > 0:
+                iid, link = v, None
+            elif isinstance(v, str) and (m := _LINK_ID.search(v)):
+                iid, link = int(m.group(1)), v
+            else:
+                continue
+            nm = _LINK_NAME.search(link or "")
+            items.append({"slot": slot, "slot_name": SLOTS[slot], **item_info(iid, nm.group(1) if nm else None),
+                          "enchant_id": link_enchant(link) if link else 0})
+        if not items:
+            continue
+        rated = [i["item_level"] for i in items if i["slot"] not in NO_ITEM_LEVEL and i["item_level"]]
+        out[char] = {"items": items, "item_level": round(sum(rated) / len(rated), 1) if rated else None,
+                     "at": _ds_time(row)}
+    return out
+
+
+def altoholic_held(acct: Path, names: dict[int, str]) -> dict[str, dict]:
+    """char -> {bags, bank, bags_n, bank_n, at} from DataStore_Containers,
+    in inventory_of's shape: the bank None until it was opened once."""
+    out = {}
+    for char, row in _ds_rows(acct, "DataStore_Containers.lua", "DataStore_Containers_Characters", names).items():
+        bags = _ds_bags(row.get("Containers"))
+        if not bags:
+            continue
+        counts: dict[str, dict[int, int]] = {"bags": {}, "bank": {}}
+        for bid, bag in bags.items():
+            part = ("bags" if bid in ALTO_BAGS or bid in ALTO_KEYRING else "bank" if bid in ALTO_BANK else None)
+            if part is None or not isinstance(bag, dict):
+                continue
+            for v in _by_id(bag.get("items")).values():
+                if (got := _ds_slot(v)) is not None:
+                    counts[part][got[0]] = counts[part].get(got[0], 0) + got[1]
+        pairs = {k: [[i, n[i]] for i in sorted(n)] for k, n in counts.items()}
+        bank = "bankInfo" in row
+        out[char] = {"bags": sorted(counts["bags"]), "bank": sorted(counts["bank"]) if bank else None,
+                     "bags_n": pairs["bags"], "bank_n": pairs["bank"] if bank else None, "at": _ds_time(row)}
+    return out
+
+
+def extract_altoholic_gear(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """Altoholic's worn items (wow-gear, source altoholic: `items` and
+    `item_level` only; the professions, spec and the rest stay on the
+    Polestar and Syndicator sheet, gear_of) and its bags and bank (wow-bags,
+    source altoholic), one event per character each time it changes, dated
+    by DataStore's lastUpdate. The server keeps every source's reads apart
+    and picks the newest (wowstats.gear.pick_sheet, newest_bags)."""
+    names = ds_names(acct)
+    if not names:
+        return
+    seen = state.setdefault("altoholic_gear", {})
+    for char, g in sorted(altoholic_worn(acct, names).items()):
+        if char not in chars:
+            continue
+        body = {k: g[k] for k in ("items", "item_level")}
+        digest = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+        if seen.get(f"gear:{char}") == digest:
+            continue
+        seen[f"gear:{char}"] = digest
+        at, basis = dated(*((g["at"], None) if g["at"] else observed(acct / "SavedVariables" / "DataStore_Inventory.lua")))
+        out.emit({"_time": iso(at), "feed": "wow-gear", "char": char, "source": "altoholic", "at_basis": basis,
+                  "source_id": f"gear:altoholic:{char}:{digest}:{int(at)}",
+                  "_msg": f"{char}: {len(g['items'])} items equipped"
+                          + (f", item level {g['item_level']}" if g["item_level"] else "") + " (Altoholic)",
+                  **body})
+    for char, inv in sorted(altoholic_held(acct, names).items()):
+        if char not in chars:
+            continue
+        body = {k: inv[k] for k in ("bags", "bank", "bags_n", "bank_n")}
+        digest = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+        if seen.get(f"bags:{char}") == digest:
+            continue
+        seen[f"bags:{char}"] = digest
+        at, basis = dated(*((inv["at"], None) if inv["at"] else observed(acct / "SavedVariables" / "DataStore_Containers.lua")))
+        out.emit({"_time": iso(at), "feed": "wow-bags", "char": char, "source": "altoholic", "at_basis": basis,
+                  "source_id": f"bags:altoholic:{char}:{digest}",
+                  "_msg": f"{char}: " + ", ".join(f"{len(inv[k])} items in {k}" for k in ("bags", "bank")
+                                                  if inv[k] is not None) + " (Altoholic)",
+                  **{k: v for k, v in body.items() if v is not None}})
+
+
 # ---------------------------------------------------------------------------
 # Completed quests (optional): Questie and Altoholic's DataStore_Quests
 # ---------------------------------------------------------------------------
@@ -1870,7 +2015,7 @@ def altoholic_lockouts(acct: Path, names: dict[int, str] | None = None) -> dict[
 # AceDB in the account's Questie.lua as QuestieConfig.char[<key>].complete
 # = {[questID] = true}. The key is "First Surname" on Forever (AceDB-3.0.lua
 # :275, Questie's own copy), "Name - Realm" elsewhere. Exact, but only as
-# fresh as the last login with Questie on.
+# fresh as the last login Questie ran.
 #
 # DataStore_Quests (2026.10.14; Forever loads DataStore_Quests.toc,
 # "## Interface: 120105, 16001"): API/History.lua refreshes
@@ -2202,11 +2347,14 @@ def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out)
 # Forever client's rank track; the client of 2026-11 has no UnitPVPRank, so
 # this is the rank there), `highest`, `hk`, `honorPoints`. Only those are
 # read: never the snapshot's guild roster, gear or anything else, and never
-# `dk` (-64 with no kill in the Forever client: not a count).
-FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "honorable_kills",
+# `dk` (-64 with no kill in the Forever client: not a count). `hk` goes as
+# `foreverdb_hk`, never `honorable_kills` (Altoholic's lifetime count): on
+# one real archive it read 0 at a logout where Altoholic's read 2, and went
+# 0, 0, 0, 1, 0, 2, 0, 2, 0 over 9 rows (A12a).
+FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "foreverdb_hk",
                       "honor_points",
                       # kind obs and kind quest_pos (extract_foreverdb_own)
-                      "obs_from", "obs_to", "obs_box", "obs_numbered", "obs_read", "obs_kills", "obs_looted", "obs_drops",
+                      "obs_from", "obs_to", "obs_box", "obs_numbered", "obs_read", "obs_since", "obs_kills", "obs_looted", "obs_drops",
                       "quest_id", "spots",
                       # kind quest_kill_pace (extract_quest_kill_pace)
                       "level", "ks_bands",
@@ -2223,7 +2371,7 @@ def _count(v) -> int | None:
 
 
 def foreverdb_pvp(acct: Path) -> dict[str, dict]:
-    """char -> {pvp_rank, rank_from, renown, highest_rank, honorable_kills,
+    """char -> {pvp_rank, rank_from, renown, highest_rank, foreverdb_hk,
     honor_points, at} from ForeverDB's armory snapshots (the file, else the
     client's .bak). pvp_rank: the game's rank (`rank`), else the Forever
     rank track (`renown`); a snapshot with neither is skipped."""
@@ -2243,7 +2391,7 @@ def foreverdb_pvp(acct: Path) -> dict[str, dict]:
         if char in out and (out[char]["at"] or 0) >= (at or 0):
             continue
         d = {"pvp_rank": rank if rank is not None else renown, "rank_from": "rank" if rank is not None else "renown",
-             "renown": renown, "highest_rank": _rank_num(p.get("highest")), "honorable_kills": _count(p.get("hk")),
+             "renown": renown, "highest_rank": _rank_num(p.get("highest")), "foreverdb_hk": _count(p.get("hk")),
              "honor_points": _count(p.get("honorPoints"))}
         out[char] = {**{k: v for k, v in d.items() if v is not None}, "at": at}
     return out
@@ -2317,7 +2465,7 @@ def altoholic_renown(acct: Path) -> dict[str, dict]:
 
 
 def pvp_ranks(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
-    """char -> {pvp_rank, rank_from, renown, highest_rank, honorable_kills,
+    """char -> {pvp_rank, rank_from, renown, highest_rank, foreverdb_hk,
     honor_points, source, at, at_basis}: the newest of ForeverDB's armory
     snapshot, Altoholic's and Syndicator's currency 3473 (a tie goes to the
     one with an exact time: ForeverDB, Altoholic, Syndicator). ForeverDB's
@@ -2338,7 +2486,7 @@ def pvp_ranks(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
     for char, cs in cands.items():
         _, _, source, d, basis = max(cs, key=lambda c: (c[0], c[1]))
         extra = {k: v for k, v in (fdb.get(char) or {}).items()
-                 if k in ("highest_rank", "honorable_kills", "honor_points")}
+                 if k in ("highest_rank", "foreverdb_hk", "honor_points")}
         out[char] = {**d, **extra, "source": source, "at_basis": basis}
     return out
 
@@ -2660,8 +2808,10 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
       (obs_kills, obs_looted: [[creature, n]]; obs_drops: [[creature, item, n]];
       obs_from and obs_to the seqs they cover), in chunks of OBS_CHUNK entries.
       obs_box: the hash of the outbox id; obs_numbered, obs_read: the
-      outbox's running totals since this shipper started counting, the
-      batches numbered after the cursor and those read. A batch numbered but
+      outbox's running totals since this shipper started counting (from
+      the first batch it saw: earlier ones are no loss), the batches
+      numbered after the cursor and those read; obs_since: when that count
+      started (a lost state file starts a new one). A batch numbered but
       never read left the outbox before a save: its kills and drops never
       reach us (the server's ForeverDB coverage says so). Every part of a run
       carries the same totals, so the server takes the largest per outbox:
@@ -2691,9 +2841,17 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
                     into[key] = into.get(key, 0) + n
         if seqs:
             sent[oid] = seqs[-1]
-            numbered, read = state.setdefault("foreverdb_obs_count", {}).get(oid) or (0, 0)
+            counts = state.setdefault("foreverdb_obs_count", {})
+            # A count starts at the first batch this shipper sees: those
+            # numbered before (before it was installed, or before a lost
+            # state file) left unseen, not lost. Each count carries the time
+            # it started (obs_since): the server sums counts, never mixes them.
+            if oid not in counts:
+                counts[oid] = [0, 0, int(now)]
+                top = max(top, seqs[0] - 1)
+            numbered, read, since = (counts[oid] + [0])[:3]
             numbered, read = numbered + seqs[-1] - top, read + len(seqs)
-            state["foreverdb_obs_count"][oid] = [numbered, read]
+            counts[oid] = [numbered, read, since]
             tag = hashlib.sha1(oid.encode()).hexdigest()[:10]
             rows = ([("obs_kills", [[a, n] for a, n in sorted(kills.items())])]
                     + [("obs_looted", [[a, n] for a, n in sorted(looted.items())])]
@@ -2705,7 +2863,7 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
                     body.setdefault(key, []).append(e)
                 out.emit({"_time": iso(now), "feed": "wow-foreverdb", "kind": "obs",
                           "source_id": f"obs:{tag}:{seqs[-1]}:{part}", "obs_from": seqs[0], "obs_to": seqs[-1],
-                          "obs_box": tag, "obs_numbered": numbered, "obs_read": read,
+                          "obs_box": tag, "obs_numbered": numbered, "obs_read": read, "obs_since": since,
                           "_msg": f"ForeverDB records {seqs[0]}-{seqs[-1]}: {len(kills)} kills, {len(drops)} drops",
                           **body})
     quests = db.get("quests")
@@ -3756,6 +3914,7 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True) -> list[di
         step("played", extract_played, acct, chars, state, out)
         step("quests", extract_quests, acct, chars, state, out)
         step("altoholic", extract_altoholic, acct, chars, state, out)
+        step("altoholic-gear", extract_altoholic_gear, acct, chars, state, out)
         step("foreverdb", extract_foreverdb, acct, chars, state, out)
         step("foreverdb-own", extract_foreverdb_own, acct, chars, state, out)
         step("foreverdb-quest-kill-pace", extract_quest_kill_pace, acct, chars, state, out)
@@ -4414,8 +4573,8 @@ def load_client(state: dict) -> None:
 # with the version): set both from https://github.com/fitzforge/polestar/releases
 # (the Polestar_Recorder-<v>.zip line of SHA256SUMS), then run
 # tests/test_recorder_install.py.
-RECORDER_VERSION = "0.4.1.1"
-RECORDER_SHA256 = "90bc192be92ea245aa55eb4aea5b339f10c5e170d0ea82598f8f811ef0a87fec"
+RECORDER_VERSION = "0.4.3.1"
+RECORDER_SHA256 = "685f9c6fc22db8c5be453723443fd73d268b11613a96adfcd2b7b7f87b7c773c"
 RECORDER_URL = ("https://github.com/fitzforge/polestar/releases/download/"
                 f"v{RECORDER_VERSION}/Polestar_Recorder-{RECORDER_VERSION}.zip")
 RECORDER_DIR = "Polestar_Recorder"
@@ -4502,32 +4661,26 @@ def install_recorder(wow: Path, fetch=_download, url: str | None = None, sha256:
 # The addons and what each gives, as docs/videos/steps.json lists them
 # ("addons" and "data"): the start page, the help and the pages' "Missing:"
 # lines read that file; this copy is for the PC, and tests/test_preflight.py
-# keeps it equal. EITHER: data that one of several optional addons gives.
+# keeps it equal. Questie, WoWSims Exporter and Syndicator are still read
+# when a player has them, but no longer suggested (owner, 2026-11-29):
+# Altoholic's list covers the quests and its DataStore_Inventory and
+# _Containers the gear and bags, ForeverDB's capture the talents.
 ADDONS = [
     {"id": "polestar", "name": "Polestar", "dir": "Polestar", "required": True,
      "url": "https://www.curseforge.com/wow/addons/polestar",
      "what": "level times, quests, deaths, dungeons, the gear advice"},
     {"id": "recorder", "name": "Polestar Recorder", "dir": "Polestar_Recorder", "required": True,
      "url": "https://github.com/fitzforge/polestar/releases/latest", "what": "your play sessions, zone by zone"},
-    {"id": "syndicator", "name": "Syndicator", "dir": "Syndicator", "required": False,
-     "url": "https://www.curseforge.com/wow/addons/syndicator", "what": "gear and gold on every character"},
     {"id": "auctionator", "name": "Auctionator", "dir": "Auctionator", "required": False,
      "url": "https://www.curseforge.com/wow/addons/auctionator", "what": "prices from your own auction house scans"},
     {"id": "altoholic", "name": "Altoholic", "dir": "Altoholic", "required": False,
      "url": "https://www.curseforge.com/wow/addons/altoholic",
-     "what": "your full /played from level 1, the quests you finished before Polestar, the recipes and spells you "
-             "know, and the reputations, stats, lockouts, money and XP of every character"},
-    {"id": "questie", "name": "Questie", "dir": "Questie", "required": False,
-     "url": "https://www.curseforge.com/wow/addons/questie",
-     "what": "the quests you finished before Polestar (Altoholic does it too: one of the two is enough)"},
-    {"id": "wowsims", "name": "WoWSims Exporter", "dir": "WowSimsExporter", "required": False,
-     "url": "https://www.curseforge.com/wow/addons/wowsims-exporter",
-     "what": "every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks)"},
+     "what": "your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, "
+             "the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character"},
     {"id": "foreverdb", "name": "ForeverDB", "dir": "ForeverDB", "required": False,
      "url": "https://foreverdb.net",
-     "what": "your own kill and drop counts, where quest objectives are, how long a kill takes you, and your PvP rank"},
+     "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, your talents and worn gear, and your PvP rank"},
 ]
-EITHER = [{"id": "quests", "addons": ["questie", "altoholic"], "what": "quests you did before installing"}]
 SETUP_FEED = "wow-setup"
 HARD = 2  # the preflight's exit code when the install can't work as it is
 
@@ -4694,7 +4847,6 @@ def preflight() -> int:
     else:
         lines.append((True, f"WoW Forever folder: {WOW}"))
         have = installed_addons(WOW)
-    by_id = {a["id"]: a for a in ADDONS}
     for a in (a for a in ADDONS if a["required"]):
         if a["id"] in have:
             lines.append((True, f"{a['name']} {have[a['id']]}".rstrip()))
@@ -4705,16 +4857,8 @@ def preflight() -> int:
             lines.append((True, "Recorder is on") if on else
                          (False, "Recorder is off. Type /psrec on once in game.") if on is False else
                          (False, "Recorder: can't tell yet. Type /psrec on once in game."))
-    grouped = {i for e in EITHER for i in e["addons"]}
-    for e in EITHER:
-        got = [by_id[i]["name"] for i in e["addons"] if i in have]
-        names = " or ".join(by_id[i]["name"] for i in e["addons"])
-        first = by_id[e["addons"][0]]
-        lines.append((True, f"{' and '.join(got)}: {e['what']}") if got else
-                     (False, f"{names} (optional): without one, {e['what']} stay unknown. "
-                             f"Get {first['name']}: {first['url']}"))
     for a in ADDONS:
-        if a["required"] or a["id"] in grouped:
+        if a["required"]:
             continue
         lines.append((True, f"{a['name']}: {a['what']}") if a["id"] in have else
                      (False, f"{a['name']} (optional) adds {a['what']}. Get it: {a['url']}"))

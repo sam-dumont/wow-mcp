@@ -22,12 +22,9 @@ Each optional one fills one more part of the page; a missing one leaves that par
 
 - **[Polestar](https://www.curseforge.com/wow/addons/polestar)** (required): level times, quests, deaths, dungeons, the gear advice. Install it, then tick it in AddOns at character select.
 - **[Polestar Recorder](https://github.com/fitzforge/polestar/releases/latest)** (required): your play sessions, zone by zone. The install command adds it: type `/psrec on` once in game.
-- **[Syndicator](https://www.curseforge.com/wow/addons/syndicator)** (optional): gear and gold on every character. Install it, then log in once with each character.
 - **[Auctionator](https://www.curseforge.com/wow/addons/auctionator)** (optional): prices from your own auction house scans. Install it, then scan the auction house once.
-- **[Altoholic](https://www.curseforge.com/wow/addons/altoholic)** (optional): your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character. Install it, then log in once with each character.
-- **[Questie](https://www.curseforge.com/wow/addons/questie)** (optional): the quests you finished before Polestar (Altoholic does it too: one of the two is enough). Install it, then log in once with each character.
-- **[WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter)** (optional): every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks). Install it, then tick it in the AddOns list at character select: it starts switched off.
-- **[ForeverDB](https://foreverdb.net)** (optional): your own kill and drop counts, where quest objectives are, how long a kill takes you, and your PvP rank. Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.
+- **[Altoholic](https://www.curseforge.com/wow/addons/altoholic)** (optional): your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character. Install it, then log in once with each character.
+- **[ForeverDB](https://foreverdb.net)** (optional): your own kill and drop counts, where quest objectives are, your pace between quest kills, your talents and worn gear, and your PvP rank. Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.
 
 <!-- /generated:addon-list -->
 
@@ -94,7 +91,7 @@ house scan and before a break. [My last session is missing](players/troubleshoot
 
 ### One part of the page is empty
 
-Each part comes from one addon: no bags without Syndicator, no prices without an Auctionator
+Each part comes from one addon: no bags without Altoholic, no prices without an Auctionator
 scan. The page says which one is missing and how to fix it in a "Missing:" line.
 [A part of my page is empty](players/troubleshooting.md#a-part-of-my-page-is-empty).
 

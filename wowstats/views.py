@@ -600,15 +600,20 @@ class Views:
             if key == "battlenet":
                 continue
             r = seen.get(key)
+            if r is None and key == "wowsims":
+                continue  # read when there, never suggested (owner, 2026-11-29): no "nothing from it yet"
             sources.append({"source": key, "name": info["name"], "status": (r or {}).get("source_status") or
                             "no_events", "last_read": _utc(float(r["state_last_t"])) if r and r["state_last_t"]
                             else None, "cadence": state.SOURCES.get(key, ("",))[0], "shows": info["shows"],
                             "cannot_show": info["cannot_show"]})
         res = {"char": char, "days": days, "available": bool(out) or any(x["status"] != "no_events" for x in sources),
                "why": None, "sources": sources, "changes": [], "since": None, "not_recorded": []}
-        a = missing.addons().get("wowsims") or {}
-        if not any(x["source"] == "wowsims" and x["status"] != "no_events" for x in sources) and a:
-            res["addon"] = {"name": a.get("name"), "url": a.get("url")}
+        # The one addon that gives points per tree, from the suggested list
+        # (ForeverDB; WoWSims Exporter is read when there, never suggested,
+        # owner 2026-11-29), named only while no build source sent anything.
+        a = missing.addons().get("foreverdb") or {}
+        if not any(x["source"] in ("wowsims", "foreverdb") and x["status"] != "no_events" for x in sources) and a:
+            res["addon"] = {"name": a.get("name"), "url": a.get("url"), "then": a.get("then")}
         cat = None
         if live:
             info = TALENT_SOURCES["battlenet"]
@@ -778,6 +783,9 @@ class Views:
         except SourceError:
             market = None  # no prices is no reason to lose the advice
         return {"available": True, "base": base, "at": row.get("_time"), "worn_from": worn_from,
+                # Whose read the worn items are, and where two addons differ (gear.pick_sheet).
+                "items_from": row.get("items_from") if worn_from == "sheet" else None,
+                "items_differ": row.get("items_differ") or [] if worn_from == "sheet" else [],
                 "worn_stats": worn_read, "sheet": sheet,
                 "level": header.get("level"), "zone": header.get("zone"), "done": done,
                 "log": log, "route": quests.position(res["step"]),
@@ -1421,7 +1429,14 @@ def build_gear(row: dict) -> dict | None:
             "item_level": opt_num(row.get("item_level")), "professions": profs, "wanted": wanted,
             "spec": row.get("spec") or None,
             "class": row.get("class") or None, "race": row.get("race") or None,
-            "faction": row.get("faction") or None}
+            "faction": row.get("faction") or None,
+            # The slots where the addons' newest worn items differ (gear.pick_sheet:
+            # Syndicator's, Altoholic's, ForeverDB's), each with both items. The
+            # page's items_from stays Battle.net's alone (battlenet_gear).
+            "items_differ": [{"slot": d["slot"], "slot_name": d["slot_name"],
+                              "values": [{"source": v["source"], "name": v["name"], "item_id": v["item_id"],
+                                          "item": forever.item_name(v["item_id"]) if v["item_id"] else None}
+                                         for v in d["values"]]} for d in row.get("items_differ") or []]}
 
 
 # What the page takes from Battle.net only when the addons sent nothing for
@@ -1456,12 +1471,12 @@ def with_battlenet_items(gear: dict | None, worn: dict, exporter_on: bool) -> di
                     "class": None, "race": None, "faction": None}
     if items:
         return {**gear, "items": items, "items_from": "battle.net",
-                "items_note": "Gear from Battle.net, read every 2 hours. Syndicator shows it right away: turn it "
+                "items_note": "Gear from Battle.net, read every 2 hours. Altoholic shows it right away: turn it "
                               "on in AddOns, log in, then /reload."}
     when = ("Battle.net's copy comes within about 10 minutes of a character's first upload, and within 2 "
             "hours after that. " if exporter_on else "")
     return {**gear,
-            "items_note": f"No equipped items saved yet. {when}Syndicator shows them right away: turn it on in "
+            "items_note": f"No equipped items saved yet. {when}Altoholic shows them right away: turn it on in "
                           "AddOns, log in, then /reload."}
 
 

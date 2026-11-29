@@ -73,7 +73,7 @@ every level, one journal entry per session, your look at each level
 ### To play on a friend's server
 
 - WoW Forever on Windows 10/11 or a Mac, logged in once.
-- [Polestar](https://github.com/fitzforge/polestar) and Syndicator, from the CurseForge app.
+- [Polestar](https://github.com/fitzforge/polestar), from the CurseForge app; the other addons are optional.
 - One command from your start page. No admin rights.
 
 ### To run your own
