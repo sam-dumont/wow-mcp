@@ -823,10 +823,11 @@ def _read_by(runner, touched: set[tuple[str, str]]) -> set[str]:
 
 
 def _names_held(w: Workspace) -> bool:
-    """A table with a name column holds a row (the profile quotes its values)."""
+    """The profile reads every table, and quotes values: it carries the note
+    whenever a table with a name column is there, as a query reading it does."""
     from . import prep
 
-    return any(w.db.execute(f'SELECT 1 FROM "{t}" LIMIT 1').fetchone() for t in prep.NAME_COLUMNS if t in w.tables)
+    return any(t in w.tables for t in prep.NAME_COLUMNS)
 
 
 def _count_query(env: dict, w: Workspace, touched: set[tuple[str, str]], query: str, err: str | None) -> dict:
