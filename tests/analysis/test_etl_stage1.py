@@ -78,6 +78,23 @@ def test_agg_hour_counts_the_positions_in_the_local_hour(monkeypatch):
     assert db.execute("SELECT hour_local, positions, distance_yd FROM agg_hour").fetchall() == [(hour, 3, 70.0)]
 
 
+def test_a_flight_whose_landing_is_stored_ends_at_it_whatever_came_between():
+    """E1 (review of #409): the lost landing's rule ended every flight at the
+    first record that can't happen in the air. A quest a party member shares
+    in the air is an accept: the flight was cut at it and the game's own
+    seconds dropped. A stored landing wins; the rule is for a lost one."""
+    from wowstats.stores import taxi_time
+
+    rows = [rec(0, "session", level=20), rec(1, "zone", zone="Mistvale"), rec(100, "taxi", from_node=1, to_node=2),
+            rec(150, "accept", quest_id=9), rec(200, "land", seconds=100), rec(300, "kill", npc_id=1)]
+    f, = taxi_time(rows, [(T0, T0 + 300)])
+    assert (f["end"] - T0, f["secs"], f["land"] is not None) == (200.0, 100.0, True)
+    db = prep.build([dict(r) for r in rows], CHAR)
+    assert db.execute("SELECT seconds FROM records WHERE kind = 'taxi'").fetchone() == (100.0,)
+    assert dict(db.execute("SELECT kind, SUM(dur_s) FROM spans WHERE kind IN ('zone', 'taxi') GROUP BY 1")) == {
+        "taxi": 100.0, "zone": 199.0}
+
+
 def test_a_flight_with_a_lost_landing_is_air_time_once():
     """B2: the timeline ended such a flight at the first record that can't
     happen in the air, the zone records' time only at a stored landing: its
