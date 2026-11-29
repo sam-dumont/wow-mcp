@@ -275,10 +275,12 @@ the account's, so no `char`; `extract_foreverdb_own`):
   `seq` per outbox id; `source_id` is `obs:<hash of the outbox id>:<last
   seq>:<part>`, the id itself never leaves). Each batch is what the addon
   counted since its last flush, so events add up. `obs_from`, `obs_to`: the
-  seqs covered; `obs_cursor`: the highest seq sent before this run;
-  `obs_batches`: how many batches this run read (shippers after 0.13.5). A
-  seq after the cursor up to `obs_to` that isn't among them left the outbox
-  before a save (`coverage.foreverdb`). `obs_kills`: `[[creature, n]]` from `K:<creature>:<n>`, kills
+  seqs covered; `obs_box`: the hash of the outbox id; `obs_numbered`,
+  `obs_read`: the outbox's running totals since the shipper started
+  counting (shippers after 0.13.5), the batches numbered after the cursor
+  and those it read. Every part of a run carries the same totals, so the
+  server takes the largest per outbox. A batch numbered but never read left
+  the outbox before a save (`coverage.foreverdb`). `obs_kills`: `[[creature, n]]` from `K:<creature>:<n>`, kills
   that gave the XP line (solo only); `obs_looted`: `[[creature, n]]` from
   `k:<creature>:<n>`, corpses the player looted; `obs_drops`: `[[creature,
   item, n]]` from `d:<creature>:<item>:<n>`, what dropped from those corpses.

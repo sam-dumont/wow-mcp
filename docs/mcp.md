@@ -98,7 +98,8 @@ Logging off, or a layout the shipper doesn't read), its `fix` the step for now. 
 shows fights. ForeverDB's (optional: your own kill and drop counts) is `unavailable` until
 one of its own records arrives (its PvP rank in the same feed may be Syndicator's or Altoholic's, which doesn't count),
 `partial` when batches of its outbox left before the game saved them, `gaps` `[{batches_lost, batches}]` since the
-shipper started counting, with the setting that causes it as the `fix`; a rate then reads over fewer kills, never a higher chance.
+shipper started counting, with the setting that causes it as the `fix`; a rate then reads over fewer kills, never a higher chance;
+`unknown` when its outbox records come from a shipper that doesn't count batches (0.13.5 and before).
 `query_metric` and `play_sql` (its first page) carry the same value as every other answer. A count from a source that sent nothing is
 `null`, never 0: `deaths` and `character_summary` without any Recorder
 record. All of it comes from what is stored (`wowstats/coverage.py`).
