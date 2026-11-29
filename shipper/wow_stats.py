@@ -2347,8 +2347,11 @@ def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out)
 # Forever client's rank track; the client of 2026-11 has no UnitPVPRank, so
 # this is the rank there), `highest`, `hk`, `honorPoints`. Only those are
 # read: never the snapshot's guild roster, gear or anything else, and never
-# `dk` (-64 with no kill in the Forever client: not a count).
-FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "honorable_kills",
+# `dk` (-64 with no kill in the Forever client: not a count). `hk` goes as
+# `foreverdb_hk`, never `honorable_kills` (Altoholic's lifetime count): on
+# one real archive it read 0 at a logout where Altoholic's read 2, and went
+# 0, 0, 0, 1, 0, 2, 0, 2, 0 over 9 rows (A12a).
+FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "foreverdb_hk",
                       "honor_points",
                       # kind obs and kind quest_pos (extract_foreverdb_own)
                       "obs_from", "obs_to", "obs_box", "obs_numbered", "obs_read", "obs_kills", "obs_looted", "obs_drops",
@@ -2368,7 +2371,7 @@ def _count(v) -> int | None:
 
 
 def foreverdb_pvp(acct: Path) -> dict[str, dict]:
-    """char -> {pvp_rank, rank_from, renown, highest_rank, honorable_kills,
+    """char -> {pvp_rank, rank_from, renown, highest_rank, foreverdb_hk,
     honor_points, at} from ForeverDB's armory snapshots (the file, else the
     client's .bak). pvp_rank: the game's rank (`rank`), else the Forever
     rank track (`renown`); a snapshot with neither is skipped."""
@@ -2388,7 +2391,7 @@ def foreverdb_pvp(acct: Path) -> dict[str, dict]:
         if char in out and (out[char]["at"] or 0) >= (at or 0):
             continue
         d = {"pvp_rank": rank if rank is not None else renown, "rank_from": "rank" if rank is not None else "renown",
-             "renown": renown, "highest_rank": _rank_num(p.get("highest")), "honorable_kills": _count(p.get("hk")),
+             "renown": renown, "highest_rank": _rank_num(p.get("highest")), "foreverdb_hk": _count(p.get("hk")),
              "honor_points": _count(p.get("honorPoints"))}
         out[char] = {**{k: v for k, v in d.items() if v is not None}, "at": at}
     return out
@@ -2462,7 +2465,7 @@ def altoholic_renown(acct: Path) -> dict[str, dict]:
 
 
 def pvp_ranks(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
-    """char -> {pvp_rank, rank_from, renown, highest_rank, honorable_kills,
+    """char -> {pvp_rank, rank_from, renown, highest_rank, foreverdb_hk,
     honor_points, source, at, at_basis}: the newest of ForeverDB's armory
     snapshot, Altoholic's and Syndicator's currency 3473 (a tie goes to the
     one with an exact time: ForeverDB, Altoholic, Syndicator). ForeverDB's
@@ -2483,7 +2486,7 @@ def pvp_ranks(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
     for char, cs in cands.items():
         _, _, source, d, basis = max(cs, key=lambda c: (c[0], c[1]))
         extra = {k: v for k, v in (fdb.get(char) or {}).items()
-                 if k in ("highest_rank", "honorable_kills", "honor_points")}
+                 if k in ("highest_rank", "foreverdb_hk", "honor_points")}
         out[char] = {**d, **extra, "source": source, "at_basis": basis}
     return out
 

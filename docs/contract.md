@@ -259,8 +259,12 @@ Only the account's own roster; the fields below only (the shipper's
 - `renown`: currency 3473 "Renown - PvP Rank" (0-14), the Forever client's
   rank track. The client of 2026-11 has no UnitPVPRank, so this is the
   rank there.
-- `highest_rank`, `honorable_kills`, `honor_points` when ForeverDB saved
-  them, whichever source gave the rank.
+- `highest_rank`, `foreverdb_hk`, `honor_points` when ForeverDB saved
+  them, whichever source gave the rank. `foreverdb_hk` is ForeverDB's `hk`
+  (GetPVPLifetimeStats at its snapshot). It is not a lifetime count: it read
+  0 where Altoholic's lifetime count read 2, and it falls back to 0 between
+  snapshots. Shippers up to 0.13.5 sent it as `honorable_kills`. The
+  lifetime count is Altoholic's (`wow-altoholic` kind `stats`).
 
 Never read: the rest of the snapshot (guild roster, gear, talents),
 ForeverDB's battleground history, `dk` (-64 with no kill in the Forever

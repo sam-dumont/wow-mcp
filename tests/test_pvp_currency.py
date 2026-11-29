@@ -90,7 +90,7 @@ def test_newest_snapshot_wins_across_sources(shipper, tmp_path):
     # ForeverDB's priest snapshot (renown 0) is older than Altoholic's scan;
     # its own counts ride along. The hunter's rank is ForeverDB's alone.
     assert got["Testpriest-Fixture"]["source"] == "altoholic" and got["Testpriest-Fixture"]["pvp_rank"] == 3
-    assert got["Testpriest-Fixture"]["honorable_kills"] == 0
+    assert got["Testpriest-Fixture"]["foreverdb_hk"] == 0
     assert got["Testhunter-Fixture"]["source"] == "foreverdb" and got["Testhunter-Fixture"]["pvp_rank"] == 3
     # Syndicator's later save beats both for the priest.
     shutil.copy(DATA / "pvp-currency" / "Syndicator.lua", acct / "SavedVariables" / "Syndicator.lua")
