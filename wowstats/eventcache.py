@@ -29,6 +29,11 @@ read ten times over (243k rows for 23k events). Now:
   the store's order was kept, and VictoriaLogs has none: rows sharing a
   `_time` came out differently on each start, and so did the answers of
   the readers that walk them (guide steps passed over, a run's party).
+- Indexed by feed and kind: a query that names its feed (`feed:="x"`,
+  `feed:in(...)`), and its kinds, is run over those rows only, in the same
+  order, with the whole filter still applied (candidates). Every query
+  used to walk the character's whole history: 363 walks of 58,000 rows for
+  one load of the pages (2026-11-29).
 - Complete or it says so: an hour over a page is read by the minute, a
   minute over a page by the second, and a page that comes back fuller than
   its count (events landed in between) is read again finer. A second still
@@ -93,6 +98,7 @@ class _Entry:
     rows: tuple = ()
     at: float = 0.0  # time.monotonic() of the last refresh
     short: dict[int, int] = field(default_factory=dict)  # second (epoch s) -> rows it holds, over a page
+    index: tuple = ({}, {})  # where each feed's rows, and each (feed, kind)'s, stand in `rows` (_index)
     stamp: int = 0  # which snapshot `rows` is (_STAMPS); moves only when the hourly counts did
     newest: str | None = None  # the newest event's time in `rows` (ISO UTC, seconds): the snapshot's as_of
     gen: int = -1  # the store's write generation (wowstats.eventstore) the last refresh started at
@@ -125,8 +131,9 @@ class EventCache:
         char = scope(q.where)
         if char is None:
             return None
+        rows, index, _ = self._whole(char)
         try:
-            return q.run(self.rows(char))
+            return q.run(candidates(q.where, rows, index))
         except logsql.Unsupported:  # the rows themselves are outside the subset (logsql._one_kind)
             return None
 
@@ -135,11 +142,16 @@ class EventCache:
     def rows(self, char: str) -> tuple:
         """Every cached event of the character (both spellings), refreshed
         when older than fresh_s."""
-        rows, short, _, newest = self._fresh(char)
+        return self._whole(char)[0]
+
+    def _whole(self, char: str) -> tuple[tuple, tuple, int]:
+        """rows(), where each feed and kind stands in them (_index) and the
+        snapshot's number, of one snapshot."""
+        rows, short, stamp, newest, index = self._fresh(char)
         if short:
             raise IncompleteRead({iso(_dt(s)): n for s, n in short.items()}, self.page)
         note(char, newest)
-        return rows
+        return rows, index, stamp
 
     def mark(self, char: str) -> int:
         """Which snapshot of the character's events rows() hands out now,
@@ -149,9 +161,9 @@ class EventCache:
         (wowstats.analysis.drive.workspace)."""
         return self._fresh(char)[2]
 
-    def _fresh(self, char: str) -> tuple[tuple, dict[int, int], int, str | None]:
-        """The entry's rows, its seconds over a page, its stamp and its
-        newest event's time, as one refresh left them."""
+    def _fresh(self, char: str) -> tuple[tuple, dict[int, int], int, str | None, tuple]:
+        """The entry's rows, its seconds over a page, its stamp, its newest
+        event's time and its index, as one refresh left them."""
         char = norm_char(char)
         with self._guard:
             e = self._entries.get(char)
@@ -167,7 +179,7 @@ class EventCache:
             if not (e.at and time.monotonic() - e.at < self.fresh_s and e.gen == gen):
                 self._refresh(char, e)
                 e.at, e.gen = time.monotonic(), gen
-            return e.rows, dict(e.short), e.stamp, e.newest
+            return e.rows, dict(e.short), e.stamp, e.newest, e.index
 
     def _base(self, char: str) -> str:
         cf = "char:in(" + ", ".join(lq(n) for n in spellings(char)) + ")"
@@ -268,6 +280,7 @@ class EventCache:
     @staticmethod
     def _snapshot(e: _Entry) -> None:
         e.rows = tuple(r for h in sorted(e.hours) for r in e.hours[h])
+        e.index = _index(e.rows)
         e.stamp = next(_STAMPS)
         last = e.hours[max(e.hours)] if e.hours else ()
         e.newest = max((parse_t(r["_time"]) for r in last if r.get("_time")), default=None)
@@ -284,6 +297,59 @@ class EventCache:
     def stats(self) -> dict:
         with self._guard:
             return {c: len(e.rows) for c, e in self._entries.items()}
+
+
+# ------------------------------------------------------------ the index
+#
+# Nearly every query of the pages and the tools names one feed, most of them
+# one or a few kinds of the Recorder's. The rows of each stand at known
+# places in the snapshot, so a query walks those and not the whole history.
+
+
+def _text(v) -> str:
+    return "" if v is None else str(v)  # as logsql.Term.match reads a field
+
+
+def _index(rows: tuple) -> tuple[dict, dict]:
+    """Where the rows of each feed, and of each (feed, kind), stand in
+    `rows`: ascending positions."""
+    by_feed: dict[str, list[int]] = {}
+    by_kind: dict[tuple[str, str], list[int]] = {}
+    for i, r in enumerate(rows):
+        f, k = _text(r.get("feed")), _text(r.get("kind"))
+        by_feed.setdefault(f, []).append(i)
+        by_kind.setdefault((f, k), []).append(i)
+    return by_feed, by_kind
+
+
+def _exact(where, name: str) -> tuple | None:
+    """The values a top-level `name:="v"` or `name:in(...)` term of the
+    filter holds every row to; None when it has none."""
+    for t in logsql.top_terms(where):
+        if isinstance(t, logsql.Term) and t.field == name and t.op in ("eq", "in"):
+            return t.values
+    return None
+
+
+def candidates(where, rows: tuple, index: tuple):
+    """The rows of `rows` the filter `where` can match, in their order: all
+    of them, or only those of the feeds (and kinds) its top-level terms
+    name exactly. Never fewer than it matches, so the answer is the one a
+    walk of every row gives; the caller still applies the whole filter."""
+    feeds = _exact(where, "feed")
+    if feeds is None:
+        return rows
+    by_feed, by_kind = index
+    kinds = _exact(where, "kind")
+    if kinds is None:
+        parts = [by_feed.get(f) for f in dict.fromkeys(feeds)]
+    else:
+        parts = [by_kind.get((f, k)) for f in dict.fromkeys(feeds) for k in dict.fromkeys(kinds)]
+    parts = [p for p in parts if p]
+    if not parts:
+        return ()
+    at = parts[0] if len(parts) == 1 else sorted(itertools.chain.from_iterable(parts))
+    return [rows[i] for i in at]
 
 
 # ------------------------------------------------------------ as_of

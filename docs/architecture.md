@@ -336,7 +336,9 @@ Three layers, all in the UI process:
   Parallel requests for one character share one read. The events are kept
   in one order whatever the store's (time, then the record's own id: the
   order they were written in), since VictoriaLogs returns a page in no
-  order and records often share a tenth of a second. The auction scans and
+  order and records often share a tenth of a second. A query that names
+  its feed, and its kinds, walks the rows of those only, with its whole
+  filter still applied. The auction scans and
   raw combat log lines stay out; queries that reach them, or no single
   character (the character list, the roster, prices), go to VictoriaLogs.
   A read is whole or it says it isn't: an hour over a page is counted
