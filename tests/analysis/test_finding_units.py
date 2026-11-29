@@ -36,13 +36,13 @@ def test_dur_on_seconds_stands_and_on_a_count_is_refused(env):  # noqa: F811
                  metric_query={"metrics": ["online_s"]})
     assert ok["stored"], ok
     assert "8h51" in ok["finding"]["text"]
-    bad = propose({"key": "units-kills", "claim": "You killed for {kills:dur}.", "sql": "",
-                   "expect": {"kills": 272}}, metric_query={"metrics": ["kills"]})
-    assert not bad["stored"] and "{kills:dur}" in bad["why"] and "seconds" in bad["why"]
+    bad = propose({"key": "units-kills", "claim": "You killed for {kill_records:dur}.", "sql": "",
+                   "expect": {"kill_records": 272}}, metric_query={"metrics": ["kill_records"]})
+    assert not bad["stored"] and "{kill_records:dur}" in bad["why"] and "seconds" in bad["why"]
 
 
 def test_a_view_column_carries_its_metric_unit(env):  # noqa: F811
-    sql = "SELECT SUM(kills) AS kills, SUM(online_s) AS online_s FROM per_session"
+    sql = "SELECT SUM(kill_records) AS kills, SUM(online_s) AS online_s FROM per_session"
     bad = propose({"claim": "You killed {kills:pct}.", "sql": sql, "expect": {"kills": 272}})
     assert not bad["stored"] and "{kills:pct}" in bad["why"]
     ok = propose({"key": "units-online", "claim": "You played {online_s:dur}.", "sql": sql,

@@ -724,7 +724,7 @@ def trips(ask) -> list[dict]:
     kills: dict = {run: [] for run in first.values()}
     runs = sorted(kills)
     for i in range(0, len(runs), RUNS_PER_ASK):
-        for r in ask(metrics=["kills"], group_by=["run", "npc_id", "npc_level", "elite"],
+        for r in ask(metrics=["kill_records"], group_by=["run", "npc_id", "npc_level", "elite"],
                      where=[{"dimension": "kind", "op": "=", "value": "kill"},
                             {"dimension": "run", "op": "in", "values": runs[i:i + RUNS_PER_ASK]}]):
             kills[r["run"]].append(r)
@@ -738,18 +738,18 @@ def trips(ask) -> list[dict]:
         if run is not None:
             d.update(run_evidence[run])
             ks = kills[run]
-            d["kills_inside"] = sum(int(k["kills"]) for k in ks)
+            d["kills_inside"] = sum(int(k["kill_records"]) for k in ks)
             # Each kill's creature level, elites flagged (classification e,
             # R or b): what carries the run's kill XP to another character
             # level (wowstats.plan.dungeongain).
             d["kill_levels"] = [[int(k["npc_level"]), int(k["elite"])] for k in ks if k["npc_level"] is not None
-                                for _ in range(int(k["kills"]))]
+                                for _ in range(int(k["kill_records"]))]
             # Each creature killed, by id: which wing of a dungeon run in
             # wings the run stayed in (wowstats.plan.wings.run_wing).
             npcs: dict[str, int] = {}
             for k in ks:
                 if k.get("npc_id") is not None:
-                    npcs[str(int(k["npc_id"]))] = npcs.get(str(int(k["npc_id"])), 0) + int(k["kills"])
+                    npcs[str(int(k["npc_id"]))] = npcs.get(str(int(k["npc_id"])), 0) + int(k["kill_records"])
             d["kill_npcs"] = dict(sorted(npcs.items(), key=lambda kv: int(kv[0])))
         # The entry timestamp identifies the trip across uploads. Preserve
         # the exact boundaries when comparing to a decision made that second.

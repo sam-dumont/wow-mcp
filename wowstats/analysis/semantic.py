@@ -950,9 +950,30 @@ def reads(names) -> set[str]:
     return out
 
 
+# Metric ids retired, to the one that holds the same definition, with what a
+# new question reads instead. The one place a retired id is known: stored
+# findings (their metric_query, their semantic_reads) read through
+# kept_name(); a new question gets the error that names what to read.
+RETIRED = {
+    # Every kill record, a third of which paid nothing on the owner's data:
+    # "kills" read as kills that paid (audit 2026-11-28, owner 2026-11-29).
+    "kills": ("kill_records", "kill_records counts every kill record (paid or not), paid_kills the kills that "
+                              "paid XP"),
+}
+
+
+def kept_name(name):
+    """A metric id as stored data names it, under today's id: a retired id
+    becomes the metric with its definition. Stored data only: a new query
+    with a retired id is refused (_metric)."""
+    return RETIRED[name][0] if isinstance(name, str) and name in RETIRED else name
+
+
 def _metric(name: str, cat: dict | None = None) -> dict:
     m = next((x for x in (cat or catalogue())["metrics"] if x["name"] == name), None)
     if m is None:
+        if name in RETIRED:
+            raise QueryError(f"metric {name!r} is retired: {RETIRED[name][1]}")
         raise QueryError(f"unknown metric {name!r}: list_metrics names them")
     return m
 
@@ -1229,6 +1250,8 @@ def normalise(q: dict, max_metrics: int | None = MAX_METRICS, cat: dict | None =
         if not isinstance(v, list) or len(v) > cap or not all(isinstance(x, str) for x in v):
             raise QueryError(f"{what}: a list of at most {cap} names")
         bad = [x for x in v if x not in known or not _NAME.match(x)]
+        if bad and bad[0] in RETIRED:
+            raise QueryError(f"{what}: {bad[0]!r} is retired: {RETIRED[bad[0]][1]}")
         if bad:
             raise QueryError(f"{what}: unknown {bad[0]!r} (list_metrics names them)")
         return list(dict.fromkeys(v))

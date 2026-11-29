@@ -118,7 +118,7 @@ def test_the_reference_answer(demo, played_splits):
 def test_metrics_of_two_models_aggregate_apart_then_join(demo):
     """online_s (timeline) and played_s (levels) by level: the level's split
     is not summed once per timeline row (no fan-out)."""
-    got = table(ask(demo, metrics=["online_s", "played_s", "kills"], group_by=["level"]))
+    got = table(ask(demo, metrics=["online_s", "played_s", "kill_records"], group_by=["level"]))
     db = demo["db"]
     online = dict(db.execute("SELECT level, SUM(dur_s) FROM timeline GROUP BY level"))
     played = dict(db.execute("SELECT level, played_s FROM levels"))
@@ -126,7 +126,7 @@ def test_metrics_of_two_models_aggregate_apart_then_join(demo):
     assert got and {r["level"] for r in got} == set(online) | set(played)
     for r in got:
         assert r["online_s"] == online.get(r["level"]) and r["played_s"] == played.get(r["level"])
-        assert (r["kills"] or 0) == kills.get(r["level"], 0)
+        assert (r["kill_records"] or 0) == kills.get(r["level"], 0)
     sql = ask(demo, metrics=["online_s", "played_s"], group_by=["level"])["sql"]
     assert "FULL OUTER JOIN" in sql and "sem_timeline" in sql and "sem_levels" in sql
 
@@ -438,15 +438,15 @@ def test_the_slice_metrics_over_mcp_keep_the_findings_contract(testchar_lab):
     lab, CHAR = testchar_lab, "Testchar-Demo"  # noqa: N806
     names = {n for ms in call(lab[0], "list_metrics", {})["models"].values() for n in ms}
     assert {"kills_without_xp", "kill_xp_per_online_hour", "gold_earned_copper", "gear_changes"} <= names
-    out = call(lab[0], "query_metric", {"char": CHAR, "metrics": ["kills", "kills_without_xp", "kill_xp"]})
+    out = call(lab[0], "query_metric", {"char": CHAR, "metrics": ["kill_records", "kills_without_xp", "kill_xp"]})
     head, row = out["result"].splitlines()[:2]
     kills, without, xp = row.split("\t")
-    assert head == "kills\tkills_without_xp\tkill_xp" and kills == without and int(kills) > 0 and xp == "0"
-    weeks = call(lab[0], "play_sql", {"char": CHAR, "query": "SELECT week, kills, deaths FROM per_week ORDER BY week"})
-    assert weeks["rows"] >= 1 and weeks["result"].splitlines()[0] == "week\tkills\tdeaths"
-    mq = {"metrics": ["kills", "kills_without_xp"]}
+    assert head == "kill_records\tkills_without_xp\tkill_xp" and kills == without and int(kills) > 0 and xp == "0"
+    weeks = call(lab[0], "play_sql", {"char": CHAR, "query": "SELECT week, kill_records, deaths FROM per_week ORDER BY week"})
+    assert weeks["rows"] >= 1 and weeks["result"].splitlines()[0] == "week\tkill_records\tdeaths"
+    mq = {"metrics": ["kill_records", "kills_without_xp"]}
     good = {"key": "kills-without-xp", "title": "{kills_without_xp} kills don't say their XP",
-            "claim": "{kills_without_xp} of {kills} kills carry no XP: kill XP is unknown.",
+            "claim": "{kills_without_xp} of {kill_records} kills carry no XP: kill XP is unknown.",
             "expect": {"kills_without_xp": int(without)}, "relevance": 1, "action": None, "metric_query": mq}
     ok = call(lab[0], "propose_finding", {"char": CHAR, "finding": good})
     assert ok["stored"], ok
@@ -624,7 +624,7 @@ def test_a_compiled_shape_serves_any_values_and_any_layer_at_its_signature(demo)
     of the same columns, gets the same SQL with its own parameters and the
     same answer as a cold compile. Another type of value is another shape;
     a reloaded model is compiled again."""
-    q = {"metrics": ["online_s", "kills"], "group_by": ["level"],
+    q = {"metrics": ["online_s", "kill_records"], "group_by": ["level"],
          "where": [{"dimension": "zone", "op": "in", "values": ["a", "b"]}], "since": "2026-01-01"}
     semantic._COMPILED.clear()
     cold = semantic.Layer(demo["con"]).compile(q)
@@ -700,8 +700,8 @@ def test_records_fall_in_their_dungeon_run(fights):
         "SELECT d.start_t, COUNT(*) FROM records r JOIN dungeon_runs d ON r.t BETWEEN d.start_t AND d.left_t"
         " WHERE r.kind = 'kill' GROUP BY d.start_t").fetchall())
     assert want, "the demo has kills inside a run"
-    got = table(ask(fights, metrics=["kills"], group_by=["run"], where=[
+    got = table(ask(fights, metrics=["kill_records"], group_by=["run"], where=[
         {"dimension": "kind", "op": "=", "value": "kill"}, {"dimension": "run", "op": "is not null"}]))
-    assert {r["run"]: r["kills"] for r in got} == want
+    assert {r["run"]: r["kill_records"] for r in got} == want
     runs = {r["run"] for r in table(ask(fights, metrics=["run_count"], group_by=["run"]))}
     assert set(want) <= runs

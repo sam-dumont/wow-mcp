@@ -1,4 +1,4 @@
-"""Which kills a number counts (audit 2026-11-28, F2). `kills` is every kill
+"""Which kills a number counts (audit 2026-11-28, F2). `kill_records` (once `kills`) is every kill
 record, a third of which paid nothing on the owner's data (3,513 against
 2,291: another player's tag, grey mobs, group kills without their XP line);
 `paid_kills` is the ones that paid XP, Polestar's own count on a solo level
@@ -48,8 +48,8 @@ RATES = ["combat_seconds_per_kill", "kills_per_combat_hour", "deaths_per_100_kil
 
 def test_kill_records_and_the_kills_that_paid_are_two_counts(both):
     (_, plain), (_, more), n = both
-    [a], [b] = plain(metrics=["kills", "paid_kills"]), more(metrics=["kills", "paid_kills"])
-    assert b["kills"] == a["kills"] + n and b["paid_kills"] == a["paid_kills"]
+    [a], [b] = plain(metrics=["kill_records", "paid_kills"]), more(metrics=["kill_records", "paid_kills"])
+    assert b["kill_records"] == a["kill_records"] + n and b["paid_kills"] == a["paid_kills"]
 
 
 def test_every_kill_rate_reads_the_kills_that_paid(both):
@@ -66,6 +66,42 @@ def test_the_fallback_kill_speed_counts_the_kills_that_paid(both):
         LEFT JOIN records r ON r.kind = 'kill' AND r.session_id = ks.session_id AND r.level IS ks.level
         WHERE ks.basis = 'recorder' GROUP BY ks.session_id, ks.level, ks.kills""").fetchall()
     assert got and all(k == paid for k, paid in got)
-    assert {r["kill_speed_basis"] for r in more(metrics=["kill_speed_s"], group_by=["kill_speed_basis"])} >= {
+    assert {r["kill_speed_basis"] for r in more(metrics=["kill_speed_combat_s"], group_by=["kill_speed_basis"])} >= {
         "recorder"}
 
+
+
+# The id `kills` was retired for `kill_records` (owner, 2026-11-29: "Kills to
+# kills record is okay"). A finding kept before names `kills` in its
+# metric_query, its SQL's column and its placeholders: it keeps rendering,
+# its number still counted over kill records (never recomputed over paid
+# kills), through the one map semantic.RETIRED. A new question with `kills`
+# is refused, naming both counts.
+def test_a_new_question_for_kills_is_refused_naming_both_counts(both):
+    from wowstats.analysis.sql import QueryError
+
+    _, ask = both[0]
+    with pytest.raises(QueryError) as e:
+        ask(metrics=["kills"])
+    assert "retired" in str(e.value) and "kill_records" in str(e.value) and "paid_kills" in str(e.value)
+
+
+def test_a_finding_kept_with_kills_still_renders(both):
+    from wowstats.analysis import definitions, verify
+
+    db, _ = both[0]
+    con = duck.mirror(db, TABLES)
+    semantic.prepare(con)
+    lay, ro = semantic.Layer(con), duck.ReadOnlyDuck(con)
+    now = lay.compile({"metrics": ["kill_records"]})
+    # As it was kept before the rename: the column, the query and the text say kills.
+    old_sql = now["sql"].replace('"kill_records"', '"kills"').replace(" kill_records", " kills")
+    stored = {"key": "old-kills", "title_template": "Kills", "claim_template": "You have {kills} kill records.",
+              "sql": old_sql, "sql_params": now["params"], "metric_query": {"metrics": ["kills"]},
+              "units": {"kills": "kill records"}, "holds": None}
+    got, why = verify.recheck(stored, ro)
+    assert got, why
+    [want] = semantic.run(lay, ro, {"metrics": ["kill_records"]})["rows"]
+    assert got["row"]["kills"] == want[0] and f"{want[0]:,}".replace(",", " ") in got["text"]
+    assert verify.column_units({"metrics": ["kills"]}, "")["kills"] == "kill records"
+    assert "metric:kill_records" in definitions.names_of(stored)
