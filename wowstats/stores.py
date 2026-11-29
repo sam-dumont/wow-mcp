@@ -451,16 +451,47 @@ def _content_id(sid: str) -> bool:
     return False
 
 
+def stands_over(a: dict, b: dict) -> bool:
+    """Whether copy `a` of a record stands over copy `b` of it. Decided by
+    the two copies alone, never by which of them a store handed back first:
+
+    1. the newer `_time`;
+    2. on one time, the higher `rev`;
+    3. on one time and rev, the copy that knows more: the one with more
+       fields that hold a value (None and "" hold none). A copy that fills
+       every field the other fills, and one more, always has the higher
+       count, so a name present beats the same name absent;
+    4. still level, the greater canonical JSON of the whole row (keys
+       sorted, the form stores order two level rows by).
+
+    Two copies level on all four are the same row. Until 2026-11-29 a tie on
+    (time, rev) went to the copy read last: after a fresh install sent its
+    history over rows the store already held (same ids and times, no rev,
+    names the older shipper left out), 4,368 `records` rows, 26 `quests`
+    rows and 1 `state` value changed with the load order, and VictoriaLogs
+    (no order inside a page) gave a third answer."""
+    ta, tb = (parse_t(a.get("_time")), num(a.get("rev"))), (parse_t(b.get("_time")), num(b.get("rev")))
+    if ta != tb:
+        return ta > tb
+    return _knows(a) > _knows(b)
+
+
+def _knows(r: dict) -> tuple:
+    return sum(1 for v in r.values() if v is not None and v != ""), json.dumps(r, sort_keys=True, default=str)
+
+
 def dedupe(rows: list[dict]) -> list[dict]:
-    """One row per record (record_id), the newest (then the highest rev): a
-    timeout after the store wrote makes the shipper send lines twice, and a
-    growing record (the current level's split) comes again under the same key."""
+    """One row per record (record_id), the copy that stands over the others
+    (stands_over: the newest, then the highest rev, then the one that knows
+    more, then by content): a timeout after the store wrote makes the
+    shipper send lines twice, a growing record (the current level's split)
+    comes again under the same key, and a fresh install sends its history
+    again over the rows of the install before it."""
     best: dict[str, dict] = {}
     for r in rows:
         k = record_id(r)
         cur = best.get(k)
-        if cur is None or (parse_t(r.get("_time")), num(r.get("rev"))) >= (
-                parse_t(cur.get("_time")), num(cur.get("rev"))):
+        if cur is None or stands_over(r, cur):
             best[k] = r
     return list(best.values())
 

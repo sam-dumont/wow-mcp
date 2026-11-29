@@ -29,6 +29,7 @@ from ..stores import (
     newest,
     pick_sheet,
     sheet_rows,
+    stands_over,
 )
 from ..stores import public_error as stores_public_error
 from ..text import invisible
@@ -119,12 +120,14 @@ def gold(copper) -> str | None:
 
 
 def dedupe(rows: list[dict]) -> list[dict]:
-    """One row per source_id, the newest: the shipper may send a growing
-    record (the current level's split) again under the same key."""
+    """One row per source_id, the copy that stands over the others
+    (stores.stands_over: the newest, and two copies on one time by what
+    they hold, never by which came back first): the shipper may send a
+    growing record (the current level's split) again under the same key."""
     best: dict[str, dict] = {}
     for r in rows:
         k = r.get("source_id") or json.dumps(r, sort_keys=True)
-        if k not in best or parse_t(r.get("_time")) >= parse_t(best[k].get("_time")):
+        if k not in best or stands_over(r, best[k]):
             best[k] = r
     return list(best.values())
 
