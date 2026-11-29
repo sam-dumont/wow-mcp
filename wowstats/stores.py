@@ -395,12 +395,15 @@ def _content_id(sid: str) -> bool:
 def dedupe(rows: list[dict]) -> list[dict]:
     """One row per record (record_id), the newest (then the highest rev): a
     timeout after the store wrote makes the shipper send lines twice, and a
-    growing record (the current level's split) comes again under the same key."""
+    growing record (the current level's split) comes again under the same key.
+    On a full tie the first to arrive stays: a line another shipper run sends
+    again with a field it derives changed (a step's duration_s) is the same
+    event, so arrival order never picks the answer (ledger A10)."""
     best: dict[str, dict] = {}
     for r in rows:
         k = record_id(r)
         cur = best.get(k)
-        if cur is None or (parse_t(r.get("_time")), num(r.get("rev"))) >= (
+        if cur is None or (parse_t(r.get("_time")), num(r.get("rev"))) > (
                 parse_t(cur.get("_time")), num(cur.get("rev"))):
             best[k] = r
     return list(best.values())
