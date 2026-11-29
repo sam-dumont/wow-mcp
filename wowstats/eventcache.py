@@ -144,6 +144,15 @@ class EventCache:
         when older than fresh_s."""
         return self._whole(char)[0]
 
+    def read_mark(self, char: str) -> int:
+        """mark(), counted as a read of rows(): for a reader that keeps what
+        it built from rows() and uses it again while the number stands
+        (wowstats.analysis.copies.of, which learns the number of the rows it
+        read from `marking`). The answer's as_of is recorded and an
+        incomplete read raised exactly as rows() does; the rows aren't
+        handed out, so nothing walks them."""
+        return self._whole(char)[2]
+
     def _whole(self, char: str) -> tuple[tuple, tuple, int]:
         """rows(), where each feed and kind stands in them (_index) and the
         snapshot's number, of one snapshot."""
@@ -151,6 +160,7 @@ class EventCache:
         if short:
             raise IncompleteRead({iso(_dt(s)): n for s, n in short.items()}, self.page)
         note(char, newest)
+        _mark(char, stamp)
         return rows, index, stamp
 
     def mark(self, char: str) -> int:
@@ -406,6 +416,33 @@ def as_of(seen: dict[str, str], char: str | None = None) -> str | None:
     if char and norm_char(char) in seen:
         return seen[norm_char(char)]
     return max(seen.values(), default=None)
+
+
+# Which snapshot the rows of a read were: its number (EventCache._STAMPS),
+# recorded where the rows are handed out, like as_of. A reader that keeps
+# what it builds from them (wowstats.analysis.copies) can then ask the cache
+# for the number alone the next time (read_mark). Rows that didn't come from
+# a cache (a store that answers by itself) leave no number.
+_MARKS: contextvars.ContextVar[dict | None] = contextvars.ContextVar("eventcache_marks", default=None)
+
+
+@contextlib.contextmanager
+def marking():
+    """{character: the number of the snapshot read} for the reads made
+    inside; 0 for a character read from two different snapshots."""
+    marks: dict[str, int] = {}
+    tok = _MARKS.set(marks)
+    try:
+        yield marks
+    finally:
+        _MARKS.reset(tok)
+
+
+def _mark(char: str, stamp: int) -> None:
+    marks = _MARKS.get()
+    if marks is not None:
+        c = norm_char(char)
+        marks[c] = stamp if marks.get(c, stamp) == stamp else 0
 
 
 def _dt(s: int) -> datetime:

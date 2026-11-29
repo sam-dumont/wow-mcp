@@ -62,6 +62,9 @@ class Copy:
         from . import duck, semantic
 
         self.key, self.probe, self.con, self.as_of = key, probe, con, as_of
+        # The event cache's snapshot its rows were read from, or it was last
+        # found unchanged at: (number, prep version). None: rows from elsewhere.
+        self.snap: tuple | None = None
         try:
             semantic.prepare(con)
             with warnings.catch_warnings():
@@ -205,17 +208,37 @@ def map_sizes() -> dict:
 def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
     """The character's copy, built when there is none or its events changed
     (None when the character has no events). `rows`: prep.query's answer,
-    when the caller already read it."""
+    when the caller already read it.
+
+    While the event cache's snapshot is the one the open copy's rows were
+    read from, or last found unchanged at, the copy is handed out as it is.
+    Without that, every call read the character's whole history again and
+    hashed it to learn that nothing had changed: 104 times in one walk of
+    the tools, 0.07 s each on 58,000 events (2026-11-29)."""
     from wowstats import eventcache
 
     from . import prep
 
     key = key_of(store, char)
+    snap = None
     if rows is None:
-        with eventcache.reading() as seen:
+        with _LOCK:
+            cp = _COPIES.get(key)
+            known = cp.snap if cp is not None and not cp.closed else None
+        # Only a copy whose rows came through the store's event cache has a
+        # snapshot: then the cache is asked for its number, not for the rows.
+        if known is not None and known == (store.cache.read_mark(key[-1]), prep.PREP_VERSION):
+            with _LOCK:
+                if _COPIES.get(key) is cp and not cp.closed:
+                    return _hand_out(key, cp)
+        with eventcache.reading() as seen, eventcache.marking() as marks:
             rows = prep.query(store, store.stream, key[-1])
         eventcache.replay(seen)
         as_of = eventcache.as_of(seen, key[-1])
+        # The number of the very snapshot these rows are, when a cache
+        # handed them out: no refresh can slip between the two.
+        mark = marks.get(eventcache.norm_char(key[-1]))
+        snap = (mark, prep.PREP_VERSION) if mark else None
     else:
         as_of = None
     if not rows:
@@ -224,12 +247,14 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
     with _LOCK:
         cp = _COPIES.get(key)
         if cp is not None and cp.probe == probe and not cp.closed:
+            cp.snap = snap or cp.snap
             return _hand_out(key, cp)
         klock = _KEY_LOCKS.setdefault(key, threading.Lock())
     with klock:  # one build per character: the page's parallel requests wait for it
         with _LOCK:
             cp = _COPIES.get(key)
             if cp is not None and cp.probe == probe and not cp.closed:
+                cp.snap = snap or cp.snap
                 return _hand_out(key, cp)
             old = _COPIES.get(key)
             # Room for the new one beside the old one? Else the old one goes first.
@@ -237,6 +262,7 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
                 _evict(key)
                 old = None
         new = _build(key, probe, rows, as_of)
+        new.snap = snap
         with _LOCK:
             if key in _COPIES:
                 _evict(key)
