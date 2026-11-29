@@ -249,3 +249,24 @@ def test_without_an_archive_nothing_is_read_and_it_is_asked_again(shipper, tmp_p
     state: dict = {}
     shipper.archive_history(state, shipper.Out(dry=True))
     assert state == {} and shipper.archive_due(state)
+
+
+def test_the_pvp_history_holds_a_partial_logout_snapshot_to_the_same_rule(shipper, tmp_path, monkeypatch):
+    """The walk reads ForeverDB's pvp through the branch's own reader
+    (extract_foreverdb), so a partial logout snapshot (no Legacy points or
+    perks, 6c89367) sends no kill count and never its lowered level, as the
+    normal pass does; a whole one sends the count. Hand-written versions:
+    whole (2 kills), partial (0 kills, level 41, more honor), whole today."""
+    from tests.test_foreverdb_pvp import WHOLE, logout
+
+    texts = []
+    for i, (at, hk, legacy, honor) in enumerate(((1795600000, 2, WHOLE, 12), (1795600900, 0, "", 20),
+                                                 (1795601800, 3, WHOLE, 20))):
+        acct = logout(tmp_path / f"v{i}", at, hk, 0, 42 if legacy else 41, legacy, honor=honor)
+        texts.append((acct / "SavedVariables" / "ForeverDB.lua").read_text())
+    pc_runs = Runs(shipper, a_pc(shipper, tmp_path, monkeypatch, texts))
+    assert [(e["kind"], e.get("foreverdb_hk")) for e in pc_runs.live] == [("pvp", 3), ("gear", None)]
+    evs, _ = pc_runs.until_done()
+    assert [(e.get("foreverdb_hk"), e.get("partial"), e["honor_points"]) for e in evs if e["kind"] == "pvp"] == [
+        (2, None, 12), (None, "logout", 20)]
+    assert [e.get("level") for e in evs if e["kind"] == "gear"] == [42]
