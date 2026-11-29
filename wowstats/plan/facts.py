@@ -816,7 +816,8 @@ def trip_pace(sem, trips: list[dict], who: dict) -> None:
 def loot_value(db, cards, scans: dict, days: float = 14, now: float | None = None, sem: tuple | None = None) -> dict:
     """What the questing loot was worth per online hour over the last days,
     outside dungeons: at a vendor (the client's sell price) and, for what he
-    scanned, at his own Auctionator prices. The items (looted_items outside
+    scanned, at his own Auctionator prices (`ah_per_hour`), and what the AH
+    adds over the vendor for that same loot (`ah_gain_per_hour`). The items (looted_items outside
     a dungeon trip) and the time (online_s outside a dungeon) are metrics."""
     from wowstats.analysis import semantic
 
@@ -828,7 +829,7 @@ def loot_value(db, cards, scans: dict, days: float = 14, now: float | None = Non
                               "where": [{"dimension": "trip_id", "op": "is null"},
                                         {"dimension": "item_id", "op": "is not null"}]}, semantic.EVERY_ROW)
     rows = [(r[0], r[1]) for r in got["rows"]]
-    vendor = ah = 0
+    vendor = ah = gain = 0
     items = []
     for iid, n in rows:
         c = (cards(iid) or {}) if cards else {}
@@ -837,12 +838,14 @@ def loot_value(db, cards, scans: dict, days: float = 14, now: float | None = Non
         vendor += sell * n
         if price and c.get("b") != "Binds when picked up":
             ah += max(price, sell) * n
+            gain += (max(price, sell) - sell) * n  # what the AH adds over the vendor for the same loot
             items.append({"item_id": iid, "name": c.get("n") or (scans.get(iid) or {}).get("name"), "count": n,
                           "ah_copper": price, "vendor_copper": sell})
     items.sort(key=lambda x: -(x["ah_copper"] or 0) * x["count"])
     hours = online / 3600
     return {"online_s": round(online), "vendor_per_hour": round(vendor / hours) if hours else None,
-            "ah_items": items[:8], "ah_per_hour": round(ah / hours) if hours and ah else None}
+            "ah_items": items[:8], "ah_per_hour": round(ah / hours) if hours and ah else None,
+            "ah_gain_per_hour": round(gain / hours) if hours and ah else None}
 
 
 def run_loot(trip: dict, cards, scans: dict) -> dict:

@@ -306,7 +306,9 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                     "training includes the mount; "
                     "extra_mount_copper is a second vendor mount, optional and not in need: never quote it as the "
                     "price of riding. Net gold per online hour between logout snapshots (n given). The savings roll "
-                    "over to the next tier once one is bought. may_be_trained: the tier counts as not bought, but "
+                    "over to the next tier once one is bought. Each gold option's vs_gold_rate says whether "
+                    "its rate adds to gold_rate or replaces it: never add a replacing one. "
+                    "may_be_trained: the tier counts as not bought, but "
                     "nothing that reads the game saw it either way (no Altoholic spellbook with riding in it): say "
                     "\"if not trained yet\", never that it isn't. Gold options are priced, never required. " + CITE}
 

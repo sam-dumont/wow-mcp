@@ -141,3 +141,20 @@ def test_mount_goal_names_the_races_riding_trainer():
     gnome = plantools._riding_trainer({"race": "Gnome", "faction": "Alliance"})
     assert (gnome["name"], gnome["zone"]["name"]) == ("Binjy Featherwhistle", "Dun Morogh")
     assert plantools._riding_trainer({}) == {"where": "unknown", "why": "the character's race isn't known"}
+
+
+def test_each_gold_option_says_how_it_stands_against_gold_rate(request):
+    """Answer review 29 Nov (R14): the loot's whole AH value, 4g 57s an
+    hour, was added to a net rate of 20s an hour. Selling on the AH adds
+    its price over the vendor's for the same loot, on top; a loop replaces
+    the hour's play. Each option's rate is the one that compares with
+    gold_rate, and says which."""
+    inp = copy.deepcopy(request.getfixturevalue("priest"))
+    inp["loot_value"] = {"online_s": 36000, "vendor_per_hour": 2000, "ah_per_hour": 45731, "ah_gain_per_hour": 30000,
+                         "ah_items": [{"name": "Silk Cloth"}]}
+    p = E.pace(inp)
+    m = E.mounts(inp, p)
+    opts = E.gold_options(inp, m, E.dungeons(inp, p, m))
+    ah = next(o for o in opts if o["what"].startswith("sell "))
+    assert (ah["copper_per_hour"], ah["ah_value_per_hour"], ah["vs_gold_rate"]) == (30000, 45731, E.ON_TOP)
+    assert all(o["vs_gold_rate"] == E.INSTEAD for o in opts if o["what"].startswith("loop "))

@@ -1316,11 +1316,21 @@ def branch(dl: list[dict]) -> dict | None:
             "vs_guide": d.get("vs_guide")}
 
 
+ON_TOP = "on top of gold_rate: the AH price over the vendor's for the same loot, before the AH's cut"
+INSTEAD = "instead of gold_rate: the gold an hour while looping it, not added to it"
+
+
 def gold_options(inp: dict, mount: dict, dl: list[dict]) -> list[dict]:
     out = []
     lv = inp.get("loot_value") or {}
-    if lv.get("ah_per_hour"):
-        out.append({"what": "sell the cloth and trade goods you loot on the AH", "copper_per_hour": lv["ah_per_hour"],
+    # Each rate says how it stands against gold_rate (answer review 29 Nov,
+    # R14: the loot's whole AH value, 4g 57s an hour, was added to a net
+    # rate of 20s an hour). Selling on the AH adds its price over the
+    # vendor's on top; a loop replaces the hour's play.
+    if lv.get("ah_per_hour") and lv.get("ah_gain_per_hour"):
+        out.append({"what": "sell the cloth and trade goods you loot on the AH",
+                    "copper_per_hour": lv["ah_gain_per_hour"], "ah_value_per_hour": lv["ah_per_hour"],
+                    "vs_gold_rate": ON_TOP,
                     "items": [i["name"] for i in lv.get("ah_items") or []][:3],
                     "from": "your loot over the last 14 days at your own Auctionator scan prices"})
     for d in dl:
@@ -1328,7 +1338,8 @@ def gold_options(inp: dict, mount: dict, dl: list[dict]) -> list[dict]:
         if lp and lp.get("gold_copper_per_hour"):
             out.append({"what": f"loop {d['name']} from the door", "copper_per_hour": lp["gold_copper_per_hour"],
                         "xp_per_hour": lp["xp_per_hour"], "run_s": lp["run_s"], "runs_for_mount": lp.get(
-                            "runs_for_mount"), "from": f"your {d['redo']['runs']} run(s) there: loot at vendor price"})
+                            "runs_for_mount"), "vs_gold_rate": INSTEAD,
+                        "from": f"your {d['redo']['runs']} run(s) there: loot at vendor price"})
     out.sort(key=lambda o: -o["copper_per_hour"])
     return out[:3]
 
