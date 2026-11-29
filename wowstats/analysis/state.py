@@ -66,8 +66,8 @@ SOURCES = {
     "recorder": ("event", "Polestar Recorder's records, to the second (required addon)"),
     "polestar": ("logout", "Polestar's logout sheet and its professions on the gear sheet (required addon)"),
     "syndicator": ("logout", "Syndicator's equipped items and bags, saved at logout and /reload (optional addon)"),
-    "altoholic": ("login", "Altoholic's DataStore modules, rescanned at login and loading screens, saved at "
-                           "logout (optional addon)"),
+    "altoholic": ("login", "Altoholic's DataStore modules (worn items and bags too), rescanned at login and "
+                           "loading screens, saved at logout (optional addon)"),
     "wowsims": ("on_demand", "WoWSims Exporter's saved build. It saves by itself on a talent or gear change only "
                              "at the level cap (its SavedDataManager); below it only when the player exports by "
                              "hand (optional addon)"),
@@ -99,6 +99,9 @@ KINDS = {
     ("bag", "syndicator"): ("item counts in the bags at each save", ""),
     ("bank", "syndicator"): ("item counts in the bank", "As of the last time the bank was opened: the save gives "
                                                        "no date for the visit."),
+    ("gear", "altoholic"): ("the equipped item per inventory slot 1-19 at each scan", "No ammo slot."),
+    ("bag", "altoholic"): ("item counts in the bags and the keyring at each scan", ""),
+    ("bank", "altoholic"): ("item counts in the bank", "As of the last time the bank was opened."),
     ("spell", "altoholic"): ("the whole spellbook (known spells) at each scan", "Adds and removals, a respec's "
                                                                                  "spells included."),
     ("rep", "altoholic"): ("every normal faction's points", ""),
@@ -131,9 +134,10 @@ KINDS = {
 # (events), prices (the market), the combat log's fights (events) and
 # Battle.net (out of this history); none has a row in state_sources.
 # ForeverDB's entry speaks for its own shared records (kills, drops, quest
-# positions: events), not its armory snapshot, which has its own row here.
+# positions: events); its armory snapshot (talents, worn gear), which has
+# its own row here, has its own entry, foreverdb_armory.
 NO_STATE = ("quests", "prices", "combatlog", "battlenet", "foreverdb")
-COVERAGE_OF = {"recorder": "recorder", "polestar": "polestar", "syndicator": "gear"}
+COVERAGE_OF = {"recorder": "recorder", "polestar": "polestar", "syndicator": "gear", "foreverdb": "foreverdb_armory"}
 
 REACTIONS = {1: "Hated", 2: "Hostile", 3: "Unfriendly", 4: "Neutral", 5: "Friendly", 6: "Honored", 7: "Revered",
              8: "Exalted"}
@@ -204,7 +208,9 @@ def _gear(r: dict) -> list:
     out = []
     items = prep._items(r)
     if items:  # a sheet without items says nothing about them (guarantee 17)
-        out.append(("gear", "syndicator", "items", True, {
+        # Syndicator's sheet carries no `source`; Altoholic's worn items do.
+        src = "altoholic" if r.get("source") == "altoholic" else "syndicator"
+        out.append(("gear", src, "items", True, {
             str(s): _atom(it.get("slot_name") or f"Slot {s}", iid, it.get("name") or f"item {iid}")
             for it in items if (s := prep._int(it.get("slot"))) is not None
             and (iid := prep._int(it.get("item_id"))) is not None}))
@@ -367,7 +373,7 @@ def _bags(r: dict) -> list:
                      for x in prep._json_list(ids) if (i := prep._int(x)) is not None}
         else:
             continue  # this part not in the event: the bank never opened, or another container's save
-        out.append((kind, "syndicator", part, True, atoms))
+        out.append((kind, "altoholic" if r.get("source") == "altoholic" else "syndicator", part, True, atoms))
     return out
 
 

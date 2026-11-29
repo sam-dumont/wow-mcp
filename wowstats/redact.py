@@ -190,7 +190,7 @@ PUBLIC: dict[str, dict] = {
         # Cleared, when, at what level: no group, no bosses, no time or XP.
         "dungeons": [{"name": None, "level": None, "t": None}],
         "gear": {"item_level": None, "armory_item_level": None, "armory_item_level_source": None,
-                 # Battle.net's items when Syndicator sent none, and the line that says so.
+                 # Battle.net's items when no addon sent any, and the line that says so.
                  "items_from": None, "items_note": None,
                  "render": {"ext": None, "pending": None}, "items": [ITEM],
                  "professions": [PROFESSION],
@@ -374,8 +374,9 @@ DEATH_COUNTS = {"total": None, "by_zone": [_keys("zone", "n")], "by_level": {},
                 "per_level": _keys("value", "deaths", "n")}
 # The full view's coverage lines (wowstats.coverage, owner 2026-11-22): what
 # the Recorder missed, by level and length, and when Battle.net last read the
-# equipment. Only what the page's lines read: no gap's times.
-COVERAGE_Z = {"recorder": {**_keys("state", "fix"), "gaps": [_keys("level", "off_s")]},
+# equipment. Only what the page's lines read: no gap's times. A past gap has
+# no fix line (ledger A12c), so the fix goes only where coverage gives one.
+COVERAGE_Z = {"recorder": PresentFields({**_keys("state", "fix"), "gaps": [_keys("level", "off_s")]}),
               "battlenet": _keys("state", "as_of")}
 LOOT_ITEM = _keys("item_id", "name", "quality", "count", "t", "zone")
 
@@ -511,7 +512,7 @@ ZOGZOG: dict[str, dict] = {
     # live reads: publish never bundles Battle.net's).
     "talents": {**_keys("char", "days", "available", "why", "since"),
                 "sources": [_keys("source", "name", "status", "last_read", "cadence", "shows", "cannot_show")],
-                "addon": _keys("name", "url"),
+                "addon": _keys("name", "url", "then"),
                 "changes": [{**_keys("date", "t", "source", "source_name", "basis", "window_start", "window_s"),
                              "before": [_keys("tree", "points")],
                              "after": [_keys("tree", "points")],

@@ -198,7 +198,7 @@ def test_with_the_addon_every_change_and_what_it_cant_save(site, pw, engine, sch
         assert "Frost 6 → 8" in mine[0] and "Ice Shards" in mine[0] and "Gained" in mine[0]
         assert "Fire 3 → 0" in mine[2] and "Dropped" in mine[2] and "Ignite" in mine[2] and "between" in mine[2]
         text = box.inner_text()
-        assert "Not saved by WoWSims Exporter: Arctic Reach." in text and "Points per tree from every save" not in text
+        assert "Not saved by WoWSims Exporter: Arctic Reach." in text and "Points per tree at every logout" not in text
         assert "WoWSims Exporter up to date" in box.locator(".tsources").inner_text()
         assert no_side_scroll(pg) and not errors
         shots = os.environ.get("TALENT_SHOTS")
@@ -218,10 +218,11 @@ def test_without_the_addon_the_one_step_to_every_change(site, pw, engine):
         wait_count(pg, "#talents .tchanges li")
         hint = pg.locator("#talents .thistory .thint")
         assert hint.count() == 1
-        assert hint.inner_text() == ("Points per tree from every save: add WoWSims Exporter, then tick it in AddOns "
-                                     "at character select (it saves by itself at the level cap; below it, export "
-                                     "by hand).")
-        assert hint.locator("a").get_attribute("href") == "https://www.curseforge.com/wow/addons/wowsims-exporter"
+        assert hint.inner_text() == ("Points per tree at every logout: add ForeverDB. Log in once with each "
+                                     "character, and untick Pass anonymous game facts to other ForeverDB players "
+                                     "in its settings.")
+        assert hint.locator("a").get_attribute("href") == "https://foreverdb.net"
+        assert "WoWSims" not in hint.inner_text()  # read when there, never the step (owner, 2026-11-29)
         assert not errors
     finally:
         b.close()

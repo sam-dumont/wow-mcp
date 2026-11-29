@@ -8,13 +8,15 @@ one `coverage`:
     {source: {"state": ..., "as_of": iso?, "gaps": [...]?, "fix": str?}}
 
 Sources: `recorder` (Polestar's Recorder: sessions, zones, deaths, loot),
-`polestar` (the level splits and logout sheets), `gear` (Syndicator's gear
-sheet and bags: two kinds of wowstats.missing's list), `quests` (Questie or Altoholic: quests done before installing),
+`polestar` (the level splits and logout sheets), `gear` (the worn items
+of Altoholic, ForeverDB or Syndicator, and the bags: two kinds of wowstats.missing's list), `quests`
+(Altoholic, or Questie's list when there: quests done before installing),
 `prices` (Auctionator, the account's), `battlenet` (the exporter's read) and
 `combatlog` (the game's own combat log, optional and off by default: the
 fights, so damage, dps and the combat log's kill speed; see combatlog()) and
 `foreverdb` (the ForeverDB addon's own kill and drop counts, optional; see
-foreverdb()).
+foreverdb()) and `foreverdb_armory` (its talents and worn gear, apart: a
+player can have them without a kill or drop record; see foreverdb_armory()).
 
 States:
 - complete: it arrived, and no hole was found in it (only the Recorder's
@@ -58,7 +60,7 @@ from wowstats.stores import opt_num, parse_t
 KINDS = {"recorder": ("play",), "polestar": ("levels",), "gear": ("gear", "bags"), "quests": ("quests",),
          "prices": ("prices",)}
 STATES = ("complete", "partial", "unavailable", "unknown")
-SOURCES = (*KINDS, "battlenet", "combatlog", "foreverdb")
+SOURCES = (*KINDS, "battlenet", "combatlog", "foreverdb", "foreverdb_armory")
 
 # Smaller differences between a level's played time and the Recorder's are
 # its own rounding (a chunk's last seconds, a crash before the logout).
@@ -200,21 +202,19 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
         out[src] = entry("partial", at, fix=gone[lacking[0]["id"]]["fix"]) if lacking else entry("complete", at)
     rec = out.get("recorder")
     if rec and rec["state"] == "complete":
-        if gaps:
-            out["recorder"] = entry("partial", rec.get("as_of"), gaps, RECORDER_OFF_FIX)
-        elif rep and rep.get("recorder_on") is False:
-            out["recorder"] = entry("partial", rec.get("as_of"), fix=RECORDER_OFF_FIX)
+        # The gaps are the past (finished levels only): nothing to do about
+        # them in game, and their cause isn't known (a /psrec off, a client
+        # that lost its save). The fix is for now: the setup report saying
+        # the Recorder is off (ledger A12c, 2026-11-29).
+        off_now = rep and rep.get("recorder_on") is False
+        if gaps or off_now:
+            out["recorder"] = entry("partial", rec.get("as_of"), gaps, RECORDER_OFF_FIX if off_now else None)
     pol = out.get("polestar")
     if pol and pol["state"] == "complete" and splits_missing:
         out["polestar"] = entry("partial", pol.get("as_of"), splits_missing)
     out["battlenet"] = battlenet(bnet)
     out["foreverdb"] = foreverdb(acct.get(missing.FOREVERDB_OWN), snap.get("foreverdb_obs") or {})
-    unread = foreverdb_unread(mine)
-    if unread:
-        e = out["foreverdb"]
-        out["foreverdb"] = entry("partial", e.get("as_of"), [*(e.get("gaps") or []), *unread],
-                                 " ".join(f for f in (e.get("fix") if e["state"] == "partial" else None,
-                                                      FOREVERDB_FORMAT_FIX) if f))
+    out["foreverdb_armory"] = foreverdb_armory(mine.get(missing.FOREVERDB_ARMORY), foreverdb_unread(mine))
     return out
 
 
@@ -225,6 +225,18 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
 # Kept short: coverage rides on every answer within tools.FOOTNOTE_CHARS.
 FOREVERDB_FORMAT_FIX = "Nothing to do: the shipper release that reads the new format brings it back."
 FOREVERDB_PARTS = {"talents": "talents", "gear": "worn gear"}
+
+
+def foreverdb_armory(at: str | None, unread: list[dict]) -> dict:
+    """ForeverDB's talents and worn gear: complete once either arrived for
+    the character, partial while a part's format can't be read (one gap
+    per part, the fix says nothing is to do), unavailable with the install
+    step otherwise. Its kill and drop records are foreverdb()'s."""
+    if unread:
+        return entry("partial", at, unread, FOREVERDB_FORMAT_FIX)
+    if not at:
+        return entry("unavailable", fix=(missing.addons().get("foreverdb") or {}).get("step"))
+    return entry("complete", at)
 
 
 def foreverdb_unread(mine: dict) -> list[dict]:
@@ -331,27 +343,48 @@ def bnet_of(store, char: str) -> dict | str | None:
 # ---------------------------------------------------------------- the combat log
 
 # The game writes Logs/WoWCombatLog*.txt only while combat logging is on (off
-# by default, no addon needed: /combatlog; ForeverDB's Live mode is one
-# optional way), and the damage only with Advanced Combat Logging on (the
-# advancedCombatLogging setting, which the real client keeps in
-# WTF/Config.wtf). The shipper reads every layout a real log has shown and
-# sends a fight it can't read without damage (`unparsed`, and the log's
-# `layout` header).
+# by default, no addon needed: /combatlog), and the damage only with Advanced
+# Combat Logging on (the advancedCombatLogging setting, which the real client
+# keeps in WTF/Config.wtf). The shipper reads every layout a real log has
+# shown and sends a fight it can't read without damage (`unparsed`, and the
+# log's `layout` header).
+# Two ways keep it on by themselves, offered as alternatives, never both (at
+# its defaults AutoCombatLogger turns off what Live mode turned on), owner
+# 2026-11-29. Both read from the addons' code, not run on this client. The
+# line stays this short: coverage rides on every answer within
+# tools.FOOTNOTE_CHARS, and a longer one cut class_meta's news in one
+# scenario and not the other; the FAQ has each way's settings.
+# - ForeverDB 0.77.3: Settings, "Live on your realm", the checkbox "Live mode:
+#   keep the combat log on in the open world" (off by default); it sets
+#   Advanced Combat Logging itself and re-applies it at every zone change.
+# - AutoCombatLogger 12.1.7 (24 Nov 2026, lists the Forever flavor, TOC
+#   16001; curseforge.com/wow/addons/autocombatlogger, source
+#   github.com/Talryn/AutoCombatLogger): "Log World Zones" and "Log
+#   Instances" in /acl default to No, and at its defaults it turns
+#   open-world logging off, even after a /combatlog; it doesn't set Advanced
+#   Combat Logging.
 COMBATLOG_FIX = ("Type /combatlog in game to turn the combat log on, and /console advancedCombatLogging 1 once "
-                 "for the damage numbers; no addon needed (ForeverDB's Live mode is one optional way).")
+                 "for the damage numbers. ForeverDB's Live mode or AutoCombatLogger keep it on (FAQ).")
 ADVANCED_FIX = ("The combat log has no damage numbers: type /console advancedCombatLogging 1 once in game "
                 "(Advanced Combat Logging).")
+# The log is on and its lines are stored (wow-combatlog), yet no fight came:
+# a shipper up to 0.13.5 sends the lines, without damage amounts, and never
+# sums a fight. Nothing for the player to turn on (2026-11-29).
+LINES_FIX = ("Nothing to do in game: the combat log is on and its lines are stored, but no fights are summed from "
+             "them yet, so damage, dps and the combat log's kill speed aren't measured.")
 LAYOUT_FIX = "The combat log's layout is one this shipper doesn't read: update the shipper."
 # A Recorder kill is the combat log's when it falls in a fight: from a few
 # seconds before its first hit to the gap (6 s) and a few more after its last.
 KILL_BEFORE_S, KILL_AFTER_S = 5.0, 11.0
 
 
-def combatlog(fights: list[tuple], kills: list[float]) -> dict:
+def combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | None] = (0, None)) -> dict:
     """The combat log's coverage from the fights (t_start, t_end, unparsed,
     layout) and the Recorder's kill times (unix seconds):
-    - unavailable: no fight at all (logging never on, or no shipper that
-      reads it), with COMBATLOG_FIX;
+    - unavailable: no fight and no stored line (`lines`: the character's
+      wow-combatlog lines and the newest one's time), with COMBATLOG_FIX;
+    - partial with no fight: lines stored, none summed into a fight, with
+      `lines` and LINES_FIX (the log is on: no /combatlog);
     - partial: kills the Recorder saw outside every fight (logging off then:
       turned on late, or on some days only), each run of them one gap
       {from, to, kills} when it spans a_gap's GAP_MIN_S (a shorter run is a
@@ -365,6 +398,9 @@ def combatlog(fights: list[tuple], kills: list[float]) -> dict:
     `as_of` is the newest fight's end."""
     fights = sorted(fights)
     if not fights:
+        if lines[0]:
+            newest = _ts(lines[1])
+            return {**entry("partial", _iso(newest) if newest else None), "lines": lines[0], "fix": LINES_FIX}
         return entry("unavailable", fix=COMBATLOG_FIX)
     gaps: list[dict] = []
     spans = [(a - KILL_BEFORE_S, b + KILL_AFTER_S) for a, b, *_ in fights]

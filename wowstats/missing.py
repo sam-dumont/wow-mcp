@@ -4,7 +4,7 @@ One list drives it: steps.json's `data` (each kind of data, the addons that
 give it, the signals that show it arrived, the page sections it fills, the
 fix) next to its `addons` (names, links, AddOns folders). /start, /help/,
 the installers' preflight (the shipper's copy of the list) and this module
-read the same file, so a page never hardcodes "add Questie".
+read the same file, so a page never hardcodes "add Altoholic".
 
 A kind is missing for a character when none of its signals arrived for it
 (for the account, for `scope: account` kinds such as prices). The fix comes
@@ -39,13 +39,14 @@ SETUP_FEED = "wow-setup"
 # source, Altoholic's /played); rows without a char are the account's.
 # The newest record of each (`last`) dates every source for wowstats.coverage.
 # `obs_*`: ForeverDB's outbox (coverage.foreverdb), one row per outbox
-# (obs_box): its running totals of batches numbered and read. They only
-# grow, so the largest is the newest run's, whatever the parts of a run or a
-# line stored twice (a sum counted each part: #396's review).
+# and count (obs_box, obs_since: a lost state file starts a new count): its
+# running totals of batches numbered and read. They only grow within a
+# count, so the largest is the newest run's, whatever the parts of a run or
+# a line stored twice (a sum counted each part: #396's review); counts add.
 # `ilvl`: a gear sheet with items carries their average item level; one
 # with the professions only (Polestar's, no Syndicator) doesn't: the `gear`
 # kind's signal is a sheet with items (GEAR_ITEMS), never the feed alone.
-ARRIVED_Q = ("feed:* | stats by (char, feed, source, kind, obs_box) count() as n, max(_time) as last, "
+ARRIVED_Q = ("feed:* | stats by (char, feed, source, kind, obs_box, obs_since) count() as n, max(_time) as last, "
              "max(item_level) as ilvl, max(obs_numbered) as obs_numbered, max(obs_read) as obs_read")
 GEAR_ITEMS = "wow-gear:items"
 # ForeverDB's own records (shipper extract_foreverdb_own, the quest-kill
@@ -53,6 +54,10 @@ GEAR_ITEMS = "wow-gear:items"
 # Syndicator or Altoholic saved (`source` says whose).
 FOREVERDB_OWN = "foreverdb:own"
 FOREVERDB_KINDS = ("obs", "quest_pos", "kill_speed", "quest_kill_pace")
+# Its armory's talents and worn gear (shipper extract_foreverdb_armory): a
+# player can have them without any kill or drop record, so they date their
+# own coverage entry (coverage.foreverdb_armory), never FOREVERDB_OWN.
+FOREVERDB_ARMORY = "foreverdb:armory"
 
 
 def signals_of(r: dict) -> list[str]:
@@ -64,14 +69,19 @@ def signals_of(r: dict) -> list[str]:
     if not feed or feed == SETUP_FEED:
         return []
     out = [feed]
-    if feed == "wow-gear" and opt_num(r.get("ilvl")):
-        out.append(GEAR_ITEMS)
+    # Altoholic's gear event is its worn items alone, with no item level when
+    # Polestar's item tables lack them: items all the same.
+    if ((feed == "wow-gear" and (opt_num(r.get("ilvl")) or r.get("source") == "altoholic"))
+            or (feed == "wow-foreverdb" and kind == "gear")):
+        out.append(GEAR_ITEMS)  # worn items from Syndicator, Altoholic or ForeverDB (wowstats.gear.worn_rows)
     if feed == "wow-quests" and r.get("source"):
         out.append(f"quests:{r['source']}")
     elif feed == "wow-character" and kind == "played":
         out.append("played")
     elif feed == "wow-foreverdb" and (kind in FOREVERDB_KINDS or (kind == "pvp" and r.get("source") == "foreverdb")):
         out.append(FOREVERDB_OWN)
+    elif feed == "wow-foreverdb" and kind in ("talents", "gear") and r.get("source") == "foreverdb":
+        out.append(FOREVERDB_ARMORY)
     elif feed == "wow-foreverdb" and kind in ("talents_format", "gear_format") and r.get("source") in ("unread", "ok"):
         out.append(f"foreverdb:{kind}:{r['source']}")  # coverage.foreverdb_unread
     return out
@@ -170,16 +180,13 @@ WAIT = "Log in with this character, then log out or type /reload once."
 
 
 def evident(signals: set[str]) -> set[str]:
-    """The addons whose own data arrived: an addon that is a kind's only
-    source and one of that kind's signals is there, or a quests source. It
-    is installed whatever the setup report says (an older report, a renamed
-    folder): no line tells the player to add it."""
-    out = set()
-    for k in kinds():
-        if len(k["addons"]) == 1 and any(s in signals for s in k["signals"]):
-            out.add(k["addons"][0])
-    out |= {s.split(":", 1)[1] for s in signals if s.startswith("quests:")}
-    return out
+    """The addons whose own data arrived: one of the addon's own `feeds`
+    (steps.json, the start page's ticks) is there. It is installed whatever
+    the setup report says (an older report, a renamed folder): no line tells
+    the player to add it. Never a kind's signals: a kind has several
+    sources (Altoholic's quest list or Questie's, read but not suggested),
+    and one source's data says nothing of another's install."""
+    return {a["id"] for a in addons().values() if any(f in signals for f in a.get("feeds") or ())}
 
 
 def line_for(kind: dict, rep: dict | None, known: dict[str, dict] | None = None,

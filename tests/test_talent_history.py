@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import redact, talents, views, wowsims
+from wowstats import account, redact, talents, views, wowsims
 from wowstats.analysis import copies, pages
 from wowstats.stores import Store
 
@@ -256,4 +256,7 @@ def test_without_the_addon_battlenet_and_the_one_step(cat):
     one = [{"t": "2026-11-18T23:00:00Z", "trees": [{"tree": "Holy", "points": 3}], "ranks": {}}]
     h = AddonViews([], store=Plain(readings=one * 2)).talent_history("Testpriest-Fixture", "PRIEST")
     assert bnet(h)["status"] == "current" and h["days"] == 21
-    assert h["addon"] == {"name": "WoWSims Exporter", "url": "https://www.curseforge.com/wow/addons/wowsims-exporter"}
+    # The one addon of the suggested list with points per tree: ForeverDB,
+    # never WoWSims Exporter (read when there, no longer suggested).
+    fdb = next(a for a in account.steps()["addons"] if a["id"] == "foreverdb")
+    assert h["addon"] == {"name": "ForeverDB", "url": fdb["url"], "then": fdb["then"]}

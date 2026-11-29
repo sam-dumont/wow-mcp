@@ -75,7 +75,7 @@ def test_no_gear_event_takes_battlenets(monkeypatch, tmp_path):
         g = app.char(D.CHAR)["gear"]
         assert g["items_from"] == "battle.net" and {i["item_id"] for i in g["items"]} == {10504, 1317}
         assert {i["slot"] for i in g["items"]} == {1, 16}
-        assert g["items_note"].startswith("Gear from Battle.net,") and "Syndicator shows it" in g["items_note"]
+        assert g["items_note"].startswith("Gear from Battle.net,") and "Altoholic shows it" in g["items_note"]
     finally:
         vl.close()
 
@@ -119,10 +119,13 @@ def test_nothing_from_either_says_whats_coming(monkeypatch, tmp_path):
         assert g["items"] == [] and "within about 10 minutes" in g["items_note"] and "2 hours" in g["items_note"]
     finally:
         vl.close()
-    # Without an exporter at all: the page's own empty panel (Syndicator's line).
+    # Without an exporter at all: Polestar's sheet (its professions) stays, with
+    # the addon that fills the items.
     app, vl = app_on(D.rows_for("no-syndicator"), monkeypatch, tmp_path, worn={}, profile=None, exporter=False)
     try:
-        assert app.char(D.CHAR)["gear"] is None
+        g = app.char(D.CHAR)["gear"]
+        assert g["items"] == [] and g["professions"] and "Altoholic shows them" in g["items_note"]
+        assert "10 minutes" not in g["items_note"]
     finally:
         vl.close()
 

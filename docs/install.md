@@ -256,7 +256,7 @@ fit a query process: keep 1 GiB as the floor. `ANALYSIS_COPIES_MAX` and
 
 ### Battle.net data (optional)
 
-The WoW Token price, your look, talents, and your gear when Syndicator didn't send it, with
+The WoW Token price, your look, talents, and your gear when no addon sent it, with
 your own Battle.net API client: [Battle.net data](self-host/battlenet.md).
 
 ## 3. The shipper

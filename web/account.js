@@ -241,8 +241,8 @@
     if (!asked) askCode(box);
   }
 
-  // A missing-data line's fix names its addons ("Add Questie or
-  // Altoholic."): each name links to the addon's page (as on the pages).
+  // A missing-data line's fix names its addons ("Add Altoholic or
+  // ForeverDB."): each name links to the addon's page (as on the pages).
   function fixParts(m) {
     var rest = m.fix || "", out = [];
     for (;;) {

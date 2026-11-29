@@ -6,6 +6,8 @@ The plan's own cases are in tests/test_degraded_plan.py."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from tests import degraded as D
@@ -100,11 +102,59 @@ def test_gear_without_syndicator(served):
     if sc not in ("no-syndicator", "polestar-only"):
         pytest.skip("Syndicator's sheet is there")
     g = app.gear(D.CHAR, None)
-    assert g["available"] and g["estimated"] and g["worn_from"] is None and "Syndicator" in g["unlock"]
+    assert g["available"] and g["estimated"] and g["worn_from"] is None and "Altoholic" in g["unlock"]
+    assert "Syndicator" not in g["unlock"]  # read when there, no longer suggested (owner, 2026-11-29)
     assert any(sl.get("best") for sl in g["slots"])
     ctx = T.Ctx(store=MStore.from_env(env), default_char=D.CHAR, env=env)
     m = T.call(ctx, "gear", {"char": D.CHAR})
     assert m["estimated"] and m["next_upgrades"] and m["unlock"] == g["unlock"]
+
+
+def test_polestars_sheet_stays_without_syndicator(served):
+    """V391a: without Syndicator the gear sheet still carries Polestar's own
+    professions (the scenario used to drop the whole wow-gear feed)."""
+    sc, env, app, pub = served
+    if sc not in ("no-syndicator", "syndicator-later-before", "required-only"):
+        pytest.skip("Syndicator's sheet is there")
+    g = app.char(D.CHAR)["gear"]
+    assert g and g["professions"] and not g["items"] or g.get("items_from") == "battle.net"
+
+
+def test_gear_known_from_another_addon_is_no_estimate(served):
+    """O2: worn items from Altoholic or ForeverDB with no Syndicator: upgrades
+    over what is worn, never "estimated" or "Add Syndicator"; the answer
+    names whose read it is."""
+    import json
+
+    sc, env, app, pub = served
+    want = {"suggested": "altoholic", "foreverdb": "foreverdb", "no-altoholic": "foreverdb"}.get(sc)
+    if want is None:
+        pytest.skip("no other addon's worn items here")
+    g = app.views.gear(D.CHAR, None)
+    assert g["available"] and not g.get("estimated") and not g.get("unlock"), g.get("unlock")
+    page = app.char(D.CHAR)["gear"]
+    # The page's items_from is Battle.net's alone (views.battlenet_gear): the addon is the answer's.
+    assert page["items"] and page.get("items_from") is None
+    m = T.call(_ctx(env), "gear", {"char": D.CHAR})
+    assert not m.get("estimated") and m["worn_items_from"] == {"altoholic": "Altoholic", "foreverdb": "ForeverDB"}[want]
+    assert "Syndicator" not in json.dumps(m)
+    # The demo's Syndicator saves equal the copies: nothing to show as differing.
+    assert not m.get("worn_sources_differ")
+
+
+def test_the_suggested_set_without_altoholic_asks_for_it_once(served):
+    """Altoholic alone removed from the suggested set: the gear stays
+    (ForeverDB's), the bags go, and the one line names Altoholic."""
+    sc, env, app, pub = served
+    if sc not in ("no-altoholic", "suggested"):
+        pytest.skip("another set")
+    lines = {i: m["line"] for m in app.missing(D.CHAR) for i in m["ids"]}
+    if sc == "suggested":
+        assert "gear" not in lines and "bags" not in lines
+        return
+    assert "gear" not in lines
+    # Altoholic's other gap, the quests before installing, is the same step: one line.
+    assert lines["bags"] == lines["quests"] == "Missing: your bags and quests you did before installing. Add Altoholic."
 
 
 def test_without_the_recorder(served):
@@ -245,7 +295,7 @@ def test_syndicator_installed_later(switch):
     assert gb["available"] and gb["estimated"] and gb["unlock"]
     assert ga["available"] and not ga.get("estimated") and not ga.get("unlock")
     # (The demo profile ships no wow-bags, so its "bags" line stays in both.)
-    assert "Syndicator" in gb["unlock"]
+    assert "Altoholic" in gb["unlock"] and "Syndicator" not in gb["unlock"]
 
 
 def test_battlenet_linked_later(served, monkeypatch):
@@ -295,8 +345,8 @@ def combatlog_cases(tmp_path_factory):
             ctx = T.Ctx(store=MStore(vl_url=vl.url), default_char=D.CHAR, env=env)
             ask = lambda **q: T.call(ctx, "query_metric", {"char": D.CHAR, **q})  # noqa: E731
             with D.clock():
-                m = ask(metrics=["fights", "dps", "dps_fight", "seconds_per_kill", "combat_seconds_per_kill"])
-                ks = ask(metrics=["kill_speed_s"], group_by=["kill_speed_basis"])
+                m = ask(metrics=["fights", "dps", "dps_fight", "fight_seconds_per_kill", "combat_seconds_per_kill"])
+                ks = ask(metrics=["kill_speed_fight_s", "kill_speed_combat_s"], group_by=["kill_speed_basis"])
                 sql = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n, COUNT(damage) AS d, "
                                                                         "MIN(t) AS t0 FROM fights"})
         finally:
@@ -317,18 +367,24 @@ def _table(answer: dict) -> list[dict]:
 def test_without_a_combat_log(combatlog_cases):
     m, ks, sql = combatlog_cases["no-combatlog"]
     [row] = _table(m)
-    assert row["fights"] == "0" and row["dps"] == row["dps_fight"] == row["seconds_per_kill"] == ""
+    assert row["fights"] == "0" and row["dps"] == row["dps_fight"] == row["fight_seconds_per_kill"] == ""
     assert float(row["combat_seconds_per_kill"]) > 0  # the Recorder's kill speed stands
     assert [r["kill_speed_basis"] for r in _table(ks)] == ["recorder"]
     cov = m["coverage"]["combatlog"]
     assert cov == {"state": "unavailable", "fix": coverage.COMBATLOG_FIX} and sql["coverage"]["combatlog"] == cov
-    assert "/combatlog" in cov["fix"] and "advancedCombatLogging" in cov["fix"] and "no addon" in cov["fix"]
+    # The command first, standing alone; then the two ways that keep it on, whose settings the FAQ gives
+    # (owner 2026-11-29): the line stays short, coverage rides on every answer (tools.FOOTNOTE_CHARS).
+    fix = cov["fix"]
+    assert fix.index("/combatlog") < fix.index("advancedCombatLogging") < fix.index("ForeverDB") < fix.index(
+        "AutoCombatLogger")
+    faq = (Path(__file__).parents[1] / "docs" / "faq.md").read_text()
+    assert all(s in faq for s in ('"Log World Zones"', '"Log Instances"', "Live mode: keep the combat log on"))
 
 
 def test_a_combat_log_without_damage(combatlog_cases):
     m, ks, sql = combatlog_cases["combatlog-no-advanced"]
     [row] = _table(m)
-    assert int(row["fights"]) > 0 and row["dps"] == row["dps_fight"] == "" and float(row["seconds_per_kill"]) > 0
+    assert int(row["fights"]) > 0 and row["dps"] == row["dps_fight"] == "" and float(row["fight_seconds_per_kill"]) > 0
     assert "combatlog" in {r["kill_speed_basis"] for r in _table(ks)}  # time and kills read without damage
     [counts] = _table(sql)
     assert counts["d"] == "0" and int(counts["n"]) == int(row["fights"])
@@ -344,6 +400,12 @@ def test_a_combat_log_turned_on_later(combatlog_cases):
     full, _, full_sql = combatlog_cases["full"]
     assert 0 < int(_table(m)[0]["fights"]) < int(_table(full)[0]["fights"])
     assert {r["kill_speed_basis"] for r in _table(ks)} == {"combatlog", "recorder"}
+    # Two quantities, two names: the fights' seconds and the Recorder's combat
+    # seconds never come out under one name, in any row of the tool's answer.
+    for r in _table(ks):
+        own = "kill_speed_fight_s" if r["kill_speed_basis"] == "combatlog" else "kill_speed_combat_s"
+        other = ({"kill_speed_fight_s", "kill_speed_combat_s"} - {own}).pop()
+        assert r[own] and not r[other], r
     cov = m["coverage"]["combatlog"]
     [gap] = cov["gaps"]
     assert cov["state"] == "partial" and "fix" not in cov  # on since: nothing to do now

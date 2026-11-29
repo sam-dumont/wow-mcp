@@ -335,7 +335,7 @@ function fill(el, ...kids) {
 }
 const fill_ = fill;
 
-// A character Polestar doesn't track (only Syndicator or its WTF folder know
+// A character Polestar doesn't track (only another addon or its WTF folder know
 // it): every Polestar section says so, instead of "wait for the next run".
 function untrackedNote(body) {
   const name = state.data ? state.data.header.name : 'This character';
@@ -390,7 +390,7 @@ const MISSING_AT = { advice: '#advice', moves: '#home .ovmoves' };
 const missingTarget = (sec) => document.querySelector(MISSING_AT[sec] || `#${sec}`);
 
 function missingLine(m) {
-  // The fix names its addons ("Add Questie or Altoholic."): each name links to the addon's page.
+  // The fix names its addons ("Add Altoholic."): each name links to the addon's page.
   let rest = m.fix;
   const fix = [];
   for (;;) {
@@ -536,7 +536,7 @@ function renderHero(d) {
         h('p', { class: 'line' }, hd.race ? `${hd.race} ` : '', cls ? h('b', { text: cls }) : null,
           !hd.race && !cls && hd.polestar !== false ? 'Race and class unknown yet' : null),
         !hd.race && !cls && hd.polestar === false ? h('p', { class: 'where', text:
-          'Only its WTF folder knows this character. Log in once with Syndicator enabled, then log out or /reload: race, class, gear and gold fill in.' }) : null,
+          'Only its WTF folder knows this character. Log in once with Polestar enabled, then log out or /reload: race, class and gold fill in.' }) : null,
         hd.guild ? h('p', { class: 'guild', text: `<${hd.guild}>` }) : null,
         where.length ? h('p', { class: 'where', text: where.join(', ') + (hd.resting ? '. Logged out resting.' : '') }) : null),
       h('p', { class: 'lvring', 'aria-label': `Level ${hd.level ?? 'unknown'}` },
@@ -742,7 +742,7 @@ function renderGear(d) {
       g && g.items_note
         ? h('p', { class: 'empty' }, g.items_note)
         : h('p', { class: 'empty' }, h('strong', { text: 'No equipment saved yet.' }), ' ',
-          'Turn Syndicator on in AddOns, log in with ' + d.header.name + ', then /reload.'));
+          'Turn Altoholic on in AddOns, log in with ' + d.header.name + ', then /reload.'));
     // The advice still comes: Battle.net's worn items, or the best for the level.
     if (!PUBLIC) box.append(h('div', { id: 'advice', class: 'advice', 'aria-live': 'polite' }));
     gearDrawn(null);
@@ -796,9 +796,12 @@ function renderGear(d) {
       col([10, 6, 7, 8, 11, 12, 13, 14], 'right'),
       h('ul', { class: 'slots weapons' }, [16, 17, 18].map((sl) => slotRow(sl, by[sl])))),
     h('div', { class: 'dollfoot' },
-      // Where the worn items come from when Syndicator sent none (Battle.net), or when they will.
+      // Where the worn items come from when no addon sent any (Battle.net), or when they will.
       g.items_note ? h('p', { class: 'empty' }, g.items_note) : null,
       g.items_from === 'battle.net' && bnetStale(d) ? h('p', { class: 'sub covnote', text: bnetStale(d) }) : null,
+      // Two addons' newest worn items differ on a slot (wowstats/gear.py items_differ): both, never one hidden.
+      (g.items_differ || []).length ? h('p', { class: 'sub covnote gdiffer', text: 'The addons differ now: '
+        + g.items_differ.map((x) => `${x.slot_name || 'slot ' + x.slot} (${x.values.map((v) => `${v.name} ${v.item || (v.item_id ? 'item ' + v.item_id : 'empty')}`).join(', ')})`).join('; ') + '.' }) : null,
       ilvl,
       profs.length ? h('ul', { class: 'profs', 'aria-label': 'Professions' }, profs) : null,
       wanted.length ? h('div', { class: 'wanted' }, h('h3', { text: 'Tracked upgrades' }), h('ul', {}, wanted)) : null),
@@ -1055,9 +1058,9 @@ function talentSources(t) {
 function renderTalentHistory(name, t) {
   const node = h('div', { class: 'thistory' }, h('h3', { text: THIST_TITLE }));
   const addon = t && t.addon && t.addon.name;
-  const hint = addon ? h('p', { class: 'sub thint' }, 'Points per tree from every save: add ',
+  const hint = addon ? h('p', { class: 'sub thint' }, 'Points per tree at every logout: add ',
     t.addon.url ? h('a', { href: t.addon.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: t.addon.name }) : t.addon.name,
-    ', then tick it in AddOns at character select (it saves by itself at the level cap; below it, export by hand).') : null;
+    t.addon.then ? `. ${t.addon.then}` : '.') : null;
   const gaps = (t && t.not_recorded || []).length
     ? h('p', { class: 'sub thint', text: `Not saved by WoWSims Exporter: ${t.not_recorded.join(', ')}.` }) : null;
   if (!t || !t.available) {
@@ -4446,7 +4449,7 @@ function renderSourceVersions(config) {
 function characterSourceTimes(d) {
   if (PUBLIC || !d?.coverage) return null;
   const rows = [];
-  const names = { recorder: 'Polestar Recorder', polestar: 'Polestar character sheet', gear: 'Syndicator',
+  const names = { recorder: 'Polestar Recorder', polestar: 'Polestar character sheet', gear: 'Gear and bags',
     quests: 'Quest history', prices: 'Auctionator scans', battlenet: 'Battle.net' };
   for (const [key, label] of Object.entries(names)) {
     const source = d.coverage[key];

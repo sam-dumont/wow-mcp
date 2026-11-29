@@ -155,7 +155,7 @@ def _inventory(who: crafting.Who) -> dict:
     if not out["counts_known"]:
         out["unlock"] = "Update the shipper and upload after logging out to include stack counts."
     if states["bank"] == "unobserved":
-        out["note"] = "No saved bank contents yet. Open the bank in game with Syndicator on."
+        out["note"] = "No saved bank contents yet. Open the bank in game with Altoholic on."
     elif states["bank"] == "ids_only":
         out["note"] = "The save includes the bank's item IDs. Stack counts are unknown."
     elif (who.bank_days or 0) > crafting.BANK_OLD_DAYS:

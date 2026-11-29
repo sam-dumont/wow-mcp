@@ -30,6 +30,7 @@ from wowstats import (
     profcaps,
     quests,
     riding,
+    storemodels,
     talents,
 )
 from wowstats import gear as gearmod
@@ -362,10 +363,10 @@ class Views:
                                 f"seconds, xp, source_id"),
             "deaths": sub(vl, f"{rec} kind:=death | fields _time, zone, level, source_id"),
             "flights": sub(vl, f"{rec} {FLIGHT_RECORDS}"),
-            "player_days": sub(vl, f'{st} feed:="wow-player" {cf} player:* | stats by (player, context, '
+            "player_days": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | stats by (player, context, '
                                    f"_time:1d) count_uniq(source_id) as n",
                                ("player", "context", "_time"), {"n": "sum"}),
-            "players": sub(vl, f'{st} feed:="wow-player" {cf} player:* | stats by (player) max(_time) as '
+            "players": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | stats by (player) max(_time) as '
                                f"last_seen, max(level) as level, uniq_values(class) limit 3 as classes, "
                                f"uniq_values(race) limit 3 as races, uniq_values(zone) limit 12 as zones",
                            ("player",), {"last_seen": "maxtime", "level": "max", "classes": "union",
@@ -605,9 +606,12 @@ class Views:
                             "cannot_show": info["cannot_show"]})
         res = {"char": char, "days": days, "available": bool(out) or any(x["status"] != "no_events" for x in sources),
                "why": None, "sources": sources, "changes": [], "since": None, "not_recorded": []}
-        a = missing.addons().get("wowsims") or {}
-        if not any(x["source"] == "wowsims" and x["status"] != "no_events" for x in sources) and a:
-            res["addon"] = {"name": a.get("name"), "url": a.get("url")}
+        # The one addon that gives points per tree, from the suggested list
+        # (ForeverDB; WoWSims Exporter is read when there, never suggested,
+        # owner 2026-11-29), named only while no build source sent anything.
+        a = missing.addons().get("foreverdb") or {}
+        if not any(x["source"] in ("wowsims", "foreverdb") and x["status"] != "no_events" for x in sources) and a:
+            res["addon"] = {"name": a.get("name"), "url": a.get("url"), "then": a.get("then")}
         cat = None
         if live:
             info = TALENT_SOURCES["battlenet"]
@@ -777,6 +781,9 @@ class Views:
         except SourceError:
             market = None  # no prices is no reason to lose the advice
         return {"available": True, "base": base, "at": row.get("_time"), "worn_from": worn_from,
+                # Whose read the worn items are, and where two addons differ (gear.pick_sheet).
+                "items_from": row.get("items_from") if worn_from == "sheet" else None,
+                "items_differ": row.get("items_differ") or [] if worn_from == "sheet" else [],
                 "worn_stats": worn_read, "sheet": sheet,
                 "level": header.get("level"), "zone": header.get("zone"), "done": done,
                 "log": log, "route": quests.position(res["step"]),
@@ -1115,7 +1122,7 @@ class Views:
                               f"source_id"),
             "dungeons": sub(vl, f'{st} feed:="wow-dungeon" {cf} | fields _time, name, level, seconds, xp, '
                                 f"source_id"),
-            "players": sub(vl, f'{st} feed:="wow-player" {cf} player:* | fields _time, player, context, '
+            "players": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | fields _time, player, context, '
                                f"source_id"),
             "snaps": sub(vl, f'{st} feed:="wow-character" {cf} -kind:=played | fields _time, money_copper, level, '
                              f"xp, source_id"),
@@ -1124,8 +1131,8 @@ class Views:
         xp = [{"_time": r.get("_time"), "xp": gained} for r, gained in prep.xp_gains(res["xp"])]
         sessions = journal.build(
             minutes=res["minutes"], xp=xp, events=dedupe(res["events"]),
-            dungeons=dedupe(res["dungeons"]), players=dedupe(res["players"]), snaps=dedupe(res["snaps"]),
-            own=char)
+            dungeons=dedupe(res["dungeons"]), players=storemodels.fold_names(dedupe(res["players"])),
+            snaps=dedupe(res["snaps"]), own=char)
         # Before the Recorder's first record (or without it): one entry per
         # logout sheet, the time played from the level splits (estimated).
         levels = self.vl(f'{st} feed:="wow-level" {cf} | fields _time, level, seconds, xp, partial')
@@ -1420,7 +1427,14 @@ def build_gear(row: dict) -> dict | None:
             "item_level": opt_num(row.get("item_level")), "professions": profs, "wanted": wanted,
             "spec": row.get("spec") or None,
             "class": row.get("class") or None, "race": row.get("race") or None,
-            "faction": row.get("faction") or None}
+            "faction": row.get("faction") or None,
+            # The slots where the addons' newest worn items differ (gear.pick_sheet:
+            # Syndicator's, Altoholic's, ForeverDB's), each with both items. The
+            # page's items_from stays Battle.net's alone (battlenet_gear).
+            "items_differ": [{"slot": d["slot"], "slot_name": d["slot_name"],
+                              "values": [{"source": v["source"], "name": v["name"], "item_id": v["item_id"],
+                                          "item": forever.item_name(v["item_id"]) if v["item_id"] else None}
+                                         for v in d["values"]]} for d in row.get("items_differ") or []]}
 
 
 # What the page takes from Battle.net only when the addons sent nothing for
@@ -1455,12 +1469,12 @@ def with_battlenet_items(gear: dict | None, worn: dict, exporter_on: bool) -> di
                     "class": None, "race": None, "faction": None}
     if items:
         return {**gear, "items": items, "items_from": "battle.net",
-                "items_note": "Gear from Battle.net, read every 2 hours. Syndicator shows it right away: turn it "
+                "items_note": "Gear from Battle.net, read every 2 hours. Altoholic shows it right away: turn it "
                               "on in AddOns, log in, then /reload."}
     when = ("Battle.net's copy comes within about 10 minutes of a character's first upload, and within 2 "
             "hours after that. " if exporter_on else "")
     return {**gear,
-            "items_note": f"No equipped items saved yet. {when}Syndicator shows them right away: turn it on in "
+            "items_note": f"No equipped items saved yet. {when}Altoholic shows them right away: turn it on in "
                           "AddOns, log in, then /reload."}
 
 
@@ -1615,8 +1629,6 @@ def deaths_per_level(by_level: dict, climb: list[dict], spans: list[tuple], gaps
 def build_players(char: str, summary: list[dict], days: list[dict]) -> dict:
     """The People tab's players: the `players` store model's metrics per
     player (wowstats.storemodels.players), the regulars first."""
-    from wowstats import storemodels
-
     per = storemodels.players(days, summary, lambda p: norm_char(p) != char)
     out = []
     for p, d in per.items():

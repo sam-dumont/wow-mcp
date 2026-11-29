@@ -164,7 +164,7 @@ def test_a_metric_query_reads_its_dimensions_and_time_only_when_it_uses_them():
     cross = definitions.names_of({"metric_query": {"metrics": ["kills_per_combat_hour"], "group_by": ["level"]}}, g)
     assert "dim:records.level" in cross and "dim:timeline.level" in cross
     reach = definitions.hash_of(["metric:kills_per_combat_hour"], g)
-    g2 = {**g, "metric:kills": {**g["metric:kills"], "d": "changed"}}
+    g2 = {**g, "metric:paid_kills": {**g["metric:paid_kills"], "d": "changed"}}
     assert definitions.hash_of(["metric:kills_per_combat_hour"], g2) != reach
     # A definition gone since reads as changed, never as unchanged.
     gone = {k: v for k, v in g.items() if k != "metric:online_s"}

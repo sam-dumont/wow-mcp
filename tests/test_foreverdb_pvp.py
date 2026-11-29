@@ -37,10 +37,10 @@ def run(shipper, acct, state) -> list[dict]:
 def test_the_rank_and_the_forever_track(shipper, tmp_path):
     got = shipper.foreverdb_pvp(account(tmp_path))
     # No UnitPVPRank in the client: the rank is the Renown track; dk is no count.
-    assert got["Testpriest-Fixture"] == {"pvp_rank": 0, "rank_from": "renown", "renown": 0, "honorable_kills": 0,
+    assert got["Testpriest-Fixture"] == {"pvp_rank": 0, "rank_from": "renown", "renown": 0, "foreverdb_hk": 0,
                                          "honor_points": 0, "at": 1795519161}
     assert got["Testhunter-Fixture"] == {"pvp_rank": 3, "rank_from": "rank", "renown": 2, "highest_rank": 3,
-                                         "honorable_kills": 212, "honor_points": 4100, "at": 1795600000}
+                                         "foreverdb_hk": 212, "honor_points": 4100, "at": 1795600000}
 
 
 def test_events_roster_only_allowlisted_and_sent_once(shipper, tmp_path):
@@ -105,3 +105,14 @@ def test_rank_gear_held_is_some_effort_else_says_what_is_missing():
         assert gear.source_text(s) == words
     assert gear._source(ref, {"kind": "pvp", "rank": 3}, gear.Who(cls="PRIEST", level=33, side=2, race_id=8,
                                                                   professions={}, done=set(), zone=None), {}) is None
+
+
+def test_its_kill_count_is_never_called_the_lifetime_one(shipper, tmp_path):
+    """ForeverDB's `hk` (GetPVPLifetimeStats at its snapshot) read 0 at a
+    logout where Altoholic's lifetime count read 2, and went 0, 0, 0, 1, 0,
+    2, 0, 2, 0 over 9 rows of one real archive: never sent under Altoholic's
+    name, `honorable_kills`, the lifetime count (A12a)."""
+    sent = run(shipper, account(tmp_path), {})
+    hunter = next(e for e in sent if e["char"] == "Testhunter-Fixture")
+    assert "honorable_kills" not in hunter and hunter["foreverdb_hk"] == 212
+    assert "honorable_kills" not in shipper.FDB_KEYS

@@ -259,7 +259,8 @@ def test_each_run_says_its_outboxs_running_totals(shipper, tmp_path):
     [ev] = run(shipper, second, state)
     assert (ev["obs_to"], ev["obs_numbered"], ev["obs_read"]) == (7, 7, 5)
     assert set(ev) <= shipper.EVENT_BASE | shipper.FDB_KEYS and ingest.screen(ev)["obs_read"] == 5
-    assert state["foreverdb_obs_count"] == {"AbCdEf012345": [7, 5]}
+    ((numbered, read, since),) = state["foreverdb_obs_count"].values()
+    assert (numbered, read) == (7, 5) and since > 0 and ev["obs_since"] == since
 
 
 # ---------------------------------------------------------------- lost batches, counted once
@@ -294,9 +295,10 @@ def fdb_coverage(tmp_path):
 
 
 def lossy(first: int, last: int, lost: int) -> dict[int, str]:
-    """Batches `first` to `last`, the first `lost` of them gone before a
+    """Batches `first` to `last`, the `lost` after the first gone before a
     save; each batch kills a creature of its own, so a run has many entries."""
-    return {s: f"K:{NPC + s}:1^d:{NPC + s}:{ITEM}:1" for s in range(first + lost, last + 1)}
+    return {s: f"K:{NPC + s}:1^d:{NPC + s}:{ITEM}:1" for s in range(first, last + 1)
+            if not first < s <= first + lost}
 
 
 def test_a_run_in_several_parts_counts_its_batches_once(shipper, tmp_path, monkeypatch, fdb_coverage):
@@ -367,3 +369,31 @@ def test_runs_without_a_count_say_nothing_about_loss(shipper, tmp_path, fdb_cove
     assert "coverage.foreverdb" not in page and ".foreverdb.loss" not in page and "batches" not in page
     new = run(shipper, account(tmp_path, lossy(101, 110, 2)), {"foreverdb_obs": {"AbCdEf012345": 100}})
     assert fdb_coverage(old + new)["gaps"] == [{"batches_lost": 2, "batches": 10}]
+
+
+def test_batches_numbered_before_the_shipper_are_no_loss(shipper, tmp_path, fdb_coverage):
+    """The first run sees batches 41 to 100: 1 to 40 left before this
+    shipper was there (passed on, or past the outbox's cap). They were never
+    ours to read, so no loss (V402n). Counted, a new install read 40 lost."""
+    state: dict = {}
+    sent = run(shipper, account(tmp_path, {s: f"K:{NPC}:1" for s in range(41, 101)}), state)
+    assert {(e["obs_numbered"], e["obs_read"]) for e in sent} == {(60, 60)}
+    assert fdb_coverage(sent)["state"] == "complete"
+    # A gap after the first batch seen is a loss again.
+    more = run(shipper, account(tmp_path, {s: f"K:{NPC}:1" for s in (101, 105)}), state)
+    assert fdb_coverage(sent + more)["gaps"] == [{"batches_lost": 3, "batches": 65}]
+
+
+def test_a_lost_state_file_starts_a_count_that_adds(shipper, tmp_path, monkeypatch, fdb_coverage):
+    """The state file is lost after a first count of 100 numbered and 60
+    read. The next run starts a new count (its own obs_since) at the first
+    batch it sees. Before, the server's largest per outbox took 100 from
+    one count and the read from either (V402n)."""
+    real, earlier = shipper.time.time, shipper.time.time() - 3600
+    monkeypatch.setattr(shipper.time, "time", lambda: earlier)
+    one = run(shipper, account(tmp_path, lossy(1, 100, 40)), {})
+    monkeypatch.setattr(shipper.time, "time", real)
+    two = run(shipper, account(tmp_path, lossy(201, 250, 5)), {})
+    assert {(e["obs_numbered"], e["obs_read"]) for e in two} == {(50, 45)}
+    assert {e["obs_since"] for e in one}.isdisjoint({e["obs_since"] for e in two})
+    assert fdb_coverage(one + two)["gaps"] == [{"batches_lost": 45, "batches": 150}]

@@ -22,12 +22,9 @@ Each optional one fills one more part of the page; a missing one leaves that par
 
 - **[Polestar](https://www.curseforge.com/wow/addons/polestar)** (required): level times, quests, deaths, dungeons, the gear advice. Install it, then tick it in AddOns at character select.
 - **[Polestar Recorder](https://github.com/fitzforge/polestar/releases/latest)** (required): your play sessions, zone by zone. The install command adds it: type `/psrec on` once in game.
-- **[Syndicator](https://www.curseforge.com/wow/addons/syndicator)** (optional): gear and gold on every character. Install it, then log in once with each character.
 - **[Auctionator](https://www.curseforge.com/wow/addons/auctionator)** (optional): prices from your own auction house scans. Install it, then scan the auction house once.
-- **[Altoholic](https://www.curseforge.com/wow/addons/altoholic)** (optional): your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character. Install it, then log in once with each character.
-- **[Questie](https://www.curseforge.com/wow/addons/questie)** (optional): the quests you finished before Polestar (Altoholic does it too: one of the two is enough). Install it, then log in once with each character.
-- **[WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter)** (optional): every talent change at the level cap only, as of v3.2.20 (while you level, or without it: the last 3 weeks). Install it, then tick it in the AddOns list at character select: it starts switched off.
-- **[ForeverDB](https://foreverdb.net)** (optional): your own kill and drop counts, where quest objectives are, how long a kill takes you, and your PvP rank. Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.
+- **[Altoholic](https://www.curseforge.com/wow/addons/altoholic)** (optional): your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character. Install it, then log in once with each character.
+- **[ForeverDB](https://foreverdb.net)** (optional): your own kill and drop counts, where quest objectives are, your pace between quest kills, your talents and worn gear, and your PvP rank. Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.
 
 <!-- /generated:addon-list -->
 
@@ -37,14 +34,27 @@ More on each: [Addons it reads](reference/addons.md).
 
 No. It is the game's own log, off by default, and needs no addon: type
 `/combatlog` in game to turn it on, and `/console advancedCombatLogging 1`
-once for the damage numbers (Advanced Combat Logging). ForeverDB's Live mode
-is one optional way to turn both on. With it, the shipper sums your fights on
+once for the damage numbers (Advanced Combat Logging). To keep it on by
+itself, pick one of two, never both:
+
+- If you use ForeverDB, its Live mode: Settings, "Live on your realm", the
+  checkbox "Live mode: keep the combat log on in the open world". It sets
+  Advanced Combat Logging itself.
+- Instead of ForeverDB, the lightweight addon
+  [AutoCombatLogger](https://www.curseforge.com/wow/addons/autocombatlogger):
+  in `/acl` set "Log World Zones" and "Log Instances" to Yes (both are No by
+  default, and at its defaults it turns open-world logging off, even after a
+  `/combatlog`). It doesn't set Advanced Combat Logging, so the console line
+  above still applies.
+ With it, the shipper sums your fights on
 your computer: damage per second, seconds per kill, the mobs' levels.
 Without it, kill speed comes from the Recorder's time in combat, which moves
 less when your damage changes, and there is no damage per second. Every
 answer says which: `coverage.combatlog` is `unavailable` with no log,
 `partial` with the stretches it missed (logging turned on late, or fights
-without damage numbers), `complete` otherwise.
+without damage numbers), or with `lines` and no fight when the log's lines
+arrived but no fights were summed from them (a shipper up to 0.13.5 sends
+the lines only), `complete` otherwise.
 
 ### Does it work on retail or Classic Era?
 
@@ -81,7 +91,7 @@ house scan and before a break. [My last session is missing](players/troubleshoot
 
 ### One part of the page is empty
 
-Each part comes from one addon: no bags without Syndicator, no prices without an Auctionator
+Each part comes from one addon: no bags without Altoholic, no prices without an Auctionator
 scan. The page says which one is missing and how to fix it in a "Missing:" line.
 [A part of my page is empty](players/troubleshooting.md#a-part-of-my-page-is-empty).
 
