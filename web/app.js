@@ -1000,19 +1000,32 @@ function renderTalents(d) {
   fill(box, ...kids);
 }
 
-// Battle.net's daily reads, kept 3 weeks (wowstats/views.py talent_history):
-// the day, the points per tree that moved, the talents gained or dropped.
-const THIST_TITLE = 'Talent changes over the last 3 weeks';
-const THIST_WHY = {
-  no_battlenet: 'No talent changes yet: they show once Battle.net has read this character.',
-  no_client: 'Talent changes need Battle.net: add a Battle.net API client to this site.',
-  unreachable: 'Talent changes can\u2019t be read right now. Reload the page in a minute.',
+// The talent history (wowstats/views.py talent_history): every source the
+// history holds, none hidden, each with what it can show and whether it is
+// current; each change with its source and when it happened (exact, or
+// between two saves).
+const THIST_TITLE = 'Talent changes';
+const THIST_STATUS = {
+  current: 'up to date',
+  outpaced: 'may be out of date: other addons saw changes after its last save',
+  no_events: 'nothing from it yet',
+  unavailable: 'not available here',
 };
-function talentRow(x) {
+const THIST_WHY = {
+  unreachable: 'didn\u2019t answer: reload the page in a minute',
+  no_client: 'not on this site (no Battle.net client)',
+};
+function talentRow(x, gained) {
   const n = x.name || `talent ${x.spell}`;
   const name = x.spell ? wh('spell', x.spell, n) : n;
-  const rank = x.from && x.to ? ` ${x.from}\u2192${x.to}` : ` rank ${x.to || x.from}`;
+  const rank = x.from == null && x.to == null ? (gained ? ' learned' : ' removed')
+    : x.from && x.to ? ` ${x.from}\u2192${x.to}` : ` rank ${x.to || x.from}`;
   return h('span', { class: 'tch' }, name, h('span', { class: 'sub', text: rank }));
+}
+function talentWhen(c) {
+  if (c.basis === 'event' || !c.window_s) return `${when(c.t)}, ${c.source_name || c.source}`;
+  if (!c.window_start) return `by ${when(c.t)}, ${c.source_name || c.source} (already so at its first save)`;
+  return `between ${when(c.window_start)} and ${when(c.t)}, ${c.source_name || c.source}`;
 }
 function talentChange(c) {
   const before = Object.fromEntries((c.before || []).map((t) => [t.tree, t.points]));
@@ -1021,32 +1034,40 @@ function talentChange(c) {
   for (const t of c.before || []) {
     if (!(c.after || []).some((a) => a.tree === t.tree) && t.points) moved.push(`${t.tree} ${t.points} \u2192 0`);
   }
-  const list = (label, xs) => xs.length
-    ? h('p', { class: 'tchl' }, h('span', { class: 'tchk', text: label }), ...xs.flatMap((x, i) => [i ? ', ' : null, talentRow(x)]))
+  const list = (label, xs, gained) => xs.length
+    ? h('p', { class: 'tchl' }, h('span', { class: 'tchk', text: label }),
+      ...xs.flatMap((x, i) => [i ? ', ' : null, talentRow(x, gained)]))
     : null;
   return h('li', {},
-    h('p', { class: 'tchd' }, h('b', { text: metaDate(c.date) }), moved.length ? ` ${moved.join(' \u00b7 ')}` : ' Same points per tree'),
-    list('Gained ', c.gained || []), list('Dropped ', c.dropped || []));
+    h('p', { class: 'tchd' }, h('b', { text: day(c.t) }), moved.length ? ` ${moved.join(' \u00b7 ')}` : ''),
+    h('p', { class: 'sub tchw', text: talentWhen(c) }),
+    list('Gained ', c.gained || [], true), list('Dropped ', c.dropped || [], false));
+}
+function talentSources(t) {
+  const xs = (t && t.sources) || [];
+  if (!xs.length) return null;
+  return h('ul', { class: 'tsources' }, xs.map((s) => h('li', {},
+    h('b', { text: s.name || s.source }), ` ${THIST_WHY[s.why] || THIST_STATUS[s.status] || s.status}`,
+    s.last_read ? h('span', { class: 'sub', text: ` (last ${when(s.last_read)})` }) : null,
+    s.shows ? h('span', { class: 'sub tshow', text: ` Shows ${s.shows}; not ${s.cannot_show}.` }) : null)));
 }
 function renderTalentHistory(name, t) {
-  // WoWSims Exporter's saves (level cap only); else Battle.net's 3 weeks, and the one step to the full history.
-  const full = t && t.source === 'addon';
-  const node = h('div', { class: 'thistory' }, h('h3', { text: full ? 'Talent changes' : THIST_TITLE }));
-  const addon = !full && t && t.addon && t.addon.name;
-  const hint = addon ? h('p', { class: 'sub thint' }, 'Every change at the level cap, not only 3 weeks: add ',
+  const node = h('div', { class: 'thistory' }, h('h3', { text: THIST_TITLE }));
+  const addon = t && t.addon && t.addon.name;
+  const hint = addon ? h('p', { class: 'sub thint' }, 'Points per tree from every save: add ',
     t.addon.url ? h('a', { href: t.addon.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: t.addon.name }) : t.addon.name,
-    ', then tick it in AddOns at character select.') : null;
-  const gaps = full && (t.not_recorded || []).length
+    ', then tick it in AddOns at character select (it saves by itself at the level cap; below it, export by hand).') : null;
+  const gaps = (t && t.not_recorded || []).length
     ? h('p', { class: 'sub thint', text: `Not saved by WoWSims Exporter: ${t.not_recorded.join(', ')}.` }) : null;
   if (!t || !t.available) {
-    node.append(h('p', { class: 'empty', text: THIST_WHY[(t && t.why) || 'unreachable'] || THIST_WHY.unreachable }));
+    node.append(h('p', { class: 'empty', text: t && t.sources ? 'No talent source has sent anything for this character yet: the Recorder writes a talent spell when you learn it.' : 'Talent changes can\u2019t be read right now. Reload the page in a minute.' }));
   } else if (!(t.changes || []).length) {
-    // Read for less than the whole window: say since when.
-    const recent = t.since && (full || (Date.now() - Date.parse(t.since + 'T00:00:00Z')) < (t.days - 1) * 86400e3);
-    node.append(h('p', { class: 'empty', text: recent ? `No talent change since ${metaDate(t.since)}.` : 'No talent change in the last 3 weeks.' }));
+    node.append(h('p', { class: 'empty', text: 'No talent change in what the sources hold.' }));
   } else {
     node.append(h('ol', { class: 'tchanges' }, t.changes.map(talentChange)));
   }
+  const src = talentSources(t);
+  if (src) node.append(src);
   if (gaps) node.append(gaps);
   if (hint) node.append(hint);
   state.thist = { name, node };
@@ -1611,10 +1632,9 @@ function upLine(u) {
   return `${upText(u)}${u.now === false ? ` at level ${u.level}` : ''}`;
 }
 // One item can have several sources in the same run.
-// A rate counted over fewer kills than this is no rate (wowstats/plan/dungeongain.py MIN_DROP_KILLS).
-const MIN_DROP_KILLS = 5;
+// A rate counted over too few kills arrives as null (wowstats/rates.py drop_rate).
 function itemDropRate(sources) {
-  const known = sources.filter((s) => s.kills == null || s.kills >= MIN_DROP_KILLS).map((s) => s.chance_pct).filter((p) => p != null);
+  const known = sources.map((s) => s.chance_pct).filter((p) => p != null);
   const chance = known.length ? Math.max(...known) : null;
   return { chance, unknown_rate: known.length < sources.length && chance !== 100 };
 }
@@ -3080,6 +3100,22 @@ function budgetTable(rows) {
       have.map(([k]) => h('td', { text: r[k] ? dur(r[k]) : '' })))))));
 }
 
+// Out of date (wowstats/analysis/auto.py, Service.age: the server's own
+// timer, no model): when it was made, the play since against the
+// threshold, the level then and now, and the one way to refresh it. The
+// findings below stay, as they were then. Nothing on a fresh one.
+function staleLine(g) {
+  if (!g || g.out_of_date === false) return null;
+  const lv = g.level_then != null && g.level_now != null && g.level_now !== g.level_then
+    ? ` You were level ${g.level_then} then, ${g.level_now} now.` : '';
+  const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+  const head = g.out_of_date
+    ? `Out of date: made ${day(g.made_at)}, ${dur(g.played_since_s)} of play ago (it counts as current for ${dur(g.refresh_after_s)}).`
+    : `May be out of date: made ${day(g.made_at)}, and the play since can’t be counted: ${g.unknown_why}.`;
+  return h('p', { class: 'stale', role: 'status' }, h('strong', { text: head }),
+    `${g.out_of_date ? lv : ''} What follows is from then. ${how}`);
+}
+
 function renderAnalysis(a) {
   const body = $('#analysis .body');
   const kids = [];
@@ -3110,6 +3146,7 @@ function renderAnalysis(a) {
   // When and who (owner, 2026-11-21): the player's own model, or the
   // server's (wowstats/analysis/auto.py, kind "server").
   else if (run.at) kids.push(h('p', { class: 'sub asof', text: `As of ${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}.` }));
+  if (run) { const old = staleLine(a.age); if (old) kids.push(old); }
   if ((a.nudges || []).length) kids.push(h('h3', { text: 'What to do' }), nudgeList(a.nudges));
   // A nudge on a finding to revalidate is held out of "What to do" until an
   // analysis judges the finding again (wowstats/analysis standing()): one line.

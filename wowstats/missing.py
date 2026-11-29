@@ -38,12 +38,40 @@ SETUP_FEED = "wow-setup"
 # feeds by character, plus the two that are a field of a feed (quests by
 # source, Altoholic's /played); rows without a char are the account's.
 # The newest record of each (`last`) dates every source for wowstats.coverage.
+# `obs_*`: ForeverDB's outbox runs (coverage.foreverdb): the highest seq
+# sent, the lowest cursor a run started from, the batches read.
 # `ilvl`: a gear sheet with items carries their average item level; one
 # with the professions only (Polestar's, no Syndicator) doesn't: the `gear`
 # kind's signal is a sheet with items (GEAR_ITEMS), never the feed alone.
 ARRIVED_Q = ("feed:* | stats by (char, feed, source, kind) count() as n, max(_time) as last, "
-             "max(item_level) as ilvl")
+             "max(item_level) as ilvl, max(obs_to) as obs_top, min(obs_cursor) as obs_low, "
+             "sum(obs_batches) as obs_n")
 GEAR_ITEMS = "wow-gear:items"
+# ForeverDB's own records (shipper extract_foreverdb_own, the quest-kill
+# pace): never the feed alone, which also carries the PvP rank that
+# Syndicator or Altoholic saved (`source` says whose).
+FOREVERDB_OWN = "foreverdb:own"
+FOREVERDB_KINDS = ("obs", "quest_pos", "kill_speed", "quest_kill_pace")
+
+
+def signals_of(r: dict) -> list[str]:
+    """The signals one ARRIVED_Q row carries: its feed, and what a field of
+    it says (a gear sheet with items, quests by source, Altoholic's
+    /played, ForeverDB's own records). The one reading of what arrived,
+    for the Missing lines, coverage and the start page's ticks."""
+    feed, kind = r.get("feed"), r.get("kind")
+    if not feed or feed == SETUP_FEED:
+        return []
+    out = [feed]
+    if feed == "wow-gear" and opt_num(r.get("ilvl")):
+        out.append(GEAR_ITEMS)
+    if feed == "wow-quests" and r.get("source"):
+        out.append(f"quests:{r['source']}")
+    elif feed == "wow-character" and kind == "played":
+        out.append("played")
+    elif feed == "wow-foreverdb" and (kind in FOREVERDB_KINDS or (kind == "pvp" and r.get("source") == "foreverdb")):
+        out.append(FOREVERDB_OWN)
+    return out
 SETUP_Q = (f'feed:="{SETUP_FEED}" | fields _time, addons, recorder_on, saved_chars, off, shipper '
            '| sort by (_time desc) | limit 1')
 
@@ -67,11 +95,12 @@ def norm(c: str) -> str:
     return str(c or "").strip().replace(" ", "-")
 
 
-def arrived(q: Query, last: dict | None = None) -> tuple[dict[str, set[str]], set[str]]:
+def arrived(q: Query, last: dict | None = None, obs: dict | None = None) -> tuple[dict[str, set[str]], set[str]]:
     """(signals per character, signals for the whole account). A character's
     signals count for the account too: prices come with the character who
     scanned, and an account-wide kind is there once anyone has it. `last`,
-    when given, gets {char or "": {signal: newest record's time}}."""
+    when given, gets {char or "": {signal: newest record's time}}; `obs`
+    ForeverDB's outbox runs {top, low, n} (ARRIVED_Q)."""
     per: dict[str, set[str]] = {}
     acct: set[str] = set()
 
@@ -86,16 +115,10 @@ def arrived(q: Query, last: dict | None = None) -> tuple[dict[str, set[str]], se
                     mine[sig] = str(t)
 
     for r in q(ARRIVED_Q):
-        feed, char, t = r.get("feed"), r.get("char"), r.get("last")
-        if not feed or feed == SETUP_FEED:
-            continue
-        add(char, feed, t)
-        if feed == "wow-gear" and opt_num(r.get("ilvl")):
-            add(char, GEAR_ITEMS, t)
-        if feed == "wow-quests" and r.get("source"):
-            add(char, f"quests:{r['source']}", t)
-        elif feed == "wow-character" and r.get("kind") == "played":
-            add(char, "played", t)
+        for sig in signals_of(r):
+            add(r.get("char"), sig, r.get("last"))
+        if obs is not None and r.get("feed") == "wow-foreverdb" and r.get("kind") == "obs":
+            obs.update({k: opt_num(r.get(f)) for k, f in (("top", "obs_top"), ("low", "obs_low"), ("n", "obs_n"))})
     return per, acct
 
 
@@ -223,8 +246,10 @@ def snapshot(q: Query) -> dict:
     """What arrived and the setup report, once for every character (the
     callers cache it: three stats queries and one row)."""
     last: dict = {}
-    per, acct = arrived(q, last)
-    return {"per": {c: sorted(s) for c, s in per.items()}, "acct": sorted(acct), "setup": setup(q), "last": last}
+    obs: dict = {}
+    per, acct = arrived(q, last, obs)
+    return {"per": {c: sorted(s) for c, s in per.items()}, "acct": sorted(acct), "setup": setup(q), "last": last,
+            "foreverdb_obs": obs}
 
 
 def for_char(snap: dict, char: str) -> list[dict]:

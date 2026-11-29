@@ -24,8 +24,8 @@ ODDS = r"(?:drop chance unknown|>?[\d.]+% a run(?: from known rates)?)"
 DROP = (r"(?:\d+ drop upgrades? \(" + ODDS + r"\)|at least one of \d+ drop upgrades drops: " + ODDS
         + r"|\d+ drop upgrades, and at least one of the \d+ with a known rate drops: " + ODDS + ")")
 UPS = r"(?: \+ (?:\d+ quest upgrades?(?:, " + DROP + r")?|" + DROP + r"))?"
-LINE = re.compile(r"^~(\d+ min|\d+h\d\d) trip for ~[\d.,]+k? (?P<known>known )?XP" + UPS + r", ([\d.]+×|under 0\.1×) your "
-                  r"questing \(((\d+ min|\d+h\d\d) (pickups|inside|hand-ins|to find a group \(assumed\))( · )?)+\)\.$")
+LINE = re.compile(r"^~(\d+ min|\d+h\d\d) trip for ~[\d.,]+k? (?P<known>known )?XP" + UPS + r", ([\d.]+×|under 0\.1×) "
+                  r"(your recent XP rate|the planner's questing XP rate) \(((\d+ min|\d+h\d\d) (pickups|inside|hand-ins|to find a group \(assumed\))( · )?)+\)\.$")
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])

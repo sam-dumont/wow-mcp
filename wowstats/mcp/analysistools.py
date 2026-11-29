@@ -71,8 +71,13 @@ def t_play_sql(ctx: T.Ctx, args: dict) -> dict:
     q = str(args.get("query") or "")
     if not q.strip():
         raise T.ToolError("query is required")
-    return drive.sql(_env(ctx), _run_char(ctx, args), q, int(args.get("page") or 1), int(args.get("page_size") or 40),
-                     ctx.store)
+    char, page = _run_char(ctx, args), int(args.get("page") or 1)
+    out = drive.sql(_env(ctx), char, q, page, int(args.get("page_size") or 40), ctx.store)
+    if page == 1 and "error" not in out:  # once per query, not on every page
+        # What every other answer on this character carries (tools.coverage_for):
+        # one coverage, so query_metric, play_sql and the rest never disagree.
+        out["coverage"] = T.coverage_for(ctx, char)
+    return out
 
 
 # The query_metric grammar, with the filtered calls only: the unfiltered
@@ -181,7 +186,7 @@ def t_query_metric(ctx: T.Ctx, args: dict) -> dict:
     out = drive.metric(_env(ctx), _run_char(ctx, args), q, ctx.store)
     if "error" in out:  # an unknown metric, a bad filter: the call failed, so it says so (isError)
         raise T.ToolError(out["error"])
-    return out
+    return {**out, "coverage": T.coverage_for(ctx, out["char"])}
 
 
 def _obj(v):

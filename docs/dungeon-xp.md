@@ -74,7 +74,7 @@ The hand-ins count as seen only when all of a trip's quests were handed in
 inside the trip: one handed in three hours later at the grate pays its XP
 to the trip, but its walk was never on the clock.
 
-The estimate counts in the run's XP, its "× your questing" and the ranking of
+The estimate counts in the run's XP, its "× your recent XP rate" and the ranking of
 dungeons, labelled `estimate` in `gain.trip` (until 2026-11-23 it stayed out of them,
 and a dungeon you hadn't run had no "×" at all). The pickups and
 hand-ins around it come from Polestar's pick-up and hand-in rules on your

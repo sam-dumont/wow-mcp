@@ -106,7 +106,14 @@ from wowstats.stores import (
 # ForeverDB's planCalib table becomes quest_kill_pace, its median without the
 # samples at the addon's 120 s cap (counted in capped), owner 2026-11-28:
 # "kill speed" from quest ticks was no measure of kill speed.
-PREP_VERSION = 18
+# 19: a content id (Altoholic's modules and sheet, the PvP rank, quest kill
+# pace) kept per observation time (stores.record_id): a state seen again
+# later no longer erases its first sighting; and the state history
+# (wowstats.analysis.state: state, state_changes, state_now, state_one,
+# state_sources, state_by_session).
+# 20: the level marks take Polestar's split dings, so a record before the
+# Recorder's first mark gets its level from the split, not the next mark.
+PREP_VERSION = 20
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -863,9 +870,17 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         if r.get("kind") == "map":
             frames.add(r)
 
-    # Levels over time: dings, and the level the session records carry.
-    marks = sorted((r["_t"], lv, r.get("kind")) for r in rec if r.get("kind") in ("level", "session")
-                   and (lv := _int(r.get("level"))))
+    # Levels over time: dings, the level the session records carry, and
+    # Polestar's splits (a required source): a split for level L ends with
+    # the ding to L + 1, so a record before the Recorder's first mark of its
+    # own still reads the level it was at. The Recorder's ding wins for a
+    # level both have (to the second).
+    marks = [(r["_t"], lv, r.get("kind")) for r in rec if r.get("kind") in ("level", "session")
+             and (lv := _int(r.get("level")))]
+    dinged = {lv for _t, lv, k in marks if k == "level"}
+    marks += [(r["_t"], lv + 1, "level") for r in rows if r.get("feed") == "wow-level"
+              and (lv := _int(r.get("level"))) is not None and lv + 1 not in dinged]
+    marks.sort()
     mark_t = [m[0] for m in marks]
 
     def level_at(t: float):
@@ -1111,6 +1126,9 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _gear_fit(db, advice)
     _ah(db, prices or [], _who(rows, rec).get("faction") if rows else None, _ruleset(rows), now)
     _meta(db, char, rows, rec, now, mark)
+    from wowstats.analysis import state  # the state history (its own module: it reads prep's tables)
+
+    state.build(db, rows, char)
     _aggregates(db)
     _dictionary(db)
     db.commit()
@@ -1238,6 +1256,9 @@ def _schema(db: sqlite3.Connection) -> None:
         achievement_id INTEGER);
     CREATE TABLE dictionary (table_name TEXT, column_name TEXT, description TEXT);
     """)
+    from wowstats.analysis import state  # the state history's tables: in every build, empty without events
+
+    db.executescript(state.SCHEMA)
 
 
 def _sessions(db: sqlite3.Connection) -> None:
@@ -1991,12 +2012,13 @@ def _quest_kill_pace(db, rows) -> None:
     (shipper extract_quest_kill_pace, feed wow-foreverdb kind
     quest_kill_pace; kind kill_speed from the shippers of 0.13.5, the same
     content under the same id after its prefix, so a save sent under both
-    counts once)."""
+    counts once; the same content at another time is another observation,
+    stores.record_id)."""
     out, seen = [], set()
     for r in rows:
         if r.get("feed") != "wow-foreverdb" or r.get("kind") not in ("quest_kill_pace", "kill_speed"):
             continue
-        key = str(r.get("source_id") or "").partition(":")[2] or id(r)
+        key = (str(r.get("source_id") or "").partition(":")[2] or id(r), r.get("_time"))
         if key in seen:
             continue
         seen.add(key)
@@ -2638,8 +2660,10 @@ def _aggregates(db) -> None:
 
 
 def _dictionary(db) -> None:
+    from wowstats.analysis import state
+
     out = []
-    for table, (desc, cols) in DICTIONARY.items():
+    for table, (desc, cols) in (DICTIONARY | state.DICTIONARY).items():
         out.append((table, None, desc))
         for c, d in cols.items():
             out.append((table, c, d))

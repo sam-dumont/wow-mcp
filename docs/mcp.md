@@ -40,7 +40,7 @@ The same list, generated from the server's registry with every argument:
 | `zones` | Time, XP and deaths per zone, XP per hour |
 | `guide_steps` | Time per guide step, steps you jumped or skipped, and the guide's expected time on Polestar's route |
 | `deaths` | Deaths by zone and what killed you |
-| `dungeons` | Runs, length, XP per hour. With `options`: dungeons ranked, fits now or opens at level N; one more run at your level now (`gain`: time, XP, share of the level, XP/h against your questing, the quests to pick up; the same line as the Overview and the Dungeons panel); expected gear per clear, top items (with `bis_pct`, `bis_pct_worn`, `delta_pct`); for done ones a redo verdict and the loop numbers |
+| `dungeons` | Runs, length, XP per hour. With `options`: dungeons ranked, fits now or opens at level N; one more run at your level now (`gain`: time, XP, share of the level, XP/h against your recent XP rate (`pace_xp_per_hour`: XP per played hour over the last 3 finished levels, or the planner's questing rate before one, `pace_from` says which), the quests to pick up; the same line as the Overview and the Dungeons panel); expected gear per clear, top items (with `bis_pct`, `bis_pct_worn`, `delta_pct`); for done ones a redo verdict and the loop numbers |
 | `players` | People you grouped with, how often. With `groups`: also the dungeon runs with group size, bosses, wipes and deaths. No addon saves who was in a group, and the tool says so |
 | `prices` | Your own Auctionator scans (feed `wow-prices`) |
 | `inventory` | What the character holds in its bags and bank with counts (feed `wow-bags`), filtered by part of a name or an id, and when each was read: the bank is as of the last time you opened it, and `note` says so past 3 days. A shipper from before the counts gives the IDs only, `counts_known` false |
@@ -60,7 +60,7 @@ The same list, generated from the server's registry with every argument:
 | `kb_topics` | The research catalogue by lane (game rules, dungeons, levelling, economy and professions, PvP, raids): counts and the day each was checked; with `lane`, its documents, contradictions (with sources) and open questions |
 | `class_guide` | How to level the character's class at its level (or `class` and `level`): the levelling spec, the guides' reference talent picks for this bracket and the next ("reference: guide consensus", `reference_talents`, not the points to spend; from the character's current talents on Battle.net when the MCP may read them, see below), the trainer spells to buy now and next with the class trainers in the capitals of its side, stat priority, solo play, dungeon role, class quests, mistakes and the respec moment; every statement with its source, date, confidence and scope, and the contradictions between sources (the KB's `classes` lane) |
 | `class_meta` | The state of the meta for the character's class and spec (or `class`, `spec`, `level`): how each spec stands, the build, stat priority, gear, enchants by slot, consumables, professions and what changed lately, every statement with its source, date and confidence (the KB's `class-meta` lane and the weekly meta pass); for the character, how close it is: a 0-100 score from its talents, gear and enchants, and the top gaps with where to fix each and what is coming that concerns it, with the prep it needs (see "How close am I to the meta" in the player's guide) |
-| `talent_changes` | The character's talent changes: the ones WoWSims Exporter saved (`source`, at the level cap only as of v3.2.20), else the last 3 weeks of Battle.net's reads. The day, the points per tree before and after, the talents gained or dropped with their ranks; `not_recorded` names talents the addon can't save. Newest first; `changes` is null with a `why` when there's neither (see below) |
+| `talent_changes` | The character's talent changes from every source, none hidden: the Recorder's learned talent spells (to the second, no points per tree), WoWSims Exporter's saves (points per tree and ranks; as of v3.2.20 it saves by itself only at the level cap), Altoholic's spellbook, and Battle.net's last 3 weeks (read live, kept nowhere). Each change names its `source`, its `basis` (`event`: the change itself; `reads`, `first_seen`: between `window_start` and `t`) and its window. `sources` lists each one with what it can and can't show and its `status`: `current`, `outpaced` (other sources stored changes after its newest read, so its newest value may be old), `no_events` or `unavailable`. `not_recorded` names talents the addon can't save. Newest first |
 | `news` | What's new on Forever: this week's digest from the weekly KB pass (or everything `since` a day, or an earlier `week`), one line per item in our words with its category, day, source and who it concerns (classes, levels, roles), the character's first (or filtered by `class`, `level`, `role`); the events to come with their announced day, or "announced, no date"; and `community`, what players are saying on the forums and r/wowforever (opinions, never facts; `category=community` for those alone) |
 | `play_analysis` | The character's kept analysis: findings with their SQL, nudges with feasibility, the shared lines, the last run and recheck |
 | `analyse` | The `analyse` prompt as a tool (ChatGPT has no prompts): the procedure and where the run stands |
@@ -83,7 +83,7 @@ rounded to a whole number, the same in every tool and page.
 
 Every answer about one character carries `coverage`: what it stood on, one
 entry per source (`recorder`, `polestar`, `gear`, `quests`, `prices`,
-`battlenet`, `combatlog`), each `{state, as_of, gaps, fix}` with `state` one of
+`battlenet`, `combatlog`, `foreverdb`), each `{state, as_of, gaps, fix}` with `state` one of
 `complete` (arrived, no hole found: only the Recorder and Battle.net are
 looked at for one), `partial` (arrived with a hole), `unavailable` (nothing arrived;
 `fix` is the one thing that brings it) or `unknown` (the store didn't
@@ -95,9 +95,11 @@ its first split that have none, `{level}`: any count over the climb misses them.
 default: the fights, so damage and dps) is `unavailable` without any fight, `partial` with `gaps` `{from, to, kills}`
 (a run of the Recorder's kills outside every fight spanning 15 minutes or more, the Recorder's own gap minimum: logging off then; a shorter run is a kill the log has no fight for, such as another player's kill near you) and `{from, to, fights_without_damage}` (Advanced Combat
 Logging off, or a layout the shipper doesn't read), its `fix` the step for now. The pages draw no line for it: no page
-shows fights. `query_metric` and `play_sql` (its first page)
-carry the same value for the prepared tables, without `battlenet` and
-`prices`, which they don't hold. A count from a source that sent nothing is
+shows fights. ForeverDB's (optional: your own kill and drop counts) is `unavailable` until
+one of its own records arrives (its PvP rank in the same feed may be Syndicator's or Altoholic's, which doesn't count),
+`partial` when batches of its outbox left before the game saved them, `gaps` `[{batches_lost, batches}]` since the
+shipper started counting, with the setting that causes it as the `fix`; a rate then reads over fewer kills, never a higher chance.
+`query_metric` and `play_sql` (its first page) carry the same value as every other answer. A count from a source that sent nothing is
 `null`, never 0: `deaths` and `character_summary` without any Recorder
 record. All of it comes from what is stored (`wowstats/coverage.py`).
 
@@ -670,7 +672,7 @@ comparison off and the `coach` prompt compares you with your own past levels ins
 
 Your character's current talents come from Battle.net:
 `character_summary` gives the spec, the points per tree and when Battle.net
-read them, `talent_changes` what changed over the last 3 weeks (and the changes WoWSims Exporter saved at the level cap), and
+read them, `talent_changes` what changed (the stored history's sources, and Battle.net's last 3 weeks), and
 `class_guide`, `class_meta` and `sanity_check` work from them. The MCP reads them live from vm-wow, the store the dashboard reads
 (23 days), and keeps nothing. On a multi-user install the same "Battle.net
 data to my AI" setting as below decides; without it `talents` is null and

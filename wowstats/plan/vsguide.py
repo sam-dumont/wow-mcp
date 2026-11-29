@@ -86,7 +86,7 @@ def _names(names: list[str]) -> str:
 def measured(quests: list[dict], gain: dict | None) -> tuple[str | None, dict]:
     """The reason to go under a dungeon's floor, from the character's own
     numbers: quests of it ready to hand in, quests of it in his log, his
-    own runs there beating his questing XP an hour. (text, numbers); text
+    own runs there beating the recent pace (estimate.recent_pace). (text, numbers); text
     None when nothing measured beats following Polestar."""
     ready = [q for q in quests if q.get("state") == "open" and q.get("complete")]
     # A wing's "all" quest its trip doesn't finish is no reason to go there.
@@ -94,11 +94,11 @@ def measured(quests: list[dict], gain: dict | None) -> tuple[str | None, dict]:
     xp_log = sum(q.get("xp_now") or 0 for q in log)
     g = gain or {}
     runs = g.get("own_runs") or 0
-    xph, qxph = g.get("xp_per_hour"), g.get("questing_xp_per_hour")
+    xph, qxph = g.get("xp_per_hour"), g.get("pace_xp_per_hour")
     ratio = round(xph / qxph, 1) if runs and xph and qxph and not g.get("kills_unknown") else None
     nums = {"quests_ready": len(ready), "quests_in_log": len(log), "quest_xp_in_log": round(xp_log),
             "own_runs": runs, "run_xp_per_hour": round(xph) if ratio else None,
-            "questing_xp_per_hour": round(qxph) if qxph else None, "vs_questing": ratio}
+            "pace_xp_per_hour": round(qxph) if qxph else None, "vs_pace": ratio}
     bits = []
     if ready:
         bits.append(f"{len(ready)} of your quests there {'is' if len(ready) == 1 else 'are'} ready to hand in"
@@ -108,7 +108,9 @@ def measured(quests: list[dict], gain: dict | None) -> tuple[str | None, dict]:
         bits.append(f"{len(log)} of your quests {'is' if len(log) == 1 else 'are'} there"
                     + (f" ({k_xp(xp_log)} XP)" if xp_log else ""))
     if ratio and xph >= qxph:
-        bits.append(f"your runs there give {ratio:.1f}× your questing XP per hour")
+        from .estimate import pace_words
+
+        bits.append(f"your runs there give {ratio:.1f}× {pace_words(g.get('pace_from'))}")
     return (", and ".join(bits) if bits else None), nums
 
 

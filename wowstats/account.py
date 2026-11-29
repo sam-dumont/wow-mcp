@@ -689,19 +689,20 @@ class Status:
         first = min((r.get("first") for r in span if r.get("first")), default=None)
         # The newest event: "is it working?" on a later visit (the start page's status).
         last = max((r.get("last") for r in span if r.get("last")), default=None)
-        played = sum(int(num(r.get("n"))) for r in app.views.vl(
-            f'{st} feed:="wow-character" kind:=played | stats count() as n', (), {"n": "sum"}))
-        done = {f"quests:{r.get('source')}": int(num(r.get("n"))) for r in app.views.vl(
-            f'{st} feed:="wow-quests" | stats by (source) count() as n', ("source",), {"n": "sum"})}
-        seen = {**feeds, **done, "played": played}
+        # What arrived, read once the way the Missing lines and coverage read
+        # it (missing.signals_of): an addon ticks on its own signals, never on
+        # a feed another addon also writes (ForeverDB's feed holds the PvP
+        # rank Syndicator or Altoholic saved).
+        snap = missing.snapshot(lambda q: app.views.vl(f"{st} {q}"))
+        seen = set(snap["acct"])
         out = {"events": sum(feeds.values()), "first_event": first, "last_event": last,
                "feeds": {k: v for k, v in feeds.items() if k},
-               "addons": {a["id"]: any(seen.get(f) for f in a["feeds"]) for a in addons() if a["feeds"]},
+               "addons": {a["id"]: any(f in seen for f in a["feeds"]) for a in addons() if a["feeds"]},
                "chars": [{"char": c["char"], "level": c.get("level")} for c in app.views.chars()],
                # The shipper's setup report (which addons are installed, the
                # Recorder's switch) and what each character still lacks, with
                # the fix (wowstats.missing): the start page's checklist.
-               **missing.for_account(missing.snapshot(lambda q: app.views.vl(f"{st} {q}")))}
+               **missing.for_account(snap)}
         # Data arrives from a shipper whose setup report names no version: one
         # from before the auto-update, which needs the update command once.
         out["update_once"] = bool(out["events"]) and not (out.get("setup") or {}).get("shipper")

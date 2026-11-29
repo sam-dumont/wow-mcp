@@ -148,7 +148,7 @@ def t_class_meta(ctx: T.Ctx, args: dict) -> dict:
         if not cls or classguide.token(cls) == classguide.token(mine):
             if spec:
                 data = {**data, "spec": {**(data.get("spec") or {}), "name": spec}}
-            a = v.meta(char, data, cite=True)
+            a = v.meta(char, data, cite=True, cov=T.coverage_for(ctx, char))
             if not a.get("available"):
                 raise T.ToolError(a.get("why") or "no meta for this class yet")
             return {**a, "how": META_HOW}
@@ -209,40 +209,38 @@ def t_news(ctx: T.Ctx, args: dict) -> dict:
     return {"char": char, **out, "how": NEWS_HOW}
 
 
-TALENT_WHY = {
-    "no_battlenet": "Battle.net hasn't read this character's talents in the last 3 weeks (it reads each "
-                    "character once a day once it knows it; a site without a Battle.net client has none).",
-    "unreachable": "The talent history can't be read right now (the Battle.net store didn't answer).",
-    "no_client": "No Battle.net API client on this site: no talents, so no talent history.",
-}
+TALENT_HOW = ("Every source of the talent history, none hidden (sources): what each can and can't show, its "
+              "standing (current; outpaced: other sources stored changes after its newest read, so its newest "
+              "value may be old: say so; no_events: nothing from it for this character, unknown, never 'no "
+              "change'; unavailable: not on this site, or Battle.net data to my AI is off) and its newest read. "
+              "Each change, newest first: its source, basis (event: the change itself, to the second; reads or "
+              "first_seen: somewhere between window_start and t; open_start: already there at the source's first "
+              "read), the points per tree before and after (WoWSims Exporter, Battle.net) and the talents gained "
+              "or dropped (rank before and after; from and to null: a talent spell learned or removed, its rank "
+              "unknown). Two sources can show one respec twice, each with its own window. not_recorded: talents "
+              "Battle.net shows learned that WoWSims Exporter can't save.")
 
 
 def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
     """How the talents changed (wowstats.views.talent_history), for the
-    caller's own account: WoWSims Exporter's saves when the player has the
-    addon (saved at the level cap only, their own events), else Battle.net's last 3 weeks,
-    read live from vm-wow and never kept, behind the Battle.net switch.
-    The same answer as the character page."""
+    caller's own account: the state history's sources (WoWSims Exporter's
+    saves, the Recorder's learned talent spells, Altoholic's spellbook) and
+    Battle.net's last 3 weeks behind the Battle.net switch, read live and
+    never kept. The same answer as the character page."""
     char = T.resolve_char(ctx, args)
-    h = T._views(ctx).talent_history(char, _who(ctx, char).get("class"))
-    if h["available"]:
-        why = None if h["changes"] else f"No talent change since {h['since']}."
-    elif not T.bnet_vm_url(ctx) and ctx.store.vm_url:
-        why = T.BNET_OFF
-    else:
-        why = TALENT_WHY.get(h.get("why") or "") or TALENT_WHY["no_battlenet"]
-    full = h.get("source") == "addon"
-    unread = h.get("addon_unread")
-    if unread:  # the add-on's saves may hold the full history: no "install it", and why
-        why = "The add-on's talent history couldn't be read: " + unread + (f" {why}" if why else "")
-    return {"char": char, "days": h["days"], "source": "WoWSims Exporter" if full else (
-                "Battle.net" if h["available"] else None),
-            "changes": h["changes"] if h["available"] else None, "why": why,
-            "not_recorded": h.get("not_recorded") or [],
-            "full_history": None if full or unread else "Install WoWSims Exporter and tick it in AddOns for the "
-                                                        "changes it saves at the level cap, not only the last 3 weeks.",
-            "how": "Each change: the day, points per tree before and after, talents gained or dropped with their "
-                   "rank before and after. Newest first. not_recorded: talents learned that the addon can't save."}
+    h = T._views(ctx).talent_history(char, _who(ctx, char).get("class"), live=bool(T.bnet_vm_url(ctx)))
+    srcs = h["sources"]
+    if not T.bnet_vm_url(ctx) and ctx.store.vm_url:
+        srcs = [*srcs, {"source": "battlenet", "name": "Battle.net", "status": "unavailable", "why": T.BNET_OFF,
+                        "last_read": None}]
+    why = None
+    if not h["available"]:
+        why = ("No talent source has sent anything for this character: the Recorder writes a talent spell when "
+               "you learn it; WoWSims Exporter saves at the level cap or when you export.")
+    elif not h["changes"]:
+        why = "No talent change in what the sources hold."
+    return {"char": char, "days": h["days"], "sources": srcs, "changes": h["changes"], "why": why,
+            "not_recorded": h.get("not_recorded") or [], "how": TALENT_HOW}
 
 
 CLASS_TOOLS = (
@@ -270,9 +268,10 @@ CLASS_TOOLS = (
                                "description": "Another class's level to ask about."}}),
            t_class_meta),
     T.Tool("talent_changes", "Talent changes",
-           "How the character's talents changed: the changes WoWSims Exporter saved at the level cap, else "
-           "the last 3 weeks of Battle.net's reads. Each: the day, the points per tree before and after, "
-           "the talents gained or dropped (rank before and after). Newest first.",
+           "How the character's talents changed, from every source (none hidden): the Recorder's learned talent "
+           "spells (to the second), WoWSims Exporter's saves, Altoholic's spellbook, Battle.net's last 3 weeks. "
+           "Each change: its source, how exact it is and its window, points per tree and talents gained or "
+           "dropped. Each source: what it can show and whether it is current or outpaced. Newest first.",
            T.schema({"char": CHAR}), t_talent_changes),
     T.Tool("news", "This week on Forever",
            "New on Forever: this week's news digest (patches, hotfixes, class changes, openings, phases, "

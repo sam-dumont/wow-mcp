@@ -23,12 +23,16 @@ The look, the current talents, sex, guild and Legacy points come from the
 API, not from an addon: the shipper doesn't send sex or guild, and the server doesn't guess
 Legacy points from levels and skills.
 
-Talent history: [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter)
-(optional), as of its v3.2.20, saves your build by itself on each talent or gear change only
-at the level cap, and the shipper sends one event per saved build. While you level it saves
-nothing. It starts switched off: tick it in the AddOns list at character select. While you
-level, or without it, the page shows the last 3 weeks' changes, read live from the exporter's
-own series in vm-wow (23 days); nothing copies them. A talent the sim behind the addon doesn't know (a Forever-only one) isn't
+Talent history: every source side by side, none hidden. The Polestar Recorder (required)
+writes each talent spell you learn, to the second (Shadowform, Vampiric Embrace), but not
+points per tree or a passive talent. [WoWSims Exporter](https://www.curseforge.com/wow/addons/wowsims-exporter)
+(optional) gives points per tree and ranks; as of its v3.2.20 it saves by itself only at the
+level cap (below it, when you export by hand), and the shipper sends one event per saved build.
+It starts switched off: tick it in the AddOns list at character select. A source that stopped
+saving while the others moved on shows as possibly out of date, never as your current build.
+Battle.net's last 3 weeks are read live from the exporter's own series in vm-wow (23 days);
+nothing copies them. Which spell is a talent comes from the client's talent tables
+(`data/class-reference.json`), for every class. A talent the sim behind the addon doesn't know (a Forever-only one) isn't
 in its saves: the page names it under the history instead of leaving it out.
 
 ## Without a Battle.net client
@@ -84,8 +88,9 @@ nobody here has called it on Forever yet.
 | Auction prices | Auctionator scans | no (the project reads no Auction House API) | history: price trends |
 | Legacy points earned | API (`/achievements`: each Legacy challenge is one) | yes, listed | - |
 | Legacy points spent | not shown | no | no addon saves them either |
-| Talent changes at the level cap | WoWSims Exporter, optional (v3.2.20: saves nothing while you level) | no (your own file) | history: every change at the level cap since you installed it |
-| Talent changes, last 3 weeks (without WoWSims Exporter) | API (`/specializations`, each read in vm-wow) | yes, live | - |
+| Talent spells learned, to the second | Polestar Recorder (required: each talent spell you learn; no points per tree, no passive talent) | no (your own file) | history |
+| Talent changes, points per tree | WoWSims Exporter, optional (v3.2.20: saves by itself only at the level cap, below it when you export) | no (your own file) | history: every save since you installed it |
+| Talent changes, last 3 weeks | API (`/specializations`, each read in vm-wow) | yes, live | - |
 | Reputations | Polestar Recorder (each change it saw); Altoholic (the standing of every faction, each character it saw logged in, the Recorder's or not) | yes (`/reputations`), not read | history: Altoholic's snapshots are your own data, kept like the rest |
 
 The rule per kind: when an addon sent it, the addon's value is used and
@@ -98,8 +103,10 @@ the addon's.
 
 ## The MCP
 
-Your AI assistant gets the same current talents and talent changes (`talent_changes`) as the page: WoWSims Exporter's
-saves when you have it, else the API's, which the MCP reads live from the same VictoriaMetrics (23 days) and keeps nothing.
+Your AI assistant gets the same current talents and talent changes (`talent_changes`) as the page: every source side by
+side (the Recorder's learned talent spells, WoWSims Exporter's saves, Altoholic's spellbook), each change with its source
+and window, a source that stopped saving marked as possibly out of date, and the API's last 3 weeks, which the MCP reads
+live from the same VictoriaMetrics (23 days) and keeps nothing.
 The quests done follow the same rule: the worn items the API reports count only when the
 switch below lets Battle.net data reach your AI. On a multi-user install the "Battle.net data
 to my AI" switch in Settings decides, like for the `market` tool. A one-person install has no

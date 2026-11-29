@@ -403,6 +403,11 @@ def test_store_reads_battlenet_equipment():
     assert gear.worn_stats(rows) == {15: {"item_id": 7356, "stats": {"int": 4.0}}, 16: {"item_id": 1317, "stats": {}}}
     assert Store("http://vl.invalid", profile_vm_url="").character_equipment("X") == {}
     assert gear.armory_worn(object(), "X") == {}  # a store without it: the likely suffix
+    # ... and the answer says so: a read that claims complete with no equipment is unknown.
+    read = {"state": "complete", "as_of": "2026-11-28T09:00:00Z"}
+    assert gear.worn_read(read, {})["state"] == "unknown" and gear.worn_read(read, {})["fix"] == gear.WORN_UNREAD
+    assert gear.worn_read(read, {5: {"item_id": 1, "stats": {}}}) == read
+    assert gear.worn_read({"state": "unavailable"}, {}) == {"state": "unavailable"}
 
 
 # --- where the worn item stands against BiS (owner, 2026-11-21) -------------

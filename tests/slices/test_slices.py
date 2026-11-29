@@ -81,7 +81,7 @@ def test_the_dungeons_compare_against_the_pace_the_header_shows(served):
         pytest.skip(f"{served.name}: no Dungeons panel ({panel.get('why')})")
     pace = served.page("char")["header"].get("xp_per_hour")
     if pace:
-        assert panel["questing_xp_per_hour"] == pace, served.name
+        assert panel["pace_xp_per_hour"] == pace, served.name
 
 
 def test_the_level_rows_are_the_same_on_the_page_and_in_the_mcp(served):
@@ -90,7 +90,7 @@ def test_the_level_rows_are_the_same_on_the_page_and_in_the_mcp(served):
     assert page == mcp, served.name
 
 
-TRIP = ("basis", "run_s", "xp", "xp_kills", "xp_quests", "xp_per_hour", "level_pct", "vs_questing", "questing_s")
+TRIP = ("basis", "run_s", "xp", "xp_kills", "xp_quests", "xp_per_hour", "level_pct", "vs_pace", "pace_s")
 
 
 def trip(g: dict | None) -> tuple | None:
