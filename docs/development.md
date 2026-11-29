@@ -16,8 +16,9 @@ uv run playwright install chromium webkit
 
 The `browser` group and the two browsers are for the browser tests
 (`tests/test_browser.py`, `tests/test_advice_browser.py`). Without them those
-tests skip. CI doesn't install them: run them locally when you change a page,
-and the release runs the whole browser suite before it publishes anything.
+tests skip. A pull request runs the whole browser suite in CI's `browser` job
+(three parts, Chromium and WebKit), and the release runs it again before it
+publishes anything.
 
 ## What to run before pushing
 
@@ -37,8 +38,8 @@ runs the whole non-browser suite. `--list` shows the selection without running i
 
 Browser tests (files named `*browser*`, marked `browser`) are the slow part and
 run only when a rule selects them (`pyproject.toml` keeps them out of a plain
-`pytest` too). The whole browser suite: `make test-browser`; the release
-runs it too (below). The whole fast suite, in parallel: `make test`. Tests marked
+`pytest` too). The whole browser suite: `make test-browser`; a pull request's
+CI and the release run it too (below). The whole fast suite, in parallel: `make test`. Tests marked
 `ci_only` (docker compose, the Polestar comparison, Windows) run in CI and at
 release: `-m ci_only`. Tests run in parallel with pytest-xdist, so none may lean
 on another or on a fixed port or path: servers bind port 0, state lives in `tmp_path`.

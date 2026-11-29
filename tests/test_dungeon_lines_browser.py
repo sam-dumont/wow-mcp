@@ -51,9 +51,20 @@ def pw():
         yield p
 
 
+def drawn(pg):
+    """The page has drawn everything it asked for. It draws the Overview
+    twice on load: when the tab opens, and again once the character's answer
+    is in (app.js loadChar, with every other section). The second draw
+    rebuilds #home, so what a test opened or found in the first one is gone:
+    closed again, or detached. The second batch is asked while the first is
+    still answering, so the network is quiet only once both are drawn."""
+    pg.wait_for_load_state("networkidle", timeout=30000)
+
+
 def open_moves(pg):
     """What a reader does: dungeons are an opt-in suggestion listed after the
     other moves (owner, 2026-11-28), so the card sits behind "N more"."""
+    drawn(pg)
     btn = pg.locator("#home .ovmoves > div > .morebtn").first
     btn.wait_for(timeout=30000)
     if btn.get_attribute("aria-expanded") == "false":

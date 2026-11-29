@@ -52,10 +52,10 @@ jobs:
       # Chromium (Plausible's payload, the icons, the tooltip on a phone),
       # and in WebKit too for the icons and the phone layout: the owner reads
       # it in Safari on an iPhone.
-      # No browser tests here (owner, 2026-11-19): they are a gate run locally
-      # before pushing (tests/test_*browser*.py skip without Playwright), and
-      # installing Chromium and WebKit with their system packages was most of
-      # this job's minutes, and hung for 30 minutes once.
+      # No browser tests in this job (tests/test_*browser*.py skip without
+      # Playwright): installing Chromium and WebKit with their system
+      # packages was most of its minutes, and hung for 30 minutes once
+      # (2026-11-19). On a pull request they run in the `browser` job below.
       # The analysis extras: the server-side analysis' tests build both SDKs'
       # clients (credentials passed explicitly), on fake clients, no calls.
       - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai --group demo-art
@@ -82,6 +82,58 @@ jobs:
       - run: >-
           uv run pytest -q -rs -n auto -m "not browser" --timeout 300 --durations 0
           --ignore=tests/test_eval_mcp.py --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # The browser suites, Chromium and WebKit, on every pull request (owner,
+  # 2026-11-29: "yeah after the cull"). Until then only release.yml ran
+  # them: two batches merged without them and a release failed on one. As
+  # release.yml's browser job runs them, without its demo part (pages.yml
+  # exercises the published demo). Pull requests only: release.yml calls
+  # this workflow and runs its own browser job on the release commit. Every
+  # step that can hang has its own timeout. Not in `test`'s needs yet: it
+  # becomes a required check once it has passed on a few pull requests.
+  browser:
+    if: github.repository_id == '1464458020' && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/3", "2/3", "3/3"]
+    env:
+      # A browser that can't start fails the test instead of skipping it
+      # (tests/conftest.py): a gate that skips proves nothing.
+      WOW_BROWSER_GATE: "1"
+    steps:
+      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai --group browser
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(uv run --frozen python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      # The browsers, keyed on the Playwright version (release.yml's key, so
+      # the two share them). The system packages come from apt on every run.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}
+      - name: Browsers' system packages
+        timeout-minutes: 10
+        run: uv run --frozen playwright install-deps chromium webkit
+      - name: Browsers
+        timeout-minutes: 10
+        run: uv run --frozen playwright install chromium webkit
+      - name: Browser suite
+        timeout-minutes: 20
+        env:
+          SHARD: ${{ matrix.shard }}
+        # A cold dashboard builds its DuckDB copy while the browser loads:
+        # one dashboard at a time on a runner, so no -n.
+        run: uv run --frozen pytest -q -rs -m browser --durations=5 --ignore=tests/test_demo_complete_browser.py --shard "$SHARD"
 
   # The required check: the parts' result and logsql's, then what needs the
   # whole tree once. It runs when a part failed too (a skipped required check
