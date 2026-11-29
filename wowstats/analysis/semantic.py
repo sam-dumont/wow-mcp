@@ -207,12 +207,19 @@ VIEWS = {
     # revive's how, NULL when none came), with the death record's level and
     # zone and the online seconds spent a ghost inside it (timeline ghost:
     # the position flag 32 after the release, so the run back).
-    "sem_revives": ("SELECT s.t0 AS death_t, s.t1 AS revive_t, s.dur_s AS revive_s, s.detail AS how, s.session_id, "
+    # revive_s is the online time inside the span (the timeline's intervals
+    # from the death to the revive): a death at a logout keeps its span open
+    # across the break, and its wall clock read 358,032 s for one death
+    # (audit 2026-11-28).
+    "sem_revives": ("SELECT s.t0 AS death_t, s.t1 AS revive_t, COALESCE(o.online_s, 0) AS revive_s, "
+                    "s.detail AS how, s.session_id, "
                     "d.level, d.zone, COALESCE(g.ghost_s, 0) AS ghost_s, {ts:s.t0} AS at_local, {who} FROM spans s "
                     "LEFT JOIN (SELECT t, MIN(level) AS level, MIN(zone) AS zone FROM records WHERE kind = 'death' "
                     "GROUP BY t) d ON d.t = s.t0 "
                     "LEFT JOIN (SELECT s2.t0, SUM(tl.dur_s) AS ghost_s FROM spans s2 JOIN timeline tl ON tl.ghost = 1 "
                     "AND tl.t0 >= s2.t0 AND tl.t0 < s2.t1 WHERE s2.kind = 'dead' GROUP BY s2.t0) g ON g.t0 = s.t0 "
+                    "LEFT JOIN (SELECT s3.t0, SUM(tl.dur_s) AS online_s FROM spans s3 JOIN timeline tl ON "
+                    "tl.t0 >= s3.t0 AND tl.t0 < s3.t1 WHERE s3.kind = 'dead' GROUP BY s3.t0) o ON o.t0 = s.t0 "
                     "WHERE s.kind = 'dead'"),
     # The zone records' time (as sem_zone_time) cut at each ding: a span
     # over a level-up counts on both levels. A level's edges are the levels
