@@ -48,8 +48,9 @@ on another or on a fixed port or path: servers bind port 0, state lives in `tmp_
 `tests/slices` (marker `slice`, part of `make test` and CI's suite, about 30 s) sends five golden
 characters (`tests/slices/characters.py`: the demo, the demo before Syndicator scanned its bags, a
 level 60 who just dinged, a fresh level 10 with no split, the demo without the Recorder and
-Syndicator) through the app's own `/ingest`, once into a VictoriaLogs stand-in and once into the
-SQLite event store, then reads them back through the page's HTTP API and the MCP's tools. The tests are contracts between those surfaces,
+Syndicator) through the app's own `/ingest`, each into one event store (two into a VictoriaLogs stand-in, three
+into the SQLite event store: `STORE` in `tests/slices/test_slices.py`), then reads them back through
+the page's HTTP API and the MCP's tools. The tests are contracts between those surfaces,
 not one module's internals: one number means one thing everywhere, coverage and the "Missing:"
 lines agree with what arrived, every number in a move has a source, and no move, raid prep or class
 effect of the committed snapshot goes away. A change that drops one on purpose updates the snapshot
@@ -614,9 +615,11 @@ and nothing else, so a query outside that subset is an error there, never a fall
   `eventstore.py`;
 - every test fails when the SQLite store met a query it couldn't answer, even one the app caught
   (`tests/conftest.py`, marker `unanswerable_ok` for the tests that ask one on purpose);
-- the degraded suite, the slices and `tests/test_logsql.py` run on both stores, and the
-  `logsql` CI job compares the SQLite store's own answers with a real VictoriaLogs'
-  (`make test-vl` locally).
+- every page and every MCP tool is walked once over each store (`tests/test_degraded.py`: the
+  required addons alone on SQLite, the whole demo on the VictoriaLogs stand-in, which answers with
+  the same engine and fails the walk on a query it can't answer), the slices' five characters are
+  shared between the two, `tests/test_logsql.py` runs on both, and the `logsql` CI job compares
+  the SQLite store's own answers with a real VictoriaLogs' (`make test-vl` locally).
 
 A new query in the app that the engine doesn't support fails those tests on SQLite: add it to
 the engine (and a case to `tests/test_logsql.py`), or write the query with what it supports.

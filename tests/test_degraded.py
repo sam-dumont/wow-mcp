@@ -304,11 +304,11 @@ def stack(tmp_path, monkeypatch):
     opened: list[Stack] = []
     made = [0]
 
-    def make(sc: str, short: bool = True) -> Stack:
+    def make(sc: str, short: bool = True, backend: str = D.BACKENDS[0]) -> Stack:
         for s in opened:
             s.close()
         made[0] += 1
-        opened[:] = [Stack(sc, tmp_path / f"{made[0]}-{sc}", short)]
+        opened[:] = [Stack(sc, tmp_path / f"{made[0]}-{sc}", short, backend)]
         return opened[0]
 
     yield make
@@ -382,11 +382,18 @@ def test_what_is_lost_without(stack, reference, sc):
 # ---------------------------------------------------------------- the whole product, twice
 
 
-@pytest.mark.parametrize("sc", ["required-only", "full"])
+# The two required addons alone (the short history, in the SQLite event
+# store) and everything installed (the whole demo, in the VictoriaLogs
+# stand-in): every query the product asks goes through each store once.
+# Both answer with wowstats.logsql; a query it can't answer fails the test
+# on SQLite (tests/conftest.py) and is asserted on the stand-in here.
+WALKS = {"required-only": {"short": True, "backend": "sqlite"}, "full": {"short": False, "backend": "vl"}}
+
+
+@pytest.mark.parametrize("sc", list(WALKS))
 def test_every_page_answers(stack, sc):
-    """The two required addons alone (the short history), and everything
-    installed (the whole demo)."""
-    app, c = stack(sc, short=sc != "full").app, D.CHAR
+    s = stack(sc, **WALKS[sc])
+    app, c = s.app, D.CHAR
     pub = ui.App({**app.env, "VIEW": "public", "HOME": app.env["HOME"] + "/p"})
     for name, fn in [("char", lambda: app.api_char(c)), ("timeline", lambda: app.timeline(c)),
                      ("snapshot", lambda: app.snapshot(c, 30)), ("overview", lambda: app.overview(c)),
@@ -396,9 +403,10 @@ def test_every_page_answers(stack, sc):
                      ("public char", lambda: pub.api_char(c)), ("public timeline", lambda: pub.timeline(c))]:
         out = fn()
         assert isinstance(out, dict) and out, f"{sc}: {name} answered nothing"
+    assert not s.vl.unsupported, s.vl.unsupported
 
 
-@pytest.mark.parametrize("sc", ["required-only", "full"])
+@pytest.mark.parametrize("sc", list(WALKS))
 def test_every_mcp_tool_answers(stack, sc):
     """Every MCP tool answers, and every answer that shows a gear score,
     standing, BiS or upgrade gain (wowstats.gear.scored) links ForeverDB.net
@@ -407,7 +415,7 @@ def test_every_mcp_tool_answers(stack, sc):
     (tests/test_credit_surfaces.py checks the page's code)."""
     from wowstats import gear as G
 
-    s = stack(sc, short=sc != "full")
+    s = stack(sc, **WALKS[sc])
     seen = []
     for t in T.TOOLS:
         if t.name in SKIP_TOOLS:
@@ -428,6 +436,7 @@ def test_every_mcp_tool_answers(stack, sc):
     g = s.app.gear(D.CHAR, None)
     if g.get("available"):
         assert g["source"]["url"] == "https://foreverdb.net"
+    assert not s.vl.unsupported, s.vl.unsupported
 
 
 # ---------------------------------------------------------------- the worn items
