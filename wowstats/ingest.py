@@ -106,16 +106,23 @@ def screen(ev, now: datetime | None = None) -> dict | None:
     return out
 
 
-def parse(body: bytes, now: datetime | None = None) -> tuple[list[bytes], int]:
+def parse(body: bytes, now: datetime | None = None, dropped: dict | None = None) -> tuple[list[bytes], int]:
     """(the lines to store, how many were refused). All or nothing is the
-    caller's choice: the shipper keeps a file that got a 400."""
+    caller's choice: the shipper keeps a file that got a 400. A sighting of
+    another player whose name may not be kept (otherplayers.name_refused) is
+    neither: left out, and counted per reason in `dropped`."""
     lines, bad = [], 0
     now = now or datetime.now(UTC)
     for raw in body.splitlines():
         if not raw.strip():
             continue
         try:
-            ev = screen(otherplayers.allowed(json.loads(raw)), now)  # security review H1
+            ev = otherplayers.allowed(json.loads(raw))  # security review H1
+            if isinstance(ev, otherplayers.Dropped):
+                if dropped is not None:
+                    dropped[ev.why] = dropped.get(ev.why, 0) + 1
+                continue
+            ev = screen(ev, now)
         except (ValueError, RecursionError):  # RecursionError: JSON nested too deep (a 500 before, review info 1)
             ev = None
         if ev is None:

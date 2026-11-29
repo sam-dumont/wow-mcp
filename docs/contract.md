@@ -528,7 +528,13 @@ map id and group size are never sent. The People tab, the journal's
 "players met" and the MCP's `players` reads these; nothing else about another
 player is sent (`PLAYER_KEYS`): no realm, no GUID, no position. Shippers
 before 0.7.0 also sent `player_realm` and `map_id`; `/ingest` drops them.
-Player names are fields, never stream fields. Full view only.
+Player names are fields, never stream fields. Full view only. A name is text
+another person chose, so it follows the game's own rule (`player_name`: a
+name, or a name and a surname joined by a hyphen, each 2 to 12 letters,
+nothing else) and is never the client's placeholder for a unit it hasn't
+named (`Unknown`). The shipper leaves such a sighting out and its log says
+how many and why; `/ingest` leaves it out too, counted in its reply
+(`names_dropped`), without refusing the upload.
 
 **`wow-prices`** (the account's `Auctionator.lua`,
 `AUCTIONATOR_PRICE_DATABASE`): one event per item and scan day, from the
@@ -679,10 +685,23 @@ Other players' names are in the event since the fight detail (owner, 2026-11-29:
 actually what is going to give a history of who you bump into"), which reverses that part
 of security review H1 for this feed ([security](security.md)): a name, never a GUID or a
 realm, in `players[].player`, `creatures[].kill_player`, `taken[].player` and
-`deaths[].last.player`. `/ingest` holds each to the game's rule for a name (`player_name`:
-a name, or a name and a surname joined by a hyphen, each 2 to 12 letters, nothing else)
-and drops the row or the key when it fails, counted in `names_dropped`. They are text other people chose: whatever shows them marks them
-`untrusted`. A fight with no damage dealt sends nothing. The layout read is the one the
+`deaths[].last.player`. The shipper and `/ingest` hold each to the rule a sighting's name
+follows (`name_refused`: the game's rule for a name, and never the placeholder
+`Unknown`). A name that fails leaves its row, which keeps its numbers; the event counts
+them in `names_dropped`, and in `names_placeholder` those that were the placeholder.
+
+They are text other people chose, and they read like any column (owner, 2026-11-29: "it's
+PLAYERS NAMES it's not real stuff or identifying data"). What holds them is declared once
+(`wowstats.analysis.prep.NAME_COLUMNS`: `fight_players.player` and `.kill_player`,
+`fight_creatures.kill_player`, `fight_damage_sources.player`, `fight_deaths.last_player`
+and `.sources`). An answer of `play_sql` or `query_metric` that names one of them, or takes
+every column of its table, opens with the `untrusted` note the `players` tool's answers
+carry, and the profile an analysis is briefed with says so beside the names it quotes.
+Not marked yet, for the next stage: a finding that renders a name into its text. That
+stage also joins `fight_players.player` to the People list, with its first-name rule: on
+rows a shipper up to 0.13.5 stored, a combat sighting is keyed by the first name alone.
+
+A fight with no damage dealt sends nothing. The layout read is the one the
 log's `COMBAT_LOG_VERSION` line declares, only when a real log has shown it
 (`CL_LAYOUTS`): Forever's client (build 1.60.1, `PROJECT_ID` 18) writes version 22, and
 with advanced combat logging on (`ADVANCED_LOG_ENABLED,1`) a damage line has 8 source and

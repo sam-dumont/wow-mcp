@@ -33,6 +33,7 @@ import contextlib
 import contextvars
 import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -780,19 +781,36 @@ def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PA
             err = None
         except QueryError as e:
             cols, rows, cut, err = [], [], False, str(e)
-        run = _count_query(env, w, set(w.ro.touched), query, err)
+        touched = set(w.ro.touched)
+        run = _count_query(env, w, touched, query, err)
     if err is not None:
         return {"error": err}
     from .lineage import units
 
     cols, got = with_gold(cols, rows[skip:], {c: {"unit": u} for c, u in units(query).items()})
     text, short = as_text_cut(cols, got, False, SQL_CHARS)
-    out = {"result": text, "page": page, "rows": len(got), "more": bool(cut) or short}
+    out = {**names_note(w, touched, query), "result": text, "page": page, "rows": len(got), "more": bool(cut) or short}
     if cut:
         out["next"] = f"play_sql with page={page + 1} (or aggregate)"
     if run["pass"] == "lanes":
         out["lane_queries"] = run["lane_queries"]
     return out
+
+
+def names_note(w: Workspace, touched: set[tuple[str, str]], query: str) -> dict:
+    """The `untrusted` field of an answer that may hold another player's
+    name, as the People list's answers carry it (wowstats.mcp.tools
+    OUTSIDER_NOTE): the query reads a table with a name column
+    (prep.NAME_COLUMNS), itself or through a view, and names that column
+    or takes every column (`*`). A view that shows a name column keeps its
+    name, or this misses it."""
+    from . import prep
+    from .semantic import reads
+
+    read = {t for t, _ in touched} | passes.tables_in(query, w.tables)
+    cols = {c for t in (read | reads(read)) & set(prep.NAME_COLUMNS) for c in prep.NAME_COLUMNS[t]}
+    said = "*" in query or cols & set(re.findall(r"[A-Za-z_]\w*", query))
+    return {"untrusted": prep.NAMES_NOTE} if cols and said else {}
 
 
 def _count_query(env: dict, w: Workspace, touched: set[tuple[str, str]], query: str, err: str | None) -> dict:
@@ -930,13 +948,14 @@ def metric(env: dict, char: str, query: dict, store=None) -> dict:
             err = None
         except QueryError as e:
             got, err = None, str(e)
-        _count_query(env, w, set(w.metrics.touched), (got or {}).get("sql") or "", err)
+        touched = set(w.metrics.touched)
+        _count_query(env, w, touched, (got or {}).get("sql") or "", err)
     if err is not None:
         return {"error": err}
     cols, rows = with_gold(got["columns"], [tuple(r) for r in got["rows"]], got["definitions"])
     text, short = as_text_cut(cols, rows, got["more"], SQL_CHARS)
-    out = {"char": w.char, "result": text, "rows": len(got["rows"]), "more": got["more"] or short,
-           "query": got["query"], "definitions": got["definitions"],
+    out = {**names_note(w, touched, got["sql"]), "char": w.char, "result": text, "rows": len(got["rows"]),
+           "more": got["more"] or short, "query": got["query"], "definitions": got["definitions"],
            "sql": got["sql"], "params": got["params"],
            "evidence": "propose_finding takes this call as evidence: finding.metric_query = query"}
     if got.get("evidence"):

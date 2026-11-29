@@ -125,7 +125,7 @@ FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", 
                         "overheal_done", "hp_low", "hp_low_max", "hp_low_time", "attackers", "attackers_peak",
                         "damage_others", "own_share", "others", "other_pets", "players", "creatures", "auras",
                         "auras_late", "auras_listed", "log_start", "deaths", "pvp", "pvp_outcome",
-                        "names_dropped"})
+                        "names_dropped", "names_placeholder"})
 # The keys of a nested row, per list: /ingest keeps these only (fight_rows).
 FIGHT_ROWS = {
     "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts"}),
@@ -155,17 +155,30 @@ def player_name(name) -> bool:
         2 <= len(p) <= 12 and all(unicodedata.category(c).startswith("L") for c in p) for p in parts)
 
 
+PLACEHOLDER = "Unknown"  # what the client writes for a unit whose name it hasn't got yet
+
+
+def name_refused(name) -> str | None:
+    """Why another player's name may not be kept (a sighting's, a fight's):
+    `placeholder`, the game's own stand-in for a name, which is nobody's;
+    `not a name`, what the game's rule refuses (player_name). None: kept."""
+    if name == PLACEHOLDER:
+        return "placeholder"
+    return None if player_name(name) else "not a name"
+
+
 def fight_rows(ev: dict) -> dict:
     """A wow-fight event's nested lists as they may be stored: each row cut
     to the keys its list has (FIGHT_ROWS: no GUID, realm or anything else
     rides along), its values plain (a number, a short text, a flag). Another
-    player's name is text someone else chose: one that isn't a name the
-    game allows (player_name) is dropped, with its row when the row is that
-    player's, and counted in `names_dropped`."""
-    dropped = 0
+    player's name is text someone else chose: one the game's rule refuses,
+    or the game's placeholder (name_refused), leaves its row, which stays
+    with its numbers. `names_dropped` counts them, the shipper's own
+    included, and `names_placeholder` those of them that were the
+    placeholder."""
+    dropped = {"placeholder": 0, "not a name": 0}
 
     def row(v, keys):
-        nonlocal dropped
         if not isinstance(v, dict):
             return None
         out = {}
@@ -181,10 +194,8 @@ def fight_rows(ev: dict) -> dict:
                     continue
             elif not isinstance(w, int | float | bool):
                 continue
-            if k in FIGHT_NAMES and not player_name(w):
-                dropped += 1
-                if k == "player" and keys is FIGHT_ROWS["players"]:
-                    return None
+            if k in FIGHT_NAMES and (why := name_refused(w)):
+                dropped[why] += 1
                 continue
             out[k] = w
         return out
@@ -201,9 +212,11 @@ def fight_rows(ev: dict) -> dict:
             del out[k]
         else:
             out[k] = v
-    out.pop("names_dropped", None)
-    if dropped:
-        out["names_dropped"] = dropped
+    for k, n in (("names_dropped", sum(dropped.values())), ("names_placeholder", dropped["placeholder"])):
+        sent = out.pop(k, 0)  # the shipper's own count of the names it left out
+        n += sent if isinstance(sent, int) and not isinstance(sent, bool) and 0 < sent < 10_000 else 0
+        if n:
+            out[k] = n
     return out
 
 
@@ -280,16 +293,27 @@ def _folder(name: str) -> str:
     return unicodedata.normalize("NFC", name.strip()).replace(" ", "-")
 
 
+class Dropped:
+    """An event left out for a reason of its own (`why`): not stored, and
+    not a refused line either, so the shipper's file still goes through."""
+
+    def __init__(self, why: str):
+        self.why = why
+
+
 def allowed(ev):
     """One event as the shipper of this version would have sent it: other
     players' data cut to what a feature reads. Anything that isn't a dict,
     or a feed not listed above, is returned as it came (ingest.screen
-    judges it)."""
+    judges it). A sighting whose player's name may not be kept
+    (name_refused) is a Dropped."""
     if not isinstance(ev, dict):
         return ev
     feed, msg = ev.get("feed"), ev.get("_msg")
     if feed == "wow-player":
         keys = PLAYER_KEYS
+        if "player" in ev and (why := name_refused(ev["player"])):
+            return Dropped(why)  # a sighting of nobody, or of a name that is no name
     elif feed == "wow-companion":
         keys = ("display_id",)
     elif feed == "wow-fight":

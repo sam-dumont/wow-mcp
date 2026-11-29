@@ -632,6 +632,18 @@ def player_name(name) -> bool:
         2 <= len(p) <= 12 and all(unicodedata.category(c).startswith("L") for c in p) for p in parts)
 
 
+PLACEHOLDER = "Unknown"  # what the client writes for a unit whose name it hasn't got yet
+
+
+def name_refused(name) -> str | None:
+    """Why another player's name may not be kept (a sighting's, a fight's):
+    `placeholder`, the game's own stand-in for a name, which is nobody's;
+    `not a name`, what the game's rule refuses (player_name). None: kept."""
+    if name == PLACEHOLDER:
+        return "placeholder"
+    return None if player_name(name) else "not a name"
+
+
 def valid_char(name) -> bool:
     """A character name the app accepts (wowstats/names.py, the same rule:
     tests/test_names.py keeps them equal). The publisher writes each
@@ -650,6 +662,7 @@ class Out:
         self.dry = dry
         self.counts: dict[str, int] = {}
         self.skipped = 0
+        self.unnamed: dict[str, int] = {}  # sightings left out, per reason (name_refused)
         self.chars: dict[str, int] = {}
         self.fh = None
         self.tmp: Path | None = None
@@ -658,6 +671,9 @@ class Out:
         ev = {k: v for k, v in ev.items() if v is not None and v != ""}
         if "char" in ev and not valid_char(ev["char"]):
             self.skipped += 1  # the app would refuse the whole batch
+            return
+        if ev.get("feed") == "wow-player" and "player" in ev and (why := name_refused(ev["player"])):
+            self.unnamed[why] = self.unnamed.get(why, 0) + 1  # nobody's name, or no name: /ingest leaves it out too
             return
         key = ev["feed"] + (":" + ev["kind"] if "kind" in ev else "")
         self.counts[key] = self.counts.get(key, 0) + 1
@@ -690,7 +706,9 @@ class Out:
             feeds[key.split(":")[0]] = feeds.get(key.split(":")[0], 0) + n
         return (f"{sum(feeds.values())} events; per feed {json.dumps(dict(sorted(feeds.items())))}; "
                 f"per character {json.dumps(dict(sorted(self.chars.items())), ensure_ascii=False)}"
-                + (f"; {self.skipped} skipped (a character name the app refuses)" if self.skipped else ""))
+                + (f"; {self.skipped} skipped (a character name the app refuses)" if self.skipped else "")
+                + (f"; sightings left out for the player's name: {json.dumps(dict(sorted(self.unnamed.items())))}"
+                   if self.unnamed else ""))
 
     def discard(self) -> None:
         if self.fh is not None:
@@ -3688,7 +3706,7 @@ FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", 
                         "overheal_done", "hp_low", "hp_low_max", "hp_low_time", "attackers", "attackers_peak",
                         "damage_others", "own_share", "others", "other_pets", "players", "creatures", "auras",
                         "auras_late", "auras_listed", "log_start", "deaths", "pvp", "pvp_outcome",
-                        "names_dropped"})
+                        "names_dropped", "names_placeholder"})
 # The keys of a nested row, per list: /ingest keeps these only (otherplayers.FIGHT_ROWS, the same).
 FIGHT_ROWS = {
     "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts"}),
@@ -4165,10 +4183,17 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
         """The player a GUID is or belongs to, None for a pet with no owner known."""
         return guid if guid.startswith("Player-") else (owners.get(guid) or [None])[0]
 
+    refused: dict[str, str] = {}  # player GUID -> why its name isn't sent (name_refused)
+
     def key_of(guid: str) -> str | None:
         raw = fight_player(f, x, guid)["n"]
         key = cl_player(raw, known, realm)[0] if raw else None
-        return key if key and player_name(key) and key not in known else None
+        if not key or key in known:
+            return None
+        if why := name_refused(key):
+            refused[guid] = why
+            return None
+        return key
 
     def killer(u: dict) -> dict:
         if "t1" not in u:
@@ -4299,6 +4324,8 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
         "deaths": lean(deaths) or None,
         "pvp": True if pvp else None,
         "pvp_outcome": (("both" if won else "died") if deaths else "killed" if won else "neither") if pvp else None,
+        "names_dropped": len(refused) or None,
+        "names_placeholder": sum(1 for why in refused.values() if why == "placeholder") or None,
     }
 
 
