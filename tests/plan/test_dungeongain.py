@@ -251,7 +251,7 @@ def test_the_mcp_names_the_rate_its_ratios_divide_by(monkeypatch, tmp_path, prie
     each "N x your questing" divided by 20,657): one rate, E.recent_pace."""
     inp = {**priest, "xp_per_hour": 18015}
     p = E.pace(inp)
-    assert round(E.rate(p, "questing")) != 18015  # the planner's rate, a different number
+    assert round(E.rate(p, "questing")) == 18015  # the route's steps pay the same rate (2026-11-28)
     monkeypatch.setattr(plantools, "_inputs", lambda ctx, args: inp)
     do = plantools.t_dungeon_options(tools.Ctx(store=None, env={"ANALYSIS_STATE_DIR": str(tmp_path)}),
                                      {"char": "Testpriest-Fixture"})

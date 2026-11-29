@@ -127,10 +127,14 @@ def fallback(est: dict) -> str:
         out = [f"## Your next {f['hours']} (estimated)",
                f"Level {f['start.level']} now, about {f['end.level']} at the end{xp}, at the pace of {basis}."]
     else:
+        rate = (f" at {f['xph']} XP an hour, your recent rate (your last {f['xph.n']} finished levels)"
+                if "xph" in f and "end.xp" in f else "")
+        left = (f" {f['unplanned']} of it unplanned: the next step is a town or travel step longer than what is "
+                f"left, or the route ends." if est["end"].get("unplanned_s") else "")
         out = [f"## Your next {f['hours']}",
-               f"Level {f['start.level']} now, about {f['end.level']} at the end{xp}. "
+               f"Level {f['start.level']} now, about {f['end.level']} at the end{xp}{rate}. "
                f"{f['play']} of play, {f['stops']} kept for unplanned stops ({f['stops.share']} of your recent "
-               f"sessions)."]
+               f"sessions).{left}"]
     out.append("\n### Blocks")
     for b in est["blocks"]:
         i = b["id"]

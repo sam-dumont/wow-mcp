@@ -63,7 +63,8 @@ def _save(env: dict, s: dict) -> None:
 def record(est: dict) -> dict:
     """What is kept of a plan: numbers and labels the estimator derived from
     game data, nothing else."""
-    return {"made_t": est["made_t"], "hours": est["hours"], "context": est.get("context"),
+    return {"made_t": est["made_t"], "estimator": est.get("estimator"), "hours": est["hours"],
+            "context": est.get("context"),
             "constraints": (est.get("constraints") or {}).get("text") or "",
             "stops_share": est["pace"]["stops"]["share"],
             "start": {k: est["start"].get(k) for k in ("level", "xp", "gold_copper", "zone")},
@@ -157,7 +158,8 @@ def review(plan: dict, progress: list[dict]) -> dict | None:
     end_planned = plan["end"]["played_s"] / stop if stop > 0 else plan["end"]["played_s"]
     at_end = next((p for p in after if p["online_s"] - on0 >= end_planned), None)
     ratios = [r["ratio"] for r in rows if r["ratio"]]
-    return {"made_t": plan["made_t"], "hours": plan["hours"], "constraints": plan.get("constraints"),
+    return {"made_t": plan["made_t"], "estimator": plan.get("estimator"), "hours": plan["hours"],
+            "constraints": plan.get("constraints"),
             "start_level": plan["start"]["level"], "played_since_s": round(played), "checkpoints": rows,
             "end_planned_level": plan["end"]["level"],
             "end_actual_level": round(at_end["level"], 2) if at_end else None,
@@ -179,8 +181,13 @@ def reviews(env: dict, char: str, progress: list[dict]) -> list[dict]:
 
 def calibration(env: dict, char: str, progress: list[dict] | None = None) -> dict:
     """The median ratio of time needed over time planned, over reviewed
-    plans, clamped; 1.0 with n=0 before any plan was reviewed."""
-    rs = [r["ratio"] for r in reviews(env, char, progress or []) if r.get("ratio")]
+    plans this estimator's version made (estimate.ESTIMATOR), clamped; 1.0
+    with n=0 before any was reviewed. An older plan is still reviewed, but
+    its ratio measures the older estimator's error: learning from it would
+    correct the new one for a bias it no longer has (backtest 2026-11-28)."""
+    from .estimate import ESTIMATOR
+
+    rs = [r["ratio"] for r in reviews(env, char, progress or []) if r.get("ratio") and r.get("estimator") == ESTIMATOR]
     if not rs:
         return {"factor": 1.0, "n": 0}
     return {"factor": round(min(CAL_MAX, max(CAL_MIN, statistics.median(rs))), 2), "n": len(rs),

@@ -63,7 +63,8 @@ def test_the_friend_gets_a_plan_by_level(served):
     e = served["recorder-off"]["plan"]["estimate"]
     md = served["recorder-off"]["plan"]["markdown"]
     p = e["pace"]
-    assert p["xp_per_hour"]["n"] == 5 and p["xp_per_hour"]["value"] > 0
+    # The recent rate: his last 3 finished levels, the Next level in tile's (one definition, 2026-11-28).
+    assert p["xp_per_hour"]["n"] == 3 and p["xp_per_hour"]["value"] > 0
     # His own pace against the route's: near it on the demo's last levels (0.96), never the route's 1.
     assert p["level_factor"]["from"] == "your level times against Polestar's" and p["level_factor"]["factor"] != 1
     # Polestar's guide for each level, a checkpoint at each level-up.
