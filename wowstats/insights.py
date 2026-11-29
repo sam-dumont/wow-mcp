@@ -341,6 +341,30 @@ def deaths(q: Q, cf: str, ask: Ask) -> list[dict]:
     return out
 
 
+def death_common(ds: list[dict]) -> dict:
+    """What a set of deaths had in common, as counts with their
+    denominator (deaths(): the Recorder's records of the FIGHT_S seconds
+    before each one): how many hostile creatures were on the character in
+    the last 15 s (`attackers`, "unknown" when none was seen), the likely
+    killer's level against the character's (`level_gap`, killer minus you,
+    "unknown" without both levels), how many to a creature LEVEL_GAP+
+    levels above, how many in a dungeon. Counts only, no threshold: what
+    they add up to is the reader's call."""
+    def tally(key):
+        out: dict[str, int] = {}
+        for d in ds:
+            v = d.get(key)
+            k = "unknown" if v is None else str(v)
+            out[k] = out.get(k, 0) + 1
+        return dict(sorted(out.items(), key=lambda kv: (kv[0] == "unknown", int(kv[0]) if kv[0] != "unknown" else 0)))
+
+    return {"deaths": len(ds), "attackers": tally("attackers"), "level_gap": tally("level_gap"),
+            f"to_creatures_{LEVEL_GAP}_plus_above": sum(1 for d in ds if (d.get("level_gap") or 0) >= LEVEL_GAP),
+            "in_dungeon": sum(1 for d in ds if d.get("in_dungeon")),
+            "basis": f"the Recorder's records of the {FIGHT_S} s before each death: attackers are the hostile "
+                     "creatures seen on you in the last 15 s, the killer the likeliest one (no combat log)"}
+
+
 DEATH = {"dimension": "kind", "op": "=", "value": "death"}
 
 

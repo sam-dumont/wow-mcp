@@ -70,3 +70,16 @@ def test_levels_and_deaths_serve_one_direction(ctx):
         assert x["state"] in trends.STATES and (x["from"], x["to"]) == (whole[0], whole[-1])
     # The demo's deaths: levels 36 to 45, 10 deaths, no direction.
     assert d["deaths_per_online_hour"]["events"] == sum(int(dt["by_level"].get(str(n), 0)) for n in whole)
+
+
+def test_deaths_say_what_they_had_in_common_as_counts(ctx):
+    """Answer review 29 Nov (R8): answers said the player dies to multi-mob
+    pulls or higher-level mobs, while 8 of 9 deaths had one attacker and 6
+    of 7 were within a level. `deaths` now serves the page's per-death fight
+    (attackers, the likely killer's level gap) and their counts over the
+    range's deaths, so there is nothing to guess."""
+    dt = T.call(ctx, "deaths", {"char": D.CHAR})
+    c = dt["in_common"]
+    assert c["deaths"] == sum(c["attackers"].values()) == sum(c["level_gap"].values()) > 0
+    assert c["basis"] and "to_creatures_3_plus_above" in c
+    assert all({"attackers", "level_gap", "killer"} <= set(r) for r in dt["recent"])

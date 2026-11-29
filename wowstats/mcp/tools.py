@@ -804,6 +804,12 @@ def t_deaths(ctx: Ctx, args: dict) -> dict:
     from wowstats import insights
 
     at = insights.death_levels(ask)  # each death's level as by_level counts it
+    # Each death's fight (insights.deaths, the page's): attackers and the
+    # likely killer's level gap, and what the range's deaths had in common.
+    v = _views(ctx)
+    v.chars()
+    fights = {round(parse_t(d["t"]).timestamp(), 3): d for d in insights.deaths(v.q, v.char_filter(char), ask)
+              if (start is None or parse_t(d["t"]) >= start) and (end is None or parse_t(d["t"]) <= end)}
     # Most deaths first, then the zone of the newest death (as the page lists them).
     newest: dict[str, int] = {}
     for i, r in enumerate(rows):
@@ -812,13 +818,25 @@ def t_deaths(ctx: Ctx, args: dict) -> dict:
     return {"char": char, "total": n["total"],
             "recent": [{"t": r.get("_time"), "zone": r.get("zone"),
                         "level": opt_num(at.get(round(parse_t(r.get("_time")).timestamp(), 3))),
+                        **_death_fight(fights.get(round(parse_t(r.get("_time")).timestamp(), 3))),
                         "record": (r.get("_msg") or "")[:120] or None} for r in rows[:limit]],
+            "in_common": insights.death_common(list(fights.values())),
             "by_zone": [{"zone": z, "n": c} for z, c in sorted(
                 by_zone.items(), key=lambda x: (-x[1], newest.get(x[0], len(newest))))][:limit],
             # Highest level first, as the newest deaths came first before.
             "by_level": {str(lv): int(c) for lv, c in sorted(((lv, c) for lv, c in n["by_level"].items()
                                                                 if lv is not None), reverse=True)},
             **_death_direction(ctx, char)}
+
+
+def _death_fight(d: dict | None) -> dict:
+    """One death's fight for `recent`: its attackers, the likely killer
+    (game data: a creature, its level) and the level gap."""
+    if not d:
+        return {"attackers": None, "killer": None, "level_gap": None}
+    k = d.get("killer") or {}
+    return {"attackers": d.get("attackers"), "level_gap": d.get("level_gap"),
+            "killer": {"name": k.get("name"), "level": k.get("level"), "likely": True} if k else None}
 
 
 def _death_direction(ctx: Ctx, char: str) -> dict:
@@ -1665,7 +1683,9 @@ TOOLS: tuple[Tool, ...] = (
          schema({"char": CHAR, "guide": {"type": "string", "description": "Part of a guide name to filter on."},
                  "since": SINCE, "until": UNTIL, "limit": lim(12, 100)}), t_guide_steps),
     Tool("deaths", "Deaths", "Deaths: the latest ones with zone and level, and counts per zone and per level. "
-         "`direction`: whether deaths/hour rose or fell over the last whole levels (the levels tool's).",
+         "`direction`: whether deaths/hour rose or fell over the last whole levels (the levels tool's). "
+         "`in_common`: the deaths' attackers and the likely killer's level gap as counts over `deaths`; "
+         "each recent death has its own. Say what they share from these counts, nothing else.",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(15)}), t_deaths),
     Tool("dungeons", "Dungeons",
          "Dungeon runs, newest first: level, time, XP and XP/h inside, `trip` (quest XP, quests turned in "
