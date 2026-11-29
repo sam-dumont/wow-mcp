@@ -102,7 +102,6 @@
  "tests/test_char_keys.py": 22,
  "tests/test_classguide.py": 1,
  "tests/test_classmeta.py": 1,
- "tests/test_combatlog_stored.py": 25,
  "tests/test_compose.py": 7,
  "tests/test_coverage.py": 146,
  "tests/test_coverage_static.py": 67,
@@ -165,7 +164,6 @@
  "tests/test_kb_schema.py": 1,
  "tests/test_kb_verbatim.py": 1,
  "tests/test_kb_vet.py": 43,
- "tests/test_kill_counts.py": 21,
  "tests/test_kill_records.py": 1,
  "tests/test_layer_pages.py": 77,
  "tests/test_license.py": 1,
@@ -227,7 +225,6 @@
  "tests/test_views.py": 7,
  "tests/test_windows_e2e.py": 1,
  "tests/test_workflow_guard.py": 1,
- "tests/test_xp_sources.py": 8,
  "tests/test_zone_levels.py": 17,
  "tests/test_zone_time.py": 7
 }
