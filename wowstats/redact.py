@@ -507,10 +507,13 @@ ZOGZOG: dict[str, dict] = {
     # .verify.shareable_action: actions with where, what blocks them and the
     # next step; no player, creature, time, date or where the character is
     # now) and the time per level. Pattern lines describe: never here.
-    # The talent changes from WoWSims Exporter's saves (views.talent_history,
-    # source "addon" only: publish never bundles Battle.net's).
-    "talents": {**_keys("char", "days", "available", "why", "source", "since"),
-                "changes": [{**_keys("date", "t"), "before": [_keys("tree", "points")],
+    # The talent history's stored sources (views.talent_history without its
+    # live reads: publish never bundles Battle.net's).
+    "talents": {**_keys("char", "days", "available", "why", "since"),
+                "sources": [_keys("source", "name", "status", "last_read", "cadence", "shows", "cannot_show")],
+                "addon": _keys("name", "url"),
+                "changes": [{**_keys("date", "t", "source", "source_name", "basis", "window_start", "window_s"),
+                             "before": [_keys("tree", "points")],
                              "after": [_keys("tree", "points")],
                              "gained": [_keys("name", "spell", "from", "to")],
                              "dropped": [_keys("name", "spell", "from", "to")]}],

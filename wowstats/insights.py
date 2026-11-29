@@ -314,19 +314,30 @@ def fight_before(death: dict, rows: list[dict], level: int | None) -> dict:
     return out
 
 
-def deaths(q: Q, cf: str, levels: list[dict]) -> list[dict]:
-    """Every death with its likely killer (marked likely: no combat log)."""
-    rows = _sorted(q(f"{rec(cf)} kind:in(death, level) | fields _time, kind, zone, level, npc_id, npc_level, "
+def death_levels(ask: Ask) -> dict[float, int]:
+    """Each death's level as the semantic layer places it (by_level counts
+    it there): the death's time, to the millisecond, -> its level. The
+    Recorder's death records carry none of their own; the layer's comes
+    from the Recorder's marks and Polestar's split dings (prep)."""
+    return {round(float(r["death_t"]), 3): int(r["level"]) for r in ask(
+        metrics=["deaths"], group_by=["death_t", "level"], where=[DEATH])
+        if r.get("death_t") is not None and r.get("level") is not None}
+
+
+def deaths(q: Q, cf: str, ask: Ask) -> list[dict]:
+    """Every death with its likely killer (marked likely: no combat log),
+    at the level the semantic layer places it (death_levels)."""
+    rows = _sorted(q(f"{rec(cf)} kind:=death | fields _time, kind, zone, level, npc_id, npc_level, "
                      f"npc_name, source_id"))
     ds = [r for r in rows if r.get("kind") == "death"]
-    dings = dings_from(levels, [r for r in rows if r.get("kind") == "level"])
+    at = death_levels(ask)
     out = []
     for d in ds:
         t = parse_t(d.get("_time"))
         lo, hi = iso(t - timedelta(seconds=COMBAT_S)), iso(t + timedelta(seconds=1))
         fight = _sorted(q(f"{rec(cf)} kind:in(combat, unit, kill) _time:[{lo}, {hi}] | fields _time, kind, on, "
                           f"npc_id, npc_name, level, reaction, classification, source_id"))
-        out.append(fight_before(d, fight, level_at(dings, t)))
+        out.append(fight_before(d, fight, at.get(round(t.timestamp(), 3))))
     return out
 
 

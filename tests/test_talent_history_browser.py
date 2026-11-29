@@ -1,8 +1,9 @@
 """The talent changes on the character page in a real browser (Chromium and
 WebKit, phone and desktop, light and dark): the live full view shows
-"Talent changes over the last 3 weeks" under the talent frame, each day
-with the points per tree that moved and the talents gained or dropped;
-each missing source says one line; /zogzog/'s bundle has no such block.
+"Talent changes" under the talent frame, each change with the points per
+tree that moved, the talents gained or dropped, its source and when (to
+the second, or between two saves); every source listed with its standing;
+/zogzog/'s bundle has no Battle.net reading.
 
 A Frost mage (the talent test tables, tests/test_talents.py) over the
 poison store, its Battle.net readings faked at Store.talent_readings
@@ -24,6 +25,7 @@ from tests.test_browser import Catalog, wait_count  # noqa: E402
 from tests.test_public_view import CHAR, PoisonStore  # noqa: E402
 from tests.test_talents import MAGE_BNET, TABLES  # noqa: E402
 from wowstats import itemcard, publish, static, talents, ui, views, wowsims  # noqa: E402
+from wowstats.analysis import copies, pages  # noqa: E402
 from wowstats.plan import facts  # noqa: E402
 
 DAY = 86400
@@ -49,6 +51,13 @@ READINGS = [
     _r(4, [("Arcane", 2), ("Fire", 0), ("Frost", 8)], [(11210, "Arcane Subtlety", 2), (11070, None, 5),
                                                       (12472, None, 1), (16757, None, 2)]),
 ]
+
+
+# The same story as WoWSims Exporter saves it (the addon's own string, its
+# table data/wowsims-talents.json): Arcane Subtlety 2 and Ignite 3, the
+# same again, a respec into Improved Frostbolt 5, then Precision 1 and
+# Ice Shards 2.
+SAVES = [(80, "0002-003"), (61, "0002-003"), (40, "0002--05"), (9, "0002--051"), (4, "0002--0512")]
 
 
 class MageStore(PoisonStore):
@@ -81,10 +90,13 @@ def site(tmp_path_factory):
                 "header": {**d["header"], "class": "MAGE", "race": "Gnome", "faction": "Alliance", "level": 30}}
 
     mp.setattr(views.Views, "char", mage)
-    # WoWSims Exporter's saves (mode "addon"): months of changes, and one talent it can't save.
-    mp.setattr(views.Views, "addon_talents",
-               lambda self, char, cls: [{**r, "t": _t(d)} for d, r in zip((80, 61, 40, 9, 4), READINGS, strict=True)]
-               if MODE["v"] == "addon" else [])
+    # WoWSims Exporter's saves (mode "addon", in the state history): months
+    # of changes, and one talent it can't save. Otherwise no stored source.
+    saves = [{"_time": _t(d), "feed": "wow-talents", "char": CHAR, "class": "MAGE", "talents": x, "level": "30",
+              "source_id": f"talents:{CHAR}:{i}"} for i, (d, x) in enumerate(SAVES)]
+    held = pages.asker(CHAR, copies.build(saves, CHAR))
+    mp.setattr(views.Views, "layer_ask",
+               lambda self, char: held if MODE["v"] == "addon" else pages.asker(char, None))
     mp.setattr(wowsims, "missing_from", lambda cat, cls, bnet: ["Arctic Reach"] if MODE["v"] == "addon" else [])
     env = {"VL_URL": "http://vl.invalid", "MODEL3D": "off", "PUBLISH_DIR": str(tmp / "site"),
            "ZOGZOG_KEY_FILE": str(tmp / "zogzog.key"), "MODEL3D_CACHE_DIR": str(tmp / "cache")}
@@ -139,12 +151,16 @@ def test_the_full_view_shows_three_weeks_of_changes(site, pw, engine, width, sch
     try:
         wait_count(pg, "#talents .tchanges li")
         box = pg.locator("#talents .thistory")
-        assert box.locator("h3").inner_text() == "Talent changes over the last 3 weeks"
+        assert box.locator("h3").inner_text() == "Talent changes"
         rows = box.locator(".tchanges li")
         assert rows.count() == 3  # two levels and the respec; the day without a change isn't one
         newest, _, respec = (rows.nth(i).inner_text() for i in range(3))
         assert "Frost 6 → 8" in newest and "Arctic Reach" in newest and "Gained" in newest
         assert "Fire 3 → 0" in respec and "Frost 0 → 5" in respec
+        # When and who: between Battle.net's two daily reads around the respec.
+        when = rows.nth(2).locator(".tchw").inner_text()
+        assert when.startswith("between ") and when.endswith(", Battle.net"), when
+        assert "Battle.net up to date" in box.locator(".tsources").inner_text()
         assert "Dropped" in respec and "Ignite" in respec and "Improved Frostbolt" in respec
         # Each talent links to its spell; the block sits between the frame and Legacy.
         assert box.locator("a").count() >= 4
@@ -168,9 +184,16 @@ def test_with_the_addon_every_change_and_what_it_cant_save(site, pw, engine, sch
         wait_count(pg, "#talents .tchanges li")
         box = pg.locator("#talents .thistory")
         assert box.locator("h3").inner_text() == "Talent changes"
-        assert box.locator(".tchanges li").count() == 3
+        # Its 3 changes; Battle.net's stand-in doesn't answer in this mode, and says so.
+        rows = [box.locator(".tchanges li").nth(i).inner_text() for i in range(box.locator(".tchanges li").count())]
+        mine = [r for r in rows if "WoWSims Exporter" in r]
+        assert len(mine) == 3 and len(rows) == 3
+        assert "Battle.net didn’t answer" in box.locator(".tsources").inner_text()
+        assert "Frost 6 → 8" in mine[0] and "Ice Shards" in mine[0] and "Gained" in mine[0]
+        assert "Fire 3 → 0" in mine[2] and "Dropped" in mine[2] and "Ignite" in mine[2] and "between" in mine[2]
         text = box.inner_text()
-        assert "Not saved by WoWSims Exporter: Arctic Reach." in text and "Every change, not only" not in text
+        assert "Not saved by WoWSims Exporter: Arctic Reach." in text and "Points per tree from every save" not in text
+        assert "WoWSims Exporter up to date" in box.locator(".tsources").inner_text()
         assert no_side_scroll(pg) and not errors
         shots = os.environ.get("TALENT_SHOTS")
         if shots:
@@ -189,8 +212,9 @@ def test_without_the_addon_the_one_step_to_every_change(site, pw, engine):
         wait_count(pg, "#talents .tchanges li")
         hint = pg.locator("#talents .thistory .thint")
         assert hint.count() == 1
-        assert hint.inner_text() == ("Every change at the level cap, not only 3 weeks: add WoWSims Exporter, "
-                                     "then tick it in AddOns at character select.")
+        assert hint.inner_text() == ("Points per tree from every save: add WoWSims Exporter, then tick it in AddOns "
+                                     "at character select (it saves by itself at the level cap; below it, export "
+                                     "by hand).")
         assert hint.locator("a").get_attribute("href") == "https://www.curseforge.com/wow/addons/wowsims-exporter"
         assert not errors
     finally:
@@ -199,9 +223,9 @@ def test_without_the_addon_the_one_step_to_every_change(site, pw, engine):
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 @pytest.mark.parametrize(("mode", "line"), [
-    ("same", "No talent change since"),
-    ("none", "once Battle.net has read this character."),
-    ("down", "can’t be read right now"),
+    ("same", "No talent change in what the sources hold."),
+    ("none", "No talent source has sent anything for this character yet"),
+    ("down", "Battle.net didn’t answer"),
 ])
 def test_every_missing_source_says_one_line(site, pw, engine, mode, line):
     MODE["v"] = mode
@@ -209,7 +233,9 @@ def test_every_missing_source_says_one_line(site, pw, engine, mode, line):
     try:
         wait_count(pg, "#talents .thistory p.empty")
         box = pg.locator("#talents .thistory")
-        assert line in box.locator("p.empty").inner_text() and box.locator(".tchanges").count() == 0
+        assert line in box.inner_text() and box.locator(".tchanges").count() == 0
+        # Every source listed, the quiet ones saying so.
+        assert "Polestar Recorder nothing from it yet" in box.locator(".tsources").inner_text()
         assert not errors
     finally:
         MODE["v"] = "history"

@@ -66,7 +66,7 @@ How your talents changed, day by day.
 
 | Tool | What it answers | Arguments | Kind |
 |---|---|---|---|
-| `talent_changes` | How the character's talents changed: the changes WoWSims Exporter saved at the level cap, else the last 3 weeks of Battle.net's reads. Each: the day, the points per tree before and after, the talents gained or dropped (rank before and after). Newest first. | none | reads |
+| `talent_changes` | How the character's talents changed, from every source (none hidden): the Recorder's learned talent spells (to the second), WoWSims Exporter's saves, Altoholic's spellbook, Battle.net's last 3 weeks. Each change: its source, how exact it is and its window, points per tree and talents gained or dropped. Each source: what it can show and whether it is current or outpaced. Newest first. | none | reads |
 
 ## Gold
 

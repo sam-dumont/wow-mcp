@@ -543,11 +543,16 @@ def test_battlenet_data_is_each_persons_own(server, vl, talent_catalog):
         # person's character (its name in the owner's account too) has none.
         hist = tools.call(ctx, "talent_changes", {"char": mine})
         assert hist["changes"], (acct, hist)
-        assert hist["source"] == {"0": "WoWSims Exporter", "1": "Battle.net"}[acct], (acct, hist["source"])
-        top = max(hist["changes"][0]["after"], key=lambda t: t["points"])
-        assert top["tree"] == spec, (acct, hist["changes"])
+        # Every source shown, none hidden: the owner has WoWSims Exporter's
+        # saves and Battle.net's reads, the friend Battle.net's alone.
+        srcs = {c["source"] for c in hist["changes"]}
+        assert srcs == {"0": {"wowsims", "battlenet"}, "1": {"battlenet"}}[acct], (acct, srcs)
+        for src in srcs:
+            newest = next(c for c in hist["changes"] if c["source"] == src)
+            top = max(newest["after"], key=lambda t: t["points"])
+            assert top["tree"] == spec, (acct, src, hist["changes"])
         if acct == "1":
-            assert tools.call(ctx, "talent_changes", {"char": A_CHAR})["changes"] is None
+            assert tools.call(ctx, "talent_changes", {"char": A_CHAR})["changes"] == []
         code, _, body = server.get(f"/api/talents?name={mine}", headers=as_user(u.sub))
         page = json.loads(body)
         def same(cs):  # the build moved; read seconds apart, maybe a name from the catalog

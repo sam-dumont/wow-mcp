@@ -2346,6 +2346,7 @@ state:
     state_source: {expr: _.source, description: "Who read it: recorder (to the second), polestar (logout sheet); optional: syndicator, altoholic, wowsims (saves only when the player exports, below the level cap), foreverdb, pvp (the PvP rank the shipper merges from three addons). Two sources are two sets of rows, never merged."}
     basis: {expr: _.basis, description: "How the change into the value is bounded: event (the change itself, to the second), reads (the previous stored read of the same source), first_seen (that previous read is the only one that showed the old value: wide), open_start (already held at the source's first read), approx (a read dated only by an archive commit)."}
     in_force: {expr: _.in_force, description: "1 for the value each source shows now (no later value), else 0."}
+    source_status: {expr: _.source_status, description: "The source's standing for this kind (state_sources.status): current, or outpaced (a snapshot source other sources moved past since its newest read: its value may be old)."}
     held_from_t: {expr: _.from_t, description: "The first stored read showing the value, unix seconds."}
     held_until_t: {expr: _.held_until_t, description: "The first stored read showing the next value, unix seconds; 4102444800 (year 2100) while in force, so held_until_t > T works."}
     level: {expr: _.level, is_entity: true, description: "Character level when the value was first seen."}
@@ -2433,6 +2434,16 @@ state_changes:
       description: "Most sessions one window overlaps."
       metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: reconstructed, unit: sessions,
                  caveats: "Above 1, the change can't be put in one session: a before and after must not credit it to one."}
+    change_from:
+      expr: _.old_num.max()
+      description: "The number changed from: a rank, points."
+      metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: observed, unit: value,
+                 caveats: "Group by state_kind, state_key, state_source and seen_t for one change. NULL for a first read (unknown before) or a value that is no number."}
+    change_to:
+      expr: _.new_num.max()
+      description: "The number changed to: a rank, points."
+      metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: observed, unit: value,
+                 caveats: "Group by state_kind, state_key, state_source and seen_t for one change. NULL for a removal or a value that is no number."}
 
 cross_model_metrics:
   combat_seconds_per_kill:
