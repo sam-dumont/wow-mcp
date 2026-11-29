@@ -112,3 +112,18 @@ def test_flying_tiger_goggles_require_engineering_on_every_route():
             a = gear.advise(ref, {**sheet, "professions": prof}, level=46, spec="shadow",
                             held=held, market=market, every=True)
             assert any(u["item_id"] == iid for u in a["upgrades_all"]) == bool(prof and prof[0]["rank"] == 100)
+
+
+def test_a_quest_given_in_town_for_a_dungeon_is_a_dungeon_quest():
+    """Answer review 29 Nov (R11): Vine Pruner's Cloak read as a cheap
+    hand-in in Stormwind ("bring Fel Infused Blossom", in_current_zone),
+    while the blossom is in City of Dalaran. ForeverDB's quest table zones
+    A Green Sample by its giver and doesn't flag it; the game's dungeon
+    quest catalogue places it in City of Dalaran."""
+    ref = gear.reference()
+    sheet = {"class": "PRIEST", "race": "Human", "faction": "Alliance"}
+    who = gear._context(ref, sheet, 46, None, None, "shadow", None).who
+    src = gear._source(ref, {"kind": "quest", "quest": 92456}, who, {})
+    assert src["dungeon"] and src["work"]["dungeon"] == "City of Dalaran"
+    assert "a dungeon quest: City of Dalaran" in src["work_says"]
+    assert not gear.in_zone(src, "Stormwind City") and gear.in_zone(src, "City of Dalaran")

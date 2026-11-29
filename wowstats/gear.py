@@ -1164,14 +1164,19 @@ def _source(ref: Reference, s: dict, who: Who, info: dict, item_id: int | None =
         fq = forever.quest(s["quest"]) or {}
         # What the quest really takes (wowstats.questwork): where the route
         # does it, its chain, its foe, its dungeon; its effort is that work's.
-        dungeon = (forever.area(forever.quest_dungeon(s["quest"])) or {}).get("name") if q.get("dungeon") else None
+        # The dungeon its work is done in: ForeverDB's flag, or the game's
+        # dungeon quest catalogue (forever.quest_dungeon), which knows a
+        # quest picked up in town for a dungeon (A Green Sample: Stormwind
+        # City, its blossom in City of Dalaran) where the flag doesn't.
+        in_dungeon = q.get("dungeon") or forever.quest_dungeon(s["quest"]) is not None
+        dungeon = (forever.area(forever.quest_dungeon(s["quest"])) or {}).get("name") if in_dungeon else None
         work = questwork.facts(s["quest"], who.pos or questwork.Position(level=who.level, done=who.done),
                                level=q.get("level") or fq.get("level"),
-                               dungeon=dungeon or ("a dungeon" if q.get("dungeon") else None))
+                               dungeon=dungeon or ("a dungeon" if in_dungeon else None))
         work_effort = work.pop("effort")
         return {"kind": "quest", "quest_id": s["quest"], "name": q.get("name") or fq.get("name"),
                 "zone": q.get("zone_name") or forever.quest_zone(s["quest"]), "part": fq.get("part"),
-                "level": q.get("level"), "req_level": q.get("req"), "dungeon": bool(q.get("dungeon")),
+                "level": q.get("level"), "req_level": q.get("req"), "dungeon": bool(in_dungeon),
                 "choices": len(q.get("choices") or []), "work": work,
                 "work_says": questwork.says(work, who.level), "work_effort": work_effort, **_basis(s)}
     if s["kind"] == "drop":
@@ -1695,8 +1700,12 @@ def gates(at: int, level: int, sources: list[dict]) -> list[dict]:
 
 def in_zone(src: dict, zone: str | None) -> bool:
     """A source in the zone the character is in now: the advice's `here`,
-    gear_options' `in_current_zone`, one rule."""
-    return bool(zone and src.get("zone") and src["zone"].lower() == zone.lower())
+    gear_options' `in_current_zone`, one rule. A dungeon quest is where its
+    work is, the dungeon, not the town that gives it."""
+    where = src.get("zone")
+    if src.get("kind") == "quest" and src.get("dungeon"):
+        where = (src.get("work") or {}).get("dungeon")
+    return bool(zone and where and where.lower() == zone.lower())
 
 
 # --- the character sheet -----------------------------------------------------
