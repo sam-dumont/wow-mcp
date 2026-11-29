@@ -23,6 +23,12 @@ read ten times over (243k rows for 23k events). Now:
   upload: wowstats.eventstore's write generation).
 - Every VictoriaLogs request of the process goes through one gate,
   stores.VL_GATE (VL_CONCURRENCY, 2 by default).
+- One order: each hour's rows are kept by time, then the record's own id
+  (stores.in_write_order), so every reader gets the same rows in the same
+  order from VictoriaLogs and from SQLite, on every start. Until 2026-11-29
+  the store's order was kept, and VictoriaLogs has none: rows sharing a
+  `_time` came out differently on each start, and so did the answers of
+  the readers that walk them (guide steps passed over, a run's party).
 - Complete or it says so: an hour over a page is read by the minute, a
   minute over a page by the second, and a page that comes back fuller than
   its count (events landed in between) is read again finer. A second still
@@ -49,7 +55,7 @@ from datetime import UTC, datetime, timedelta
 
 from . import logsql
 from .eventstore import generation_of
-from .stores import HISTORY_START, IncompleteRead, hour_pages, iso, lq, num, parse_t
+from .stores import HISTORY_START, IncompleteRead, hour_pages, in_write_order, iso, lq, num, parse_t
 
 EXCLUDED = ("wow-prices", "wow-combatlog")
 FRESH_S = 30
@@ -239,6 +245,9 @@ class EventCache:
             else:  # part of an hour (a finer-planned one): add to what the other parts brought
                 keep = [r for r in e.hours.get(h, []) if not lo <= parse_t(r.get("_time")).timestamp() < hi]
                 e.hours[h] = keep + rs
+            # One order, whatever the store's: VictoriaLogs hands a page
+            # back in no order at all, SQLite in arrival order.
+            e.hours[h] = in_write_order(e.hours[h])
             e.counts[h] = len(e.hours[h])
             if not e.hours[h]:
                 e.hours.pop(h)

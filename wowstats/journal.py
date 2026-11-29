@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from wowstats.stores import SESSION_GAP_S, num, opt_num, parse_t, split_sessions, zone_time
+from wowstats.stores import SESSION_GAP_S, num, opt_num, parse_t, split_sessions, write_order, zone_time
 
 GAP_S = SESSION_GAP_S
 
@@ -48,7 +48,7 @@ def build(minutes: list[dict], xp: list[dict], events: list[dict], dungeons: lis
         s = find(_ts(r.get("_time")))
         if s:
             s["xp"] += int(num(r.get("xp")))
-    for r in sorted(events, key=lambda e: parse_t(e.get("_time"))):
+    for r in sorted(events, key=write_order):  # two hand-ins in one tick: as they were written
         t = _ts(r.get("_time"))
         s = find(t)
         if not s:

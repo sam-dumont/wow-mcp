@@ -333,7 +333,10 @@ Three layers, all in the UI process:
   every 30 s) asks for the hourly count again and re-reads only the hours
   whose count moved: the shipper sends a session after it ends, with the
   events' own times, so a "since the last time" cursor would miss them.
-  Parallel requests for one character share one read. The auction scans and
+  Parallel requests for one character share one read. The events are kept
+  in one order whatever the store's (time, then the record's own id: the
+  order they were written in), since VictoriaLogs returns a page in no
+  order and records often share a tenth of a second. The auction scans and
   raw combat log lines stay out; queries that reach them, or no single
   character (the character list, the roster, prices), go to VictoriaLogs.
   A read is whole or it says it isn't: an hour over a page is counted

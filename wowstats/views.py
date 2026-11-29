@@ -57,6 +57,7 @@ from wowstats.stores import (
     split_sessions,
     taxi_time,
     truthy,
+    write_order,
     zone_time,
     zone_totals,
 )
@@ -845,7 +846,7 @@ class Views:
         data = data if data is not None else res["data"]
         advice = advice if advice is not None else res["advice"]
         ds = insights.deaths(self.q, cf, self.layer_ask(char))
-        steps_rows = sorted(dedupe(res["steps"]), key=lambda r: parse_t(r.get("_time")))
+        steps_rows = sorted(dedupe(res["steps"]), key=write_order)
         skills = profcaps.newest_skills(dedupe(res["skills"]))
         # Riding from the spellbook too: the Recorder misses a training it didn't see.
         skills = riding.merge(skills, res["riding_book"], res["riding_learn"])
@@ -1057,7 +1058,7 @@ class Views:
             wins.append((t0, t1, r))
         groups: dict[str, dict] = {}
         total = 0
-        for r in sorted(rows, key=lambda r: parse_t(r.get("_time"))):
+        for r in sorted(rows, key=write_order):  # two loots in one tick: as they were written
             t = parse_t(r.get("_time"))
             run = next((w[2] for w in wins if w[0] <= t <= w[1]), None)
             lvl = insights.level_at(dings, t, cur)
@@ -1530,8 +1531,11 @@ def build_steps(rows: list[dict], ref=None, step_s: dict | None = None) -> dict:
     and guide_steps' clock; without the layer, none (never the shipper's
     duration_s, a second clock). `reason` says why: auto (a step completed), next/back (clicked),
     done, or pick: the player picked or switched guide, which isn't a step
-    done (its step index is often empty) and is listed apart."""
-    rows.sort(key=lambda r: parse_t(r.get("_time")))
+    done (its step index is often empty) and is listed apart. Walked in
+    the order the records were written (stores.write_order): the guide
+    moves two steps in one tick often enough, and read the other way round
+    the first of them counted as passed over."""
+    rows.sort(key=write_order)
     agg: dict[tuple, dict] = {}
     skipped, picks = [], []
     last: dict[str, tuple] = {}

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import bisect
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -213,6 +214,33 @@ def record_order(r: dict) -> tuple:
         if seq.isdigit() and idx.isdigit():
             return ("rec:" + cid, int(seq), int(idx))
     return (sid, -1, -1)
+
+
+def write_order(r: dict) -> tuple:
+    """Where a row stands among a character's rows: its time, then
+    record_order. A reader that walks rows in time sorts by this, never by
+    the time alone: the Recorder's clock moves in tenths of a second, so two
+    step records or two group records often share a `_time`, and which of
+    them a store hands back first is its own business (VictoriaLogs keeps
+    no order inside a page: the party of a run was 4 or 0 from one process
+    start to the next, 2026-11-29)."""
+    return (parse_t(r.get("_time")), *record_order(r))
+
+
+def in_write_order(rows: list[dict]) -> list[dict]:
+    """`rows` in the one order every store and every start gives: time,
+    then the record's id (record_order), then its revision, and two rows
+    still level (no id, or two copies under one id) by their content. Every
+    shipper since 0.5.0 writes `source_id` on every row; a row without one
+    is placed by its content, so the order never depends on the input's."""
+    keyed = sorted(((*write_order(r), num(r.get("rev"))), i) for i, r in enumerate(rows))
+    out: list[dict] = []
+    for _key, same in itertools.groupby(keyed, key=lambda k: k[0]):
+        group = [rows[i] for _k, i in same]
+        if len(group) > 1:
+            group.sort(key=lambda r: json.dumps(r, sort_keys=True, default=str))
+        out += group
+    return out
 
 
 # The records zone_time reads, after the Recorder's feed and character: the

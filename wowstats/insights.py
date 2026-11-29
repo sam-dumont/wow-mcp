@@ -27,6 +27,7 @@ from .links import dungeon_url, wowhead_url
 from .stores import (
     SESSION_BUCKETS,
     ZONE_RECORDS,
+    in_write_order,
     iso,
     iso_us,
     lq,
@@ -34,6 +35,7 @@ from .stores import (
     opt_num,
     parse_t,
     split_sessions,
+    write_order,
     zone_time,
     zone_totals,
 )
@@ -224,7 +226,10 @@ def _dedupe(rows: list[dict]) -> list[dict]:
 
 
 def _sorted(rows: list[dict]) -> list[dict]:
-    return sorted(_dedupe(rows), key=lambda r: parse_t(r.get("_time")))
+    """One row per record, in the order they were written (stores.
+    in_write_order), whatever order `rows` came in: "the last group record
+    before the run" is the last one written, also when two share a time."""
+    return _dedupe(in_write_order(rows))
 
 
 # ------------------------------------------------------------------- deaths
@@ -562,7 +567,9 @@ def guide_following(steps: dict, ref, rows: list[dict]) -> dict:
             action=f"Once a step runs past {SLOW_STEP:.0f}× its plan, look at what holds it up: "
                    "skip it only if no later step needs it.",
             zone=zone_ref(worst.get("zone"))))
-    last = rows[-1] if rows else None
+    # The last one written, whatever order the rows came in: picking a
+    # guide writes the pick and its first step on one tick.
+    last = max(rows, key=write_order) if rows else None
     cur = None
     if last:
         g, st = last.get("guide"), opt_num(last.get("step"))
