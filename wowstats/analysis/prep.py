@@ -113,7 +113,13 @@ from wowstats.stores import (
 # state_sources, state_by_session).
 # 20: the level marks take Polestar's split dings, so a record before the
 # Recorder's first mark gets its level from the split, not the next mark.
-PREP_VERSION = 20
+# 21: a taxi span with its landing lost closes at the first grounded record
+# (GROUNDED, a combat start, a standing position), not at the next landing.
+PREP_VERSION = 21
+
+# Records that prove a flight is over (prep's taxi state; a landing record
+# is the usual end).
+GROUNDED = frozenset({"kill", "loot", "accept", "turnin", "death", "taxi"})
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -976,6 +982,14 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
             # owner's death in Thousand Needles read Stormwind (2026-11-24).
             st["zone"] = st["subzone"] = None
             last_pos = None
+        # A flight with no landing record ends at the first record that can't
+        # happen in the air (a kill, loot, a quest, a death, combat, another
+        # take-off, or a position standing still): never at the logout. 8
+        # take-offs with no landing doubled taxi_s on real data (audit 2026-11-28).
+        if st["taxi"] and (k in GROUNDED or k == "combat" and _on(r.get("on"))
+                           or k == "pos" and _flt(r.get("speed")) == 0):
+            st["taxi"] = 0
+            close("taxi", t, s_id)
         if r.get("zone") and k != "map":
             st["zone"] = r.get("zone")
         if k == "zone":
