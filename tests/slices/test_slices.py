@@ -1,7 +1,8 @@
 """Integration slices: a few golden characters (tests/slices/characters.py)
 sent the way a player's shipper sends them (POST /ingest), stored by a
-VictoriaLogs stand-in and, again, by the SQLite event store, then read by the page's HTTP API and by the MCP's
-tools, each through its own path. The assertions are contracts between the
+VictoriaLogs stand-in or by the SQLite event store (STORE: one per
+character), then read by the page's HTTP API and by the MCP's tools, each
+through its own path. The assertions are contracts between the
 surfaces, never one module's internals:
 
 - one number means one thing everywhere: the level, the time in the level,
@@ -41,8 +42,18 @@ from . import harness as H
 pytestmark = [pytest.mark.slice, pytest.mark.usefixtures("demo_clock")]
 
 
-@pytest.fixture(scope="module", params=[(g, b) for b in D.BACKENDS for g in C.GOLDEN],
-                ids=lambda p: f"{p[0]}-{p[1]}")
+# Each character goes through one event store, and the two stores share the
+# five: the contracts below compare the page with the MCP over the same
+# store, so a second store repeats every one of them without a new answer
+# (both read with wowstats.logsql; their own differences are
+# tests/test_logsql.py's and the logsql CI job's). The whole demo goes
+# through the stand-in (nibbet); SQLite takes its last days without the
+# bags, a level 60 and the bare one.
+STORE = {"nibbet": "vl", "nibbet-gear-no-bags": "sqlite", "gorvak": "sqlite", "tilly": "vl", "nibbet-bare": "sqlite"}
+assert set(STORE) == set(C.GOLDEN) and set(STORE.values()) == set(D.BACKENDS)
+
+
+@pytest.fixture(scope="module", params=list(STORE.items()), ids=lambda p: f"{p[0]}-{p[1]}")
 def served(request, tmp_path_factory, monkeypatch_module):
     monkeypatch_module.setenv("WOW_ITEMS", "off")
     name, backend = request.param

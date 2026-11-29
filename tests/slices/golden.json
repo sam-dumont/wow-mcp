@@ -177,7 +177,6 @@
   ],
   "effects": [],
   "moves": [
-   "deaths_level_gap|# deaths to creatures #+ levels above you",
    "dungeon|Razorfen Downs",
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
