@@ -28,7 +28,8 @@ States:
   before the first level split);
 - unavailable: nothing arrived (or no exporter here); `fix` is the one
   thing that brings it (wowstats.missing's list, the same the pages show);
-- unknown: the store didn't answer, so nothing can be said.
+- unknown: the store didn't answer, so nothing can be said; or, for
+  ForeverDB, its records arrived and nobody counted the batches lost.
 
 `gear` and `polestar` also carry `parts`: {part: iso} for each part of
 their snapshots (the equipped `items`, the `bags`, the `bank`; the logout
@@ -265,19 +266,17 @@ def foreverdb(own_at: str | None, obs: dict) -> dict:
     arrived (missing.FOREVERDB_OWN), with the install step; partial when
     its outboxes numbered more batches than the shipper read (they left
     before a save), one gap {batches_lost, batches} over every outbox;
-    complete otherwise: its records arrived and are read. Batch loss is
-    said apart, in `loss`, only as far as it was measured: "none" when the
-    outboxes counted and lost nothing, "unknown" when no run carried a
-    count (a shipper before it, 0.13.5 and before), with no fix: until a
-    shipper release there is nothing to do about a loss nobody measured.
-    `unknown` as the state would say the store didn't answer, on every
-    answer of every ForeverDB player (v0.13.5 had no ForeverDB entry at
-    all). `obs`: missing.snapshot's {boxes}."""
+    complete when the outboxes counted and lost nothing (`loss` "none").
+    When no run carried a count (a shipper before it, 0.13.5 and before)
+    nobody measured the loss, so the state itself is unknown (owner,
+    2026-11-29: unknown reads unknown), `loss` "unknown" saying what is
+    not known, with no gap and no fix: until a shipper release there is
+    nothing to do about it. `obs`: missing.snapshot's {boxes}."""
     if not own_at:
         return entry("unavailable", fix=(missing.addons().get("foreverdb") or {}).get("step"))
     boxes = obs.get("boxes") or []
     if not boxes:
-        return {**entry("complete", own_at), "loss": "unknown"}
+        return {**entry("unknown", own_at), "loss": "unknown"}
     numbered = int(sum(b["numbered"] for b in boxes))
     if (lost := numbered - int(sum(b["read"] for b in boxes))) > 0:
         return entry("partial", own_at, [{"batches_lost": lost, "batches": numbered}], FOREVERDB_PASS_FIX)

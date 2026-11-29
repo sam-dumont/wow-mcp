@@ -2350,9 +2350,10 @@ def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out)
 # `dk` (-64 with no kill in the Forever client: not a count). `hk` goes as
 # `foreverdb_hk`, never `honorable_kills` (Altoholic's lifetime count): on
 # one real archive it read 0 at a logout where Altoholic's read 2, and went
-# 0, 0, 0, 1, 0, 2, 0, 2, 0 over 9 rows (A12a).
+# 0, 0, 0, 1, 0, 2, 0, 2, 0 over 9 rows (A12a). Those zeros are partial
+# snapshots (_fdb_partial): from one, no kill count is sent.
 FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "foreverdb_hk",
-                      "honor_points",
+                      "honor_points", "partial",
                       # kind obs and kind quest_pos (extract_foreverdb_own)
                       "obs_from", "obs_to", "obs_box", "obs_numbered", "obs_read", "obs_since", "obs_kills", "obs_looted", "obs_drops",
                       "quest_id", "spots",
@@ -2360,6 +2361,10 @@ FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "
                       "level", "ks_bands",
                       # kinds talents, gear, talents_format, gear_format (extract_foreverdb_armory)
                       "talents", "layout", "class", "items", "addon_version", "fdb_v", "why"})
+
+
+# What GetPVPLifetimeStats gave, and the mark of a snapshot that could not read it.
+FDB_LIFETIME = ("highest_rank", "foreverdb_hk", "partial")
 
 
 def _rank_num(v) -> int | None:
@@ -2370,11 +2375,30 @@ def _count(v) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
 
+def _fdb_partial(snap: dict) -> str | None:
+    """Why an armory snapshot is partial ("logout"), None for a whole one.
+    The addon takes a snapshot inside PLAYER_LOGOUT (Armory.lua), when the
+    game has often dropped part of the player's data already. The mark is
+    the Legacy trees being gone: `legacy` holds its track and challenges
+    but neither `points` nor `perks`. On one real archive that is 22 of 34
+    logout snapshots, and in exactly those GetPVPLifetimeStats answered 0
+    kills with a stray `dk` (-119 to 125) where the 12 whole ones read 0, 1,
+    2 as Altoholic did; in 8 of the 22 the level read one below the
+    Recorder's. The worn items and the talents were right in all 34. A
+    snapshot with no `legacy` part can't be judged and counts as whole."""
+    leg = snap.get("legacy")
+    if snap.get("reason") == "logout" and isinstance(leg, dict) and leg and "points" not in leg and "perks" not in leg:
+        return "logout"
+    return None
+
+
 def foreverdb_pvp(acct: Path) -> dict[str, dict]:
     """char -> {pvp_rank, rank_from, renown, highest_rank, foreverdb_hk,
-    honor_points, at} from ForeverDB's armory snapshots (the file, else the
-    client's .bak). pvp_rank: the game's rank (`rank`), else the Forever
-    rank track (`renown`); a snapshot with neither is skipped."""
+    honor_points, partial, at} from ForeverDB's armory snapshots (the file,
+    else the client's .bak). pvp_rank: the game's rank (`rank`), else the
+    Forever rank track (`renown`); a snapshot with neither is skipped. From
+    a partial snapshot (_fdb_partial) the lifetime stats (`hk`, `highest`)
+    are left out, unknown rather than 0, and `partial` says why."""
     db = next((d for d in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")
                if isinstance((d.get("ForeverDB_DB") or {}).get("armory"), dict)), None)
     out: dict[str, dict] = {}
@@ -2390,9 +2414,11 @@ def foreverdb_pvp(acct: Path) -> dict[str, dict]:
         at = snap.get("time") if isinstance(snap.get("time"), (int, float)) else None
         if char in out and (out[char]["at"] or 0) >= (at or 0):
             continue
+        partial = _fdb_partial(snap)
         d = {"pvp_rank": rank if rank is not None else renown, "rank_from": "rank" if rank is not None else "renown",
-             "renown": renown, "highest_rank": _rank_num(p.get("highest")), "foreverdb_hk": _count(p.get("hk")),
-             "honor_points": _count(p.get("honorPoints"))}
+             "renown": renown, "highest_rank": None if partial else _rank_num(p.get("highest")),
+             "foreverdb_hk": None if partial else _count(p.get("hk")),
+             "honor_points": _count(p.get("honorPoints")), "partial": partial}
         out[char] = {**{k: v for k, v in d.items() if v is not None}, "at": at}
     return out
 
@@ -2466,10 +2492,11 @@ def altoholic_renown(acct: Path) -> dict[str, dict]:
 
 def pvp_ranks(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
     """char -> {pvp_rank, rank_from, renown, highest_rank, foreverdb_hk,
-    honor_points, source, at, at_basis}: the newest of ForeverDB's armory
-    snapshot, Altoholic's and Syndicator's currency 3473 (a tie goes to the
-    one with an exact time: ForeverDB, Altoholic, Syndicator). ForeverDB's
-    own counts (highest rank, kills, honor) ride along whichever wins."""
+    honor_points, partial, source, at, at_basis}: the newest of ForeverDB's
+    armory snapshot, Altoholic's and Syndicator's currency 3473 (a tie goes
+    to the one with an exact time: ForeverDB, Altoholic, Syndicator).
+    ForeverDB's own counts (highest rank, kills, honor, and `partial` when
+    its snapshot was one) ride along whichever wins."""
     f_at, f_basis = observed(acct / "SavedVariables" / "ForeverDB.lua")
     fdb = foreverdb_pvp(acct)
     cands: dict[str, list] = {}
@@ -2486,7 +2513,7 @@ def pvp_ranks(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
     for char, cs in cands.items():
         _, _, source, d, basis = max(cs, key=lambda c: (c[0], c[1]))
         extra = {k: v for k, v in (fdb.get(char) or {}).items()
-                 if k in ("highest_rank", "foreverdb_hk", "honor_points")}
+                 if k in ("highest_rank", "foreverdb_hk", "honor_points", "partial")}
         out[char] = {**d, **extra, "source": source, "at_basis": basis}
     return out
 
@@ -2504,9 +2531,15 @@ def extract_foreverdb(acct: Path, chars: dict[str, dict], state: dict, out: Out)
         # The rank, not who said it: the same rank from another addon is no news.
         digest = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
         key = f"pvp:{char}"
-        if seen.get(key) == digest:
+        # What a partial snapshot can know: the rank and the honor. It is
+        # news only when those moved, never for going quiet on the kills, so
+        # a whole and a partial logout in turn send nothing.
+        known = hashlib.sha1(json.dumps({k: v for k, v in body.items() if k not in FDB_LIFETIME}, sort_keys=True)
+                             .encode()).hexdigest()[:12]
+        if seen.get(key) == digest or (body.get("partial") and seen.get(f"pvp_known:{char}") == known):
+            seen[f"pvp_known:{char}"] = known  # (a state file from before this had none)
             continue
-        seen[key] = digest
+        seen[key], seen[f"pvp_known:{char}"] = digest, known
         at, basis = dated(d.get("at"), d.get("at_basis"))
         ev = {"_time": iso(at), "feed": "wow-foreverdb", "kind": "pvp", "char": char, "source": d["source"],
               "at_basis": basis, "source_id": f"{d['source']}:{key}:{digest}",
@@ -2719,7 +2752,9 @@ def _fdb_talents(cap, snap: dict) -> tuple[dict | None, str | None]:
 
 def _fdb_gear(snap: dict) -> tuple[dict | None, str | None]:
     """(the worn items part, None) from the armory snapshot: [[slot, item,
-    enchant, ilvl]]; (None, why) when the shape is not this reader's."""
+    enchant, ilvl]]; (None, why) when the shape is not this reader's. A
+    partial snapshot (_fdb_partial) gives its items, right on every real
+    one checked, but no level: `partial` says why."""
     gear, at = snap.get("gear"), snap.get("time")
     if gear is None:
         return None, None
@@ -2736,7 +2771,9 @@ def _fdb_gear(snap: dict) -> tuple[dict | None, str | None]:
     if not items:
         return None, None
     items.sort()
-    return {"items": items, "level": _int_in(snap.get("level"), 1, 100), "at": float(at)}, None
+    partial = _fdb_partial(snap)
+    return {"items": items, "level": None if partial else _int_in(snap.get("level"), 1, 100), "partial": partial,
+            "at": float(at)}, None
 
 
 def foreverdb_armory(acct: Path, chars: dict[str, dict]) -> tuple[dict[str, dict], str | None, int | None]:
@@ -2789,7 +2826,7 @@ def extract_foreverdb_armory(acct: Path, chars: dict[str, dict], state: dict, ou
                                                                      else "read again")})
             if body is None:
                 continue
-            content = {k: v for k, v in body.items() if k not in ("at", "level")}
+            content = {k: v for k, v in body.items() if k not in ("at", "level", "partial")}
             digest = hashlib.sha1(json.dumps(content, sort_keys=True).encode()).hexdigest()[:12]
             if seen.get(f"{part}:{char}") == digest:
                 continue

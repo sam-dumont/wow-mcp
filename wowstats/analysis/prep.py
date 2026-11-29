@@ -117,16 +117,19 @@ from wowstats.stores import (
 # 22 (pre-release batch 1): a reading across a ding splits at the bar, the old
 # bar's rest on the old level (xp_parts), the new bar's XP on the new one; and
 # a taxi span with its landing lost closes at the first grounded record
-# (GROUNDED: a position, a kill, a quest; a combat start), not at the next landing.
+# (stores.GROUNDED: a position, a kill, a quest; a combat start), not at the next landing.
 # 23 (pre-release batch 2): kill_speed's recorder basis divides by the kills
 # that paid XP, the same kills the fights count (every kill record was 3,513
 # against 2,291 that paid, audit 2026-11-28), and one rule for the zone at a
 # time (the last zone record's).
-PREP_VERSION = 23
-
-# Records that prove a flight is over (prep's taxi state; a landing record
-# is the usual end).
-GROUNDED = frozenset({"pos", "kill", "loot", "accept", "turnin", "death", "taxi"})
+# 24 (ETL check of 2026-11-29, main against v0.13.5 on real rows): the subzone
+# is the last zone record's, never a map name stamped on another record; a
+# zone record that names a building reads its map's zone (zone_place); a
+# flicker moves no place; agg_hour's positions by the local hour; a flight's
+# end is stores.taxi_time's for the timeline and the zone spans alike; a
+# counted bag read stands over an uncounted one of its time (state);
+# state_by_session carries from_t.
+PREP_VERSION = 24
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -230,8 +233,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "session_id": "the login span it belongs to (sessions)",
         "level": "the character's level at that moment",
         "kind": "record kind (record_kinds)",
-        "zone": "the zone the last zone record named (as zone_time)",
-        "subzone": "the subzone of the last zone record, or a newer inn or subzone name a record carried",
+        "zone": "the zone the last zone record named (as zone_time); its map's zone when it named a building",
+        "subzone": "the subzone of the last zone record; the inn or town hall it named as its zone when it had none",
         "map_id": "the game's uiMapID, when the record has one",
         "x": "map x in percent", "y": "map y in percent",
         "quest_id": "quest id", "quest_name": "quest title, when the record names it",
@@ -856,6 +859,20 @@ def xp_parts(bar: tuple[int, int] | None, xp: int | None, xp_max: int | None) ->
     return max(0, pmax - pxp), xp
 
 
+def zone_place(zone, subzone, map_zone):
+    """(zone, subzone) of a zone record. Inside an inn or a town hall the
+    game's zone text is the building's name, written on the zone's own map:
+    the zone is then the map's, and the building the subzone when the record
+    names none. `map_zone` is the client's name for the zone map the record
+    was written on (forever.ui_map; None for a continent's map or one the
+    client's table lacks). A text the client knows as an area stands: a city
+    on another zone's map, a zone Forever added. 187 records read an inn's
+    name as their zone (ETL check 2026-11-29, A2)."""
+    if zone and map_zone and zone != map_zone and forever.area_id(zone) is None:
+        return map_zone, subzone or zone
+    return zone, subzone
+
+
 def xp_gains(rows: list[dict]) -> list[tuple[dict, int]]:
     """(record, xp_gained) for each of one character's xp records that
     gained any: the readings once each (dedupe), in the order the game wrote
@@ -894,9 +911,12 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _schema(db)
 
     frames = _Frames(map_sizes)
+    zone_maps = set()  # the maps the Recorder wrote as a zone's (type 3 and up; a continent's is 2)
     for r in rec:
         if r.get("kind") == "map":
             frames.add(r)
+            if (_int(r.get("map_type")) or 0) >= 3 and _int(r.get("map_id")) is not None:
+                zone_maps.add(_int(r.get("map_id")))
 
     # Levels over time: dings, the level the session records carry, and
     # Polestar's splits (a required source): a split for level L ends with
@@ -939,14 +959,18 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         b = bounds.setdefault(s_id, [r["_t"], r["_t"]])
         b[1] = r["_t"]
     # The flights go in too: the time in the air is cut out, and a zone a
-    # flight only crossed, or the game's text flickering, is no visit.
+    # flight only crossed, or the game's text flickering, is no visit. Every
+    # record goes in (whole): a flight whose landing was lost ends where the
+    # walk below ends it, stores.taxi_time's one rule.
+    sess_spans = [tuple(b) for b in bounds.values()]
     zone_of = {(z.get("source_id"), z.get("_time")): z for z in zone_time(
-        [r for r in rec if r.get("kind") in ("zone", "taxi", "land")], [tuple(b) for b in bounds.values()])}
+        [r for r in rec if r.get("kind")], sess_spans, whole=True)}
     zone_secs = {k: z["secs"] for k, z in zone_of.items()}
     # A taxi record's time: from its land record (stores.taxi_time, the
     # page's flights), never the shipper's duration_s, which it set only when
-    # the land record came in the same run.
-    taxi_secs = {(f.get("source_id"), f.get("_time")): f["secs"] for f in taxi_time(rec)}
+    # the land record came in the same run. And where its flight ends.
+    flights = {(f.get("source_id"), f.get("_time")): f for f in taxi_time(rec, sess_spans)}
+    taxi_secs = {k: f["secs"] for k, f in flights.items()}
 
     # Dungeon runs (Polestar's instanceRuns).
     runs = []
@@ -973,6 +997,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
           "dead": 0, "taxi": 0, "ride": 0, "mounted": 0, "speed": None, "pos_t": None, "group_size": None,
           "in_raid": None, "swimming": 0, "ghost": 0, "indoors": 0}
     open_spans: dict[str, tuple[float, str | None]] = {}
+    air_end = math.inf  # when the flight in the air ends (flights)
     last_pos: dict | None = None
     bar: tuple[int, int] | None = None  # the previous xp record's (xp, xp_max): xp_gained
     bar_lv: int | None = None  # the level that reading was at
@@ -1005,32 +1030,43 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
             # owner's death in Thousand Needles read Stormwind (2026-11-24).
             st["zone"] = st["subzone"] = None
             last_pos = None
-        # A flight with no landing record ends at the first record that can't
-        # happen in the air (a position, a kill, loot, a quest, a death,
-        # combat, another take-off): never at the logout. The Recorder writes
-        # no position on a flight path (none in 48 landed flights on real
-        # data), so the first one is on the ground. 8 take-offs with no
-        # landing doubled taxi_s on real data (audit 2026-11-28).
-        if st["taxi"] and (k in GROUNDED or k == "combat" and _on(r.get("on"))):
+        # The flight ends where stores.taxi_time says: at its land record, or,
+        # the landing lost, at the first record that can't happen in the air
+        # (a position, a kill, loot, a quest, a death, combat, another
+        # take-off). 8 take-offs with no landing doubled taxi_s on real data
+        # (audit 2026-11-28); zone_time above cuts the same seconds.
+        if st["taxi"] and t >= air_end:
             st["taxi"] = 0
             close("taxi", t, s_id)
-        # One rule for the zone at a time: the last zone record's (as
-        # zone_time). Other records carry the text the game shows, often an
-        # inn's or a subzone's name: that is the subzone, never the zone, or
+        # One rule for the place at a time: the last zone record's (as
+        # zone_time), zone and subzone. The text on any other record is a
+        # map's name the shipper learned in that run (extract_recorder's
+        # map_names), often another zone's or an inn's: never the zone, or
         # one zone read under two names and six open-world deaths read City
-        # of Dalaran (audit 2026-11-28, F5).
+        # of Dalaran (audit 2026-11-28, F5), and never the subzone, or 2,623
+        # records read a zone's name where the zone record named the real
+        # subzone (ETL check 2026-11-29, A1).
+        own = None  # a flicker's own text, for its own row
         if k == "zone":
-            st["zone"] = r.get("zone") or st["zone"]  # a flicker's empty text keeps the zone before it
-            st["subzone"] = r.get("subzone") or None
-            d = zone_secs.get((r.get("source_id"), r.get("_time")))
-            if d:
-                span_rows.append(("zone", t, t + d, d, s_id, f"{r.get('zone') or ''}|{r.get('subzone') or ''}"))
+            zone, sub = zone_place(r.get("zone"), r.get("subzone"),
+                                   forever.ui_map(_int(r.get("map_id"))) if _int(r.get("map_id")) in zone_maps
+                                   else None)
+            if zone_of.get((r.get("source_id"), r.get("_time")), {}).get("flicker"):
+                # The game's text flickering for a second or two: no change
+                # of place. zone_time gives those seconds to the zone before
+                # it, and the timeline said the flicker's zone for them (19.6 s
+                # in 4 zones on real data, ETL check 2026-11-29, B2).
+                own = (zone or st["zone"], sub or None)
+            else:
+                st["zone"] = zone or st["zone"]  # an empty text keeps the zone before it
+                st["subzone"] = sub or None
+                d = zone_secs.get((r.get("source_id"), r.get("_time")))
+                if d:
+                    span_rows.append(("zone", t, t + d, d, s_id, f"{zone or ''}|{sub or ''}"))
         elif r.get("zone") and k != "map" and st["zone"] is None:
             # Before the session's first zone record the record's own text
             # is the only word on where the character is.
             st["zone"] = r.get("zone")
-        elif r.get("zone") and k != "map" and r.get("zone") != st["zone"]:
-            st["subzone"] = r.get("zone")
         m = _int(r.get("map_id"))
         if m is not None and k not in ("map", "poi"):
             st["map_id"] = m
@@ -1069,7 +1105,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                 _flt(r.get("duration_s")) if r.get("duration_s") not in (None, "") else _flt(r.get("seconds")))
             lt = _local(t)
             rec_rows.append((i, t, _iso(t), lt.isoformat(timespec="seconds"), lt.hour, lt.strftime("%a"), s_id, lv,
-                             k, st["zone"], st["subzone"], cols["map_id"], cols["x"], cols["y"],
+                             k, *(own or (st["zone"], st["subzone"])), cols["map_id"], cols["x"], cols["y"],
                              cols["quest_id"], cols["quest_name"], cols["npc_id"], cols["npc_kind"],
                              cols["npc_level"], cols["item_id"], cols["spell_id"], cols["xp_reward"],
                              cols["money_copper"], _on(r.get("on")), cols["guide"], cols["step"], cols["reason"],
@@ -1119,10 +1155,8 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                 close("dead", t, s_id)
             elif k == "taxi":
                 st["taxi"] = 1
+                air_end = (flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end") or math.inf
                 opn("taxi", t, f"{r.get('from_node') or ''}>{r.get('to_node') or ''}", s_id)
-            elif k == "land":
-                st["taxi"] = 0
-                close("taxi", t, s_id)
             elif k == "rest":
                 d = _flt(r.get("seconds"))
                 if d:
@@ -2722,7 +2756,10 @@ def _aggregates(db) -> None:
                                        ("agg_level", "level", "level", "level"),
                                        ("agg_zone", "zone", "zone", "zone"),
                                        ("agg_hour", "hour_local", "hour_local", "hour_local")):
-        pos_key = {"hour_local": "CAST(strftime('%H', time_local) AS INTEGER)"}.get(key, key)
+        # The hour as time_local writes it: strftime would read the +01:00 and
+        # answer in UTC, an hour the other aggregates don't key on (551
+        # positions and 11,026.5 yd dropped on real data, ETL check 2026-11-29, B1).
+        pos_key = {"hour_local": "CAST(substr(time_local, 12, 2) AS INTEGER)"}.get(key, key)
         db.execute(f"""CREATE TABLE {name} AS
         WITH tl AS (SELECT {tl_key} AS k, SUM(dur_s) online_s, SUM(dur_s*afk) afk_s, SUM(dur_s*combat) combat_s,
                       SUM(dur_s*dead) dead_s, SUM(dur_s*taxi) taxi_s, SUM(dur_s*ride) ride_s,

@@ -354,16 +354,16 @@ def test_nothing_lost_reads_complete(shipper, tmp_path, fdb_coverage):
     assert fdb_coverage(sent) == {"state": "complete", "as_of": sent[0]["_time"], "loss": "none"}
 
 
-def test_runs_without_a_count_say_nothing_about_loss(shipper, tmp_path, fdb_coverage):
+def test_runs_without_a_count_read_unknown(shipper, tmp_path, fdb_coverage):
     """A shipper that sends no count (0.13.5 and before): its records
-    arrived and are read (complete), and nothing in the answer says that no
-    batches were lost, or asks to untick the relay: `loss` is unknown. The
-    page draws no ForeverDB coverage line at all. Beside counted runs they
-    add nothing to the count."""
+    arrived, but whether batches were lost was never measured: unknown,
+    never complete (owner, 2026-11-29), and nothing asks to untick the
+    relay. The page draws no ForeverDB coverage line at all. Beside counted
+    runs they add nothing to the count."""
     sent = run(shipper, account(tmp_path, lossy(1, 100, 40)), {})
     old = [{k: v for k, v in e.items() if k not in ("obs_box", "obs_numbered", "obs_read")} for e in sent]
     got = fdb_coverage(old)
-    assert got == {"state": "complete", "as_of": sent[0]["_time"], "loss": "unknown"}
+    assert got == {"state": "unknown", "as_of": sent[0]["_time"], "loss": "unknown"}
     assert "gaps" not in got and "fix" not in got and got["loss"] != "none"
     page = (Path(__file__).resolve().parents[1] / "web" / "app.js").read_text(encoding="utf-8")
     assert "coverage.foreverdb" not in page and ".foreverdb.loss" not in page and "batches" not in page

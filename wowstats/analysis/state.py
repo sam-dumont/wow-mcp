@@ -37,8 +37,9 @@ Rules (tests/analysis/test_state.py, tests/invariants/test_state_history.py):
   earliest read first: a resend, a replay or any arrival order gives the
   same table (guarantees 3, 4). Two reads of one source on one second keep
   the one with the greater source_id (stores.snapshot_rank's order,
-  guarantee 15). An approximate read between two exact ones of the same part
-  is left out (guarantee 14).
+  guarantee 15), a bag read with its counts before one with the ids only.
+  An approximate read between two exact ones of the same part is left out
+  (guarantee 14).
 
 Every source but Polestar and its Recorder is optional (docs/reference/
 addons.md): no kind needs one to exist, and state_sources says, from stored
@@ -360,6 +361,10 @@ def _pvp(r: dict) -> list:
     return [("pvp_rank", "pvp", "pvp", False, {"": _num_atom(LABELS["pvp_rank"], n, f"rank {n} ({by})")})]
 
 
+# The value of a bag item an older shipper listed without its count.
+UNCOUNTED = "held"
+
+
 def _bags(r: dict) -> list:
     out = []
     for part, kind in (("bags", "bag"), ("bank", "bank")):
@@ -369,7 +374,7 @@ def _bags(r: dict) -> list:
                      for p in prep._json_list(counted) if isinstance(p, list) and len(p) == 2
                      and (i := prep._int(p[0])) is not None and (n := prep._int(p[1])) is not None}
         elif ids is not None:  # an older shipper: the ids, no counts (unknown, never 0)
-            atoms = {str(i): _atom(forever.item_name(i) or f"item {i}", "held", "held, count unknown")
+            atoms = {str(i): _atom(forever.item_name(i) or f"item {i}", UNCOUNTED, "held, count unknown")
                      for x in prep._json_list(ids) if (i := prep._int(x)) is not None}
         else:
             continue  # this part not in the event: the bank never opened, or another container's save
@@ -419,7 +424,8 @@ def reads(rows: list[dict]) -> list[dict]:
             continue
         for kind, source, part, complete, atoms in fn(r):
             out.append({"kind": kind, "source": source, "part": part, "complete": complete, "atoms": atoms,
-                        "t": r["_t"], "exact": not r.get("at_basis"), "sid": str(r.get("source_id") or "")})
+                        "t": r["_t"], "exact": not r.get("at_basis"), "sid": str(r.get("source_id") or ""),
+                        "counted": not any(a[1] == UNCOUNTED for a in atoms.values())})
     exact: dict[tuple, list[float]] = {}
     for x in out:
         if x["exact"]:
@@ -431,7 +437,11 @@ def reads(rows: list[dict]) -> list[dict]:
         if not x["exact"] and b and b[0] <= x["t"] <= b[1]:
             continue
         keep.append(x)
-    keep.sort(key=lambda x: (x["t"], x["sid"]))
+    # On one time the greater source_id stands (spans), but never a bag read
+    # that lists the ids only over one that counts them: the same saved file
+    # sent by an older and a newer shipper, and "held, count unknown" stood
+    # at 10 read times where the count is stored (ETL check 2026-11-29, B3).
+    keep.sort(key=lambda x: (x["t"], x["counted"], x["sid"]))
     return keep
 
 
@@ -542,7 +552,7 @@ CREATE TABLE state_one (kind TEXT, key TEXT, key_label TEXT, value TEXT, value_l
 CREATE TABLE state_sources (kind TEXT, source TEXT, cadence TEXT, reads INTEGER, first_t REAL, last_read_t REAL,
     spans INTEGER, changes_since INTEGER, status TEXT, coverage_source TEXT, covers TEXT, caveat TEXT);
 CREATE TABLE state_by_session (session_id INTEGER, kind TEXT, key TEXT, key_label TEXT, value TEXT,
-    value_label TEXT, source TEXT, held TEXT);
+    value_label TEXT, source TEXT, held TEXT, from_t REAL);
 CREATE INDEX state_kind ON state(kind, key, from_t);
 CREATE INDEX state_changes_kind ON state_changes(kind, seen_t);
 """
@@ -698,9 +708,11 @@ def _by_session(db, sp, ctx: _Context) -> None:
     for sid, a, b in ctx.ss:
         for s in sp:
             if s["from_t"] <= b and (s["to_t"] is None or s["to_t"] > a):
+                # from_t: one row per span, and two spans of one value in a session
+                # (solo, a party, solo again) were equal in every column without it.
                 out.append((sid, s["kind"], s["key"], s["key_label"], s["value"], s["value_label"], s["source"],
-                            held(s, a, b)))
-    db.executemany("INSERT INTO state_by_session VALUES (?,?,?,?,?,?,?,?)", out)
+                            held(s, a, b), s["from_t"]))
+    db.executemany("INSERT INTO state_by_session VALUES (?,?,?,?,?,?,?,?,?)", out)
 
 
 # ---------------------------------------------------------------- the dictionary
@@ -804,8 +816,12 @@ DICTIONARY = {
                            "answer carries it, tools.coverage_for) that says whether this source was on: "
                            "recorder, polestar, gear; NULL for a source coverage doesn't track",
         "covers": "what the source sees", "caveat": "what the source is, and what it can't see"}),
-    "state_by_session": ("The spans of state overlapping each session (sessions): what was held during it.", {
+    "state_by_session": ("The spans of state overlapping each session (sessions): what was held during it. One "
+                         "row per span and session: a value held twice in a session (solo, a party, solo again) "
+                         "is two rows, told apart by from_t.", {
         "session_id": "the session", **{k: v for k, v in _SPAN_COLS.items() if k != "num"},
         "held": "whole (held for the whole session), changed_inside (a change into or out of it fell inside the "
-                "session), maybe_changed (a change window straddles the session's edge: it can't be placed)"}),
+                "session), maybe_changed (a change window straddles the session's edge: it can't be placed)",
+        "from_t": "when the span began (state.from_t), unix seconds: with kind, key and source it names the span, "
+                  "and may be before the session"}),
 }

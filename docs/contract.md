@@ -261,10 +261,18 @@ Only the account's own roster; the fields below only (the shipper's
   rank there.
 - `highest_rank`, `foreverdb_hk`, `honor_points` when ForeverDB saved
   them, whichever source gave the rank. `foreverdb_hk` is ForeverDB's `hk`
-  (GetPVPLifetimeStats at its snapshot). It is not a lifetime count: it read
-  0 where Altoholic's lifetime count read 2, and it falls back to 0 between
-  snapshots. Shippers up to 0.13.5 sent it as `honorable_kills`. The
-  lifetime count is Altoholic's (`wow-altoholic` kind `stats`).
+  (GetPVPLifetimeStats at its snapshot).
+- `partial: logout` when ForeverDB's snapshot is a partial one: the addon
+  takes it inside the game's logout event, and the game has often dropped
+  part of the player's data by then. The mark is the snapshot's `legacy`
+  part holding neither `points` nor `perks` (on one real archive, 22 of 34
+  logout snapshots). In those the game answers 0 kills whatever the count
+  is, so `foreverdb_hk` and `highest_rank` are left out: unknown, never 0.
+  A partial snapshot is news only when its rank or honor moved. Shippers
+  before this sent the 0 (a real count read 0, 0, 0, 1, 0, 2, 0, 2, 0, 2, 0),
+  up to 0.13.5 as `honorable_kills`: on those rows the count is not to be
+  trusted. The lifetime count on every row is Altoholic's (`wow-altoholic`
+  kind `stats`).
 
 Never read: the rest of the snapshot (guild roster, gear, talents),
 ForeverDB's battleground history, `dk` (-64 with no kill in the Forever
@@ -339,7 +347,10 @@ days).
 - `kind: gear`: the armory snapshot's worn items (`ForeverDB_DB.armory[<GUID>]
   .gear`, at login, level-up and logout): `items` `[[slot, item, enchant,
   ilvl]]`, every worn slot (an empty one is left out). Of each link, the item
-  and enchant ids only. `_time` is the snapshot's `time`.
+  and enchant ids only. `_time` is the snapshot's `time`. From a partial
+  snapshot (`partial: logout`, as for kind `pvp`) the items are sent, right
+  on every real one checked against the other addons' sheets, and `level`
+  is left out: it read one low in 8 of 22.
 - Each is sent again only when its content changes (state `foreverdb_armory`).
   `addon_version` and `fdb_v` (the record's `v`) ride along for the server.
 - `kind: talents_format`, `kind: gear_format`: a part whose shape is not the
