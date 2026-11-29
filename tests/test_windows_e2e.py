@@ -289,7 +289,7 @@ def checklist(out: str) -> None:
     assert "Checking your setup:" in out, out
     want = ["WoW Forever folder: ", "_forever_", "Polestar is missing. Get it: https://",
             "Polestar Recorder 0.4.1.1", "Recorder: can't tell yet. Type /psrec on once in game.",
-            "Questie or Altoholic (optional)", "Saved game data for 2 characters", "Server: connected as mira",
+            "Altoholic (optional) adds your worn gear", "Saved game data for 2 characters", "Server: connected as mira",
             "Background program: sends your data every 5 minutes"]
     for w in want:
         assert w in out, (w, out)
