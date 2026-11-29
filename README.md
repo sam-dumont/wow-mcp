@@ -18,7 +18,7 @@ over MCP.
   ForeverDB.net's weights for levelling, PvP or PvE, with the boss, quest or auction listing
   that gets you there: "70% → 91% on your chest".
 - **The dungeon worth running.** A whole trip per dungeon: pickups, time inside, hand-ins, the
-  drops you'd wear, at your own pace, against your questing.
+  drops you'd wear, at your own pace, against your recent XP rate.
 - **A plan for tonight.** A few hours of guide steps with checkpoints and where to log out.
 - **Your history.** Every level, one journal entry per play session, your gear at each level.
 - **Your AI, if you want it.** Claude, ChatGPT or any MCP client asks the same numbers your

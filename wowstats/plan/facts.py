@@ -78,8 +78,9 @@ def store_for(env: dict, like=None):
 
 
 def last_seen(store) -> str:
-    rows = store.vl(f"{store.stream} char:* | stats by (char) max(_time) as last_seen")
-    rows = [r for r in rows if r.get("char")]
+    from wowstats import names
+
+    rows = names.fold_chars(store.vl(f"{store.stream} char:* | stats by (char) max(_time) as last_seen"))
     if not rows:
         raise LookupError("no character has any events yet")
     return max(rows, key=lambda r: r.get("last_seen") or "")["char"].replace(" ", "-")
@@ -663,7 +664,7 @@ def played_between(levels: list[dict], a: tuple, b: tuple) -> float | None:
 
 
 def measured_xp_per_hour(db, sem=None) -> int | None:
-    """His XP an hour as the Overview's "Next level in" tile has it, whole
+    """The character's XP an hour as the Overview's "Next level in" tile has it, whole
     (wowstats.analysis.pages.pace_xp_per_hour); None when no level of his is
     finished."""
     from wowstats.analysis import pages
@@ -1218,7 +1219,7 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
         "analysis_updated": st.get("updated"),
         "calibration": reviews or {"factor": 1.0, "n": 0},
         # The pace the "Next level in" tile shows (the layer's xp_per_hour over
-        # his last three finished levels): what "N x your questing" compares to.
+        # the last three finished levels): what "N x your recent XP rate" compares to.
         "xp_per_hour": measured_xp_per_hour(db, sem),
         "progress": progress(db, sem, levels),
         "instance_limit": instance_limit(),

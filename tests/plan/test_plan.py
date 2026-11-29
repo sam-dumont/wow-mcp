@@ -337,7 +337,9 @@ def test_the_skip_section_says_to_look_before_skipping(priest):
 def test_quest_comparison_needs_a_positive_pace(priest, pace_xph, minutes):
     quest = {"quest_id": 1, "name": "Group errand", "elite": True, "level": 32, "xp_full": 1000, "zone": "Elsewhere"}
     hist = [] if pace_xph is None else [{"kind": "questing", "planned_s": 3600, "actual_s": 3600, "xp": pace_xph}]
-    inp = {**priest, "route_levels": {}, "levels": [], "step_history": hist, "open_quests": [quest]}
+    # No finished level: no recent rate either (inp's xp_per_hour is the levels' rate).
+    inp = {**priest, "route_levels": {}, "levels": [], "xp_per_hour": None, "step_history": hist,
+           "open_quests": [quest]}
     plan = E.estimate(inp, 1)
     row = plan["abandon"][0]
     assert row["xp_now"] == 1000 and row["minutes_of_your_xp"] == minutes
@@ -404,11 +406,11 @@ def test_level_cap_with_empty_route_and_measured_history(priest):
         plan = E.estimate(inp, 3, context=context)
         assert plan["context"] == "max-level-pve" and not plan["supported"]
     panel = dungeonview.build(inp)
-    assert panel["questing_xp_per_hour"] is None
+    assert panel["pace_xp_per_hour"] is None
     for block in panel["dungeons"]:
         gain = block["gain"]
         assert gain["xp"] == gain["xp_quests"] == gain["xp_kills"] == 0
-        assert gain["level_pct"] is None and gain["vs_questing"] is None
+        assert gain["level_pct"] is None and gain["vs_pace"] is None
     assert any(b["gain"]["run_s"] and b["quests"] for b in panel["dungeons"])
     assert any(h["xp_kills"] for b in panel["dungeons"] for h in b["history"])
     almost = {**inp, "level": 59, "xp": 15_000, "xp_max": 15_100, "xp_table": {"59": 15_100}}

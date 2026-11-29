@@ -404,6 +404,12 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
   border: 1px solid var(--gold-lo); border-left-width: 4px; border-radius: 6px; background: var(--panel);
 }
 .nudge p { margin: 0 0 6px; }
+/* How you play, out of date (Service.age): the findings below are from then. */
+#analysis .stale {
+  margin: 8px 0 12px; padding: 10px 14px; max-width: 75ch;
+  border: 1px solid var(--gold-lo); border-left-width: 4px; border-radius: 6px; background: var(--panel);
+}
+#analysis .stale strong { color: var(--gold-hi); font-weight: 600; }
 .nudge .nudgehead { font: 600 16px/1.3 var(--display); color: var(--gold-hi); }
 .nudgecmd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .nudgecmd code {
@@ -1072,6 +1078,9 @@ a.whsmall { font: 500 12.5px/1 var(--sans); color: var(--muted); }
 .tchanges p { margin: 0 0 2px; }
 .tchk { color: var(--muted); }
 .thint { margin: 6px 0 0; max-width: 70ch; }
+.tsources { margin: 8px 0 0; padding-left: 0; list-style: none; max-width: 70ch; }
+.tsources li { padding: 2px 0; }
+.tshow { display: block; }
 .legacy p { margin: 0 0 6px; max-width: 70ch; }
 .legacy details { margin: 0 0 6px; }
 @media (max-width: 600px) {

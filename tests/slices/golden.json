@@ -140,15 +140,15 @@
    "dungeon|Scarlet Monastery: Cathedral",
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
-   "upgrade|10762",
+   "upgrade|11860",
    "upgrade|7709"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
+   "#up-16",
    "#up-18",
-   "#up-5",
    "#up-7"
   ],
   "prep": []

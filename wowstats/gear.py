@@ -48,6 +48,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from wowstats import ahsource, classguide, crafting, endgame, forever, quests, questwork, stores
+from wowstats.rates import drop_rate
 
 _HERE = Path(__file__).resolve()
 # An installed wheel carries it as wowstats/data/; a checkout has it at the root.
@@ -390,7 +391,7 @@ def foreverdb_sources(items: dict, quests: dict, gear_quests: dict, data: dict |
                 inst = insts.get(str(x.get("instance"))) or {}
                 aid = forever.area_of_map(x.get("instance"))
                 raw.append({**base, "kind": "drop", "npc": x.get("npc"), "npc_name": x.get("boss"),
-                            "pct": x.get("pct"), "kills": x.get("kills"), "zone": aid,
+                            "pct": drop_rate(x.get("pct"), x.get("kills")), "kills": x.get("kills"), "zone": aid,
                             "instance_map": x.get("instance"),
                             "zone_name": (forever.area(aid) or {}).get("name") or inst.get("name"),
                             "raid": bool(x.get("raid"))})
@@ -886,11 +887,25 @@ def with_likely_suffix(ref: Reference, info: dict, w: dict) -> dict:
 
 def armory_worn(store, char: str) -> dict:
     """worn_stats() of what the store's Battle.net equipment says; {} when
-    vm-wow is down or absent (the likely suffix then)."""
+    vm-wow is down or absent (the likely suffix then: worn_read says so)."""
     try:
         return worn_stats(store.character_equipment(char))
     except Exception:  # noqa: BLE001
         return {}
+
+
+WORN_UNREAD = ("Battle.net's equipment didn't answer: a worn random-suffix item is scored on its likely "
+               "suffix, its slot without a standing.")
+
+
+def worn_read(bnet: dict, worn: dict) -> dict:
+    """Whether the worn items' real stats were read, in coverage's terms
+    (wowstats.coverage.battlenet's entry for the character's Battle.net
+    read): its state, except a read that says complete while the equipment
+    came back empty, which is unknown (WORN_UNREAD)."""
+    if bnet.get("state") == "complete" and not worn:
+        return {**bnet, "state": "unknown", "fix": WORN_UNREAD}
+    return bnet
 
 
 def sheet_has_items(row: dict | None) -> bool:
@@ -1303,6 +1318,19 @@ def _drop_effort(pct, label, harder: bool = False) -> int:
     return max(e, HARD) if harder else e
 
 
+def effort_basis(s: dict) -> str | None:
+    """Why a source's effort is what it is when no measurement says it: a
+    drop with no rate (none known, or one counted over too few kills,
+    wowstats.rates.drop_rate) is put at "hard" or "long shot" by
+    _drop_effort, an assumption, not a measured rate. "drop rate unknown"
+    (with the kills counted, when some were); None when the effort comes
+    from a rate or isn't a drop's."""
+    if s.get("kind") not in ("drop", "container") or s.get("chance_pct") is not None:
+        return None
+    n = s.get("kills")
+    return "drop rate unknown" + (f" ({n} kill{'s' if n != 1 else ''} counted)" if n else "")
+
+
 def source_effort(s: dict) -> int:
     """How hard one source is (EFFORT): something to buy, hand in or make,
     or already held, is easy; a drop by its chance (the rate players saw in
@@ -1380,6 +1408,14 @@ def item_effort(srcs: list[dict]) -> int:
     return min((source_effort(x) for x in srcs if not (gated and x["kind"] == "vendor")), default=LONG_SHOT)
 
 
+def item_effort_basis(srcs: list[dict], effort: int) -> str | None:
+    """effort_basis of the item's effort: set when every source at that
+    effort is a drop with no rate, so the effort is an assumption."""
+    at = [x for x in srcs if source_effort(x) == effort]
+    bases = [effort_basis(x) for x in at]
+    return bases[0] if at and all(bases) else None
+
+
 def _listing(sale: dict, money: int | None) -> dict:
     """An auction house source as the effort reads it: whether the
     character's gold covers it (None: the gold isn't known)."""
@@ -1418,6 +1454,8 @@ def by_effort(srcs: list[dict]) -> list[dict]:
     for x in srcs:
         e = max(source_effort(x), min(gated)) if gated and x["kind"] == "vendor" else source_effort(x)
         x = {**x, "effort": EFFORT[e]}
+        if effort_basis(x):
+            x["effort_basis"] = effort_basis(x)
         if x["kind"] in ("drop", "container") and x.get("chance_pct"):
             x["expected_runs"] = runs_for(x["chance_pct"])
         out.append(x)
@@ -2070,6 +2108,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                 "here": c["here"], "sources": priced(c["sources"], _r(r["delta"], 2)),
                 "gates": gates(c["at"], level, c["sources"]), "fit": fit_of(c),
                 "effort": EFFORT[c.get("effort", EASY)],
+                # An effort no rate measured (effort_basis): said beside it.
+                **({"effort_basis": b} if (b := item_effort_basis(c["sources"], c.get("effort", EASY))) else {}),
                 # What the ranking sorts on: the gain, a little less for an item
                 # built for someone else, less again when a group usually hands
                 # it to them, less again the harder it is to get while levelling
@@ -2878,7 +2918,9 @@ def source_text(s: dict, short: bool = False) -> str:
             who = f"{who}, not placed yet"
         where = f" in {s['zone']}" if s.get("zone") else ""
         if s.get("chance_pct") is None and s.get("npc_id"):
-            chance = ", no drop rate known"
+            # Under MIN_DROP_KILLS kills there is no rate: say the sample.
+            n = s.get("kills")
+            chance = ", no drop rate known" + (f" ({n} kill{'s' if n != 1 else ''} counted)" if n else "")
         return f"drop: {who}{where}{inst}{chance}{tail}"
     if s["kind"] == "ah":
         share = f", {s['gold_share_pct']:g}% of your gold" if s.get("gold_share_pct") is not None else ""

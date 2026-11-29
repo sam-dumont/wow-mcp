@@ -286,6 +286,10 @@
    "battlenet": {
     "state": "unavailable"
    },
+   "foreverdb": {
+    "fix": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.",
+    "state": "unavailable"
+   },
    "gear": {
     "as_of": "2026-11-18T20:49:35.100Z",
     "parts": {
@@ -5792,7 +5796,7 @@
      "cite": "XP left / XP an hour, last 3 levels",
      "kind": "eta",
      "link": "#levels",
-     "text": "Level 47 in about 1h 45m of play at your recent pace (44,631 XP an hour)."
+     "text": "Level 47 in about 1h 45m of play at your recent XP rate (44,631 XP an hour)."
     },
     {
      "cite": "Polestar_Recorder logged-in time since the ding",

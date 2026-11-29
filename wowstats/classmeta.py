@@ -408,10 +408,14 @@ def _order(cls: str, t: dict) -> list[str]:
     return sorted(t["want"] or {}, key=lambda n: ((ref.get(n) or {}).get("row", 9), (ref.get(n) or {}).get("col", 9)))
 
 
-def talents_part(cls: str, level: int, tal: dict | None, header: dict, spec: str | None = None) -> dict | None:
+def talents_part(cls: str, level: int, tal: dict | None, header: dict, spec: str | None = None,
+                 cov: dict | None = None) -> dict | None:
     """The talents against the target build (levelling, or the role's at 60):
     the share of the build's points the character has where the build puts
-    them."""
+    them. No talents known: the gap's action is the fix of the source that
+    would bring them, from the answer's coverage (`cov`, wowstats.coverage:
+    Battle.net's entry, whatever its state), and none when nothing can be
+    done (no Battle.net client on this site: the gap shows without a move)."""
     t = target(cls, spec, level)
     want = t["want"]
     if level < 10:
@@ -424,10 +428,10 @@ def talents_part(cls: str, level: int, tal: dict | None, header: dict, spec: str
     ranks = classguide.ranks_of(tal)
     base = {"key": "talents", "target": t["kind"], "spec": t["spec"], "role": t.get("role")}
     if ranks is None:
+        fix = ((cov or {}).get("battlenet") or {}).get("fix")
         return {**base, "score": None, "known": False,
                 "gaps": [{"kind": "talents", "link": "#talents", "weight": 1,
-                          "title": "Your talents aren't on your page yet",
-                          "action": "Save a WoWSims Exporter build, then reload or log out for the shipper."}]}
+                          "title": "Your talents aren't on your page yet", **({"action": fix} if fix else {})}]}
     total = sum(want.values())
     matched = sum(min(ranks.get(n, 0), r) for n, r in want.items())
     spent = sum(ranks.values())
@@ -530,13 +534,14 @@ def level_of(score: float) -> str:
     return next(label for cut, label in LEVELS if score >= cut)
 
 
-def adherence(char: dict, gear: dict | None, today: date | None = None) -> dict | None:
+def adherence(char: dict, gear: dict | None, today: date | None = None, cov: dict | None = None) -> dict | None:
     """How close the character is to its class's meta: a score from 0 to
     100, a level in words, the parts (talents, gear, enchants: each its own
     score, or not measured) and the top gaps, each a move (what, where,
     what blocks it, next step) as the Overview draws them.
 
-    char: views.char's answer (header, spec, talents, gear); gear: views.gear's."""
+    char: views.char's answer (header, spec, talents, gear); gear: views.gear's;
+    cov: the answer's coverage (the page's, or the MCP's coverage_for)."""
     hd = char.get("header") or {}
     cls = classguide.token(hd.get("class") or (char.get("gear") or {}).get("class"))
     level = hd.get("level")
@@ -546,7 +551,7 @@ def adherence(char: dict, gear: dict | None, today: date | None = None) -> dict 
     spec = spec_name(cls, (char.get("spec") or {}).get("name") or hd.get("spec"))
     told = meta_spec(cls, spec)
     sheet = char.get("gear") or {}
-    parts = [p for p in (talents_part(cls, level, char.get("talents"), hd, spec), gear_part(gear, level),
+    parts = [p for p in (talents_part(cls, level, char.get("talents"), hd, spec, cov), gear_part(gear, level),
                          enchants_part(cls, told, level, sheet.get("items"), sheet.get("professions"))) if p]
     scored = [p for p in parts if p.get("score") is not None]
     # Getting ready for what is coming (wowstats.news): advice, never part of
@@ -574,7 +579,8 @@ def adherence(char: dict, gear: dict | None, today: date | None = None) -> dict 
             "gaps": [g for _, _, g in ranked][:5], "prep": prep}
 
 
-def answer(char: dict, gear: dict | None, cite: bool = False, today: date | None = None) -> dict:
+def answer(char: dict, gear: dict | None, cite: bool = False, today: date | None = None,
+           cov: dict | None = None) -> dict:
     """The full view's /api/meta and the MCP's class_meta: the description
     for the character's class and spec at its level, and its adherence."""
     hd = char.get("header") or {}
@@ -585,4 +591,4 @@ def answer(char: dict, gear: dict | None, cite: bool = False, today: date | None
     return {"char": char.get("char"), "available": desc is not None,
             "why": None if desc else "The knowledge base has no meta for this class yet." if cls_raw else
             "The class isn't known yet: log in once with Polestar on, then log out.",
-            "meta": desc, "adherence": adherence(char, gear, today) if desc else None}
+            "meta": desc, "adherence": adherence(char, gear, today, cov) if desc else None}

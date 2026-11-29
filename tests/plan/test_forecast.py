@@ -162,7 +162,7 @@ def test_unknown_handin_excludes_the_personal_xp_subtotal(priest):
     trip = next(t for t in priest["trips"] if "Stockade" in t["dungeon"])
     quests = [{"quest_id": i, "name": str(i), "state": "open", "xp_now": xp} for i, xp in ((1, 400), (2, None))]
     g = dungeongain.estimate(level=trip["level_start"], xp_max=30000, name=trip["dungeon"], runs=[trip],
-                             others=[], quests=quests, questing_xph=1000)
+                             others=[], quests=quests, pace_xph=1000)
     assert g["xp"] == trip["xp_inside"] + 400 and g["unknown_handin_xp"] == 1 and not g["kills_unknown"]
     f = forecast.decision(priest, {"name": trip["dungeon"], "goals": ["xp"], "gain": g}, "xp", "group")
     assert f["xp"] is None and f["known_xp"] == g["xp"] and f["unknown_handin_xp"] == 1

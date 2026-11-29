@@ -26,6 +26,7 @@ from wowstats import (
     gearmode,
     insights,
     journal,
+    names,
     profcaps,
     quests,
     riding,
@@ -51,7 +52,6 @@ from wowstats.stores import (
     parse_t,
     pick_sheet,
     pick_splits,
-    public_error,
     sheet_rows,
     split_sessions,
     taxi_time,
@@ -155,6 +155,31 @@ class ContextPool(concurrent.futures.ThreadPoolExecutor):
         return super().submit(contextvars.copy_context().run, fn, *args, **kwargs)
 
 
+
+# The talent history's sources (Views.talent_history): what each can and
+# can't show, said with every answer so a quiet source is never read as
+# "no change".
+TALENT_SOURCES = {
+    "recorder": {"name": "Polestar Recorder", "shows": "talent spells learned, to the second (Shadowform, "
+                                                       "Vampiric Embrace)",
+                 "cannot_show": "points per tree, passive talents, a talent unlearned (a respec's removals)"},
+    "wowsims": {"name": "WoWSims Exporter", "shows": "points per tree and each talent's rank",
+                "cannot_show": "anything between its saves: it saves by itself only at the level cap, below it "
+                               "only when you export by hand"},
+    "altoholic": {"name": "Altoholic", "shows": "talent spells added and removed from the spellbook, at each "
+                                                "scan", "cannot_show": "points per tree, passive talents"},
+    "battlenet": {"name": "Battle.net", "shows": "points per tree and each talent's rank, read once a day",
+                  "cannot_show": "anything older than 3 weeks, and when inside a day a change happened"},
+}
+
+
+# From the most certain to the least (wowstats.analysis.state's basis).
+BASIS_ORDER = ("event", "reads", "first_seen", "approx", "open_start")
+
+
+def _utc(t: float) -> str:
+    return datetime.fromtimestamp(float(t), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
 class Views:
     def __init__(self, store: Store, settings: Settings | None = None):
         self.store = store
@@ -224,11 +249,14 @@ class Views:
         demo_chars = {norm_char(r.get("char") or "") for r in demo.result()}
         merged: dict[str, dict] = {}
         aliases: dict[str, list[str]] = {}
-        for r in seen.result():
+        seen_rows = seen.result()
+        alias = names.first_name_aliases(r.get("char") for r in seen_rows)
+        for r in seen_rows:
             raw = r.get("char")
             if not raw:
                 continue
             c = norm_char(raw)
+            c = alias.get(c, c)
             aliases.setdefault(c, []).append(raw)
             m = merged.setdefault(c, {"char": c, "events": 0, "last_seen": None})
             m["events"] += int(num(r.get("events")))
@@ -446,55 +474,149 @@ class Views:
             out.append({"t": r.get("_time"), **got})
         return out
 
-    def talent_history(self, char: str, cls) -> dict:
-        """How the talents changed (owner, 2026-11-20). From WoWSims
-        Exporter's saves when the player has it (every change, kept like any
-        event: "source": "addon", days None), else Battle.net's daily reads
-        of the last 3 weeks, read live from vm-wow on every call and kept
-        nowhere else (Blizzard's 30-day cap: never a log store, a file, a
-        bundle or a cache). {"available", "why", "source", "days", "since",
-        "changes": talents.history(), "not_recorded"}; why is "no_client"
-        (no vm-wow on this site), "no_battlenet" (no reading in the window)
-        or "unreachable" (vm-wow didn't answer). not_recorded: talents
-        Battle.net shows learned that the addon can't record (the sim
-        doesn't model them), so a gap is said, never hidden."""
-        from wowstats import wowsims
+    def talent_history(self, char: str, cls, live: bool = True) -> dict:
+        """How the talents changed, from the state history (wowstats.analysis.
+        state, read through the semantic layer's state and state_changes
+        models), every source it holds and none hidden: WoWSims Exporter's
+        saves (points per tree and talent ranks), the Recorder's learned
+        talent spells (to the second; no points per tree, no passive
+        talent), Altoholic's spellbook (talent spells added and removed);
+        with `live`, Battle.net's daily reads of the last 3 weeks too, read
+        from vm-wow per call and kept nowhere (Blizzard's 30-day cap: never a
+        bundle). Each change names its source, its basis (event: the change
+        itself; reads, first_seen: between two stored reads) and its window;
+        each source says what it can and can't show and its standing
+        (current, outpaced: other sources moved past its newest read, so its
+        newest value may be old; no_events: nothing from it for this
+        character). Which spell is a talent comes from the client's talent
+        tables (data/class-reference.json), for any class.
+
+        {"char", "available", "why", "sources": [...], "changes": [...] newest
+        first, "days", "since", "not_recorded", "addon"}."""
+        from wowstats import classguide, missing, storemodels, wowsims
+        from wowstats.analysis import state
 
         days = getattr(self.store, "TALENT_HISTORY_DAYS", 21)
-        out = {"char": char, "days": days, "available": False, "why": "no_battlenet", "source": None, "since": None,
-               "changes": [], "not_recorded": []}
-        cat = talents.shared().get()
-        try:
-            mine = self.addon_talents(char, cls)
-        except SourceError as e:
-            # The logs store down: Battle.net's, as without the addon, but
-            # said so. It read as "install the addon" to a player who has it
-            # (invariants, property 7).
-            mine = []
-            out["addon_unread"] = public_error(e, "the add-on's talent saves")
-        from wowstats import storemodels
+        tok = classguide.token(cls)
+        ref = ((classguide.reference().get("classes") or {}).get(tok) or {}).get("talents") or {}
+        by_spell = {str(t["spell"]): (name, t.get("tree"), int(t.get("max") or 1)) for name, t in ref.items()
+                    if t.get("spell")}
+        trees = list(dict.fromkeys(t.get("tree") for t in ref.values() if t.get("tree")))
+        ask = self.layer_ask(char)
+        kinds = {"dimension": "state_kind", "op": "in", "values": ["talent", "talent_tree"]}
+        rows = ask(metrics=["change_from", "change_to", "window_s_max"],
+                   group_by=["state_kind", "state_key", "what", "state_source", "basis", "seen_t"], where=[kinds])
+        spells = [r for r in ask(metrics=["window_s_max"], group_by=["state_key", "state_source", "basis", "seen_t",
+                                                                      "op"],
+                                 where=[{"dimension": "state_kind", "op": "=", "value": "spell"}])
+                  if str(r["state_key"]) in by_spell]
+        changes: dict[tuple, dict] = {}
 
-        if mine:
-            gaps = wowsims.missing_from(cat, cls, self.bnet_talents(char))
-            return {**out, "available": True, "why": None, "source": "addon", "days": None,
-                    "since": str(mine[0]["t"])[:10],
-                    "changes": storemodels.talent_changes(talents.history(cat, cls, mine)), "not_recorded": gaps}
-        # The one step to the full history (degraded mode): the addon, as steps.json names it.
-        from wowstats import missing
+        def change(source: str, seen: float, basis: str, window: float | None) -> dict:
+            # One save changes several keys, each with its own basis: the
+            # change is as uncertain as its least certain key, as wide as
+            # its widest window.
+            c = changes.get((source, seen))
+            if c is not None:
+                if BASIS_ORDER.index(basis) > BASIS_ORDER.index(c["basis"]):
+                    c["basis"] = basis
+                if float(window or 0) > c["window_s"]:
+                    c["window_s"] = int(window)
+                    c["window_start"] = _utc(seen - float(window))
+            else:
+                w = float(window or 0)
+                c = changes[(source, seen)] = {
+                    "t": _utc(seen), "date": _utc(seen)[:10], "source": source,
+                    "source_name": TALENT_SOURCES.get(source, {}).get("name", source), "basis": basis,
+                    "window_start": _utc(seen - w) if w else _utc(seen), "window_s": int(w),
+                    "before": {}, "after": {}, "gained": [], "dropped": []}
+            return c
 
+        for r in rows:
+            c = change(r["state_source"], float(r["seen_t"]), r["basis"], r["window_s_max"])
+            old, new = r["change_from"], r["change_to"]
+            if r["state_kind"] == "talent_tree":
+                c["before"][r["what"]] = int(old or 0)
+                c["after"][r["what"]] = int(new or 0)
+            elif (new or 0) != (old or 0):
+                spell = int(r["state_key"])
+                x = {"name": r["what"], "spell": spell, "from": int(old or 0), "to": int(new or 0)}
+                (c["gained"] if (new or 0) > (old or 0) else c["dropped"]).append(x)
+        for r in spells:
+            name, _tree, _max = by_spell[str(r["state_key"])]
+            c = change(r["state_source"], float(r["seen_t"]), r["basis"], r["window_s_max"])
+            x = {"name": name, "spell": int(r["state_key"]), "from": None, "to": None}  # learned: its rank unknown
+            (c["dropped"] if r["op"] == "remove" else c["gained"]).append(x)
+        out = []
+        for c in changes.values():
+            if c["before"] or c["after"]:
+                names = [t for t in trees if t in c["before"] or t in c["after"]] + sorted(
+                    (set(c["before"]) | set(c["after"])) - set(trees))
+                c["before"] = [{"tree": t, "points": c["before"].get(t, 0)} for t in names]
+                c["after"] = [{"tree": t, "points": c["after"].get(t, 0)} for t in names]
+            else:
+                c["before"] = c["after"] = []
+            if c["before"] != c["after"] or c["gained"] or c["dropped"]:
+                out.append(c)
+        # Each source's standing for its talent kinds (state_sources.status, through the layer).
+        seen = {}
+        for r in ask(metrics=["state_last_t"], group_by=["state_kind", "state_source", "source_status"],
+                     where=[{"dimension": "state_kind", "op": "in", "values": ["talent", "talent_tree", "spell"]}]):
+            if r["state_source"] in TALENT_SOURCES and (r["state_kind"] != "spell" or r["state_source"] != "wowsims"):
+                prev = seen.get(r["state_source"])
+                if prev is None or float(r["state_last_t"] or 0) > float(prev["state_last_t"] or 0):
+                    seen[r["state_source"]] = r
+        sources = []
+        for key, info in TALENT_SOURCES.items():
+            if key == "battlenet":
+                continue
+            r = seen.get(key)
+            sources.append({"source": key, "name": info["name"], "status": (r or {}).get("source_status") or
+                            "no_events", "last_read": _utc(float(r["state_last_t"])) if r and r["state_last_t"]
+                            else None, "cadence": state.SOURCES.get(key, ("",))[0], "shows": info["shows"],
+                            "cannot_show": info["cannot_show"]})
+        res = {"char": char, "days": days, "available": bool(out) or any(x["status"] != "no_events" for x in sources),
+               "why": None, "sources": sources, "changes": [], "since": None, "not_recorded": []}
         a = missing.addons().get("wowsims") or {}
-        out["addon"] = {"name": a.get("name"), "url": a.get("url")} if a else None
-        if not getattr(self.store, "profile_vm_url", ""):
-            return {**out, "why": "no_client"}
-        try:
-            readings = self.store.talent_readings(char, days)
-        except Exception:  # noqa: BLE001
-            return {**out, "why": "unreachable"}
-        if not readings:
-            return out
-        # Battle.net's readings go through the model for this call only (semantic.read keeps nothing).
-        return {**out, "available": True, "why": None, "source": "battlenet", "since": str(readings[0]["t"])[:10],
-                "changes": storemodels.talent_changes(talents.history(cat, cls, readings))}
+        if not any(x["source"] == "wowsims" and x["status"] != "no_events" for x in sources) and a:
+            res["addon"] = {"name": a.get("name"), "url": a.get("url")}
+        cat = None
+        if live:
+            info = TALENT_SOURCES["battlenet"]
+            bn = {"source": "battlenet", "name": info["name"], "status": "no_events", "last_read": None,
+                  "cadence": "daily", "shows": info["shows"], "cannot_show": info["cannot_show"]}
+            if not getattr(self.store, "profile_vm_url", ""):
+                bn["status"], bn["why"] = "unavailable", "no_client"
+            else:
+                try:
+                    readings = self.store.talent_readings(char, days)
+                except Exception:  # noqa: BLE001 - vm-wow didn't answer: said so on the source
+                    bn["status"], bn["why"], readings = "unavailable", "unreachable", []
+                if readings:
+                    cat = talents.shared().get()
+                    ts = [parse_t(x["t"]).timestamp() for x in readings]
+                    bn["status"], bn["last_read"] = "current", _utc(max(ts))
+                    for c in storemodels.talent_changes(talents.history(cat, cls, readings)):
+                        t = parse_t(c["t"]).timestamp()
+                        prev = max((x for x in ts if x < t), default=None)
+                        out.append({**c, "t": _utc(t), "source": "battlenet", "source_name": info["name"],
+                                    "basis": "reads" if prev is not None else "open_start",
+                                    "window_start": _utc(prev) if prev is not None else None,
+                                    "window_s": int(t - prev) if prev is not None else None})
+            sources.append(bn)
+            res["available"] = res["available"] or bn["status"] == "current"
+            if any(x["source"] == "wowsims" and x["status"] != "no_events" for x in sources):
+                try:
+                    res["not_recorded"] = wowsims.missing_from(cat or talents.shared().get(), cls,
+                                                               self.bnet_talents(char))
+                except Exception:  # noqa: BLE001 - the gap list is a footnote: without it, no list
+                    res["not_recorded"] = []
+        out.sort(key=lambda c: c["t"], reverse=True)
+        res["changes"] = out
+        res["since"] = min((x["last_read"] for x in sources if x["last_read"]), default=None)
+        if not res["available"]:
+            res["why"] = "no_source"
+        return res
 
     def bnet_profile(self, char: str) -> dict:
         """Battle.net's profile (stores.character_profile), {} when vm-wow
@@ -555,7 +677,8 @@ class Views:
             advice = gearmod.advise(gearmod.reference(), gi["sheet"], spec=spec, mode=mode, **gear_args(gi))
         except gearmod.GearError as e:
             return {**gi["base"], "available": False, "why": str(e)}
-        return {**gi["base"], "available": True, "at": gi["at"], "talents": gi["sheet"].get("talents"), **advice,
+        return {**gi["base"], "available": True, "at": gi["at"], "talents": gi["sheet"].get("talents"),
+                "worn_stats": gi["worn_stats"], **advice,
                 **({} if gi["worn_from"] == "sheet" else gearmod.unknown_worn(gi["worn_from"]))}
 
     def gear_inputs(self, char: str) -> dict:
@@ -600,6 +723,7 @@ class Views:
         fill_from_battlenet(header, self.bnet_profile(char))
         base = {"char": char, "name": header["name"], "polestar": header["polestar"]}
         worn = gearmod.armory_worn(self.store, char)
+        worn_read = gearmod.worn_read(coverage.battlenet(coverage.bnet_of(self.store, char)), worn)
         worn_from = "sheet"
         if not gearmod.sheet_has_items(row):
             # No items from Syndicator (no gear event, or one with the
@@ -623,7 +747,8 @@ class Views:
                                      money=header.get("money_copper"), who=sheet, done=done, log=log)
         except SourceError:
             market = None  # no prices is no reason to lose the advice
-        return {"available": True, "base": base, "at": row.get("_time"), "worn_from": worn_from, "sheet": sheet,
+        return {"available": True, "base": base, "at": row.get("_time"), "worn_from": worn_from,
+                "worn_stats": worn_read, "sheet": sheet,
                 "level": header.get("level"), "zone": header.get("zone"), "done": done,
                 "log": log, "route": quests.position(res["step"]),
                 "weights": self.settings.weights.get(char), "held": gearmod.newest_bags(res["held"]),
@@ -631,17 +756,19 @@ class Views:
                 # The PvP rewards toggle (wowstats.gearmode): off unless saved.
                 "pvp": gearmode.pvp(self.settings.state, char)}
 
-    def meta(self, char: str, data: dict | None = None, advice: dict | None = None, cite: bool = False) -> dict:
+    def meta(self, char: str, data: dict | None = None, advice: dict | None = None, cite: bool = False,
+             cov: dict | None = None) -> dict:
         """The class's meta for this character and how close it is to it
         (wowstats.classmeta): the character page's answer and the gear
-        advice, as the page has them."""
+        advice, as the page has them. cov: the caller's coverage (the page's,
+        the MCP's coverage_for), the one the talents gap's fix comes from."""
         data = data if data is not None else self.char(char)
         if advice is None:
             try:
                 advice = self.gear(char)
             except Exception:  # noqa: BLE001 - no gear advice: the other parts still count
                 advice = None
-        return classmeta.answer(data, advice, cite=cite)
+        return classmeta.answer(data, advice, cite=cite, cov=cov)
 
     # ------------------------------------------------------------ insights
 
@@ -681,7 +808,7 @@ class Views:
         res = {k: (f.result() if f else None) for k, f in jobs.items()}
         data = data if data is not None else res["data"]
         advice = advice if advice is not None else res["advice"]
-        ds = insights.deaths(self.q, cf, data.get("levels") or [])
+        ds = insights.deaths(self.q, cf, self.layer_ask(char))
         steps_rows = sorted(dedupe(res["steps"]), key=lambda r: parse_t(r.get("_time")))
         skills = profcaps.newest_skills(dedupe(res["skills"]))
         # Riding from the spellbook too: the Recorder misses a training it didn't see.
@@ -771,7 +898,7 @@ class Views:
 
         def build():
             data = self.char(char)
-            ds = list(insights.deaths(self.q, self.char_filter(char), data.get("levels") or []))
+            ds = list(insights.deaths(self.q, self.char_filter(char), self.layer_ask(char)))
             return data, insights.windows(data), ds, self.gear_history(char), self.skill_records(char)
 
         return self._minute(self._snap_in, char, build)
