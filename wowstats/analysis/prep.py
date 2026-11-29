@@ -230,8 +230,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "session_id": "the login span it belongs to (sessions)",
         "level": "the character's level at that moment",
         "kind": "record kind (record_kinds)",
-        "zone": "the zone the last zone record named (as zone_time)",
-        "subzone": "the subzone of the last zone record, or a newer inn or subzone name a record carried",
+        "zone": "the zone the last zone record named (as zone_time); its map's zone when it named a building",
+        "subzone": "the subzone of the last zone record; the inn or town hall it named as its zone when it had none",
         "map_id": "the game's uiMapID, when the record has one",
         "x": "map x in percent", "y": "map y in percent",
         "quest_id": "quest id", "quest_name": "quest title, when the record names it",
@@ -856,6 +856,20 @@ def xp_parts(bar: tuple[int, int] | None, xp: int | None, xp_max: int | None) ->
     return max(0, pmax - pxp), xp
 
 
+def zone_place(zone, subzone, map_zone):
+    """(zone, subzone) of a zone record. Inside an inn or a town hall the
+    game's zone text is the building's name, written on the zone's own map:
+    the zone is then the map's, and the building the subzone when the record
+    names none. `map_zone` is the client's name for the zone map the record
+    was written on (forever.ui_map; None for a continent's map or one the
+    client's table lacks). A text the client knows as an area stands: a city
+    on another zone's map, a zone Forever added. 187 records read an inn's
+    name as their zone (ETL check 2026-11-29, A2)."""
+    if zone and map_zone and zone != map_zone and forever.area_id(zone) is None:
+        return map_zone, subzone or zone
+    return zone, subzone
+
+
 def xp_gains(rows: list[dict]) -> list[tuple[dict, int]]:
     """(record, xp_gained) for each of one character's xp records that
     gained any: the readings once each (dedupe), in the order the game wrote
@@ -894,9 +908,12 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _schema(db)
 
     frames = _Frames(map_sizes)
+    zone_maps = set()  # the maps the Recorder wrote as a zone's (type 3 and up; a continent's is 2)
     for r in rec:
         if r.get("kind") == "map":
             frames.add(r)
+            if (_int(r.get("map_type")) or 0) >= 3 and _int(r.get("map_id")) is not None:
+                zone_maps.add(_int(r.get("map_id")))
 
     # Levels over time: dings, the level the session records carry, and
     # Polestar's splits (a required source): a split for level L ends with
@@ -1014,23 +1031,27 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         if st["taxi"] and (k in GROUNDED or k == "combat" and _on(r.get("on"))):
             st["taxi"] = 0
             close("taxi", t, s_id)
-        # One rule for the zone at a time: the last zone record's (as
-        # zone_time). Other records carry the text the game shows, often an
-        # inn's or a subzone's name: that is the subzone, never the zone, or
+        # One rule for the place at a time: the last zone record's (as
+        # zone_time), zone and subzone. The text on any other record is a
+        # map's name the shipper learned in that run (extract_recorder's
+        # map_names), often another zone's or an inn's: never the zone, or
         # one zone read under two names and six open-world deaths read City
-        # of Dalaran (audit 2026-11-28, F5).
+        # of Dalaran (audit 2026-11-28, F5), and never the subzone, or 2,623
+        # records read a zone's name where the zone record named the real
+        # subzone (ETL check 2026-11-29, A1).
         if k == "zone":
-            st["zone"] = r.get("zone") or st["zone"]  # a flicker's empty text keeps the zone before it
-            st["subzone"] = r.get("subzone") or None
+            zone, sub = zone_place(r.get("zone"), r.get("subzone"),
+                                   forever.ui_map(_int(r.get("map_id"))) if _int(r.get("map_id")) in zone_maps
+                                   else None)
+            st["zone"] = zone or st["zone"]  # a flicker's empty text keeps the zone before it
+            st["subzone"] = sub or None
             d = zone_secs.get((r.get("source_id"), r.get("_time")))
             if d:
-                span_rows.append(("zone", t, t + d, d, s_id, f"{r.get('zone') or ''}|{r.get('subzone') or ''}"))
+                span_rows.append(("zone", t, t + d, d, s_id, f"{zone or ''}|{sub or ''}"))
         elif r.get("zone") and k != "map" and st["zone"] is None:
             # Before the session's first zone record the record's own text
             # is the only word on where the character is.
             st["zone"] = r.get("zone")
-        elif r.get("zone") and k != "map" and r.get("zone") != st["zone"]:
-            st["subzone"] = r.get("zone")
         m = _int(r.get("map_id"))
         if m is not None and k not in ("map", "poi"):
             st["map_id"] = m
