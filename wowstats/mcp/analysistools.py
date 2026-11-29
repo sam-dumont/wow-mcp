@@ -100,9 +100,7 @@ VIEWS_HOW = ("The views per grain are these metrics compiled at one entity each,
 # 200,000, over Claude Code's MCP output limit and the server runner's cut
 # (analysis.auto.RESULT_CHARS), so a model saw a fifth of it (2026-11-23).
 METRICS_PER_CALL = 40
-# 110 until the fights metrics (2026-11-28, 32,295 characters then, over INDEX_BUDGET: 32,000); 100 until
-# the kill counts (2026-11-29: 32,200 with 342 metrics; 31,407 at 90).
-LINE_CHARS = 90
+LINE_CHARS = 100  # 110 until the fights metrics (2026-11-28): 32,295 characters then, over INDEX_BUDGET (32,000)
 
 
 def _line(text: str | None) -> str:

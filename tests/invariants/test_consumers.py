@@ -137,7 +137,7 @@ def mcp_numbers(call, char: str) -> dict:
 def analysis_numbers(call, char: str) -> dict:
     """The analysis' counts of the same things (query_metric), and by day:
     the days follow WOW_TIMEZONE, their sum doesn't."""
-    total = call("query_metric", char=char, metrics=["deaths", "kill_records", "session_count"])
+    total = call("query_metric", char=char, metrics=["deaths", "kills", "session_count"])
     row = dict(zip(total["query"]["metrics"], [int(x) for x in total["result"].splitlines()[1].split("\t")],
                    strict=True))
     days = call("query_metric", char=char, metrics=["deaths"], group_by=["time"], grain="day", limit=500)

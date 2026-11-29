@@ -58,7 +58,7 @@ def test_zones_reads_a_sum_over_no_values_as_nothing():
     finally:
         fake.close()
     (z,) = out["zones"]
-    assert (z["zone"], z["xp"], z["kill_records"], z["xp_per_hour"]) == ("Durotar", 0, 4, None)
+    assert (z["zone"], z["xp"], z["kills"], z["xp_per_hour"]) == ("Durotar", 0, 4, None)
 
 
 def test_num_and_opt_num_never_hand_back_a_nan():

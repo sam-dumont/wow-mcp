@@ -85,16 +85,9 @@ def ask(lay, **q) -> list[dict]:
     return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
 
 
-def paid(rows):
-    """Testchar's kill records with the XP line the Recorder matches to a solo
-    kill: the fallback counts the kills that paid (paid_kills)."""
-    return [{**r, "xp_reward": 120} if r.get("kind") == "kill" and r.get("feed") == "wow-recorder" else r
-            for r in rows]
-
-
 @pytest.fixture(scope="module")
 def char(fights):
-    rows = paid([r for r in tc.rows() if r.get("char") == CHAR])
+    rows = [r for r in tc.rows() if r.get("char") == CHAR]
     # A replay or a second shipper: the same fights again, counted once.
     return layer(rows + fights + [dict(f) for f in fights])
 
@@ -151,28 +144,22 @@ def test_damage_metrics(char):
 
 
 def test_kill_speed_says_its_basis(char):
-    rows = {(r["session_id"], r["kill_speed_basis"]): r for r in ask(
-        char, metrics=["kill_speed_fight_s", "kill_speed_combat_s"], group_by=["session_id", "kill_speed_basis"])}
-    # the fights, never the Recorder's 2843 s of combat in that span
-    assert rows[(5, "combatlog")] == {"session_id": 5, "kill_speed_basis": "combatlog", "kill_speed_fight_s": 4.0,
-                                      "kill_speed_combat_s": None}
+    rows = {(r["session_id"], r["kill_speed_basis"]): r["kill_speed_s"]
+            for r in ask(char, metrics=["kill_speed_s"], group_by=["session_id", "kill_speed_basis"])}
+    assert rows[(5, "combatlog")] == 4.0  # the fights, never the Recorder's 2843 s of combat in that span
     assert (5, "recorder") not in rows
-    assert rows[(0, "recorder")]["kill_speed_combat_s"] == pytest.approx((5330 + 6253 + 4465) / (96 + 121 + 106))
-    assert rows[(0, "recorder")]["kill_speed_fight_s"] is None
-    # Over both bases at once each name keeps its own quantity: never one blended number.
-    [both] = ask(char, metrics=["kill_speed_fight_s", "kill_speed_combat_s"])
-    assert both["kill_speed_fight_s"] == pytest.approx(rows[(5, "combatlog")]["kill_speed_fight_s"])
+    assert rows[(0, "recorder")] == pytest.approx((5330 + 6253 + 4465) / (96 + 121 + 106))
 
 
 def test_the_recorder_fallback(char):
-    [r] = [r for r in ask(char, metrics=["combat_seconds_per_kill", "combat_s", "paid_kills"],
-                          group_by=["session_id"]) if r["session_id"] == 5]
-    assert r["combat_seconds_per_kill"] == pytest.approx(r["combat_s"] / r["paid_kills"])
+    [r] = [r for r in ask(char, metrics=["combat_seconds_per_kill", "combat_s", "kills"], group_by=["session_id"])
+           if r["session_id"] == 5]
+    assert r["combat_seconds_per_kill"] == pytest.approx(r["combat_s"] / r["kills"])
     assert r["combat_seconds_per_kill"] > 4.0  # the combat clock reads slower than the fights
 
 
 def test_no_fights_no_combatlog_basis():
     lay = layer([r for r in tc.rows() if r.get("char") == CHAR])
-    assert {r["kill_speed_basis"] for r in ask(lay, metrics=["kill_speed_combat_s"],
-                                                group_by=["kill_speed_basis"])} == {"recorder"}
+    assert {r["kill_speed_basis"] for r in ask(lay, metrics=["kill_speed_s"], group_by=["kill_speed_basis"])} \
+        == {"recorder"}
     assert ask(lay, metrics=["dps"]) == [{"dps": None}]

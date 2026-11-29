@@ -233,7 +233,7 @@ def test_per_week_adds_up_to_the_whole(demo):
     assert len(weeks) >= 2
     for w in weeks:
         assert dt.date.fromisoformat(str(w["week"])).weekday() == 0
-    total = one(demo["ask"](metrics=["online_s", "kill_records", "xp_gained", "quests_done", "gold_earned_copper",
+    total = one(demo["ask"](metrics=["online_s", "kills", "xp_gained", "quests_done", "gold_earned_copper",
                                      "gear_changes", "distance_yd", "run_count"]))
     for col, v in total.items():
         assert sum(w[col] or 0 for w in weeks) == pytest.approx(v), col

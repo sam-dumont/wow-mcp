@@ -155,11 +155,8 @@ def names_of(finding: dict, g: dict | None = None) -> list[str] | None:
     if mq:
         if not isinstance(mq, dict) or not isinstance(mq.get("metrics"), list) or not mq["metrics"]:
             return None
-        from . import semantic
-
-        names = [semantic.kept_name(m) for m in mq["metrics"]]  # a stored finding may name a retired id
-        metrics = [f"metric:{m}" for m in names]
-        if any(not isinstance(m, str) or f"metric:{m}" not in g for m in names):
+        metrics = [f"metric:{m}" for m in mq["metrics"]]
+        if any(not isinstance(m, str) or f"metric:{m}" not in g for m in mq["metrics"]):
             return None
         models = {mo for m in metrics for mo in g[m].get("models") or []}
         dims = {*(mq.get("group_by") or []), *((w or {}).get("dimension") for w in mq.get("where") or []

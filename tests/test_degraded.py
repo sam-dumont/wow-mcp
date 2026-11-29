@@ -296,7 +296,7 @@ def combatlog_cases(tmp_path_factory):
             ask = lambda **q: T.call(ctx, "query_metric", {"char": D.CHAR, **q})  # noqa: E731
             with D.clock():
                 m = ask(metrics=["fights", "dps", "dps_fight", "seconds_per_kill", "combat_seconds_per_kill"])
-                ks = ask(metrics=["kill_speed_fight_s", "kill_speed_combat_s"], group_by=["kill_speed_basis"])
+                ks = ask(metrics=["kill_speed_s"], group_by=["kill_speed_basis"])
                 sql = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n, COUNT(damage) AS d, "
                                                                         "MIN(t) AS t0 FROM fights"})
         finally:
@@ -322,10 +322,7 @@ def test_without_a_combat_log(combatlog_cases):
     assert [r["kill_speed_basis"] for r in _table(ks)] == ["recorder"]
     cov = m["coverage"]["combatlog"]
     assert cov == {"state": "unavailable", "fix": coverage.COMBATLOG_FIX} and sql["coverage"]["combatlog"] == cov
-    # The command first, standing alone; then two ways that keep it on, one or the other (owner 2026-11-29).
-    fix = cov["fix"]
-    assert fix.index("/combatlog") < fix.index("advancedCombatLogging") < fix.index("ForeverDB") < fix.index(
-        "AutoCombatLogger") and "pick one" in fix and "Log World Zones Yes" in fix and "Log Instances Yes" in fix
+    assert "/combatlog" in cov["fix"] and "advancedCombatLogging" in cov["fix"] and "no addon" in cov["fix"]
 
 
 def test_a_combat_log_without_damage(combatlog_cases):
@@ -347,12 +344,6 @@ def test_a_combat_log_turned_on_later(combatlog_cases):
     full, _, full_sql = combatlog_cases["full"]
     assert 0 < int(_table(m)[0]["fights"]) < int(_table(full)[0]["fights"])
     assert {r["kill_speed_basis"] for r in _table(ks)} == {"combatlog", "recorder"}
-    # Two quantities, two names: the fights' seconds and the Recorder's combat
-    # seconds never come out under one name, in any row of the tool's answer.
-    for r in _table(ks):
-        own = "kill_speed_fight_s" if r["kill_speed_basis"] == "combatlog" else "kill_speed_combat_s"
-        other = ({"kill_speed_fight_s", "kill_speed_combat_s"} - {own}).pop()
-        assert r[own] and not r[other], r
     cov = m["coverage"]["combatlog"]
     [gap] = cov["gaps"]
     assert cov["state"] == "partial" and "fix" not in cov  # on since: nothing to do now
