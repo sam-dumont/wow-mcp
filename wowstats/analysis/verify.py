@@ -544,7 +544,7 @@ def column_units(metric_query, sql: str) -> dict[str, str | None]:
         units = {m["name"]: m.get("unit") for m in semantic.catalogue()["metrics"]}
         out = {}
         for n in metric_query.get("metrics") or []:
-            out[n] = units.get(n)
+            out[n] = units.get(semantic.kept_name(n))  # a kept finding's column keeps its stored name
             out[f"{n}_evidence"] = "observations"
         return out
     return lineage.units(sql)

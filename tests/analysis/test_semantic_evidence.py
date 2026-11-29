@@ -127,12 +127,12 @@ def ask_gold(snapshots, levels=()):
 
 def test_limit_keeps_more_honest():
     ask = layer(kills=[(10, "A"), (10, "B"), (10, "C")])
-    one = ask(metrics=["kills"], group_by=["zone"], limit=1)
+    one = ask(metrics=["kill_records"], group_by=["zone"], limit=1)
     assert len(one["rows"]) == 1 and one["more"] is True
     assert "LIMIT 2" in one["sql"]
-    every = ask(metrics=["kills"], group_by=["zone"], limit=3)
+    every = ask(metrics=["kill_records"], group_by=["zone"], limit=3)
     assert len(every["rows"]) == 3 and every["more"] is False
-    assert ask(metrics=["kills"], group_by=["zone"], limit=2)["more"] is True
+    assert ask(metrics=["kill_records"], group_by=["zone"], limit=2)["more"] is True
 
 
 # ---------------------------------------------------------------- the model's own fields

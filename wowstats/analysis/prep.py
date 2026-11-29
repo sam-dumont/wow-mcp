@@ -117,7 +117,10 @@ from wowstats.stores import (
 # 22 (pre-release batch 1): a reading across a ding splits at the bar, the old
 # bar's rest on the old level (xp_parts), the new bar's XP on the new one; and
 # a taxi span with its landing lost closes at the first grounded record
-# (GROUNDED: a position, a kill, a quest; a combat start), not at the next landing.
+# (GROUNDED: a position, a kill, a quest; a combat start), not at the next landing;
+# and kill_speed's recorder basis divides by the kills that paid XP, the same
+# kills the fights count (every kill record was 3,513 against 2,291 that paid,
+# audit 2026-11-28).
 PREP_VERSION = 22
 
 # Records that prove a flight is over (prep's taxi state; a landing record
@@ -623,13 +626,14 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "source": "combatlog"}),
     "kill_speed": ("Kill speed: seconds per kill, one row per login span and level. From the combat log's fights "
                    "when that span and level has any (basis combatlog: fight seconds over their kills), else from "
-                   "the Recorder (basis recorder: seconds in combat over kill records), which understates a "
-                   "damage change: its combat time includes the run between pulls in combat and fights with no "
-                   "kill.", {
+                   "the Recorder (basis recorder: seconds in combat over the kill records that paid XP), which "
+                   "understates a damage change: its combat time includes the run between pulls in combat and "
+                   "fights with no kill.", {
         "session_id": "login span (NULL: fights outside any span the Recorder saw)", "level": "level then",
         "t": "the row's first fight or combat interval, unix seconds", "time_local": "ISO time, local",
         "basis": "combatlog or recorder", "seconds": "fight seconds (combatlog) or combat seconds (recorder)",
-        "kills": "kills in them", "fights": "fights (combatlog), NULL for recorder",
+        "kills": "kills in the fights (combatlog) or kill records that paid XP (recorder)",
+        "fights": "fights (combatlog), NULL for recorder",
         "seconds_per_kill": "seconds over kills, NULL without a kill"}),
     "lockouts": ("Raid and dungeon lockouts as Altoholic saved them (DataStore_Agenda), one row per lockout "
                  "(instance and reset time), with its bosses (source altoholic). Without Altoholic's lockouts, an "
@@ -2121,7 +2125,8 @@ def _kill_speed(db) -> None:
     """Seconds per kill, one row per login span and level: from the combat
     log's fights where that span and level has any (basis combatlog: fight
     seconds over the kills in them), else from the Recorder (basis recorder:
-    seconds in combat over the kill records). Fights outside any span the
+    seconds in combat over the kill records that paid XP, the kills the
+    fights count: a third of the records paid nothing on real data). Fights outside any span the
     Recorder saw are one row per level with no session_id."""
     out = []
     have = set()
@@ -2134,7 +2139,8 @@ def _kill_speed(db) -> None:
         "SELECT session_id, level, MIN(t0), SUM(dur_s) FROM timeline WHERE combat = 1 AND session_id IS NOT NULL "
         "GROUP BY session_id, level").fetchall()}
     kills = {(sid, lv): (t, k) for sid, lv, t, k in db.execute(
-        "SELECT session_id, level, MIN(t), COUNT(*) FROM records WHERE kind = 'kill' AND session_id IS NOT NULL "
+        "SELECT session_id, level, MIN(t), COUNT(*) FROM records WHERE kind = 'kill' AND xp_reward > 0 "
+        "AND session_id IS NOT NULL "
         "GROUP BY session_id, level").fetchall()}
     for key in sorted(set(combat) | set(kills), key=lambda k: (k[0], k[1] if k[1] is not None else -1)):
         if key in have:

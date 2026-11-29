@@ -1040,7 +1040,8 @@ def time_budget(db, layer=None, ro=None) -> list[dict]:
 
     if layer is None:
         layer, ro = semantic.local(db)
-    names = [m for _, m in TIME_BUDGET] + ["kills"]  # kills marks a level the records have (0, never NULL, there)
+    # kill_records marks a level the records have (0, never NULL, there).
+    names = [m for _, m in TIME_BUDGET] + ["kill_records"]
     by: dict = {}
     for part in (names[:7], names[7:]):  # a question holds 8 metrics at most
         got = semantic.run(layer, ro, {"metrics": part, "group_by": ["level"], "limit": semantic.MAX_LIMIT})
@@ -1052,7 +1053,7 @@ def time_budget(db, layer=None, ro=None) -> list[dict]:
     out = []
     for _, r in sorted(by.items(), key=lambda x: (x[0] is not None, x[0] or 0)):
         r = {n: r.get(n) for n in ("level", *names)}
-        if r["online_s"] is None and r["kills"] is None:
+        if r["online_s"] is None and r["kill_records"] is None:
             continue  # a level with a split or a plan only: nothing the Recorder saw
         row = {"level": r["level"]}
         for k, metric in TIME_BUDGET:
