@@ -2005,6 +2005,20 @@ def combatlog_rows(m: Metrics | None) -> tuple[list[tuple], list[float]]:
     return fights, kills
 
 
+def combatlog_lines(ctx: Ctx, char: str) -> tuple[int, str | None]:
+    """The character's stored combat log lines (wow-combatlog) and the
+    newest one's time, those under its first name alone included
+    (names.first_name_aliases). A line with no character counts for none."""
+    from wowstats import names
+
+    got = ctx.store.logs('feed:="wow-combatlog" char:* | stats by (char) count() as n, max(_time) as last')
+    keys = {*(r.get("char") for r in got), *_snapshot(ctx)["per"], char}
+    alias = names.first_name_aliases(keys)
+    mine = [r for r in got if r.get("char") and alias.get(r["char"], r["char"]) == char]
+    n = sum(int(r.get("n") or 0) for r in mine)
+    return n, (max(str(r.get("last") or "") for r in mine) or None) if n else None
+
+
 def splits_missing(ctx: Ctx, char: str) -> list[dict]:
     """The finished levels without a Polestar split (wowstats.coverage.
     polestar_gaps), from the layer: the prep has a row for every level from
@@ -2043,7 +2057,7 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
-        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)))
+        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), combatlog_lines(ctx, char))
         return cov
 
     try:

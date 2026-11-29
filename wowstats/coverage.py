@@ -310,17 +310,24 @@ COMBATLOG_FIX = ("Type /combatlog in game to turn the combat log on, and /consol
                  "for the damage numbers; no addon needed (ForeverDB's Live mode is one optional way).")
 ADVANCED_FIX = ("The combat log has no damage numbers: type /console advancedCombatLogging 1 once in game "
                 "(Advanced Combat Logging).")
+# The log is on and its lines are stored (wow-combatlog), yet no fight came:
+# a shipper up to 0.13.5 sends the lines, without damage amounts, and never
+# sums a fight. Nothing for the player to turn on (2026-11-29).
+LINES_FIX = ("Nothing to do in game: the combat log is on and its lines are stored, but no fights are summed from "
+             "them yet, so damage, dps and the combat log's kill speed aren't measured.")
 LAYOUT_FIX = "The combat log's layout is one this shipper doesn't read: update the shipper."
 # A Recorder kill is the combat log's when it falls in a fight: from a few
 # seconds before its first hit to the gap (6 s) and a few more after its last.
 KILL_BEFORE_S, KILL_AFTER_S = 5.0, 11.0
 
 
-def combatlog(fights: list[tuple], kills: list[float]) -> dict:
+def combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | None] = (0, None)) -> dict:
     """The combat log's coverage from the fights (t_start, t_end, unparsed,
     layout) and the Recorder's kill times (unix seconds):
-    - unavailable: no fight at all (logging never on, or no shipper that
-      reads it), with COMBATLOG_FIX;
+    - unavailable: no fight and no stored line (`lines`: the character's
+      wow-combatlog lines and the newest one's time), with COMBATLOG_FIX;
+    - partial with no fight: lines stored, none summed into a fight, with
+      `lines` and LINES_FIX (the log is on: no /combatlog);
     - partial: kills the Recorder saw outside every fight (logging off then:
       turned on late, or on some days only), each run of them one gap
       {from, to, kills} when it spans a_gap's GAP_MIN_S (a shorter run is a
@@ -334,6 +341,9 @@ def combatlog(fights: list[tuple], kills: list[float]) -> dict:
     `as_of` is the newest fight's end."""
     fights = sorted(fights)
     if not fights:
+        if lines[0]:
+            newest = _ts(lines[1])
+            return {**entry("partial", _iso(newest) if newest else None), "lines": lines[0], "fix": LINES_FIX}
         return entry("unavailable", fix=COMBATLOG_FIX)
     gaps: list[dict] = []
     spans = [(a - KILL_BEFORE_S, b + KILL_AFTER_S) for a, b, *_ in fights]

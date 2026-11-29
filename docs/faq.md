@@ -44,7 +44,9 @@ Without it, kill speed comes from the Recorder's time in combat, which moves
 less when your damage changes, and there is no damage per second. Every
 answer says which: `coverage.combatlog` is `unavailable` with no log,
 `partial` with the stretches it missed (logging turned on late, or fights
-without damage numbers), `complete` otherwise.
+without damage numbers), or with `lines` and no fight when the log's lines
+arrived but no fights were summed from them (a shipper up to 0.13.5 sends
+the lines only), `complete` otherwise.
 
 ### Does it work on retail or Classic Era?
 
