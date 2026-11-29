@@ -33,3 +33,17 @@ def test_the_table_lists_real_files():
     names = json.loads(conftest.SHARD_TIMES.read_text())
     real = [n for n in names if (conftest.ROOT / n).exists()]
     assert len(real) >= 0.9 * len(names)
+
+
+def test_a_file_run_alone_before_a_part_starts_its_load(tmp_path, monkeypatch):
+    """ci.yml runs test_eval_mcp.py on one process before part 2's run: its
+    wall time counts part 2's load once per worker, so part 2 gets less of
+    the rest."""
+    table = tmp_path / "shard_times.json"
+    table.write_text(json.dumps({"tests/test_eval_mcp.py": 100, "tests/a.py": 400, "tests/b.py": 400,
+                                 "tests/c.py": 300, "tests/d.py": 300}))
+    monkeypatch.setattr(conftest, "SHARD_TIMES", table)
+    part = conftest._shards({"tests/a.py", "tests/b.py", "tests/c.py", "tests/d.py"}, 2)
+    assert part == {"tests/a.py": 1, "tests/b.py": 1, "tests/c.py": 2, "tests/d.py": 2}  # 800 s, 400 + 600 s
+    # Collected (a run without the --ignore), it's a file like the others.
+    assert conftest._shards({"tests/test_eval_mcp.py", "tests/a.py"}, 2)["tests/test_eval_mcp.py"] == 2
