@@ -1663,8 +1663,9 @@ TOOLS: tuple[Tool, ...] = (
     Tool("levels", "Time per level",
          "Time, XP, quests and kills per level from Polestar's XP splits, with median, fastest and slowest. A level "
          "whose split is missing or partial is timed from the game's /played (`from`: altoholic). The current "
-         "level is marked partial. `directions`: whether XP/hour and deaths/hour rose or fell over the last whole "
-         "levels (rising, falling, no_clear_direction, too_few, with its levels, counts and test).",
+         "level is marked partial. `directions`: whether XP/hour, deaths/hour and kill speed (one per clock, "
+         "kill_speed_s_recorder and _combatlog) rose or fell over the last whole levels (rising, falling, "
+         "no_clear_direction, too_few, with its levels, counts and test).",
          schema({"char": CHAR, "from_level": {"type": "integer", "minimum": 1, "maximum": 80,
                                        "description": "First level to include."},
                  "to_level": {"type": "integer", "minimum": 1, "maximum": 80,

@@ -61,8 +61,10 @@ def level_directions(ask) -> dict:
     online hour over the last WINDOW whole levels, from the semantic
     layer's own metrics (`xp_per_hour`, `deaths_per_online_hour`), one
     definition each. `ask(**query)` -> rows, a query_metric question.
-    Kill-based rates (kill speed, deaths per kill) wait for the kill count
-    fix: "kills" still counts records that paid no XP."""
+    Kill speed (`kill_speed_s`, seconds per kill) gets one direction per
+    clock it reads (kill_speed_basis: recorder, combatlog), never across
+    the two: `kill_speed_s_recorder` always, `kill_speed_s_combatlog` when
+    the combat log has fights in the window. Its events are the kills."""
     whole = sorted(r["level"] for r in ask(metrics=["xp_per_hour"], group_by=["level", "partial", "in_play"])
                    if r["level"] is not None and r["partial"] is not None and not r["partial"] and not r["in_play"])
     xph = {r["level"]: r["xp_per_hour"] for r in ask(metrics=["xp_per_hour"], group_by=["level"])}
@@ -71,8 +73,19 @@ def level_directions(ask) -> dict:
     dpts = [(lv, dead[lv]["deaths_per_online_hour"]) for lv in win
             if lv in dead and dead[lv]["deaths_per_online_hour"] is not None]
     n = sum(int(dead[lv]["deaths"] or 0) for lv, _ in dpts)
-    return {"xp_per_hour": direction([(lv, xph.get(lv)) for lv in win], what="xp_per_hour", unit="xp/hour"),
-            "deaths_per_online_hour": direction(dpts, what="deaths_per_online_hour", unit="deaths/hour", events=n)}
+    out = {"xp_per_hour": direction([(lv, xph.get(lv)) for lv in win], what="xp_per_hour", unit="xp/hour"),
+           "deaths_per_online_hour": direction(dpts, what="deaths_per_online_hour", unit="deaths/hour", events=n)}
+    ks: dict[str, dict] = {}
+    for r in ask(metrics=["kill_speed_s", "kill_speed_kills"], group_by=["level", "kill_speed_basis"]):
+        if r["level"] in win and r["kill_speed_s"] is not None and r["kill_speed_basis"]:
+            ks.setdefault(r["kill_speed_basis"], {})[r["level"]] = r
+    for basis in sorted({"recorder", *ks}):
+        rows = ks.get(basis, {})
+        out[f"kill_speed_s_{basis}"] = {
+            **direction([(lv, rows[lv]["kill_speed_s"]) for lv in win if lv in rows], what="kill_speed_s",
+                        unit="seconds/kill", events=sum(int(r["kill_speed_kills"] or 0) for r in rows.values())),
+            "basis": basis}
+    return out
 
 
 def words(d: dict) -> str:

@@ -63,10 +63,12 @@ def test_levels_and_deaths_serve_one_direction(ctx):
     lv = T.call(ctx, "levels", {"char": D.CHAR})
     dt = T.call(ctx, "deaths", {"char": D.CHAR})
     d = lv["directions"]
-    assert set(d) == {"xp_per_hour", "deaths_per_online_hour"}
+    assert {"xp_per_hour", "deaths_per_online_hour", "kill_speed_s_recorder"} <= set(d)
+    assert set(d) <= {"xp_per_hour", "deaths_per_online_hour", "kill_speed_s_recorder", "kill_speed_s_combatlog"}
     assert dt["direction"] == d["deaths_per_online_hour"]
     whole = [r["level"] for r in lv["levels"] if not r["partial"]][-trends.WINDOW:]
-    for x in d.values():
+    for k in ("xp_per_hour", "deaths_per_online_hour"):
+        x = d[k]
         assert x["state"] in trends.STATES and (x["from"], x["to"]) == (whole[0], whole[-1])
     # The demo's deaths: levels 36 to 45, 10 deaths, no direction.
     assert d["deaths_per_online_hour"]["events"] == sum(int(dt["by_level"].get(str(n), 0)) for n in whole)
@@ -83,3 +85,17 @@ def test_deaths_say_what_they_had_in_common_as_counts(ctx):
     assert c["deaths"] == sum(c["attackers"].values()) == sum(c["level_gap"].values()) > 0
     assert c["basis"] and "to_creatures_3_plus_above" in c
     assert all({"attackers", "level_gap", "killer"} <= set(r) for r in dt["recent"])
+
+
+def test_kill_speed_has_a_direction_per_clock(ctx):
+    """R5b: kill speed gets the same direction (test, window, too_few
+    thresholds) as XP and deaths, one per kill_speed_basis: the Recorder's
+    combat time and the combat log's fights are two clocks, never mixed."""
+    lv = T.call(ctx, "levels", {"char": D.CHAR})
+    for k, x in lv["directions"].items():
+        if k.startswith("kill_speed_s_"):
+            assert x["what"] == "kill_speed_s" and x["basis"] == k.removeprefix("kill_speed_s_")
+            assert x["state"] in trends.STATES and "events" in x
+            assert x["state"] != "too_few" or x["points"] < trends.MIN_POINTS or x["events"] < trends.MIN_EVENTS
+    # The demo's Recorder combat time covers one level: too few to say.
+    assert lv["directions"]["kill_speed_s_recorder"]["state"] == "too_few"
