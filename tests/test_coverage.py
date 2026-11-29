@@ -177,7 +177,7 @@ def test_query_metric_and_play_sql_carry_the_same_coverage_as_every_answer(case,
     without the setup report and with gaps of their own, so the same
     character could read complete there and partial in every other tool."""
     monkeypatch.setenv("WOW_ITEMS", "off")
-    vl = D.VL(D.base_rows() if case == "base" else D.rows_for(case))
+    vl = D.VL(D.short_rows() if case == "base" else D.rows_for(case))
     env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path),
            "WOW_ITEMS": "off", "KB_GAME_TABLES": "off"}
     drive._WS.clear()
@@ -266,7 +266,7 @@ def test_a_finished_level_without_a_split_keeps_its_row():
     it, its records still there: the prep keeps a row for it, done and
     with nothing Polestar counted (NULL, never 0), so no total over the
     climb skips it silently."""
-    db = prep.build(D.rows_for("split-missing"), D.CHAR)
+    db = prep.build(D.rows_for("split-missing", short=True), D.CHAR)
     got = db.execute("SELECT level, ding_t, played_s, partial, in_play FROM levels WHERE level = 44").fetchall()
     assert got == [(44, None, None, None, 0)]
     lv = [r[0] for r in db.execute("SELECT level FROM levels ORDER BY level")]
@@ -275,7 +275,7 @@ def test_a_finished_level_without_a_split_keeps_its_row():
 
 def test_the_mcp_says_the_split_is_missing(tmp_path, monkeypatch):
     monkeypatch.setenv("WOW_ITEMS", "off")
-    vl = D.VL(D.rows_for("split-missing"))
+    vl = D.VL(D.rows_for("split-missing", short=True))
     T._MISSING.clear()
     try:
         env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path),
@@ -295,7 +295,7 @@ def test_the_levels_tool_lists_the_level_without_a_split(tmp_path, monkeypatch):
     unknown (null, never 0), and the window averages that cross it are
     unknown too, instead of skipping it (owner, 2026-11-23)."""
     monkeypatch.setenv("WOW_ITEMS", "off")
-    vl = D.VL(D.rows_for("split-missing"))
+    vl = D.VL(D.rows_for("split-missing", short=True))
     T._MISSING.clear()
     try:
         env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path),
@@ -336,7 +336,7 @@ def test_deaths_in_a_window_the_recorder_never_saw_are_unknown(gap):
 
 def test_the_page_says_the_split_is_missing(tmp_path, monkeypatch):
     monkeypatch.setenv("WOW_ITEMS", "off")
-    vl = D.VL(D.rows_for("split-missing"))
+    vl = D.VL(D.rows_for("split-missing", short=True))
     try:
         env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "MODEL3D": "off",
                "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path), "WOW_ITEMS": "off"}
@@ -407,7 +407,7 @@ def test_every_answer_says_what_foreverdb_stood_on(tmp_path, monkeypatch):
            "obs_box": "ab", "obs_numbered": 9, "obs_read": 5, "obs_kills": "[[6,10]]"}
     got = {}
     for name, extra in (("rank", [rank]), ("own", [rank, obs])):
-        vl = D.VL(D.base_rows() + extra)
+        vl = D.VL(D.short_rows() + extra)
         env = {"VL_URL": vl.url, "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path / name),
                "ANALYSIS_STATE_DIR": str(tmp_path / name), "WOW_ITEMS": "off", "KB_GAME_TABLES": "off"}
         drive._WS.clear()

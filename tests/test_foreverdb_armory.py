@@ -192,7 +192,7 @@ def test_foreverdb_is_one_more_talent_source(tmp_path, monkeypatch):
 
 
 def test_two_build_sources_that_differ_say_so_with_both(tmp_path, monkeypatch):
-    rows = D.rows_for("full")
+    rows = D.rows_for("full", short=True)
     last = max((r for r in rows if r["feed"] == "wow-talents"), key=lambda r: r["_time"])
     later = D.parse_t(last["_time"]).timestamp() + 3600
     # ForeverDB captured every build WoWSims saved, then a respec WoWSims never saved.

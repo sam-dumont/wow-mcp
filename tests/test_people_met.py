@@ -40,7 +40,7 @@ def seen(tmp, rows):
 
 
 def test_combat_log_names_and_bare_names_are_not_more_people(tmp_path):
-    rows = D.rows_for("full")
+    rows = D.rows_for("full", short=True)
     met = sorted({r["player"] for r in rows if r.get("feed") == "wow-player"})
     last = max(parse_t(r["_time"]) for r in rows if r.get("char") == D.CHAR and r.get("feed") == "wow-recorder")
     at = (last - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%S.000Z")

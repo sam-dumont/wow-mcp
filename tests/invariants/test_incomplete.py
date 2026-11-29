@@ -70,7 +70,7 @@ def test_more_is_true_exactly_when_rows_are_left_out(demo_layer):
 @pytest.fixture
 def analysis_env(tmp_path, monkeypatch):
     monkeypatch.setenv("WOW_ITEMS", "off")
-    vl = D.VL(D.rows_for("full"))
+    vl = D.VL(D.rows_for("full", short=True))
     env = {"ANALYSIS_STATE_DIR": str(tmp_path), "WOW_ITEMS": "off", "DEFAULT_CHAR": D.CHAR, "VL_URL": vl.url}
     yield env, vl
     vl.close()
@@ -182,7 +182,7 @@ def test_every_tool_refuses_or_answers_whole(analysis_env, monkeypatch, trouble)
         why = DIDNT
     else:
         monkeypatch.setattr(stores, "VL_PAGE", 60)
-        bad = D.VL(_overfull(D.rows_for("full")))
+        bad = D.VL(_overfull(D.rows_for("full", short=True)))
         try:
             got = _every_tool(_mcp(bad.url, env))
         finally:
@@ -214,7 +214,7 @@ def test_the_page_refuses_rather_than_shows_a_part(tmp_path, monkeypatch, troubl
         url, vl = DOWN, None
     else:
         monkeypatch.setattr(stores, "VL_PAGE", 60)
-        vl = D.VL(_overfull(D.rows_for("full")))
+        vl = D.VL(_overfull(D.rows_for("full", short=True)))
         url = vl.url
     try:
         app = ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": url, "MODEL3D": "off",

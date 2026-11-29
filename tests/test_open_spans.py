@@ -31,7 +31,7 @@ def _ask(rows, metrics):
 
 
 def test_a_lost_landing_ends_the_flight_on_the_ground():
-    rows = D.rows_for("full")
+    rows = D.rows_for("full", short=True)
     lands = [i for i, r in enumerate(rows) if r.get("feed") == "wow-recorder" and r.get("kind") == "land"]
     assert len(lands) >= 3
     lost = [r for i, r in enumerate(rows) if i not in lands[:3]]
@@ -48,7 +48,7 @@ def _later(row, s):
 def test_revive_time_is_online_time():
     """A death, then a day offline before the revive: the span is open
     across the break, and revive_s counts only the time online in it."""
-    rows = D.rows_for("full")
+    rows = D.rows_for("full", short=True)
     i = next(k for k, r in enumerate(rows) if r.get("kind") == "death")
     away = [_later(r, -86_400) for r in rows[: i + 1]] + rows[i + 1:]
     whole, cut = (_ask(r, ["revive_s", "dead_s", "online_s", "revives"]) for r in (rows, away))
@@ -60,7 +60,7 @@ def test_revive_time_is_online_time():
 def test_no_position_falls_inside_a_flight():
     """The contract the lost-landing rule stands on: the Recorder writes no
     position on a flight path, so a flight span never holds one."""
-    rows = D.rows_for("full")
+    rows = D.rows_for("full", short=True)
     lands = [i for i, r in enumerate(rows) if r.get("feed") == "wow-recorder" and r.get("kind") == "land"]
     lost = [r for i, r in enumerate(rows) if i not in lands[:3]]
     vl = D.VL(lost)

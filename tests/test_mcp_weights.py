@@ -26,7 +26,7 @@ def _addon_spec() -> str:
 
 
 def prep_rows() -> list[dict]:
-    return [r for r in D.rows_for("full") if r.get("char") == D.CHAR]
+    return [r for r in D.rows_for("full", short=True) if r.get("char") == D.CHAR]
 
 
 def _other_spec() -> str:
@@ -40,7 +40,7 @@ def _other_spec() -> str:
 def setup(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("WOW_ITEMS", "off")
-    vl = D.VL(D.rows_for("full"))
+    vl = D.VL(D.rows_for("full", short=True))
     tmp = tmp_path_factory.mktemp("weights")
     spec = _other_spec()
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,

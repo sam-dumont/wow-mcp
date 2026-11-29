@@ -167,7 +167,7 @@ def test_pair_two_good_rings_reach_100_each(ref):
 def ctx(tmp_path_factory, demo_clock):
     mp = pytest.MonkeyPatch()
     mp.setenv("WOW_ITEMS", "off")
-    vl = D.VL(D.rows_for("full"))
+    vl = D.VL(D.rows_for("full", short=True))
     tmp = tmp_path_factory.mktemp("line")
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp),

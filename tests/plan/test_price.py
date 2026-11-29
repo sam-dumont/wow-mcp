@@ -28,7 +28,7 @@ BUDGET = 6000
 
 @pytest.fixture(scope="module")
 def demo(tmp_path_factory):
-    vl = D.VL(D.rows_for("full"))
+    vl = D.VL(D.rows_for("full", short=True))
     state = tmp_path_factory.mktemp("state")
     env = {"VL_URL": vl.url, "VM_URL": vl.url, "ANALYSIS_STATE_DIR": str(state), "DEFAULT_CHAR": D.CHAR}
     ctx = T.Ctx(store=MStore(vl_url=env["VL_URL"], vm_url=env["VM_URL"]), default_char=D.CHAR, env=env)

@@ -48,7 +48,7 @@ def test_deaths_without_the_recorder_are_unknown_in_every_view(tmp_path, scenari
 
 
 def test_the_static_answers_say_when_they_were_built(tmp_path):
-    vl, app = _app(D.rows_for("full"), tmp_path)
+    vl, app = _app(D.rows_for("full", short=True), tmp_path)
     try:
         full = app.api_char(D.CHAR)
         for tier in ("public", "zogzog"):

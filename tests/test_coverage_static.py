@@ -8,8 +8,8 @@
 - unknown stays unknown on both: no deaths count without the Recorder, no
   "complete" for a Battle.net store that didn't answer.
 
-The bundles are built by the real publisher over the docs demo
-(tests/degraded.py), the Recorder off for an hour of level 28 and no
+The bundles are built by the real publisher over the docs demo's last days
+(tests/degraded.py short_rows), the Recorder off for an hour of level 45 and no
 Syndicator sheet, so the worn items come from Battle.net, read 5 hours ago
 from the last complete read. The page itself: tests/test_coverage_browser.py."""
 
@@ -36,7 +36,7 @@ TIMED = {"as_of", "gaps", "off_s", "recorder_off", "from", "to", "fix"}
 
 
 def gap_rows() -> list[dict]:
-    return [r for r in D.rows_for("recorder-gap") if r["feed"] not in ("wow-gear", "wow-bags")]
+    return [r for r in D.rows_for("recorder-gap", short=True) if r["feed"] not in ("wow-gear", "wow-bags")]
 
 
 def stale_read():
@@ -96,7 +96,7 @@ def gap(tmp_path_factory):
 @pytest.fixture(scope="module")
 def blind(tmp_path_factory):
     """No Recorder at all, and a Battle.net store that didn't answer."""
-    rows = [r for r in D.rows_for("no-recorder") if r["feed"] not in ("wow-gear", "wow-bags")]
+    rows = [r for r in D.rows_for("no-recorder", short=True) if r["feed"] not in ("wow-gear", "wow-bags")]
     b = Built(tmp_path_factory.mktemp("covblind"), rows, lambda: "unknown")
     yield b
     b.close()
@@ -131,13 +131,13 @@ def test_zogzog_carries_what_the_full_views_lines_read(gap):
     zz = gap.zogzog(publish.data_path("char", D.CHAR))["coverage"]
     rec, bn = full["recorder"], full["battlenet"]
     # A past gap with the Recorder on now: no fix line in either (ledger A12c).
-    assert rec["state"] == "partial" and [g["level"] for g in rec["gaps"]] == [28] and "fix" not in rec
+    assert rec["state"] == "partial" and [g["level"] for g in rec["gaps"]] == [45] and "fix" not in rec
     assert zz["recorder"] == {"state": rec["state"],
                               "gaps": [{"level": g["level"], "off_s": g["off_s"]} for g in rec["gaps"]]}
     assert zz["battlenet"] == {"state": bn["state"], "as_of": bn["as_of"]} and bn["state"] == "partial"
     # The gap's own times stay on the server: the lines don't read them.
     assert "from" not in zz["recorder"]["gaps"][0] and "to" not in zz["recorder"]["gaps"][0]
-    # The journal's line, on the newest session of level 28, as the full view's.
+    # The journal's line, on the newest session of level 45, as the full view's.
     marked = [s for s in gap.zogzog(publish.data_path("journal", D.CHAR))["sessions"] if s.get("recorder_off")]
     full_marked = [s for s in gap.full.api_journal(D.CHAR)["sessions"] if s.get("recorder_off")]
     assert [s["recorder_off"] for s in marked] == [s["recorder_off"] for s in full_marked] != []
@@ -154,7 +154,7 @@ def test_public_gets_a_state_never_a_time(gap):
     for rel, d in gap.public_answers().items():
         assert not TIMED & set(keys_of(d)), f"{rel}: {sorted(TIMED & set(keys_of(d)))}"
         for s in strings_of(d):
-            assert as_of not in s and not s.startswith(D.GAP[0][:13]), f"{rel}: {s}"
+            assert as_of not in s and not s.startswith(D.SHORT_GAP[0][:13]), f"{rel}: {s}"
 
 
 def test_public_shape_drops_the_full_coverage():

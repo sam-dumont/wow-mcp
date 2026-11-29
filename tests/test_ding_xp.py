@@ -39,7 +39,7 @@ def _ask(rows, metrics):
 
 
 def test_each_whole_level_gains_its_bar():
-    vl = D.VL(D.rows_for("full"))
+    vl = D.VL(D.rows_for("full", short=True))
     try:
         env = {"VL_URL": vl.url, "VM_URL": vl.url, "ANALYSIS_STATE_DIR": tempfile.mkdtemp(), "DEFAULT_CHAR": D.CHAR}
         st = F.store_for(env)
@@ -65,7 +65,7 @@ def test_the_bar_after_a_ding_is_the_new_levels():
     XP, never the old level's full bar (review of #399)."""
     from wowstats.stores import parse_t
 
-    rows = D.rows_for("full")
+    rows = D.rows_for("full", short=True)
     xs = sorted((r for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") == "xp"),
                 key=lambda r: parse_t(r["_time"]))
     cross = next(b for a, b in zip(xs, xs[1:], strict=False) if a.get("xp_max") != b.get("xp_max"))
