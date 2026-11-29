@@ -66,7 +66,7 @@ def status_rules(last: timedelta, recorder: bool = True) -> list:
             ('feed:="wow-quests"', [{"source": "questie", "n": "120"}]),
             # The same events as what arrived (missing.signals_of), which the
             # ticks read: a rule set that has its own (preflight_rules) comes first.
-            ("stats by (char, feed, source, kind)", [{"feed": f, "n": n, "last": last_} for f, n in shown]
+            ("stats by (char, feed, source, kind, obs_box)", [{"feed": f, "n": n, "last": last_} for f, n in shown]
              + [{"feed": "wow-character", "kind": "played", "n": "4", "last": last_},
                 {"feed": "wow-quests", "source": "questie", "n": "120", "last": last_}])]
 
@@ -84,7 +84,7 @@ def preflight_rules(char: str, recorder_on: bool | str = True) -> list:
     arrived = [{"char": char, "feed": f, "n": "5"} for f in ("wow-level", "wow-recorder", "wow-gear")]
     arrived += [{"char": char, "feed": "wow-quests", "source": "questie", "n": "120"},
                 {"char": char, "feed": "wow-character", "kind": "played", "n": "4"}]
-    return [("stats by (char, feed, source, kind)", arrived),
+    return [("stats by (char, feed, source, kind, obs_box)", arrived),
             ("fields _time, addons, recorder_on", [{"_time": iso(timedelta(hours=1)), "addons": json.dumps(SETUP),
                                                     "recorder_on": recorder_on if isinstance(recorder_on, str)
                                                     else json.dumps(recorder_on), "saved_chars": "1",
@@ -104,7 +104,7 @@ def alt_rules() -> list:
     alt = [{"char": ALT, "feed": f, "n": "2"} for f in ("wow-recorder", "wow-gear", "wow-character")]
     rep = {"addons": json.dumps({**SETUP, "auctionator": "349"}), "recorder_on": "true", "saved_chars": "2",
            "off": json.dumps({MAIN: ["questie"], ALT: ["questie", "syndicator"]}), "_time": iso(timedelta(hours=1))}
-    return [("stats by (char, feed, source, kind)", main + alt), ("fields _time, addons, recorder_on", [rep])]
+    return [("stats by (char, feed, source, kind, obs_box)", main + alt), ("fields _time, addons, recorder_on", [rep])]
 
 
 @pytest.fixture(scope="module")
