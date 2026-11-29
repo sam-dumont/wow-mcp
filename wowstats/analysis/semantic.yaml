@@ -2600,7 +2600,7 @@ views:
               trip_quest_money_copper]
   per_guide:
     entity: guide
-    description: "One row per Polestar guide: time and XP while it was up, Polestar's steps (done, skipped, jumped, picks, its own step timer), skill-ups, first and last record."
+    description: "One row per Polestar guide: time and XP while it was up, Polestar's steps (done, skipped, jumped, picks), the active time on its steps (step_active_s), skill-ups, first and last record."
     where: [{dimension: guide, op: is not null}]
     metrics: [online_s, active_s, xp_gained, steps_done, step_active_s, steps_skipped, steps_jumped, step_picks, skill_ups,
               first_record_t, last_record_t]
