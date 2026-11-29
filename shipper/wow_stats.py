@@ -4823,9 +4823,12 @@ def wait_quiet(wtf: Path) -> bool:
         time.sleep(QUIET_S)
 
 
-def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
-    r = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", **NO_WINDOW)
+def git(*args: str, check: bool = True, timeout: float | None = None) -> subprocess.CompletedProcess:
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout, **NO_WINDOW)
+    except subprocess.TimeoutExpired:  # (archive_history: a git that hangs never holds a run)
+        raise RuntimeError(f"git {args[0]} in {REPO}: no answer in {timeout:.0f} s") from None
     if check and r.returncode:  # git's own words in the log, not just "exit status 128"
         raise RuntimeError(f"git {args[0]} in {REPO}: {r.stderr.strip() or r.returncode}")
     return r
@@ -4930,17 +4933,24 @@ def write_capture(wanted) -> None:
         encoding="utf-8")
 
 
-def _show(c: str, path: str) -> bytes | None:
-    r = subprocess.run(["git", "-C", str(REPO), "show", f"{c}:{path}"], capture_output=True, **NO_WINDOW)
+def _show(c: str, path: str, timeout: float | None = None) -> bytes | None:
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), "show", f"{c}:{path}"], capture_output=True, timeout=timeout,
+                           **NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"git show in {REPO}: no answer in {timeout:.0f} s") from None
     return r.stdout if r.returncode == 0 else None
 
 
-def archived_versions(after: str | None = None, paths: tuple[str, ...] = ()):
+def archived_versions(after: str | None = None, paths: tuple[str, ...] = (), until: float | None = None):
     """Each archived version, oldest first, rebuilt in a temp folder: yields
     (its commit, that folder's WTF tree, whether its character folders are
     dated). `paths`: only the versions that changed one of these (git
     pathspecs); `after`: only those after that commit, all of them when it
-    isn't among them. Each
+    isn't among them. `until` (a time.monotonic(), archive_history): every
+    git call has ARCHIVE_GIT_S and none goes past that time, and a git call
+    that fails or gives no answer raises, where --backfill reads on (no
+    version listed: none; a file git can't show: empty). Each
     rebuilt file gets back the mtime it had when it was captured (the
     commit's capture manifest), so the extractors date it as the live run
     did, and each character folder gets a `_captured` file at its newest
@@ -4948,24 +4958,35 @@ def archived_versions(after: str | None = None, paths: tuple[str, ...] = ()):
     manifest (an archive from before it) dates its files at the commit's
     time and lists them in APPROX: observed() labels those events
     `at_basis: "commit"`."""
+    def wait() -> float | None:  # what the next git call may take
+        if until is None:
+            return None
+        if (left := until - time.monotonic()) <= 0:
+            raise RuntimeError(f"the archive's versions took more than a run's {ARCHIVE_HISTORY_MAX_S:.0f} s")
+        return min(ARCHIVE_GIT_S, left)
+
     log_args = ("log", "--reverse", "--format=%H %ct", *(("--", *paths) if paths else ()))
-    versions = [line.split() for line in git(*log_args, check=False).stdout.splitlines()]  # none yet: nothing
+    # --backfill: none yet, nothing. archive_history: a git log that failed is no answer, never "no versions".
+    versions = [line.split() for line in git(*log_args, check=until is not None, timeout=wait()).stdout.splitlines()]
     if after in [c for c, _ct in versions]:
         versions = versions[[c for c, _ct in versions].index(after) + 1:]
     for c, ct in versions:
         try:
-            capture = json.loads(_show(c, CAPTURE_FILE) or b"{}")
+            capture = json.loads(_show(c, CAPTURE_FILE, wait()) or b"{}")
         except ValueError:
             capture = {}
         capture = capture if isinstance(capture, dict) else {}
         man = capture.get("mtime_ns") if isinstance(capture.get("mtime_ns"), dict) else {}
         folders = capture.get("folders") if isinstance(capture.get("folders"), dict) else None
         with tempfile.TemporaryDirectory() as tmp:
-            for path in git("ls-tree", "-r", "--name-only", c).stdout.splitlines():
+            for path in git("ls-tree", "-r", "--name-only", c, timeout=wait()).stdout.splitlines():
                 if ARCHIVED_SOURCES.match(path):
                     dst = Path(tmp) / path
                     dst.parent.mkdir(parents=True, exist_ok=True)
-                    dst.write_bytes(_show(c, path) or b"")
+                    data = _show(c, path, wait())
+                    if data is None and until is not None:  # listed, so it is there: an empty file would be a lie
+                        raise RuntimeError(f"git show in {REPO}: {Path(path).name} of version {c[:12]} not read")
+                    dst.write_bytes(data or b"")
                     ns = man.get(path)
                     if isinstance(ns, int) and not isinstance(ns, bool):
                         os.utime(dst, ns=(ns, ns))
@@ -4998,20 +5019,42 @@ def backfill(state: dict, out: Out) -> None:
         extract_tree(tree, state, out, live=dated)
 
 
-# What an upgrade owes without anyone typing --backfill. A release that
-# begins to read a file sends its current state from then on; the states it
-# had before are in the archive's versions, and only --backfill read those
-# (found 2026-11-29: ForeverDB's talent builds and worn gear, dated by
-# ForeverDB's own time, went from the day the reader arrived and never from
-# before). ARCHIVE_HISTORY names such a reader: its extract_tree step, the
-# file whose versions hold its history, and the ids of the events that are
-# history (a `<part>_format` event says what this reader can't read now, not
-# what was). ARCHIVE_LEVEL goes up when that changes, and each PC then reads
-# its archive once more for it (archive_history).
-ARCHIVE_LEVEL = 1
-ARCHIVE_HISTORY = ("foreverdb-armory", ":(glob)Account/*/SavedVariables/ForeverDB.lua",
-                   ("foreverdb:talents:", "foreverdb:gear:"))
+# The archive's history, sent by itself (owner, 2026-11-29: "it has to be
+# automatic when files are detected for my friends and myself"). A reader
+# sends a file's state from the day it first runs on a PC; the states the
+# file had before are in the archive's versions, and only --backfill read
+# those (found 2026-11-29: ForeverDB's talent builds and worn gear went from
+# the day the reader arrived and never from before). ARCHIVE_READERS lists
+# the readers whose history the archive holds, by extract_tree step:
+#   its revision; the account files (SavedVariables/<name>.lua) whose
+#   versions hold that history; the ids of the events that are history (a
+#   `<part>_format` event says what the reader can't read now, not what
+#   was); and those ids as an older shipper wrote them ({today's: then}),
+#   so a renamed kind isn't sent a second time.
+# state["archive_history"]["readers"] keeps, per reader, the revision that
+# last walked this PC's archive. A reader with none there (a PC that gets
+# this release, a release that adds a reader) or a lower one (raise the
+# revision here when a reader's events change and the past has to go again
+# under its new ids) is owed, and archive_history walks the archive for the
+# owed readers alone. Each of the five was checked on a real archive
+# (2026-11-29): its replayed events carry the addon's own time and the
+# file's content of then, and a full --backfill there gave nothing else
+# that PC had not sent.
+ARCHIVE_READERS: dict[str, tuple[int, tuple[str, ...], tuple[str, ...], dict[str, str]]] = {
+    "foreverdb-armory": (1, ("ForeverDB",), ("foreverdb:talents:", "foreverdb:gear:"), {}),
+    "foreverdb": (1, ("ForeverDB", "DataStore", "DataStore_Characters", "DataStore_Currencies", "Syndicator"),
+                  tuple(f"{source}:pvp:" for source in PVP_SOURCES), {}),
+    "foreverdb-quest-kill-pace": (1, ("ForeverDB",), ("quest_kill_pace:",), {"quest_kill_pace:": "kill_speed:"}),
+    "altoholic-gear": (1, ("DataStore", "DataStore_Characters", "DataStore_Inventory", "DataStore_Containers"),
+                       ("gear:altoholic:", "bags:altoholic:"), {}),
+    "altoholic": (1, ("DataStore", "DataStore_Characters", "DataStore_Spells", "DataStore_Reputations",
+                      "DataStore_Stats", "DataStore_Agenda"),
+                  tuple(f"altoholic:{kind}:" for kind in ("spells", "reps", "stats", "lockouts", "sheet")), {}),
+}
 ARCHIVE_HISTORY_S = 20.0  # of one run; the next run goes on from the version it stopped at
+ARCHIVE_HISTORY_MAX_S = 60.0  # no git call of a run goes past this: a version that slow is a failed try
+ARCHIVE_GIT_S = 10.0  # one git call (a file of one version: milliseconds)
+ARCHIVE_RETRY_S = 86400.0  # after a failed try, before the next
 
 
 class Held(Out):
@@ -5044,46 +5087,119 @@ def sent_ids(prefixes: tuple[str, ...]) -> set[str]:
     return ids
 
 
-def archive_due(state: dict) -> bool:
-    return (state.get("archive_history") or {}).get("level", 0) < ARCHIVE_LEVEL
+def _archive_mark(state: dict) -> dict:
+    mark = state.get("archive_history")
+    return mark if isinstance(mark, dict) else {}
 
 
-def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S) -> None:
-    """Once per ARCHIVE_LEVEL: the history ARCHIVE_HISTORY names, from the
-    archive's versions, by itself. Only the versions that changed that file
-    are rebuilt and only that step runs on them, with a checkpoint of its
-    own (state["archive_history"]), so the run's own checkpoint and every
-    other feed are as they were. Nothing goes twice: an event whose id this
-    PC already sent, has in the spool, or made earlier in this run (`out`
-    remembers those: out.watch) is left out. Bounded: `budget` seconds a
-    run, then it stops at the version it reached and the next run goes on,
-    so a long archive never holds a run back; the mark is set when the last
-    version is read, and it never runs again."""
-    step_name, path, prefixes = ARCHIVE_HISTORY
-    if not REPO.joinpath(".git").is_dir():
-        return  # no archive (yet): asked again when there is one
-    walk = json.loads(json.dumps(state.get("archive_history") or {}))  # a copy: a failed read leaves the mark as it was
-    if walk.get("to") != ARCHIVE_LEVEL:
-        walk = {"level": walk.get("level", 0), "to": ARCHIVE_LEVEL, "after": None, "own": {}, "read": 0, "sent": 0}
-    held = Held()
-    began, done, read = time.monotonic(), True, 0
-    for commit, tree, dated in archived_versions(walk["after"], (path,)):
-        if read and time.monotonic() - began > budget:  # one version a run at least: it always ends
-            done = False
-            break
-        extract_tree(tree, walk["own"], held, live=dated, only=frozenset({step_name}))
-        walk["after"], read = commit, read + 1
+def archive_due(state: dict, now: float | None = None) -> dict[str, int]:
+    """The readers whose history in the archive this PC is owed, {step: its
+    revision}: no revision marked for it, or a lower one. None while a
+    failed try waits for the next (ARCHIVE_RETRY_S after it; a clock that
+    was set back never makes it wait longer than that)."""
+    mark = _archive_mark(state)
+    try:
+        wait = float((mark.get("failed") or {}).get("retry") or 0) - (time.time() if now is None else now)
+        done = {str(name): int(rev) for name, rev in (mark.get("readers") or {}).items()}
+    except (AttributeError, TypeError, ValueError):  # a mark this shipper didn't write: nothing is known done
+        wait, done = 0.0, {}
+    if 0 < wait <= ARCHIVE_RETRY_S:
+        return {}
+    return {name: reader[0] for name, reader in ARCHIVE_READERS.items() if done.get(name, 0) < reader[0]}
+
+
+def archive_note(state: dict) -> str:
+    """The archive history's failed tries, for the end of a run's summary:
+    said at every run with events until a try goes through."""
+    failed = _archive_mark(state).get("failed")
+    if not isinstance(failed, dict):
+        return ""
+    return (f"; archive history: failed {failed.get('n')} times in a row, the last at {iso(failed.get('at') or 0)} "
+            f"({failed.get('error')}); the next try no sooner than {iso(failed.get('retry') or 0)}")
+
+
+def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, now: float | None = None) -> None:
+    """The owed readers' history (archive_due), from the archive's versions,
+    by itself. One walk for all that is owed when it starts: only the
+    versions that changed one of their files are rebuilt, and only their
+    steps run on them, with a checkpoint of the walk's own, so the run's
+    checkpoint and every other feed are as they were. A reader owed later
+    gets a walk of its own after this one.
+
+    Nothing goes twice: an event whose id this PC already sent, has in the
+    spool, or made earlier in this run (`out` remembers those: out.watch) is
+    left out, under the id an older shipper gave it too. A PC whose sent/
+    was emptied sends them again with the same ids, times and content, and
+    the server keeps one (docs/contract.md, `source_id`).
+
+    Bounded: after `budget` seconds it stops at the version it reached and
+    the next run goes on; every git call has ARCHIVE_GIT_S and none goes
+    past ARCHIVE_HISTORY_MAX_S, so a git that hangs holds a run that long at
+    most. A try that failed (git gave an error or no answer, an event
+    couldn't be written) is never taken for done: what it read before the
+    failure is sent and kept, the count and the error go in the mark, the
+    log and the run's summary (archive_note), and the next try comes
+    ARCHIVE_RETRY_S later at the soonest, at no cost until then. It goes on
+    trying, so it ends by itself the day the cause is gone."""
+    now = time.time() if now is None else now
+    owed = archive_due(state, now)
+    if not owed or not REPO.joinpath(".git").is_dir():
+        return  # nothing owed, a failed try that waits, or no archive (yet): asked again when there is one
+    mark = _archive_mark(state)
+    walk = json.loads(json.dumps(mark.get("walk") or {}))  # a copy: the mark changes at the end, at once
+    if not (isinstance(walk.get("readers"), dict) and walk["readers"]
+            and all(owed.get(name) == rev for name, rev in walk["readers"].items())):
+        walk = {"readers": owed, "after": None, "own": {}, "read": 0, "sent": {}}
+    was = json.dumps(walk)
+    readers = {name: ARCHIVE_READERS[name] for name in walk["readers"]}
+    paths = tuple(sorted({f":(glob)Account/*/SavedVariables/{f}.lua" for r in readers.values() for f in r[1]}))
+    prefixes = tuple(p for r in readers.values() for p in r[2])
+    then = {old: new for r in readers.values() for new, old in r[3].items()}
+    held, events, fresh = Held(), [], []
+    began, done, read, error = time.monotonic(), True, 0, None
+    try:
+        if git("rev-parse", "-q", "--verify", "HEAD", check=False, timeout=ARCHIVE_GIT_S).returncode:
+            return  # an archive without a version yet
+        for commit, tree, dated in archived_versions(walk["after"], paths, began + ARCHIVE_HISTORY_MAX_S):
+            if read and time.monotonic() - began > budget:  # one version a run at least: it always ends
+                done = False
+                break
+            extract_tree(tree, walk["own"], held, live=dated, only=frozenset(readers))
+            walk["after"], read = commit, read + 1
+    except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
+        error = e
+    try:
+        events = [e for e in held.events if str(e.get("source_id", "")).startswith(prefixes)]
+        known = out.ids | {next((new + i[len(old):] for old, new in then.items() if i.startswith(old)), i)
+                           for i in (sent_ids(prefixes + tuple(then)) if events else ())}
+        fresh = [e for e in events if e["source_id"] not in known]
+        for e in fresh:
+            out.emit(e)
+    except Exception as e:  # noqa: BLE001 - not written: this run read nothing, as far as the mark goes
+        error, walk, read, fresh = error or e, json.loads(was), 0, []
     walk["read"] += read
-    events = [e for e in held.events if str(e.get("source_id", "")).startswith(prefixes)]
-    known = (sent_ids(prefixes) | out.ids) if events else set()
-    fresh = [e for e in events if e["source_id"] not in known]
     for e in fresh:
-        out.emit(e)
-    walk["sent"] += len(fresh)
-    log(f"archive history: {walk['read']} archived versions of ForeverDB's file read"
-        + ("" if done else " so far (the next run goes on)")
-        + f", {len(fresh)} events this PC never sent ({len(events) - len(fresh)} it had)")
-    state["archive_history"] = {"level": ARCHIVE_LEVEL, "read": walk["read"], "sent": walk["sent"]} if done else walk
+        name = next(n for n, r in readers.items() if e["source_id"].startswith(r[2]))
+        walk["sent"][name] = walk["sent"].get(name, 0) + 1
+    new: dict = {"readers": dict(mark.get("readers") or {}) if isinstance(mark.get("readers"), dict) else {}}
+    said = (f"archive history ({', '.join(readers)}): {walk['read']} archived versions read"
+            + ("" if done and error is None else " so far")
+            + f", {len(fresh)} events this PC never sent ({len(events) - len(fresh)} it had); "
+            + f"per reader since the walk began {json.dumps(walk['sent'])}")
+    if error is not None:
+        tries = int((mark.get("failed") or {}).get("n") or 0) + 1 if isinstance(mark.get("failed"), dict) else 1
+        new["failed"] = {"n": tries, "error": f"{type(error).__name__}: {str(error)[:200]}", "at": now,
+                         "retry": now + ARCHIVE_RETRY_S}
+        new["walk"] = walk
+        said += f"; failed (try {tries}): {new['failed']['error']}; the next try no sooner than {iso(new['failed']['retry'])}"
+    elif not done:
+        new["walk"] = walk
+        said += "; the next run goes on"
+    else:
+        new["readers"].update(walk["readers"])
+        new["last"] = {"at": now, "read": walk["read"], "sent": walk["sent"]}
+    state["archive_history"] = new
+    log(said)
 
 
 def reextract(tree: Path, out: Out) -> None:
@@ -7787,9 +7903,8 @@ def main() -> int:
 
     state = load_state()
     out = Out(dry=False)
-    owed = archive_due(state)  # the archive's history a newer reader never sent: once, by itself
-    if owed:
-        out.watch = ARCHIVE_HISTORY[2]
+    owed = archive_due(state)  # the readers whose history in the archive this PC never sent: by itself
+    out.watch = tuple(p for name in owed for p in ARCHIVE_READERS[name][2])
     failed = False
     try:
         if a.backfill:
@@ -7811,7 +7926,7 @@ def main() -> int:
         save_state(state)
         if spooled:
             log(f"extract: {spooled.name}:", json.dumps(dict(sorted(out.counts.items()))))
-            log(f"extract: {spooled.name}:", out.summary())
+            log(f"extract: {spooled.name}:", out.summary() + archive_note(state))
     if not a.no_ship:
         ship()
         try:
