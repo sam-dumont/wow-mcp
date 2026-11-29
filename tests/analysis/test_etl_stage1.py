@@ -57,3 +57,22 @@ def test_a_stamped_map_name_is_no_subzone_and_a_building_is_no_zone(monkeypatch)
     assert db.execute("SELECT zone, subzone, SUM(dur_s) FROM timeline WHERE zone IS NOT NULL GROUP BY 1, 2 "
                       "ORDER BY MIN(t0)").fetchall() == [
         ("Mistvale", "Fernbrook", 18.0), ("Mistvale", "The Rusty Flagon", 20.0), ("Glasshaven", "The Spire", 10.0)]
+
+
+def test_agg_hour_counts_the_positions_in_the_local_hour(monkeypatch):
+    """B1: SQLite's strftime turns "08:59:50+01:00" into UTC, so the walked
+    yards of 08:59 local went to hour 7, a key the other aggregates don't
+    have, and were dropped."""
+    from zoneinfo import ZoneInfo
+
+    monkeypatch.setattr(prep, "TZ", ZoneInfo("Etc/GMT-3"))  # three hours ahead of UTC, no summer time
+    db = prep.build([
+        rec(0, "session", level=20),
+        rec(1, "map", map_id=7001, map_type=3, left=100, right=0, top=100, bottom=0),
+        rec(2, "zone", zone="Mistvale", map_id=7001),
+        rec(10, "pos", map_id=7001, x=10, y=10),
+        rec(20, "pos", map_id=7001, x=10, y=40),
+        rec(30, "pos", map_id=7001, x=50, y=40),
+    ], CHAR)
+    hour = datetime.fromtimestamp(T0, ZoneInfo("Etc/GMT-3")).hour
+    assert db.execute("SELECT hour_local, positions, distance_yd FROM agg_hour").fetchall() == [(hour, 3, 70.0)]

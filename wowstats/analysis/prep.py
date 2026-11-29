@@ -2743,7 +2743,10 @@ def _aggregates(db) -> None:
                                        ("agg_level", "level", "level", "level"),
                                        ("agg_zone", "zone", "zone", "zone"),
                                        ("agg_hour", "hour_local", "hour_local", "hour_local")):
-        pos_key = {"hour_local": "CAST(strftime('%H', time_local) AS INTEGER)"}.get(key, key)
+        # The hour as time_local writes it: strftime would read the +01:00 and
+        # answer in UTC, an hour the other aggregates don't key on (551
+        # positions and 11,026.5 yd dropped on real data, ETL check 2026-11-29, B1).
+        pos_key = {"hour_local": "CAST(substr(time_local, 12, 2) AS INTEGER)"}.get(key, key)
         db.execute(f"""CREATE TABLE {name} AS
         WITH tl AS (SELECT {tl_key} AS k, SUM(dur_s) online_s, SUM(dur_s*afk) afk_s, SUM(dur_s*combat) combat_s,
                       SUM(dur_s*dead) dead_s, SUM(dur_s*taxi) taxi_s, SUM(dur_s*ride) ride_s,
