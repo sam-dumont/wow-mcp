@@ -78,7 +78,7 @@ def runs(rows, char, spans, **f):
 def test_what_the_runs_read_says_when_the_log_was_on(tmp_path):
     """No fight yet and no line stored: the runs' own account is the fact,
     whatever lines an older shipper left."""
-    rows = [r for r in D.rows_for("full") if r.get("feed") != "wow-fight"]
+    rows = [r for r in D.rows_for("full", short=True) if r.get("feed") != "wow-fight"]
     mine = runs(rows, D.CHAR, [(-50, 10, 400), (-40, 5, 300), (-20, 15, 900)])
     got = cov(tmp_path, rows + mine + lines(rows, FIRST, 3, 5) + runs(rows, "Someone-Else", [(-300, 300, 5)]))
     assert got["logged"] == {"from": mine[0]["first"].replace(".000Z", "Z"), "to": mine[2]["last"].replace(".000Z", "Z"),
@@ -87,7 +87,7 @@ def test_what_the_runs_read_says_when_the_log_was_on(tmp_path):
 
 
 def test_fights_keep_their_coverage_and_gain_what_was_read(tmp_path):
-    rows = D.rows_for("full")
+    rows = D.rows_for("full", short=True)
     before = cov(tmp_path / "a", rows)
     got = cov(tmp_path / "b", rows + runs(rows, D.CHAR, [(-30, 20, 5000)], advanced=False, unread=7))
     assert got["logged"]["advanced"] is False and got["logged"]["unread"] == 7
