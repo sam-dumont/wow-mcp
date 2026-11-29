@@ -60,24 +60,13 @@ def test_every_page_answers(served):
 
 
 def test_every_mcp_tool_answers(served):
-    sc, env, app, pub = served
-    ctx = T.Ctx(store=MStore.from_env(env), default_char=D.CHAR, env=env)
-    for t in T.TOOLS:
-        if t.name in SKIP_TOOLS:
-            continue
-        args = {"char": D.CHAR} if "char" in t.input_schema["properties"] else {}
-        if t.name == "plan_session":
-            args["hours"] = 2
-        out = T.call(ctx, t.name, args)  # a ToolError fails the test
-        assert out, f"{sc}: {t.name} answered nothing"
-
-
-def test_every_gear_score_credits_foreverdb(served):
-    """Owner, 2026-11-24: "Their link every time as we reverse engineered
-    the tables". Every MCP answer that shows a gear score, standing, BiS or
-    upgrade gain (wowstats.gear.scored) links ForeverDB.net, and the gear
-    page's answer carries the link it shows (tests/test_credit_surfaces.py
-    checks the page's code)."""
+    """Every MCP tool answers, and every answer that shows a gear score,
+    standing, BiS or upgrade gain (wowstats.gear.scored) links ForeverDB.net
+    (owner, 2026-11-24: "Their link every time as we reverse engineered the
+    tables"); the gear page's answer carries the link it shows
+    (tests/test_credit_surfaces.py checks the page's code). One sweep of the
+    tools for both: two sweeps were 731 s and 664 s of this file's 2,421 s on
+    CI (2026-11-29), and the file is one indivisible part of CI's split."""
     from wowstats import gear as G
 
     sc, env, app, pub = served
@@ -89,7 +78,8 @@ def test_every_gear_score_credits_foreverdb(served):
         args = {"char": D.CHAR} if "char" in t.input_schema["properties"] else {}
         if t.name == "plan_session":
             args["hours"] = 2
-        out = T.call(ctx, t.name, args)
+        out = T.call(ctx, t.name, args)  # a ToolError fails the test
+        assert out, f"{sc}: {t.name} answered nothing"
         if G.scored({k: v for k, v in out.items() if k != "score_source"}):
             seen.append(t.name)
             assert out["score_source"]["url"] == "https://foreverdb.net", f"{sc}: {t.name}"
