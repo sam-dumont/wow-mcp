@@ -491,11 +491,11 @@ def build_view(app: ui.App, full_app: ui.App, b: Bundle, chars: list[dict], m3d_
         put("loot", data_path("loot", name), lambda: app.loot(name))
         put("dungeons", data_path("dungeons", name), lambda: app.dungeons(name))
         if full:
-            # The talent changes, when they come from the player's own
-            # WoWSims Exporter saves: Battle.net's readings stay live (its
-            # 30-day cap: never a bundle), and the page leaves the section out.
-            th = app.talent_history(name)
-            if th.get("source") == "addon":
+            # The talent changes the stored history holds (the player's own
+            # addons' saves and records): Battle.net's readings stay live (its
+            # 30-day cap: never a bundle), so they are asked for without.
+            th = app.talent_history(name, live=False)
+            if th.get("available"):
                 put("talents", data_path("talents", name), lambda: th)
         # Every character gets the file (the page asks for it); those with a
         # kept analysis get their lines.

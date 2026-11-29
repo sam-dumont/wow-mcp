@@ -666,16 +666,17 @@ class App:
         from the page's own char and gear answers; full view only."""
         self._full_only()
         return self.cached(f"meta:{name}",
-                           lambda: self.views.meta(name, self.char(name), self.gear(name, None), cite=True))
+                           lambda: self.views.meta(name, self.char(name), self.gear(name, None), cite=True,
+                                                   cov=self.coverage(name)))
 
-    def talent_history(self, name: str) -> dict:
-        """The talent changes of the last 3 weeks (wowstats.views), full view
-        only and never through the answer cache: Battle.net's readings are
-        read from vm-wow per request and kept nowhere else. No tier lists
-        it (redact), so no bundle carries it."""
+    def talent_history(self, name: str, live: bool = True) -> dict:
+        """The talent history (wowstats.views): every stored source, and with
+        `live` Battle.net's last 3 weeks, read from vm-wow per request and
+        kept nowhere else. Full view only and never through the answer
+        cache; the sealed bundle asks without `live` (publish)."""
         self._full_only()
         hd = (self.char(name) or {}).get("header") or {}
-        return self.views.talent_history(name, hd.get("class"))
+        return self.views.talent_history(name, hd.get("class"), live=live)
 
     def news(self, name: str | None, week: str | None = None) -> dict:
         """This week on Forever (wowstats.news): the weekly digest, what
