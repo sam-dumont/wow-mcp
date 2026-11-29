@@ -2040,11 +2040,15 @@ def splits_missing(ctx: Ctx, char: str) -> list[dict]:
         m = metrics(ctx, char)
         if m is None:
             return []
-        lv = m.ask(metrics=["split_levels"], group_by=["level"], where=[
+        # A level timed from the game's /played (played_from altoholic or
+        # recorder) has a time and no split: split_levels counts it, so the
+        # owner's lost level-32 split read complete (ledger A12c). A split
+        # that arrived, whole or partial, carries its kill count.
+        lv = m.ask(metrics=["split_levels", "split_kills"], group_by=["level"], where=[
             {"dimension": "level", "op": "is not null"}], order_by=["level"])
         from wowstats import coverage
 
-        return coverage.polestar_gaps([r["level"] for r in lv if r["split_levels"]],
+        return coverage.polestar_gaps([r["level"] for r in lv if r["split_kills"] is not None],
                                       max((r["level"] for r in lv), default=None))
 
     return _cached(ctx, (*_store_key(ctx), "splits", char), read)

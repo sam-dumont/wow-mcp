@@ -200,10 +200,13 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
         out[src] = entry("partial", at, fix=gone[lacking[0]["id"]]["fix"]) if lacking else entry("complete", at)
     rec = out.get("recorder")
     if rec and rec["state"] == "complete":
-        if gaps:
-            out["recorder"] = entry("partial", rec.get("as_of"), gaps, RECORDER_OFF_FIX)
-        elif rep and rep.get("recorder_on") is False:
-            out["recorder"] = entry("partial", rec.get("as_of"), fix=RECORDER_OFF_FIX)
+        # The gaps are the past (finished levels only): nothing to do about
+        # them in game, and their cause isn't known (a /psrec off, a client
+        # that lost its save). The fix is for now: the setup report saying
+        # the Recorder is off (ledger A12c, 2026-11-29).
+        off_now = rep and rep.get("recorder_on") is False
+        if gaps or off_now:
+            out["recorder"] = entry("partial", rec.get("as_of"), gaps, RECORDER_OFF_FIX if off_now else None)
     pol = out.get("polestar")
     if pol and pol["state"] == "complete" and splits_missing:
         out["polestar"] = entry("partial", pol.get("as_of"), splits_missing)

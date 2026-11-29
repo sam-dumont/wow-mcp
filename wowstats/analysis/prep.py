@@ -1440,6 +1440,11 @@ def _level_calendar(db, rows) -> None:
                                      for lv, d, p, q, _i in lv_rows if d is not None])}
     dings = {lv: d for lv, d, *_ in lv_rows}
     first = spans[0][0] if spans else None
+    # A whole level with no window (the ding into it lost: the owner's level
+    # 33 after a client lost level 32's save) is still timed by the game's
+    # /played; the Recorder's time at it is the timeline's. Without this its
+    # 10,358 unrecorded seconds read as no gap at all (ledger A12c).
+    online = dict(db.execute("SELECT level, SUM(dur_s) FROM timeline WHERE level IS NOT NULL GROUP BY level"))
     out = []
     for lv, ding, played, partial, in_play in lv_rows:
         a = dings.get(lv - 1)
@@ -1463,8 +1468,14 @@ def _level_calendar(db, rows) -> None:
         # The coverage's own rule (wowstats.coverage.recorder_gaps): measured
         # only for a whole level the Recorder was already on for.
         whole = cal is not None and played is not None and partial == 0 and first is not None and a >= first
+        lost = None
+        if not whole and a is None and lv - 1 in dings and played is not None and partial == 0 and not in_play \
+                and online.get(lv):
+            gone = played - online[lv]
+            lost = float(gone) if coverage.a_gap(gone, played) else 0.0
         out.append((cal, off, gap, _iso(gap_from, TZ) if gap is not None else None,
-                    _iso(gap_to, TZ) if gap is not None else None, float(missed.get(lv, 0)) if whole else None, lv))
+                    _iso(gap_to, TZ) if gap is not None else None,
+                    float(missed.get(lv, 0)) if whole else lost, lv))
     db.executemany("UPDATE levels SET calendar_s=?, offline_s=?, longest_gap_s=?, longest_gap_from_local=?, "
                    "longest_gap_to_local=?, recorder_missed_s=? WHERE level=?", out)
     # The level in play's time so far: its sessions since the ding out of
