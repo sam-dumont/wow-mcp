@@ -108,8 +108,8 @@ def main(argv: list[str]) -> int:
             counts[c["final"]] = counts.get(c["final"], 0) + 1
         items.append({**it, "answer": (out / "answers" / f"{qid}.md").read_text(),
                       "judged_answer": (out / "judge" / "items" / qid / "answer.md").read_text(),
-                      "tools": tools_of(out / stack, "answerer", qid), "numcheck": {k: num[k] for k in (
-                          "numbers", "traced", "untraced")}, "judge": j, "counts": counts})
+                      "tools": tools_of(out / stack, it.get("agent", "answerer"), qid),
+                      "numcheck": {k: num[k] for k in ("numbers", "traced", "untraced")}, "judge": j, "counts": counts})
     results = {**{k: v for k, v in meta.items() if k != "items"}, "items": items}
     (out / "results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False))
 
