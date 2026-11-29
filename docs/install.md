@@ -262,25 +262,26 @@ your own Battle.net API client: [Battle.net data](self-host/battlenet.md).
 ## 3. The shipper
 
 On the computer you play on. It runs every 5 minutes (on a Mac also each
-time the game saves), copies `WTF` into a history, turns what's new into
-events and sends them to the server. It needs uv (Python comes with it)
-and, for the history, git.
+time the game saves), keeps a version of the addon files it reads, turns
+what's new into events and sends them to the server. It needs uv (Python
+comes with it) and nothing else.
 
-The history is a git repository of your whole `WTF` folder in
-`~/WoWArchive/wtf`: every version of every SavedVariables file, which is
-what `--backfill` and `--reextract` read again. It grows with everything in `WTF`, other addons'
-files included. To go without it, skip git, or set `wtf_archive = false` in
-the config (below): the shipper then reads the game files directly and
-keeps the stats only. [docs/shipper.md](shipper.md#stats-only-no-wtf-archive)
-has what stays either way.
+The versions are in `~/WoWArchive/versions`: every state of the addon files
+the shipper reads, which is what `--backfill` and `--reextract` read again.
+The shipper writes them itself (no git), and no other file of `WTF` is
+copied. About 1 MB per day played on the PC measured. To go without them,
+set `wtf_archive = false` in the config (below): the shipper then reads the
+game files directly and keeps the stats only.
+[docs/shipper.md](shipper.md#stats-only-no-wtf-archive) has how they are
+kept and what stays either way.
 
 ### Install
 
 You're still in `deploy/compose` from part 2: go back to the kit's folder
 first.
 
-**Mac.** [uv](https://docs.astral.sh/uv/getting-started/installation/)
-and git (`xcode-select --install` if `git --version` asks for it), then:
+**Mac.** [uv](https://docs.astral.sh/uv/getting-started/installation/),
+then:
 
 ```sh
 cd ../..
@@ -295,8 +296,7 @@ It copies the script to `~/.local/share/wow-stats/`, makes
 `~/.config/wow-stats/config.toml` from the example, and loads a launchd
 agent (`local.wow-stats`). No admin password.
 
-**Windows.** In PowerShell, uv, then [Git for Windows](https://git-scm.com/downloads/win)
-(any defaults), then:
+**Windows.** In PowerShell, uv, then:
 
 ```powershell
 cd ..\..
@@ -357,7 +357,7 @@ shortened, character names changed):
 
 ```
 polestar client: kept 310 new chunks in ~/WoWArchive/wtf/_polestar-client/sent.jsonl
-archive: committed 171 changed files
+archive: version 1 kept, 9 files changed
 polestar client: 310 chunks (310 in ~/Library/Application Support/gg.polestar.client/sent.jsonl, 310 kept)
 extract: 20261118T141342946827Z.ndjson: 23267 events; per feed {"wow-character": 3, "wow-dungeon": 2, "wow-gear": 1, "wow-level": 10, "wow-player": 92, "wow-prices": 1347, "wow-recorder": 21812}; per character {"Testalt-Demo": 1, "Testchar-Demo": 23266}
 ship: 20261118T141342946827Z.ndjson: 14258/23267 events sent

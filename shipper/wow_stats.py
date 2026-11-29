@@ -5,20 +5,24 @@
 # ///
 # Part of wow-stats, GPL-3.0-only: the installers put the license (LICENSE)
 # next to this file, and their header names the source of this version.
-"""wow-stats: archive WoW Forever's WTF folder, extract events, ship them.
+"""wow-stats: keep the versions of WoW Forever's addon files, extract events, ship them.
 
 Runs every few minutes (launchd on macOS, Task Scheduler on Windows; the
 installers next to this file), and on macOS also each time the client saves
 its SavedVariables (logout, /reload). Four steps, each safe to rerun:
 
-1. archive: mirror `_forever_/WTF/` into a git repo (<archive_dir>/wtf) and
-   commit. Polestar Recorder deletes the chunks its uploader acked at the next
-   login, so only the last few hours survive in the file: the git history is
-   the only place every version is kept. Skipped when git isn't installed,
-   or with `wtf_archive = false` in the config (stats only: the events are
-   still extracted, spooled, sent and kept in sent/; --backfill has nothing
-   to replay). With the archive on, each combat log is also kept gzipped in
-   <archive_dir>/combatlog/, as far as it was read (cl_archive).
+1. archive: keep a version of the addon files the readers read
+   (`_forever_/WTF/`, ARCHIVED_SOURCES) in <archive_dir>/versions each time
+   one of them changed (archive). Polestar Recorder deletes the chunks its
+   uploader acked at the next login, so only the last few hours survive in
+   the file: these versions are the only place every state is kept. The
+   shipper writes them itself, with the standard library: no git, no other
+   program. Off with `wtf_archive = false` in the config (stats only: the
+   events are still extracted, spooled, sent and kept in sent/; --backfill
+   has nothing to replay). With the archive on, each combat log is also kept
+   gzipped in <archive_dir>/combatlog/, as far as it was read (cl_archive).
+   A git archive made by a shipper up to 0.13.5 (<archive_dir>/wtf) is taken
+   over into the versions once, a slice a run (git_import).
 2. extract: turn what is new in the SavedVariables (Polestar, Polestar
    Recorder, Auctionator, Syndicator and friends for the gear, Questie and
    Altoholic for the quests done before Polestar) and Logs/WoWCombatLog*.txt into NDJSON events in
@@ -41,7 +45,7 @@ config.example.toml (~/.config/wow-stats/ on macOS and Linux,
 %APPDATA%\\wow-stats\\ on Windows, or WOW_STATS_CONFIG).
 
 Flags: --dry-run (extract to stdout, write nothing), --no-ship, --backfill
-(re-extract every archived version, for events a past run missed),
+(re-extract every version kept, for events a past run missed),
 --replay (send sent/ again, to a new or emptied server), --reextract (read
 the whole archive again with a checkpoint of its own, see reextract),
 --install-recorder (the installers: put Polestar Recorder in the AddOns
@@ -144,13 +148,16 @@ LOG = default_log()
 QUIET_S = 5  # the client writes its files one after another: wait for 5 s of quiet
 QUIET_MAX_WAIT_S = 120
 POST_MAX_BYTES = 4 * 1024 * 1024
-ADDONS_FILE = "_addons.tsv"  # in the archive repo, next to the WTF mirror
-# The capture manifest, in the archive repo next to the WTF mirror: each
-# commit carries the mtime (ns) every file it rebuilds had when it was
-# captured, the observation time the live run read. Git keeps no mtimes, so
-# without it a rebuilt file reads as written at rebuild time (review 4, B).
+# In the git archive of a shipper up to 0.13.5 (git_import reads them, nothing
+# writes them any more): the addon list of each commit, and its capture
+# manifest, the mtime (ns) every file it rebuilds had when it was captured,
+# the observation time the live run read. Git keeps no mtimes, so without it
+# a rebuilt file reads as written at rebuild time (review 4, B). The version
+# store keeps both in each version (archive).
+ADDONS_FILE = "_addons.tsv"
 CAPTURE_FILE = "_capture.json"
-# What a rebuild of an archived version reads (backfill, the capture manifest).
+# The files a version keeps: what the readers read, and so what a rebuild of
+# a version holds (archive, archived_versions).
 ARCHIVED_SOURCES = re.compile(
     r"^Account/[^/]+/(SavedVariables/(Polestar|Polestar_Recorder|Auctionator|Syndicator"
     r"|ForeverLevelingBiS|DataStore|DataStore_Characters|DataStore_Crafts|DataStore_Quests"
@@ -160,7 +167,7 @@ ARCHIVED_SOURCES = re.compile(
     r"|WowSimsExporter)\.lua(\.bak)?"
     r"|[^/]+/[^/]+/SavedVariables/(Polestar|Polestar_Recorder"
     r"|GearQuestForever)\.lua(\.bak)?)$")
-# No console window for git when Task Scheduler runs us with pythonw.
+# No console window for git (git_import) when Task Scheduler runs us with pythonw.
 NO_WINDOW = {"creationflags": 0x08000000} if WINDOWS else {}
 
 
@@ -4715,7 +4722,7 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
 
 
 # ---------------------------------------------------------------------------
-# Extract: one WTF tree (the archive copy, the live folder, or an old commit)
+# Extract: one WTF tree (the live folder, or a kept version rebuilt)
 # ---------------------------------------------------------------------------
 
 def accounts(wtf: Path) -> list[Path]:
@@ -4808,7 +4815,7 @@ def our_characters(wtf: Path) -> tuple[set[str], str | None]:
 
 
 # ---------------------------------------------------------------------------
-# Archive
+# Archive: the versions of the files the readers read
 # ---------------------------------------------------------------------------
 
 def wait_quiet(wtf: Path) -> bool:
@@ -4827,7 +4834,7 @@ def git(*args: str, check: bool = True, timeout: float | None = None) -> subproc
     try:
         r = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=timeout, **NO_WINDOW)
-    except subprocess.TimeoutExpired:  # (archive_history: a git that hangs never holds a run)
+    except subprocess.TimeoutExpired:  # (git_import, the only caller: a git that hangs never holds a run)
         raise RuntimeError(f"git {args[0]} in {REPO}: no answer in {timeout:.0f} s") from None
     if check and r.returncode:  # git's own words in the log, not just "exit status 128"
         raise RuntimeError(f"git {args[0]} in {REPO}: {r.stderr.strip() or r.returncode}")
@@ -4861,76 +4868,257 @@ def addon_list() -> str:
 
 
 def archive_on() -> bool:
-    """The WTF archive (step 1): on unless the config says `wtf_archive = false`."""
+    """The file versions (step 1): on unless the config says `wtf_archive = false`."""
     v = CONFIG.get("wtf_archive", True)
     if isinstance(v, str):
         return v.strip().lower() not in ("false", "off", "no", "0")
     return bool(v)
 
 
+# The version store (owner, 2026-11-29, on learning that the archive needed
+# git: "Whyyyyy ???? Git ???? Wtf"; his friends' gaming PCs have none, and
+# without it the shipper kept no version of any file and said so in its own
+# log only). The shipper keeps the versions itself now, with the standard
+# library, in <archive_dir>/versions:
+#   objects/<2 hex>/<62 hex>  one content of a file, named by its SHA-256,
+#                             zlib: "F\n" and the content, or "D <base>
+#                             <depth>\n", a JSON list of line runs, "\n"
+#                             and the bytes of its own (line_delta): the
+#                             content as lines of an earlier one
+#   list/<ms>-<id>.json.z     one version: which content each file had, its
+#                             time and size, each character folder's time,
+#                             the addon list (zlib JSON). <ms> orders them.
+#   git-import.json           how far an older git archive was taken over
+# Only the files a reader reads (ARCHIVED_SOURCES): on the owner's archive
+# the git mirror held 244 MB of other files' versions next to 208 MB of
+# these. Every file is written under a temp name and renamed, objects before
+# the version that names them, so a crash leaves versions that read whole.
+#
+# Measured on that archive (131 versions over 11 days, 855 distinct contents;
+# a .bak is nearly always an earlier save, so it costs a name): git held
+# 184 MB as it sat and 34 to 42 MB once packed; one zlib per content is
+# 26.7 MB; with line deltas 17.9 MB. Chunks cut at line boundaries and
+# stored once (27 to 31 MB) do no better than whole files: ForeverDB's file
+# changes 2,376 of its 155,574 lines per save, spread all over, and
+# Auctionator's is one 1.76 MB line that differs from its start at each save.
+# Hence deltas by line, and for that one file ONCE_A_DAY: it holds its own
+# 21 days of prices per day (the addon's price_history_days), so one content
+# a day loses a reader of prices nothing: its first save of a day is kept,
+# and its .bak (the save before, a second 0.3 MB a day) never. A reader of
+# something else in it would lose its states within a day. Nothing is ever
+# deleted from the store.
+STORE = "versions"
+DELTA_CHAIN = 10  # deltas between a content and a whole copy, at most
+ONCE_A_DAY = ("Auctionator",)
+# The takeover of an older git archive (git_import) and the walk of the
+# versions for a new reader (archive_history): a slice a run.
+ARCHIVE_HISTORY_S = 20.0  # of one run; the next run goes on from the version it stopped at
+ARCHIVE_HISTORY_MAX_S = 60.0  # git_import: no git call of a run goes past this (a commit that slow is a failed try)
+ARCHIVE_GIT_S = 10.0  # git_import: one git call (a file of one commit: milliseconds)
+ARCHIVE_RETRY_S = 86400.0  # after a failed try, before the next
+
+
+def store_dir() -> Path:
+    return ARCHIVE / STORE
+
+
+def write_whole(path: Path, data: bytes) -> None:
+    """`data` at `path`, whole or not at all: written under a temp name next
+    to it, flushed to the disk, then renamed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    with tmp.open("wb") as fh:
+        fh.write(data)
+        fh.flush()
+        flush_fd(fh.fileno())
+    os.replace(tmp, path)
+    fsync_dir(path.parent)
+
+
+def line_delta(base: list[bytes], new: list[bytes]) -> tuple[list[list[int]], bytes]:
+    """`new` as runs of `base`'s lines ([first, count]) and bytes of its own
+    ([count]), with those bytes. One pass: a line is looked for where the
+    last run would go on, one line either side of it (a line replaced or
+    added), then anywhere. Not the smallest delta, always an exact one."""
+    where: dict[bytes, int] = {}
+    for i, ln in enumerate(base):
+        where.setdefault(ln, i)
+    ops: list[list[int]] = []
+    own = bytearray()
+    at = 0
+    for ln in new:
+        p = next((i for i in (at, at + 1, at - 1) if 0 <= i < len(base) and base[i] == ln), None)
+        if p is None:
+            p = where.get(ln)
+        if p is None:
+            if ops and len(ops[-1]) == 1:
+                ops[-1][0] += len(ln)
+            else:
+                ops.append([len(ln)])
+            own += ln
+            at += 1
+            continue
+        if ops and len(ops[-1]) == 2 and ops[-1][0] + ops[-1][1] == p:
+            ops[-1][1] += 1
+        else:
+            ops.append([p, 1])
+        at = p + 1
+    return ops, bytes(own)
+
+
+def undelta(base: bytes, ops: list[list[int]], own: bytes) -> bytes:
+    lines = base.splitlines(keepends=True)
+    out, at = [], 0
+    for op in ops:
+        if len(op) == 2:
+            out += lines[op[0]:op[0] + op[1]]
+        else:
+            out.append(own[at:at + op[0]])
+            at += op[0]
+    return b"".join(out)
+
+
+def obj_path(sha: str) -> Path:
+    return store_dir() / "objects" / sha[:2] / sha[2:]
+
+
+def obj_read(sha: str) -> tuple[bytes, int]:
+    """(the content named `sha`, how many deltas it took). Checked against
+    its name: a damaged object raises, it never reads as something else."""
+    raw = zlib.decompress(obj_path(sha).read_bytes())
+    head, _, rest = raw.partition(b"\n")
+    if head == b"F":
+        data, depth = rest, 0
+    else:
+        _kind, base, n = head.decode("ascii").split()
+        ops, _, own = rest.partition(b"\n")
+        data, depth = undelta(obj_read(base)[0], json.loads(ops), own), int(n)
+    if hashlib.sha256(data).hexdigest() != sha:
+        raise ValueError(f"version store: object {sha[:12]} doesn't read back as it was written")
+    return data, depth
+
+
+def obj_write(data: bytes, base: str | None = None) -> str:
+    """Keeps `data` and returns its name. As a delta of `base` (the same
+    file's content before) when that takes under half a whole copy and
+    `base` isn't DELTA_CHAIN deltas deep already; checked to read back."""
+    sha = hashlib.sha256(data).hexdigest()
+    if obj_path(sha).exists():
+        return sha
+    body = zlib.compress(b"F\n" + data, 6)
+    if base and base != sha:
+        with contextlib.suppress(OSError, ValueError, zlib.error):  # a base that doesn't read: a whole copy
+            old, depth = obj_read(base)
+            if depth < DELTA_CHAIN:
+                ops, own = line_delta(old.splitlines(keepends=True), data.splitlines(keepends=True))
+                delta = zlib.compress(f"D {base} {depth + 1}\n".encode("ascii")
+                                      + json.dumps(ops, separators=(",", ":")).encode("ascii") + b"\n" + own, 6)
+                if len(delta) * 2 < len(body) and undelta(old, ops, own) == data:
+                    body = delta
+    write_whole(obj_path(sha), body)
+    return sha
+
+
+def version_files() -> list[Path]:
+    """The versions kept, oldest first."""
+    d = store_dir() / "list"
+    return sorted(d.glob("*.json.z")) if d.is_dir() else []
+
+
+def version_id(p: Path) -> str:
+    return p.name.partition("-")[2].removesuffix(".json.z")
+
+
+def version_read(p: Path) -> dict:
+    man = json.loads(zlib.decompress(p.read_bytes()))
+    if not isinstance(man, dict) or not isinstance(man.get("files"), dict):
+        raise ValueError(f"version store: {p.name} is not a version")
+    return man
+
+
+def version_write(ms: int, vid: str, man: dict) -> None:
+    write_whole(store_dir() / "list" / f"{ms:013d}-{vid}.json.z",
+                zlib.compress(json.dumps(man, sort_keys=True, separators=(",", ":")).encode("utf-8"), 6))
+
+
+def _same_day(a_ns, b_ns) -> bool:
+    return (isinstance(a_ns, int) and isinstance(b_ns, int)
+            and time.localtime(a_ns / 1e9)[:3] == time.localtime(b_ns / 1e9)[:3])
+
+
 def archive() -> bool:
+    """Keeps a version of the files the readers read (ARCHIVED_SOURCES) when
+    the content of one of them changed since the last version, or one came
+    or went. True when it wrote one. A version says, per file, which content
+    it had, with the time the game wrote it (the observation time the live
+    run reads: docs/contract.md, "Times") and its size, and per character
+    folder its newest file's time, which dates a character Polestar doesn't
+    track (roster). A file rewritten with the same content moves only its
+    time: no version for that, the next one carries it. A file whose time
+    and size are the last version's isn't read at all. A last version that
+    doesn't read (a damaged disk) never stops the next: the one before it
+    is compared with."""
     src = WOW / "WTF"
-    if not REPO.joinpath(".git").is_dir():
-        REPO.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "init", "-q", "-b", "main", str(REPO)], check=True, capture_output=True, **NO_WINDOW)
-        git("config", "user.name", "wow-stats")
-        git("config", "user.email", "wow-stats@localhost")
-        git("config", "commit.gpgsign", "false")  # runs unattended: no signing prompt
-    wanted = set()
-    for p in src.rglob("*"):
-        if not p.is_file():
+    listed = version_files()
+    was: dict = {}
+    for p in reversed(listed):
+        with contextlib.suppress(OSError, ValueError, zlib.error):
+            was = version_read(p)["files"]
+            break
+    files: dict[str, list] = {}
+    changed = 0
+    for p in sorted(src.rglob("*")):
+        rel = p.relative_to(src).as_posix()
+        if not ARCHIVED_SOURCES.match(rel) or not p.is_file():
             continue
-        rel = p.relative_to(src)
-        wanted.add(rel)
-        dst = REPO / rel
         st = p.stat()
-        if dst.exists():
-            dt = dst.stat()
-            if dt.st_size == st.st_size and int(dt.st_mtime) == int(st.st_mtime):
-                continue
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(p, dst)
-    for p in REPO.rglob("*"):
-        rel = p.relative_to(REPO)
-        if rel.parts[0] in (".git", CLIENT_KEEP) or str(rel) in (ADDONS_FILE, CAPTURE_FILE) or not p.is_file():
+        old = was.get(rel)
+        daily = p.name.removesuffix(".bak").removesuffix(".lua") in ONCE_A_DAY
+        if daily and p.name.endswith(".bak"):
             continue
-        if rel not in wanted:
-            p.unlink()
-    (REPO / ADDONS_FILE).write_text(addon_list(), encoding="utf-8")
-    write_capture(wanted)
-    git("add", "-A")
-    names = git("diff", "--cached", "--name-only").stdout.split()
-    if not [n for n in names if n != CAPTURE_FILE]:
-        # A file rewritten with the same content moves only its time: no
-        # commit for that (it stays staged and goes with the next real one,
-        # rewritten by then).
+        if old and ((old[1], old[2]) == (st.st_mtime_ns, st.st_size) or (
+                daily and _same_day(old[1], st.st_mtime_ns))):
+            files[rel] = old
+            continue
+        data = p.read_bytes()
+        sha = obj_write(data, old[0] if old else None)
+        files[rel] = [sha, st.st_mtime_ns, len(data)]
+        changed += not old or old[0] != sha
+    if not changed and set(files) == set(was):
         return False
-    git("commit", "-q", "-m", f"WTF {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}: {len(names)} files")
-    log(f"archive: committed {len(names)} changed files")
-    return True
-
-
-def write_capture(wanted) -> None:
-    """The capture manifest (CAPTURE_FILE) for what the archive now holds,
-    as the live run reads it: `mtime_ns`, each source a rebuild reads -> its
-    mtime in ns; `folders`, each character folder -> its newest file's
-    mtime in ns (what dates a character Polestar doesn't track: roster).
-    Written before every commit, so each commit carries its own."""
-    times = {}
-    for rel in sorted(wanted):
-        name = Path(rel).as_posix()
-        if ARCHIVED_SOURCES.match(name):
-            with contextlib.suppress(OSError):
-                times[name] = (REPO / rel).stat().st_mtime_ns
     folders = {}
-    for acct in accounts(REPO):
+    for acct in accounts(src):
         for d in char_folders(acct):
             newest = max((f.stat().st_mtime_ns for f in d.rglob("*") if f.is_file()), default=None)
             if newest is not None:
-                folders[d.relative_to(REPO).as_posix()] = newest
-    (REPO / CAPTURE_FILE).write_text(
-        json.dumps({"version": 1, "mtime_ns": times, "folders": folders}, indent=0, sort_keys=True) + "\n",
-        encoding="utf-8")
+                folders[d.relative_to(src).as_posix()] = newest
+    now = time.time()
+    man = {"v": 1, "t": int(now), "files": files, "folders": folders,
+           "addons": obj_write(addon_list().encode("utf-8"))}
+    ms = max(int(now * 1000), int(listed[-1].name[:13]) + 1 if listed else 0)  # after the last one, whatever the clock
+    version_write(ms, hashlib.sha256(json.dumps(man, sort_keys=True).encode("utf-8")).hexdigest()[:20], man)
+    log(f"archive: version {len(listed) + 1} kept, {changed} files changed")
+    return True
+
+
+ARCHIVE_ERROR = ""  # why this run kept no version, when it should have (main)
+
+
+def versions_report() -> dict:
+    """Whether this PC keeps versions, for the setup report and the run's
+    summary: `versions`, how many it holds, or `versions_off`, why it keeps
+    none (the setting, or what stopped this run's)."""
+    if not archive_on():
+        return {"versions_off": "wtf_archive = false"}
+    if ARCHIVE_ERROR:
+        return {"versions_off": ARCHIVE_ERROR}
+    return {"versions": len(version_files())}
+
+
+def versions_note() -> str:
+    rep = versions_report()
+    return (f"; file versions kept: {rep['versions']}" if "versions" in rep
+            else f"; file versions NOT kept: {rep['versions_off']}")
 
 
 def _show(c: str, path: str, timeout: float | None = None) -> bytes | None:
@@ -4942,78 +5130,211 @@ def _show(c: str, path: str, timeout: float | None = None) -> bytes | None:
     return r.stdout if r.returncode == 0 else None
 
 
-def archived_versions(after: str | None = None, paths: tuple[str, ...] = (), until: float | None = None):
-    """Each archived version, oldest first, rebuilt in a temp folder: yields
-    (its commit, that folder's WTF tree, whether its character folders are
-    dated). `paths`: only the versions that changed one of these (git
-    pathspecs); `after`: only those after that commit, all of them when it
-    isn't among them. `until` (a time.monotonic(), archive_history): every
-    git call has ARCHIVE_GIT_S and none goes past that time, and a git call
-    that fails or gives no answer raises, where --backfill reads on (no
-    version listed: none; a file git can't show: empty). Each
-    rebuilt file gets back the mtime it had when it was captured (the
-    commit's capture manifest), so the extractors date it as the live run
-    did, and each character folder gets a `_captured` file at its newest
-    time, so roster dates it as the live run did. A commit without a
-    manifest (an archive from before it) dates its files at the commit's
-    time and lists them in APPROX: observed() labels those events
-    `at_basis: "commit"`."""
+def _failed(before, error: Exception, now: float) -> dict:
+    """A failed try's mark: how many in a row, why, when, and the next try
+    no sooner than ARCHIVE_RETRY_S later."""
+    n = int(before.get("n") or 0) + 1 if isinstance(before, dict) else 1
+    return {"n": n, "error": f"{type(error).__name__}: {str(error)[:200]}", "at": now, "retry": now + ARCHIVE_RETRY_S}
+
+
+def _waits(failed, now: float) -> bool:
+    """A failed try that waits for its next (a clock that was set back never
+    makes it wait longer than ARCHIVE_RETRY_S)."""
+    try:
+        return 0 < float((failed or {}).get("retry") or 0) - now <= ARCHIVE_RETRY_S
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
+def git_mark() -> dict:
+    try:
+        mark = json.loads((store_dir() / "git-import.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return mark if isinstance(mark, dict) else {}
+
+
+def git_import_pending() -> bool:
+    """A git archive of a shipper up to 0.13.5 whose versions aren't all in
+    the store yet."""
+    return REPO.joinpath(".git").is_dir() and not git_mark().get("done")
+
+
+def git_import(budget: float | None = ARCHIVE_HISTORY_S, now: float | None = None) -> bool:
+    """Takes an older shipper's git archive over into the store, once: each
+    commit becomes a version under the commit's own id, with the files the
+    readers read, the times its capture manifest gave them (a commit from
+    before the manifest: none, and its files are dated at the commit's time,
+    archived_versions) and the commit's time for its place in the order, so
+    it reads back as git gave it. After the last commit git is never called
+    again, and <archive_dir>/wtf can be deleted but for its CLIENT_KEEP
+    folder. True when nothing is left to take over.
+
+    Bounded as the history walk is: `budget` seconds a run, then the next
+    run goes on after the commit it reached (None, --backfill and
+    --reextract: all of it now, whatever a failed try said). Every git call
+    has ARCHIVE_GIT_S and none goes past ARCHIVE_HISTORY_MAX_S. A git that
+    is missing, fails or hangs is never taken for done: what was taken over
+    stays, the count and the error go in the mark, the log and the run's
+    summary, and the next try comes ARCHIVE_RETRY_S later at the soonest."""
+    if not git_import_pending():
+        return True
+    now = time.time() if now is None else now
+    mark = git_mark()
+    if budget is not None and _waits(mark.get("failed"), now):
+        return False
+    began, read, done, error = time.monotonic(), 0, False, None
+
     def wait() -> float | None:  # what the next git call may take
-        if until is None:
+        if budget is None:
             return None
-        if (left := until - time.monotonic()) <= 0:
-            raise RuntimeError(f"the archive's versions took more than a run's {ARCHIVE_HISTORY_MAX_S:.0f} s")
+        if (left := began + ARCHIVE_HISTORY_MAX_S - time.monotonic()) <= 0:
+            raise RuntimeError(f"the git archive's commits took more than a run's {ARCHIVE_HISTORY_MAX_S:.0f} s")
         return min(ARCHIVE_GIT_S, left)
 
-    log_args = ("log", "--reverse", "--format=%H %ct", *(("--", *paths) if paths else ()))
-    # --backfill: none yet, nothing. archive_history: a git log that failed is no answer, never "no versions".
-    versions = [line.split() for line in git(*log_args, check=until is not None, timeout=wait()).stdout.splitlines()]
-    if after in [c for c, _ct in versions]:
-        versions = versions[[c for c, _ct in versions].index(after) + 1:]
-    for c, ct in versions:
-        try:
-            capture = json.loads(_show(c, CAPTURE_FILE, wait()) or b"{}")
-        except ValueError:
-            capture = {}
-        capture = capture if isinstance(capture, dict) else {}
-        man = capture.get("mtime_ns") if isinstance(capture.get("mtime_ns"), dict) else {}
-        folders = capture.get("folders") if isinstance(capture.get("folders"), dict) else None
-        with tempfile.TemporaryDirectory() as tmp:
-            for path in git("ls-tree", "-r", "--name-only", c, timeout=wait()).stdout.splitlines():
-                if ARCHIVED_SOURCES.match(path):
-                    dst = Path(tmp) / path
-                    dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if not shutil.which("git"):
+            raise RuntimeError("git not found, and the old archive is a git repository")
+        commits = [] if git("rev-parse", "-q", "--verify", "HEAD", check=False, timeout=wait()).returncode else [
+            ln.split() for ln in git("log", "--reverse", "--format=%H %ct", timeout=wait()).stdout.splitlines()]
+        ids = [c for c, _ct in commits]
+        first = ids.index(mark["after"]) + 1 if mark.get("after") in ids else 0
+        before = next((p for p in version_files() if first and version_id(p) == ids[first - 1]), None)
+        was = version_read(before)["files"] if before else {}
+        held: dict[str, tuple[str, str, int]] = {}  # path -> its git blob, our name for it, its size, a commit ago
+        ms = 0
+        for i, (c, ct) in enumerate(commits):
+            ms = max(int(ct) * 1000, ms + 1)  # the commits' own order, also inside one second
+            if i < first:
+                continue
+            if read and budget is not None and time.monotonic() - began > budget:  # one commit a run at least
+                break
+            try:
+                capture = json.loads(_show(c, CAPTURE_FILE, wait()) or b"{}")
+            except ValueError:
+                capture = {}
+            capture = capture if isinstance(capture, dict) else {}
+            times = capture.get("mtime_ns") if isinstance(capture.get("mtime_ns"), dict) else {}
+            files, now_held, addons = {}, {}, None
+            for row in git("ls-tree", "-r", "-z", c, timeout=wait()).stdout.split("\0"):
+                meta, _, path = row.partition("\t")
+                if not (ARCHIVED_SOURCES.match(path) or path == ADDONS_FILE):
+                    continue
+                blob = meta.split()[2]
+                if held.get(path, ("",))[0] == blob:
+                    _blob, sha, size = held[path]
+                else:
                     data = _show(c, path, wait())
-                    if data is None and until is not None:  # listed, so it is there: an empty file would be a lie
-                        raise RuntimeError(f"git show in {REPO}: {Path(path).name} of version {c[:12]} not read")
-                    dst.write_bytes(data or b"")
-                    ns = man.get(path)
-                    if isinstance(ns, int) and not isinstance(ns, bool):
-                        os.utime(dst, ns=(ns, ns))
-                    else:
-                        os.utime(dst, (int(ct), int(ct)))
-                        APPROX.add(dst)
+                    if data is None:  # listed, so it is there: a version without it would be a lie
+                        raise RuntimeError(f"git show in {REPO}: {Path(path).name} of commit {c[:12]} not read")
+                    sha, size = obj_write(data, (was.get(path) or [None])[0]), len(data)
+                now_held[path] = (blob, sha, size)
+                if path == ADDONS_FILE:
+                    addons = sha
+                else:
+                    ns = times.get(path)
+                    files[path] = [sha, ns if isinstance(ns, int) and not isinstance(ns, bool) else None, size]
+            folders = capture.get("folders") if isinstance(capture.get("folders"), dict) else None
+            version_write(ms, c, {"v": 1, "t": int(ct), "files": files, "folders": folders, "addons": addons,
+                                  "git": True})
+            held, was, read = now_held, files, read + 1
+            mark = {**mark, "after": c, "read": int(mark.get("read") or 0) + 1}
+        else:
+            done = True
+    except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
+        error = e
+    said = f"archive: {mark.get('read') or 0} versions of the old git archive taken over"
+    if error is not None:
+        mark["failed"] = _failed(mark.get("failed"), error, now)
+        said += (f" so far; failed (try {mark['failed']['n']}): {mark['failed']['error']}; the next try no sooner "
+                 f"than {iso(mark['failed']['retry'])}")
+    elif not done:
+        mark.pop("failed", None)
+        said += " so far; the next run goes on"
+    else:
+        mark = {"done": now, "read": int(mark.get("read") or 0)}
+        said += (f", all of them: git is not used again, and everything in {REPO} can be deleted "
+                 f"except {CLIENT_KEEP}")
+    write_whole(store_dir() / "git-import.json", json.dumps(mark, sort_keys=True).encode("utf-8"))
+    log(said)
+    return done and error is None
+
+
+def archived_versions(after: str | None = None, names: tuple[str, ...] = ()):
+    """Each version kept, oldest first, rebuilt in a temp folder: yields
+    (its id, that folder's WTF tree, whether its character folders are
+    dated). `names`: only the versions that changed one of these account
+    files (SavedVariables/<name>.lua); `after`: only those after that
+    version, all of them when it isn't among them. Each rebuilt file gets
+    back the time it had when it was captured, so the extractors date it as
+    the live run did, and each character folder gets a `_captured` file at
+    its newest time, so roster dates it as the live run did. A version
+    without a file's time (taken over from a git commit older than the
+    capture manifest) dates that file at the version's time and lists it in
+    APPROX: observed() labels those events `at_basis: "commit"`. A content
+    or a version that doesn't read back is left out and logged: the file is
+    then absent from that version, never there with other bytes."""
+    want = re.compile("Account/[^/]+/SavedVariables/(?:" + "|".join(map(re.escape, names)) + r")\.lua") if names else None
+    listed = version_files()
+    ids = [version_id(p) for p in listed]
+    first = ids.index(after) + 1 if after in ids else 0
+    was: dict = {}
+    for i, p in enumerate(listed):
+        try:
+            man = version_read(p)
+        except (OSError, ValueError, zlib.error) as e:
+            log(f"archive: version {p.name} not read ({type(e).__name__}): left out")
+            continue
+        files = man["files"]
+        moved = want is None or any(want.fullmatch(k) and (was.get(k) or [None])[0] != (files.get(k) or [None])[0]
+                                    for k in files.keys() | was.keys())
+        was = files
+        if i < first or not moved:
+            continue
+        folders = man.get("folders") if isinstance(man.get("folders"), dict) else None
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel, (sha, ns, _size) in files.items():
+                if not ARCHIVED_SOURCES.match(rel) or ".." in rel.split("/"):
+                    continue
+                try:
+                    data = obj_read(sha)[0]
+                except (OSError, ValueError, zlib.error) as e:
+                    log(f"archive: {Path(rel).name} of version {ids[i][:12]} not read ({type(e).__name__}): left out")
+                    continue
+                dst = Path(tmp) / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(data)
+                if isinstance(ns, int) and not isinstance(ns, bool):
+                    os.utime(dst, ns=(ns, ns))
+                else:
+                    os.utime(dst, (int(man.get("t") or 0), int(man.get("t") or 0)))
+                    APPROX.add(dst)
             for rel, ns in (folders or {}).items():
-                if isinstance(ns, int) and not isinstance(ns, bool) and re.fullmatch(r"Account/[^/]+/[^/]+/[^/]+", rel):
+                if isinstance(ns, int) and not isinstance(ns, bool) and re.fullmatch(r"Account/[^/]+/[^/]+/[^/]+", rel) \
+                        and ".." not in rel.split("/"):
                     mark = Path(tmp) / rel / "_captured"
                     mark.parent.mkdir(parents=True, exist_ok=True)
                     mark.touch()
                     os.utime(mark, ns=(ns, ns))
             try:
-                yield c, Path(tmp), folders is not None
+                yield ids[i], Path(tmp), folders is not None
             finally:
                 APPROX.clear()
 
 
 def backfill(state: dict, out: Out) -> None:
-    """Re-extract every archived version with `state`: what it doesn't
-    already hold. With the normal checkpoint (--backfill), the records a
-    past run missed or a new version reads for the first time; with an
-    empty one (reextract), everything."""
-    if not REPO.joinpath(".git").is_dir():
-        log("backfill: no archive yet" if archive_on() else "backfill: no archive (wtf_archive = false)")
+    """Re-extract every version kept with `state`: what it doesn't already
+    hold. With the normal checkpoint (--backfill), the records a past run
+    missed or a new version reads for the first time; with an empty one
+    (reextract), everything. An older shipper's git archive is taken over
+    first, all of it (git_import)."""
+    if not git_import(None):
+        log("backfill: the old git archive is not all taken over (the log line above says why): "
+            "the versions it still holds are not read")
+    if not version_files():
+        log("backfill: no version kept yet" if archive_on() else "backfill: no versions (wtf_archive = false)")
         return
-    for _commit, tree, dated in archived_versions():
+    for _id, tree, dated in archived_versions():
         # Without dated folders, a character Polestar doesn't track would read
         # as seen at rebuild time: those are left to the current tree.
         extract_tree(tree, state, out, live=dated)
@@ -5051,10 +5372,6 @@ ARCHIVE_READERS: dict[str, tuple[int, tuple[str, ...], tuple[str, ...], dict[str
                       "DataStore_Stats", "DataStore_Agenda"),
                   tuple(f"altoholic:{kind}:" for kind in ("spells", "reps", "stats", "lockouts", "sheet")), {}),
 }
-ARCHIVE_HISTORY_S = 20.0  # of one run; the next run goes on from the version it stopped at
-ARCHIVE_HISTORY_MAX_S = 60.0  # no git call of a run goes past this: a version that slow is a failed try
-ARCHIVE_GIT_S = 10.0  # one git call (a file of one version: milliseconds)
-ARCHIVE_RETRY_S = 86400.0  # after a failed try, before the next
 
 
 class Held(Out):
@@ -5098,29 +5415,32 @@ def archive_due(state: dict, now: float | None = None) -> dict[str, int]:
     failed try waits for the next (ARCHIVE_RETRY_S after it; a clock that
     was set back never makes it wait longer than that)."""
     mark = _archive_mark(state)
+    if _waits(mark.get("failed"), time.time() if now is None else now):
+        return {}
     try:
-        wait = float((mark.get("failed") or {}).get("retry") or 0) - (time.time() if now is None else now)
         done = {str(name): int(rev) for name, rev in (mark.get("readers") or {}).items()}
     except (AttributeError, TypeError, ValueError):  # a mark this shipper didn't write: nothing is known done
-        wait, done = 0.0, {}
-    if 0 < wait <= ARCHIVE_RETRY_S:
-        return {}
+        done = {}
     return {name: reader[0] for name, reader in ARCHIVE_READERS.items() if done.get(name, 0) < reader[0]}
 
 
 def archive_note(state: dict) -> str:
-    """The archive history's failed tries, for the end of a run's summary:
-    said at every run with events until a try goes through."""
-    failed = _archive_mark(state).get("failed")
-    if not isinstance(failed, dict):
-        return ""
-    return (f"; archive history: failed {failed.get('n')} times in a row, the last at {iso(failed.get('at') or 0)} "
-            f"({failed.get('error')}); the next try no sooner than {iso(failed.get('retry') or 0)}")
+    """The failed tries of the archive history and of the old git archive's
+    takeover, for the end of a run's summary: said at every run with events
+    until a try goes through."""
+    out = ""
+    for what, failed in (("archive history", _archive_mark(state).get("failed")),
+                         ("old git archive", git_mark().get("failed"))):
+        if isinstance(failed, dict):
+            out += (f"; {what}: failed {failed.get('n')} times in a row, the last at {iso(failed.get('at') or 0)} "
+                    f"({failed.get('error')}); the next try no sooner than {iso(failed.get('retry') or 0)}")
+    return out
 
 
 def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, now: float | None = None) -> None:
-    """The owed readers' history (archive_due), from the archive's versions,
-    by itself. One walk for all that is owed when it starts: only the
+    """The owed readers' history (archive_due), from the versions kept
+    (archived_versions), by itself. One walk for all that is owed when it
+    starts: only the
     versions that changed one of their files are rebuilt, and only their
     steps run on them, with a checkpoint of the walk's own, so the run's
     checkpoint and every other feed are as they were. A reader owed later
@@ -5133,18 +5453,18 @@ def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, no
     the server keeps one (docs/contract.md, `source_id`).
 
     Bounded: after `budget` seconds it stops at the version it reached and
-    the next run goes on; every git call has ARCHIVE_GIT_S and none goes
-    past ARCHIVE_HISTORY_MAX_S, so a git that hangs holds a run that long at
-    most. A try that failed (git gave an error or no answer, an event
-    couldn't be written) is never taken for done: what it read before the
+    the next run goes on. It waits for an older shipper's git archive to be
+    taken over whole (git_import), so the walk starts at the oldest version
+    there is. A try that failed (an event couldn't be written) is never
+    taken for done: what it read before the
     failure is sent and kept, the count and the error go in the mark, the
     log and the run's summary (archive_note), and the next try comes
     ARCHIVE_RETRY_S later at the soonest, at no cost until then. It goes on
     trying, so it ends by itself the day the cause is gone."""
     now = time.time() if now is None else now
     owed = archive_due(state, now)
-    if not owed or not REPO.joinpath(".git").is_dir():
-        return  # nothing owed, a failed try that waits, or no archive (yet): asked again when there is one
+    if not owed or git_import_pending() or not version_files():
+        return  # nothing owed, a failed try that waits, or no versions (yet): asked again when there are
     mark = _archive_mark(state)
     walk = json.loads(json.dumps(mark.get("walk") or {}))  # a copy: the mark changes at the end, at once
     if not (isinstance(walk.get("readers"), dict) and walk["readers"]
@@ -5152,15 +5472,13 @@ def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, no
         walk = {"readers": owed, "after": None, "own": {}, "read": 0, "sent": {}}
     was = json.dumps(walk)
     readers = {name: ARCHIVE_READERS[name] for name in walk["readers"]}
-    paths = tuple(sorted({f":(glob)Account/*/SavedVariables/{f}.lua" for r in readers.values() for f in r[1]}))
+    names = tuple(sorted({f for r in readers.values() for f in r[1]}))
     prefixes = tuple(p for r in readers.values() for p in r[2])
     then = {old: new for r in readers.values() for new, old in r[3].items()}
     held, events, fresh = Held(), [], []
     began, done, read, error = time.monotonic(), True, 0, None
     try:
-        if git("rev-parse", "-q", "--verify", "HEAD", check=False, timeout=ARCHIVE_GIT_S).returncode:
-            return  # an archive without a version yet
-        for commit, tree, dated in archived_versions(walk["after"], paths, began + ARCHIVE_HISTORY_MAX_S):
+        for commit, tree, dated in archived_versions(walk["after"], names):
             if read and time.monotonic() - began > budget:  # one version a run at least: it always ends
                 done = False
                 break
@@ -5187,11 +5505,10 @@ def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, no
             + f", {len(fresh)} events this PC never sent ({len(events) - len(fresh)} it had); "
             + f"per reader since the walk began {json.dumps(walk['sent'])}")
     if error is not None:
-        tries = int((mark.get("failed") or {}).get("n") or 0) + 1 if isinstance(mark.get("failed"), dict) else 1
-        new["failed"] = {"n": tries, "error": f"{type(error).__name__}: {str(error)[:200]}", "at": now,
-                         "retry": now + ARCHIVE_RETRY_S}
+        new["failed"] = _failed(mark.get("failed"), error, now)
         new["walk"] = walk
-        said += f"; failed (try {tries}): {new['failed']['error']}; the next try no sooner than {iso(new['failed']['retry'])}"
+        said += (f"; failed (try {new['failed']['n']}): {new['failed']['error']}; the next try no sooner than "
+                 f"{iso(new['failed']['retry'])}")
     elif not done:
         new["walk"] = walk
         said += "; the next run goes on"
@@ -5212,8 +5529,8 @@ def reextract(tree: Path, out: Out) -> None:
     (cl_archived_fights), which is as far as the normal runs read. The
     lines a shipper up to 0.13.5 sent are in sent/ only (--replay)."""
     own: dict = {}
-    if not REPO.joinpath(".git").is_dir():
-        log("reextract: no archive (wtf_archive = false or no git): the current files only")
+    if not version_files() and not git_import_pending():
+        log("reextract: no versions kept (wtf_archive = false, or a first run): the current files only")
     else:
         backfill(own, out)
     step("Polestar Client", load_client, own)
@@ -5556,7 +5873,9 @@ def take_lock(path: Path):
     return fh
 
 
-CLIENT_KEEP = "_polestar-client"  # in the archive repo, next to the WTF mirror
+# In <archive_dir>/wtf, where the git mirror of a shipper up to 0.13.5 was: the
+# one thing in that folder still written and read.
+CLIENT_KEEP = "_polestar-client"
 
 
 def keep_dir() -> Path:
@@ -5566,7 +5885,7 @@ def keep_dir() -> Path:
 def keep_client() -> int:
     """Append the client's chunks not kept yet (by install, charId, seq) to
     our own copy of sent.jsonl: the client prunes its file to 8 days, ours
-    only grows, and the archive step commits it. Returns how many."""
+    only grows. Returns how many."""
     try:
         data = (client_dir() / "sent.jsonl").read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -5824,7 +6143,7 @@ def setup_report(wow: Path) -> dict:
     # "unknown", not None: emit drops None, and the pages read a missing field
     # as an older shipper's report rather than "never switched on".
     return {"addons": have, "recorder_on": "unknown" if on is None else on, "saved_chars": saved_chars(wow),
-            "off": addons_off(wow, have), "shipper": VERSION}
+            "off": addons_off(wow, have), "shipper": VERSION, **versions_report()}
 
 
 def setup_event(state: dict, out: Out, force: bool) -> None:
@@ -5834,7 +6153,10 @@ def setup_event(state: dict, out: Out, force: bool) -> None:
     refused = (state.get("update") or {}).get("refused")
     if refused:  # the auto-update's last refusal (check_update), for the owner's overview
         rep["update_refused"] = str(refused)
-    digest = hashlib.sha256(json.dumps(rep, sort_keys=True).encode()).hexdigest()[:16]
+    # The count of versions goes with the report and is no change by itself:
+    # a version kept with nothing else to send would send a report alone.
+    same = {k: v for k, v in rep.items() if k != "versions"}
+    digest = hashlib.sha256(json.dumps(same, sort_keys=True).encode()).hexdigest()[:16]
     last = state.get("setup") or {}
     now = time.time()
     if not (force or last.get("hash") != digest or now - float(last.get("at") or 0) > 86400):
@@ -7888,15 +8210,15 @@ def main() -> int:
     if not wait_quiet(WOW / "WTF"):
         log("the client is still writing its files; next run")
         return 0
-    keep_client()  # before the archive step, which commits our copy
-    if not archive_on():  # stats only: the spool and sent/ still keep every event
-        tree = WOW / "WTF"
-    elif shutil.which("git"):
-        archive()
-        tree = REPO
-    else:  # no history then: the spool and sent/ still keep every event
-        log("git not found: no WTF archive this run")
-        tree = WOW / "WTF"
+    keep_client()
+    tree = WOW / "WTF"
+    if archive_on():  # off: stats only, the spool and sent/ still keep every event
+        try:
+            archive()
+        except Exception as e:  # noqa: BLE001 - no version this run: the events still go, and the summary says so
+            global ARCHIVE_ERROR
+            ARCHIVE_ERROR = f"{type(e).__name__}: {str(e)[:200]}"
+            log(f"archive: no version kept this run ({ARCHIVE_ERROR})")
 
     if a.reextract:
         return reextract_run(tree, ship_it=not a.no_ship)
@@ -7913,6 +8235,8 @@ def main() -> int:
         extract_tree(tree, state, out)
         ours, latest = our_characters(tree)
         step("combat log", extract_combatlogs, ours, latest, state, out, archive_on())
+        if archive_on():
+            step("old git archive", git_import)
         if owed:
             step("archive history", archive_history, state, out)
         setup_event(state, out, force=bool(out.counts))
@@ -7926,7 +8250,7 @@ def main() -> int:
         save_state(state)
         if spooled:
             log(f"extract: {spooled.name}:", json.dumps(dict(sorted(out.counts.items()))))
-            log(f"extract: {spooled.name}:", out.summary() + archive_note(state))
+            log(f"extract: {spooled.name}:", out.summary() + versions_note() + archive_note(state))
     if not a.no_ship:
         ship()
         try:

@@ -22,8 +22,6 @@ import pytest
 
 from tests.test_shipper_client import CHUNKS, MAPS, lua_str
 
-pytestmark = pytest.mark.skipif(not shutil.which("git"), reason="no git")
-
 POLESTAR = (
     'PolestarDB = {\n["alts"] = {\n["chars"] = {\n["Hero-Alpha"] = {\n["name"] = "Hero Alpha",\n'
     '["seen"] = 1794900000,\n["level"] = 12,\n["xp"] = 10,\n["xpMax"] = 100,\n["class"] = "PRIEST",\n'

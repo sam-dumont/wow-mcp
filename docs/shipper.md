@@ -17,10 +17,13 @@ Each run waits until no file in `WTF` changed for 5 seconds (the game writes
 its files one after another; it gives up after 2 minutes and tries next
 run), then:
 
-1. **archive**: copies `_forever_/WTF/` into a git repo (`~/WoWArchive/wtf`)
-   and commits. Polestar Recorder deletes the chunks its uploader acked at the
-   next login, so the git history is the only place every version survives.
-   Skipped when git isn't installed or `wtf_archive = false` (below).
+1. **archive**: keeps a version of the addon files it reads (21 file names
+   under `_forever_/WTF/`) in `~/WoWArchive/versions`, each time one of them
+   changed. Polestar Recorder deletes the chunks its uploader acked at the
+   next login, so these versions are the only place every state survives.
+   The shipper writes them itself, with Python's standard library: no git,
+   nothing else to install, the same on every PC. Off with
+   `wtf_archive = false` (below).
 2. **extract**: turns what is new into NDJSON in `~/WoWArchive/spool/`:
    the SavedVariables, the combat logs, and Polestar Client's `sent.jsonl`
    when the client is installed (below). `state.json` remembers what was
@@ -240,15 +243,73 @@ without it, or with the setting off, nothing happens.
 
 ## Stats only (no WTF archive)
 
-By default, when git is installed, every run commits your whole `WTF`
-folder to `~/WoWArchive/wtf`: every version of every SavedVariables file,
-other addons' included. That history is what the shipper reads again by
-itself after an update that reads something new (`--backfill` by hand, for
-everything), what `--reextract` rebuilds a server
-from, and the only copy of the Recorder chunks an uploader already deleted.
-Each commit also carries `_capture.json`, the files' times as the shipper
-saw them, since git keeps none ([the contract's "Times"](contract.md#times)). It grows with `WTF`: 8 MiB of unrelated
-files in `WTF` once made about 16 MiB of archive.
+By default, every run that finds a changed addon file keeps a version in
+`~/WoWArchive/versions`. A version holds the files the shipper's readers
+read (Polestar, the Recorder, Altoholic's DataStore files, ForeverDB,
+Auctionator and the others of `ARCHIVED_SOURCES`, 21 file names) and no
+other file of `WTF`: your settings, your macros and the other addons' saves
+are not copied. That history is what the shipper reads again by itself after
+an update that reads something new (`--backfill` by hand, for everything),
+what `--reextract` rebuilds a server from, and the only copy of the Recorder
+chunks an uploader already deleted. No git and no other program: a PC keeps
+versions from its first run, with nothing to set.
+
+How it is kept:
+
+- **Each content once.** A file's content is stored under its SHA-256 in
+  `versions/objects/`, compressed, whole or as the lines that differ from
+  the content before it (at most 10 such steps away from a whole copy). A
+  read checks the content against its name: a damaged file is left out of
+  the version and the log names it.
+- **A version** is one small file in `versions/list/`: when it was kept,
+  and for each file its content, its size and the time the game wrote it
+  ([the contract's "Times"](contract.md#times)). A file that didn't change
+  costs a line. A save that changed only a file's time makes no version;
+  the new time goes with the next one.
+- **A crash leaves it readable.** Every file is written under a temporary
+  name, flushed and renamed, and a version only names contents already on
+  disk. A run cut in the middle leaves the versions before it whole, and
+  the next run keeps the one it missed.
+- **The price file once a day.** Auctionator rewrites its whole file at
+  every scan (1.8 MB in one line on the PC measured, which no line
+  difference shrinks) and holds 21 days of prices per item itself. Its
+  first save of a day is kept, the later ones that day are not, and its
+  `.bak` (the save before) never. The cost: a re-extraction gives one scan
+  a day where the live runs sent each scan (those are in `sent/`).
+- **Size.** Nothing is deleted, so it grows with your play: about 1 MB
+  per day played on the PC measured (10 days played, a 2.8 MB ForeverDB
+  file and a 1.8 MB price file, each saved several times a day), so about
+  350 MB for a year played every day. No old version is thinned out: the
+  Recorder's file drops what its uploader took, so an old version can be
+  the only copy of that play, and a version dropped is a state no later
+  reader can read again.
+
+On that PC the archive was a git repository until 0.13.5: 131 versions of
+the whole folder, 184 MB on disk. The same 131 versions of the 48 files the
+readers read (208 MB of contents) take 19.6 MB in `versions/`: 19.2 MB of
+contents (402 whole, 473 as line differences) and 0.3 MB of version files.
+One compressed copy per content would take 26.7 MB. Of the 19.2 MB, 12.7
+are the price file's 48 saves (0.26 MB each), which a takeover keeps all,
+and 6.5 MB the other files. Hence the 1 MB per day played from now on:
+0.66 MB of the other files, 0.26 MB for one price file, 0.03 MB of version
+files.
+
+**A git archive from before** (`~/WoWArchive/wtf/.git`, made by a shipper
+up to 0.13.5 on a PC that had git) is taken over once: each commit becomes
+a version with the same files, the same times and the commit's id, in the
+commits' order. 20 seconds of it a run, every git call with 10 seconds and
+no run past 60; the next run goes on from the commit it reached. A try that
+fails (git gone, an error, no answer) is not done: the count and the error
+are kept in `versions/git-import.json` and in the run's summary, and the
+next try is a day later. When the last commit is in, the log says so, git
+is never called again, and everything in `~/WoWArchive/wtf` can be deleted
+except `_polestar-client/`. New versions are kept from the first run either
+way.
+
+Every run's summary line ends with `file versions kept: N`, or
+`file versions NOT kept: <why>`, and the setup report carries the same
+(`versions`, `versions_off`), so the owner's overview flags a person whose
+PC keeps none.
 
 To keep the stats only, put this at the top of the config, next to
 `wow_dir`:
@@ -257,7 +318,7 @@ To keep the stats only, put this at the top of the config, next to
 wtf_archive = false
 ```
 
-The shipper then reads the game files where they are and commits nothing.
+The shipper then reads the game files where they are and keeps no version.
 What stays either way, all under `archive_dir`:
 
 | | What | Size |
@@ -276,10 +337,9 @@ other players' names included, and never leaves your PC. Not kept with
 
 Without the archive, `--backfill` and `--reextract` have nothing to read:
 events a past run missed can only come back while the game files still
-hold them. `--replay` still works: it only needs `sent/`. An
-archive already made stays where it is; delete `~/WoWArchive/wtf` by hand
-if you don't want it (keep `_polestar-client/` inside it if you use
-Polestar Client).
+hold them. `--replay` still works: it only needs `sent/`. Versions
+already kept stay where they are; delete `~/WoWArchive/versions` by hand if
+you don't want them.
 
 ## The first run sends your whole history
 
@@ -310,8 +370,8 @@ didn't happen). A chunk gives the same events whichever file it came from
 (same `source_id`, same durations and XP), and one already sent is never
 sent again.
 Each run also appends the chunks it hasn't kept yet to its own copy,
-`~/WoWArchive/wtf/_polestar-client/sent.jsonl`, which the archive step commits
-and never prunes: as long as the shipper runs once every 8 days, no chunk is lost.
+`~/WoWArchive/wtf/_polestar-client/sent.jsonl`, which only grows and is
+never pruned: as long as the shipper runs once every 8 days, no chunk is lost.
 
 | | Folder (Tauri's app data folder for `gg.polestar.client`) |
 |---|---|
@@ -350,7 +410,7 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
 - `--dry-run`: extract to stdout, write nothing, send nothing. The quickest
   way to see what it would send.
 - `--no-ship`: archive and extract, keep the spool.
-- `--backfill`: re-extract every archived version of WTF, for what this PC
+- `--backfill`: re-extract every version kept, for what this PC
   hasn't sent yet. Not needed after installing (the first run sends what is
   there), and not needed after an update either: the archive's history
   goes by itself (`archive_history`). Five readers can read a file's
@@ -364,9 +424,10 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
   that reader alone, and sends what this PC never sent, under the addon's
   own times. Nothing is typed, on your PC or a friend's.
   - **Bounded.** 20 seconds of versions a run, then the next run goes on
-    from the version it reached. Every git call has 10 seconds and none of
-    a run goes past 60, so a git that hangs holds a run a minute at most.
-  - **A failed try is not done.** When git gives an error or no answer,
+    from the version it reached. On a PC with a git archive from before, it
+    starts once that archive is taken over whole (above), since it reads
+    from the oldest version on.
+  - **A failed try is not done.** When a run of it stops on an error,
     what was read before it is sent and kept, and `archive_history.failed`
     keeps the count, the error and the time of the next try: a day later
     at the soonest, and no run touches the archive until then. The log
@@ -395,7 +456,7 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
   ([Back up and restore](self-host/backup.md#restore)). Writes nothing on the PC
   and doesn't need the WoW folder. A damaged file in `sent/` still sends what
   reads whole; the log names it and the run exits 1.
-- `--reextract`: read every archived version again from scratch, with a
+- `--reextract`: read every version kept again from scratch, with a
   record of its own, and send it all. For a server to refill when `sent/` is
   gone too. `state.json` stays byte for byte as it was. The fights come from the
   combat logs kept in `combatlog/`. No line of a log is sent; the ones a shipper up to
@@ -453,7 +514,7 @@ Missing addons just mean fewer events.
 ## Something looks wrong
 
 - **Nothing on the page.** Read the log: the last lines say what each step
-  did (`archive: committed 165 changed files`, `extract: ...`,
+  did (`archive: version 132 kept, 3 files changed`, `extract: ...`,
   `ship: ... sent (5299 events)`). `unreachable` means the url or the server;
   `401` means the password doesn't match `INGEST_PASSWORD`.
 - **Old days missing.** The server's VictoriaLogs drops events older than

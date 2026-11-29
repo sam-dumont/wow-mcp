@@ -1,11 +1,7 @@
-"""`wtf_archive = false`: stats only. No git copy of the WTF folder; the
-events are still extracted from the live folder, spooled and kept."""
-
-import shutil
+"""`wtf_archive = false`: stats only. No version of the addon files is
+kept; the events are still extracted from the live folder, spooled and kept."""
 
 import pytest
-
-pytestmark = pytest.mark.skipif(not shutil.which("git"), reason="no git")
 
 CHAR = (
     'PolestarDB = {\n["alts"] = {\n["chars"] = {\n["Demo-Player"] = {\n["name"] = "Demo Player",\n'
@@ -28,10 +24,13 @@ def setup(shipper, tmp_path, monkeypatch, conf: str):
     return tmp_path / "arch"
 
 
-def test_default_keeps_the_wtf_history(shipper, tmp_path, monkeypatch):
+def test_default_keeps_the_versions_of_the_files_the_readers_read(shipper, tmp_path, monkeypatch):
     arch = setup(shipper, tmp_path, monkeypatch, "")
     assert shipper.main() == 0
-    assert (arch / "wtf" / ".git").is_dir() and (arch / "wtf" / "Config.wtf").is_file()
+    assert len(list((arch / "versions" / "list").glob("*.json.z"))) == 1
+    files = shipper.version_read(shipper.version_files()[0])["files"]
+    assert set(files) == {"Account/DEMO/SavedVariables/Polestar.lua"}  # Config.wtf: no reader reads it
+    assert not (arch / "wtf").exists()  # no mirror of the folder, no git repository
     assert list((arch / "spool").glob("*.ndjson"))
 
 
@@ -39,6 +38,6 @@ def test_default_keeps_the_wtf_history(shipper, tmp_path, monkeypatch):
 def test_stats_only_extracts_without_copying_the_folder(shipper, tmp_path, monkeypatch, value):
     arch = setup(shipper, tmp_path, monkeypatch, f"wtf_archive = {value}\n")
     assert shipper.main() == 0
-    assert not (arch / "wtf" / ".git").exists() and not (arch / "wtf" / "Config.wtf").exists()
+    assert not (arch / "versions").exists() and not (arch / "wtf").exists()
     spooled = list((arch / "spool").glob("*.ndjson"))
     assert spooled and '"char":"Demo-Player"' in spooled[0].read_text().replace(" ", "")
