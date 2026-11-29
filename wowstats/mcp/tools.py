@@ -468,7 +468,7 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
 
 
 def summary_talents(ctx: Ctx, char: str) -> dict:
-    """The talents as Battle.net last read them (its daily read, live from
+    """The talents as Battle.net last read them (read every 2 hours, live from
     vm-wow): the tree with the most points, the split in the game's tab
     order and when it was read; or why there are none."""
     cls = who(ctx, char).get("class")

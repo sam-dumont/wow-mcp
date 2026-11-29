@@ -1326,6 +1326,12 @@ Read by the tools that fetch their rows from the store for one answer (players, 
 | `talent_change_count` | talent_changes | changes | Changes: builds that differ from the one before. | sum; time: snapshot_observation; observed. |
 | `talent_ranks_gained` | talent_changes | ranks | Ranks gained: each gained talent's new rank minus its old one, summed. | sum; time: snapshot_observation; observed. |
 | `talent_ranks_dropped` | talent_changes | ranks | Ranks dropped: each dropped talent's old rank minus its new one, summed. | sum; time: snapshot_observation; observed. |
+| `build_fights` | fight_builds | fights | Fights with that build in force (or with none: group by build_unknown_why). | sum; time: event; observed. |
+| `build_kills` | fight_builds | kills | Creatures that died in those fights. | sum; time: event; observed. |
+| `build_active_s` | fight_builds | seconds | Active seconds of those fights (as fight_active_s). | sum; time: event; observed. |
+| `build_damage` | fight_builds | damage | Damage dealt in those fights, less overkill. | sum; time: event; observed. |
+| `build_dps` | fight_builds | damage/second | Damage per active second with that build, 1 decimal. | ratio_of_sums; time: event; observed. Rows: Fights whose damage lines read. |
+| `build_s_per_kill` | fight_builds | seconds | Active seconds per kill with that build, 1 decimal. | ratio_of_sums; time: event; observed. Rows: Every fight, with or without a kill. |
 | `run_party_size` | run_groups | players | The largest party during the run. | max; time: event; observed. |
 | `run_bosses` | run_groups | bosses | Boss fights won in the run. | sum; time: event; observed. |
 | `run_wipes` | run_groups | wipes | Boss fights lost in the run. | sum; time: event; observed. |

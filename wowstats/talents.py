@@ -939,11 +939,12 @@ def _node_names(cat: dict | None, cls) -> dict[str, str]:
 
 
 def history(cat: dict | None, cls, readings: list[dict]) -> list[dict]:
-    """What changed between the daily readings (stores.talent_readings),
-    newest first: [{"date", "t", "before": [{tree, points}], "after": [...],
-    "gained": [{name, spell, from, to}], "dropped": [...]}]. Trees in the
-    frame's tab order, like the card; a rank up is gained, a rank down
-    dropped. A day the same as the one before is no change."""
+    """What changed between the readings (stores.talent_readings: one per
+    change of build, or any list of builds oldest first), newest first:
+    [{"date", "t", "before": [{tree, points}], "after": [...], "gained":
+    [{name, spell, from, to}], "dropped": [...]}]. Trees in the frame's tab
+    order, like the card; a rank up is gained, a rank down dropped. A
+    reading the same as the one before is no change."""
     tabs = [s["name"] for s in (frame(cat, cls, {}) or {}).get("sections") or []]
     names = _node_names(cat, cls)
 

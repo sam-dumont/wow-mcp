@@ -219,7 +219,17 @@ TALENT_HOW = ("Every source of the talent history, none hidden (sources): what e
               "or dropped (rank before and after; from and to null: a talent spell learned or removed, its rank "
               "unknown). Two sources can show one respec twice, each with its own window. disagree: where two "
               "sources' current builds differ, both values (say both). not_recorded: talents "
-              "Battle.net shows learned that WoWSims Exporter can't save.")
+              "Battle.net shows learned that WoWSims Exporter can't save. A Battle.net change is listed only "
+              "where no addon that reads the whole build has a read on both sides of its window; outage: reads "
+              "were missed inside the window, so it is wider than the 2 hours between two reads. fight_builds: "
+              "the combat log's fights by the build in force, oldest build first (source; basis reads: between "
+              "two reads that showed the build; in_force: after an addon's newest read with no talent change "
+              "stored since), with fights, kills, dps and s_per_kill; two builds one after the other are the "
+              "before and after of the change between them, and they are also two periods (other levels, zones, "
+              "creatures, gear): no proof the build did it. unknown: the fights with no build and why, never "
+              "guessed. keepable false: joined for this answer and kept nowhere (Battle.net's builds live 3 "
+              "weeks and never enter the prepared tables), so no kept finding can quote these numbers: say them "
+              "in the conversation, with the build's source and dates.")
 
 
 def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
@@ -227,13 +237,21 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
     caller's own account: the state history's sources (WoWSims Exporter's
     saves, the Recorder's learned talent spells, Altoholic's spellbook) and
     Battle.net's last 3 weeks behind the Battle.net switch, read live and
-    never kept. The same answer as the character page."""
+    never kept. The same answer as the character page, and the build in
+    force at each fight (Views.fight_builds), Battle.net's among them only
+    behind that switch."""
     char = T.resolve_char(ctx, args)
-    h = T._views(ctx).talent_history(char, _who(ctx, char).get("class"), live=bool(T.bnet_vm_url(ctx)))
+    views = T._views(ctx)
+    h = views.talent_history(char, _who(ctx, char).get("class"), live=bool(T.bnet_vm_url(ctx)))
+    fights = {**views.fight_builds(char, h), "keepable": False}
     srcs = h["sources"]
     if not T.bnet_vm_url(ctx) and ctx.store.vm_url:
         srcs = [*srcs, {"source": "battlenet", "name": "Battle.net", "status": "unavailable", "why": T.BNET_OFF,
                         "last_read": None}]
+    # Whether Battle.net's builds were among the ones tried, said with the fights: off is not "no build".
+    bn = next((x for x in srcs if x["source"] == "battlenet"), None)
+    fights["battlenet"] = ({"status": bn["status"], "why": bn.get("why")} if bn else
+                           {"status": "unavailable", "why": "no Battle.net data on this site"})
     why = None
     if not h["available"]:
         why = ("No talent source has sent anything for this character: the Recorder writes a talent spell when "
@@ -241,7 +259,8 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
     elif not h["changes"]:
         why = "No talent change in what the sources hold."
     return {"char": char, "days": h["days"], "sources": srcs, "changes": h["changes"], "why": why,
-            "not_recorded": h.get("not_recorded") or [], "disagree": h.get("disagree") or [], "how": TALENT_HOW}
+            "not_recorded": h.get("not_recorded") or [], "disagree": h.get("disagree") or [],
+            "fight_builds": fights, "how": TALENT_HOW}
 
 
 CLASS_TOOLS = (
@@ -271,8 +290,9 @@ CLASS_TOOLS = (
     T.Tool("talent_changes", "Talent changes",
            "How the character's talents changed, from every source (none hidden): the Recorder's learned talent "
            "spells (to the second), WoWSims Exporter's saves, Altoholic's spellbook, Battle.net's last 3 weeks. "
-           "Each change: its source, how exact it is and its window, points per tree and talents gained or "
-           "dropped. Each source: what it can show and whether it is current or outpaced. Newest first.",
+           "Each change: source, how exact, its window, points per tree, talents gained or dropped. Each "
+           "source: current or outpaced. Newest first. And fight_builds: the build in force at each fight, "
+           "never kept.",
            T.schema({"char": CHAR}), t_talent_changes),
     T.Tool("news", "This week on Forever",
            "New on Forever: this week's news digest (patches, hotfixes, class changes, openings, phases, "
