@@ -380,15 +380,16 @@ def test_the_combat_logs_coverage():
 def test_foreverdbs_coverage():
     """Unavailable without its own records (the install step); partial when
     its outboxes numbered batches the shipper never read (they left before a
-    save), with the setting that causes it; complete otherwise, the batch
-    loss said apart only as far as it was measured."""
+    save), with the setting that causes it; complete when they counted and
+    lost nothing; unknown when no run carried a count (owner, 2026-11-29:
+    a loss nobody measured is unknown, never complete)."""
     step = missing.addons()["foreverdb"]["step"]
     assert coverage.foreverdb(None, {}) == {"state": "unavailable", "fix": step}
     at = "2026-11-18T09:00:00Z"
     assert coverage.foreverdb(at, {"boxes": [{"numbered": 2, "read": 2}]}) == \
         {"state": "complete", "as_of": at, "loss": "none"}
-    # No count (a shipper before it, or only quest spots): read, and nothing said about loss either way.
-    assert coverage.foreverdb(at, {}) == {"state": "complete", "as_of": at, "loss": "unknown"}
+    # No count (a shipper before it, or only quest spots): unknown, with no gap and no fix.
+    assert coverage.foreverdb(at, {}) == {"state": "unknown", "as_of": at, "loss": "unknown"}
     lost = coverage.foreverdb(at, {"boxes": [{"numbered": 3646, "read": 2443}]})  # the measured machine
     assert lost["state"] == "partial" and lost["fix"] == coverage.FOREVERDB_PASS_FIX
     assert lost["gaps"] == [{"batches_lost": 1203, "batches": 3646}]
