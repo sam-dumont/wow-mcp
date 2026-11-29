@@ -691,10 +691,10 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     src = gearmod._source(ref, raw, who, ref.item(274425), 274425)
     assert src["chance_pct"] is None and src["kills"] == raw["kills"]
     assert gearmod.source_effort(src) == gearmod.HARD
-    # "hard" here is _drop_effort's assumption for a drop with no rate, not a
-    # measured rate: every place that shows the effort says so.
+    # No rate, no rank (the owner, V392b): the effort reads unknown and says why.
     tagged = gearmod.by_effort([src])[0]
-    assert tagged["effort"] == "hard" and tagged["effort_basis"] == "drop rate unknown (1 kill counted)"
+    assert tagged["effort"] == "unknown"
+    assert tagged["effort_basis"] == "drop rate unknown: 1 kill counted, under the 5-kill floor"
     assert gearmod.item_effort_basis([src], gearmod.HARD) == tagged["effort_basis"]
     counted = {**src, "chance_pct": 20.0, "kills": 80}
     assert "effort_basis" not in gearmod.by_effort([counted])[0]

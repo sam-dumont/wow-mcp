@@ -127,3 +127,34 @@ def test_a_quest_given_in_town_for_a_dungeon_is_a_dungeon_quest():
     assert src["dungeon"] and src["work"]["dungeon"] == "City of Dalaran"
     assert "a dungeon quest: City of Dalaran" in src["work_says"]
     assert src["work_effort"] >= gear.EFFORT.index("some effort")
+
+
+def test_a_drop_with_no_known_rate_is_a_fact_never_advice():
+    """The owner, V392b: "Make it unknown but it should be gated anyway".
+    Robe of the Magi (1716) beats every chest a level-35 holy priest can get
+    from a known rate, but no source has its rate: it is the slot's best
+    possible with effort unknown, never an upgrade, and the advice picks the
+    best known chest."""
+    ref = gear.reference()
+    a = gear.advise(ref, {"class": "PRIEST", "race": "Human", "faction": "Alliance"},
+                    level=35, spec="holy", every=True)
+    assert 1716 not in {u["item_id"] for u in a["upgrades_all"] + a["upgrades"]}
+    chest = next(s for s in a["slots"] if s["slot_name"] == "Chest")
+    assert chest["bis_unknown"]["item_id"] == 1716 and chest["bis_unknown"]["effort"] == "unknown"
+    assert chest["bis_unknown"]["sources"][0]["effort_basis"] == "drop rate unknown: no kills counted"
+    assert chest["bis"]["item_id"] != 1716 and chest["bis"]["effort"] in gear.EFFORT
+    assert chest["bis_unknown"]["score"] > chest["bis"]["score"]
+
+
+def test_a_dungeon_drop_with_no_known_rate_counts_in_no_gain():
+    from wowstats.plan import dungeonview
+
+    drop = {"boss": "Boss", "npc_id": 1, "chance_pct": None, "kills": 3}
+    inp = {"level": 30, "owned": {}, "upgrades": [], "dungeon_loot": {"1": [
+        {"item_id": 10, "name": "Unknown", "gain": 9.0, "level": 30, "drops": [drop]},
+        {"item_id": 11, "name": "Known", "gain": 2.0, "level": 30, "drops": [{**drop, "chance_pct": 12.0}]}]}}
+    facts: list = []
+    drops = dungeonview.drops_for(inp, "1", 35, None, facts)
+    assert [d["item_id"] for d in drops] == [11]
+    assert [(f["item_id"], f["effort"], f["why"]) for f in facts] == [
+        (10, "unknown", "drop rate unknown: 3 kills counted, under the 5-kill floor")]

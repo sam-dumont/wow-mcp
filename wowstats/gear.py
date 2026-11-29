@@ -1337,16 +1337,16 @@ def _drop_effort(pct, label, harder: bool = False) -> int:
 
 
 def effort_basis(s: dict) -> str | None:
-    """Why a source's effort is what it is when no measurement says it: a
-    drop with no rate (none known, or one counted over too few kills,
-    wowstats.rates.drop_rate) is put at "hard" or "long shot" by
-    _drop_effort, an assumption, not a measured rate. "drop rate unknown"
-    (with the kills counted, when some were); None when the effort comes
-    from a rate or isn't a drop's."""
-    if s.get("kind") not in ("drop", "container") or s.get("chance_pct") is not None:
+    """Why a drop's effort is unknown (rate_unknown): no kills counted, or
+    a count under the kill floor (wowstats.rates.drop_rate). None when a
+    rate gives the effort or it isn't a drop's."""
+    if not rate_unknown(s):
         return None
     n = s.get("kills")
-    return "drop rate unknown" + (f" ({n} kill{'s' if n != 1 else ''} counted)" if n else "")
+    from wowstats.rates import MIN_DROP_KILLS
+
+    return ("drop rate unknown: " + (f"{n} kill{'s' if n != 1 else ''} counted, under the {MIN_DROP_KILLS}-kill floor"
+                                     if n else "no kills counted"))
 
 
 def source_effort(s: dict) -> int:
@@ -1416,6 +1416,20 @@ def ranking_value(gain: float, score: float, effort: int, factor: float, level: 
     return (gain - score * effort_penalty(effort, level)) * factor
 
 
+def rate_unknown(s: dict) -> bool:
+    """A drop (or container) no source has a rate for: no kills counted, or
+    a count under the kill floor with no table rate (wowstats.rates). The
+    owner, 2026-11-29 (V392b): "Make it unknown but it should be gated
+    anyway, sending people on a wild goose chase is not the idea". Its
+    effort is unknown, and it is never advice: no upgrade to go and get, no
+    reason for a dungeon or a boss, no share of an expected gain. It is
+    still a fact (the item, where it is said to drop, rate unknown)."""
+    return s.get("kind") in ("drop", "container") and s.get("chance_pct") is None
+
+
+UNKNOWN_EFFORT = "unknown"
+
+
 def item_effort(srcs: list[dict]) -> int:
     """An item's effort: its easiest source's (an auction house listing
     makes anything easy: buy it). No source: a long shot. A vendor next to
@@ -1471,13 +1485,17 @@ def by_effort(srcs: list[dict]) -> list[dict]:
     gated = [source_effort(x) for x in srcs if x["kind"] in ("reputation", "pvp")]
     for x in srcs:
         e = max(source_effort(x), min(gated)) if gated and x["kind"] == "vendor" else source_effort(x)
-        x = {**x, "effort": EFFORT[e]}
+        x = {**x, "effort": UNKNOWN_EFFORT if rate_unknown(x) else EFFORT[e]}
         if effort_basis(x):
             x["effort_basis"] = effort_basis(x)
         if x["kind"] in ("drop", "container") and x.get("chance_pct"):
             x["expected_runs"] = runs_for(x["chance_pct"])
         out.append(x)
-    return sorted(out, key=lambda x: (EFFORT.index(x["effort"]), LABEL_ORDER.get(x.get("label") or "", 0)))
+    def order(x):
+        unknown = x["effort"] == UNKNOWN_EFFORT
+        return unknown, 0 if unknown else EFFORT.index(x["effort"]), LABEL_ORDER.get(x.get("label") or "", 0)
+
+    return sorted(out, key=order)
 
 
 def _basis(s: dict) -> dict:
@@ -2102,6 +2120,12 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         if not here_srcs:
             continue
         here_srcs = by_effort(here_srcs)
+        # No known rate, no advice (rate_unknown): an item only such drops
+        # give is a fact in the slot's best possible, never an upgrade.
+        if all(rate_unknown(x) for x in here_srcs):
+            gated.append((item_id, info, here_srcs))
+            continue
+        here_srcs = [x for x in here_srcs if not rate_unknown(x)]
         selected = action_source(here_srcs, level)
         if selected and selected is not here_srcs[0]:
             here_srcs = [selected, *(s for s in here_srcs if s is not selected)]
@@ -2276,9 +2300,10 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
 
     def top_of(slot: int) -> tuple | None:
         # Gear nobody says where to get stays out: no action to give, and
-        # unknown is not open (endgame content, owner 2026-11-25).
+        # unknown is not open (endgame content, owner 2026-11-25). So does a
+        # drop no source has a rate for (rate_unknown): bis_unknown says it.
         rows = [t for b in ("now", "unknown") for t in (per_slot.get(slot) or {}).get(b) or ()
-                if t[2]["sources"]]
+                if t[2]["sources"] and not all(rate_unknown(x) for x in t[2]["sources"])]
         return max(rows, key=lambda t: (t[3]["new"], t[2]["info"].get("ilvl") or 0, t[1]), default=None)
 
     def worn_bis(slot: int) -> dict:
@@ -2599,7 +2624,7 @@ def pair_why(bis: dict | None, pick: dict | None, level: int) -> dict | None:
     behind = behind_pct(_setup_score(bis), _setup_score(pick))
     reasons = []
     pe, be = pick.get("effort"), bis.get("effort")
-    if be and pe and EFFORT.index(pe) < EFFORT.index(be):
+    if be in EFFORT and pe in EFFORT and EFFORT.index(pe) < EFFORT.index(be):
         reasons.append(f"{pe} where BiS is {effort_detail(bis)}")
     elif (bis.get("cost") or {}).get("short_copper"):
         reasons.append(f"BiS costs {ahsource.price_text(bis['cost']['short_copper'])} more than you have")
@@ -2636,7 +2661,15 @@ def _unknown_bis(ref: Reference, slot_pool: dict | None, slot: int, worn: Worn, 
     srcs = top[2]["sources"]
     return {**_item_out(ref, top[2]["id"], top[2]["info"]), "score": _r(top[3]["new"], 2), "level": top[2]["at"],
             "where": source_text(srcs[0]) if srcs else "unknown", "sources": srcs,
-            "effort": EFFORT[LONG_SHOT] if srcs else None}
+            "effort": _gated_effort(srcs)}
+
+
+def _gated_effort(srcs: list[dict]) -> str | None:
+    """The effort of a slot's best possible: unknown for drops no source
+    has a rate for (rate_unknown), a long shot otherwise; None unsourced."""
+    if not srcs:
+        return None
+    return UNKNOWN_EFFORT if all(rate_unknown(x) for x in srcs) else EFFORT[LONG_SHOT]
 
 
 def _unknown_hands(ref: Reference, hands: list, setups: WeaponSetups, level: int) -> dict | None:
@@ -2657,7 +2690,7 @@ def _unknown_hands(ref: Reference, hands: list, setups: WeaponSetups, level: int
     total, item_id, info, at, srcs = best
     return {**_item_out(ref, item_id, info), "score": _r(total, 2), "level": at,
             "where": source_text(srcs[0]) if srcs else "unknown", "sources": srcs,
-            "effort": EFFORT[LONG_SHOT] if srcs else None,
+            "effort": _gated_effort(srcs),
             "setup": "two-hander" if info["inv"] == 17 else "main hand + off hand"}
 
 

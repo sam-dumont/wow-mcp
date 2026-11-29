@@ -349,7 +349,8 @@ def _where(owned: dict, item_id) -> str | None:
     return ((owned.get("items") or {}).get(str(item_id)) or {}).get("where")
 
 
-def drops_for(inp: dict, aid: str, top: int | None = None, area: dict | None = None) -> list[dict]:
+def drops_for(inp: dict, aid: str, top: int | None = None, area: dict | None = None,
+              unknown: list | None = None) -> list[dict]:
     """The dungeon's items that matter to him: every one he has (worn, held,
     looted) and every one better than what he wears, scored with his
     weights; the gain from the gear advice when it lists the item (it weighs
@@ -382,6 +383,23 @@ def drops_for(inp: dict, aid: str, top: int | None = None, area: dict | None = N
         value = adv.get("value")
         if value is None:
             value = gain * (fit or {}).get("factor", 1.0) if gain is not None else None
+        sources = it.get("drops") or []
+        if not where:
+            # No known rate, no advice (gear.rate_unknown, the owner's V392b):
+            # a boss no source has a rate for is no reason to go; an item
+            # only such drops give is a fact (`unknown`), never a drop upgrade.
+            known = [d for d in sources if d.get("chance_pct") is not None]
+            if not known and not it.get("quests"):
+                if unknown is not None and sources:
+                    unknown.append({"item_id": it["item_id"], "name": it.get("name"),
+                                    "slot_name": it.get("slot_name"), "url": wowhead_url("item", it["item_id"]),
+                                    "boss": [d.get("boss") or d.get("creature") or "trash" for d in sources],
+                                    "effort": gear.UNKNOWN_EFFORT, "rate": "unknown",
+                                    "why": gear.effort_basis({"kind": "drop", "chance_pct": None,
+                                                              "kills": max((d.get("kills") or 0) for d in sources)
+                                                              or None})})
+                continue
+            sources = known
         out.append({**{k: it.get(k) for k in ("item_id", "name", "quality", "item_level", "slot_name", "score",
                                                "gain_pct", "fills_empty")},
                     # The advice's badge when it lists the item (weapons as setups), else the loot's.
@@ -391,7 +409,7 @@ def drops_for(inp: dict, aid: str, top: int | None = None, area: dict | None = N
                     "now": (it.get("level") or 0) <= level, "state": "obtained" if where else "missing",
                     "where": where, "url": wowhead_url("item", it["item_id"]),
                     "drops": [{**d, "url": wowhead_url("npc", d["npc_id"]) if d.get("npc_id") else None}
-                              for d in it.get("drops") or []],
+                              for d in sources],
                     "quests": [q["quest_id"] for q in it.get("quests") or []]})
     # The missing ones first: those he can wear now, then those he can wear
     # by the dungeon's top level (while he'd still run it), then the rest,
@@ -907,7 +925,8 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
     level = inp["level"]
     lo, hi = area["levels"]
     dungeon_aid = area.get("dungeon_area") or aid  # a wing's dungeon: its loot, zone page and area id
-    drops = drops_for(inp, aid, hi, area)
+    rate_unknown: list[dict] = []
+    drops = drops_for(inp, aid, hi, area, rate_unknown)
     # No loot in the client's tables or Polestar's data (Forever's newest
     # dungeons): the research notes' boss-by-boss list, unscored, each
     # item made for him or not by the words next to it (wowstats.plan.kbloot).
@@ -975,6 +994,8 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
             "url": dungeon_url(area["name"]) or zone_url, "zone_url": zone_url, "guides": guides,
             "value": value, "verdict": verdict, "why": why, "goals": goals,
             "drops": drops, "kb_drops": kb_drops, "kb_fit": kb_fit, "drops_shown": SHOWN,
+            # Better than worn, but no source has a rate: facts, not advice.
+            "rate_unknown": rate_unknown,
             "missing_now": gain["drop_upgrades"],
             "obtained": sum(1 for d in drops if d["state"] == "obtained"),
             "known_gain_per_clear": gain["known_gain_per_clear"],

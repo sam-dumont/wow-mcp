@@ -1990,7 +1990,7 @@ function renderAdvice(a) {
     none.length ? h('p', { class: 'sub nothing', text: `Nothing better for: ${[...new Set(none)].join(', ')}.` }) : null,
     unknown.length ? h('details', { class: 'upmore bisunknown' },
       h('summary', { text: `Best possible, out of plain reach: ${unknown.length} slot${unknown.length > 1 ? 's' : ''}` }),
-      h('p', { class: 'sub' }, 'The best item for the slot at your level, when where to get it is unknown or it is a long shot (a rare drop nobody sells, a reputation or a PvP rank far off). Never an upgrade to chase: the badges measure against what you can get. ',
+      h('p', { class: 'sub' }, 'The best item for the slot at your level, when where to get it is unknown, no source has its drop rate, or it is a long shot (a rare drop nobody sells, a reputation or a PvP rank far off). Never an upgrade to chase: the badges measure against what you can get. ',
         creditEl(a.source)),
       h('ul', {}, unknown.map((sl) => h('li', {},
         h('b', { text: `${sl.slot_name}: ` }), sl.bis_unknown.name || `item ${sl.bis_unknown.item_id}`,

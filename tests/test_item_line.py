@@ -272,16 +272,18 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
     assert shown, "no pinned dungeon has a move"
     for rows in (blocks, options):
         armory = next(b for b in rows if b["name"] == "Scarlet Monastery: Armory")
-        # A drop of unknown chance counts, as unknown, but is no reason to go:
-        # the known multi-wing quest is the verdict. (Crusader's Mace, +1.32
-        # with a Truesilver Conduit against the worn two-hander, became a listed
-        # setup once Mordresh's Lifeless Skull's 33% over 3 kills was unknown.)
+        # A drop of unknown chance is no reason to go and counts in no gain
+        # (the owner, V392b): the known multi-wing quest is the verdict.
+        # (Crusader's Mace, +1.32 with a Truesilver Conduit against the worn
+        # two-hander, has no known rate: out of the advice and the drops.)
         assert (armory["verdict"], armory["why"]) == (
             "part of a multi-wing quest", "finish Down the Scarlet Path first, then kill Herod for "
             "In the Name of the Light. The hand-in also needs Library and Cathedral")
         assert armory["gain"]["handins"] == armory["quest_rewards"] == []
         assert armory["gain"]["upgrades"] == armory["gain"]["xp_quests"] == 0
-        assert armory["gain"]["drop_upgrades"] == armory["gain"]["unknown_drop_rates"] == 1
+        assert armory["gain"]["drop_upgrades"] == armory["gain"]["unknown_drop_rates"] == 0
+        if rows is blocks:
+            assert "Crusader's Mace" not in {d["name"] for d in armory["drops"]}
         assert armory["deferred_quest_rewards"][0]["name"] == "Orb of Lorica"
 
 
