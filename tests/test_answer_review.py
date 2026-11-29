@@ -115,8 +115,9 @@ def test_every_question_names_a_scenario_the_stack_can_build():
 
 
 # What only an optional addon sends (tests/degraded.py's required-only drops it): its own feeds, and the rows other
-# addons write into shared feeds.
-OPTIONAL_FEEDS = ("wow-gear", "wow-bags", "wow-prices", "wow-quests", "wow-foreverdb", "wow-altoholic", "wow-fight")
+# addons write into shared feeds. The gear sheet is Polestar's too (its professions, a required addon's): it stays,
+# without Syndicator's items.
+OPTIONAL_FEEDS = ("wow-bags", "wow-prices", "wow-quests", "wow-foreverdb", "wow-altoholic", "wow-fight")
 OPTIONAL_ROWS = (("wow-character", "altoholic"), ("wow-talents", "wowsims"), ("wow-player", "foreverdb-helper"))
 
 
@@ -132,5 +133,7 @@ def test_a_required_only_stack_serves_no_optional_feed():
     assert rows == D.rows_for("required-only")
     assert not [r for r in rows if r["feed"] in OPTIONAL_FEEDS]
     assert not [r for r in rows if (r["feed"], r.get("source")) in OPTIONAL_ROWS]
+    gear = [r for r in rows if r["feed"] == "wow-gear"]
+    assert gear and not [r for r in gear if r.get("items") or r.get("item_level") or r.get("bags")]
     setup = [json.loads(r["addons"]) for r in rows if r["feed"] == "wow-setup"]
     assert setup and all(set(a) <= {"polestar", "recorder"} for a in setup), setup[:1]
