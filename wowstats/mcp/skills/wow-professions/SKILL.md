@@ -29,6 +29,8 @@ guide and don't write SQL for it.
 
 - Every number comes from a tool result, quoted as given; never compute a new one. Nothing in the tools:
   say so.
+- A trend word (rising, falling, getting worse, improving) needs a computed direction that says so:
+  `directions` in levels, `direction` in deaths. no_clear_direction or too_few: the levels show none.
 - Copper is the unit: 10000 copper is 1 gold. Gold is the player's own: fine in this chat, never in text
   meant for anyone else.
 - Each point says what to do, where, what blocks it and the next step.

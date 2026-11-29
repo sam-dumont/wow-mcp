@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A trend has one computed direction. `levels` carries `directions` (XP per hour and deaths per online hour over your last 10 whole levels) and `deaths` carries `direction`: rising, falling, no_clear_direction (a Mann-Kendall test at 5% finds none), or too_few (under 5 levels, or under 5 deaths), each with its basis and threshold. The analysis gets the same facts, and the brief and the skills say a trend word needs one. On the demo, deaths per online hour over levels 36 to 45 read no_clear_direction (p 0.53, 10 deaths).
 - ForeverDB (optional) is one more talent and gear source: the shipper reads its talent capture and its armory snapshot's worn items for your own characters, by their shape, never by its version number, and the history shows its changes next to the Recorder's and WoWSims Exporter's. Where two builds differ, `talent_changes` and the page say so with both. A ForeverDB the shipper can't read changes no answer; coverage says "ForeverDB's talents could not be read: its format changed." Nothing reaches players until the next shipper release.
 - Knowledge-base answers keep room for their fixed reference-data note: it used to eat the footnotes' share, so a longer coverage line could cut the answer.
 

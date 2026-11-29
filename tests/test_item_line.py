@@ -215,14 +215,25 @@ def test_mcp_lines_are_the_pages(ctx):
 
 
 def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
+    """Bad Mojo Mask: players saw it drop 16 times from Shadowpriest Sezz'ziz
+    (Classic's table: 25%) and twice in 8 Nekrum Gutchewer kills. Every
+    tool names Sezz'ziz first (gear.drop_order, Wowhead Forever agrees),
+    keeps Nekrum beside it, and each chance says what it stands on."""
     c, app = ctx
     page = next(u for u in app.gear(D.CHAR, None)["upgrades"] if u["item_id"] == 9470)
     out = T.call(c, "gear", {"char": D.CHAR, "options": True, "limit": 20})
     mask = next(o for slot in out["slots"] for o in slot["options"] if o["item_id"] == 9470 and o["kind"] == "dungeon")
-    assert mask["source"] == "Nekrum Gutchewer in Zul'Farrak" and mask["chance"] == 25 and mask["cost_s"] > 0
+    assert mask["source"] == "Shadowpriest Sezz'ziz in Zul'Farrak" and mask["chance"] == 25 and mask["cost_s"] > 0
     bosses = {r["source"]: r["chance"] for r in [mask, *mask["alternatives"]]}
     assert bosses == {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
-    assert bosses["Shadowpriest Sezz'ziz in Zul'Farrak"] is None
+    assert bosses["Nekrum Gutchewer in Zul'Farrak"] == 25
+    drops = {s["boss"]: s for s in page["sources"] if s["kind"] == "drop"}
+    assert drops["Shadowpriest Sezz'ziz"]["rate_basis"] == "classic_table"
+    assert (drops["Nekrum Gutchewer"]["rate_basis"], drops["Nekrum Gutchewer"]["drops"],
+            drops["Nekrum Gutchewer"]["kills"]) == ("forever_kills", 2, 8)
+    top = next(t for d in T.call(c, "dungeons", {"char": D.CHAR, "options": True})["dungeons"]
+               for t in d["top_items"] if t["item_id"] == 9470)
+    assert top["boss"] == "Shadowpriest Sezz'ziz" and top["rate_basis"] == "classic_table"
 
 
 def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):

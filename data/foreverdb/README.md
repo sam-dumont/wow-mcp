@@ -11,7 +11,7 @@ the link, wherever the data's credits are. We do: here, in
 
 | File | What |
 |---|---|
-| `item-sources.json` | Every gear item's sources (quest, vendor, boss and creature drops, rares, crafts, reputation, PvP rank, world drops, containers), each labelled with how ForeverDB knows it: `s` seen in Forever, `f` the Forever client, `k` Classic data (CMaNGOS classic-db), `c` a clue. Plus the vendors' and rares' places and the instances. `_notice` comes first: the data files' notice line and the attribution. |
+| `item-sources.json` | Every gear item's sources (quest, vendor, boss and creature drops, rares, crafts, reputation, PvP rank, world drops, containers), each labelled with how ForeverDB knows it: `s` seen in Forever, `f` the Forever client, `k` Classic data (CMaNGOS classic-db), `c` a clue. A boss drop carries Loot.lua's `kills` and `drops` when Forever's chance was counted, `classic_pct` (Classic's table) when it wasn't, and `seen` (drops players saw). Plus the vendors' and rares' places and the instances. `_notice` comes first: the data files' notice line and the attribution. |
 | `LICENSE.txt`, `NOTICE.txt`, `COPYING.txt` | The addon's own, byte for byte. NOTICE.txt says which data is ForeverDB's, which is Blizzard's and which is CMaNGOS's. |
 
 The stat weights (`data/foreverdb-weights.json`) come from the same

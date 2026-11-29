@@ -117,6 +117,21 @@ it too: "seen in Forever" (players' addons recorded it), "Forever client",
 unconfirmed". Every source shown links ForeverDB.net ("Source: ForeverDB.net"
 on the page, `where_source` in MCP answers).
 
+Every drop chance says what it stands on (`rate_basis`,
+`wowstats.rates.drop_chance`): `forever_kills`, the drops players counted in
+Forever over at least 5 looted kills (with `drops`, `kills` and, in the MCP's
+dungeon rows, `interval_95`: 4 drops in 6 kills is 66.67%, anywhere from 30%
+to 90%); `own_kills`, the same over the player's own ForeverDB records;
+`classic_table`, Classic's loot table, which ForeverDB's `Loot.lua` keeps for
+a drop Forever hasn't counted (Bad Mojo Mask from Shadowpriest Sezz'ziz,
+25%); `too_few_kills`, fewer than 5 kills counted, so no chance, only what
+was seen. No chance and no basis: no source we read has one. Of an item's
+drops, the boss named first is the one players saw drop it most
+(`gear.drop_order`). Two limits, measured on 2026-11-29 against Wowhead
+Forever: ForeverDB's loot table counts an encounter's loot under its boss
+(Peacekeeper Wand under Chief Ukorz Sandscalp, Wowhead names Ruuzlu), and a
+Classic item Forever counted under 5 kills has no Classic rate in the data.
+
 Polestar's sources, forever-db's quest rewards and placed dungeon loot
 fill gaps. For crafted gear the Forever client's create-item spell identifies
 the recipe. A trainer, an automatically learned recipe or a guide's pattern

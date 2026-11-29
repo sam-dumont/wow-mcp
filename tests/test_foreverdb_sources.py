@@ -69,7 +69,7 @@ def test_each_kind_maps_to_plain_keys():
 
     assert one("d^47^Death Speaker Jargba^43.75^0^s", 2816) == {
         "kind": "drop", "instance": 47, "boss": "Death Speaker Jargba", "pct": 43.75, "raid": False, "label": "s",
-        "npc": 4428, "kills": 16}
+        "npc": 4428, "kills": 16, "drops": 7, "seen": 7}
     q = one("q^5943^Gizelton Caravan^33^^s^1443^45.5^75.3^k")
     assert q["quest"] == 5943 and q["min_level"] == 33 and q["giver"] == {"map": 1443, "x": 45.5, "y": 75.3,
                                                                           "label": "k"}
@@ -86,6 +86,20 @@ def test_each_kind_maps_to_plain_keys():
     assert one("r^576^5^Timbermaw Hold^k")["kind"] == "reputation"
     with pytest.raises(fdb.Refused):
         one("q^1^x^1^^z")  # an unknown label
+
+
+def test_a_chance_without_kills_is_classics_table():
+    """Loot.lua's chance "measured over `kills` looted kills (else
+    Classic's)": GearSources.lua leaves a seen-in-Forever item's chance at 0
+    when Forever's isn't counted, Loot.lua keeps Classic's. Recorded from the
+    2026-11-29 data: Bad Mojo Mask, Shadowpriest Sezz'ziz "9470:25:f:2::16"."""
+    loot = fdb.loot_index({"inst": [{"id": 209, "bosses": [
+        {"npc": 7275, "name": "Shadowpriest Sezz'ziz", "loot": "9470:25:f:2::16"},
+        {"npc": 7796, "name": "Nekrum Gutchewer", "loot": "9470:25:f:2:8"}]}]})
+    sezz = fdb.source_of(["d", "209", "Shadowpriest Sezz'ziz", "0", "0", "s"], 9470, loot)
+    assert sezz["pct"] is None and sezz["classic_pct"] == 25 and sezz["seen"] == 16 and "kills" not in sezz
+    nekrum = fdb.source_of(["d", "209", "Nekrum Gutchewer", "25", "0", "s"], 9470, loot)
+    assert nekrum["pct"] == 25 and nekrum["kills"] == 8 and nekrum["drops"] == 2 and "classic_pct" not in nekrum
 
 
 # --- the committed file
