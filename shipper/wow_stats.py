@@ -17,7 +17,8 @@ its SavedVariables (logout, /reload). Four steps, each safe to rerun:
    the only place every version is kept. Skipped when git isn't installed,
    or with `wtf_archive = false` in the config (stats only: the events are
    still extracted, spooled, sent and kept in sent/; --backfill has nothing
-   to replay).
+   to replay). With the archive on, each combat log is also kept gzipped in
+   <archive_dir>/combatlog/, as far as it was read (cl_archive).
 2. extract: turn what is new in the SavedVariables (Polestar, Polestar
    Recorder, Auctionator, Syndicator and friends for the gear, Questie and
    Altoholic for the quests done before Polestar) and Logs/WoWCombatLog*.txt into NDJSON events in
@@ -619,6 +620,37 @@ def player_of(raw: str) -> tuple[str, str | None]:
     return char_of(name), (realm or None)
 
 
+def nfc(name):
+    """A name in one form (Unicode NFC) before the rule and before it is
+    kept: an accented letter sent decomposed is the same name. Letters of
+    any script stay letters (other regions' players have such names)."""
+    return unicodedata.normalize("NFC", name) if isinstance(name, str) else name
+
+
+def player_name(name) -> bool:
+    """Another player's name as a fight may carry it: the game's rule, a
+    name or a name and a surname joined by a hyphen, each 2 to 12 letters.
+    Text someone else chose, so nothing else passes: no space, no digit,
+    no punctuation (every one of the 911 names on the owner's store does)."""
+    if not isinstance(name, str):
+        return False
+    parts = nfc(name).split("-")
+    return 1 <= len(parts) <= 2 and all(
+        2 <= len(p) <= 12 and all(unicodedata.category(c).startswith("L") for c in p) for p in parts)
+
+
+PLACEHOLDER = "Unknown"  # what the client writes for a unit whose name it hasn't got yet
+
+
+def name_refused(name) -> str | None:
+    """Why another player's name may not be kept (a sighting's, a fight's):
+    `placeholder`, the game's own stand-in for a name, which is nobody's;
+    `not a name`, what the game's rule refuses (player_name). None: kept."""
+    if name == PLACEHOLDER:
+        return "placeholder"
+    return None if player_name(name) else "not a name"
+
+
 def valid_char(name) -> bool:
     """A character name the app accepts (wowstats/names.py, the same rule:
     tests/test_names.py keeps them equal). The publisher writes each
@@ -637,6 +669,10 @@ class Out:
         self.dry = dry
         self.counts: dict[str, int] = {}
         self.skipped = 0
+        self.unnamed: dict[str, int] = {}  # sightings left out, per reason (name_refused)
+        self.failed: dict[str, int] = {}  # a step beside the feed that failed this run (fail), the feed went on
+        self.watch: tuple[str, ...] = ()  # source_id prefixes whose ids this run remembers (archive_history)
+        self.ids: set[str] = set()
         self.chars: dict[str, int] = {}
         self.fh = None
         self.tmp: Path | None = None
@@ -646,6 +682,13 @@ class Out:
         if "char" in ev and not valid_char(ev["char"]):
             self.skipped += 1  # the app would refuse the whole batch
             return
+        if ev.get("feed") == "wow-player" and "player" in ev:
+            ev["player"] = nfc(ev["player"])  # one form, as /ingest keeps it
+        if ev.get("feed") == "wow-player" and "player" in ev and (why := name_refused(ev["player"])):
+            self.unnamed[why] = self.unnamed.get(why, 0) + 1  # nobody's name, or no name: /ingest leaves it out too
+            return
+        if self.watch and str(ev.get("source_id", "")).startswith(self.watch):
+            self.ids.add(ev["source_id"])
         key = ev["feed"] + (":" + ev["kind"] if "kind" in ev else "")
         self.counts[key] = self.counts.get(key, 0) + 1
         self.chars[ev.get("char") or "?"] = self.chars.get(ev.get("char") or "?", 0) + 1
@@ -658,6 +701,10 @@ class Out:
             fd, name = tempfile.mkstemp(dir=SPOOL, prefix="partial-", suffix=".partial")
             self.fh, self.tmp = os.fdopen(fd, "w", encoding="utf-8"), Path(name)
         self.fh.write(line + "\n")
+
+    def fail(self, what: str) -> None:
+        """Count a failure of a step beside the feed (the run summary says it)."""
+        self.failed[what] = self.failed.get(what, 0) + 1
 
     def close(self) -> Path | None:
         if self.fh is None:
@@ -677,7 +724,11 @@ class Out:
             feeds[key.split(":")[0]] = feeds.get(key.split(":")[0], 0) + n
         return (f"{sum(feeds.values())} events; per feed {json.dumps(dict(sorted(feeds.items())))}; "
                 f"per character {json.dumps(dict(sorted(self.chars.items())), ensure_ascii=False)}"
-                + (f"; {self.skipped} skipped (a character name the app refuses)" if self.skipped else ""))
+                + (f"; {self.skipped} skipped (a character name the app refuses)" if self.skipped else "")
+                + (f"; sightings left out for the player's name: {json.dumps(dict(sorted(self.unnamed.items())))}"
+                   if self.unnamed else "")
+                + (f"; failed, the feed went on: {json.dumps(dict(sorted(self.failed.items())))}"
+                   if self.failed else ""))
 
     def discard(self) -> None:
         if self.fh is not None:
@@ -2350,9 +2401,10 @@ def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out)
 # `dk` (-64 with no kill in the Forever client: not a count). `hk` goes as
 # `foreverdb_hk`, never `honorable_kills` (Altoholic's lifetime count): on
 # one real archive it read 0 at a logout where Altoholic's read 2, and went
-# 0, 0, 0, 1, 0, 2, 0, 2, 0 over 9 rows (A12a).
+# 0, 0, 0, 1, 0, 2, 0, 2, 0 over 9 rows (A12a). Those zeros are partial
+# snapshots (_fdb_partial): from one, no kill count is sent.
 FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "foreverdb_hk",
-                      "honor_points",
+                      "honor_points", "partial",
                       # kind obs and kind quest_pos (extract_foreverdb_own)
                       "obs_from", "obs_to", "obs_box", "obs_numbered", "obs_read", "obs_since", "obs_kills", "obs_looted", "obs_drops",
                       "quest_id", "spots",
@@ -2360,6 +2412,10 @@ FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "
                       "level", "ks_bands",
                       # kinds talents, gear, talents_format, gear_format (extract_foreverdb_armory)
                       "talents", "layout", "class", "items", "addon_version", "fdb_v", "why"})
+
+
+# What GetPVPLifetimeStats gave, and the mark of a snapshot that could not read it.
+FDB_LIFETIME = ("highest_rank", "foreverdb_hk", "partial")
 
 
 def _rank_num(v) -> int | None:
@@ -2370,11 +2426,30 @@ def _count(v) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
 
+def _fdb_partial(snap: dict) -> str | None:
+    """Why an armory snapshot is partial ("logout"), None for a whole one.
+    The addon takes a snapshot inside PLAYER_LOGOUT (Armory.lua), when the
+    game has often dropped part of the player's data already. The mark is
+    the Legacy trees being gone: `legacy` holds its track and challenges
+    but neither `points` nor `perks`. On one real archive that is 22 of 34
+    logout snapshots, and in exactly those GetPVPLifetimeStats answered 0
+    kills with a stray `dk` (-119 to 125) where the 12 whole ones read 0, 1,
+    2 as Altoholic did; in 8 of the 22 the level read one below the
+    Recorder's. The worn items and the talents were right in all 34. A
+    snapshot with no `legacy` part can't be judged and counts as whole."""
+    leg = snap.get("legacy")
+    if snap.get("reason") == "logout" and isinstance(leg, dict) and leg and "points" not in leg and "perks" not in leg:
+        return "logout"
+    return None
+
+
 def foreverdb_pvp(acct: Path) -> dict[str, dict]:
     """char -> {pvp_rank, rank_from, renown, highest_rank, foreverdb_hk,
-    honor_points, at} from ForeverDB's armory snapshots (the file, else the
-    client's .bak). pvp_rank: the game's rank (`rank`), else the Forever
-    rank track (`renown`); a snapshot with neither is skipped."""
+    honor_points, partial, at} from ForeverDB's armory snapshots (the file,
+    else the client's .bak). pvp_rank: the game's rank (`rank`), else the
+    Forever rank track (`renown`); a snapshot with neither is skipped. From
+    a partial snapshot (_fdb_partial) the lifetime stats (`hk`, `highest`)
+    are left out, unknown rather than 0, and `partial` says why."""
     db = next((d for d in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")
                if isinstance((d.get("ForeverDB_DB") or {}).get("armory"), dict)), None)
     out: dict[str, dict] = {}
@@ -2390,9 +2465,11 @@ def foreverdb_pvp(acct: Path) -> dict[str, dict]:
         at = snap.get("time") if isinstance(snap.get("time"), (int, float)) else None
         if char in out and (out[char]["at"] or 0) >= (at or 0):
             continue
+        partial = _fdb_partial(snap)
         d = {"pvp_rank": rank if rank is not None else renown, "rank_from": "rank" if rank is not None else "renown",
-             "renown": renown, "highest_rank": _rank_num(p.get("highest")), "foreverdb_hk": _count(p.get("hk")),
-             "honor_points": _count(p.get("honorPoints"))}
+             "renown": renown, "highest_rank": None if partial else _rank_num(p.get("highest")),
+             "foreverdb_hk": None if partial else _count(p.get("hk")),
+             "honor_points": _count(p.get("honorPoints")), "partial": partial}
         out[char] = {**{k: v for k, v in d.items() if v is not None}, "at": at}
     return out
 
@@ -2466,10 +2543,11 @@ def altoholic_renown(acct: Path) -> dict[str, dict]:
 
 def pvp_ranks(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
     """char -> {pvp_rank, rank_from, renown, highest_rank, foreverdb_hk,
-    honor_points, source, at, at_basis}: the newest of ForeverDB's armory
-    snapshot, Altoholic's and Syndicator's currency 3473 (a tie goes to the
-    one with an exact time: ForeverDB, Altoholic, Syndicator). ForeverDB's
-    own counts (highest rank, kills, honor) ride along whichever wins."""
+    honor_points, partial, source, at, at_basis}: the newest of ForeverDB's
+    armory snapshot, Altoholic's and Syndicator's currency 3473 (a tie goes
+    to the one with an exact time: ForeverDB, Altoholic, Syndicator).
+    ForeverDB's own counts (highest rank, kills, honor, and `partial` when
+    its snapshot was one) ride along whichever wins."""
     f_at, f_basis = observed(acct / "SavedVariables" / "ForeverDB.lua")
     fdb = foreverdb_pvp(acct)
     cands: dict[str, list] = {}
@@ -2486,7 +2564,7 @@ def pvp_ranks(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
     for char, cs in cands.items():
         _, _, source, d, basis = max(cs, key=lambda c: (c[0], c[1]))
         extra = {k: v for k, v in (fdb.get(char) or {}).items()
-                 if k in ("highest_rank", "foreverdb_hk", "honor_points")}
+                 if k in ("highest_rank", "foreverdb_hk", "honor_points", "partial")}
         out[char] = {**d, **extra, "source": source, "at_basis": basis}
     return out
 
@@ -2504,9 +2582,15 @@ def extract_foreverdb(acct: Path, chars: dict[str, dict], state: dict, out: Out)
         # The rank, not who said it: the same rank from another addon is no news.
         digest = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
         key = f"pvp:{char}"
-        if seen.get(key) == digest:
+        # What a partial snapshot can know: the rank and the honor. It is
+        # news only when those moved, never for going quiet on the kills, so
+        # a whole and a partial logout in turn send nothing.
+        known = hashlib.sha1(json.dumps({k: v for k, v in body.items() if k not in FDB_LIFETIME}, sort_keys=True)
+                             .encode()).hexdigest()[:12]
+        if seen.get(key) == digest or (body.get("partial") and seen.get(f"pvp_known:{char}") == known):
+            seen[f"pvp_known:{char}"] = known  # (a state file from before this had none)
             continue
-        seen[key] = digest
+        seen[key], seen[f"pvp_known:{char}"] = digest, known
         at, basis = dated(d.get("at"), d.get("at_basis"))
         ev = {"_time": iso(at), "feed": "wow-foreverdb", "kind": "pvp", "char": char, "source": d["source"],
               "at_basis": basis, "source_id": f"{d['source']}:{key}:{digest}",
@@ -2719,7 +2803,9 @@ def _fdb_talents(cap, snap: dict) -> tuple[dict | None, str | None]:
 
 def _fdb_gear(snap: dict) -> tuple[dict | None, str | None]:
     """(the worn items part, None) from the armory snapshot: [[slot, item,
-    enchant, ilvl]]; (None, why) when the shape is not this reader's."""
+    enchant, ilvl]]; (None, why) when the shape is not this reader's. A
+    partial snapshot (_fdb_partial) gives its items, right on every real
+    one checked, but no level: `partial` says why."""
     gear, at = snap.get("gear"), snap.get("time")
     if gear is None:
         return None, None
@@ -2736,7 +2822,9 @@ def _fdb_gear(snap: dict) -> tuple[dict | None, str | None]:
     if not items:
         return None, None
     items.sort()
-    return {"items": items, "level": _int_in(snap.get("level"), 1, 100), "at": float(at)}, None
+    partial = _fdb_partial(snap)
+    return {"items": items, "level": None if partial else _int_in(snap.get("level"), 1, 100), "partial": partial,
+            "at": float(at)}, None
 
 
 def foreverdb_armory(acct: Path, chars: dict[str, dict]) -> tuple[dict[str, dict], str | None, int | None]:
@@ -2789,7 +2877,7 @@ def extract_foreverdb_armory(acct: Path, chars: dict[str, dict], state: dict, ou
                                                                      else "read again")})
             if body is None:
                 continue
-            content = {k: v for k, v in body.items() if k not in ("at", "level")}
+            content = {k: v for k, v in body.items() if k not in ("at", "level", "partial")}
             digest = hashlib.sha1(json.dumps(content, sort_keys=True).encode()).hexdigest()[:12]
             if seen.get(f"{part}:{char}") == digest:
                 continue
@@ -3239,15 +3327,14 @@ CL_PET_GUID = re.compile(r"(Pet|Creature)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9a-fA-F]
 CREATURE_CACHE_MAX = 16 * 1024 * 1024
 COMPANION_TAIL = 256 * 1024
 PLAYER_BUCKET_S = 600
-# What a combat log line sends (security review H1): its event, the zone, and
-# who did it to whom, where "who" is your own character or a creature. Any
-# other player is ANOTHER_PLAYER: no name, realm or GUID of theirs leaves the
-# PC in wow-combatlog, and never the raw line (`_msg` is built from these).
-# The People tab's names come from the wow-player events (PLAYER_KEYS).
-# wowstats/otherplayers.py holds the same code for 0.6.x shippers' raw lines;
-# tests/test_otherplayers.py keeps the two equal.
-ANOTHER_PLAYER = "another player"
-CL_KEYS = frozenset({"event", "zone", "source_name", "dest_name"})
+# What the combat log sends (security review H1, and the owner on 2026-11-29:
+# "what we need is the useful data so raw is not necessary"): the player's
+# fights (wow-fight), the sightings of other players (wow-player,
+# PLAYER_KEYS), the companions, and one line per log file and run saying what
+# was read (wow-combatlog, CL_RUN_KEYS). Never a line of the log: a shipper
+# up to 0.13.5 sent one event per line (wowstats/otherplayers.py still
+# screens those). tests/test_otherplayers.py keeps the two copies equal.
+CL_RUN_KEYS = frozenset({"kind", "log", "first", "last", "lines", "unread", "version", "advanced"})
 PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source"})
 
 
@@ -3277,30 +3364,6 @@ def cl_player(raw: str, known: set[str], realm: str | None) -> tuple[str | None,
     if realm and name.endswith("-" + realm) and len(name) > len(realm) + 1:
         return name[:-len(realm) - 1], realm
     return None, None
-
-
-def cl_fields(event: str, cols: list[str], mine: set[str], realm: str | None = None) -> dict:
-    """A combat log line's sent fields (CL_KEYS and `_msg`) from its event and
-    columns. `mine`: our characters, in the character-folder form; `realm`:
-    the realm part the log writes after them (cl_player)."""
-    ev = {"event": event}
-    if event == "ZONE_CHANGE" and len(cols) >= 2:
-        ev["zone"] = cols[1]
-    if cl_standard(cols):
-        for key, guid, name, flags in (("source_name", *cols[0:3]), ("dest_name", *cols[4:7])):
-            if not name or name == "nil":
-                continue
-            if guid.startswith("Player-"):
-                try:
-                    own = int(flags, 16) & AFFIL_MINE
-                except ValueError:
-                    own = 0
-                if not own and cl_player(name, mine, realm)[0] not in mine:
-                    name = ANOTHER_PLAYER
-            ev[key] = name
-    who = " > ".join(ev[k] for k in ("source_name", "dest_name") if k in ev)
-    ev["_msg"] = " ".join(x for x in (event, ev.get("zone"), who) if x)
-    return ev
 
 
 def cl_time(m: re.Match) -> float:
@@ -3605,9 +3668,92 @@ CL_DAMAGE = {"SWING_DAMAGE": 8, "SWING_DAMAGE_LANDED": 8, "RANGE_DAMAGE": 11, "S
              "SPELL_PERIODIC_DAMAGE": 11, "DAMAGE_SHIELD": 11}  # columns before the advanced parameters
 TYPE_MASK = 0xFC00
 CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f]+")
+
+# The fight's detail (owner, 2026-11-29: "the baseline for the rest": meta,
+# survivability, grinding, speed, and who you bump into). Read from the same
+# lines, in the same layout, into the same event: nested lists, so a fight
+# sent again replaces all of it at once (one source_id, the highest rev).
+#
+# - spells: the player's damage per spell and unit (the player's own, or the player's pets': `by`):
+#   damage less overkill, overkill, hits, crits (the line's critical column),
+#   casts (the player's SPELL_CAST_SUCCESS from CAST_LEAD_S before the first damage,
+#   when no other fight was open, to the last). Melee is spell 0. `opener`:
+#   the first spell the player cast onto a unit not friendly, or landed.
+# - taken: the damage the player took per source (a creature's npc id and name, a
+#   player, a player's pet with no owner known) and spell; its damage sums to
+#   damage_taken. absorbed: the SPELL_ABSORBED lines onto the player. heal_taken and
+#   heal_done less overheal, the overheal apart. Heals, absorbs, the lowest
+#   health and the attackers are read while the fight is open: to FIGHT_GAP_S
+#   after its last damage, or the next fight.
+# - hp_low: the player's lowest health in an advanced block that describes the player (a
+#   damage line's, a heal's, the player's own cast's, an ENVIRONMENTAL_DAMAGE's).
+# - creatures: one per creature (GUID) the player or a pet damaged or that attacked
+#   the player, never its GUID: level and max health from a block that describes it,
+#   seconds from the fight's start to the player's first damage and to its death, the player's
+#   damage, the others' (any source not the player's, NEAR_S seconds of it kept from
+#   before the player touched it), what it did to the player, who landed the kill (the
+#   source of the damage line that carries an overkill, else the PARTY_KILL
+#   line's; `unknown` when the log has neither).
+# - players: the other players in it (owner, 2026-11-29: "this is actually
+#   what is going to give a history of who you bump into"), under the key a
+#   wow-player sighting has (cl_player; no realm, no GUID), a pet under its
+#   owner once a block names the owner (else counted in other_pets). A
+#   player the player damaged or who damaged the player is an opponent (`pvp`).
+# - auras: seconds up inside the fight, on the player (any source) or by the player on a
+#   creature of the fight. One already up when the log began is unknown
+#   until a line mentions it; that line's fight lists it in auras_late (up
+#   since log_start), so the fights before it are known to have missed it.
+#   A log that starts at a login lists the player's auras in its first lines
+#   (auras_listed); one that starts on /combatlog or a reload doesn't, and an
+#   aura never mentioned in it (a form the player stays in) is in none of its fights.
+# - deaths: the player's own, with the fight open: the last hit and the damage of the
+#   DEATH_S seconds before, per source (falls and the like included). A death no
+#   sent fight carries goes as an event of its own (death_send, `lone_death`).
+#
+# FIGHT_READER is this reader's rev: a fight's `rev` is FIGHT_READER *
+# FIGHT_REV + the lines it holds, so a fight read again by a newer reader
+# replaces the older reader's copy whatever its line count. A log read up to
+# some offset by an older reader (its state has no `reader`, or a lower one)
+# is read once more from its start for the fights alone (cl_reread).
+FIGHT_READER = 2
+FIGHT_REV = 1_000_000
+CAST_LEAD_S = FIGHT_GAP_S
+NEAR_S = 30.0
+NEAR_MAX = 300
+SEEN_S = 600.0
+SEEN_MAX = 2000
+DEATH_S = 10.0
+AURA_LIST_S = 3.0  # a log that starts at a login lists the player's auras in its first lines
+OWN = AFFIL_MINE | TYPE_PLAYER
+CONTROL_PLAYER = 0x100
+ZERO_GUID = "0000000000000000"
+# The other lines read: event -> (first advanced column, columns in all).
+CL_BLOCKS = {"SPELL_HEAL": (11, 35), "SPELL_PERIODIC_HEAL": (11, 35), "SPELL_CAST_SUCCESS": (11, 30),
+             "ENVIRONMENTAL_DAMAGE": (8, 38)}
+CL_AURAS = frozenset({"SPELL_AURA_APPLIED", "SPELL_AURA_REMOVED", "SPELL_AURA_REFRESH", "SPELL_AURA_APPLIED_DOSE",
+                      "SPELL_AURA_REMOVED_DOSE"})
 FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", "damage_pet", "overkill",
                         "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed",
-                        "target_level", "target_level_min", "target_level_max", "layout"})
+                        "target_level", "target_level_min", "target_level_max", "layout",
+                        "spells", "opener", "taken", "absorbed", "heal_taken", "overheal_taken", "heal_done",
+                        "overheal_done", "hp_low", "hp_low_max", "hp_low_time", "attackers", "attackers_peak",
+                        "damage_others", "own_share", "others", "other_pets", "players", "creatures", "auras",
+                        "auras_late", "auras_listed", "log_start", "deaths", "pvp", "pvp_outcome",
+                        "names_dropped", "names_placeholder", "lone_death"})
+# The keys of a nested row, per list: /ingest keeps these only (otherplayers.FIGHT_ROWS, the same).
+FIGHT_ROWS = {
+    "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts"}),
+    "opener": frozenset({"id", "name"}),
+    "taken": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "damage", "hits"}),
+    "creatures": frozenset({"npc", "name", "level", "hp_max", "first_s", "died_s", "damage", "damage_others",
+                            "others", "damage_to_me", "kill_by", "kill_player"}),
+    "players": frozenset({"player", "aff", "reaction", "side", "damage", "heal_to_me", "heal_from_me",
+                          "damage_to_me", "damage_from_me", "hp_max", "died", "kill_by", "kill_player"}),
+    "auras": frozenset({"id", "name", "on", "up_s"}),
+    "auras_late": frozenset({"id", "name"}),
+    "deaths": frozenset({"s", "last", "taken"}),
+    "last": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "amount"}),
+}
 
 
 def _flags(v: str) -> int:
@@ -3645,6 +3791,19 @@ def cl_damage(event: str, cols: list[str], advanced: int | None) -> tuple[int, i
     return amount, max(0, min(overkill, amount)), cols[base], level if 1 <= level <= 99 else None
 
 
+def cl_unit(cols: list[str], at: int, advanced: int | None) -> tuple[str, str, int, int] | None:
+    """(unit, owner, health, max health) of an advanced block that starts at
+    column `at`: the unit it describes, its owner's GUID (a pet's; zeros
+    otherwise), None when the columns aren't a block's."""
+    if advanced is None or len(cols) < at + advanced or not CL_GUID.match(cols[at]):
+        return None
+    try:
+        hp, top = int(cols[at + 2]), int(cols[at + 3])
+    except ValueError:
+        return None
+    return (cols[at], cols[at + 1], hp, top) if 0 <= hp <= top and top > 0 else None
+
+
 def fight_grew(f: dict) -> None:
     """A line went into the fight: it is (again) to be sent, and its rev,
     the lines it holds, says which of two copies of it is the more complete
@@ -3652,47 +3811,276 @@ def fight_grew(f: dict) -> None:
     f["sent"], f["rev"] = False, f.get("rev", 0) + 1
 
 
-def fight_line(fs: dict, char: str | None, event: str, cols: list[str], t: float, out: Out) -> None:
+def _token(guid: str, flags: int) -> str:
+    """Who a source is, in the state: a player's or a pet's own GUID (the
+    owner is looked up when the fight is sent), `npc` for anything else."""
+    return guid if guid.startswith("Player-") or flags & CONTROL_PLAYER or guid.startswith("Pet-") else "npc"
+
+
+def fight_seen(x: dict, cols: list[str], src: int, dst: int, t: float) -> None:
+    """The other players this line names, by GUID (their name as the log
+    writes it and their flags), on the PC only: a fight names its players
+    from here. Forgotten after SEEN_S seconds without a line."""
+    who = x.setdefault("who", {})
+    for guid, name, flags in ((cols[0], cols[1], src), (cols[4], cols[5], dst)):
+        if guid.startswith("Player-") and not flags & AFFIL_MINE:
+            who[guid] = [name, flags, t]
+    if x.get("tick") != (tick := int(t // 60)):
+        x["tick"] = tick
+        for k in [k for k, v in who.items() if t - v[2] > SEEN_S]:
+            del who[k]
+        for k in list(who)[:max(0, len(who) - SEEN_MAX)]:
+            del who[k]
+        owners = x.get("owners") or {}
+        for k in [k for k, v in owners.items() if t - v[1] > SEEN_S]:
+            del owners[k]
+        near = x.get("near") or {}
+        for k in [k for k, v in near.items() if t - v[0] > NEAR_S]:
+            del near[k]
+        casts = x.get("casts") or []
+        casts[:] = [c for c in casts if t - c[0] <= CAST_LEAD_S]
+
+
+def fight_block(f: dict | None, x: dict, block, cols: list[str], src: int, dst: int, t: float) -> bool:
+    """What an advanced block says: a pet's owner (kept on the PC), and with
+    a fight open the player's own health, a creature's level and max health,
+    an opponent's max health. True when the fight took something from it."""
+    if block is None:
+        return False
+    unit, owner, hp, top = block
+    if owner != ZERO_GUID and owner.startswith("Player-"):
+        x.setdefault("owners", {})[unit] = [owner, t]
+    if f is None:
+        return False
+    mine = (unit == cols[0] and src & OWN == OWN) or (unit == cols[4] and dst & OWN == OWN)
+    if mine:
+        if f["hp"] is None or hp < f["hp"][0]:
+            f["hp"] = [hp, top, t]
+        return True
+    u = f["u"].get(unit)
+    if u is None or u.get("hp") == top:
+        return False
+    u["hp"] = top
+    return True
+
+
+def fight_unit(f: dict, x: dict, guid: str, name: str, flags: int) -> dict:
+    """The fight's record of a unit the player fights (a creature, a player, a
+    player's pet or guardian: `pc`), by GUID, on the PC only. What others
+    did to it in the NEAR_S seconds before comes with it."""
+    u = f["u"].get(guid)
+    if u is None:
+        u = f["u"][guid] = {"n": name, "d": 0, "o": 0, "tk": 0, "by": {}}
+        if not CL_MOB.fullmatch(guid) or flags & CONTROL_PLAYER:
+            u["pc"] = 1
+        near = (x.get("near") or {}).pop(guid, None)
+        if near:
+            u["o"], u["by"] = near[1], near[2]
+    return u
+
+
+def fight_player(f: dict, x: dict, guid: str) -> dict:
+    """The fight's record of another player, by GUID: the name and flags the
+    log gave them last."""
+    p = f["pl"].get(guid)
+    seen = (x.get("who") or {}).get(guid)
+    if p is None:
+        p = f["pl"][guid] = {"n": None, "fl": 0}
+    if seen:
+        p["n"], p["fl"] = seen[0], seen[1]
+    return p
+
+
+def fight_casts(f: dict, x: dict, upto: float) -> None:
+    """The player's casts not yet in a fight, up to `upto`, into this one: those from
+    CAST_LEAD_S before its first damage on."""
+    keep = []
+    for c in x.get("casts") or []:
+        t, spell, name, hostile = c
+        if t > upto:
+            keep.append(c)
+        elif t >= f["start"] - CAST_LEAD_S:
+            s = f["sp"].setdefault(f"m{spell}", [name, 0, 0, 0, 0, 0])
+            s[5] += 1
+            if hostile and f["op"] is None:
+                f["op"] = [spell, name]
+            fight_grew(f)
+    x["casts"] = keep
+
+
+def fight_aura(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float) -> None:
+    """An aura on the player (any source) or by the player on another unit: when it went
+    up and down. One the log first mentions by a refresh, a dose or its
+    removal was up since the log began (x["seg"])."""
+    if len(cols) < 12:
+        return
+    if dst & OWN == OWN:
+        on = "S"
+    elif src & OWN == OWN and not dst & AFFIL_MINE:
+        on = cols[4]
+    else:
+        return
+    auras = x.setdefault("auras", {})
+    key = f"{on}|{cols[8]}"
+    if on == "S" and event == "SPELL_AURA_APPLIED" and t - x.get("seg", t - AURA_LIST_S - 1) <= AURA_LIST_S:
+        x["listed"] = 1
+    if key not in auras:
+        if event != "SPELL_AURA_APPLIED":
+            since = x.get("seg", t)
+            if on == "S":
+                (f["late"] if f else x.setdefault("late", [])).append([cols[8], cols[9]])
+                if f:
+                    fight_grew(f)
+        else:
+            since = t
+        auras[key] = [cols[9], since]
+        for k in list(auras)[:max(0, len(auras) - NEAR_MAX)]:
+            del auras[k]
+    if event == "SPELL_AURA_REMOVED":
+        name, since = auras.pop(key)
+        if f:
+            f["au"].append([on, cols[8], name, since, t])
+            fight_grew(f)
+
+
+def fight_hit(x: dict, hit: list) -> None:
+    """A hit on the player, kept DEATH_S seconds whether a fight is open or
+    not: what a death says hit the player before it."""
+    x["rc"] = [h for h in x.get("rc") or [] if hit[0] - h[0] <= DEATH_S] + [hit]
+
+
+def fight_open(fs: dict, x: dict, char: str | None, t: float) -> dict:
+    f = fs["fight"] = {"char": char, "start": t, "end": t, "zone": fs.get("zone"), "layout": fs.get("layout"),
+                       "damage": 0,
+                       "damage_pet": 0, "overkill": 0, "taken": 0, "hits": 0, "active": 0.0, "last_hit": None,
+                       "unparsed": 0, "mobs": {}, "kills": {}, "levels": {},
+                       # the detail: units fought, spells, damage taken, other players, closed auras, the last
+                       # seconds' hits on the player, the player's deaths, the lowest health, the opener
+                       "u": {}, "sp": {}, "tk": {}, "pl": {}, "au": [], "dth": [], "late": x.pop("late", []),
+                       "abs": 0, "ht": 0, "oht": 0, "hd": 0, "ohd": 0, "hp": None, "op": None}
+    return f
+
+
+def fight_line(fs: dict, char: str | None, event: str, cols: list[str], t: float, out: Out,
+               known: frozenset | set = frozenset(), realm: str | None = None) -> None:
     """One combat log line into the open fight (fs["fight"]), closing and
-    sending it first when the gap ran out."""
+    sending it first when the gap ran out. `known` and `realm`: the account's
+    characters and the realm the log writes after them, which name the other
+    players of a fight as the sightings do (cl_player)."""
     f = fs.get("fight")
     if f and (t - f["end"] > FIGHT_GAP_S or event == "COMBAT_LOG_VERSION" or (f["char"] and char != f["char"])):
-        fight_close(fs, out)
+        fight_close(fs, out, known, realm)
         f = None
     if event == "COMBAT_LOG_VERSION":
         fs["advanced"] = cl_layout(cols)
         fs["layout"] = ",".join(cols[:3])
+        fs["x"] = {"seg": t}  # a new log: nothing known of the auras, the pets or who is around
         return
-    if event == "UNIT_DIED" and f and cl_standard(cols) and f["mobs"].get(cols[4]) == 1:
-        npc = CL_MOB.fullmatch(cols[4])[1]
-        f["mobs"][cols[4]] = 2
-        f["kills"][npc] = f["kills"].get(npc, 0) + 1
-        fight_grew(f)
+    if not cl_standard(cols):
         return
-    if event not in CL_DAMAGE or not cl_standard(cols):
-        return
+    x = fs.setdefault("x", {})
     src, dst = _flags(cols[2]), _flags(cols[6])
+    fight_seen(x, cols, src, dst, t)
+    if event == "UNIT_DIED":
+        if f is None and dst & OWN == OWN and char:  # no fight open: the gap ran out, or nothing but a fall
+            lone = fight_open({"zone": fs.get("zone")}, {}, char, t)
+            lone["dth"].append([t, [h for h in x.get("rc") or [] if t - h[0] <= DEATH_S]])
+            death_send(lone, x, out, known, realm)
+        fight_died(f, x, cols, dst, t)
+    elif event in CL_DAMAGE:
+        fight_damage(fs, f, x, char, event, cols, src, dst, t)
+    elif fs.get("advanced") is not None:
+        fight_other(f, x, event, cols, src, dst, t, fs["advanced"])
+
+
+def fight_died(f: dict | None, x: dict, cols: list[str], dst: int, t: float) -> None:
+    """A unit died: a creature of the fight is a kill of it, whoever landed
+    the blow; the player's own death is kept with what hit the player last."""
+    guid = cols[4]
+    (x.get("near") or {}).pop(guid, None)
+    auras = x.get("auras") or {}
+    for key in [k for k in auras if k.startswith(guid + "|")]:
+        name, since = auras.pop(key)
+        if f:
+            f["au"].append([guid, key.rpartition("|")[2], name, since, t])
+    if not f:
+        return
+    grew = False
+    if f["mobs"].get(guid) == 1:
+        npc = CL_MOB.fullmatch(guid)[1]
+        f["mobs"][guid] = 2
+        f["kills"][npc] = f["kills"].get(npc, 0) + 1
+        grew = True
+    u = f["u"].get(guid)
+    if u is not None and "t1" not in u:
+        u["t1"] = t
+        grew = True
+    if dst & OWN == OWN:
+        f["dth"].append([t, [h for h in x.get("rc") or [] if t - h[0] <= DEATH_S]])
+        grew = True
+    if grew:
+        fight_grew(f)
+
+
+def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str, cols: list[str],
+                 src: int, dst: int, t: float) -> None:
+    """A damage line: the player's own (dealt by the player or a pet, or taken)
+    opens or extends the fight; anyone else's onto a unit of the fight is the
+    others' part of it."""
+    advanced = fs.get("advanced")
     dealt = bool(src & AFFIL_MINE) and not dst & AFFIL_MINE
-    taken = (dst & (AFFIL_MINE | TYPE_PLAYER)) == AFFIL_MINE | TYPE_PLAYER and not src & AFFIL_MINE
+    taken = (dst & OWN) == OWN and not src & AFFIL_MINE
     if event == "SWING_DAMAGE_LANDED":  # an own swing's target level, its damage is the SWING_DAMAGE's
-        d = cl_damage(event, cols, fs.get("advanced")) if f and dealt else None
+        d = cl_damage(event, cols, advanced) if f and dealt else None
+        grew = False
         if d and d[3] and d[2] == cols[4] and CL_MOB.fullmatch(d[2]):
             f["levels"][str(d[3])] = f["levels"].get(str(d[3]), 0) + d[0] - d[1]
+            if cols[4] in f["u"]:
+                f["u"][cols[4]]["lv"] = d[3]
+            grew = True
+        if f and (dealt or taken) and fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t):
+            grew = True
+        if grew:
             fight_grew(f)
         return
     if not (dealt or taken):
+        if src & AFFIL_MINE or dst & AFFIL_MINE:
+            return  # onto one of the player's own units
+        d = cl_damage(event, cols, advanced)
+        if d is None:
+            return
+        token = _token(cols[0], src)
+        u = f["u"].get(cols[4]) if f else None
+        fight_block(f if u is not None else None, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t)
+        if u is not None:  # someone else's damage on a unit of the fight
+            u["o"] += d[0] - d[1]
+            u["by"][token] = u["by"].get(token, 0) + d[0] - d[1]
+            if cols[CL_DAMAGE[event] + advanced + 2] != "-1":
+                u["kb"] = token
+            if token.startswith("Player-"):
+                fight_player(f, x, token)
+            if d[3] and d[2] == cols[4]:
+                u["lv"] = d[3]
+            fight_grew(f)
+        elif CL_MOB.fullmatch(cols[4]):  # on a creature the player may fight next: kept NEAR_S seconds
+            near = x.setdefault("near", {})
+            n = near.get(cols[4]) or [t, 0, {}]
+            n[0], n[1] = t, n[1] + d[0] - d[1]
+            n[2][token] = n[2].get(token, 0) + d[0] - d[1]
+            near.pop(cols[4], None)
+            near[cols[4]] = n
+            for k in list(near)[:max(0, len(near) - NEAR_MAX)]:
+                del near[k]
         return
     if f is None:
-        f = fs["fight"] = {"char": char, "start": t, "end": t, "zone": fs.get("zone"), "layout": fs.get("layout"),
-                           "damage": 0,
-                           "damage_pet": 0, "overkill": 0, "taken": 0, "hits": 0, "active": 0.0, "last_hit": None,
-                           "unparsed": 0, "mobs": {}, "kills": {}, "levels": {}}
+        f = fight_open(fs, x, char, t)
     # A pet's line can open a fight before a line names the player (several
     # characters on the account): the fight is the next one named's.
     f["char"] = f["char"] or char
     f["end"] = t
     fight_grew(f)
-    d = cl_damage(event, cols, fs.get("advanced"))
+    fight_casts(f, x, t)
+    d = cl_damage(event, cols, advanced)
     fs["damage_lines"] = fs.get("damage_lines", 0) + 1
     if dealt:
         f["hits"] += 1
@@ -3706,22 +4094,292 @@ def fight_line(fs: dict, char: str | None, event: str, cols: list[str], t: float
         fs["unparsed"] = fs.get("unparsed", 0) + 1
         return
     amount, overkill, unit, level = d
+    base = CL_DAMAGE[event]
+    spell, name = (cols[8], cols[9]) if base == 11 else ("0", "Melee")
+    block = cl_unit(cols, base, advanced)
     if taken:
         f["taken"] += amount - overkill
+        u = fight_unit(f, x, cols[0], cols[1], src)
+        u["tk"] += amount - overkill
+        u.setdefault("a0", t)
+        u["a1"] = t
+        if level and unit == cols[0] and CL_MOB.fullmatch(unit):
+            u["lv"] = level
+        if cols[0].startswith("Player-"):
+            fight_player(f, x, cols[0])
+        m = None if "pc" in u else CL_MOB.fullmatch(cols[0])
+        k = f"{'c' + m[1] if m else cols[0]}|{spell}"
+        s = f["tk"].setdefault(k, [cols[1] if m else None, name, 0, 0])
+        s[2] += amount - overkill
+        s[3] += 1
+        fight_hit(x, [t, "c" + m[1] if m else cols[0], cols[1] if m else None, spell, name, amount - overkill])
+        fight_block(f, x, block, cols, src, dst, t)
         return
     f["damage"] += amount - overkill
     f["overkill"] += overkill
-    if src & TYPE_MASK != TYPE_PLAYER:
+    own = src & TYPE_MASK == TYPE_PLAYER
+    if not own:
         f["damage_pet"] += amount - overkill
     if level and unit == cols[4] and CL_MOB.fullmatch(unit):
         f["levels"][str(level)] = f["levels"].get(str(level), 0) + amount - overkill
+    u = fight_unit(f, x, cols[4], cols[5], dst)
+    u["d"] += amount - overkill
+    u.setdefault("t0", t)
+    if level and unit == cols[4] and CL_MOB.fullmatch(unit):
+        u["lv"] = level
+    if cols[base + advanced + 2] != "-1":
+        u["kb"] = "me" if own else "pet"
+    if cols[4].startswith("Player-"):
+        fight_player(f, x, cols[4])
+    s = f["sp"].setdefault(f"{'m' if own else 'p'}{spell}", [name, 0, 0, 0, 0, 0])
+    s[1] += amount - overkill
+    s[2] += overkill
+    s[3] += 1
+    s[4] += cols[base + advanced + 7] == "1"
+    if own and f["op"] is None:
+        f["op"] = [spell, name]
+    fight_block(f, x, block, cols, src, dst, t)
 
 
-def fight_send(f: dict, out: Out) -> None:
+def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
+                advanced: int) -> None:
+    """The lines that are no damage: heals, absorbs, casts, auras, misses,
+    PARTY_KILL, a summon's owner, a fall."""
+    at = CL_BLOCKS.get(event)
+    if at:
+        if len(cols) != at[1]:
+            return
+        grew = fight_block(f, x, cl_unit(cols, at[0], advanced), cols, src, dst, t)
+        if event == "SPELL_CAST_SUCCESS":
+            if src & OWN == OWN:
+                hostile = cols[4] != ZERO_GUID and not dst & AFFIL_MINE and bool(dst & 0x60)
+                x.setdefault("casts", []).append([t, cols[8], cols[9], hostile])
+        elif event == "ENVIRONMENTAL_DAMAGE":
+            if dst & OWN == OWN and cols[28].isdigit():  # a fall opens no fight, and can still end the player
+                fight_hit(x, [t, "env", cols[27], "0", cols[27], int(cols[28])])
+                grew = f is not None
+        elif f:  # a heal
+            try:
+                over = max(0, int(cols[32]))
+                heal = max(0, int(cols[30]) - over)
+            except ValueError:
+                return
+            if dst & OWN == OWN:
+                f["ht"] += heal
+                f["oht"] += over
+                grew = True
+                if cols[0].startswith("Player-") and not src & AFFIL_MINE:
+                    p = fight_player(f, x, cols[0])
+                    p["h2"] = p.get("h2", 0) + heal
+            if src & OWN == OWN:
+                f["hd"] += heal
+                f["ohd"] += over
+                grew = True
+                if cols[4].startswith("Player-") and not dst & AFFIL_MINE:
+                    p = fight_player(f, x, cols[4])
+                    p["hf"] = p.get("hf", 0) + heal
+        if grew and f:
+            fight_grew(f)
+    elif event in CL_AURAS:
+        fight_aura(f, x, event, cols, src, dst, t)
+    elif event == "SPELL_SUMMON":
+        if cols[0].startswith("Player-") and not src & AFFIL_MINE:
+            x.setdefault("owners", {})[cols[4]] = [cols[0], t]
+    elif not f:
+        return
+    elif event == "SPELL_ABSORBED":
+        if dst & OWN == OWN and len(cols) in (18, 21) and cols[-3].isdigit():
+            f["abs"] += int(cols[-3])
+            fight_grew(f)
+    elif event == "PARTY_KILL":
+        u = f["u"].get(cols[4])
+        if u is not None:
+            u["pk"] = ("me" if src & TYPE_MASK == TYPE_PLAYER else "pet") if src & AFFIL_MINE else _token(cols[0], src)
+            fight_grew(f)
+    elif event.endswith("_MISSED") and dst & OWN == OWN and not src & AFFIL_MINE:
+        u = fight_unit(f, x, cols[0], cols[1], src)  # an attack that did no damage is still an attacker on the player
+        u.setdefault("a0", t)
+        u["a1"] = t
+        if cols[0].startswith("Player-"):
+            fight_player(f, x, cols[0])
+        fight_grew(f)
+
+
+def _most_at_once(spans: list[tuple[float, float]]) -> int:
+    marks = sorted([(a, 0) for a, _b in spans] + [(b, 1) for _a, b in spans])
+    most = now = 0
+    for _t, end in marks:
+        now += -1 if end else 1
+        most = max(most, now)
+    return most
+
+
+def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) -> dict:
+    """The fight's nested fields, from its state: see the comment above
+    FIGHT_READER for what each one is."""
+    start, end, dmg = f["start"], f["end"], f["damage"]
+    owners = x.get("owners") or {}
+
+    def player_of_unit(guid: str) -> str | None:
+        """The player a GUID is or belongs to, None for a pet with no owner known."""
+        return guid if guid.startswith("Player-") else (owners.get(guid) or [None])[0]
+
+    refused: dict[str, str] = {}  # player GUID -> why its name isn't sent (name_refused)
+
+    def key_of(guid: str) -> str | None:
+        raw = fight_player(f, x, guid)["n"]
+        key = nfc(cl_player(raw, known, realm)[0]) if raw else None
+        if not key or key in known:
+            return None
+        if why := name_refused(key):
+            refused[guid] = why
+            return None
+        return key
+
+    def killer(u: dict) -> dict:
+        if "t1" not in u:
+            return {}
+        tok = u.get("kb") or u.get("pk")
+        if tok in ("me", "pet"):
+            return {"kill_by": "self" if tok == "me" else "own pet"}
+        if tok == "npc":
+            return {"kill_by": "creature"}
+        if tok is None:
+            return {"kill_by": "unknown"}
+        owner = player_of_unit(tok)
+        return {"kill_by": "player", "kill_player": key_of(owner) if owner else None}
+
+    def source(tok: str, name) -> dict:
+        """Who hit the player, as the event names it."""
+        if tok == "env":
+            return {"kind": "environment", "name": name}
+        if tok[0] == "c" and tok[1:].isdigit():
+            return {"kind": "creature", "npc": int(tok[1:]), "name": name}
+        owner = player_of_unit(tok)
+        return {"kind": "player", "player": key_of(owner)} if owner else {"kind": "pet"}
+
+    players: dict[str, dict] = {}
+    loose: set[str] = set()  # pets with no owner known
+
+    def entry(guid: str) -> dict | None:
+        owner = player_of_unit(guid)
+        if owner is None:
+            loose.add(guid)
+            return None
+        return players.setdefault(owner, {})
+
+    creatures, attacks, others = [], [], 0
+    for guid, u in f["u"].items():
+        others += u["o"]
+        for tok, n in u["by"].items():
+            if tok != "npc" and (p := entry(tok)) is not None:
+                p["damage"] = p.get("damage", 0) + n
+        m = None if "pc" in u else CL_MOB.fullmatch(guid)
+        if not m:  # a player, or a player's pet: an opponent
+            p = entry(guid)
+            if p is None:
+                continue
+            p["side"] = "opponent"
+            p["damage_from_me"] = p.get("damage_from_me", 0) + u["d"]
+            p["damage_to_me"] = p.get("damage_to_me", 0) + u["tk"]
+            if guid.startswith("Player-"):
+                p.update(hp_max=u.get("hp"), died="t1" in u or None, **killer(u))
+            continue
+        if "a0" in u:
+            attacks.append((u["a0"], u["a1"]))
+        creatures.append({"npc": int(m[1]), "name": u["n"], "level": u.get("lv"), "hp_max": u.get("hp"),
+                          "first_s": round(u["t0"] - start, 3) if "t0" in u else None,
+                          "died_s": round(u["t1"] - start, 3) if "t1" in u else None,
+                          "damage": u["d"], "damage_others": u["o"], "others": len(u["by"]),
+                          "damage_to_me": u["tk"], **killer(u)})
+    for guid, p in f["pl"].items():
+        if p.get("h2") or p.get("hf"):
+            players.setdefault(guid, {}).update(heal_to_me=p.get("h2"), heal_from_me=p.get("hf"))
+    people = []
+    for guid, p in players.items():
+        fl = fight_player(f, x, guid)["fl"]
+        people.append({"player": key_of(guid), "aff": "party" if fl & 0x2 else "raid" if fl & 0x4 else "outsider",
+                       "reaction": "hostile" if fl & 0x40 else "neutral" if fl & 0x20 else "friendly"
+                       if fl & 0x10 else None, "side": p.get("side", "ally"), **{k: v for k, v in p.items()
+                                                                                  if k != "side"}})
+    people.sort(key=lambda p: (p["side"], p.get("player") or "~", -(p.get("damage") or 0)))
+    taken: dict[tuple, dict] = {}
+    for key, (name, spell_name, n, hits) in f["tk"].items():
+        tok, _, spell = key.rpartition("|")
+        who = source(tok, name)
+        row = taken.setdefault((json.dumps(who, sort_keys=True), spell),
+                               {**who, "spell": int(spell), "spell_name": spell_name, "damage": 0, "hits": 0})
+        row["damage"] += n
+        row["hits"] += hits
+    up: dict[tuple, list] = {}
+    live = [[k.rpartition("|")[0], k.rpartition("|")[2], v[0], v[1], end] for k, v in (x.get("auras") or {}).items()]
+    for on, spell, name, a, b in [*f["au"], *live]:
+        if on != "S" and on not in f["u"]:
+            continue
+        secs = min(b, end) - max(a, start)
+        if secs > 0:
+            row = up.setdefault(("self" if on == "S" else "target", spell), [name, 0.0])
+            row[1] += secs
+    deaths = []
+    for t, hits in f["dth"]:
+        by: dict[tuple, dict] = {}
+        for _ht, tok, name, spell, spell_name, n in hits:
+            who = source(tok, name)
+            row = by.setdefault((json.dumps(who, sort_keys=True), spell),
+                                {**who, "spell": int(spell), "spell_name": spell_name, "damage": 0, "hits": 0})
+            row["damage"] += n
+            row["hits"] += 1
+        last = hits[-1] if hits else None
+        deaths.append({"s": round(t - start, 3),
+                       "last": {**source(last[1], last[2]), "spell": int(last[3]), "spell_name": last[4],
+                                "amount": last[5]} if last else None,
+                       "taken": sorted(by.values(), key=lambda r: -r["damage"])})
+    pvp = any("pc" in u for u in f["u"].values())
+    won = any(p.get("died") and p.get("side") == "opponent" for p in people)
+
+    def lean(v):
+        if isinstance(v, dict):
+            return {k: lean(w) for k, w in v.items() if w is not None}
+        return [lean(w) for w in v] if isinstance(v, list) else v
+
+    return {
+        "spells": lean([{"id": int(k[1:]), "name": s[0], "by": "pet" if k[0] == "p" else None, "damage": s[1],
+                         "overkill": s[2], "hits": s[3], "crits": s[4], "casts": s[5]}
+                        for k, s in sorted(f["sp"].items(), key=lambda kv: (-kv[1][1], kv[0]))]),
+        "opener": {"id": int(f["op"][0]), "name": f["op"][1]} if f["op"] else None,
+        "taken": lean(sorted(taken.values(), key=lambda r: (-r["damage"], r["spell"]))),
+        "absorbed": f["abs"], "heal_taken": f["ht"], "overheal_taken": f["oht"], "heal_done": f["hd"],
+        "overheal_done": f["ohd"],
+        "hp_low": f["hp"][0] if f["hp"] else None, "hp_low_max": f["hp"][1] if f["hp"] else None,
+        "hp_low_time": iso(f["hp"][2]) if f["hp"] else None,
+        "attackers": len(attacks), "attackers_peak": _most_at_once(attacks),
+        "damage_others": others, "own_share": round(dmg / (dmg + others), 4) if dmg + others else None,
+        "others": len(players), "other_pets": len(loose),
+        "players": lean(people) or None, "creatures": lean(creatures) or None,
+        "auras": [{"id": int(spell), "name": name, "on": on, "up_s": round(secs, 1)}
+                  for (on, spell), (name, secs) in sorted(up.items(), key=lambda kv: (kv[0][0], -kv[1][1], kv[0][1]))
+                  if spell.isdigit() and round(secs, 1) > 0] or None,
+        "auras_late": [{"id": int(i), "name": n} for i, n in f["late"] if i.isdigit()] or None,
+        "log_start": iso(x["seg"]) if x.get("seg") else None,
+        "auras_listed": True if x.get("listed") else None,
+        "deaths": lean(deaths) or None,
+        "pvp": True if pvp else None,
+        "pvp_outcome": (("both" if won else "died") if deaths else "killed" if won else "neither") if pvp else None,
+        "names_dropped": len(refused) or None,
+        "names_placeholder": sum(1 for why in refused.values() if why == "placeholder") or None,
+    }
+
+
+def fight_send(f: dict, out: Out, fs: dict | None = None, known: frozenset | set = frozenset(),
+               realm: str | None = None) -> None:
     """Send a fight (when it dealt damage and has a character). Without
     damage numbers when any of its lines didn't read: never a part sum."""
+    x = (fs or {}).get("x") or {}
+    fight_casts(f, x, f["end"])  # a cast on the tick of the last damage, written after it
     f["sent"] = True
     if not f["hits"] or not f["char"]:
+        if f["char"] and f["dth"]:
+            death_send(f, x, out, known, realm)
         return
     dur = max(1.0, f["end"] - f["start"])
     active = max(1.0, f["active"])
@@ -3731,7 +4389,7 @@ def fight_send(f: dict, out: Out) -> None:
     lv = {int(k): v for k, v in f["levels"].items()}
     weight = sum(lv.values())
     out.emit({"_time": iso(f["start"]), "feed": "wow-fight", "char": char,
-              "source_id": f"fight:{char}:{round(f['start'] * 1000)}", "rev": f["rev"],
+              "source_id": f"fight:{char}:{round(f['start'] * 1000)}", "rev": FIGHT_READER * FIGHT_REV + f["rev"],
               "_msg": f"{char}: fight, " + (f"{dmg} damage" if dmg is not None else "damage unread")
                       + f" in {dur:.0f} s, {kills} kills" + (f" in {f['zone']}" if f.get("zone") else ""),
               "end_time": iso(f["end"]), "duration_s": round(dur, 3), "active_s": round(active, 3),
@@ -3739,20 +4397,233 @@ def fight_send(f: dict, out: Out) -> None:
               "kill_npcs": [[int(n), c] for n, c in sorted(f["kills"].items(), key=lambda kv: int(kv[0]))],
               **({} if dmg is None else {
                   "damage_pet": f["damage_pet"], "overkill": f["overkill"], "damage_taken": f["taken"],
-                  "dps_active": round(dmg / active, 1), "dps_fight": round(dmg / dur, 1)}),
+                  "dps_active": round(dmg / active, 1), "dps_fight": round(dmg / dur, 1),
+                  **fight_detail(f, x, known, realm)}),
               "target_level": round(sum(k * v for k, v in lv.items()) / weight, 1) if weight else None,
               "target_level_min": min(lv) if lv else None, "target_level_max": max(lv) if lv else None,
               "unparsed": f["unparsed"] or None, "layout": f.get("layout") if f["unparsed"] else None})
 
 
-def fight_close(fs: dict, out: Out) -> None:
+def death_send(f: dict, x: dict, out: Out, known: frozenset | set, realm: str | None) -> None:
+    """The player's deaths that no fight carries, each as its own small
+    wow-fight event (`lone_death`: the time, the last hit, the DEATH_S
+    seconds before by source): a death with no fight open (more than
+    FIGHT_GAP_S after the last damage line, or after nothing but a fall),
+    and those of a fight that isn't sent because the player dealt no damage
+    in it. So no death in a logged stretch is lost."""
+    d = fight_detail(f, x, known, realm)
+    char, zone = f["char"], f.get("zone")
+    for row in d["deaths"] or []:
+        t = f["start"] + row["s"]
+        out.emit({"_time": iso(t), "feed": "wow-fight", "char": char, "source_id": f"death:{char}:{round(t * 1000)}",
+                  "rev": FIGHT_READER * FIGHT_REV + 1, "lone_death": True,
+                  "_msg": f"{char}: died outside a fight" + (f" in {zone}" if zone else ""), "zone": zone,
+                  "deaths": [{**row, "s": 0}], "names_dropped": d["names_dropped"],
+                  "names_placeholder": d["names_placeholder"]})
+
+
+def fight_close(fs: dict, out: Out, known: frozenset | set = frozenset(), realm: str | None = None) -> None:
     """Send the open fight unless it went already, and forget it."""
     f = fs.pop("fight", None)
     if f and not f.get("sent"):
-        fight_send(f, out)
+        fight_send(f, out, fs, known, realm)
 
 
-def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: dict, out: Out) -> None:
+def cl_turn(event: str, cols: list[str], fs: dict, char: str | None, our_chars: set[str],
+            state: dict) -> tuple[str | None, str | None]:
+    """Whose log this line makes it: (the character from here on, the owner
+    this line names or None). A COMBAT_LOG_VERSION is a login: the character
+    is unknown again unless the account has one; a line flagged as the
+    client's own player names it (and teaches the realm the log writes)."""
+    if event == "COMBAT_LOG_VERSION":
+        fs.pop("zone", None)
+        fs["char"] = char = next(iter(our_chars)) if len(our_chars) == 1 else None
+    owner = cl_owner(cols)
+    if owner:
+        owner, realm = cl_player(owner, our_chars, state.get("cl_realm"))
+        if realm:
+            state["cl_realm"] = realm  # the account's realm as the log writes it
+    if owner:
+        if char and char != owner:
+            fs.pop("zone", None)
+        fs["char"] = char = owner
+    return char, owner
+
+
+def cl_fights(blocks, fs: dict, our_chars: set[str], fallback_char: str | None, state: dict, out: Out) -> None:
+    """The fights of a log's lines and nothing else: no wow-combatlog event,
+    no sighting, no companion (a log read again for its fights sends none of
+    those twice). `blocks`: its complete lines as bytes; `fs`: this read's
+    own state, which ends as a full read's would."""
+    char = fs.get("char", fallback_char)
+    if not char and len(our_chars) == 1:
+        char = next(iter(our_chars))
+    for raw in (raw for data in blocks for raw in data.splitlines()):
+        m = CL_LINE.match(raw.decode("utf-8", "replace"))
+        if not m:
+            continue
+        try:
+            t = cl_time(m)
+            cols = next(csv.reader([m.group(10)]), []) if m.group(10) else []
+        except (ValueError, OverflowError, csv.Error):
+            continue
+        event = m.group(9)
+        char, _owner = cl_turn(event, cols, fs, char, our_chars, state)
+        fight_line(fs, char, event, cols, t, out, our_chars | {char} if char else our_chars, state.get("cl_realm"))
+        if event == "ZONE_CHANGE" and len(cols) >= 2:
+            fs["zone"] = cols[1]
+
+
+FIGHT_STATE = ("fight", "advanced", "layout", "x")  # what the fight reader keeps of a log between two runs
+
+
+def cl_reread(path: Path, fs: dict, our_chars: set[str], fallback_char: str | None, state: dict, out: Out) -> None:
+    """A log an older reader read up to fs["offset"]: those bytes again, from
+    the start, for the fights alone (cl_fights), so the fights already on
+    the disk come with this reader's fields. Their ids are the ones they
+    had, their rev higher (FIGHT_READER). The reader's state at that offset
+    replaces the older one's, and the normal read goes on from there. Only
+    when the bytes are still the ones read (the prefix digest); a failed
+    read or other bytes drop the older state (cl_drop_older), as nothing
+    of this reader's can go on from it."""
+    upto, digest = fs["offset"], hashlib.sha256()
+
+    def blocks(fh):
+        left, tail = upto, b""
+        while left > 0 and (chunk := fh.read(min(left, CL_BLOCK))):
+            left -= len(chunk)
+            digest.update(chunk)
+            buf = tail + chunk
+            cut = buf.rfind(b"\n") + 1
+            tail = buf[cut:]
+            if cut:
+                yield buf[:cut]
+
+    class Held:  # nothing leaves before the digest says these were the bytes
+        def __init__(self):
+            self.events: list[dict] = []
+
+        def emit(self, ev: dict) -> None:
+            self.events.append(ev)
+
+    own: dict = {}
+    held = Held()
+    try:
+        with path.open("rb") as fh:
+            cl_fights(blocks(fh), own, our_chars, fallback_char, state, held)
+    except OSError as e:
+        cl_drop_older(path, fs, f"its start could not be read again ({type(e).__name__})")
+        return
+    if digest.hexdigest() != fs.get("prefix"):
+        cl_drop_older(path, fs, "its bytes changed between two reads")
+        return
+    events = held.events
+    for ev in events:
+        out.emit(ev)
+    for k in FIGHT_STATE:
+        fs.pop(k, None)
+        if k in own:
+            fs[k] = own[k]
+    fs["reader"] = FIGHT_READER
+    log(f"combat log {path.name}: read again from its start for its fights ({len(events)} sent again with their "
+        "detail); its lines were not sent again")
+
+
+def cl_drop_older(path: Path, fs: dict, why: str) -> None:
+    """An older reader's state of a log that wasn't read again (cl_reread):
+    its open fight has another shape (no `u`, no detail), and this reader
+    can't go on with it. Dropped; the next lines are read as usual, so only
+    that fight's detail is lost, never the feed."""
+    dropped = "fight" in fs
+    for k in FIGHT_STATE:
+        fs.pop(k, None)
+    log(f"combat log {path.name}: not read again for its fights: {why}"
+        + ("; the fight an older shipper left open is dropped" if dropped else ""))
+
+
+CL_KEEP = "combatlog"  # in the archive folder: each combat log, gzipped
+
+
+def cl_archive(path: Path, fs: dict) -> None:
+    """Keep a gzipped copy of the log's lines read so far in
+    <archive>/combatlog/<name>.gz: the client's Logs folder is the only
+    other place they are, and --reextract reads the fights from here. Each
+    run appends the bytes it read as gzip members (as sent/ does), whole
+    lines only, so a log still being written is copied as far as it was
+    read. fs["arch"] is [bytes of the log copied, the copy's size]: a member
+    appended by a run whose state was never saved is cut off again (the
+    copy is longer than the state says), and a copy the state doesn't know
+    (the log was rewritten, the state lost) is kept under another name."""
+    dst = ARCHIVE / CL_KEEP / (path.name + ".gz")
+    done, size = fs.get("arch") or (0, 0)
+    upto = fs.get("offset", 0)
+    have = dst.stat().st_size if dst.exists() else 0
+    if have and (have < size or not done):
+        os.replace(dst, dst.with_name(f"{path.name}.{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}.gz"))
+        done = size = have = 0
+    elif have > size:
+        with dst.open("r+b") as fh:
+            fh.truncate(size)
+            flush_fd(fh.fileno())
+    elif not have:
+        done = size = 0
+    if done >= upto:
+        return
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("rb") as src:
+        src.seek(done)
+        while done < upto and (block := src.read(min(upto - done, CL_BLOCK))):
+            append_durable(dst, block, gz=True)
+            done += len(block)
+    fs["arch"] = [done, dst.stat().st_size]
+
+
+def cl_archived_fights(our_chars: set[str], fallback_char: str | None, state: dict, out: Out) -> None:
+    """--reextract: the fights of every archived combat log (cl_archive),
+    read from its start with a state of its own. Only the fights: the lines
+    themselves are in sent/ (--replay)."""
+    for path in sorted((ARCHIVE / CL_KEEP).glob("*.gz")):
+        fs: dict = {}
+
+        def blocks(path=path):
+            tail = b""
+            try:
+                with gzip.open(path, "rb") as fh:
+                    while chunk := fh.read(CL_BLOCK):
+                        buf = tail + chunk
+                        cut = buf.rfind(b"\n") + 1
+                        tail = buf[cut:]
+                        if cut:
+                            yield buf[:cut]
+            except (OSError, EOFError, zlib.error) as e:  # a damaged tail: what read before it stays
+                log(f"reextract: {path.name}: {type(e).__name__}, read as far as it is whole")
+
+        cl_fights(blocks(), fs, our_chars, fallback_char, state, out)
+        known = our_chars | {fs["char"]} if fs.get("char") else our_chars
+        fight_close(fs, out, known, state.get("cl_realm"))  # history: its last fight is over
+
+
+def cl_run(path: Path, fs: dict, char: str, read: int, first: float, last: float, unread: int, out: Out) -> None:
+    """What this run read of one log, in one event (wow-combatlog, `kind:
+    run`): the log was on from `first` to `last`, `lines` lines, of which
+    `unread` damage lines of the player's didn't read, under the header's
+    version and advanced flag as they stand at the end. The combat log's
+    coverage reads these; nothing of a line is in it. Its id is the digest
+    of the bytes read so far: the same bytes read again are the same event."""
+    head = (fs.get("layout") or "").split(",")
+    out.emit({"_time": iso(last), "feed": "wow-combatlog", "char": char, "source_id": f"cl-run:{fs['prefix'][:32]}",
+              "kind": "run", "_msg": f"{char}: combat log {path.name}, {read} lines read", "log": path.name,
+              "first": iso(first), "last": iso(last), "lines": read, "unread": unread,
+              "version": int(head[0]) if head[0].isdigit() else None,
+              "advanced": head[2] == "1" if len(head) > 2 and head[1] == "ADVANCED_LOG_ENABLED" else None})
+
+
+def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: dict, out: Out,
+                       keep: bool = False) -> None:
+    """Logs/WoWCombatLog*.txt: from the new lines of each, the fights
+    (wow-fight), the sightings, the companions, and one event saying what was
+    read (cl_run). No line is sent. `keep`: copy what was read into the
+    archive too (cl_archive)."""
     logs = sorted((WOW / "Logs").glob("WoWCombatLog*.txt"))
     st = state.setdefault("cl", {})
     seen_players = state.setdefault("cl_players", {})
@@ -3762,12 +4633,16 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
         legacy = max(checked, key=lambda p: st[p.name]["version"][3], default=None)
     for path in logs:
         fs = dict(st.get(path.name) or {})
-        if "copies" in fs:
-            fs["copies"] = dict(fs["copies"])
-        if "fight" in fs:  # the fight still open at the last run's end goes on from where it was
-            fs["fight"] = json.loads(json.dumps(fs["fight"]))
+        for k in ("tick", "copies"):  # a shipper up to 0.13.5 numbered the lines it sent
+            fs.pop(k, None)
+        for k in ("fight", "x"):  # the fight still open at the last run's end goes on from where it was
+            if k in fs:
+                fs[k] = json.loads(json.dumps(fs[k]))
         old = fs.get("offset", 0)
         opened = cl_open(path, fs)
+        if fs.get("offset") and fs.get("reader", 1) < FIGHT_READER:
+            cl_reread(path, fs, our_chars, fallback_char, state, out)
+        fs["reader"] = FIGHT_READER
         if path == legacy and (opened is None or opened[1] == old):
             if opened:
                 fs["version"] = opened[3]
@@ -3775,51 +4650,20 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
         char = fs.get("char", fallback_char)
         if not char and len(our_chars) == 1:
             char = next(iter(our_chars))
-        # A segment's lines before its first line flagged as the player's own
-        # (the header, the zone, a stranger's buff) wait for that line: they
-        # are the owner's log too (ledger A1b: 215 lines of a login read as
-        # nobody's). With no such line they go as nobody's, as before.
-        waiting: list[dict] = []
-
-        def flush(who):
-            for e in waiting:
-                out.emit({**e, "char": who})
-            waiting.clear()
+        read, first, last = 0, None, None
         for raw in (raw for data in (cl_blocks(opened, fs) if opened else ()) for raw in data.splitlines()):
             line = raw.decode("utf-8", "replace")
             m = CL_LINE.match(line)
             if not m:
                 continue
             t = cl_time(m)
+            read, first, last = read + 1, t if first is None else first, t
             event, rest = m.group(9), m.group(10) or ""
             cols = next(csv.reader([rest]), []) if rest else []
-            if event == "COMBAT_LOG_VERSION":
-                flush(None)
-                fs.pop("zone", None)
-                fs["char"] = char = next(iter(our_chars)) if len(our_chars) == 1 else None
-            owner = cl_owner(cols)
-            if owner:
-                owner, realm = cl_player(owner, our_chars, state.get("cl_realm"))
-                if realm:
-                    state["cl_realm"] = realm  # the account's realm as the log writes it
+            char, owner = cl_turn(event, cols, fs, char, our_chars, state)
             cl_companion(event, cols, owner, t, fs, state)
-            if owner:
-                if char and char != owner:
-                    fs.pop("zone", None)
-                fs["char"] = char = owner
-                flush(char)
-            fight_line(fs, char, event, cols, t, out)
-            # A rolled file may replay lines at other offsets. Identical
-            # hits in the same tick remain distinct, including across polls.
-            tick = line[:m.start(9)].strip()
-            if fs.get("tick") != tick:
-                fs.update(tick=tick, copies={})
-            line_id = hashlib.sha256(raw).hexdigest()[:32]
-            copies = fs["copies"]
-            copies[line_id] = copies.get(line_id, 0) + 1
-            ev = {"_time": iso(t), "feed": "wow-combatlog", "char": char,
-                  "source_id": f"cl:{line_id}:{copies[line_id]}", "zone": fs.get("zone"),
-                  **cl_fields(event, cols, our_chars | {char} if char else our_chars, state.get("cl_realm"))}
+            fight_line(fs, char, event, cols, t, out, our_chars | {char} if char else our_chars,
+                       state.get("cl_realm"))
             if event == "ZONE_CHANGE" and len(cols) >= 2:
                 fs["zone"] = cols[1]
             if cl_standard(cols):
@@ -3842,15 +4686,20 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
                     out.emit({"_time": iso(t), "feed": "wow-player", "char": char, "source_id": sid,
                               "_msg": f"{ctx} {player}" + (f" in {fs['zone']}" if fs.get("zone") else ""),
                               "player": player, "context": ctx, "source": "combatlog", "zone": fs.get("zone")})
-            if char is None:
-                waiting.append(ev)
-            else:
-                out.emit(ev)
-        flush(None)
         f = fs.get("fight")
         if f and not f.get("sent") and time.time() - f["end"] > FIGHT_IDLE_S:
-            fight_send(f, out)  # nothing came for minutes: sent, and kept should more of it come
+            # nothing came for minutes: sent, and kept should more of it come
+            fight_send(f, out, fs, our_chars | {char} if char else our_chars, state.get("cl_realm"))
+        if keep:
+            try:
+                cl_archive(path, fs)
+            except OSError as e:  # a convenience beside the feed: logged and counted, the feed goes on
+                out.fail("combat log archive copy")
+                log(f"combat log {path.name}: the archive copy failed ({type(e).__name__}: {e}); "
+                    "its fights and sightings went on, the next run copies it again")
         lines, unread = fs.pop("damage_lines", 0), fs.pop("unparsed", 0)
+        if read and char:
+            cl_run(path, fs, char, read, first, last, unread, out)
         if unread:
             log(f"combat log {path.name}: {unread} of the {lines} damage lines of yours read in this run didn't "
                 + (f"read: a layout this shipper doesn't know (COMBAT_LOG_VERSION {fs.get('layout')}), "
@@ -3878,12 +4727,17 @@ def char_sv_dirs(acct: Path) -> list[Path]:
     return sorted(p for p in acct.glob("*/*/SavedVariables") if p.is_dir())
 
 
-def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True) -> list[dict]:
+def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True, only: frozenset | None = None) -> list[dict]:
     """live=False for an archived version whose character folders aren't
     dated (no capture manifest, archived_versions): characters dated by
     their folder (the ones Polestar doesn't track) are left to the current
-    tree."""
+    tree. `only`: those steps and no other (archive_history); the roster is
+    always read, it sends nothing."""
     char_ids = state.setdefault("char_ids", {})
+
+    def run(name: str, fn, *args):
+        return step(name, fn, *args) if only is None or name in only else None
+
     all_sessions = []
     for acct in accounts(wtf):
         cdirs = char_sv_dirs(acct)
@@ -3900,28 +4754,28 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True) -> list[di
             extract_recorder(found, map_types, char_ids, state, out)
             return found
 
-        sessions = step("recorder", recorder) or []
+        sessions = run("recorder", recorder) or []
         chars = step("roster", roster, acct) or {}
         classes = state.setdefault("cl_classes", {})
         classes.update({name: char["class"].lower() for name, char in chars.items()
                         if isinstance(char.get("class"), str) and char["class"]})
-        latest = step("polestar", extract_polestar, acct, cdirs, sessions, char_ids, state, out)
+        latest = run("polestar", extract_polestar, acct, cdirs, sessions, char_ids, state, out)
         if not live:
             chars = {k: c for k, c in chars.items() if "polestar" in c["sources"]}
-        step("roster", extract_roster, chars, state, out)
-        step("gear", extract_gear, acct, chars, state, out)
-        step("inventory", extract_inventory, acct, chars, state, out)
-        step("played", extract_played, acct, chars, state, out)
-        step("quests", extract_quests, acct, chars, state, out)
-        step("altoholic", extract_altoholic, acct, chars, state, out)
-        step("altoholic-gear", extract_altoholic_gear, acct, chars, state, out)
-        step("foreverdb", extract_foreverdb, acct, chars, state, out)
-        step("foreverdb-own", extract_foreverdb_own, acct, chars, state, out)
-        step("foreverdb-quest-kill-pace", extract_quest_kill_pace, acct, chars, state, out)
-        step("foreverdb-groups", extract_foreverdb_groups, acct, chars, state, out)
-        step("foreverdb-armory", extract_foreverdb_armory, acct, chars, state, out)
-        step("talents", extract_talents, acct, chars, state, out)
-        step("auctionator", extract_auctionator, acct,
+        run("roster", extract_roster, chars, state, out)
+        run("gear", extract_gear, acct, chars, state, out)
+        run("inventory", extract_inventory, acct, chars, state, out)
+        run("played", extract_played, acct, chars, state, out)
+        run("quests", extract_quests, acct, chars, state, out)
+        run("altoholic", extract_altoholic, acct, chars, state, out)
+        run("altoholic-gear", extract_altoholic_gear, acct, chars, state, out)
+        run("foreverdb", extract_foreverdb, acct, chars, state, out)
+        run("foreverdb-own", extract_foreverdb_own, acct, chars, state, out)
+        run("foreverdb-quest-kill-pace", extract_quest_kill_pace, acct, chars, state, out)
+        run("foreverdb-groups", extract_foreverdb_groups, acct, chars, state, out)
+        run("foreverdb-armory", extract_foreverdb_armory, acct, chars, state, out)
+        run("talents", extract_talents, acct, chars, state, out)
+        run("auctionator", extract_auctionator, acct,
              latest or (char_of(cdirs[-1].parent.name) if cdirs else None), state, out)
         all_sessions += sessions
     return all_sessions
@@ -3969,9 +4823,12 @@ def wait_quiet(wtf: Path) -> bool:
         time.sleep(QUIET_S)
 
 
-def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
-    r = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", **NO_WINDOW)
+def git(*args: str, check: bool = True, timeout: float | None = None) -> subprocess.CompletedProcess:
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout, **NO_WINDOW)
+    except subprocess.TimeoutExpired:  # (archive_history: a git that hangs never holds a run)
+        raise RuntimeError(f"git {args[0]} in {REPO}: no answer in {timeout:.0f} s") from None
     if check and r.returncode:  # git's own words in the log, not just "exit status 128"
         raise RuntimeError(f"git {args[0]} in {REPO}: {r.stderr.strip() or r.returncode}")
     return r
@@ -4076,14 +4933,24 @@ def write_capture(wanted) -> None:
         encoding="utf-8")
 
 
-def _show(c: str, path: str) -> bytes | None:
-    r = subprocess.run(["git", "-C", str(REPO), "show", f"{c}:{path}"], capture_output=True, **NO_WINDOW)
+def _show(c: str, path: str, timeout: float | None = None) -> bytes | None:
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), "show", f"{c}:{path}"], capture_output=True, timeout=timeout,
+                           **NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"git show in {REPO}: no answer in {timeout:.0f} s") from None
     return r.stdout if r.returncode == 0 else None
 
 
-def archived_versions():
+def archived_versions(after: str | None = None, paths: tuple[str, ...] = (), until: float | None = None):
     """Each archived version, oldest first, rebuilt in a temp folder: yields
-    (that folder's WTF tree, whether its character folders are dated). Each
+    (its commit, that folder's WTF tree, whether its character folders are
+    dated). `paths`: only the versions that changed one of these (git
+    pathspecs); `after`: only those after that commit, all of them when it
+    isn't among them. `until` (a time.monotonic(), archive_history): every
+    git call has ARCHIVE_GIT_S and none goes past that time, and a git call
+    that fails or gives no answer raises, where --backfill reads on (no
+    version listed: none; a file git can't show: empty). Each
     rebuilt file gets back the mtime it had when it was captured (the
     commit's capture manifest), so the extractors date it as the live run
     did, and each character folder gets a `_captured` file at its newest
@@ -4091,21 +4958,35 @@ def archived_versions():
     manifest (an archive from before it) dates its files at the commit's
     time and lists them in APPROX: observed() labels those events
     `at_basis: "commit"`."""
-    for line in git("log", "--reverse", "--format=%H %ct", check=False).stdout.splitlines():  # none yet: nothing
-        c, ct = line.split()
+    def wait() -> float | None:  # what the next git call may take
+        if until is None:
+            return None
+        if (left := until - time.monotonic()) <= 0:
+            raise RuntimeError(f"the archive's versions took more than a run's {ARCHIVE_HISTORY_MAX_S:.0f} s")
+        return min(ARCHIVE_GIT_S, left)
+
+    log_args = ("log", "--reverse", "--format=%H %ct", *(("--", *paths) if paths else ()))
+    # --backfill: none yet, nothing. archive_history: a git log that failed is no answer, never "no versions".
+    versions = [line.split() for line in git(*log_args, check=until is not None, timeout=wait()).stdout.splitlines()]
+    if after in [c for c, _ct in versions]:
+        versions = versions[[c for c, _ct in versions].index(after) + 1:]
+    for c, ct in versions:
         try:
-            capture = json.loads(_show(c, CAPTURE_FILE) or b"{}")
+            capture = json.loads(_show(c, CAPTURE_FILE, wait()) or b"{}")
         except ValueError:
             capture = {}
         capture = capture if isinstance(capture, dict) else {}
         man = capture.get("mtime_ns") if isinstance(capture.get("mtime_ns"), dict) else {}
         folders = capture.get("folders") if isinstance(capture.get("folders"), dict) else None
         with tempfile.TemporaryDirectory() as tmp:
-            for path in git("ls-tree", "-r", "--name-only", c).stdout.splitlines():
+            for path in git("ls-tree", "-r", "--name-only", c, timeout=wait()).stdout.splitlines():
                 if ARCHIVED_SOURCES.match(path):
                     dst = Path(tmp) / path
                     dst.parent.mkdir(parents=True, exist_ok=True)
-                    dst.write_bytes(_show(c, path) or b"")
+                    data = _show(c, path, wait())
+                    if data is None and until is not None:  # listed, so it is there: an empty file would be a lie
+                        raise RuntimeError(f"git show in {REPO}: {Path(path).name} of version {c[:12]} not read")
+                    dst.write_bytes(data or b"")
                     ns = man.get(path)
                     if isinstance(ns, int) and not isinstance(ns, bool):
                         os.utime(dst, ns=(ns, ns))
@@ -4119,7 +5000,7 @@ def archived_versions():
                     mark.touch()
                     os.utime(mark, ns=(ns, ns))
             try:
-                yield Path(tmp), folders is not None
+                yield c, Path(tmp), folders is not None
             finally:
                 APPROX.clear()
 
@@ -4132,10 +5013,193 @@ def backfill(state: dict, out: Out) -> None:
     if not REPO.joinpath(".git").is_dir():
         log("backfill: no archive yet" if archive_on() else "backfill: no archive (wtf_archive = false)")
         return
-    for tree, dated in archived_versions():
+    for _commit, tree, dated in archived_versions():
         # Without dated folders, a character Polestar doesn't track would read
         # as seen at rebuild time: those are left to the current tree.
         extract_tree(tree, state, out, live=dated)
+
+
+# The archive's history, sent by itself (owner, 2026-11-29: "it has to be
+# automatic when files are detected for my friends and myself"). A reader
+# sends a file's state from the day it first runs on a PC; the states the
+# file had before are in the archive's versions, and only --backfill read
+# those (found 2026-11-29: ForeverDB's talent builds and worn gear went from
+# the day the reader arrived and never from before). ARCHIVE_READERS lists
+# the readers whose history the archive holds, by extract_tree step:
+#   its revision; the account files (SavedVariables/<name>.lua) whose
+#   versions hold that history; the ids of the events that are history (a
+#   `<part>_format` event says what the reader can't read now, not what
+#   was); and those ids as an older shipper wrote them ({today's: then}),
+#   so a renamed kind isn't sent a second time.
+# state["archive_history"]["readers"] keeps, per reader, the revision that
+# last walked this PC's archive. A reader with none there (a PC that gets
+# this release, a release that adds a reader) or a lower one (raise the
+# revision here when a reader's events change and the past has to go again
+# under its new ids) is owed, and archive_history walks the archive for the
+# owed readers alone. Each of the five was checked on a real archive
+# (2026-11-29): its replayed events carry the addon's own time and the
+# file's content of then, and a full --backfill there gave nothing else
+# that PC had not sent.
+ARCHIVE_READERS: dict[str, tuple[int, tuple[str, ...], tuple[str, ...], dict[str, str]]] = {
+    "foreverdb-armory": (1, ("ForeverDB",), ("foreverdb:talents:", "foreverdb:gear:"), {}),
+    "foreverdb": (1, ("ForeverDB", "DataStore", "DataStore_Characters", "DataStore_Currencies", "Syndicator"),
+                  tuple(f"{source}:pvp:" for source in PVP_SOURCES), {}),
+    "foreverdb-quest-kill-pace": (1, ("ForeverDB",), ("quest_kill_pace:",), {"quest_kill_pace:": "kill_speed:"}),
+    "altoholic-gear": (1, ("DataStore", "DataStore_Characters", "DataStore_Inventory", "DataStore_Containers"),
+                       ("gear:altoholic:", "bags:altoholic:"), {}),
+    "altoholic": (1, ("DataStore", "DataStore_Characters", "DataStore_Spells", "DataStore_Reputations",
+                      "DataStore_Stats", "DataStore_Agenda"),
+                  tuple(f"altoholic:{kind}:" for kind in ("spells", "reps", "stats", "lockouts", "sheet")), {}),
+}
+ARCHIVE_HISTORY_S = 20.0  # of one run; the next run goes on from the version it stopped at
+ARCHIVE_HISTORY_MAX_S = 60.0  # no git call of a run goes past this: a version that slow is a failed try
+ARCHIVE_GIT_S = 10.0  # one git call (a file of one version: milliseconds)
+ARCHIVE_RETRY_S = 86400.0  # after a failed try, before the next
+
+
+class Held(Out):
+    """Events kept in memory, as Out would write them."""
+
+    def __init__(self):
+        super().__init__(dry=True)
+        self.events: list[dict] = []
+
+    def emit(self, ev: dict) -> None:
+        self.events.append({k: v for k, v in ev.items() if v is not None and v != ""})
+
+
+def sent_ids(prefixes: tuple[str, ...]) -> set[str]:
+    """The source_ids beginning with one of `prefixes` among what this PC
+    sent (sent/) or still has to send (spool/)."""
+    needles = [b'"source_id":"' + p.encode() for p in prefixes]
+    ids: set[str] = set()
+    lines: list[bytes] = []
+    for f in sorted(SENT.glob("*.gz")) if SENT.is_dir() else []:
+        lines += sent_lines(f)[0]
+    for f in sorted(SPOOL.glob("*.ndjson")) if SPOOL.is_dir() else []:
+        lines += f.read_bytes().splitlines()
+    for ln in lines:
+        if any(n in ln for n in needles):
+            try:
+                ids.add(json.loads(ln)["source_id"])
+            except (ValueError, KeyError, TypeError):
+                continue
+    return ids
+
+
+def _archive_mark(state: dict) -> dict:
+    mark = state.get("archive_history")
+    return mark if isinstance(mark, dict) else {}
+
+
+def archive_due(state: dict, now: float | None = None) -> dict[str, int]:
+    """The readers whose history in the archive this PC is owed, {step: its
+    revision}: no revision marked for it, or a lower one. None while a
+    failed try waits for the next (ARCHIVE_RETRY_S after it; a clock that
+    was set back never makes it wait longer than that)."""
+    mark = _archive_mark(state)
+    try:
+        wait = float((mark.get("failed") or {}).get("retry") or 0) - (time.time() if now is None else now)
+        done = {str(name): int(rev) for name, rev in (mark.get("readers") or {}).items()}
+    except (AttributeError, TypeError, ValueError):  # a mark this shipper didn't write: nothing is known done
+        wait, done = 0.0, {}
+    if 0 < wait <= ARCHIVE_RETRY_S:
+        return {}
+    return {name: reader[0] for name, reader in ARCHIVE_READERS.items() if done.get(name, 0) < reader[0]}
+
+
+def archive_note(state: dict) -> str:
+    """The archive history's failed tries, for the end of a run's summary:
+    said at every run with events until a try goes through."""
+    failed = _archive_mark(state).get("failed")
+    if not isinstance(failed, dict):
+        return ""
+    return (f"; archive history: failed {failed.get('n')} times in a row, the last at {iso(failed.get('at') or 0)} "
+            f"({failed.get('error')}); the next try no sooner than {iso(failed.get('retry') or 0)}")
+
+
+def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, now: float | None = None) -> None:
+    """The owed readers' history (archive_due), from the archive's versions,
+    by itself. One walk for all that is owed when it starts: only the
+    versions that changed one of their files are rebuilt, and only their
+    steps run on them, with a checkpoint of the walk's own, so the run's
+    checkpoint and every other feed are as they were. A reader owed later
+    gets a walk of its own after this one.
+
+    Nothing goes twice: an event whose id this PC already sent, has in the
+    spool, or made earlier in this run (`out` remembers those: out.watch) is
+    left out, under the id an older shipper gave it too. A PC whose sent/
+    was emptied sends them again with the same ids, times and content, and
+    the server keeps one (docs/contract.md, `source_id`).
+
+    Bounded: after `budget` seconds it stops at the version it reached and
+    the next run goes on; every git call has ARCHIVE_GIT_S and none goes
+    past ARCHIVE_HISTORY_MAX_S, so a git that hangs holds a run that long at
+    most. A try that failed (git gave an error or no answer, an event
+    couldn't be written) is never taken for done: what it read before the
+    failure is sent and kept, the count and the error go in the mark, the
+    log and the run's summary (archive_note), and the next try comes
+    ARCHIVE_RETRY_S later at the soonest, at no cost until then. It goes on
+    trying, so it ends by itself the day the cause is gone."""
+    now = time.time() if now is None else now
+    owed = archive_due(state, now)
+    if not owed or not REPO.joinpath(".git").is_dir():
+        return  # nothing owed, a failed try that waits, or no archive (yet): asked again when there is one
+    mark = _archive_mark(state)
+    walk = json.loads(json.dumps(mark.get("walk") or {}))  # a copy: the mark changes at the end, at once
+    if not (isinstance(walk.get("readers"), dict) and walk["readers"]
+            and all(owed.get(name) == rev for name, rev in walk["readers"].items())):
+        walk = {"readers": owed, "after": None, "own": {}, "read": 0, "sent": {}}
+    was = json.dumps(walk)
+    readers = {name: ARCHIVE_READERS[name] for name in walk["readers"]}
+    paths = tuple(sorted({f":(glob)Account/*/SavedVariables/{f}.lua" for r in readers.values() for f in r[1]}))
+    prefixes = tuple(p for r in readers.values() for p in r[2])
+    then = {old: new for r in readers.values() for new, old in r[3].items()}
+    held, events, fresh = Held(), [], []
+    began, done, read, error = time.monotonic(), True, 0, None
+    try:
+        if git("rev-parse", "-q", "--verify", "HEAD", check=False, timeout=ARCHIVE_GIT_S).returncode:
+            return  # an archive without a version yet
+        for commit, tree, dated in archived_versions(walk["after"], paths, began + ARCHIVE_HISTORY_MAX_S):
+            if read and time.monotonic() - began > budget:  # one version a run at least: it always ends
+                done = False
+                break
+            extract_tree(tree, walk["own"], held, live=dated, only=frozenset(readers))
+            walk["after"], read = commit, read + 1
+    except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
+        error = e
+    try:
+        events = [e for e in held.events if str(e.get("source_id", "")).startswith(prefixes)]
+        known = out.ids | {next((new + i[len(old):] for old, new in then.items() if i.startswith(old)), i)
+                           for i in (sent_ids(prefixes + tuple(then)) if events else ())}
+        fresh = [e for e in events if e["source_id"] not in known]
+        for e in fresh:
+            out.emit(e)
+    except Exception as e:  # noqa: BLE001 - not written: this run read nothing, as far as the mark goes
+        error, walk, read, fresh = error or e, json.loads(was), 0, []
+    walk["read"] += read
+    for e in fresh:
+        name = next(n for n, r in readers.items() if e["source_id"].startswith(r[2]))
+        walk["sent"][name] = walk["sent"].get(name, 0) + 1
+    new: dict = {"readers": dict(mark.get("readers") or {}) if isinstance(mark.get("readers"), dict) else {}}
+    said = (f"archive history ({', '.join(readers)}): {walk['read']} archived versions read"
+            + ("" if done and error is None else " so far")
+            + f", {len(fresh)} events this PC never sent ({len(events) - len(fresh)} it had); "
+            + f"per reader since the walk began {json.dumps(walk['sent'])}")
+    if error is not None:
+        tries = int((mark.get("failed") or {}).get("n") or 0) + 1 if isinstance(mark.get("failed"), dict) else 1
+        new["failed"] = {"n": tries, "error": f"{type(error).__name__}: {str(error)[:200]}", "at": now,
+                         "retry": now + ARCHIVE_RETRY_S}
+        new["walk"] = walk
+        said += f"; failed (try {tries}): {new['failed']['error']}; the next try no sooner than {iso(new['failed']['retry'])}"
+    elif not done:
+        new["walk"] = walk
+        said += "; the next run goes on"
+    else:
+        new["readers"].update(walk["readers"])
+        new["last"] = {"at": now, "read": walk["read"], "sent": walk["sent"]}
+    state["archive_history"] = new
+    log(said)
 
 
 def reextract(tree: Path, out: Out) -> None:
@@ -4144,7 +5208,9 @@ def reextract(tree: Path, out: Out) -> None:
     its own. Everything the archive holds goes to the spool again, with the
     times it had the first time (archived_versions). The normal checkpoint
     (state.json) is never read or written here, so the next normal run goes
-    on where it was. Combat logs aren't archived: --replay has them."""
+    on where it was. Combat logs: the fights of every archived copy
+    (cl_archived_fights), which is as far as the normal runs read. The
+    lines a shipper up to 0.13.5 sent are in sent/ only (--replay)."""
     own: dict = {}
     if not REPO.joinpath(".git").is_dir():
         log("reextract: no archive (wtf_archive = false or no git): the current files only")
@@ -4152,6 +5218,8 @@ def reextract(tree: Path, out: Out) -> None:
         backfill(own, out)
     step("Polestar Client", load_client, own)
     extract_tree(tree, own, out)
+    ours, latest = our_characters(tree)
+    step("combat log fights", cl_archived_fights, ours, latest, own, out)
     log(f"reextract: {sum(out.counts.values())} events from the archive and the current files")
 
 
@@ -6835,6 +7903,8 @@ def main() -> int:
 
     state = load_state()
     out = Out(dry=False)
+    owed = archive_due(state)  # the readers whose history in the archive this PC never sent: by itself
+    out.watch = tuple(p for name in owed for p in ARCHIVE_READERS[name][2])
     failed = False
     try:
         if a.backfill:
@@ -6842,7 +7912,9 @@ def main() -> int:
         step("Polestar Client", load_client, state)  # after the backfill: the current tree's pass takes them, once
         extract_tree(tree, state, out)
         ours, latest = our_characters(tree)
-        step("combat log", extract_combatlogs, ours, latest, state, out)
+        step("combat log", extract_combatlogs, ours, latest, state, out, archive_on())
+        if owed:
+            step("archive history", archive_history, state, out)
         setup_event(state, out, force=bool(out.counts))
     except Exception:  # noqa: BLE001 - what is spooled still ships, and an update may bring the fix
         out.discard()
@@ -6854,7 +7926,7 @@ def main() -> int:
         save_state(state)
         if spooled:
             log(f"extract: {spooled.name}:", json.dumps(dict(sorted(out.counts.items()))))
-            log(f"extract: {spooled.name}:", out.summary())
+            log(f"extract: {spooled.name}:", out.summary() + archive_note(state))
     if not a.no_ship:
         ship()
         try:

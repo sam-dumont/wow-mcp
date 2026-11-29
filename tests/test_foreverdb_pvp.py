@@ -116,3 +116,49 @@ def test_its_kill_count_is_never_called_the_lifetime_one(shipper, tmp_path):
     hunter = next(e for e in sent if e["char"] == "Testhunter-Fixture")
     assert "honorable_kills" not in hunter and hunter["foreverdb_hk"] == 212
     assert "honorable_kills" not in shipper.FDB_KEYS
+
+
+def logout(tmp_path, at: int, hk: int, dk: int, level: int, legacy: str, honor: int = 12) -> Path:
+    """An account whose ForeverDB.lua holds one logout snapshot, written by hand."""
+    acct = tmp_path / "WTF" / "Account" / "ACCT"
+    (acct / "SavedVariables").mkdir(parents=True, exist_ok=True)
+    (acct / "SavedVariables" / "ForeverDB.lua").write_text(f'''ForeverDB_DB = {{
+["armory"] = {{ ["Player-6945-00000009"] = {{
+["name"] = "Testpriest", ["surname"] = "Fixture", ["level"] = {level}, ["reason"] = "logout", ["time"] = {at}, ["v"] = 1,
+["gear"] = {{ [16] = {{ ["link"] = "|cff1eff00|Hitem:900016::::::::{level}:::::|h[Made Up Staff]|h|r", ["ilvl"] = 40 }} }},
+["legacy"] = {{ ["track"] = {{ ["level"] = 3 }}, ["challenges"] = {{ 1, 2 }}, {legacy} }},
+["pvp"] = {{ ["dk"] = {dk}, ["hk"] = {hk}, ["honorPoints"] = {honor}, ["renown"] = 0 }},
+}} }} }}
+''')
+    return acct
+
+
+WHOLE = '["points"] = { ["have"] = 2, ["spent"] = 2, ["max"] = 9 }, ["perks"] = { { 1, 1, 1 } }'
+
+
+def test_a_partial_logout_snapshot_sends_no_kill_count_and_no_level(shipper, tmp_path):
+    """At logout the game has often dropped part of the player's data before
+    the addon reads it: the Legacy trees are gone (no `points`, no `perks`),
+    GetPVPLifetimeStats answers 0 kills and the level can read one low. On
+    one real archive 22 of 34 logout snapshots are such, and the stored kill
+    count went 0, 0, 0, 1, 0, 2, 0, 2, 0, 2, 0. A whole snapshot sends the
+    count; a partial one sends none (unknown, never 0) and is marked."""
+    state, sent = {}, []
+    for at, hk, dk, level, legacy in ((1795600000, 2, 0, 42, WHOLE), (1795600900, 0, 101, 41, ""),
+                                      (1795601800, 2, 0, 42, WHOLE), (1795602700, 0, -29, 42, "")):
+        acct = logout(tmp_path, at, hk, dk, level, legacy)
+        got = shipper.foreverdb_pvp(acct)["Testpriest-Fixture"]
+        assert (got.get("foreverdb_hk"), got.get("partial")) == ((None, "logout") if not legacy else (2, None))
+        gear_part, why = shipper._fdb_gear(shipper.read_sv(acct / "SavedVariables" / "ForeverDB.lua")
+                                           ["ForeverDB_DB"]["armory"]["Player-6945-00000009"])
+        assert why is None and gear_part["items"] == [[16, 900016, None, 40]]
+        assert (gear_part["level"], gear_part.get("partial")) == ((None, "logout") if not legacy else (42, None))
+        sent += run(shipper, acct, state)
+    # One reading, the whole one's: a partial logout with the same rank and honor is no news.
+    assert [(e["_time"], e.get("foreverdb_hk"), e.get("partial")) for e in sent] == [("2026-11-25T09:46:40.000Z", 2, None)]
+    # Honor earned and seen first by a partial snapshot is news: sent without a count, and marked.
+    sent = run(shipper, logout(tmp_path, 1795603600, 0, 7, 42, "", honor=20), state)
+    assert [(e["honor_points"], e.get("foreverdb_hk"), e["partial"]) for e in sent] == [(20, None, "logout")]
+    assert set(sent[0]) <= shipper.EVENT_BASE | shipper.FDB_KEYS
+    sent = run(shipper, logout(tmp_path, 1795604500, 3, 0, 42, WHOLE, honor=20), state)
+    assert [(e["foreverdb_hk"], e.get("partial")) for e in sent] == [(3, None)]

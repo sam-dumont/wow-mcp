@@ -2030,21 +2030,46 @@ def combatlog_rows(m: Metrics | None) -> tuple[list[tuple], list[float]]:
     return fights, kills
 
 
-def combatlog_lines(ctx: Ctx, char: str) -> tuple[int, str | None]:
-    """The character's stored combat log lines (wow-combatlog) and the
-    newest one's time, those under its first name alone included
-    (names.first_name_aliases). A line with no character counts for none."""
+def combatlog_read(ctx: Ctx, char: str) -> tuple[tuple[int, str | None], dict | None]:
+    """What the store holds of the character's combat log besides its
+    fights (feed wow-combatlog), for wowstats.coverage.combatlog:
+    - (lines, the newest one's time): the lines a shipper up to 0.13.5 sent,
+      one event each. History: no shipper sends them since, and this count
+      is the one place that still reads them;
+    - what the runs since say they read (one event per log file and run,
+      `kind: run`): {from, to, lines, unread, logs, advanced, version}, or
+      None when there is none.
+    Rows under the character's first name alone are its own
+    (names.first_name_aliases); a row with no character counts for none."""
     from wowstats import names
+    from wowstats.stores import num
 
     first = char.replace(" ", "-").split("-")[0]
     spell = sorted({char, char.replace("-", " "), first})
     got = ctx.store.logs(f'feed:="wow-combatlog" char:in({", ".join(lq(n) for n in spell)}) '
-                         "| stats by (char) count() as n, max(_time) as last")
+                         "| stats by (char, kind) count() as n, max(_time) as last, sum(lines) as lines, "
+                         "sum(unread) as unread, min(first) as first, count_uniq(log) as logs, "
+                         "row_max(_time, advanced, version) as newest")
     keys = {*(r.get("char") for r in got), *_snapshot(ctx)["per"], char}
     alias = names.first_name_aliases(keys)
     mine = [r for r in got if r.get("char") and alias.get(r["char"], r["char"]) == char]
-    n = sum(int(r.get("n") or 0) for r in mine)
-    return n, (max(str(r.get("last") or "") for r in mine) or None) if n else None
+    old = [r for r in mine if not r.get("kind")]
+    n = sum(int(r.get("n") or 0) for r in old)
+    lines = (n, (max(str(r.get("last") or "") for r in old) or None) if n else None)
+    runs = [r for r in mine if r.get("kind") == "run" and r.get("first")]
+    if not runs:
+        return lines, None
+    top = max(runs, key=lambda r: str(r.get("last") or ""))
+    try:
+        newest = json.loads(top.get("newest") or "{}")
+    except ValueError:
+        newest = {}
+    return lines, {"from": min(str(r["first"]) for r in runs), "to": str(top["last"]),
+                   "lines": int(sum(num(r.get("lines")) for r in runs)),
+                   "unread": int(sum(num(r.get("unread")) for r in runs)),
+                   "logs": int(sum(num(r.get("logs")) for r in runs)),
+                   "advanced": {"true": True, "false": False}.get(str(newest.get("advanced")).lower()),
+                   "version": int(num(newest.get("version"))) or None}
 
 
 def splits_missing(ctx: Ctx, char: str) -> list[dict]:
@@ -2089,7 +2114,7 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
-        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), combatlog_lines(ctx, char))
+        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), *combatlog_read(ctx, char))
         return cov
 
     try:

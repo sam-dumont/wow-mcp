@@ -87,20 +87,21 @@ entry per source (`recorder`, `polestar`, `gear`, `quests`, `prices`,
 `complete` (arrived, no hole found: only the Recorder and Battle.net are
 looked at for one), `partial` (arrived with a hole), `unavailable` (nothing arrived;
 `fix` is the one thing that brings it) or `unknown` (the store didn't
-answer). The Recorder's `gaps` are exact: a finished level whose Polestar
+answer; for ForeverDB, see below). The Recorder's `gaps` are exact: a finished level whose Polestar
 split (the game's own played time) is longer than the Recorder's sessions in
 it, `{level, from, to, off_s}`. `sessions` marks the newest session of such a
 level with `recorder_off`. Polestar's `gaps` are the finished levels after
 its first split that have none, `{level}`: any count over the climb misses them. The combat log's (optional, off by
-default: the fights, so damage and dps) is `unavailable` without any fight, `partial` with `gaps` `{from, to, kills}`
+default: the fights, so damage and dps) is `unavailable` without any fight or anything read, carries `logged` `{from, to, lines, unread, logs, advanced, version}` when the shipper says what it read of the logs (the log was on between those times, with Advanced Combat Logging or not), is `partial` with `lines` when only an older shipper's stored lines say the log was on, and `partial` with `gaps` `{from, to, kills}`
 (a run of the Recorder's kills outside every fight spanning 15 minutes or more, the Recorder's own gap minimum: logging off then; a shorter run is a kill the log has no fight for, such as another player's kill near you) and `{from, to, fights_without_damage}` (Advanced Combat
 Logging off, or a layout the shipper doesn't read), its `fix` the step for now. The pages draw no line for it: no page
 shows fights. ForeverDB's (optional: your own kill and drop counts) is `unavailable` until
 one of its own records arrives (its PvP rank in the same feed may be Syndicator's or Altoholic's, which doesn't count),
 `partial` when batches of its outbox left before the game saved them, `gaps` `[{batches_lost, batches}]` since the
 shipper started counting, with the setting that causes it as the `fix`; a rate then reads over fewer kills, never a higher chance;
-`complete` otherwise, with `loss` saying how far a loss was measured: `none` (the outboxes counted, nothing lost) or
-`unknown` (no run carried a count: a shipper of 0.13.5 or before), never a claim either way.
+`complete` with `loss: none` when the outboxes counted and nothing was lost; `unknown` with `loss: unknown` when no run
+carried a count (a shipper of 0.13.5 or before): its records arrived and are read, and how many batches were lost was
+never measured, so no gap, no `fix` and no claim either way.
 ForeverDB's talents and worn gear have their own entry, `foreverdb_armory`, since a player can have them without any kill
 or drop record: `complete` once either arrived for the character, `unavailable` with the install step before, and
 `partial` when the shipper could not read them because their format changed: one gap per part, `{part, line}`

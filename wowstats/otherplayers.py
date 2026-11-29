@@ -4,9 +4,11 @@ Other players' data leaves a player's PC only where a feature uses it. The
 shipper builds its events that way since 0.7.0; this screens the events a
 0.6.x shipper still sends until it updates, before anything is stored:
 
-- `wow-combatlog`: the parsed fields only (CL_KEYS), never the raw line.
-  Another player is ANOTHER_PLAYER; their name, realm and GUID are dropped.
-  A raw line (a 0.6.x `_msg`) is parsed again with the shipper's own code.
+- `wow-combatlog`: what one run read of one log (CL_RUN_KEYS), the only
+  event of this feed a shipper sends now. A shipper up to 0.13.5 sent one
+  per line: the parsed fields only (CL_KEYS), never the raw line. Another
+  player is ANOTHER_PLAYER; their name, realm and GUID are dropped. A raw
+  line (a 0.6.x `_msg`) is parsed again (cl_fields, here only since).
 - `wow-recorder`: the kind's known fields (KINDS) plus what the shipper
   derives (REC_DERIVED); `args` (fields past a kind's spec, or a kind the
   shipper didn't know) is dropped and `_msg` is cut to the known fields.
@@ -109,18 +111,131 @@ def rec_line(kind: str, line: str) -> str:
     return "\t".join(line.split("\t")[:2 + sum(3 if n == "P" else 1 for n in spec)])
 
 
-# Combat log lines: shipper/wow_stats.py CL_LINE, CL_GUID, ANOTHER_PLAYER, CL_KEYS, PLAYER_KEYS,
-# cl_standard, cl_fields.
+# The combat log: shipper/wow_stats.py CL_LINE, CL_GUID, CL_RUN_KEYS, PLAYER_KEYS, cl_standard, cl_player.
+# ANOTHER_PLAYER, CL_KEYS and cl_fields were the shipper's too while it sent the lines (up to 0.13.5).
 CL_LINE = re.compile(r"^(\d{1,2})/(\d{1,2})(?:/(\d{4}))? (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))?([+-]\d{1,4})?\s+([A-Z0-9_]+)(?:,(.*))?$")  # noqa: E501
 CL_GUID = re.compile(r"^(?:[A-Za-z]+-\d|0000000000000000$)")
 AFFIL_MINE = 0x1
 ANOTHER_PLAYER = "another player"
-CL_KEYS = frozenset({"event", "zone", "source_name", "dest_name"})
+CL_KEYS = frozenset({"event", "zone", "source_name", "dest_name"})  # a line, as a shipper up to 0.13.5 sent it
+# What one run read of one log (shipper cl_run): the only wow-combatlog event since.
+CL_RUN_KEYS = frozenset({"kind", "log", "first", "last", "lines", "unread", "version", "advanced"})
 PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source"})
 # A wow-fight event (shipper fight_send): the player's own fight, summed on the PC.
 FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", "damage_pet", "overkill",
                         "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed",
-                        "target_level", "target_level_min", "target_level_max", "layout"})
+                        "target_level", "target_level_min", "target_level_max", "layout",
+                        "spells", "opener", "taken", "absorbed", "heal_taken", "overheal_taken", "heal_done",
+                        "overheal_done", "hp_low", "hp_low_max", "hp_low_time", "attackers", "attackers_peak",
+                        "damage_others", "own_share", "others", "other_pets", "players", "creatures", "auras",
+                        "auras_late", "auras_listed", "log_start", "deaths", "pvp", "pvp_outcome",
+                        "names_dropped", "names_placeholder", "lone_death"})
+# The keys of a nested row, per list: /ingest keeps these only (fight_rows).
+FIGHT_ROWS = {
+    "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts"}),
+    "opener": frozenset({"id", "name"}),
+    "taken": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "damage", "hits"}),
+    "creatures": frozenset({"npc", "name", "level", "hp_max", "first_s", "died_s", "damage", "damage_others",
+                            "others", "damage_to_me", "kill_by", "kill_player"}),
+    "players": frozenset({"player", "aff", "reaction", "side", "damage", "heal_to_me", "heal_from_me",
+                          "damage_to_me", "damage_from_me", "hp_max", "died", "kill_by", "kill_player"}),
+    "auras": frozenset({"id", "name", "on", "up_s"}),
+    "auras_late": frozenset({"id", "name"}),
+    "deaths": frozenset({"s", "last", "taken"}),
+    "last": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "amount"}),
+}
+FIGHT_NAMES = ("player", "kill_player")  # another player's key in a nested row
+# A nested list's rows kept (fight_rows): the owner's longest is 18 (auras); a
+# raid's players or a long pull's creatures stay well under it.
+FIGHT_ROWS_MAX = 256
+
+
+def nfc(name):
+    """A name in one form (Unicode NFC) before the rule and before it is
+    kept: an accented letter sent decomposed is the same name. Letters of
+    any script stay letters (other regions' players have such names)."""
+    return unicodedata.normalize("NFC", name) if isinstance(name, str) else name
+
+
+def player_name(name) -> bool:
+    """Another player's name as a fight may carry it: the game's rule, a
+    name or a name and a surname joined by a hyphen, each 2 to 12 letters.
+    Text someone else chose, so nothing else passes: no space, no digit,
+    no punctuation (every one of the 911 names on the owner's store does)."""
+    if not isinstance(name, str):
+        return False
+    parts = nfc(name).split("-")
+    return 1 <= len(parts) <= 2 and all(
+        2 <= len(p) <= 12 and all(unicodedata.category(c).startswith("L") for c in p) for p in parts)
+
+
+PLACEHOLDER = "Unknown"  # what the client writes for a unit whose name it hasn't got yet
+
+
+def name_refused(name) -> str | None:
+    """Why another player's name may not be kept (a sighting's, a fight's):
+    `placeholder`, the game's own stand-in for a name, which is nobody's;
+    `not a name`, what the game's rule refuses (player_name). None: kept."""
+    if name == PLACEHOLDER:
+        return "placeholder"
+    return None if player_name(name) else "not a name"
+
+
+def fight_rows(ev: dict) -> dict:
+    """A wow-fight event's nested lists as they may be stored: each row cut
+    to the keys its list has (FIGHT_ROWS: no GUID, realm or anything else
+    rides along), its values plain (a number, a short text, a flag). Another
+    player's name is text someone else chose: one the game's rule refuses,
+    or the game's placeholder (name_refused), leaves its row, which stays
+    with its numbers. `names_dropped` counts them, the shipper's own
+    included, and `names_placeholder` those of them that were the
+    placeholder."""
+    dropped = {"placeholder": 0, "not a name": 0}
+
+    def row(v, keys):
+        if not isinstance(v, dict):
+            return None
+        out = {}
+        for k, w in v.items():
+            if k not in keys:
+                continue
+            if k in ("last", "taken"):
+                w = row(w, FIGHT_ROWS["last"]) if k == "last" else rows(w, FIGHT_ROWS["taken"])
+                if w is None:
+                    continue
+            elif isinstance(w, str):
+                if len(w) > 120:
+                    continue
+            elif not isinstance(w, int | float | bool):
+                continue
+            # A name another player chose, and the `name` of a row whose source is a player (the
+            # shipper sends none there: one that comes is held to the same rule).
+            if k in FIGHT_NAMES or k == "name" and v.get("kind") == "player":
+                w = nfc(w)
+                if why := name_refused(w):
+                    dropped[why] += 1
+                    continue
+            out[k] = w
+        return out
+
+    def rows(v, keys):
+        return [r for r in (row(x, keys) for x in v[:FIGHT_ROWS_MAX]) if r is not None] if isinstance(v, list) else None
+
+    out = dict(ev)
+    for k, keys in FIGHT_ROWS.items():
+        if k not in out:
+            continue
+        v = row(out[k], keys) if k == "opener" else rows(out[k], keys)
+        if v is None:
+            del out[k]
+        else:
+            out[k] = v
+    for k, n in (("names_dropped", sum(dropped.values())), ("names_placeholder", dropped["placeholder"])):
+        sent = out.pop(k, 0)  # the shipper's own count of the names it left out
+        n += sent if isinstance(sent, int) and not isinstance(sent, bool) and 0 < sent < 10_000 else 0
+        if n:
+            out[k] = n
+    return out
 
 
 def cl_standard(cols: list[str]) -> bool:
@@ -196,25 +311,41 @@ def _folder(name: str) -> str:
     return unicodedata.normalize("NFC", name.strip()).replace(" ", "-")
 
 
+class Dropped:
+    """An event left out for a reason of its own (`why`): not stored, and
+    not a refused line either, so the shipper's file still goes through."""
+
+    def __init__(self, why: str):
+        self.why = why
+
+
 def allowed(ev):
     """One event as the shipper of this version would have sent it: other
     players' data cut to what a feature reads. Anything that isn't a dict,
     or a feed not listed above, is returned as it came (ingest.screen
-    judges it)."""
+    judges it). A sighting whose player's name may not be kept
+    (name_refused) is a Dropped."""
     if not isinstance(ev, dict):
         return ev
     feed, msg = ev.get("feed"), ev.get("_msg")
     if feed == "wow-player":
         keys = PLAYER_KEYS
+        if "player" in ev:
+            ev = {**ev, "player": nfc(ev["player"])}
+        if "player" in ev and (why := name_refused(ev["player"])):
+            return Dropped(why)  # a sighting of nobody, or of a name that is no name
     elif feed == "wow-companion":
         keys = ("display_id",)
     elif feed == "wow-fight":
         keys = FIGHT_KEYS
+        ev = fight_rows(ev)
     elif feed == "wow-recorder":
         kind = ev.get("kind")
         keys = rec_keys(kind) if isinstance(kind, str) else frozenset()
         if isinstance(kind, str) and isinstance(msg, str):
             ev = {**ev, "_msg": rec_line(kind, msg)}
+    elif feed == "wow-combatlog" and ev.get("kind") == "run":
+        keys = CL_RUN_KEYS
     elif feed == "wow-combatlog":
         keys = CL_KEYS
         m = CL_LINE.match(msg) if isinstance(msg, str) else None

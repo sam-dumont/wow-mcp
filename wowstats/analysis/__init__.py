@@ -109,6 +109,9 @@ TABLES = {
     "upgrade_candidates": "game", "reps": "game", "offers": "game", "quest_rewards": "game",
     "spells_known": "game", "flight_nodes": "game", "attunement_steps": "game", "achievements_seen": "game",
     "char_stats": "game", "quest_kill_pace": "game", "fights": "game", "kill_speed": "game", "lockouts": "game",
+    # A fight's detail. Some of its columns are other players' names (prep.NAME_COLUMNS).
+    "fight_spells": "game", "fight_damage_sources": "game", "fight_creatures": "game", "fight_players": "game",
+    "fight_auras": "game", "fight_deaths": "game",
     "quest_text": "text", "item_values": "reference",
     "inventory": "game", "ah_prices": "game", "ah_upgrades": "game", "agg_session": "game",
     "agg_level": "game", "agg_zone": "game", "agg_hour": "game", "dictionary": "doc", "record_kinds": "doc",

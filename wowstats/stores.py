@@ -226,20 +226,25 @@ ZONE_RECORDS = "kind:in(zone, taxi, land) | fields _time, kind, zone, subzone, s
 FLICKER_S = 3.0
 
 
-def zone_time(zones: list[dict], spans: list[tuple[float, float]]) -> list[dict]:
-    """Each zone record once (dedupe), oldest first, with `secs` and `visit`.
+def zone_time(zones: list[dict], spans: list[tuple[float, float]], whole: bool = False) -> list[dict]:
+    """Each zone record once (dedupe), oldest first, with `secs`, `visit`
+    and `flicker`.
 
     `secs`: from it to the next zone record of its session, else to that
     session's last record, minus the time in the air (a taxi record to its
-    land, stores.taxi_time): the zones a flight crosses are flown over, not
-    played in, and the flight's time is taxi_s on its own. `visit`: False
+    flight's end, stores.taxi_time): the zones a flight crosses are flown
+    over, not played in, and the flight's time is taxi_s on its own.
+    `visit`: False
     for a zone record that is no arrival, one a flight crossed (all its
-    time in the air) or a flicker: a record the next one undoes within
+    time in the air) or a flicker (`flicker`): a record the next one undoes within
     FLICKER_S, back to the zone before it, whose time goes to that zone (the
     record after it, the same zone again, is no new visit either). `zones`
     may hold the flights too (ZONE_RECORDS): taxi and land rows are read for
     their times, never returned; a row without `kind` is a zone record.
     `spans` are split_sessions' (start, end); a record outside them gets 0.
+    `whole`: `zones` is every Recorder record of those sessions (the prep),
+    so a flight whose landing was lost ends where taxi_time says it does
+    with the sessions in hand; else only a stored landing ends one.
 
     Worked out here from the records' own times, never from the shipper's
     duration_s: the shipper set that from the chunks it had read so far and
@@ -248,10 +253,9 @@ def zone_time(zones: list[dict], spans: list[tuple[float, float]]) -> list[dict]
     it is stored: an old store with the short values reads right as it is."""
     rows = dedupe(zones)
     air = []
-    for f in taxi_time([r for r in rows if r.get("kind") in ("taxi", "land")]):
-        if f["secs"] is not None and f["land"] is not None:  # a flight not landed yet: its end unknown
-            a = parse_t(f.get("_time")).timestamp()
-            air.append((a, parse_t(f["land"].get("_time")).timestamp()))
+    for f in taxi_time(rows, spans) if whole else taxi_time([r for r in rows if r.get("kind") in ("taxi", "land")]):
+        if f["end"] is not None:  # a flight nothing ended yet: its end unknown
+            air.append((parse_t(f.get("_time")).timestamp(), f["end"]))
     rows = sorted(({**r, "_t": parse_t(r.get("_time")).timestamp()} for r in rows
                    if r.get("kind") in (None, "", "zone")), key=lambda r: (r["_t"], *record_order(r)))
     spans = sorted(spans)
@@ -274,6 +278,7 @@ def zone_time(zones: list[dict], spans: list[tuple[float, float]]) -> list[dict]
     out = []
     for i, r in enumerate(rows):
         t = r.pop("_t")
+        r["flicker"] = i in flicker
         if span_of[i] is None:
             r["secs"], r["visit"] = 0.0, i not in flicker and i - 1 not in flicker
             out.append(r)
@@ -297,28 +302,82 @@ def zone_time(zones: list[dict], spans: list[tuple[float, float]]) -> list[dict]
 FLIGHT_RECORDS = "kind:in(taxi, land) | fields _time, kind, zone, seconds, source_id, rev"
 
 
-def taxi_time(rows: list[dict]) -> list[dict]:
-    """Each taxi record once (dedupe), oldest first, with `secs` and the
-    `land` record that ends it: the first land before the next take-off.
-    `secs` is the land record's own `seconds` (the game's time in the air),
-    else the two records' times; None while no land is stored.
+# What can't happen in the air, beside a combat start: a position (the
+# Recorder writes none on a flight path: none in 48 landed flights on real
+# data), a kill, loot, a quest, a death, another take-off.
+GROUNDED = frozenset({"pos", "kill", "loot", "accept", "turnin", "death", "taxi"})
+
+
+def taxi_time(rows: list[dict], sessions: list[tuple[float, float]] | None = None) -> list[dict]:
+    """Each taxi record once (dedupe), oldest first, with `secs`, the `land`
+    record that ends it (the first land before the next take-off) and `end`,
+    when the flight ended (unix seconds). `secs` is the land record's own
+    `seconds` (the game's time in the air), else the two records' times;
+    None while no land is stored.
+
+    Where a flight ends, the one rule (the timeline's taxi flag, the taxi
+    spans and the air time zone_time cuts all read `end`): at its land
+    record. `sessions` (split_sessions' (start, end)) says `rows` are every
+    Recorder record of those sessions, not the flights alone: a flight whose
+    landing the Recorder lost then ends at the first record that can't
+    happen in the air (GROUNDED, a combat start), and none outlasts its
+    session's last record. A flight whose land record is stored ends at it,
+    whatever came in between. Without `sessions` such a flight has no `end`:
+    the flight records alone can't tell, and the next take-off may be hours
+    of play later. 8 take-offs with no landing counted 1,640.6 s as air
+    time and as zone time on real data (ETL check 2026-11-29, B2).
 
     Worked out here, never from the taxi's duration_s: the shipper set that
     only when the land record came in the same run, so a flight across a
     chunk roll read in two runs had none (pipeline invariants, #86)."""
+    whole = sessions is not None
+
+    def grounded(r: dict) -> bool:
+        return r.get("kind") in GROUNDED or (r.get("kind") == "combat" and str(r.get("on")).lower() in ("true", "1"))
+
     recs = sorted(({**r, "_t": parse_t(r.get("_time")).timestamp()} for r in dedupe(rows)
-                   if r.get("kind") in ("taxi", "land")), key=lambda r: (r["_t"], *record_order(r)))
-    out: list[dict] = []
-    for r in recs:
-        t = r.pop("_t")
+                   if r.get("kind") in ("taxi", "land") or (whole and grounded(r))),
+                  key=lambda r: (r["_t"], *record_order(r)))
+    ends = sorted(sessions or [])
+
+    def session_end(t: float) -> float | None:
+        return next((b for a, b in ends if a <= t <= b), t) if whole else None
+
+    # The take-offs whose landing is stored (before the next take-off, in
+    # the same session): those end at it, whatever came in between (a quest
+    # a party member shares in the air is an accept). Only a lost landing
+    # ends at a grounded record (review of #409, E1).
+    landed: set[int] = set()
+    up: tuple[int, float | None] | None = None
+    for i, r in enumerate(recs):
         if r["kind"] == "taxi":
-            out.append({**r, "_t": t, "secs": None, "land": None})
-        elif out and out[-1]["land"] is None:
-            secs = num(r.get("seconds"))
-            out[-1]["land"] = r
-            out[-1]["secs"] = round(secs if secs and secs > 0 else max(0.0, t - out[-1]["_t"]), 1)
+            up = (i, session_end(r["_t"]))
+        elif r["kind"] == "land" and up is not None:
+            if up[1] is None or r["_t"] <= up[1]:
+                landed.add(up[0])
+            up = None
+    out: list[dict] = []
+    flying: dict | None = None  # the flight in the air
+    for i, r in enumerate(recs):
+        t = r.pop("_t")
+        if flying is not None and whole and t > flying["_last"]:
+            flying["end"], flying = flying["_last"], None  # logged out in the air
+        if flying is not None and (r["kind"] == "land" or whole and not flying["_landed"]):
+            if r["kind"] == "land":
+                secs = num(r.get("seconds"))
+                flying["land"] = r
+                flying["secs"] = round(secs if secs and secs > 0 else max(0.0, t - flying["_t"]), 1)
+            flying["end"], flying = t, None
+        if r["kind"] == "taxi":
+            flying = {**r, "_t": t, "_last": session_end(t), "_landed": i in landed, "secs": None, "land": None,
+                      "end": None}
+            out.append(flying)
+    if flying is not None and whole:
+        flying["end"] = flying["_last"]
     for f in out:
         f.pop("_t")
+        f.pop("_last")
+        f.pop("_landed")
     return out
 
 

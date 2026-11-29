@@ -1468,7 +1468,8 @@ def make_handler(root: App, tenancy=None):
                 return self.json(400, {"error": "the upload ended before its Content-Length: nothing stored"})
             if body is None:
                 return self.json(413, {"error": f"send a Content-Length of at most {INGEST_MAX_BYTES} bytes"})
-            lines, bad = ingest.parse(body)
+            dropped: dict[str, int] = {}
+            lines, bad = ingest.parse(body, dropped=dropped)
             if bad:  # all or nothing: the shipper keeps the file and moves bad lines aside
                 return self.json(400, {"error": f"{bad} lines are not wow-stats events"})
             if lines:
@@ -1483,7 +1484,11 @@ def make_handler(root: App, tenancy=None):
                 if share is not None:
                     share(lines)
                 prebuilt.soon()  # the page catches up with the start page's "It works"
-            return self.json(200, {"accepted": len(lines)})
+            # Left out (per reason), said, never stored: sightings for their player's name, and a fight
+            # over its size (ingest.FIGHT_MAX_BYTES).
+            big = {k: dropped.pop(k) for k in [ingest.FIGHT_TOO_BIG] if k in dropped}
+            return self.json(200, {"accepted": len(lines), **({"names_dropped": dropped} if dropped else {}),
+                                   **({"left_out": big} if big else {})})
 
     return Handler
 

@@ -56,6 +56,11 @@ MSG_MAX = 4096
 COMPONENT = "wow"
 STREAM_FIELDS = "component,feed"
 EARLIEST = 1100000000  # 2004-11-09: nothing in the game is older
+# The biggest wow-fight event on the owner's logs is 3,623 bytes; 64 times that
+# leaves room for a long raid pull and stays far under the store's limit on one
+# event (near 1 MB, past which it drops the event and still answers 200).
+FIGHT_MAX_BYTES = 64 * 3623
+FIGHT_TOO_BIG = f"fight over {FIGHT_MAX_BYTES:,} bytes"
 
 
 def _parse_time(raw) -> datetime | None:
@@ -106,16 +111,28 @@ def screen(ev, now: datetime | None = None) -> dict | None:
     return out
 
 
-def parse(body: bytes, now: datetime | None = None) -> tuple[list[bytes], int]:
+def parse(body: bytes, now: datetime | None = None, dropped: dict | None = None) -> tuple[list[bytes], int]:
     """(the lines to store, how many were refused). All or nothing is the
-    caller's choice: the shipper keeps a file that got a 400."""
+    caller's choice: the shipper keeps a file that got a 400. A sighting of
+    another player whose name may not be kept (otherplayers.name_refused),
+    or a fight over FIGHT_MAX_BYTES, is neither: left out, and counted per
+    reason in `dropped`."""
     lines, bad = [], 0
     now = now or datetime.now(UTC)
     for raw in body.splitlines():
         if not raw.strip():
             continue
         try:
-            ev = screen(otherplayers.allowed(json.loads(raw)), now)  # security review H1
+            ev = json.loads(raw)
+            if len(raw) > FIGHT_MAX_BYTES and isinstance(ev, dict) and ev.get("feed") == "wow-fight":
+                ev = otherplayers.Dropped(FIGHT_TOO_BIG)  # left out, counted, the rest of the file goes on
+            else:
+                ev = otherplayers.allowed(ev)  # security review H1
+            if isinstance(ev, otherplayers.Dropped):
+                if dropped is not None:
+                    dropped[ev.why] = dropped.get(ev.why, 0) + 1
+                continue
+            ev = screen(ev, now)
         except (ValueError, RecursionError):  # RecursionError: JSON nested too deep (a 500 before, review info 1)
             ev = None
         if ev is None:
