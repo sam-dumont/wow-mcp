@@ -228,14 +228,21 @@ def test_a_reputation_source_reads_the_clients_0_based_rank():
     """Answer review 29 Nov (R15): Talisman of Arathor read "The League of
     Arathor Neutral" where Wowhead and ForeverDB.net say Friendly.
     GearSources.lua writes the client's RequiredReputationRank, 0-based (4
-    Friendly), and the export read it 1-based. Classic's requirements: the
-    Talisman Friendly, the Timbermaw pouch Honored, the Stormpike Guard
-    tomes Exalted."""
-    from wowstats import gear
+    Friendly), and the export read it 1-based. ForeverDB's own Loot.lua
+    vendor table says the same item at standingID 5 Friendly (1-based).
+    Classic's requirements: the Talisman Friendly, the Timbermaw pouch
+    Honored, the Stormpike Guard tomes Exalted."""
+    import importlib.util
 
-    src = gear.reference().data["sources"]
+    spec = importlib.util.spec_from_file_location("fdb_export", ROOT / "tools" / "foreverdb_sources" / "export.py")
+    export = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(export)
 
-    def standing(item):
-        return next(s["standing"] for s in src[str(item)] if s["kind"] == "reputation")
+    def standing(rank: int) -> str:
+        return export.source_of(["r", "509", str(rank), "The League of Arathor", "f"], 1, {})["standing"]
 
-    assert (standing(21118), standing(16768), standing(19308)) == ("Friendly", "Honored", "Exalted")
+    # the Talisman (r^890^4), the Timbermaw pouch (5), the Stormpike tomes (7)
+    assert (standing(4), standing(5), standing(7)) == ("Friendly", "Honored", "Exalted")
+    assert standing(3) == "Neutral"
+
+
