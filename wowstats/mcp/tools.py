@@ -19,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
-from .. import ahsource, gearfit
+from .. import ahsource, gearfit, storemodels
 from .. import gear as gearmod
 from ..eventstore import generation_of
 from ..stores import (
@@ -599,7 +599,8 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
     runs = m.ask(metrics=["run_s"], group_by=["dungeon", "run"], where=[
         {"dimension": "run", "op": ">=", "value": a0}, {"dimension": "run", "op": "<=", "value": b1}],
         order_by=["run"])
-    met = st.logs(f'feed:="wow-player" {cf(char)} player:* | fields _time, player, context', lo, hi)
+    met = storemodels.fold_names(st.logs(f'feed:="wow-player" {cf(char)} {storemodels.MET} '
+                                        f"| fields _time, player, context", lo, hi))
     out = []
     from wowstats.coverage import attach
 
@@ -904,12 +905,11 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
     limit = limit_arg(args, 20)
     name = (args.get("name") or "").strip().lower()
     st = ctx.store
-    days = st.logs(f'feed:="wow-player" {cf(char)} player:* | stats by (player, context, _time:1d) '
+    days = st.logs(f'feed:="wow-player" {cf(char)} {storemodels.MET} | stats by (player, context, _time:1d) '
                    f"count_uniq(source_id) as n", start, end)
-    info = st.logs(f'feed:="wow-player" {cf(char)} player:* | stats by (player) max(_time) as last_seen, '
+    info = st.logs(f'feed:="wow-player" {cf(char)} {storemodels.MET} | stats by (player) max(_time) as last_seen, '
                    f"max(level) as level, uniq_values(class) limit 3 as classes, uniq_values(zone) limit 8 as zones",
                    start, end)
-    from wowstats import storemodels
 
     per = storemodels.players(days, info, lambda p: p != char and (not name or name in p.lower()))
     out = []
@@ -949,7 +949,6 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
                           "max(item_name) as item_name, max(item_id) as item_id, max(_time) as t",
                           {"price_copper": "min", "price_high_copper": "max", "item_name": "max",
                            "item_id": "max", "t": "maxtime"}, start, end)
-    from wowstats import storemodels
 
     char = None
     explicit = "ruleset" in args or "faction" in args
