@@ -190,7 +190,7 @@ PUBLIC: dict[str, dict] = {
         # Cleared, when, at what level: no group, no bosses, no time or XP.
         "dungeons": [{"name": None, "level": None, "t": None}],
         "gear": {"item_level": None, "armory_item_level": None, "armory_item_level_source": None,
-                 # Battle.net's items when Syndicator sent none, and the line that says so.
+                 # Battle.net's items when no addon sent any, and the line that says so.
                  "items_from": None, "items_note": None,
                  "render": {"ext": None, "pending": None}, "items": [ITEM],
                  "professions": [PROFESSION],

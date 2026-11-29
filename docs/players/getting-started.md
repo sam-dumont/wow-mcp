@@ -45,12 +45,12 @@ Open https://wow.example.org/start, the owner's link, and sign in the way they t
 
 ### 2. Install the addons
 
-Install Polestar and Syndicator with the CurseForge app (https://www.curseforge.com/download/app), under WoW Forever.
+Install Polestar with the CurseForge app (https://www.curseforge.com/download/app), under WoW Forever. The other addons are optional: your start page says what each adds.
 
 <details>
 <summary>Check it worked</summary>
 
-**It worked when:** Character select, AddOns: Polestar, Polestar Recorder and Syndicator are ticked, and you typed `/psrec on` once in game (not needed with the Polestar Client). Syndicator sends your own gear and bags (without it, Battle.net's copy, no bags); the others are optional: your start page says what each adds.
+**It worked when:** Character select, AddOns: Polestar and Polestar Recorder are ticked, and you typed `/psrec on` once in game (not needed with the Polestar Client). The others are optional: Altoholic sends your own gear and bags (without it, Battle.net's copy of your gear, no bags); your start page says what each adds.
 
 **If not:** Missing from the AddOns list: the folder is one level too deep (`Interface/AddOns/Polestar/Polestar/...`). Move it up so `Interface/AddOns/Polestar/Polestar.toc` exists, then restart WoW.
 
@@ -131,7 +131,7 @@ Open https://wow.example.org: your characters are in the list at the top.
 <details>
 <summary>Check it worked</summary>
 
-**It worked when:** Your character is in the list at the top of your page. Battle.net's copy (their look, and your gear without Syndicator) comes within minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings.
+**It worked when:** Your character is in the list at the top of your page. Battle.net's copy (their look, and your gear without Altoholic) comes within minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings.
 
 **If not:** "It works" but no character: Polestar Recorder is off for that character. Tick it in AddOns at character select, `/reload`, wait 5 minutes.
 

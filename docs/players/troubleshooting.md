@@ -79,14 +79,14 @@ empty part; this table is the same list.
 |---|---|---|
 | level times, dungeon runs and gear advice | Polestar | Tick Polestar in AddOns at character select, play to your next level, then log out. |
 | play sessions, zones, deaths and loot | Polestar Recorder | Type `/psrec on` once in game, then `/reload`. |
-| your gear | Syndicator | Tick Syndicator in AddOns at character select, log in with this character, then log out. |
-| your bags | Syndicator | Tick Syndicator in AddOns at character select, log in with this character, then log out. |
+| your gear | Altoholic | Tick Altoholic in AddOns at character select, log in with this character, then log out. |
+| your bags | Altoholic | Tick Altoholic in AddOns at character select, log in with this character, then log out. |
 | quests you did before installing | Altoholic | Log in once with it ticked in AddOns, then log out. |
 | auction prices | Auctionator | Scan the auction house with Auctionator, then log out. |
 
 <!-- /generated:player-missing -->
 
-Gear and look but no bags: that's Battle.net's copy, read every 2 hours. Syndicator gives
+Gear and look but no bags: that's Battle.net's copy, read every 2 hours. Altoholic gives
 the page your own gear and bags.
 
 ## Check that the program sends your data

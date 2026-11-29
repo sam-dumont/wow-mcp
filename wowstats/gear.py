@@ -910,7 +910,9 @@ def worn_read(bnet: dict, worn: dict) -> dict:
 
 def sheet_has_items(row: dict | None) -> bool:
     """The shipper's gear event lists equipped items. Without Syndicator it
-    still sends one, with the professions and no item (2026-11-20)."""
+    still sends one, with the professions and no item (2026-11-20);
+    Altoholic's and ForeverDB's worn items come as rows of their own
+    (worn_rows)."""
     return any(isinstance(i, dict) and _num(i.get("item_id")) for i in _jlist((row or {}).get("items")))
 
 
@@ -955,8 +957,10 @@ def battlenet_items(worn: dict) -> list[dict]:
     return out
 
 
-# The one action that turns the estimate into upgrades over what is worn.
-SHEET_UNLOCK = "Tick Syndicator in AddOns at character select, log in with this character, then log out."
+# The one action that turns the estimate into upgrades over what is worn:
+# the gear kind's fix in steps.json's list (wowstats.missing), the addon of
+# the suggested list that saves the worn items (Altoholic).
+SHEET_UNLOCK = "Tick Altoholic in AddOns at character select, log in with this character, then log out."
 
 
 def unknown_worn(worn_from: str | None) -> dict:
@@ -1709,9 +1713,74 @@ SHEET_FIELDS = "_time, at_basis, source_id, items, professions, recipes, spec, s
 HELD_FIELDS = "_time, at_basis, source_id, feed, bags, bank, bags_n, bank_n"
 
 
+# Worn items come from three addons, each read apart (owner, 2026-11-29:
+# Altoholic's replace Syndicator's on the suggested list): Syndicator's
+# sheet (wow-gear, no `source`), Altoholic's DataStore_Inventory (wow-gear
+# with source altoholic: the items and their item level, nothing else) and
+# ForeverDB's armory snapshot (wow-foreverdb kind gear: [[slot, item id,
+# enchant id, item level]], every worn slot). pick_sheet takes the items of
+# the newest read of any of them, the state history's rule (the newest
+# information first: wowstats.analysis.state._rank), and the rest of the
+# sheet (professions, spec, class) from the newest Polestar/Syndicator
+# sheet; where the sources' newest reads differ on a slot it says so with
+# both (`items_differ`).
+ITEMS_ONLY = ("altoholic", "foreverdb")
+WORN_NAMES = {"syndicator": "Syndicator", "altoholic": "Altoholic", "foreverdb": "ForeverDB"}
+FDB_GEAR = 'feed:="wow-foreverdb" kind:="gear"'
+
+
+def worn_source(r: dict) -> str:
+    """Which addon a worn-items row came from: Syndicator's sheets carry no `source`."""
+    s = r.get("source")
+    return s if s in ITEMS_ONLY else "syndicator"
+
+
+def foreverdb_gear_row(r: dict) -> dict:
+    """ForeverDB's armory snapshot as a wow-gear row with items only (the
+    shape build_gear and advise read): names and quality from the item
+    tables, the item level ForeverDB saved."""
+    from wowstats import items as itemnames
+
+    ref = reference()
+    items = []
+    for x in _jlist(r.get("items")):
+        if not (isinstance(x, list) and len(x) >= 2 and isinstance(_num(x[0]), int) and isinstance(_num(x[1]), int)):
+            continue
+        slot, iid = _num(x[0]), _num(x[1])
+        info = ref.item(iid) or {}
+        try:
+            name, quality = itemnames.shared().get(iid)
+        except Exception:  # noqa: BLE001 - no name is no reason to lose the slot
+            name, quality = None, None
+        ench = _num(x[2]) if len(x) > 2 else None
+        ilvl = _num(x[3]) if len(x) > 3 else None
+        items.append({"slot": slot, "slot_name": SLOT_NAMES.get(slot), "item_id": iid,
+                      "name": name or forever.item_name(iid), "quality": quality if quality is not None
+                      else info.get("quality"), "item_level": ilvl or info.get("ilvl"), "req_level": info.get("req"),
+                      "enchant_id": ench if isinstance(ench, int) else None})
+    rated = [i["item_level"] for i in items if i["slot"] not in (4, 19) and i["item_level"]]
+    return {k: r[k] for k in ("_time", "_t", "at_basis", "source_id", "char") if k in r} | {
+        "feed": "wow-gear", "source": "foreverdb", "items": items,
+        "item_level": round(sum(rated) / len(rated), 1) if rated else None}
+
+
+def worn_rows(rows: list[dict]) -> list[dict]:
+    """The rows pick_sheet reads among one character's stored events: every
+    wow-gear row, and ForeverDB's armory snapshots as wow-gear rows."""
+    fdb = [foreverdb_gear_row(r) for r in rows if r.get("feed") == "wow-foreverdb" and r.get("kind") == "gear"]
+    return [r for r in rows if r.get("feed") == "wow-gear"] + [r for r in fdb if r["items"]]
+
+
 def sheet_rows(read, cf: str, fields: str = SHEET_FIELDS) -> list[dict]:
-    """The gear sheet's rows in force (stores.in_force) for pick_sheet."""
-    return stores.in_force(read, f'feed:="wow-gear" {cf}', fields, SHEET_PARTS)
+    """The gear sheet's rows in force for pick_sheet: Syndicator's and
+    Polestar's sheets (stores.in_force), and the newest items of Altoholic
+    and of ForeverDB."""
+    tail = f"| {stores.SNAPSHOT_SORT} | limit 1"
+    rows = stores.in_force(read, f'feed:="wow-gear" {cf} -source:="altoholic"', fields, SHEET_PARTS)
+    rows += read(f'feed:="wow-gear" {cf} source:="altoholic" items:* | fields _time, at_basis, source_id, source, '
+                 f'items, item_level {tail}')
+    return rows + worn_rows(read(f'{FDB_GEAR} {cf} items:* | fields _time, at_basis, source_id, feed, kind, items '
+                                 f'{tail}'))
 
 
 def held_rows(read, cf: str) -> list[dict]:
@@ -1719,15 +1788,53 @@ def held_rows(read, cf: str) -> list[dict]:
     return stores.in_force(read, f'feed:="wow-bags" {cf}', HELD_FIELDS, BAGS_PARTS)
 
 
+def _worn(r: dict) -> dict[int, int]:
+    return {s: i for x in _jlist(r.get("items")) if isinstance(x, dict)
+            and isinstance(s := _num(x.get("slot")), int) and isinstance(i := _num(x.get("item_id")), int)}
+
+
+def items_differ(rows: list[dict]) -> list[dict]:
+    """The slots where the newest worn items of two sources differ:
+    [{slot, slot_name, values: [{source, name, item_id}]}], a source that
+    lists nothing in a slot saying null. One source, or all agreeing: []."""
+    newest: dict[str, dict] = {}
+    for r in sorted((r for r in rows if sheet_has_items(r)), key=stores.snapshot_rank, reverse=True):
+        newest.setdefault(worn_source(r), r)
+    if len(newest) < 2:
+        return []
+    worn = {s: _worn(r) for s, r in newest.items()}
+    out = []
+    for slot in sorted(set().union(*worn.values())):
+        got = {s: w.get(slot) for s, w in worn.items()}
+        if len(set(got.values())) > 1:
+            out.append({"slot": slot, "slot_name": SLOT_NAMES.get(slot), "values": [
+                {"source": s, "name": WORN_NAMES[s], "item_id": got[s]} for s in sorted(got)]})
+    return out
+
+
 def pick_sheet(rows: list[dict]) -> dict | None:
-    """The gear sheet in force among wow-gear rows (stores.newest_with), None without one."""
-    sheet = stores.newest_with(rows, SHEET_PARTS)
+    """The gear sheet in force among wow-gear rows (worn_rows, sheet_rows),
+    None without one: the newest Polestar/Syndicator sheet, with the items
+    of the newest read of any source (`items_from`: its addon) and
+    `items_differ` where two sources' newest reads disagree."""
+    full = [r for r in rows if r.get("source") not in ITEMS_ONLY]
+    sheet = stores.newest_with(full or rows, ())
     if sheet:
+        items_row = stores.part_rows(rows, SHEET_PARTS).get("items")
+        if items_row:
+            sheet["items"] = items_row["items"]
+            sheet["part_at"] = {"items": items_row.get("_time")}
+            sheet["items_from"] = worn_source(items_row)
+            if items_row.get("item_level") not in (None, ""):
+                sheet["item_level"] = items_row["item_level"]
+            sheet["items_differ"] = items_differ(rows)
+        else:
+            sheet.pop("items", None)
         # Ammo belongs to the very same observation as the outfit. A later
         # professions-only row can carry that outfit forward; changing or
-        # emptying the ammo slot on a newer outfit supersedes the old stack.
-        items_row = stores.part_rows(rows, SHEET_PARTS).get("items", {})
-        if items_row.get("ammo_item_id"):
+        # emptying the ammo slot on a newer outfit supersedes the old stack
+        # (Altoholic and ForeverDB save no ammo: their newer read drops it).
+        if (items_row or {}).get("ammo_item_id"):
             sheet["ammo_item_id"] = items_row["ammo_item_id"]
         else:
             sheet.pop("ammo_item_id", None)
@@ -3581,7 +3688,7 @@ def newest_sheet(rows: list[dict], battlenet=None) -> tuple[dict, int, str | Non
     def newest(pred):
         return stores.newest([r for r in rows if pred(r)]) or None
 
-    g = pick_sheet([r for r in rows if r.get("feed") == "wow-gear"])
+    g = pick_sheet(worn_rows(rows))
     # The character's own level: Polestar's sheet, a ding or a session
     # record. Any Recorder event's `level` once put the advice at a guard's
     # 55 for a level-33 character (a kill's is the creature's): BiS from 20

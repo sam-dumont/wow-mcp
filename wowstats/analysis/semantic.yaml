@@ -1281,7 +1281,7 @@ worn:
       expr: _.slot.nunique(where=_.bis_pct.notnull())
       description: "Inventory slots worn with something to measure against (a worn_bis_pct). It is what slots_at_bis counts out of."
       metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: estimated, unit: slots,
-                 caveats: "The newest sheet only. 0 without a sheet (no Syndicator) or a scored spec."}
+                 caveats: "The newest sheet only. 0 without a sheet (no gear addon) or a scored spec."}
     slots_unscored:
       expr: _.slot.nunique(where=_.bis_pct.isnull())
       description: "Inventory slots worn that the gear reference can't score (no worn_bis_pct). Name them rather than call them done."
@@ -1401,7 +1401,7 @@ ah_upgrades:
 # the item would put today's count next to numbers from other times.
 inventory:
   table: sem_inventory
-  description: "What the character holds in its bags and bank now (Syndicator): one row per item with its count in each. The bank is as of the last time the character opened it."
+  description: "What the character holds in its bags and bank now (Altoholic or Syndicator): one row per item with its count in each. The bank is as of the last time the character opened it."
   dimensions:
     item_id: {expr: _.item_id, description: "Item id (its Wowhead page: item=<id>)."}
     item: {expr: _.name, description: "Item name."}
@@ -1437,9 +1437,9 @@ sheets:
   measures:
     sheets:
       expr: _.sheet_t.nunique()
-      description: "Character sheets saved: one per logout or /reload with Syndicator on."
+      description: "Character sheets saved: one per logout or /reload with a gear addon on."
       metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: observed, unit: sheets,
-                 caveats: "0 without Syndicator: the gear history then is today's gear only (worn). Not additive across groups: a sheet with items in two slots counts in each."}
+                 caveats: "0 without a gear addon: the gear history then is today's gear only (worn). Not additive across groups: a sheet with items in two slots counts in each."}
     sheet_items:
       expr: _.item_id.count()
       description: "Items worn, summed over the sheets: one per item and sheet."

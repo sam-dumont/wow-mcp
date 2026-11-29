@@ -408,6 +408,20 @@ Never sent in `wow-gear`: the money Syndicator keeps next to the gear (it
 goes in `wow-character`, for characters Polestar doesn't track), bag and
 bank contents (`wow-bags`, below).
 
+**`wow-gear` with `source: "altoholic"`** (Altoholic's worn items, optional;
+shipper after 0.13.5): one event per character each time its worn items
+change in the account's `DataStore_Inventory.lua`
+(`DataStore_Inventory_Characters[id].Inventory[slot 1-19]`: the item link
+when enchanted, else the item id; never `DataStore_Inventory_Guilds`).
+Only `items` (the shape above, `enchant_id` 0 for an id without a link; no
+ammo slot) and `item_level`; `_time` is the row's `lastUpdate`, exact. A
+character with two DataStore ids reads the row with the newest `lastUpdate`.
+Readers keep Syndicator's, Altoholic's and ForeverDB's worn items apart (the
+state history's sources `syndicator`, `altoholic`, `foreverdb`); the page and
+`gear` take the newest read of any of them, with the rest of the sheet from
+the newest Polestar/Syndicator `wow-gear`, and name the slots where the
+sources' newest reads differ (`items_differ`, `worn_sources_differ`).
+
 **`wow-talents`** (the build, optional): one event each time a character's
 build or level changes in the account's `WowSimsExporter.lua` (WoWSims
 Exporter: `WSEDB.profiles.*.savedCharacters`, which keeps each character's
@@ -447,6 +461,15 @@ MCP's `inventory` and the analysis' `inventory` table list the items with
 their counts. No page shows the lists themselves. Both tiers' allow lists stay as they were:
 `/zogzog/` already has the advice's `sources[].kind` and the panel's
 `where`; the public site has no advice.
+
+`wow-bags` with `source: "altoholic"` (shipper after 0.13.5): the same
+fields from the account's `DataStore_Containers.lua`
+(`DataStore_Containers_Characters[id].Containers[bag].items[slot]` = stack
+count + item id << 16, older saves 10 bits for the count): `bags` are bags
+0 to 5 and the keyring (bag -1 on Forever), `bank` bags 6 to 12, left out
+until the row has a `bankInfo` (the bank never opened). Never the guild
+banks, the account bank, void storage or keystones. `_time` is the row's
+`lastUpdate`, exact.
 
 **`wow-quests`** (the quests the game says are completed): `kind` is
 `completed`, one event per character and `source` each time that source's

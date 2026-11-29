@@ -8,8 +8,9 @@ one `coverage`:
     {source: {"state": ..., "as_of": iso?, "gaps": [...]?, "fix": str?}}
 
 Sources: `recorder` (Polestar's Recorder: sessions, zones, deaths, loot),
-`polestar` (the level splits and logout sheets), `gear` (Syndicator's gear
-sheet and bags: two kinds of wowstats.missing's list), `quests` (Questie or Altoholic: quests done before installing),
+`polestar` (the level splits and logout sheets), `gear` (the worn items
+of Altoholic, ForeverDB or Syndicator, and the bags: two kinds of wowstats.missing's list), `quests`
+(Altoholic, or Questie's list when there: quests done before installing),
 `prices` (Auctionator, the account's), `battlenet` (the exporter's read) and
 `combatlog` (the game's own combat log, optional and off by default: the
 fights, so damage, dps and the combat log's kill speed; see combatlog()) and

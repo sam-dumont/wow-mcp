@@ -149,7 +149,7 @@ def test_everything_in_place_is_all_ticks(tmp_path, receiver):
     assert line(out, "WoW Forever folder") == f"{OK} WoW Forever folder: {wow}"
     assert line(out, "Polestar 1.0") == f"{OK} Polestar 1.0.8"
     assert line(out, "Recorder is on") == f"{OK} Recorder is on"
-    assert line(out, "Altoholic").startswith(f"{OK} Altoholic: your full /played from level 1, the quests")
+    assert line(out, "Altoholic").startswith(f"{OK} Altoholic: your worn gear and your bags, your full /played")
     # Still read when there, never suggested (owner, 2026-11-29): no line of their own.
     assert "Questie" not in out and "WoWSims" not in out
     assert line(out, "Saved game data") == f"{OK} Saved game data for 1 character"
@@ -157,7 +157,7 @@ def test_everything_in_place_is_all_ticks(tmp_path, receiver):
     assert receiver.got == [b""]  # the ping: an empty, authenticated send
     # one line per addon, the folder, the
     # switch, saved data, server, and the background program on macOS
-    assert len(body) == 1 + 2 + 1 + 4 + 1 + 1 + int(AGENT)
+    assert len(body) == 1 + 2 + 1 + 3 + 1 + 1 + int(AGENT)
 
 
 def test_two_optional_addons_missing_are_crosses_not_a_failure(tmp_path, receiver):
@@ -165,7 +165,7 @@ def test_two_optional_addons_missing_are_crosses_not_a_failure(tmp_path, receive
                                      "WowSimsExporter", "ForeverDB"))
     rc, out = preflight(tmp_path, config(tmp_path / "c.toml", wow, receiver.url))
     assert rc == 0, out
-    assert line(out, "Altoholic").startswith(f"{NO} Altoholic (optional) adds your full /played from level 1")
+    assert line(out, "Altoholic").startswith(f"{NO} Altoholic (optional) adds your worn gear and your bags")
     assert line(out, "Altoholic").endswith("Get it: https://www.curseforge.com/wow/addons/altoholic")
     shutil.rmtree(wow / "Interface" / "AddOns" / "Auctionator")
     rc, out = preflight(tmp_path, config(tmp_path / "c.toml", wow, receiver.url))
@@ -271,7 +271,7 @@ def test_ascii_marks_where_the_console_cant_show_them(tmp_path, receiver):
 
 
 def test_the_setup_report_goes_with_a_send_and_holds_nothing_personal(shipper, tmp_path, monkeypatch):
-    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator"), recorder=False)
+    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Altoholic", "Syndicator"), recorder=False)
     monkeypatch.setattr(shipper, "WOW", wow)
     out = shipper.Out(dry=True)
     state: dict = {}
@@ -280,7 +280,7 @@ def test_the_setup_report_goes_with_a_send_and_holds_nothing_personal(shipper, t
     shipper.setup_event(state, out, force=False)
     ev = json.loads(lines[0])
     assert ev["feed"] == "wow-setup" and "char" not in ev
-    assert ev["addons"] == {"polestar": "1.0.8", "recorder": "1.0.17", "syndicator": "1.0.10"}
+    assert ev["addons"] == {"polestar": "1.0.8", "recorder": "1.0.17", "altoholic": "1.0.9"}
     assert ev["recorder_on"] is False and ev["saved_chars"] == 1 and ev["off"] == {}
     assert set(ev) == {"_time", "feed", "_msg", "source_id", "addons", "recorder_on", "saved_chars", "off", "shipper"}
     assert ev["shipper"] == shipper.VERSION  # /start asks a shipper without it to update once
@@ -300,15 +300,15 @@ def test_the_setup_report_says_which_addons_each_character_skips(shipper, tmp_pa
     """AddOns.txt per character (the AddOns list at character select): an
     addon it marks disabled is off for it; one it doesn't list follows the
     .toc's DefaultState; addons that aren't installed are never named."""
-    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Auctionator", "Altoholic", "Syndicator"))
-    (wow / "Interface" / "AddOns" / "Syndicator" / "Syndicator.toc").write_text("## Version: 2\n## DefaultState: disabled\n")
+    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Auctionator", "Altoholic", "ForeverDB"))
+    (wow / "Interface" / "AddOns" / "ForeverDB" / "ForeverDB.toc").write_text("## Version: 2\n## DefaultState: disabled\n")
     acct = wow / "WTF" / "Account" / "123456789#1"
     (acct / "Living Flame" / "Hero" / "AddOns.txt").write_text(
         "Auctionator: disabled\nAltoholic: enabled\nDetails: disabled\nQuestie: disabled\n")
     (acct / "Living Flame" / "Fresh Alt").mkdir()
-    (acct / "Living Flame" / "Fresh Alt" / "AddOns.txt").write_text("Polestar: disabled\nSyndicator: enabled\n")
+    (acct / "Living Flame" / "Fresh Alt" / "AddOns.txt").write_text("Polestar: disabled\nForeverDB: enabled\n")
     rep = shipper.setup_report(wow)
-    assert rep["off"] == {"Fresh-Alt": ["polestar"], "Hero": ["auctionator", "syndicator"]}
+    assert rep["off"] == {"Fresh-Alt": ["polestar"], "Hero": ["auctionator", "foreverdb"]}
     assert shipper.addons_off(make_wow(tmp_path / "plain")) == {}
 
 

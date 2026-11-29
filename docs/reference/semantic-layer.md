@@ -727,7 +727,7 @@ The items worn on the newest character sheet, as the gear advice scores them for
 | `worn_fit` | simple | fit | How that worn item fits the scored spec: yes, any, spec (built for another spec of the class), class (made for another class) or unknown. | Group by slot, as worn_item. The spec is the player's WEIGHTS setting, else the talents (scored_for). | top; time: snapshot_observation; estimated. |
 | `worn_item_bis_pct` | simple | percent | That worn item's score as a percent of the best its slot can hold at this level for the scored spec. | Group by slot, as worn_item. NULL when there is nothing to measure against. | top; time: snapshot_observation; estimated. |
 | `slots_at_bis` | simple | slots | Inventory slots whose worn item is the best its slot can hold at this level for the scored spec (worn_bis_pct 100). | The newest sheet only. The best is the gear reference's, dungeons and quests: at 60 a slot only raids fill can read 100 while a raid item would beat it. Read it with slots_scored: a slot the reference can't score is in neither. | count_distinct; time: snapshot_observation; estimated. |
-| `slots_scored` | simple | slots | Inventory slots worn with something to measure against (a worn_bis_pct). It is what slots_at_bis counts out of. | The newest sheet only. 0 without a sheet (no Syndicator) or a scored spec. | count_distinct; time: snapshot_observation; estimated. |
+| `slots_scored` | simple | slots | Inventory slots worn with something to measure against (a worn_bis_pct). It is what slots_at_bis counts out of. | The newest sheet only. 0 without a sheet (no gear addon) or a scored spec. | count_distinct; time: snapshot_observation; estimated. |
 | `slots_unscored` | simple | slots | Inventory slots worn that the gear reference can't score (no worn_bis_pct). Name them rather than call them done. | The newest sheet only. A shirt or tabard counts: group by slot to see which. | count_distinct; time: snapshot_observation; estimated. |
 
 Group or filter by: `built_for`, `character`, `class`, `fit`, `item`, `item_id`, `scored_for`, `slot`, `slot_id`.
@@ -767,7 +767,7 @@ Group or filter by: `character`, `class`, `effort_elsewhere`, `fit`, `item`, `it
 
 ### inventory
 
-What the character holds in its bags and bank now (Syndicator): one row per item with its count in each. The bank is as of the last time the character opened it.
+What the character holds in its bags and bank now (Altoholic or Syndicator): one row per item with its count in each. The bank is as of the last time the character opened it.
 
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|
@@ -782,7 +782,7 @@ Every character sheet the shipper sent (Syndicator, feed wow-gear): one row per 
 
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|
-| `sheets` | simple | sheets | Character sheets saved: one per logout or /reload with Syndicator on. | 0 without Syndicator: the gear history then is today's gear only (worn). Not additive across groups: a sheet with items in two slots counts in each. | count_distinct; time: snapshot_observation; observed. |
+| `sheets` | simple | sheets | Character sheets saved: one per logout or /reload with a gear addon on. | 0 without a gear addon: the gear history then is today's gear only (worn). Not additive across groups: a sheet with items in two slots counts in each. | count_distinct; time: snapshot_observation; observed. |
 | `sheet_items` | simple | items | Items worn, summed over the sheets: one per item and sheet. | Group by sheet for what one sheet held. An empty slot has no row. | sum; time: snapshot_observation; observed. |
 | `first_worn_t` | simple | unix seconds | The first sheet that shows the group's item, unix seconds. Group by item_id for when each item was first worn. | No earlier than the first sheet: an item worn before Syndicator ran shows on its first sheet. Not additive: over several groups it is the earliest. | min; time: snapshot_observation; observed. |
 | `last_worn_t` | simple | unix seconds | The newest sheet that shows the group's item, unix seconds. Before the newest sheet's time, the item was taken off. | Not additive: over several groups it is the newest. | max; time: snapshot_observation; observed. |

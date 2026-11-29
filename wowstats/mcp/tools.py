@@ -1179,7 +1179,8 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
     missing or old."""
     if held is None:
         return {"items": [], "total_items": 0, "counts_known": False, "bags_at": None, "bank_at": None,
-                "note": "no bags read yet (feed wow-bags, from Syndicator)", "unlock": gearmod.SHEET_UNLOCK}
+                "note": "no bags read yet (feed wow-bags, from Altoholic or Syndicator)",
+                "unlock": gearmod.SHEET_UNLOCK}
     want = (want or "").strip().lower()
     rows = [r for r in gearmod.held_items(held)
             if not want or want == str(r["item_id"]) or want in (r["name"] or "").lower()]
@@ -1314,11 +1315,19 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
     return {
         **({} if worn_from == "sheet" else {
             **gearmod.unknown_worn(worn_from),
-            "note": "What the character wears isn't known (no Syndicator sheet): " + (
+            "note": "What the character wears isn't known (no addon saved the worn items): " + (
                 "the worn items are Battle.net's." if worn_from else
                 "every slot counts as empty, so these are the best items for the level, not gains over the "
                 "worn ones; gain_points then means the item's whole score.") + " Say so, and give `unlock`."}),
         "char": char, "level": a["level"], "zone": a["zone"], "class": a["class"],
+        # The addon whose read the worn items are (the newest of Syndicator,
+        # Altoholic and ForeverDB), and the slots where their newest reads
+        # differ, each with both: say both, never pick one.
+        **({"worn_items_from": gearmod.WORN_NAMES.get(g["items_from"], g["items_from"])}
+           if g.get("items_from") else {}),
+        **({"worn_sources_differ": [{"slot": d["slot_name"] or d["slot"], "values": [
+            {"addon": v["name"], "item_id": v["item_id"]} for v in d["values"]]} for d in g["items_differ"]]}
+           if g.get("items_differ") else {}),
         "spec": sp["label"], "spec_from": sp.get("why"), "gear_score": a.get("gear_score"),
         # Whether Battle.net's read of the worn items' real stats stood behind
         # the scores (wowstats.coverage states): without it a worn

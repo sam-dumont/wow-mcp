@@ -188,6 +188,62 @@ def _foreverdb_events(rows: list[dict]) -> list[dict]:
     return out
 
 
+def _altoholic_events(rows: list[dict]) -> list[dict]:
+    """Altoholic's worn items and bags as the shipper sends them
+    (extract_altoholic_gear: wow-gear and wow-bags with source altoholic),
+    made from the demo's own Syndicator saves two seconds later."""
+    out = []
+    for r in rows:
+        t = parse_t(r["_time"]).timestamp() + 2
+        if r["feed"] == "wow-gear" and r.get("items"):
+            out.append({"_time": _iso(t), "feed": "wow-gear", "char": r["char"], "source": "altoholic",
+                        "items": r["items"], "item_level": r.get("item_level"),
+                        "source_id": f"gear:altoholic:{r['char']}:{int(t)}"})
+        elif r["feed"] == "wow-bags" and r.get("source") != "altoholic":
+            out.append({**{k: v for k, v in r.items() if k not in ("_time", "source_id", "at_basis")},
+                        "_time": _iso(t), "source": "altoholic", "source_id": f"bags:altoholic:{r['char']}:{int(t)}"})
+    return out
+
+
+def _no_syndicator(rows: list[dict]) -> list[dict]:
+    """Syndicator gone: its bags, and its items, spec and class off the gear
+    sheet; Polestar's own sheet (its professions) stays (V391a: dropping the
+    whole wow-gear feed took Polestar's part with it)."""
+    keep = [_polestar_sheet(r) if r["feed"] == "wow-gear" else r for r in rows if r["feed"] != "wow-bags"]
+    return _setup([r for r in keep if r is not None], drop_addons=("syndicator",))
+
+
+def _syndicator_from(rows: list[dict], t: str = SWITCH) -> list[dict]:
+    """Syndicator installed at `t`: before it, Polestar's sheet alone and no bags."""
+    cut = parse_t(t)
+    keep = [_polestar_sheet(r) if r["feed"] == "wow-gear" and parse_t(r["_time"]) < cut else r
+            for r in rows if r["feed"] != "wow-bags" or parse_t(r["_time"]) >= cut]
+    return [r for r in keep if r is not None]
+
+
+SUGGESTED = ("polestar", "recorder", "altoholic", "foreverdb", "auctionator")
+
+
+def _suggested(rows: list[dict]) -> list[dict]:
+    """The suggested set (owner, 2026-11-29): Polestar, its Recorder,
+    Altoholic, ForeverDB and Auctionator; Syndicator, Questie and WoWSims
+    Exporter not installed."""
+    keep = [r for r in _required_only(rows) if r["feed"] != "wow-setup"]
+    extra = [r for r in rows if r["feed"] == "wow-prices" or r.get("source") == "foreverdb-helper"]
+    setup = []
+    for r in rows:
+        if r["feed"] == "wow-setup":
+            have = json.loads(r["addons"])
+            setup.append({**r, "addons": json.dumps({k: have.get(k, "1") for k in SUGGESTED})})
+    return setup + keep + extra + _altoholic_events(rows) + _foreverdb_events(rows)
+
+
+def _without_altoholic(rows: list[dict]) -> list[dict]:
+    """Every event Altoholic's DataStore gave the shipper left out."""
+    return [r for r in rows if r.get("source") != "altoholic" and r["feed"] != "wow-altoholic"
+            and not (r["feed"] == "wow-character" and r.get("kind") == "played")]
+
+
 def _foreverdb_unread(rows: list[dict]) -> list[dict]:
     """The shipper's notes that ForeverDB's talents and gear could not be
     read (their shape changed), and nothing else of ForeverDB's."""
@@ -213,7 +269,7 @@ SCENARIOS = {
     "no-recorder": lambda rows: _setup(_drop(rows, "wow-recorder"), drop_addons=("recorder",)),
     # Installed, its switch never turned on (the friend who asked for a plan).
     "recorder-off": lambda rows: _setup(_drop(rows, "wow-recorder"), recorder_on="false"),
-    "no-syndicator": lambda rows: _setup(_drop(rows, "wow-gear", "wow-bags"), drop_addons=("syndicator",)),
+    "no-syndicator": _no_syndicator,
     "no-auctionator": lambda rows: _setup(_drop(rows, "wow-prices"), drop_addons=("auctionator",)),
     "no-quests-addon": lambda rows: _setup(_drop(rows, "wow-quests"), drop_addons=("questie", "altoholic")),
     "old-shipper": _old,
@@ -236,15 +292,26 @@ SCENARIOS = {
         r["feed"] == "wow-level" and str(r.get("level")) == "44"
         or r["feed"] == "wow-recorder" and r.get("kind") == "level" and str(r.get("level")) == "45")],
     # Syndicator installed at SWITCH.
-    "syndicator-later-before": lambda rows: _setup(_before(_drop(rows, "wow-gear", "wow-bags")),
-                                                   drop_addons=("syndicator",)),
-    "syndicator-later": lambda rows: _from(rows, ("wow-gear", "wow-bags")),
+    "syndicator-later-before": lambda rows: _setup(_before(_no_syndicator(rows)), drop_addons=("syndicator",)),
+    "syndicator-later": _syndicator_from,
     "required-only": _required_only,
     "no-wowsims": lambda rows: _setup(_drop(rows, "wow-talents"), drop_addons=("wowsims",)),
     # ForeverDB (optional) beside the required addons: its talents and worn
     # gear; and the same with a ForeverDB whose format the shipper can't read.
     "foreverdb": lambda rows: _required_only(rows) + _foreverdb_events(rows),
     "foreverdb-unread": lambda rows: _required_only(rows) + _foreverdb_unread(rows),
+    # Altoholic (optional) beside the required addons: its worn items and
+    # bags, no Syndicator. Then the suggested set, and it with Altoholic
+    # alone removed (the gear from ForeverDB, no bags).
+    "altoholic": lambda rows: _required_only(rows) + _altoholic_events(rows),
+    "suggested": _suggested,
+    "no-altoholic": lambda rows: _setup(_without_altoholic(_suggested(rows)),
+                                        drop_addons=("syndicator", "questie", "wowsims", "altoholic")),
+    # ForeverDB_Helper's groupmates alone removed; the spec source alone
+    # removed (ForeverLevelingBiS or GearQuestForever: the gear sheet's spec).
+    "no-helper": lambda rows: [r for r in rows if r.get("source") != "foreverdb-helper"],
+    "no-spec-source": lambda rows: [{k: v for k, v in r.items() if k not in ("spec", "spec_from")}
+                                    if r["feed"] == "wow-gear" else r for r in rows],
 }
 
 _BASE: list[dict] = []
@@ -369,7 +436,8 @@ BACKENDS = ("vl", "sqlite")
 # 20 minutes, 2026-11-28). The state history's two (required-only,
 # no-wowsims) take feeds away the same way.
 ONE_BACKEND = ("no-combatlog", "combatlog-no-advanced", "combatlog-later", "required-only", "no-wowsims",
-               "foreverdb", "foreverdb-unread")
+               "foreverdb", "foreverdb-unread", "altoholic", "suggested", "no-altoholic", "no-helper",
+               "no-spec-source")
 
 
 def served_params() -> list[tuple[str, str]]:

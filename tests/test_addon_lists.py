@@ -17,11 +17,13 @@ from wowstats.mcp import helppage
 ROOT = Path(__file__).resolve().parent.parent
 REMOVED = ("CharacterExport", "Narcissus", "SimBench")
 # Still read when a player has them, never suggested (owner, 2026-11-29):
-# other sources cover what they give (scratchpad audit: Questie's list frozen
-# at 183 ids, the exporter equal to ForeverDB's build wherever comparable).
-NOT_SUGGESTED = ("Questie", "WoWSims Exporter")
-ASKS = re.compile(r"\b(add|install|get|tick|turn|enable)\s+(?:it\s+)?(?:the\s+)?({})".format(
-    "|".join(re.escape(n) for n in NOT_SUGGESTED)), re.I)
+# other sources cover what they give (on one real archive Questie's list
+# stayed at 183 ids, the exporter equalled ForeverDB's build wherever
+# comparable, Altoholic's worn items and bags equalled Syndicator's).
+NOT_SUGGESTED = ("Questie", "WoWSims Exporter", "Syndicator")
+_N = "|".join(re.escape(n) for n in NOT_SUGGESTED)
+ASKS = re.compile(rf"\b(add|install|get|tick|turn|enable)\s+(?:it\s+)?(?:the\s+)?({_N})|with ({_N}) (on|enabled)"
+                  rf"|({_N}) shows (it|them) right away", re.I)
 # What a player reads: the pages, the help, the player docs. contract.md
 # and the changelog keep the history on purpose (old events' fields).
 USER_FACING = ["README.md", "docs/install.md", "docs/faq.md", "docs/reference/addons.md",
@@ -73,7 +75,7 @@ def test_no_dropped_addon_where_players_read():
 
 
 def test_no_line_asks_for_an_addon_no_longer_suggested():
-    """Questie and WoWSims Exporter: in no list, no fix line, no page or
+    """Questie, WoWSims Exporter and Syndicator: in no list, no fix line, no page or
     doc telling a player to add them; the readers stay."""
     from shipper import wow_stats as shipper
     from wowstats import missing
@@ -81,7 +83,7 @@ def test_no_line_asks_for_an_addon_no_longer_suggested():
     assert not set(NOT_SUGGESTED) & set(names())
     assert not set(NOT_SUGGESTED) & {a["name"] for a in shipper.ADDONS}
     for k in missing.kinds():
-        assert not {"questie", "wowsims"} & set(k["addons"]), k["id"]
+        assert not {"questie", "wowsims", "syndicator"} & set(k["addons"]), k["id"]
     hits = []
     for pat in [*USER_FACING, "wowstats/*.py", "wowstats/*/*.py", "wowstats/analysis/semantic.yaml",
                 "docs/reference/*.md", "shipper/wow_stats.py"]:

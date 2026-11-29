@@ -237,7 +237,7 @@ class GearToolTest(unittest.TestCase):
         fake = fakes.FakeStores(raw=fakes.raw_but("wow-gear"), logs=[r for r in fakes.LOGS if r[1] is not fakes.GEAR])
         try:
             out = tools.call(tools.Ctx(store=Store(vl_url=fake.url)), "gear", {"char": fakes.CHAR})
-            self.assertIn("Syndicator", out["unlock"])
+            self.assertIn("Altoholic", out["unlock"])
             self.assertTrue(out.get("estimated") or "no character sheet" in out.get("why", ""))
         finally:
             fake.close()

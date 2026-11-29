@@ -367,7 +367,7 @@
           if (f) f.src = 'model3d/view' + frameQuery(st.char, null);  // a new frame asks for its answer again
           draw();
         });
-        lines.push(h('p', { class: 'm3dsex' }, 'The game didn’t save this character’s sex (Syndicator does). Shown as ',
+        lines.push(h('p', { class: 'm3dsex' }, 'The game didn’t save this character’s sex (Syndicator does, when you have it). Shown as ',
           pick, '.'));
       }
       if (d.missing.length) {

@@ -105,7 +105,7 @@
  "tests/test_credit_surfaces.py": 2,
  "tests/test_daily_rebuild.py": 1,
  "tests/test_db2.py": 1,
- "tests/test_degraded.py": 2421,
+ "tests/test_degraded.py": 2748,
  "tests/test_degraded_plan.py": 173,
  "tests/test_demo3d.py": 1,
  "tests/test_demo_icons.py": 1,

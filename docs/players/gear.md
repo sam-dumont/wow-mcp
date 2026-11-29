@@ -193,7 +193,7 @@ from `gear` with `export: flb` or `export: pawn`. Data from
 
 1. Take the top group in "By where you get it".
 2. Going to a dungeon: read its card in [Dungeons](dungeons.md) first.
-3. "In your bags: equip it" means you already carry it (seeing your bags needs Syndicator).
+3. "In your bags: equip it" means you already carry it (seeing your bags needs Altoholic).
    PvP rank gear checks your rank, which Syndicator and Altoholic record once you hold PvP
    renown (ForeverDB does too, if you run it). Until then it says "your PvP rank isn't
    recorded yet".

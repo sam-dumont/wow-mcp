@@ -64,8 +64,11 @@ def signals_of(r: dict) -> list[str]:
     if not feed or feed == SETUP_FEED:
         return []
     out = [feed]
-    if feed == "wow-gear" and opt_num(r.get("ilvl")):
-        out.append(GEAR_ITEMS)
+    # Altoholic's gear event is its worn items alone, with no item level when
+    # Polestar's item tables lack them: items all the same.
+    if ((feed == "wow-gear" and (opt_num(r.get("ilvl")) or r.get("source") == "altoholic"))
+            or (feed == "wow-foreverdb" and kind == "gear")):
+        out.append(GEAR_ITEMS)  # worn items from Syndicator, Altoholic or ForeverDB (wowstats.gear.worn_rows)
     if feed == "wow-quests" and r.get("source"):
         out.append(f"quests:{r['source']}")
     elif feed == "wow-character" and kind == "played":
