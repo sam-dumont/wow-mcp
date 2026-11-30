@@ -374,11 +374,19 @@ def migrate(state: dict, now: str | None = None) -> int:
       goes to the nightly recheck, which renders it on today's data and, as
       the docs say, fades it while the renderer refuses it.
 
-    A flag a rule no longer raises is lifted."""
-    from . import verify
+    A flag a rule no longer raises is lifted.
+
+    And the reasons of every finding to revalidate are said again against
+    the definitions the server has now (_why_now): the recheck that marked
+    it wrote them against that night's, and an upgrade since moves the
+    prepared data's version without a recheck."""
+    from . import manifest, verify
 
     now = now or datetime.now(UTC).isoformat(timespec="seconds")
     marked = 0
+    builds = state.get("manifests") or {}
+    runs = state.get("runs") or []
+    serving = manifest.serving(builds.get((runs[-1] if runs else {}).get("manifest") or ""))
     for key, f in (state.get("findings") or {}).items():
         if not isinstance(f, dict):
             continue
@@ -396,10 +404,35 @@ def migrate(state: dict, now: str | None = None) -> int:
             f["unrendered"] = why
         elif f.pop("unrendered", None) is not None:
             _lift(f, verify.UNRENDERED_WHY)
+        other = _why_now(key, f, builds, serving)
         if bad or why:
-            _mark_unbound(f, now)
+            _mark_unbound(f, now, other)
             marked += 1
+        elif other is not None:
+            f["revalidate"]["why"] = other or [HOLDS_AGAIN]
     return marked
+
+
+# A finding marked to revalidate whose definitions are the server's again
+# (a rollback): still not rechecked, and the next recheck runs it.
+HOLDS_AGAIN = "judged under the definitions the server has again: the next recheck runs it"
+
+
+def _why_now(key: str, f: dict, builds: dict, serving: dict | None) -> list[str] | None:
+    """Why a finding marked to revalidate is, against what the server serves
+    now (manifest.serving) instead of the build of the recheck that marked
+    it. None: nothing to say again (not marked, no build it was judged
+    under on record, no last build), the reasons it has stand."""
+    from . import manifest
+
+    judged = builds.get(f.get("manifest") or "")
+    if serving is None or not judged or not f.get("revalidate"):
+        return None
+    try:
+        return manifest.changed(judged, serving, f)
+    except Exception as e:  # noqa: BLE001  one finding's bug stays that finding's
+        log(f"kept finding {key}: {type(e).__name__}: {e}")
+        return None
 
 
 def _migrate_numbers(f: dict) -> list[str]:
@@ -1201,9 +1234,12 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
             "patterns": [quoted(p) | p for p in patterns], "on_hold": lines["on_hold"],
             "time_budget": s.get("time_budget") or [],
             "refresh": refresh_policy(env),
-            "last_run": {k: last.get(k) for k in RUN_KEYS},
+            # `build`: the manifest of that run, under the run it belongs to. It names the prepared
+            # data's version that run had, which an upgrade since has moved: what the server serves
+            # now is analysis_status.version.now and the "now" side of every finding's `revalidate`.
+            "last_run": {k: last.get(k) for k in RUN_KEYS}
+            | {"build": (s.get("manifests") or {}).get(last.get("manifest") or "")},
             "last_analysis": {k: explored_run.get(k) for k in RUN_KEYS} if explored_run else None,
-            "manifest": (s.get("manifests") or {}).get(last.get("manifest") or ""),
             "runs": [{k: r.get(k) for k in ("at", "kind", "driver", "new", "confirmed", "faded", "revalidate",
                                             "carried_over", "seconds_total")}
                      for r in runs[-14:]], "kb": s.get("kb")}

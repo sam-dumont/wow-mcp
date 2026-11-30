@@ -433,7 +433,10 @@ view's metrics and key, a model view's SQL
 finding doesn't read leaves it valid. When the prep version, a definition
 the finding reads, a reference version or a setting differs from tonight's
 (the gear scoring only for a finding that reads `upgrade_candidates`), the
-finding isn't run: it gets `revalidate` (since when, and why in words),
+finding isn't run: it gets `revalidate` (since when, and why in words; the
+words are said again on every read against the definitions the running
+server has, so after an upgrade they name the version it serves now, not
+the one of the last recheck),
 keeps its weight, counts as `revalidate` in the run instead of `still` or
 `confirmed`, and is left out of `checked` in `play_analysis` and the page,
 which tags it "to revalidate". The next analysis gets the list in

@@ -173,6 +173,49 @@ def test_an_analysis_made_on_older_prepared_data_says_so_whatever_its_age(stores
     assert auto.service().freshness(env, D.CHAR, st)["state"] == "current"
 
 
+def test_every_place_that_names_the_version_the_server_serves_names_the_same_one(stores, tmp_path, monkeypatch):
+    """The lab after 0.13.7 (2026-11-30): the status line said "prepared data
+    17, the server now serves 30" and the findings under it "to revalidate:
+    prep version 13 -> 25" and "17 -> 25". The reasons were the text the
+    last nightly recheck wrote, under the version the server had that night;
+    the upgrade since had moved it and no recheck had run yet. Every reader
+    (play_analysis, the page's chips, analysis_brief's list) compares with
+    the running server's, and the last run's build is said as the last
+    run's."""
+    from wowstats.analysis import drive, manifest
+
+    now = prep.PREP_VERSION
+    judged, made_on, rechecked = now - 17, now - 13, now - 5
+
+    def build(v: int, forever_db: str) -> dict:
+        return {"id": f"m{v}", "prep_version": v, "semantic_hash": manifest.semantic_hash(),
+                "reference": {"forever_db": forever_db}, "settings": {"timezone": prep.TZ_NAME}}
+
+    def kept(key: str, v: int, why: list[str]) -> dict:
+        return {"key": key, "title": key, "text": "Nothing counted here.", "sql": "SELECT 1 AS n", "weight": 1.0,
+                "manifest": f"m{v}", "revalidate": {"since": made("2026-11-19T03:00:00Z"), "why": why}}
+
+    env, st = setup(tmp_path, monkeypatch, stores["full"], None)
+    analysis.save_state(env, D.CHAR, {
+        "schema": analysis.SCHEMA, "char": D.CHAR,
+        "manifests": {b["id"]: b for b in (build(judged, "2026.11.1"), build(made_on, "2026.11.2"),
+                                           build(rechecked, "2026.11.2"))},
+        "findings": {"old": kept("old", judged, [f"prep version {judged} -> {rechecked}",
+                                                 "forever_db 2026.11.1 -> 2026.11.2"]),
+                     "newer": kept("newer", made_on, [f"prep version {made_on} -> {rechecked}"])},
+        "runs": [{"at": made("2026-11-18T21:00:00Z"), "kind": "client", "by": "player", "manifest": f"m{made_on}"},
+                 {"at": made("2026-11-19T03:00:00Z"), "kind": "recheck", "manifest": f"m{rechecked}"}]})
+    a = tools.call(ctx(env, st), "play_analysis", {})
+    assert a["analysis_status"]["version"] == {"made_on": made_on, "now": now, "older": True}
+    why = {f["key"]: f["revalidate"]["why"] for f in a["findings"]}
+    assert why == {"old": [f"prep version {judged} -> {now}", "forever_db 2026.11.1 -> 2026.11.2"],
+                   "newer": [f"prep version {made_on} -> {now}"]}
+    assert {f["key"]: f["why"] for f in drive.to_revalidate(env, D.CHAR)} == why
+    # The build of the last run is that run's: no version beside the status that reads as the server's.
+    assert "manifest" not in a and a["last_run"]["build"]["prep_version"] == rechecked
+    assert a["last_run"]["kind"] == "recheck" and a["to_revalidate"] == 2
+
+
 def test_play_analysis_and_character_summary_carry_the_same_status_on_every_answer(stores, tmp_path, monkeypatch):
     env, st = setup(tmp_path, monkeypatch, stores["full"], made("2026-11-10T12:00:00Z"))
     want = auto.service().freshness(env, D.CHAR, st)
