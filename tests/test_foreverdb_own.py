@@ -234,6 +234,8 @@ def test_a_drop_seen_in_too_few_kills_is_no_rate_in_the_data():
             if r["drops"] and all(d.get("kills") and d["kills"] < rates.MIN_DROP_KILLS for d in r["drops"])]
     assert rows
     for r in rows:
+        data = {s.get("kills") for s in ref.data["sources"][str(r["item_id"])] if s.get("kind") == "drop"}
+        assert {d["kills"] for d in r["drops"]} <= data, r  # the data's own kill counts, all under the rule's N
         assert all(d["chance_pct"] is None for d in r["drops"]), r
         assert V.drop_items([{**missing(*r["drops"]), "item_id": r["item_id"]}])[0]["chance"] is None
 

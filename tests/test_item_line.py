@@ -21,7 +21,7 @@ import pytest
 
 from tests import degraded as D
 from tests.test_gear import WORN, sheet
-from wowstats import gear, ui
+from wowstats import gear, rates, ui
 from wowstats import plan as planmod
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
@@ -219,9 +219,12 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     page = next(u for u in app.gear(D.CHAR, None)["upgrades"] if u["item_id"] == 9470)
     out = T.call(c, "gear", {"char": D.CHAR, "options": True, "limit": 20})
     mask = next(o for slot in out["slots"] for o in slot["options"] if o["item_id"] == 9470 and o["kind"] == "dungeon")
-    # The rate itself moves with ForeverDB.net's kill counts (25% to 33.33% on 2026-11-30, #430): it is the
-    # data's, checked against the page below.
-    assert mask["source"] == "Nekrum Gutchewer in Zul'Farrak" and mask["chance"] and mask["cost_s"] > 0
+    # The rate moves with ForeverDB.net's kill counts (25% to 33.33% on 2026-11-30, #430): it is the bundled
+    # data's rate for that boss, through the few-kills rule.
+    raw = next(s for s in gear.reference().data["sources"]["9470"] if s.get("npc_name") == "Nekrum Gutchewer")
+    want = rates.drop_rate(raw.get("pct"), raw.get("kills"))
+    assert want is not None and raw["kills"] >= rates.MIN_DROP_KILLS
+    assert mask["source"] == "Nekrum Gutchewer in Zul'Farrak" and mask["chance"] == want and mask["cost_s"] > 0
     bosses = {r["source"]: r["chance"] for r in [mask, *mask["alternatives"]]}
     assert bosses == {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
     assert bosses["Shadowpriest Sezz'ziz in Zul'Farrak"] is None
