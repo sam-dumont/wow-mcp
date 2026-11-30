@@ -113,8 +113,8 @@ def _who(level=37):
 
 
 @pytest.mark.parametrize(("item_id", "npc_id", "effort", "words"), [
-    # Both observed sources of Ogre Magi's Mantle lack a level, zone and measured rate.
-    (287008, 268423, "long shot", "Zalfan Moonshadow, not placed yet, no drop rate known"),
+    # Ogre Magi's Mantle's observed sources lack a level, zone and measured rate (which NPCs ForeverDB.net
+    # lists moves with its data: 268423 left on 2026-11-30, #430).
     (287008, 258687, "long shot", "Krol'dok Brute, not placed yet, no drop rate known"),
     (1716, 4329, "hard", "Firemane Scout (level 41-42), no drop rate known"),
 ])

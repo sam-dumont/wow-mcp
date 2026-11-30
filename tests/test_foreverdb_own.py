@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import forever, ingest, ownobs
+from wowstats import forever, ingest, ownobs, rates
 from wowstats.plan import dungeonview as V
 
 NPC, ITEM, OTHER = 3000, 4000, 4001
@@ -219,19 +219,23 @@ def test_the_mcp_answer_keeps_what_the_page_shows(what):
 
 # ---- which rate stands, and the rate the data carries
 
-def test_one_kill_in_the_data_is_no_rate_for_the_obsidian_wand():
-    """ForeverDB.net saw the White Obsidian Wand drop once in one kill: 100%
-    of one. The loot rows keep the kill count and carry no rate (wowstats.rates.drop_rate):
-    unknown, not a sure thing."""
+def test_a_drop_seen_in_too_few_kills_is_no_rate_in_the_data():
+    """ForeverDB.net saw some items drop in one kill: 100% of one. The loot
+    rows keep the kill count and carry no rate (wowstats.rates.drop_rate):
+    unknown, not a sure thing. Which items those are moves with every data
+    refresh (the White Obsidian Wand reached 8 kills on 2026-11-30, #430), so
+    every such row of the shipped data is checked, and there must be one."""
     from wowstats import gear
 
     ref = gear.reference()
     sheet = {"items": [], "class": "PRIEST", "race": "Gnome", "faction": "Alliance", "spec": "Shadow",
              "professions": []}
-    rows = [r for items in gear.instance_loot(ref, sheet, level=60).values() for r in items if r["item_id"] == 274425]
-    assert rows and rows[0]["drops"][0]["kills"] == 1 and rows[0]["drops"][0]["chance_pct"] is None
-    got = V.drop_items([{**missing(*rows[0]["drops"]), "item_id": 274425}])[0]
-    assert got["chance"] is None
+    rows = [r for items in gear.instance_loot(ref, sheet, level=60).values() for r in items
+            if r["drops"] and all(d.get("kills") and d["kills"] < rates.MIN_DROP_KILLS for d in r["drops"])]
+    assert rows
+    for r in rows:
+        assert all(d["chance_pct"] is None for d in r["drops"]), r
+        assert V.drop_items([{**missing(*r["drops"]), "item_id": r["item_id"]}])[0]["chance"] is None
 
 
 def test_the_rate_over_more_kills_stands_and_says_whose_it_is():

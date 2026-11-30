@@ -219,7 +219,9 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     page = next(u for u in app.gear(D.CHAR, None)["upgrades"] if u["item_id"] == 9470)
     out = T.call(c, "gear", {"char": D.CHAR, "options": True, "limit": 20})
     mask = next(o for slot in out["slots"] for o in slot["options"] if o["item_id"] == 9470 and o["kind"] == "dungeon")
-    assert mask["source"] == "Nekrum Gutchewer in Zul'Farrak" and mask["chance"] == 25 and mask["cost_s"] > 0
+    # The rate itself moves with ForeverDB.net's kill counts (25% to 33.33% on 2026-11-30, #430): it is the
+    # data's, checked against the page below.
+    assert mask["source"] == "Nekrum Gutchewer in Zul'Farrak" and mask["chance"] and mask["cost_s"] > 0
     bosses = {r["source"]: r["chance"] for r in [mask, *mask["alternatives"]]}
     assert bosses == {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
     assert bosses["Shadowpriest Sezz'ziz in Zul'Farrak"] is None
