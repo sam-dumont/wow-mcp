@@ -6923,7 +6923,7 @@
     "guide steps skipped or passed over",
     "upgrades you could wear now and haven't picked up",
     "profession capped at its trainer tier while the next tier is open",
-    "unspent talent points (only once Battle.net's API knows the character)",
+    "unspent talent points (from the newest whole build: ForeverDB, WoWSims Exporter, then Battle.net)",
     "enchantable slots with no enchant (from the item links, shipper 0.2.2 on)",
     "levels much slower than your own usual pace"
    ],
@@ -6987,7 +6987,7 @@
     }
    ],
    "not_possible_yet": [
-    "bags full and vendor trash not sold: the shipper sends which items the bags hold (Syndicator), not how full they are or what each sells for",
+    "bags full and vendor trash not sold: the shipper sends which items the bags hold (Altoholic or Syndicator), not how full they are or what each sells for",
     "what killed you in a dungeon fight blow by blow: no combat log, only the recorder's likely killer"
    ]
   }

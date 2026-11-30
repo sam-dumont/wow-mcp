@@ -42,7 +42,7 @@ in Claude Code they're slash commands. Every tool and prompt:
 - **Deaths**: where, at what level, what killed you.
 - **Dungeons**: your runs, and which ones are worth it now.
 - **Gear**: what you wear, what your bags and bank hold, and every way to an upgrade.
-- **Talents**: how your talents changed, day by day.
+- **Talents**: how your talents changed and when, from each source that saw it.
 - **Gold**: your auction prices, and the next riding tier.
 - **Professions**: what levelling a profession costs on Polestar's route, and what you can craft or buy.
 - **Plans**: session plans at your pace, and how they went.
@@ -112,7 +112,9 @@ night's result, so it shows the current number; the page and `play_analysis` say
 finding was last checked. One that still holds stays, and gains weight only when you've played
 since it last did: the same data checked again proves nothing new. One that stops holding fades
 and goes after three or four nights. A level, top-N or threshold the finding's own query writes
-("At level 32" with `level = 32`) is not a typed number.
+("At level 32" with `level = 32`) is not a typed number. A finding judged under definitions the
+server has since changed is marked "to revalidate" and isn't re-run: the next analysis gets it
+and judges it again, and when that analysis finishes without proposing it again, it's retired.
 
 **An example on the demo.**
 
@@ -132,7 +134,7 @@ ORDER BY l.played_s DESC LIMIT 1
 ```
 
 and gets level 23: 14,229 seconds played (3 h 57 min), 1,578 seconds of it in Blackfathom
-Deeps. The `dungeons` tool gives the run itself as 4,980 seconds (83 min): he dinged 24
+Deeps. The `dungeons` tool gives the run itself as 4,980 seconds (83 min): the character dinged 24
 inside, so most of the run counts for level 24. Ask the assistant to show its query and the
 rows it got: the numbers above are what the demo returns.
 
@@ -160,11 +162,16 @@ up). What comes out lands on your page, and the screened parts on your zogzog li
 **Where your analysis stands.** Under "How you play" one line says it in every state: current,
 getting old, out of date, made on older analysis data (the server's tables changed since: a new
 analysis reads today's) or no analysis yet. Your assistant gets the same in `play_analysis` and
-`character_summary`, so it can tell you without being asked. Two ways to a new one: ask your own
-assistant (free for the host), or, when you pay for the server's runs yourself (your own
-install), the **Refresh on the server** button on your full page. The button says what a run
-costs before you click, then follows the run and shows the result. On a friend's server there
-is no button: the line says when the server's own run comes, on the host's credit.
+`character_summary`, so it can tell you without being asked. Two ways to a new one: paste the
+prompt the page shows into your own assistant (free for the host), or wait for the server's own
+run after enough play, on the host's credit, when the host turned it on. The line says when that
+run comes.
+
+**One run at a time.** An analysis has one driver. While your assistant drives one (its last
+call less than 60 minutes ago), the server's own refresh waits. While the
+server runs one, your assistant's analysis calls are refused and say who runs it and how far it
+got: wait a few minutes and ask again. A run left half-way is resumed with what it already
+holds, or replaced by a new one when nothing was handed in; your assistant says which.
 
 **Run it yourself before the server does.** When your host lets the server run the analysis,
 it does so after enough play ({{analysis_hours}} hours by default), on the host's AI credit. From 5 hours

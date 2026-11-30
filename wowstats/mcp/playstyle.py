@@ -145,7 +145,8 @@ def _travel(m, online, dur) -> dict:
             "mounted": dur(mounted), "mounted_share": _share(mounted, online),
             "flight_paths": dur(v.get("taxi_s") or 0), "n": round(online), "n_of": "online seconds",
             "source": RECORDER, "basis": "positions with a speed, and flight records",
-            "cannot_see": "a stop under 20 s (it counts as moving); boats and trams; time with the Recorder off",
+            "cannot_see": "a stop under 20 s (it counts as moving); boats, zeppelins and trams (the metric ride_s has "
+                          "them); time with the Recorder off",
             "metrics": [*names, "online_s"]}
 
 

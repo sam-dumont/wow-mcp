@@ -15,8 +15,9 @@ anything else; don't search the web for BiS lists and don't write SQL for gear.
    a quest (on the route or not), a dungeon drop (trip time at the drop chance), a craft, a world drop
    (luck). `in_current_zone` marks the ones in the zone the character is in. Lead with the slot furthest
    from BiS, at most five slots.
-3. Buy or farm: `prices` with `item` for the auction house price from the player's own scans, `inventory`
-   for what is already in the bags or bank. Gold against the mount: `mount_goal`.
+3. Buy or farm: `buy_now` in `gear`'s answer lists the upgrades on sale in the player's newest scan, most
+   gain per gold first. `prices` with `item` for an auction house price from the player's own scans,
+   `inventory` for what is already in the bags or bank. Gold against the mount: `mount_goal`.
 4. The dungeon behind a drop: `dungeons` with `options` set to true (see the wow-dungeons skill).
 5. Stat weights for the Forever Leveling BiS addon: `gear` with `export` (`flb` or `pawn`), pasted in game
    with /bis, Stat weights, Import.

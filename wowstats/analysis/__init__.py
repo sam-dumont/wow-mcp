@@ -1313,8 +1313,8 @@ def refresh_policy(env: dict) -> dict:
     return {"recheck": "nightly", "hour": hour, "timezone": str(getattr(TZ, "key", TZ)),
             "how": (f"Every night from {hour:02d}:00 ({getattr(TZ, 'key', TZ)}), once new play has arrived, each "
                     "kept finding's query runs again on the latest data, without a model, and its text is "
-                    "rendered again from the result. A finding marked to revalidate isn't rechecked until an "
-                    "analysis proposes it again."),
+                    "rendered again from the result. A finding marked to revalidate isn't rechecked: the next "
+                    "analysis judges it again, and retires it when it ends without proposing it again."),
             "last_recheck": last.get("at") if isinstance(last, dict) else None}
 
 

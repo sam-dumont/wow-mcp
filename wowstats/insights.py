@@ -722,7 +722,7 @@ IMPLEMENTED_SANITY = [
     "guide steps skipped or passed over",
     "upgrades you could wear now and haven't picked up",
     "profession capped at its trainer tier while the next tier is open",
-    "unspent talent points (only once Battle.net's API knows the character)",
+    "unspent talent points (from the newest whole build: ForeverDB, WoWSims Exporter, then Battle.net)",
     "enchantable slots with no enchant (from the item links, shipper 0.2.2 on)",
     "levels much slower than your own usual pace",
 ]
@@ -730,8 +730,8 @@ IMPLEMENTED_SANITY = [
 # sanity_check leaves it out when coverage says fights are stored.
 NO_COMBATLOG = "what killed you in a dungeon fight blow by blow: no combat log, only the recorder's likely killer"
 UNSUPPORTED_SANITY = [
-    "bags full and vendor trash not sold: the shipper sends which items the bags hold (Syndicator), not how "
-    "full they are or what each sells for",
+    "bags full and vendor trash not sold: the shipper sends which items the bags hold (Altoholic or "
+    "Syndicator), not how full they are or what each sells for",
     NO_COMBATLOG,
 ]
 IMPLEMENTED_NEXT = [
@@ -970,8 +970,8 @@ def enchant_claims(items: list[dict] | None, profs: list[dict] | None) -> list[d
         text += f": {', '.join(mine)} {'is' if len(mine) == 1 else 'are'} yours to do." if mine else "."
         if later:
             text += f" Not yet at your skill: {', '.join(later)} at the least."
-    return [claim(text, "#gear", "the item links Syndicator saves (enchant id), Enchanting's slots from Forever's "
-                  "DB2", kind="enchant", weight=2, item_id=bare[0]["item_id"],
+    return [claim(text, "#gear", "the worn items' enchant ids (Altoholic, ForeverDB or Syndicator), Enchanting's "
+                  "slots from Forever's DB2", kind="enchant", weight=2, item_id=bare[0]["item_id"],
                   title=f"No enchant on {len(bare)} slot{'s' if len(bare) > 1 else ''} that can take one",
                   items=[{**{k: i.get(k) for k in ("item_id", "name", "quality", "slot")},
                           "slot_name": ENCHANTABLE[i["slot"]], "url": wowhead_url("item", i["item_id"]),
@@ -1262,7 +1262,8 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
             n = level - 9 - spent
             found.append(claim(f"{n} talent point{'s' if n > 1 else ''} unspent: spend {'them' if n > 1 else 'it'} "
                                f"in the talent pane (N), anywhere.",
-                               "#talents", "Battle.net's talents (its profile read, every 2 hours)",
+                               "#talents",
+                               "the newest whole talent build (ForeverDB, WoWSims Exporter, then Battle.net)",
                                kind="talents", title=f"{n} talent point{'s' if n > 1 else ''} unspent", weight=4))
     found += enchant_claims(gear_items, gear_profs)
     if (track.get("own_ratio") or 0) >= 1.5:

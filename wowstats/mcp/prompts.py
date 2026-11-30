@@ -9,7 +9,8 @@ sessions. Every number you give comes from a tool result; if a tool has nothing,
 or fact (trainer levels, cooldowns, costs, drop rules) comes from the knowledge base with its source (kb_search, \
 kb_rule, kb_topics): cite it as "rule as of <last_verified>, <source>", call a classic_fallback a fallback, name \
 both sides of a contradiction, and say "unknown" when the knowledge base has none. For "what should I do for the \
-next N hours", call plan_session and keep its numbers.
+next N hours", call plan_session, choose among its `options` and say why, price an idea it didn't list \
+with price_options, and run your text through check_plan.
 
 Answer two questions first, each point with the data it came from (the tools give a `from` per point):
 A. next_moves: "besides following Polestar, what should I do now?"
@@ -37,11 +38,11 @@ Then plan the next session, concrete enough to follow without thinking:
 pay the most XP/hour for them.
 - Look at, maybe skip: steps or quests where they lost time before and that pay little. \
 Look at what holds each one up; skip it only if no later step needs it.
-- When to train: name the level they'll hit during the session and when to visit the class trainer (which \
-levels bring new ranks: the knowledge base, cited, or unknown).
+- When to train: name the level they'll hit during the session and when to visit the class trainer \
+(class_guide's `train`: the ranks the character lacks now and next, each with its cost and whose price it is).
 - Hearth or fly: say which, from where to where, and why.
-- Gear: the quest rewards to take and the drops or crafts worth a detour, from `gear` (at most 3; skip \
-anything under 5% unless it fills an empty slot).
+- Gear: the quest rewards to take and the drops or crafts worth a detour, from `gear` with `options` (at most \
+3; skip anything under 5% unless it fills an empty slot), and `buy_now`, the upgrades on sale in their own scan.
 - One thing to watch: the pattern most likely to slow them down again (deaths in a zone, a step they keep \
 redoing).
 
@@ -85,7 +86,7 @@ COMMANDS = {
              {"name": "hours", "description": "How many hours (default 3)"},
              "Plan my next {arg} hours. Call plan_session with hours={arg}: choose between its options for this "
              "player and say why, with the numbers as its facts and options give them; call check_plan with your "
-             "text and fix any number it lists before answering."),
+             "text (a number another tool gave goes in `other`) and fix what it lists until it answers ok."),
     "now": ("What now?", "The next 30 to 45 minutes, in three lines.", None,
             "What should I do right now? Call next_step. Answer in three lines: what to do, why (with its number), "
             "and the one thing to drop or skip."),
@@ -121,8 +122,10 @@ COMMANDS = {
 ANALYSE = """\
 Analyse how {who} plays, with the wow tools. You do the reasoning; the server holds the run and judges every \
 finding. {goals}
-1. Call analysis_progress{char_arg}. If a run is open, go on from its `next`; if not, call analysis_brief{char_arg}\
-{goals_arg} to open one and read its procedure.
+1. Call analysis_progress{char_arg}. If a run is open, go on from its `next` (its `resumes`, when there, says what \
+going on keeps: tell the player); if not, call analysis_brief{char_arg}{goals_arg} to open one and read its \
+procedure. A run has one driver: a call answered `refused: "second_driver"` means the server is running it, so \
+stop and read play_analysis once it is done.
 2. Follow the passes in order: survey (read the schema, profile and kb sections, page by page if your context is \
 small, then hand in 25 to 40 open questions), the lanes the server hands you (play_sql or query_metric to look, \
 kb_search, kb_get and kb_lookup for game facts, each finding to propose_finding with every measured number a \

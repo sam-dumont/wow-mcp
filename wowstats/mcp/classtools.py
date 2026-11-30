@@ -254,8 +254,8 @@ TALENT_HOW = ("Every source of the talent history, none hidden (sources): what e
               "grown out of: not used for a fight, not a change) and its newest read. "
               "Each change: its source, basis (event: the change itself, to the second; reads or "
               "first_seen: somewhere between window_start and t; open_start: already there at the source's first "
-              "read), the points per tree before and after (WoWSims Exporter, Battle.net) and the talents gained "
-              "or dropped (rank before and after; from and to null: a talent spell learned or removed, its rank "
+              "read), the points per tree before and after (ForeverDB, WoWSims Exporter, Battle.net) and the talents "
+              "gained or dropped (rank before and after; from and to null: a talent spell learned or removed, its rank "
               "unknown). Two sources can show one respec twice, each with its own window: `row` is the same number "
               "on the changes that tell one move, newest row first. disagree: where two "
               "sources' current builds differ, both values (say both), Battle.net's newest read among them; "
@@ -311,7 +311,7 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
     why = None
     if not h["available"]:
         why = ("No talent source has sent anything for this character: the Recorder writes a talent spell when "
-               "you learn it; WoWSims Exporter saves at the level cap or when you export.")
+               "you learn it; ForeverDB captures the whole build at each logout.")
     elif not h["changes"]:
         why = "No talent change in what the sources hold."
     return {"char": char, "days": h["days"], "sources": srcs, "changes": h["changes"], "why": why,
@@ -322,7 +322,7 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
 CLASS_TOOLS = (
     T.Tool("class_guide", "Class guide",
            "How to level the character's class at its level on Forever: spec, talent picks (reference: guide "
-           "consensus), trainer spells to buy now and next and where, stats, solo "
+           "consensus), trainer spells to buy now and next, priced, and where, stats, solo "
            "play, dungeon role, class quests, mistakes, the respec moment. Each statement sourced (date, "
            "confidence, scope); contradictions listed. `class` and `level` ask about another.",
            T.schema({"char": CHAR,
@@ -344,10 +344,10 @@ CLASS_TOOLS = (
                                "description": "Another class's level to ask about."}}),
            t_class_meta),
     T.Tool("talent_changes", "Talent changes",
-           "How the character's talents changed, from every source (none hidden): the Recorder's learned talent "
-           "spells (to the second), WoWSims Exporter's saves, Altoholic's spellbook, Battle.net's last 3 weeks. "
-           "Each change: source, how exact, its window, points per tree, talents gained or dropped. Each "
-           "source: current or outpaced. Newest first. And fight_builds: the build in force at each fight, "
+           "How the character's talents changed, from every source: ForeverDB's captures, the Recorder's "
+           "learned talent spells (to the second), Altoholic, WoWSims Exporter, Battle.net's last 3 weeks. Each "
+           "change: source, how exact, window, points per tree, talents gained or dropped. Each source: current, "
+           "outpaced, behind, no_events or unavailable. fight_builds: the build at each fight, "
            "never kept.",
            T.schema({"char": CHAR}), t_talent_changes),
     T.Tool("news", "This week on Forever",
