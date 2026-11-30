@@ -1,0 +1,289 @@
+"""How the player plays, in one read: character_summary's `play`.
+
+The first A/B of the analyst stage (2026-11-29) saw each answer rebuild the
+same picture in 37 to 569 calls: the solo share, where the XP comes from,
+the time on foot, the downtime between pulls, the deaths, the gold an hour.
+`profile` reads it once from the semantic layer's own metrics (each field
+names them under `metrics`: query_metric gives the same numbers and cuts them
+by level, zone or week). A share nobody defined as a metric is its two sides
+divided here, both sides shown.
+
+Several addons cover a fact, and a player may miss any of them (owner,
+2026-11-30: "if one addon is not there we do our best"). Each field goes
+down its own chain, the most accurate source first, and says which one
+answered (`source`), how (`basis`), on how much (`n`, `n_of`) and what that
+source cannot see (`cannot_see`). `unknown` only when the whole chain is
+empty, with every source it tried.
+
+The chains, as the data stands:
+- group: the Recorder's group records; then Polestar's dungeon runs and the
+  logged fights' damage by others, which say part of it and no share.
+- travel: the Recorder's positions; nothing else records movement.
+- xp_by_source: the Recorder's XP lines; nothing else splits XP by source.
+- downtime: the Recorder's combat spans (all the play), then the combat
+  log's fights (the logged sessions only).
+- deaths: the Recorder's death records, then the combat log's own deaths
+  (inside the logged fights only, so no total).
+- gold: the sheets' money over the Recorder's online time; with no online
+  time, the net moved with no rate.
+- professions: the character sheet, then the Recorder's newest skill-up per
+  profession.
+- pull_size: the combat log's attackers at once; then the Recorder's kills
+  per pull.
+- damage_make_up: the combat log; nothing else measures damage.
+Battle.net's profile read (wowstats.exporter) keeps the level, talents, worn
+gear and achievements: none of these nine facts, so it is the last rung of
+no chain here (parked 2026-11-30 for professions).
+"""
+
+from __future__ import annotations
+
+OFF = "(/psrec on, then /reload; an old Recorder: update it)"
+NO_FIGHTS = "no fight logged: the combat log isn't shipped or Advanced Combat Logging is off (coverage.combatlog)"
+SPELLS = 4
+RECORDER, COMBATLOG, SHEET = "Recorder", "combat log", "character sheet"
+BNET_NONE = "Battle.net's profile read holds none"
+
+
+def _one(m, *names, **q) -> dict:
+    return (m.ask(metrics=list(names), **q) or [{}])[0]
+
+
+def _share(part, whole) -> float | None:
+    return round(part / whole, 2) if part is not None and whole else None
+
+
+def _n(v):
+    return int(v) if isinstance(v, float) and v.is_integer() else v
+
+
+def _unknown(why: str, *metrics: str) -> dict:
+    return {"unknown": why, "metrics": list(metrics)}
+
+
+def _lines() -> dict[int, str]:
+    """The profession skill lines with their names (Cooking, First Aid and
+    Fishing too): the lines Polestar's profession guides train, as
+    data/trainers-reference.json keeps them. Riding, the weapon skills, the
+    languages and Forever's sub-lines of a profession are not in it."""
+    from wowstats import trainers
+
+    return {int(k): str(v.get("name")) for k, v in (trainers.data().get("professions") or {}).items()
+            if v.get("name")}
+
+
+def _group(m, t: dict, dur) -> dict:
+    names = ("solo_s", "grouped_s", "group_unknown_s", "group_share", "dungeon_s", "dungeon_share")
+    if t.get("group_share") is None:
+        # No group record: Polestar's dungeon runs (a run is grouped play) and
+        # the logged fights' damage by others say part of it, never the share.
+        part = ("run_count", "run_s", "fights", "others_damage_share")
+        r, f = _one(m, "run_count", "run_s"), _one(m, "fights", "others_damage_share")
+        if not r.get("run_count") and not f.get("fights"):
+            return _unknown(f"no group record from the Recorder {OFF}, no dungeon run from Polestar, no fight "
+                            "logged, and " + BNET_NONE, *names, *part)
+        runs = _n(r.get("run_count") or 0)
+        used = [x for x, on in ((("Polestar's dungeon runs", "the time inside instances as Polestar times it"), runs),
+                                ((COMBATLOG, "the damage other players dealt to the player's creatures in the "
+                                             "fights it read"), f.get("fights"))) if on]
+        return {"group_share": None, "in_dungeons": dur(r["run_s"]) if runs else None, "dungeon_runs": runs,
+                "others_damage_share_in_logged_fights": f.get("others_damage_share") if f.get("fights") else None,
+                "n": runs or _n(f["fights"]), "n_of": "dungeon runs" if runs else "logged fights",
+                "source": " and ".join(x for x, _ in used), "basis": "; ".join(b for _, b in used),
+                "cannot_see": "the solo and grouped share: grouped play outside a dungeon has no record without "
+                              f"the Recorder {OFF}", "metrics": list(part)}
+    return {"solo": dur(t["solo_s"]), "grouped": dur(t["grouped_s"]), "group_share": t["group_share"],
+            "group_state_unknown": dur(t.get("group_unknown_s") or 0),
+            "in_dungeons": dur(t.get("dungeon_s") or 0), "dungeon_share": t.get("dungeon_share"),
+            "n": round(t["online_s"]), "n_of": "online seconds", "source": RECORDER,
+            "basis": "group records over the timeline",
+            "cannot_see": "who was in the group; a session's time before its first group record "
+                          "(group_state_unknown)", "metrics": list(names)}
+
+
+def _xp(m) -> dict:
+    names = ("xp_gained", "quest_xp", "kill_xp", "explore_xp", "unattributed_xp", "quest_xp_share")
+    x = _one(m, *names)
+    total = x.get("xp_gained")
+    if not total:
+        return _unknown(f"no XP reading from the Recorder {OFF}; no other addon splits XP by source, and "
+                        + BNET_NONE, *names)
+
+    def part(key, share=None):
+        return {"xp": _n(x.get(key)), "share": share if share is not None else _share(x.get(key), total)}
+
+    return {"quests": part("quest_xp", x.get("quest_xp_share")), "kills": part("kill_xp"),
+            "discovery": part("explore_xp"), "unattributed": part("unattributed_xp"),
+            "n": _n(total), "n_of": "XP the bar gained", "source": RECORDER,
+            "basis": "the XP line of each hand-in, kill and discovery against the bar's readings",
+            "cannot_see": "the source of the unattributed part (mostly group kills whose XP line wasn't matched); "
+                          "XP made with the Recorder off", "metrics": list(names)}
+
+
+def _travel(m, online, dur) -> dict:
+    # No ride_s (boats, trams): its flag fires at stops in a fight (parked, 2026-11-29).
+    names = ("unmounted_move_s", "mounted_move_s", "taxi_s")
+    v = _one(m, *names)
+    # The layer fills a sum with 0 when it has no row. A player online who
+    # moved 0 s on foot, on a mount and in flight has no position record:
+    # unknown, never "0m on foot" (review of #424).
+    if not online or not any(v.get(k) for k in names):
+        return _unknown(f"no position record from the Recorder {OFF}; no other addon records movement, and "
+                        + BNET_NONE, *names)
+    foot, mounted = v.get("unmounted_move_s") or 0, v.get("mounted_move_s") or 0
+    return {"on_foot": dur(foot), "on_foot_share": _share(foot, online),
+            "mounted": dur(mounted), "mounted_share": _share(mounted, online),
+            "flight_paths": dur(v.get("taxi_s") or 0), "n": round(online), "n_of": "online seconds",
+            "source": RECORDER, "basis": "positions with a speed, and flight records",
+            "cannot_see": "a stop under 20 s (it counts as moving); boats and trams; time with the Recorder off",
+            "metrics": [*names, "online_s"]}
+
+
+def _downtime(m) -> dict:
+    names = ("pulls", "pull_down_share", "pull_gap_s_median", "pull_s_median")
+    p = _one(m, *names)
+    if p.get("pulls"):
+        return {"between_pulls_share": p.get("pull_down_share"), "median_gap_s": p.get("pull_gap_s_median"),
+                "median_pull_s": p.get("pull_s_median"), "n": _n(p["pulls"]), "n_of": "pulls", "source": RECORDER,
+                "basis": "combat spans: the gaps of 300 s or less over those gaps plus the combat time",
+                "cannot_see": "what a gap was spent on (drinking, looting, walking: a short questing walk counts "
+                              "as downtime)", "metrics": list(names)}
+    # No combat span from the Recorder: the logged fights' own gaps.
+    logged = ("fights", "fight_down_share", "fight_gap_s_median")
+    f = _one(m, *logged)
+    if f.get("fight_down_share") is not None:
+        return {"between_pulls_share": f["fight_down_share"], "median_gap_s": f.get("fight_gap_s_median"),
+                "n": _n(f["fights"]), "n_of": "logged fights", "source": COMBATLOG,
+                "basis": "the gaps of 300 s or less between two fights over those gaps plus the fight seconds",
+                "cannot_see": "the play outside the logged sessions; what a gap was spent on",
+                "metrics": list(logged)}
+    # The fights' gaps are cut by the Recorder's login spans (parked, 2026-11-30).
+    return _unknown(f"no combat record from the Recorder {OFF}, and no two logged fights inside a login span it "
+                    "recorded; " + BNET_NONE, *names, *logged)
+
+
+def _deaths(m, recorded: bool) -> dict:
+    names = ("deaths", "deaths_per_online_hour", "deaths_per_100_kills", "fight_deaths", "fights")
+    f = _one(m, "fights", "fight_deaths")
+    logged = ({"deaths": _n(f["fight_deaths"]), "fights": _n(f["fights"])} if f.get("fights")
+              else {"unknown": NO_FIGHTS})
+    if not recorded:
+        if not f.get("fights"):
+            return _unknown(f"unknown, not 0: no record from the Recorder {OFF}, no fight logged, and " + BNET_NONE,
+                            *names)
+        # The combat log alone: its own deaths, over the fights it read.
+        return {"deaths": None, "in_logged_fights": logged, "n": _n(f["fights"]), "n_of": "logged fights",
+                "source": COMBATLOG, "basis": "the player's deaths inside the fights the combat log read",
+                "cannot_see": "a death outside the logged fights: the total is unknown, never this count",
+                "metrics": ["fight_deaths", "fights"]}
+    d = _one(m, "deaths", "deaths_per_online_hour", "deaths_per_100_kills")
+    by = m.ask(metrics=["deaths"], group_by=["attackers"], where=[{"dimension": "kind", "op": "=", "value": "death"}])
+    return {"deaths": _n(d.get("deaths") or 0), "per_online_hour": d.get("deaths_per_online_hour"),
+            "per_100_kills": d.get("deaths_per_100_kills"),
+            # The Recorder's count, which every death has or lacks: never
+            # the logged fights' pull size stretched over them.
+            "by_creatures_around": [{"creatures": _n(r["attackers"]) if r["attackers"] is not None else "no count",
+                                     "deaths": _n(r["deaths"])} for r in by if r.get("deaths")],
+            "in_logged_fights": logged,
+            "n": _n(d.get("deaths") or 0), "n_of": "death records", "source": RECORDER,
+            "basis": "death records. creatures: the hostile ones seen in the 15 s before the death plus its likely "
+                     "killer. in_logged_fights: the combat log's own deaths, over the fights it read only",
+            "cannot_see": "who dealt the killing blow (the killer is likely) and how many attacked (creatures are "
+                          "seen around); a death with the Recorder off",
+            "metrics": [*names, "attackers"]}
+
+
+def _gold(m, gold) -> dict:
+    names = ("gold_per_online_hour", "gold_moved_copper", "gold_move_online_s", "gold_changes")
+    g = _one(m, *names)
+    if not g.get("gold_changes"):
+        return _unknown("no purse change between two character sheets (Polestar's, or Altoholic's); "
+                        + BNET_NONE, *names)
+    out = {"net": gold(g.get("gold_moved_copper")), "n": _n(g["gold_changes"]), "n_of": "purse changes",
+           "metrics": list(names)}
+    if g.get("gold_per_online_hour") is None:
+        # The sheets alone: the money moved, over a time nobody recorded.
+        return {"net_per_hour": None, **out, "source": SHEET, "basis": "the sheets' money, earned less spent",
+                "cannot_see": f"the online time between two sheets, so no rate: that is the Recorder's {OFF}"}
+    rate = round(g["gold_per_online_hour"])
+    return {"net_per_hour": gold(rate), "net_copper_per_hour": rate, **out, "source": f"{SHEET} and {RECORDER}",
+            "basis": "the sheets' money (earned less spent) over the Recorder's online time between them",
+            "cannot_see": "what the gold was earned from or spent on; the time of a move with the Recorder off"}
+
+
+def _professions(m) -> dict:
+    names = ("profession_rank", "profession_max_rank")
+    rows = [r for r in m.ask(metrics=list(names), group_by=["profession"]) if r.get("profession")]
+    if rows:
+        return {"list": [{"profession": r["profession"], "rank": _n(r["profession_rank"]),
+                          "max_rank": _n(r["profession_max_rank"])} for r in rows],
+                "n": len(rows), "n_of": "professions", "source": SHEET,
+                "basis": "the game's own list on the newest sheet",
+                "cannot_see": "a point gained since that sheet (the last logout it was saved at)",
+                "metrics": list(names)}
+    # No sheet: the Recorder's newest skill-up per profession skill line.
+    ups, lines = ("skill_rank_now", "skill_cap_now"), _lines()
+    seen = [r for r in m.ask(metrics=list(ups), group_by=["skill_id"])
+            if r.get("skill_id") in lines and r.get("skill_rank_now") is not None]
+    if seen:
+        return {"list": [{"profession": lines[int(r["skill_id"])], "rank": _n(r["skill_rank_now"]),
+                          "max_rank": _n(r.get("skill_cap_now"))}
+                         for r in sorted(seen, key=lambda r: lines[int(r["skill_id"])])],
+                "n": len(seen), "n_of": "professions with a skill-up recorded", "source": f"{RECORDER} skill-ups",
+                "basis": "the newest skill-up of each profession skill line",
+                "cannot_see": "a profession with no skill-up since recording started: the list may be short; a "
+                              "cap trained since the last point",
+                "metrics": [*ups, "skill_id"]}
+    return _unknown(f"no profession on a character sheet, no profession skill-up from the Recorder {OFF}, and "
+                    + BNET_NONE, *names, *ups)
+
+
+def _pull_size(m) -> dict:
+    names = ("fights", "damage_taken_per_fight", "lowest_health_pct", "fight_deaths")
+    rows = [r for r in m.ask(metrics=list(names), group_by=["attackers"],
+                             where=[{"dimension": "attackers", "op": "is not null"}]) if r.get("fights")]
+    if not rows:
+        # No logged fight: the Recorder's kills over its combat spans.
+        k = _one(m, "kill_records", "pulls")
+        if not k.get("kill_records") or not k.get("pulls"):
+            return _unknown(NO_FIGHTS + f"; no kill and combat record from the Recorder {OFF}; " + BNET_NONE,
+                            *names, "kill_records", "pulls")
+        return {"by_attackers": None, "kills_per_pull": round(k["kill_records"] / k["pulls"], 2),
+                "kills": _n(k["kill_records"]),
+                "n": _n(k["pulls"]), "n_of": "pulls", "source": RECORDER,
+                "basis": "kill records over combat spans: the creatures killed per pull, on average",
+                "cannot_see": "the attackers at once, the lowest health and the damage of a fight: " + NO_FIGHTS,
+                "metrics": ["kill_records", "pulls"]}
+    return {"by_attackers": [{"attackers": _n(r["attackers"]), "fights": _n(r["fights"]),
+                              "lowest_health_pct": r.get("lowest_health_pct"),
+                              "damage_taken_per_fight": r.get("damage_taken_per_fight"),
+                              "deaths_in_them": _n(r.get("fight_deaths"))} for r in rows],
+            "n": sum(int(r["fights"]) for r in rows), "n_of": "logged fights", "source": COMBATLOG,
+            "basis": "the most attackers at once in each fight it read (view per_pull_size)",
+            "cannot_see": "the fights before combat logging was on, and the deaths outside them "
+                          "(deaths.by_creatures_around)",
+            "metrics": [*names, "attackers"]}
+
+
+def _damage(m) -> dict:
+    names = ("spell_damage_share", "spell_damage", "spell_casts")
+    rows = [r for r in m.ask(metrics=list(names), group_by=["fight_spell"],
+                             order_by=[{"name": "spell_damage", "dir": "desc"}], limit=SPELLS) if r.get("spell_damage")]
+    if not rows:
+        return _unknown(NO_FIGHTS + "; nothing else measures damage", *names)
+    return {"top": [{"spell": r["fight_spell"], "share": r.get("spell_damage_share"), "casts": _n(r.get("spell_casts"))}
+                    for r in rows],
+            "n": sum(int(r["spell_damage"]) for r in rows), "n_of": f"damage dealt by the top {len(rows)} spells",
+            "source": COMBATLOG, "basis": "the damage the player and pets dealt in the fights it read, by spell",
+            "cannot_see": "the fights before combat logging was on", "metrics": [*names, "fight_spell"]}
+
+
+def profile(m, recorded: bool, dur, gold) -> dict:
+    """`m`: the character's Metrics (wowstats.mcp.tools); `recorded`: a
+    Recorder record exists (else its death count is unknown, never 0); `dur`
+    and `gold`: the tools' own formats."""
+    t = _one(m, "online_s", "solo_s", "grouped_s", "group_unknown_s", "group_share", "dungeon_s", "dungeon_share")
+    online = t.get("online_s")
+    return {"group": _group(m, t, dur), "xp_by_source": _xp(m), "travel": _travel(m, online, dur),
+            "downtime": _downtime(m), "deaths": _deaths(m, recorded), "gold": _gold(m, gold),
+            "professions": _professions(m), "pull_size": _pull_size(m), "damage_make_up": _damage(m)}

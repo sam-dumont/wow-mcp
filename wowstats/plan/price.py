@@ -17,8 +17,9 @@ where the one before ended. Parts:
 Any other part (`travel`, `buy`: later steps) comes back with `cant_price`,
 never an error. With no options the answer is the server's: `o0`, the
 route for the budget (the numbers estimate() gives), and the best dungeon
-trip as a runner-up. `o0` is always priced and first: `vs_default` is the
-XP it gives over the same seconds as each option.
+trip as a runner-up (`runners`: how many; plan_session asks for RUNNERS).
+`o0` is always priced and first: `vs_default` is the XP it gives over the
+same seconds as each option.
 
 Every number is {v, t, b}: the value, as the page writes it, and a key of
 `bases` (kind measured, rule, model, assumed, given or unknown). A basis on
@@ -37,6 +38,7 @@ from . import dungeongain as G
 from . import estimate as E
 
 MAX_OPTIONS = 4
+RUNNERS = 2  # plan_session's runners-up beside the route
 MAX_PARTS = 6
 LABEL_CHARS = 80
 WHAT_CHARS = 80
@@ -587,11 +589,60 @@ def runner_up(c: Ctx, budget: float) -> tuple[list, dict | None] | None:
             {"do": "dungeon", "name": best["name"], "legs": rest})
 
 
+def runners_up(c: Ctx, budget: float, n: int = 1) -> list[tuple[list, dict | None]]:
+    """Up to `n` of them: runner_up's first, then the other trips that fit
+    the session (estimate.session_trips' order), then the other
+    high-priority trips by their pickup leg."""
+    first = runner_up(c, budget)
+    if not first or n <= 0:
+        return []
+    out, seen = [first], {first[0][0]["name"]}
+    for d in E.session_trips(c.dl(), budget * (1 - c.stops), None, False):
+        if len(out) < n and d["name"] not in seen:
+            out.append(([{"do": "dungeon", "name": d["name"]}, {"do": "route"}], None))
+            seen.add(d["name"])
+    rest = [x for x in LEGS if x != "pickup"]
+    for d in c.dl():
+        if len(out) >= n:
+            break
+        if (d["name"] in seen or not (d["fits_now"] and d.get("trip") and d["priority"] == "high")
+                or not (d["trip"]["phases_s"].get("pickup_s") or 0) > 0):
+            continue
+        out.append(([{"do": "dungeon", "name": d["name"], "legs": ["pickup"]}, {"do": "route"}],
+                    {"do": "dungeon", "name": d["name"], "legs": rest}))
+        seen.add(d["name"])
+    return out[:n]
+
+
+def texts(options: list[dict]) -> dict[str, str]:
+    """Every number of priced options as the answer writes it, by its path
+    (o1.total.xp -> "26,149"): what check_plan accepts beside the plan's
+    facts when a write-up picks a runner-up."""
+    out: dict[str, str] = {}
+
+    def walk(o, path: str) -> None:
+        if isinstance(o, dict):
+            if "b" in o and "v" in o:
+                if o["v"] is not None:
+                    out[path] = str(o.get("t", o["v"]))
+                return
+            for k, v in o.items():
+                walk(v, f"{path}.{k}")
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                walk(v, f"{path}.{i}")
+
+    for o in options:
+        walk({k: v for k, v in o.items() if k not in ("id", "label", "by", "parts")}, str(o.get("id")))
+        out[f"{o.get('id')}.label"] = str(o.get("label") or "")
+    return out
+
+
 # ---------------------------------------------------------------- the answer
 
 
 def price(inp: dict, hours: float, options: list | None = None, wish: str | None = None,
-          coverage: dict | None = None) -> dict:
+          coverage: dict | None = None, runners: int = 1) -> dict:
     hours = max(0.5, min(float(hours), 8.0))
     budget = hours * 3600
     c = Ctx(inp, coverage)
@@ -604,11 +655,9 @@ def price(inp: dict, hours: float, options: list | None = None, wish: str | None
             out_opts.append(option(c, f"o{i}", str((o or {}).get("label") or f"option {i}") if isinstance(o, dict)
                                    else f"option {i}", "you", list(parts)[:MAX_PARTS], budget, o0))
     else:
-        ru = runner_up(c, budget)
-        if ru:
-            parts, more = ru
-            o1 = option(c, "o1", f"{parts[0]['name']}" + (": pickups, then the route" if more else ", then the route"),
-                        "server", parts, budget, o0)
+        for i, (parts, more) in enumerate(runners_up(c, budget, runners), 1):
+            o1 = option(c, f"o{i}", f"{parts[0]['name']}" + (": pickups, then the route" if more else
+                                                             ", then the route"), "server", parts, budget, o0)
             if more:
                 # The second evening: the rest of the trip, from the level the first one ends at.
                 _, st = price_parts(c, parts, budget)

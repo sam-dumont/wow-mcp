@@ -1,10 +1,12 @@
-"""The plan in words, written by the client's model, checked here.
+"""A plan's write-up, checked here.
 
 No model runs on the server (owner, 2026-11-18). plan_session hands the
-client the estimator's facts (name -> formatted value), the blocks and
-CLIENT_BRIEF; the client writes the plan up and check_plan runs `check()`:
-every number in the text must be in a fact's value. `fallback()` is the
-estimator's own text, which the full view shows.
+client the estimator's facts (name -> formatted value), the blocks and the
+options priced beside the route; the client's model chooses, writes, and
+check_plan runs `check()`: every number in the text must be in a fact's
+value or a priced option's. `fallback()` is the estimator's own text, which
+the full view shows; no brief scripts the client's (two versions of one
+brief gave the same sentences, analyst A/B 2026-11-29).
 """
 
 from __future__ import annotations
@@ -12,20 +14,6 @@ from __future__ import annotations
 import re
 
 NUM = re.compile(r"\d+(?:[.,:]\d+)*")
-
-CLIENT_BRIEF = """Write this plan up for the player from `facts` only: every number exactly as a fact gives it \
-(never compute or round one), the blocks in order (time window, what, why with its source), then checkpoints, the \
-town stop, what to look at or maybe skip, the optional dungeon branch, the mount and where to log out; \
-leave out a section with no facts. Short, for a phone: headings, bullets, no table wider than three columns. \
-Practical and friendly, never guilt-tripping: a detour has a price, not a ban; \
-interruptions are "unplanned stops". A game rule you add \
-needs a knowledge base source (kb_search) or is "unknown". Then call check_plan with your text: it lists any \
-number that isn't in the facts; fix those before answering."""
-
-
-# A plan by level (no Recorder events: no route step known).
-ESTIMATED_BRIEF = (" This plan is estimated by level from the player's level times, not from guide steps: say "
-                   "'estimated' once, give the checkpoints by level, and end with the `unlock` line as it is.")
 
 
 def check(text: str, facts: dict, constraints: dict | None = None, hours: float | None = None) -> dict:
