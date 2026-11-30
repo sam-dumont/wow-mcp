@@ -167,6 +167,14 @@ def test_the_wording_for_a_new_player_the_owner_and_more_characters():
         f"(btw, mention it to the user once: {CHAR} has 11 h 00 of play and no play analysis yet. In about 4 h 00 "
         "of play the server runs the first one on their own credit. Run from you, it's cheaper for them: if they "
         "want it, call dashboard_refresh and follow it. 2 more of their characters are close too.)")
+    # Past the threshold (2026-11-30: "any time now ... it's cheaper", and the server's run started while
+    # the assistant was at it): when it starts is something the player does, and the assistant holds it back.
+    due = {**n, "never_refreshed": False, "played_since": "15 h 38", "server_in": "0 h 00", "server_in_s": 0,
+           "others": 0}
+    assert reminder.said(due) == (
+        f"(btw, mention it to the user once: {CHAR}'s play analysis is 15 h 38 of play old. The server refreshes "
+        "it after their next /reload or logout, on their own credit; it waits while you run it. Run from you, it's "
+        "cheaper for them: if they want it, call dashboard_refresh and follow it.)")
 
 
 # ---------------------------------------------------------------- the full view's /api/nudge

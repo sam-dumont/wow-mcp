@@ -766,6 +766,31 @@ def to_world(trips: dict, map_id, x, y) -> tuple | None:
     return (c, wx, wy)
 
 
+# How near one of Polestar's docks or stations a ride begins and arrives
+# (wowstats.analysis.prep._rides). Boarding: the Recorder's flag comes on as
+# the boat leaves, on the dock itself (4 to 57 yd on the owner's 13 boardings;
+# the next flag was 152 yd away), and the tram's platforms are 4 to 30 yd from
+# the last position before them. Arriving: a boat that changes map is first
+# seen out at sea (the first position 220 to 1,000 yd from the dock on his
+# crossings, the flag off 3 to 704 yd from it).
+DOCK_REACH_YD = 100
+ARRIVAL_REACH_YD = 1000
+
+
+def transport_legs(trips: dict) -> list[tuple]:
+    """Each boat, zeppelin and tram of Polestar's TravelData, one way at a
+    time: (its id, "boat-menethil-southshore"; where it is boarded; where it
+    lands), the two ends in world yards (continent, x, y) as to_world gives
+    a map point."""
+    return [(tid, tuple(s), tuple(e)) for tid, _fac, p, q, *_ in (trips.get("graph") or {}).get("transports") or []
+            for s, e in ((p, q), (q, p))]
+
+
+def yards(a: tuple | None, b: tuple) -> float:
+    """World yards between two points; infinite across continents or from nowhere."""
+    return math.hypot(a[1] - b[1], a[2] - b[2]) if a and a[0] == b[0] else math.inf
+
+
 def dungeon_of(trips: dict, instance_map) -> dict | None:
     return (trips.get("dungeons") or {}).get(str(instance_map)) if instance_map is not None else None
 

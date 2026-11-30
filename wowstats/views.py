@@ -242,6 +242,115 @@ def addon_builds(ask, trees: list[str]) -> list[dict]:
     return out
 
 
+def addon_talents(ask, cls) -> dict | None:
+    """The build now as the addon that read the whole build last has it
+    (ForeverDB's capture, WoWSims Exporter's save: the state history's
+    values in force, the readings talent_history's spans are made of):
+    {available, source, source_key, at: its newest read, status: current or
+    outpaced (other sources stored talent changes after that read, so the
+    build may be older than the character), spec, points per tree in the
+    client's trees (wowsims.tabs), sections: each tree with every talent on
+    the client's grid ({col, row, name, icon, rank, max, spell}, from
+    data/class-reference.json)}. talents.from_addon makes the card's answer
+    of it. None when no addon read a whole build: the Recorder's learned
+    spells alone are not one, and nothing is guessed from them
+    (talent_spells_seen lists them)."""
+    from wowstats import classguide, wowsims
+
+    tok = classguide.token(cls)
+    ref = ((classguide.reference().get("classes") or {}).get(tok) or {}).get("talents") or {}
+    if not tok or not ref:
+        return None
+    rows = ask(metrics=["state_value", "state_last_t"],
+               group_by=["state_kind", "state_key", "what", "state_source", "source_status"],
+               where=[{"dimension": "state_kind", "op": "in", "values": ["talent", "talent_tree"]},
+                      {"dimension": "in_force", "op": "=", "value": 1},
+                      {"dimension": "state_source", "op": "in", "values": list(BUILD_SOURCES)}])
+    whole = [r for r in rows if r["state_kind"] == "talent_tree" and r["state_last_t"] is not None]
+    if not whole:
+        return None
+    # The source whose newest read of the whole build is the latest; on a tie, BUILD_SOURCES' order.
+    read = {s: max(float(r["state_last_t"]) for r in whole if r["state_source"] == s)
+            for s in {r["state_source"] for r in whole}}
+    source = max(read, key=lambda s: (read[s], -BUILD_SOURCES.index(s)))
+    mine = [r for r in rows if r["state_source"] == source]
+    tabs = wowsims.tabs(tok) or list(dict.fromkeys(t.get("tree") for t in ref.values() if t.get("tree")))
+    points = talents.in_tabs([{"tree": r["what"], "points": int(r["state_value"] or 0)} for r in mine
+                              if r["state_kind"] == "talent_tree"], tabs)
+    rank = {r["what"]: int(r["state_value"] or 0) for r in mine if r["state_kind"] == "talent"}
+    nodes: dict[str, list[dict]] = {}
+    for name, t in sorted(ref.items(), key=lambda kv: (kv[1].get("row") or 0, kv[1].get("col") or 0, kv[0])):
+        nodes.setdefault(t.get("tree"), []).append({
+            "col": t.get("col") or 0, "row": t.get("row") or 0, "name": name, "icon": t.get("icon"),
+            "rank": rank.get(name, 0), "max": t.get("max"), "spell": t.get("spell")})
+    top = max((p["points"] for p in points), default=0)
+    return {"available": True, "source": TALENT_SOURCES[source]["name"], "source_key": source,
+            "at": _utc(read[source]), "status": next(r["source_status"] for r in mine if r in whole), "level": None,
+            # The tree with the most points; two level trees are no spec (as a build span's).
+            "spec": next(p["tree"] for p in points if p["points"] == top)
+            if top and sum(p["points"] == top for p in points) == 1 else None,
+            "points": points, "sections": [{"name": p["tree"], "points": p["points"], "nodes": nodes.get(p["tree"], []),
+                                           "edges": []} for p in points], "unmatched": 0, "why": None}
+
+
+def learned_since(ask, source: str) -> list[str]:
+    """The talent spells the Recorder saw learned after an addon's newest
+    read of the build (spec_now), by name: the next source's word on what
+    that build lacks."""
+    rows = ask(metrics=["spec_talent_spells_since"], group_by=["spec_source", "spec_spells_since"],
+               where=[{"dimension": "spec_source", "op": "=", "value": source}])
+    return sorted({n.strip() for r in rows for n in (r["spec_spells_since"] or "").split(",") if n.strip()})
+
+
+def talent_spells_seen(ask, cls) -> list[dict]:
+    """What the sources with no whole build show of the talents: each talent
+    whose spell a source shows known now, [{talent, tree, source}], by tree
+    then name. The Recorder's learn records and Altoholic's spellbook hold
+    spells, and the combat log the ones the player cast in a fight
+    (Shadowform, Inner Focus), never points per tree: this is what they
+    can say, and no build."""
+    from wowstats import classguide
+
+    ref = ((classguide.reference().get("classes") or {}).get(classguide.token(cls)) or {}).get("talents") or {}
+    of = {str(t["spell"]): (name, t.get("tree")) for name, t in ref.items() if t.get("spell")}
+    rows = ask(metrics=["state_value"], group_by=["state_key", "state_source"],
+               where=[{"dimension": "state_kind", "op": "=", "value": "spell"},
+                      {"dimension": "in_force", "op": "=", "value": 1}]) if of else []
+    seen = {(str(r["state_key"]), (TALENT_SOURCES.get(r["state_source"]) or {}).get("name") or r["state_source"])
+            for r in rows}
+    cast = ask(metrics=["spell_casts"], group_by=["fight_spell_id"],
+               where=[{"dimension": "damage_by", "op": "=", "value": "player"}]) if of else []
+    seen |= {(str(r["fight_spell_id"]), "the combat log's casts") for r in cast if r["spell_casts"]}
+    return sorted(({"talent": of[k][0], "tree": of[k][1], "source": s} for k, s in seen if k in of),
+                  key=lambda x: (x["tree"] or "", x["talent"], x["source"]))
+
+
+def _with_battlenet(found: list[dict], builds: list[dict]) -> list[dict]:
+    """`found` (the stored sources' disagreements) with Battle.net's newest
+    read where its points in a tree differ from an addon's newest build
+    (the builds' open spans; none of Battle.net's without `live`): its
+    value beside theirs, points per tree first. `behind`: "battlenet" when
+    an addon's capture shows that read was late (storemodels.settle), so
+    its build is not the one the fights are filed under. Said, never
+    dropped: a late read is still what Battle.net shows."""
+    newest = {b["source"]: b for b in builds if b.get("open")}
+    bn = newest.pop("battlenet", None)
+    if bn is None or not newest:
+        return found
+    trees = {(d["kind"], d["what"]): dict(d) for d in found if d["kind"] == "talent_tree"}
+    for t in bn["trees"]:
+        theirs = {s: next((x["points"] for x in b["trees"] if x["tree"] == t["tree"]), 0)
+                  for s, b in sorted(newest.items())}
+        if all(n == t["points"] for n in theirs.values()):
+            continue
+        d = trees.setdefault(("talent_tree", t["tree"]), {"kind": "talent_tree", "what": t["tree"]})
+        d["values"] = [{"source": "battlenet", "value": t["points"]},
+                       *({"source": s, "value": n} for s, n in theirs.items())]
+        if bn.get("behind"):
+            d["behind"] = "battlenet"
+    return [*trees.values(), *(d for d in found if d["kind"] != "talent_tree")]
+
+
 def _talent_disagreements(ask) -> list[dict]:
     """Where the stored sources that hold the whole build (WoWSims Exporter,
     ForeverDB) show different values now: [{kind, what, values: [{source,
@@ -424,10 +533,11 @@ class Views:
                                 f"seconds, xp, source_id"),
             "deaths": sub(vl, f"{rec} kind:=death | fields _time, zone, level, source_id"),
             "flights": sub(vl, f"{rec} {FLIGHT_RECORDS}"),
-            "player_days": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | stats by (player, context, '
-                                   f"_time:1d) count_uniq(source_id) as n",
-                               ("player", "context", "_time"), {"n": "sum"}),
-            "players": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | stats by (player) max(_time) as '
+            # By char too: the rows under the first name alone are set apart (storemodels.cut_rows).
+            "player_days": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.NAMED} | stats by (char, player, '
+                                   f"context, source, _time:1d) count_uniq(source_id) as n",
+                               ("char", "player", "context", "source", "_time"), {"n": "sum"}),
+            "players": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.NAMED} | stats by (player) max(_time) as '
                                f"last_seen, max(level) as level, uniq_values(class) limit 3 as classes, "
                                f"uniq_values(race) limit 3 as races, uniq_values(zone) limit 12 as zones",
                            ("player",), {"last_seen": "maxtime", "level": "max", "classes": "union",
@@ -477,7 +587,9 @@ class Views:
         cat = talents.shared().get()
         bnet = self.bnet_talents(char)
         cls = header.get("class") or (gear or {}).get("class")
-        tal, spec = talents.from_battlenet(cat, cls, bnet)
+        # The card's talents: Battle.net's read, or the newest whole build an addon read (talents_now).
+        tal, spec = self.talents_now(char, cls, bnet, cat,
+                                     pages.asker(char, res["layer"]) if res.get("layer") is not None else None)
         spec["scored_for"] = self.scored_for(char, gearmod.pick_sheet(res["gear"]), header, cat, tal)
         if spec.get("name"):
             header["spec"] = spec["name"]  # the hero line says what the talents are
@@ -523,7 +635,7 @@ class Views:
             return None
         ref = gearmod.reference()
         sheet = gearmod.sheet(row, header)
-        sheet["talents"] = (tal.get("points") or None) if tal.get("available") else None
+        self.sheet_talents(sheet, tal)
         w = gearmod.scored_for(ref, sheet.get("class"), sheet, self.settings.weights.get(char))
         if not w:
             return None
@@ -590,6 +702,13 @@ class Views:
         its names (wowsims.tabs, talents.in_tabs), so one build is the same
         text whoever read it: ForeverDB's Shadow 31 and Battle.net's "Shadow
         Magic" 31 with no Holy line are both 2/0/31.
+
+        Battle.net's profile lags the game. A read of its that shows a build
+        an addon's earlier capture has grown out of is a late read
+        (storemodels.settle): its span says so (`behind`), it is no change
+        (nor is the profile catching up afterwards), Battle.net's source
+        line reads `behind` with the capture that shows it, and `disagree`
+        lists its value beside the addon's.
 
         {"char", "available", "why", "sources": [...], "changes": [...] newest
         first, "builds", "days", "since", "not_recorded", "addon"}."""
@@ -712,7 +831,12 @@ class Views:
                             "battlenet", talents.in_tabs(x.get("trees") or [], trees), parse_t(x["t"]).timestamp(),
                             parse_t(x.get("until") or x["t"]).timestamp(), status="current", open=False))
                     mine[-1]["open"] = True
-                    builds += mine
+                    # The addons first: a read that shows a build an addon's capture already grew out
+                    # of is the profile running late (storemodels.settle), no build and no change.
+                    builds = storemodels.settle(builds + mine, BUILD_SOURCES)
+                    late = {b["until_t"]: b["behind"] for b in builds if b.get("behind")}
+                    if builds[-1].get("behind"):
+                        bn["status"], bn["behind"] = "behind", builds[-1]["behind"]
                     # The addons first: an addon that read the whole build before the window and after it
                     # tells this change itself, between its own two reads.
                     reads = {}
@@ -730,6 +854,12 @@ class Views:
                         c["after"] = talents.in_tabs(c["after"], trees)
                         if c["before"] == c["after"] and not c["gained"] and not c["dropped"]:
                             continue  # the same build, spelled another way by two reads
+                        # From a late read to no more than the addon had captured: the profile
+                        # catching up with a change the addon told with its own window.
+                        told = late.get(w0)
+                        now = "/".join(str(x["points"]) for x in c["after"])
+                        if told and (now == told["build"] or storemodels.behind({"build": now}, told)):
+                            continue
                         out.append({**c, "t": _utc(t), "source": "battlenet", "source_name": info["name"],
                                     "basis": "reads" if w0 is not None else "open_start",
                                     "window_start": _utc(w0) if w0 is not None else None,
@@ -737,7 +867,7 @@ class Views:
                                     # Reads were missed inside the window: wider than the 2 hours between two reads.
                                     "outage": bool(x.get("outage"))})
             sources.append(bn)
-            res["available"] = res["available"] or bn["status"] == "current"
+            res["available"] = res["available"] or bn["status"] in ("current", "behind")
             if any(x["source"] == "wowsims" and x["status"] != "no_events" for x in sources):
                 try:
                     res["not_recorded"] = wowsims.missing_from(cat or talents.shared().get(), cls,
@@ -748,7 +878,7 @@ class Views:
         res["changes"] = out
         res["builds"] = sorted(builds, key=lambda b: (b["from_t"], b["source"]))
         res["since"] = min((x["last_read"] for x in sources if x["last_read"]), default=None)
-        res["disagree"] = _talent_disagreements(ask)
+        res["disagree"] = _with_battlenet(_talent_disagreements(ask), res["builds"])
         if not res["available"]:
             res["why"] = "no_source"
         return res
@@ -758,7 +888,16 @@ class Views:
         combat log's, from the prepared copy), from the best source whose
         build holds the whole fight: an addon's read of the whole build
         (ForeverDB, then WoWSims Exporter), else Battle.net's (in `history`,
-        talent_history's answer, only when it was asked with `live`). Joined
+        talent_history's answer, only when it was asked with `live`). A
+        source's newest build stays in force after its newest read until a
+        stored source says the talents changed (`history`'s changes; for an
+        addon's build a level gained too, a point to spend). A Battle.net
+        read an addon's capture shows was late holds no fight past the start
+        of the window that change fell in (storemodels.settle). A fight no
+        read holds, between two reads of an addon, is placed by the level
+        the character had then, the next source that has it (basis `level`,
+        storemodels.by_level: certain at the earlier build's level, above
+        it on the assumption that each point was spent at its ding). Joined
         for this one answer through the `fight_builds` store model
         (wowstats.storemodels.fight_builds): Battle.net's builds are read
         from vm-wow per call and reach no prepared table, no copy on disk
@@ -769,7 +908,7 @@ class Views:
         fights, kills, active_s, damage, dps, s_per_kill}), "unknown": [{why,
         means, fights, kills}], "sources": the build sources in the order
         tried}."""
-        from wowstats import storemodels
+        from wowstats import storemodels, talentgen
         from wowstats.analysis import semantic
 
         cp, fights, last = self.layer_copy(char), [], None
@@ -787,7 +926,28 @@ class Views:
                 break
             last = rows[-1]["fight_t"]
         order = (*BUILD_SOURCES, "battlenet")
-        out = storemodels.fight_builds(fights, history.get("builds") or [], order)
+        # What the stored sources saw of the talents changing, as (earliest, seen): what ends a
+        # build in force after Battle.net's newest read (storemodels.build_at).
+        changed = [(t - float(c.get("window_s") or 0), t) for c in history.get("changes") or []
+                 if c.get("source") != "battlenet" for t in [parse_t(c["t"]).timestamp()]]
+        # The levels gained, each by its most exact source, as the talent points they gave
+        # (talentgen.points_at: the client's rule): what ends an addon's newest build in force
+        # besides a talent change, and what places a fight between two of its reads (by_level).
+        dings: dict = {}
+        for r in self.layer_ask(char)(metrics=["change_to", "window_s_max"], group_by=["state_source", "seen_t"],
+                                      where=[{"dimension": "state_kind", "op": "=", "value": "level"}]):
+            level, t, w = opt_num(r["change_to"]), float(r["seen_t"]), float(r["window_s_max"] or 0)
+            if level is not None and (level not in dings or w < dings[level][1] - dings[level][0]):
+                dings[level] = (t - w, t)
+        earned: dict = {}
+        for level in sorted(dings):
+            earned.setdefault(talentgen.points_at(int(level)), dings[level])
+        for f in fights:
+            f["allowed"] = talentgen.points_at(int(f["level"])) if f["level"] is not None else None
+        # The addons' changes whose whole gain is one talent: the builds between are known.
+        one = {(c["source"], int(parse_t(c["t"]).timestamp())) for c in history.get("changes") or []
+               if c.get("source") in BUILD_SOURCES and len(c.get("gained") or []) == 1 and not c.get("dropped")}
+        out = storemodels.fight_builds(fights, history.get("builds") or [], order, changed, earned, one)
         have = {b["source"] for b in history.get("builds") or []}
         return {**out, "sources": [s for s in order if s in have]}
 
@@ -808,12 +968,47 @@ class Views:
         except Exception:  # noqa: BLE001
             return {"error": True}
 
-    def talent_points(self, char: str, cls) -> list[dict] | None:
-        """Points per tree under the frame's own names, in the game's tab
-        order (Battle.net says "Shadow Magic" and lists it second), for the
-        gear advice's spec detection. None without Battle.net's talents."""
-        tal, _ = talents.from_battlenet(talents.shared().get(), cls, self.bnet_talents(char))
-        return (tal.get("points") or None) if tal.get("available") else None
+    def talents_now(self, char: str, cls, bnet: dict | None, cat: dict | None = None, ask=None) -> tuple[dict, dict]:
+        """The talents now and the spec line, from whichever source has the
+        whole build: the one chain the card, the gear advice's spec
+        detection and the MCP read (tools.current_talents), each link tried
+        before the answer says there are none.
+
+        - Battle.net's read (`bnet`: bnet_talents' answer; None where it
+          may not be read, the MCP with the person's switch off);
+        - the newest whole build an addon read (addon_talents: ForeverDB's
+          capture, WoWSims Exporter's save), when Battle.net has none or
+          that read is the newer one. It carries its source, its read time,
+          `status` (outpaced: other sources stored talent changes after it)
+          and `learned_since`, the talent spells the Recorder saw learned
+          after it;
+        - neither: Battle.net's answer with its why. No build is made of
+          learned spells (talent_spells_seen lists them).
+
+        `ask`: the character's semantic asker, layer_ask's by default; a
+        layer that doesn't answer leaves Battle.net's word alone."""
+        cat = cat if cat is not None else talents.shared().get()
+        tal, spec = talents.from_battlenet(cat, cls, bnet)
+        if tal.get("available"):
+            tal = {**tal, "source_key": "battlenet", "status": "current"}
+        try:
+            ask = ask or self.layer_ask(char)
+            build = addon_talents(ask, cls)
+        except Exception:  # noqa: BLE001 - no layer for this character: no addon build to read
+            build = None
+        if not build or (tal.get("available") and not (tal.get("at") and parse_t(build["at"]) > parse_t(tal["at"]))):
+            return tal, spec
+        return talents.from_addon(cat, cls, {**build, "learned_since": learned_since(ask, build["source_key"])})
+
+    @staticmethod
+    def sheet_talents(sheet: dict, tal: dict) -> None:
+        """The gear advice's spec detection on a sheet: the points per tree
+        in the game's tab order and who read them (talents_now's answer:
+        Battle.net, or the newest whole build an addon read). None when no
+        source has the build."""
+        known = bool(tal.get("available"))
+        sheet["talents"] = (tal.get("points") or None) if known else None
+        sheet["talents_from"] = tal.get("source") if known else None
 
     def quests_done(self, char: str, worn: dict | None = None) -> dict[int, str]:
         """Every quest the character has done -> what says so: the history
@@ -906,7 +1101,7 @@ class Views:
                 return {**base, "available": False, "why": "no character sheet yet"}
             row, worn_from = gearmod.no_sheet(header, worn, row)
         sheet = gearmod.sheet(row, header)
-        sheet["talents"] = self.talent_points(char, sheet.get("class"))  # spec detection: Battle.net only
+        self.sheet_talents(sheet, self.talents_now(char, sheet.get("class"), self.bnet_talents(char))[0])
         sheet["worn_stats"] = worn
         try:
             sheet["reps"], sheet["pvp_rank"] = gearmod.standings_of(standings.result())
@@ -1235,8 +1430,9 @@ class Views:
                 "notable": sum(g["notable"] for g in out), "quality_known": names.table != {}}
 
     def people(self, char: str) -> dict:
-        """FULL view only: other players seen (Polestar's sightings) and the
-        dungeon runs with what the addons saved about each group."""
+        """FULL view only: other players seen (every source's sightings,
+        build_players) and the dungeon runs with what the addons saved about
+        each group."""
         data = self.char(char)
         runs = insights.dungeon_runs(self.q, self.char_filter(char))
         players = data.get("players") or {}
@@ -1771,8 +1967,17 @@ def deaths_per_level(by_level: dict, climb: list[dict], spans: list[tuple], gaps
 
 def build_players(char: str, summary: list[dict], days: list[dict]) -> dict:
     """The People tab's players: the `players` store model's metrics per
-    player (wowstats.storemodels.players), the regulars first."""
-    per = storemodels.players(days, summary, lambda p: norm_char(p) != char)
+    player (wowstats.storemodels.players), the regulars first: everyone a
+    source named, a day counted whichever source saw them. `days`: the
+    store's rows by char, player, context, source and day. `recurring`: the
+    30 seen on the most days; `recurring_total`: how many there are;
+    `sources`: what named them, what each can see and what isn't counted
+    (storemodels.player_sources)."""
+    def keep(p):
+        return norm_char(p) != char
+
+    days, cut = storemodels.cut_rows(days, char)
+    per = storemodels.players(days, summary, keep)
     out = []
     for p, d in per.items():
         out.append({"player": p, "days": d["days"], "day_list": d["day_list"], "group_days": d["group_days"],
@@ -1780,10 +1985,18 @@ def build_players(char: str, summary: list[dict], days: list[dict]) -> dict:
                     "last_seen": d["last_seen"], "level": opt_num(d["level"]),
                     "class": (jlist(d["classes"]) or [None])[0], "race": (jlist(d["races"]) or [None])[0],
                     "zones": jlist(d["zones"])})
+    # Ties as the players tool breaks them (the one seen last, then by name):
+    # the store's stats rows come in no set order, and only 30 are shown.
+    out.sort(key=lambda r: r["player"])
+    out.sort(key=lambda r: parse_t(r["last_seen"]), reverse=True)
     out.sort(key=lambda r: (-r["days"], -r["grouped"], -r["sightings"]))
-    recurring = [r for r in out if r["days"] >= 2 or r["grouped"] >= 2]
+    # Seen on two days. Not "grouped twice" by sightings: the combat log names a groupmate every 10 minutes
+    # and ForeverDB_Helper once a day, so one group is several sightings; two groups are two days or can't be told.
+    recurring = [r for r in out if r["days"] >= 2]
     last_day = max((day for d in per.values() for day in d["day_list"] if day), default=None)
-    return {"recurring": recurring[:30], "total": len(out), "once": len(out) - len(recurring), "last_day": last_day}
+    return {"recurring": recurring[:30], "recurring_total": len(recurring), "total": len(out),
+            "once": len(out) - len(recurring), "last_day": last_day,
+            "sources": storemodels.player_sources(days, keep, cut)}
 
 
 def build_flights(rows: list[dict]) -> dict:

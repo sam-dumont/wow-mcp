@@ -83,8 +83,9 @@ PHONE = ("Format for a phone: a few short headed sections, bullets, no table wid
 COMMANDS = {
     "plan": ("Plan my next hours", "A time-boxed plan for the next hours (default 3).",
              {"name": "hours", "description": "How many hours (default 3)"},
-             "Plan my next {arg} hours. Call plan_session with hours={arg} and write the plan up as its brief says, "
-             "from its facts only; call check_plan with your text and fix any number it lists before answering."),
+             "Plan my next {arg} hours. Call plan_session with hours={arg}: choose between its options for this "
+             "player and say why, with the numbers as its facts and options give them; call check_plan with your "
+             "text and fix any number it lists before answering."),
     "now": ("What now?", "The next 30 to 45 minutes, in three lines.", None,
             "What should I do right now? Call next_step. Answer in three lines: what to do, why (with its number), "
             "and the one thing to drop or skip."),

@@ -15,7 +15,7 @@ Now one manager holds them:
   no gear advice;
 - replaced when the events changed (`probe`: the prep's version, the number
   of events and the newest one's time; the event cache answers both from
-  memory), the new one swapped in before the old closes when the budget has
+  memory) or the item catalog a build reads did, the new one swapped in before the old closes when the budget has
   room for both, else the old one closed first;
 - at most `cap()` open (wowstats.analysis.budget: from the container's
   memory limit; ANALYSIS_COPIES_MAX), the least recently used closed past
@@ -184,9 +184,12 @@ def key_of(store, char: str) -> tuple:
 
 
 def probe_of(rows: list[dict]) -> tuple:
-    """What says the events changed: the prep's version, how many, the newest,
-    and a digest of each one's id, revision and time (a late event, a
-    retention cut and a new revision all move it; 25k events in about 10 ms)."""
+    """What says a copy of these events is out of date: the prep's version,
+    how many, the newest, a digest of each one's id, revision and time (a
+    late event, a retention cut and a new revision all move it; 25k events
+    in about 10 ms), and the item catalog a build would read
+    (prep.catalog_mark: a copy built before the catalog loaded has no
+    item_values, and is built again once it is there)."""
     import hashlib
 
     from . import prep
@@ -194,7 +197,8 @@ def probe_of(rows: list[dict]) -> tuple:
     h = hashlib.blake2b(digest_size=16)
     for r in rows:
         h.update(f"{r.get('source_id')}|{r.get('rev')}|{r.get('_time')}|{r.get('char')}\n".encode())
-    return prep.PREP_VERSION, len(rows), max((str(r.get("_time") or "") for r in rows), default=""), h.hexdigest()
+    return (prep.PREP_VERSION, len(rows), max((str(r.get("_time") or "") for r in rows), default=""), h.hexdigest(),
+            prep.catalog_mark())
 
 
 @functools.cache
@@ -227,7 +231,7 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             known = cp.snap if cp is not None and not cp.closed else None
         # Only a copy whose rows came through the store's event cache has a
         # snapshot: then the cache is asked for its number, not for the rows.
-        if known is not None and known == (store.cache.read_mark(key[-1]), prep.PREP_VERSION):
+        if known is not None and known == (store.cache.read_mark(key[-1]), prep.PREP_VERSION, prep.catalog_mark()):
             with _LOCK:
                 if _COPIES.get(key) is cp and not cp.closed:
                     return _hand_out(key, cp)
@@ -238,7 +242,7 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
         # The number of the very snapshot these rows are, when a cache
         # handed them out: no refresh can slip between the two.
         mark = marks.get(eventcache.norm_char(key[-1]))
-        snap = (mark, prep.PREP_VERSION) if mark else None
+        snap = (mark, prep.PREP_VERSION, prep.catalog_mark()) if mark else None
     else:
         as_of = None
     if not rows:

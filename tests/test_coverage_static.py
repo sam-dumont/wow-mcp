@@ -105,6 +105,15 @@ def blind(tmp_path_factory):
     b.close()
 
 
+def timed_keys(rel: str, d: dict) -> set:
+    """The keys of a public answer that carry a coverage time. A talent
+    change's gained and dropped rows hold ranks under `from` and `to`."""
+    if "/talents/" in rel:
+        d = {**d, "changes": [{k: v for k, v in c.items() if k not in ("gained", "dropped")}
+                              for c in d.get("changes") or []]}
+    return TIMED & set(keys_of(d))
+
+
 def keys_of(v):
     if isinstance(v, dict):
         for k, x in v.items():
@@ -155,7 +164,7 @@ def test_public_gets_a_state_never_a_time(gap):
     assert char["gear"]["items_from"] == "battle.net"  # the line's place on the page
     as_of = gap.full.api_char(D.CHAR)["coverage"]["battlenet"]["as_of"]
     for rel, d in gap.public_answers().items():
-        assert not TIMED & set(keys_of(d)), f"{rel}: {sorted(TIMED & set(keys_of(d)))}"
+        assert not timed_keys(rel, d), f"{rel}: {sorted(timed_keys(rel, d))}"
         for s in strings_of(d):
             assert as_of not in s and not s.startswith(D.SHORT_GAP[0][:13]), f"{rel}: {s}"
 
@@ -193,4 +202,4 @@ def test_unknown_stays_unknown_on_both_sites(blind):
     pub = blind.public(publish.data_path("char", D.CHAR))
     assert pub["coverage"] == {"battlenet": "unknown"} and "deaths" not in pub
     for rel, d in blind.public_answers().items():
-        assert not TIMED & set(keys_of(d)), rel
+        assert not timed_keys(rel, d), rel

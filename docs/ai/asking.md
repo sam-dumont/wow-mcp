@@ -50,6 +50,7 @@ in Claude Code they're slash commands. Every tool and prompt:
 - **People**: players your game showed you.
 - **Game rules**: game facts: quests, items, NPCs, zones, rules, how to level your class and its meta.
 - **News**: what's new on Forever this week, and what is coming.
+- **How-tos**: how to answer the common questions with these tools, for an AI client that has no skills.
 
 <!-- /generated:ai-groups -->
 
@@ -155,6 +156,15 @@ up). What comes out lands on your page, and the screened parts on your zogzog li
 5. **Synthesis:** the kept findings against each other; clashes get a deciding query.
 
 </details>
+
+**Where your analysis stands.** Under "How you play" one line says it in every state: current,
+getting old, out of date, made on older analysis data (the server's tables changed since: a new
+analysis reads today's) or no analysis yet. Your assistant gets the same in `play_analysis` and
+`character_summary`, so it can tell you without being asked. Two ways to a new one: ask your own
+assistant (free for the host), or, when you pay for the server's runs yourself (your own
+install), the **Refresh on the server** button on your full page. The button says what a run
+costs before you click, then follows the run and shows the result. On a friend's server there
+is no button: the line says when the server's own run comes, on the host's credit.
 
 **Run it yourself before the server does.** When your host lets the server run the analysis,
 it does so after enough play ({{analysis_hours}} hours by default), on the host's AI credit. From 5 hours

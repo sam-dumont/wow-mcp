@@ -32,12 +32,13 @@ First check whether a typed tool already answers it: `levels`, `zones`, `session
    refused. Fix a refused finding and retry once.
 4. The chat runs long: stop after a handed-in pass; "continue" works in a new chat.
 
-With MCP tasks on your client, the first `analysis_brief`, `play_sql`, `query_metric` or `propose_finding`
-for a character can come back as a task while the server builds its database (a few seconds): poll it,
-then go on. Without tasks the same calls answer inline.
+With MCP tasks, the first `analysis_brief`, `play_sql`, `query_metric` or `propose_finding` for a
+character can come back as a task while its database builds (seconds): poll it, then go on.
 
 At the end tell the player what to do (the nudges and the findings' actions), the observations apart, and
 what the judge refused and why.
+
+For a why, a change or an open question, the wow-analyst skill holds the method: load it too.
 
 ## Rules for every answer
 

@@ -178,6 +178,41 @@ def who_from(sheet: dict, held: dict | None, market: dict | None) -> Who:
                goal=mk.get("mount"))
 
 
+# The slot an Enchanting recipe enchants, as its own name says it ("Enchant
+# Necklace - Agility": the client's spell names), by the shipper's slot id.
+ENCHANT_SLOT = {"Necklace": 2, "Chest": 5, "Boots": 8, "Bracer": 9, "Gloves": 10, "Cloak": 15, "Weapon": 16,
+                "2H Weapon": 16, "Shield": 17, "Off-Hand": 17}
+
+
+def enchant_skill() -> dict[int, int]:
+    """{slot: the lowest Enchanting skill at which a recipe for that slot can
+    be learned}: the trainer's skill for it (the guide's, or one a player's
+    trainer showed), 1 for a recipe known from the start, a formula's own
+    required skill. A recipe with no known way to learn it says nothing; a
+    slot with none isn't in the answer (unknown, never 0)."""
+    data = reference()
+    learn: dict[str, int] = {}
+
+    def at(spell, skill) -> None:
+        if isinstance(skill, int | float) and skill > 0:
+            learn[str(spell)] = min(learn.get(str(spell), 10**6), int(skill))
+
+    for s, r in (data.get("trainer") or {}).items():
+        at(s, r.get("from"))
+    for s, r in ((data.get("_observations") or {}).get("trainer") or {}).items():
+        at(s, r.get("skill"))
+    for spell, req in (data.get("patterns") or {}).values():
+        at(spell, req)
+    out: dict[int, int] = {}
+    for s, r in (data.get("recipes") or {}).items():
+        name = str(r.get("name") or "")
+        slot = ENCHANT_SLOT.get(name.split(" - ")[0][8:]) if r.get("p") == 333 and name.startswith("Enchant ") else None
+        need = 1 if r.get("auto") else learn.get(s)
+        if slot is not None and need is not None:
+            out[slot] = min(out.get(slot, need), need)
+    return out
+
+
 def gear_sources(who: Who | None = None) -> dict[str, list[dict]]:
     """Client create-item spells with a way to learn them. Without a character use
     trainers, auto-learned recipes and guide vendors. With one, add the recipes

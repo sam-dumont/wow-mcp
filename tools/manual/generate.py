@@ -404,9 +404,10 @@ ENDPOINTS = [
           "the page and its files"),
          (["/api/config", "/api/chars", "/api/char", "/api/journal", "/api/overview", "/api/timeline",
            "/api/snapshot", "/api/people", "/api/loot", "/api/dungeons", "/api/meta", "/api/news", "/api/gear",
-           "/api/analysis", "/api/nudge", "/api/items", "/api/plan", "/api/market", "/api/prices", "/api/logsql",
-           "/api/*"], "login",
-          "the page's JSON answers (`/api/plan` also takes a POST)"),
+           "/api/analysis", "/api/analysis/refresh", "/api/nudge", "/api/items", "/api/plan", "/api/market",
+           "/api/prices", "/api/logsql", "/api/*"], "login",
+          "the page's JSON answers (`/api/plan` also takes a POST; a POST to `/api/analysis/refresh` starts the "
+          "server's own analysis of one character, the page's Refresh button)"),
          (["/model3d/*", "/model3d/file/<id>", "/api/model3d", "/render/<char>.webp",
            "/icons/<size>/<name>.jpg"], "login",
           "the 3D view (its frame, and the game files your shipper sent, by id), "
