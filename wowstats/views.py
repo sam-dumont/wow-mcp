@@ -905,7 +905,7 @@ class Views:
 
         {"fights", "builds": [...] oldest first, one per build whatever the
         source ({build, spec, sources: [{source, basis, fights}], from, until,
-        fights, kills, active_s, damage, dps, s_per_kill}), "unknown": [{why,
+        fights, kills, active_s, damage, dps, s_per_kill, mix, matched}), "unknown": [{why,
         means, fights, kills}], "sources": the build sources in the order
         tried}."""
         from wowstats import storemodels, talentgen
@@ -914,11 +914,13 @@ class Views:
         cp, fights, last = self.layer_copy(char), [], None
         while cp is not None:  # every fight, a page at a time: the layer hands out MAX_LIMIT rows a question
             got = cp.run({"metrics": ["damage", "fight_s", "fight_active_s", "fight_kills"],
-                          "group_by": ["fight_t", "level", "zone"], "order_by": ["fight_t"],
+                          "group_by": ["fight_t", "level", "zone", "fight_context"], "order_by": ["fight_t"],
                           "limit": semantic.MAX_LIMIT,
                           "where": [] if last is None else [{"dimension": "fight_t", "op": ">", "value": last}]})
             rows = [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
-            fights += [{"fight_t": r["fight_t"], "t_end": float(r["fight_t"]) + float(r["fight_s"] or 0),
+            # Each fight with its context (fightmix): what its build row's mix and matched number read.
+            fights += [{**json.loads(r["fight_context"] or "{}"), "fight_t": r["fight_t"],
+                        "t_end": float(r["fight_t"]) + float(r["fight_s"] or 0),
                         "level": r["level"], "zone": r["zone"], "damage": r["damage"],
                         "active_s": r["fight_active_s"], "kills": r["fight_kills"]}
                        for r in rows if r["fight_t"] is not None]

@@ -181,3 +181,59 @@ def test_the_semantic_layer_slices_kill_speed_by_the_context():
                        "kill_speed_grouped_share"], group_by=["level"])
     assert (k["kill_speed_mix_n"], k["kill_speed_level_gap"], k["kill_speed_grouped_share"]) == (6, 0.5, 0.0)
     assert k["kill_speed_above_share"] == round(1 / 6, 2)
+
+
+def test_no_kill_speed_comparison_surface_returns_a_speed_without_its_mix():
+    """Every surface where two kill speeds sit side by side: each row with
+    s_per_kill or dps also has its mix and its matched number. fight_builds
+    (the talent tool's), and every semantic model with a kill speed has the
+    level gap beside it (the mix measures)."""
+    from wowstats import storemodels
+    from wowstats.analysis import semantic
+
+    def span(build, t0, t1):
+        return {"source": "foreverdb", "build": build, "from": str(t0), "until": str(t1), "from_t": float(t0),
+                "until_t": float(t1), "points": 31, "spec": None, "trees": []}
+
+    fights = [{**matched_fight(), "fight_t": t, "t_end": t + 15, "level": 32, "zone": "Fixture Vale"}
+              for t in (*range(100, 400, 50), *range(2100, 2400, 50))]
+    out = storemodels.fight_builds(fights, [span("0/0/31", 0, 1000), span("0/5/26", 2000, 3000)], ("foreverdb",))
+    assert len(out["builds"]) == 2
+    for row in out["builds"]:
+        assert {"s_per_kill", "dps"} & set(row)
+        assert {"n", "level_gap", "above", "elite", "grouped", "pull_creatures"} <= set(row["mix"]), row
+        assert {"n", "s_per_kill", "dps", "why"} <= set(row["matched"]), row
+    assert [r["matched"]["n"] for r in out["builds"]] == [6, 6]
+    assert out["builds"][0]["matched"]["s_per_kill"] == 14.0  # active seconds per kill, as s_per_kill
+    # The semantic models: a model with a kill speed carries the level gap beside it; the cross-model ratio
+    # reads the Recorder's kills, whose mix is the kill_speed model's.
+    by: dict[str, set] = {}
+    for m in semantic.catalogue()["metrics"]:
+        by.setdefault(m["model"], set()).add(m["name"])
+    speed = {mod for mod, names in by.items()
+             if any(("s_per_kill" in n or "seconds_per_kill" in n or n.endswith("dps") or n == "kill_speed_fight_s")
+                    for n in names)}
+    assert {"fights", "kill_speed", "change_kills"} <= speed
+    for mod in speed - {"cross"}:
+        assert any("level_gap" in n for n in by[mod]), mod
+    assert "kill_speed_level_gap" in by["kill_speed"]
+
+
+def test_a_change_carries_its_matched_kill_speed_each_side():
+    """A spell learned between six matched fights at 15 s and six at 12 s:
+    change_kills' matched number each side; the grouped kills beside it."""
+    from wowstats.analysis import semantic
+
+    one = {**STATE, "damage": 1400, "active_s": 14.0}
+    rows = [rec(0, "session", 0, level=32), rec(1, "group", 1, size=0), rec(1000, "learn", 2, spell_id=990001),
+            *(fight(100 + 40 * i, [creature(500 + i, 1000, level=32)], **one, duration_s=15.0) for i in range(6)),
+            *(fight(1100 + 40 * i, [creature(600 + i, 1000, level=32)], **one, duration_s=12.0) for i in range(4)),
+            *(rec(1105 + 40 * i, "kill", 10 + i, npc_id=600 + i, level=32, npc_level=32, classification="n",
+                  xp_reward=100) for i in range(4))]
+    layer, ro = semantic.local(prep.build(rows, CHAR, None))
+    got = semantic.run(layer, ro, {"metrics": ["change_matched_s_per_kill_before", "change_matched_s_per_kill_after",
+                                               "change_grouped_kills_after"], "group_by": ["change_id"]})
+    [row] = [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
+    # After: 4 matched fights, under 5: unknown, with the count beside it.
+    assert (row["change_matched_s_per_kill_before"], row["change_matched_s_per_kill_after"]) == (15.0, None)
+    assert row["change_matched_s_per_kill_after_evidence"] == 4 and row["change_grouped_kills_after"] == 0

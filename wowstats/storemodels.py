@@ -488,7 +488,16 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
     client's trees) are one row, from the first read that showed it to the
     last, with `sources`: who read it for how many of the fights, and on
     what basis. A row ends only where the next fight's build differs, so two
-    rows in a row are the before and after of a change."""
+    rows in a row are the before and after of a change.
+
+    Two builds are also two periods: each build row carries its fights'
+    `mix` and its `matched` number (wowstats.fightmix.compare over every
+    build row at once, active seconds per kill as s_per_kill): only the
+    matched number compares two builds. `fights` rows carry fightmix's
+    context keys for that (Views.fight_builds: the fights model's
+    fight_context)."""
+    from wowstats import fightmix
+
     rel, runs = [], []
     for f in sorted(fights, key=lambda f: float(f["fight_t"])):
         x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order, changed, earned,
@@ -503,10 +512,13 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
                 runs.append(({"build": x["build"]}, [], []))
             runs[-1][1].append(rel[-1])
             runs[-1][2].append(x)
-    for _, rows, spans in runs:
+            runs[-1][0].setdefault("fights", []).append(f)
+    by_run: dict[tuple, list[dict]] = {}
+    for head, rows, spans in runs:
         first, last = min(spans, key=lambda x: x["from_t"]), max(spans, key=lambda x: x["until_t"])
         for row in rows:
             row["build_from"], row["build_until"] = first["from"], last["until"]
+        by_run.setdefault((first["from"], last["until"], head["build"]), []).extend(head["fights"])
     metrics = ["build_fights", "build_kills", "build_active_s", "build_damage", "build_dps", "build_s_per_kill"]
     run = ["build_from", "build_until", "build", "build_spec"]
     is_known = [{"dimension": "build", "op": "is not null"}]
@@ -524,13 +536,16 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
                                           "group_by": ["build_unknown_why"],
                                           "where": [{"dimension": "build", "op": "is null"}],
                                           "order_by": ["-build_fights"]})
+    sides = fightmix.compare([by_run.get((r["build_from"], r["build_until"], r["build"]), []) for r in known],
+                             seconds="active_s")
     return {"fights": len(rel),
             "builds": [{"build": r["build"], "spec": r["build_spec"],
                         "sources": read_by.get(tuple(r[k] for k in run)) or [],
                         "from": r["build_from"], "until": r["build_until"],
                         "fights": r["build_fights"], "kills": r["build_kills"], "active_s": r["build_active_s"],
-                        "damage": r["build_damage"], "dps": r["build_dps"], "s_per_kill": r["build_s_per_kill"]}
-                       for r in known],
+                        "damage": r["build_damage"], "dps": r["build_dps"], "s_per_kill": r["build_s_per_kill"],
+                        **side}
+                       for r, side in zip(known, sides, strict=True)],
             "unknown": [{"why": r["build_unknown_why"], "means": BUILD_WHY.get(r["build_unknown_why"]),
                          "fights": r["build_fights"], "kills": r["build_kills"]} for r in unknown]}
 

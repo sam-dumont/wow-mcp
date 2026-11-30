@@ -2321,6 +2321,7 @@ fights:
     power_start_band: {expr: _.power_start_band, description: "The power's share at the pull, banded as hp_start_band. Readiness for mana only: rage starts near 0, energy refills in seconds."}
     with_pet: {expr: _.pet_present, description: "1 when the player's own pet or guardian fought, 0 when none did; NULL: unknown (older reader)."}
     matched: {expr: _.matched, description: "1 when the fight passes the matching rule (wowstats.fightmix): solo, one creature, no elite, level gap -1..+1, the player and the pet at 80%+ health at the pull."}
+    fight_context: {expr: _.fight_context, description: "One fight's context as JSON (the columns wowstats.fightmix reads): group by it with fight_t to read the mix of any set of fights."}
     matched_why: {expr: _.matched_why, description: "Why a fight isn't matched: the rule's first failing condition."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions); NULL for a fight outside the spans the Recorder saw."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
@@ -2697,6 +2698,30 @@ change_kills:
       description: "Combat seconds after the change, at its level."
       metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: reconstructed, unit: seconds,
                  caveats: "Outside instances. One change's: group by change_id."}
+    change_grouped_kills_before:
+      expr: _.grouped_before.sum()
+      description: "Paid kills grouped before the change. The Recorder's group record in force at the kill."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
+                 caveats: "One change's: group by change_id. Read it with change_kills_before: grouped kills are slower to read."}
+    change_grouped_kills_after:
+      expr: _.grouped_after.sum()
+      description: "Paid kills grouped after the change."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
+                 caveats: "As change_grouped_kills_before."}
+    change_matched_s_per_kill_before:
+      expr: (_.matched_s_before.sum() / _.matched_kills_before.sum().nullif(0)).round(1)
+      description: "Fight seconds per kill over matched fights before the change, at its level. The number that compares the two sides."
+      metadata: {needs_group: [change_id], kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
+                 caveats: "Matched: wowstats.fightmix's rule, in the level's main pet stratum. NULL under 5 matched fights on the side.",
+                 eligibility: {where: "_.matched_before > 0", means: "Changes with matched fights before."},
+                 min_evidence: {count: "_.matched_before.sum()", at_least: 5, means: "Matched fights before the change."}}
+    change_matched_s_per_kill_after:
+      expr: (_.matched_s_after.sum() / _.matched_kills_after.sum().nullif(0)).round(1)
+      description: "Fight seconds per kill over matched fights after the change, at its level."
+      metadata: {needs_group: [change_id], kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
+                 caveats: "As change_matched_s_per_kill_before.",
+                 eligibility: {where: "_.matched_after > 0", means: "Changes with matched fights after."},
+                 min_evidence: {count: "_.matched_after.sum()", at_least: 5, means: "Matched fights after the change."}}
   calculated_measures:
     change_s_per_kill_before:
       expr: _.change_combat_s_before / _.change_kills_before
