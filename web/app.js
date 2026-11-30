@@ -952,6 +952,14 @@ function legacyBlock(lg) {
     h('p', {}, ...head));
 }
 
+function talentSource(t) {
+  if (!t.source) return '';
+  const since = t.learned_since || [];
+  return `From ${t.source}${t.at ? `, read ${when(t.at)}` : ''}.`
+    + (t.status === 'outpaced' ? ' Other sources stored talent changes after that read: the build may be older than the character.' : '')
+    + (since.length ? ` Learned since, as the Recorder saw: ${since.join(', ')}.` : '');
+}
+
 function renderTalents(d) {
   let box = $('#talents');
   if (!box) {
@@ -977,8 +985,13 @@ function renderTalents(d) {
   const kids = [h('h2', { class: 'rule-title', text: 'Talents' }), head, ...notes];
   if (!t.available) {
     kids.push(h('p', { class: 'empty' }, h('strong', { text: 'No talents yet.' }),
-      ' They show once Battle.net has read this character: it reads every 2 hours.'));
+      ' They show once Battle.net has read this character (it reads every 2 hours), or once an addon that saves ' +
+      'the whole build (ForeverDB, WoWSims Exporter) has sent one.'));
   } else {
+    // Who read this build and when (views.talents_now): Battle.net, or the
+    // newest whole build an addon read, with what that read may lack.
+    const src = talentSource(t);
+    if (src) kids.push(h('p', { class: 'sub tsource', text: src }));
     kids.push(h('div', { class: 'tframe' }, (t.sections || []).map((sec) => {
       // The game's frame: 4 columns by 7 tiers, always (a phone shrinks the
       // icons, never the columns), the prerequisite arrows under the icons.
@@ -4267,7 +4280,11 @@ async function loadPlan(name) {
     // training it didn't see): a hedge, never "not trained".
     h('div', { text: t.quest ? `${t.quest.name} at level ${t.level}. ${t.quest.action} Paid trainer alternative: ${t.trainer_alternative}.` :
       `Riding at ${t.level}${t.may_be_trained ? ', if not trained yet' : ''}: ${t.need} needed, ${t.left} to go` +
-      (t.eta ? ` (about ${t.eta} of play at ${s.gold_rate}${t.eta_level ? `, level ${t.eta_level}` : ''})` :
+      (t.eta ? ` (about ${t.eta} of play at ${s.gold_rate}${t.eta_level ? `, level ${t.eta_level}` : ''}` +
+        (t.eta_all_time && s.gold_rate_all_time ? `; ${t.eta_all_time} at the all-time ${s.gold_rate_all_time}` : '') + ')' :
+        // The purse fell over the window: no time at that rate, the all-time one stands next to it.
+        t.purse_fell ? ` (the purse fell over ${s.gold_rate_window}` +
+          (t.eta_all_time && s.gold_rate_all_time ? `; about ${t.eta_all_time} of play at the all-time ${s.gold_rate_all_time})` : ')') :
         s.gold_rate ? '' : ' (no gold rate measured yet)') + (t.behind ? '. Behind your level pace.' : '.') }),
     t.pct != null ? h('div', { class: 'bar', role: 'img', 'aria-label': `${t.pct}% saved` },
       h('i', { 'width%': Math.max(0, Math.min(100, t.pct)) })) : null));
@@ -4275,7 +4292,9 @@ async function loadPlan(name) {
   const rev = r ? h('p', { text: `Last plan (${r.hours} h): ` + (r.ratio ? `you needed ${r.ratio}× the planned time` :
     'not far enough in to compare') + (r.end_actual != null ? `; level ${r.end_actual} at its end, ${r.end_planned} planned.` :
     '.') }) : h('p', { class: 'sub', text: 'No plan compared yet: make one, play past its first checkpoint.' });
-  fill(out, h('p', { text: `Gold ${s.gold}` + (s.gold_rate ? `, ${s.gold_rate} net over ${s.gold_rate_n} logouts.` : '.') }),
+  fill(out, h('p', { text: `Gold ${s.gold}` + (s.gold_rate ? `, ${s.gold_rate} net over ${s.gold_rate_window || `${s.gold_rate_n} logouts`}` +
+    (s.gold_rate_all_time ? ` (${s.gold_rate_all_time} all-time)` : '') +
+    (s.gold_income_rate ? `, ${s.gold_income_rate} before the training the records price.` : '.') : '.') }),
     ...tiers, rev, ...dungeonForecastLines(s.dungeon_forecasts));
 }
 

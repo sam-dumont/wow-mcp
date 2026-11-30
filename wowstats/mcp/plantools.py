@@ -325,7 +325,9 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
     return {"char": inp["who"]["char"], "level": inp["level"], "gold": T.gold(m["gold_copper"]),
             "gold_rate": inp.get("gold_rate"),
             "tiers": [{**t, "need": T.gold(t["need_copper"]), "left": T.gold(t["left_copper"]),
-                       "eta_played": T.dur(t["eta_played_s"]), "gold_at_level": T.gold(t["gold_at_level_copper"])}
+                       "eta_played": T.dur(t["eta_played_s"]),
+                       "eta_all_time_played": T.dur(t.get("eta_all_time_played_s")),
+                       "gold_at_level": T.gold(t["gold_at_level_copper"])}
                       for t in m["tiers"]],
             "current": (m.get("current") or {}).get("name"), "behind": m["behind"], "discount": m.get("discount"),
             "unknown": m.get("unknown"), "gold_options": E.gold_options(inp, m, dl),
@@ -334,7 +336,13 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                     "left and eta_played include earlier unpurchased tiers. When comes_with_mount is true the "
                     "training includes the mount; "
                     "extra_mount_copper is a second vendor mount, optional and not in need: never quote it as the "
-                    "price of riding. Net gold per online hour between logout snapshots (n given). The savings roll "
+                    "price of riding. gold_rate is net gold per online hour between purse readings, over two "
+                    "windows: `recent` (the newest sessions holding 5 h online) and `all_time`, each with what the "
+                    "records price as spent (training, derived), the income that makes (net + spent) and the part "
+                    "no record explains. Its top-level rate (`window` says which, `window_text` on how much) "
+                    "projects eta_played and gold_at_level; eta_all_time_played is the same at the all-time rate. "
+                    "purse_fell: the purse fell over the window, so no time at that rate. Two rates, no forecast: "
+                    "read recent against earlier, and say which rate a time rests on. The savings roll "
                     "over to the next tier once one is bought. may_be_trained: the tier counts as not bought, but "
                     "nothing that reads the game saw it either way (no Altoholic spellbook with riding in it): say "
                     "\"if not trained yet\", never that it isn't. Gold options are priced, never required. " + CITE}

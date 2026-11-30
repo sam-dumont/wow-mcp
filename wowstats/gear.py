@@ -3485,18 +3485,21 @@ def capstone_check(ref: Reference, cls, key: str, level, tree_points: dict[str, 
 def spec_why(ref: Reference, cls: str, key: str, label: str, how: str, sheet: dict) -> str:
     """Where the spec came from, in plain words: "Scored for Shadow because
     most of your talent points are there (Shadow 21, Discipline 5, as
-    Battle.net last read them)"."""
+    Battle.net last read them)", naming who read them (sheet talents_from:
+    Battle.net, or the addon whose whole build it is)."""
     if how == "talents":
         pts = [t for t in sheet.get("talents") or [] if isinstance(t, dict) and t.get("points")]
         shown = ", ".join(f"{t.get('tree') or '?'} {t['points']}" for t in sorted(pts, key=lambda t: -t["points"]))
-        why = (f"most of your talent points are in {label} ({shown}, as Battle.net last read them) and nothing "
+        why = (f"most of your talent points are in {label} ({shown}, as {sheet.get('talents_from') or 'Battle.net'} "
+               f"last read them) and nothing "
                f"else picks a spec: pick one on the gear page or set the site's WEIGHTS to score for another")
     else:
         addon = sheet.get("spec_from") or "a gear addon (ForeverLevelingBiS or GearQuestForever)"
         why = SPEC_WHY.get(how, how).format(label=label, addon=addon, cls=cls.title())
         if how == "default":
-            why += (". No talents known yet: once Battle.net's read (every 2 hours) knows the character, "
-                    "the tree with the most points is the hint")
+            why += (". No talents known yet: once Battle.net's read (every 2 hours) knows the character, or an "
+                    "addon that saves the whole build (ForeverDB, WoWSims Exporter) sends one, the tree with "
+                    "the most points is the hint")
     return f"Scored for {label} because {why}."
 
 

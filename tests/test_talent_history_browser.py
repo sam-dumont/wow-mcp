@@ -85,7 +85,9 @@ def site(tmp_path_factory):
 
     def mage(self, name):
         d = char(self, name)
-        tal, spec = talents.from_battlenet(talents.shared().get(), "MAGE", MAGE_BNET)
+        # The card's own chain (Views.talents_now): Battle.net's read, or, in mode "card", none of it
+        # and the newest whole build an addon read.
+        tal, spec = self.talents_now(name, "MAGE", None if MODE["v"] == "card" else MAGE_BNET)
         return {**d, "talents": tal, "spec": spec,
                 "header": {**d["header"], "class": "MAGE", "race": "Gnome", "faction": "Alliance", "level": 30}}
 
@@ -102,7 +104,8 @@ def site(tmp_path_factory):
     fdb.append({**fdb[-1], "talents": "0002-005", "_time": _t(1), "source_id": f"foreverdb:talents:{CHAR}:9"})
     both = pages.asker(CHAR, copies.build(saves + fdb, CHAR))
     mp.setattr(views.Views, "layer_ask",
-               lambda self, char: {"addon": held, "both": both}.get(MODE["v"]) or pages.asker(char, None))
+               lambda self, char: {"addon": held, "card": held, "both": both}.get(MODE["v"])
+               or pages.asker(char, None))
     mp.setattr(wowsims, "missing_from", lambda cat, cls, bnet: ["Arctic Reach"] if MODE["v"] == "addon" else [])
     env = {"VL_URL": "http://vl.invalid", "MODEL3D": "off", "PUBLISH_DIR": str(tmp / "site"),
            "ZOGZOG_KEY_FILE": str(tmp / "zogzog.key"), "MODEL3D_CACHE_DIR": str(tmp / "cache")}
@@ -117,7 +120,7 @@ def site(tmp_path_factory):
     live = ui.serve(app)
     threading.Thread(target=live.serve_forever, daemon=True).start()
     yield {"zogzog": f"http://wow.localhost:{srv.server_address[1]}/zogzog/?char={CHAR}#{key}",
-           "full": f"http://127.0.0.1:{live.server_address[1]}/?char={CHAR}", "bundle": tmp / "site"}
+           "full": f"http://127.0.0.1:{live.server_address[1]}/?char={CHAR}", "bundle": tmp / "site", "app": app}
     srv.shutdown()
     live.shutdown()
     live.server_close()
@@ -172,6 +175,8 @@ def test_the_full_view_shows_three_weeks_of_changes(site, pw, engine, width, sch
         assert box.locator("a").count() >= 4
         order = pg.evaluate("[...document.querySelectorAll('#talents > *')].map(e => e.className)")
         assert order.index("thistory") > order.index("tframe") and order.index("thistory") < order.index("legacy")
+        # The card says who read the build it draws.
+        assert pg.locator("#talents .tsource").inner_text().startswith("From Battle.net")
         assert no_side_scroll(pg) and not errors
         shots = os.environ.get("TALENT_SHOTS")
         if shots and width == 1280:
@@ -247,6 +252,29 @@ def test_every_missing_source_says_one_line(site, pw, engine, mode, line):
     finally:
         MODE["v"] = "history"
         b.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_the_card_draws_an_addons_build_and_names_its_source(site, pw, engine):
+    """No Battle.net read, and WoWSims Exporter saved the whole build: the
+    card draws it (the next link of the chain, never "No talents yet") and
+    says who read it and when."""
+    MODE["v"] = "card"
+    site["app"]._cache.clear()  # the character's answer is kept 45 s: the other tests' card is Battle.net's
+    try:
+        b, pg, errors = open_page(pw, engine, site["full"], 390)
+        try:
+            said = pg.locator("#talents .tsource").inner_text()
+            assert said.startswith("From WoWSims Exporter, read ") and "No talents yet" not in pg.locator(
+                "#talents").inner_text()
+            assert pg.locator("#talents .tspecname").inner_text().startswith("Frost")
+            assert pg.locator("#talents .tnode.learned").count() >= 3
+            assert no_side_scroll(pg) and not errors
+        finally:
+            b.close()
+    finally:
+        MODE["v"] = "history"
+        site["app"]._cache.clear()
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])

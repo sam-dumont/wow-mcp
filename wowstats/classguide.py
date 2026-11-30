@@ -27,6 +27,7 @@ import re
 import threading
 from pathlib import Path
 
+from .ahsource import price_text
 from .links import wowhead_url
 
 _HERE = Path(__file__).resolve().parent
@@ -35,9 +36,10 @@ CLASSES = ("WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", 
 TOPICS = ("spec", "talents", "stats", "spells", "solo", "dungeon", "quests", "mistakes", "respec", "habit")
 BRACKETS = ((1, 9), (10, 19), (20, 29), (30, 39), (40, 49), (50, 60))
 MAX_LEVEL = 60
-REFERENCE_LABEL = ("reference: guide consensus. The picks the guides take, in their order, not the points this "
-                   "character can or should spend: the rules of the trees (points, row gates, arrows) are the "
-                   "client's, see wowstats.talentgen.legal_space")
+REFERENCE_LABEL = ("reference: a median over the guides, no single guide's order (a guide can take a talent "
+                   "earlier, later or never: reference_guides; a guide's own level order is on its page, not "
+                   "kept here). Not the points this character can or should spend: the rules of the trees are "
+                   "the client's, see wowstats.talentgen.legal_space")
 # The capitals (uiMap ids) and the side each belongs to; Zephras Isle is the
 # Skyborne's home and trains both sides.
 CAPITALS = {1453: "A", 1455: "A", 1457: "A", 1454: "H", 1456: "H", 1458: "H"}
@@ -207,21 +209,78 @@ def taught(cls: str, level: int, race=None, faction=None, have: set[str] | None 
     return out
 
 
-def train(cls: str, level: int, race=None, faction=None, have: set[str] | None = None) -> dict:
+# The unlearned ranks the MCP lists one by one; the rest are counted and priced (train).
+TRAIN_ROWS = 10
+
+
+def _priced(rows: list[dict]) -> list[dict]:
+    """The tool's rows: the price as a player reads it (2g 20s) beside the
+    copper, and no key that holds nothing."""
+    return [{k: v for k, v in {**r, "cost": price_text(r["cost_copper"]) if r.get("cost_copper") is not None
+                               else None}.items() if v is not None} for r in rows]
+
+
+# The sources of spells_known (prep), as an answer names them.
+SPELL_SOURCES = {"altoholic": "Altoholic's spellbook", "learn": "the Recorder's learn records",
+                 "combatlog": "the combat log's casts"}
+
+
+def train(cls: str, level: int, race=None, faction=None, have: set[str] | None = None,
+          book: dict | None = None, tool: bool = False) -> dict:
     """{now, next}: the newest training level at or below `level` and the
-    next one above it, each {level, spells}; None where there is none."""
+    next one above it, each {level, spells}; None where there is none. For
+    the MCP (`tool`, or a spellbook) a rank's price is also `cost` as a
+    player reads it (2g 20s); the page's block keeps the rows as they were.
+
+    With the character's spellbook (`book`: {"status": {spell id: learned,
+    missing, talent or unknown}, "basis": altoholic or recorder, "sources":
+    the spells_known sources that showed a rank known}, the
+    semantic layer's class_spells), `now` is what it has not learned: the
+    ranks at or below its level still missing, newest level first, how many
+    (`ranks`), their total cost, the basis, and how many ranks the Recorder
+    can't tell (unknown: learned before it, or not); no spells when all is
+    learned. A character that skips ranks (a Shadow priest's healing
+    spells) has dozens: the list shows the newest TRAIN_ROWS and `older`
+    counts and prices the rest, so the answer keeps its room for the guide.
+    `how` says which of the two lists `now` is."""
     spells = ((reference().get("classes") or {}).get(cls) or {}).get("spells") or {}
     levels = sorted(int(k) for k in spells)
     now = nxt = None
-    for lv in reversed([x for x in levels if x <= level]):
+    if book is not None:
+        st = book.get("status") or {}
+        mine = [r for lv in levels if lv <= level for r in taught(cls, lv, race, faction, have)]
+        rows = sorted((r for r in mine if st.get(r["id"]) == "missing"),
+                      key=lambda r: (-r["level"], r["name"], r["rank"] or 0))
+        cost = sum(r["cost_copper"] or 0 for r in rows)
+        rest = rows[TRAIN_ROWS:]
+        now = {"spells": _priced(rows[:TRAIN_ROWS]), "ranks": len(rows), "basis": book.get("basis"),
+               "sources": [SPELL_SOURCES[s] for s in book.get("sources") or [] if s in SPELL_SOURCES],
+               "cost": price_text(cost), "cost_copper": cost,
+               "unknown_ranks": sum(st.get(r["id"]) == "unknown" for r in mine),
+               "how": "Only the trainer ranks the character has not learned, newest level first, from every "
+                      "source that shows a rank known (sources: Altoholic's spellbook, the Recorder's learn "
+                      "records, the player's own casts in the combat log, where a rank cast is a rank learned). "
+                      "basis altoholic: exact; recorder: an estimate, a rank learned with the Recorder off reads "
+                      "still to buy until a logged fight shows it cast. No spells: nothing to buy. cost: all of "
+                      "them. unknown_ranks: from before the Recorder ran and in no source, learned or not, can't "
+                      "be told."}
+        if rest:
+            more = sum(r["cost_copper"] or 0 for r in rest)
+            now["older"] = {"ranks": len(rest), "cost": price_text(more), "cost_copper": more,
+                            "levels": [min(r["level"] for r in rest), max(r["level"] for r in rest)],
+                            "list": "query_metric spells_trainable_now by spell, rank and spell_level"}
+    for lv in [] if book is not None else reversed([x for x in levels if x <= level]):
         rows = taught(cls, lv, race, faction, have)
         if rows:
-            now = {"level": lv, "spells": rows}
+            now = {"level": lv, "spells": _priced(rows) if tool else rows}
+            if tool:
+                now["how"] = ("Every rank the trainer teaches at this level, learned or not: no spellbook is "
+                              "recorded for this class and level.")
             break
     for lv in [x for x in levels if x > level]:
         rows = taught(cls, lv, race, faction, have)
         if rows:
-            nxt = {"level": lv, "spells": rows}
+            nxt = {"level": lv, "spells": _priced(rows) if tool else rows}
             break
     return {"now": now, "next": nxt}
 
@@ -259,6 +318,41 @@ def next_talents(cls: str, level: int, ranks: dict[str, int] | None = None, n: i
     else:
         out = [{**p, "now": p["level"] <= level} for p in all_picks if p["level"] >= level]
     return out[:n]
+
+
+def reference_guides(cls: str) -> dict:
+    """What the class's reference path was made from, so a reader can judge
+    it instead of taking a verdict: each guide ({site, url, build, differs:
+    what it takes that the path doesn't, and the other way}). The path's own
+    build and the talents the guides split on are in talent_path_source's
+    based_on, beside it in the answer. A guide's level-by-level order isn't
+    kept (the label says so). Kept short: the answer is capped
+    (tools.KB_CHARS) and every character here takes one from a statement.
+    {} for a class with no path."""
+    p = path(cls)
+    if not p:
+        return {}
+    alts = p.get("alternatives") or []
+    guides = []
+    for b in p.get("source_builds") or []:
+        name = str(b.get("site") or "")
+        diff = next((a for a in alts if name and a.startswith(name.split(" (")[0])), None)
+        # "Method (16/0/35) adds ..." -> "adds ...": the site and the build are beside it.
+        guides.append({"site": name, "url": b.get("url"), "build": b.get("split"),
+                       "differs": diff.split(") ", 1)[-1] if diff else None})
+    return {"build": p.get("split"), "guides": guides}
+
+
+def _talents_from(tal: dict) -> str:
+    """Who read the talents the guide's "now" points stand on, and when an
+    addon's read may be behind the character."""
+    if (tal.get("source_key") or "battlenet") == "battlenet":
+        return "Battle.net's talents now"
+    late = (": outpaced, other sources stored talent changes after that read, so the build may be older than "
+            "the character") if tal.get("status") == "outpaced" else ""
+    since = tal.get("learned_since") or []
+    more = f"; the Recorder saw {', '.join(since)} learned after it" if since else ""
+    return f"{tal.get('source')}'s newest read of the whole build, {tal.get('at')}{late}{more}"
 
 
 def ranks_of(tal: dict | None) -> dict[str, int] | None:
@@ -325,7 +419,7 @@ def _cite(s: dict) -> dict:
     return {k: s[k] for k in CITE if s.get(k) not in (None, "")}
 
 
-def guide(cls, level: int, race=None, faction=None, tal: dict | None = None) -> dict:
+def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, book: dict | None = None) -> dict:
     """The MCP's class guide: the class's plan at this level (bracket), the
     next bracket, what to train and where, the next talent points, and every
     statement of the class with its source; contradictions stay explicit."""
@@ -352,14 +446,15 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None) -> 
             "source_url", "source_type", "date", "confidence", "scope", "last_verified", "based_on")},
         "now": bracket_of(lo, hi),
         "next": bracket_of(*nxt) if nxt else None,
-        "train": train(c, level, race, faction, have),
+        "train": train(c, level, race, faction, have, book, tool=True),
         "trainers": trainers(c, race, faction),
         # The KB's consensus path is a reference (what the guides take), not the
         # points to spend: the legal ones are wowstats.talentgen.legal_space's.
         "reference_talents": next_talents(c, level, ranks, 6),
         "reference_label": REFERENCE_LABEL,
-        "talents_from": ("Battle.net's talents now" if ranks is not None
-                         else "the class path (no talents from Battle.net)"),
+        "reference_guides": reference_guides(c),
+        "talents_from": _talents_from(tal) if ranks is not None else "the class path (no talents from Battle.net "
+                                                                      "or an addon that saves the build)",
         "respec": respec(c, level),
         "talents": topic("talents", 1, MAX_LEVEL),
         "spells": topic("spells", 1, MAX_LEVEL),

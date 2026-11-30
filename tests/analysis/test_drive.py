@@ -43,7 +43,8 @@ def test_the_tools_drive_a_run(env):
     schema = call("analysis_brief", {"section": "schema"})
     assert schema["text"].startswith("# Views per grain") and "## per_level" in schema["text"]  # the views first
     pages = [call("analysis_brief", {"section": "schema", "page": p})["text"] for p in range(1, schema["pages"] + 1)]
-    assert any("\n## levels (" in t for t in pages)  # the raw tables after them
+    # The raw tables after them. A heading that opens a page has no line before it.
+    assert any(("\n" + t).count("\n## levels (") for t in pages)
     q = call("play_sql", {"query": "SELECT level, played_s FROM levels ORDER BY level LIMIT 3"})
     assert q["result"].startswith("level\tplayed_s") and not q["more"]
     sql = "SELECT COUNT(*) AS n FROM levels"

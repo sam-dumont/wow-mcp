@@ -635,9 +635,18 @@ def redo(inp: dict, mine: list[dict], entry: dict, mount: dict, quests_open: lis
 def mounts(inp: dict, p: dict) -> dict:
     """Both riding goals: what they cost, the gold now, his net gold per
     hour, and when he'd have it, in played hours and in levels at his pace.
-    The savings roll over to the epic once the first is bought."""
+    The savings roll over to the epic once the first is bought. The time
+    is told at two rates (facts.gold_rate): the one that projects, the
+    recent sessions' when the history is longer than them, and the
+    all-time one next to it. A purse that fell over the window gives no
+    time at that rate, and the tier says so."""
     m = inp.get("mount") or {}
-    rate_c = (inp.get("gold_rate") or {}).get("copper_per_hour")
+    gr = inp.get("gold_rate") or {}
+    rate_c = gr.get("copper_per_hour")
+    rate_all = (gr.get("all_time") or {}).get("net_copper_per_hour", rate_c)
+
+    def eta(left, rate):
+        return 0 if left == 0 else left / rate * 3600 if left is not None and rate and rate > 0 else None
     gold = inp.get("gold_copper")
     lf = p["level_factor"]["factor"] or p["overall"]["factor"]
     route = {int(k): v for k, v in (inp.get("route_levels") or {}).items()}
@@ -662,15 +671,17 @@ def mounts(inp: dict, p: dict) -> dict:
         hrs_to_level = played_to(inp, route, lf, t["level"])
         # No route time to that level (the route stops before it): what is
         # known still comes, the gold at that level is unknown, never guessed.
+        # A purse that fell over the window says nothing of a level hours away.
         at_level_gold = (max(0, gold + rate_c * hrs_to_level / 3600 - committed)
-                         if None not in (gold, rate_c, hrs_to_level, committed) else None)
+                         if None not in (gold, rate_c, hrs_to_level, committed)
+                         and (rate_c > 0 or not hrs_to_level) else None)
         if hrs_to_level is None and not bought:
             missing.append(f"time to level {t['level']}: the route has no clock that far")
         target = committed + need if need is not None and committed is not None else None
         left = max(0, target - gold) if gold is not None and target is not None else None
         if bought or target == 0:
             left = 0
-        eta_s = 0 if left == 0 else left / rate_c * 3600 if left is not None and rate_c and rate_c > 0 else None
+        eta_s, eta_all = eta(left, rate_c), eta(left, rate_all)
         tiers.append({"name": t["name"], "level": t["level"], "need_copper": need,
                       # Forever's training comes with a mount: the vendor's
                       # price is then a second, optional mount, not part of need.
@@ -683,6 +694,8 @@ def mounts(inp: dict, p: dict) -> dict:
                       "source": t.get("source"),
                       "prior_cost_copper": committed, "target_copper": target, "left_copper": left,
                       "eta_played_s": round(eta_s) if eta_s is not None else None,
+                      "eta_all_time_played_s": round(eta_all) if eta_all is not None else None,
+                      "purse_fell": bool(left and rate_c is not None and rate_c <= 0),
                       "eta_level": level_at(inp, route, lf, eta_s) if eta_s is not None else None,
                       "played_to_level_s": round(hrs_to_level) if hrs_to_level is not None else None,
                       "gold_at_level_copper": round(at_level_gold) if at_level_gold is not None else None,
@@ -945,6 +958,10 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
     buffer = budget - used
     gold = inp.get("gold_copper")
     gold_end = round(gold + (gold_rate or 0) * used / 3600) if gold is not None else None
+    # Next to it, the same at the all-time rate when another window projects (facts.gold_rate).
+    gr = inp.get("gold_rate") or {}
+    rate_all = (gr.get("all_time") or {}).get("net_copper_per_hour") if gr.get("window") == "recent" else None
+    gold_end_all = round(gold + rate_all * used / 3600) if gold is not None and rate_all is not None else None
     town = town_stop(inp, p, blocks, mount, cons)
     checkpoints = [{"after": b["id"], "at_s": b["start_s"] + b["dur_s"], "level": b["level_to"],
                     "step": (f"{b.get('guide', '').split('/')[-1]} step {b['step_to']}" if b.get("step_to") else None),
@@ -953,7 +970,8 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
     end = {"level": round(lfloat(inp, lv, x), 2), "level_int": lv, "xp": round(x), "route_clock": route_mode,
            "xp_gained": None if route_mode else round(sum(b["xp"] + b["rested_bonus"] for b in blocks)),
            "rested_used": 0 if route_mode else round(sum(b["rested_bonus"] for b in blocks)),
-        "rested_left": round(rested), "gold_copper": gold_end, "played_s": round(used),
+        "rested_left": round(rested), "gold_copper": gold_end, "gold_all_time_copper": gold_end_all,
+           "played_s": round(used),
            # Play time no block fills: a town or travel step too long for what was left, or the end of the route.
            "unplanned_s": max(0, round(play) - round(used))}
     est = {
@@ -1505,9 +1523,19 @@ def facts(e: dict) -> dict[str, str]:
         f["end.xp"] = fint(end["xp_gained"])
     f["end.rested_used"] = fint(end["rested_used"])
     f["end.gold"] = fgold(end["gold_copper"])
+    if end.get("gold_all_time_copper") is not None:
+        f["end.gold_all_time"] = fgold(end["gold_all_time_copper"])
     gr = (e["mount"].get("gold_rate") or {})
     f["gold.rate"] = (fgold(gr["copper_per_hour"]) + "/h") if gr.get("copper_per_hour") is not None else "n/a"
     f["gold.rate.n"] = str(gr.get("n") or 0)
+    if gr.get("window_text"):
+        f["gold.rate.window"] = gr["window_text"]
+    for key, w in (("recent", gr.get("recent")), ("all_time", gr.get("all_time"))):
+        for name, field in (("net", "net_copper_per_hour"), ("income", "income_copper_per_hour")):
+            if w and w.get(field) is not None:
+                f[f"gold.{key}.{name}"] = fgold(w[field]) + "/h"
+        if w and w.get("spent_copper") is not None:
+            f[f"gold.{key}.spent"] = fgold(w["spent_copper"])
     for i, t in enumerate(e["mount"]["tiers"], 1):
         k = f"mount{i}"
         f[f"{k}.level"] = str(t["level"])
@@ -1518,6 +1546,8 @@ def facts(e: dict) -> dict[str, str]:
             f[f"{k}.trainer"] = fgold(t["trainer_alternative_copper"])
         if t.get("eta_played_s") is not None:
             f[f"{k}.eta"] = fdur(t["eta_played_s"])
+        if t.get("eta_all_time_played_s") is not None:
+            f[f"{k}.eta_all_time"] = fdur(t["eta_all_time_played_s"])
         if t.get("eta_level") is not None:
             f[f"{k}.eta_level"] = flevel(t["eta_level"])
         if t.get("gold_at_level_copper") is not None:

@@ -1042,6 +1042,7 @@ a.whsmall { font: 500 12.5px/1 var(--sans); color: var(--muted); }
 .tspec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 14px; }
 .tspecname { font-family: var(--display); font-size: 20px; color: var(--class, var(--gold-hi)); }
 .tnote { margin: -8px 0 12px; }
+.tsource { margin: 0 0 12px; }
 .tframe { display: flex; flex-wrap: wrap; gap: 18px; }
 .ttree { flex: 1 1 200px; min-width: 0; padding: 10px 12px 12px; border: 1px solid var(--rule); border-radius: 6px;
   background: linear-gradient(180deg, rgba(0, 0, 0, .25), rgba(0, 0, 0, .1)); }

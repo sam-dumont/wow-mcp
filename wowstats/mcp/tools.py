@@ -473,9 +473,13 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
 
 
 def summary_talents(ctx: Ctx, char: str) -> dict:
-    """The talents as Battle.net last read them (read every 2 hours, live from
-    vm-wow): the tree with the most points, the split in the game's tab
-    order and when it was read; or why there are none."""
+    """The talents now (current_talents: Battle.net's last read, else the
+    newest whole build an addon read): the tree with the most points, the
+    split in the game's tab order, who read it (`source`), when (`as_of`),
+    its standing (`status`: outpaced when other sources stored talent
+    changes after that read) and, for an addon's build, the talent spells
+    the Recorder saw learned after it (`learned_since`); or why there are
+    none, with the talent spells the other sources show known."""
     cls = who(ctx, char).get("class")
     if not cls:
         sheet = ctx.store.logs(f'feed:="wow-gear" {cf(char)} | fields _time, at_basis, source_id, class '
@@ -492,7 +496,9 @@ def summary_talents(ctx: Ctx, char: str) -> dict:
     if not tal:
         return {"title": title, "talents": None, "talents_why": why}
     return {"title": title, "talents": {"spec": tal.get("spec"), "points": tal.get("points"), "as_of": tal.get("at"),
-                        "source": tal.get("source")}, "talents_why": None}
+                        "source": tal.get("source"), "status": tal.get("status"),
+                        **({"learned_since": tal["learned_since"]} if tal.get("learned_since") else {})},
+            "talents_why": None}
 
 
 def t_levels(ctx: Ctx, args: dict) -> dict:
@@ -1522,15 +1528,44 @@ BNET_OFF = ("Battle.net data to my AI is off in this person's settings: the tale
             "in the chat.")
 
 
-def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
-    """Battle.net's talents now (wowstats.talents.from_battlenet), read live
-    from vm-wow, never kept: (the talents answer, None), or (None, why)."""
-    from wowstats import talents
+# No whole build from an addon either, said after why Battle.net has none.
+NO_ADDON_BUILD = (" No addon that saves the whole build (ForeverDB, WoWSims Exporter) has sent one either; the "
+                  "Recorder's learn records, Altoholic's spellbook and the combat log's casts hold talent spells, "
+                  "never points per tree, so they are not a build.")
 
-    if not bnet_vm_url(ctx):
-        return None, (BNET_OFF if ctx.store.vm_url else talents.NO_TALENTS)
-    tal, _ = talents.from_battlenet(talents.shared().get(), cls, _views(ctx).bnet_talents(char))
-    return (tal, None) if tal.get("available") else (None, tal.get("why") or talents.NO_TALENTS)
+
+def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
+    """The talents now, from whichever source has the whole build: (the
+    talents answer, None), or (None, why). The chain is Views.talents_now's,
+    the one the page's card and the gear advice read, each link tried
+    before the answer says unknown:
+
+    - Battle.net's read, when the person lets it reach the model and it has
+      the character (wowstats.talents.from_battlenet: live from vm-wow,
+      never kept), `status` current;
+    - the newest whole build an addon read (wowstats.views.addon_talents:
+      ForeverDB's capture or WoWSims Exporter's save, the player's own
+      events), with its `source`, its read time `at`, `status` (outpaced
+      when other sources stored talent changes after that read) and
+      `learned_since`, the talent spells the Recorder saw learned after it.
+      An addon's read newer than Battle.net's is the current one: it wins;
+    - neither: none. The Recorder's learn records, Altoholic's spellbook
+      and the combat log's casts hold talent spells, never points per
+      tree, so no build is made of them: the why lists the talent spells
+      they show known (views.talent_spells_seen)."""
+    from wowstats import talents
+    from wowstats.views import talent_spells_seen
+
+    on, v, m = bool(bnet_vm_url(ctx)), _views(ctx), metrics(ctx, char)
+    tal, _ = v.talents_now(char, cls, v.bnet_talents(char) if on else None,
+                           ask=m.ask if m is not None else (lambda **_: []))
+    if tal.get("available"):
+        return tal, None
+    why = (tal.get("why") or talents.NO_TALENTS) if on else (BNET_OFF if ctx.store.vm_url else talents.NO_TALENTS)
+    seen = talent_spells_seen(m.ask, cls) if m is not None else []
+    known = "; ".join(f"{s['talent']} ({s['tree']}, {s['source']})" for s in seen)
+    return None, why + NO_ADDON_BUILD + (f" Talent spells they show known: {known}. `talent_changes` has when."
+                                         if known else "")
 
 
 def _overview(ctx: Ctx, args: dict) -> tuple[str, dict]:
@@ -1565,16 +1600,37 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
 
 
 def t_sanity_check(ctx: Ctx, args: dict) -> dict:
+    """The page's findings, the latest deaths, and what the killers stand on:
+    the Recorder's death record, with the combat log's standing beside it
+    from coverage and the fights stored (never a fixed sentence: the log is
+    optional, and a character with fights has one)."""
+    from wowstats import coverage, insights
+
     char, ov = _overview(ctx, args)
     sc = ov["sanity_check"]
+    deaths = [{k: d.get(k) for k in ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap")}
+              for d in ov["deaths_detail"]]
+    fights, kills = combatlog_rows(metrics(ctx, char))
+    log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char))
+    times = [parse_t(d["t"]).timestamp() for d in deaths if d.get("t")]
+    inside = sum(any(a - coverage.KILL_BEFORE_S <= t <= b + coverage.KILL_AFTER_S for a, b, *_ in fights)
+                 for t in times)
+    note = ("Killers are likely, not certain: Polestar_Recorder's death record (the last hostile creature that "
+            "targeted the player within 10 s) and the units and combat before it. ")
+    if fights:
+        note += (f"The combat log holds {len(fights)} fight{'s' if len(fights) != 1 else ''} for this character "
+                 f"(coverage {log['state']}); {inside} of the {len(times)} deaths listed "
+                 f"{'is' if inside == 1 else 'are'} inside one. A death outside every logged fight has no blow by "
+                 "blow.")
+    else:
+        note += "The combat log holds no fight for this character, so no death can be read blow by blow."
     return {"char": char, "question": "Is there anything stupid I'm doing?",
-            "findings": _cited(sc["findings"]), "death_clusters": ov["clusters"],
-            "deaths": [{k: d.get(k) for k in ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap")}
-                       for d in ov["deaths_detail"]],
-            "checked": sc["checks"], "not_possible_yet": sc["not_possible_yet"],
-            "note": "Killers are likely, not certain: there is no combat log, only Polestar_Recorder's death "
-                    "record (the last hostile creature that targeted the player within 10 s) and the units and "
-                    "combat before it."}
+            "findings": _cited(sc["findings"]), "death_clusters": ov["clusters"], "deaths": deaths,
+            "checked": sc["checks"],
+            "not_possible_yet": [x for x in sc["not_possible_yet"] if not (fights and x == insights.NO_COMBATLOG)],
+            "combatlog": {"state": log["state"], "fights": len(fights), "deaths_listed": len(times),
+                          "deaths_in_a_fight": inside, "fix": log.get("fix")},
+            "note": note}
 
 
 def lim(default: int, cap: int = 200) -> dict:
@@ -1749,9 +1805,10 @@ TOOLS: tuple[Tool, ...] = (
          "lists the checks the data can't support yet.",
          schema({"char": CHAR}), t_sanity_check),
     Tool("route_reference", "Route reference",
-         "Polestar's planned route clock: expected time per level (for the character's class, the median over "
-         "its side's starting races), per guide and per guide step. Guide ids as the recorder writes them, "
-         "e.g. forever/alliance/05-duskwood; steps count from 1. A planner's model of a quick player, not /played.",
+         "Polestar's planned route clock: expected time per level (for the character's or the asked class, the "
+         "median over its side's starting races), per guide and per guide step, and class_totals: every class's "
+         "whole route in one answer. Guide ids as the recorder writes them, e.g. forever/alliance/05-duskwood; "
+         "steps count from 1. A planner's model of a quick player, not /played.",
          schema({"char": CHAR, "level": {"type": "integer", "minimum": 1, "maximum": 80,
                                   "description": "A level: the route's expected time for it."},
                  "guide": {"type": "string", "description": "A guide id, or part of one."},
@@ -1834,7 +1891,9 @@ KB_CHARS = 24_000
 # "unknown" when the store can't be read whole is shorter than "complete").
 FOOTNOTE_CHARS = 1_500
 TRIM_FIRST = ("open_questions", "coming_up", "upcoming", "known", "weeks")
-TRIM_LAST = ("contradictions", "conflicts", "levelling_ids")
+TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides")
+# Lists that read as the whole of something when cut (what is left to train): last too.
+TRIM_LAST_PATHS = ("train.",)
 KB_TEXT = 1_200  # one string, once the lists are as short as they go
 
 
@@ -1875,7 +1934,7 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
             return re.sub(r"\[\d+\]", "", p).rsplit(".", 1)[-1]
 
         side = [(p, x) for p, x in lists if name(p) in TRIM_FIRST]
-        rest = [(p, x) for p, x in lists if name(p) not in TRIM_LAST]
+        rest = [(p, x) for p, x in lists if name(p) not in TRIM_LAST and not p.startswith(TRIM_LAST_PATHS)]
         lists = side or rest or lists
         path, big = max(lists, key=lambda px: _size(px[1]))
         keep = max(1, len(big) - max(1, len(big) // 4))

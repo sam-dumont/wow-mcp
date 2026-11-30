@@ -12,9 +12,10 @@ CHAR = T.CHAR
 
 
 def _who(ctx: T.Ctx, char: str) -> dict:
-    """The character's class, race, side and level, and its talents as
-    Battle.net reads them now (T.current_talents: live from vm-wow, never
-    kept; None without them)."""
+    """The character's class, race, side and level, and its talents now
+    (T.current_talents: Battle.net's, else the newest whole build an addon
+    read, with `source`, `at` and `status`; None when no source has the
+    build)."""
     st = ctx.store
     snap = sheet_rows(T.one_row(st), T.cf(char))
     last = st.logs(f"{T.rec(char)} kind:in(xp, level) | fields _time, level | sort by (_time desc) | limit 1",
@@ -28,6 +29,26 @@ def _who(ctx: T.Ctx, char: str) -> dict:
     who["level"] = T.opt_num(newer.get("level")) or T.opt_num(s.get("level")) or T.opt_num(r.get("level"))
     who["talents"], _ = T.current_talents(ctx, char, who.get("class"))
     return who
+
+
+def _spellbook(ctx: T.Ctx, char: str) -> dict | None:
+    """What the character knows of its class trainer's ranks, by spell (the
+    semantic layer's class_spells: learned, missing, talent or unknown, the
+    basis, and `sources`: each source that showed a rank known, in the
+    chain's order: Altoholic's spellbook, the Recorder's learn records, the
+    player's casts in the combat log). None when no rank is known learned
+    or missing (no source has one): every rank is unknown, and the guide
+    says so."""
+    m = T.metrics(ctx, char)
+    if m is None:
+        return None
+    rows = m.ask(metrics=["spells_trainable_now"],
+                 group_by=["spell_id", "spell_status", "spells_basis", "spell_source"])
+    if not any(r["spell_status"] in ("learned", "missing") for r in rows):
+        return None
+    return {"status": {int(r["spell_id"]): r["spell_status"] for r in rows},
+            "basis": next((r["spells_basis"] for r in rows if r["spells_basis"]), None),
+            "sources": [s for s in ("altoholic", "learn", "combatlog") if any(r["spell_source"] == s for r in rows)]}
 
 
 def _no_class(char: str | None) -> dict:
@@ -61,8 +82,10 @@ def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
         # its side still says which trainers it can reach.
         who = {"faction": who.get("faction")} if who.get("faction") else {}
     level = T.opt_num(args.get("level")) or who.get("level") or 1
+    own = bool(who.get("class")) and int(level) == int(who.get("level") or 0)
     try:
-        g = classguide.guide(asked, int(level), who.get("race"), who.get("faction"), who.get("talents"))
+        g = classguide.guide(asked, int(level), who.get("race"), who.get("faction"), who.get("talents"),
+                             _spellbook(ctx, char) if own else None)
     except ValueError as e:
         raise T.ToolError(str(e)) from None
     # The next bracket repeats what still holds from this one: say so instead
