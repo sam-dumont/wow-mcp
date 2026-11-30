@@ -26,15 +26,30 @@ API terms' 30 days).
 
 Per person: with several people (wowstats.tenancy) each App holds its own
 set, built from its own stores, and the routes answer it only after their
-usual login checks; nothing of it is on disk or on the share port.
+usual login checks; never on the share port.
+
+On disk (2026-11-30): each full build writes the set to the person's state
+folder (ANALYSIS_STATE_DIR, else WOW_STATE_DIR: answers-<view>.json, 0600,
+written to a temp file then renamed, one set kept), so a restart serves it
+at once instead of working every answer out again (119 s on the owner's
+data). It is read back only from the same release (an answer's shape can
+change with any release) and the same prepared-data version, and only while
+younger than MAX_AGE_S: Battle.net's part stays far inside the store's 23
+days. It goes with the person's state folder (tenancy.delete_tenant). Read
+back, it is served like a set of this process' own until the builder's
+first check, which rebuilds only when the data moved since it was built.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
+import tempfile
 import threading
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 
 from wowstats.stores import SourceError, iso, public_error
 
@@ -56,6 +71,27 @@ _soon: threading.Timer | None = None
 # at once: the run itself goes to its own thread.
 ON_BUILD: list = []
 _soon_lock = threading.Lock()
+# Which set each store's answers are at: a new number at every full build,
+# every changed() and every set read from disk. The MCP keeps its costly
+# answers under it (wowstats.mcp.tools.call), so they go with the set.
+_EPOCH: dict[tuple, int] = {}
+_EPOCHS = iter(range(1, 1 << 62))
+_epoch_lock = threading.Lock()
+
+
+def _store_key(store) -> tuple:
+    return getattr(store, "vl_url", None), getattr(store, "account_id", 0) or 0
+
+
+def epoch(store) -> int | None:
+    """The number of the set built over `store`; None: no builder here."""
+    return _EPOCH.get(_store_key(store))
+
+
+def bump(store) -> None:
+    """The answers over `store` may have changed: a new number."""
+    with _epoch_lock:
+        _EPOCH[_store_key(store)] = next(_EPOCHS)
 
 
 def soon(delay: float | None = None) -> None:
@@ -92,10 +128,96 @@ class Prebuilt:
         self.dirty = False
         self.seconds = 0.0
         self._lock = threading.Lock()  # one build at a time per App
+        self._read = False  # the set on disk was looked for (load)
+        self.cold = False  # the set came from disk: the builder opens the copies once (warm)
+
+    def path(self) -> Path | None:
+        """Where this App's set is kept; None: the install keeps no state."""
+        env = self.app.env
+        d = (env.get("ANALYSIS_STATE_DIR") or env.get("WOW_STATE_DIR") or "").strip()
+        return Path(d) / f"answers-{self.app.view}.json" if d else None
+
+    @staticmethod
+    def version() -> list:
+        from wowstats import __version__
+        from wowstats.analysis.prep import PREP_VERSION
+
+        return [__version__, PREP_VERSION]
+
+    def load(self) -> None:
+        """The set the last build wrote, once per App, when it is still good
+        (same release and prepared-data version, younger than MAX_AGE_S);
+        else the file goes."""
+        if self._read:
+            return
+        with self._lock:
+            if self._read:
+                return
+            self._read = True
+            p = self.path()
+            if p is None or self.answers is not None:
+                return
+            try:
+                doc = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return
+            ok = (isinstance(doc, dict) and doc.get("version") == self.version()
+                  and isinstance(doc.get("answers"), dict) and isinstance(doc.get("mark"), list)
+                  and 0 <= time.time() - float(doc.get("built_at") or 0) < MAX_AGE_S)
+            if not ok:
+                with contextlib.suppress(OSError):
+                    p.unlink()
+                return
+            self.answers = doc["answers"]
+            self.mark = tuple(doc["mark"])
+            self.built_at = float(doc["built_at"])
+            self.checked_at = doc.get("checked_at") or ""
+            self.gen = self.app.generation()
+            self.cold = True
+            bump(self.app.store)
+
+    def save(self) -> None:
+        """The set, for the next start (load); its market answers are built
+        again at the first check (market_at is 0 then). A write that fails
+        leaves the old file or none, never half of one."""
+        p = self.path()
+        if p is None or self.answers is None:
+            return
+        doc = {"version": self.version(), "mark": list(self.mark or ()), "built_at": self.built_at,
+               "checked_at": self.checked_at,
+               "answers": self.answers}
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".answers-", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(doc, f, separators=(",", ":"))
+                os.replace(tmp, p)
+            finally:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp)
+        except OSError as e:
+            log(f"the set wasn't written: {e!r}")
+
+    def warm(self) -> None:
+        """After a start that read the set from disk, open each character's
+        copy once (wowstats.analysis.copies, the one the MCP's tools read):
+        the first tool call doesn't pay for it."""
+        self.cold = False
+        from wowstats.analysis import copies
+
+        for c in (self.answers or {}).get("chars", {}).get("chars") or []:
+            name = c.get("char") if isinstance(c, dict) else None
+            if isinstance(name, str) and self.app.valid_char(name):
+                try:
+                    copies.of(self.app.store, name)
+                except Exception as e:  # noqa: BLE001 - the tool opens it when asked
+                    log(f"copy of a character: {e!r}")
 
     def get(self, key: str) -> dict | None:
         """The answer as a plain open gets it; "as of" the last check that
         found nothing new, and marked stale while the stores don't answer."""
+        self.load()
         answers = self.answers
         hit = answers.get(key) if answers is not None else None
         if hit is None or self.gen != self.app.generation():
@@ -117,11 +239,13 @@ class Prebuilt:
         if answers is not None and prefix:
             self.answers = {k: v for k, v in answers.items() if not k.startswith(prefix)}
         self.dirty = True
+        bump(self.app.store)
         WAKE.set()
 
     def check(self, now: float | None = None) -> str | None:
         """Rebuild when the data moved; returns why it did, or None."""
         now = time.time() if now is None else now
+        self.load()
         with self._lock:
             gen = self.app.generation()  # before the build's reads, like the cache's (ui.App._build)
             try:
@@ -135,6 +259,8 @@ class Prebuilt:
                    else "market" if self.app.view == "full" and now - self.market_at >= MARKET_S else None)
             if why is None:
                 self.checked_at, self.error = iso(datetime.now(UTC)), None
+                if self.cold:
+                    self.warm()
                 return None
             t0 = time.monotonic()
             self.dirty = False
@@ -155,6 +281,9 @@ class Prebuilt:
             self.checked_at, self.error = iso(datetime.now(UTC)), None
             self.seconds = round(time.monotonic() - t0, 1)
             if why != "market":
+                self.cold = False
+                bump(self.app.store)
+                self.save()
                 size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
                 log(f"{why}: {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s")
                 for hook in ON_BUILD:
