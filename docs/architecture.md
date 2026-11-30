@@ -258,17 +258,20 @@ runs the analysis itself (`wowstats/analysis/auto.py`, playing the MCP
 client with the same tools and judge) for a character with
 `ANALYSIS_STALE_PLAYED_HOURS` (10 by default) of play since its last
 refresh, inside a monthly budget; `ANALYSIS_AUTO=off` keeps the provider
-configured and the timer off. A server run starts from that timer or from
+configured and the timer off. The timer is checked after a page rebuild, at most every 5
+minutes per player (`REBUILD_CHECK_S`). A server run starts from that timer or from
 the payer's own Refresh button on the full page (`POST /api/analysis/refresh`,
 one character, with the timer on or off): no MCP call starts one, and plans
 never call a model. See [Server-side analysis](self-host/server-analysis.md).
 The server prepares data and judges: a kept finding is one whose numbers match
 its saved query on a re-run, not one proven right. Blizzard API data reaches a model
-through three doors only: the MCP's `market` tool (token price, ruleset
+through four doors only: the MCP's `market` tool (token price, ruleset
 status), the character's current talents in `character_summary`,
-`class_guide`, `class_meta` and `sanity_check`, and what the character
+`class_guide`, `class_meta` and `sanity_check`, Battle.net's talent reads of
+the last 3 weeks in `talent_changes` (and the build in force at each fight
+there), and what the character
 wears now, as quests it proves done (`gear`, `next_moves`, the planner).
-All three are read live from vm-wow and kept nowhere. On a multi-user install all three follow the
+All four are read live from vm-wow and kept nowhere. On a multi-user install all four follow the
 person's "Battle.net data to my AI" setting (their own data to their own
 assistant); a one-person install never serves
 `market` and gives the rest to the owner, who set `VM_URL`. `tests/route/test_market_gating.py` holds that line, and the
@@ -296,8 +299,11 @@ at:
 
 A character's look comes from Battle.net's profile API through the exporter
 and its VictoriaMetrics, never from VictoriaLogs (`docs/deploy.md`, "Appearance and the
-30-day rule"), and so do the talents. No add-on stands in for either: a
-character the API doesn't know gets its race's default look.
+30-day rule"): a character the API doesn't know gets its race's default look. The talents
+come from the addons first: the newest whole build an addon read (ForeverDB's capture,
+WoWSims Exporter's save) and the talent spells the Recorder saw learned, stored like any
+event. Battle.net's reads come last, live and never stored; one that shows a build an
+addon's earlier capture has grown out of is marked `behind` and is never in force.
 
 | Store | Holds | Retention |
 |---|---|---|

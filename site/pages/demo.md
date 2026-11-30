@@ -29,11 +29,11 @@ The models, gear, companions, mounts and spell effects come from the installed F
 
 ## The two pages
 
-**The public page** is what anyone with the address sees: the card, the gear, the climb level by level, the dungeons cleared and the gear at each past level. [Privacy tiers](../../docs/explanation/privacy.md) lists what stays out.
+**The public page** is what anyone with the address sees: the card, the gear, the talent changes by day, the climb level by level, the dungeons cleared and the gear at each past level. [Privacy tiers](../../docs/explanation/privacy.md) lists what stays out.
 
 **The friends' link** is the one you hand to friends. It adds the Overview (what to do next, with the quests to pick up and the drops worth having), the gear advice with what's on the auction house today, the journal, the timeline and the guide steps. Its files are encrypted: the key sits in the link after the `#`, which a browser never sends to a server. This demo's key is in its link on purpose.
 
-The Battle.net side is made up too: a profile with a guild, the look, the talents read once a day (a Discipline start, then a respec into Shadow at 30) and one Legacy point. Nibbet's player has WoWSims Exporter, so the talent changes go back to level 22, not only 3 weeks. (The real exporter, v3.2.20, saves nothing below the level cap; this is made-up data.)
+The Battle.net side is made up too: a profile with a guild, the look, the talents read once a day (a Discipline start, then a respec into Shadow at 30) and one Legacy point. The talent changes go back to level 22, not only 3 weeks: Polestar Recorder dates each talent spell learned, and Nibbet's player also has WoWSims Exporter for the points per tree. (The real exporter, v3.2.20, saves nothing below the level cap; this is made-up data.)
 
 Open **View in 3D** on the character's gear panel to turn the model around. Nibbet wears Blizzard's models and textures from the Forever client. His play history is invented. [Artwork and credits](../../THIRD_PARTY.md).
 

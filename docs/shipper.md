@@ -359,6 +359,28 @@ store with a shorter one (the default is 7 days)? Set `retention_days` in
 `[ship]`: older events are kept in `~/WoWArchive/too-old/` instead of being
 posted into a store that drops them, and the log says how many.
 
+## The combat log
+
+The game writes `Logs/WoWCombatLog*.txt` only while combat logging is on: off
+by default, `/combatlog` in game turns it on, and `/console
+advancedCombatLogging 1` once adds the damage numbers. ForeverDB's Live mode
+or AutoCombatLogger keep it on for you ([FAQ](faq.md)). Each run reads what is
+new in each log and sends, built on the PC:
+
+- your fights (`wow-fight`): one event per fight, from the first damage dealt
+  or taken to the last, closed after 6 seconds with neither. A miss, an
+  absorb, your cast on the mob or a debuff keeps it open. Kills, damage,
+  heals, the players in it with their damage and heals, and who killed you.
+- the players the log names (`wow-player`): name, when, zone, level, class,
+  race, role, dungeon, and whether you were grouped.
+- a hunter's or warlock's combat pet (`wow-companion`), for the 3D view.
+- one line per log and run saying what was read (`wow-combatlog`).
+
+Never a line of the log itself ([the contract](contract.md)). With the
+archive on, each log is also kept gzipped in `combatlog/` (below). When a
+newer shipper reads fights or players better, it reads the logs it still
+has (in `Logs/` or `combatlog/`) once more, by itself.
+
 ## Polestar Client's sent.jsonl
 
 Polestar Recorder deletes its chunks from the SavedVariables once Polestar
@@ -396,12 +418,17 @@ Lines that aren't valid events never leave the PC: they go to
 | Log | `~/Library/Logs/wow-stats.log` | `%LOCALAPPDATA%\wow-stats\wow-stats.log` |
 | Archive | `~/WoWArchive` | `%USERPROFILE%\WoWArchive` |
 | Polestar Client (read only) | `~/Library/Application Support/gg.polestar.client/sent.jsonl` | `%APPDATA%\gg.polestar.client\sent.jsonl` |
+| Background job | `~/Library/LaunchAgents/local.wow-stats.plist` | scheduled task `wow-stats` |
+| uv, when none was there | `~/.local/bin/uv` (not added to your `PATH`) | `%USERPROFILE%\.local\bin\uv.exe`, and the Python 3.12 it installs under `%APPDATA%\uv` |
+| Polestar Recorder | `_forever_/Interface/AddOns/Polestar_Recorder` | the same |
 
-`WOW_STATS_CONFIG` points it at another config file. `config.example.toml`
+The installer adds only these. `WOW_STATS_CONFIG` points it at another config file. `config.example.toml`
 lists every setting: `wow_dir` (the `_forever_` folder, found by itself in the
 usual install places), `archive_dir`, `wtf_archive` (default `true`),
-`log_file`, `polestar_client_dir`, `auto_update` (default `true`), `foreverdb_send` (default
-`false`), and
+`log_file`, `polestar_client_dir`, `auto_update` (default `true`),
+`model3d_files` and `item_facts` (default `true`: [the 3D view's files](#the-3d-views-files),
+[item facts](#item-facts)), `foreverdb_send` (default `false`),
+`foreverdb_session_file` and `foreverdb_armory` ([Sending to foreverdb.net](#sending-to-foreverdbnet)), and
 `[ship]` with `url`, `user`, `password` or `password_file`, and
 `retention_days`.
 
@@ -472,6 +499,11 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
   (no WoW folder, the password refused, no background program); a missing
   addon is a cross, never a failure. The addon list is
   `docs/videos/steps.json`'s, copied into `ADDONS` (a test keeps them equal).
+- `--print-wow-dir`: prints the `_forever_` folder in use and exits. The installers use it.
+- `--install-recorder`: puts Polestar Recorder in the AddOns folder: the pinned
+  release, its checksum checked; a newer Recorder already there stays. The
+  installers run it, so the update command does too, and the auto-update only
+  when it sets the background program up again.
 - `--talents-check`: what the shipper reads from WoWSims Exporter's file,
   per account, as counts only (entries, readable saves, saves with the
   character's full name, saves matched to one character, characters on the
@@ -494,17 +526,20 @@ usual install places), `archive_dir`, `wtf_archive` (default `true`),
 
 Polestar and Polestar Recorder for nearly everything, Auctionator for prices,
 Syndicator (equipped items; the bags and the bank, item IDs and counts; currency 3473 "Renown - PvP Rank" only, by id: the PvP
-rank), Altoholic (its DataStore_Characters: `/played` since level 1; its
-DataStore_Quests: the quests done before Polestar; its DataStore_Currencies: currency
-3473 only, the PvP rank), Questie (the same
+rank), Altoholic (its DataStore files: Characters for `/played` since level 1
+and the character sheet, Quests for the quests done before Polestar,
+Currencies for currency 3473 only (the PvP rank), Inventory for the worn
+items, Containers for the bags and bank, Spells, Reputations, Stats, Agenda
+for the lockouts only, Crafts for the professions and recipes; never Mails or
+Auctions), Questie (the same
 quests, exact), WoWSims Exporter (`WowSimsExporter.lua`, its
 `profiles.*.savedCharacters` only: each character's talents, one
 `wow-talents` event per change; never its `global` table, which holds
 other players),
 GearQuestForever and ForeverLevelingBiS (tracked upgrades, spec) for the
-gear panel, ForeverDB (optional: its armory snapshot's PvP part only, the
-same rank with the honorable kills; the newest of the three saves wins; also its outbox's kill, looted-corpse
-and drop counts, the spots of your quests' objectives its planner's seconds per quest kill (`quest_kill_pace`, replayed from the archive by `--backfill`) and what your class trainer's window asked per spell (`trainer_prices`): [the contract](contract.md)),
+gear panel, ForeverDB (optional: its talent capture and its armory snapshot's
+worn gear and PvP part, the same rank with the honorable kills; the newest of the three saves wins; also its outbox's kill, looted-corpse
+and drop counts, the spots of your quests' objectives, its planner's seconds per quest kill (`quest_kill_pace`, read again from the archive by itself after an update) and what your class trainer's window asked per spell (`trainer_prices`): [the contract](contract.md)),
 ForeverDB_Helper (optional: its journal's groupmate entries only, who you
 grouped with, in which zone or dungeon, their level, class, race and role;
 never their realm or guild, nor the rest of the journal), and LibForeverData, Polestar_QuestDB or Polestar_ItemDB only to

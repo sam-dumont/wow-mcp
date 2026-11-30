@@ -14,8 +14,10 @@ API: auction prices come only from your own Auctionator scans. The exporter adds
   Legacy points) from the Profile API every 2 hours on the clock (`PROFILE_INTERVAL`; a
   character seen for the first time within about 5 minutes, so a new friend doesn't wait), for
   the 3D view and the character card, and for what the addons didn't send: the worn items
-  without Syndicator, the class, race and faction without Polestar. The addons' data wins
-  where there is some
+  when no addon (Altoholic, ForeverDB, Syndicator) sent them, the talents when no addon read
+  a newer build, the class, race and faction without Polestar. The addons' data wins
+  where there is some: a talent read of Battle.net's that shows a build an addon's earlier
+  capture has grown out of is marked `behind`, never in force
   (this part may show on the public site too; the guild only on the sealed one);
 - the quests a character's worn gear proves done, when it wears a quest reward its history
   doesn't show. Read live when a page or tool asks, never stored with the events or in the
@@ -29,7 +31,7 @@ apply to everything the API returns:
 | Rule | What the kit does |
 |---|---|
 | Your client secret stays yours (§2.12) | Each player makes their own client. Never use someone else's |
-| The data is for your own use (§2.9) | Market data (token, ruleset status) stays in your full view and the sealed site, never the public one. Your character's look is the one piece the public site shows |
+| The data is for your own use (§2.9) | Market data (token, ruleset status) stays in your full view and the sealed site, never the public one. On the public site: your character's look, and Battle.net's talent reads of the last 3 weeks in the talent changes, by day |
 | Data from the API is kept 30 days at most (§2.18) | It lives in its own VictoriaMetrics, which keeps 23 days and is force-merged daily, so expired data is really gone before day 30. Never in VictoriaLogs, never in backups. The static sites rebuild at least daily, so no copy there outlives it either |
 | | On a shared install, each person must turn on "Battle.net data to my AI" in Settings to share API data with their AI. On a one-person install, `VM_URL` allows character profiles, and `market` stays off. |
 
@@ -85,11 +87,13 @@ docker compose --profile exporter exec exporter python -c "import urllib.request
 
 `wow_api_up 1` means the client works. A character the Profile API doesn't know yet (new or
 low level) answers 404: it shows up by itself later, and until then the 3D view uses the
-race's default look and the card shows no talents.
+race's default look and the card shows the talents an addon read, if any.
 
-Without this client at all, a self-hosted site has no talents, no look (every character gets its
-race's default), no talent-based spec hint for the gear advice, and sex, guild and Legacy points
-read "unknown": those come from Blizzard's API only. Profession caps don't need it (Polestar Recorder's skill
+Without this client at all, a self-hosted site has no look (every character gets its
+race's default), and sex, guild and Legacy points read "unknown": those come from Blizzard's API
+only. The talents, their changes and the spec hint for the gear advice then come from the
+addons alone: ForeverDB's capture, WoWSims Exporter's save, the talent spells Polestar Recorder
+saw learned. Profession caps don't need it (Polestar Recorder's skill
 records). See [Where the data comes from](../explanation/data-sources.md).
 
 The exporter's `/metrics` holds its own health only, never Blizzard's data: don't point a

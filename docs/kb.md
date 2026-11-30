@@ -111,7 +111,10 @@ count as community evidence, capped at medium when they are the only source.
   ForeverDB.net (GPL-3.0 with attribution), and the game client's
   tables through wago.tools (Blizzard's, used as facts).
   [`THIRD_PARTY.md`](../THIRD_PARTY.md) lists each one and the file it
-  lands in.
+  lands in. One exception, on the owner's yes: Forever's class trainer
+  prices come from Method's class spell pages
+  (`data/class-prices-forever.json`, built by `tools/class_prices/export.py`;
+  its `_source` names the page and the day it was read).
 - **Talent builds and class lists**: a levelling path
   or a level-60 build is a consensus of every guide that publishes one for
   the spec (Icy Veins, Kami-Labs, ForeverDB, Method, Warcraft Tavern,
@@ -143,7 +146,8 @@ count as community evidence, capped at medium when they are the only source.
 
 Wowhead, Icy Veins, Method, Warcraft Tavern and the other guide sites keep
 their text and their tables. We cite them, we don't copy them, and we don't
-rebuild their databases one page at a time.
+rebuild their databases one page at a time (Method's trainer prices above are
+the one table taken, with its source and date).
 
 ## The refresh job
 

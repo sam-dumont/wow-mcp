@@ -57,6 +57,10 @@ The red flags:
   often a build signed with another key or none, sometimes a server it couldn't reach. It
   keeps its version.
   [Signing your own build](upgrade.md#signing-your-own-build).
+- **file versions not kept**: their shipper keeps no version of the addon files, with why:
+  `wtf_archive = false` in its config, or the error that stopped its last run's. Without them
+  nothing can be read again after an update, nor rebuilt with `--reextract`
+  ([The shipper](../shipper.md#stats-only-no-wtf-archive)).
 - **server analysis stopped**: the server's last run for them ended early, with the reason: the
   budget, the provider refusing the credentials, a model without tool calling, a call limit (300
   calls a run). The timer waits 6 hours before it tries again.

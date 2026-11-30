@@ -50,6 +50,22 @@ docker compose up -d --build
 
 The volumes are found by name, so the data follows.
 
+## From 0.10.x to 0.13.x
+
+Back up, take the new version, `docker compose pull && docker compose up -d`. Then:
+
+- **A publisher you configured yourself** (not the compose kit's): set
+  `PUBLISH_GEAR_SETTINGS_DIR` to the folder holding the owner's `gear-modes.json`, so the
+  published pages score gear as your full view does. The compose kit already mounts it.
+- **The prepared analysis data** is built again for each character the first time it is read
+  after the update (a new `PREP_VERSION`): that first page or tool call is slower. Kept findings
+  judged on the old data show "to revalidate" until a finished analysis proposes them again or
+  retires them.
+- **The shipper** updates itself. From 0.13.6 it keeps the versions of the addon files with no
+  git: a git archive from before (`~/WoWArchive/wtf`) is taken over once, 20 seconds a run, and
+  then can be deleted except `_polestar-client/` ([The shipper](../shipper.md#stats-only-no-wtf-archive)).
+  It then reads the combat logs it kept again, once, by itself.
+
 ## From 0.9.x to 0.10.0
 
 Back up, take the new version, `docker compose pull && docker compose up -d`. Then:

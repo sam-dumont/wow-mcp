@@ -10,7 +10,7 @@ them, each cut down to its own allow list:
 
 | Site | Address | Shows | Who |
 |---|---|---|---|
-| Public | `/` | The character card, gear, the level climb, dungeons cleared, each past level's gear | Anyone with the address |
+| Public | `/` | The character card, gear, the talent changes (each with its day and source, never a time of day), the level climb, dungeons cleared, each past level's gear | Anyone with the address |
 | Sealed | `/zogzog/#<key>` | The public site plus the journal, zones, guide steps, gear advice, prices, loot, deaths as counts per zone and level | Anyone with the whole link |
 
 Neither ever shows other players, what killed you, or where the character is right now. The

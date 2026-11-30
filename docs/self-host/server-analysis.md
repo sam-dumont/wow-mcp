@@ -65,8 +65,8 @@ stays the free way. The public page, a friend's view and a zogzog bundle never h
   analysis was last refreshed. Each character has its own timer. Play time is the journal's
   sessions. A character that was never refreshed counts all its play on record, so the alt you
   logged into once to reserve a name sits at 10 minutes and never costs a run; a main with 40
-  hours behind it is due on the first check. The check runs after a page rebuild, so a new
-  upload triggers it; the run itself goes on in the background, one player at a time, and never
+  hours behind it is due on the first check. The check runs after a page rebuild, at most
+  every 5 minutes per player (`REBUILD_CHECK_S`), so a new upload triggers it; the run itself goes on in the background, one player at a time, and never
   holds up the page.
 - **What:** that player's due characters, the most recently played first, three at most. When
   their last try stopped (a cap, an error, an incomplete run), their timer waits 6 hours before
@@ -83,6 +83,11 @@ stays the free way. The public page, a friend's view and a zogzog bundle never h
   don't count in the server's run. A run left half-way for an hour is nobody's: whoever goes on
   with it is told what it keeps (its questions, the lanes handed in, the verified findings) and
   the take-over is written on the run; one with nothing handed in is replaced by a new run.
+- **A finished run retires what it was handed and left.** The brief hands a run the kept
+  findings marked "to revalidate" (made under definitions the server no longer serves). One
+  the run didn't propose again is gone once its synthesis is accepted, by key on the run's
+  record. A run that never finishes, and the nightly recheck, retire nothing. Under the cap,
+  findings judged under today's definitions come first, the marked ones after.
 - **A character's timer resets** whenever its analysis is refreshed, by anyone: this server's
   run, or a full analysis from the player's own AI (its synthesis accepted by
   `analysis_submit`). It counts from that refresh, not from the character's first login.
@@ -180,15 +185,16 @@ start, and a run stops before a call that would cross it.
 - **`ANALYSIS_MONTHLY_TOKENS`** caps tokens instead, or as well: the cap for an endpoint with no
   prices, a local one included if you care about its GPU time.
 
-What one run costs, estimated without a billed call (`uv run --extra analysis python
+What the server counts one run at before your install has finished one (`RUN_GUESS_USD` in
+`wowstats/analysis/auto.py`, rounded up from `uv run --extra analysis python
 tools/analysis_cost.py`: the first request and the brief measured on the synthetic test
 character, the rest a model of a run's ~94 calls with prompt caching):
 
 | Model | One run | Runs for $50 |
 |---|---|---|
-| `claude-opus-5-5` (default) | about $3.10 | about 15 |
-| `claude-sonnet-5-5` | about $1.60 | about 30 |
-| `claude-haiku-5-5` | about $0.20 | about 270 |
+| `claude-opus-5-5` (default) | $3.50 | 14 |
+| `claude-sonnet-5-5` | $1.80 | 27 |
+| `claude-haiku-5-5` | $0.25 | 200 |
 
 A real character with months of play has a bigger database and more to ask about: count on the
 top of that range until /admin shows your own numbers. The server uses its own average per

@@ -353,10 +353,12 @@ through VictoriaLogs:
    newest complete snapshot only (a talent dropped in a respec is gone at
    once; after an exporter restart whose first read failed half way, the
    last complete one, flagged with its age) when it
-   draws the 3D model, and every view reads the talents the same way for the
-   character card (never stored anywhere else, so there is no talent
-   history). A character Battle.net doesn't know gets its race's default
-   look and no talents: no add-on stands in.
+   draws the 3D model, and every view reads Battle.net's talents the same
+   way (never stored anywhere else). A character Battle.net doesn't know
+   gets its race's default look. The talents don't depend on it: the
+   addons' builds (ForeverDB, WoWSims Exporter) and the Recorder's learned
+   talent spells are stored events and come first; a Battle.net read an
+   addon's capture has grown out of is `behind`, never in force.
 4. The public site's static bundle (`wow-stats publish`) gets the look the
    same way when it is built. The bundle is rebuilt at least once a day and
    the old one replaced, so no copy outlives the 30 days. The bundle holds the
@@ -395,7 +397,7 @@ Three ways in:
 
 | Where | What | Served by | Login |
 |---|---|---|---|
-| `/` | the public view, static: the character card, the paperdoll, the climb, dungeons cleared, level by level | `wow-stats static` | none |
+| `/` | the public view, static: the character card, the paperdoll, the talent changes (the day and the source of each), the climb, dungeons cleared, level by level | `wow-stats static` | none |
 | `ZOGZOG_PATH` (`/zogzog/`) | for friends with the link, static, data sealed: the public view plus loot, the Overview's next moves, the journal, deaths as counts; no other players | `wow-stats static` | none: the key is the link's `#fragment` |
 | the full view's own host, or `FULL_DOOR_PATH` (`/full/`) on the same one | the live full view (MCP, Ask links, LogsQL box) | `wow-stats ui` with `VIEW=full` | your proxy's |
 
