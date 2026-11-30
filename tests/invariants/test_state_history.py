@@ -233,7 +233,8 @@ def test_a_source_that_stops_saving_shows_from_stored_events():
     exports by hand (its SavedDataManager). Its last save says Discipline;
     the spellbook then changes to the Shadow spells and the gear moves. Its
     rows stay in force, but state_sources marks it outpaced, with the
-    changes other sources stored since its newest read."""
+    talent changes other sources stored since its newest read: Shadowform
+    learned is one, the gear move is none (parked 134)."""
     disc = priest_string({(0, 0): 2})
     rows = [talents(T0, disc), book(T0 + 10, [585]), book(T0 + 5 * H, [585, 15473]),
             gear(T0, {16: 101}), gear(T0 + 6 * H, {16: 202})]
@@ -241,19 +242,21 @@ def test_a_source_that_stops_saving_shows_from_stored_events():
     src = {(r["kind"], r["source"]): r for r in table(db, "state_sources")}
     w = src[("talent_spec", "wowsims")]
     assert (w["cadence"], w["status"], w["last_read_t"]) == ("on_demand", "outpaced", T0)
-    assert w["changes_since"] == 2 and "level cap" in w["caveat"]
+    assert w["changes_since"] == 1 and "level cap" in w["caveat"]
     now = table(db, "state_now", "WHERE kind = 'talent_spec'")[0]
     assert now["value"] == "Discipline" and now["last_read_t"] == T0
 
 
 def test_saves_of_the_same_logout_do_not_outpace_each_other():
-    """Polestar's sheet and Syndicator's gear save at one logout, seconds
+    """Polestar's sheet and another source's save land at one logout, seconds
     apart (real history, 28 Nov: 19:19:06 and 19:19:07): neither is outpaced
-    by the other; a change a session later is."""
-    rows = [sheet(T0, level=20), gear(T0 + 1, {16: 101}), gear(T0 + 2, {16: 202})]
+    by the other; a change of the level a session later is. A gear move
+    says nothing of the level (parked 134)."""
+    rows = [sheet(T0, level=20), rec(T0 + 1, "level", 1, 0, level=21), gear(T0 + 2, {16: 202}),
+            gear(T0 + H, {16: 303})]
     src = {(r["kind"], r["source"]): r for r in table(build(rows), "state_sources")}
     assert (src[("level", "polestar")]["status"], src[("level", "polestar")]["changes_since"]) == ("current", 0)
-    rows.append(gear(T0 + 2 * H, {16: 303}))
+    rows.append(rec(T0 + 2 * H, "level", 1, 1, level=22))
     src = {(r["kind"], r["source"]): r for r in table(build(rows), "state_sources")}
     assert (src[("level", "polestar")]["status"], src[("level", "polestar")]["changes_since"]) == ("outpaced", 1)
 

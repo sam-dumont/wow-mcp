@@ -614,7 +614,7 @@ def test_a_battlenet_read_never_puts_back_a_build_an_addon_has_moved_past(cat):
     """Battle.net read 2/0/31 at 12:00, nine minutes after ForeverDB captured
     4/0/31, and all 280 fights of the lab were filed under 2/0/31: the later
     read was taken for the newer truth, and ForeverDB's capture was set
-    aside as outpaced. A read that shows a build an addon's earlier capture
+    aside. A read that shows a build an addon's earlier capture
     has grown out of (no tree with more points, fewer in total) is the
     profile running late: no build for a fight, no change, and said. The
     fights after the capture have the addon's build; the ones inside the
@@ -623,7 +623,7 @@ def test_a_battlenet_read_never_puts_back_a_build_an_addon_has_moved_past(cat):
     points were spent."""
     h, got = lagging([reading("2026-11-08T08:00:00Z", 2, 31, until="2026-11-10T12:00:00Z")])
     src = {s["source"]: s for s in h["sources"]}
-    assert src["foreverdb"]["status"] == "outpaced"  # as on the lab: the Recorder stored a skill-up since
+    assert src["foreverdb"]["status"] == "current"  # a skill-up the Recorder stored since says nothing of talents
     assert (src["battlenet"]["status"], src["battlenet"]["behind"]) == (
         "behind", {"source": "foreverdb", "build": "4/0/31", "read": "2026-11-10T11:51:14Z"})
     assert h["disagree"] == [{"kind": "talent_tree", "what": "Discipline", "behind": "battlenet",
