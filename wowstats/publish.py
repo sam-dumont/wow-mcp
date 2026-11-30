@@ -727,6 +727,23 @@ def profile_fingerprint(app: ui.App, before: str | None) -> str | None:
         return before
 
 
+def server_set(full_app: ui.App, gear_env: dict) -> bool:
+    """The full-view bundle's answers from the server's own set
+    (wowstats.prebuilt, kept on disk), when this process can read it, it is
+    of the data as it stands now, and the gear settings it was built with are
+    the ones published: else everything is worked out here, as before. The
+    public bundle always works its answers out (pub_app): they are cut for
+    strangers, from a view the server's set doesn't hold."""
+    pb = full_app.prebuilt
+    pb.load()
+    plain = {k: v for k, v in full_app.env.items() if k != gearmode.PUBLISHED}
+    same = (pb.answers is not None and pb.mark == full_app.data_mark(pb.mark)
+            and gearmode.for_publish(plain) == gearmode.for_publish(gear_env))
+    if not same:
+        pb.answers = None
+    return same
+
+
 def safe_chars(chars: list[dict]) -> list[dict]:
     """The characters whose name can be a file name (names.valid_char).
     /ingest and the shipper refuse any other; one stored before
@@ -758,6 +775,7 @@ def publish(env: dict | None = None, force: bool = False, *, zz_key: bytes | Non
             "INGEST_PASSWORD": "", "INGEST_PASSWORD_FILE": ""}
     full_app = ui.App({**base, "VIEW": "full"})
     pub_app = ui.App({**base, "VIEW": "public"})
+    server_set(full_app, gear_env)
     stats = analytics(env)
     pics = pictures.Pictures(env, out, log)
     # The page itself changes with a new version or analytics setting: rebuild

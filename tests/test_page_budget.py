@@ -173,3 +173,30 @@ def test_a_costly_tool_answer_is_under_its_budget_and_kept_equal(demo, built, na
     ms = (time.perf_counter() - t) * 1000
     assert ms < KEPT_MS, f"{name} kept: {ms:.0f} ms (limit {KEPT_MS:.0f} ms)"
     assert kept == first == fresh, f"{name}: the kept answer differs from the one worked out when asked"
+
+
+def test_the_publisher_takes_the_server_s_set_when_it_fits(demo, built):
+    """publish.server_set: the full-view bundle's answers come from the
+    server's set (gear advice ran 50 times per publish), equal to the ones
+    the publisher works out without it; another gear setting, or data that
+    moved, and it works them out."""
+    from wowstats import gearmode, publish
+
+    def publisher():
+        env = {**demo, "BIND": "127.0.0.1", "AUTH": "none", "MCP_PUBLIC_URL": "", "MCP_AUTH": "",
+               gearmode.PUBLISHED: gearmode.for_publish(demo)}
+        return ui.App({**env, "VIEW": "full"}), env
+
+    app, env = publisher()
+    assert publish.server_set(app, env)
+    fresh, _ = publisher()
+    fresh.prebuilt.answers, fresh.prebuilt._read = None, True
+    name = D.CHAR
+    for ask in (lambda a: a.char(name), lambda a: a.journal(name), lambda a: a.gear(name, None),
+                lambda a: a.overview(name), lambda a: a.timeline(name), lambda a: a.loot(name),
+                lambda a: a.dungeons(name), lambda a: a.talent_history(name),
+                lambda a: a.snapshot(name, built[0].prebuilt.answers[f"timeline:{name}"]["levels"][0])):
+        assert same(ask(app)) == same(ask(fresh))
+    other, _ = publisher()
+    assert not publish.server_set(other, {**env, "ANALYSIS_STATE_DIR": demo["ANALYSIS_STATE_DIR"] + "-elsewhere",
+                                          gearmode.PUBLISHED: {"chars": {name: "pvp"}, "pvp": []}})
