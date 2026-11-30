@@ -101,3 +101,18 @@ def test_a_write_up_may_quote_a_runner_up():
     text = "Uldaman's 8 pickups take 1h03 and leave 26,149 XP, 14,901 under the route's 41,050."
     assert write.check(text, {**t, **plan})["ok"]
     assert not write.check(text, plan)["ok"]  # the plan's facts alone don't hold them
+
+
+def test_the_class_trainer_errand_needs_a_rank_to_train():
+    """A priest last trained at 42 whose session reaches 43: priest ranks come
+    at even levels, so nothing is new and no trainer stop is pencilled (seen
+    in an answer review: "the trainer at 43"). At 44 the ranks due are named."""
+    ranks = [{"level": 44, "status": "later", "spell": "Mind Blast", "rank": 8},
+             {"level": 44, "status": "later", "spell": "Renew", "rank": 9},
+             {"level": 40, "status": "missing", "spell": "Heal", "rank": 3}]  # skipped on purpose: not new
+    priest = seller(loot_value={}, trainer={"last_level": 42, "ranks": ranks})
+    assert E.town_stop(priest, {}, [block(1)], {}) is None
+    ts = E.town_stop(priest, {}, [block(1, level_to=44)], {})
+    assert ts["errands"][0]["why"].startswith("2 ranks to train at level 44 (Mind Blast 8, Renew 9)")
+    # No rank list (the class unknown): the level alone, as before.
+    assert E.town_stop(seller(loot_value={}, trainer={"last_level": 42}), {}, [block(1)], {})["errands"]

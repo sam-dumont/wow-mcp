@@ -1269,6 +1269,20 @@ def ah_where(blocks: list[dict]) -> str | None:
             + f" (knowledge base, {AH_RULE})")
 
 
+def trainer_due(ranks: list[dict], last: int, reach: int) -> list[dict]:
+    """The class trainer's ranks taught after the last visit's level, up to
+    the level the session reaches, that the character doesn't know
+    (class_spells: missing, later or unknown; not learned, and not a
+    talent's it lacks), oldest level first."""
+    return sorted((r for r in ranks if r.get("level") is not None and last < r["level"] <= reach
+                   and r.get("status") in ("missing", "later", "unknown")),
+                  key=lambda r: (r["level"], r.get("spell") or "", r.get("rank") or 0))
+
+
+def trainer_rank_name(r: dict) -> str:
+    return f"{r.get('spell')} {r['rank']}" if r.get("rank") and r["rank"] > 1 else str(r.get("spell"))
+
+
 def town_stop(inp: dict, p: dict, blocks: list[dict], mount: dict, cons: dict | None = None) -> dict | None:
     """One stop for every errand: hand-ins, class and profession training,
     the AH, crafting. At the plan's first town step (or its end). The AH
@@ -1279,7 +1293,17 @@ def town_stop(inp: dict, p: dict, blocks: list[dict], mount: dict, cons: dict | 
     ends = {b["level_to"] for b in blocks}
     reach = int(max(ends)) if ends else lvl
     if tr.get("last_level") is not None and reach > tr["last_level"]:
-        errands.append({"what": "class trainer", "why": f"last visit at level {tr['last_level']}, you will be {reach}"})
+        if tr.get("ranks") is None:  # no rank list (class unknown): the level alone
+            errands.append({"what": "class trainer",
+                            "why": f"last visit at level {tr['last_level']}, you will be {reach}"})
+        else:
+            due = trainer_due(tr["ranks"], tr["last_level"], reach)
+            if due:
+                lv = sorted({r["level"] for r in due})
+                errands.append({"what": "class trainer", "why": (
+                    f"{len(due)} rank{'' if len(due) == 1 else 's'} to train at level {', '.join(map(str, lv))} "
+                    f"({', '.join(trainer_rank_name(r) for r in due[:3])}{', ...' if len(due) > 3 else ''}); "
+                    f"last visit at level {tr['last_level']}, you will be {reach}")})
     for pr in [] if (cons or {}).get("no_professions") else inp.get("professions") or []:
         if pr.get("rank") is not None and pr.get("max_rank") and pr["rank"] >= pr["max_rank"]:
             errands.append({"what": f"{pr['name']} trainer", "why": f"{pr['name']} is at its current cap "

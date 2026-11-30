@@ -1167,6 +1167,13 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     visits = [r for r in ask(sem, metrics=["last_record_t"], group_by=["npc_id", "level"],
                              where=[{"dimension": "kind", "op": "=", "value": "trainer"}]) if r["npc_id"] not in others]
     trainer = max(((r["last_record_t"], r["level"]) for r in visits), default=None, key=lambda v: v[0])
+    # The class trainer's ranks by level and what the character knows of
+    # them (class_spells, the rows class_guide's train.now and train.next
+    # read): the plan's trainer stop asks for one only where a rank is due.
+    every = ask(sem, metrics=["spells_trainable_now"],
+                group_by=["spell_id", "spell", "rank", "spell_level", "spell_status"])
+    ranks = [{"level": r["spell_level"], "status": r["spell_status"], "spell": r["spell"], "rank": r["rank"]}
+             for r in every if r["spell_status"] not in ("learned", "talent")] if every else None
     ding_even = max((r["last_record_t"] for r in ask(sem, metrics=["last_record_t"], group_by=["level"], where=[
         {"dimension": "kind", "op": "=", "value": "level"}]) if r["level"] is not None and r["level"] % 2 == 0),
         default=None)
@@ -1218,7 +1225,7 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
         "sessions": sessions, "kill_xp_share": round(kill_xp / all_xp, 3) if all_xp else None,
         "kill_xp_levels": [lo, level],
         "trainer": {"last_t": trainer[0] if trainer else None, "last_level": trainer[1] if trainer else None,
-                    "even_ding_t": ding_even},
+                    "even_ding_t": ding_even, "ranks": ranks},
         "trips": tr, "dungeons": sorted(dungeons, key=lambda d: (d["min"], d["name"])), "dungeon_runs_kb": runs,
         "upgrades": [{k: u.get(k) for k in ("item_id", "name", "quality", "slot_name", "gain", "gain_share_pct",
                                             "level", "now", "fills_empty", "sources", "ah_copper", "value", "fit",
