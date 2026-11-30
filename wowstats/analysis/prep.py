@@ -15,6 +15,7 @@ since 2026-11-20 they come from Battle.net's API only (no add-on).
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
 import math
@@ -163,7 +164,11 @@ from wowstats.stores import (
 # flights, unpriced; a purse move carries its session, what was spent in it,
 # the income that makes, who read each end, and other_copper is what no
 # record names with that spending counted.
-PREP_VERSION = 28
+# 29 (the owner's split pull, 2026-11-30): a fight or lone death an older
+# reader of the shipper sent that starts inside a fight a newer reader sent
+# is left out (superseded): the newer reader read those lines as part of its
+# fight, so the older row is a second half no reader sends again.
+PREP_VERSION = 29
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -697,7 +702,10 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
     "fights": ("The player's own fights from the combat log (Logs/WoWCombatLog*.txt, combat logging on), summed "
                "on the PC: one row per fight. A fight runs from the first damage the player (or the player's "
                "pet, guardians, totems) dealt or the player took to the last one; 6 seconds with neither ends it, "
-               "so a chain pull is one fight with several kills. Only the player's own numbers: another player's "
+               "so a chain pull is one fight with several kills. It stays open past those 6 seconds while the "
+               "player and a living unit of it still act on each other with no damage (attacks missed, dodged, "
+               "resisted or fully absorbed, the player's casts on it, debuffs put up either way): a pull a shield "
+               "soaks for a while is one fight. Only the player's own numbers: another player's "
                "damage is in no column.", {
         "t": "first damage, unix seconds", "t_end": "last damage dealt or taken, unix seconds (t + dur_s, to "
         "the millisecond)",
@@ -731,7 +739,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "when only a pet dealt damage", "opener_spell": "its name",
         "absorbed": "damage absorbed on the player (shields), not in damage_taken",
         "heal_taken": "healing the player received, less overheal, own heals included. The heals and absorbed "
-        "count from the first damage to 6 s after the last (or the next fight): past dur_s",
+        "count from the first damage to 6 s after the last line that kept the fight open (or the next fight): "
+        "past dur_s",
         "overheal_taken": "the overheal of it", "heal_done": "healing by the player, less overheal, on anyone",
         "overheal_done": "the overheal of it",
         "hp_low": "the player's lowest health in a line of the fight that states it; NULL when none does",
@@ -819,7 +828,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "was up since the log began, and the fights of that log before this one miss it (fights.auras_partial)"}),
     "fight_deaths": ("The player's own deaths while the combat log was on, one row each: what hit last and the "
                      "10 s before. In a fight, or outside one: no fight open then (more than 6 s after the last "
-                     "damage line, a fall), or one the player dealt no damage in, which is no row of fights.", {
+                     "line that kept one open, a fall), or one the player dealt no damage in, which is no row of "
+                     "fights.", {
         "fight_t": "the fight (fights.t); NULL for a death outside one", "t": "death, unix seconds",
         "time_local": "ISO time, local",
         "last_kind": "the last hit's source: creature, player, pet or environment",
@@ -2593,7 +2603,7 @@ def _session_at(db, t: float):
     return row[0] if row and t <= row[1] + SESSION_GAP_S else None
 
 
-# A fight event with the reader's detail (shipper FIGHT_READER 2) always carries `absorbed`.
+# A fight event with the reader's detail (shipper FIGHT_READER 2 and later) always carries `absorbed`.
 # A killed creature is the Recorder's kill record of the same npc nearest its
 # death in the log, within these seconds. On the owner's two logged sessions
 # (2026-11-28 and 29) 80 of 80 kills matched, the record 1.9 s before to 0.6 s
@@ -2635,6 +2645,38 @@ def _ratio(over, under, digits: int) -> float | None:
     return round(over / under, digits)
 
 
+def superseded(rows: list[dict]) -> list[dict]:
+    """The wow-fight rows less the ones a newer reader's fight holds. The
+    shipper's reader 3 keeps a fight open while its units still act on each
+    other, so a pull reader 2 cut in two comes again as one fight under the
+    first half's id (the same start, a higher rev: dedupe keeps it). The
+    second half has an id no reader sends again; it is left out here, by
+    the rows alone: a fight or lone death whose time lies inside a fight
+    of a higher reader (after its start, up to its last damage) was read by
+    that reader as part of that fight. The reader is the rev's millions
+    (shipper FIGHT_READER * FIGHT_REV). Fights of one reader don't overlap,
+    so the one that began last before the row is the only one that can
+    hold it."""
+    fights = [r for r in rows if r.get("feed") == "wow-fight"]
+    spans: dict[int, list[tuple[float, float]]] = {}
+    for r in fights:
+        dur = _flt(r.get("duration_s"))
+        if dur is not None:
+            spans.setdefault((_int(r.get("rev")) or 0) // 1_000_000, []).append((r["_t"], r["_t"] + dur))
+    for held in spans.values():
+        held.sort()
+
+    def inside(r) -> bool:
+        reader = (_int(r.get("rev")) or 0) // 1_000_000
+        for newer, held in spans.items():
+            i = bisect.bisect_left(held, (r["_t"],)) - 1
+            if newer > reader and i >= 0 and held[i][1] + 0.0005 >= r["_t"]:
+                return True
+        return False
+
+    return [r for r in fights if not inside(r)] if len(spans) > 1 else fights
+
+
 def _fights(db, rows) -> None:
     """The player's own fights from the combat log (shipper fight_send,
     feed wow-fight): one row per fight, and its detail's rows (fight_spells,
@@ -2642,11 +2684,13 @@ def _fights(db, rows) -> None:
     fight_deaths, each joined to it on fight_t). A fight the shipper sent,
     then reopened with lines the client wrote late, or read again with a
     newer reader, comes again whole under the same source_id and a higher
-    rev: build's dedupe keeps that copy. Its level is the Recorder's at the
-    fight's start (the log has no level of the player). A fight an older
-    shipper read has no detail: its detail columns are NULL and `detail`
-    says why."""
-    fights = [r for r in rows if r.get("feed") == "wow-fight" and _flt(r.get("duration_s")) is not None]
+    rev: build's dedupe keeps that copy, and the half of a pull an older
+    reader cut in two is left out (superseded). Its level is the Recorder's
+    at the fight's start (the log has no level of the player). A fight an
+    older shipper read has no detail: its detail columns are NULL and
+    `detail` says why."""
+    rows = superseded(rows)
+    fights = [r for r in rows if _flt(r.get("duration_s")) is not None]
     out, spells, sources, creatures, players, auras, deaths = [], [], [], [], [], [], []
 
     def add_deaths(fight_t, r) -> None:
@@ -2735,7 +2779,7 @@ def _fights(db, rows) -> None:
                           int(a.get("on") == "self" and _int(a.get("id")) in known)))
         add_deaths(t, r)
     # A death no fight carries (shipper death_send): no fight open, or one the player dealt no damage in.
-    for r in sorted((r for r in rows if r.get("feed") == "wow-fight" and truthy(r.get("lone_death"))),
+    for r in sorted((r for r in rows if truthy(r.get("lone_death"))),
                     key=lambda r: r["_t"]):
         add_deaths(None, r)
     # A log that didn't begin by listing the player's auras: any of its fights may miss one.
