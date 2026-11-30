@@ -234,3 +234,70 @@ def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
         assert not errors, errors
     finally:
         pg.close()
+
+
+def _word(x, kind):
+    if abs(x - 1) <= 0.03:
+        return "flat"
+    return ("more" if x > 1 else "less") if kind == "dps" else ("slower" if x > 1 else "faster")
+
+
+@pytest.mark.parametrize("third", [True, False], ids=["newest-under-the-minimum", "newest-with-an-index"])
+@pytest.mark.parametrize("width", [1280, 390])
+def test_fights_with_their_context_say_what_the_server_answered(site, browser, width, third):
+    """The docs demo's fights predate the fight context: here /api/fights is
+    the server's own answer over fights that carry it (tests/fightpage.py),
+    and the page says its numbers: the all-fights speed and the mix closed,
+    the newest build's damage index in the sentence with its word, each
+    build's indexes and coverage behind Details, a null index as its reason.
+    The same on the Overview's tile."""
+    from tests import fightpage
+
+    if site.scenario != "full":
+        pytest.skip("one store is enough: the answer is the test's")
+    a = {**fightpage.answer(third), "char": D.CHAR}  # the page's character
+    mx, builds = a["mix"], a["builds"]
+    newest = builds[-1]["like_for_like"]
+    pg = browser.new_page(viewport={"width": width, "height": 900})
+    errors = []
+    pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
+    body = json.dumps(a)
+    pg.route("**/api/fights*", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+    try:
+        pg.goto(f"{site.base}/?char={D.CHAR}", wait_until="domcontentloaded")
+        settled(pg, timeout=60, folds=True)
+        tile = pg.locator(".ovkill").inner_text()
+        pg.click("#tab-leveling")
+        settled(pg, timeout=60, folds=True)
+        box = pg.locator("#fights")
+        head = box.locator(".headline").inner_text()
+        figs = box.locator(".figures dd").all_inner_texts()
+        speed = f"{a['s_per_kill']:.1f} s"
+        assert head.startswith(f"{speed} a kill over your {a['fights']} logged fights since "), head
+        assert figs[0] == speed and speed in tile
+        gap = round(mx["level_gap"], 1) + 0.0  # no "-0.0"
+        assert figs[1].startswith(f"{'+' if gap > 0 else ''}{gap:.1f}\n") and f"{round(mx['above'] * 100)}% above" in figs[1]
+        assert figs[2].startswith(f"{mx['pull_creatures']:.2f}")
+        assert f"{round(mx['multi_pull'] * 100)}% of pulls 2 or more" in figs[2]
+        if newest["dps_index"] is not None:
+            said = f"{newest['dps_index']:.2f}× the build before: {_word(newest['dps_index'], 'dps')}"
+            assert head.endswith(f"; your damage on like fights is {said}."), head
+            assert f"damage on like fights {said}" in tile
+        else:
+            assert "like fights" not in head and "like fights" not in tile
+        details = box.locator("details.more").first
+        assert not details.evaluate("d => d.open")
+        text = details.text_content()
+        assert "Mana" in text and f"{round(mx['hp_start_pct'])}%" in text
+        for b in builds[1:]:
+            lf = b["like_for_like"]
+            if lf["index"] is None:
+                assert lf["why"] in text  # a null index says why
+            else:
+                assert f"{lf['index']:.2f}×, {_word(lf['index'], 's')}" in text
+                assert f"{lf['dps_index']:.2f}×, {_word(lf['dps_index'], 'dps')}" in text
+                used, n = lf["fights_used"], lf["fights"]
+                assert f"{used[1]} of {n[1]} (before: {used[0]} of {n[0]})" in text
+        assert not errors, errors
+    finally:
+        pg.close()
