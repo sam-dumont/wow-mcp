@@ -2,13 +2,14 @@
 
 **For:** players who wonder why an addon is on the list, and self-hosters deciding whether to
 set up a Battle.net client. **At the end:** you know which part of the page comes from
-Blizzard's API, which from an addon, and why.
+an addon, which from Blizzard's API, and why.
 
 ## The rule
 
-Blizzard's API first. It's there for that, it needs nothing installed on your PC, and it's the
-same data the armory shows. An addon only fills what the API can't give, which comes down to
-two cases:
+Each fact has a chain of sources: the most accurate addon first, then the next addon that has
+it, then Battle.net's read, and "unknown" only when the whole chain is empty. The answer names
+the source it used. The required addons (Polestar and its Recorder) alone still answer for
+everything they record. Battle.net comes last for two reasons:
 
 1. **The API doesn't have it.** Blizzard's Classic profile API (the one Forever answers) covers
    a character's profile, appearance, equipment, talents, media, statistics, achievements,
@@ -19,9 +20,12 @@ two cases:
    Cloth cost last month: none of that survives from the API. The addon copy is your own file
    and you keep it as long as you want.
 
-The look, the current talents, sex, guild and Legacy points come from the
-API, not from an addon: the shipper doesn't send sex or guild, and the server doesn't guess
-Legacy points from levels and skills.
+Its profile also lags the game: an addon saves at your logout, the API reads every 2 hours.
+
+The look, sex, guild and Legacy points come from the API alone: the shipper doesn't send sex
+or guild, and the server doesn't guess Legacy points from levels and skills. The current
+talents come from the newest whole build a source read: ForeverDB's capture or WoWSims
+Exporter's save when one is newer than the API's read, else the API's.
 
 Talent history: every source side by side, none hidden. The Polestar Recorder (required)
 writes each talent spell you learn, to the second (Shadowform, Vampiric Embrace), but not
@@ -31,17 +35,25 @@ suggested (its v3.2.20 saves by itself only at the level cap, and wherever both 
 level its build equals ForeverDB's), but a player who has it keeps it read, one event per saved
 build. Where two builds differ, the history shows both. A source that stopped
 saving while the others moved on shows as possibly out of date, never as your current build.
-Battle.net's last 3 weeks are read live from the exporter's own series in vm-wow (23 days);
-nothing copies them. Which spell is a talent comes from the client's talent tables
+Battle.net's last 3 weeks are read live from the exporter's own series in vm-wow (23 days), and
+a published page is built with them, dropping them once it is 23 days old.
+
+A Battle.net read that shows a build an addon's earlier capture had already grown out of is a
+late read: the history marks it `behind` and it is never the build in force (nor is the profile
+catching up afterwards). A logged fight inside the window between two captures of one addon,
+where the later build grew out of the earlier one, gets its build from the character's level
+then, and the answer says it's placed by level.
+
+Which spell is a talent comes from the client's talent tables
 (`data/class-reference.json`), for every class. A talent the sim behind the addon doesn't know (a Forever-only one) isn't
 in its saves: the page names it under the history instead of leaving it out.
 
 ## Without a Battle.net client
 
 A self-hosted site without the exporter (see [Battle.net client](../self-host/battlenet.md))
-has no talents, no talent-based spec hint for the gear advice, no sex, no
-guild and no Legacy points (the page says "unknown"), and every 3D model wears its race's
-default look (the 3D view lets you pick male or female). Everything else works from the
+takes the talents from the addons alone (ForeverDB's capture, else the Recorder's learned
+talent spells for the history). It has no sex, no guild and no Legacy points (the page says
+"unknown"), and every 3D model wears its race's default look (the 3D view lets you pick male or female). Everything else works from the
 addons.
 
 ## Field by field
@@ -53,7 +65,7 @@ nobody here has called it on Forever yet.
 
 | What the page uses | Comes from today | Blizzard API has it? | Addon still needed because |
 |---|---|---|---|
-| Talents, spec hint by points | API (`/specializations`) | yes, live | - |
+| Talents, spec hint by points | the newest whole build: ForeverDB's capture, WoWSims Exporter's save (read, not suggested), else the API (`/specializations`) | yes, live | the API lags the game |
 | The 3D look | API (`/appearance`) | yes, live | - |
 | The paperdoll's picture | our renderer, from your game files, the API's look and your gear (never Blizzard's render) | yes (`/character-media`), not read | its renders sit on paths shared by character id across the Classic games: one showed another player's character |
 | Armory item level | API (profile) | yes, live | - |
@@ -70,7 +82,7 @@ nobody here has called it on Forever yet.
 | Profession caps | Altoholic (`DataStore_Crafts`, the game's skill list, read at each login) and Polestar Recorder's skill records: the higher wins. Neither saw the trainer visit: the move says when each last looked, "if not done yet" | no | no API |
 | Riding | Altoholic's spellbook (`DataStore_Spells`) and Polestar Recorder's skill and learn records: the highest rank wins. Past level 40 with nothing seeing riding: hedged, "if not trained yet" | no | no API |
 | Recipes known | Altoholic | no | no API |
-| Spells known, and the class's spells still to come with their level | Altoholic's spellbook; without it, an estimate from the Recorder's learn records (spells learned before it: unknown) | no | no API |
+| Spells known, and the class's spells still to come with their level | Altoholic's spellbook; without it, an estimate from the Recorder's learn records and the ranks the combat log saw you cast (spells learned before both: unknown) | no | no API |
 | Character sheet stats (base stats, attack power, crit, hit rating, spell power, mp5, dodge, parry, block), lifetime honorable kills | Altoholic | `/statistics`, `/pvp-summary`: not read | no resistances anywhere: Altoholic doesn't save them |
 | Raid and dungeon lockouts, bosses killed, the weekly reset day | Altoholic | no | no API |
 | Quests done | Polestar Recorder (hand-ins, the game's "done" flags at quest givers); Altoholic (Questie's list too when you have it, read but not suggested); a reward only one quest gives, worn or held on any gear or bags sheet ever sent; then what the API says you wear now (read live, never kept, only adds quests); and the quests a done one needed first | yes (`/quests/completed`), not read | the history is kept past the API terms' 30 days, so it holds only addon data |
@@ -80,7 +92,7 @@ nobody here has called it on Forever yet.
 | Gear scores | ForeverDB.net's stat weights per spec, in the mode picked on the gear page (Leveling, PvP, PvE), shipped in the image | no | - |
 | Item stats | Forever's own client tables and hotfixes, shipped in the image | the API's item data is Classic's | - |
 | Your own drop rates | The ForeverDB addon's own records of your kills and drops (optional), beside ForeverDB.net's rate for the same creature and labelled "your kills"; under 5 kills counted, no rate | no | - |
-| Kill speed and damage (seconds per kill, damage per second, per fight) | The game's combat log, optional and off by default, no addon needed (`/combatlog` in game, and `/console advancedCombatLogging 1` once for the damage; ForeverDB's Live mode is one optional way), summed per fight on your computer: `play_sql` tables `fights` and `kill_speed`, metrics `dps`, `dps_fight`, `seconds_per_kill`, `kill_speed_s` (the fights, else the Recorder's combat time: `combat_seconds_per_kill`, which understates a damage change), the mobs' levels (`target_level`). Compare across a talent change (`talent_changes` has the date) on the same mob levels. Without the log: kill speed from the Recorder's combat time alone, no damage per second; answers say so in `coverage.combatlog` (unavailable, or partial with the stretches it missed) | no | - |
+| Kill speed and damage (seconds per kill, damage per second, per fight) | The game's combat log, optional and off by default, no addon needed (`/combatlog` in game, and `/console advancedCombatLogging 1` once for the damage; ForeverDB's Live mode is one optional way), summed per fight on your computer: `play_sql` tables `fights` and `kill_speed`, metrics `dps`, `dps_fight`, `fight_seconds_per_kill` (the fights; `kill_speed` view: `kill_speed_fight_s`, else the Recorder's combat time, `kill_speed_combat_s` and `combat_seconds_per_kill`, which understate a damage change), the mobs' levels (`target_level`). Compare across a talent change (`talent_changes` has the date) on the same mob levels. Without the log: kill speed from the Recorder's combat time alone, no damage per second; answers say so in `coverage.combatlog` (unavailable, or partial with the stretches it missed) | no | - |
 | Quest-kill pace (seconds per quest kill, per five-level band) | The ForeverDB addon's planner calibration (optional): the last 9 samples per band, which stops changing when you leave the band. For planning quest time, not kill speed: a sample holds finding the mob and drinking. `play_sql` table `quest_kill_pace`, metric `quest_kill_pace_s` (samples at the 120 s cap left out, counted in `quest_kill_capped`) | no | - |
 | What your class trainer asks, per spell | The ForeverDB addon's saved trainer prices (optional): what the trainer's window asked your character, reputation discount included, for every rank it listed. `play_sql` table `trainer_prices`, metric `trainer_price_copper`. Without the addon: Forever's list price, shipped in the image (`data/class-prices-forever.json`, from Method's class spell pages), before a discount | no | - |
 | Where an objective is | The ForeverDB addon's quest spots, for a prerequisite quest the reference names no place for: "the objective is near Badlands 49.6, 66.2" | no | - |
@@ -108,7 +120,7 @@ the addon's.
 Your AI assistant gets the same current talents and talent changes (`talent_changes`) as the page: every source side by
 side (the Recorder's learned talent spells, WoWSims Exporter's saves, Altoholic's spellbook, ForeverDB's talent
 captures), each change with its source
-and window, a source that stopped saving marked as possibly out of date, and the API's last 3 weeks, which the MCP reads
+and window, a source that stopped saving marked as possibly out of date, a late Battle.net read marked `behind`, and the API's last 3 weeks, which the MCP reads
 live from the same VictoriaMetrics (23 days) and keeps nothing.
 The quests done follow the same rule: the worn items the API reports count only when the
 switch below lets Battle.net data reach your AI. On a multi-user install the "Battle.net data

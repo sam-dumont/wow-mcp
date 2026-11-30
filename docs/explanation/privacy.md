@@ -6,8 +6,9 @@ leaves the full view.
 
 ## What it collects
 
-Everything comes from files the game writes in the `_forever_` folder, read by the shipper on
-the computer you play on:
+Everything comes from files in the World of Warcraft folder (the `_forever_` folder, its cache,
+and the game's storage beside it) and from the Polestar Client's own folder, read by the shipper
+on the computer you play on:
 
 - **Polestar** and **Polestar Recorder**: level times, XP, zones, quests accepted and handed
   in, kills, deaths, flights, guide steps, dungeon runs, gold at logout, and the players you
@@ -25,9 +26,11 @@ the computer you play on:
   their health, whether they died and who landed the kill. The players the log named also go
   as sightings (name, when, zone, grouped or nearby): the People section counts them. Your
   pets and demons, and one line per log saying what was read. Never a realm or a game id.
-- **Other players**, everywhere: only what the People section of the Character tab shows (name, when, zone, how you
-  met). No realm, no game id, and nothing a Recorder version records beyond what the shipper
-  knows ([The event contract](../contract.md), `wow-player`).
+- **Other players**, everywhere: their in-game name, when, the zone or dungeon, how you met
+  (grouped or nearby), and their level, class, race and role when the source has them (the
+  shipper's `PLAYER_KEYS`); in a logged fight, their numbers in it (above). The People section
+  counts them. No realm, no game id, and nothing a Recorder version records beyond what the
+  shipper knows ([The event contract](../contract.md), `wow-player`).
 - **Syndicator** (when you have it; no longer suggested) and the `WTF` character folders: every character of the account with its
   race, class, gold and the gear it wears, and its PvP rank (one currency, "Renown - PvP Rank";
   no other currency). Sex and guild come from Battle.net, when you set it
@@ -67,7 +70,7 @@ the computer you play on:
   dungeon added in a patch), its facts: name, slot, item level, stats. Game data again, kept
   in your folder on the server ([Item facts](../shipper.md#item-facts)).
 - **Battle.net**, when the host set up an API client: every 2 hours, each character's look,
-  talents, sex, guild and worn gear, in a store that keeps 23 days (Blizzard's terms allow 30).
+  talents, sex, guild, worn gear and achievements, in a store that keeps 23 days (Blizzard's terms allow 30).
   What it says the character wears also proves quests done (by their rewards): that reading is
   live only, never stored and never in the analysis' database.
 
@@ -86,8 +89,12 @@ way can leave before wow-stats sees them (in our own measurement on one machine,
 the batches). With it off nothing goes over the channel, and your records still reach foreverdb.net
 through the shipper's [foreverdb.net sending](../shipper.md#sending-to-foreverdbnet), if you turned that on.
 
-Never collected: your Battle.net account id or account folder name, or anything else outside
-the `_forever_` folder. Every addon: [Addons](../reference/addons.md). Every event and field:
+Never collected: your Battle.net account id or account folder name, or anything outside the
+World of Warcraft folder and the Polestar Client's folder.
+
+Kept on the computer you play on, in `WoWArchive` in your home folder: a copy of every event
+sent (`sent/`), every version of the addon files the shipper reads (`versions/`), and each
+combat log as far as it was read, gzipped (`combatlog/`). Every addon: [Addons](../reference/addons.md). Every event and field:
 [The event contract](../contract.md).
 
 ## Three tiers
@@ -184,13 +191,13 @@ OpenAI-compatible endpoint) and leaves `ANALYSIS_AUTO` on. Then the server runs 
 analysis itself for a character with `ANALYSIS_STALE_PLAYED_HOURS` of play (10 by default; the
 host picks) since its analysis was last refreshed, by the person's own AI or the server. That
 provider receives what the analysis tools answer about that character: its events and the
-names of other players its game showed, never Battle.net data. The host pays for it. One other
-thing starts a server run: the Refresh button under "How you play", which only the person who
-pays for the provider has (the owner of a shared install, or you on an install of your own),
-for a character of their own. It works with `ANALYSIS_AUTO=off` too: off stops the automatic
-run, not the button. No MCP call starts one (`dashboard_refresh` included: it hands the work
-to your own AI). The app's Privacy page gives the host's hours when the automatic run is on,
-and says so when a provider is configured but `ANALYSIS_AUTO=off`.
+names of other players its game showed, never Battle.net data. The host pays for it. Nothing
+else starts a server run: no MCP call (`dashboard_refresh` included: it hands the work to your
+own AI), no button. A character's analysis has one driver at a time: while the person's own AI
+runs it (its last call under 60 minutes old), the timer waits; while the server runs it, the
+AI's analysis calls for that character are refused and say who runs it and where it stands.
+The app's Privacy page gives the host's hours when it's on, and says so when a provider is
+configured but `ANALYSIS_AUTO=off`: then nothing goes to it.
 [Server-side analysis](../self-host/server-analysis.md).
 
 ## Visitor counts

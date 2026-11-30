@@ -521,7 +521,7 @@
         "caption": "What slows you, and when to refresh it.",
         "body": [
           "In the Leveling tab. An analysis of your recorded play: each finding says what it measured and what to do. A line under the title says where it stands: current, getting old, out of date, or made on older analysis data.",
-          "To refresh it, ask your own AI: it costs the server nothing. When you pay for the server, a Refresh button shows what a run costs. Otherwise the line says when the server refreshes it by itself. One analysis runs at a time per character: while your AI runs one, the server waits.",
+          "To refresh it, paste the prompt the block shows into your own AI: it costs the server nothing. When the host turned it on, the server also refreshes it by itself after enough play, and the line says when. One analysis runs at a time per character: while your AI runs one, the server waits.",
           "A finding marked \"to revalidate\" rests on data that changed since. The next analysis checks it again, and drops it when it doesn't find it again."
         ]
       },

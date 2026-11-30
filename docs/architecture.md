@@ -259,10 +259,8 @@ client with the same tools and judge) for a character with
 `ANALYSIS_STALE_PLAYED_HOURS` (10 by default) of play since its last
 refresh, inside a monthly budget; `ANALYSIS_AUTO=off` keeps the provider
 configured and the timer off. The timer is checked after a page rebuild, at most every 5
-minutes per player (`REBUILD_CHECK_S`). A server run starts from that timer or from
-the payer's own Refresh button on the full page (`POST /api/analysis/refresh`,
-one character, with the timer on or off): no MCP call starts one, and plans
-never call a model. See [Server-side analysis](self-host/server-analysis.md).
+minutes per player (`REBUILD_CHECK_S`). Only that timer starts a server run: no MCP
+call does, no button does, and plans never call a model. See [Server-side analysis](self-host/server-analysis.md).
 The server prepares data and judges: a kept finding is one whose numbers match
 its saved query on a re-run, not one proven right. Blizzard API data reaches a model
 through four doors only: the MCP's `market` tool (token price, ruleset

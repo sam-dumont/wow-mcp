@@ -24,9 +24,11 @@ having: `/reload` after a dungeon, an auction house scan, or before a break.
 **The shipper.** A small program on the computer you play on. Every 5 minutes it reads what
 changed in `WTF` (and the combat log, if you turned it on), turns it into events and sends them
 to your server with your own upload password. It keeps a copy of everything it sent in a
-`WoWArchive` folder in your home folder. Other players you met leave your computer as a name,
-when, where and how you met them, nothing more. It never reads your WoW or Battle.net password, and
-nothing outside the WoW folder. [What it sends](../players/privacy.md#what-leaves-your-computer).
+`WoWArchive` folder in your home folder. Other players you met leave your computer with their
+in-game name, when, where, how you met them, and their level, class, race and role when the
+source has them; a logged fight carries the numbers of the players in it. It never reads your
+WoW or Battle.net password, and nothing outside the World of Warcraft folder and the Polestar
+Client's folder. [What it sends](../players/privacy.md#what-leaves-your-computer).
 
 **The server.** One `docker compose up` starts the server. It keeps the events
 and works out everything else from them each time new ones arrive: pace, upgrades,

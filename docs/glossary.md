@@ -40,7 +40,7 @@ minutes. Updates later use a line without a code.
 the old one stops at once.
 
 **Your page.** Everything about your characters, behind your login: the Overview, the
-Character tab, the Timeline, the Journal. [Your page at a glance](players/your-page.md).
+Character and Leveling tabs, the Timeline, the Journal. [Your page at a glance](players/your-page.md).
 
 **Pace.** Your played time per level against Polestar's route, over your last 5 levels. 1.0×
 is the route's pace, 2.0× twice as long. [Overview and next moves](players/overview.md).
@@ -60,6 +60,30 @@ now, then with the item. [Gear and upgrades](players/gear.md#your-gear).
 **Rested.** The rested XP you have banked. It grows while you're logged out in an inn or a
 city.
 
+**Fight.** What the combat log shows of one pull: from the first damage you deal or take to the
+last, closed after 6 seconds with neither. A chain pull is one fight with several kills.
+[Fights and kill speed](players/fights.md).
+
+**Kill speed.** Fight seconds per kill, from the combat log. Without it, the Recorder's time in
+combat per kill, which counts the runs between pulls too. [Fights and kill
+speed](players/fights.md).
+
+**Quest-kill pace.** ForeverDB's seconds between two quest kills, finding the mob and drinking
+included. It plans quest time; it isn't kill speed.
+
+**How you play.** The analysis of your recorded play in the Leveling tab: what slows you, and
+what to do. [How you play](players/how-you-play.md).
+
+**To revalidate.** A finding that rests on data that changed since. The next analysis checks
+it: proposed again, it's back; not proposed, it's retired.
+
+**People.** The players you saw on two different days, from the combat log, ForeverDB_Helper
+and Polestar. Your own page only. [People](players/people.md).
+
+**Net, income, spent.** Your gold rate's parts: net is what your purse gained per hour online,
+spent what the records can price (training), income the two added up. [Gold
+rates](players/gold.md).
+
 **"Missing:" line.** What shows under a part of your page that an addon would fill, with the
 fix. [A part of my page is empty](players/troubleshooting.md#a-part-of-my-page-is-empty).
 
@@ -68,8 +92,8 @@ advice, prices and deaths per zone. Its files are encrypted, and the key sits in
 the `#`, which a browser never sends to a server. Anyone with the whole link can open it.
 [What's shared](players/privacy.md).
 
-**Public page.** A cut-down card of your characters (climb, gear, dungeons) for anyone with
-the address. Off until you switch it on in Settings.
+**Public page.** A cut-down card of your characters (climb, gear, dungeons, talent changes by
+day) for anyone with the address. Off until you switch it on in Settings.
 
 **MCP, connector.** MCP is the protocol Claude, ChatGPT and other assistants use to call
 outside tools. You add wow-stats to your assistant once, as a connector, and it can read your

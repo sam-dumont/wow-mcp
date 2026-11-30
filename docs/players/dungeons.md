@@ -3,7 +3,7 @@
 **For:** players with a wow-stats page. **At the end:** you know which dungeon to run at your
 level, what to do before you go, and what to expect from one run.
 
-The Dungeons section is in the Character tab: a card for every dungeon around your level. The
+The Dungeons section is in the Leveling tab: a card for every dungeon around your level. The
 one worth running now is also the Overview's Dungeon move.
 
 ![Zul’Farrak lists gear drops, a quest handed in outside and the party from Nibbet’s last run. Uldaman lists Explorer’s League Lodestar as a quest reward.](../images/dungeons.webp)

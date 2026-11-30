@@ -18,7 +18,9 @@ data, and the install command comes from their server.
 2. [Your page at a glance](players/your-page.md), then each part in detail:
    [Overview and next moves](players/overview.md), [Gear and upgrades](players/gear.md), [Your class's meta](players/meta.md),
    [Dungeons](players/dungeons.md), [Plan your next hours](players/plan.md),
-   [Climb, timeline, journal](players/history.md).
+   [Climb, timeline, journal](players/history.md), [Fights and kill speed](players/fights.md),
+   [How you play](players/how-you-play.md), [People](players/people.md),
+   [Talent changes](players/talent-changes.md), [Gold rates](players/gold.md).
 3. [Something's wrong](players/troubleshooting.md): fixes by symptom.
 4. [What's shared](players/privacy.md): what your friends and the public see.
 
@@ -95,7 +97,7 @@ Look it up:
 - [Architecture](architecture.md): the parts and how an event travels.
 - [MCP and the play analysis](mcp.md): the tools, plans, analysis and login, inside.
 - [Privacy tiers](explanation/privacy.md): what's collected, and who sees what.
-- [Where the data comes from](explanation/data-sources.md): Blizzard's API first, an addon only when there's no other way.
+- [Where the data comes from](explanation/data-sources.md): each fact's chain of sources, addons first and Battle.net last.
 - [What the pipeline guarantees](guarantees.md): the promises from game file to answer, each with the test that proves it.
 - [Security notes](security.md): what an install has to get right, and the findings left open
   on purpose.

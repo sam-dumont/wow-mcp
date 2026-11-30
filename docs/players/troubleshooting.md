@@ -86,8 +86,19 @@ empty part; this table is the same list.
 
 <!-- /generated:player-missing -->
 
-Gear and look but no bags: that's Battle.net's copy, read every 2 hours. Altoholic gives
-the page your own gear and bags.
+Gear and look but no bags: that's ForeverDB's or Battle.net's copy of your gear (Battle.net
+reads every 2 hours). Altoholic gives the page your own gear and bags.
+
+The parts no "Missing:" line covers:
+
+| Part of the page | Comes from | To fill it |
+|---|---|---|
+| Talent changes | Polestar Recorder (each talent spell learned), ForeverDB (the build at each logout), Altoholic, Battle.net | Learn a talent with the Recorder on. ForeverDB adds points per tree. |
+| How you play | an analysis of your recorded play | Ask your AI to analyse how you play. [How you play](how-you-play.md). |
+| People | the combat log, ForeverDB_Helper, Polestar | Turn the combat log on. [People](people.md). |
+| Kill speed, Fights | the combat log; else Polestar Recorder's combat time | Type `/combatlog` in game. [Fights and kill speed](fights.md). |
+| Trainer prices | ForeverDB or the Recorder seeing your trainer's window; else Forever's list | Open your class trainer once. |
+| PvP rank | Altoholic, ForeverDB | Hold some "Renown - PvP Rank" and log in with either. |
 
 ## Check that the program sends your data
 
