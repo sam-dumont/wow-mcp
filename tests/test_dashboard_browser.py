@@ -381,14 +381,14 @@ def test_late_panel_answers_cannot_redraw_a_new_selection(dashboards, browser):
         }""")
         page.goto(dashboards["owner"] + "?tab=overview&char=" + D.CHAR, wait_until="domcontentloaded")
         page.locator("#gear .doll").wait_for()
-        for tab in ("home", "timeline", "journal"):
+        for tab in ("leveling", "home", "timeline", "journal"):
             page.locator("#tab-" + tab).click()
         page.locator(f'html[data-held="{len(panels)}"]').wait_for(state="attached", timeout=60000)
         assert set(page.evaluate("Array.from(held.keys())")) == panels
         page.locator("#char").select_option(ESTIMATE)
         page.locator("#tab-overview").click()  # the held answers keep the page busy
         page.locator("#advice .adv-h", has_text="Gear for your level").wait_for()
-        for tab in ("home", "timeline", "journal"):
+        for tab in ("leveling", "home", "timeline", "journal"):
             page.locator("#tab-" + tab).click()
         page.locator(".snapbody[data-level]").wait_for(state="attached")
         page.wait_for_load_state("networkidle")

@@ -3962,7 +3962,7 @@ const TABS = Object.fromEntries(Object.entries({ home: '#home', overview: '#main
   .filter(([k]) => document.getElementById('tab-' + k)));
 const HOME = 'home' in TABS ? 'home' : 'overview';
 const SPLIT = 'leveling' in TABS;
-function setTab(tab) {
+function setTab(tab, first) {
   if (!(tab in TABS)) tab = HOME;
   state.tab = tab;
   for (const sel of new Set(Object.values(TABS))) $(sel).hidden = sel !== TABS[tab];
@@ -3971,6 +3971,12 @@ function setTab(tab) {
   const u = new URL(location.href);
   if (tab !== HOME) u.searchParams.set('tab', tab); else u.searchParams.delete('tab');
   history.replaceState(null, '', u);
+  const due = (state.tabLoads || {})[tab];
+  if (due) {
+    delete state.tabLoads[tab];
+    state.drawn = Promise.allSettled([state.drawn, ...due.map((job) => job())]);
+  }
+  if (first) return;  // the first load (loadChar) asks for the tab's answers itself, once
   if (tab === 'journal' && state.char) loadJournal();
   if (tab === 'timeline' && state.char) loadTimeline();
   if (tab === 'home' && state.char) loadOverview();
@@ -5205,20 +5211,29 @@ async function loadChar(name, quiet) {
     news.shown = newsSig(d.value);
     // The sections drawn after this answer: "Show" puts the reader back
     // only once they are all in.
+    // A section on a tab not shown asks for its answer when that tab opens
+    // (tabLoads): a first screen waits for its own answers only.
     const more = [];
-    if (!PUBLIC) more.push(loadAdvice(name));
-    if (feat('loot')) more.push(loadLoot(name));
-    if (!PUBLIC) more.push(loadAnalysis(name));
-    if (!PUBLIC) more.push(loadDungeons(name));
-    if (!PUBLIC && !STATIC) more.push(loadFights(name));
-    if (!PUBLIC && !STATIC) more.push(loadMeta(name));
-    more.push(loadTalentHistory(name));
+    const sheet = 'overview';
+    const lv = SPLIT ? 'leveling' : sheet;
+    state.tabLoads = {};
+    const on = (tab, job) => {
+      if (tab === state.tab) more.push(job());
+      else (state.tabLoads[tab] ||= []).push(job);
+    };
+    if (!PUBLIC) on(sheet, () => loadAdvice(name));
+    if (feat('loot')) on(lv, () => loadLoot(name));
+    if (!PUBLIC) more.push(loadAnalysis(name));  // the Overview's moves read it too
+    if (!PUBLIC) on(lv, () => loadDungeons(name));
+    if (!PUBLIC && !STATIC) more.push(loadFights(name));  // the Overview's Kill speed tile reads it too
+    if (!PUBLIC && !STATIC) on(sheet, () => loadMeta(name));
+    on(sheet, () => loadTalentHistory(name));
     if (!PUBLIC && feat('plan')) more.push(loadPlan(name));
     if (!PUBLIC && !STATIC) more.push(loadNudge(name));
     if (state.tab === 'journal') more.push(loadJournal(quiet));
     if (state.tab === 'home') more.push(loadOverview(quiet));
     if (state.tab === 'timeline' && !quiet) more.push(loadTimeline());
-    if (feat('people')) more.push(loadPeople(name));
+    if (feat('people')) on(lv, () => loadPeople(name));
     state.drawn = Promise.allSettled(more);
   } catch (e) {
     if (!current()) return;
@@ -5330,7 +5345,7 @@ async function start() {
     loadChar(state.char);
   });
   if (PUBLIC) $('#tab-timeline').textContent = 'Level by level';
-  setTab(params.get('tab') || HOME);
+  setTab(params.get('tab') || HOME, true);
   await loadChar(state.char);
   if (!STATIC) newsWatch();
   let rt;

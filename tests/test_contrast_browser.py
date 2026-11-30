@@ -18,7 +18,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests.test_advice_browser import site  # noqa: E402,F401  (the fixture)
-from tests.test_browser import wait_count  # noqa: E402
+from tests.test_browser import show, wait_count  # noqa: E402
 
 CHECK = (Path(__file__).parent / "contrast.js").read_text()
 
@@ -94,8 +94,10 @@ def test_the_other_panels_are_legible(site, pw, engine, scheme):  # noqa: F811
         tooltip(pg, pg.locator("#gear .slotitm:visible").first)
         legible(pg, "#wowtip", "tooltip on the doll", least=3)
         pg.mouse.move(0, 0)
+        show(pg)  # the dungeons sit on Leveling since the page rework
         pg.evaluate("() => document.querySelectorAll('.dg details').forEach((d) => { d.open = true; })")
         legible(pg, ".dg", "dungeon cards", least=20)
+        show(pg, "overview")
         legible(pg, "#gear", "the character plate (doll and advice)", least=40)
         # The badge colours' legend: every tier's colour with its ink.
         legible(pg, "#gear .bislegend", "the BiS badges' legend", least=4)

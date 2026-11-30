@@ -35,8 +35,8 @@ def main(argv: list[str]) -> int:
         pg.on("console", lambda m: console.append(f"{m.type}: {m.text}"))
         pg.goto(info["page"])
         pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=30000)
-        # "How you play" is on the overview tab, and hidden while there is no analysis (S0).
-        pg.click("#tab-overview")
+        # "How you play" is on the Leveling tab.
+        pg.click("#tab-leveling")
         pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=30000)
         pg.wait_for_timeout(1500)
         pg.screenshot(path=str(cap / f"{name}-page.png"))

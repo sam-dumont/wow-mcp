@@ -411,6 +411,7 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
             select.select_option(name)
             page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True).wait_for()
             # The climb's sentence sits behind its Details (and in the Leveling tab on the friends' page).
+            show(page)  # the climb sits on Leveling (the public page has no such tab: one page)
             climb = page.locator("#levels .lede")
             climb.filter(has_text=re.compile(r"played since tracking began at level \d+")).wait_for(state="attached")
             d = page.evaluate("name => window.wowGetJSON(window.wowApi('char', {name}))", name)
@@ -458,6 +459,7 @@ def test_the_talents_say_who_read_them(browser, base, which):
         end = r"\." if which == "public" else ", read "
         assert re.match(rf"^From ({'|'.join(map(re.escape, TALENT_READERS))}){end}", said), said
         page.locator("#talents .tchanges li").first.wait_for(timeout=30000)
+        settled(page)  # every fold open: the older changes sit behind Details
         when = page.locator("#talents .tchanges li .tchw").all_inner_texts()
         assert when and all(w.endswith(TALENT_READERS) or "(already so at its first save)" in w for w in when), when
         if which == "public":  # the day of each change, never a time of day
