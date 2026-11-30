@@ -625,36 +625,48 @@ def progress(db, sem=None, levels: list[dict] | None = None) -> list[dict]:
     return out
 
 
-def gold_rate(db, days: float = 14, now: float | None = None, sem: tuple | None = None,
-              levels: list[dict] | None = None) -> dict:
-    """Net gold per online hour between logout snapshots in the window: the
-    moves between consecutive snapshots (gold_moves) summed, over the online
-    time between them (everything earned less everything spent). The rate is
-    gold_per_online_hour: the moves the Recorder saw time for, on both sides."""
+def gold_rate(db, now: float | None = None, sem: tuple | None = None, levels: list[dict] | None = None) -> dict:
+    """Net gold per online hour between the purse readings (gold_moves:
+    everything earned less everything spent), over two windows
+    (wowstats.spending.flow): `recent`, the newest sessions that hold 5 h
+    online, and `all_time`. What projects (the mount goal, the session's
+    end) reads the top-level rate: the recent one when the history is longer
+    than its window, else the all-time one; `window` says which and
+    `window_text` on how much. Each window also carries what the records
+    show as spent (training: measured on the purse, else the trainer's price,
+    wowstats.spending.settle), the income that makes and the part
+    no record explains. No forecast: two rates and what they rest on."""
+    from wowstats import spending
+
     sem = sem or semantic_of(db)
-    since = since_local((now or time.time()) - days * 86400)
     snap = metric_row(sem, {"metrics": ["snapshot_count", "snapshot_first_level", "snapshot_first_xp",
-                                        "snapshot_last_level", "snapshot_last_xp"], "since": since})
+                                        "snapshot_last_level", "snapshot_last_xp"]})
     n = snap.get("snapshot_count") or 0
-    if n < 2:
+    f = spending.flow(lambda **q: ask(sem, **q)) if n >= 2 else {}
+    every = f.get("all_time")
+    if not every:
         return {"n": n, "copper_per_hour": None}
-    g = metric_row(sem, {"metrics": ["gold_moved_copper", "gold_move_online_s", "gold_changes", "gold_per_online_hour",
-                                     "gold_first_t", "gold_last_t"], "since": since})
-    online = g.get("gold_move_online_s") or 0
-    net = g.get("gold_moved_copper") or 0
-    rate = g.get("gold_per_online_hour")
     estimated = False
-    if online <= 0:
+    if every["online_s"] <= 0:
         # No Recorder timeline: the played time between the two snapshots
         # from Polestar's level splits (seconds per XP of each level crossed).
         online = played_between(levels if levels is not None else level_rows(db, *sem),
                                 (snap["snapshot_first_level"], snap["snapshot_first_xp"]),
                                 (snap["snapshot_last_level"], snap["snapshot_last_xp"])) or 0
         estimated = online > 0
-        rate = net / online * 3600 if online > 0 else None
-    return {"n": n, "changes": g.get("gold_changes") or 0, "net_copper": net, "online_s": round(online),
-            "copper_per_hour": round(rate) if rate is not None else None,
-            "from_t": g.get("gold_first_t"), "to_t": g.get("gold_last_t"), **({"estimated": True} if estimated else {})}
+        every = {**every, "online_s": round(online),
+                 "net_copper_per_hour": round(every["net_copper"] / online * 3600) if online > 0 else None,
+                 "income_copper_per_hour": round(every["income_copper"] / online * 3600) if online > 0 else None}
+    recent = f.get("recent")
+    use, window = (recent, "recent") if recent and recent["net_copper_per_hour"] is not None else (every, "all time")
+    hours = f"{use['online_s'] / 3600:.1f} h online"
+    return {"n": use["moves"] + 1, "changes": use["changes"], "net_copper": use["net_copper"],
+            "online_s": use["online_s"], "copper_per_hour": use["net_copper_per_hour"],
+            "from_t": use["from_t"], "to_t": use["to_t"], "window": window,
+            "window_text": (f"the last {use['sessions']} sessions, {hours}" if window == "recent"
+                            else f"every purse reading, {hours}"),
+            "recent": recent, "earlier": f.get("earlier"), "all_time": every, "recent_rule": f["recent_rule"],
+            **({"estimated": True} if estimated else {})}
 
 
 def played_between(levels: list[dict], a: tuple, b: tuple) -> float | None:
@@ -817,6 +829,14 @@ def trip_pace(sem, trips: list[dict], who: dict) -> None:
         t["route_s"] = round(sum(t["route_legs"].values()), 1) if t["route_legs"] else None
 
 
+def on_ah(card: dict, price) -> bool:
+    """Whether a looted item is something to list: it has a scan price, it
+    can be traded, and it isn't Poor quality (the client's Quality 0: grey
+    vendor loot; a stray scan of one put Long Soft Tail on the sell list,
+    analyst A/B 2026-11-29)."""
+    return bool(price) and card.get("b") != "Binds when picked up" and card.get("q") != 0
+
+
 def loot_value(db, cards, scans: dict, days: float = 14, now: float | None = None, sem: tuple | None = None) -> dict:
     """What the questing loot was worth per online hour over the last days,
     outside dungeons: at a vendor (the client's sell price) and, for what he
@@ -839,7 +859,7 @@ def loot_value(db, cards, scans: dict, days: float = 14, now: float | None = Non
         sell = c.get("sell") or 0
         price = (scans.get(iid) or {}).get("copper")
         vendor += sell * n
-        if price and c.get("b") != "Binds when picked up":
+        if on_ah(c, price):
             ah += max(price, sell) * n
             items.append({"item_id": iid, "name": c.get("n") or (scans.get(iid) or {}).get("name"), "count": n,
                           "ah_copper": price, "vendor_copper": sell})
@@ -864,7 +884,7 @@ def run_loot(trip: dict, cards, scans: dict) -> dict:
         if c.get("q", 0) >= 2 and c.get("b") == "Binds when equipped":
             boe.append({"item_id": iid, "name": c.get("n"), "quality": c.get("q"), "ah_copper": price,
                         "vendor_copper": c.get("sell")})
-        if price and c.get("b") != "Binds when picked up":
+        if on_ah(c, price):
             ah += price * cnt
     return {"items": n, "vendor_copper": vendor, "boe": boe, "ah_copper": ah or None}
 
@@ -1039,6 +1059,18 @@ def _one_per_title(rows: list[dict]) -> list[dict]:
     return out
 
 
+def rested_after(then: float, xp_max: int | None, away_s: float, resting: bool | None, rule: dict | None) -> float:
+    """Rested XP now: what the game last said plus what `away_s` offline
+    added by the KB's accrual rule (none: only what the game said). The time
+    away counts in whole hours: by the second, two plans of the same store
+    a few minutes apart gave two XP totals (46,734 then 46,733) and
+    check_plan refused the first one's write-up (A/B, 2026-11-30)."""
+    if not rule:
+        return then
+    gain = (xp_max or 0) * rule["per_8h_rested_area"] * (away_s // 3600 / 8) * (1 if resting else rule["away_factor"])
+    return min(then + gain, (xp_max or 0) * rule["cap_levels"])
+
+
 def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | None = None, state: dict | None = None,
             reviews: dict | None = None, now: float | None = None, cards=None, loot: dict | None = None,
             bags: dict | None = None, done: dict[int, str] | None = None, sem=None) -> dict:
@@ -1083,12 +1115,7 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     resting = bool(snap[7]) if snap and snap[7] is not None else None
     away = max(0.0, now - last_t)
     acc = knowledge.rule("rested.accrual") if knowledge is not None else None
-    if acc:
-        v = acc["value"]
-        gain = (xp_max or 0) * v["per_8h_rested_area"] * (away / 28800) * (1 if resting else v["away_factor"])
-        rested_now = min(rested_then + gain, (xp_max or 0) * v["cap_levels"])
-    else:
-        rested_now = rested_then  # no sourced accrual rule: only what the game last said
+    rested_now = rested_after(rested_then, xp_max, away, resting, acc["value"] if acc else None)
     xp_table = {lv["level"]: lv["xp"] for lv in levels if lv["xp"]}
     if xp_max:
         xp_table[level] = xp_max
@@ -1159,10 +1186,10 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     ups = upgrades(sem, (advice or {}).get("upgrades_all") or [])
     for u in ups:
         u["ah_copper"] = (scans.get(u.get("item_id")) or {}).get("copper")
-    from wowstats.analysis import standing
+    from wowstats.analysis import rank, standing
 
     st = state or {}
-    findings = sorted((st.get("findings") or {}).values(), key=lambda f: -float(f.get("score") or 0))
+    findings = rank((st.get("findings") or {}).values())  # judged under today's definitions first, as the page
     dungeons = []
     for aid, a in ((forever.data() or {}).get("areas") or {}).items():
         lv = a.get("levels") or []

@@ -129,91 +129,91 @@
       {
         "key": "wt-dungeons",
         "url": "https://www.warcrafttavern.com/forever/guides/dungeons/",
-        "known": "45df4b4aa588949d1e5f15b04e841a2447098148b48e2b40fa60e947513b176a"
+        "known": "d903bde899fff1428a11424bcc46696550b2eee1df7e5083049948f4a25c7be8"
       },
       {
         "key": "wt-experience",
         "url": "https://www.warcrafttavern.com/forever/guides/experience/",
-        "known": "22ae1b104e9a301291b8f198439d050eff30d98822add8f1c341ffcddeb50549"
+        "known": "32ed57400e0bf2d6ffb9daf8e5d4a48fc8dc56148cab522b08783a5c3190f1b9"
       },
       {
         "key": "wt-classes",
         "url": "https://www.warcrafttavern.com/forever/guides/classes/",
-        "known": "af0633c185fadbf4ac5cc45cf1135783d7ae6214550b248cc55f563a3393700f"
+        "known": "b4ed8dd3ed58e6a624e24948e50855dee1fc107240a657756028c77d262a86af"
       },
       {
         "key": "wt-shapers-terrace",
         "url": "https://www.warcrafttavern.com/forever/guides/shapers-terrace/",
-        "known": "fbc9aa3a69cc401a56010b694658bdc78af0b26a3af28bd6db7e2ca7f4af3499"
+        "known": "0b2204e84f7c556fe3c76bbb160d6d511c3c6125ebce914cfb12be158abb561f"
       },
       {
         "key": "wt-alcaz-island-prison",
         "url": "https://www.warcrafttavern.com/forever/guides/alcaz-island-prison/",
-        "known": "d7ea9509825cfe40404de2e7c85f3fc375d6a075e66affecc2939982e85b7f84"
+        "known": "e8721e86b8bad163003298957c7ff6ccf93a5dd9131f50b973d9e476aec054a9"
       },
       {
         "key": "wt-blackmaw-hold",
         "url": "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
-        "known": "3b5d14f5951bf0d539b0628a953dcf6ae66f40520745ab4d97619c88532f4653"
+        "known": "680eff6d289e2fd31a0c770311d0e1a260474dac699624136c15d3ee9e0715ca"
       },
       {
         "key": "wt-kroldok-stronghold",
         "url": "https://www.warcrafttavern.com/forever/guides/kroldok-stronghold/",
-        "known": "cf0a97766b5fc88260f07acbf7638c7c107bcd33b4cfd70960054d8defffdc31"
+        "known": "a680d9550d0dc8de1fddadc4403f6722351b72f39a86790d3d81b01e61cd81c7"
       },
       {
         "key": "wt-city-of-dalaran-quests",
         "url": "https://www.warcrafttavern.com/forever/guides/city-of-dalaran-quests/",
-        "known": "6b7274f0dc30fcdb1abb524a73ca1f8eda45fa8430896b5ec172d762241b0a68"
+        "known": "3afc606894a9a0334ed3e1dd465bc0b7e1fd651e36e5742e70156913357eb46e"
       },
       {
         "key": "wt-scarlet-monastery-quests",
         "url": "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-quests/",
-        "known": "62e76a86027faef4990fb77f22978894c97171a73b15a0a20d50be115d3f0c71"
+        "known": "514a1c30871db39ecf1ea2d9b95ad54a6d7d7dd0d4017f7f330d1b6e9e8a77a5"
       },
       {
         "key": "wt-gnomeregan-quests",
         "url": "https://www.warcrafttavern.com/forever/guides/gnomeregan-quests/",
-        "known": "3d33c207dbfef5c2e8949a5d021a1dcf0876d0006c0aa7567867d9a04be4c7a4"
+        "known": "e446b6ffce473459e4f94389d8e84293aa8b2981a0b7ee6233a5c2367fb751e1"
       },
       {
         "key": "wt-blackrock-depths",
         "url": "https://www.warcrafttavern.com/forever/guides/blackrock-depths/",
-        "known": "2306a1279441edb476aee4fc70ebf2ce9a971ed22d5f440b87fcdd81f4c8eace"
+        "known": "7be0fb383b50713de5876cd29a1f152050a399e5781a70b01dfa5e59ac76b707"
       },
       {
         "key": "wowgg-kroldok-stronghold",
         "url": "https://wow.gg/guides/kroldok-stronghold",
-        "known": "d5538105ea650bc8d93b0056deac9fba0318981759889e082c52453b2f3f477e"
+        "known": "f355aaa8a6ebf3e03d58e871ee3f25a0a692aeb530c7eb6ab56ddf76c5b96f31"
       },
       {
         "key": "wowgg-dungeon-xp",
         "url": "https://wow.gg/guides/wow-forever-dungeon-xp-08-11-26",
-        "known": "7bfa088ba852475a8284d0ff972a22d0f941ce972ac1948f4002635a1fecc028"
+        "known": "7a72b0e99715e1c7af6a88fe2a2484c162faaace22a96e350b74aa2e53dc6bb6"
       },
       {
         "key": "wt-warrior-leveling",
         "url": "https://www.warcrafttavern.com/forever/guides/warrior-leveling/",
         "class": "Warrior",
-        "known": "99d31f7bdb71be690bb3d2b514d9aca785106002379e95f05a1970a423b5b87a"
+        "known": "6103fd227f807a3b1bd5dda086d0d5c27aed07283b7e68b974c935b4b7f1fdf7"
       },
       {
         "key": "wt-paladin-leveling",
         "url": "https://www.warcrafttavern.com/forever/guides/paladin-leveling/",
         "class": "Paladin",
-        "known": "f112a5b27ad660275bb2936e520b74136f8f398447c1b5f1ba70d5bde365b525"
+        "known": "dddbde76e8bfafd9ddae936f75b9e91d30e3745918780d9692cd324da4681de0"
       },
       {
         "key": "wt-hunter-leveling",
         "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
         "class": "Hunter",
-        "known": "13b0aca60df1d9be5d9f9ea73aef6abea13208df97a487860f9e2eeb50597673"
+        "known": "9c490854441c27745a4fdfb4b72e39037d8bea24e69fa617c7bec54701a682b3"
       },
       {
         "key": "wt-rogue-leveling",
         "url": "https://www.warcrafttavern.com/forever/guides/rogue-leveling/",
         "class": "Rogue",
-        "known": "472a1d0bde200bcc6195d8f714d9b3df1759da0ef18c84f4e06134841912d791"
+        "known": "d0317c086b89a84a76e71db18c6b273a78e9d580625a3f6dfaa9648fc7277dbb"
       },
       {
         "key": "wt-priest-leveling",

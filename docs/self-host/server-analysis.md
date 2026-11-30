@@ -21,7 +21,9 @@ vLLM and LM Studio speak the same API but nobody has tried them yet.
 A player who refreshes from their own AI never costs you anything. The server's runs are there
 for the friends who never do: the timer only starts one once a character has {{analysis_hours}} hours of play
 since anyone last refreshed it. No MCP call starts a server run, `dashboard_refresh` included,
-and /admin has no "run now" button either: the timer is the only way in.
+and /admin has no "run now" button. Besides the timer there is one way in: the
+**Refresh on the server** button under "How you play" on the full page of whoever pays for the
+run (below).
 
 ## What the server does
 
@@ -35,6 +37,29 @@ refresh it. The findings stay below it, as they were then. When the Recorder mis
 (off for an evening), it says the play can't be counted rather than calling it current.
 `play_analysis` and `whats_new` carry the same facts as `age`.
 
+The section says where the analysis stands in every state, not only once it is out of date:
+**Current**, **Getting old** (from 5 hours of play before the threshold, `ANALYSIS_NUDGE_LEAD`,
+and never before half of it), **Out of date**, **Made on older analysis data** (the prepared
+data it was made on is not the version this server serves now, whatever its age) and
+**No analysis yet**. That last one shows only where there is something to do about it (the MCP
+is on, so an assistant can be asked, or the button below is offered); otherwise the section
+stays hidden until the first analysis, as before. A read that failed is said in the same place,
+in the store's own words ("the data store didn't answer"), and never shown as current or as no
+analysis. `play_analysis` and `character_summary` carry the same object on every answer, as
+`analysis_status`, with one sentence (`said`) for the assistant to pass on.
+
+With a provider configured, the full page of whoever pays for the runs has a
+**Refresh on the server** button under that line: you on your own install, the owner's account
+on a shared one. A friend's account has no button, because its run would be on your credit: its
+line says when the server's own run comes and that asking their own assistant is free, and a
+request from it is refused with that reason. The button starts one run of that character on the
+same worker, caps and spend file as the timer, whatever the timer says. Before the click it says what a run costs (your install's average run,
+else the estimate below), on your own credit. It is refused, with the reason on the page, while
+a run of that person runs or waits, and when a run would cross the month's budget. The page
+follows the run and shows the new analysis when it ends, without a reload. One run at a time per
+person. Without a provider there is no button, and the line says to ask your own assistant, which
+stays the free way. The public page, a friend's view and a zogzog bundle never have the button.
+
 - **When:** once a character has been played {{analysis_hours}} hours (`ANALYSIS_STALE_PLAYED_HOURS`) since its
   analysis was last refreshed. Each character has its own timer. Play time is the journal's
   sessions. A character that was never refreshed counts all its play on record, so the alt you
@@ -45,6 +70,18 @@ refresh it. The findings stay below it, as they were then. When the Recorder mis
 - **What:** that player's due characters, the most recently played first, three at most. When
   their last try stopped (a cap, an error, an incomplete run), their timer waits 6 hours before
   trying again.
+- **One driver per run.** A character has one run, whoever drives it. While the player's own AI
+  is driving it (its last call under an hour ago), neither the timer nor the button starts the
+  server's run for that character: the timer looks again at the next rebuild (no 6-hour wait), the
+  button says "Not now: your assistant is running ...". A person paces a client's run, and an
+  hour covers the pause before "continue" in a new chat; waiting costs an automatic refresh
+  nothing. While the server's run goes, the player's AI is refused on every tool that drives the
+  run (`analyse`, `dashboard_refresh`, `analysis_progress`, `analysis_brief`, `analysis_submit`,
+  `propose_finding`): the answer says who runs it, since when and where it is ("lane 21 of 27"),
+  and to read `play_analysis` when it is done. `play_sql` and `query_metric` still answer, and
+  don't count in the server's run. A run left half-way for an hour is nobody's: whoever goes on
+  with it is told what it keeps (its questions, the lanes handed in, the verified findings) and
+  the take-over is written on the run; one with nothing handed in is replaced by a new run.
 - **A character's timer resets** whenever its analysis is refreshed, by anyone: this server's
   run, or a full analysis from the player's own AI (its synthesis accepted by
   `analysis_submit`). It counts from that refresh, not from the character's first login.
@@ -53,8 +90,10 @@ refresh it. The findings stay below it, as they were then. When the Recorder mis
   is 10h 12m of play old. In about 4h 48m of play the server refreshes it on Sam's credit. Be nice
   to Sam: ask your own assistant to run it.", with the prompt to copy. Their AI's tool answers say
   the same once in a while (a `notice`, [MCP](../mcp.md)). Your name comes from `OPERATOR_NAME`
-  ("the host" when unset); on your own page it reads "your own credit". No card while the server's
-  refresh is off, or while it already runs for them.
+  ("the host" when unset); on your own page it reads "your own credit". Past the threshold the
+  card says the server refreshes it "after your next /reload or logout" (the timer is checked
+  when new play lands) and that it waits while their assistant runs it. No card while the server's
+  refresh is off, while it already runs for them, or while their own assistant is running it.
 - **Only the analysis tools run** (no plans, no Battle.net data), on the player's own data, with
   `char` forced to the character being analysed. Tool results go back as data.
 - **It runs unattended** and finishes in one go: the run is done when its synthesis is accepted,
@@ -62,9 +101,8 @@ refresh it. The findings stay below it, as they were then. When the Recorder mis
   tells a person's AI to offer "continue" in a new chat) is told nobody will reply and to finish,
   twice in a row at most; then the run is **incomplete**. A run that doesn't finish, for that or
   any other reason (budget, a provider error), changes nothing the player sees: their last
-  finished analysis stays. One exception: when the player's own AI, the nightly recheck (its
-  own process) or a `wow-stats analyse` by hand wrote to the same character while the run was
-  going, nothing is put back, so their work isn't erased, and the run's reason ends with "not
+  finished analysis stays. One exception: when the nightly recheck (its own process) or a
+  `wow-stats analyse` by hand wrote to the same character while the run was going, nothing is put back, so their work isn't erased, and the run's reason ends with "not
   rolled back". The server's partial findings then stay until the next full analysis. Every
   writer takes a lock on the character's folder and moves a revision kept there, so this holds
   across processes on one machine (one state directory, not shared over NFS).
@@ -89,7 +127,8 @@ refreshes only: each character's play against the threshold (`timer.chars`: "0 h
 record, never refreshed, due at 10 h 00"), the latest refresh and who did it, whether an
 automatic refresh of theirs runs or waits (`state`, `position`), how the last one ended, the
 install's budget (`budget`, `scope: "install"`) and the caller's own share (`yours`). While the
-server's run for them is going, `do` says to let it end first: both would share one run state.
+server's own run of that character is going, the call is refused like every tool that drives a
+run (`refused: "second_driver"`, with who runs it, since when and where it is).
 
 ## Where it runs
 

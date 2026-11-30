@@ -282,7 +282,7 @@
       "name": "ForeverDB",
       "required": false,
       "url": "https://foreverdb.net",
-      "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, your talents and worn gear, and your PvP rank",
+      "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, what your class trainer asks per spell, your talents and worn gear, and your PvP rank",
       "step": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.",
       "then": "Log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings.",
       "source": "curseforge",

@@ -408,7 +408,7 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     assert out["findings"]["xp-by-level"]["kb"] == ["note:xp-sources"]  # quest:0 isn't in the KB
     run = out["runs"][-1]
     assert run["kind"] == "client" and run["driver"] == "test" and run["new"] == 2
-    assert run["findings"] == {"proposed": 3, "verified": 2, "kept": 2}
+    assert run["findings"] == {"proposed": 3, "verified": 2, "kept": 2, "cut": 0, "retired": 0}
     assert run["feasibility"] == {"now": 3, "at_level": 0, "not_relevant": 0, "unchecked": 0}
     w = drive.workspace(env, CHAR)
     tables, ncols = w.tables, w.ncols
@@ -991,6 +991,102 @@ def test_a_prep_version_or_reference_change_means_to_revalidate(driven, rows, kn
     monkeypatch.setattr(manifest, "reference_versions", lambda *a: {**real(*a), "route": "v9.9.9"})
     out = analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
     assert any(w.startswith("route ") for w in out["findings"]["sessions-online"]["revalidate"]["why"])
+
+
+def test_a_finished_run_shows_its_own_findings_and_retires_what_it_did_not_judge_again(driven, rows, knowledge,
+                                                                                       monkeypatch):
+    """2026-11-30, the live server: a finished run said it kept 24 findings
+    and the player saw the same 40 as before, each "to revalidate" since a
+    week of prep bumps, none of the 24, no nudge. A marked finding isn't run
+    by the recheck, so its weight (old confirmations) never moves; ranked by
+    score alone the 40 stood above every new one and the cap cut the run's
+    own. Now: findings judged under today's definitions rank first, under
+    the cap and where they are shown; a finished run retires the marked ones
+    it didn't propose again; and the run's record counts what is in the list."""
+    env, drive = driven
+    drive.brief(env, CHAR)
+    assert drive.propose(env, CHAR, {**finding(), "key": "old-0"})["stored"]
+    st_file = analysis.char_dir(env, CHAR) / analysis.STATE_FILE
+    st = json.loads(st_file.read_text())
+    st["findings"] = {f"old-{i}": {**st["findings"]["old-0"], "key": f"old-{i}", "weight": 2.5, "confirmations": 3}
+                      for i in range(analysis.MAX_KEPT)}
+    st_file.write_text(json.dumps(st))
+    old = set(st["findings"])
+    # The prepared data moves on (it did 17 times in a week): every one is to revalidate.
+    monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1)
+    drive._WS.clear()
+    night = recheck_night(env, rows, knowledge)
+    assert night["runs"][-1]["revalidate"] == analysis.MAX_KEPT and set(night["findings"]) == old
+    # A run that stops half-way retires nothing; its finding is shown before the marked ones all the same.
+    b = drive.brief(env, CHAR, restart=True)
+    assert len(b["to_revalidate"]["findings"]) == analysis.MAX_KEPT
+    assert b["to_revalidate"]["do"].endswith("one you don't propose again is retired when the run ends.")
+    assert drive.propose(env, CHAR, XP_BY_LEVEL)["stored"]
+    a = analysis.answer(env, CHAR)
+    assert a["findings"][0]["key"] == "xp-by-level" and a["findings"][0]["score"] < a["findings"][1]["score"]
+    assert a["to_revalidate"] == analysis.MAX_KEPT and all(f["revalidate"] for f in a["findings"][1:])
+    # Nor does the nightly recheck: 41 kept, the cap cuts one, a marked one, and says which.
+    night = recheck_night(env, rows, knowledge)
+    (cut,) = night["runs"][-1]["cut"]
+    assert cut in old and "xp-by-level" in night["findings"] and len(night["findings"]) == analysis.MAX_KEPT
+    assert analysis.answer(env, CHAR)["last_run"]["cut"] == [cut]
+    # A finished run: one old finding proposed again under its key, the others not.
+    again = sorted(old - {cut})[0]
+    drive.brief(env, CHAR, restart=True)
+    out = walk(env, drive, findings=[*FINDINGS, {**finding(), "key": again}])
+    gone = sorted(old - {cut, again})
+    assert out["accepted"] and out["retired"] == gone and out["cut"] == [] and len(gone) == analysis.MAX_KEPT - 2
+    assert out["kept"] == sorted(["sessions-online", "xp-by-level", again])
+    a = analysis.answer(env, CHAR)
+    assert {f["key"] for f in a["findings"]} == {"sessions-online", "xp-by-level", again}
+    assert a["to_revalidate"] == 0 and a["checked"] == 3 and a["nudges"] and not a["on_hold"]
+    kept_again = next(f for f in a["findings"] if f["key"] == again)
+    assert kept_again["first_seen"] == st["findings"]["old-0"]["first_seen"] and not kept_again["revalidate"]
+    # The record tells what is in the list: this run's findings there, the cap's cut, the retired by key.
+    assert a["last_run"]["findings"] == {"proposed": 4, "verified": 3, "kept": 3, "cut": 0, "retired": len(gone)}
+    assert a["last_run"]["retired"] == gone and a["last_run"]["cut"] == []
+
+
+def test_a_finding_marked_while_a_run_goes_is_not_retired_by_that_run(driven, rows, knowledge, monkeypatch):
+    """A finished run retires what it did not judge again: the marked
+    findings its brief listed. One the nightly recheck marks after the
+    brief was read was never handed to the run, so the run's end leaves it,
+    marked, for the next run's brief."""
+    env, drive = driven
+    assert walk(env, drive, findings=[*FINDINGS, {**finding(), "key": "elder"}])["accepted"]
+    assert "elder" in analysis.load_state(env, CHAR)["findings"]
+    submit, landed = drive.submit, []
+
+    def then_the_recheck(env, char, kind, answer):
+        if kind == "survey" and not landed:  # the brief is read, nothing was to revalidate; then the night
+            landed.append(monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1))
+            drive._WS.clear()
+            night = recheck_night(env, rows, knowledge)
+            assert night["findings"]["elder"]["revalidate"]
+        return submit(env, char, kind, answer)
+
+    monkeypatch.setattr(drive, "submit", then_the_recheck)
+    out = walk(env, drive)
+    assert landed and out["accepted"] and out["retired"] == []
+    a = analysis.answer(env, CHAR)
+    assert next(f for f in a["findings"] if f["key"] == "elder")["revalidate"]
+    # The next run's brief lists it: that run is handed it, and retires it when it doesn't propose it again.
+    b = drive.brief(env, CHAR)
+    assert [f["key"] for f in b["to_revalidate"]["findings"]] == ["elder"]
+    assert drive._load_run(env, CHAR)["handed"] == ["elder"]
+
+
+def test_the_cap_cuts_marked_findings_before_current_ones():
+    marked = {f"old-{i}": {"key": f"old-{i}", "weight": 3.0, "relevance": 3, "revalidate": {"why": ["prep"]}}
+              for i in range(analysis.MAX_KEPT)}
+    new = {f"new-{i}": {"key": f"new-{i}", "weight": 1.0, "relevance": 1} for i in range(24)}
+    kept, cut = analysis.capped({**marked, **new})
+    assert list(kept)[:24] == sorted(new, key=lambda k: int(k[4:])) and len(kept) == analysis.MAX_KEPT
+    assert len(cut) == 24 and all(k.startswith("old-") for k in cut)
+    # More current ones than the cap holds: the lowest scores go, and are named.
+    many = {f"new-{i}": {"key": f"new-{i}", "weight": 1.0, "relevance": 1 + (i % 3)} for i in range(45)}
+    kept, cut = analysis.capped(many)
+    assert len(kept) == analysis.MAX_KEPT and len(cut) == 5 and all(many[k]["relevance"] == 1 for k in cut)
 
 
 def legacy(env, drive, base=finding, **kw):

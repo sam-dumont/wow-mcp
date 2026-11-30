@@ -91,12 +91,13 @@ VIEWS = {
     "sem_records": ("SELECT r.*, CASE WHEN l.played_s > 0 AND l.partial = 0 THEN 1 ELSE 0 END AS level_whole, "
                     "CASE WHEN json_extract_string(r.extra, '$.classification') IN ('e', 'R', 'b') THEN 1 ELSE 0 "
                     "END AS elite, TRY_CAST(json_extract_string(r.extra, '$.skill_id') AS BIGINT) AS skill_id, "
-                    "TRY_CAST(json_extract_string(r.extra, '$.rank') AS BIGINT) AS skill_rank, ru.run_start, "
+                    "TRY_CAST(json_extract_string(r.extra, '$.rank') AS BIGINT) AS skill_rank, "
+                    "TRY_CAST(json_extract_string(r.extra, '$.max_rank') AS BIGINT) AS skill_max_rank, ru.run_start, "
                     "CASE WHEN r.kind IN ('step', 'skip') THEN r.guide WHEN r.t <= tl.t1 THEN tl.guide END "
                     "AS at_guide, "
                     "CASE WHEN r.kind IN ('step', 'skip') THEN r.step WHEN r.t <= tl.t1 THEN tl.step END AS at_step, "
                     "COALESCE(j.jump, 0) AS step_jump, CASE WHEN r.t <= tl.t1 THEN tl.instance END AS instance, "
-                    "{ts:r.t} AS at_local, {who} FROM records r "
+                    "da.death_attackers, {ts:r.t} AS at_local, {who} FROM records r "
                     "LEFT JOIN levels l ON l.level = r.level "
                     "ASOF LEFT JOIN timeline tl ON r.t > tl.t0 "
                     "LEFT JOIN (SELECT rec_id, CASE WHEN COALESCE(reason, '') <> 'pick' AND d BETWEEN 2 AND 25 "
@@ -104,7 +105,16 @@ VIEWS = {
                     "ORDER BY t, rec_id) AS d FROM records WHERE kind = 'step' AND step IS NOT NULL)) j "
                     "ON j.rec_id = r.rec_id "
                     "LEFT JOIN (SELECT r2.rec_id, MIN(d.start_t) AS run_start FROM records r2 JOIN dungeon_runs d "
-                    "ON r2.t BETWEEN d.start_t AND d.left_t GROUP BY r2.rec_id) ru ON ru.rec_id = r.rec_id"),
+                    "ON r2.t BETWEEN d.start_t AND d.left_t GROUP BY r2.rec_id) ru ON ru.rec_id = r.rec_id "
+                    # A death's pull size as the Recorder alone can say it
+                    # (insights.fight_before, sanity_check's `attackers`): the
+                    # hostile and neutral creatures seen in the 15 s before it,
+                    # and its own likely killer. A join over the deaths only.
+                    "LEFT JOIN (SELECT rec_id, COUNT(DISTINCT npc) AS death_attackers FROM ("
+                    "SELECT d.rec_id, u.npc_id AS npc FROM records d JOIN records u ON u.kind = 'unit' AND "
+                    "u.t BETWEEN d.t - 15 AND d.t AND json_extract_string(u.extra, '$.reaction') IN ('h', 'n') "
+                    "WHERE d.kind = 'death' UNION ALL SELECT rec_id, npc_id FROM records WHERE kind = 'death') "
+                    "GROUP BY rec_id HAVING COUNT(DISTINCT npc) > 0) da ON da.rec_id = r.rec_id"),
     # The XP bar's readings with the guide step of the interval each closes.
     "sem_xp": ("SELECT x.*, CASE WHEN x.t <= tl.t1 THEN tl.guide END AS guide, "
                "CASE WHEN x.t <= tl.t1 THEN tl.step END AS step, {ts:x.t} AS at_local, {who} FROM xp x "
@@ -146,6 +156,9 @@ VIEWS = {
                    "AND (q.accepted_t IS NULL OR c.t >= q.accepted_t) AND (q.closed_t IS NULL OR c.t <= q.closed_t)) "
                    "AS complete_t FROM quests q)"),
     "sem_gold_moves": "SELECT *, {ts:t0} AS at_local, {who} FROM gold_moves",
+    "sem_gold_spend": "SELECT *, {ts:t} AS at_local, {who} FROM gold_spend",
+    "sem_trainer_prices": ("SELECT *, ROW_NUMBER() OVER (ORDER BY t, source, spell_id) AS ord, {ts:t} AS at_local, "
+                           "{who} FROM trainer_prices"),
     # Each interval between two XP records where the rested pool went down,
     # with the kill XP inside it outside dungeon trips (kill_xp) and inside
     # them (trip_kill_xp): what rested_per_kill_xp pairs.
@@ -301,13 +314,25 @@ VIEWS = {
                        "WHERE r.kind IN ('kill', 'turnin', 'explore') AND r.xp_prev_level > 0"),
     # Before and after a dated change, from the Recorder alone: the kills
     # that paid XP and the seconds in combat, both outside instances, at the
-    # character level of the change, each side of its window.
+    # character level of the change, each side of its window. With what was
+    # killed on each side: the creatures' level range, their mean level
+    # against the character's, and how many were elites (the kill record's
+    # own rank), so two sides on other mobs don't read as one change's work.
     "sem_change_kills": (
         "WITH chg AS (" + _CHANGES + "), "
-        "pk AS (SELECT r.t, r.level FROM records r ASOF LEFT JOIN timeline tl ON r.t > tl.t0 WHERE r.kind = 'kill' "
-        "AND r.xp_reward > 0 AND (r.t > tl.t1 OR tl.instance IS NULL)), "
+        "pk AS (SELECT r.t, r.level, r.npc_level, CASE WHEN json_extract_string(r.extra, '$.classification') IN "
+        "('e', 'R', 'b') THEN 1 ELSE 0 END AS elite FROM records r ASOF LEFT JOIN timeline tl ON r.t > tl.t0 "
+        "WHERE r.kind = 'kill' AND r.xp_reward > 0 AND (r.t > tl.t1 OR tl.instance IS NULL)), "
         "ka AS (SELECT c.change_id, COUNT(*) FILTER (WHERE p.t < c.w0) AS kills_before, COUNT(*) FILTER "
-        "(WHERE p.t > c.w1) AS kills_after, COUNT(*) FILTER (WHERE p.t >= c.w0 AND p.t <= c.w1) AS kills_in_window "
+        "(WHERE p.t > c.w1) AS kills_after, COUNT(*) FILTER (WHERE p.t >= c.w0 AND p.t <= c.w1) AS kills_in_window, "
+        "MIN(p.npc_level) FILTER (WHERE p.t < c.w0) AS npc_level_min_before, "
+        "MAX(p.npc_level) FILTER (WHERE p.t < c.w0) AS npc_level_max_before, "
+        "MIN(p.npc_level) FILTER (WHERE p.t > c.w1) AS npc_level_min_after, "
+        "MAX(p.npc_level) FILTER (WHERE p.t > c.w1) AS npc_level_max_after, "
+        "ROUND(AVG(p.npc_level - p.level) FILTER (WHERE p.t < c.w0), 1) AS level_gap_before, "
+        "ROUND(AVG(p.npc_level - p.level) FILTER (WHERE p.t > c.w1), 1) AS level_gap_after, "
+        "COUNT(*) FILTER (WHERE p.t < c.w0 AND p.elite = 1) AS elite_before, "
+        "COUNT(*) FILTER (WHERE p.t > c.w1 AND p.elite = 1) AS elite_after "
         "FROM chg c JOIN pk p ON p.level = c.level GROUP BY c.change_id), "
         "ca AS (SELECT c.change_id, SUM(GREATEST(0, LEAST(m.t1, c.w0) - m.t0)) AS combat_s_before, "
         "SUM(GREATEST(0, m.t1 - GREATEST(m.t0, c.w1))) AS combat_s_after FROM chg c JOIN timeline m "
@@ -315,6 +340,9 @@ VIEWS = {
         "SELECT c.*, COALESCE(ka.kills_before, 0) AS kills_before, COALESCE(ka.kills_after, 0) AS kills_after, "
         "COALESCE(ka.kills_in_window, 0) AS kills_in_window, ROUND(COALESCE(ca.combat_s_before, 0), 1) AS "
         "combat_s_before, ROUND(COALESCE(ca.combat_s_after, 0), 1) AS combat_s_after, "
+        "ka.npc_level_min_before, ka.npc_level_max_before, ka.npc_level_min_after, ka.npc_level_max_after, "
+        "ka.level_gap_before, ka.level_gap_after, COALESCE(ka.elite_before, 0) AS elite_before, "
+        "COALESCE(ka.elite_after, 0) AS elite_after, "
         "CASE WHEN COALESCE(ka.kills_in_window, 0) = 0 AND COALESCE(ka.kills_before, 0) >= 10 AND "
         "COALESCE(ka.kills_after, 0) >= 10 THEN 1 ELSE 0 END AS comparable, {ts:c.w1} AS at_local, {who} "
         "FROM chg c LEFT JOIN ka ON ka.change_id = c.change_id LEFT JOIN ca ON ca.change_id = c.change_id"),
@@ -323,7 +351,8 @@ VIEWS = {
     "sem_change_fights": (
         "WITH chg AS (SELECT c.*, (SELECT COUNT(*) FROM fights f WHERE f.t <= c.w1 AND f.t_end >= c.w0) AS "
         "fights_in_window FROM (" + _CHANGES + ") c), "
-        "solo AS (SELECT fc.fight_t, f.t_end, fc.level AS npc_level, fc.kill_s, fc.hp_max FROM fight_creatures fc "
+        "solo AS (SELECT fc.fight_t, f.t_end, fc.level AS npc_level, fc.kill_s, fc.hp_max, f.level AS char_level "
+        "FROM fight_creatures fc "
         "JOIN fights f ON f.t = fc.fight_t WHERE fc.died = 1 AND fc.other_sources = 0 AND fc.kill_s > 0 AND "
         "fc.hp_max > 0 AND fc.rank = 'normal' AND fc.level IS NOT NULL) "
         "SELECT g.*, CAST(g.change_id AS VARCHAR) || ':' || CAST(g.npc_level AS VARCHAR) AS change_mob, "
@@ -334,7 +363,9 @@ VIEWS = {
         "kills_after, ROUND(COALESCE(SUM(s.kill_s) FILTER (WHERE s.t_end < c.w0), 0), 1) AS kill_s_before, "
         "ROUND(COALESCE(SUM(s.kill_s) FILTER (WHERE s.fight_t > c.w1), 0), 1) AS kill_s_after, "
         "CAST(COALESCE(SUM(s.hp_max) FILTER (WHERE s.t_end < c.w0), 0) AS BIGINT) AS hp_before, "
-        "CAST(COALESCE(SUM(s.hp_max) FILTER (WHERE s.fight_t > c.w1), 0) AS BIGINT) AS hp_after "
+        "CAST(COALESCE(SUM(s.hp_max) FILTER (WHERE s.fight_t > c.w1), 0) AS BIGINT) AS hp_after, "
+        "ROUND(AVG(s.npc_level - s.char_level) FILTER (WHERE s.t_end < c.w0), 1) AS level_gap_before, "
+        "ROUND(AVG(s.npc_level - s.char_level) FILTER (WHERE s.fight_t > c.w1), 1) AS level_gap_after "
         "FROM chg c JOIN solo s ON TRUE GROUP BY ALL) g WHERE g.kills_before + g.kills_after > 0"),
     # A fight's creatures with the fight's level, zone and login span. solo:
     # it died and nobody else damaged it, the kills a kill time is read on.
@@ -474,19 +505,22 @@ def _class_spells_sql() -> str:
     """sem_class_spells: the character's class trainer ranks up to its level
     (class-reference.json, for its race), each with a status:
 
-    - learned: spells_known has it (the Recorder's learn records, or
-      Altoholic's spellbook), or a later rank of the same spell (a rank
-      needs the one before);
+    - learned: spells_known has it (the Recorder's learn records,
+      Altoholic's spellbook, or the player's cast of it in a logged fight),
+      or a later rank of the same spell (a rank needs the one before);
+      source says which of them showed this very rank;
     - talent: a rank of a talent's spell, no rank of it learned (the trainer
       shows it only with the talent);
     - missing: still to train. With Altoholic's spellbook (spells_known
       rows of source altoholic) the list is exact: every rank not known.
-      Without it, the Recorder's estimate: only ranks from a level above
-      the one the Recorder started at;
+      Without it, the estimate: only ranks from a level above the one
+      the Recorder started at, less the ones the combat log shows cast;
     - unknown: without Altoholic's spellbook, a rank from that level or
-      below: learned before the Recorder, or not, can't be told.
+      below that no source shows: learned before the Recorder, or not,
+      can't be told.
 
-    basis says which: altoholic (exact) or recorder (the estimate).
+    basis says which: altoholic (exact) or recorder (the estimate, from the
+    Recorder's learn records and the combat log's casts).
     """
     from wowstats import classguide
 
@@ -504,12 +538,12 @@ def _class_spells_sql() -> str:
                     root = prev[root]
                 rows.append("(" + ", ".join(_lit(x) for x in (
                     cls, r["id"], r.get("name"), r.get("rank") or 1, int(lv), r.get("cost_copper"),
-                    int(r.get("races") or 0), root, needs.get(r["id"]))) + ")")
-    values = ", ".join(rows) or "(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
+                    int(r.get("races") or 0), root, needs.get(r["id"]), int(r.get("cost_from") == "forever"))) + ")")
+    values = ", ".join(rows) or "(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
     race_bit = " ".join(f"WHEN {_lit(k)} THEN {v}" for k, v in sorted(classguide.RACE_BIT.items()))
     sky_bit = " ".join(f"WHEN {_lit(k)} THEN {v}" for k, v in sorted(classguide.SKYBORNE_BITS.items()))
     return (
-        "WITH ref(cls, spell_id, spell, rank, spell_level, cost_copper, races, chain, needs_talent) AS "
+        "WITH ref(cls, spell_id, spell, rank, spell_level, cost_copper, races, chain, needs_talent, listed) AS "
         f"(VALUES {values}), "
         "me AS (SELECT (SELECT value FROM meta WHERE key = 'class') AS cls, "
         "(SELECT MAX(l) FROM (SELECT level AS l FROM records UNION ALL SELECT level FROM snapshots "
@@ -523,15 +557,27 @@ def _class_spells_sql() -> str:
         # Every rank seen learned, with its chain and rank; Altoholic's spells
         # still to come (known 0) are not learned.
         "got AS (SELECT r.chain, MAX(r.rank) AS rank FROM spells_known k JOIN ref r ON r.spell_id = k.spell_id "
-        "JOIN me ON r.cls = me.cls WHERE COALESCE(k.known, 1) = 1 GROUP BY r.chain) "
+        "JOIN me ON r.cls = me.cls WHERE COALESCE(k.known, 1) = 1 GROUP BY r.chain), "
+        # The price chain of wowstats.spending: what the trainer's window asked,
+        # else Forever's list price at the share the window asked of the list
+        # on other ranks (the character's discount), else the table's price.
+        "win AS (SELECT spell_id, copper FROM trainer_prices WHERE newest = 1), "
+        "off AS (SELECT SUM(w.copper) * 1.0 / SUM(r.cost_copper) AS share FROM win w JOIN ref r "
+        "ON r.spell_id = w.spell_id JOIN me ON r.cls = me.cls WHERE r.listed = 1 AND r.cost_copper > 0) "
         "SELECT c.*, CASE WHEN c.learned = 1 THEN 'learned' WHEN c.needs_talent IS NOT NULL AND c.chain_learned = 0 "
         "THEN 'talent' WHEN c.basis = 'altoholic' OR c.spell_level > c.recorder_level THEN 'missing' "
         "ELSE 'unknown' END AS status, {who} "
-        "FROM (SELECT ref.spell_id, ref.spell, ref.rank, ref.spell_level, ref.cost_copper, ref.needs_talent, "
-        "me.recorder_level, me.basis, CASE WHEN got.rank >= ref.rank THEN 1 ELSE 0 END AS learned, "
+        "FROM (SELECT ref.spell_id, ref.spell, ref.rank, ref.spell_level, COALESCE(win.copper, CASE WHEN "
+        "ref.listed = 1 THEN CAST(ROUND(ref.cost_copper * COALESCE((SELECT share FROM off), 1)) AS BIGINT) "
+        "ELSE ref.cost_copper END) AS cost_copper, CASE WHEN win.copper IS NOT NULL THEN 'window' WHEN "
+        "ref.listed = 1 THEN 'list' WHEN ref.cost_copper IS NOT NULL THEN 'classic' END AS cost_from, "
+        "ref.needs_talent, "
+        "(SELECT k.source FROM spells_known k WHERE k.spell_id = ref.spell_id AND COALESCE(k.known, 1) = 1) "
+        "AS source, me.recorder_level, me.basis, CASE WHEN got.rank >= ref.rank THEN 1 ELSE 0 END AS learned, "
         "CASE WHEN got.chain IS NOT NULL THEN 1 ELSE 0 END AS chain_learned FROM ref JOIN me ON me.cls = ref.cls "
         "AND ref.spell_level <= me.level_now AND (ref.races = 0 OR me.race_bit IS NULL OR "
-        "(ref.races // me.race_bit) % 2 = 1) LEFT JOIN got ON got.chain = ref.chain) c")
+        "(ref.races // me.race_bit) % 2 = 1) LEFT JOIN got ON got.chain = ref.chain "
+        "LEFT JOIN win ON win.spell_id = ref.spell_id) c")
 
 
 VIEWS.update({"sem_reps": _reps_sql(), "sem_riding": _riding_sql(), "sem_class_spells": _class_spells_sql()})

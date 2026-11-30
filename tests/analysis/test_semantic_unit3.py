@@ -15,6 +15,7 @@ from __future__ import annotations
 import copy
 import json
 import warnings
+from datetime import timedelta
 
 import pytest
 
@@ -383,6 +384,42 @@ def test_every_new_metric_names_what_gives_more():
     cat = {m["name"]: m for m in semantic.catalogue()["metrics"]}
     lacking = sorted(n for n in new if not any(h in json.dumps(cat[n]) for h in hints))
     assert lacking == []
+
+
+def test_a_rank_cast_in_the_combat_log_is_a_rank_learned():
+    """No Altoholic, and the Recorder never saw Smite rank 5 (spell 1004,
+    level 30) learned: it was off at the trainer. The combat log has the
+    player casting it, so the rank is learned, by the combat log's word,
+    and no longer on the list to buy. Rank 4 and below follow (a rank needs
+    the one before). A rank no source shows stays missing or unknown."""
+    r = Rec()
+    r.session()
+    r("level", level=31)
+    r("pos", map_id=1411, x=50, y=50)
+    cast = {"id": 1004, "name": "Smite", "damage": 400, "overkill": 0, "hits": 2, "crits": 0, "casts": 2}
+    wand = {"id": 5019, "name": "Shoot", "damage": 60, "overkill": 0, "hits": 3, "crits": 0, "casts": 0}
+    fight = {"_time": (r.t + timedelta(seconds=30)).isoformat().replace("+00:00", "Z"), "char": CHAR,
+             "feed": "wow-fight", "source_id": f"fight:{CHAR}:1", "rev": 2_000_009, "duration_s": 12.0,
+             "active_s": 12.0, "damage": 460, "hits": 5, "kills": 0, "absorbed": 0, "damage_taken": 0,
+             "spells": json.dumps([cast, wand]), "zone": "Durotar"}
+
+    def read(rows):
+        db = prep.build([dict(x) for x in rows], CHAR, None)
+        layer, ro = semantic.local(db)
+        by = {x["spell_id"]: x for x in semantic.rows(layer, ro, {
+            "metrics": ["spells_trainable_now"], "group_by": ["spell_id", "spell_status", "spell_source",
+                                                              "spells_basis"]})}
+        return db, by
+
+    _db, before = read(r.out)
+    assert before[1004]["spell_status"] == "unknown" and before[1004]["spell_source"] is None
+    db, by = read([*r.out, fight])
+    assert db.execute("SELECT spell_id, source, known, level FROM spells_known").fetchall() == [
+        (1004, "combatlog", 1, 31)]  # the cast; the wand's damage with no cast is no proof of a spell
+    assert (by[1004]["spell_status"], by[1004]["spell_source"], by[1004]["spells_basis"]) == (
+        "learned", "combatlog", "recorder")
+    assert by[984]["spell_status"] == "learned" and by[984]["spell_source"] is None  # rank 4, through rank 5
+    assert by[992]["spell_status"] == "unknown"  # Shadow Word: Pain rank 4: in no source
 
 
 def test_altoholics_spellbook_makes_the_trainer_list_exact():

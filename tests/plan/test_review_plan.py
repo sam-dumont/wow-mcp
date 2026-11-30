@@ -6,6 +6,7 @@ write-up that broke the player's own constraints."""
 from __future__ import annotations
 
 import copy
+import time
 
 import pytest
 
@@ -73,9 +74,9 @@ def stored_plan(tmp_path, inp, hours, constraints):
     return env, e
 
 
-def check(env, text):
+def check(env, text, **more):
     ctx = tools.Ctx(store=None, env=env)
-    return plantools.t_check_plan(ctx, {"char": "Testpriest-Fixture", "text": text})
+    return plantools.t_check_plan(ctx, {"char": "Testpriest-Fixture", "text": text, **more})
 
 
 def test_check_plan_refuses_a_dungeon_after_no_dungeons(tmp_path, priest):
@@ -130,3 +131,28 @@ def test_the_estimators_own_text_keeps_the_constraints(request, who, asked):
     assert out["ok"], out["problems"]
     if "no dungeons" in asked:
         assert not any(g["what"].startswith("loop ") for g in e["gold_options"])
+
+
+def test_check_plan_passes_the_plan_s_own_numbers_and_what_is_no_number_of_it(tmp_path, priest):
+    """A/B 2026-11-30: check_plan never returned ok. It refused the plan's
+    own XP (rested XP grew by the second between two plan_session calls),
+    the year, dates, an item id inside a Wowhead link and every number of
+    another tool."""
+    from wowstats.plan import facts
+
+    rule = {"per_8h_rested_area": 0.05, "away_factor": 0.25, "cap_levels": 1.5}
+    # The same store four minutes later: the same rested XP, so the same plan; hours later, more.
+    assert facts.rested_after(769, 80000, 10000, True, rule) == facts.rested_after(769, 80000, 10240, True, rule)
+    assert facts.rested_after(769, 80000, 8 * 3600, True, rule) == 769 + 4000
+    env, e = stored_plan(tmp_path, priest, 3, "")
+    f, year = e["facts"], time.gmtime(store.latest(env, "Testpriest-Fixture")["made_t"]).tm_year
+    text = (f"Plan of 30 Nov {year} ({year}-11-30, the event starts Dec 2): {f['b1.title']} until {f['b1.end']}, "
+            "then buy [Robe of Power](https://www.wowhead.com/forever/item=7054). 60.8% of your XP is from quests.")
+    assert check(env, text)["problems"] == ["numbers not in the facts: 60.8"]
+    out = check(env, text, other=[{"value": "60.8%", "tool": "character_summary"}])
+    assert out["ok"] is True and out["declared"] == [{"value": "60.8%", "tool": "character_summary"}]
+    assert check(env, "Kill 12 Marsh Murlocs.")["ok"] is False  # a count before a word that starts like a month
+    # A number typed by hand is still refused, and so is one from a tool that doesn't exist.
+    assert check(env, text + " Level 101 by the end.", other=out["declared"])["ok"] is False
+    with pytest.raises(tools.ToolError, match="no tool named"):
+        check(env, text, other=[{"value": "60.8%", "tool": "my_notes"}])
