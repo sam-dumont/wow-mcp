@@ -30,17 +30,51 @@ def heal(sec, src, dst, b, amount, over=0, sid=2061, name="Fixture Heal"):
     return f'{at(sec)}SPELL_HEAL,{src},{dst},{sid},"{name}",0x2,{b},{amount},{amount},{over},0,nil'
 
 
-def test_an_area_cast_is_told_from_one_target_at_a_time(shipper, logs):
-    """One cast's hits on two creatures within a tenth of a second count as
-    area damage; the same spell on one creature, then the other, does not."""
-    f = one(shipper, logs, [
-        hit(10.00, ME, WOLF, blk(g(WOLF), 1500, 1814, "1"), 300, sid=2120, name="Fixture Flamestrike"),
-        hit(10.02, ME, WOLF2, blk(g(WOLF2), 1500, 1814, "1"), 280, sid=2120, name="Fixture Flamestrike"),
-        hit(12.0, ME, WOLF, blk(g(WOLF), 1000, 1814, "1"), 500, sid=8092, name="Mind Blast"),
-        hit(14.0, ME, WOLF2, blk(g(WOLF2), 1000, 1814, "1"), 500, sid=8092, name="Mind Blast"),
-        hit(15.0, ME, WOLF, blk(g(WOLF), 0, 1814, "1"), 1000, overkill=0, sid=8092, name="Mind Blast"),
-        died(15, WOLF)])
-    assert f["aoe_damage"] == 580
+def dmg(sec, dst, amount, sid, name, event="SPELL_DAMAGE", tag="ST", overkill=-1):
+    """An own damage line in the log's shape, with the client's last column: ST or AOE."""
+    return (f'{at(sec)}{event},{ME},{dst},{sid},"{name}",0x20,{blk(g(dst), 1500, 1814, "1")},{amount},{amount},'
+            f"{overkill},32,0,0,0,nil,nil,nil,{tag}")
+
+
+WOLF3 = 'Creature-0-1-2-3-299-0000000004,"Young Wolf",0x10a48,0x0'
+CRITTERS = [f'Creature-0-1-2-3-299-00000001{i:02d},"Young Wolf",0x10a48,0x0' for i in range(8)]
+
+
+def aoe_of(shipper, logs, lines) -> int:
+    return one(shipper, logs, [*lines, hit(13, ME, WOLF, blk(g(WOLF), 0, 1814, "1"), 1000, overkill=0),
+                               died(13, WOLF)])["aoe_damage"]
+
+
+def test_a_dot_on_two_creatures_at_one_instant_is_no_area_damage(shipper, logs):
+    """Shadow Word: Pain ticking on two creatures in the same instant: the
+    client tags each tick ST, one target."""
+    assert aoe_of(shipper, logs, [dmg(10.0, WOLF, 100, 10892, "Fixture Pain", "SPELL_PERIODIC_DAMAGE"),
+                                  dmg(10.0, WOLF2, 100, 10892, "Fixture Pain", "SPELL_PERIODIC_DAMAGE")]) == 0
+
+
+def test_a_multi_shot_over_two_tenths_counts(shipper, logs):
+    """A volley's hits land with the arrows' travel: 0.2 s from first to last."""
+    assert aoe_of(shipper, logs, [dmg(10.00, WOLF, 200, 25294, "Fixture Volley Shot"),
+                                  dmg(10.05, WOLF2, 210, 25294, "Fixture Volley Shot"),
+                                  dmg(10.20, WOLF3, 190, 25294, "Fixture Volley Shot")]) == 600
+
+
+def test_an_aoe_tagged_tick_on_eight_and_a_cleave_on_two_count(shipper, logs):
+    ticks = [dmg(10.0, c, 50, 10202, "Fixture Explosion", "SPELL_PERIODIC_DAMAGE", "AOE") for c in CRITTERS]
+    cleave = [dmg(12.0, WOLF, 300, 20569, "Fixture Cleave"), dmg(12.0, WOLF2, 300, 20569, "Fixture Cleave")]
+    assert aoe_of(shipper, logs, [*ticks, *cleave]) == 400 + 600
+
+
+def test_a_damage_shield_on_two_attackers_is_no_area_damage(shipper, logs):
+    """Thorns hits each attacker at the same instant: a buff, not a cast (the
+    owner's log: the only 'area' damage left once DoT ticks were out)."""
+    assert aoe_of(shipper, logs, [dmg(10.0, WOLF, 30, 9910, "Fixture Thorns", "DAMAGE_SHIELD"),
+                                  dmg(10.0, WOLF2, 30, 9910, "Fixture Thorns", "DAMAGE_SHIELD")]) == 0
+
+
+def test_one_target_at_a_time_is_no_area_damage(shipper, logs):
+    assert aoe_of(shipper, logs, [dmg(10.0, WOLF, 500, 8092, "Mind Blast"),
+                                  dmg(12.0, WOLF2, 500, 8092, "Mind Blast")]) == 0
 
 
 def test_the_healing_split_and_the_heals_between_fights(shipper, logs):
@@ -81,6 +115,26 @@ def test_chains_and_why_each_ended():
     assert [f["pull_band"] for f in got] == ["1", "1", "1", "2"]
     m = fightmix.mix(got)
     assert (m["in_chain"], m["chain_fights"], m["ready_stops"], m["ready_stop_s"]) == (0.5, 1.33, 1, 50)
+
+
+def test_a_level_with_no_chained_pull_and_a_fight_with_no_span_read_unknown():
+    """A player who stopped after every fight (60 s apart, each ending at 25%
+    health): nothing to judge readiness against, so no chain end and no ready
+    stop. A fight with no login span has no chain at all."""
+    low = {**STATE, "hp_end": 592, "power_type": "mana", "power_start": 900, "power_start_max": 1000,
+           "power_type_end": "mana", "power_end": 100, "power_end_max": 1000}
+    rows = [rec(0, "session", 0, level=32),
+            *(fight(100 + 80 * i, [creature(501 + i, 1000, level=32)], **low) for i in range(5))]
+    got = cols(prep.build(rows, CHAR, None), "fights")
+    assert [f["chain_end_why"] for f in got] == [None] * 5 and not any(f["ready_stop"] for f in got)
+    assert got[0]["chain_why"] == "no chained pull at its level to judge readiness against"
+    m = fightmix.mix(got)
+    assert (m["in_chain"], m["ready_stops"]) == (0.0, 0)
+    alone = cols(prep.build([fight(100, [creature(501, 1000)], **low), fight(130, [creature(502, 1000)], **low)],
+                            CHAR, None), "fights")
+    assert [(f["chain_id"], f["chain_end_why"], f["ready_stop"]) for f in alone] == [(None, None, None)] * 2
+    assert alone[0]["chain_why"].startswith("no login span")
+    assert fightmix.mix(alone)["in_chain"] is None and fightmix.mix(alone)["ready_stops"] is None
 
 
 def test_pull_bands_keep_the_big_pulls_apart():

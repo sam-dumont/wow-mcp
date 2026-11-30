@@ -382,6 +382,15 @@ def test_the_cooldown_generator_and_its_check():
             {"SpellID": "99", "DifficultyID": "0", "RecoveryTime": "300000", "CategoryRecoveryTime": "0"}]
     doc = cd.build_doc(ref, rows, {13}, None)
     assert doc["spells"] == {"11": [120000, 0], "12": [0, 6000]}  # 99: no one learns it, left out
+    # An item's on-use spell: ItemEffect's longest cooldown, over SpellCooldowns' row for the spell.
+    items = cd.item_cooldowns([
+        {"SpellID": "441", "TriggerType": "0", "CoolDownMSec": "0", "CategoryCoolDownMSec": "120000"},
+        {"SpellID": "6262", "TriggerType": "0", "CoolDownMSec": "0", "CategoryCoolDownMSec": "0"},
+        {"SpellID": "6262", "TriggerType": "0", "CoolDownMSec": "0", "CategoryCoolDownMSec": "120000"},
+        {"SpellID": "7000", "TriggerType": "1", "CoolDownMSec": "90000", "CategoryCoolDownMSec": "0"}])
+    assert items == {441: [0, 120000], 6262: [0, 120000]}
+    potion = [*rows, {"SpellID": "441", "DifficultyID": "0", "RecoveryTime": "10000", "CategoryRecoveryTime": "0"}]
+    assert cd.build_doc(ref, potion, {13}, None, items)["spells"]["441"] == [0, 120000]
     assert (doc["none"], doc["missing"]) == ([13], [15])
     assert cd.build_doc(ref, rows, {13}, {**doc, "date": "2026-01-01"})["date"] == "2026-01-01"
     assert cd.check(ref, doc) == []

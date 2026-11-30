@@ -890,6 +890,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "ready_stop": "1 when the chain ended ready and the next fight of the span came later: it ended ready "
         "and stopped (travel or a choice), not a claim it should have pulled",
         "ready_stop_s": "that stop's seconds",
+        "chain_why": "why the chain fields or the chain's end are NULL: no login span, no chained pull at the "
+        "level to judge readiness against, no state at the fight's end",
         "long_cooldown_why": "why long_cooldown is NULL: a cast the bundled table doesn't have (an item, a "
         "racial), or an older reader with no spell rows",
         "creature_hp": "the creatures' mean max health, over the ones that died in the fight, else all of them "
@@ -1878,7 +1880,7 @@ def _schema(db: sqlite3.Connection) -> None:
         heal_spells TEXT, absorb_own INTEGER, aoe_damage INTEGER, heal_before INTEGER, overheal_before INTEGER,
         heal_before_cost INTEGER, heal_group INTEGER, heal_from_others INTEGER, heal_casts INTEGER, heal_share REAL,
         role TEXT, aoe_share REAL, aoe_pull INTEGER, pull_band TEXT, chain_id REAL, chain_pos INTEGER,
-        chain_len INTEGER, chain_end_why TEXT, ready_stop INTEGER, ready_stop_s REAL);
+        chain_len INTEGER, chain_end_why TEXT, ready_stop INTEGER, ready_stop_s REAL, chain_why TEXT);
     CREATE TABLE fight_spells (fight_t REAL, spell_id INTEGER, spell TEXT, by TEXT, damage INTEGER,
         overkill INTEGER, hits INTEGER, crits INTEGER, casts INTEGER, points INTEGER);
     CREATE TABLE fight_damage_sources (fight_t REAL, kind TEXT, npc_id INTEGER, name TEXT, player TEXT,
@@ -2945,7 +2947,8 @@ HEAL_COLS = ("heal_self", "overheal_self", "heal_pet", "heal_spells", "absorb_ow
              "overheal_before", "heal_before_cost")
 # Levelling pace per fight, worked out once every fight is in (_fight_pace).
 PACE_COLS = ("heal_group", "heal_from_others", "heal_casts", "heal_share", "role", "aoe_share", "aoe_pull",
-             "pull_band", "chain_id", "chain_pos", "chain_len", "chain_end_why", "ready_stop", "ready_stop_s")
+             "pull_band", "chain_id", "chain_pos", "chain_len", "chain_end_why", "ready_stop", "ready_stop_s",
+             "chain_why")
 AURAS_PARTIAL = 49  # fights.auras_partial's place in a row (log_start_t's is the one before)
 # A wow-fight key or a creature key only a reader that reads the units' state sends.
 STATE_KEYS = frozenset({"hp_start", "hp_start_max", "hp_end", "hp_end_max", "power_type", "power_type_end",
@@ -3310,6 +3313,8 @@ def _fight_pace(db) -> None:
     fights = [dict(zip(cols, r, strict=True)) for r in db.execute(f"SELECT {', '.join(cols)} FROM fights ORDER BY t")]
     chains, cur = [], []
     for f in fights:
+        if f["session_id"] is None:  # no login span: its gaps are unknown, so is its chain
+            continue
         if cur and (f["gap_before_s"] is None or f["gap_before_s"] > fightmix.CHAIN_GAP_S):
             chains.append(cur)
             cur = []
@@ -3329,9 +3334,14 @@ def _fight_pace(db) -> None:
 
     ready = {lv: (med(fs, "hp_start_pct"), med(fs, "power_start_pct")) for lv, fs in at.items()}
     out = []
+    where = {f["t"]: (i, pos) for i, chain in enumerate(chains) for pos, f in enumerate(chain, 1)}
+    for f in fights:
+        if f["t"] not in where:
+            chains.append([f])
     for i, chain in enumerate(chains):
         nxt = chains[i + 1][0] if i + 1 < len(chains) else None
         for pos, f in enumerate(chain, 1):
+            spanned = f["t"] in where
             heal = f["heal_self"] is not None
             own = (f["damage"] or 0) - (f["damage_pet"] or 0)
             group = max(0, (f["heal_done"] or 0) - f["heal_self"] - f["heal_pet"]) if heal else None
@@ -3339,18 +3349,27 @@ def _fight_pace(db) -> None:
             ids = set(json.loads(f["heal_spells"])) if f["heal_spells"] else set()
             casts = sum(c for s, c, d in pure.get(f["t"], []) if s in ids and not d) if heal else None
             aoe = _ratio(f["aoe_damage"], own, 2) if heal and own else None
-            why = stop = stop_s = None
-            if pos == len(chain):
-                why, stop = fightmix.chain_end(f, ready.get(f["level"], (None, None))), 0
-                if why == "ready" and nxt is not None and nxt["session_id"] == f["session_id"]:
+            why = stop = stop_s = cwhy = None
+            if not spanned:
+                cwhy = "no login span: the gap before and after it is unknown"
+            elif pos == len(chain):
+                level_ready = ready.get(f["level"], (None, None))
+                why, stop = fightmix.chain_end(f, level_ready), 0
+                if why is None:
+                    stop = None
+                    cwhy = ("no chained pull at its level to judge readiness against" if level_ready[0] is None
+                            else "no state of the player at the fight's end")
+                elif why == "ready" and nxt is not None and nxt["session_id"] == f["session_id"] \
+                        and nxt["gap_before_s"] is not None:
                     stop, stop_s = 1, nxt["gap_before_s"]
                 elif why == "ready":
                     why = "end of the login span"
             out.append((group, max(0, (f["heal_taken"] or 0) - f["heal_self"]) if heal else None, casts, share,
                         None if share is None else "healer" if share >= fightmix.HEALER_SHARE else "damage",
                         aoe, None if aoe is None else int(aoe >= fightmix.AOE_PULL_SHARE),
-                        fightmix.pull_band(f["creatures"]), chain[0]["t"], pos, len(chain), why, stop, stop_s,
-                        f["t"]))
+                        fightmix.pull_band(f["creatures"]), *((chain[0]["t"], pos, len(chain)) if spanned
+                                                              else (None, None, None)),
+                        why, stop, stop_s, cwhy, f["t"]))
     db.executemany(f"UPDATE fights SET {', '.join(c + ' = ?' for c in PACE_COLS)} WHERE t = ?", out)
 
 

@@ -92,11 +92,12 @@ def chain_end(f: dict, ready: tuple) -> str | None:
     """Why a chain ended after `f`: died, low health, low power (a reserve
     power, POWER ready), each under what the level's chained pulls started
     with, else ready. `ready`: those medians (health, power). None when the
-    reader read no state at the end."""
+    reader read no state at the end, or the level has no chained pull to
+    judge against (prep chain_why)."""
     if f.get("deaths"):
         return "died"
     hp, pw = f.get("hp_end_pct"), f.get("power_end_pct")
-    if hp is None:
+    if hp is None or ready[0] is None:
         return None
     if ready[0] is not None and hp < ready[0]:
         return "low health"

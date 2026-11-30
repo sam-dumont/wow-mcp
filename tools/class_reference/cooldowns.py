@@ -8,10 +8,13 @@ Which spells: the client's learnable ones (SkillLineAbility: class
 abilities, racials, weapon skills such as Shoot, professions) and every
 spell data/class-reference.json lists (trainer ranks, talents). One that
 SpellCooldowns has with a cooldown is in `spells`; one it has no cooldown
-for is in `none` (the client gives it none). Left out: items' use spells,
-toys and pets' spells (no learnable skill line): a fight that casts one
-reads its cooldown unknown, never "none". A class-reference spell neither
-table knows is in `missing`, unknown too.
+for is in `none` (the client gives it none). Items' use spells that no
+character learns (a potion, a healthstone) come from ItemEffect (TriggerType
+0, on use): the longest of CoolDownMSec and CategoryCoolDownMSec across the
+spell's rows, never SpellCooldowns' row for that spell (it gives a healing
+potion 10 s; the item says 120 s). Left out: toys and pets' spells: a fight that casts one reads
+its cooldown unknown, never "none". A class-reference spell no table knows
+is in `missing`, unknown too.
 
     uv run python tools/class_reference/cooldowns.py          # fetch and write
     uv run python tools/class_reference/cooldowns.py --check  # offline: the file matches class-reference.json
@@ -44,10 +47,28 @@ def wanted(ref: dict) -> set[int]:
     return ids
 
 
-def build_doc(ref: dict, rows: list[dict], learnable: set[int], old: dict | None) -> dict:
+def item_cooldowns(rows: list[dict]) -> dict[int, list[int]]:
+    """ItemEffect's on-use spells: spell -> [the longest CoolDownMSec, the longest CategoryCoolDownMSec]."""
+    out: dict[int, list[int]] = {}
+    for r in rows:
+        if r.get("TriggerType") != "0" or not r.get("SpellID", "0").isdigit() or r["SpellID"] == "0":
+            continue
+        cd = out.setdefault(int(r["SpellID"]), [0, 0])
+        cd[0] = max(cd[0], int(r["CoolDownMSec"] or 0))
+        cd[1] = max(cd[1], int(r["CategoryCoolDownMSec"] or 0))
+    return out
+
+
+def build_doc(ref: dict, rows: list[dict], learnable: set[int], old: dict | None,
+              items: dict[int, list[int]] | None = None) -> dict:
     want = wanted(ref)
     cd = {int(r["SpellID"]): [int(r["RecoveryTime"] or 0), int(r["CategoryRecoveryTime"] or 0)]
           for r in rows if r.get("DifficultyID") in ("0", "")}
+    # An item's on-use spell that no character learns: the item's cooldown over the spell's row. A spell a
+    # character casts itself keeps its own (a scroll of Fortitude's cooldown is not the priest's).
+    items = {k: v for k, v in (items or {}).items() if k not in learnable and k not in want}
+    cd.update(items)
+    learnable = learnable | set(items)
     known = want | learnable
     spells = {str(k): cd[k] for k in sorted(known) if k in cd and max(cd[k]) > 0}
     none = sorted(k for k in known if str(k) not in spells and (k in cd or k in learnable))
@@ -56,8 +77,9 @@ def build_doc(ref: dict, rows: list[dict], learnable: set[int], old: dict | None
     build = ref["source"]["client"]["build"]
     return {"schema": 1,
             "source": {"client": {"build": build, "product": "wowf",
-                                  "tables": ["SpellCooldowns", "SkillLineAbility"]},
-                       "spells_from": "the client's learnable spells (SkillLineAbility) and data/class-reference.json",
+                                  "tables": ["SpellCooldowns", "SkillLineAbility", "ItemEffect"]},
+                       "spells_from": "the client's learnable spells (SkillLineAbility), items' on-use spells "
+                                      "(ItemEffect) and data/class-reference.json",
                        "note": "spells: [own cooldown, category cooldown] in milliseconds; none: no cooldown; "
                                "missing, and any spell in neither: unknown"},
             "date": old["date"] if same else datetime.now(UTC).strftime("%Y-%m-%d"),
@@ -97,7 +119,8 @@ def main(argv: list[str]) -> int:
     spec.loader.exec_module(export)  # tools/class_reference/export.py: the one fetch
     build = ref["source"]["client"]["build"]
     learnable = {int(r["Spell"]) for r in export.wago_rows("SkillLineAbility", build)}
-    doc = build_doc(ref, export.wago_rows("SpellCooldowns", build), learnable, old)
+    items = item_cooldowns(export.wago_rows("ItemEffect", build))
+    doc = build_doc(ref, export.wago_rows("SpellCooldowns", build), learnable, old, items)
     a.out.write_text(json.dumps(doc, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"{len(doc['spells'])} with a cooldown, {len(doc['none'])} none, {len(doc['missing'])} missing, "
           f"build {doc['source']['client']['build']}")

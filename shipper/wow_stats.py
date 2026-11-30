@@ -3872,11 +3872,16 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 # 6: the healing split (on the player, on its pet, the spells, its own
 # shields' absorbs, its heals on itself between the fights and their power)
 # and the damage of casts that hit 2 or more units at one instant
-# (aoe_damage, AOE_INSTANT_S).
+# (aoe_damage, AOE_INSTANT_S; a DoT tick only when the client tags it AOE).
 FIGHT_READER = 6
-# One instant of an area cast: its hits on several units are written within
-# a few milliseconds of each other (the owner's log).
-AOE_INSTANT_S = 0.1
+# One cast's hits on several units: Cleave's and Swipe's share a timestamp,
+# a Multi-Shot volley's two hits were 52 ms and 222 ms apart on the owner's
+# log (projectile travel): one cast within 0.25 s. A periodic tick counts only
+# when the client tags its line AOE (the damage line's last column: AOE for
+# Arcane Explosion, Consecration, Flamestrike and Volley ticks; ST for every
+# one-target DoT, so a Shadow Word: Pain on 3 creatures is no area damage).
+# A damage shield (Thorns hitting each attacker) is no cast: not counted.
+AOE_INSTANT_S = 0.25
 FIGHT_REV = 1_000_000
 CAST_LEAD_S = FIGHT_GAP_S
 NEAR_S = 30.0
@@ -4488,7 +4493,7 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
     s[2] += overkill
     s[3] += 1
     s[4] += cols[base + advanced + 7] == "1"
-    if own:
+    if own and (event in ("SPELL_DAMAGE", "RANGE_DAMAGE") or event == "SPELL_PERIODIC_DAMAGE" and cols[-1] == "AOE"):
         fight_aoe(f, spell, cols[4], amount - overkill, t)
     if own and f["op"] is None:
         f["op"] = [spell, name]
