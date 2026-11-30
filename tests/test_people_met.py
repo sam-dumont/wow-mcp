@@ -128,6 +128,21 @@ def test_first_names_an_old_shipper_cut_are_nobodys_day():
         "combatlog", 0, None, 8)
 
 
+def test_whole_names_from_a_log_read_again_replace_the_first_names():
+    # The newer shipper read the log of the 28th again: its Wendra was another one, Thornby has a surname.
+    # The log of the 29th is gone: that day's first name stays apart, and said.
+    again = [day_row("Wendra-Other", "combat", "combatlog", 28, 5), day_row("Thornby-Mudfoot", "combat", "combatlog", 28, 2)]
+    plain, got = views.build_players(ME, INFO, SEEN), views.build_players(ME, INFO, SEEN + CUT + again)
+    assert (got["total"], got["recurring"]) == (plain["total"] + 2, plain["recurring"])  # two people more, nobody twice
+    left = got["sources"][0]["uncounted"]
+    assert (left["sightings"], left["first_day"], left["last_day"]) == (1, "2026-11-29", "2026-11-29")
+    # Every cut day read again: nothing is left to say.
+    all_again = [*again, day_row("Thornby-Mudfoot", "combat", "combatlog", 29)]
+    done = views.build_players(ME, INFO, SEEN + CUT + all_again)
+    assert "uncounted" not in done["sources"][0]
+    assert [p["player"] for p in done["recurring"]] == ["Wendra-Highmoor", "Fallowmere-Pike", "Thornby-Mudfoot"]
+
+
 class Rows:
     """A store that answers the players tool's two reads."""
 

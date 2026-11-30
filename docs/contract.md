@@ -546,7 +546,9 @@ on `wow-character` (Narcissus's barber shop): still stored, read by nothing.
 **`wow-player`**: one event per sighting of another player, from Polestar's
 probe list (`context: seen`: players you targeted or moused over), the
 combat log (`grouped`, or `combat` for a player your log saw nearby, once
-per player per 10 minutes) and ForeverDB_Helper's journal (optional,
+per player per 10 minutes; a player first seen nearby and grouped with
+inside the same 10 minutes has a second event, its id ending `:grouped`)
+and ForeverDB_Helper's journal (optional,
 `source: foreverdb-helper`: each groupmate once a day, `dungeon` inside a
 dungeon or raid, else `grouped`): `player` (`Name-Surname`, the
 character-folder form), `context`, `source`, `zone` when known; from
@@ -614,7 +616,12 @@ them for a character no fight and no run speaks for (`lines`, the log was
 on and an older shipper stored it). The sightings that shipper keyed by the
 first name alone (the surname cut, up to 0.13.5) are nobody's day in the
 People list: a first name is shared, so they are counted apart
-(`sources[].uncounted`) and never joined to a namesake.
+(`sources[].uncounted`) and never joined to a namesake. A shipper after
+0.13.7 reads the logs it still has (in `Logs/` or its archive's copies)
+again by itself, once, and sends those sightings with whole names under the
+character's own key (`PLAYER_READER`); a first-name row is then replaced,
+and no longer counted apart, once the log named a player of that first name
+on that day.
 
 **`wow-fight`** (the player's own fights, from the same combat logs, read the same
 incremental way; shipper `fight_send`): one event per fight, summed on the PC, never a

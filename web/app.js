@@ -3531,7 +3531,7 @@ function peopleSources(p) {
   const un = log && log.uncounted;
   if (un) {
     const span = un.first_day === un.last_day ? `on ${on(un.first_day)}` : `from ${on(un.first_day)} to ${on(un.last_day)}`;
-    parts.push(`Not counted: ${fmtNum(un.sightings)} combat log sightings ${span}, when the shipper (up to 0.13.5) kept first names only.`);
+    parts.push(`Not counted: ${fmtNum(un.sightings)} combat log sightings ${span}, when the shipper (up to 0.13.5) kept first names only. An up-to-date shipper reads those logs again by itself while it still has them.`);
   }
   return h('p', { class: 'sub sources', text: parts.filter(Boolean).join(' ') });
 }
@@ -3572,13 +3572,13 @@ function renderPeople(d) {
         h('td', {}, h('span', { class: 'days', role: 'img', 'aria-label': `seen on ${r.days} days, grouped on ${r.group_days.length}` },
           strip.map((dd) => h('i', { class: grpDays.has(dd) ? 'grp' : seenDays.has(dd) ? 'on' : '', title: dd, 'aria-hidden': 'true' }))),
           h('div', { class: 'sub', text: `${r.days} day${r.days === 1 ? '' : 's'}` })),
-        h('td', { class: 'num' }, r.grouped ? fmtNum(r.grouped) : '–'),
+        h('td', { class: 'num' }, grpDays.size ? `${grpDays.size} day${grpDays.size === 1 ? '' : 's'}` : '–'),
         h('td', { class: 'hide-s' }, h('span', { text: ago(r.last_seen) }), h('div', { class: 'sub', text: when(r.last_seen) })),
         h('td', { class: 'hide-s zones', text: z.slice(0, 3).join(', ') + (z.length > 3 ? `, ${z.length - 3} more` : '') }));
     })));
   fill(body, h('p', { class: 'lede', text: lede }), peopleSources(p),
     h('p', { class: 'legend' }, h('span', { class: 'dot seen', text: 'seen that day' }), h('span', { class: 'dot grp', text: 'grouped or in a dungeon together' })),
-    p.recurring.length ? table : h('p', { class: 'empty', text: 'Once someone shows up on two different days, or groups with you twice, they get a row here.' }));
+    p.recurring.length ? table : h('p', { class: 'empty', text: 'Once someone shows up on two different days, they get a row here.' }));
 }
 
 // ------------------------------------------------------------ flights

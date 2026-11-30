@@ -1922,7 +1922,9 @@ def build_players(char: str, summary: list[dict], days: list[dict]) -> dict:
     out.sort(key=lambda r: r["player"])
     out.sort(key=lambda r: parse_t(r["last_seen"]), reverse=True)
     out.sort(key=lambda r: (-r["days"], -r["grouped"], -r["sightings"]))
-    recurring = [r for r in out if r["days"] >= 2 or r["grouped"] >= 2]
+    # Seen on two days. Not "grouped twice" by sightings: the combat log names a groupmate every 10 minutes
+    # and ForeverDB_Helper once a day, so one group is several sightings; two groups are two days or can't be told.
+    recurring = [r for r in out if r["days"] >= 2]
     last_day = max((day for d in per.values() for day in d["day_list"] if day), default=None)
     return {"recurring": recurring[:30], "recurring_total": len(recurring), "total": len(out),
             "once": len(out) - len(recurring), "last_day": last_day,

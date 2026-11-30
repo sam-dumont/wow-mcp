@@ -81,18 +81,24 @@ def first_key(char: str) -> str | None:
 def cut_rows(days: list[dict], char: str) -> tuple[list[dict], list[dict]]:
     """`days` (the store's rows by char, player, context, source and day) as
     (the rows filed under the character's own key, the rows under its first
-    name alone). The second are the combat log's sightings from a shipper up
-    to 0.13.5, which cut every name at its first hyphen: the first name is
-    left, and on Forever a first name is shared (the owner's log, 28 to 30
-    Nov 2026: of 37 such names with one surnamed namesake in the store, 11
-    were somebody else, and they made 11 of 30 "regulars"). They are nobody's
-    day: counted apart (uncounted), never folded into a namesake."""
+    name alone that nothing replaces). The second are the combat log's
+    sightings from a shipper up to 0.13.5, which cut every name at its first
+    hyphen: the first name is left, and on Forever a first name is shared
+    (the owner's log, 28 to 30 Nov 2026: of 37 such names with one surnamed
+    namesake in the store, 11 were somebody else, and they made 11 of 30
+    "regulars"). They are nobody's day: counted apart (uncounted), never
+    folded into a namesake. A newer shipper reads those logs again by itself
+    and sends the sightings with whole names under the character's own key
+    (its PLAYER_READER): a cut row is replaced, and in neither list, once
+    the log named a player of that first name on that day there."""
     own, first = char.strip().replace(" ", "-"), first_key(char)
     mine, cut = [], []
     for r in days:
         c = (r.get("char") or own).strip().replace(" ", "-")
         (cut if first and c == first and c != own else mine).append(r)
-    return mine, cut
+    whole = {((r.get("player") or "").split("-")[0], (r.get("_time") or "")[:10]) for r in mine
+             if r.get("source") == "combatlog" and "-" in (r.get("player") or "")}
+    return mine, [r for r in cut if (r.get("player"), (r.get("_time") or "")[:10]) not in whole]
 
 
 def uncounted(cut: list[dict]) -> dict | None:

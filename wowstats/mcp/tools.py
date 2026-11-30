@@ -948,7 +948,8 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
     per = storemodels.players(days, info, keep)
     out = []
     for p, d in per.items():
-        out.append({"player": p, "days": d["days"], "grouped": d["grouped"], "sightings": d["sightings"],
+        out.append({"player": p, "days": d["days"], "group_days": d["group_days_n"] or 0, "grouped": d["grouped"],
+                    "sightings": d["sightings"],
                     "contexts": d["contexts"], "last_seen": d["last_seen"], "level": opt_num(d["level"]),
                     "class": (jlist(d["classes"]) or [None])[0], "zones": jlist(d["zones"])[:5]})
     # Ties go to the one seen last, then by name: VictoriaLogs' stats rows
@@ -958,7 +959,7 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
     out.sort(key=lambda r: parse_t(r["last_seen"]), reverse=True)
     out.sort(key=lambda r: (-r["days"], -r["grouped"], -r["sightings"]))
     return {"char": char, "players": out[:limit], "total": len(out),
-            "met_once": sum(1 for r in out if r["days"] < 2 and r["grouped"] < 2),
+            "met_once": sum(1 for r in out if r["days"] < 2),  # as the page: one group is several sightings
             # What named them, the source that sees a person day after day first, and what each can see.
             "sources": storemodels.player_sources(days, keep, cut)}
 
@@ -1774,8 +1775,9 @@ TOOLS: tuple[Tool, ...] = (
                              "description": "The dungeons worth running now, ranked, instead of past runs."}}),
          t_dungeons),
     Tool("players", "People met",
-         "Other players the character keeps running into, one row a person whatever named them: days seen, times "
-         "grouped, contexts, level, class, zones; `sources` says what named them and what each can see. "
+         "Other players the character keeps running into, one row a person whatever named them: days seen, days "
+         "grouped (`grouped` counts sightings: a groupmate is named every 10 minutes by the combat log), contexts, "
+         "level, class, zones; `sources` says what named them and what each can see. "
          "With `groups`: also the dungeon runs with group size, bosses, wipes, deaths and who was in the party "
          "(names from the optional ForeverDB_Helper; `names_known` when some are missing).",
          schema({"char": CHAR, "name": {"type": "string", "description": "Part of a player name to filter on."},
