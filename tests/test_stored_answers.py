@@ -113,6 +113,15 @@ def test_a_kept_tool_answer_is_worked_out_once_per_set(ctx, monkeypatch):
     T.call(ctx, "plan_session", {"hours": 1})  # a tool that writes: the kept answers go
     T.call(ctx, "next_moves", {})
     assert len(calls) == 6
+    from wowstats import eventcache
+
+    T.call(ctx, "next_moves", {})
+    assert len(calls) == 6
+    # New events: the character's copy is built again (copies.of), and the
+    # kept answer goes with it, whatever the set's number says.
+    monkeypatch.setattr(eventcache.EventCache, "read_mark", lambda self, char: 99)
+    T.call(ctx, "next_moves", {})
+    assert len(calls) == 7
     T.call(ctx, "sessions", {})  # not kept
     T.call(ctx, "sessions", {})
     assert calls.count("sessions") == 2

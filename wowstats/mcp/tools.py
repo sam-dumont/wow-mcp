@@ -2028,10 +2028,14 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
 
 
 # The answers over a second warm on the owner's data (2026-11-30: next_moves
-# 17 to 19 s, gear 1 to 5 s, character_summary 1 to 2 s), kept per set of
-# the page's answers (wowstats.prebuilt.epoch: a new one at every build, after
-# new data, a changed setting, a tool that writes) and per arguments. Only
-# where a builder runs: a process without one works every answer out.
+# 17 to 19 s, gear 1 to 5 s, character_summary 1 to 2 s), kept whole per
+# arguments under two numbers: the one the character's copy is rebuilt on
+# (copies.of: its event snapshot, PREP_VERSION, the catalog), so a kept answer
+# never outlives the copy and what it keeps (Copy.kept, one layer down), and
+# the set of the page's answers (wowstats.prebuilt.epoch: a new one at every
+# build, a changed setting, a tool that writes) for what the copy doesn't
+# hold: Battle.net, prices, settings. Only where a builder runs: a process
+# without one works every answer out.
 KEPT = frozenset({"next_moves", "gear", "character_summary"})
 KEPT_MAX = 64
 _KEPT: OrderedDict[tuple, str] = OrderedDict()
@@ -2043,15 +2047,20 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     `market`); an unknown name is a KeyError. A KEPT answer comes from the
     keep while the page's answers stand (prebuilt.epoch)."""
     from wowstats import prebuilt
+    from wowstats.stores import SourceError as ViewsSourceError
 
     ep = prebuilt.epoch(ctx.store) if name in KEPT and registry is TOOLS else None
     key = None
     if ep is not None:
         try:
-            key = (name, json.dumps(args or {}, sort_keys=True), ep, generation_of(ctx.store),
+            from wowstats.analysis import prep
+
+            char = str((args or {}).get("char") or ctx.default_char or "")
+            snap = (ctx.store.events.cache.read_mark(char) if char else 0, prep.PREP_VERSION, prep.catalog_mark())
+            key = (name, json.dumps(args or {}, sort_keys=True), ep, snap, generation_of(ctx.store),
                    ctx.store.vl_url, ctx.store.vl_archive_url, ctx.store.account_id, ctx.default_char,
                    ctx.bnet, ctx.who, tuple(sorted(ctx.environ().items())))
-        except TypeError:  # arguments that aren't JSON: worked out, as before
+        except (TypeError, SourceError, ViewsSourceError):  # odd arguments, a store down: worked out, as before
             key = None
     if key is not None:
         with _KEPT_LOCK:
