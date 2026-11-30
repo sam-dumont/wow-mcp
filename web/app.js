@@ -1041,11 +1041,14 @@ const THIST_TITLE = 'Talent changes';
 const THIST_STATUS = {
   current: 'up to date',
   outpaced: 'may be out of date: other addons saw changes after its last save',
+  // The public page says a source's name and state, never when it was read.
+  behind: PUBLIC ? 'behind the game: an addon holds a newer build'
+    : 'behind the game: an addon had already saved a newer build when it was last read',
   no_events: 'nothing from it yet',
   unavailable: 'not available here',
   expired: `no longer current: this page was built more than ${BNET_KEPT_DAYS} days ago`,
 };
-const THIST_NAMES = { wowsims: 'WoWSims Exporter', foreverdb: 'ForeverDB' };
+const THIST_NAMES = { wowsims: 'WoWSims Exporter', foreverdb: 'ForeverDB', battlenet: 'Battle.net' };
 const THIST_WHY = {
   unreachable: STATIC ? 'didn\u2019t answer when this page was built' : 'didn\u2019t answer: reload the page in a minute',
   no_client: 'not on this site (no Battle.net client)',
@@ -1054,9 +1057,12 @@ const THIST_WHY = {
 // its changes go, its source line says why.
 function withoutExpiredBnet(t) {
   if (!t || !bnetExpired(t.generated_at)) return t;
-  const sources = (t.sources || []).map((s) => (s.source === 'battlenet' && s.status === 'current'
-    ? { ...s, status: 'expired', first_read: null, last_read: null } : s));
-  return { ...t, sources, changes: (t.changes || []).filter((c) => c.source !== 'battlenet'),
+  const sources = (t.sources || []).map((s) => (s.source === 'battlenet' && (s.status === 'current' || s.status === 'behind')
+    ? { ...s, status: 'expired', first_read: null, last_read: null, behind: null } : s));
+  // Where the sources differ: without Battle.net's value, and only what still differs.
+  const disagree = (t.disagree || []).map((d) => ({ ...d, values: d.values.filter((v) => v.source !== 'battlenet') }))
+    .filter((d) => new Set(d.values.map((v) => v.value)).size > 1);
+  return { ...t, sources, disagree, changes: (t.changes || []).filter((c) => c.source !== 'battlenet'),
     available: sources.some((s) => s.source !== 'battlenet' && s.status !== 'no_events' && s.status !== 'unavailable')
       || sources.some((s) => s.status === 'expired') };
 }
@@ -3168,11 +3174,28 @@ function budgetTable(rows) {
 // timer, no model): when it was made, the play since against the
 // threshold, the level then and now, and the one way to refresh it. The
 // findings below stay, as they were then. Nothing on a fresh one.
+// The way to a new one, in the status line. While the server's own run goes
+// (this character's: `run`, drive.holder; or the person's job running or
+// queued: `refresh.server.run`) it never says to ask your own assistant:
+// that would be a second driver on one run, and paying for the server's run
+// while doing it yourself (2026-11-30).
+function serverRuns(s) {
+  const srv = s && s.refresh && s.refresh.server;
+  return Boolean(s && ((s.run && s.run.by === 'server') || (srv && srv.run)));
+}
+
+function howToRefresh(s) {
+  const at = s && s.run ? ` (at ${s.run.at})` : '';
+  if (serverRuns(s)) return `The server is refreshing it now${at}.`;
+  if (at) return `Your assistant is refreshing it now${at}.`;
+  return feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+}
+
 function staleLine(g) {
   if (!g || g.out_of_date === false) return null;
   const lv = g.level_then != null && g.level_now != null && g.level_now !== g.level_then
     ? ` You were level ${g.level_then} then, ${g.level_now} now.` : '';
-  const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+  const how = howToRefresh(g);
   const head = g.out_of_date
     ? `Out of date: made ${day(g.made_at)}, ${dur(g.played_since_s)} of play ago (it counts as current for ${dur(g.refresh_after_s)}).`
     : `May be out of date: made ${day(g.made_at)}, and the play since can’t be counted: ${g.unknown_why}.`;
@@ -3194,18 +3217,23 @@ function statusLine(s) {
 
 // A friend's account on a shared server has no Refresh button (the run would
 // be on the host's credit): its line says when the server's own run comes.
+// Due: the timer is checked when new play lands, so the run starts after
+// the next /reload or logout; it waits while your own assistant runs one.
+// Nothing while the server's run already goes, and nothing for the one who
+// pays: their card above the Ask links says it (loadNudge), beside the button.
 function timerSaid(s) {
   const t = s.refresh && s.refresh.server_timer;
-  if (!t) return '';
+  if (!t || t.you_pay || serverRuns(s)) return '';
   const when = t.in_s == null ? `after ${dur(t.after_s)} of play`
-    : t.in_s > 0 ? `in about ${dur(t.in_s)} of play` : 'any time now';
+    : t.in_s > 0 ? `in about ${dur(t.in_s)} of play` : 'after your next /reload or logout';
   const does = s.state === 'never_run' ? 'runs the first one' : 'refreshes it';
-  return ` The server ${does} itself ${when}, on ${t.payer}’s credit.`
+  const waits = feat('mcp') && t.in_s === 0 ? '; it waits while your own assistant runs one' : '';
+  return ` The server ${does} itself ${when}, on ${t.payer}’s credit${waits}.`
     + (feat('mcp') ? ' Asking your own assistant is free.' : '');
 }
 
 function stateLine(s) {
-  const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+  const how = howToRefresh(s);
   const mark = (cls, head, rest) => h('p', { class: cls, role: 'status', 'data-state': s.state },
     h('strong', { text: head }), rest);
   // A read that failed is said, never shown as a state it didn't read.
@@ -3215,8 +3243,9 @@ function stateLine(s) {
   if (s.state === 'never_run') {
     const n = s.played_s ? `${dur(s.played_s)} of play on record. `
       : s.unknown_why ? `The play on record couldn’t be counted: ${s.unknown_why}. ` : '';
-    return mark('sub anastate', 'No analysis yet.',
-      ` ${n}${feat('mcp') ? 'Ask Claude or ChatGPT above to run the first one.' : 'The first analysis fills this in.'}`);
+    const first = serverRuns(s) ? `The server is running the first one now${s.run ? ` (at ${s.run.at})` : ''}.`
+      : feat('mcp') ? 'Ask Claude or ChatGPT above to run the first one.' : 'The first analysis fills this in.';
+    return mark('sub anastate', 'No analysis yet.', ` ${n}${first}`);
   }
   if (s.state === 'out_of_date' || s.state === 'age_unknown') {
     const old = staleLine(s);
@@ -3257,7 +3286,8 @@ function refreshRow(s, name) {
     text: s.state === 'never_run' ? 'Run it on the server' : 'Refresh on the server' });
   const busy = Boolean(srv.run) || (refreshRun.name === name && refreshRun.timer !== null);
   btn.disabled = busy || Boolean(srv.blocked);
-  const free = feat('mcp') ? ' Free: ask your own assistant above.' : '';
+  // Not while a run of this character goes, the server's or the assistant's own.
+  const free = feat('mcp') && !busy && !s.run && !serverRuns(s) ? ' Free: ask your own assistant above.' : '';
   const note = h('span', { class: 'sub', id: 'anarefreshcost',
     text: srv.blocked ? `Not now: ${srv.blocked}.${free}` : `${refreshCost(srv)}${free}` });
   const out = h('p', { class: `sub anarun${refreshRun.bad ? ' err' : ''}`, id: 'anarefreshout', role: 'status',
@@ -3296,6 +3326,9 @@ async function startRefresh(name, btn) {
     }
     refreshSay(name, body.started ? runSaid(body) : `Not started: ${body.why}.`);
     followRefresh(name, body.asked_at || new Date().toISOString());
+    // The lines above the button said "ask your own assistant": drawn again, they say the server runs it.
+    analysisMemo = { name: null, at: 0, p: null };
+    loadAnalysis(name);
   } catch (e) {
     refreshSay(name, `Not started: ${e.message}.`, true);
     btn.disabled = false;
@@ -3338,6 +3371,10 @@ function watchRefresh(name, s) {
     refreshSay(name, runSaid(srv.run));
     followRefresh(name, new Date().toISOString());
   }
+  // The card that says "ask your own assistant" goes while a run of this
+  // character goes, the server's or the assistant's (it was drawn before).
+  const box = $('#nudgebox');
+  if (box && (s.run || serverRuns(s))) box.hidden = true;
 }
 
 function renderAnalysis(a, name) {
@@ -3513,6 +3550,29 @@ async function loadPeople(name) {
   }
 }
 
+// What named the people (players.sources: the combat log, ForeverDB_Helper's
+// journal, Polestar's version probe), why a second day may not show (only
+// the combat log names a person day after day) and what isn't counted (the
+// first names an old shipper kept: sources[].uncounted).
+function peopleSources(p) {
+  const src = p.sources || [];
+  if (!src.length) return null;
+  const on = (d) => day(d + 'T12:00:00Z');
+  const named = src.filter((x) => x.players)
+    .map((x) => `${x.name}${x.first_day ? ` since ${on(x.first_day)}` : ''} (${fmtNum(x.players)})`).join(', ');
+  const log = src.find((x) => x.source === 'combatlog');
+  const rest = 'Polestar names a player once a week, ForeverDB_Helper only your groupmates';
+  const parts = [named ? `Named by ${named}.` : null];
+  if (!log || !log.players) parts.push(`Without the combat log (/combatlog in game) a second day can hardly show: ${rest}.`);
+  else if (src.length > 1) parts.push(`Before ${on(log.first_day)} a second day could hardly show: ${rest}.`);
+  const un = log && log.uncounted;
+  if (un) {
+    const span = un.first_day === un.last_day ? `on ${on(un.first_day)}` : `from ${on(un.first_day)} to ${on(un.last_day)}`;
+    parts.push(`Not counted: ${fmtNum(un.sightings)} combat log sightings ${span}, when the shipper (up to 0.13.5) kept first names only. An up-to-date shipper reads those logs again by itself while it still has them.`);
+  }
+  return h('p', { class: 'sub sources', text: parts.filter(Boolean).join(' ') });
+}
+
 function renderPeople(d) {
   const body = $('#people .body');
   const p = d.players;
@@ -3525,9 +3585,12 @@ function renderPeople(d) {
   const last = p.last_day ? new Date(p.last_day + 'T00:00:00Z') : new Date();
   const strip = [];
   for (let i = 13; i >= 0; i--) strip.push(new Date(last.getTime() - i * 86400000).toISOString().slice(0, 10));
-  const lede = p.recurring.length
-    ? `${p.total} players crossed your path. ${p.recurring.length} of them more than once; the rest only for a day.`
-    : `${p.total} players crossed your path, none of them twice yet.`;
+  // How many came back, not how many rows fit (recurring holds the 30 seen on the most days).
+  const back = p.recurring_total == null ? p.recurring.length : p.recurring_total;
+  const lede = back
+    ? `${fmtNum(p.total)} players crossed your path. ${fmtNum(back)} of them more than once; the rest only for a day.`
+      + (back > p.recurring.length ? ` Here are the ${p.recurring.length} you saw on the most days.` : '')
+    : `${fmtNum(p.total)} players crossed your path, none of them twice yet.`;
   const table = h('table', { class: 'people' },
     h('thead', {}, h('tr', {},
       h('th', { text: 'Player' }),
@@ -3546,13 +3609,13 @@ function renderPeople(d) {
         h('td', {}, h('span', { class: 'days', role: 'img', 'aria-label': `seen on ${r.days} days, grouped on ${r.group_days.length}` },
           strip.map((dd) => h('i', { class: grpDays.has(dd) ? 'grp' : seenDays.has(dd) ? 'on' : '', title: dd, 'aria-hidden': 'true' }))),
           h('div', { class: 'sub', text: `${r.days} day${r.days === 1 ? '' : 's'}` })),
-        h('td', { class: 'num' }, r.grouped ? fmtNum(r.grouped) : '–'),
+        h('td', { class: 'num' }, grpDays.size ? `${grpDays.size} day${grpDays.size === 1 ? '' : 's'}` : '–'),
         h('td', { class: 'hide-s' }, h('span', { text: ago(r.last_seen) }), h('div', { class: 'sub', text: when(r.last_seen) })),
         h('td', { class: 'hide-s zones', text: z.slice(0, 3).join(', ') + (z.length > 3 ? `, ${z.length - 3} more` : '') }));
     })));
-  fill(body, h('p', { class: 'lede', text: lede }),
+  fill(body, h('p', { class: 'lede', text: lede }), peopleSources(p),
     h('p', { class: 'legend' }, h('span', { class: 'dot seen', text: 'seen that day' }), h('span', { class: 'dot grp', text: 'grouped or in a dungeon together' })),
-    p.recurring.length ? table : h('p', { class: 'empty', text: 'Once someone shows up on two different days, or groups with you twice, they get a row here.' }));
+    p.recurring.length ? table : h('p', { class: 'empty', text: 'Once someone shows up on two different days, they get a row here.' }));
 }
 
 // ------------------------------------------------------------ flights
@@ -4446,9 +4509,11 @@ async function loadNudge(name) {
   const what = n.never_refreshed ? 'runs the first one' : 'refreshes it';
   const head = n.never_refreshed ? `${dur(n.played_since_s)} of play and no analysis yet.`
     : `Your analysis is ${dur(n.played_since_s)} of play old.`;
+  // Due: the timer is checked when new play lands, so that is when it starts.
   const when = n.server_in_s > 0 ? `In about ${dur(n.server_in_s)} of play the server ${what} on ${payer}.`
-    : `The server ${what} any time now, on ${payer}.`;
-  const ask = n.you_pay ? 'Cheaper: ask your own assistant to run it.' : `Be nice to ${n.operator}: ask your own assistant to run it.`;
+    : `The server ${what} after your next /reload or logout, on ${payer}.`;
+  const ask = `${n.you_pay ? 'Cheaper' : `Be nice to ${n.operator}`}: ask your own assistant to run it${
+    n.server_in_s > 0 ? '' : '; the server waits while it does'}.`;
   const code = h('code', { text: n.ask });
   const copy = h('button', { type: 'button', class: 'coachbtn', text: 'Copy' });
   copy.addEventListener('click', () => {

@@ -3381,6 +3381,18 @@ CL_PET_GUID = re.compile(r"(Pet|Creature)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9a-fA-F]
 CREATURE_CACHE_MAX = 16 * 1024 * 1024
 COMPANION_TAIL = 256 * 1024
 PLAYER_BUCKET_S = 600
+# PLAYER_READER is the sightings reader's rev, kept per log (state "seen"),
+# as FIGHT_READER is the fights'. A log read up to some offset by an older
+# one is read once more from its start for its sightings alone (cl_reseen:
+# from Logs/, else from its kept copy), by itself.
+# 1: a shipper up to 0.13.5 cut every name at its first hyphen ("First" for
+# "First-Surname-Realm-Region") and filed the rows under the character's
+# first name; and up to 0.13.7 a player had one sighting per 10 minutes
+# whatever the context, so a groupmate first seen as a stranger in those 10
+# minutes was never sent as grouped (the owner's log, 30 Nov 2026: 73
+# party-flagged lines of one player, no grouped row).
+# 2: whole names, and a groupmate is grouped whatever else was seen (cl_sightings).
+PLAYER_READER = 2
 # What the combat log sends (security review H1, and the owner on 2026-11-29:
 # "what we need is the useful data so raw is not necessary"): the player's
 # fights (wow-fight), the sightings of other players (wow-player,
@@ -3418,6 +3430,50 @@ def cl_player(raw: str, known: set[str], realm: str | None) -> tuple[str | None,
     if realm and name.endswith("-" + realm) and len(name) > len(realm) + 1:
         return name[:-len(realm) - 1], realm
     return None, None
+
+
+def cl_sightings(cols: list[str], t: float, char: str | None, zone: str | None, our_chars: set[str],
+                 realm: str | None, seen: dict, out, sent=()) -> None:
+    """The other players a line names, as wow-player events: one per player
+    and PLAYER_BUCKET_S, under the id player:combatlog:<char>:<player>:
+    <bucket>, with the context of the first line that names them there
+    (`grouped` for a party or raid member, else `combat`). A player first
+    seen as a stranger and grouped with inside the same bucket gets a second
+    event, the id + ":grouped": a person grouped with is grouped. `seen`:
+    the ids taken so far ({id: bucket}); `sent`: ids not to send again."""
+    if not cl_standard(cols):
+        return
+    for guid, name, flags in ((cols[0], cols[1], cols[2]), (cols[4], cols[5], cols[6])):
+        if not guid.startswith("Player-"):
+            continue
+        try:
+            fl = int(flags, 16)
+        except ValueError:
+            continue
+        player = cl_player(name, our_chars, realm)[0]
+        if fl & AFFIL_MINE or player is None or player in our_chars:
+            continue  # ours, or a name that can't be told from its realm
+        bucket = int(t // PLAYER_BUCKET_S * PLAYER_BUCKET_S)
+        sid = f"player:combatlog:{char or ''}:{player}:{bucket}"
+        ctx = "grouped" if fl & AFFIL_GROUP else "combat"
+        if ctx == "grouped":
+            mark = sid + ":grouped"
+            if mark in seen:
+                continue
+            seen[mark] = bucket
+            if sid in seen:
+                sid = mark  # the bucket's own event said "combat"
+            else:
+                seen[sid] = bucket
+        elif sid in seen:
+            continue
+        else:
+            seen[sid] = bucket
+        if sid in sent:
+            continue
+        out.emit({"_time": iso(t), "feed": "wow-player", "char": char, "source_id": sid,
+                  "_msg": f"{ctx} {player}" + (f" in {zone}" if zone else ""),
+                  "player": player, "context": ctx, "source": "combatlog", "zone": zone})
 
 
 def cl_time(m: re.Match) -> float:
@@ -4576,6 +4632,36 @@ def cl_fights(blocks, fs: dict, our_chars: set[str], fallback_char: str | None, 
 FIGHT_STATE = ("fight", "advanced", "layout", "x")  # what the fight reader keeps of a log between two runs
 
 
+def cl_head_blocks(fh, upto: int, digest):
+    """The whole lines in the first `upto` bytes of an open log, CL_BLOCK
+    at a time; `digest` takes every byte read."""
+    left, tail = upto, b""
+    while left > 0 and (chunk := fh.read(min(left, CL_BLOCK))):
+        left -= len(chunk)
+        digest.update(chunk)
+        buf = tail + chunk
+        cut = buf.rfind(b"\n") + 1
+        tail = buf[cut:]
+        if cut:
+            yield buf[:cut]
+
+
+def cl_kept_blocks(path: Path):
+    """The whole lines of a kept combat log (cl_archive), as far as the
+    copy is whole."""
+    tail = b""
+    try:
+        with gzip.open(path, "rb") as fh:
+            while chunk := fh.read(CL_BLOCK):
+                buf = tail + chunk
+                cut = buf.rfind(b"\n") + 1
+                tail = buf[cut:]
+                if cut:
+                    yield buf[:cut]
+    except (OSError, EOFError, zlib.error) as e:  # a damaged tail: what read before it stays
+        log(f"combat log copy {path.name}: {type(e).__name__}, read as far as it is whole")
+
+
 def cl_reread(path: Path, fs: dict, our_chars: set[str], fallback_char: str | None, state: dict, out: Out) -> None:
     """A log an older reader read up to fs["offset"]: those bytes again, from
     the start, for the fights alone (cl_fights), so the fights already on
@@ -4586,23 +4672,11 @@ def cl_reread(path: Path, fs: dict, our_chars: set[str], fallback_char: str | No
     read or other bytes drop the older state (cl_drop_older), as nothing
     of this reader's can go on from it."""
     upto, digest = fs["offset"], hashlib.sha256()
-
-    def blocks(fh):
-        left, tail = upto, b""
-        while left > 0 and (chunk := fh.read(min(left, CL_BLOCK))):
-            left -= len(chunk)
-            digest.update(chunk)
-            buf = tail + chunk
-            cut = buf.rfind(b"\n") + 1
-            tail = buf[cut:]
-            if cut:
-                yield buf[:cut]
-
     own: dict = {}
     held = Held()  # nothing leaves before the digest says these were the bytes
     try:
         with path.open("rb") as fh:
-            cl_fights(blocks(fh), own, our_chars, fallback_char, state, held)
+            cl_fights(cl_head_blocks(fh, upto, digest), own, our_chars, fallback_char, state, held)
     except OSError as e:
         cl_drop_older(path, fs, f"its start could not be read again ({type(e).__name__})")
         return
@@ -4674,21 +4748,7 @@ def cl_kept_fights(path: Path, our_chars: set[str], fallback_char: str | None, s
     """The fights of one kept combat log (cl_archive), read from its start
     with a state of its own. Only the fights."""
     fs: dict = {}
-
-    def blocks():
-        tail = b""
-        try:
-            with gzip.open(path, "rb") as fh:
-                while chunk := fh.read(CL_BLOCK):
-                    buf = tail + chunk
-                    cut = buf.rfind(b"\n") + 1
-                    tail = buf[cut:]
-                    if cut:
-                        yield buf[:cut]
-        except (OSError, EOFError, zlib.error) as e:  # a damaged tail: what read before it stays
-            log(f"combat log copy {path.name}: {type(e).__name__}, read as far as it is whole")
-
-    cl_fights(blocks(), fs, our_chars, fallback_char, state, out)
+    cl_fights(cl_kept_blocks(path), fs, our_chars, fallback_char, state, out)
     known = our_chars | {fs["char"]} if fs.get("char") else our_chars
     fight_close(fs, out, known, state.get("cl_realm"))  # history: its last fight is over
 
@@ -4722,6 +4782,71 @@ def cl_reread_kept(live: set[str], st: dict, our_chars: set[str], fallback_char:
         fs["reader"] = FIGHT_READER
         log(f"combat log {name}: gone from Logs, read again from its kept copy for its fights "
             f"({len(held.events)} sent again)")
+
+
+def cl_seen(blocks, our_chars: set[str], fallback_char: str | None, state: dict, out, seen: dict, sent) -> None:
+    """The sightings of a log's lines and nothing else (cl_sightings), read
+    from its start with a state of its own, as cl_fights reads the fights."""
+    fs: dict = {}
+    char = fallback_char
+    if not char and len(our_chars) == 1:
+        char = next(iter(our_chars))
+    for raw in (raw for data in blocks for raw in data.splitlines()):
+        m = CL_LINE.match(raw.decode("utf-8", "replace"))
+        if not m:
+            continue
+        try:
+            t = cl_time(m)
+            cols = next(csv.reader([m.group(10)]), []) if m.group(10) else []
+        except (ValueError, OverflowError, csv.Error):
+            continue
+        event = m.group(9)
+        char, _owner = cl_turn(event, cols, fs, char, our_chars, state)
+        if event == "ZONE_CHANGE" and len(cols) >= 2:
+            fs["zone"] = cols[1]
+        cl_sightings(cols, t, char, fs.get("zone"), our_chars, state.get("cl_realm"), seen, out, sent)
+
+
+def cl_reseen(name: str, fs: dict, live: Path | None, our_chars: set[str], fallback_char: str | None, state: dict,
+              out: Out) -> None:
+    """A log an older sightings reader read up to fs["offset"]
+    (PLAYER_READER): its sightings once more from its start, from Logs/
+    (`live`, when its bytes are still the ones read: the prefix digest),
+    else from its kept copy. They come as this reader writes them: the names
+    whole, under the character's own key, a groupmate grouped. What this
+    reader already sent (the ids in state "cl_players") is not sent again;
+    an older event with the same id is the same event to every reader of
+    the feed. Once per log and reader; a log with neither its bytes nor a
+    copy stays as it was sent."""
+    known = state.setdefault("cl_players", {})
+    kept = ARCHIVE / CL_KEEP / (name + ".gz")
+    seen: dict = {}
+    held = Held()  # nothing leaves before the digest says these were the bytes
+    where = None
+    if live is not None:
+        digest = hashlib.sha256()
+        try:
+            with live.open("rb") as fh:
+                cl_seen(cl_head_blocks(fh, fs["offset"], digest), our_chars, fallback_char, state, held, seen, known)
+            where = "from its start" if digest.hexdigest() == fs.get("prefix") else None
+        except OSError:
+            where = None
+    if where is None and kept.is_file():
+        seen, held = {}, Held()
+        cl_seen(cl_kept_blocks(kept), our_chars, fallback_char, state, held, seen, known)
+        where = "from its kept copy"
+    fs["seen"] = PLAYER_READER
+    if where is None:
+        if live is None:
+            fs.pop("seen")  # no copy yet: asked again when one is there
+        else:
+            log(f"combat log {name}: not read again for its sightings: its bytes changed and no copy is kept")
+        return
+    for ev in held.events:
+        out.emit(ev)
+    known.update(seen)
+    log(f"combat log {name}: read again {where} for its sightings ({len(held.events)} sent: whole names, "
+        "groupmates as grouped)")
 
 
 def cl_run(path: Path, fs: dict, char: str, read: int, first: float, last: float, unread: int, out: Out) -> None:
@@ -4764,6 +4889,9 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
         if fs.get("offset") and fs.get("reader", 1) < FIGHT_READER:
             cl_reread(path, fs, our_chars, fallback_char, state, out)
         fs["reader"] = FIGHT_READER
+        if fs.get("offset") and fs.get("seen", 1) < PLAYER_READER:
+            cl_reseen(path.name, fs, path, our_chars, fallback_char, state, out)
+        fs["seen"] = PLAYER_READER
         if path == legacy and (opened is None or opened[1] == old):
             if opened:
                 fs["version"] = opened[3]
@@ -4787,26 +4915,7 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
                        state.get("cl_realm"))
             if event == "ZONE_CHANGE" and len(cols) >= 2:
                 fs["zone"] = cols[1]
-            if cl_standard(cols):
-                for guid, name, flags in ((cols[0], cols[1], cols[2]), (cols[4], cols[5], cols[6])):
-                    if not guid.startswith("Player-"):
-                        continue
-                    try:
-                        fl = int(flags, 16)
-                    except ValueError:
-                        continue
-                    player = cl_player(name, our_chars, state.get("cl_realm"))[0]
-                    if fl & AFFIL_MINE or player is None or player in our_chars:
-                        continue  # ours, or a name that can't be told from its realm
-                    bucket = int(t // PLAYER_BUCKET_S * PLAYER_BUCKET_S)
-                    sid = f"player:combatlog:{char or ''}:{player}:{bucket}"
-                    if sid in seen_players:
-                        continue
-                    seen_players[sid] = bucket
-                    ctx = "grouped" if fl & AFFIL_GROUP else "combat"
-                    out.emit({"_time": iso(t), "feed": "wow-player", "char": char, "source_id": sid,
-                              "_msg": f"{ctx} {player}" + (f" in {fs['zone']}" if fs.get("zone") else ""),
-                              "player": player, "context": ctx, "source": "combatlog", "zone": fs.get("zone")})
+            cl_sightings(cols, t, char, fs.get("zone"), our_chars, state.get("cl_realm"), seen_players, out)
         f = fs.get("fight")
         if f and not f.get("sent") and time.time() - f["end"] > FIGHT_IDLE_S:
             # nothing came for minutes: sent, and kept should more of it come
@@ -4829,6 +4938,10 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
                    "those fights go without damage"))
         st[path.name] = fs
     cl_reread_kept({p.name for p in logs}, st, our_chars, fallback_char, state, out)
+    for name, fs in st.items():  # a log gone from Logs/: its sightings from the kept copy, as its fights above
+        if (name not in {p.name for p in logs} and isinstance(fs, dict) and fs.get("offset")
+                and fs.get("seen", 1) < PLAYER_READER):
+            cl_reseen(name, fs, None, our_chars, fallback_char, state, out)
     state["cl_companion_tail"] = True
     emit_companions(state, out)
     cutoff = time.time() - 2 * 86400

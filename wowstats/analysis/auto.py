@@ -31,7 +31,11 @@ A server run starts from the timer, or from the person's own click on their
 full page (Service.refresh_now, since 2026-11-30: one character, on the
 timer's worker, the cost and the payer shown before the click). No MCP call
 starts one: the player's `dashboard_refresh` hands the analysis to their own
-model and shows the timers (Service.status). It used to queue a server run,
+model and shows the timers (Service.status). One driver per run
+(wowstats.analysis.drive): neither starts for a character whose run the
+player's own assistant is driving (held: its last call under drive.ACTIVE_S
+ago), and while the server's run goes the assistant's driving calls are
+refused with who runs it and where it is. It used to queue a server run,
 and the owner's own AI calling it spent the host's provider money in the lab
 (2026-11-21).
 
@@ -707,6 +711,25 @@ def payer_is_you(env: dict) -> bool:
 OWNER_MARK = "WOW_CALLER_IS_OWNER"
 
 
+def held(env: dict, char: str) -> dict | None:
+    """Who drives the character's analysis run right now (drive.holder),
+    None when nobody does or it can't be read: a footnote, never an error."""
+    from . import drive
+
+    with contextlib.suppress(Exception):
+        return drive.holder(env, char)
+    return None
+
+
+def assistant_runs(env: dict, char: str | None) -> str:
+    """Why the server's own run of this character waits: the player's own
+    assistant drives its run (one driver per run). "" when it doesn't."""
+    from . import drive
+
+    h = held(env, char) if char else None
+    return drive.held_said(char, h) if h and h["by"] == "client" else ""
+
+
 def hours(s: float) -> str:
     s = int(max(0, s))
     return f"{s // 3600} h {s % 3600 // 60:02d}"
@@ -729,15 +752,25 @@ def status_said(s: dict) -> str:
     """Service.freshness in one sentence, for an assistant to pass on and
     for a reader of the JSON: the state, the facts behind it, what to do."""
     srv, tm = (s.get("refresh") or {}).get("server"), (s.get("refresh") or {}).get("server_timer")
-    how = "To refresh it: call dashboard_refresh and follow it (run by the assistant, free for the server)"
-    if srv:
-        cost = f"about ${srv['cost_usd']:.2f}" if srv.get("cost_usd") is not None else "its tokens"
-        how += f", or the Refresh button on the dashboard's full page ({cost} on your credit)"
-    how += "."
-    if tm:
-        when = (f"after {hours(tm['after_s'])} of play" if tm["in_s"] is None
-                else f"in about {tm['in']} of play" if tm["in_s"] > 0 else "any time now")
-        how += f" Otherwise the server runs one itself {when}, on {tm['payer']}'s credit."
+    run = s.get("run") or {}
+    if run.get("by") == "server":
+        # Never "run it yourself" while the server's own run goes: the assistant would be a second driver.
+        how = (f"The server is running one itself right now (started {str(run.get('since') or '')[11:16]} UTC, at "
+               f"{run.get('at')}): don't run it from the assistant, wait and read play_analysis when it is done.")
+    else:
+        how = "To refresh it: call dashboard_refresh and follow it (run by the assistant, free for the server)"
+        if srv:
+            cost = f"about ${srv['cost_usd']:.2f}" if srv.get("cost_usd") is not None else "its tokens"
+            how += f", or the Refresh button on the dashboard's full page ({cost} on your credit)"
+        how += "."
+        if tm:
+            # Due: the timer is checked when new play lands (a /reload or a
+            # logout sends it), so that is when the server's run starts.
+            when = (f"after {hours(tm['after_s'])} of play" if tm["in_s"] is None
+                    else f"in about {tm['in']} of play" if tm["in_s"] > 0
+                    else "after the player's next /reload or logout (it waits while an assistant runs one)")
+            payer = "your" if tm.get("you_pay") else f"{tm['payer']}'s"
+            how += f" Otherwise the server runs one itself {when}, on {payer} credit."
     if s["state"] == "unknown":
         return f"{s['char']}'s play analysis couldn't be read: {s['unknown_why']}. {how}"
     if s["state"] == "never_run":
@@ -851,6 +884,18 @@ class Runner:
                 f"run with {FINAL_STEP}.{step}")
 
     def run(self) -> dict:
+        """The run, as this character's only driver from its first call to
+        its end (drive.serving). A client that holds the run refuses it
+        before a call is made: nothing spent, the reason in `why`."""
+        from . import drive
+
+        try:
+            with drive.serving(self.ctx.environ(), self.char, self.via):
+                return self._run()  # its tools answer a refusal in words (analysistools._guard), never raise it
+        except drive.SecondDriver as e:
+            return self.result("stopped", str(e))
+
+    def _run(self) -> dict:
         from . import drive, folder_lock, guard
 
         token = drive.DRIVER.set({"kind": "server", "driver": f"{self.cfg.provider}:{self.cfg.model}",
@@ -1126,8 +1171,9 @@ class Service:
         of play before the server's threshold, on the same timer (timers()).
         `char`: that character only; else the one with the most play since
         its refresh. None when the server's refresh is off (nothing would
-        bill the host), the lead is off, no character is near, or the
-        server's own refresh of theirs already runs or waits."""
+        bill the host), the lead is off, no character is near, the
+        server's own refresh of theirs already runs or waits, or someone
+        drives that character's run now (the server or their assistant)."""
         cfg = self.cfg
         if not (cfg.on and cfg.auto and cfg.nudge_lead_s > 0):
             return None
@@ -1142,6 +1188,8 @@ class Service:
             return None
         near.sort(key=lambda t: -t["played_since_s"])
         t = near[0]
+        if held(env, t["char"]):  # someone is refreshing it right now: nothing to ask for
+            return None
         left = max(0.0, cfg.stale_s - t["played_since_s"])
         # Facts only: the page (web/app.js) and the MCP (wowstats.mcp.reminder) each say it their way.
         return {"char": t["char"], "played_since_s": t["played_since_s"], "played_since": t["played_since"],
@@ -1167,12 +1215,15 @@ class Service:
           when its play on record couldn't be counted, `unknown_why` says so;
         - the facts behind it: when it was made, by whom and how, the play
           since, the level then and now, the two versions;
+        - `run`: who drives the character's run right now, when someone
+          does (drive.holder: the server or the player's assistant, since
+          when, where it is);
         - `refresh`: the two ways to a new one. `assistant` is free for the
           server (the words to give one's own assistant); `server` is this
           server's own run as the page's button offers it (offer), absent
           when no model is configured and for an account whose run would
-          be on someone else's credit. That account gets `server_timer`
-          instead: when the server's own run comes, and on whose credit;
+          be on someone else's credit. `server_timer`: when the server's
+          own run comes by itself, and on whose credit;
         - `said`: all of it in one sentence.
 
         Never None and never an error: a read that failed is in the object
@@ -1183,15 +1234,19 @@ class Service:
         try:
             out = self._standing(env, char, store)
             out["refresh"] = {"assistant": ASK.format(char=char)}
-            offer = self.offer(env)
+            run = held(env, char)
+            if run is not None:
+                out["run"] = run
+            offer = self.offer(env, char)
             if offer is not None:
                 out["refresh"]["server"] = offer
-            elif self.cfg.on and self.cfg.auto:  # a friend's account: no button, the timer's run comes by itself
+            if self.cfg.on and self.cfg.auto:  # the timer's run comes by itself, button or not
                 played = out.get("played_since_s", out.get("played_s"))
                 left = None if played is None else max(0.0, self.cfg.stale_s - played)
                 out["refresh"]["server_timer"] = {"in_s": None if left is None else round(left),
                                                   "in": None if left is None else hours(left),
-                                                  "after_s": round(self.cfg.stale_s), "payer": operator(env)}
+                                                  "after_s": round(self.cfg.stale_s), "payer": operator(env),
+                                                  "you_pay": payer_is_you(env)}
         except Exception as e:  # noqa: BLE001 - said in the status: the answer it rides on still reads
             out = {"state": "unknown", "char": char, "unknown_why": read_error(e, "the analysis status"),
                    "refresh": {"assistant": ASK.format(char=char)}}
@@ -1228,12 +1283,13 @@ class Service:
                    "version": {"made_on": v, "now": prep.PREP_VERSION, "older": older}}
         return out
 
-    def offer(self, env: dict) -> dict | None:
+    def offer(self, env: dict, char: str | None = None) -> dict | None:
         """This server's own run of one character, as the page's Refresh
         button offers it before the click: what it costs (this install's
         average run, else the guess: Spend.run_estimate), on whose credit,
         and what would refuse it now (a run of theirs in progress, the
-        month's cap). None, and no button, when no model is configured, and
+        month's cap, their own assistant driving `char`'s run). None, and
+        no button, when no model is configured, and
         when the click would spend someone else's credit (ruling of
         2026-11-30: a friend's account on a shared install; payer_is_you is
         the one who pays, the operator of a shared install included)."""
@@ -1249,7 +1305,7 @@ class Service:
         if st is not None:
             out["run"] = st
         why = "" if st is not None else ("this server keeps no analysis (no state folder)" if not k
-                                         else self.would_cross())
+                                         else self.would_cross() or assistant_runs(env, char))
         if why:
             out["blocked"] = why
         return out
@@ -1259,8 +1315,9 @@ class Service:
         worker the timer uses (the same queue, caps, spend file and last-try
         record), whatever its timer says. One job per person: refused, with
         the reason, while a run of theirs runs or waits, when a run would
-        cross the month's cap, when no model is configured, and when the
-        run would be on someone else's credit (offer)."""
+        cross the month's cap, while their own assistant drives this
+        character's run, when no model is configured, and when the run would
+        be on someone else's credit (offer)."""
         if not self.cfg.on:
             return {"started": False, "refused": "no_model", "why": self.cfg.why_off()}
         if not payer_is_you(env):
@@ -1280,6 +1337,9 @@ class Service:
             why = self.would_cross()
             if why:
                 return {"started": False, "refused": "cap", "why": why}
+            why = assistant_runs(env, char)
+            if why:
+                return {"started": False, "refused": "assistant_running", "why": why}
             asked = self._asked[k] = {"char": char, "asked_at": now_iso()}
             self._queued[k] = (dict(env), None, char)
             st = self.state(k)
@@ -1427,7 +1487,8 @@ class Service:
 
     def run_job(self, env: dict, ctx=None, only: str | None = None) -> dict:
         """One player's refresh. The timer's: the characters whose timer is
-        due, once the last try didn't stop recently, MAX_CHARS at most.
+        due and whose run their own assistant isn't driving, once the last
+        try didn't stop recently, MAX_CHARS at most.
         `only`: that character, asked for from the page (refresh_now),
         whatever its timer and the last try say. One run each, the caps
         checked before each."""
@@ -1444,6 +1505,13 @@ class Service:
                 most = sorted(timers, key=lambda t: -t["played_since_s"])[:MAX_CHARS]
                 return {"started": False, "skipped": "not due: " + ("; ".join(t["said"] for t in most)
                                                                     or "no play on record")}
+            # One driver per run: a character whose run the player's own
+            # assistant drives waits for it. Not a try: nothing on the last-try
+            # record, so the next rebuild's check looks again.
+            busy = {c: why for c in due if (why := assistant_runs(ctx.environ(), c))}
+            due = [c for c in due if c not in busy]
+            if not due:
+                return {"started": False, "skipped": "; ".join(busy.values())}
             last = self.last_try(env)
             if last.get("status") != "done" and (self.clock() - (_epoch(last.get("at")) or 0)) < RETRY_S:
                 return {"started": False, "skipped": "the last try stopped recently: " + str(last.get("why") or "")}

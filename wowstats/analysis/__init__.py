@@ -374,11 +374,19 @@ def migrate(state: dict, now: str | None = None) -> int:
       goes to the nightly recheck, which renders it on today's data and, as
       the docs say, fades it while the renderer refuses it.
 
-    A flag a rule no longer raises is lifted."""
-    from . import verify
+    A flag a rule no longer raises is lifted.
+
+    And the reasons of every finding to revalidate are said again against
+    the definitions the server has now (_why_now): the recheck that marked
+    it wrote them against that night's, and an upgrade since moves the
+    prepared data's version without a recheck."""
+    from . import manifest, verify
 
     now = now or datetime.now(UTC).isoformat(timespec="seconds")
     marked = 0
+    builds = state.get("manifests") or {}
+    runs = state.get("runs") or []
+    serving = manifest.serving(builds.get((runs[-1] if runs else {}).get("manifest") or ""))
     for key, f in (state.get("findings") or {}).items():
         if not isinstance(f, dict):
             continue
@@ -396,10 +404,44 @@ def migrate(state: dict, now: str | None = None) -> int:
             f["unrendered"] = why
         elif f.pop("unrendered", None) is not None:
             _lift(f, verify.UNRENDERED_WHY)
+        other = _why_now(key, f, builds, serving)
         if bad or why:
-            _mark_unbound(f, now)
+            _mark_unbound(f, now, other)
             marked += 1
+        elif other is not None:
+            f["revalidate"]["why"] = other or [HOLDS_AGAIN]
     return marked
+
+
+# A finding marked to revalidate whose definitions are the server's again
+# (a rollback): still not rechecked, and the next recheck runs it.
+HOLDS_AGAIN = "judged under the definitions the server has again: the next recheck runs it"
+
+
+def awaits_analysis(f: dict) -> bool:
+    """Whether a kept finding waits for an analysis to judge it again: marked
+    `revalidate` for a reason that stands. One whose definitions are the
+    server's again (HOLDS_AGAIN) is the recheck's: no run is handed it and
+    none retires it."""
+    mark = f.get("revalidate")
+    return bool(mark) and mark.get("why") != [HOLDS_AGAIN]
+
+
+def _why_now(key: str, f: dict, builds: dict, serving: dict | None) -> list[str] | None:
+    """Why a finding marked to revalidate is, against what the server serves
+    now (manifest.serving) instead of the build of the recheck that marked
+    it. None: nothing to say again (not marked, no build it was judged
+    under on record, no last build), the reasons it has stand."""
+    from . import manifest
+
+    judged = builds.get(f.get("manifest") or "")
+    if serving is None or not judged or not f.get("revalidate"):
+        return None
+    try:
+        return manifest.changed(judged, serving, f)
+    except Exception as e:  # noqa: BLE001  one finding's bug stays that finding's
+        log(f"kept finding {key}: {type(e).__name__}: {e}")
+        return None
 
 
 def _migrate_numbers(f: dict) -> list[str]:
@@ -477,6 +519,27 @@ def score(f: dict) -> float:
     eff = math.log1p(float(f.get("effect") or 0) / 60.0) + 1.0
     smp = min(1.0, math.sqrt(float(f.get("sample") or 1) / 5.0))
     return round(float(f.get("weight", 1.0)) * int(f.get("relevance") or 1) * eff * smp, 4)
+
+
+def rank(findings) -> list[dict]:
+    """The order findings are kept in under the cap and shown in: the ones
+    judged under today's definitions first, then the ones marked
+    `revalidate`, each group by score. A marked finding's weight is frozen
+    (the recheck doesn't run it, so it neither fades nor is confirmed): by
+    score alone forty of them, at the weight of their old confirmations,
+    stood above every finding of a finished run, and the cap cut that run's
+    twenty-four (2026-11-30: a run that said "kept 24" changed nothing the
+    player saw)."""
+    return sorted(findings, key=lambda f: (bool(f.get("revalidate")), -float(f.get("score") or 0)))
+
+
+def capped(kept: dict) -> tuple[dict, list[str]]:
+    """The findings kept, MAX_KEPT at most, scored and in rank's order; and
+    the keys the cap cut."""
+    for f in kept.values():
+        f["score"] = score(f)
+    ranked = rank(kept.values())
+    return {f["key"]: f for f in ranked[:MAX_KEPT]}, [f["key"] for f in ranked[MAX_KEPT:]]
 
 
 def other_players(store, stream: str, char: str) -> set[str]:
@@ -851,10 +914,9 @@ def finish(env: dict, char: str, state: dict, kept: dict, nudges: list, patterns
         # the share port can't do again: a state from before (a gist
         # screened as a line) is never shared until a run screens it so.
         n["screen"] = "action"
-    for f in kept.values():
-        f["score"] = score(f)
-    ranked = sorted(kept.values(), key=lambda f: -f["score"])[:MAX_KEPT]
-    kept = {f["key"]: f for f in ranked}
+    kept, cut = capped(kept)
+    if cut:  # on the run's record, by key: never cut in silence
+        info["cut"] = [*info.get("cut", []), *cut]
     # A line on a finding to revalidate is kept (it comes back once the
     # finding is judged again) but held: out of every "do now" list.
     info["on_hold"] = 0
@@ -1085,7 +1147,7 @@ def time_budget(db, layer=None, ro=None) -> list[dict]:
 
 RUN_KEYS = ("at", "kind", "by", "via", "driver", "passes", "coverage", "questions", "findings", "clashes",
             "feasibility", "new", "confirmed", "faded", "revalidate", "carried_over", "manifest", "dropped",
-            "refused", "seconds_total")
+            "retired", "cut", "resumed", "refused", "seconds_total")
 
 
 def explored(runs: list[dict]) -> dict | None:
@@ -1148,7 +1210,7 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
     s = load_state(env, char) if char else {}
     if not s:
         return {"available": False, "why": "no analysis yet" if state_dir(env) else "analysis off"}
-    findings = sorted((s.get("findings") or {}).values(), key=lambda f: -float(f.get("score") or 0))
+    findings = rank((s.get("findings") or {}).values())
     runs = s.get("runs") or []
     last = runs[-1] if runs else {}
     # Pattern lines describe: never shared (a state kept by an older run
@@ -1201,9 +1263,12 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
             "patterns": [quoted(p) | p for p in patterns], "on_hold": lines["on_hold"],
             "time_budget": s.get("time_budget") or [],
             "refresh": refresh_policy(env),
-            "last_run": {k: last.get(k) for k in RUN_KEYS},
+            # `build`: the manifest of that run, under the run it belongs to. It names the prepared
+            # data's version that run had, which an upgrade since has moved: what the server serves
+            # now is analysis_status.version.now and the "now" side of every finding's `revalidate`.
+            "last_run": {k: last.get(k) for k in RUN_KEYS}
+            | {"build": (s.get("manifests") or {}).get(last.get("manifest") or "")},
             "last_analysis": {k: explored_run.get(k) for k in RUN_KEYS} if explored_run else None,
-            "manifest": (s.get("manifests") or {}).get(last.get("manifest") or ""),
             "runs": [{k: r.get(k) for k in ("at", "kind", "driver", "new", "confirmed", "faded", "revalidate",
                                             "carried_over", "seconds_total")}
                      for r in runs[-14:]], "kb": s.get("kb")}

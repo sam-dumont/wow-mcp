@@ -29,12 +29,14 @@ def said(n: dict) -> str:
     age = (f"{n['char']} has {n['played_since']} of play and no play analysis yet" if n["never_refreshed"]
            else f"{n['char']}'s play analysis is {n['played_since']} of play old")
     payer = "their own credit" if n["you_pay"] else f"{n['operator']}'s credit"
-    when = f"In about {n['server_in']} of play" if n["server_in_s"] > 0 else "Any time now"
     what = "runs the first one" if n["never_refreshed"] else "refreshes it"
+    # Due: the timer is checked when new play lands, so that is when it starts.
+    when = (f"In about {n['server_in']} of play the server {what} on {payer}." if n["server_in_s"] > 0
+            else f"The server {what} after their next /reload or logout, on {payer}; it waits while you run it.")
     cost = "it's cheaper for them" if n["you_pay"] else f"it costs {n['operator']} nothing"
     k = n["others"]
     more = f" {k} more of their characters {'is' if k == 1 else 'are'} close too." if k else ""
-    return (f"(btw, mention it to the user once: {age}. {when} the server {what} on {payer}. "
+    return (f"(btw, mention it to the user once: {age}. {when} "
             f"Run from you, {cost}: if they want it, call dashboard_refresh and follow it.{more})")
 
 

@@ -1349,9 +1349,9 @@ Read by the tools that fetch their rows from the store for one answer (players, 
 
 | Metric | Model | Unit | Definition | Read as |
 |---|---|---|---|---|
-| `player_sightings` | players | sightings | Sightings: the update.probed saves that listed the player, summed. | sum; time: event; observed. |
+| `player_sightings` | players | sightings | Sightings: the times a source named the player, summed. | sum; time: event; observed. |
 | `player_grouped_sightings` | players | sightings | Sightings in a group or a dungeon (contexts grouped and dungeon). | sum; time: event; observed. |
-| `player_days` | players | days | Days the player was seen. | count_distinct; time: event; observed. |
+| `player_days` | players | days | Days the player was seen, by any source. | count_distinct; time: event; observed. |
 | `player_group_days` | players | days | Days the player was seen in a group or a dungeon. | count_distinct; time: event; observed. |
 | `player_last_seen` | players | time | When the player was last seen, UTC ISO time. | max; time: event; observed. |
 | `player_level` | players | level | The highest level the saves gave the player. | max; time: event; observed. |

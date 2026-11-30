@@ -204,3 +204,135 @@ def test_gold_columns_shape():
     assert verify.fmt(167210, "gold") == "16g 72s 10c"
     assert verify.units_why({"claim": "{money_copper:gold}"}, {"money_copper": "copper"}) == ""
     assert "money" in verify.units_why({"claim": "{n:gold}"}, {"n": "seconds"})
+
+
+# ---------------------------------------------------------------- one driver per run
+#
+# 2026-11-30, the live server: the timer's run and the owner's own assistant
+# both drove one run (one drive.json per character, whoever calls), each
+# going on from what the other handed in; he paid for the server's run while
+# running his own to avoid that, and neither side was told.
+
+
+def run_file(env) -> Path:
+    return drive._run_path(env, CHAR)
+
+
+def aged(env, hours: float, **over) -> dict:
+    """The run on file as if its driver's last call was `hours` ago."""
+    from datetime import UTC, datetime, timedelta
+
+    then = (datetime.now(UTC) - timedelta(hours=hours)).isoformat(timespec="seconds")
+    run = json.loads(run_file(env).read_text())
+    if run.get("driver"):
+        run["driver"]["last"] = then
+    run.update(updated=then, **over)
+    run_file(env).write_text(json.dumps(run))
+    return run
+
+
+def as_server(fn, *a):
+    """One call as the server's runner makes it (auto.Runner sets the driver)."""
+    mark = drive.DRIVER.set({"kind": "server", "by": "server", "via": "auto"})
+    try:
+        return fn(*a)
+    finally:
+        drive.DRIVER.reset(mark)
+
+
+QUESTIONS = [{"question": f"Question {i} about sessions and levels?", "tables": ["agg_session", "levels"]}
+             for i in range(12)]
+DRIVING = [("analysis_progress", {}), ("analysis_brief", {}), ("analysis_brief", {"restart": True}), ("analyse", {}),
+           ("analysis_submit", {"pass": "lane", "answer": {"lane": "L1", "answers": []}}),
+           ("propose_finding", {"finding": {"key": "k", "title": "{n}", "claim": "{n} levels.", "relevance": 1,
+                                            "sql": "SELECT COUNT(*) AS n FROM levels"}})]
+
+
+def test_while_the_server_runs_a_run_a_client_is_refused_and_told(env):
+    with drive.serving(env, CHAR, "auto"):
+        # The server's own calls go through, and open its run.
+        as_server(drive.brief, env, CHAR)
+        assert as_server(drive.submit, env, CHAR, "survey", {"questions": QUESTIONS})["accepted"]
+        before = run_file(env).read_bytes()
+        assert json.loads(before)["driver"]["kind"] == "server"
+        for name, args in DRIVING:
+            got = call(name, args)
+            assert got["refused"] == "second_driver" and not got["accepted"] and not got["stored"], (name, got)
+            # Who runs it, since when, where it is, and what to do.
+            assert got["why"].startswith(f"The server is running {CHAR}'s analysis itself (its automatic refresh, "
+                                         "started 20"), got["why"]
+            assert "UTC, now at lane 1 of " in got["why"] and "this call was refused and changed nothing" in got["why"]
+            assert "wait for the server's (a few minutes), then read play_analysis" in got["why"]
+            assert got["driver"]["by"] == "server" and got["next"]["pass"] == "wait"
+        # A question of the player's own still gets its answer; it isn't the run's query.
+        assert call("play_sql", {"query": "SELECT COUNT(*) AS n FROM levels"})["result"].startswith("n\n")
+        call("kb_lookup", {"ids": ["quest:0"]})
+        assert run_file(env).read_bytes() == before  # nothing a client did reached the run
+        assert drive.holder(env, CHAR)["at"].startswith("lane 1 of ")
+    # The server's run over: the same call is the client's again.
+    assert drive.holder(env, CHAR) is None
+    assert call("analysis_progress", {})["run"]["pass"] == "lanes"
+
+
+def test_the_servers_run_waits_for_a_client_that_called_within_the_hour(env):
+    assert call("analysis_brief", {})["next"]["pass"] == "survey"
+    h = drive.holder(env, CHAR)
+    assert (h["by"], h["at"]) == ("client", "the survey")
+    with pytest.raises(drive.SecondDriver) as e, drive.serving(env, CHAR):
+        raise AssertionError("the server's run started beside the client's")
+    assert str(e.value).startswith(f"your assistant is running {CHAR}'s analysis (at the survey, last call 20")
+    assert str(e.value).endswith("the server's own run waits until 60 min after its last call")
+    # The lane's queries are calls of the run too: 59 minutes of them keep it held.
+    aged(env, 59 / 60)
+    assert drive.holder(env, CHAR)["by"] == "client"
+    # An hour without a call: abandoned, and the server's run may start.
+    aged(env, 1.1)
+    assert drive.holder(env, CHAR) is None
+    with drive.serving(env, CHAR, "page"):
+        assert drive.holder(env, CHAR) == {**drive.holder(env, CHAR), "by": "server", "via": "page",
+                                            "at": "its start"}
+    # A question asked two days later doesn't bring the abandoned run back to life.
+    call("play_sql", {"query": "SELECT COUNT(*) AS n FROM levels"})
+    assert drive.holder(env, CHAR) is None
+
+
+def test_an_abandoned_run_is_resumed_in_words_never_as_if_fresh(env):
+    call("analysis_brief", {})
+    assert call("analysis_submit", {"pass": "survey", "answer": {"questions": QUESTIONS}})["accepted"]
+    fresh = call("analysis_progress", {})
+    assert "resumes" not in fresh and fresh["run"]["driver"]["kind"] == "client"
+    # It sat for two days (the 28 Nov run did), then someone says "continue".
+    old = aged(env, 49, id="then")
+    p = call("analysis_progress", {})
+    lanes = len(old["lanes"])
+    assert p["resumes"].startswith("This run was opened on 20") and " by an assistant, last call 20" in p["resumes"]
+    assert (f"Going on resumes it: it keeps its {len(old['questions'])} questions, the 0 of {lanes} lanes handed in "
+            "and its 0 verified findings, judged on the data of then. analysis_brief(restart=true) starts a new run "
+            "instead.") in p["resumes"]
+    assert json.loads(run_file(env).read_text())["id"] == "then"  # reading where it stands resumed nothing
+    b = call("analysis_brief", {})
+    (r,) = b["run"]["resumed"]
+    assert b["run"]["id"] == "then" and (r["by"], r["from"]) == ("client", "client") and r["idle_s"] >= 49 * 3600
+    assert r["kept"] == {"questions": len(old["questions"]), "lanes": lanes, "lanes_done": 0, "findings": 0}
+    assert "resumes" not in call("analysis_progress", {})  # going on now is its driver continuing
+    # The server taking over a run its player left: the same words, the same record.
+    aged(env, 3)
+    with drive.serving(env, CHAR):
+        assert " by an assistant" in as_server(drive.progress, env, CHAR)["resumes"]
+        got = as_server(drive.brief, env, CHAR)["run"]["resumed"]
+        assert [(x["by"], x["from"]) for x in got] == [("client", "client"), ("server", "client")]
+    # A run from before drivers were recorded (no `driver`): said so.
+    run = aged(env, 49)
+    run_file(env).write_text(json.dumps({k: v for k, v in run.items() if k != "driver"}))
+    assert " by a driver that isn't on record, last call 20" in call("analysis_progress", {})["resumes"]
+
+
+def test_a_run_that_sat_with_nothing_handed_in_gives_way_to_a_new_one(env):
+    call("analysis_brief", {})
+    aged(env, 49, id="then", started="2026-11-28T10:00:00+00:00")
+    p = call("analysis_progress", {})
+    assert p["resumes"] == ("This run was opened on 2026-11-28 10:00 UTC by an assistant, last call "
+                            f"{p['resumes'].split('last call ')[1][:20]}, and nothing was handed in: analysis_brief "
+                            "opens a new run in its place.")
+    b = call("analysis_brief", {})
+    assert b["run"]["id"] != "then" and b["run"]["started"] != "2026-11-28T10:00:00+00:00" and "resumed" not in b["run"]

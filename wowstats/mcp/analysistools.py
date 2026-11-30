@@ -251,13 +251,13 @@ def t_dashboard_refresh(ctx: T.Ctx, args: dict) -> dict:
     order = [t["char"] for t in sorted(timers, key=lambda t: (not t["due"], -t["played_since_s"]))
              if t["played_since_s"] > 0]
     char = _char(ctx, args) if str(args.get("char") or "").strip() else (order or [_char(ctx, {})])[0]
+    # While the server's own run holds this character's run, `analyse` is
+    # refused here as every driving tool is (drive.SecondDriver): the answer
+    # is that refusal, never a second run to start beside it.
     out = t_analyse(ctx, {"char": char, "goals": args.get("goals")})
     do = (f"Run the analysis now for {char}: follow `instructions` (analysis_brief section start first), pass by "
           f"pass, and hand each pass in with analysis_submit. The accepted synthesis refreshes the dashboard (How "
           f"you play) and resets {char}'s timer.")
-    if server.get("state") == "running":
-        do = (f"{server['said'][0].upper()}{server['said'][1:]}: let it end (a few minutes; call dashboard_refresh "
-              f"again) before starting your own run, which would share its run state. Then: {do}")
     rest = [c for c in order if c != char]
     return {"runs_on": "client",
             "server_cost": "none: your own model does the analysis; this call starts nothing on the server",
@@ -311,8 +311,15 @@ def t_kb_lookup(ctx: T.Ctx, args: dict) -> dict:
 
 def _guard(fn):
     def wrapped(ctx, args):
+        from wowstats.analysis import drive
+
         try:
             return fn(ctx, args)
+        except drive.SecondDriver as e:
+            # One driver per run: the server's own run holds this character's.
+            # Refused whole, in the shape every driving tool's caller reads.
+            return {"refused": "second_driver", "accepted": False, "stored": False, "why": str(e),
+                    "driver": e.holder, "next": dict(drive.WAIT)}
         except LookupError as e:
             return {"answer": None, "why": str(e)}
     wrapped.__name__ = fn.__name__

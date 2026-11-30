@@ -53,7 +53,9 @@ class PoisonStore(Store):
         super().__init__("http://vl.invalid", vm_url="http://vm.invalid")
 
     def vl(self, query, keys=(), ops=None, limit=0):
-        return [poison_row(i, k) for i, k in enumerate(KINDS)]
+        rows = [poison_row(i, k) for i, k in enumerate(KINDS)]
+        # A second day: the full view names the people seen on two days, the others it only counts.
+        return [*rows, {**rows[0], "_time": "2026-11-16T15:00:00Z"}]
 
     def vl_raw(self, base, query, start, end, limit=0):
         return [poison_row(0, "pos")]
