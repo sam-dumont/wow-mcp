@@ -905,7 +905,7 @@ class Views:
 
         {"fights", "builds": [...] oldest first, one per build whatever the
         source ({build, spec, sources: [{source, basis, fights}], from, until,
-        fights, kills, active_s, damage, dps, s_per_kill, mix, matched}), "unknown": [{why,
+        fights, kills, active_s, damage, dps, s_per_kill, mix, like_for_like}), "unknown": [{why,
         means, fights, kills}], "sources": the build sources in the order
         tried}."""
         from wowstats import storemodels, talentgen
@@ -918,7 +918,7 @@ class Views:
                           "limit": semantic.MAX_LIMIT,
                           "where": [] if last is None else [{"dimension": "fight_t", "op": ">", "value": last}]})
             rows = [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
-            # Each fight with its context (fightmix): what its build row's mix and matched number read.
+            # Each fight with its context (fightmix): what its build row's mix and like_for_like read.
             fights += [{**json.loads(r["fight_context"] or "{}"), "fight_t": r["fight_t"],
                         "t_end": float(r["fight_t"]) + float(r["fight_s"] or 0),
                         "level": r["level"], "zone": r["zone"], "damage": r["damage"],

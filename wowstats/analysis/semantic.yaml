@@ -2320,7 +2320,7 @@ fights:
     power_type: {expr: _.power_type, description: "The player's power at the pull: mana, rage, energy, focus or other. Group by it before power_start_band."}
     power_start_band: {expr: _.power_start_band, description: "The power's share at the pull, banded as hp_start_band. Readiness for mana only: rage starts near 0, energy refills in seconds."}
     with_pet: {expr: _.pet_present, description: "1 when the player's own pet or guardian fought, 0 when none did; NULL: unknown (older reader)."}
-    matched: {expr: _.matched, description: "1 when the fight passes the matching rule (wowstats.fightmix): solo, one creature, no elite, level gap -1..+1, the player and the pet at 80%+ health at the pull."}
+    matched: {expr: _.matched, description: "1 when the fight passes the strict rule (wowstats.fightmix), the narrowest cell, a detail and never the fights that count: solo, one creature, no elite, level gap -1..+1, the player and the pet at 80%+ health at the pull."}
     fight_context: {expr: _.fight_context, description: "One fight's context as JSON (the columns wowstats.fightmix reads): group by it with fight_t to read the mix of any set of fights."}
     matched_why: {expr: _.matched_why, description: "Why a fight isn't matched: the rule's first failing condition."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions); NULL for a fight outside the spans the Recorder saw."}
@@ -2516,7 +2516,7 @@ fights:
                  eligibility: {where: "_.hp_start_pct.notnull()", means: "Fights with the health at the pull."}}
     matched_s_per_kill:
       expr: _.fight_s / _.fight_kills
-      description: "Fight seconds per kill over matched fights. The only kill speed that compares two periods, builds or levels."
+      description: "Fight seconds per kill over the strict rule's fights: the narrowest cell, a detail. Two builds compare by talent_changes' like_for_like index over all fights; the all-fights speed moves with the mix."
       metadata: {needs_group: [with_pet], decimals: 1, kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
                  caveats: "Group by with_pet: a side with its pet up never against one without. NULL under 5 matched fights.",
                  eligibility: {where: "_.matched == 1", means: "Matched fights (wowstats.fightmix)."},
@@ -2778,14 +2778,14 @@ change_kills:
   calculated_measures:
     change_matched_s_per_kill_before:
       expr: _.change_matched_s_before / _.change_matched_kills_before
-      description: "Fight seconds per kill over matched fights before the change, at its level. The number that compares the two sides."
+      description: "Fight seconds per kill over the strict rule's fights before the change, at its level: a detail beside the all-fights speed, not the fights that count."
       metadata: {needs_group: [change_id], decimals: 1, kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
                  caveats: "Matched: wowstats.fightmix's rule, in the level's main pet stratum. NULL under 5 matched fights on the side.",
                  eligibility: {where: "_.matched_before > 0", means: "Changes with matched fights before."},
                  min_evidence: {count: "_.matched_before.sum()", at_least: 5, means: "Matched fights before the change."}}
     change_matched_s_per_kill_after:
       expr: _.change_matched_s_after / _.change_matched_kills_after
-      description: "Fight seconds per kill over matched fights after the change, at its level. The number that compares the two sides."
+      description: "Fight seconds per kill over the strict rule's fights after the change, at its level: a detail beside the all-fights speed, not the fights that count."
       metadata: {needs_group: [change_id], decimals: 1, kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
                  caveats: "Matched: wowstats.fightmix's rule, in the level's main pet stratum. NULL under 5 matched fights on the side.",
                  eligibility: {where: "_.matched_after > 0", means: "Changes with matched fights after."},

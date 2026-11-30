@@ -139,20 +139,52 @@ def matched_fight(**f):
             "pet_present": 0, "dur_s": 15.0, "active_s": 14.0, "damage": 1400, "kills": 1, **f}
 
 
-def test_the_matched_comparison_counts_each_side_and_says_why_when_short():
+def test_the_strict_rule_is_a_detail_with_its_counts_and_one_pet_stratum():
     a = [matched_fight() for _ in range(6)] + [matched_fight(creatures=3, dur_s=40.0, kills=3)]
     b = [matched_fight(dur_s=12.0, active_s=10.0) for _ in range(4)] + [matched_fight(level_gap=4.0)]
     left, right = fightmix.compare([a, b])
-    assert left["matched"] == {"n": 6, "pet": False, "s_per_kill": 15.0, "dps": 100.0, "why": None}
-    assert right["matched"] == {"n": 4, "pet": False, "s_per_kill": None, "dps": None,
-                                "why": "4 matched fights, under 5"}
+    assert left["like_for_like"] is None  # the first period has no before
+    assert right["like_for_like"]["strict"] == {"n": [6, 4], "pet": False, "s_per_kill": [15.0, None]}
     assert (left["mix"]["n"], left["mix"]["multi_pull"], right["mix"]["above"]) == (7, 0.14, 0.2)
     # Never a side with its pet up against one without: both read the stratum most fights are in.
     pets = [matched_fight(pet_present=1, pet_hp_start_pct=100.0) for _ in range(9)]
-    left, right = fightmix.compare([pets, a])
-    assert (left["matched"]["pet"], left["matched"]["n"], right["matched"]["n"]) == (True, 9, 0)
-    # Unknown health at the pull is not matched.
+    _, right = fightmix.compare([pets, a])
+    assert right["like_for_like"]["strict"]["pet"] is True and right["like_for_like"]["strict"]["n"] == [9, 0]
     assert fightmix.unmatched_why(matched_fight(hp_start_pct=None)) == "health at the pull unknown"
+
+
+def test_same_speed_per_cell_and_another_mix_is_index_one():
+    """The owner's three builds read 15.0 / 16.6 / 18.5 s bare. Two periods
+    whose fights are as fast cell for cell, the later one with more 3-pulls
+    and more fights at the character's level: the bare speeds differ, the
+    index is 1.00, and every fight is used."""
+    one = matched_fight(level_gap=-3.0)                            # a grey-green single: 15 s a kill
+    at = matched_fight(level_gap=0.0, dur_s=20.0)                   # a yellow single: 20 s a kill
+    three = matched_fight(creatures=3, level_gap=0.0, dur_s=45.0, kills=3)  # a 3-pull: 15 s a kill
+    before = [one] * 8 + [at] * 2 + [three] * 2
+    after = [one] * 2 + [at] * 8 + [three] * 2
+    _, right = fightmix.compare([before, after])
+    lfl = right["like_for_like"]
+    bare = [round(sum(f["dur_s"] for f in s) / sum(f["kills"] for f in s), 1) for s in (before, after)]
+    assert bare[0] != bare[1]
+    assert (lfl["index"], lfl["cells"], lfl["fights_used"], lfl["coverage"], lfl["why"]) == (
+        1.0, 3, [12, 12], [1.0, 1.0], None)
+    assert lfl["s_per_kill"][0] == lfl["s_per_kill"][1] and lfl["dps_index"] == 1.0
+
+
+def test_a_cell_on_one_side_only_is_left_out_and_lowers_the_coverage():
+    before = [matched_fight()] * 6 + [matched_fight(elites=1, dur_s=60.0)] * 2
+    after = [matched_fight(dur_s=12.0)] * 6
+    lfl = fightmix.like_for_like(before, after)
+    assert (lfl["cells"], lfl["fights_used"], lfl["coverage"], lfl["index"]) == (1, [6, 6], [0.75, 1.0], 0.8)
+
+
+def test_too_little_coverage_gives_no_index_and_says_why():
+    before = [matched_fight()] * 2 + [matched_fight(creatures=3, kills=3, dur_s=45.0)] * 8
+    after = [matched_fight(dur_s=12.0)] * 6
+    lfl = fightmix.like_for_like(before, after)
+    assert lfl["index"] is None and lfl["coverage"] == [0.2, 1.0]
+    assert lfl["why"] == "under 50% of a side's fights in cells both sides have kills in (uses 2 of 10 and 6 of 6)"
 
 
 def test_the_semantic_layer_slices_kill_speed_by_the_context():
@@ -185,7 +217,8 @@ def test_the_semantic_layer_slices_kill_speed_by_the_context():
 
 def test_no_kill_speed_comparison_surface_returns_a_speed_without_its_mix():
     """Every surface where two kill speeds sit side by side: each row with
-    s_per_kill or dps also has its mix and its matched number. fight_builds
+    s_per_kill or dps also has its mix, and from the second period on its
+    like-for-like index against the one before. fight_builds
     (the talent tool's), and every semantic model with a kill speed has the
     level gap beside it (the mix measures)."""
     from wowstats import storemodels
@@ -202,9 +235,11 @@ def test_no_kill_speed_comparison_surface_returns_a_speed_without_its_mix():
     for row in out["builds"]:
         assert {"s_per_kill", "dps"} & set(row)
         assert {"n", "level_gap", "above", "elite", "grouped", "pull_creatures"} <= set(row["mix"]), row
-        assert {"n", "s_per_kill", "dps", "why"} <= set(row["matched"]), row
-    assert [r["matched"]["n"] for r in out["builds"]] == [6, 6]
-    assert out["builds"][0]["matched"]["s_per_kill"] == 14.0  # active seconds per kill, as s_per_kill
+    first, second = out["builds"]
+    assert first["like_for_like"] is None
+    assert {"index", "s_per_kill", "dps", "coverage", "fights_used", "cells", "why", "strict"} <= set(
+        second["like_for_like"]), second
+    assert (second["like_for_like"]["index"], second["like_for_like"]["s_per_kill"]) == (1.0, [14.0, 14.0])
     # The semantic models: a model with a kill speed carries the level gap beside it; the cross-model ratio
     # reads the Recorder's kills, whose mix is the kill_speed model's.
     by: dict[str, set] = {}

@@ -491,9 +491,10 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
     rows in a row are the before and after of a change.
 
     Two builds are also two periods: each build row carries its fights'
-    `mix` and its `matched` number (wowstats.fightmix.compare over every
-    build row at once, active seconds per kill as s_per_kill): only the
-    matched number compares two builds. `fights` rows carry fightmix's
+    `mix` and, from the second build on, its `like_for_like` against the
+    build before (wowstats.fightmix.compare over every build row at once,
+    active seconds per kill as s_per_kill): the index compares two builds,
+    the all-fights numbers use every fight. `fights` rows carry fightmix's
     context keys for that (Views.fight_builds: the fights model's
     fight_context)."""
     from wowstats import fightmix

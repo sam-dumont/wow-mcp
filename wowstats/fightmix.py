@@ -199,31 +199,104 @@ def _speed(fights: list[dict], seconds: str) -> tuple[float | None, float | None
             round(sum(f["damage"] for f in hit) / active, 1) if active else None)
 
 
-def compare(sides: list[list[dict]], seconds: str = "dur_s") -> list[dict]:
-    """Each side's mix and its matched number: seconds per kill (`seconds`
-    over kills: dur_s for fight seconds, active_s for active seconds) and
-    dps over the side's matched fights (unmatched_why is None). Every side
-    reads the same pet stratum, with a pet or without, the one with the
-    most matched fights over all sides, so no side with its pet up is put
-    against one without. NULL with why under MATCH_MIN_FIGHTS on a side."""
-    ok = [[f for f in fights if unmatched_why(f) is None] for fights in sides]
-    pets = [bool(f.get("pet_present")) for side in ok for f in side]
-    pet = pets.count(True) > pets.count(False)
-    out = []
-    for fights, good in zip(sides, ok, strict=True):
-        good = [f for f in good if bool(f.get("pet_present")) == pet]
-        m = {"n": len(good), "pet": pet, "s_per_kill": None, "dps": None, "why": None}
-        if len(good) < MATCH_MIN_FIGHTS:
-            m["why"] = f"{len(good)} matched fights, under {MATCH_MIN_FIGHTS}"
-        else:
-            m["s_per_kill"], m["dps"] = _speed(good, seconds)
-            if m["s_per_kill"] is None:
-                m["why"] = "no kill in the matched fights"
-        out.append({"mix": mix(fights), "matched": m})
+# The like-for-like index (the owner, 2026-11-30: "We get a like for like
+# index and also use all the fights of course"): direct standardisation.
+# Every fight sits in one cell of its context; a cell's seconds per kill
+# (and dps) on each side are weighted by a reference mix, the pooled fights
+# of the cells both sides have kills in, so two periods are compared on the
+# same mix of fights. The cells: con band x pull size (1, 2, 3+) x elite
+# (none, some) x grouped (solo, grouped) x pet (present, not). Health at the
+# pull is left out: on the owner's 307 fights its median is 100%, so a band
+# would split cells without telling them apart. A fight with a cell key
+# unknown sits in no cell and lowers its side's coverage.
+LFL_FLOOR = 0.5  # under this share of a side's fights in shared cells, no index
+PULL_CELLS = (1, 2, 3)  # 3 stands for 3 or more
+
+
+def cell(f: dict) -> tuple | None:
+    """A fight's cell for the like-for-like index, None when a key of it is unknown."""
+    b, c, g, p = band(f.get("level_gap")), f.get("creatures"), f.get("grouped"), f.get("pet_present")
+    if b is None or c is None or g is None or p is None or f.get("elites") is None or f.get("ranks_unknown"):
+        return None
+    return b, min(int(c), PULL_CELLS[-1]), bool(f["elites"]), bool(g), bool(p)
+
+
+def _cells(fights: list[dict], seconds: str) -> dict:
+    out: dict = {}
+    for f in fights:
+        if (k := cell(f)) is None:
+            continue
+        c = out.setdefault(k, {"n": 0, "kills": 0, "s": 0.0, "damage": 0, "active": 0.0})
+        c["n"] += 1
+        c["kills"] += f.get("kills") or 0
+        c["s"] += f.get(seconds) or 0
+        if f.get("damage") is not None:
+            c["damage"] += f["damage"]
+            c["active"] += f.get("active_s") or 0
     return out
 
 
-# The rule in words, for a tool's `how` and a page's note.
-MATCH_RULE = (f"matched: solo, one creature, no elite, level gap {MATCH_GAP_MIN}..+{MATCH_GAP_MAX}, health (and "
+def like_for_like(before: list[dict], after: list[dict], seconds: str = "dur_s") -> dict:
+    """`after` against `before` on the same mix of fights (LFL_FLOOR, cell):
+    each side's seconds per kill and dps standardised to the pooled fights
+    of the cells both sides have kills in, the index after over before
+    (1.00 the same; under 1 after kills faster on like fights), what each
+    side used of its fights, the cells shared; NULL with why when a side
+    has under LFL_FLOOR of its fights in shared cells. And the strict rule's
+    numbers (unmatched_why), the narrowest cell, as a detail."""
+    a, b = _cells(before, seconds), _cells(after, seconds)
+    shared = [k for k in a if k in b and a[k]["kills"] and b[k]["kills"]]
+    used = [sum(side[k]["n"] for k in shared) for side in (a, b)]
+    out = {"index": None, "s_per_kill": [None, None], "dps_index": None, "dps": [None, None],
+           "fights_used": used, "fights": [len(before), len(after)],
+           "coverage": [round(u / n, 2) if n else None for u, n in zip(used, (len(before), len(after)), strict=True)],
+           "cells": len(shared), "why": None, "strict": _strict(before, after, seconds)}
+    low = [c for c in out["coverage"] if c is None or c < LFL_FLOOR]
+    if not shared or low:
+        out["why"] = (f"under {round(LFL_FLOOR * 100)}% of a side's fights in cells both sides have kills in "
+                      f"(uses {used[0]} of {len(before)} and {used[1]} of {len(after)})")
+        return out
+    weight = {k: a[k]["n"] + b[k]["n"] for k in shared}
+    total = sum(weight.values())
+    spk = [sum(weight[k] * side[k]["s"] / side[k]["kills"] for k in shared) / total for side in (a, b)]
+    out["s_per_kill"] = [round(x, 1) for x in spk]
+    out["index"] = round(spk[1] / spk[0], 2) if spk[0] else None
+    hit = [k for k in shared if a[k]["active"] and b[k]["active"]]
+    if hit:
+        w = sum(weight[k] for k in hit)
+        dps = [sum(weight[k] * side[k]["damage"] / side[k]["active"] for k in hit) / w for side in (a, b)]
+        out["dps"] = [round(x, 1) for x in dps]
+        out["dps_index"] = round(dps[1] / dps[0], 2) if dps[0] else None
+    return out
+
+
+def _strict(before: list[dict], after: list[dict], seconds: str) -> dict:
+    """The strict rule (unmatched_why) on both sides, one pet stratum: the
+    narrowest cell, a detail beside the index, never the fights that count."""
+    ok = [[f for f in side if unmatched_why(f) is None] for side in (before, after)]
+    pets = [bool(f.get("pet_present")) for side in ok for f in side]
+    pet = pets.count(True) > pets.count(False)
+    ok = [[f for f in side if bool(f.get("pet_present")) == pet] for side in ok]
+    speeds = [_speed(side, seconds)[0] if len(side) >= MATCH_MIN_FIGHTS else None for side in ok]
+    return {"n": [len(x) for x in ok], "pet": pet, "s_per_kill": speeds}
+
+
+def compare(sides: list[list[dict]], seconds: str = "dur_s") -> list[dict]:
+    """Each side (periods oldest first, e.g. one per build) with its mix and,
+    from the second on, its like_for_like against the side before it
+    (like_for_like). Every fight stays in the side's mix and its all-fights
+    speed; the index is what compares two sides."""
+    out = []
+    for i, fights in enumerate(sides):
+        lfl = like_for_like(sides[i - 1], fights, seconds) if i else None
+        out.append({"mix": mix(fights), "like_for_like": lfl})
+    return out
+
+
+# The rules in words, for a tool's `how` and a page's note.
+LFL_RULE = ("like_for_like: the build against the one before on the same mix of fights (cells: con band x pull "
+            "size x elite x grouped x pet; each side's speed per cell weighted by both sides' fights there); index "
+            f"after/before, under 1 faster; NULL under {round(LFL_FLOOR * 100)}% of a side's fights in shared cells")
+MATCH_RULE = (f"solo, one creature, no elite, level gap {MATCH_GAP_MIN}..+{MATCH_GAP_MAX}, health (and "
               f"the pet's) {MATCH_HP_PCT}%+ at the pull, the same pet or no pet each side; NULL under "
               f"{MATCH_MIN_FIGHTS} fights")
