@@ -671,12 +671,14 @@ class App:
 
     def talent_history(self, name: str, live: bool = True) -> dict:
         """The talent history (wowstats.views): every stored source, and with
-        `live` Battle.net's last 3 weeks, read from vm-wow per request and
-        kept nowhere else. Full view only and never through the answer
-        cache; the sealed bundle asks without `live` (publish)."""
-        self._full_only()
+        `live` Battle.net's last 3 weeks, read from vm-wow per request.
+        Never through the answer cache. Every view has it (owner,
+        2026-11-30: the published pages follow the private page's chain):
+        the public one cut down to what its section draws (redact.PUBLIC),
+        and both bundles are built with it (publish)."""
         hd = (self.char(name) or {}).get("header") or {}
-        return self.views.talent_history(name, hd.get("class"), live=live)
+        h = self.views.talent_history(name, hd.get("class"), live=live)
+        return h if self.view == "full" else redact.public("talents", h)
 
     def news(self, name: str | None, week: str | None = None) -> dict:
         """This week on Forever (wowstats.news): the weekly digest, what
@@ -1296,8 +1298,7 @@ def make_handler(root: App, tenancy=None):
                     name = qs.get("name", [""])[0]
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
-                    if path in ("/api/people", "/api/overview", "/api/loot", "/api/dungeons", "/api/meta",
-                                "/api/talents") and not full:
+                    if path in ("/api/people", "/api/overview", "/api/loot", "/api/dungeons", "/api/meta") and not full:
                         return self.not_found()  # full view only (redact.PUBLIC)
                     if not app.known(name):
                         return self.json(404, {"error": f"no events for {name}"})

@@ -503,7 +503,7 @@ function renderHero(d) {
 
   // The one title line (views.card_title): class, dominant tree and split,
   // what the gear is levelling for; the class alone without talents.
-  const cls = hd.title || hd.class || '';
+  const cls = (talentsExpired(d) ? '' : hd.title) || hd.class || '';
   const where = [];
   if (hd.zone) where.push(hd.zone);
   if (hd.seen) where.push(`${when(hd.seen)} (${ago(hd.seen)})`);
@@ -952,10 +952,22 @@ function legacyBlock(lg) {
     h('p', {}, ...head));
 }
 
+// A page nobody rebuilt (a publisher that stopped) must not go on showing
+// what Battle.net read: the server's own store keeps it 23 days (Blizzard's
+// API terms cap it at 30), and the publisher rebuilds every day. Past that,
+// a static page drops the Battle.net part and says so.
+const BNET_KEPT_DAYS = 23;
+const bnetExpired = (builtAt) => STATIC && !!builtAt && Date.now() - new Date(builtAt).getTime() > BNET_KEPT_DAYS * 864e5;
+// The card's talents are Battle.net's and the static page is too old for them.
+const talentsExpired = (d) => !!(d && d.talents && d.talents.available && bnetExpired(d.generated_at)
+  && (d.talents.source_key || 'battlenet') === 'battlenet');
+const BNET_EXPIRED = `Battle.net’s read is no longer current: this page was built more than ${BNET_KEPT_DAYS} days ago.`;
+
 function talentSource(t) {
   if (!t.source) return '';
   const since = t.learned_since || [];
-  return `From ${t.source}${t.at ? `, read ${when(t.at)}` : ''}.`
+  // The public page names the source, never when it read (owner, 2026-11-22).
+  return `From ${t.source}${t.at && !PUBLIC ? `, read ${when(t.at)}` : ''}.`
     + (t.status === 'outpaced' ? ' Other sources stored talent changes after that read: the build may be older than the character.' : '')
     + (since.length ? ` Learned since, as the Recorder saw: ${since.join(', ')}.` : '');
 }
@@ -968,12 +980,15 @@ function renderTalents(d) {
     box = h('section', { id: 'talents', class: 'plate talents', 'aria-label': 'Talents and Legacy points' });
     gear.after(box);
   }
-  const t = d.talents;
+  let t = d.talents;
   if (!t) { box.hidden = true; return; }
   box.hidden = false;
   // Two lines (owner, 2026-11-18): the talents as they are, by points, and
   // what the gear is scored for, the player's choice.
-  const sp = d.spec || {};
+  let sp = d.spec || {};
+  // An old static page: Battle.net's talents are dropped, with the reason.
+  const expired = talentsExpired(d);
+  if (expired) { t = { available: false }; sp = { scored_for: sp.scored_for }; }
   const spec = sp.name;
   const w = sp.scored_for;
   const head = h('div', { class: 'tspec' },
@@ -983,7 +998,9 @@ function renderTalents(d) {
   const notes = [w && w.sanity_check].filter(Boolean)
     .map((x) => h('p', { class: 'sub tnote', text: x }));
   const kids = [h('h2', { class: 'rule-title', text: 'Talents' }), head, ...notes];
-  if (!t.available) {
+  if (expired) {
+    kids.push(h('p', { class: 'empty texpired', text: BNET_EXPIRED }));
+  } else if (!t.available) {
     kids.push(h('p', { class: 'empty' }, h('strong', { text: 'No talents yet.' }),
       ' They show once Battle.net has read this character (it reads every 2 hours), or once an addon that saves ' +
       'the whole build (ForeverDB, WoWSims Exporter) has sent one.'));
@@ -1006,12 +1023,12 @@ function renderTalents(d) {
     })));
   }
   // The changes (where "Build by level" was), fetched on its own
-  // (/api/talents): the live full view, and a sealed bundle when they come
-  // from WoWSims Exporter's saves (Battle.net's are never in a bundle).
-  if (!PUBLIC) {
-    const keep = state.thist && state.thist.name === d.char ? state.thist.node : null;
-    kids.push(keep || h('div', { class: 'thistory', 'aria-busy': 'true' }, h('h3', { text: THIST_TITLE })));
-  }
+  // (/api/talents): every view has them, the public one too (owner,
+  // 2026-11-30). A bundle holds what its sources had when it was built
+  // (Battle.net's readings from the server's own store among them, dropped
+  // once the page is too old: bnetExpired).
+  const keep = state.thist && state.thist.name === d.char ? state.thist.node : null;
+  kids.push(keep || h('div', { class: 'thistory', 'aria-busy': 'true' }, h('h3', { text: THIST_TITLE })));
   kids.push(legacyBlock(d.legacy));
   fill(box, ...kids);
 }
@@ -1026,12 +1043,23 @@ const THIST_STATUS = {
   outpaced: 'may be out of date: other addons saw changes after its last save',
   no_events: 'nothing from it yet',
   unavailable: 'not available here',
+  expired: `no longer current: this page was built more than ${BNET_KEPT_DAYS} days ago`,
 };
 const THIST_NAMES = { wowsims: 'WoWSims Exporter', foreverdb: 'ForeverDB' };
 const THIST_WHY = {
-  unreachable: 'didn\u2019t answer: reload the page in a minute',
+  unreachable: STATIC ? 'didn\u2019t answer when this page was built' : 'didn\u2019t answer: reload the page in a minute',
   no_client: 'not on this site (no Battle.net client)',
 };
+// The talent history of an old static page, without what Battle.net read:
+// its changes go, its source line says why.
+function withoutExpiredBnet(t) {
+  if (!t || !bnetExpired(t.generated_at)) return t;
+  const sources = (t.sources || []).map((s) => (s.source === 'battlenet' && s.status === 'current'
+    ? { ...s, status: 'expired', first_read: null, last_read: null } : s));
+  return { ...t, sources, changes: (t.changes || []).filter((c) => c.source !== 'battlenet'),
+    available: sources.some((s) => s.source !== 'battlenet' && s.status !== 'no_events' && s.status !== 'unavailable')
+      || sources.some((s) => s.status === 'expired') };
+}
 function talentRow(x, gained) {
   const n = x.name || `talent ${x.spell}`;
   const name = x.spell ? wh('spell', x.spell, n) : n;
@@ -1098,9 +1126,11 @@ async function loadTalentHistory(name) {
   let t = null;
   try { t = await getJSON(api('talents', { name })); } catch (e) { t = { available: false, why: 'unreachable' }; }
   if (!current()) return;
-  if (STATIC && !(t && t.available)) {
-    // A bundle holds the changes only from WoWSims Exporter's saves
-    // (wowstats/publish.py): without them the section stays out.
+  t = withoutExpiredBnet(t);
+  if ((STATIC || PUBLIC) && !(t && t.available)) {
+    // A bundle holds the changes its sources had when it was built
+    // (wowstats/publish.py): with none the section stays out. The public
+    // page too: its empty lines speak to the player, not to a visitor.
     const node = h('div', { class: 'thistory', hidden: '' });
     state.thist = { name, node };
     const old = $('#talents .thistory');
@@ -4691,7 +4721,7 @@ async function loadChar(name, quiet) {
     if (!PUBLIC) more.push(loadAnalysis(name));
     if (!PUBLIC) more.push(loadDungeons(name));
     if (!PUBLIC && !STATIC) more.push(loadMeta(name));
-    if (!PUBLIC) more.push(loadTalentHistory(name));
+    more.push(loadTalentHistory(name));
     if (!PUBLIC && feat('plan')) more.push(loadPlan(name));
     if (!PUBLIC) setAsk(name);
     if (!PUBLIC && !STATIC) more.push(loadNudge(name));

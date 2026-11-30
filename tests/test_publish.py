@@ -437,6 +437,17 @@ ALLOWED = {
                  "gear_reconstructed", *keys("gear.items[].", (*ITEM, "certainty", "source")),
                  "gear.items[].source.kind", "picture", "picture.ext", "picture.pending"},
     "items": {"items", *keys("items[].", CARD)},
+    # The talent changes (owner, 2026-11-30): what the section draws, as on the friends' page. Each
+    # change's source and when, the points per tree, the talents gained and dropped; no fight, no
+    # build per fight, no other player.
+    "talents": {"char", "available", "why", "generated_at", "sources", "changes", "disagree", "not_recorded",
+                *keys("sources[].", ("source", "name", "status", "why", "shows", "cannot_show")),
+                *keys("changes[].", ("t", "source", "source_name", "basis", "window_start", "window_s", "before",
+                                     "after", "gained", "dropped")),
+                *keys("changes[].before[].", TREE), *keys("changes[].after[].", TREE),
+                *keys("changes[].gained[].", ("name", "spell", "from", "to")),
+                *keys("changes[].dropped[].", ("name", "spell", "from", "to")),
+                "disagree[].what", "disagree[].values", "disagree[].values[].source", "disagree[].values[].value"},
     # The recipe's nested render data is checked below.
     "model3d": {"race", "sex", "sex_known", "class", "level", "why", "appearance", "items", "missing",
                 "appearance.source", "appearance.refreshed", "appearance.scope", "recipe", "recipe_sd", "no_classic", "models",

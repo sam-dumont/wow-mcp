@@ -428,6 +428,31 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
                 assert all((it.get("req_level") or 0) <= lv for it in items), (name, lv)
 
 
+TALENT_READERS = ("Battle.net", "WoWSims Exporter", "ForeverDB", "Polestar Recorder", "Altoholic")
+
+
+@pytest.mark.parametrize("which", ["public", "friends"])
+def test_the_talents_say_who_read_them(browser, base, which):
+    """The published pages' talents follow the full view's chain: the card
+    names the source of the build it draws, and both pages tell each talent
+    change with its source, Battle.net's reads (the demo's simulated armory
+    series, in its vm-wow) among the sources."""
+    with browser.new_context(viewport={"width": 390, "height": 844}) as ctx:
+        page = ctx.new_page()
+        page.goto(base + ("friends/" if which == "friends" else ""))
+        page.get_by_role("tab", name="Character", exact=True).click()
+        page.locator("#talents .tsource").wait_for(timeout=30000)
+        said = page.locator("#talents .tsource").inner_text()
+        # The public page names the source, never when it read.
+        end = r"\." if which == "public" else ", read "
+        assert re.match(rf"^From ({'|'.join(map(re.escape, TALENT_READERS))}){end}", said), said
+        page.locator("#talents .tchanges li").first.wait_for(timeout=30000)
+        when = page.locator("#talents .tchanges li .tchw").all_inner_texts()
+        assert when and all(w.endswith(tuple(f", {r}" for r in TALENT_READERS)) or "(already so at its first save)" in w
+                            for w in when), when
+        assert "Battle.net up to date" in page.locator("#talents .tsources").inner_text()
+
+
 @pytest.mark.parametrize("which", ["public", "friends"])
 def test_all_equipped_items_and_talent_nodes_show_their_own_jpeg(browser, base, which):
     with browser.new_context(viewport={"width": 390, "height": 844}) as ctx:
