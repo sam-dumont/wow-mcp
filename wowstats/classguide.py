@@ -225,8 +225,21 @@ SPELL_SOURCES = {"altoholic": "Altoholic's spellbook", "learn": "the Recorder's 
                  "combatlog": "the combat log's casts"}
 
 
+def _asked(d: dict | None, share: float) -> None:
+    """Scale a training block's prices (rows, total, the older ranks) by
+    what the character's own trainer visits paid of the table."""
+    for x in [d, (d or {}).get("older")]:
+        if x and x.get("cost_copper") is not None:
+            x["cost_copper"] = round(x["cost_copper"] * share)
+            x["cost"] = price_text(x["cost_copper"])
+    for r in (d or {}).get("spells") or []:
+        if r.get("cost_copper") is not None:
+            r["cost_copper"] = round(r["cost_copper"] * share)
+            r["cost"] = price_text(r["cost_copper"])
+
+
 def train(cls: str, level: int, race=None, faction=None, have: set[str] | None = None,
-          book: dict | None = None, tool: bool = False) -> dict:
+          book: dict | None = None, tool: bool = False, paid: dict | None = None) -> dict:
     """{now, next}: the newest training level at or below `level` and the
     next one above it, each {level, spells}; None where there is none. For
     the MCP (`tool`, or a spellbook) a rank's price is also `cost` as a
@@ -242,7 +255,13 @@ def train(cls: str, level: int, race=None, faction=None, have: set[str] | None =
     learned. A character that skips ranks (a Shadow priest's healing
     spells) has dozens: the list shows the newest TRAIN_ROWS and `older`
     counts and prices the rest, so the answer keeps its room for the guide.
-    `how` says which of the two lists `now` is."""
+    `how` says which of the two lists `now` is.
+
+    The table's prices are Classic's and Forever asks less. For the MCP,
+    `cost_basis` says what a price is: with `paid` (wowstats.spending's
+    paid_share: what this character's measured trainer visits paid of the
+    table) every price is the table's times that share, an estimate; without
+    it the table's own, an upper bound."""
     spells = ((reference().get("classes") or {}).get(cls) or {}).get("spells") or {}
     levels = sorted(int(k) for k in spells)
     now = nxt = None
@@ -282,7 +301,19 @@ def train(cls: str, level: int, race=None, faction=None, have: set[str] | None =
         if rows:
             nxt = {"level": lv, "spells": _priced(rows) if tool else rows}
             break
-    return {"now": now, "next": nxt}
+    if not (tool or book is not None):
+        return {"now": now, "next": nxt}
+    from wowstats import spending
+
+    if paid:
+        _asked(now, paid["share"])
+        _asked(nxt, paid["share"])
+        basis = (f"estimated: the bundled trainer table's price (Classic's) times {paid['share']:.2f}, what the "
+                 f"purse paid of it over the {paid['ranks']} ranks this character learned between two purse "
+                 "readings with nothing else that moves money")
+    else:
+        basis = spending.TABLE_IS + " (no trainer visit of this character sits alone between two purse readings)"
+    return {"now": now, "next": nxt, "cost_basis": basis}
 
 
 # ------------------------------------------------------------------ talents
@@ -419,7 +450,8 @@ def _cite(s: dict) -> dict:
     return {k: s[k] for k in CITE if s.get(k) not in (None, "")}
 
 
-def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, book: dict | None = None) -> dict:
+def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, book: dict | None = None,
+          paid: dict | None = None) -> dict:
     """The MCP's class guide: the class's plan at this level (bracket), the
     next bracket, what to train and where, the next talent points, and every
     statement of the class with its source; contradictions stay explicit."""
@@ -446,7 +478,7 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, boo
             "source_url", "source_type", "date", "confidence", "scope", "last_verified", "based_on")},
         "now": bracket_of(lo, hi),
         "next": bracket_of(*nxt) if nxt else None,
-        "train": train(c, level, race, faction, have, book, tool=True),
+        "train": train(c, level, race, faction, have, book, tool=True, paid=paid),
         "trainers": trainers(c, race, faction),
         # The KB's consensus path is a reference (what the guides take), not the
         # points to spend: the legal ones are wowstats.talentgen.legal_space's.

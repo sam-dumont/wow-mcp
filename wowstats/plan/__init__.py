@@ -149,6 +149,8 @@ def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_
               "eta": est_mod.fdur(t["eta_played_s"]) if t.get("eta_played_s") is not None else None,
               "eta_all_time": est_mod.fdur(t["eta_all_time_played_s"])
               if t.get("eta_all_time_played_s") is not None else None, "purse_fell": t.get("purse_fell", False),
+              "eta_income": est_mod.fdur(t["eta_income_played_s"])
+              if t.get("eta_income_played_s") is not None else None,
               "eta_level": t.get("eta_level"), "source": (t.get("source") or {}).get("source_type")}
              for t in m["tiers"]]
     gr = (inp.get("gold_rate") or {})
@@ -158,6 +160,7 @@ def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_
             else None, "gold_rate_n": gr.get("n"), "gold_rate_window": gr.get("window_text"),
             "gold_rate_all_time": rate_all(gr), "gold_income_rate": rate_of(gr.get("recent") or gr.get("all_time"),
                                                                 "income_copper_per_hour"),
+            "purse_fell_why": (m.get("purse_fell") or {}).get("why"),
             "tiers": tiers, "unknown": m.get("unknown") or [],
             "review": None if not last else {
                 "hours": last["hours"], "ratio": last["ratio"], "end_planned": last["end_planned_level"],

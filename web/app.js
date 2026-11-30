@@ -3139,10 +3139,19 @@ async function loadAnalysis(name) {
   const a = await getAnalysis(name);
   if (!current()) return;
   const link = document.querySelector('.sections a[href="#analysis"]');
-  const ok = Boolean(a && a.available && (!a.char || a.char === name));
+  // No analysis yet has its line only where the viewer can act on it: an
+  // assistant to ask (the MCP is on) or the server's own run offered to
+  // them. With neither the section stays absent, as it always was (ruling
+  // of 2026-11-30: the kit's demo has neither and showed an empty "How you
+  // play"). A read that failed (state `unknown`) is always said.
+  const st = a && a.analysis_status;
+  const canAct = feat('mcp') || Boolean(st && st.refresh && st.refresh.server);
+  const said = Boolean(st && (st.state !== 'never_run' || canAct));
+  const ok = Boolean(a && (a.available || said) && (!a.char || a.char === name));
   box.hidden = !ok;
   if (link) link.hidden = !ok;
-  if (ok) renderAnalysis(a);
+  if (ok) renderAnalysis(a, name);
+  if (ok && a.analysis_status) watchRefresh(name, a.analysis_status);
 }
 
 function budgetTable(rows) {
@@ -3171,9 +3180,174 @@ function staleLine(g) {
     `${g.out_of_date ? lv : ''} What follows is from then. ${how}`);
 }
 
-function renderAnalysis(a) {
+// Where the analysis stands, in every state (wowstats/analysis/auto.py,
+// Service.freshness: one object for this line and the MCP's
+// `analysis_status`): current, getting old, out of date, made on older
+// analysis data, never run. Owner, 2026-11-30: an answer told him its age
+// and the page said nothing until it was out of date.
+function statusLine(s) {
+  const el = stateLine(s);
+  const more = timerSaid(s);
+  if (more) el.append(more);
+  return el;
+}
+
+// A friend's account on a shared server has no Refresh button (the run would
+// be on the host's credit): its line says when the server's own run comes.
+function timerSaid(s) {
+  const t = s.refresh && s.refresh.server_timer;
+  if (!t) return '';
+  const when = t.in_s == null ? `after ${dur(t.after_s)} of play`
+    : t.in_s > 0 ? `in about ${dur(t.in_s)} of play` : 'any time now';
+  const does = s.state === 'never_run' ? 'runs the first one' : 'refreshes it';
+  return ` The server ${does} itself ${when}, on ${t.payer}’s credit.`
+    + (feat('mcp') ? ' Asking your own assistant is free.' : '');
+}
+
+function stateLine(s) {
+  const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+  const mark = (cls, head, rest) => h('p', { class: cls, role: 'status', 'data-state': s.state },
+    h('strong', { text: head }), rest);
+  // A read that failed is said, never shown as a state it didn't read.
+  if (s.state === 'unknown') {
+    return mark('stale', 'The analysis couldn’t be read:', ` ${s.unknown_why}.`);
+  }
+  if (s.state === 'never_run') {
+    const n = s.played_s ? `${dur(s.played_s)} of play on record. `
+      : s.unknown_why ? `The play on record couldn’t be counted: ${s.unknown_why}. ` : '';
+    return mark('sub anastate', 'No analysis yet.',
+      ` ${n}${feat('mcp') ? 'Ask Claude or ChatGPT above to run the first one.' : 'The first analysis fills this in.'}`);
+  }
+  if (s.state === 'out_of_date' || s.state === 'age_unknown') {
+    const old = staleLine(s);
+    old.dataset.state = s.state;
+    return old;
+  }
+  const since = `${dur(s.played_since_s)} of play since it was made`;
+  if (s.state === 'older_version') {
+    const v = s.version;
+    const age = s.played_since_s != null ? `${since}. `
+      : s.unknown_why ? `The play since can’t be counted: ${s.unknown_why}. ` : '';
+    return mark('stale', `Made on older analysis data: prepared data ${v.made_on}, the server now serves ${v.now}.`,
+      ` ${age}What follows is from then. ${how}`);
+  }
+  if (s.state === 'getting_old') {
+    return mark('sub anastate', 'Getting old:', ` ${since}, out of date at ${dur(s.refresh_after_s)}. ${how}`);
+  }
+  return mark('sub anastate', 'Current:', ` ${since}, out of date at ${dur(s.refresh_after_s)}.`);
+}
+
+// The full view's own refresh (POST /api/analysis/refresh: the server's own
+// run of this character, wowstats/analysis/auto.py Service.refresh_now).
+// Before the click: what it costs, on the clicker's own credit. Absent when
+// the server has no model and on an account that wouldn't pay for the run;
+// the free way (your own assistant) is the line above.
+const refreshRun = { name: null, asked: null, timer: null, said: null, bad: false };
+
+function refreshCost(srv) {
+  const cost = srv.cost_usd != null ? `About $${srv.cost_usd.toFixed(2)}`
+    : `About ${(srv.tokens / 1e6).toFixed(1)} M tokens`;
+  return `${cost} on your own credit.`;
+}
+
+function refreshRow(s, name) {
+  const srv = s.refresh && s.refresh.server;
+  if (!srv || PUBLIC || STATIC) return null;
+  const btn = h('button', { type: 'button', class: 'coachbtn', id: 'anarefresh',
+    text: s.state === 'never_run' ? 'Run it on the server' : 'Refresh on the server' });
+  const busy = Boolean(srv.run) || (refreshRun.name === name && refreshRun.timer !== null);
+  btn.disabled = busy || Boolean(srv.blocked);
+  const free = feat('mcp') ? ' Free: ask your own assistant above.' : '';
+  const note = h('span', { class: 'sub', id: 'anarefreshcost',
+    text: srv.blocked ? `Not now: ${srv.blocked}.${free}` : `${refreshCost(srv)}${free}` });
+  const out = h('p', { class: `sub anarun${refreshRun.bad ? ' err' : ''}`, id: 'anarefreshout', role: 'status',
+    text: refreshRun.name === name && refreshRun.said ? refreshRun.said : '' });
+  btn.addEventListener('click', () => startRefresh(name, btn));
+  return h('div', { class: 'anarefresh' }, btn, note, out);
+}
+
+function refreshSay(name, text, bad) {
+  Object.assign(refreshRun, { name, said: text, bad: Boolean(bad) });
+  const out = $('#anarefreshout');
+  if (out) { out.textContent = text; out.classList.toggle('err', Boolean(bad)); }
+}
+
+function runSaid(run) {
+  if (run.state === 'queued') {
+    return run.ahead ? `Queued behind ${run.ahead} other refresh${run.ahead > 1 ? 'es' : ''}.` : 'Queued: starts next.';
+  }
+  const cost = run.usd != null ? `, $${run.usd.toFixed(2)} so far` : '';
+  return `Running${run.at ? `: ${run.at}` : ''}${run.calls ? `, ${run.calls} model calls${cost}` : ''}. `
+    + 'It takes a few minutes; this page follows it.';
+}
+
+async function startRefresh(name, btn) {
+  btn.disabled = true;
+  refreshSay(name, 'Asking the server.');
+  try {
+    const r = await fetch('/api/analysis/refresh', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    const body = await r.json().catch(() => null);
+    if (!r.ok && !(body && body.refused === 'in_progress')) {
+      throw new Error((body && (body.why || body.error)) || `${r.status} ${r.statusText}`);
+    }
+    refreshSay(name, body.started ? runSaid(body) : `Not started: ${body.why}.`);
+    followRefresh(name, body.asked_at || new Date().toISOString());
+  } catch (e) {
+    refreshSay(name, `Not started: ${e.message}.`, true);
+    btn.disabled = false;
+  }
+}
+
+// Polls the run until it ends, then draws the section again from the new
+// analysis. One poll loop at a time; a change of character stops it.
+function followRefresh(name, asked) {
+  if (refreshRun.timer !== null) clearTimeout(refreshRun.timer);
+  Object.assign(refreshRun, { name, asked });
+  const tick = async () => {
+    refreshRun.timer = null;
+    if (state.char !== name) return;
+    let p = null;
+    try { p = await getJSON('/api/analysis/refresh'); } catch (e) { p = null; }
+    if (state.char !== name) return;
+    if (!p || p.run) {
+      if (p) refreshSay(name, runSaid(p.run));
+      refreshRun.timer = setTimeout(tick, 4000);
+      return;
+    }
+    const last = p.last && String(p.last.at || '') >= String(asked || '') ? p.last : null;
+    const cost = last && last.usd != null ? ` It cost $${last.usd.toFixed(2)}.` : '';
+    const done = Boolean(last && last.status === 'done');
+    refreshSay(name, !last ? 'The run ended; nothing says how.' : done ? `Refreshed.${cost}`
+      : `Not refreshed: ${last.why || last.status}.${cost}`, !done);
+    analysisMemo = { name: null, at: 0, p: null };
+    loadAnalysis(name);
+  };
+  refreshRun.timer = setTimeout(tick, 1500);
+}
+
+// A run already going when the page opens (the timer's, or a click in
+// another tab): followed the same way.
+function watchRefresh(name, s) {
+  const srv = s.refresh && s.refresh.server;
+  if (refreshRun.name !== name) Object.assign(refreshRun, { name, said: null, bad: false });
+  if (srv && srv.run && refreshRun.timer === null) {
+    refreshSay(name, runSaid(srv.run));
+    followRefresh(name, new Date().toISOString());
+  }
+}
+
+function renderAnalysis(a, name) {
   const body = $('#analysis .body');
   const kids = [];
+  const st = a.analysis_status;
+  if (!a.available) {  // no analysis kept at all: the status and the ways to a first one
+    fill(body, st ? [statusLine(st), refreshRow(st, name)] : []);
+    return;
+  }
   // Owner, 2026-11-18: everything shown is actionable. Nudges and the
   // findings' actions come first (what, where, what blocks it, the next
   // step); findings with nothing to act on are observations, apart.
@@ -3197,11 +3371,13 @@ function renderAnalysis(a) {
     return;
   }
   const run = a.last_analysis;
-  if (!run) kids.push(h('p', { class: 'empty', text: 'No analysis yet: Ask Claude or ChatGPT above.' }));
+  if (!run && !st) kids.push(h('p', { class: 'empty', text: 'No analysis yet: Ask Claude or ChatGPT above.' }));
   // When and who (owner, 2026-11-21): the player's own model, or the
   // server's (wowstats/analysis/auto.py, kind "server").
-  else if (run.at) kids.push(h('p', { class: 'sub asof', text: `As of ${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}.` }));
-  if (run) { const old = staleLine(a.age); if (old) kids.push(old); }
+  else if (run && run.at) kids.push(h('p', { class: 'sub asof', text: `As of ${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}.` }));
+  // Where it stands, in every state, then the server's own refresh.
+  if (st) kids.push(statusLine(st), refreshRow(st, name));
+  else if (run) { const old = staleLine(a.age); if (old) kids.push(old); }
   if ((a.nudges || []).length) kids.push(h('h3', { text: 'What to do' }), nudgeList(a.nudges));
   // A nudge on a finding to revalidate is held out of "What to do" until an
   // analysis judges the finding again (wowstats/analysis standing()): one line.
@@ -4319,8 +4495,9 @@ async function loadPlan(name) {
       (t.eta ? ` (about ${t.eta} of play at ${s.gold_rate}${t.eta_level ? `, level ${t.eta_level}` : ''}` +
         (t.eta_all_time && s.gold_rate_all_time ? `; ${t.eta_all_time} at the all-time ${s.gold_rate_all_time}` : '') + ')' :
         // The purse fell over the window: no time at that rate, the all-time one stands next to it.
-        t.purse_fell ? ` (the purse fell over ${s.gold_rate_window}` +
-          (t.eta_all_time && s.gold_rate_all_time ? `; about ${t.eta_all_time} of play at the all-time ${s.gold_rate_all_time})` : ')') :
+        t.purse_fell ? ` (the purse fell over ${s.gold_rate_window}` + (s.purse_fell_why ? `: ${s.purse_fell_why}` : '') +
+          (t.eta_all_time && s.gold_rate_all_time ? `; about ${t.eta_all_time} of play at the all-time ${s.gold_rate_all_time}` : '') +
+          (t.eta_income && s.gold_income_rate ? `; about ${t.eta_income} at the ${s.gold_income_rate} that came in, if nothing more is spent` : '') + ')' :
         s.gold_rate ? '' : ' (no gold rate measured yet)') + (t.behind ? '. Behind your level pace.' : '.') }),
     t.pct != null ? h('div', { class: 'bar', role: 'img', 'aria-label': `${t.pct}% saved` },
       h('i', { 'width%': Math.max(0, Math.min(100, t.pct)) })) : null));

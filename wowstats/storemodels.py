@@ -154,20 +154,32 @@ BUILD_WHY = {
     "change_window": "the build changed between two reads and the fight is inside that window",
     "before_first_read": "before the source's first read of the build (Battle.net: 21 days back at most, never "
                          "before its first read of the character)",
-    "after_newest_read": "after Battle.net's newest read: the next one (2 hours apart) settles it",
+    "after_newest_read": "after Battle.net's newest read, and a stored source saw the talents change since (the "
+                         "Recorder saw a talent spell learned, or an addon saved another build): Battle.net's next "
+                         "read (2 hours apart) settles it",
     "source_outpaced": "after the addon's newest read, and other sources stored talent changes since",
     "no_source": "no source has read the whole build",
 }
 
 
-def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...]) -> tuple[dict | None, str, str | None]:
+def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
+             changed: tuple | list = ()) -> tuple[dict | None, str, str | None]:
     """(the build in force over a fight from `a` to `b`, its basis, why not):
     from the first source of `order` (the addons that read the whole build,
     then Battle.net) with a build whose span holds the whole fight: `reads`,
-    between two reads that showed it; `in_force`, after an addon's newest
-    read while nothing was stored after it (never for Battle.net: its next
-    read is 2 hours away). No such build: (None, None, why), by the last
-    source of `order` that has builds.
+    between two reads that showed it; `in_force`, after the source's newest
+    read while nothing was stored after it. No such build: (None, None,
+    why), by the last source of `order` that has builds.
+
+    A build in force after the newest read holds until a source says
+    otherwise. For Battle.net, whose next read is 2 hours away, that source
+    is a stored one: `changed`, the talent changes the stored sources saw as
+    (earliest, seen) unix seconds (the Recorder's learned talent spells to
+    the second, an addon's save of another build with its window). One seen
+    after the newest read that may have happened by the fight's end ends
+    it. Without this rule the fights after the newest read had no build:
+    44 fights and 68 kills on the current build where the log had 52 and 80
+    (A/B, 2026-11-30).
 
     An addon's `in_force` build yields to Battle.net's reads. The addons
     save at logout and a fight is sent in the middle of a session, so after
@@ -188,6 +200,9 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...]) -> 
         for x in mine:
             if x["from_t"] <= a and b <= x["until_t"]:
                 return x, "reads", None
+            if (x["from_t"] <= a and x.get("open") and source == "battlenet"
+                    and not any(seen > x["until_t"] and first <= b for first, seen in changed)):
+                return x, "in_force", None
             if x["from_t"] <= a and x.get("open") and source != "battlenet" and x.get("status") == "current":
                 # Battle.net's first build after the addon's newest read that isn't the addon's.
                 moved = next((y for y in bnet if y["until_t"] > x["until_t"] and y["build"] != x["build"]), None)
@@ -207,14 +222,15 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...]) -> 
     return None, None, "source_outpaced" if outpaced else why
 
 
-def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...]) -> dict:
+def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
+                 changed: tuple | list = ()) -> dict:
     """Each fight with the build in force (build_at), read back through the
     `fight_builds` model: per build, oldest first, its fights, kills, active
     seconds, damage, damage per second and seconds per kill, then the fights
     with no build by reason. `fights`: {fight_t, t_end, level, zone, damage,
     active_s, kills}, from the prepared copy; `builds`: Views.talent_history's
     spans, Battle.net's among them when the person lets them reach the
-    model. Joined for this one answer: the relation lives for the call, so
+    model; `changed`: build_at's. Joined for this one answer: the relation lives for the call, so
     nothing of Battle.net's reaches the prepared tables or the copy.
 
     One build is one row whatever the source: fights one after the other
@@ -225,7 +241,7 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...])
     rows in a row are the before and after of a change."""
     rel, runs = [], []
     for f in sorted(fights, key=lambda f: float(f["fight_t"])):
-        x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order)
+        x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order, changed)
         rel.append({"fight_t": f["fight_t"], "level": f.get("level"), "zone": f.get("zone"),
                     "damage": f.get("damage"), "active_s": f.get("active_s"), "kills": f.get("kills"),
                     "build_source": (x or {}).get("source"), "build": (x or {}).get("build"),

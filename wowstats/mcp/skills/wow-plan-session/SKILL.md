@@ -18,7 +18,7 @@ prices what it is asked. The choice is yours to make and to argue.
      the runners-up on one scale (time, XP, level, what each gives up, its risk, what can't be priced).
      Pick the one that fits this player and say why; name the runner-up you turned down and its price. An
      idea the tool didn't list: price it with `price_options` first. Then run your text through
-     `check_plan` and fix every number it lists.
+     `check_plan` and fix every number it lists (one another tool gave: declare it in its other list).
    - "besides the guide, what should I do?": `next_moves`. "Anything I'm doing wrong?": `sanity_check`
      (a killer is "likely", never certain).
    - "how did it go?": `how_did_my_plan_go`: each checkpoint planned against actual, the end level, what
@@ -29,6 +29,8 @@ prices what it is asked. The choice is yours to make and to argue.
 
 Answer: a numbered plan with rough times, where to start (zone, guide, step), when to train, hearth or fly,
 at most three gear pickups, and one thing to watch.
+
+For a why, a change or an open question, the wow-analyst skill holds the method: load it too.
 
 ## Rules for every answer
 

@@ -4,7 +4,9 @@ No model runs on the server (owner, 2026-11-18). plan_session hands the
 client the estimator's facts (name -> formatted value), the blocks and the
 options priced beside the route; the client's model chooses, writes, and
 check_plan runs `check()`: every number in the text must be in a fact's
-value or a priced option's. `fallback()` is the estimator's own text, which
+value or a priced option's, or declared as another tool's (`other`). A
+date, the plan's year and what sits inside a link are no number of the
+plan and are not checked. `fallback()` is the estimator's own text, which
 the full view shows; no brief scripts the client's (two versions of one
 brief gave the same sentences, analyst A/B 2026-11-29).
 """
@@ -16,16 +18,46 @@ import re
 NUM = re.compile(r"\d+(?:[.,:]\d+)*")
 
 
-def check(text: str, facts: dict, constraints: dict | None = None, hours: float | None = None) -> dict:
+def check(text: str, facts: dict, constraints: dict | None = None, hours: float | None = None,
+          other: list[dict] | None = None, year: int | None = None) -> dict:
     """A write-up (anyone's) against a plan: the numbers in it that no fact
     holds, and the player's own constraints from the session request
     (estimate.parse_constraints: the activities they ruled out, and the
     time budget, `hours`). Matching numbers alone passed "spend the entire
-    session in a dungeon" after "no dungeons" (review, 2026-11-19)."""
-    errs = rendered_ok(text, facts)
+    session in a dungeon" after "no dungeons" (review, 2026-11-19).
+
+    `other`: the numbers the writer says another tool gave, [{value,
+    tool}]: accepted on that word and returned as `declared`, since no
+    answer of another tool is kept here to check them against. `year`: the
+    year the plan was made in; it and its neighbours read as years."""
+    declared = [{"value": str(o.get("value") or "").strip(), "tool": str(o.get("tool") or "").strip()}
+                for o in other or [] if isinstance(o, dict)]
+    declared = [o for o in declared if o["value"] and o["tool"]]
+    held = {**facts, **{f"other.{i}": o["value"] for i, o in enumerate(declared)}}
+    errs = rendered_ok(claims(text, year), held)
     cons = constraint_checks(text, facts, constraints or {}, hours)
     errs += [c["problem"] for c in cons if not c["ok"]]
-    return {"ok": not errs, "problems": errs, "constraints": cons}
+    return {"ok": not errs, "problems": errs, "constraints": cons,
+            **({"declared": declared, "declared_is": "numbers you said another tool gave: accepted on your word, "
+                                                     "not checked here"} if declared else {})}
+
+
+# What holds digits and is no number of the plan: a link's target (an item
+# id in a Wowhead URL), a date as people and the tools write it, the year.
+LINK = re.compile(r"\]\([^)\s]*\)|<?https?://[^\s)>\]]+>?")
+_MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
+          r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b\.?")
+DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH + r"(?:,?\s+\d{4})?(?![\w:])|\b"
+                  + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?(?![\w:])(?:,?\s+\d{4}\b)?")
+
+
+def claims(text: str, year: int | None = None) -> str:
+    """The write-up without its links' targets, its dates and the plan's
+    year (the one before and after too): what is left is checked."""
+    out = DATE.sub(" ", LINK.sub("] ", text or ""))
+    if year:
+        out = re.sub(rf"(?<![\d.,:])(?:{year - 1}|{year}|{year + 1})(?![\d:]|[.,]\d)", " ", out)
+    return out
 
 
 # Words that turn a sentence naming an activity into one ruling it out.
@@ -169,10 +201,17 @@ def fallback(est: dict) -> str:
             line += f": about {f[f'mount{i}.eta']} of play" + (f" (level {f[f'mount{i}.eta_level']})"
                                                                if f"mount{i}.eta_level" in f else
                                                                ", past the route's last level at this rate")
+        # A purse that fell over the window gives no time at that rate: say why, never "never".
+        if f"mount{i}.eta" not in f and "gold.fell" in f and not cur.get("quest"):
+            line += f": the purse fell over that window ({f['gold.fell']})"
         # The all-time rate next to the one that projects, when they differ.
-        if f"mount{i}.eta_all_time" in f and "gold.all_time.net" in f and f.get("gold.rate.window", "").startswith(
-                "the last") and not cur.get("quest"):
+        recent = f.get("gold.rate.window", "").startswith("the last")
+        if f"mount{i}.eta_all_time" in f and "gold.all_time.net" in f and recent and not cur.get("quest"):
             line += f"; about {f[f'mount{i}.eta_all_time']} at the all-time {f['gold.all_time.net']}"
+        # And the window's income rate: the time if nothing more is spent.
+        inc = f.get("gold.recent.income" if recent else "gold.all_time.income")
+        if f"mount{i}.eta_income" in f and inc and "gold.fell" in f and not cur.get("quest"):
+            line += f"; about {f[f'mount{i}.eta_income']} at the {inc} that came in, if nothing more is spent"
         out.append("\n### Mount")
         out.append(line)
         out += [f"- {f[k]}" for k in sorted(f) if k.startswith("goldopt")]

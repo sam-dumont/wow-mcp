@@ -25,7 +25,8 @@ The chains, as the data stands:
 - deaths: the Recorder's death records, then the combat log's own deaths
   (inside the logged fights only, so no total).
 - gold: the sheets' money between two readings (net), the training the
-  Recorder saw at the bundled trainer tables' price (spent, derived), their
+  Recorder saw (spent: the purse's own fall around a trainer visit, else
+  estimated from those visits, never the Classic table's price), their
   sum (income) and the quest money recorded, over the Recorder's online
   time; with no online time, the amounts with no rate. Nothing records a
   repair, a purchase, a sale or a fare: they stay in `unexplained`.
@@ -204,7 +205,7 @@ def _gold(m, gold, dur) -> dict:
     from wowstats import spending
 
     names = [*spending.FLOW, "gold_moves", "gold_first_t", "gold_last_t", "spend_copper", "spend_records",
-             "spend_unpriced"]
+             "spend_unpriced", "spend_basis", "spend_table_copper"]
     f = spending.flow(m.ask)
     every = f["all_time"]
     if not every or not every["changes"]:
@@ -221,19 +222,30 @@ def _gold(m, gold, dur) -> dict:
                 "online": dur(w["online_s"]) if w["online_s"] else None, "purse_moves": w["moves"],
                 "sessions": w["sessions"], "unpriced_spends": w["unpriced_spends"]}
 
-    kinds = [{"kind": r["spend_kind"], "spent": gold(r["spend_copper"]) if r["spend_copper"] is not None else None,
-              "records": _n(r["spend_records"]), "unpriced": _n(r["spend_unpriced"])}
-             for r in m.ask(metrics=["spend_copper", "spend_records", "spend_unpriced"], group_by=["spend_kind"])]
+    kinds = [{"kind": r["spend_kind"], "basis": r["spend_basis"],
+              "spent": gold(r["spend_copper"]) if r["spend_copper"] is not None else None,
+              "records": _n(r["spend_records"])}
+             for r in m.ask(metrics=["spend_copper", "spend_records"], group_by=["spend_kind", "spend_basis"])]
+    # What the trainer really asked: the purse's own fall against the bundled (Classic) table.
+    paid = spending.paid_share(m.ask)
+    price = ({"paid_share_of_table": paid["share"], "paid": gold(paid["paid_copper"]),
+              "table": gold(paid["table_copper"]), "n": paid["ranks"],
+              "n_of": "ranks learned between two purse readings with nothing else that moves money"}
+             if paid else {"unknown": "no trainer visit sits alone between two purse readings: the bundled table's "
+                                      "price is Classic's, an upper bound, and no training is counted as spent"})
     timed = every["net_copper_per_hour"] is not None
     return {"all_time": window(every), "recent": window(f["recent"]), "earlier": window(f["earlier"]),
             "recent_is": f["recent_rule"] if f["recent"] else
             "no recent window: the history is not longer than it, or no session is known (no Recorder)",
-            "spent_by_kind": kinds,
+            "spent_by_kind": kinds, "trainer_price": price,
             "n": every["moves"], "n_of": "purse moves between two readings (logout or /reload)",
             "source": f"{SHEET} and {RECORDER}" if timed else SHEET,
             "basis": "net: the purse at the last reading less the purse at the first, summed over the moves. "
-                     "spent: what the Recorder saw learned, at the bundled trainer tables' price (derived, never a "
-                     "payment seen). income: net plus spent, so at least this was earned. quest_money: the hand-ins "
+                     "spent: what the Recorder saw learned, at the purse's own fall where two readings sit around "
+                     "a trainer visit alone (measured), else at the bundled table's price times what those visits "
+                     "paid of it (estimated); never the table's price itself, which is Classic's. income: net plus "
+                     "spent, so at least this was earned (at least the net when nothing is counted). quest_money: "
+                     "the hand-ins "
                      "recorded. unexplained: income less quest_money, loot coin and sales less the spending no "
                      "record prices. spent_by_kind counts every record, the ones before the first purse reading too",
             "cannot_see": "repairs, vendor and auction purchases and sales, coin looted, mail and flight fares: no "

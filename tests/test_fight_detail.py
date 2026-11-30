@@ -92,8 +92,18 @@ def absorbed(sec, src, dst, amount):
     return f'{at(sec)}SPELL_ABSORBED,{src},{dst},{dst},17,"Fixture Shield",0x2,{amount},{amount + 20},nil'
 
 
-def missed(sec, src, dst):
-    return f"{at(sec)}SWING_MISSED,{src},{dst},MISS,nil"
+def missed(sec, src, dst, how="MISS"):
+    return f"{at(sec)}SWING_MISSED,{src},{dst},{how},nil" + (",47,64,nil" if how == "ABSORB" else "")
+
+
+def shielded(sec, src, dst, amount, sid=None, name=None):
+    """An attack a shield took whole, as the client writes it. A swing: SWING_MISSED ABSORB, SPELL_ABSORBED (18
+    columns) and a SWING_DAMAGE_LANDED of 0. A spell: SPELL_ABSORBED (21 columns) and SPELL_MISSED ABSORB."""
+    if sid is None:
+        return [missed(sec, src, dst, "ABSORB"), absorbed(sec, src, dst, amount), swing(sec, src, dst, 0)[1]]
+    return [f'{at(sec)}SPELL_ABSORBED,{src},{dst},{sid},"{name}",0x8,{dst},17,"Fixture Shield",0x2,{amount},'
+            f"{amount},nil",
+            f'{at(sec)}SPELL_MISSED,{src},{dst},{sid},"{name}",0x8,ABSORB,nil,{amount},{amount},nil,ST']
 
 
 def died(sec, dst):
@@ -287,7 +297,7 @@ def test_a_death_no_fight_carries_is_a_record_of_its_own(shipper, logs):
                                    fall(15, ME, 250, hp=50), died(19, ME)])
     assert "deaths" not in f and f["damage"] == 500
     assert late == {"_time": "2026-11-17T15:00:19.000Z", "feed": "wow-fight", "char": CHAR,
-                    "source_id": f"death:{CHAR}:{round((T0 + 19) * 1000)}", "rev": 2_000_001, "lone_death": True,
+                    "source_id": f"death:{CHAR}:{round((T0 + 19) * 1000)}", "rev": 3_000_001, "lone_death": True,
                     "_msg": f"{CHAR}: died outside a fight in Fixture Vale", "zone": "Fixture Vale",
                     "deaths": [{"s": 0, "last": {**falling, "amount": 250},
                                 "taken": [{**ogre, "damage": 900, "hits": 1}, {**falling, "damage": 250, "hits": 1}]}]}
@@ -385,6 +395,124 @@ def test_pvp_two_against_one_with_a_creature_in_it(shipper, logs):
 
 TWO = [*SOLO, spell(40, ALLY, OGRE, 1000), cast(44, ME, OGRE), spell(45, ME, OGRE, 2000), *swing(46, CAT, OGRE, 300),
        *swing(47, OGRE, ME, 400, hp=1900), spell(48, ME, OGRE, 2883, overkill=0), died(48, OGRE)]
+
+
+# One pull of an elite, the shape of a real one (30 Nov 2026): it hits first, he answers; then his shield takes
+# every hit for six seconds while three casts with no damage in them go out (16.41 to 22.60, 6.19 s with no
+# damage line); then 29.4 s more to the kill. 42.0 s in all, 1,128 damage taken.
+def tick(sec, amount=87, overkill=-1):
+    return spell(sec, ME, OGRE, amount, overkill, event="SPELL_PERIODIC_DAMAGE", sid=70003, name="Fixture Flay")
+
+
+SHIELDED = [
+    *swing(10.0, OGRE, ME, 52),
+    spell(11.26, OGRE, ME, 73, sid=70001, name="Fixture Strike"),
+    *swing(12.06, OGRE, ME, 111),
+    cast(13.61, ME, OGRE), spell(13.61, ME, OGRE, 378),
+    spell(14.08, OGRE, ME, 117, sid=70002, name="Fixture Cut"),
+    aura(14.08, OGRE, ME, 70002, "Fixture Cut", kind="DEBUFF"),
+    cast(14.08, ME, OGRE, 70003, "Fixture Flay"), aura(14.08, ME, OGRE, 70003, "Fixture Flay", kind="DEBUFF"),
+    tick(15.19), *swing(16.08, OGRE, ME, 49), tick(16.25, 105), tick(16.41, 126),
+    cast(17.10, ME, ME, 17, "Fixture Shield"), aura(17.10, ME, ME, 17, "Fixture Shield"),
+    *shielded(17.36, OGRE, ME, 73, 70001, "Fixture Strike"),
+    *shielded(18.03, OGRE, ME, 47),
+    cast(18.53, ME, OGRE, 70004, "Fixture Embrace"), aura(18.53, ME, OGRE, 70004, "Fixture Embrace", kind="DEBUFF"),
+    *shielded(20.05, OGRE, ME, 57),
+    cast(20.05, ME, OGRE, 70005, "Fixture Plague"), aura(20.05, ME, OGRE, 70005, "Fixture Plague", kind="DEBUFF"),
+    cast(21.56, ME, OGRE, 70003, "Fixture Flay"),
+    aura(21.56, ME, OGRE, 70003, "Fixture Flay", "SPELL_AURA_REFRESH", "DEBUFF"),
+    *shielded(22.07, OGRE, ME, 61),
+    tick(22.60),
+    *[line for i, hit in enumerate((109, 73, 57, 57, 47, 60, 70, 80, 90, 83))
+      for line in (tick(24.0 + 2.6 * i), *swing(25.0 + 2.6 * i, OGRE, ME, hit))],
+    tick(50.0), tick(52.0, 900, overkill=40), died(52.0, OGRE)]
+
+
+def test_a_pull_whose_hits_a_shield_takes_for_six_seconds_is_one_fight(shipper, logs, monkeypatch):
+    """The elite's hits are all absorbed and his casts deal nothing for
+    6.19 s, over FIGHT_GAP_S: the absorbed attacks, his casts on it and the
+    debuffs he puts on it keep the fight open, so it is one fight, with the
+    kill, opened by the spell that opened it. Its end and its length are the
+    damage lines' still. Read as the reader before did (nothing but damage
+    keeps a fight open), the same lines are the two fights that were sent."""
+    f, = read(shipper, logs, SHIELDED)
+    assert (f["_time"], f["end_time"], f["duration_s"]) == ("2026-11-17T15:00:10.000Z", "2026-11-17T15:00:52.000Z", 42.0)
+    assert (f["kills"], f["opener"], f["damage_taken"]) == (1, {"id": 8092, "name": "Mind Blast"}, 1128)
+    assert f["absorbed"] == 73 + 47 + 57 + 61 and f["attackers_peak"] == 1
+    assert [(c["npc"], c["first_s"], c["died_s"], c["damage_to_me"]) for c in f["creatures"]] == [(8801, 3.61, 42.0, 1128)]
+    # active_s keeps its meaning: first to last own hit, a pause counted 3.5 s at most (the 6.19 s one here).
+    assert f["active_s"] == round(52.0 - 13.61 - (6.19 - 3.5), 3)
+    monkeypatch.setattr(shipper, "fight_on", lambda f, guid, t: None)
+    first, second = read(shipper, logs, SHIELDED)
+    assert (first["duration_s"], first["kills"], first["opener"]["name"]) == (6.41, 0, "Mind Blast")
+    assert (second["duration_s"], second["kills"], second["opener"]["name"]) == (29.4, 1, "Fixture Embrace")
+
+
+def test_two_pulls_more_than_the_gap_apart_stay_two_fights(shipper, logs):
+    """A real break: a wolf dies, seven seconds later he pulls another of
+    its kind. Between them nothing that says a fight is on: a heal on
+    himself, a buff, a cast on the dead wolf (looting it), a swing the next
+    wolf's kind dodged long ago. Two fights. And a creature going home
+    (EVADE) keeps none open."""
+    first = [spell(10, ME, WOLF, 500), *swing(11, WOLF, ME, 50), spell(14, ME, WOLF, 1400, overkill=86), died(14, WOLF)]
+    between = [cast(16, ME, ME, 2054, "Fixture Heal"), heal(16, ME, ME, 50), aura(17, ME, ME, 17, "Fixture Shield"),
+               cast(18, ME, WOLF, 8613, "Fixture Skinning")]
+    second = [spell(21, ME, WOLF2, 600), *swing(22, WOLF2, ME, 70), spell(24, ME, WOLF2, 1300, overkill=86),
+              died(24, WOLF2)]
+    a, b = read(shipper, logs, first + between + second)
+    assert [(f["duration_s"], f["kills"]) for f in (a, b)] == [(4.0, 1), (3.0, 1)]
+    # The ogre is hit once and walks away: its evades, five seconds apart, keep nothing open.
+    left = [spell(10, ME, OGRE, 500), *swing(11, OGRE, ME, 50), missed(15, ME, OGRE, "EVADE"),
+            missed(20, ME, OGRE, "EVADE"), spell(24, ME, WOLF, 500)]
+    assert [f["duration_s"] for f in read(shipper, logs, left)] == [1.0, 1.0]
+
+
+def as_reader_2(shipper, monkeypatch):
+    """The reader before: nothing but damage keeps a fight open, revision 2."""
+    monkeypatch.setattr(shipper, "fight_on", lambda f, guid, t: None)
+    monkeypatch.setattr(shipper, "FIGHT_READER", 2)
+
+
+def test_the_server_keeps_one_fight_when_the_merged_one_arrives(shipper, logs, monkeypatch):
+    """The two halves an older reader sent are stored. The new reader sends
+    the pull as one fight under the first half's id: it replaces that half,
+    and the second half, an id nobody sends again, is left out because it
+    starts inside the newer reader's fight. Whichever arrives first. A fight
+    of the older reader outside it stays."""
+    with monkeypatch.context() as m:
+        as_reader_2(shipper, m)
+        before, half1, half2 = read(shipper, logs, [*SOLO, *[x.replace(":00:", ":02:") for x in SHIELDED]])
+    solo, merged = read(shipper, logs, [*SOLO, *[x.replace(":00:", ":02:") for x in SHIELDED]])
+    assert merged["source_id"] == half1["source_id"] != half2["source_id"] and merged["rev"] > half1["rev"]
+    session = rec(-60, "session", 0, level=32)
+
+    def fights(rows):
+        db = prep.build([session, *rows], CHAR, None)
+        return (db.execute("SELECT dur_s, kills, opener_spell FROM fights ORDER BY t").fetchall(),
+                db.execute("SELECT COUNT(*) FROM fight_creatures").fetchone()[0])
+
+    assert fights([before, half1, half2]) == ([(6.5, 1, "Mind Blast"), (6.41, 0, "Mind Blast"),
+                                               (29.4, 1, "Fixture Embrace")], 3)
+    one = ([(6.5, 1, "Mind Blast"), (42.0, 1, "Mind Blast")], 2)
+    assert fights([before, half1, half2, merged]) == one  # the older reader's solo kill stays
+    assert fights([merged, half2, before, half1]) == one
+    assert fights([solo, merged, half2, half1, before]) == one
+
+
+def test_a_deleted_log_is_read_again_from_its_kept_copy(shipper, logs, monkeypatch):
+    """The log is gone from Logs/ when the new reader comes, and its lines
+    are in the archive's copy: its fights are read again from there, once."""
+    path = logs / "WoWCombatLog.txt"
+    write(path, HEAD + SHIELDED)
+    state: dict = {}
+    with monkeypatch.context() as m:
+        as_reader_2(shipper, m)
+        assert [f["duration_s"] for f in fights_of(run(shipper, state, keep=True))] == [6.41, 29.4]
+    path.unlink()
+    again = run(shipper, state)
+    assert [(e["feed"], e["duration_s"], e["kills"]) for e in again] == [("wow-fight", 42.0, 1)]
+    assert state["cl"][path.name]["reader"] == shipper.FIGHT_READER and "fight" not in state["cl"][path.name]
+    assert run(shipper, state) == []
 
 
 def test_a_run_that_reads_half_a_fight_sends_the_same_fight(shipper, logs, monkeypatch):

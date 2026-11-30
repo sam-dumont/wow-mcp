@@ -114,7 +114,9 @@ def test_skills_list_get_and_read(ctx):  # noqa: F811
         assert listed.frontmatter.root == frontmatter(server.SKILLS_DIR / name)
         raw = text.encode("utf-8")
         assert raw == (server.SKILLS_DIR / name / "SKILL.md").read_bytes()
-        (res,) = listed.resources
+        files = {r.uri.rsplit("/", 1)[1]: r for r in listed.resources}
+        assert set(files) == {f.name for f in (server.SKILLS_DIR / name).iterdir()}
+        res = files["SKILL.md"]
         assert res.size == len(raw) and res.digest == "sha256:" + hashlib.sha256(raw).hexdigest()
     assert unknown is not None
 
@@ -131,6 +133,49 @@ def test_a_client_without_skills_still_works(ctx):  # noqa: F811
     tools_, resources = asyncio.run(go())
     assert len(tools_) == len(tools.TOOLS)
     assert {f"skill://{p.name}/SKILL.md" for p in SKILLS} <= set(resources)
+
+
+def test_a_client_with_tools_only_gets_the_skills_from_the_skills_tool(ctx):  # noqa: F811
+    """A host that shows the model tools only (no skills, no resources):
+    the `skills` tool lists what skills/list lists, and hands each file,
+    byte for byte the one skills/list gives the digest of."""
+
+    async def extension():
+        async with Client(inmem.build(ctx), extensions=[SkillsClientExtension()]) as c:
+            return {s.frontmatter.root["name"]: (s.frontmatter.root["description"],
+                                                 {r.uri.rsplit("/", 1)[1]: r.digest for r in s.resources})
+                    for s in await c.list_skills()}
+
+    async def tool_only():
+        async with Client(inmem.build(ctx)) as c:
+            listed = (await c.call_tool("skills", {})).structured_content
+            files = {}
+            for s in listed["skills"]:
+                for f in ["SKILL.md", *s.get("files", [])]:
+                    files[s["name"], f] = (await c.call_tool("skills", {"name": s["name"], "file": f}))\
+                        .structured_content
+            unknown = (await c.call_tool("skills", {"name": "wow-plan"})).structured_content
+            return listed, files, unknown
+
+    want = asyncio.run(extension())
+    listed, files, unknown = asyncio.run(tool_only())
+    assert {s["name"]: s["description"] for s in listed["skills"]} == {n: d for n, (d, _) in want.items()}
+    assert {(n, f) for n, (_, fs) in want.items() for f in fs} == set(files)
+    assert ("wow-analyst", "failures.md") in files
+    for (n, f), got in files.items():
+        raw = got["text"].encode("utf-8")
+        assert want[n][1][f] == "sha256:" + hashlib.sha256(raw).hexdigest() == "sha256:" + got["sha256"]
+        assert raw == (server.SKILLS_DIR / n / f).read_bytes()
+    # An unknown name is never guessed at (wow-plan is not wow-plan-session): the list again, and why.
+    assert "wow-plan" in unknown["error"] and unknown["skills"] == listed["skills"] and "text" not in unknown
+
+
+def test_the_skills_tool_reads_no_player_data():
+    from wowstats.mcp import tools as t
+
+    out = t.call(t.Ctx(store=None), "skills", {"name": "wow-gold"})
+    assert out["text"].startswith("---\nname: wow-gold") and "source" not in out
+    assert t.BY_NAME["skills"].read_only
 
 
 def test_skills_through_the_login(lab):  # noqa: F811

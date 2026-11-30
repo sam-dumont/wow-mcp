@@ -9,6 +9,10 @@
 # "error" (a probe that expects isError) or "group:<name>".
 
 uncovered:
+  skills: >-
+    Hands over the server's own skill files for a client with tools only, no player data, so a
+    question adds nothing a unit test can't: tests/mcp/test_skills.py checks its list and every
+    file against what the Skills extension serves, through the in-memory MCP client.
   analyse: >-
     Starts the server-side play analysis: a model run of its own (OpenAI in the lab), paid
     and minutes long. tools/eval_analysis is its evaluation.
