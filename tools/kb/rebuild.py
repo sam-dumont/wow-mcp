@@ -98,6 +98,10 @@ EXPORTS: tuple[Export, ...] = (
            ("data/kb-reference.json.gz",), ("polestar", "forever-db"), "docs/kb.md"),
     Export("class-reference", (*PY, "tools/class_reference/export.py", "--polestar", "{polestar}"),
            ("data/class-reference.json",), ("polestar", "client-build"), "docs/kb.md"),
+    Export("spell-cooldowns", (*PY, "tools/class_reference/cooldowns.py"), ("data/spell-cooldowns.json",),
+           ("client-build",), "docs/kb.md", reads=("data/class-reference.json",),
+           manual="moves with the client build: rerun it after class-reference takes a new one; its --check "
+                  "(offline, in the tests) fails until then"),
     # Both read the prices and levels Polestar v0.4.4's guides dropped from the pinned notes
     # (tools/polestar_notes.py, `notes`), behind the release's own.
     Export("trainers", (*PY, "tools/trainers/export.py", "--polestar", "{polestar}", "--lua", "{lua}",

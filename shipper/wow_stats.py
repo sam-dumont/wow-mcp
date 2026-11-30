@@ -3869,7 +3869,14 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 # first line and its power, the player's own pet (fight_state, fight_pets).
 # 5: a cast's cost is not the unit's power (a health cost, a warrior's
 # Overpower point: POWER_TYPES), and a Pet- unit is the pet over a totem.
-FIGHT_READER = 5
+# 6: the healing split (on the player, on its pet, the spells, its own
+# shields' absorbs, its heals on itself between the fights and their power)
+# and the damage of casts that hit 2 or more units at one instant
+# (aoe_damage, AOE_INSTANT_S).
+FIGHT_READER = 6
+# One instant of an area cast: its hits on several units are written within
+# a few milliseconds of each other (the owner's log).
+AOE_INSTANT_S = 0.1
 FIGHT_REV = 1_000_000
 CAST_LEAD_S = FIGHT_GAP_S
 NEAR_S = 30.0
@@ -3899,7 +3906,9 @@ FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", 
                         "pet_npc", "pet_kind", "pet_units", "pet_damage_taken", "pet_hp_start",
                         "pet_hp_start_max", "pet_hp_low", "pet_hp_end", "pet_hp_max", "pet_power_type",
                         "pet_power_start", "pet_power_start_max", "pet_died", "power2_type", "power2_start",
-                        "power2_end", "power2_max", "finishers", "finisher_points"})
+                        "power2_end", "power2_max", "finishers", "finisher_points",
+                        "heal_self", "overheal_self", "heal_pet", "heal_spells", "absorb_own", "aoe_damage",
+                        "heal_before", "overheal_before", "heal_before_cost"})
 # The keys of a nested row, per list: /ingest keeps these only (otherplayers.FIGHT_ROWS, the same).
 FIGHT_ROWS = {
     "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts", "points"}),
@@ -4243,8 +4252,35 @@ def fight_open(fs: dict, x: dict, char: str | None, t: float) -> dict:
                        # the player's state: at the pull (the last line before it, CAST_LEAD_S at most), then
                        # the last line of the fight that describes the player
                        "me0": me if (me := x.get("me")) and t - me[0] <= CAST_LEAD_S else None, "me1": None,
-                       "pets": {}}
+                       "pets": {}, "gap": fight_gap(x)}
     return f
+
+
+def fight_gap(x: dict) -> list:
+    """The player's heals on itself since the last fight: [effective, overheal,
+    the power its healing casts cost], then forgotten."""
+    g = x.pop("gap", None) or [0, 0]
+    spent = x.pop("gap_cast", None) or {}
+    healed = set(x.pop("gap_heal_spells", None) or [])
+    return [g[0], g[1], sum(c for s, c in spent.items() if s in healed)]
+
+
+def fight_aoe(f: dict, spell: str | None = None, unit: str = "", n: int = 0, t: float = 0.0) -> None:
+    """An own hit of `spell` on `unit` at `t`: with the spell's last instant
+    when within AOE_INSTANT_S of it, else that instant is done (its damage
+    counts in aoe_damage when it hit 2 or more units). No spell: every
+    instant is done (the fight is sent)."""
+    inst = f.setdefault("inst", {})
+    for k in [k for k, v in inst.items() if spell is None or (k == spell and t - v[0] > AOE_INSTANT_S)]:
+        v = inst.pop(k)
+        if len(v[1]) >= 2:
+            f["aoe"] = f.get("aoe", 0) + v[2]
+    if spell is None:
+        return
+    v = inst.setdefault(spell, [t, [], 0])
+    if unit not in v[1]:
+        v[1].append(unit)
+    v[2] += n
 
 
 def fight_upgrade(f: dict, x: dict) -> None:
@@ -4452,6 +4488,8 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
     s[2] += overkill
     s[3] += 1
     s[4] += cols[base + advanced + 7] == "1"
+    if own:
+        fight_aoe(f, spell, cols[4], amount - overkill, t)
     if own and f["op"] is None:
         f["op"] = [spell, name]
     fight_block(f, x, block, cols, src, dst, t, amount - overkill)
@@ -4477,16 +4515,39 @@ def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, 
                 x.setdefault("casts", []).append([t, cols[8], cols[9], hostile, points])
                 if f:
                     fight_on(f, cols[4], t)
+                else:  # between fights: what each spell cost, for the heals on the player (fight_gap)
+                    main = next((r for r in cl_power(cols, at[0]) or [] if r[0] != "combo_points"), None)
+                    spent = x.setdefault("gap_cast", {})
+                    spent[cols[8]] = spent.get(cols[8], 0) + (main[3] if main else 0)
         elif event == "ENVIRONMENTAL_DAMAGE":
             if dst & OWN == OWN and cols[28].isdigit():  # a fall opens no fight, and can still end the player
                 fight_hit(x, [t, "env", cols[27], "0", cols[27], int(cols[28])])
                 grew = f is not None
+        elif not f and src & OWN == OWN and dst & OWN == OWN:  # a heal on the player between fights
+            try:
+                over = max(0, int(cols[32]))
+                heal = max(0, int(cols[30]) - over)
+            except ValueError:
+                return
+            g = x.setdefault("gap", [0, 0])
+            g[0] += heal
+            g[1] += over
+            if cols[8] not in (hs := x.setdefault("gap_heal_spells", [])):
+                hs.append(cols[8])
         elif f:  # a heal
             try:
                 over = max(0, int(cols[32]))
                 heal = max(0, int(cols[30]) - over)
             except ValueError:
                 return
+            if src & OWN == OWN:
+                if dst & OWN == OWN:
+                    f["hs"] = f.get("hs", 0) + heal
+                    f["ohs"] = f.get("ohs", 0) + over
+                elif _own_unit(dst):
+                    f["hpet"] = f.get("hpet", 0) + heal
+                if cols[8] not in (hsp := f.setdefault("hsp", [])):
+                    hsp.append(cols[8])
             if dst & OWN == OWN:
                 f["ht"] += heal
                 f["oht"] += over
@@ -4515,6 +4576,9 @@ def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, 
     elif event == "SPELL_ABSORBED":
         if dst & OWN == OWN and len(cols) in (18, 21) and cols[-3].isdigit():
             f["abs"] += int(cols[-3])
+            fight_grew(f)
+        if len(cols) in (18, 21) and cols[-3].isdigit() and _flags(cols[-8]) & OWN == OWN:
+            f["ao"] = f.get("ao", 0) + int(cols[-3])  # the player's own shield, on anyone
             fight_grew(f)
         if foe:
             fight_on(f, foe, t)
@@ -4595,6 +4659,7 @@ def _most_at_once(spans: list[tuple[float, float]]) -> int:
 def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) -> dict:
     """The fight's nested fields, from its state: see the comment above
     FIGHT_READER for what each one is."""
+    fight_aoe(f)  # the last instants of each spell
     start, end, dmg = f["start"], f["end"], f["damage"]
     owners = x.get("owners") or {}
 
@@ -4730,7 +4795,11 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
         "opener": {"id": int(f["op"][0]), "name": f["op"][1]} if f["op"] else None,
         "taken": lean(sorted(taken.values(), key=lambda r: (-r["damage"], r["spell"]))),
         "absorbed": f["abs"], "heal_taken": f["ht"], "overheal_taken": f["oht"], "heal_done": f["hd"],
-        "overheal_done": f["ohd"],
+        "overheal_done": f["ohd"], "heal_self": f.get("hs", 0), "overheal_self": f.get("ohs", 0),
+        "heal_pet": f.get("hpet", 0), "heal_spells": [int(s) for s in f.get("hsp") or [] if s.isdigit()] or None,
+        "absorb_own": f.get("ao", 0), "aoe_damage": f.get("aoe", 0),
+        **({"heal_before": f["gap"][0], "overheal_before": f["gap"][1], "heal_before_cost": f["gap"][2]}
+           if f.get("gap") else {}),
         "hp_low": f["hp"][0] if f["hp"] else None, "hp_low_max": f["hp"][1] if f["hp"] else None,
         "hp_low_time": iso(f["hp"][2]) if f["hp"] else None,
         **fight_state(f), **fight_pets(f),

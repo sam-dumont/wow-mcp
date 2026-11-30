@@ -298,6 +298,7 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | gear-reference | `data/gear-reference.json` | polestar | yes |
 | kb-reference | `data/kb-reference.json.gz` | polestar, forever-db | yes |
 | class-reference | `data/class-reference.json` | polestar, client-build | yes |
+| spell-cooldowns | `data/spell-cooldowns.json` | client-build | no: moves with the client build: rerun it after class-reference takes a new one; its --check (offline, in the tests) fails until then |
 | trainers | `data/trainers-reference.json` | polestar | yes |
 | craft-reference | `data/craft-reference.json` | polestar | yes |
 | dungeon-wings | `data/dungeons/wings.json` | polestar, forever-db | yes |

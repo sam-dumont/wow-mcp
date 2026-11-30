@@ -188,7 +188,11 @@ from wowstats.stores import (
 # seconds since the fight before, grouped (combat log, then the Recorder), elites, the level gap and its
 # con band, creatures already hurt, aura counts and matched; fight_creatures their health and power at
 # their first line; kill_speed its mix counts, over its fights or the Recorder's paid kills.
-PREP_VERSION = 32
+# 33 (the owner, 30 Nov: "Yeah go"): long_cooldown, long_cooldowns and
+# long_cooldown_why per fight, from the client's SpellCooldowns
+# (data/spell-cooldowns.json); and levelling pace (the owner: chain pulls,
+# AoE, healing): HEAL_COLS and PACE_COLS.
+PREP_VERSION = 33
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -860,6 +864,34 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "level_gap_band": "the game's con colours on level_gap rounded to whole levels: at within 2 either side "
         "(yellow), above 3 or more over (orange, red), below 3 or more under (green, grey)",
         "level_gap_why": "why level_gap is NULL",
+        "long_cooldown": "1 when the player cast an ability with a cooldown of a minute or more in the fight "
+        "(fight_spells' own casts against data/spell-cooldowns.json, the client's SpellCooldowns), 0 when every "
+        "cast is known and none is; NULL with long_cooldown_why",
+        "long_cooldowns": "those abilities' names, a JSON list",
+        "heal_self": "healing the player did on itself, less overheal (reader 6; NULL before)",
+        "overheal_self": "its overheal", "heal_pet": "healing the player did on its own pet or guardian",
+        "heal_spells": "the spell ids the player healed with in the fight, a JSON list (the log's heal events)",
+        "absorb_own": "damage the player's own shields absorbed, on anyone: apart from the heals",
+        "aoe_damage": "the player's own damage from casts that hit 2 or more units at one instant (0.1 s)",
+        "heal_before": "healing the player did on itself between the fight before and this one, less overheal",
+        "overheal_before": "its overheal", "heal_before_cost": "the power the healing casts between cost",
+        "heal_group": "healing the player did on other players, less overheal",
+        "heal_from_others": "healing others did on the player, less overheal",
+        "heal_casts": "casts of the player's heal spells that did no damage in the fight (a leech is no cast)",
+        "heal_share": "a grouped fight's heal_group over heal_group plus the player's own damage",
+        "role": "healer when heal_share is half or more (fightmix.HEALER_SHARE), else damage; NULL solo",
+        "aoe_share": "aoe_damage over the player's own damage", "aoe_pull": "1 when aoe_share is half or more",
+        "pull_band": "creatures fought: 1, 2, 3-4, 5-9 or 10+ (fightmix.PULL_BANDS)",
+        "chain_id": "the start of the chain the fight is in: fights at most fightmix.CHAIN_GAP_S apart in a "
+        "login span", "chain_pos": "its place in the chain, from 1", "chain_len": "the chain's fights",
+        "chain_end_why": "a chain's last fight: died, low health, low power (a reserve "
+        "power), each under what the level's chained pulls started with; "
+        "ready, or end of the login span; NULL elsewhere or when no state was read",
+        "ready_stop": "1 when the chain ended ready and the next fight of the span came later: it ended ready "
+        "and stopped (travel or a choice), not a claim it should have pulled",
+        "ready_stop_s": "that stop's seconds",
+        "long_cooldown_why": "why long_cooldown is NULL: a cast the bundled table doesn't have (an item, a "
+        "racial), or an older reader with no spell rows",
         "creature_hp": "the creatures' mean max health, over the ones that died in the fight, else all of them "
         "(fight_creatures.hp_max): what makes a kill longer at the same damage per second; NULL when no line gave "
         "one",
@@ -1698,6 +1730,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _spells_cast(db)
     _fight_ranks(db)
     _fight_context(db)
+    _fight_pace(db)
     _kill_speed(db)
     _lockouts(db, rows, now)
     _flight_nodes(db)
@@ -1840,8 +1873,12 @@ def _schema(db: sqlite3.Connection) -> None:
         grouped INTEGER, grouped_basis TEXT,
         elites INTEGER, ranks_unknown INTEGER, level_gap REAL, level_gap_min INTEGER, level_gap_max INTEGER,
         level_gap_band TEXT, level_gap_why TEXT, creatures_hurt INTEGER, creature_hp REAL,
-        auras_self INTEGER, auras_target INTEGER,
-        matched INTEGER, matched_why TEXT);
+        auras_self INTEGER, auras_target INTEGER, long_cooldown INTEGER, long_cooldowns TEXT, long_cooldown_why TEXT,
+        matched INTEGER, matched_why TEXT, heal_self INTEGER, overheal_self INTEGER, heal_pet INTEGER,
+        heal_spells TEXT, absorb_own INTEGER, aoe_damage INTEGER, heal_before INTEGER, overheal_before INTEGER,
+        heal_before_cost INTEGER, heal_group INTEGER, heal_from_others INTEGER, heal_casts INTEGER, heal_share REAL,
+        role TEXT, aoe_share REAL, aoe_pull INTEGER, pull_band TEXT, chain_id REAL, chain_pos INTEGER,
+        chain_len INTEGER, chain_end_why TEXT, ready_stop INTEGER, ready_stop_s REAL);
     CREATE TABLE fight_spells (fight_t REAL, spell_id INTEGER, spell TEXT, by TEXT, damage INTEGER,
         overkill INTEGER, hits INTEGER, crits INTEGER, casts INTEGER, points INTEGER);
     CREATE TABLE fight_damage_sources (fight_t REAL, kind TEXT, npc_id INTEGER, name TEXT, player TEXT,
@@ -2901,7 +2938,14 @@ STATE_COLS = ("hp_start", "hp_start_max", "hp_start_pct", "power_type", "power_s
 # once every table is in (_fight_context).
 CONTEXT_COLS = ("gap_before_s", "grouped", "grouped_basis", "elites", "ranks_unknown", "level_gap", "level_gap_min",
                 "level_gap_max", "level_gap_band", "level_gap_why", "creatures_hurt", "creature_hp", "auras_self",
-                "auras_target", "matched", "matched_why")
+                "auras_target", "long_cooldown", "long_cooldowns", "long_cooldown_why", "matched", "matched_why")
+# The healing split and the area damage as the reader sent them (reader 6):
+# NULL for an older reader's fight.
+HEAL_COLS = ("heal_self", "overheal_self", "heal_pet", "heal_spells", "absorb_own", "aoe_damage", "heal_before",
+             "overheal_before", "heal_before_cost")
+# Levelling pace per fight, worked out once every fight is in (_fight_pace).
+PACE_COLS = ("heal_group", "heal_from_others", "heal_casts", "heal_share", "role", "aoe_share", "aoe_pull",
+             "pull_band", "chain_id", "chain_pos", "chain_len", "chain_end_why", "ready_stop", "ready_stop_s")
 AURAS_PARTIAL = 49  # fights.auras_partial's place in a row (log_start_t's is the one before)
 # A wow-fight key or a creature key only a reader that reads the units' state sends.
 STATE_KEYS = frozenset({"hp_start", "hp_start_max", "hp_end", "hp_end_max", "power_type", "power_type_end",
@@ -3044,7 +3088,8 @@ def _fights(db, rows) -> None:
                     len(_dicts(r.get("deaths"))) if has else None, int(pvp) if has else None,
                     r.get("pvp_outcome") if pvp else None, foes if pvp else None, len(pls) - foes if pvp else None,
                     start, 0 if has else None, num("names_dropped"), num("names_placeholder"),
-                    *_fight_state(r, has, damage), *[None] * len(CONTEXT_COLS)])
+                    *_fight_state(r, has, damage), *[None] * len(CONTEXT_COLS),
+                    *_heal_raw(r), *[None] * len(PACE_COLS)])
         if not has:
             continue
         for s in sps:
@@ -3111,7 +3156,8 @@ def _fights(db, rows) -> None:
     for c in creatures:
         if c[8] is not None and c[17] is None:
             c[19] = "no kill record of this creature within 5 s of its death"
-    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * (52 + len(STATE_COLS) + len(CONTEXT_COLS)))})", out)
+    width = 52 + len(STATE_COLS) + len(CONTEXT_COLS) + len(HEAL_COLS) + len(PACE_COLS)
+    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * width)})", out)
     db.executemany(f"INSERT INTO fight_spells VALUES ({','.join('?' * 10)})", spells)
     db.executemany(f"INSERT INTO fight_damage_sources VALUES ({','.join('?' * 9)})", sources)
     db.executemany(f"INSERT INTO fight_creatures VALUES ({','.join('?' * 31)})", creatures)
@@ -3187,6 +3233,10 @@ def _fight_context(db) -> None:
         crs.setdefault(row[0], []).append(row[1:])
     auras = {(t, u): n for t, u, n in db.execute("SELECT fight_t, on_unit, COUNT(*) FROM fight_auras "
                                                   "GROUP BY fight_t, on_unit")}
+    casts: dict[float, list] = {}
+    for t, sid, name in db.execute("SELECT fight_t, spell_id, spell FROM fight_spells WHERE by = 'player' "
+                                   "AND casts > 0 AND spell_id > 0"):
+        casts.setdefault(t, []).append((sid, name))
     cols = ["t", "t_end", "session_id", "level", "detail", "creatures", "hp_start_pct", "pet_present",
             "pet_hp_start_pct"]
     fights = [dict(zip(cols, r, strict=True)) for r in db.execute(f"SELECT {', '.join(cols)} FROM fights ORDER BY t")]
@@ -3221,8 +3271,97 @@ def _fight_context(db) -> None:
                     max(every) if every else None, fightmix.band(lg), why,
                     sum(1 for c in hurt if c[3] < c[4]) if state else None, _creature_hp(rows),
                     auras.get((t, "self"), 0) if full else None, auras.get((t, "target"), 0) if full else None,
+                    *_long_cooldown(casts.get(t, []), full),
                     int(fightmix.unmatched_why(f) is None), fightmix.unmatched_why(f), t))
     db.executemany(f"UPDATE fights SET {', '.join(c + ' = ?' for c in CONTEXT_COLS)} WHERE t = ?", out)
+
+
+def _heal_raw(r: dict) -> list:
+    """HEAL_COLS of one fight, NULL when its reader didn't read them."""
+    if "heal_self" not in r:
+        return [None] * len(HEAL_COLS)
+    ids = [i for i in r.get("heal_spells") or [] if isinstance(i, int)]
+    return [_int(r.get("heal_self")) or 0, _int(r.get("overheal_self")) or 0, _int(r.get("heal_pet")) or 0,
+            json.dumps(ids) if ids else None, _int(r.get("absorb_own")) or 0, _int(r.get("aoe_damage")) or 0,
+            _int(r.get("heal_before")), _int(r.get("overheal_before")), _int(r.get("heal_before_cost"))]
+
+
+def _fight_pace(db) -> None:
+    """PACE_COLS of every fight (wowstats.fightmix holds the rules): the
+    healing it did for others and got from them, its pure heal casts, its
+    role in a group; its area damage share; its pull band; its chain (fights
+    with at most CHAIN_GAP_S between them in one login span), its place in
+    it, and for a chain's last fight why it ended: died, low health, low
+    power (a reserve power), each under the median its level's chained
+    pulls started with (a fight that followed another without a stop), or ready
+    (ready_stop, with the stop's seconds: it ended ready and stopped; travel
+    or a choice, not a claim that it should have pulled)."""
+    from statistics import median
+
+    from wowstats import fightmix
+
+    pure: dict = {}
+    for t, sid, casts, dmg in db.execute("SELECT fight_t, spell_id, casts, damage FROM fight_spells "
+                                          "WHERE by = 'player' AND casts > 0"):
+        pure.setdefault(t, []).append((sid, casts, dmg))
+    cols = ["t", "session_id", "level", "detail", "creatures", "grouped", "damage", "damage_pet", "heal_done",
+            "heal_taken", "heal_self", "heal_pet", "heal_spells", "aoe_damage", "gap_before_s", "hp_start_pct",
+            "hp_end_pct", "power_type", "power_type_end", "power_start_pct", "power_end_pct", "deaths"]
+    fights = [dict(zip(cols, r, strict=True)) for r in db.execute(f"SELECT {', '.join(cols)} FROM fights ORDER BY t")]
+    chains, cur = [], []
+    for f in fights:
+        if cur and (f["gap_before_s"] is None or f["gap_before_s"] > fightmix.CHAIN_GAP_S):
+            chains.append(cur)
+            cur = []
+        cur.append(f)
+    if cur:
+        chains.append(cur)
+    # What the level's chained pulls (a fight that followed another without a
+    # stop) started with: the health and power the character chains on.
+    at: dict = {}
+    for chain in chains:
+        for f in chain[1:]:
+            at.setdefault(f["level"], []).append(f)
+
+    def med(fs: list, k: str):
+        v = [f[k] for f in fs if f[k] is not None]
+        return median(v) if v else None
+
+    ready = {lv: (med(fs, "hp_start_pct"), med(fs, "power_start_pct")) for lv, fs in at.items()}
+    out = []
+    for i, chain in enumerate(chains):
+        nxt = chains[i + 1][0] if i + 1 < len(chains) else None
+        for pos, f in enumerate(chain, 1):
+            heal = f["heal_self"] is not None
+            own = (f["damage"] or 0) - (f["damage_pet"] or 0)
+            group = max(0, (f["heal_done"] or 0) - f["heal_self"] - f["heal_pet"]) if heal else None
+            share = _ratio(group, group + own, 2) if heal and f["grouped"] and group + own else None
+            ids = set(json.loads(f["heal_spells"])) if f["heal_spells"] else set()
+            casts = sum(c for s, c, d in pure.get(f["t"], []) if s in ids and not d) if heal else None
+            aoe = _ratio(f["aoe_damage"], own, 2) if heal and own else None
+            why = stop = stop_s = None
+            if pos == len(chain):
+                why, stop = fightmix.chain_end(f, ready.get(f["level"], (None, None))), 0
+                if why == "ready" and nxt is not None and nxt["session_id"] == f["session_id"]:
+                    stop, stop_s = 1, nxt["gap_before_s"]
+                elif why == "ready":
+                    why = "end of the login span"
+            out.append((group, max(0, (f["heal_taken"] or 0) - f["heal_self"]) if heal else None, casts, share,
+                        None if share is None else "healer" if share >= fightmix.HEALER_SHARE else "damage",
+                        aoe, None if aoe is None else int(aoe >= fightmix.AOE_PULL_SHARE),
+                        fightmix.pull_band(f["creatures"]), chain[0]["t"], pos, len(chain), why, stop, stop_s,
+                        f["t"]))
+    db.executemany(f"UPDATE fights SET {', '.join(c + ' = ?' for c in PACE_COLS)} WHERE t = ?", out)
+
+
+def _long_cooldown(casts: list, full: bool) -> tuple:
+    """long_cooldown, long_cooldowns, long_cooldown_why of a fight (fightmix.long_cooldowns)."""
+    from wowstats import fightmix
+
+    if not full:
+        return None, None, "older reader: no spell rows"
+    flag, names, why = fightmix.long_cooldowns(casts)
+    return flag, json.dumps(names, ensure_ascii=False) if names else None, why
 
 
 def _creature_hp(rows: list) -> float | None:

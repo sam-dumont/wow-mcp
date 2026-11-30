@@ -344,3 +344,47 @@ def test_the_index_is_computed_once_per_copy_of_the_events(monkeypatch):
     assert len(made) == 1
     v.fight_builds(CHAR, {"builds": [1], "read": "newer"})  # a newer Battle.net read: computed again
     assert len(made) == 2
+
+
+def spell(sid, name, casts=1):
+    return {"id": sid, "name": name, "damage": 100, "overkill": 0, "hits": 1, "crits": 0, "casts": casts}
+
+
+def test_a_long_cooldown_per_fight_from_the_clients_table(monkeypatch):
+    """Bolt has a 2-minute cooldown, Burn 6 s, Shoot none; Fixture Charm is
+    in no table (an item's use spell): unknown, never "no cooldown"."""
+    monkeypatch.setattr(fightmix, "_COOLDOWNS", {11: 120.0, 12: 6.0, 13: 0.0})
+    rows = [rec(0, "session", 0, level=32),
+            fight(100, [creature(501, 1000, level=32)], spells=[spell(11, "Bolt"), spell(12, "Burn")]),
+            fight(200, [creature(502, 1000, level=32)], spells=[spell(12, "Burn"), spell(13, "Shoot")]),
+            fight(300, [creature(503, 1000, level=32)], spells=[spell(12, "Burn"), spell(14, "Fixture Charm")]),
+            fight(400, [creature(504, 1000, level=32)], spells=[spell(14, "Fixture Charm"), spell(11, "Bolt")])]
+    got = cols(prep.build(rows, CHAR, None), "fights")
+    assert [(f["long_cooldown"], f["long_cooldowns"]) for f in got] == [
+        (1, '["Bolt"]'), (0, None), (None, None), (1, '["Bolt"]')]
+    assert got[2]["long_cooldown_why"] == "no cooldown known for Fixture Charm"
+    assert fightmix.mix(got)["long_cooldown"] == fightmix._share(2, 3)
+
+
+def test_the_cooldown_generator_and_its_check():
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "cooldowns", Path(__file__).resolve().parents[1] / "tools/class_reference/cooldowns.py")
+    cd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cd)
+    ref = {"source": {"client": {"build": "1.0.0.1"}},
+           "classes": {"MAGE": {"spells": {"1": [{"id": 11}, {"id": 12}]}, "talents": {"T": {"spell": 15}}}}}
+    rows = [{"SpellID": "11", "DifficultyID": "0", "RecoveryTime": "120000", "CategoryRecoveryTime": "0"},
+            {"SpellID": "12", "DifficultyID": "0", "RecoveryTime": "0", "CategoryRecoveryTime": "6000"},
+            {"SpellID": "13", "DifficultyID": "0", "RecoveryTime": "0", "CategoryRecoveryTime": "0"},
+            {"SpellID": "99", "DifficultyID": "0", "RecoveryTime": "300000", "CategoryRecoveryTime": "0"}]
+    doc = cd.build_doc(ref, rows, {13}, None)
+    assert doc["spells"] == {"11": [120000, 0], "12": [0, 6000]}  # 99: no one learns it, left out
+    assert (doc["none"], doc["missing"]) == ([13], [15])
+    assert cd.build_doc(ref, rows, {13}, {**doc, "date": "2026-01-01"})["date"] == "2026-01-01"
+    assert cd.check(ref, doc) == []
+    ref["classes"]["MAGE"]["spells"]["2"] = [{"id": 16}]
+    assert cd.check(ref, doc) and cd.check({**ref, "source": {"client": {"build": "1.0.0.2"}}}, doc)
+    assert cd.main(["--check"]) == 0  # the bundled file matches data/class-reference.json

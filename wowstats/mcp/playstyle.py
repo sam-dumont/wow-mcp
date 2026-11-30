@@ -342,7 +342,11 @@ SPEED_HOW = ("like_for_like compares a period with the one before on the same mi
              "with the creatures' health (mix.creature_hp); damage per second is the character's own output. "
              "The index is NULL with why under " + str(fightmix.MATCH_MIN_FIGHTS) + " fights or "
              + str(fightmix.CHANGE_MIN_KILLS) + " kills a side in shared cells; read it with fights_used and "
-             "dps_index beside it: a slower index with a steady dps_index is time without kills, not less output.")
+             "dps_index beside it: a slower index with a steady dps_index is time without kills, not less output. "
+             "The index doesn't control for a long cooldown used (mix.long_cooldown: the share of fights with one), "
+             "nor tell a 5-creature pull from a 3 (its cells stop at 3+; mix.pull_bands); fights played as a healer "
+             "stay out of it (left_out). A chain: fights at most " + str(fightmix.CHAIN_GAP_S) + " s apart "
+             "(mix.in_chain, chain_fights); ready_stops: chains that ended ready and stopped, with their seconds.")
 
 
 def _speed_side(fights: list[dict]) -> dict:
@@ -424,7 +428,10 @@ def _mix_line(mix: dict) -> str:
     parts = [f"{mix.get('n')} fights", f"level gap {mix.get('level_gap')}", f"{mix.get('pull_creatures')} a pull",
              f"multi-pull {mix.get('multi_pull')}", f"elite {mix.get('elite')}", f"grouped {mix.get('grouped')}",
              f"pet {mix.get('pet')}", f"health {mix.get('hp_start_pct')}% at the pull", power,
-             f"creature hp {mix.get('creature_hp')}"]
+             f"creature hp {mix.get('creature_hp')}",
+             f"in a chain {mix.get('in_chain')}, {mix.get('chain_fights')} fights a chain, "
+             f"{mix.get('ready_stops')} stops ended ready ({mix.get('ready_stop_s')} s)",
+             f"area pulls {mix.get('aoe_pull')}", f"healer {mix.get('healer')}"]
     return "; ".join(p for p in parts if p)
 
 
