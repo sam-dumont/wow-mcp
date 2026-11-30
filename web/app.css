@@ -1405,3 +1405,11 @@ details.srcs > summary { font: 400 13px var(--sans); letter-spacing: 0; color: v
 .srcgroup.later > details > summary h4::before { content: "+ "; color: var(--gold); }
 .srcgroup.later > details[open] > summary h4::before { content: "\2212 "; }
 .srcgroup.later > details[open] { background: var(--sunk); border: 1px solid var(--rule); border-radius: 5px; padding: 10px 12px; }
+/* Three numbers side by side at phone width too: no stair of wrapped tiles. */
+.figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 11em); }
+.figures > div { min-width: 0; }
+@media (max-width: 600px) {
+  .figures > div { padding: 2px 10px 4px; }
+  .figures dd { font-size: 21px; }
+  .figures dt { font-size: 13px; }
+}

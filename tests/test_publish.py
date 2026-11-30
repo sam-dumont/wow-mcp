@@ -439,12 +439,13 @@ ALLOWED = {
     "items": {"items", *keys("items[].", CARD)},
     # The talent changes (owner, 2026-11-30): what the section draws, as on the friends' page but
     # for the time: each change's source and its day (`date`), never `t` or a window, which would
-    # tell a visitor when the player played. The points per tree, the talents gained and dropped;
-    # no fight, no build per fight, no other player.
+    # tell a visitor when the player played. The points per tree, the talents gained and dropped,
+    # and `row` (the changes that tell one move share it: one row on the page); no fight, no build
+    # per fight, no other player.
     "talents": {"char", "available", "why", "generated_at", "sources", "changes", "disagree", "not_recorded",
                 *keys("sources[].", ("source", "name", "status", "why")),
                 *keys("changes[].", ("date", "source", "source_name", "basis", "before", "after", "gained",
-                                     "dropped")),
+                                     "dropped", "row")),
                 *keys("changes[].before[].", TREE), *keys("changes[].after[].", TREE),
                 *keys("changes[].gained[].", ("name", "spell", "from", "to")),
                 *keys("changes[].dropped[].", ("name", "spell", "from", "to")),

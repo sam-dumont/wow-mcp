@@ -121,9 +121,14 @@ def dungeons_full(page, url: str, path: Path) -> None:
     trip is worth with the quests turned in outside, and who was in each
     run's party."""
     page.goto(url)
-    page.click("#tab-overview")
-    page.wait_for_selector("#dungeons .dghist", timeout=60000)
-    runs = page.locator("#dungeons .dghist").first
+    page.click("#tab-leveling")
+    page.wait_for_selector("#dungeons .dg", timeout=60000)
+    # Closed, a card shows its verdict and next step: open the first card
+    # that holds runs, then its runs.
+    card = page.locator("#dungeons .dg", has=page.locator(".dghist")).first
+    opener = card.locator(":scope > details.more > summary, :scope > summary").first
+    opener.click()
+    runs = card.locator(".dghist").first
     runs.locator("summary").click()
     page.wait_for_timeout(300)
     top = page.locator("#dungeons").first.bounding_box()["y"]
@@ -167,7 +172,9 @@ def main(base: str) -> None:
             clip = {"x": gear["x"], "y": y, "width": gear["width"], "height": 900}
             full_page_clip(page, shot(f"upgrades{suffix}"), clip)
             craft(page, shot(f"craft{suffix}"))
+            tab(page, "Leveling")
             section(page, "#levels", shot(f"climb{suffix}"), 760)
+            tab(page, "Character")
             page.locator("#gear").get_by_role("button", name="View in 3D").first.click()
             page.wait_for_timeout(5000)
             # The model whole, its head too: the gear panel's top at the window's.
