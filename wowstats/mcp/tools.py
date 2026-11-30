@@ -1666,23 +1666,20 @@ def analysis_age(ctx: Ctx, char: str) -> dict | None:
     return auto.service().age(ctx.environ(), char, ctx.store)
 
 
-def analysis_status(ctx: Ctx, char: str) -> dict | None:
+def analysis_status(ctx: Ctx, char: str) -> dict:
     """Where the character's analysis stands (wowstats.analysis.auto,
     Service.freshness): current, getting old, out of date, made on older
     analysis data or never run, with the facts and the ways to refresh it.
     On every answer of play_analysis and character_summary, and the page's
-    line (owner, 2026-11-30). None when it can't be read: a field of
-    status, never the answer's error."""
+    line (owner, 2026-11-30). A read that failed is said in it (state
+    `unknown`, or `unknown_why`): never None, never the answer's error."""
     from wowstats import eventcache
     from wowstats.analysis import auto
 
-    try:
-        # Its own read of the play since: not the data the answer's `as_of`
-        # speaks for (a kept analysis says the data it was built on).
-        with eventcache.reading():
-            return auto.service().freshness(ctx.environ(), char.replace(" ", "-"), ctx.store)
-    except Exception:  # noqa: BLE001 - the status never fails the answer it rides on
-        return None
+    # Its own read of the play since: not the data the answer's `as_of`
+    # speaks for (a kept analysis says the data it was built on).
+    with eventcache.reading():
+        return auto.service().freshness(ctx.environ(), char.replace(" ", "-"), ctx.store)
 
 
 # What a tool does to the person's state (the analysis run and kept

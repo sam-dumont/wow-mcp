@@ -466,16 +466,13 @@ class App:
 
         return auto.service().age(self.env, name)
 
-    def analysis_status(self, name: str) -> dict | None:
+    def analysis_status(self, name: str) -> dict:
         """Where the character's analysis stands and the ways to refresh it
         (auto.Service.freshness): the full view's line and its button, the
-        MCP's `analysis_status`. None when it can't be read."""
+        MCP's `analysis_status`. A read that failed is said in it."""
         from wowstats.analysis import auto
 
-        try:
-            return auto.service().freshness(self.env, name)
-        except Exception:  # noqa: BLE001 - a line of status, never the page's error
-            return None
+        return auto.service().freshness(self.env, name)
 
     def public_off(self) -> bool:
         """The person turned their public page off in Settings (public view only)."""

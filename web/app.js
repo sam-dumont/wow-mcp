@@ -3202,8 +3202,13 @@ function stateLine(s) {
   const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
   const mark = (cls, head, rest) => h('p', { class: cls, role: 'status', 'data-state': s.state },
     h('strong', { text: head }), rest);
+  // A read that failed is said, never shown as a state it didn't read.
+  if (s.state === 'unknown') {
+    return mark('stale', 'The analysis couldn’t be read:', ` ${s.unknown_why}.`);
+  }
   if (s.state === 'never_run') {
-    const n = s.played_s ? `${dur(s.played_s)} of play on record. ` : '';
+    const n = s.played_s ? `${dur(s.played_s)} of play on record. `
+      : s.unknown_why ? `The play on record couldn’t be counted: ${s.unknown_why}. ` : '';
     return mark('sub anastate', 'No analysis yet.',
       ` ${n}${feat('mcp') ? 'Ask Claude or ChatGPT above to run the first one.' : 'The first analysis fills this in.'}`);
   }
@@ -3215,8 +3220,10 @@ function stateLine(s) {
   const since = `${dur(s.played_since_s)} of play since it was made`;
   if (s.state === 'older_version') {
     const v = s.version;
+    const age = s.played_since_s != null ? `${since}. `
+      : s.unknown_why ? `The play since can’t be counted: ${s.unknown_why}. ` : '';
     return mark('stale', `Made on older analysis data: prepared data ${v.made_on}, the server now serves ${v.now}.`,
-      ` ${s.played_since_s == null ? '' : `${since}. `}What follows is from then. ${how}`);
+      ` ${age}What follows is from then. ${how}`);
   }
   if (s.state === 'getting_old') {
     return mark('sub anastate', 'Getting old:', ` ${since}, out of date at ${dur(s.refresh_after_s)}. ${how}`);

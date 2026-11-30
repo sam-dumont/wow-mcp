@@ -315,6 +315,19 @@ def _read(p: Path) -> dict:
     return {}
 
 
+def state_unreadable(env: dict, char: str) -> bool:
+    """The character has a state file that can't be read as one (damaged,
+    cut short, not ours to open). load_state gives {} for it, as for no
+    file at all: whoever says "no analysis" from that asks here first."""
+    d = char_dir(env, char)
+    if d is None or not (d / STATE_FILE).is_file():
+        return False
+    try:
+        return not isinstance(json.loads((d / STATE_FILE).read_text(encoding="utf-8")), dict)
+    except (OSError, ValueError):
+        return True
+
+
 def load_state(env: dict, char: str) -> dict:
     """The character's kept analysis ({} when none). The single file of
     0.3.x (ANALYSIS_STATE_DIR/analysis.json, one character) is read as its
