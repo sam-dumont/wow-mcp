@@ -111,6 +111,60 @@ def facts(db) -> dict[str, list[tuple]]:
     return out
 
 
+def _short(v) -> str:
+    s = repr(v)
+    return s if len(s) <= 120 else s[:117] + "..."
+
+
+def difference(got: dict[str, list[tuple]], want: dict[str, list[tuple]], db=None) -> str:
+    """Where two preps' facts first differ, in one line; "" when they are
+    equal. Assert on this, never on `facts == facts`: pytest's own diff of
+    two such sets is difflib over tens of thousands of rows, and CI cancelled
+    the job at 20 minutes before it printed a row (the arrival test, #410
+    and #423). `db` (either prep) names the columns."""
+    if got == want:
+        return ""
+    lost, extra = sorted(set(want) - set(got)), sorted(set(got) - set(want))
+    if lost or extra:
+        return f"tables missing: {lost}; tables not expected: {extra}"
+    off = [t for t in sorted(want) if got[t] != want[t]]
+    t = off[0]
+    a, b = got[t], want[t]
+    cols = [c[1] for c in db.execute(f'PRAGMA table_info("{t}")')] if db is not None else []
+    i = next((n for n, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), min(len(a), len(b)))
+    order = sorted(map(repr, a)) == sorted(map(repr, b))
+    head = (f"table {t}: {len(a)} rows against {len(b)}, {sum(x != y for x, y in zip(a, b, strict=False))} differ in place"
+            + (" (the same rows in another order)" if order else "") + f"; first at row {i}")
+    if i >= len(a) or i >= len(b):
+        row = a[i] if i < len(a) else b[i]
+        detail = f"only in {'got' if i < len(a) else 'want'}: {_short(row)}"
+    else:
+        name = lambda n: cols[n] if n < len(cols) else f"column {n}"  # noqa: E731
+        detail = (f"key {_short(a[i][:3])}: " + "; ".join(
+            f"{name(n)} {_short(x)} against {_short(y)}" for n, (x, y) in enumerate(zip(a[i], b[i], strict=False)) if x != y))
+    return f"{head}, {detail}. Tables that differ: {off}"
+
+
+def first_unequal(got, want, path: str = "") -> str:
+    """Where two answers (dicts, lists, values) first differ; "" when equal.
+    The same reason as `difference`: a short message instead of a long diff."""
+    if got == want:
+        return ""
+    if isinstance(got, dict) and isinstance(want, dict):
+        for k in sorted(set(got) | set(want), key=repr):
+            if k not in got or k not in want:
+                return f"{path}[{k!r}] only in {'got' if k in got else 'want'}"
+            if got[k] != want[k]:
+                return first_unequal(got[k], want[k], f"{path}[{k!r}]")
+    if isinstance(got, list | tuple) and isinstance(want, list | tuple) and type(got) is type(want):
+        if len(got) != len(want):
+            return f"{path}: {len(got)} items against {len(want)}"
+        for n, (x, y) in enumerate(zip(got, want, strict=True)):
+            if x != y:
+                return first_unequal(x, y, f"{path}[{n}]")
+    return f"{path}: {_short(got)} against {_short(want)}"
+
+
 def layer(db, tz: str | None = None):
     """The semantic layer on a DuckDB copy of the prep: (layer, read-only runner)."""
     from wowstats.analysis import TABLES, duck, semantic
