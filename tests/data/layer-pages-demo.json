@@ -2428,7 +2428,7 @@
    "source": "WoWSims Exporter",
    "source_key": "wowsims",
    "spec": "Shadow",
-   "status": "outpaced",
+   "status": "current",
    "unmatched": 0,
    "why": null
   },
@@ -10710,7 +10710,7 @@
    "source": "WoWSims Exporter",
    "source_key": "wowsims",
    "spec": "Shadow",
-   "status": "outpaced",
+   "status": "current",
    "unmatched": 0,
    "why": null
   }

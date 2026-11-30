@@ -43,6 +43,7 @@ build, never a newer one wago.tools listed meanwhile (tools/kb/watch.py).
 from __future__ import annotations
 
 import argparse
+import collections
 import csv
 import io
 import json
@@ -107,6 +108,37 @@ CLASS_BIT = {"WARRIOR": 1, "PALADIN": 2, "HUNTER": 4, "ROGUE": 8, "PRIEST": 16, 
              "WARLOCK": 256, "DRUID": 1024}
 # Taught by a class quest, not bought (the KB's classes lane, classes:druid:19).
 QUEST_TAUGHT = {"DRUID": {"Bear Form", "Teleport: Moonglade", "Cure Poison", "Aquatic Form", "Cat Form"}}
+
+
+def not_taught(by_class: dict, sla: list[dict], names: dict[str, str]) -> list[str]:
+    """Keep a sniffed list entry only when the client has it as one of the
+    class's abilities (SkillLineAbility, the class's bit or no class mask).
+    An entry the client names but has no ability row for is a spell Forever
+    took out of the class's training (Binding Heal 2 to 6: Forever replaced
+    it with the Holy Binding talent, and no trainer window or price list has
+    it), except when exactly one class ability of the client has the same
+    name, isn't listed, and the entry is the spell's only one (no ranks):
+    the trainer teaches that id (Judgement, 10321 in the sniffed lists,
+    20271 in the client). Returns what it left out."""
+    out = []
+    for cls, lv in by_class.items():
+        bit = CLASS_BIT[cls]
+        mine = {r["Spell"] for r in sla if not int(r["ClassMask"] or 0) or int(r["ClassMask"]) & bit}
+        have = {str(r["id"]) for rows in lv.values() for r in rows}
+        named = collections.Counter(r["name"] for rows in lv.values() for r in rows)
+        for level, rows in lv.items():
+            keep = []
+            for r in rows:
+                if str(r["id"]) not in mine:
+                    same = [s for s in mine if names.get(s) == r["name"] and s not in have]
+                    if len(same) != 1 or named[r["name"]] > 1 or r.get("prev"):
+                        out.append(f"{cls} {level} {r['id']} ({r['name']}: no class ability in the client)")
+                        continue
+                    r["id"] = int(same[0])
+                keep.append(r)
+            lv[level] = keep
+        by_class[cls] = {k: v for k, v in lv.items() if v}
+    return out
 
 
 def fill_gaps(by_class: dict, build: str, tal: dict) -> list[str]:
@@ -261,7 +293,9 @@ def main(argv: list[str]) -> int:
             gone += [f"{cls} {level} {r['id']}" for r in rows if not r["name"]]
             lv[level] = [r for r in rows if r["name"]]
         by_class[cls] = {k: v for k, v in lv.items() if v}
-    tag = subprocess.run(["git", "-C", str(root), "describe", "--tags", "--always"], capture_output=True,
+    gone += not_taught(by_class, wago_rows("SkillLineAbility", build),
+                       {r["ID"]: r["Name_lang"] for r in wago_rows("SpellName", build)})
+    tag =subprocess.run(["git", "-C", str(root), "describe", "--tags", "--always"], capture_output=True,
                          text=True).stdout.strip()
     commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True,
                             text=True).stdout.strip()

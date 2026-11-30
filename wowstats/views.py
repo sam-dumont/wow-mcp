@@ -215,8 +215,8 @@ def addon_builds(ask, trees: list[str]) -> list[dict]:
     held from its first read to the last read that still showed it, told in
     `trees` (the class's tabs, all of them, in the client's order). `open`:
     the source's newest build; `status`: the source's standing (outpaced:
-    other sources stored changes after its newest read, so its newest build
-    may be old)."""
+    other sources stored talent changes after its newest read, so its newest
+    build may be old)."""
     rows = ask(metrics=["state_value", "state_last_t"],
                group_by=["what", "state_source", "held_from_t", "source_status"],
                where=[{"dimension": "state_kind", "op": "=", "value": "talent_tree"},

@@ -225,3 +225,34 @@ def test_play_time_in_a_window_is_the_whole_timelines_sum():
             assert ctx.online(a, b) == whole, (a, b)
     assert ctx.online(26.0, 29.0) == 3.0  # inside the long span only: the short ones around it are over or not begun
     assert ctx.online(310.0, 399.0) == 0.0 and ctx.online(1000.7, 2000.0) == 0.0
+
+
+def test_a_talent_source_is_outpaced_by_a_talent_change_only():
+    """ForeverDB's talent capture read `outpaced` after the next weapon
+    skill-up (parked 134, 30 Nov), while storemodels.build_at kept its build
+    in force: a skill-up says nothing of the talents. Now the standing counts
+    what this kind reads: any talent change, a talent spell learned
+    included; a skill-up still outpaces a skill source."""
+    import sqlite3
+
+    from wowstats import classguide
+
+    db = sqlite3.connect(":memory:")
+    db.executescript(state.SCHEMA.split("CREATE INDEX")[0] + "CREATE TABLE meta (key TEXT, value TEXT);")
+    db.execute("INSERT INTO meta VALUES ('class', 'PRIEST')")
+    talent = str(classguide.reference()["classes"]["PRIEST"]["talents"]["Shadowform"]["spell"])
+    later = 10 * prep.OFFLINE_S
+
+    def change(kind, key, t):
+        return (kind, key, *[None] * 7, "recorder", None, t)
+
+    def standing(changes):
+        db.execute("DELETE FROM state_sources")
+        state._sources(db, [{"kind": "talent", "source": "foreverdb", "t": 0.0},
+                            {"kind": "skill", "source": "polestar", "t": 0.0}], [], changes)
+        return dict(db.execute("SELECT kind || ' ' || source, status FROM state_sources "
+                               "WHERE kind IN ('talent', 'skill') AND reads > 0").fetchall())
+
+    assert standing([change("skill", "44", later)]) == {"talent foreverdb": "current", "skill polestar": "outpaced"}
+    assert standing([change("spell", talent, later)])["talent foreverdb"] == "outpaced"
+    assert standing([change("spell", "585", later)])["talent foreverdb"] == "current"  # Smite is no talent

@@ -46,14 +46,16 @@ def by_source(a: dict) -> dict:
     return {s["source"]: s for s in a["sources"]}
 
 
-def test_every_source_is_shown_and_the_quiet_one_is_outpaced(tmp_path, monkeypatch):
+def test_every_source_is_shown_and_the_quiet_one_stays_current(tmp_path, monkeypatch):
     """The demo's WoWSims Exporter last saved days before the Recorder's and
-    the gear sheets' newer reads: its changes are listed, and it reads
-    outpaced, never current. The Recorder, seen to the end, is current."""
+    the gear sheets' newer reads: its changes are listed. No talent change
+    was stored after its newest read, so it reads current: newer reads of
+    other things never outpace it (parked 134). The Recorder, seen to the
+    end, is current."""
     (a,) = call(D.rows_for("full", short=True), tmp_path, monkeypatch, "talent_changes")
     src = by_source(a)
     assert set(src) >= {"recorder", "wowsims", "altoholic"}
-    assert src["wowsims"]["status"] == "outpaced" and src["wowsims"]["last_read"]
+    assert src["wowsims"]["status"] == "current" and src["wowsims"]["last_read"]
     assert src["recorder"]["status"] == "current"
     assert src["altoholic"]["status"] == "no_events"
     assert all(s["shows"] and s["cannot_show"] for s in a["sources"] if s["source"] != "battlenet")

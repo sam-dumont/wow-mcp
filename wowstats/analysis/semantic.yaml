@@ -1108,10 +1108,10 @@ gold_spend:
 
 trainer_prices:
   table: sem_trainer_prices
-  description: "What a trainer's window asked this character for a spell: the game's own price, its reputation discount included, for every rank the window listed (the ones not trainable yet too). From ForeverDB's saved class trainer prices (optional addon) and the Recorder's trainer record when it carries the list."
+  description: "What a trainer's window asked this character for a spell: the game's own price, its reputation discount included, for every rank the window listed (the ones not trainable yet too). From ForeverDB's saved class trainer prices (optional addon; a save that follows this character's own class trainer visit) and the Recorder's trainer record when it carries the list."
   dimensions:
     trainer_spell_id: {expr: _.spell_id, is_entity: true, description: "The spell the trainer sells."}
-    trainer_price_source: {expr: _.source, description: "Who saw the price: foreverdb (the addon's saved table, one per account and class) or recorder (its trainer record)."}
+    trainer_price_source: {expr: _.source, description: "Who saw the price: foreverdb (the addon's saved table, one per account and class, kept when it follows this character's own visit) or recorder (its trainer record)."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
     class: {expr: _.char_class, description: "The character's class, from its latest session record."}
     time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
@@ -1121,7 +1121,7 @@ trainer_prices:
       expr: _.copper.argmax(_.ord)
       description: "Trainer's price, copper. What the window asked for the spell, the newest seen in the group: group by trainer_spell_id."
       metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: copper,
-                 caveats: "The price asked of the character who opened the window, after its reputation discount; ForeverDB keeps one table per account and class, so two characters of a class share it. Only spells a window listed since the addon ran. NULL without ForeverDB or a Recorder trainer record that carries the list."}
+                 caveats: "The price asked of the character who opened the window, after its reputation discount; ForeverDB keeps one table per account and class: a save counts only when the Recorder saw this character at its class trainer since its previous save, so another character's discount never prices this one. Only spells a window listed since the addon ran. NULL without ForeverDB or a Recorder trainer record that carries the list."}
     trainer_prices_seen:
       expr: _.spell_id.nunique()
       description: "Spells with a trainer price seen."
@@ -2070,14 +2070,15 @@ achievements:
 
 class_spells:
   table: sem_class_spells
-  description: "The class trainer's ranks up to the character's level (the bundled class reference, for its race), each with what spells_known says: learned, missing, a talent's, or unknown. Exact with Altoholic's spellbook; without it, the Recorder's learn records and the ranks the combat log shows cast give an estimate."
+  description: "The class trainer's ranks (the bundled class reference, for its race), each with what spells_known says: learned, missing, a talent's, unknown, or later (above the character's level). Exact with Altoholic's spellbook; without it, the Recorder's learn records and the ranks the combat log shows cast give an estimate."
   dimensions:
     spell_id: {expr: _.spell_id, description: "Spell id (its Wowhead page: spell=<id>)."}
     spell: {expr: _.spell, description: "The spell's name (the game client's)."}
     rank: {expr: _.rank, description: "The rank (1 for a spell with one)."}
     spell_level: {expr: _.spell_level, description: "The level the trainer teaches it from."}
-    training_cost_from: {expr: _.cost_from, description: "What a rank's cost is: window (what the trainer's window asked this character), list (Forever's list price, at the window's share of it when one was seen) or classic (Classic's table price, an upper bound). NULL without a cost."}
-    spell_status: {expr: _.status, description: "learned (spells_known has it or a later rank), missing (still to train: with Altoholic's spellbook any rank not known; without it, ranks from a level above the one the Recorder started at), talent (a rank of a talent's spell with no rank learned) or unknown (without Altoholic's spellbook, from that level or below: learned before the Recorder, or not)."}
+    training_cost_from: {expr: _.cost_from, description: "What a rank's price rests on, the chain gold_spend uses (spend_basis): game price (what this character's own trainer window asked), forever price (Forever's list price, at the share its windows asked of the list when one was seen), estimated (Classic's table price times what its measured visits paid of Classic's) or classic table (upper bound) (no price counted). NULL without a price."}
+    training_rank_copper: {expr: _.cost_copper, description: "The rank's price now, copper, by training_cost_from; NULL when only an upper bound or nothing is known."}
+    spell_status: {expr: _.status, description: "learned (spells_known has it or a later rank), missing (still to train: with Altoholic's spellbook any rank not known; without it, ranks from a level above the one the Recorder started at), talent (a rank of a talent's spell with no rank learned) unknown (without Altoholic's spellbook, from that level or below: learned before the Recorder, or not) or later (from a level above the character's)."}
     spells_basis: {expr: _.basis, description: "altoholic: Altoholic's spellbook is in spells_known, the list is exact. recorder: no spellbook, an estimate from the Recorder's learn records and the ranks the player cast in a logged fight (a rank from before the Recorder that no logged fight shows cast is unknown)."}
     spell_source: {expr: _.source, description: "Who showed this very rank known: learn (the Recorder's learn record), altoholic (Altoholic's spellbook) or combatlog (the player cast it in a logged fight). NULL for a rank known only through a later rank of its spell, and for one not known."}
     needs_talent: {expr: _.needs_talent, description: "The talent the spell's first rank comes from, NULL for a trainer spell."}
@@ -2093,7 +2094,7 @@ class_spells:
       expr: _.cost_copper.sum(where=_.status == 'missing')
       description: "What the missing ranks cost at the trainer, copper."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: estimated, unit: copper,
-                 caveats: "A rank costs what the trainer's window asked this character where one showed it (trainer_prices), else Forever's list price at the share the window asked of the list on other ranks (the character's reputation discount; the list price itself with no window seen), else Classic's table price for the few ranks the list lacks, an upper bound. A rank the lists only know from the client has no cost and adds nothing. NULL with nothing missing. An estimate without Altoholic's spellbook (spells_trainable_now): install Altoholic for the exact list."}
+                 caveats: "A rank costs what the trainer's window asked this character where one showed it (trainer_prices), else Forever's list price at the share the window asked of the list on other ranks (the character's reputation discount; the list price itself with no window seen), else for the few ranks the list lacks Classic's table price times what the measured trainer visits paid of Classic's; with no measured visit such a rank adds nothing (Classic's price is only an upper bound), and neither does a rank the lists only know from the client. NULL with nothing missing. An estimate without Altoholic's spellbook (spells_trainable_now): install Altoholic for the exact list."}
     spells_unknown:
       expr: _.spell_id.count(where=_.status == 'unknown')
       description: "Trainer ranks from the level the Recorder started at or below, never seen learned: learned before it, or still to learn."
@@ -2493,8 +2494,8 @@ kill_speed:
       expr: _.kill_speed_combat_seconds / _.kill_speed_paid_kills
       description: "Combat seconds per paid kill, outside instances, where no fight is (basis recorder). NULL under 10 paid kills. The Recorder's fallback; its seconds hold the runs between pulls in combat, so it reads slower than kill_speed_fight_s and understates a damage change. Never call it the combat log's kill speed."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: reconstructed, unit: seconds,
-                 caveats: "On the owner's data: 25.8 s a paid kill, where the fights read 15.8 s over the same kills. Reads slow in a group (paid_kills undercounts there). NULL without a paid kill.",
-                 eligibility: {where: "_.basis == 'recorder'", means: "The span and level rows with no fight."},
+                 caveats: "On the owner's data: 25.8 s a paid kill, where the fights read 15.8 s over the same kills. Reads slow in a group (paid_kills undercounts there). NULL without a paid kill, and NULL (unknown, never 0) where the paid kills have no combat time: the Recorder's combat records are missing there.",
+                 eligibility: {where: "(_.basis == 'recorder') & _.seconds.notnull()", means: "The span and level rows with no fight and with combat time: a row whose paid kills have no combat record has unknown seconds and stays out of both sides."},
                  min_evidence: {count: "_.kills.sum(where=_.basis == 'recorder')", at_least: 10, means: "Paid kills outside instances. Under 10 the ratio is unknown."}}
 
 # The measures over fights and dated changes (semantic check 2026-11-29).
@@ -2927,7 +2928,7 @@ spec_now:
     spec_source: {expr: _.source, description: "Who read the build (state_source)."}
     spec: {expr: _.spec, description: "The spec now: the build's, or NULL (unknown) when its source is outpaced and talent spells were learned after its read. Never guessed from the evidence: read spec_trees_since and spec_auras_up."}
     spec_read: {expr: _.spec_read, description: "The tree with the most points on the source's newest build."}
-    spec_source_status: {expr: _.source_status, description: "The source's status for the build (state_sources): current, or outpaced (other sources stored changes after its newest read)."}
+    spec_source_status: {expr: _.source_status, description: "The source's status for the build (state_sources): current, or outpaced (other sources stored talent changes after its newest read)."}
     spec_read_time: {expr: _.read_local, description: "When that build was read, local time."}
     spec_spells_since: {expr: _.spells_since, description: "The talent spells the Recorder saw learned after the read, by name."}
     spec_trees_since: {expr: _.trees_since, description: "The trees those talent spells belong to."}
@@ -3017,7 +3018,7 @@ state:
     state_source: {expr: _.source, description: "Who read it: recorder (to the second), polestar (logout sheet); optional: syndicator, altoholic, wowsims (saves only when the player exports, below the level cap), foreverdb, pvp (the PvP rank the shipper merges from three addons). Two sources are two sets of rows, never merged."}
     basis: {expr: _.basis, description: "How the change into the value is bounded: event (the change itself, to the second), reads (the previous stored read of the same source), first_seen (that previous read is the only one that showed the old value: wide), open_start (already held at the source's first read), approx (a read dated only by an archive commit)."}
     in_force: {expr: _.in_force, description: "1 for the value each source shows now (no later value), else 0."}
-    source_status: {expr: _.source_status, description: "The source's standing for this kind (state_sources.status): current, or outpaced (a snapshot source other sources moved past since its newest read: its value may be old)."}
+    source_status: {expr: _.source_status, description: "The source's standing for this kind (state_sources.status): current, or outpaced (a snapshot source after whose newest read other sources stored a change of what it reads: its value may be old)."}
     held_from_t: {expr: _.from_t, description: "The first stored read showing the value, unix seconds."}
     held_until_t: {expr: _.held_until_t, description: "The first stored read showing the next value, unix seconds; 4102444800 (year 2100) while in force, so held_until_t > T works."}
     level: {expr: _.level, is_entity: true, description: "Character level when the value was first seen."}
@@ -3132,10 +3133,10 @@ cross_model_metrics:
                eligibility: {where: {xp: "_.xp_gained.notnull()", xp_sources: "_.bar_read == 1"},
                  means: "The XP readings, and the XP records up to the newest of them: a record after it is on no reading yet."}}
   combat_seconds_per_kill:
-    expr: combat_s / paid_kills
+    expr: 1 / (paid_kills / combat_s)
     description: "Combat s per paid kill, outside instances. Kill speed's fallback, from the Recorder: seconds in combat (timeline) over paid_kills (records), the same kills the combat log's fights count. NULL under 10 paid kills. Read fight_seconds_per_kill (the combat log's fights) when it has fights."
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: seconds,
-               caveats: "Same kills as the fights, other seconds: combat time includes running to the next mob while in combat, fights that ended in no kill and waiting to leave combat, so it understates a damage change (a spec that triples the damage can show it a third shorter here). Reads slow in a group, where paid_kills undercounts. NULL without a paid kill.",
+               caveats: "Same kills as the fights, other seconds: combat time includes running to the next mob while in combat, fights that ended in no kill and waiting to leave combat, so it understates a damage change (a spec that triples the damage can show it a third shorter here). Reads slow in a group, where paid_kills undercounts. NULL without a paid kill, and NULL (unknown, never 0) where paid kills have no combat time: the Recorder's combat records are missing there, a kill never takes 0 s.",
                eligibility: {where: {records: "_.session_id.notnull() & _.instance.isnull()", timeline: "_.session_id.notnull() & _.instance.isnull()"},
                  means: "Inside a login span the Recorder saw and outside instances, on both sides: inside one a group's kills mostly carry no XP line, so a dungeon level read 239 s a kill."},
                min_evidence: {count: paid_kills, at_least: 10, means: "Paid kills outside instances. Under 10 the ratio is unknown: 3 kills between two dungeon runs are no kill speed."}}
@@ -3360,9 +3361,10 @@ views:
     metrics: [solo_kills, solo_kill_s_median, solo_s_per_1000hp, kills_by_others, kills_by_others_unpaid]
   per_pull_size:
     entity: attackers
-    description: "One row per pull size: the logged fights of that size (the most attackers at once, combat log) with their kills, damage taken, lowest health and deaths inside them (fight_deaths), beside the Recorder's deaths that had that many hostile creatures around (deaths). Two sources: a death is in fight_deaths only when the combat log was on; an empty deaths is no death record with that count."
+    description: "One row per pull size: the logged fights of that size (the most attackers at once, combat log) with their kills, damage taken, lowest health and deaths inside them (fight_deaths), beside the Recorder's deaths that had that many hostile creatures around (deaths). Two sources: a death is in fight_deaths only when the combat log was on; deaths reads 0 for a size no death record has, NULL only with no Recorder record at all."
     where: [{dimension: attackers, op: is not null}]
     metrics: [fights, fight_kills, damage_taken, damage_taken_per_fight, lowest_health_pct, fight_deaths, deaths]
+    zero: [deaths]
   per_opener:
     entity: opener
     description: "One row per opening spell: the fights that began with it, their kills and their seconds per kill (NULL under 5 fights)."

@@ -1924,7 +1924,7 @@
    "spells": {
     "4": [
      {
-      "id": 10321,
+      "id": 20271,
       "cost_copper": 100,
       "rank": 0,
       "prev": null,
@@ -8193,14 +8193,6 @@
       "name": "Flash Heal"
      },
      {
-      "id": 1240770,
-      "cost_copper": 11000,
-      "rank": 2,
-      "prev": 401937,
-      "races": 0,
-      "name": "Binding Heal"
-     },
-     {
       "id": 1309595,
       "cost_copper": 11000,
       "rank": 1,
@@ -8349,14 +8341,6 @@
       "prev": 9473,
       "races": 0,
       "name": "Flash Heal"
-     },
-     {
-      "id": 1240771,
-      "cost_copper": 16000,
-      "rank": 3,
-      "prev": 1240770,
-      "races": 0,
-      "name": "Binding Heal"
      }
     ],
     "40": [
@@ -8555,14 +8539,6 @@
       "prev": 15431,
       "races": 0,
       "name": "Holy Nova"
-     },
-     {
-      "id": 1240772,
-      "cost_copper": 24000,
-      "rank": 4,
-      "prev": 1240771,
-      "races": 0,
-      "name": "Binding Heal"
      }
     ],
     "46": [
@@ -8715,14 +8691,6 @@
       "name": "Penance"
      },
      {
-      "id": 1240773,
-      "cost_copper": 30000,
-      "rank": 5,
-      "prev": 1240772,
-      "races": 0,
-      "name": "Binding Heal"
-     },
-     {
       "id": 1240826,
       "cost_copper": 30000,
       "rank": 2,
@@ -8855,14 +8823,6 @@
       "prev": 10957,
       "races": 0,
       "name": "Shadow Protection"
-     },
-     {
-      "id": 1240774,
-      "cost_copper": 42000,
-      "rank": 6,
-      "prev": 1240773,
-      "races": 0,
-      "name": "Binding Heal"
      },
      {
       "id": 1309636,
@@ -10944,14 +10904,6 @@
       "name": "Lightning Bolt"
      },
      {
-      "id": 1238299,
-      "cost_copper": 24000,
-      "rank": 2,
-      "prev": 408490,
-      "races": 0,
-      "name": "Lava Burst"
-     },
-     {
       "id": 1239242,
       "cost_copper": 800,
       "rank": 2,
@@ -11216,14 +11168,6 @@
       "prev": 20776,
       "races": 0,
       "name": "Ancestral Spirit"
-     },
-     {
-      "id": 1238300,
-      "cost_copper": 34000,
-      "rank": 3,
-      "prev": 1238299,
-      "races": 0,
-      "name": "Lava Burst"
      },
      {
       "id": 1239243,
@@ -17722,14 +17666,6 @@
       "prev": 1237950,
       "races": 0,
       "name": "Revive"
-     },
-     {
-      "id": 1238073,
-      "cost_copper": 28000,
-      "rank": 4,
-      "prev": 1238070,
-      "races": 0,
-      "name": "Primal Bite"
      },
      {
       "id": 1238215,

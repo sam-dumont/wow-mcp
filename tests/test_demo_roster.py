@@ -84,7 +84,7 @@ def test_eight_played_histories_complement_the_priest():
         book = dict(json.loads(book_event["spells"]))
         # The rank this character trained. Recorder cast events only cover item
         # and quest spells (Polestar_Recorder/World.lua), not class combat spells.
-        trained = {"WARRIOR": 21553, "PALADIN": 10321, "HUNTER": 14283, "ROGUE": 1758,
+        trained = {"WARRIOR": 21553, "PALADIN": 20271, "HUNTER": 14283, "ROGUE": 1758,
                    "SHAMAN": 943, "MAGE": 205, "WARLOCK": 699, "DRUID": 5201}
         assert book[trained[c.cls]] == 0
         assert not any(r.get("kind") == "cast" and int(r["spell_id"]) in book for r in mine)

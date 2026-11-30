@@ -836,7 +836,7 @@
   match: none
   tools: [prices]
   probes:
-    - {tool: prices, args: {item: "10938"}, path: total, equals: 0}
+    - {tool: prices, args: {item: "10938"}, path: total, equals: null}
 
 - id: no_auctionator_fix
   group: degraded

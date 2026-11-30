@@ -105,7 +105,7 @@ TABLES = {
     "spans": "game", "sessions": "game", "levels": "game", "route_steps": "game", "route_position": "game",
     "dungeon_runs": "game",
     "dungeon_trips": "game", "quests": "game", "quests_done": "game", "gold_moves": "game", "gold_spend": "game",
-    "trainer_prices": "game",
+    "trainer_prices": "game", "class_rank_prices": "game",
     "gear": "game", "gear_sheets": "game", "professions": "game", "snapshots": "game",
     "upgrade_candidates": "game", "reps": "game", "offers": "game", "quest_rewards": "game",
     "spells_known": "game", "flight_nodes": "game", "attunement_steps": "game", "achievements_seen": "game",

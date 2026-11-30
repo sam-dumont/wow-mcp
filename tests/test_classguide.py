@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from wowstats import classguide as cg
+from wowstats import spending
 from wowstats.analysis import kbschema
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -179,14 +180,21 @@ def test_train_now_lists_only_what_the_spellbook_lacks():
     book = {"status": status, "basis": "recorder"}
     assert cg.train("PRIEST", 42, "Human", "Alliance", book=book)["cost_basis"] == (
         "1 at Forever's list price, before a reputation discount (no trainer window of this character seen)")
-    seen = cg.train("PRIEST", 42, "Human", "Alliance", book=book, shown={15265: 12345})
+    seen = cg.train("PRIEST", 42, "Human", "Alliance", book=book, prices=spending.rank_prices("PRIEST", {15265: 12345}, None))
     assert (seen["now"]["cost"], seen["cost_basis"].split(";")[0]) == (
         "1g 23s", "1 at the price the trainer's window asked this character, its reputation discount included")
-    off = cg.train("PRIEST", 42, "Human", "Alliance", book=book, shown={8106: 11700})
+    off = cg.train("PRIEST", 42, "Human", "Alliance", book=book, prices=spending.rank_prices("PRIEST", {8106: 11700}, None))
     assert off["now"]["cost"] == "1g 26s" and "times 0.90, what the window asked of the list on 1 rank " in off["cost_basis"]
-    # A rank only Classic's table prices (Binding Heal rank 2) says so on its row.
-    old = cg.train("PRIEST", 42, "Human", "Alliance", book={"status": status | {15265: "learned", 1240770: "missing"}})
-    assert old["now"]["spells"][0]["cost_from"] == "classic table (upper bound)" and "upper bound" in old["cost_basis"]
+    # A rank only Classic's table prices (a Warrior's Dual Wield): no cost counted, its upper bound said, until
+    # the character's measured trainer visits give a share of Classic's to scale it by.
+    dual = {r["id"]: "learned" for lv in range(1, 21) for r in cg.taught("WARRIOR", lv, "Human", "Alliance")} | {674: "missing"}
+    old = cg.train("WARRIOR", 20, "Human", "Alliance", book={"status": dual})
+    row = old["now"]["spells"][0]
+    assert (row["name"], row["cost_from"], row["upper_bound_copper"], "cost" in row) == (
+        "Dual Wield", "classic table (upper bound)", 4000, False)
+    assert old["now"]["cost_copper"] == 0 and "upper bound" in old["cost_basis"]
+    est = cg.train("WARRIOR", 20, "Human", "Alliance", book={"status": dual}, prices=spending.rank_prices("WARRIOR", {}, 0.5))
+    assert (est["now"]["spells"][0]["cost_copper"], est["now"]["spells"][0]["cost_from"]) == (2000, "estimated")
     # A character that skipped dozens of ranks: the newest ten one by one, the rest counted and priced.
     none = cg.train("PRIEST", 42, "Human", "Alliance", book={"status": {r["id"]: "missing" for r in ranks}})["now"]
     assert len(none["spells"]) == cg.TRAIN_ROWS and none["spells"][0]["level"] == 42
@@ -207,3 +215,26 @@ def test_the_reference_talents_come_with_each_guide_not_a_verdict():
     assert method["differs"].startswith("adds ") and ref["build"] == "13/0/38"
     assert "They split on" in g["talent_path_source"]["based_on"]
     assert "no single guide's order" in g["reference_label"] and "consensus" not in g["reference_label"]
+
+
+def test_a_rank_the_client_does_not_teach_leaves_the_trainer_list():
+    """The sniffed trainer lists still hold Binding Heal 2 to 6, which Forever
+    replaced with the Holy Binding talent: no class ability row in the
+    client, no trainer window, no price list has it. The builder keeps an
+    entry only when the client teaches it to the class, and takes the
+    client's id for a lone spell the lists know by an older one (Judgement)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("class_reference_export",
+                                                  Path(__file__).resolve().parents[1] / "tools/class_reference/export.py")
+    exp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exp)
+    lists = {"PRIEST": {"32": [{"id": 1240770, "rank": 2, "prev": 401937, "name": "Binding Heal"},
+                               {"id": 2061, "rank": 1, "prev": None, "name": "Flash Heal"}]},
+             "PALADIN": {"4": [{"id": 10321, "rank": 0, "prev": None, "name": "Judgement"}]}}
+    sla = [{"Spell": "2061", "ClassMask": "16"}, {"Spell": "20271", "ClassMask": "2"}]
+    gone = exp.not_taught(lists, sla, {"20271": "Judgement", "2061": "Flash Heal"})
+    assert [r["id"] for r in lists["PRIEST"]["32"]] == [2061] and lists["PALADIN"]["4"][0]["id"] == 20271
+    assert len(gone) == 1 and "1240770" in gone[0]
+    ref = cg.reference()["classes"]
+    assert not any(r["name"] == "Binding Heal" for rows in ref["PRIEST"]["spells"].values() for r in rows)

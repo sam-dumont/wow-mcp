@@ -694,6 +694,10 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
                     "deaths": int(r["deaths"] or 0), "dur": dur(secs),
                     "xp_per_hour": round(r["xp_per_zone_hour"]) if xp and r["xp_per_zone_hour"] is not None else None})
     out.sort(key=lambda z: (-z["secs"], z["zone"]))
+    if not out and not ctx.store.logs(f"{rec(char)} | limit 1 | fields _time", limit=1):
+        # Zones come from the Recorder's records: none ever sent, no count.
+        return {"char": char, "zones": [], "zones_total": None,
+                "note": "unknown, not 0: the Recorder sent nothing for this character (coverage.recorder)"}
     return {"char": char, "zones": out[:limit], "zones_total": len(out)}
 
 
@@ -959,6 +963,11 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
     out.sort(key=lambda r: r["player"])
     out.sort(key=lambda r: parse_t(r["last_seen"]), reverse=True)
     out.sort(key=lambda r: (-r["days"], -r["grouped"], -r["sightings"]))
+    if not days and not cut:
+        # No source named anyone (the combat log, ForeverDB_Helper, Polestar's probe): unknown, never 0.
+        return {"char": char, "players": [], "total": None, "met_once": None, "sources": [],
+                "note": "unknown, not 0: no source named a player (" + ", ".join(
+                    n for n, _ in storemodels.PLAYER_SOURCES.values()) + ")"}
     return {"char": char, "players": out[:limit], "total": len(out),
             "met_once": sum(1 for r in out if r["days"] < 2),  # as the page: one group is several sightings
             # What named them, the source that sees a person day after day first, and what each can see.
@@ -1015,7 +1024,9 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
                     else None})
     out.sort(key=lambda d: d["item"])
     note = None if out else "No matching Auctionator prices. Select a ruleset and faction to query a specific house."
-    return {"char": char, "items": out[:limit], "total": len(out), "note": note, "house": house or None,
+    # No scan of the house at all: the count is unknown, never 0 (a scan with nothing matching is 0).
+    return {"char": char, "items": out[:limit], "total": len(out) if rows else None, "note": note,
+            "house": house or None,
             "prices": "lowest minimum buyout seen that day, per unit"}
 
 
@@ -1220,8 +1231,8 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
     each container was read, and what to do when the counts or the bank are
     missing or old."""
     if held is None:
-        return {"items": [], "total_items": 0, "counts_known": False, "bags_at": None, "bank_at": None,
-                "note": "no bags read yet (feed wow-bags, from Altoholic or Syndicator)",
+        return {"items": [], "total_items": None, "counts_known": False, "bags_at": None, "bank_at": None,
+                "note": "no bags read yet (feed wow-bags, from Altoholic or Syndicator): unknown, not 0",
                 "unlock": gearmod.SHEET_UNLOCK}
     want = (want or "").strip().lower()
     rows = [r for r in gearmod.held_items(held)
@@ -1370,7 +1381,9 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         **({"worn_sources_differ": [{"slot": d["slot_name"] or d["slot"], "values": [
             {"addon": v["name"], "item_id": v["item_id"]} for v in d["values"]]} for d in g["items_differ"]]}
            if g.get("items_differ") else {}),
-        "spec": sp["label"], "spec_from": sp.get("why"), "gear_score": a.get("gear_score"),
+        "spec": sp["label"], "spec_from": sp.get("why"),
+        # No source of the worn items: every slot counted empty, so the score is unknown, never 0.
+        "gear_score": a.get("gear_score") if worn_from is not None else None,
         # Whether Battle.net's read of the worn items' real stats stood behind
         # the scores (wowstats.coverage states): without it a worn
         # random-suffix item is scored on its likely suffix and its slot
@@ -1721,6 +1734,15 @@ class Tool:
     # May run as an MCP task (wowstats.mcp.tasks): its first call for a
     # character builds the analysis workspace, seconds of work.
     task: bool = False
+    # Carries `coverage` and `missing` (call): what the answer stood on and
+    # what it can't see. None: every tool that only reads. A tool that
+    # writes and still answers from the character's play (plan_session)
+    # says True.
+    footnotes: bool | None = None
+
+    @property
+    def says_sources(self) -> bool:
+        return (not self.writes) if self.footnotes is None else self.footnotes
 
     def __post_init__(self):
         if self.writes not in WRITES:
@@ -2045,12 +2067,12 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         # 1,500 and a longer coverage line cut the answer.
         note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
         out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note)
-    if isinstance(out, dict) and not tool.writes and "missing" not in out:
+    if isinstance(out, dict) and tool.says_sources and "missing" not in out:
         gap = missing_for(ctx, tool, args, out)
         if gap is not None:
             out = {**out, "missing": gap}
     # A one-character answer (it names its `char`) says what it stood on.
-    if isinstance(out, dict) and not tool.writes and "coverage" not in out and isinstance(out.get("char"), str):
+    if isinstance(out, dict) and tool.says_sources and "coverage" not in out and isinstance(out.get("char"), str):
         cov = coverage_for(ctx, out["char"])
         if cov is not None:
             out = {**out, "coverage": cov}

@@ -178,6 +178,17 @@ def test_kill_speed_from_the_recorder_alone(bare):
     assert got == {"kill_speed_combat_s": None, "kill_speed_combat_s_evidence": 1}
 
 
+def test_paid_kills_with_no_combat_record_have_no_kill_speed():
+    """Twelve paid kills and not one combat record (parked 56, 30 Nov): the
+    seconds are unknown, so the kill speed is NULL, never 0.0 s a kill."""
+    a = Asked([rec(0, "session", level=10), rec(1, "xp", xp=100, xp_max=1000)]
+              + [rec(10 + 5 * i, "kill", npc_id=1, level=10, classification="n", xp_reward=20) for i in range(12)])
+    assert a.db.execute("SELECT basis, seconds, kills, seconds_per_kill FROM kill_speed").fetchall() == [
+        ("recorder", None, 12, None)]
+    got = a.one("kill_speed_combat_s", "combat_seconds_per_kill")
+    assert got["kill_speed_combat_s"] is None and got["combat_seconds_per_kill"] is None
+
+
 def test_a_factions_standing_needs_its_faction(play):
     for m in ("rep_standing_now", "rep_reaction_now", "rep_to_next_points", "rep_to_next_s"):
         with pytest.raises(QueryError, match="group by faction_id"):

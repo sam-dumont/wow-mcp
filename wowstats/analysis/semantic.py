@@ -518,6 +518,12 @@ def _class_spells_sql() -> str:
     - unknown: without Altoholic's spellbook, a rank from that level or
       below that no source shows: learned before the Recorder, or not,
       can't be told.
+    - later: a rank from a level above the character's (what the next
+      trainer visits teach).
+
+    cost_copper and cost_from are the rank's price now and its basis from
+    the prepared class_rank_prices (wowstats.spending.rank_prices, the
+    chain gold_spend uses): nothing here prices a rank on its own.
 
     basis says which: altoholic (exact) or recorder (the estimate, from the
     Recorder's learn records and the combat log's casts).
@@ -537,13 +543,13 @@ def _class_spells_sql() -> str:
                     seen.add(root)
                     root = prev[root]
                 rows.append("(" + ", ".join(_lit(x) for x in (
-                    cls, r["id"], r.get("name"), r.get("rank") or 1, int(lv), r.get("cost_copper"),
-                    int(r.get("races") or 0), root, needs.get(r["id"]), int(r.get("cost_from") == "forever"))) + ")")
-    values = ", ".join(rows) or "(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
+                    cls, r["id"], r.get("name"), r.get("rank") or 1, int(lv), int(r.get("races") or 0), root,
+                    needs.get(r["id"]))) + ")")
+    values = ", ".join(rows) or "(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
     race_bit = " ".join(f"WHEN {_lit(k)} THEN {v}" for k, v in sorted(classguide.RACE_BIT.items()))
     sky_bit = " ".join(f"WHEN {_lit(k)} THEN {v}" for k, v in sorted(classguide.SKYBORNE_BITS.items()))
     return (
-        "WITH ref(cls, spell_id, spell, rank, spell_level, cost_copper, races, chain, needs_talent, listed) AS "
+        "WITH ref(cls, spell_id, spell, rank, spell_level, races, chain, needs_talent) AS "
         f"(VALUES {values}), "
         "me AS (SELECT (SELECT value FROM meta WHERE key = 'class') AS cls, "
         "(SELECT MAX(l) FROM (SELECT level AS l FROM records UNION ALL SELECT level FROM snapshots "
@@ -558,26 +564,21 @@ def _class_spells_sql() -> str:
         # still to come (known 0) are not learned.
         "got AS (SELECT r.chain, MAX(r.rank) AS rank FROM spells_known k JOIN ref r ON r.spell_id = k.spell_id "
         "JOIN me ON r.cls = me.cls WHERE COALESCE(k.known, 1) = 1 GROUP BY r.chain), "
-        # The price chain of wowstats.spending: what the trainer's window asked,
-        # else Forever's list price at the share the window asked of the list
-        # on other ranks (the character's discount), else the table's price.
-        "win AS (SELECT spell_id, copper FROM trainer_prices WHERE newest = 1), "
-        "off AS (SELECT SUM(w.copper) * 1.0 / SUM(r.cost_copper) AS share FROM win w JOIN ref r "
-        "ON r.spell_id = w.spell_id JOIN me ON r.cls = me.cls WHERE r.listed = 1 AND r.cost_copper > 0) "
+        # The price of each rank and its basis: wowstats.spending.rank_prices,
+        # prepared (class_rank_prices).
         "SELECT c.*, CASE WHEN c.learned = 1 THEN 'learned' WHEN c.needs_talent IS NOT NULL AND c.chain_learned = 0 "
-        "THEN 'talent' WHEN c.basis = 'altoholic' OR c.spell_level > c.recorder_level THEN 'missing' "
+        "THEN 'talent' WHEN c.spell_level > c.level_now THEN 'later' "
+        "WHEN c.basis = 'altoholic' OR c.spell_level > c.recorder_level THEN 'missing' "
         "ELSE 'unknown' END AS status, {who} "
-        "FROM (SELECT ref.spell_id, ref.spell, ref.rank, ref.spell_level, COALESCE(win.copper, CASE WHEN "
-        "ref.listed = 1 THEN CAST(ROUND(ref.cost_copper * COALESCE((SELECT share FROM off), 1)) AS BIGINT) "
-        "ELSE ref.cost_copper END) AS cost_copper, CASE WHEN win.copper IS NOT NULL THEN 'window' WHEN "
-        "ref.listed = 1 THEN 'list' WHEN ref.cost_copper IS NOT NULL THEN 'classic' END AS cost_from, "
+        "FROM (SELECT ref.spell_id, ref.spell, ref.rank, ref.spell_level, p.copper AS cost_copper, "
+        "CASE WHEN p.basis_kind <> 'none' THEN p.basis_kind END AS cost_from, me.level_now, "
         "ref.needs_talent, "
         "(SELECT k.source FROM spells_known k WHERE k.spell_id = ref.spell_id AND COALESCE(k.known, 1) = 1) "
         "AS source, me.recorder_level, me.basis, CASE WHEN got.rank >= ref.rank THEN 1 ELSE 0 END AS learned, "
         "CASE WHEN got.chain IS NOT NULL THEN 1 ELSE 0 END AS chain_learned FROM ref JOIN me ON me.cls = ref.cls "
-        "AND ref.spell_level <= me.level_now AND (ref.races = 0 OR me.race_bit IS NULL OR "
+        "AND (ref.races = 0 OR me.race_bit IS NULL OR "
         "(ref.races // me.race_bit) % 2 = 1) LEFT JOIN got ON got.chain = ref.chain "
-        "LEFT JOIN win ON win.spell_id = ref.spell_id) c")
+        "LEFT JOIN class_rank_prices p ON p.spell_id = ref.spell_id) c")
 
 
 VIEWS.update({"sem_reps": _reps_sql(), "sem_riding": _riding_sql(), "sem_class_spells": _class_spells_sql()})
@@ -686,7 +687,7 @@ def _view_sql(sig: tuple) -> tuple:
     out = []
     for name, v in views().items():
         c = layer.compile({"metrics": v["metrics"], "group_by": [v["entity"]], "where": v["where"]},
-                          attrs=v["dimensions"], view=True, no_key=v["no_key"])
+                          attrs=v["dimensions"], view=True, no_key=v["no_key"], zero=tuple(v["zero"]))
         if c["params"]:
             raise ValueError(f"view {name}: a view binds no value (its where tests for null only)")
         out.append((name, c["sql"]))
@@ -1027,6 +1028,10 @@ def _store_layer(sig: tuple):
         return Layer(sig=sig, store=True)
 
 
+# The units of a count a view may read as 0 where its model has no row (views' `zero`).
+COUNT_UNITS = ("deaths", "fights", "kills", "records")
+
+
 @functools.cache
 def views() -> dict[str, dict]:
     """semantic.yaml's views per grain, checked: each metric can be grouped by
@@ -1080,9 +1085,13 @@ def views() -> dict[str, dict]:
                 cols.append({"name": f"{n}_evidence", "unit": "observations",
                              "description": f"How many observations {n} rests on: below "
                                             f"{m['min_evidence']['at_least']} it is NULL (0: none, unavailable)."})
+        zero = list(v.get("zero") or [])
+        for n in zero:
+            if n not in metrics or by_name[n]["model"] == "cross" or by_name[n].get("unit") not in COUNT_UNITS:
+                raise ValueError(f"view {name}: zero lists the view's own counts only, not {n!r}")
         out[name] = {"name": name, "entity": entity, "description": v.get("description"), "metrics": metrics,
-                     "dimensions": attrs, "where": where, "no_key": no_key, "models": sorted(models),
-                     "columns": cols}
+                     "dimensions": attrs, "where": where, "no_key": no_key, "zero": zero,
+                     "models": sorted(models), "columns": cols}
     return out
 
 
@@ -1299,7 +1308,7 @@ class Layer:
             raise QueryError(f"can't compile that: {str(e).splitlines()[0][:240]}") from None
 
     def compile(self, q: dict, attrs=(), view: bool = False, max_limit: int | None = None,
-                no_key: str | None = None, exact: bool = False) -> dict:
+                no_key: str | None = None, exact: bool = False, zero: tuple = ()) -> dict:
         """The query checked and compiled: {sql, params, columns, definitions, query}.
         One model: its aggregate. Several: each model's aggregate, joined on
         the group_by columns (a full outer join, so a level with time but no
@@ -1310,7 +1319,11 @@ class Layer:
         shows its rows with no key under (per_zone's XP with no zone), where
         a NULL key would read as a row to skip. `exact`: the values before
         their rounding, for a check that works a ratio out again from its
-        sides (tests/invariants/test_paired.py); no answer shown uses it."""
+        sides (tests/invariants/test_paired.py); no answer shown uses it.
+        `zero`: a view's counts that read 0, not NULL, on a row their model
+        has nothing at, when that model has rows at all (its source ran: a
+        pull size with no death record had no death; with no record at all
+        the count stays unknown)."""
         q = normalise(q, max_metrics=None if view else MAX_METRICS, cat=self.cat, max_limit=max_limit)
         cat = self.cat
 
@@ -1412,6 +1425,14 @@ class Layer:
                 value = _sql_of(tree, lambda n, p=p: part_col(*p[n]))
             else:
                 value = part_col(*p[m["name"]])
+                if m["name"] in zero:
+                    # 0 only when every count of the model is on a row the view has (none on an unknown key)
+                    # and the model has rows at all (its source ran).
+                    model, measure = p[m["name"]]
+                    total, _ = self._one(model, [measure], m["name"], {**q, "group_by": [], "where": []}, [], ())
+                    value = (f"COALESCE({value}, CASE WHEN EXISTS (SELECT 1 FROM {_q(spec()[model]['table'])}) "
+                             f"AND (SELECT {_q(measure)} FROM ({total})) = (SELECT COALESCE(SUM({_q(measure)}), 0) "
+                             f"FROM m{names.index(model)}) THEN 0 END)")
             # A float only: a count or a whole sum reads as it is (floats).
             digits = decimals_of(m)
             if digits is not None and not exact and (m["model"] == "cross"
