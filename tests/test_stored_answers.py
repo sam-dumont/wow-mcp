@@ -46,7 +46,8 @@ def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeyp
     monkeypatch.setattr(again, "_build", lambda key, fn, lock: computed.append(key) or fn())
     srv = run_app(again)
     store.reads.clear()
-    for path in page_open(CHAR)[1:] + [f"/api/snapshot?name={CHAR}&level=12"]:
+    for path in page_open(CHAR)[1:] + [f"/api/snapshot?name={CHAR}&level=12", f"/api/talents?name={CHAR}",
+                                       f"/api/news?name={CHAR}"]:
         if path.startswith(("/api/analysis", "/api/nudge")):  # not in the set: read per request
             continue
         assert without_clock(body_of(srv, path)) == without_clock(body_of(built, path)), path

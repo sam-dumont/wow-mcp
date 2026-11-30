@@ -679,13 +679,17 @@ class App:
 
     def talent_history(self, name: str, live: bool = True) -> dict:
         """The talent history (wowstats.views): every stored source, and with
-        `live` Battle.net's last 3 weeks, read from vm-wow per request.
-        Never through the answer cache. Every view has it (owner,
+        `live` Battle.net's last 3 weeks, read from vm-wow. Every view has it (owner,
         2026-11-30: the published pages follow the private page's chain):
         the public one cut down to what its section draws (redact.PUBLIC),
         and both bundles are built with it (publish)."""
         hd = (self.char(name) or {}).get("header") or {}
-        h = self.views.talent_history(name, hd.get("class"), live=live)
+        if live:
+            # In the page's set (wowstats.prebuilt): vm-wow's Battle.net
+            # fingerprint is in data_mark, so a new read builds it again.
+            h = self.cached(f"talents:{name}", lambda: self.views.talent_history(name, hd.get("class"), live=True))
+        else:
+            h = self.views.talent_history(name, hd.get("class"), live=False)
         return h if self.view == "full" else redact.public("talents", h)
 
     def news(self, name: str | None, week: str | None = None) -> dict:
@@ -771,8 +775,8 @@ class App:
         """What says the answers may have changed (wowstats.prebuilt): the
         newest event and the number of events (an old session sent late
         moves only the count), vm-wow's Battle.net fingerprint (when vm-wow
-        doesn't answer, the last one seen, as the publisher does), and the
-        person's item facts: their shipper sends those after its events, so
+        doesn't answer, the last one seen, as the publisher does), the day, and
+        the person's item facts: their shipper sends those after its events, so
         a build the events started missed them (rc.2 on the lab: the Drowned
         City kept its bare names for a day)."""
         events = self.event_mark()
@@ -782,7 +786,9 @@ class App:
             fp = before[2] if before else ""
         f = self.item_facts.facts()
         facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
-        return *events, fp, facts
+        # The day too: what is coming up (news) and the other dated parts
+        # are worked out again each day, whatever the data does.
+        return *events, fp, facts, datetime.now(UTC).date().isoformat()
 
     def page_answers(self, only: str = "", keep: dict | None = None) -> dict:
         """Every answer a plain open of the page asks for (web/app.js loadChar
@@ -825,7 +831,9 @@ class App:
                     continue
                 ask(self.api_char, name)
                 tl = ask(self.timeline, name) or {}
+                ask(self.talent_history, name)
                 if full:
+                    ask(self.news, name)
                     for fn in (self.api_journal, self.overview, self.dungeons, self.loot, self.people, self.plan,
                                self.meta):
                         ask(fn, name)
