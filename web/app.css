@@ -1399,3 +1399,9 @@ details.srcs > summary { font: 400 13px var(--sans); letter-spacing: 0; color: v
 .anaprompt { margin: 0 0 14px; }
 .anaprompt .sub { margin: 0 0 6px; }
 #people-src:empty, #people-runs:empty { display: none; }
+.srcgroup.later { background: none; border: 0; padding: 0 0 0 4px; }
+.srcgroup.later > details > summary { cursor: pointer; list-style: none; }
+.srcgroup.later > details > summary::-webkit-details-marker { display: none; }
+.srcgroup.later > details > summary h4::before { content: "+ "; color: var(--gold); }
+.srcgroup.later > details[open] > summary h4::before { content: "\2212 "; }
+.srcgroup.later > details[open] { background: var(--sunk); border: 1px solid var(--rule); border-radius: 5px; padding: 10px 12px; }

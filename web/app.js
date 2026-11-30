@@ -1045,7 +1045,7 @@ function renderTalents(d) {
   } else if (!t.available) {
     kids.push(h('p', { class: 'empty' }, h('strong', { text: 'No talents yet.' }),
       ' They show once Battle.net has read this character (it reads every 2 hours), or once an addon that saves ' +
-      'the whole build (ForeverDB, WoWSims Exporter) has sent one.'));
+      'the whole build (ForeverDB_Helper) has sent one.'));
   } else {
     // Who read this build and when (views.talents_now): Battle.net, or the
     // newest whole build an addon read, with what that read may lack.
@@ -1126,7 +1126,20 @@ function talentWhen(c) {
   if (!c.window_start) return `by ${when(c.t)}, ${c.source_name || c.source} (already so at its first save)`;
   return `between ${when(c.window_start)} and ${when(c.t)}, ${c.source_name || c.source}`;
 }
-function talentChange(c) {
+// One row a change (views.talent_rows numbers the changes that tell one
+// move alike): the lead change (points per tree first) speaks, the other
+// sources that saw it are named under it.
+function talentRowsOf(changes) {
+  const rows = [];
+  const at = new Map();
+  for (const c of changes) {
+    const k = c.row ?? `solo${rows.length}`;
+    if (!at.has(k)) { at.set(k, rows.length); rows.push([]); }
+    rows[at.get(k)].push(c);
+  }
+  return rows.map((cs) => talentChange(cs[0], cs.slice(1)));
+}
+function talentChange(c, also = []) {
   const before = Object.fromEntries((c.before || []).map((t) => [t.tree, t.points]));
   const moved = (c.after || []).filter((t) => (before[t.tree] || 0) !== t.points)
     .map((t) => `${t.tree} ${before[t.tree] || 0} \u2192 ${t.points}`);
@@ -1139,7 +1152,8 @@ function talentChange(c) {
     : null;
   return h('li', {},
     h('p', { class: 'tchd' }, h('b', { text: PUBLIC ? dayOnly(c.date) : day(c.t) }), moved.length ? ` ${moved.join(' \u00b7 ')}` : ''),
-    h('p', { class: 'sub tchw', text: talentWhen(c) }),
+    h('p', { class: 'sub tchw', text: talentWhen(c) + (also.length
+      ? `; also seen by ${[...new Set(also.map((x) => x.source_name || x.source))].join(', ')}` : '') }),
     list('Gained ', c.gained || [], true), list('Dropped ', c.dropped || [], false));
 }
 function talentSources(t) {
@@ -1158,19 +1172,22 @@ function renderTalentHistory(name, t) {
     t.addon.then ? `. ${t.addon.then}` : '.') : null;
   const gaps = (t && t.not_recorded || []).length
     ? h('p', { class: 'sub thint', text: `Not saved by WoWSims Exporter: ${t.not_recorded.join(', ')}.` }) : null;
+  // The sources differ now: something to look at, so a status line; the
+  // values that differ sit in Sources and method.
+  const differ = (t && t.disagree || []).map((d) => `${d.what} (${d.values.map((v) => `${THIST_NAMES[v.source] || v.source} ${v.value}`).join(', ')})`);
+  if (differ.length) node.append(blockStatus(`The sources differ now on ${plural(differ.length, 'point')}: the newest read wins on the build above.`));
   if (!t || !t.available) {
-    node.append(h('p', { class: 'empty', text: t && t.sources ? 'No talent source has sent anything for this character yet: the Recorder writes a talent spell when you learn it.' : 'Talent changes can\u2019t be read right now. Reload the page in a minute.' }));
+    node.append(h('p', { class: 'empty', text: t && t.sources ? 'No talent source has sent anything for this character yet: Polestar Recorder writes a talent spell when you learn it.' : 'Talent changes can\u2019t be read right now. Reload the page in a minute.' }));
   } else if (!(t.changes || []).length) {
     node.append(h('p', { class: 'empty', text: 'No talent change in what the sources hold.' }));
   } else {
-    node.append(h('ol', { class: 'tchanges' }, t.changes.map(talentChange)));
+    const rows = talentRowsOf(t.changes);
+    node.append(h('ol', { class: 'tchanges' }, rows.slice(0, 3)));
+    if (rows.length > 3) node.append(more(h('ol', { class: 'tchanges' }, rows.slice(3))));
   }
-  const src = talentSources(t);
+  const src = sourcesLine(talentSources(t),
+    differ.length ? h('p', { class: 'sub thint tdiffer', text: `The sources differ now: ${differ.join('; ')}.` }) : null, gaps, hint);
   if (src) node.append(src);
-  const differ = (t && t.disagree || []).map((d) => `${d.what} (${d.values.map((v) => `${THIST_NAMES[v.source] || v.source} ${v.value}`).join(', ')})`);
-  if (differ.length) node.append(h('p', { class: 'sub thint tdiffer', text: `The sources differ now: ${differ.join('; ')}.` }));
-  if (gaps) node.append(gaps);
-  if (hint) node.append(hint);
   state.thist = { name, node };
   const old = $('#talents .thistory');
   if (old && name === state.char) old.replaceWith(node);
@@ -1240,9 +1257,15 @@ function renderClassGuide(d) {
     g.respec ? h('p', { class: 'cgrespec' }, h('b', { text: `Level ${g.respec.level}: ` }), g.respec.action) : null) : null;
   const habits = (g.habits || []).length ? h('div', { class: 'cgcol' }, h('h3', { text: 'Habits' }),
     h('ul', { class: 'cghabits' }, g.habits.map((x) => h('li', { text: x })))) : null;
+  const first = train[0] || null;
+  const restTrain = train.slice(1);
+  const spend = (g.talents || []).filter((p) => p.now).length;
   fill(box, h('h2', { class: 'rule-title', text: `${titleCase(g.class)} at level ${g.level}` }),
-    h('div', { class: 'cggrid' },
-      train.length || where ? h('div', { class: 'cgcol' }, ...train, where) : null, tal, habits));
+    first ? null : obsLine('Nothing to train at this level.'),
+    spend ? doLine(`${plural(spend, 'talent point')} to spend now: see below.`) : null,
+    first,
+    more(h('div', { class: 'cggrid' },
+      restTrain.length || where ? h('div', { class: 'cgcol' }, ...restTrain, where) : null, tal, habits)));
 }
 
 // ------------------------------------------------------------ state of the meta
@@ -1343,7 +1366,8 @@ function renderMetaFull(a) {
     h('ul', { class: 'metaparts' }, ad.parts.map(metaPart))) : null;
   // Getting ready for an event that is near (advice, not in the score) comes
   // first: it has a day.
-  const todo = [...((ad && ad.prep) || []), ...((ad && ad.gaps) || [])];
+  // An upgrade is in the Upgrades block already: only the other moves here.
+  const todo = [...((ad && ad.prep) || []), ...((ad && ad.gaps) || [])].filter((g) => g.kind !== 'upgrade');
   const gaps = todo.length ? h('div', { class: 'metagaps' }, h('h3', { text: 'What to change' }),
     capped(todo.map((g) => moveEl(g, null)), 3, (n) => `${n} more`, 'moves')) : null;
   const coming = (m.coming_up || []).filter((e) => e.concerns_you !== false).slice(0, 3);
@@ -1359,11 +1383,13 @@ function renderMetaFull(a) {
   const enchants = metaList('Enchants', m.enchants, (x) => h('li', {}, h('b', { text: `${x.slot || 'Any'}: ` }),
     x.url ? whRef({ url: x.url, name: x.enchant || x.title || 'enchant' }) : (x.enchant || x.title || ''), x.text ? h('span', { class: 'sub', text: ` ${x.text}` }) : null));
   const shifts = metaList('What changed lately', m.shifts, (x) => h('li', {}, x.date ? h('b', { text: `${metaDate(x.date)}: ` }) : null, x.text));
-  const more = [metaList('Summary sources', m.summary_evidence, metaLine), standing, build, metaList('Stats', m.stats, metaLine), metaList('Gear', m.gear, metaLine), enchants,
+  const parts = [metaList('Summary sources', m.summary_evidence, metaLine), standing, build, metaList('Stats', m.stats, metaLine), metaList('Gear', m.gear, metaLine), enchants,
     metaList('Consumables', m.consumables, metaLine), metaList('Professions', m.professions, metaLine), shifts].filter(Boolean);
-  const full = more.length ? h('details', { class: 'metamore' }, h('summary', { text: 'The meta in full' }),
-    h('div', { class: 'metagrid' }, more)) : null;
-  fill(box, metaHead(m), m.summary ? h('p', { class: 'metatext', text: m.summary }) : null, soon, score, gaps, full);
+  const full = parts.length ? h('details', { class: 'metamore' }, h('summary', { text: 'The meta in full' }),
+    h('div', { class: 'metagrid' }, parts)) : null;
+  const lead = ad && ad.available ? headline(`${ad.label}: ${ad.score}/100 of the ${ad.spec || 'reference'} build at level ${ad.level}.`) : null;
+  fill(box, metaHead(m), lead, todo.length ? doLine(`${todo[0].title || todo[0].text || ''}${todo[0].title ? '.' : ''}${todo[0].action ? ` ${todo[0].action}` : ''}`) : obsLine(),
+    more(m.summary ? h('p', { class: 'metatext', text: m.summary }) : null, soon, score, gaps, full));
 }
 async function loadMeta(name) {
   const current = latestRequest('meta');
@@ -2063,7 +2089,7 @@ function renderAdvice(a) {
     shown.add(best);
     if (view === 'where') alts.forEach((u) => shown.add(u));
   }
-  const more = allUps(a).filter((u) => !small(u, a) && !shown.has(u));
+  const extra = allUps(a).filter((u) => !small(u, a) && !shown.has(u));
   const body = view === 'slot' ? bySlot(a, picks) : byWhere(a, [...shown]);
   // #up-<slot>: where the Overview's upgrade moves lead. The slot's best
   // carries it in either view (one id per slot: rings and trinkets share a
@@ -2080,7 +2106,10 @@ function renderAdvice(a) {
   // an upgrade to go and get.
   // By slot says it on each slot (bySlot's BiS rows): only the other view lists them.
   const unknown = view === 'slot' ? [] : a.slots.filter((sl) => sl.bis_unknown);
-  fill(box, head, a.ah && a.ah.notice ? h('p', { class: 'ahnote', text: a.ah.notice }) : null, body,
+  const nowN = Number(body.dataset.now || 0);
+  fill(box, head, a.ah && a.ah.notice ? blockStatus(a.ah.notice) : null,
+    view === 'where' ? headline(nowN ? `${plural(nowN, 'upgrade')} you can take now, best first.` : 'Nothing better you can take now: what comes later is below, one line a source.') : null,
+    body, more(
     none.length ? h('p', { class: 'sub nothing', text: `Nothing better for: ${[...new Set(none)].join(', ')}.` }) : null,
     unknown.length ? h('details', { class: 'upmore bisunknown' },
       h('summary', { text: `Best possible, out of plain reach: ${unknown.length} slot${unknown.length > 1 ? 's' : ''}` }),
@@ -2090,11 +2119,11 @@ function renderAdvice(a) {
         h('b', { text: `${sl.slot_name}: ` }), sl.bis_unknown.name || `item ${sl.bis_unknown.item_id}`,
         ` (score ${fmtNum(sl.bis_unknown.score)}${sl.bis_unknown.effort ? `, ${sl.bis_unknown.effort}` : ''}, where: `,
         sl.bis_unknown.sources && sl.bis_unknown.sources[0] ? sourceEl(sl.bis_unknown.sources[0]) : 'unknown', ')')))) : null,
-    more.length ? h('details', { class: 'upmore' }, h('summary', { text: `${more.length} more upgrade${more.length > 1 ? 's' : ''}` }),
-      compactList(a, more)) : null,
+    extra.length ? h('details', { class: 'upmore' }, h('summary', { text: `${extra.length} more upgrade${extra.length > 1 ? 's' : ''}` }),
+      compactList(a, extra)) : null,
     smalls.length ? h('details', { class: 'upmore' }, h('summary', { text: `${smalls.length} small upgrade${smalls.length > 1 ? 's' : ''} or rare drop${smalls.length > 1 ? 's' : ''}` }),
       compactList(a, smalls)) : null,
-    weightsExport(a));
+    weightsExport(a)));
 }
 
 // The same weights as text for the Forever Leveling BiS addon
@@ -2201,11 +2230,13 @@ function byWhere(a, list) {
         return acc;
       }, 0);
       const odds = dropRates(open);
+      g.now = open.length;
       if (!open.length) g.label = 'none open yet';
       else if (g.kind === 'world') g.label = `${plural(open.length, 'world drop')} at your level`;
       else g.label = `${plural(open.length, 'drop upgrade')} · ${dropChanceText(odds)}`;
     } else {
       const open = g.items.filter(({ u }) => feasible(u, a.level).now);
+      g.now = open.length;
       g.value = open.reduce((x, { u }) => x + u.gain, 0);
       g.rank = open.reduce((x, { u }) => x + rankOf(u), 0);
       g.label = open.length ? `${plural(open.length, 'upgrade')} you can take now` : 'none open yet';
@@ -2218,17 +2249,23 @@ function byWhere(a, list) {
     // The listing that put the item in this group: ahOf() takes only one
     // seen today or yesterday, and an older one put a stale listing here
     // (srcs[0]), whose null broke the whole Upgrades list.
+    g.now = now.length;
     const cost = now.reduce((x, { s }) => x + (s.price_copper || 0), 0);
     g.label = now.length ? `${plural(now.length, 'upgrade')} for ${priceText(cost)} in all` : 'none you can wear yet';
   }
   // Ranked on the fit-weighted gain: a dungeon of someone else's drops
   // comes after one of yours (gearfit.py), the label stays the plain gain.
   const ranked = [...groups.values()].sort((x, y) => (y.kind === 'held') - (x.kind === 'held') || y.rank - x.rank);
-  return h('ol', { class: 'srcgroups' }, ranked.map((g) => h('li', { class: 'srcgroup' },
-    h('div', { class: 'sghead' }, h('h4', {}, g.title),
-      levelRange(g.levels) ? h('span', { class: 'sub', text: `levels ${levelRange(g.levels)}` }) : null,
-      h('span', { class: 'sgval', text: g.label })),
-    ...groupRows(g, a))));
+  // What you can take now stays open; a group with nothing open yet is one
+  // line, its items behind it (the block rules of 30 Nov 2026).
+  const head = (g, tag) => h(tag, { class: 'sghead' }, h('h4', {}, g.title),
+    levelRange(g.levels) ? h('span', { class: 'sub', text: `levels ${levelRange(g.levels)}` }) : null,
+    h('span', { class: 'sgval', text: g.label }));
+  const el = h('ol', { class: 'srcgroups' }, ranked.map((g) => (g.now
+    ? h('li', { class: 'srcgroup' }, head(g, 'div'), ...groupRows(g, a))
+    : h('li', { class: 'srcgroup later' }, h('details', {}, head(g, 'summary'), ...groupRows(g, a))))));
+  el.dataset.now = String(ranked.reduce((x, g) => x + (g.now || 0), 0));
+  return el;
 }
 
 // A group shows its best 3 (the display rule holds per list, not only per
@@ -4063,7 +4100,17 @@ const MOVE_KIND = {
   deaths_zone: ['Deaths', 'See deaths'], deaths_creature: ['Deaths', 'See deaths'], deaths_level_gap: ['Deaths', 'See deaths'],
   slow_steps: ['Guide', 'See guide steps'], talents: ['Talents', 'See talents'], enchant: ['Enchants', 'See the gear'],
   slow_level: ['Pace', 'See the climb'], prep: ['Prepare', 'See what’s coming'],
+  analysis: ['Your play', 'See how you play'],
 };
+// The play analysis' to-dos as moves (its nudges: what, where, what blocks
+// it, the next step), marked as the analysis' with its date.
+function analysisMoves(an) {
+  if (!an || !Array.isArray(an.nudges)) return [];
+  const at = an.last_analysis && an.last_analysis.at;
+  return an.nudges.map((n) => ({ kind: 'analysis', link: '#analysis', title: n.text,
+    detail: [n.where ? `Where: ${n.where}.` : null, n.blocked_by ? `Blocked by: ${n.blocked_by}.` : null].filter(Boolean).join(' ') || null,
+    action: n.next_step || null, from: at ? `from your analysis, ${day(at)}` : 'from your analysis' }));
+}
 function sourceLine(src) {
   if (!src) return null;
   const z = src.zone;
@@ -4175,7 +4222,8 @@ function moveEl(mv, nowZone) {
   a.addEventListener('click', (ev) => { ev.preventDefault(); goTo(mv.link); });
   return h('li', { class: 'move k-' + mv.kind },
     h('span', { class: 'mk', text: label }),
-    h('div', { class: 'mbody' }, h('div', { class: 'mwhat' }, what), why.filter(Boolean).length ? h('div', { class: 'mwhy' }, why) : null),
+    h('div', { class: 'mbody' }, h('div', { class: 'mwhat' }, what, mv.from ? h('span', { class: 'pill', text: mv.from }) : null),
+      why.filter(Boolean).length ? h('div', { class: 'mwhy' }, why) : null),
     a);
 }
 
@@ -4297,9 +4345,12 @@ function renderOverview(ov, err, an) {
   // actionable): the analysis' pattern lines describe, and stay folded in
   // the full view's "How you play"; its actions are there and, screened,
   // on /zogzog/.
-  const moves = (ov.moves || []).filter((mv) =>
+  const served = (ov.moves || []).filter((mv) =>
     (mv.source?.kind !== 'ah' || ahAge(mv.source) <= 1) &&
     (!mv.item?.with?.price_copper || ahAge(mv.item.with) <= 1));
+  // The analysis' first to-do shows among the first three; the rest follow the server's.
+  const mine = analysisMoves(an);
+  const moves = [...served.slice(0, 2), ...mine.slice(0, 1), ...served.slice(2), ...mine.slice(1)];
   const recent = tr.per_level || [];
   const paceHost = h('div', { class: 'pacehost' });
   paceRedraw = null;
@@ -4366,8 +4417,8 @@ function communityLine(it) {
 }
 function renderCommunity(list) {
   if (!(list || []).length) return null;
-  return h('div', { class: 'nwcommunity' },
-    h('h3', {}, 'What players are saying', h('span', { class: 'metawhen', text: ' opinions, not facts' })),
+  return h('details', { class: 'nwcommunity more' },
+    h('summary', {}, `What players are saying (${list.length} threads)`, h('span', { class: 'metawhen', text: ' opinions, not facts' })),
     h('ul', { class: 'moves' }, ...list.map(communityLine)));
 }
 function renderNews(host, n) {
@@ -4663,10 +4714,12 @@ async function loadPlan(name) {
   const rev = r ? h('p', { text: `Last plan (${r.hours} h): ` + (r.ratio ? `you needed ${r.ratio}× the planned time` :
     'not far enough in to compare') + (r.end_actual != null ? `; level ${r.end_actual} at its end, ${r.end_planned} planned.` :
     '.') }) : h('p', { class: 'sub', text: 'No plan compared yet: make one, play past its first checkpoint.' });
-  fill(out, h('p', { text: `Gold ${s.gold}` + (s.gold_rate ? `, ${s.gold_rate} net over ${s.gold_rate_window || `${s.gold_rate_n} logouts`}` +
+  const head = h('p', { class: 'planline' }, h('b', { text: 'Plan your next hours' }),
+    s.review && s.review.ratio ? `: your last plan took ${s.review.ratio}× its planned time.` : '.');
+  fill(out, head, more(h('p', { text: `Gold ${s.gold}` + (s.gold_rate ? `, ${s.gold_rate} net over ${s.gold_rate_window || `${s.gold_rate_n} logouts`}` +
     (s.gold_rate_all_time ? ` (${s.gold_rate_all_time} all-time)` : '') +
     (s.gold_income_rate ? `, ${s.gold_income_rate} before the training the records price.` : '.') : '.') }),
-    ...tiers, rev, ...dungeonForecastLines(s.dungeon_forecasts));
+    ...tiers, rev, ...dungeonForecastLines(s.dungeon_forecasts)));
 }
 
 function dungeonForecastLines(report) {
@@ -4840,7 +4893,11 @@ function characterSourceTimes(d) {
   if (PUBLIC || !d?.coverage) return null;
   const rows = [];
   const names = { recorder: 'Polestar Recorder', polestar: 'Polestar character sheet', gear: 'Gear and bags',
-    quests: 'Quest history', prices: 'Auctionator scans', battlenet: 'Battle.net' };
+    quests: 'Quest history', prices: 'Auctionator scans', battlenet: 'Battle.net',
+    foreverdb: 'ForeverDB_Helper records', foreverdb_armory: 'ForeverDB_Helper character sheet' };
+  // The combat log's state is the Fights block's (its Sources and method line).
+  const fl = state.fights && state.fights.coverage;
+  if (fl && fl.state) rows.push(h('dt', { text: 'Combat log' }), h('dd', { text: [fl.state, fl.as_of].filter(Boolean).join(' · ') }));
   for (const [key, label] of Object.entries(names)) {
     const source = d.coverage[key];
     if (!source?.state) continue;
@@ -5090,7 +5147,8 @@ async function renderNoChars() {
   if (!STATIC && !PUBLIC) {
     try { me = await getJSON('/api/me'); } catch (e) { me = null; }
   }
-  const step = (id, n, what) => h('p', {}, h('a', { class: 'coachbtn', href: `/start#step-${id}`, text: `Step ${n}: ${what}` }));
+  // /start shows the step the person is at (account.js): no step number or anchor here.
+  const step = (what) => h('p', {}, h('a', { class: 'coachbtn', href: '/start', text: what }));
   let next;
   if (STATIC || PUBLIC) {
     next = [h('p', { text: 'Nothing here yet. The page fills in after the first session played with the addons on.' })];
@@ -5098,12 +5156,12 @@ async function renderNoChars() {
     next = [h('p', { text: me.owner ? 'Your page has no address: set WOW_OWNER_SLUG and restart wow-stats.'
       : "Your page's address needs a fix from the person who runs this site. Nothing to do on your side: this page carries on once it's fixed." })];
   } else if (me && !me.shipper_set_at) {
-    next = [h('p', { text: 'Next: install the shipper on the computer you play on.' }), step('install', 3, 'run the install command')];
+    next = [h('p', { text: 'Next: install the shipper on the computer you play on.' }), step('Open the start page: run the install command')];
   } else if (me) {
     next = [h('p', { text: 'The shipper is installed. Play a few minutes with Polestar and Polestar Recorder on, then /reload: your character shows up here within 5 minutes.' }),
-      step('play', 4, 'play 5 minutes')];
+      step('Open the start page: play 5 minutes')];
   } else {
-    next = [h('p', { text: 'Install the shipper on the computer you play on and point it at this server (README, “Install in 3 steps”). Then play a few minutes with Polestar and Polestar Recorder on and /reload.' })];
+    next = [h('p', { text: 'Install the shipper on the computer you play on and point it at this server (the start page, /start, walks you through it). Then play a few minutes with Polestar and Polestar Recorder on and /reload.' })];
   }
   const panel = h('div', { class: 'who nochars' }, h('h1', { text: 'No character yet' }), ...next);
   for (const sel of ['.sections', '.grid', '.tabs']) {

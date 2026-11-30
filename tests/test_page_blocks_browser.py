@@ -1,0 +1,163 @@
+"""The page's blocks, closed, in a real browser (owner, 2026-11-30: "the UI
+is too busy ... impossible to really understand what is happening", and
+"there's no mention of the kill speed or anything on the dashboard?").
+
+The three block rules, on the docs demo (tests/degraded.py):
+- closed, a block shows one sentence and at most three numbers, the rest
+  behind Details (closed);
+- sources, coverage and method sit in one closed "Sources and method" line,
+  the last thing in the block;
+- a status line under a title only where there is something to do.
+The Fights block reads one server answer (/api/fights) and says the same
+numbers, from the combat log or, without one, from the Recorder with that
+basis said. The tab split: Leveling holds the climb, Fights, How you play
+and Dungeons; Character does not, at 1280 and 390 px.
+
+Needs the `browser` group. About 40 s on one worker."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+from tests import degraded as D  # noqa: E402
+from tests.conftest import Running  # noqa: E402
+from tests.test_browser import settled  # noqa: E402
+from wowstats import ui  # noqa: E402
+from wowstats.mcp import tools as T  # noqa: E402
+
+# How you play shows only where the viewer can act on it (an assistant or the
+# server's timer): the docs demo has neither, so it is checked in
+# tests/test_analysis_refresh_browser.py.
+LEVELING = ("levels", "fights", "dungeons")
+
+
+def _serve(tmp, rows):
+    mp = pytest.MonkeyPatch()
+    mp.setenv("WOW_ITEMS", "off")
+    vl = D.VL(rows)
+    env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "MODEL3D": "off",
+           "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp), "WOW_ITEMS": "off"}
+    T._MISSING.clear()
+    return Running(ui.App(env)), vl, mp
+
+
+@pytest.fixture(scope="module", params=["full", "no-combatlog"])
+def site(request, tmp_path_factory):
+    r, vl, mp = _serve(tmp_path_factory.mktemp(request.param), D.rows_for(request.param))
+    r.scenario = request.param
+    yield r
+    r.close()
+    vl.close()
+    mp.undo()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as e:  # noqa: BLE001 - not installed
+            pytest.skip(f"no chromium: {e}")
+        yield b
+        b.close()
+
+
+def _open(browser, site, tab, width):
+    pg = browser.new_page(viewport={"width": width, "height": 900})
+    errors = []
+    pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
+    pg.goto(f"{site.base}/?char={D.CHAR}", wait_until="domcontentloaded")
+    settled(pg, timeout=60)
+    pg.click(f"#tab-{tab}")
+    pg.wait_for_selector("#fights .body > *", timeout=60000) if tab == "leveling" else None
+    settled(pg, timeout=60)
+    return pg, errors
+
+
+RULES = """() => {
+  const out = [];
+  for (const box of document.querySelectorAll('#main section')) {
+    if (box.hidden || !box.offsetParent) continue;
+    const id = box.id || box.className;
+    for (const f of box.querySelectorAll('.figures')) {
+      if (f.querySelectorAll('dd').length > 3) out.push(`${id}: more than three numbers`);
+    }
+    for (const d of box.querySelectorAll('details.more, details.srcs')) {
+      if (d.open) out.push(`${id}: ${d.className} open at load`);
+    }
+    for (const s of box.querySelectorAll('details.srcs')) {
+      const host = s.parentElement;
+      if (host.lastElementChild !== s) out.push(`${id}: Sources and method is not the last thing`);
+    }
+    const lines = [...box.querySelectorAll('.bstatus')].filter((x) => x.offsetParent);
+    if (lines.length > 1) out.push(`${id}: ${lines.length} status lines`);
+  }
+  return out;
+}"""
+
+
+@pytest.mark.parametrize("tab", ["overview", "leveling"])
+@pytest.mark.parametrize("width", [1280, 390])
+def test_every_block_follows_the_three_rules(site, browser, tab, width):
+    if site.scenario != "full":
+        pytest.skip("the rules are checked on the full demo")
+    pg, errors = _open(browser, site, tab, width)
+    try:
+        assert pg.evaluate(RULES) == []
+        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        # The tab split: the Leveling blocks show in Leveling only.
+        shown = pg.evaluate(f"{list(LEVELING)}.filter((id) => {{ const e = document.getElementById(id);"
+                            " return e && !e.hidden && e.offsetParent; })")
+        assert shown == (list(LEVELING) if tab == "leveling" else [])
+        assert not errors, errors
+    finally:
+        pg.close()
+
+
+def test_fights_say_the_servers_numbers_with_their_basis(site, browser):
+    status, _, body = site.get(f"/api/fights?name={D.CHAR}")
+    assert status == 200
+    f = json.loads(body)
+    pg, errors = _open(browser, site, "leveling", 1280)
+    try:
+        box = pg.locator("#fights")
+        head = box.locator(".headline").inner_text()
+        figs = box.locator(".figures dd").all_inner_texts()
+        assert len(figs) <= 3
+        if site.scenario == "full":
+            assert f["basis"] == "combatlog"
+            assert head.startswith(f"Kill speed over your {f['fights']:,} logged fights since ")
+            assert figs[0] == f"{f['s_per_kill']:.1f} s" and figs[1] == f"{f['dps']:.1f}"
+            assert box.locator(".figures dt").all_inner_texts() == ["a kill", "damage a second",
+                                                                   "fights with 2+ attackers"]
+        else:
+            # No fight: the Recorder's seconds in combat, that basis said, and the do-line
+            # turns the combat log on.
+            assert f["basis"] == "recorder"
+            assert "counted by Polestar Recorder" in head and "the combat log has no fight yet" in head
+            assert figs[0] == f"{f['s_per_kill']:.1f} s"
+            assert f["do"]["rule"] == "combatlog"
+            assert box.locator(".doline").count() == 1
+        # Every number above is the server's: nothing is worked out on the page.
+        assert pg.locator("#fights details.srcs").count() == 1
+        assert not errors, errors
+    finally:
+        pg.close()
+
+
+def test_the_kill_speed_tile_takes_the_guide_tiles_place(site, browser):
+    if site.scenario != "full":
+        pytest.skip("one look is enough")
+    pg, errors = _open(browser, site, "home", 1280)
+    try:
+        pg.wait_for_selector(".ovkill", timeout=60000)
+        tiles = pg.locator(".ovbanner .tiles > div dt, .ovbanner dt").all_inner_texts()
+        assert "Kill speed" in " ".join(tiles) and "Guide" not in tiles
+        assert not errors, errors
+    finally:
+        pg.close()
+
