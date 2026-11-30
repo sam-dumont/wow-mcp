@@ -72,7 +72,11 @@ MAX_BYTES = 8_000_000  # one data file; the biggest today is 1.5 MB
 SCHEMA = 1
 
 LABELS = {"s": "seen in Forever", "c": "clue (unconfirmed)", "f": "Forever client", "k": "Classic data"}
-STANDINGS = {4: "Neutral", 5: "Friendly", 6: "Honored", 7: "Revered", 8: "Exalted"}
+# A reputation source's standing is the client's ItemSparse RequiredReputationRank, which
+# counts from 0 (0 Hated .. 3 Neutral, 4 Friendly .. 7 Exalted); the game's own standing IDs
+# (GetFactionInfo, wowstats.gear.STANDING_IDS) count from 1. Read as 1-based, every vendor
+# item came out one standing low (Talisman of Arathor at Neutral, Wowhead: Friendly).
+STANDINGS = {3: "Neutral", 4: "Friendly", 5: "Honored", 6: "Revered", 7: "Exalted"}
 KINDS = ("quest", "vendor", "drop", "creature", "rare", "craft", "reputation", "pvp", "world", "object", "container")
 
 
