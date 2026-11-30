@@ -6585,7 +6585,7 @@ def install_recorder(wow: Path, fetch=_download, url: str | None = None, sha256:
 ADDONS = [
     {"id": "polestar", "name": "Polestar", "dir": "Polestar", "required": True,
      "url": "https://www.curseforge.com/wow/addons/polestar",
-     "what": "level times, quests, deaths, dungeons, the gear advice"},
+     "what": "level times, guide steps, dungeon runs, the gear advice"},
     {"id": "recorder", "name": "Polestar Recorder", "dir": "Polestar_Recorder", "required": True,
      "url": "https://github.com/fitzforge/polestar/releases/latest", "what": "your play sessions, zone by zone"},
     {"id": "auctionator", "name": "Auctionator", "dir": "Auctionator", "required": False,

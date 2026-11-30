@@ -34,12 +34,12 @@
       "body": [
         "Install Polestar with the CurseForge app (https://www.curseforge.com/download/app), under WoW Forever. The other addons are optional: your start page says what each adds."
       ],
-      "check": "Character select, AddOns: Polestar and Polestar Recorder are ticked, and you typed /psrec on once in game (not needed with the Polestar Client). The others are optional: Altoholic sends your own gear and bags (without it, Battle.net's copy of your gear, no bags). Once data arrives (step 4), each addon turns green in the list on this page.",
+      "check": "Character select, AddOns: Polestar and Polestar Recorder are ticked, and you typed /psrec on once in game (not needed with the Polestar Client). The others are optional: Altoholic sends your own gear and bags (without it, ForeverDB's or Battle.net's copy of your gear, no bags). Once data arrives (step 4), each addon turns green in the list on this page.",
       "if_not": "Missing from the AddOns list: the folder is one level too deep (Interface/AddOns/Polestar/Polestar/...). Move it up so Interface/AddOns/Polestar/Polestar.toc exists, then restart WoW.",
       "media": null,
       "clip": "browser#addons",
       "generic": {
-        "check": "Character select, AddOns: Polestar and Polestar Recorder are ticked, and you typed /psrec on once in game (not needed with the Polestar Client). The others are optional: Altoholic sends your own gear and bags (without it, Battle.net's copy of your gear, no bags); your start page says what each adds."
+        "check": "Character select, AddOns: Polestar and Polestar Recorder are ticked, and you typed /psrec on once in game (not needed with the Polestar Client). The others are optional: Altoholic sends your own gear and bags (without it, ForeverDB's or Battle.net's copy of your gear, no bags); your start page says what each adds."
       }
     },
     {
@@ -66,7 +66,7 @@
         }
       },
       "code_note": "It works once, within 15 minutes. Used or expired: click \"Get my install command\" again.",
-      "check": "The output says \"wow-stats is installed. WoW folder: ...\" and that folder is your _forever_ folder.",
+      "check": "The output ends with \"wow-stats is installed.\", and the list above it says \"WoW Forever folder:\" with your _forever_ folder.",
       "if_not": "\"WoW folder not found\" or the wrong folder: see \"WoW folder not found\" under troubleshooting. \"This install code expired or was used already\": get a new command and run it.",
       "media": "install-mac.mp4",
       "clip": "install-mac",
@@ -104,7 +104,7 @@
       "caption": "Your character, your climb and your gear.",
       "body": [
         "Open My page: each character you played with the addons on is in the list at the top, with level, gear and time per level.",
-        "Battle.net's copy (their look, and your gear without Altoholic) comes within minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings."
+        "Battle.net's copy (their look, and your gear when no addon sent it) comes within about 10 minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings."
       ],
       "check": "Your character is in the list at the top of My page.",
       "if_not": "Step 4 ticked but no character: Polestar Recorder is off for that character. Tick it in AddOns at character select, /reload, wait 5 minutes.",
@@ -114,7 +114,7 @@
         "body": [
           "Open {base}: your characters are in the list at the top."
         ],
-        "check": "Your character is in the list at the top of your page. Battle.net's copy (their look, and your gear without Altoholic) comes within minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings.",
+        "check": "Your character is in the list at the top of your page. Battle.net's copy (their look, and your gear when no addon sent it) comes within about 10 minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings.",
         "if_not": "\"It works\" but no character: Polestar Recorder is off for that character. Tick it in AddOns at character select, /reload, wait 5 minutes."
       }
     },
@@ -216,7 +216,7 @@
       "name": "Polestar",
       "required": true,
       "url": "https://www.curseforge.com/wow/addons/polestar",
-      "what": "level times, quests, deaths, dungeons, the gear advice",
+      "what": "level times, guide steps, dungeon runs, the gear advice",
       "step": "Install it, then tick it in AddOns at character select.",
       "then": "Tick it in AddOns at character select.",
       "source": "curseforge",
@@ -263,7 +263,7 @@
       "dir": "Altoholic",
       "feeds": ["played", "quests:altoholic", "wow-altoholic"],
       "adds": [
-        "Your spellbook: every spell you know and the ones still to come, with their level. Without it, the class trainer list is an estimate from the spells the Recorder saw you learn.",
+        "Your spellbook: every spell you know and the ones still to come, with their level. Without it, the class trainer list is an estimate from the spells the Recorder saw you learn and the ranks the combat log saw you cast.",
         "Reputations, even for characters the Recorder never saw. Without it, only the changes the Recorder saw.",
         "Your character sheet stats (base stats, crit, hit rating, mp5, dodge) and your lifetime honorable kills. No resistances: Altoholic doesn't save them.",
         "Raid and dungeon lockouts, with the bosses killed and the reset day. They fill once you have one.",
@@ -330,21 +330,24 @@
     "title": "What the little program does",
     "body": [
       "A small Python program that runs in the background on the computer you play on, every 5 minutes. It never touches the game: it reads the files WoW writes on /reload or logout.",
-      "Each run turns what's new in your WTF folder into events and posts them to your page with your own upload password; a copy of what it sent stays in WoWArchive in your home folder. With Git installed (Macs often have it), it also keeps every version of the WTF folder there. Nothing is sent twice; offline, it waits for the next run.",
+      "Each run turns what's new in your WTF folder into events and posts them to your page with your own upload password; a copy of what it sent stays in WoWArchive in your home folder, with every version of the addon files it reads and each combat log, gzipped. Nothing is sent twice; offline, it waits for the next run.",
       "The first run sends your whole history: everything your addons saved so far."
     ],
     "sends": [
       "your addons' saved files (SavedVariables), every character",
-      "WoW's combat logs, when there are any"
+      "what it read in WoW's combat log, when it's on: your fights, with the other players in them by in-game name and their numbers; the players the log names (name, level, class, race, role, zone); your companion. Never a line of the log itself",
+      "the Polestar Client's record of what it sent, when you use the Client",
+      "the game's 3D files your page's 3D view needs, and the facts of new items from the game's cache"
     ],
     "never": [
       "your WoW or Battle.net password",
-      "anything outside the WoW folder"
+      "anything outside the World of Warcraft folder, the Polestar Client's folder and the files you name in its config"
     ]
   },
   "update": [
     "Addons: Update all in CurseForge.",
-    "The program and Polestar Recorder update themselves.",
+    "The program updates itself: it checks every 2 hours. After an update it reads your archive and kept combat logs again by itself when the new version reads more from them.",
+    "Polestar Recorder: the update command below installs a newer release (a newer one you have stays).",
     "New computer or leaked password: Reset my upload password, then run the new install command."
   ],
   "uninstall": {
@@ -399,8 +402,9 @@
       ]
     },
     "tabs": [
-      ["Overview", "your pace, hours to the next level, your next 3 moves."],
-      ["Character", "your gear, each slot's best upgrade and where it drops, dungeons worth running, a session plan."],
+      ["Overview", "your pace, hours to the next level, your next 3 moves, what your analysis says to do, a session plan."],
+      ["Character", "your gear, each slot's best upgrade and where it drops, talents and how they changed, what to train, your class's meta."],
+      ["Leveling", "your climb, your fights and kill speed, how you play, dungeons worth running, and the records: zones, guide steps, deaths, loot, people, flights."],
       ["Timeline and Journal", "every level, death and session, and your look at each level."],
       ["Settings", "top right: hide a character, share your zogzog link, turn on your public page."]
     ],
@@ -409,18 +413,18 @@
       "title": "Check that it sends your data",
       "body": [
         "Read the end of its log: each run writes what it did. A good run ends in a line like \"ship: ... sent (120 events)\"; a run with nothing new to send writes almost nothing.",
-        "To skip the 5-minute wait, run it now with the second line: it prints nothing and writes the log."
+        "To skip the 5-minute wait, run it now with the second line: it starts the background job, prints nothing and writes the log."
       ],
       "os": {
         "mac": {
           "label": "Mac (Terminal)",
-          "how": "The log, then a run by hand. The third line says whether the background job is loaded (\"state = running\" or \"not running\" between runs are both fine).",
-          "command": "tail -n 20 ~/Library/Logs/wow-stats.log\nuv run --script ~/.local/share/wow-stats/wow_stats.py\nlaunchctl print gui/$(id -u)/local.wow-stats | grep -E 'state|last exit'"
+          "how": "The log, then a run now. The third line says whether the background job is loaded (\"state = running\" or \"not running\" between runs are both fine).",
+          "command": "tail -n 20 ~/Library/Logs/wow-stats.log\nlaunchctl kickstart gui/$(id -u)/local.wow-stats\nlaunchctl print gui/$(id -u)/local.wow-stats | grep -E 'state|last exit'"
         },
         "windows": {
           "label": "Windows (PowerShell)",
-          "how": "The log, then a run by hand. The third line shows the task's last and next run.",
-          "command": "Get-Content \"$env:LOCALAPPDATA\\wow-stats\\wow-stats.log\" -Tail 20\nuv run --script \"$env:LOCALAPPDATA\\wow-stats\\wow_stats.py\"\nGet-ScheduledTask -TaskName wow-stats | Get-ScheduledTaskInfo"
+          "how": "The log, then a run now. The third line shows the task's last and next run.",
+          "command": "Get-Content \"$env:LOCALAPPDATA\\wow-stats\\wow-stats.log\" -Tail 20\nStart-ScheduledTask -TaskName wow-stats\nGet-ScheduledTask -TaskName wow-stats | Get-ScheduledTaskInfo"
         }
       },
       "media": "status-mac.mp4"
@@ -431,7 +435,7 @@
         "title": "Overview",
         "caption": "Open it before you log in.",
         "body": [
-          "The first tab. The line at the top says where you stand against Polestar's route and how much play the next level needs. Below it, the four numbers and your next moves.",
+          "The first tab. The line at the top says where you stand against Polestar's route and how much play the next level needs. Below it, the four numbers, your next moves (the ones from your analysis say so) and the plan box.",
           "Do the first next move. When something blocks it (your level, your gold), the move says what, and how far you are."
         ],
         "points": [
@@ -444,8 +448,8 @@
             "hours of play to the next level, at your XP per hour."
           ],
           [
-            "Guide",
-            "how many guide steps you did in order, and how many you passed over."
+            "Kill speed",
+            "seconds per kill over your last fights, from the combat log. Without it, the Recorder's time in combat per kill, and the tile says so."
           ],
           [
             "Rested",
@@ -465,10 +469,10 @@
       {
         "id": "character",
         "title": "Character",
-        "caption": "Your gear, your climb, everything recorded.",
+        "caption": "Your gear, your build, what to change.",
         "body": [
-          "The second tab. At the top, the character sheet: gear and item level, professions, talents and how they changed (every build ForeverDB saved, else the last 3 weeks). Hover or tap an item for its card; the Wowhead link opens its page.",
-          "Under the sheet, a bar of sections. Each one jumps to its part of the page."
+          "The second tab, six blocks: the character card, equipment (gear, item level, professions), upgrades, talents, the class guide and your class's meta. Hover or tap an item for its card; the Wowhead link opens its page.",
+          "Each block shows what matters closed. Details opens the rest; how it was counted sits in one closed line at its foot."
         ],
         "points": [
           [
@@ -476,21 +480,49 @@
             "per slot, the best item you can wear now and within 3 levels, the points it adds and where it drops. One you already carry says \"In your bags: equip it\"."
           ],
           [
+            "Talents",
+            "the tree, and under it the changes: one row per change, dated, with the sources that saw it. Every source counts, the Recorder's learned talents included, so the required addons alone give a history."
+          ],
+          [
+            "Class guide",
+            "Train now: the ranks you haven't learned and what they cost, at the price your trainer asked when it was seen."
+          ]
+        ]
+      },
+      {
+        "id": "leveling",
+        "title": "Leveling",
+        "caption": "How fast you go, and what slows you.",
+        "body": [
+          "The third tab, made of the climb, your fights, How you play, dungeons and the records."
+        ],
+        "points": [
+          [
             "The climb",
             "time per level, yours against the route."
           ],
           [
-            "Where the time went",
-            "hours per zone."
+            "Fights",
+            "your kill speed, from WoW's combat log. It's off by default: type /combatlog in game each session, or let ForeverDB's Live mode or AutoCombatLogger keep it on, and type /console advancedCombatLogging 1 once for the damage numbers."
           ],
           [
-            "Guide steps",
-            "the steps that took longest against the route."
+            "How you play",
+            "what slows you, with what to do about it. A line under the title says how current it is."
           ],
           [
-            "Loot, Deaths, People, Flights",
-            "what dropped, where you died and at what level, the players you keep running into, where you flew."
+            "Records",
+            "hours per zone, the guide steps that took longest, where you died, what dropped, the players you keep running into, where you flew."
           ]
+        ]
+      },
+      {
+        "id": "howyouplay",
+        "title": "How you play",
+        "caption": "What slows you, and when to refresh it.",
+        "body": [
+          "In the Leveling tab. An analysis of your recorded play: each finding says what it measured and what to do. A line under the title says where it stands: current, getting old, out of date, or made on older analysis data.",
+          "To refresh it, ask your own AI: it costs the server nothing. When you pay for the server, a Refresh button shows what a run costs. Otherwise the line says when the server refreshes it by itself. One analysis runs at a time per character: while your AI runs one, the server waits.",
+          "A finding marked \"to revalidate\" rests on data that changed since. The next analysis checks it again, and drops it when it doesn't find it again."
         ]
       },
       {
@@ -498,7 +530,7 @@
         "title": "Dungeons",
         "caption": "Which dungeon is worth it, and what it drops for you.",
         "body": [
-          "In the Character tab. Each dungeon for your level shows its level range, the drops that are upgrades for you (slot and points) and your runs: when, at what level, how long. A drop you already have says so, and whether to equip it.",
+          "In the Leveling tab. Each dungeon for your level shows its level range, the drops that are upgrades for you (slot and points) and your runs: when, at what level, how long. A drop you already have says so, and whether to equip it.",
           "Pick the one with the most upgrades you'd wear. The Overview's next moves already do: the dungeon there is that one."
         ]
       },
@@ -507,8 +539,8 @@
         "title": "Plan your next hours",
         "caption": "Pick the hours, get the plan.",
         "body": [
-          "In the Character tab, under the sheet: pick 1 to 6 hours, add what you don't want (\"no dungeons\") and click Plan it. The plan follows your Polestar guide at your own pace: the steps to do, your level at the end, the steps worth skipping, a dungeon if you find a group, where to log out.",
-          "It needs your Polestar guide steps: a character that never followed a guide gets no plan. The same box shows the gold you have toward riding and how many hours of play it takes at your rate.",
+          "On the Overview, under your next moves: pick 1 to 6 hours, add what you don't want (\"no dungeons\") and click Plan it. The plan follows your Polestar guide at your own pace: the steps to do, your level at the end, the steps worth skipping, a dungeon if you find a group, where to log out.",
+          "A character that never followed a guide gets a plan by level instead. The same box shows the gold you have toward riding and how many hours of play it takes at your rate.",
           "To have it explained or changed, ask your AI (the Your AI part of this page)."
         ]
       },
@@ -544,7 +576,7 @@
         "id": "public",
         "title": "Your public page",
         "body": [
-          "Off until you switch it on in Settings. Then anyone with the address sees your characters' card, climb and dungeons: no gold, no other players, no position.",
+          "Off until you switch it on in Settings. Then anyone with the address sees your characters' card, climb, dungeons and talent changes (the day and the source): no gold, no other players, no position.",
           "The owner adds its address, usually within a day. Settings says \"live\" when it works."
         ]
       },
@@ -570,7 +602,7 @@
           ],
           [
             "Delete your data",
-            "ask the owner to take you off the friends list. Your access and pages stop at once; your events and settings are deleted 7 days later, or right away if you ask (the Privacy page gives this server's number). Backups expire on their own. Then uninstall the program."
+            "ask the owner to take you off the friends list. Your access stops at once, your pages within about a minute; your events and settings are deleted 7 days later, or right away if you ask (the Privacy page gives this server's number). Backups expire on their own. Then uninstall the program."
           ]
         ],
         "media": "settings.mp4"
