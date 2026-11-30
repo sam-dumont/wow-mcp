@@ -999,16 +999,16 @@ Group or filter by: `achievement_id`, `character`, `class`, `level`, `time`, `we
 
 ### class_spells
 
-The class trainer's ranks up to the character's level (the bundled class reference, for its race), each with what spells_known says: learned, missing, a talent's, or unknown. Exact with Altoholic's spellbook; without it, the Recorder's learn records give an estimate.
+The class trainer's ranks up to the character's level (the bundled class reference, for its race), each with what spells_known says: learned, missing, a talent's, or unknown. Exact with Altoholic's spellbook; without it, the Recorder's learn records and the ranks the combat log shows cast give an estimate.
 
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|
-| `spells_trainable_now` | simple | ranks | Trainer ranks the character can learn at its level and doesn't know (status missing). | Exact with Altoholic's spellbook (spells_basis altoholic). Without it, an estimate from the Recorder's learn records: ranks from levels at or below the one the Recorder started at are unknown, not here (spells_unknown), and a rank learned with the Recorder off reads missing. Install Altoholic for the exact list. | sum; time: snapshot_observation; inferred. |
+| `spells_trainable_now` | simple | ranks | Trainer ranks the character can learn at its level and doesn't know (status missing). | Exact with Altoholic's spellbook (spells_basis altoholic). Without it, an estimate from the Recorder's learn records: ranks from levels at or below the one the Recorder started at are unknown, not here (spells_unknown), unless a logged fight shows them cast; a rank learned with the Recorder off reads missing until the combat log shows it cast. Install Altoholic for the exact list. | sum; time: snapshot_observation; inferred. |
 | `training_cost_copper` | simple | copper | What the missing ranks cost at the trainer, copper. | Forever's training lists before any reputation discount; a rank the lists only know from the client has no cost and adds nothing. NULL with nothing missing. An estimate without Altoholic's spellbook (spells_trainable_now): install Altoholic for the exact list. | sum; time: snapshot_observation; estimated. |
 | `spells_unknown` | simple | ranks | Trainer ranks from the level the Recorder started at or below, never seen learned: learned before it, or still to learn. | Ranks learned before the Recorder unknown: without Altoholic's spellbook only the Recorder's learn records are read. Install Altoholic for the exact list; 0 once its spellbook is in. | sum; time: snapshot_observation; inferred. |
 | `spell_ranks_learned` | simple | ranks | Trainer ranks known (Altoholic's spellbook or the Recorder's learn records), or a later rank of (a rank needs the one before). | Without Altoholic's spellbook, since the Recorder ran only: install Altoholic for the ranks learned before it. | sum; time: snapshot_observation; observed. |
 
-Group or filter by: `character`, `class`, `needs_talent`, `rank`, `spell`, `spell_id`, `spell_level`, `spell_status`, `spells_basis`.
+Group or filter by: `character`, `class`, `needs_talent`, `rank`, `spell`, `spell_id`, `spell_level`, `spell_source`, `spell_status`, `spells_basis`.
 
 ### riding
 
@@ -1502,8 +1502,9 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `spell` | class_spells | The spell's name (the game client's). |
 | `spell_id` | class_spells | Spell id (its Wowhead page: spell=<id>). |
 | `spell_level` | class_spells | The level the trainer teaches it from. |
+| `spell_source` | class_spells | Who showed this very rank known: learn (the Recorder's learn record), altoholic (Altoholic's spellbook) or combatlog (the player cast it in a logged fight). NULL for a rank known only through a later rank of its spell, and for one not known. |
 | `spell_status` | class_spells | learned (spells_known has it or a later rank), missing (still to train: with Altoholic's spellbook any rank not known; without it, ranks from a level above the one the Recorder started at), talent (a rank of a talent's spell with no rank learned) or unknown (without Altoholic's spellbook, from that level or below: learned before the Recorder, or not). |
-| `spells_basis` | class_spells | altoholic: Altoholic's spellbook is in spells_known, the list is exact. recorder: only the Recorder's learn records, an estimate (ranks learned before the Recorder unknown). |
+| `spells_basis` | class_spells | altoholic: Altoholic's spellbook is in spells_known, the list is exact. recorder: no spellbook, an estimate from the Recorder's learn records and the ranks the player cast in a logged fight (a rank from before the Recorder that no logged fight shows cast is unknown). |
 | `start_hour` | sessions | Hour of the start, local time. |
 | `start_t` | sessions | When the span began, unix seconds (UTC): its first record. |
 | `state` | offers | available (offered to pick up), active (in the log), done (this giver's quest the game flags completed), not_offered (the giver starts it in Polestar's data but didn't show it: a prerequisite, level or side missing). |

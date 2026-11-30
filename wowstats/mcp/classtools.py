@@ -32,18 +32,22 @@ def _who(ctx: T.Ctx, char: str) -> dict:
 
 def _spellbook(ctx: T.Ctx, char: str) -> dict | None:
     """What the character knows of its class trainer's ranks, by spell (the
-    semantic layer's class_spells: learned, missing, talent or unknown, and
-    the basis, Altoholic's spellbook or the Recorder's learn records). None
-    when no rank is known learned or missing (no Recorder record, no
-    spellbook): every rank is unknown, and the guide says so."""
+    semantic layer's class_spells: learned, missing, talent or unknown, the
+    basis, and `sources`: each source that showed a rank known, in the
+    chain's order: Altoholic's spellbook, the Recorder's learn records, the
+    player's casts in the combat log). None when no rank is known learned
+    or missing (no source has one): every rank is unknown, and the guide
+    says so."""
     m = T.metrics(ctx, char)
     if m is None:
         return None
-    rows = m.ask(metrics=["spells_trainable_now"], group_by=["spell_id", "spell_status", "spells_basis"])
+    rows = m.ask(metrics=["spells_trainable_now"],
+                 group_by=["spell_id", "spell_status", "spells_basis", "spell_source"])
     if not any(r["spell_status"] in ("learned", "missing") for r in rows):
         return None
     return {"status": {int(r["spell_id"]): r["spell_status"] for r in rows},
-            "basis": next((r["spells_basis"] for r in rows if r["spells_basis"]), None)}
+            "basis": next((r["spells_basis"] for r in rows if r["spells_basis"]), None),
+            "sources": [s for s in ("altoholic", "learn", "combatlog") if any(r["spell_source"] == s for r in rows)]}
 
 
 def _no_class(char: str | None) -> dict:

@@ -220,6 +220,11 @@ def _priced(rows: list[dict]) -> list[dict]:
                                else None}.items() if v is not None} for r in rows]
 
 
+# The sources of spells_known (prep), as an answer names them.
+SPELL_SOURCES = {"altoholic": "Altoholic's spellbook", "learn": "the Recorder's learn records",
+                 "combatlog": "the combat log's casts"}
+
+
 def train(cls: str, level: int, race=None, faction=None, have: set[str] | None = None,
           book: dict | None = None, tool: bool = False) -> dict:
     """{now, next}: the newest training level at or below `level` and the
@@ -228,7 +233,8 @@ def train(cls: str, level: int, race=None, faction=None, have: set[str] | None =
     player reads it (2g 20s); the page's block keeps the rows as they were.
 
     With the character's spellbook (`book`: {"status": {spell id: learned,
-    missing, talent or unknown}, "basis": altoholic or recorder}, the
+    missing, talent or unknown}, "basis": altoholic or recorder, "sources":
+    the spells_known sources that showed a rank known}, the
     semantic layer's class_spells), `now` is what it has not learned: the
     ranks at or below its level still missing, newest level first, how many
     (`ranks`), their total cost, the basis, and how many ranks the Recorder
@@ -248,11 +254,16 @@ def train(cls: str, level: int, race=None, faction=None, have: set[str] | None =
         cost = sum(r["cost_copper"] or 0 for r in rows)
         rest = rows[TRAIN_ROWS:]
         now = {"spells": _priced(rows[:TRAIN_ROWS]), "ranks": len(rows), "basis": book.get("basis"),
+               "sources": [SPELL_SOURCES[s] for s in book.get("sources") or [] if s in SPELL_SOURCES],
                "cost": price_text(cost), "cost_copper": cost,
                "unknown_ranks": sum(st.get(r["id"]) == "unknown" for r in mine),
-               "how": "Only the trainer ranks the character has not learned, newest level first, from its recorded "
-                      "spellbook (basis altoholic: exact; recorder: an estimate). No spells: nothing to buy. cost: "
-                      "all of them. unknown_ranks: from before the Recorder ran, learned or not, can't be told."}
+               "how": "Only the trainer ranks the character has not learned, newest level first, from every "
+                      "source that shows a rank known (sources: Altoholic's spellbook, the Recorder's learn "
+                      "records, the player's own casts in the combat log, where a rank cast is a rank learned). "
+                      "basis altoholic: exact; recorder: an estimate, a rank learned with the Recorder off reads "
+                      "still to buy until a logged fight shows it cast. No spells: nothing to buy. cost: all of "
+                      "them. unknown_ranks: from before the Recorder ran and in no source, learned or not, can't "
+                      "be told."}
         if rest:
             more = sum(r["cost_copper"] or 0 for r in rest)
             now["older"] = {"ranks": len(rest), "cost": price_text(more), "cost_copper": more,

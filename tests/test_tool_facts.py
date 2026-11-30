@@ -26,6 +26,7 @@ def test_sanity_check_says_what_the_combat_log_holds(scenario, has_log, tmp_path
     # The same call's class guide: what is left to train comes from the recorded spellbook.
     now = g["train"]["now"]
     assert now["basis"] in ("recorder", "altoholic") and "has not learned" in now["how"]
+    assert set(now["sources"]) <= {"Altoholic's spellbook", "the Recorder's learn records", "the combat log's casts"}
     older = (now.get("older") or {}).get("cost_copper", 0)
     assert now["cost_copper"] == sum(x["cost_copper"] or 0 for x in now["spells"]) + older and now["cost"]
     assert now["ranks"] == len(now["spells"]) + (now.get("older") or {}).get("ranks", 0)

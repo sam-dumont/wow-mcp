@@ -1992,14 +1992,15 @@ achievements:
 
 class_spells:
   table: sem_class_spells
-  description: "The class trainer's ranks up to the character's level (the bundled class reference, for its race), each with what spells_known says: learned, missing, a talent's, or unknown. Exact with Altoholic's spellbook; without it, the Recorder's learn records give an estimate."
+  description: "The class trainer's ranks up to the character's level (the bundled class reference, for its race), each with what spells_known says: learned, missing, a talent's, or unknown. Exact with Altoholic's spellbook; without it, the Recorder's learn records and the ranks the combat log shows cast give an estimate."
   dimensions:
     spell_id: {expr: _.spell_id, description: "Spell id (its Wowhead page: spell=<id>)."}
     spell: {expr: _.spell, description: "The spell's name (the game client's)."}
     rank: {expr: _.rank, description: "The rank (1 for a spell with one)."}
     spell_level: {expr: _.spell_level, description: "The level the trainer teaches it from."}
     spell_status: {expr: _.status, description: "learned (spells_known has it or a later rank), missing (still to train: with Altoholic's spellbook any rank not known; without it, ranks from a level above the one the Recorder started at), talent (a rank of a talent's spell with no rank learned) or unknown (without Altoholic's spellbook, from that level or below: learned before the Recorder, or not)."}
-    spells_basis: {expr: _.basis, description: "altoholic: Altoholic's spellbook is in spells_known, the list is exact. recorder: only the Recorder's learn records, an estimate (ranks learned before the Recorder unknown)."}
+    spells_basis: {expr: _.basis, description: "altoholic: Altoholic's spellbook is in spells_known, the list is exact. recorder: no spellbook, an estimate from the Recorder's learn records and the ranks the player cast in a logged fight (a rank from before the Recorder that no logged fight shows cast is unknown)."}
+    spell_source: {expr: _.source, description: "Who showed this very rank known: learn (the Recorder's learn record), altoholic (Altoholic's spellbook) or combatlog (the player cast it in a logged fight). NULL for a rank known only through a later rank of its spell, and for one not known."}
     needs_talent: {expr: _.needs_talent, description: "The talent the spell's first rank comes from, NULL for a trainer spell."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
     class: {expr: _.char_class, description: "The character's class, from its latest session record."}
@@ -2008,7 +2009,7 @@ class_spells:
       expr: _.spell_id.count(where=_.status == 'missing')
       description: "Trainer ranks the character can learn at its level and doesn't know (status missing)."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: inferred, unit: ranks,
-                 caveats: "Exact with Altoholic's spellbook (spells_basis altoholic). Without it, an estimate from the Recorder's learn records: ranks from levels at or below the one the Recorder started at are unknown, not here (spells_unknown), and a rank learned with the Recorder off reads missing. Install Altoholic for the exact list."}
+                 caveats: "Exact with Altoholic's spellbook (spells_basis altoholic). Without it, an estimate from the Recorder's learn records: ranks from levels at or below the one the Recorder started at are unknown, not here (spells_unknown), unless a logged fight shows them cast; a rank learned with the Recorder off reads missing until the combat log shows it cast. Install Altoholic for the exact list."}
     training_cost_copper:
       expr: _.cost_copper.sum(where=_.status == 'missing')
       description: "What the missing ranks cost at the trainer, copper."

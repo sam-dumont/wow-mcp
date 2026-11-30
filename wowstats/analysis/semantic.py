@@ -484,19 +484,22 @@ def _class_spells_sql() -> str:
     """sem_class_spells: the character's class trainer ranks up to its level
     (class-reference.json, for its race), each with a status:
 
-    - learned: spells_known has it (the Recorder's learn records, or
-      Altoholic's spellbook), or a later rank of the same spell (a rank
-      needs the one before);
+    - learned: spells_known has it (the Recorder's learn records,
+      Altoholic's spellbook, or the player's cast of it in a logged fight),
+      or a later rank of the same spell (a rank needs the one before);
+      source says which of them showed this very rank;
     - talent: a rank of a talent's spell, no rank of it learned (the trainer
       shows it only with the talent);
     - missing: still to train. With Altoholic's spellbook (spells_known
       rows of source altoholic) the list is exact: every rank not known.
-      Without it, the Recorder's estimate: only ranks from a level above
-      the one the Recorder started at;
+      Without it, the estimate: only ranks from a level above the one
+      the Recorder started at, less the ones the combat log shows cast;
     - unknown: without Altoholic's spellbook, a rank from that level or
-      below: learned before the Recorder, or not, can't be told.
+      below that no source shows: learned before the Recorder, or not,
+      can't be told.
 
-    basis says which: altoholic (exact) or recorder (the estimate).
+    basis says which: altoholic (exact) or recorder (the estimate, from the
+    Recorder's learn records and the combat log's casts).
     """
     from wowstats import classguide
 
@@ -538,7 +541,8 @@ def _class_spells_sql() -> str:
         "THEN 'talent' WHEN c.basis = 'altoholic' OR c.spell_level > c.recorder_level THEN 'missing' "
         "ELSE 'unknown' END AS status, {who} "
         "FROM (SELECT ref.spell_id, ref.spell, ref.rank, ref.spell_level, ref.cost_copper, ref.needs_talent, "
-        "me.recorder_level, me.basis, CASE WHEN got.rank >= ref.rank THEN 1 ELSE 0 END AS learned, "
+        "(SELECT k.source FROM spells_known k WHERE k.spell_id = ref.spell_id AND COALESCE(k.known, 1) = 1) "
+        "AS source, me.recorder_level, me.basis, CASE WHEN got.rank >= ref.rank THEN 1 ELSE 0 END AS learned, "
         "CASE WHEN got.chain IS NOT NULL THEN 1 ELSE 0 END AS chain_learned FROM ref JOIN me ON me.cls = ref.cls "
         "AND ref.spell_level <= me.level_now AND (ref.races = 0 OR me.race_bit IS NULL OR "
         "(ref.races // me.race_bit) % 2 = 1) LEFT JOIN got ON got.chain = ref.chain) c")

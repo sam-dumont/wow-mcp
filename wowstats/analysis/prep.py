@@ -147,7 +147,11 @@ from wowstats.stores import (
 # no reading; kill_speed's recorder basis reads outside instances on both
 # sides; a level in play counts the kills that paid; state gets spec_now (the
 # build read, its source's status and the talent spells learned since).
-PREP_VERSION = 25
+# 26 (the owner's chain rule, 2026-11-30): spells_known takes the combat
+# log's word after the Recorder's and Altoholic's: a spell the player cast in
+# a logged fight is known (source combatlog), so a rank learned with the
+# Recorder off no longer reads missing once it was cast.
+PREP_VERSION = 26
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -594,14 +598,18 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "handed_in": "1 when a turnin record of the quest exists, else 0",
         "chosen": "for a choice: 1 picked at the hand-in, 0 another one picked, NULL not handed in or the pick "
                   "unknown; NULL for a reward"}),
-    "spells_known": ("The character's spells: the ones the Recorder saw it learn (learn records), then "
-                     "Altoholic's spellbook (DataStore_Spells), which lists every spell known and the class's "
-                     "spells still to come with the level they open at. Without Altoholic, spells learned before "
-                     "the Recorder are not here.", {
-        "spell_id": "spell id", "t": "first learned (learn), or the spellbook save (altoholic), unix seconds",
+    "spells_known": ("The character's spells, from each source that shows one known: the ones the Recorder saw "
+                     "it learn (learn records), then Altoholic's spellbook (DataStore_Spells), which lists every "
+                     "spell known and the class's spells still to come with the level they open at, then the "
+                     "combat log: a spell the player cast in a logged fight (fight_spells) is known, a cast of a "
+                     "rank is that rank learned. Without Altoholic, a spell learned before the Recorder and never "
+                     "cast in a logged fight is not here.", {
+        "spell_id": "spell id", "t": "first learned (learn), the spellbook save (altoholic), or the first logged "
+                                     "fight that cast it (combatlog: known by then), unix seconds",
         "time_local": "ISO time, local (meta.timezone)",
-        "level": "level then (learn only)", "zone": "zone then (learn only)",
-        "source": "learn (the Recorder's learn record) or altoholic (Altoholic's newest spellbook)",
+        "level": "level then (learn and combatlog)", "zone": "zone then (learn and combatlog)",
+        "source": "learn (the Recorder's learn record), altoholic (Altoholic's newest spellbook) or combatlog "
+                  "(the player's cast in a logged fight; an item's or a racial's spell cast in one comes along)",
         "known": "1 known, 0 listed for a later level (altoholic only)",
         "available_level": "for known 0: the level the game opens it at"}),
     "char_stats": ("The character sheet's stats as Altoholic saved them (DataStore_Stats), one row per save that "
@@ -1391,6 +1399,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _char_stats(db, rows)
     _quest_kill_pace(db, rows)
     _fights(db, rows)
+    _spells_cast(db)
     _fight_ranks(db)
     _kill_speed(db)
     _lockouts(db, rows, now)
@@ -2274,6 +2283,25 @@ def _spells_known(db, rows=()) -> None:
                 continue
             out[sp] = (sp, r["_t"], _iso(r["_t"], TZ), None, None, "altoholic", 1 if lvl == 0 else 0, lvl or None)
     db.executemany("INSERT INTO spells_known VALUES (?,?,?,?,?,?,?,?)", list(out.values()))
+
+
+def _spells_cast(db) -> None:
+    """The combat log's word on the spellbook, after the Recorder's and
+    Altoholic's: a spell the player cast in a logged fight is a spell it
+    knows (a cast of a rank is that rank learned). Every spell id
+    fight_spells holds a cast of by the player goes into spells_known as
+    source combatlog, dated at the first fight that cast it, unless a source
+    before it already lists it known. A spell Altoholic's spellbook listed
+    for a later level and a fight after that save cast: known since. An
+    item's or a racial's spell comes along; the class's ranks are picked by
+    id (sem_class_spells). A rank never cast in a logged fight stays as it
+    was: not here."""
+    rows = db.execute(
+        "SELECT s.spell_id, f.t, f.time_local, f.level, f.zone FROM (SELECT spell_id, MIN(fight_t) AS t "
+        "FROM fight_spells WHERE by = 'player' AND casts > 0 AND spell_id > 0 GROUP BY spell_id) s "
+        "JOIN fights f ON f.t = s.t LEFT JOIN spells_known k ON k.spell_id = s.spell_id "
+        "WHERE k.spell_id IS NULL OR (k.known = 0 AND k.t < s.t) ORDER BY s.spell_id").fetchall()
+    db.executemany("INSERT OR REPLACE INTO spells_known VALUES (?,?,?,?,?,'combatlog',1,NULL)", rows)
 
 
 def _altoholic_reps(db, rows) -> None:
