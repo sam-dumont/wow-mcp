@@ -132,8 +132,10 @@ def test_the_mcp_answers_by_level(served, sc):
     planmod._CACHE.clear()
     out = T.call(ctx, "plan_session", {"char": D.CHAR, "hours": 2})
     assert out["supported"] and out["estimated"] and "/psrec on" in out["unlock"]
-    assert "estimated" in out["brief"] and out["facts"]["unlock"] == out["unlock"]
-    assert out["blocks"] and out["markdown"]
+    assert out["facts"]["unlock"] == out["unlock"]
+    # The plan as data to choose from: no scripted text, the route priced as option o0.
+    assert out["blocks"] and "markdown" not in out and "brief" not in out
+    assert out["options"][0]["id"] == "o0" and out["options"][0]["total"]["s"]["v"] == 7200
     step = T.call(ctx, "next_step", {"char": D.CHAR})
     assert step["estimated"] and step["blocks"] and step["unlock"] == out["unlock"]
     mount = T.call(ctx, "mount_goal", {"char": D.CHAR})

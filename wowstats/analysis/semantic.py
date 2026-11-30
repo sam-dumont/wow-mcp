@@ -96,7 +96,7 @@ VIEWS = {
                     "AS at_guide, "
                     "CASE WHEN r.kind IN ('step', 'skip') THEN r.step WHEN r.t <= tl.t1 THEN tl.step END AS at_step, "
                     "COALESCE(j.jump, 0) AS step_jump, CASE WHEN r.t <= tl.t1 THEN tl.instance END AS instance, "
-                    "{ts:r.t} AS at_local, {who} FROM records r "
+                    "da.death_attackers, {ts:r.t} AS at_local, {who} FROM records r "
                     "LEFT JOIN levels l ON l.level = r.level "
                     "ASOF LEFT JOIN timeline tl ON r.t > tl.t0 "
                     "LEFT JOIN (SELECT rec_id, CASE WHEN COALESCE(reason, '') <> 'pick' AND d BETWEEN 2 AND 25 "
@@ -104,7 +104,16 @@ VIEWS = {
                     "ORDER BY t, rec_id) AS d FROM records WHERE kind = 'step' AND step IS NOT NULL)) j "
                     "ON j.rec_id = r.rec_id "
                     "LEFT JOIN (SELECT r2.rec_id, MIN(d.start_t) AS run_start FROM records r2 JOIN dungeon_runs d "
-                    "ON r2.t BETWEEN d.start_t AND d.left_t GROUP BY r2.rec_id) ru ON ru.rec_id = r.rec_id"),
+                    "ON r2.t BETWEEN d.start_t AND d.left_t GROUP BY r2.rec_id) ru ON ru.rec_id = r.rec_id "
+                    # A death's pull size as the Recorder alone can say it
+                    # (insights.fight_before, sanity_check's `attackers`): the
+                    # hostile and neutral creatures seen in the 15 s before it,
+                    # and its own likely killer. A join over the deaths only.
+                    "LEFT JOIN (SELECT rec_id, COUNT(DISTINCT npc) AS death_attackers FROM ("
+                    "SELECT d.rec_id, u.npc_id AS npc FROM records d JOIN records u ON u.kind = 'unit' AND "
+                    "u.t BETWEEN d.t - 15 AND d.t AND json_extract_string(u.extra, '$.reaction') IN ('h', 'n') "
+                    "WHERE d.kind = 'death' UNION ALL SELECT rec_id, npc_id FROM records WHERE kind = 'death') "
+                    "GROUP BY rec_id HAVING COUNT(DISTINCT npc) > 0) da ON da.rec_id = r.rec_id"),
     # The XP bar's readings with the guide step of the interval each closes.
     "sem_xp": ("SELECT x.*, CASE WHEN x.t <= tl.t1 THEN tl.guide END AS guide, "
                "CASE WHEN x.t <= tl.t1 THEN tl.step END AS step, {ts:x.t} AS at_local, {who} FROM xp x "

@@ -368,6 +368,7 @@ records:
     trip_quest: {expr: _.trip_quest_id, description: "On a hand-in: the dungeon trip whose quest XP it counts toward (dungeon_trips), wherever it was handed in (City of Dalaran's at the Silverpine grate); NULL for a hand-in that is its zone's own quest XP."}
     record_t: {expr: _.t, description: "One record, named by when it was written (unix seconds): group by it to list the records one by one."}
     death_t: {expr: "(_.kind == 'death').ifelse(_.t, _.t.nullif(_.t))", description: "One death, named by when its death record was written (unix seconds); NULL on every other record. Group by it to list the deaths one by one (per_death)."}
+    attackers: {expr: _.death_attackers, description: "The pull's size. On a logged fight: the most creatures and players attacking the player at once (combat log). On a death record: the hostile creatures the Recorder saw in the 15 s before it plus its likely killer (seen around, not measured attacking); NULL on every other record."}
     item_id: {expr: _.item_id, description: "Item id (its Wowhead page: item=<id>): a turn-in's chosen reward, a craft's item made, a cast's item used."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
     class: {expr: _.char_class, description: "The character's class, from its latest session record."}
@@ -2215,7 +2216,7 @@ fights:
     target_level: {expr: _.target_level_r, description: "The fight's creature level: the levels of the creatures the player and pets damaged, weighted by the damage each took, rounded (the combat log's advanced parameters). Group by it to compare damage or kill speed on the same mob levels."}
     target_level_vs_char: {expr: _.target_vs_char, description: "target_level less the character's level then: -3 is mobs three levels below."}
     fight_t: {expr: _.t, is_entity: true, description: "One fight, named by its first damage (unix seconds): group by it to list the fights one by one."}
-    attackers: {expr: _.attackers_peak, description: "The pull's size: the most creatures and players attacking the player at once in the fight."}
+    attackers: {expr: _.attackers_peak, description: "The pull's size: the most creatures and players attacking the player at once in the fight (records.attackers holds the description list_metrics shows)."}
     opener: {expr: _.opener_spell, description: "The first spell the player cast in the fight, by name; NULL when none read."}
     log_layout: {expr: _.layout, description: "The combat log's own header on a fight whose damage lines didn't read (22,ADVANCED_LOG_ENABLED,0: advanced logging off); NULL on a fight that read."}
     zone: {expr: _.zone, description: "Zone name (the combat log's last zone change before the fight)."}
@@ -2266,6 +2267,11 @@ fights:
       description: "Kills in fights. Creatures the player (or a pet) damaged that died during the fight, whoever killed them."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
                  caveats: "A creature that dies after the fight ended (fled, finished by someone else later) is not counted. Grouped, a creature you hit once counts as yours."}
+    fight_deaths:
+      expr: _.deaths.sum()
+      description: "The player's deaths inside logged fights. 0 says the combat log saw none: the Recorder's deaths fell outside what it logged."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: deaths,
+                 caveats: "Only the fights the combat log read (coverage.combatlog): never the character's death count, which is deaths."}
     damage_taken:
       expr: _.damage_taken.sum()
       description: "Damage the player took in fights, after absorbs."
@@ -3209,9 +3215,9 @@ views:
     metrics: [solo_kills, solo_kill_s_median, solo_s_per_1000hp, kills_by_others, kills_by_others_unpaid]
   per_pull_size:
     entity: attackers
-    description: "One row per pull size (the most attackers at once): fights, kills, the damage taken a fight and the lowest health reached."
+    description: "One row per pull size: the logged fights of that size (the most attackers at once, combat log) with their kills, damage taken, lowest health and deaths inside them (fight_deaths), beside the Recorder's deaths that had that many hostile creatures around (deaths). Two sources: a death is in fight_deaths only when the combat log was on; an empty deaths is no death record with that count."
     where: [{dimension: attackers, op: is not null}]
-    metrics: [fights, fight_kills, damage_taken, damage_taken_per_fight, lowest_health_pct]
+    metrics: [fights, fight_kills, damage_taken, damage_taken_per_fight, lowest_health_pct, fight_deaths, deaths]
   per_opener:
     entity: opener
     description: "One row per opening spell: the fights that began with it, their kills and their seconds per kill (NULL under 5 fights)."

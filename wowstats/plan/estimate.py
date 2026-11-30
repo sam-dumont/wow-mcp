@@ -975,7 +975,8 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
         "dungeons": [d for i, d in enumerate(dl) if i < 6 or d.get("redo")],
         "branch": None if cons.get("no_dungeons") or group_mode else branch(fitting_trips),
         # A dungeon loop isn't a gold option for a player who ruled dungeons out.
-        "gold_options": gold_options(inp, mount, [] if cons.get("no_dungeons") else dl) if mount.get("behind") else [],
+        "gold_options": gold_options(inp, mount, [] if cons.get("no_dungeons") else dl, blocks)
+        if mount.get("behind") else [],
         "logout": logout(inp, blocks), "findings": inp.get("findings") or [], "nudges": inp.get("nudges") or [],
         "gear_now": gear_now(inp), "gear_mode": inp.get("gear_mode"), "gear_spec": inp.get("gear_spec"),
     }
@@ -1143,6 +1144,7 @@ def route_blocks(p: dict, groups: list[list[dict]], ses: Blocks) -> int:
                         "from": "a questing step can stop anywhere; a town or travel step is whole or left out"})
         extra = {"guide": first["guide"], "step_from": first["step"], "step_to": last["step"], "_full": dur,
                  "town": "town" in kinds, "capital": any(c in (s["title"] or "") for s in g for c in CITIES),
+                 "ah": next((c for s in g for c in ah_towns() if c in (s["title"] or "")), None),
                  **({"partial_step": partial} if partial else {})}
         if ses.add(kind, title, dur, xp_gain, why, extra):
             taken += len(g)
@@ -1194,9 +1196,37 @@ def level_blocks(inp: dict, p: dict, play: float, add_block, now, route_mode: bo
         first = False
 
 
+AH_RULE = "econ.ah.cut"
+
+
+def ah_towns() -> tuple[str, ...]:
+    """The towns with an auction house: the six capitals (the faction
+    houses) and the knowledge base's neutral ones (econ.ah.cut: Gadgetzan,
+    Booty Bay, Everlook). Any other town has none, whatever its vendors: the
+    plan sent the player to sell in Powderfuse Port, which has the Black
+    Market only (analyst A/B, 2026-11-29)."""
+    from wowstats.analysis.kb import static_rule
+
+    neutral = ((static_rule(AH_RULE) or {}).get("value") or {}).get("neutral_locations") or []
+    return (*CITIES, *(str(n) for n in neutral))
+
+
+def ah_where(blocks: list[dict]) -> str | None:
+    """Said with the sell-on-the-AH option when the session's route passes
+    no town that has one; None when it does, or when no route step is known
+    (a plan by level)."""
+    if not any(b.get("step_from") is not None for b in blocks) or any(b.get("ah") for b in blocks):
+        return None
+    neutral = [t for t in ah_towns() if t not in CITIES]
+    return ("no auction house on this session's route: the faction ones are in the capitals"
+            + (f", the neutral one in {', '.join(neutral[:-1])} and {neutral[-1]}" if len(neutral) > 1 else "")
+            + f" (knowledge base, {AH_RULE})")
+
+
 def town_stop(inp: dict, p: dict, blocks: list[dict], mount: dict, cons: dict | None = None) -> dict | None:
     """One stop for every errand: hand-ins, class and profession training,
-    the AH, crafting. At the plan's first town step (or its end)."""
+    the AH, crafting. At the plan's first town step (or its end). The AH
+    errand only at a stop whose town has one (ah_towns)."""
     errands = []
     tr = inp.get("trainer") or {}
     lvl = inp["level"]
@@ -1214,15 +1244,20 @@ def town_stop(inp: dict, p: dict, blocks: list[dict], mount: dict, cons: dict | 
     for u in crafts[:2]:
         s = next(s for s in u.get("sources") or [] if s["kind"] == "craft" and s.get("can_make"))
         errands.append({"what": f"craft {u['name']}", "why": f"{gearmod.gain_words(u)}; {gearmod.craft_status(s)}"})
-    if mount.get("behind") and (inp.get("loot_value") or {}).get("ah_per_hour"):
+    sell = bool(mount.get("behind") and (inp.get("loot_value") or {}).get("ah_per_hour"))
+    if not errands and not sell:
+        return None
+    # Trainers are in the capitals: the first block that goes to one, else
+    # (to sell) the first that passes an auction house, else the first with
+    # a town step, else the end of the session.
+    trainers = any("trainer" in e["what"] for e in errands)
+    b = next((b for b in blocks if b.get("capital")), None) if trainers else None
+    b = b or (next((b for b in blocks if b.get("ah")), None) if sell else None)
+    b = b or next((b for b in blocks if b.get("town")), None)
+    if sell and b and b.get("ah"):
         errands.append({"what": "auction house", "why": "sell the cloth and trade goods you loot (mount savings)"})
     if not errands:
         return None
-    # Trainers are in the capitals: the first block that goes to one, else
-    # the first with a town step, else the end of the session.
-    trainers = any("trainer" in e["what"] for e in errands)
-    b = next((b for b in blocks if b.get("capital")), None) if trainers else None
-    b = b or next((b for b in blocks if b.get("town")), None)
     if b:
         b["town_stop"] = True
     hist = [h["actual_s"] for h in inp.get("step_history") or [] if h["kind"] == "town" and h["actual_s"] > 30]
@@ -1307,13 +1342,15 @@ def branch(dl: list[dict]) -> dict | None:
             "vs_guide": d.get("vs_guide")}
 
 
-def gold_options(inp: dict, mount: dict, dl: list[dict]) -> list[dict]:
+def gold_options(inp: dict, mount: dict, dl: list[dict], blocks: list[dict] | None = None) -> list[dict]:
     out = []
     lv = inp.get("loot_value") or {}
     if lv.get("ah_per_hour"):
+        where = ah_where(blocks or [])
         out.append({"what": "sell the cloth and trade goods you loot on the AH", "copper_per_hour": lv["ah_per_hour"],
                     "items": [i["name"] for i in lv.get("ah_items") or []][:3],
-                    "from": "your loot over the last 14 days at your own Auctionator scan prices"})
+                    "from": "your loot over the last 14 days at your own Auctionator scan prices",
+                    **({"where": where} if where else {})})
     for d in dl:
         lp = (d.get("redo") or {}).get("loop")
         if lp and lp.get("gold_copper_per_hour"):
@@ -1558,7 +1595,7 @@ def facts(e: dict) -> dict[str, str]:
     for j, g in enumerate(e["gold_options"], 1):
         f[f"goldopt{j}"] = (f"{g['what']}: about {fgold(g['copper_per_hour'])}/h"
                             + (f" (≈ {g['runs_for_mount']} runs for the next mount)" if g.get("runs_for_mount")
-                               else "") + f" ({g['from']})")
+                               else "") + f" ({g['from']})" + (f"; {g['where']}" if g.get("where") else ""))
     lo = e["logout"]
     f["logout.where"] = lo["where"]
     f["logout.how"] = lo["how"]

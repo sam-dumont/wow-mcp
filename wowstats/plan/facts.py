@@ -817,6 +817,14 @@ def trip_pace(sem, trips: list[dict], who: dict) -> None:
         t["route_s"] = round(sum(t["route_legs"].values()), 1) if t["route_legs"] else None
 
 
+def on_ah(card: dict, price) -> bool:
+    """Whether a looted item is something to list: it has a scan price, it
+    can be traded, and it isn't Poor quality (the client's Quality 0: grey
+    vendor loot; a stray scan of one put Long Soft Tail on the sell list,
+    analyst A/B 2026-11-29)."""
+    return bool(price) and card.get("b") != "Binds when picked up" and card.get("q") != 0
+
+
 def loot_value(db, cards, scans: dict, days: float = 14, now: float | None = None, sem: tuple | None = None) -> dict:
     """What the questing loot was worth per online hour over the last days,
     outside dungeons: at a vendor (the client's sell price) and, for what he
@@ -839,7 +847,7 @@ def loot_value(db, cards, scans: dict, days: float = 14, now: float | None = Non
         sell = c.get("sell") or 0
         price = (scans.get(iid) or {}).get("copper")
         vendor += sell * n
-        if price and c.get("b") != "Binds when picked up":
+        if on_ah(c, price):
             ah += max(price, sell) * n
             items.append({"item_id": iid, "name": c.get("n") or (scans.get(iid) or {}).get("name"), "count": n,
                           "ah_copper": price, "vendor_copper": sell})
@@ -864,7 +872,7 @@ def run_loot(trip: dict, cards, scans: dict) -> dict:
         if c.get("q", 0) >= 2 and c.get("b") == "Binds when equipped":
             boe.append({"item_id": iid, "name": c.get("n"), "quality": c.get("q"), "ah_copper": price,
                         "vendor_copper": c.get("sell")})
-        if price and c.get("b") != "Binds when picked up":
+        if on_ah(c, price):
             ah += price * cnt
     return {"items": n, "vendor_copper": vendor, "boe": boe, "ah_copper": ah or None}
 

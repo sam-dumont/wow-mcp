@@ -390,6 +390,8 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
     from wowstats import dataversions, names
     from wowstats.analysis import pages
 
+    from . import playstyle
+
     char = resolve_char(ctx, args)
     st = ctx.store
     snap = sheet_rows(one_row(st), cf(char))
@@ -457,6 +459,9 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
         "counts": pages.climb(m.ask) if m else None,
         # Without any Recorder record the deaths are unknown, never 0.
         "deaths": n_deaths if recorded else None,
+        # How the player plays, in one read (wowstats.mcp.playstyle): what
+        # each answer rebuilt in tens of calls (analyst A/B, 2026-11-29).
+        "play": playstyle.profile(m, recorded, dur, gold) if m else None,
         **summary_talents(ctx, char),
         "other_characters": sorted({c["char"] for c in chars if c.get("char") and c["char"] != char}),
         # From Polestar's level splits rather than the Recorder or the sheet.
@@ -1638,9 +1643,10 @@ class Tool:
 
 TOOLS: tuple[Tool, ...] = (
     Tool("character_summary", "Character summary",
-         "Where the character stands now: level, XP, zone, gold, time in this level, recent pace (XP/hour over the "
-         "last 3 levels), ETA to the next level, deaths, the kills and quests in named populations (counts: "
-         "completed_levels, current_level so far, including_current_level), and the other characters on record.",
+         "Where the character stands now: level, XP, zone, gold, time in this level, pace (XP/hour over the last 3 "
+         "levels), ETA to the next level, deaths, kills and quests in named populations (counts), the other "
+         "characters. `play`: how the player plays (group share, XP by source, travel, downtime, deaths by "
+         "creatures around, gold an hour, professions, pull size, damage), each with n and basis, or unknown.",
          schema({"char": CHAR}), t_character_summary),
     Tool("data_status", "Version and data sources",
          "The running wow-stats version and bundled source revisions, client builds, ForeverDB weights fetch date "
