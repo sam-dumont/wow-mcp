@@ -28,8 +28,8 @@ FROM ghcr.io/astral-sh/uv:0.13@sha256:d3b601f0c7b118bc1753febf7c41cc80981df67844
 # takes no anonymous pulls: `docker login dhi.io` with a free Docker Hub
 # account (docs/development.md). The -dev variant (bash, apt) only builds the
 # venv; both carry the same python-3.15 package at /usr/bin/python3.15.
-FROM dhi.io/python:3.15-debian13-dev@sha256:e52e8a325d11080c04be94b02f9e7df64370ca8a866b5a75fcb56e17bcf11c0d AS build-base
-FROM dhi.io/python:3.15-debian13@sha256:76e89381500bad12fdaba7333bca42a96e4f1a72e3bf5ef753bbe5258cc77ac8 AS base
+FROM dhi.io/python:3.15-debian13-dev@sha256:f1e7def2527bba3205749c11b13b401c5ec2e0bd3ef91f71be380c0e64a95ae0 AS build-base
+FROM dhi.io/python:3.15-debian13@sha256:e8b42dfa624fca10140536ae2244c711c772f8fd03ee2f860bfb482299a05f1d AS base
 # The renderer stays on Debian slim: Playwright's Chromium wants Debian's
 # libraries, pinned below by a snapshot date. The Python minor moves on
 # purpose, not with the weekly digest bumps (.github/dependabot.yml).
