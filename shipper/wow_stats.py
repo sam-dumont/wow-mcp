@@ -3787,6 +3787,22 @@ def cl_companion_tail(path: Path, end: int, fs: dict, state: dict) -> None:
 # takes it from the Recorder at that time. Any other layout (no advanced
 # logging, another version) is not guessed: its damage lines count as
 # unparsed, the fight is sent without damage, and the run's log says so.
+#
+# The 19 advanced parameters, read on the owner's log (30 Nov 2026, build
+# 1.60.1): unit GUID, owner GUID (a pet's or guardian's player; zeros
+# otherwise), health, max health, attack power, spell power, armor, two
+# always 0 (0 on every block of the 5 kept logs), absorb (the priest's own
+# Power Word: Shield cast reads "...,armor,0,0,474,0,..." : the shield's
+# absorb after the two zeros), power type (0 mana, 1 rage, 2 focus, 3 energy; several
+# joined by "|", a rogue's "3|4"), power, max power, the line's power cost,
+# x, y, map, facing, level. Written after the line lands: a damage line's
+# health is the unit's after the hit. Which unit: the dest of a spell,
+# range, DAMAGE_SHIELD line or a SWING_DAMAGE_LANDED, of a heal and an
+# energize; the source of a SWING_DAMAGE and of a SPELL_CAST_SUCCESS. So the
+# player's own state comes from the player's casts, heals onto the player
+# and hits the player takes; a creature's from the player's hits on it and
+# its own casts and swings. Creatures carry power too: a caster's mana
+# (type 0, "3787,3787"), a melee creature's rage at 0 of 0.
 FIGHT_GAP_S = 6.0
 FIGHT_PAUSE_S = 3.5
 FIGHT_IDLE_S = 300.0
@@ -3847,8 +3863,13 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 # 2: the fight's detail. 3: a fight stays open while its units still act on
 # each other (fight_on), so a pull the older reader cut in two is one fight;
 # its second half, an id no reader sends again, is left out by the server
-# (wowstats.analysis.prep superseded).
-FIGHT_READER = 3
+# (wowstats.analysis.prep superseded). 4: what makes two fights comparable
+# (owner, 2026-11-30: "keep per fight the important things"): the player's
+# health and power at the pull and at the end, each creature's health at its
+# first line and its power, the player's own pet (fight_state, fight_pets).
+# 5: a cast's cost is not the unit's power (a health cost, a warrior's
+# Overpower point: POWER_TYPES), and a Pet- unit is the pet over a totem.
+FIGHT_READER = 5
 FIGHT_REV = 1_000_000
 CAST_LEAD_S = FIGHT_GAP_S
 NEAR_S = 30.0
@@ -3872,14 +3893,21 @@ FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", 
                         "overheal_done", "hp_low", "hp_low_max", "hp_low_time", "attackers", "attackers_peak",
                         "damage_others", "own_share", "others", "other_pets", "players", "creatures", "auras",
                         "auras_late", "auras_listed", "log_start", "deaths", "pvp", "pvp_outcome",
-                        "names_dropped", "names_placeholder", "lone_death"})
+                        "names_dropped", "names_placeholder", "lone_death",
+                        "hp_start", "hp_start_max", "power_type", "power_start", "power_start_max", "start_s",
+                        "hp_end", "hp_end_max", "power_type_end", "power_end", "power_end_max", "end_s",
+                        "pet_npc", "pet_kind", "pet_units", "pet_damage_taken", "pet_hp_start",
+                        "pet_hp_start_max", "pet_hp_low", "pet_hp_end", "pet_hp_max", "pet_power_type",
+                        "pet_power_start", "pet_power_start_max", "pet_died", "power2_type", "power2_start",
+                        "power2_end", "power2_max", "finishers", "finisher_points"})
 # The keys of a nested row, per list: /ingest keeps these only (otherplayers.FIGHT_ROWS, the same).
 FIGHT_ROWS = {
-    "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts"}),
+    "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts", "points"}),
     "opener": frozenset({"id", "name"}),
     "taken": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "damage", "hits"}),
-    "creatures": frozenset({"npc", "name", "level", "hp_max", "first_s", "died_s", "damage", "damage_others",
-                            "others", "damage_to_me", "kill_by", "kill_player"}),
+    "creatures": frozenset({"npc", "name", "level", "hp_max", "hp_first", "power_type", "power_first", "power_max",
+                            "first_s", "died_s", "damage", "damage_others", "others", "damage_to_me", "kill_by",
+                            "kill_player"}),
     "players": frozenset({"player", "aff", "reaction", "side", "damage", "heal_to_me", "heal_from_me",
                           "damage_to_me", "damage_from_me", "hp_max", "died", "kill_by", "kill_player"}),
     "auras": frozenset({"id", "name", "on", "up_s"}),
@@ -3887,6 +3915,24 @@ FIGHT_ROWS = {
     "deaths": frozenset({"s", "last", "taken"}),
     "last": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "amount"}),
 }
+# An advanced block's power type: the client's own ids (Enum.PowerType).
+# The block's power columns name the unit's power on most lines, and on a
+# cast line the powers the cast COSTS, which are not always the unit's
+# standing ones. Every shape the owner's logs show (5 logs, 28 Nov to 30 Nov
+# 2026, every player's lines):
+#   0 mana, 1 rage, 2 focus (a hunter's pet), 3 energy: the unit's power.
+#   3|4 energy and combo points: a rogue's or a cat's cast that spends
+#     points (Eviscerate 35|4, Ferocious Bite 35|5, Rip 30|3): a finisher.
+#   4 alone: a cat's finisher costing no energy, points only (Rip 5|5).
+#   1|4 rage and one combo point: a warrior's Overpower (50|1), the dodge
+#     window the client keeps as a point. Not a finisher, and no combo points
+#     on a warrior: points stand beside energy only.
+#   -2: a health cost (Bloodrage, Health Funnel, a self-damage buff). Health
+#     is no power: the block says nothing about the unit's power.
+# Creatures write 1 rage or 3 energy at 0 of 0 for no power at all (the
+# prep reads a 0 max as no power).
+POWER_TYPES = {0: "mana", 1: "rage", 2: "focus", 3: "energy", 4: "combo_points"}
+POINTS_BESIDE = ("energy",)  # the standing power combo points go with
 
 
 def _flags(v: str) -> int:
@@ -3924,17 +3970,58 @@ def cl_damage(event: str, cols: list[str], advanced: int | None) -> tuple[int, i
     return amount, max(0, min(overkill, amount)), cols[base], level if 1 <= level <= 99 else None
 
 
-def cl_unit(cols: list[str], at: int, advanced: int | None) -> tuple[str, str, int, int] | None:
-    """(unit, owner, health, max health) of an advanced block that starts at
-    column `at`: the unit it describes, its owner's GUID (a pet's; zeros
-    otherwise), None when the columns aren't a block's."""
+def cl_power(cols: list[str], at: int) -> list | None:
+    """The powers of an advanced block that starts at column `at`: one
+    [type, power, max power, the line's cost] per type it states (POWER_TYPES;
+    a rogue's or a cat's energy and combo points: "3|4", "100|4", "100|5",
+    "35|4", a finisher spending 4 points), None when they don't read."""
+    try:
+        parts = [cols[at + i].split("|") for i in (10, 11, 12, 13)]
+        rows = [[POWER_TYPES.get(int(k), "other"), int(n), int(m), int(c)] for k, n, m, c in zip(*parts, strict=True)
+                if int(k) >= 0]  # a negative type is a health cost, no power
+    except (ValueError, IndexError):
+        return None
+    return rows if rows and all(0 <= r[1] <= max(r[2], 0) for r in rows) else None
+
+
+def cl_keep(old: list | None, new: list | None) -> list | None:
+    """A unit's powers after a block (cl_power): its main power, the block's
+    else the last one known (a health cost or a points-only cost doesn't
+    state it), then its combo points, only beside energy (POINTS_BESIDE: a
+    warrior's Overpower point is no standing power)."""
+    if not new:
+        return old
+
+    def pick(kind: bool) -> list | None:
+        return next((r for rows in (new, old or []) for r in rows if (r[0] == "combo_points") == kind), None)
+
+    main, points = pick(False), pick(True)
+    if main and main[0] not in POINTS_BESIDE:
+        points = None
+    return [r for r in (main, points) if r] or None
+
+
+def cl_finisher(power: list | None) -> int:
+    """The combo points a cast spends as a finisher: a points cost alone or
+    beside energy (a rogue's, a cat's); 0 beside any other power (a warrior's
+    Overpower spends rage and its dodge point)."""
+    if not power or any(r[0] not in ("combo_points", *POINTS_BESIDE) for r in power):
+        return 0
+    return sum(r[3] for r in power if r[0] == "combo_points" and r[3] > 0)
+
+
+def cl_unit(cols: list[str], at: int, advanced: int | None) -> tuple[str, str, int, int, list | None] | None:
+    """(unit, owner, health, max health, power) of an advanced block that
+    starts at column `at`: the unit it describes, its owner's GUID (a pet's;
+    zeros otherwise), its power (cl_power), None when the columns aren't a
+    block's."""
     if advanced is None or len(cols) < at + advanced or not CL_GUID.match(cols[at]):
         return None
     try:
         hp, top = int(cols[at + 2]), int(cols[at + 3])
     except ValueError:
         return None
-    return (cols[at], cols[at + 1], hp, top) if 0 <= hp <= top and top > 0 else None
+    return (cols[at], cols[at + 1], hp, top, cl_power(cols, at)) if 0 <= hp <= top and top > 0 else None
 
 
 def fight_grew(f: dict) -> None:
@@ -3974,27 +4061,76 @@ def fight_seen(x: dict, cols: list[str], src: int, dst: int, t: float) -> None:
         casts[:] = [c for c in casts if t - c[0] <= CAST_LEAD_S]
 
 
-def fight_block(f: dict | None, x: dict, block, cols: list[str], src: int, dst: int, t: float) -> bool:
-    """What an advanced block says: a pet's owner (kept on the PC), and with
-    a fight open the player's own health, a creature's level and max health,
-    an opponent's max health. True when the fight took something from it."""
+def fight_block(f: dict | None, x: dict, block, cols: list[str], src: int, dst: int, t: float,
+                took: int = 0) -> bool:
+    """What an advanced block says: a pet's owner (kept on the PC); the
+    player's health and power, kept on the PC as the last seen (x["me"]: the
+    pull's, when a fight opens within CAST_LEAD_S of it); and with a fight
+    open the player's lowest health, first and last state, a creature's
+    health at its first line, its power and max health, an opponent's max
+    health. `took`: the damage of a damage line onto the block's unit: the
+    block is written after it lands, so the unit's health before the line
+    is its health plus that. True when the fight took something from it."""
     if block is None:
         return False
-    unit, owner, hp, top = block
+    unit, owner, hp, top, power = block
     if owner != ZERO_GUID and owner.startswith("Player-"):
         x.setdefault("owners", {})[unit] = [owner, t]
+    before = min(top, hp + took) if unit == cols[4] else hp
+    mine = (unit == cols[0] and src & OWN == OWN) or (unit == cols[4] and dst & OWN == OWN)
+    if mine:
+        power = cl_keep((x.get("me") or [None] * 4)[3], power)
+        x["me"] = [t, hp, top, power]
+    pet = (unit == cols[0] and _own_unit(src)) or (unit == cols[4] and _own_unit(dst))
+    if pet:
+        seen = x.setdefault("pets", {})
+        power = cl_keep((seen.pop(unit, None) or [None] * 4)[3], power)
+        seen[unit] = [t, hp, top, power]
+        for k in list(seen)[:max(0, len(seen) - 8)]:
+            del seen[k]
     if f is None:
         return False
-    mine = (unit == cols[0] and src & OWN == OWN) or (unit == cols[4] and dst & OWN == OWN)
+    if pet:
+        p = fight_pet(f, x, unit, cols[1] if unit == cols[0] else cols[5], t)
+        p["s0"] = p["s0"] or [t, before, top, power]
+        p["s1"] = [t, hp, top, power]
+        p["lo"] = hp if p["lo"] is None else min(p["lo"], hp)
+        return True
     if mine:
         if f["hp"] is None or hp < f["hp"][0]:
             f["hp"] = [hp, top, t]
+        if f["me0"] is None:
+            f["me0"] = [t, before, top, power]
+        f["me1"] = [t, hp, top, power]
         return True
     u = f["u"].get(unit)
-    if u is None or u.get("hp") == top:
+    if u is None:
         return False
+    grew = "h0" not in u or u.get("hp") != top
+    u.setdefault("h0", before)
+    u.setdefault("pw", power)
     u["hp"] = top
-    return True
+    return grew
+
+
+def _own_unit(flags: int) -> bool:
+    """A unit of the player's that is not the player: a pet, a guardian, a
+    totem, a charmed creature (the log's flags: affiliation mine, type not
+    player)."""
+    return bool(flags & AFFIL_MINE) and flags & TYPE_MASK != TYPE_PLAYER
+
+
+def fight_pet(f: dict, x: dict, guid: str, name: str, t: float) -> dict:
+    """The fight's record of one of the player's own units, by GUID, on the
+    PC only: damage dealt and taken, its state at the pull (its last line
+    before, CAST_LEAD_S at most, else its first in the fight), its last, its
+    lowest health, its death."""
+    p = f["pets"].get(guid)
+    if p is None:
+        before = (x.get("pets") or {}).get(guid)
+        p = f["pets"][guid] = {"n": name, "d": 0, "tk": 0, "lo": None, "s1": None, "died": False,
+                               "s0": before if before and t - before[0] <= CAST_LEAD_S else None}
+    return p
 
 
 def fight_unit(f: dict, x: dict, guid: str, name: str, flags: int) -> dict:
@@ -4029,12 +4165,16 @@ def fight_casts(f: dict, x: dict, upto: float) -> None:
     CAST_LEAD_S before its first damage on."""
     keep = []
     for c in x.get("casts") or []:
-        t, spell, name, hostile = c
+        t, spell, name, hostile, points = c
         if t > upto:
             keep.append(c)
         elif t >= f["start"] - CAST_LEAD_S:
-            s = f["sp"].setdefault(f"m{spell}", [name, 0, 0, 0, 0, 0])
+            s = f["sp"].setdefault(f"m{spell}", [name, 0, 0, 0, 0, 0, 0])
             s[5] += 1
+            if points:
+                s[6] += points
+                fin = f.setdefault("fin", [0, 0])
+                fin[0], fin[1] = fin[0] + 1, fin[1] + points
             if hostile and f["op"] is None:
                 f["op"] = [spell, name]
             fight_grew(f)
@@ -4099,8 +4239,21 @@ def fight_open(fs: dict, x: dict, char: str | None, t: float) -> dict:
                        # the detail: units fought, spells, damage taken, other players, closed auras, the last
                        # seconds' hits on the player, the player's deaths, the lowest health, the opener
                        "u": {}, "sp": {}, "tk": {}, "pl": {}, "au": [], "dth": [], "late": x.pop("late", []),
-                       "abs": 0, "ht": 0, "oht": 0, "hd": 0, "ohd": 0, "hp": None, "op": None}
+                       "abs": 0, "ht": 0, "oht": 0, "hd": 0, "ohd": 0, "hp": None, "op": None,
+                       # the player's state: at the pull (the last line before it, CAST_LEAD_S at most), then
+                       # the last line of the fight that describes the player
+                       "me0": me if (me := x.get("me")) and t - me[0] <= CAST_LEAD_S else None, "me1": None,
+                       "pets": {}}
     return f
+
+
+def fight_upgrade(f: dict, x: dict) -> None:
+    """A fight left open in the state by a shipper before FIGHT_READER 4: the
+    keys that reader added, empty, so it closes and sends as a newer one."""
+    f.update(me0=None, me1=None, pets={})
+    for sp in f.get("sp", {}).values():
+        sp.extend([0] * (7 - len(sp)))
+    x["casts"] = [c if len(c) >= 5 else [*c, 0] for c in x.get("casts") or []]
 
 
 def fight_line(fs: dict, char: str | None, event: str, cols: list[str], t: float, out: Out,
@@ -4110,6 +4263,8 @@ def fight_line(fs: dict, char: str | None, event: str, cols: list[str], t: float
     characters and the realm the log writes after them, which name the other
     players of a fight as the sightings do (cl_player)."""
     f = fs.get("fight")
+    if f and "pets" not in f:
+        fight_upgrade(f, fs.get("x") or {})
     if f and (t - max(f["end"], f.get("live", 0)) > FIGHT_GAP_S or event == "COMBAT_LOG_VERSION"
               or (f["char"] and char != f["char"])):
         fight_close(fs, out, known, realm)
@@ -4161,6 +4316,9 @@ def fight_died(f: dict | None, x: dict, cols: list[str], dst: int, t: float) -> 
     if dst & OWN == OWN:
         f["dth"].append([t, [h for h in x.get("rc") or [] if t - h[0] <= DEATH_S]])
         grew = True
+    if _own_unit(dst) and guid in f["pets"]:
+        f["pets"][guid]["died"] = True
+        grew = True
     if grew:
         fight_grew(f)
 
@@ -4174,19 +4332,32 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
     dealt = bool(src & AFFIL_MINE) and not dst & AFFIL_MINE
     taken = (dst & OWN) == OWN and not src & AFFIL_MINE
     if event == "SWING_DAMAGE_LANDED":  # an own swing's target level, its damage is the SWING_DAMAGE's
-        d = cl_damage(event, cols, advanced) if f and dealt else None
+        d = cl_damage(event, cols, advanced) if f and (dealt or taken) else None
         grew = False
-        if d and d[3] and d[2] == cols[4] and CL_MOB.fullmatch(d[2]):
+        if d and dealt and d[3] and d[2] == cols[4] and CL_MOB.fullmatch(d[2]):
             f["levels"][str(d[3])] = f["levels"].get(str(d[3]), 0) + d[0] - d[1]
             if cols[4] in f["u"]:
                 f["u"][cols[4]]["lv"] = d[3]
             grew = True
-        if f and (dealt or taken) and fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t):
+        if f and not dealt and not taken and _own_unit(dst) and not src & AFFIL_MINE:  # onto his pet: its state
+            d = cl_damage(event, cols, advanced)
+            grew = fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t, d[0] - d[1] if d else 0)
+        if f and (dealt or taken) and fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t,
+                                                  d[0] - d[1] if d else 0):
             grew = True
         if grew:
             fight_grew(f)
         return
     if not (dealt or taken):
+        if f and _own_unit(dst) and not src & AFFIL_MINE:  # onto the player's pet: its part of what was taken
+            d = cl_damage(event, cols, advanced)
+            if d is not None:
+                p = fight_pet(f, x, cols[4], cols[5], t)
+                p["tk"] += d[0] - d[1]
+                fight_block(f, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t, d[0] - d[1])
+                fight_on(f, cols[0], t)
+                fight_grew(f)
+            return
         if src & AFFIL_MINE or dst & AFFIL_MINE:
             return  # onto one of the player's own units
         d = cl_damage(event, cols, advanced)
@@ -4194,7 +4365,8 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
             return
         token = _token(cols[0], src)
         u = f["u"].get(cols[4]) if f else None
-        fight_block(f if u is not None else None, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t)
+        fight_block(f if u is not None else None, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t,
+                    d[0] - d[1])
         if u is not None:  # someone else's damage on a unit of the fight
             u["o"] += d[0] - d[1]
             u["by"][token] = u["by"].get(token, 0) + d[0] - d[1]
@@ -4256,13 +4428,14 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
         s[2] += amount - overkill
         s[3] += 1
         fight_hit(x, [t, "c" + m[1] if m else cols[0], cols[1] if m else None, spell, name, amount - overkill])
-        fight_block(f, x, block, cols, src, dst, t)
+        fight_block(f, x, block, cols, src, dst, t, amount - overkill)
         return
     f["damage"] += amount - overkill
     f["overkill"] += overkill
     own = src & TYPE_MASK == TYPE_PLAYER
     if not own:
         f["damage_pet"] += amount - overkill
+        fight_pet(f, x, cols[0], cols[1], t)["d"] += amount - overkill
     if level and unit == cols[4] and CL_MOB.fullmatch(unit):
         f["levels"][str(level)] = f["levels"].get(str(level), 0) + amount - overkill
     u = fight_unit(f, x, cols[4], cols[5], dst)
@@ -4274,14 +4447,14 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
         u["kb"] = "me" if own else "pet"
     if cols[4].startswith("Player-"):
         fight_player(f, x, cols[4])
-    s = f["sp"].setdefault(f"{'m' if own else 'p'}{spell}", [name, 0, 0, 0, 0, 0])
+    s = f["sp"].setdefault(f"{'m' if own else 'p'}{spell}", [name, 0, 0, 0, 0, 0, 0])
     s[1] += amount - overkill
     s[2] += overkill
     s[3] += 1
     s[4] += cols[base + advanced + 7] == "1"
     if own and f["op"] is None:
         f["op"] = [spell, name]
-    fight_block(f, x, block, cols, src, dst, t)
+    fight_block(f, x, block, cols, src, dst, t, amount - overkill)
 
 
 def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
@@ -4299,7 +4472,9 @@ def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, 
         if event == "SPELL_CAST_SUCCESS":
             if src & OWN == OWN:
                 hostile = cols[4] != ZERO_GUID and not dst & AFFIL_MINE and bool(dst & 0x60)
-                x.setdefault("casts", []).append([t, cols[8], cols[9], hostile])
+                # a finisher: a cast whose cost spends combo points (the block's own cost column, cl_finisher)
+                points = cl_finisher(cl_power(cols, at[0]))
+                x.setdefault("casts", []).append([t, cols[8], cols[9], hostile, points])
                 if f:
                     fight_on(f, cols[4], t)
         elif event == "ENVIRONMENTAL_DAMAGE":
@@ -4358,6 +4533,54 @@ def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, 
             fight_grew(f)
         if foe and "EVADE" not in cols[8:12]:
             fight_on(f, foe, t)
+
+
+def fight_state(f: dict) -> dict:
+    """The player's health and power at the pull (`_start`) and at the
+    fight's last line that describes the player (`_end`), each with when, in
+    seconds from the fight's start (`start_s` below 0: a line before the
+    first damage). Nothing when no line of the fight described the player."""
+    out: dict = {}
+    for key, at in (("start", f.get("me0")), ("end", f.get("me1"))):
+        if not at:
+            continue
+        t, hp, top, power = at
+        out.update({f"hp_{key}": hp, f"hp_{key}_max": top, f"{key}_s": round(t - f["start"], 3)})
+        if power:
+            first = power[0]
+            out.update({"power_type" if key == "start" else "power_type_end": first[0], f"power_{key}": first[1],
+                        f"power_{key}_max": first[2]})
+        if power and len(power) > 1:  # a second power: combo points beside energy
+            out.update({"power2_type": power[1][0], f"power2_{key}": power[1][1], "power2_max": power[1][2]})
+    if f.get("fin"):
+        out.update(finishers=f["fin"][0], finisher_points=f["fin"][1])
+    return out
+
+
+def fight_pets(f: dict) -> dict:
+    """The player's own pet in the fight: a Pet- unit before any other (a
+    hunter's or warlock's pet over a totem), then the most damage dealt and
+    taken, what it is
+    (`pet_kind`: pet, a Pet- GUID; guardian, any other owned unit), its
+    state at the pull and at its last line, its lowest health, its death;
+    and all own units' damage taken. Nothing when no own unit acted."""
+    pets = f.get("pets") or {}
+    if not pets:
+        return {}
+    guid, p = max(pets.items(), key=lambda kv: (kv[0].startswith("Pet-"), kv[1]["d"] + kv[1]["tk"]))
+    m = CL_PET_GUID.match(guid)
+    out = {"pet_npc": int(m[2]) if m else None,
+           "pet_kind": "pet" if guid.startswith("Pet-") else "guardian", "pet_units": len(pets),
+           "pet_damage_taken": sum(q["tk"] for q in pets.values()), "pet_died": True if p["died"] else None,
+           "pet_hp_low": p["lo"]}
+    if p["s0"]:
+        _t, hp, top, power = p["s0"]
+        out.update(pet_hp_start=hp, pet_hp_start_max=top)
+        if power:
+            out.update(pet_power_type=power[0][0], pet_power_start=power[0][1], pet_power_start_max=power[0][2])
+    if p["s1"]:
+        out.update(pet_hp_end=p["s1"][1], pet_hp_max=p["s1"][2])
+    return {k: v for k, v in out.items() if v is not None}
 
 
 def _most_at_once(spans: list[tuple[float, float]]) -> int:
@@ -4442,7 +4665,9 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
             continue
         if "a0" in u:
             attacks.append((u["a0"], u["a1"]))
+        pw = (u.get("pw") or [[None, None, None]])[0]
         creatures.append({"npc": int(m[1]), "name": u["n"], "level": u.get("lv"), "hp_max": u.get("hp"),
+                          "hp_first": u.get("h0"), "power_type": pw[0], "power_first": pw[1], "power_max": pw[2],
                           "first_s": round(u["t0"] - start, 3) if "t0" in u else None,
                           "died_s": round(u["t1"] - start, 3) if "t1" in u else None,
                           "damage": u["d"], "damage_others": u["o"], "others": len(u["by"]),
@@ -4499,7 +4724,8 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
 
     return {
         "spells": lean([{"id": int(k[1:]), "name": s[0], "by": "pet" if k[0] == "p" else None, "damage": s[1],
-                         "overkill": s[2], "hits": s[3], "crits": s[4], "casts": s[5]}
+                         "overkill": s[2], "hits": s[3], "crits": s[4], "casts": s[5],
+                         "points": s[6] or None}
                         for k, s in sorted(f["sp"].items(), key=lambda kv: (-kv[1][1], kv[0]))]),
         "opener": {"id": int(f["op"][0]), "name": f["op"][1]} if f["op"] else None,
         "taken": lean(sorted(taken.values(), key=lambda r: (-r["damage"], r["spell"]))),
@@ -4507,6 +4733,7 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
         "overheal_done": f["ohd"],
         "hp_low": f["hp"][0] if f["hp"] else None, "hp_low_max": f["hp"][1] if f["hp"] else None,
         "hp_low_time": iso(f["hp"][2]) if f["hp"] else None,
+        **fight_state(f), **fight_pets(f),
         "attackers": len(attacks), "attackers_peak": _most_at_once(attacks),
         "damage_others": others, "own_share": round(dmg / (dmg + others), 4) if dmg + others else None,
         "others": len(players), "other_pets": len(loose),
