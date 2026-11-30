@@ -3180,6 +3180,25 @@ function staleLine(g) {
 // analysis data, never run. Owner, 2026-11-30: an answer told him its age
 // and the page said nothing until it was out of date.
 function statusLine(s) {
+  const el = stateLine(s);
+  const more = timerSaid(s);
+  if (more) el.append(more);
+  return el;
+}
+
+// A friend's account on a shared server has no Refresh button (the run would
+// be on the host's credit): its line says when the server's own run comes.
+function timerSaid(s) {
+  const t = s.refresh && s.refresh.server_timer;
+  if (!t) return '';
+  const when = t.in_s == null ? `after ${dur(t.after_s)} of play`
+    : t.in_s > 0 ? `in about ${dur(t.in_s)} of play` : 'any time now';
+  const does = s.state === 'never_run' ? 'runs the first one' : 'refreshes it';
+  return ` The server ${does} itself ${when}, on ${t.payer}’s credit.`
+    + (feat('mcp') ? ' Asking your own assistant is free.' : '');
+}
+
+function stateLine(s) {
   const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
   const mark = (cls, head, rest) => h('p', { class: cls, role: 'status', 'data-state': s.state },
     h('strong', { text: head }), rest);
@@ -3207,14 +3226,15 @@ function statusLine(s) {
 
 // The full view's own refresh (POST /api/analysis/refresh: the server's own
 // run of this character, wowstats/analysis/auto.py Service.refresh_now).
-// Before the click: what it costs and on whose credit. Absent when the
-// server has no model; the free way (your own assistant) is the line above.
+// Before the click: what it costs, on the clicker's own credit. Absent when
+// the server has no model and on an account that wouldn't pay for the run;
+// the free way (your own assistant) is the line above.
 const refreshRun = { name: null, asked: null, timer: null, said: null, bad: false };
 
 function refreshCost(srv) {
   const cost = srv.cost_usd != null ? `About $${srv.cost_usd.toFixed(2)}`
     : `About ${(srv.tokens / 1e6).toFixed(1)} M tokens`;
-  return `${cost} on ${srv.you_pay ? 'your own credit' : `${srv.payer}’s credit`}.`;
+  return `${cost} on your own credit.`;
 }
 
 function refreshRow(s, name) {

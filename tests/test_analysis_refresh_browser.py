@@ -81,7 +81,7 @@ def site(tmp_path_factory):
     app.port = 0
     srv = ui.serve(app)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    yield {"url": f"http://127.0.0.1:{srv.server_address[1]}/?char={D.CHAR}", "env": env, "key": str(key),
+    yield {"url": f"http://127.0.0.1:{srv.server_address[1]}/?char={D.CHAR}", "env": app.env, "key": str(key),
            "analysis_env": app.analysis_env, "tmp": tmp}
     FakeRunner.go.set()  # a run still waiting ends with the module
     srv.shutdown()
@@ -239,6 +239,29 @@ def test_at_the_spend_cap_the_button_says_why_it_cannot_run(site, server, pw):
             "Free: ask your own assistant above.")
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         shot(pg, "cap")
+        assert not errors, errors
+    finally:
+        b.close()
+
+
+def test_a_friends_account_has_no_button_and_its_line_says_when_the_server_runs(site, server, pw, monkeypatch):
+    """The button spends the clicker's own credit (ruling of 2026-11-30): on a
+    friend's account the run would be on the host's, so there is none."""
+    monkeypatch.setitem(site["env"], "WOW_STATE_DIR", site["env"]["ANALYSIS_STATE_DIR"])
+    monkeypatch.setitem(site["env"], "OPERATOR_NAME", "Sam")
+    server()
+    analysis.save_state(site["analysis_env"], D.CHAR, state(MID))
+    b, pg, errors = open_page(pw, "chromium", site["url"], 390)
+    try:
+        assert pg.locator("#anarefresh").count() == 0 and pg.locator(".anarefresh").count() == 0
+        line = pg.locator("#analysis [data-state]")
+        assert line.get_attribute("data-state") == "getting_old"
+        assert re.fullmatch(r"Getting old: 13h 2\dm of play since it was made, out of date at 15h\. "
+                            r"Ask Claude or ChatGPT above to refresh it\. The server refreshes it itself in about "
+                            r"1h [34]\dm of play, on Sam’s credit\. Asking your own assistant is free\.",
+                            line.inner_text()), line.inner_text()
+        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        shot(pg, "friend")
         assert not errors, errors
     finally:
         b.close()

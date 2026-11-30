@@ -41,7 +41,7 @@ def site(tmp_path_factory):
         app.port = 0
         srv = ui.serve(app)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        out[view] = (f"http://127.0.0.1:{srv.server_address[1]}", env)
+        out[view] = (f"http://127.0.0.1:{srv.server_address[1]}", app.env)  # the live one: a test can change it
         close.append(srv)
     yield out
     for srv in close:
@@ -125,6 +125,30 @@ def test_a_request_that_is_not_the_pages_is_refused_before_anything_is_queued(si
     assert call(f"{base}/api/analysis/refresh", ["a list"])[0] == 400
     assert call(f"{base}/api/analysis/refresh", {"name": "Nobody-Nowhere"})[0] == 404
     assert queued == []
+
+
+def test_a_friends_account_has_no_offer_and_its_click_is_refused(site, monkeypatch):
+    """Ruling of 2026-11-30: the button spends the clicker's own credit. A
+    friend's account on a shared install (as wowstats.tenancy builds its
+    environment: the state root, no owner mark) would spend the host's."""
+    base, env = site["full"]
+    monkeypatch.setitem(env, "WOW_STATE_DIR", env["ANALYSIS_STATE_DIR"])
+    monkeypatch.setitem(env, "OPERATOR_NAME", "Sam")
+    s, queued = service(site, monkeypatch)
+    st = call(f"{base}/api/analysis?name={D.CHAR}")[1]["analysis_status"]
+    tm = st["refresh"]["server_timer"]
+    assert "server" not in st["refresh"] and st["refresh"]["assistant"].startswith("Using the wow connector")
+    assert (tm["payer"], tm["after_s"]) == ("Sam", s.cfg.stale_s)
+    assert tm["in_s"] == max(0, round(s.cfg.stale_s - st["played_s"]))
+    assert "Refresh button" not in st["said"] and "Otherwise the server runs one itself " in st["said"]
+    assert st["said"].endswith(", on Sam's credit.")
+    code, r = call(f"{base}/api/analysis/refresh", {"name": D.CHAR})
+    assert code == 409 and r["refused"] == "not_your_credit" and queued == []
+    assert r["error"] == ("a run started here would be on Sam's credit: only Sam can start one. "
+                          "Asking your own assistant is free")
+    # The operator's own account on that install pays: the offer is back.
+    monkeypatch.setitem(env, auto.OWNER_MARK, "1")
+    assert call(f"{base}/api/analysis?name={D.CHAR}")[1]["analysis_status"]["refresh"]["server"]["you_pay"] is True
 
 
 def test_only_the_full_view_has_the_door(site, monkeypatch):

@@ -715,13 +715,16 @@ def hours(s: float) -> str:
 def status_said(s: dict) -> str:
     """Service.freshness in one sentence, for an assistant to pass on and
     for a reader of the JSON: the state, the facts behind it, what to do."""
-    srv = (s.get("refresh") or {}).get("server")
+    srv, tm = (s.get("refresh") or {}).get("server"), (s.get("refresh") or {}).get("server_timer")
     how = "To refresh it: call dashboard_refresh and follow it (run by the assistant, free for the server)"
     if srv:
         cost = f"about ${srv['cost_usd']:.2f}" if srv.get("cost_usd") is not None else "its tokens"
-        payer = "your credit" if srv["you_pay"] else f"{srv['payer']}'s credit"
-        how += f", or the Refresh button on the dashboard's full page ({cost} on {payer})"
+        how += f", or the Refresh button on the dashboard's full page ({cost} on your credit)"
     how += "."
+    if tm:
+        when = (f"after {hours(tm['after_s'])} of play" if tm["in_s"] is None
+                else f"in about {tm['in']} of play" if tm["in_s"] > 0 else "any time now")
+        how += f" Otherwise the server runs one itself {when}, on {tm['payer']}'s credit."
     if s["state"] == "never_run":
         n = f"{hours(s['played_s'])} of play on record and " if s.get("played_s") else ""
         return f"{s['char']}: {n}no play analysis yet. {how.replace('To refresh it', 'To run the first one')}"
@@ -1146,7 +1149,9 @@ class Service:
         - `refresh`: the two ways to a new one. `assistant` is free for the
           server (the words to give one's own assistant); `server` is this
           server's own run as the page's button offers it (offer), absent
-          when no model is configured;
+          when no model is configured and for an account whose run would
+          be on someone else's credit. That account gets `server_timer`
+          instead: when the server's own run comes, and on whose credit;
         - `said`: all of it in one sentence."""
         from . import last_refresh, load_state, made_on, prep
 
@@ -1176,6 +1181,12 @@ class Service:
         offer = self.offer(env)
         if offer is not None:
             out["refresh"]["server"] = offer
+        elif self.cfg.on and self.cfg.auto:  # a friend's account: no button, the timer's run comes by itself
+            played = out.get("played_since_s") if g is not None else out.get("played_s")
+            left = None if played is None else max(0.0, self.cfg.stale_s - played)
+            out["refresh"]["server_timer"] = {"in_s": None if left is None else round(left),
+                                              "in": None if left is None else hours(left),
+                                              "after_s": round(self.cfg.stale_s), "payer": operator(env)}
         out["said"] = status_said(out)
         return out
 
@@ -1184,17 +1195,19 @@ class Service:
         button offers it before the click: what it costs (this install's
         average run, else the guess: Spend.run_estimate), on whose credit,
         and what would refuse it now (a run of theirs in progress, the
-        month's cap). None when no model is configured: there is no button."""
+        month's cap). None, and no button, when no model is configured, and
+        when the click would spend someone else's credit (ruling of
+        2026-11-30: a friend's account on a shared install; payer_is_you is
+        the one who pays, the operator of a shared install included)."""
         cfg = self.cfg
-        if not cfg.on:
+        if not cfg.on or not payer_is_you(env):
             return None
         usd, toks = self.spend.run_estimate(cfg.model, cfg.run_guess())
         k = self.key(env)
         with self._lock:
             st = self.state(k) if k else None
         out = {"cost_usd": round(usd, 2) if cfg.priced else None, "tokens": toks,
-               "you_pay": payer_is_you(env), "payer": "you" if payer_is_you(env) else operator(env),
-               "model": f"{cfg.provider}:{cfg.model}"}
+               "you_pay": True, "payer": "you", "model": f"{cfg.provider}:{cfg.model}"}
         if st is not None:
             out["run"] = st
         why = "" if st is not None else ("this server keeps no analysis (no state folder)" if not k
@@ -1208,9 +1221,15 @@ class Service:
         worker the timer uses (the same queue, caps, spend file and last-try
         record), whatever its timer says. One job per person: refused, with
         the reason, while a run of theirs runs or waits, when a run would
-        cross the month's cap, and when no model is configured."""
+        cross the month's cap, when no model is configured, and when the
+        run would be on someone else's credit (offer)."""
         if not self.cfg.on:
             return {"started": False, "refused": "no_model", "why": self.cfg.why_off()}
+        if not payer_is_you(env):
+            op = operator(env)
+            return {"started": False, "refused": "not_your_credit",
+                    "why": f"a run started here would be on {op}'s credit: only {op} can start one. "
+                           "Asking your own assistant is free"}
         k = self.key(env)
         if not k:
             return {"started": False, "refused": "no_state", "why": "this server keeps no analysis (no state folder)"}

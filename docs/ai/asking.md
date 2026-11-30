@@ -161,9 +161,10 @@ up). What comes out lands on your page, and the screened parts on your zogzog li
 getting old, out of date, made on older analysis data (the server's tables changed since: a new
 analysis reads today's) or no analysis yet. Your assistant gets the same in `play_analysis` and
 `character_summary`, so it can tell you without being asked. Two ways to a new one: ask your own
-assistant (free for the host), or, when your host configured a provider, the **Refresh on the
-server** button on your own full page. The button says what a run costs and on whose credit
-before you click, then follows the run and shows the result.
+assistant (free for the host), or, when you pay for the server's runs yourself (your own
+install), the **Refresh on the server** button on your full page. The button says what a run
+costs before you click, then follows the run and shows the result. On a friend's server there
+is no button: the line says when the server's own run comes, on the host's credit.
 
 **Run it yourself before the server does.** When your host lets the server run the analysis,
 it does so after enough play ({{analysis_hours}} hours by default), on the host's AI credit. From 5 hours
