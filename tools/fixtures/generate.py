@@ -98,6 +98,26 @@ XP_MAX = dict(enumerate((
     117500, 123200, 129100, 135100, 141200, 147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000,
     202300, 209800, 0,
 )))
+@functools.cache
+def docks(frm: int, to: int) -> tuple[dict, dict]:
+    """The two ends of the boat, zeppelin or tram between two maps, each as
+    a record's position on its map ({x, y} in percent), from the route
+    reference's transports and frames; ({}, {}) when no route joins them."""
+    trips = json.loads((ROOT / "data" / "route-reference.json").read_text())["trips"]
+
+    def on(m: int, e: list) -> dict | None:
+        c, left, right, top, bottom = trips["frames"].get(str(m)) or (None, 0, 0, 0, 0)
+        x, y = (e[2] - left) / ((right - left) or 1) * 100, (e[1] - top) / ((bottom - top) or 1) * 100
+        return {"x": round(x, 2), "y": round(y, 2)} if c == e[0] and 0 <= x <= 100 and 0 <= y <= 100 else None
+
+    for _tid, _fac, p, q, *_ in trips["graph"]["transports"]:
+        for s, e in ((p, q), (q, p)):
+            a, b = on(frm, s), on(to, e)
+            if a and b:
+                return a, b
+    return {}, {}
+
+
 SESSION_FIELDS = {"build": "70888", "interface": "16001", "locale": "enUS", "polestar_version": "0.4.1",
                   "recorder_version": "0.4.1", "region": "3"}
 MAPS = {"Darkshore": 1439, "Ashenvale": 1440, "Stonetalon Mountains": 1442, "Wetlands": 1437, "Ironforge": 1455,
@@ -556,10 +576,16 @@ class Player:
         self.money -= self.rnd.randint(50, 150)
 
     def boat(self, to_zone: str, subzone: str) -> None:
-        self.rec("ride", on=True, **self.here())
+        """The Recorder's ride flag, on at the dock and off at the route's
+        other end: the two records carry the dock's own point (Polestar's
+        TravelData, as the prep reads a ride: wowstats.analysis.prep._rides),
+        the character's place otherwise unchanged. No route between the two
+        zones: the flag where the character stands, which is no ride."""
+        a, b = docks(self.map_id, MAPS[to_zone])
+        self.rec("ride", on=True, **{**self.here(), **a})
         self.wait(self.rnd.uniform(70, 110), moving=False)
         self.go(to_zone, subzone)
-        self.rec("ride", on=False, **self.here())
+        self.rec("ride", on=False, **{**self.here(), **b})
 
     def profession(self, skill: int, n: int) -> None:
         """A few crafts in town: Polestar's profession guide, skill-ups."""
