@@ -12,6 +12,7 @@ import pytest
 
 from tests.test_row_order import CF, CHAR, AnyOrderStore
 from wowstats import eventcache, logsql
+from wowstats.stores import in_write_order
 
 T0 = datetime(2026, 11, 12, 10, tzinfo=UTC)
 
@@ -78,3 +79,26 @@ def test_the_index_follows_the_rows_when_they_change():
     assert [r["source_id"] for r in cache.answer(q)] == ["wow-recorder:2", "wow-recorder:72"]
     rows.append(ev(30, "wow-recorder", "death", zone="Elwynn Forest"))  # a late event, in an hour already read
     assert [r["source_id"] for r in cache.answer(q)] == ["wow-recorder:2", "wow-recorder:30", "wow-recorder:72"]
+
+
+def test_a_first_name_alias_is_answered_from_the_cache():
+    """A shipper up to 0.13.5 filed some rows under the first name alone
+    (names.first_name_aliases), and the views then name both. Such a query
+    was sent to the store, every time: 8 s each on the owner's SQLite store
+    (2026-11-30). Now it is the cache's, with the alias's rows in the order
+    one walk of both names gives."""
+    first = CHAR.split("-")[0]
+    alias = [{**ev(m, feed, kind, npc_id="9"), "char": first, "source_id": f"alias:{m}"}
+             for m, feed, kind in ((2, "wow-player", None), (71, "wow-recorder", "kill"))]
+    store = AnyOrderStore((ROWS + alias)[::-1])
+    cache = eventcache.EventCache(store)
+    both = f'char:in("{first}", "{CHAR}")'
+    for q in (f'feed:="wow-recorder" {both} kind:=kill | fields _time, npc_id, source_id',
+              f'feed:in("wow-player", "wow-recorder") {both} | fields _time, source_id',
+              f'feed:="wow-recorder" {both} kind:=death | fields source_id'):
+        got = cache.answer(f"feed:wow-* {q}")
+        assert got is not None, q
+        walk = logsql.parse(f"feed:wow-* {q}").run(in_write_order([*cache.rows(CHAR), *cache.rows(first)]))
+        assert got == walk, q
+    # Two full names are two characters: never one answer.
+    assert cache.answer(f'feed:wow-* feed:="wow-recorder" char:in("{CHAR}", "Other-Realm") | fields _time') is None

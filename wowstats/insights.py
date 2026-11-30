@@ -13,13 +13,14 @@ the coach can quote its source.
 
 from __future__ import annotations
 
+import bisect
 import math
 import re
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from . import forever, profcaps, riding, trainers
+from . import forever, logsql, profcaps, riding, trainers
 from . import gear as gearmod
 from . import timebounds as tb
 from .analysis import kb
@@ -337,11 +338,17 @@ def deaths(q: Q, cf: str, ask: Ask) -> list[dict]:
     ds = [r for r in rows if r.get("kind") == "death"]
     at = death_levels(ask)
     out = []
+    # One read of the fights for every death, each cut to its window with
+    # the bounds `_time:[lo, hi]` gives (logsql): a read per death walked
+    # every fight row once per death (34 reads, 2 s on the owner's data).
+    every = in_write_order(q(f"{rec(cf)} kind:in(combat, unit, kill) | fields _time, kind, on, npc_id, npc_name, "
+                             f"level, reaction, classification, source_id")) if ds else []
+    times = [parse_t(r.get("_time")) for r in every]
     for d in ds:
         t = parse_t(d.get("_time"))
         lo, hi = iso(t - timedelta(seconds=COMBAT_S)), iso(t + timedelta(seconds=1))
-        fight = _sorted(q(f"{rec(cf)} kind:in(combat, unit, kill) _time:[{lo}, {hi}] | fields _time, kind, on, "
-                          f"npc_id, npc_name, level, reaction, classification, source_id"))
+        window = logsql.parse(f"_time:[{lo}, {hi}]").where
+        fight = _dedupe(every[bisect.bisect_left(times, window.lo):bisect.bisect_right(times, window.hi)])
         out.append(fight_before(d, fight, at.get(round(t.timestamp(), 3))))
     return out
 
