@@ -182,3 +182,32 @@ def test_play_analysis_and_character_summary_carry_the_same_status_on_every_answ
     env, st = setup(tmp_path / "none", monkeypatch, stores["full"], None)
     a = tools.call(ctx(env, st), "play_analysis", {})
     assert not a["available"] and a["analysis_status"]["state"] == "never_run"
+
+
+def test_a_read_that_failed_is_said_and_never_becomes_a_state(stores, tmp_path, monkeypatch):
+    """tests/invariants/test_incomplete.py, 2026-11-30: with the store down
+    play_analysis answered never_run and said nothing of the read. "Never
+    run" is a state folder that was read and holds no analysis; what
+    couldn't be read is in the status, in the store's public words."""
+    env, st = setup(tmp_path, monkeypatch, stores["full"], None)
+    down = Store(vl_url="http://127.0.0.1:9", vm_url="http://127.0.0.1:9")  # nothing listens
+    didnt = "the data store didn't answer"
+    # No analysis kept, and the play on record can't be counted: said, not left out.
+    s = auto.service().freshness(env, D.CHAR, down)
+    assert s["state"] == "never_run" and s["played_s"] is None and didnt in s["unknown_why"]
+    assert f"no play analysis yet (its play on record couldn't be counted: {s['unknown_why']})" in s["said"]
+    a = tools.call(ctx(env, down), "play_analysis", {})
+    assert not a["available"] and didnt in a["analysis_status"]["unknown_why"]
+    # One kept: its age is unknown, never current.
+    analysis.save_state(env, D.CHAR, {"schema": analysis.SCHEMA, "char": D.CHAR,
+                                      "runs": [{"at": made("2026-11-18T21:00:00Z"), "kind": "client", "by": "player"}]})
+    assert auto.service().freshness(env, D.CHAR, st)["state"] == "current"
+    s = auto.service().freshness(env, D.CHAR, down)
+    assert s["state"] == "age_unknown" and s["played_since_s"] is None and didnt in s["unknown_why"]
+    assert s["unknown_why"] in s["said"] and "current" not in s["said"]
+    # A kept file that doesn't read is not "no analysis".
+    (analysis.char_dir(env, D.CHAR) / analysis.STATE_FILE).write_text('{"schema": 1, "runs": [{"at": "2026-11-1')
+    s = auto.service().freshness(env, D.CHAR, st)
+    assert (s["state"], s["unknown_why"]) == ("unknown", "its kept file is damaged")
+    assert s["said"].startswith(f"{D.CHAR}'s play analysis couldn't be read: its kept file is damaged. ")
+    assert s["refresh"]["assistant"]

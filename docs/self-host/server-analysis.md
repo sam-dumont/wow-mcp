@@ -41,7 +41,9 @@ The section says where the analysis stands in every state, not only once it is o
 **Current**, **Getting old** (from 5 hours of play before the threshold, `ANALYSIS_NUDGE_LEAD`,
 and never before half of it), **Out of date**, **Made on older analysis data** (the prepared
 data it was made on is not the version this server serves now, whatever its age) and
-**No analysis yet**. `play_analysis` and `character_summary` carry the same object on every
+**No analysis yet**. A read that failed is said in the same place, in the store's own words
+("the data store didn't answer"), and never shown as current or as no analysis.
+`play_analysis` and `character_summary` carry the same object on every
 answer, as `analysis_status`, with one sentence (`said`) for the assistant to pass on.
 
 With a provider configured, the full page of whoever pays for the runs has a

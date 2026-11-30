@@ -191,6 +191,9 @@ def test_every_state_has_its_line(site, server, pw):
          rf"Made on older analysis data: prepared data {prep.PREP_VERSION - 1}, the server now serves "
          rf"{prep.PREP_VERSION}\. \S+ of play since it was made\. What follows is from then\. "
          r"Ask Claude or ChatGPT above to refresh it\."),
+        # A kept file that doesn't read: said, never "no analysis yet".
+        ('{"schema": 1, "runs": [{"at": "2026-11-1', "unknown",
+         r"The analysis couldn’t be read: its kept file is damaged\."),
         (None, "never_run", r"No analysis yet\. \d+h( \d+m)? of play on record\. "
                             r"Ask Claude or ChatGPT above to run the first one\."),
     ]
@@ -199,6 +202,8 @@ def test_every_state_has_its_line(site, server, pw):
         for kept, want, text in cases:
             if kept is None:
                 (analysis.char_dir(env, D.CHAR) / analysis.STATE_FILE).unlink()
+            elif isinstance(kept, str):
+                (analysis.char_dir(env, D.CHAR) / analysis.STATE_FILE).write_text(kept)
             else:
                 analysis.save_state(env, D.CHAR, kept)
             if b is not None:

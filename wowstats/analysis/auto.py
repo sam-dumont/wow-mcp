@@ -712,6 +712,19 @@ def hours(s: float) -> str:
     return f"{s // 3600} h {s % 3600 // 60:02d}"
 
 
+def read_error(e: BaseException, what: str) -> str:
+    """Why a read behind the status failed, as the status says it: the
+    store's public error (the store didn't answer, or no answer rather than
+    a partial one), else that the server failed."""
+    from wowstats.mcp.store import SourceError as McpSourceError
+    from wowstats.stores import SourceError, public_error
+
+    if isinstance(e, (SourceError, McpSourceError)):
+        return public_error(e, what)
+    log(msg="analysis status: a read failed", what=what, error=f"{type(e).__name__}: {e}")
+    return "the server failed reading it"
+
+
 def status_said(s: dict) -> str:
     """Service.freshness in one sentence, for an assistant to pass on and
     for a reader of the JSON: the state, the facts behind it, what to do."""
@@ -725,9 +738,13 @@ def status_said(s: dict) -> str:
         when = (f"after {hours(tm['after_s'])} of play" if tm["in_s"] is None
                 else f"in about {tm['in']} of play" if tm["in_s"] > 0 else "any time now")
         how += f" Otherwise the server runs one itself {when}, on {tm['payer']}'s credit."
+    if s["state"] == "unknown":
+        return f"{s['char']}'s play analysis couldn't be read: {s['unknown_why']}. {how}"
     if s["state"] == "never_run":
         n = f"{hours(s['played_s'])} of play on record and " if s.get("played_s") else ""
-        return f"{s['char']}: {n}no play analysis yet. {how.replace('To refresh it', 'To run the first one')}"
+        bad = f" (its play on record couldn't be counted: {s['unknown_why']})" if s.get("unknown_why") else ""
+        return (f"{s['char']}: {n}no play analysis yet{bad}. "
+                f"{how.replace('To refresh it', 'To run the first one')}")
     who = "the server" if s.get("by") == "server" else "your assistant"
     since = f"{s['played_since']} of play ago" if s.get("played_since") else "the play since can't be counted"
     made = f"made by {who} on {str(s.get('made_at') or '')[:10]}, {since}"
@@ -740,7 +757,8 @@ def status_said(s: dict) -> str:
             "out_of_date": f"out of date ({made}{lv}; it counts as current for {s['refresh_after']})",
             "age_unknown": f"may be out of date ({made}: {s.get('unknown_why')})",
             "older_version": f"made on older analysis data (prepared data {v['made_on']}, the server now serves "
-                             f"{v['now']}; {made}{lv})"}[s["state"]]
+                             f"{v['now']}; {made}{lv}"
+                             + (f": {s['unknown_why']})" if s.get("unknown_why") else ")")}[s["state"]]
     return f"{s['char']}'s play analysis is {head}. {how}"
 
 
@@ -1143,7 +1161,10 @@ class Service:
           prep.PREP_VERSION); out_of_date and current (age: the timer);
           getting_old (past `getting_old_after`: half the threshold, or the
           nudge's lead before it, whichever comes later); age_unknown (the
-          play since can't be counted: never called current);
+          play since can't be counted: never called current); unknown (the
+          kept analysis itself couldn't be read: never called never_run).
+          never_run is a state folder that was read and holds no analysis;
+          when its play on record couldn't be counted, `unknown_why` says so;
         - the facts behind it: when it was made, by whom and how, the play
           since, the level then and now, the two versions;
         - `refresh`: the two ways to a new one. `assistant` is free for the
@@ -1152,19 +1173,47 @@ class Service:
           when no model is configured and for an account whose run would
           be on someone else's credit. That account gets `server_timer`
           instead: when the server's own run comes, and on whose credit;
-        - `said`: all of it in one sentence."""
-        from . import last_refresh, load_state, made_on, prep
+        - `said`: all of it in one sentence.
 
+        Never None and never an error: a read that failed is in the object
+        (`unknown_why`, the store's public error), so the answer it rides
+        on says the store didn't answer rather than a state it guessed
+        (tests/invariants/test_incomplete.py, 2026-11-30: a store that was
+        down read as never_run with nothing said)."""
+        try:
+            out = self._standing(env, char, store)
+            out["refresh"] = {"assistant": ASK.format(char=char)}
+            offer = self.offer(env)
+            if offer is not None:
+                out["refresh"]["server"] = offer
+            elif self.cfg.on and self.cfg.auto:  # a friend's account: no button, the timer's run comes by itself
+                played = out.get("played_since_s", out.get("played_s"))
+                left = None if played is None else max(0.0, self.cfg.stale_s - played)
+                out["refresh"]["server_timer"] = {"in_s": None if left is None else round(left),
+                                                  "in": None if left is None else hours(left),
+                                                  "after_s": round(self.cfg.stale_s), "payer": operator(env)}
+        except Exception as e:  # noqa: BLE001 - said in the status: the answer it rides on still reads
+            out = {"state": "unknown", "char": char, "unknown_why": read_error(e, "the analysis status"),
+                   "refresh": {"assistant": ASK.format(char=char)}}
+        out["said"] = status_said(out)
+        return out
+
+    def _standing(self, env: dict, char: str, store=None) -> dict:
+        """freshness' state and the facts behind it."""
+        from . import last_refresh, load_state, made_on, prep, state_unreadable
+
+        if state_unreadable(env, char):
+            return {"state": "unknown", "char": char, "unknown_why": "its kept file is damaged"}
         st = store
         g = self.age(env, char, st)
         lead = self.cfg.nudge_lead_s or NUDGE_LEAD_H * 3600
         warn_s = max(self.cfg.stale_s / 2, self.cfg.stale_s - lead)
-        out: dict = {"state": "never_run", "char": char}
+        out: dict = {"state": "never_run", "char": char, "played_s": None}
         if g is None:
             try:
                 out["played_s"] = self.timer_of(env, char, st or _store(env))["played_since_s"]
-            except Exception:  # noqa: BLE001 - a line of status, never an error
-                out["played_s"] = None
+            except Exception as e:  # noqa: BLE001 - the state stands (no analysis kept); the count is said unread
+                out["unknown_why"] = read_error(e, "the play on record")
         else:
             state = load_state(env, char)
             v = made_on(state)
@@ -1177,17 +1226,6 @@ class Service:
                    "via": (last_refresh(state) or {}).get("via"),
                    "getting_old_after_s": round(warn_s), "getting_old_after": hours(warn_s),
                    "version": {"made_on": v, "now": prep.PREP_VERSION, "older": older}}
-        out["refresh"] = {"assistant": ASK.format(char=char)}
-        offer = self.offer(env)
-        if offer is not None:
-            out["refresh"]["server"] = offer
-        elif self.cfg.on and self.cfg.auto:  # a friend's account: no button, the timer's run comes by itself
-            played = out.get("played_since_s") if g is not None else out.get("played_s")
-            left = None if played is None else max(0.0, self.cfg.stale_s - played)
-            out["refresh"]["server_timer"] = {"in_s": None if left is None else round(left),
-                                              "in": None if left is None else hours(left),
-                                              "after_s": round(self.cfg.stale_s), "payer": operator(env)}
-        out["said"] = status_said(out)
         return out
 
     def offer(self, env: dict) -> dict | None:
