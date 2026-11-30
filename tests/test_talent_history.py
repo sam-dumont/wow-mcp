@@ -653,12 +653,79 @@ def test_a_level_gained_after_the_capture_ends_the_build_in_force(cat):
     that no stored source says the talents may have moved: a talent change
     seen, or a level gained (a point to spend). The Recorder's ding at 13:30
     ends it: the fight before keeps 4/0/31, the one after has no build."""
-    ding = [{"_time": t, "feed": "wow-recorder", "kind": "level", "char": "Testpriest-Fixture", "level": level,
-             "source_id": f"recorder:Testpriest-Fixture:level:{level}"}
-            for t, level in (("2026-11-10T08:05:00Z", 44), ("2026-11-10T13:30:00Z", 45))]
-    _, got = lagging([reading("2026-11-08T08:00:00Z", 2, 31, until="2026-11-10T12:00:00Z")], extra=ding)
+    _, got = lagging([reading("2026-11-08T08:00:00Z", 2, 31, until="2026-11-10T12:00:00Z")],
+                     extra=dings(("2026-11-10T08:05:00Z", 44), ("2026-11-10T13:30:00Z", 45)))
     assert [(b["build"], b["fights"]) for b in got["builds"]] == [("2/0/31", 1), ("4/0/31", 2)]
     assert {u["why"]: u["fights"] for u in got["unknown"]} == {"change_window": 2, "source_outpaced": 1}
+
+
+def dings(*levels):
+    """The Recorder's level records: the first is where its history starts, the rest are dings."""
+    return [{"_time": t, "feed": "wow-recorder", "kind": "level", "char": "Testpriest-Fixture", "level": level,
+             "source_id": f"recorder:Testpriest-Fixture:level:{level}"} for t, level in levels]
+
+
+def test_fights_between_two_captures_are_placed_by_the_level_they_were_fought_at(cat):
+    """The lab's shape: 33 points on the 9th, 35 on the 10th, and most of the
+    fights between the two captures. Another stored source has the build
+    there: the level at the fight, since a level gives its talent points
+    (42: 33, 43: 34, 44: 35). At 42 the fight has the old build (it cannot
+    have more); at 44 the new one, taken as spent at the ding; at 43 the
+    build between, known because the whole gain is one talent. Basis
+    `level`, never a read. None stays unknown."""
+    h, got = lagging([reading("2026-11-08T08:00:00Z", 2, 31, until="2026-11-10T12:00:00Z")], extra=dings(
+        ("2026-11-08T08:30:00Z", 42), ("2026-11-09T21:00:00Z", 43), ("2026-11-10T08:30:00Z", 44)))
+    # 11-08 20:00 at 42 (between two reads of 2/0/31), 11-09 20:00 at 42, 11-10 09:00 at 44, then after the capture.
+    assert [(b["build"], b["spec"], b["sources"], b["fights"]) for b in got["builds"]] == [
+        ("2/0/31", "Shadow", [read_by("foreverdb", "reads", 1), read_by("foreverdb", "level", 1)], 2),
+        ("4/0/31", "Shadow", [read_by("foreverdb", "in_force", 3), read_by("foreverdb", "level", 1)], 4)]
+    assert got["unknown"] == []
+    # A fight at 43, between the two dings: one more point in the one talent that gained.
+    _, got = lagging([reading("2026-11-08T08:00:00Z", 2, 31, until="2026-11-10T12:00:00Z")], extra=[*dings(
+        ("2026-11-08T08:30:00Z", 42), ("2026-11-09T21:00:00Z", 43), ("2026-11-10T08:30:00Z", 44)),
+        fight("2026-11-09T22:00:00Z")])
+    mid = got["builds"][1]
+    assert (mid["build"], mid["spec"], mid["sources"], mid["fights"]) == (
+        "3/0/31", "Shadow", [read_by("foreverdb", "level", 1)], 1)
+    # No read ever showed it: its dates are the two captures around it.
+    assert (mid["from"], mid["until"]) == ("2026-11-09T10:39:35Z", "2026-11-10T11:51:14Z")
+    assert [b["build"] for b in got["builds"]] == ["2/0/31", "3/0/31", "4/0/31"] and got["unknown"] == []
+
+
+def test_the_level_places_nothing_it_cannot_tell():
+    """What the level can't say stays unknown, with the reason. Points gained
+    in several talents: a level in between has no build (which came first
+    is not known). A point already there and unspent at the old build's
+    last capture: it was spent some other time than its ding. A respec in
+    the window (points taken out of a tree). No level on the fight."""
+    from wowstats import storemodels
+
+    def span(source, build, t0, t1, **more):
+        return {"source": source, "build": build, "from": str(t0), "until": str(t1), "from_t": float(t0),
+                "until_t": float(t1), **more}
+
+    order = ("foreverdb", "wowsims", "battlenet")
+    fdb = [span("foreverdb", "2/0/31", 100, 1000), span("foreverdb", "4/0/31", 5000, 5000, open=True)]
+    earned = {34: (2000.0, 2000.0), 35: (3000.0, 3000.0)}  # the dings to 43 and 44, inside the window
+
+    def at(allowed, builds=fdb, earned=earned, one=frozenset({("foreverdb", 5000)})):
+        x, basis, why = storemodels.build_at(1500, 1600, builds, order, (), earned, allowed, one)
+        return (x or {}).get("build"), basis, why
+
+    assert at(33) == ("2/0/31", "level", None) and at(35) == ("4/0/31", "level", None)
+    assert at(34) == ("3/0/31", "level", None) and at(36) == ("4/0/31", "level", None)
+    assert at(34, one=frozenset()) == (None, None, "talent_order")
+    assert at(33, one=frozenset()) == ("2/0/31", "level", None)  # the old build's level needs no order
+    assert at(None) == (None, None, "change_window")
+    # The 34th point was earned at 500, before the last capture of 2/0/31, and was not in it.
+    unspent = {34: (500.0, 500.0), 35: (3000.0, 3000.0)}
+    assert at(35, earned=unspent) == (None, None, "change_window")
+    assert at(35, earned={}) == (None, None, "change_window")  # no ding on record: not assumed
+    respec = [span("foreverdb", "20/0/13", 100, 1000), span("foreverdb", "4/0/31", 5000, 5000, open=True)]
+    assert at(35, builds=respec) == (None, None, "change_window")
+    # A read comes first: Battle.net's two reads that hold the fight are not overruled by the level.
+    held = [*fdb, span("battlenet", "2/0/31", 50, 1800)]
+    assert storemodels.build_at(1500, 1600, held, order, (), earned, 35, frozenset())[1] == "reads"
 
 
 def test_a_later_battlenet_build_with_a_tree_ahead_is_a_change_not_a_late_read():

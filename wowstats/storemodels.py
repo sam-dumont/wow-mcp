@@ -163,8 +163,17 @@ BUILD_WHY = {
                          "read (2 hours apart) settles it",
     "source_outpaced": "after the addon's newest read, and other sources stored a talent change or a level "
                        "gained since",
+    "talent_order": "the build gained points in several talents between two reads and the fight is at a level in "
+                    "between: which point was spent first is not known",
     "no_source": "no source has read the whole build",
 }
+# How a fight's build was told, the most certain first (fight_builds' sources).
+BASES = ("reads", "in_force", "level")
+
+
+def _points(z: dict) -> list[int]:
+    """A build's points per tree, from its text ("2/0/31")."""
+    return [int(n) for n in str(z.get("build") or "").split("/") if n.strip().isdigit()]
 
 
 def behind(y: dict, x: dict) -> bool:
@@ -173,13 +182,69 @@ def behind(y: dict, x: dict) -> bool:
     tree by a respec, and a respec shows as a tree with more points than
     before. So a source that shows `y` after another source read `x` is
     running late; it has seen no change."""
-    def points(z: dict) -> list[int]:
-        return [int(n) for n in str(z.get("build") or "").split("/") if n.strip().isdigit()]
-
-    a, b = points(y), points(x)
+    a, b = _points(y), _points(x)
     n = max(len(a), len(b))
     a, b = a + [0] * (n - len(a)), b + [0] * (n - len(b))
     return n > 0 and all(i <= j for i, j in zip(a, b, strict=True)) and sum(a) < sum(b)
+
+
+def _between(z: dict, x: dict, k: int) -> dict:
+    """The build `k` points on from `z` towards `x`, when `x` grew out of `z`
+    in one talent: `z` with `k` more points in that talent's tree. No read
+    ever showed it: its `from` and `until` are the two reads around it."""
+    a, b = _points(z), _points(x)
+    a += [0] * (len(b) - len(a))
+    i = next(i for i, (m, n) in enumerate(zip(a, b, strict=True)) if n > m)
+    pts = [n + (k if j == i else 0) for j, n in enumerate(a)]
+    names = [t["tree"] for t in x.get("trees") or []]
+    top = max(pts)
+    return {**z, "build": "/".join(map(str, pts)), "points": sum(pts), "open": False,
+            "trees": [{"tree": t, "points": n} for t, n in zip(names, pts, strict=False)],
+            # The tree with the most points; two level trees are no spec (as views._build_span).
+            "spec": names[pts.index(top)] if names and pts.count(top) == 1 else None,
+            "from": z.get("until"), "until": x.get("from"), "from_t": z["until_t"], "until_t": x["from_t"]}
+
+
+def by_level(a: float, b: float, allowed: int | None, mine: list[dict], earned: dict,
+             one_talent: set | frozenset = frozenset()) -> dict | str | None:
+    """The build of a fight from `a` to `b` inside the window between two
+    reads of one addon (`mine`, its builds oldest first), placed by the
+    character's level at the fight: another stored source has it when no
+    read holds the fight. `allowed`: the talent points that level gives
+    (talentgen.points_at; None: level unknown). Only when the later build
+    grew out of the earlier one (`behind`): a respec in the window, points
+    taken out, can't be placed.
+
+    - at a level that gives no more points than the earlier build has, it
+      is the earlier build: it cannot be more, and that is certain;
+    - above, each point is taken as spent when its level was reached. That
+      is an assumption, said with the answer, and one the stored data must
+      not contradict: `earned` (points -> (earliest, seen) of the ding that
+      gave that many) has to show the first new point earned after the
+      earlier build's last read. A point already there and unspent at that
+      read was spent some other time, and the level can't say when;
+    - at the level of the later build's points or more: the later build;
+    - in between: the earlier build plus the points gained so far, when the
+      whole gain is in one talent (`one_talent`: the (source, first read)
+      of such later builds), else "talent_order": which talent took the
+      first point is not known.
+
+    None: not inside such a window, or the level doesn't tell."""
+    if allowed is None:
+        return None
+    for z, x in zip(mine, mine[1:], strict=False):
+        if not (z["until_t"] < b and a < x["from_t"]) or not behind(z, x):
+            continue
+        n, m = sum(_points(z)), sum(_points(x))
+        if allowed <= n:
+            return z
+        ding = earned.get(n + 1)
+        if ding is None or ding[1] <= z["until_t"]:
+            return None
+        if allowed >= m:
+            return x
+        return _between(z, x, allowed - n) if (x["source"], int(x["from_t"])) in one_talent else "talent_order"
+    return None
 
 
 def settle(builds: list[dict], addons: tuple[str, ...]) -> list[dict]:
@@ -222,7 +287,8 @@ def settle(builds: list[dict], addons: tuple[str, ...]) -> list[dict]:
 
 
 def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
-             changed: tuple | list = (), leveled: tuple | list = ()) -> tuple[dict | None, str, str | None]:
+             changed: tuple | list = (), earned: dict | None = None, allowed: int | None = None,
+             one_talent: set | frozenset = frozenset()) -> tuple[dict | None, str, str | None]:
     """(the build in force over a fight from `a` to `b`, its basis, why not):
     from the first source of `order` (the addons that read the whole build,
     then Battle.net) with a build whose span holds the whole fight: `reads`,
@@ -241,8 +307,8 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
     (A/B, 2026-11-30).
 
     An addon's newest build holds the same way: until a stored source says
-    the talents may have moved, which is `changed` or `leveled`, the levels
-    gained as (earliest, seen) (a point to spend). A snapshot's change seen
+    the talents may have moved, which is `changed` or `earned`, the points
+    the levels gained gave as {points: (earliest, seen)}. A snapshot's change seen
     within one session gap of the addon's newest read is the same logout's
     save, not a later change. The source's standing is not asked: it reads
     outpaced once any other source stores a change of any kind (a weapon
@@ -259,7 +325,13 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
 
     The other way round, a Battle.net build an addon's capture shows was
     `behind` (settle) is no move: it holds a fight only up to its
-    `held_until_t`, and past that the addons' reason stands."""
+    `held_until_t`, and past that the addons' reason stands.
+
+    Last, when no read of any source holds the fight: `level`, the build
+    placed inside an addon's window by the character's level at the fight
+    (by_level; `allowed`, `one_talent`: its arguments). Never a read: its
+    basis says so."""
+    earned = earned or {}
     bnet = sorted((x for x in builds if x["source"] == "battlenet" and not x.get("behind")),
                   key=lambda x: x["from_t"])
     why, outpaced = "no_source", False
@@ -284,7 +356,7 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
                                                   and y["from_t"] < moved["from_t"]), default=x["until_t"]):
                     outpaced = True
                 elif not any(seen > x["until_t"] + (SAME_SAVE_S if first < seen else 0) and first <= b
-                             for first, seen in (*changed, *leveled)):
+                             for first, seen in (*changed, *earned.values())):
                     return x, "in_force", None
         if late:
             continue  # Battle.net's reads there were late: the addons' reason stands
@@ -294,19 +366,29 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
             why = "after_newest_read" if source == "battlenet" else "source_outpaced"
         else:
             why = "change_window"
+    for source in order:
+        if source != "battlenet":
+            got = by_level(a, b, allowed, sorted((x for x in builds if x["source"] == source),
+                                                 key=lambda x: x["from_t"]), earned, one_talent)
+            if isinstance(got, dict):
+                return got, "level", None
+            if got:
+                return None, None, got
     return None, None, "source_outpaced" if outpaced else why
 
 
 def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
-                 changed: tuple | list = (), leveled: tuple | list = ()) -> dict:
+                 changed: tuple | list = (), earned: dict | None = None,
+                 one_talent: set | frozenset = frozenset()) -> dict:
     """Each fight with the build in force (build_at), read back through the
     `fight_builds` model: per build, oldest first, its fights, kills, active
     seconds, damage, damage per second and seconds per kill, then the fights
     with no build by reason. `fights`: {fight_t, t_end, level, zone, damage,
     active_s, kills}, from the prepared copy; `builds`: Views.talent_history's
     spans, Battle.net's among them when the person lets them reach the
-    model (its late reads marked: settle); `changed`, `leveled`:
-    build_at's. Joined for this one answer: the relation lives for the call, so
+    model (its late reads marked: settle); a fight's `allowed`: the talent
+    points its level gives; `changed`, `earned`, `one_talent`: build_at's.
+    Joined for this one answer: the relation lives for the call, so
     nothing of Battle.net's reaches the prepared tables or the copy.
 
     One build is one row whatever the source: fights one after the other
@@ -317,7 +399,8 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
     rows in a row are the before and after of a change."""
     rel, runs = [], []
     for f in sorted(fights, key=lambda f: float(f["fight_t"])):
-        x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order, changed, leveled)
+        x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order, changed, earned,
+                                 f.get("allowed"), one_talent)
         rel.append({"fight_t": f["fight_t"], "level": f.get("level"), "zone": f.get("zone"),
                     "damage": f.get("damage"), "active_s": f.get("active_s"), "kills": f.get("kills"),
                     "build_source": (x or {}).get("source"), "build": (x or {}).get("build"),
@@ -344,7 +427,7 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
             {"source": r["build_source"], "basis": r["build_basis"], "fights": r["build_fights"]})
     for rows in read_by.values():
         rows.sort(key=lambda s: (order.index(s["source"]) if s["source"] in order else len(order),
-                                 s["basis"] != "reads"))
+                                 BASES.index(s["basis"]) if s["basis"] in BASES else len(BASES)))
     unknown = _read("fight_builds", rel, {"metrics": ["build_fights", "build_kills"],
                                           "group_by": ["build_unknown_why"],
                                           "where": [{"dimension": "build", "op": "is null"}],

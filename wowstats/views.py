@@ -892,7 +892,11 @@ class Views:
         stored source says the talents changed (`history`'s changes; for an
         addon's build a level gained too, a point to spend). A Battle.net
         read an addon's capture shows was late holds no fight past the start
-        of the window that change fell in (storemodels.settle). Joined
+        of the window that change fell in (storemodels.settle). A fight no
+        read holds, between two reads of an addon, is placed by the level
+        the character had then, the next source that has it (basis `level`,
+        storemodels.by_level: certain at the earlier build's level, above
+        it on the assumption that each point was spent at its ding). Joined
         for this one answer through the `fight_builds` store model
         (wowstats.storemodels.fight_builds): Battle.net's builds are read
         from vm-wow per call and reach no prepared table, no copy on disk
@@ -903,7 +907,7 @@ class Views:
         fights, kills, active_s, damage, dps, s_per_kill}), "unknown": [{why,
         means, fights, kills}], "sources": the build sources in the order
         tried}."""
-        from wowstats import storemodels
+        from wowstats import storemodels, talentgen
         from wowstats.analysis import semantic
 
         cp, fights, last = self.layer_copy(char), [], None
@@ -925,15 +929,24 @@ class Views:
         # build in force after Battle.net's newest read (storemodels.build_at).
         changed = [(t - float(c.get("window_s") or 0), t) for c in history.get("changes") or []
                  if c.get("source") != "battlenet" for t in [parse_t(c["t"]).timestamp()]]
-        # The levels gained (a point to spend), each by its most exact source: what ends an
-        # addon's newest build in force besides a talent change.
+        # The levels gained, each by its most exact source, as the talent points they gave
+        # (talentgen.points_at: the client's rule): what ends an addon's newest build in force
+        # besides a talent change, and what places a fight between two of its reads (by_level).
         dings: dict = {}
         for r in self.layer_ask(char)(metrics=["change_to", "window_s_max"], group_by=["state_source", "seen_t"],
                                       where=[{"dimension": "state_kind", "op": "=", "value": "level"}]):
-            t, w = float(r["seen_t"]), float(r["window_s_max"] or 0)
-            if r["change_to"] not in dings or w < dings[r["change_to"]][1] - dings[r["change_to"]][0]:
-                dings[r["change_to"]] = (t - w, t)
-        out = storemodels.fight_builds(fights, history.get("builds") or [], order, changed, sorted(dings.values()))
+            level, t, w = opt_num(r["change_to"]), float(r["seen_t"]), float(r["window_s_max"] or 0)
+            if level is not None and (level not in dings or w < dings[level][1] - dings[level][0]):
+                dings[level] = (t - w, t)
+        earned: dict = {}
+        for level in sorted(dings):
+            earned.setdefault(talentgen.points_at(int(level)), dings[level])
+        for f in fights:
+            f["allowed"] = talentgen.points_at(int(f["level"])) if f["level"] is not None else None
+        # The addons' changes whose whole gain is one talent: the builds between are known.
+        one = {(c["source"], int(parse_t(c["t"]).timestamp())) for c in history.get("changes") or []
+               if c.get("source") in BUILD_SOURCES and len(c.get("gained") or []) == 1 and not c.get("dropped")}
+        out = storemodels.fight_builds(fights, history.get("builds") or [], order, changed, earned, one)
         have = {b["source"] for b in history.get("builds") or []}
         return {**out, "sources": [s for s in order if s in have]}
 

@@ -3535,10 +3535,10 @@ store_models:
       build_spec: {expr: _.spec, description: "The tree with the most points, by the client's name for it; NULL when two trees are level."}
       build_points: {expr: _.points, description: "Points spent in the build."}
       build_source: {expr: _.build_source, description: "Who read the build for this fight: foreverdb, wowsims or battlenet. One build can be read by several."}
-      build_basis: {expr: _.basis, description: "reads: the fight is between two reads that showed the build. in_force: after the source's newest read, with no talent change stored since."}
+      build_basis: {expr: _.basis, description: "reads: the fight is between two reads that showed the build. in_force: after the source's newest read, with no talent change stored since. level: no read holds the fight; placed between two reads of an addon by the character's level then (certain at the earlier build's level; above it assumes each point was spent at its ding)."}
       build_from: {expr: _.build_from, description: "The first read that showed the build, by any source, UTC ISO time."}
       build_until: {expr: _.build_until, description: "The last read that still showed it, by any source, UTC ISO time."}
-      build_unknown_why: {expr: _.why, description: "Why a fight has no build: change_window (inside the window a change fell in), before_first_read, after_newest_read (a stored source saw the talents change after Battle.net's newest read: its next read settles it), source_outpaced, no_source."}
+      build_unknown_why: {expr: _.why, description: "Why a fight has no build: change_window (inside the window a change fell in), before_first_read, after_newest_read (a stored source saw the talents change after Battle.net's newest read: its next read settles it), source_outpaced, talent_order (several talents gained between two reads, the fight at a level in between), no_source."}
       build_fight: {expr: _.fight_t, description: "One fight, named by its first damage (unix seconds)."}
       build_level: {expr: _.level, description: "Character level at the fight."}
       build_zone: {expr: _.zone, description: "Zone of the fight."}
