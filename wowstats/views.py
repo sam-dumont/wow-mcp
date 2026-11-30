@@ -843,7 +843,9 @@ class Views:
         combat log's, from the prepared copy), from the best source whose
         build holds the whole fight: an addon's read of the whole build
         (ForeverDB, then WoWSims Exporter), else Battle.net's (in `history`,
-        talent_history's answer, only when it was asked with `live`). Joined
+        talent_history's answer, only when it was asked with `live`). A
+        source's newest build stays in force after its newest read until a
+        stored source says the talents changed (`history`'s changes). Joined
         for this one answer through the `fight_builds` store model
         (wowstats.storemodels.fight_builds): Battle.net's builds are read
         from vm-wow per call and reach no prepared table, no copy on disk
@@ -872,7 +874,11 @@ class Views:
                 break
             last = rows[-1]["fight_t"]
         order = (*BUILD_SOURCES, "battlenet")
-        out = storemodels.fight_builds(fights, history.get("builds") or [], order)
+        # What the stored sources saw of the talents changing, as (earliest, seen): what ends a
+        # build in force after Battle.net's newest read (storemodels.build_at).
+        changed = [(t - float(c.get("window_s") or 0), t) for c in history.get("changes") or []
+                 if c.get("source") != "battlenet" for t in [parse_t(c["t"]).timestamp()]]
+        out = storemodels.fight_builds(fights, history.get("builds") or [], order, changed)
         have = {b["source"] for b in history.get("builds") or []}
         return {**out, "sources": [s for s in order if s in have]}
 

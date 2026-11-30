@@ -638,12 +638,18 @@ def mounts(inp: dict, p: dict) -> dict:
     The savings roll over to the epic once the first is bought. The time
     is told at two rates (facts.gold_rate): the one that projects, the
     recent sessions' when the history is longer than them, and the
-    all-time one next to it. A purse that fell over the window gives no
-    time at that rate, and the tier says so."""
+    all-time one next to it, plus the window's income rate: the time if
+    nothing more is spent. A purse that fell over the window gives no time
+    at that net rate; the tier says so, `purse_fell` says what the window
+    holds, and the other two times still stand (never "never"). `rates`
+    names each rate with its window and n."""
     m = inp.get("mount") or {}
     gr = inp.get("gold_rate") or {}
     rate_c = gr.get("copper_per_hour")
-    rate_all = (gr.get("all_time") or {}).get("net_copper_per_hour", rate_c)
+    every = gr.get("all_time") or {}
+    rate_all = every.get("net_copper_per_hour", rate_c)
+    use = (gr.get("recent") if gr.get("window") == "recent" else every) or {}
+    rate_inc = use.get("income_copper_per_hour")
 
     def eta(left, rate):
         return 0 if left == 0 else left / rate * 3600 if left is not None and rate and rate > 0 else None
@@ -681,7 +687,7 @@ def mounts(inp: dict, p: dict) -> dict:
         left = max(0, target - gold) if gold is not None and target is not None else None
         if bought or target == 0:
             left = 0
-        eta_s, eta_all = eta(left, rate_c), eta(left, rate_all)
+        eta_s, eta_all, eta_inc = eta(left, rate_c), eta(left, rate_all), eta(left, rate_inc)
         tiers.append({"name": t["name"], "level": t["level"], "need_copper": need,
                       # Forever's training comes with a mount: the vendor's
                       # price is then a second, optional mount, not part of need.
@@ -695,8 +701,11 @@ def mounts(inp: dict, p: dict) -> dict:
                       "prior_cost_copper": committed, "target_copper": target, "left_copper": left,
                       "eta_played_s": round(eta_s) if eta_s is not None else None,
                       "eta_all_time_played_s": round(eta_all) if eta_all is not None else None,
+                      "eta_income_played_s": round(eta_inc) if eta_inc is not None else None,
                       "purse_fell": bool(left and rate_c is not None and rate_c <= 0),
                       "eta_level": level_at(inp, route, lf, eta_s) if eta_s is not None else None,
+                      "eta_all_time_level": level_at(inp, route, lf, eta_all) if eta_all is not None else None,
+                      "eta_income_level": level_at(inp, route, lf, eta_inc) if eta_inc is not None else None,
                       "played_to_level_s": round(hrs_to_level) if hrs_to_level is not None else None,
                       "gold_at_level_copper": round(at_level_gold) if at_level_gold is not None else None,
                       "behind": bool(not bought and None not in (at_level_gold, need) and at_level_gold < need),
@@ -709,7 +718,25 @@ def mounts(inp: dict, p: dict) -> dict:
         missing.append(f"whether {current['name']} is trained: no read saw it (Altoholic's spellbook, read at each "
                        "login, would; Polestar Recorder misses a training it didn't see), so it counts as not "
                        "trained yet")
+    on_all = f"every purse reading, {(every.get('online_s') or 0) / 3600:.1f} h online"
+    rates = [r for r in (
+        {"time": "eta_played_s", "rate": "net", "copper_per_hour": rate_c, "window": gr.get("window"),
+         "on": gr.get("window_text"), "n": gr.get("n")},
+        {"time": "eta_all_time_played_s", "rate": "net", "copper_per_hour": rate_all, "window": "all time",
+         "on": on_all, "n": (every.get("moves") or 0) + 1},
+        {"time": "eta_income_played_s", "rate": "income", "if": "nothing more is spent",
+         "copper_per_hour": rate_inc, "window": gr.get("window"), "on": gr.get("window_text"), "n": gr.get("n")})
+        if r["copper_per_hour"] is not None]
+    fell = None
+    if rate_c is not None and rate_c <= 0 and use:
+        spent, income = use.get("spent_copper") or 0, use.get("income_copper") or 0
+        fell = {"window": gr.get("window"), "on": gr.get("window_text"), "net_copper": use.get("net_copper"),
+                "spent_copper": spent, "income_copper": income,
+                "why": (f"{fgold(spent)} of training in the window (trainer visits the Recorder saw, measured on the "
+                        f"purse or estimated), more than the {fgold(income)} that came in" if spent > max(income, 0)
+                        else "no record explains the fall: repairs, vendor and auction purchases and mail have none")}
     return {"tiers": tiers, "current": current, "gold_copper": gold, "gold_rate": inp.get("gold_rate"),
+            "rates": rates, "purse_fell": fell,
             "behind": bool(current and current["behind"]), "discount": m.get("discount"),
             "unknown": (m.get("unknown") or []) + missing, "level": level, "xp": xp}
 
@@ -1536,6 +1563,8 @@ def facts(e: dict) -> dict[str, str]:
                 f[f"gold.{key}.{name}"] = fgold(w[field]) + "/h"
         if w and w.get("spent_copper") is not None:
             f[f"gold.{key}.spent"] = fgold(w["spent_copper"])
+    if (e["mount"].get("purse_fell") or {}).get("why"):
+        f["gold.fell"] = e["mount"]["purse_fell"]["why"]
     for i, t in enumerate(e["mount"]["tiers"], 1):
         k = f"mount{i}"
         f[f"{k}.level"] = str(t["level"])
@@ -1548,6 +1577,8 @@ def facts(e: dict) -> dict[str, str]:
             f[f"{k}.eta"] = fdur(t["eta_played_s"])
         if t.get("eta_all_time_played_s") is not None:
             f[f"{k}.eta_all_time"] = fdur(t["eta_all_time_played_s"])
+        if t.get("eta_income_played_s") is not None:
+            f[f"{k}.eta_income"] = fdur(t["eta_income_played_s"])
         if t.get("eta_level") is not None:
             f[f"{k}.eta_level"] = flevel(t["eta_level"])
         if t.get("gold_at_level_copper") is not None:

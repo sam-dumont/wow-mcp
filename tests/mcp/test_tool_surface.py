@@ -19,9 +19,9 @@ CHAR = fakes.CHAR
 # Claude Code's default MCP output limit is about 25,000 tokens; the server's
 # own analysis runner cuts a tool result at 40,000 characters (auto.RESULT_CHARS),
 # counted with json.dumps' default separators: about 1,100 more than this compact
-# size on the index. 403 metrics at a line each are 36,900 (the nine measures over
-# fights and changes added 61, a ratio's two sides included), so the next 10 need a
-# second level in the index.
+# size on the index. 413 metrics at a line each were 37,900, and ten more passed
+# it (2026-11-30): the index has two levels since, a model's one line with its
+# metrics' names (about 23,000), and a metric's own text with model, names or search.
 INDEX_BUDGET = 38_000
 
 
@@ -86,10 +86,16 @@ def test_list_metrics_without_a_filter_is_a_compact_index():
     out = analysistools.t_list_metrics(None, {})
     assert size(out) < INDEX_BUDGET, size(out)
     cat = semantic.catalogue()["metrics"]
-    listed = {n for ms in out["models"].values() for n in ms}
-    assert listed == {m["name"] for m in cat}
+    listed = [n for m in out["models"].values() for n in m["metrics"]]
+    assert sorted(listed) == sorted(m["name"] for m in cat)
     assert set(out["models"]) == {m["model"] for m in cat}
-    assert all(isinstance(d, str) and len(d) <= 120 for ms in out["models"].values() for d in ms.values())
+    # First level: a model in one line. Second: its metrics in full, every one of the index.
+    assert all(m["about"] and len(m["about"]) <= 120 for m in out["models"].values())
+    assert size(out) < 26_000, size(out)  # room for the next hundred names
+    for model in ("change_kills", "gold_spend"):
+        full = analysistools.t_list_metrics(None, {"model": model})
+        assert [x["name"] for x in full["metrics"]] == out["models"][model]["metrics"] and "more" not in full
+        assert all(x["caveats"] and x["group_by"] for x in full["metrics"])
     assert "names" in out["how"] and "model" in out["how"]
 
 

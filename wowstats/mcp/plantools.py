@@ -71,7 +71,8 @@ PLAN_NOTE = (
     "others are runners-up with what they give up against it (vs_default), their risk and what can't be priced "
     "(cant_price, with the reason). Choose for this player and say why: character_summary's play says how they "
     "play, the constraints are theirs. An idea of your own: price it with price_options. Quote numbers as facts "
-    "and options give them (t), then check_plan. estimated: a plan by level from the level times, not from guide "
+    "and options give them (t), then check_plan (a number another tool gave: in its `other`). estimated: "
+    "a plan by level from the level times, not from guide "
     "steps; unlock says what lifts it. ")
 
 
@@ -141,8 +142,14 @@ def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
     # The plan's facts and its priced options' numbers (plan_session's
     # options): a write-up may pick a runner-up and quote it.
     known = {**(p.get("option_facts") or {}), **p["facts"]}
+    other = args.get("other") if isinstance(args.get("other"), list) else []
+    names = {t.name for t in T.TOOLS}
+    unknown = sorted({str(o.get("tool")) for o in other if isinstance(o, dict) and o.get("tool") not in names})
+    if unknown:
+        raise T.ToolError(f"other: no tool named {', '.join(unknown)}; name the tool whose answer holds the number")
+    year = datetime.fromtimestamp(p["made_t"], UTC).year
     return {**({"as_of": p["as_of"]} if p.get("as_of") else {}), "char": char, "plan_made": _iso(p["made_t"]),
-            **write.check(str(args.get("text") or ""), known, cons, p.get("hours"))}
+            **write.check(str(args.get("text") or ""), known, cons, p.get("hours"), other, year)}
 
 
 @answers
@@ -324,9 +331,12 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
     dl = E.dungeons(inp, p, m)
     return {"char": inp["who"]["char"], "level": inp["level"], "gold": T.gold(m["gold_copper"]),
             "gold_rate": inp.get("gold_rate"),
+            "rates": [{**r, "per_hour": T.gold(r["copper_per_hour"])} for r in m.get("rates") or []],
+            "purse_fell": m.get("purse_fell"),
             "tiers": [{**t, "need": T.gold(t["need_copper"]), "left": T.gold(t["left_copper"]),
                        "eta_played": T.dur(t["eta_played_s"]),
                        "eta_all_time_played": T.dur(t.get("eta_all_time_played_s")),
+                       "eta_income_played": T.dur(t.get("eta_income_played_s")),
                        "gold_at_level": T.gold(t["gold_at_level_copper"])}
                       for t in m["tiers"]],
             "current": (m.get("current") or {}).get("name"), "behind": m["behind"], "discount": m.get("discount"),
@@ -338,11 +348,14 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                     "extra_mount_copper is a second vendor mount, optional and not in need: never quote it as the "
                     "price of riding. gold_rate is net gold per online hour between purse readings, over two "
                     "windows: `recent` (the newest sessions holding 5 h online) and `all_time`, each with what the "
-                    "records price as spent (training, derived), the income that makes (net + spent) and the part "
+                    "records show spent (training: the purse's own fall, or estimated from it), the income (net + "
+                    "spent) and the part "
                     "no record explains. Its top-level rate (`window` says which, `window_text` on how much) "
-                    "projects eta_played and gold_at_level; eta_all_time_played is the same at the all-time rate. "
-                    "purse_fell: the purse fell over the window, so no time at that rate. Two rates, no forecast: "
-                    "read recent against earlier, and say which rate a time rests on. The savings roll "
+                    "projects eta_played and gold_at_level; eta_all_time_played is the same at the all-time rate, "
+                    "eta_income_played at the window's income rate: the time if nothing more is spent. `rates` "
+                    "names each time's rate, window and n. purse_fell: the purse fell over the window, so no time "
+                    "at that net rate; `why` says what the window holds. Then give the other two times with their "
+                    "window, never \"never\". No forecast: say which rate a time rests on. The savings roll "
                     "over to the next tier once one is bought. may_be_trained: the tier counts as not bought, but "
                     "nothing that reads the game saw it either way (no Altoholic spellbook with riding in it): say "
                     "\"if not trained yet\", never that it isn't. Gold options are priced, never required. " + CITE}
@@ -469,10 +482,16 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("check_plan", "Check a plan write-up",
            "Checks a write-up of the latest plan: lists every number in the text that none of the plan's facts "
            "or priced options holds, and every sentence that breaks the player's own constraints from "
-           "plan_session (an activity they ruled out, such as 'no dungeons', or more time than they gave), naming "
-           "the constraint. Call it before showing a plan you wrote.",
+           "plan_session (an activity ruled out, more time than given). A number another tool gave goes in "
+           "`other`; dates and links aren't checked. Call it before showing a plan you wrote.",
            S({"char": CHAR, "text": {"type": "string", "maxLength": 12000,
-                                "description": "Your write-up of the latest plan."}}, ("text",)), t_check_plan),
+                                "description": "Your write-up of the latest plan."},
+              "other": {"type": "array", "maxItems": 40, "description":
+                        "Numbers in the text that another tool's answer gave, as written: accepted, and listed back.",
+                        "items": {"type": "object", "required": ["value", "tool"], "properties": {
+                            "value": {"type": "string", "maxLength": 40},
+                            "tool": {"type": "string", "maxLength": 40, "description": "The tool that gave it."}}}}},
+             ("text",)), t_check_plan),
     T.Tool("how_did_my_plan_go", "Plan vs actual",
            "The latest plan against what happened: each checkpoint's planned and actual online time, the end "
            "level, and the calibration it feeds into the next plans. Dungeon forecast errors compare whole trips "

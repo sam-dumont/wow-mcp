@@ -51,6 +51,15 @@ def _spellbook(ctx: T.Ctx, char: str) -> dict | None:
             "sources": [s for s in ("altoholic", "learn", "combatlog") if any(r["spell_source"] == s for r in rows)]}
 
 
+def _paid(ctx: T.Ctx, char: str) -> dict | None:
+    """What this character's measured class trainer visits paid of the
+    bundled (Classic) table: the guide prices its ranks with it."""
+    from wowstats import spending
+
+    m = T.metrics(ctx, char)
+    return spending.paid_share(m.ask) if m is not None else None
+
+
 def _no_class(char: str | None) -> dict:
     """No class known for the character (only level splits arrived): an
     answer that says so and how to ask, never an error."""
@@ -85,7 +94,7 @@ def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
     own = bool(who.get("class")) and int(level) == int(who.get("level") or 0)
     try:
         g = classguide.guide(asked, int(level), who.get("race"), who.get("faction"), who.get("talents"),
-                             _spellbook(ctx, char) if own else None)
+                             _spellbook(ctx, char) if own else None, _paid(ctx, char) if own else None)
     except ValueError as e:
         raise T.ToolError(str(e)) from None
     # The next bracket repeats what still holds from this one: say so instead
@@ -248,7 +257,7 @@ TALENT_HOW = ("Every source of the talent history, none hidden (sources): what e
               "the combat log's fights by the build in force, oldest build first, with fights, kills, dps and "
               "s_per_kill. One build is one row whatever the source: every source's build is told in the class's "
               "three trees, in the game's order (sources: who read it for how many of the fights; basis reads: "
-              "between two reads that showed the build; in_force: after an addon's newest read with no talent "
+              "between two reads that showed the build; in_force: after the source's newest read with no talent "
               "change stored since); two builds one after the other are the "
               "before and after of the change between them, and they are also two periods (other levels, zones, "
               "creatures, gear): no proof the build did it. unknown: the fights with no build and why, never "

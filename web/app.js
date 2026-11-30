@@ -4319,8 +4319,9 @@ async function loadPlan(name) {
       (t.eta ? ` (about ${t.eta} of play at ${s.gold_rate}${t.eta_level ? `, level ${t.eta_level}` : ''}` +
         (t.eta_all_time && s.gold_rate_all_time ? `; ${t.eta_all_time} at the all-time ${s.gold_rate_all_time}` : '') + ')' :
         // The purse fell over the window: no time at that rate, the all-time one stands next to it.
-        t.purse_fell ? ` (the purse fell over ${s.gold_rate_window}` +
-          (t.eta_all_time && s.gold_rate_all_time ? `; about ${t.eta_all_time} of play at the all-time ${s.gold_rate_all_time})` : ')') :
+        t.purse_fell ? ` (the purse fell over ${s.gold_rate_window}` + (s.purse_fell_why ? `: ${s.purse_fell_why}` : '') +
+          (t.eta_all_time && s.gold_rate_all_time ? `; about ${t.eta_all_time} of play at the all-time ${s.gold_rate_all_time}` : '') +
+          (t.eta_income && s.gold_income_rate ? `; about ${t.eta_income} at the ${s.gold_income_rate} that came in, if nothing more is spent` : '') + ')' :
         s.gold_rate ? '' : ' (no gold rate measured yet)') + (t.behind ? '. Behind your level pace.' : '.') }),
     t.pct != null ? h('div', { class: 'bar', role: 'img', 'aria-label': `${t.pct}% saved` },
       h('i', { 'width%': Math.max(0, Math.min(100, t.pct)) })) : null));
