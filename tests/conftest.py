@@ -129,14 +129,28 @@ def shipper_never_reads_the_machines_client(request, monkeypatch, tmp_path_facto
         mod.CLIENT.clear()
 
 
+@pytest.fixture(scope="session", autouse=True)
+def no_item_tables_in_any_fixture():
+    """WOW_ITEMS off for the whole run, so a module's fixture gets it too.
+    The per-test fixture below starts after the module's fixtures: the
+    planner's inputs made in one (tests/plan/test_price.py,
+    tests/test_degraded_price.py) loaded the item catalog from wago.tools
+    and left it on for the rest of the worker, and prep.build reads the
+    catalog the process holds (item_values). On CI the arrival test's module
+    fixture then had 57 item values and its tests none (#410, #423)."""
+    mp = pytest.MonkeyPatch()
+    mp.setenv("WOW_ITEMS", "off")
+    yield
+    mp.undo()
+
+
 @pytest.fixture(autouse=True)
 def no_item_tables(monkeypatch):
     """The loot history's item table comes from wago.tools: never in tests."""
     from wowstats import itemcard, items, talents
 
     monkeypatch.setenv("WOW_ITEMS", "off")
-    # The item catalog too: one made by a module-scoped fixture, before this
-    # one turns WOW_ITEMS off, stayed on for the rest of the worker.
+    # The catalogs too: each test starts without one.
     monkeypatch.setattr(itemcard, "_shared", None)
     monkeypatch.setattr(items, "_shared", None)
     monkeypatch.setattr(talents, "_shared", None)
