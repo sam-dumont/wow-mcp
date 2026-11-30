@@ -101,15 +101,15 @@ the page your own gear and bags.
 
 Read the end of its log: each run writes what it did. A good run ends in a line like "ship: ... sent (120 events)"; a run with nothing new to send writes almost nothing.
 
-To skip the 5-minute wait, run it now with the second line: it prints nothing and writes the log.
+To skip the 5-minute wait, run it now with the second line: it starts the background job, prints nothing and writes the log.
 
 <div class="os" data-os="windows">
 
-**Windows (PowerShell).** The log, then a run by hand. The third line shows the task's last and next run.
+**Windows (PowerShell).** The log, then a run now. The third line shows the task's last and next run.
 
 ```powershell
 Get-Content "$env:LOCALAPPDATA\wow-stats\wow-stats.log" -Tail 20
-uv run --script "$env:LOCALAPPDATA\wow-stats\wow_stats.py"
+Start-ScheduledTask -TaskName wow-stats
 Get-ScheduledTask -TaskName wow-stats | Get-ScheduledTaskInfo
 ```
 
@@ -117,11 +117,11 @@ Get-ScheduledTask -TaskName wow-stats | Get-ScheduledTaskInfo
 
 <div class="os" data-os="mac">
 
-**Mac (Terminal).** The log, then a run by hand. The third line says whether the background job is loaded ("state = running" or "not running" between runs are both fine).
+**Mac (Terminal).** The log, then a run now. The third line says whether the background job is loaded ("state = running" or "not running" between runs are both fine).
 
 ```sh
 tail -n 20 ~/Library/Logs/wow-stats.log
-uv run --script ~/.local/share/wow-stats/wow_stats.py
+launchctl kickstart gui/$(id -u)/local.wow-stats
 launchctl print gui/$(id -u)/local.wow-stats | grep -E 'state|last exit'
 ```
 

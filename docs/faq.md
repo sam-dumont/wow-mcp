@@ -20,7 +20,7 @@ Each optional one fills one more part of the page; a missing one leaves that par
 <!-- generated:addon-list -->
 <!-- From docs/videos/steps.json: edit it there, then run tools/manual/generate.py. -->
 
-- **[Polestar](https://www.curseforge.com/wow/addons/polestar)** (required): level times, quests, deaths, dungeons, the gear advice. Install it, then tick it in AddOns at character select.
+- **[Polestar](https://www.curseforge.com/wow/addons/polestar)** (required): level times, guide steps, dungeon runs, the gear advice. Install it, then tick it in AddOns at character select.
 - **[Polestar Recorder](https://github.com/fitzforge/polestar/releases/latest)** (required): your play sessions, zone by zone. The install command adds it: type `/psrec on` once in game.
 - **[Auctionator](https://www.curseforge.com/wow/addons/auctionator)** (optional): prices from your own auction house scans. Install it, then scan the auction house once.
 - **[Altoholic](https://www.curseforge.com/wow/addons/altoholic)** (optional): your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character. Install it, then log in once with each character.

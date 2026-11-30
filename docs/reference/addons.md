@@ -8,7 +8,7 @@ wow-stats never ships an addon of its own. It reads the files well-known addons 
 
 | Addon | Needed | What it gives your page | The one step | Folder in `Interface/AddOns` | Fills |
 |---|---|---|---|---|---|
-| [Polestar](https://www.curseforge.com/wow/addons/polestar) | required | level times, quests, deaths, dungeons, the gear advice | Install it, then tick it in AddOns at character select. | `Polestar` | level times, dungeon runs and gear advice |
+| [Polestar](https://www.curseforge.com/wow/addons/polestar) | required | level times, guide steps, dungeon runs, the gear advice | Install it, then tick it in AddOns at character select. | `Polestar` | level times, dungeon runs and gear advice |
 | [Polestar Recorder](https://github.com/fitzforge/polestar/releases/latest) | required | your play sessions, zone by zone | The install command adds it: type /psrec on once in game. | `Polestar_Recorder` | play sessions, zones, deaths and loot |
 | [Auctionator](https://www.curseforge.com/wow/addons/auctionator) | optional | prices from your own auction house scans | Install it, then scan the auction house once. | `Auctionator` | auction prices |
 | [Altoholic](https://www.curseforge.com/wow/addons/altoholic) | optional | your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character | Install it, then log in once with each character. | `Altoholic` | your gear, your bags, quests you did before installing |
@@ -16,7 +16,7 @@ wow-stats never ships an addon of its own. It reads the files well-known addons 
 
 ## What Altoholic adds
 
-- Your spellbook: every spell you know and the ones still to come, with their level. Without it, the class trainer list is an estimate from the spells the Recorder saw you learn.
+- Your spellbook: every spell you know and the ones still to come, with their level. Without it, the class trainer list is an estimate from the spells the Recorder saw you learn and the ranks the combat log saw you cast.
 - Reputations, even for characters the Recorder never saw. Without it, only the changes the Recorder saw.
 - Your character sheet stats (base stats, crit, hit rating, mp5, dodge) and your lifetime honorable kills. No resistances: Altoholic doesn't save them.
 - Raid and dungeon lockouts, with the bosses killed and the reset day. They fill once you have one.
