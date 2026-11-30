@@ -128,18 +128,19 @@ const SEALED = document.documentElement.dataset.sealed === '1';
 const KEY = SEALED ? location.hash.slice(1) : '';
 // A pasted link that only changes the fragment doesn't reload the page.
 if (SEALED) window.addEventListener('hashchange', () => location.reload());
-// So the section links (#levels, #dungeons...) jump by script: following one
-// would put "levels" where the key was, and the reload above would then
-// lock the page ("Nothing here.") on a plain click.
-if (SEALED) {
-  document.addEventListener('click', (ev) => {
-    const a = ev.target.closest && ev.target.closest('a[href^="#"]');
-    if (!a || ev.defaultPrevented) return;  // a move's link: goTo already went
-    ev.preventDefault();
-    const t = document.getElementById(a.getAttribute('href').slice(1));
-    if (t) jumpTo(t, 'start');
-  });
-}
+// The section links (#levels, #fights...) go by script: the target may sit
+// on another tab (goTo opens it), and on the sealed page following one would
+// put "levels" where the key was, and the reload above would then lock the
+// page ("Nothing here.") on a plain click.
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest && ev.target.closest('a[href^="#"]');
+  if (!a || ev.defaultPrevented) return;  // a move's link: goTo already went
+  const href = a.getAttribute('href');
+  if (href.length < 2) return;
+  ev.preventDefault();  // never followed: see above
+  if (document.getElementById(href.slice(1))) goTo(href);
+  else if (!SEALED) location.hash = href;
+});
 // ------------------------------------------------------------ settled
 
 // One signal for "the page is done": every answer it asked for is in and
@@ -377,6 +378,47 @@ function bnetStale(d) {
 function emptyNote(body, strong, rest) {
   if (state.data && state.data.header.polestar === false) return untrackedNote(body);
   fill(body, h('p', { class: 'empty' }, h('strong', { text: strong }), rest ? ' ' + rest : null));
+}
+
+// ------------------------------------------------------------ the block rules
+
+// Three rules for every block (owner's call, 30 Nov 2026: "the UI is too
+// busy"). Closed, a block shows one sentence and at most three numbers, with
+// what to do; the rest opens with "Details". Sources, coverage and method sit
+// in one closed line at the block's foot, never in a paragraph above the
+// content. A status line sits under the title only when there is something
+// to do about it. A block with nothing to do says it is an observation.
+function headline(...kids) {
+  return h('p', { class: 'headline' }, ...kids);
+}
+// [[value, label, sub?]], three at most: a fourth is a bug, not a layout.
+function figures(list) {
+  const xs = (list || []).filter(Boolean);
+  if (xs.length > 3) console.error('figures: more than three numbers', xs);
+  return xs.length ? h('dl', { class: 'figures' }, xs.slice(0, 3).map(([value, label, sub]) => h('div', {},
+    h('dt', { text: label }), h('dd', {}, value, sub ? h('small', { text: sub }) : null)))) : null;
+}
+// What to do, one line. Without one, the block says it is an observation.
+function doLine(...kids) {
+  return h('p', { class: 'doline' }, h('span', { class: 'dotag', text: 'To do' }), ' ', ...kids);
+}
+function obsLine(text) {
+  return h('p', { class: 'obsline', text: text || 'An observation: nothing to change from it.' });
+}
+// The block's own status (out of date, sources disagree): only when there
+// is something to do about it.
+function blockStatus(...kids) {
+  return h('p', { class: 'bstatus', role: 'status' }, ...kids);
+}
+// The rest of the block, closed.
+function more(...kids) {
+  const body = kids.flat().filter(Boolean);
+  return body.length ? h('details', { class: 'more' }, h('summary', { text: 'Details' }), h('div', { class: 'morebody' }, body)) : null;
+}
+// Sources, coverage and method: one closed line at the foot.
+function sourcesLine(...kids) {
+  const body = kids.flat().filter(Boolean).map((k) => (typeof k === 'string' ? h('p', { text: k }) : k));
+  return body.length ? h('details', { class: 'srcs' }, h('summary', { text: 'Sources and method' }), h('div', { class: 'srcbody' }, body)) : null;
 }
 
 // ------------------------------------------------------------ missing data
@@ -2558,6 +2600,11 @@ function renderLevels(d) {
   const cur = cn.current_level;
   if (cur && cur.kills !== null && cur.kills !== undefined) lede += ` Level ${cur.level} so far: ${fmtNum(cur.kills)} kills and ${fmtNum(cur.quests || 0)} quests, not in those totals.`;
   if (rt.n) lede += ` Polestar’s route plans ${dur(rt.route)} for ${rt.n} finished level${rt.n === 1 ? '' : 's'}. You played ${dur(rt.played)} on ${rt.n === 1 ? 'that level' : 'those levels'} (${(rt.played / rt.route).toFixed(1)}× the plan).`;
+  // Closed: the chart, then one sentence (the pace against the route, the slowest level).
+  const slow = slowest && fastest !== slowest ? `level ${slowest.level} was the slowest at ${dur(slowest.seconds)}` : null;
+  const said = rt.n
+    ? `You play at ${(rt.played / rt.route).toFixed(1)}× Polestar’s route time${slow ? `; ${slow}` : ''}.`
+    : slow ? `${cap(slow)}.` : `${dur(hd.played_s)} played since tracking began at level ${hd.first_level}.`;
 
   const chart = h('div', { class: 'climb' });
   const max = Math.max(...lv.map((l) => l.seconds), 1);
@@ -2575,11 +2622,94 @@ function renderLevels(d) {
           l.at ? h('span', { text: day(l.at) }) : null)),
       h('span', { class: 'val' }, dur(l.seconds),
         h('small', { text: l.partial ? 'partly recorded' : (l.xp_per_hour ? `${fmtK(l.xp_per_hour)} XP/h` : '') })))));
-  fill(body, h('p', { class: 'lede', text: lede }), chart,
-    h('p', { class: 'legend' }, h('span', { text: 'Time played per level; a striped bar was only partly recorded (the tracking started during it), so it is not counted in the pace.'
-      + (rt.n ? ' The thin bar under it is Polestar’s route time for that level.' : '') })),
-    rows);
+  fill(body, chart, headline(said), obsLine(),
+    more(h('p', { class: 'lede', text: lede }), rows),
+    sourcesLine('Time played per level; a striped bar was only partly recorded (the tracking started during it), so it is not counted in the pace.'
+      + (rt.n ? ' The thin bar under it is Polestar’s route time for that level.' : '')));
   renderClimb(chart, d);
+}
+
+// ------------------------------------------------------------ fights
+
+// Kill speed (/api/fights, wowstats/killspeed.py): the server computes every
+// number and picks the one line to do; the page words them. The combat log's
+// fights first, else the Recorder's combat time per paid kill with that basis
+// said, "unknown" only when both are empty. Full view only (no bundle has it).
+const secs = (x) => (x == null ? '?' : `${Number(x).toFixed(1)} s`);
+const pct = (x) => (x == null ? '?' : `${Math.round(x * 100)}%`);
+function fightTable(head, rows) {
+  return h('div', { class: 'tablewrap' }, h('table', { class: 'budget' },
+    h('thead', {}, h('tr', {}, head.map((t) => h('th', { text: t })))),
+    h('tbody', {}, rows.map((r) => h('tr', {}, r.map((v) => h('td', { text: v ?? '' })))))));
+}
+function fightDo(f) {
+  const t = f.do;
+  if (!t) return null;
+  if (t.rule === 'combatlog') return doLine(t.fix);
+  if (t.rule === 'pull_one') {
+    return doLine(`Pull one at a time: single pulls took ${secs(t.one.s_per_kill)} a kill, pulls of 2 or more ${secs(t.more.s_per_kill)}.`);
+  }
+  if (t.rule === 'pull_more') {
+    return doLine(`Pull two when the spot allows it: pulls of 2 or more took ${secs(t.more.s_per_kill)} a kill against ${secs(t.one.s_per_kill)} alone, with no death in them.`);
+  }
+  if (t.rule === 'mobs_at_level') {
+    return doLine(`Pick mobs at or below your level when you can: mobs above it took ${secs(t.above.s_per_kill)} a kill, ${secs(t.at.s_per_kill)} at or below.`);
+  }
+  return null;
+}
+function renderFights(f) {
+  const box = $('#fights');
+  if (!box) return;
+  const body = box.querySelector('.body');
+  box.hidden = false;
+  if (!f) { fill(body, h('p', { class: 'empty', text: 'Kill speed can’t be read right now. Reload the page in a minute.' })); return; }
+  const tip = fightDo(f);
+  const kids = [];
+  if (f.basis === 'combatlog') {
+    kids.push(headline(`Kill speed over your ${fmtNum(f.fights)} logged fights since ${day(f.since)}.`),
+      figures([[secs(f.s_per_kill), 'a kill'], [f.dps == null ? '?' : f.dps.toFixed(1), 'damage a second'],
+        [pct(f.multi_share), 'fights with 2+ attackers']]),
+      tip || obsLine());
+    const lv = (f.by_level || []).map((r) => [r.level, fmtNum(r.fights), fmtNum(r.kills), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
+    const bd = (f.builds || []).map((r) => [`${r.spec || ''} ${r.build || ''}`.trim(), `${day(r.from)} to ${r.until ? day(r.until) : 'now'}`,
+      fmtNum(r.fights), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
+    const pl = (f.by_pull || []).map((r) => [r.attackers, fmtNum(r.fights), secs(r.s_per_kill),
+      r.lowest_health_pct == null ? '?' : `${Math.round(r.lowest_health_pct)}%`, fmtNum(r.deaths)]);
+    const mb = (f.by_mob || []).map((r) => [r.vs > 0 ? `+${r.vs}` : String(r.vs), fmtNum(r.fights), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
+    const op = (f.openers || []).map((r) => [r.opener, fmtNum(r.fights), r.s_per_kill == null ? 'under 5 fights' : secs(r.s_per_kill)]);
+    kids.push(more(
+      lv.length ? [h('h3', { text: 'By level' }), fightTable(['Level', 'Fights', 'Kills', 'A kill', 'Damage a second'], lv)] : null,
+      bd.length ? [h('h3', { text: 'By talent build' }), fightTable(['Build', 'In force', 'Fights', 'A kill', 'Damage a second'], bd),
+        h('p', { class: 'sub', text: 'Two builds are also two stretches of play, with other levels, mobs, zones and gear: no proof the build did it.' })] : null,
+      pl.length ? [h('h3', { text: 'By pull size' }), fightTable(['Attackers at once', 'Fights', 'A kill', 'Lowest health', 'Deaths'], pl)] : null,
+      mb.length ? [h('h3', { text: 'By mob level' }), fightTable(['Mob level against yours', 'Fights', 'A kill', 'Damage a second'], mb)] : null,
+      op.length ? [h('h3', { text: 'By opener' }), fightTable(['First spell', 'Fights', 'A kill'], op),
+        h('p', { class: 'sub', text: 'You pick the opener for the mob (a far one, a caster): a faster opener is no proof it is the better one.' })] : null));
+    const cov = f.coverage || {};
+    kids.push(sourcesLine(
+      'From the combat log, with Advanced Combat Logging. A fight runs from the first damage dealt or taken to the last; 6 s with neither ends it, so a chain pull is one fight with several kills.',
+      'A kill: the seconds in fights over the kills in them. Damage a second: your damage, pets included, over the seconds you were hitting, as a damage meter counts it.',
+      cov.gaps ? `The combat log was off for part of your play (${cov.gaps} stretch${cov.gaps === 1 ? '' : 'es'} of kills outside every fight): those kills aren’t in these numbers.` : null,
+      `A line to do comes only from a rule with its evidence: ${f.min_fights} fights on each side and ${Math.round(f.gap * 100)}% or more apart.`));
+  } else if (f.basis === 'recorder') {
+    const r = f.recorder || {};
+    kids.push(headline('Kill speed: ', h('b', { text: secs(f.s_per_kill) }), ' in combat a kill, counted by Polestar Recorder: the combat log has no fight yet.'),
+      figures([[secs(f.s_per_kill), 'in combat a kill'], [fmtNum(r.pulls), 'pulls'], [secs(r.pull_s_median), 'a typical pull']]),
+      tip || obsLine(),
+      sourcesLine('Polestar Recorder’s seconds in combat over the kills that paid XP, outside instances. Those seconds hold the runs between mobs while still in combat, so it reads slower than the combat log would, and a change in your damage barely shows in it.'));
+  } else {
+    kids.push(headline('Kill speed: unknown. No fight in the combat log and no combat record from Polestar Recorder yet.'), tip);
+  }
+  fill(body, ...kids);
+  overviewKill(f);
+}
+async function loadFights(name) {
+  const current = latestRequest('fights');
+  let f = null;
+  try { f = await getJSON(api('fights', { name })); } catch (e) { f = null; }
+  if (!current()) return;
+  state.fights = f && f.char === name ? f : null;
+  renderFights(state.fights);
 }
 
 // ------------------------------------------------------------ zones
@@ -2602,13 +2732,13 @@ function renderZones(d) {
   }
   const total = z.reduce((a, b) => a + b.secs, 0);
   const top = z[0];
-  fill(body, 
-    h('p', { class: 'lede', text: `${top.zone} took ${Math.round((top.secs / total) * 100)}% of ${dur(total)} in ${z.length} zones.` }),
-    barRows(z.slice(0, 12), {
+  fill(body,
+    headline(`${top.zone} took ${Math.round((top.secs / total) * 100)}% of ${dur(total)} in ${z.length} zones.`),
+    more(barRows(z.slice(0, 12), {
       name: (r) => r.zone, value: (r) => r.secs,
       valueSub: (r) => [dur(r.secs), `${r.visits} visit${r.visits === 1 ? '' : 's'}`],
     }),
-    z.length > 12 ? h('p', { class: 'empty', text: `And ${z.length - 12} more, ${dur(z.slice(12).reduce((a, b) => a + b.secs, 0))} together.` }) : null);
+    z.length > 12 ? h('p', { class: 'empty', text: `And ${z.length - 12} more, ${dur(z.slice(12).reduce((a, b) => a + b.secs, 0))} together.` }) : null));
 }
 
 // ------------------------------------------------------------ guide
@@ -2621,10 +2751,6 @@ function renderGuide(d) {
     return;
   }
   const kids = [
-    h('dl', { class: 'sum' },
-      h('div', {}, h('dt', { text: 'Steps done' }), h('dd', { text: fmtNum(st.total) })),
-      h('div', {}, h('dt', { text: 'Typical step' }), h('dd', { text: st.median_s ? dur(st.median_s) : '?' })),
-      h('div', {}, h('dt', { text: 'Skipped' }), h('dd', { text: fmtNum(st.skipped_total) }))),
     h('h3', { text: 'Slowest steps' }),
     h('ul', { class: 'list' }, st.slowest.slice(0, 8).map((a) =>
       h('li', {},
@@ -2651,7 +2777,8 @@ function renderGuide(d) {
       h('ul', { class: 'list' }, st.picks.slice(0, 6).map((pk) =>
         h('li', {}, h('div', {}, `Picked guide ${pk.title}`), h('div', { class: 'r sub', text: when(pk.t) })))));
   }
-  fill(body, ...kids);
+  fill(body, headline(`${fmtNum(st.total)} steps done, a typical one in ${st.median_s ? dur(st.median_s) : '?'}, ${fmtNum(st.skipped_total)} skipped.`),
+    more(kids));
 }
 
 // ------------------------------------------------------------ dungeons
@@ -3019,22 +3146,20 @@ function dungeonGuides(b) {
     gs.flatMap((g, i) => [i ? ', ' : '', whLink(g.url, g.name)]));
 }
 
+// One dungeon. Worth a run (value high): its card shows two lines, the
+// verdict and the next step, the rest behind Details. Any other: one line,
+// its verdict ("only if a group is going", "opens at 46"), the whole card
+// behind it. The forecast's model note and the ForeverDB.net credit are said
+// once, in the panel's Sources line; the card keeps its own credit inside.
 function dungeonBlock(b, d) {
   // "opens at N" is the verdict itself for one he can't enter yet.
   // Under Polestar's floor it waits (next: reach a level): not "at your level".
   const waits = (b.next || {}).do === 'level' || !!(b.vs_guide && b.vs_guide.under_floor);
   const tag = b.state === 'run' ? `ran it ${b.history.length}×` : b.state === 'now' && !waits ? 'at your level' : null;
-  return h('article', { class: `dg v-${b.value}` },
-    h('header', { class: 'dghead' },
-      h('h3', {}, whLink(b.url, b.name)),
-      h('span', { class: 'sub', text: `levels ${b.min}-${b.max}` }),
-      dungeonGuides(b),
-      tag ? h('span', { class: 'pill', text: tag }) : null),
-    h('p', { class: 'dgverdict' }, h('strong', { text: cap(b.verdict) }), b.why ? `: ${b.why}` : ''),
+  const verdict = h('p', { class: 'dgverdict' }, h('strong', { text: cap(b.verdict) }), b.why ? `: ${b.why}` : '');
+  const rest = [
     b.vs_guide && b.vs_guide.text ? h('p', { class: 'dgvs' }, vsGuide(b.vs_guide, false)) : null,
     b.gain && b.gain.summary ? h('p', { class: 'dggain' }, gainText(b.gain)) : null,
-    b.gain?.forecast_note ? h('p', { class: 'sub', text: b.gain.forecast_note }) : null,
-    dungeonNext(b),
     dungeonWayIn(b),
     tripHandins(b.gain),
     dungeonQuests(b, d.level),
@@ -3044,7 +3169,19 @@ function dungeonBlock(b, d) {
     dungeonHistory(b),
     // The gains above are ForeverDB.net's scores: its link wherever one shows.
     (b.gain && b.gain.summary) || b.drops.length || (b.quest_rewards || []).length
-      ? h('p', { class: 'sub dgcredit' }, creditEl()) : null);
+      ? h('p', { class: 'sub dgcredit' }, creditEl()) : null];
+  const head = h('header', { class: 'dghead' },
+    h('h3', {}, whLink(b.url, b.name)),
+    h('span', { class: 'sub', text: `levels ${b.min}-${b.max}` }),
+    dungeonGuides(b),
+    tag ? h('span', { class: 'pill', text: tag }) : null);
+  if (b.value === 'high') {
+    return h('article', { class: `dg v-${b.value}`, 'data-dungeon': b.name }, head, verdict, dungeonNext(b), more(rest));
+  }
+  return h('details', { class: `dg dgline v-${b.value}`, 'data-dungeon': b.name },
+    h('summary', {}, h('b', { class: 'dgname', text: b.name }), h('span', { class: 'sub', text: ` levels ${b.min}-${b.max}: ` }),
+      h('span', { class: 'dgv', text: b.verdict })),
+    h('div', { class: 'dglinebody' }, head, verdict, dungeonNext(b), rest));
 }
 
 // The one next step (dungeonview.next_step), with its place and links.
@@ -3098,9 +3235,17 @@ function renderDungeonPanel(d) {
     fill(body, h('p', { class: 'empty', text: 'No dungeon in reach yet.' }));
     return;
   }
+  const worth = d.dungeons.filter((b) => b.value === 'high');
+  const other = d.dungeons.filter((b) => b.value !== 'high');
+  const notes = [...new Set(d.dungeons.map((b) => b.gain && b.gain.forecast_note).filter(Boolean))];
   fill(body,
-    h('p', { class: 'sub dgnote', text: "Forever's dungeons are worth it for their quests and gear, not for running the same one over and over." }),
-    h('div', { class: 'dgs' }, d.dungeons.map((b) => dungeonBlock(b, d))));
+    headline(worth.length
+      ? `${worth.length === 1 ? 'One dungeon is' : `${plural(worth.length, 'dungeon')} are`} worth a run now, for ${worth.length === 1 ? 'its' : 'their'} quests and gear.`
+      : 'No dungeon is worth a trip of its own right now.'),
+    worth.length ? h('div', { class: 'dgs' }, worth.map((b) => dungeonBlock(b, d))) : obsLine(),
+    other.length ? h('div', { class: 'dglines' }, other.map((b) => dungeonBlock(b, d))) : null,
+    h('p', { class: 'sub dgcredit' }, creditEl()),
+    sourcesLine("Forever's dungeons are worth it for their quests and gear, not for running the same one over and over.", notes));
 }
 
 // ------------------------------------------------------------ deaths
@@ -3118,18 +3263,17 @@ function renderDeaths(d) {
   // (wowstats/views.py deaths_per_level): none of them, no ratio.
   const pl = de.per_level;
   const worst = Object.entries(de.by_level).sort((a, b) => b[1] - a[1])[0];
-  fill(body, 
-    h('dl', { class: 'sum' },
-      h('div', {}, h('dt', { text: 'Deaths' }), h('dd', { text: de.total })),
-      worst ? h('div', {}, h('dt', { text: 'Worst level' }), h('dd', { text: `${worst[0]} (${worst[1]})` })) : null,
-      pl ? h('div', {}, h('dt', { text: 'Per level' }), h('dd', {}, pl.value.toFixed(1),
-        h('span', { class: 'sub', text: ` over ${pl.n} level${pl.n > 1 ? 's' : ''} recorded whole` }))) : null),
-    gap ? h('p', { class: 'sub covnote', text: gap }) : null,
-    barRows(de.by_zone.slice(0, 8), { name: (r) => r.zone, value: (r) => r.n, cls: 'death' }),
+  // The Recorder off now is something to do (a status line); a gap in the past is method.
+  const offNow = gap && !((((d.coverage || {}).recorder) || {}).gaps || []).length;
+  fill(body,
+    offNow ? blockStatus(gap) : null,
+    headline(`${plural(de.total, 'death')}${worst ? `, the most at level ${worst[0]} (${worst[1]})` : ''}${pl ? `, ${pl.value.toFixed(1)} a level` : ''}.`),
+    more(barRows(de.by_zone.slice(0, 8), { name: (r) => r.zone, value: (r) => r.n, cls: 'death' }),
     de.recent ? h('h3', { text: 'Most recent' }) : null,
     de.recent ? h('ul', { class: 'list' }, de.recent.slice(0, 6).map((r) =>
       h('li', {}, h('div', {}, r.zone || 'Somewhere', h('div', { class: 'sub', text: r.level ? `level ${r.level}` : '' })),
-        h('div', { class: 'r sub', text: when(r.t) })))) : null);
+        h('div', { class: 'r sub', text: when(r.t) })))) : null),
+    sourcesLine(pl ? `A level: over the ${plural(pl.n, 'level')} Polestar Recorder saw whole.` : null, gap && !offNow ? gap : null));
 }
 
 // ------------------------------------------------------------ analysis
@@ -3146,18 +3290,21 @@ async function loadAnalysis(name) {
   if (!current()) return;
   const link = document.querySelector('.sections a[href="#analysis"]');
   // No analysis yet has its line only where the viewer can act on it: an
-  // assistant to ask (the MCP is on) or the server's own run offered to
-  // them. With neither the section stays absent, as it always was (ruling
-  // of 2026-11-30: the kit's demo has neither and showed an empty "How you
+  // assistant to ask (the MCP is on) or the server's own timer that will run
+  // one. With neither the section stays absent, as it always was (ruling of
+  // 2026-11-30: the kit's demo has neither and showed an empty "How you
   // play"). A read that failed (state `unknown`) is always said.
   const st = a && a.analysis_status;
-  const canAct = feat('mcp') || Boolean(st && st.refresh && st.refresh.server);
+  const canAct = feat('mcp') || Boolean(st && st.refresh && st.refresh.server_timer);
   const said = Boolean(st && (st.state !== 'never_run' || canAct));
   const ok = Boolean(a && (a.available || said) && (!a.char || a.char === name));
   box.hidden = !ok;
   if (link) link.hidden = !ok;
   if (ok) renderAnalysis(a, name);
-  if (ok && a.analysis_status) watchRefresh(name, a.analysis_status);
+  if (ok && st) setAsk(st.refresh && st.refresh.assistant);
+  // The card that says "ask your own assistant" goes while a run of this
+  // character goes, the server's or the assistant's (it was drawn before).
+  if (ok && st && (st.run || serverRuns(st)) && $('#nudgebox')) $('#nudgebox').hidden = true;
 }
 
 function budgetTable(rows) {
@@ -3175,13 +3322,11 @@ function budgetTable(rows) {
 // threshold, the level then and now, and the one way to refresh it. The
 // findings below stay, as they were then. Nothing on a fresh one.
 // The way to a new one, in the status line. While the server's own run goes
-// (this character's: `run`, drive.holder; or the person's job running or
-// queued: `refresh.server.run`) it never says to ask your own assistant:
+// (this character's: `run`, drive.holder) it never says to ask your own assistant:
 // that would be a second driver on one run, and paying for the server's run
 // while doing it yourself (2026-11-30).
 function serverRuns(s) {
-  const srv = s && s.refresh && s.refresh.server;
-  return Boolean(s && ((s.run && s.run.by === 'server') || (srv && srv.run)));
+  return Boolean(s && s.run && s.run.by === 'server');
 }
 
 function howToRefresh(s) {
@@ -3215,20 +3360,18 @@ function statusLine(s) {
   return el;
 }
 
-// A friend's account on a shared server has no Refresh button (the run would
-// be on the host's credit): its line says when the server's own run comes.
-// Due: the timer is checked when new play lands, so the run starts after
-// the next /reload or logout; it waits while your own assistant runs one.
-// Nothing while the server's run already goes, and nothing for the one who
-// pays: their card above the Ask links says it (loadNudge), beside the button.
+// When the server's own run comes by itself (no button starts it since the
+// owner's call of 30 Nov 2026). Due: the timer is checked when new play
+// lands, so the run starts after the next /reload or logout; it waits while
+// your own assistant runs one. Nothing while the server's run already goes.
 function timerSaid(s) {
   const t = s.refresh && s.refresh.server_timer;
-  if (!t || t.you_pay || serverRuns(s)) return '';
+  if (!t || serverRuns(s)) return '';
   const when = t.in_s == null ? `after ${dur(t.after_s)} of play`
     : t.in_s > 0 ? `in about ${dur(t.in_s)} of play` : 'after your next /reload or logout';
   const does = s.state === 'never_run' ? 'runs the first one' : 'refreshes it';
   const waits = feat('mcp') && t.in_s === 0 ? '; it waits while your own assistant runs one' : '';
-  return ` The server ${does} itself ${when}, on ${t.payer}’s credit${waits}.`
+  return ` The server ${does} itself ${when}, on ${t.you_pay ? 'your own' : `${t.payer}’s`} credit${waits}.`
     + (feat('mcp') ? ' Asking your own assistant is free.' : '');
 }
 
@@ -3266,123 +3409,27 @@ function stateLine(s) {
   return mark('sub anastate', 'Current:', ` ${since}, out of date at ${dur(s.refresh_after_s)}.`);
 }
 
-// The full view's own refresh (POST /api/analysis/refresh: the server's own
-// run of this character, wowstats/analysis/auto.py Service.refresh_now).
-// Before the click: what it costs, on the clicker's own credit. Absent when
-// the server has no model and on an account that wouldn't pay for the run;
-// the free way (your own assistant) is the line above.
-const refreshRun = { name: null, asked: null, timer: null, said: null, bad: false };
-
-function refreshCost(srv) {
-  const cost = srv.cost_usd != null ? `About $${srv.cost_usd.toFixed(2)}`
-    : `About ${(srv.tokens / 1e6).toFixed(1)} M tokens`;
-  return `${cost} on your own credit.`;
-}
-
-function refreshRow(s, name) {
-  const srv = s.refresh && s.refresh.server;
-  if (!srv || PUBLIC || STATIC) return null;
-  const btn = h('button', { type: 'button', class: 'coachbtn', id: 'anarefresh',
-    text: s.state === 'never_run' ? 'Run it on the server' : 'Refresh on the server' });
-  const busy = Boolean(srv.run) || (refreshRun.name === name && refreshRun.timer !== null);
-  btn.disabled = busy || Boolean(srv.blocked);
-  // Not while a run of this character goes, the server's or the assistant's own.
-  const free = feat('mcp') && !busy && !s.run && !serverRuns(s) ? ' Free: ask your own assistant above.' : '';
-  const note = h('span', { class: 'sub', id: 'anarefreshcost',
-    text: srv.blocked ? `Not now: ${srv.blocked}.${free}` : `${refreshCost(srv)}${free}` });
-  const out = h('p', { class: `sub anarun${refreshRun.bad ? ' err' : ''}`, id: 'anarefreshout', role: 'status',
-    text: refreshRun.name === name && refreshRun.said ? refreshRun.said : '' });
-  btn.addEventListener('click', () => startRefresh(name, btn));
-  return h('div', { class: 'anarefresh' }, btn, note, out);
-}
-
-function refreshSay(name, text, bad) {
-  Object.assign(refreshRun, { name, said: text, bad: Boolean(bad) });
-  const out = $('#anarefreshout');
-  if (out) { out.textContent = text; out.classList.toggle('err', Boolean(bad)); }
-}
-
-function runSaid(run) {
-  if (run.state === 'queued') {
-    return run.ahead ? `Queued behind ${run.ahead} other refresh${run.ahead > 1 ? 'es' : ''}.` : 'Queued: starts next.';
-  }
-  const cost = run.usd != null ? `, $${run.usd.toFixed(2)} so far` : '';
-  return `Running${run.at ? `: ${run.at}` : ''}${run.calls ? `, ${run.calls} model calls${cost}` : ''}. `
-    + 'It takes a few minutes; this page follows it.';
-}
-
-async function startRefresh(name, btn) {
-  btn.disabled = true;
-  refreshSay(name, 'Asking the server.');
-  try {
-    const r = await fetch('/api/analysis/refresh', {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ name }),
-    });
-    const body = await r.json().catch(() => null);
-    if (!r.ok && !(body && body.refused === 'in_progress')) {
-      throw new Error((body && (body.why || body.error)) || `${r.status} ${r.statusText}`);
-    }
-    refreshSay(name, body.started ? runSaid(body) : `Not started: ${body.why}.`);
-    followRefresh(name, body.asked_at || new Date().toISOString());
-    // The lines above the button said "ask your own assistant": drawn again, they say the server runs it.
-    analysisMemo = { name: null, at: 0, p: null };
-    loadAnalysis(name);
-  } catch (e) {
-    refreshSay(name, `Not started: ${e.message}.`, true);
-    btn.disabled = false;
-  }
-}
-
-// Polls the run until it ends, then draws the section again from the new
-// analysis. One poll loop at a time; a change of character stops it.
-function followRefresh(name, asked) {
-  if (refreshRun.timer !== null) clearTimeout(refreshRun.timer);
-  Object.assign(refreshRun, { name, asked });
-  const tick = async () => {
-    refreshRun.timer = null;
-    if (state.char !== name) return;
-    let p = null;
-    try { p = await getJSON('/api/analysis/refresh'); } catch (e) { p = null; }
-    if (state.char !== name) return;
-    if (!p || p.run) {
-      if (p) refreshSay(name, runSaid(p.run));
-      refreshRun.timer = setTimeout(tick, 4000);
-      return;
-    }
-    const last = p.last && String(p.last.at || '') >= String(asked || '') ? p.last : null;
-    const cost = last && last.usd != null ? ` It cost $${last.usd.toFixed(2)}.` : '';
-    const done = Boolean(last && last.status === 'done');
-    refreshSay(name, !last ? 'The run ended; nothing says how.' : done ? `Refreshed.${cost}`
-      : `Not refreshed: ${last.why || last.status}.${cost}`, !done);
-    analysisMemo = { name: null, at: 0, p: null };
-    loadAnalysis(name);
-  };
-  refreshRun.timer = setTimeout(tick, 1500);
-}
-
-// A run already going when the page opens (the timer's, or a click in
-// another tab): followed the same way.
-function watchRefresh(name, s) {
-  const srv = s.refresh && s.refresh.server;
-  if (refreshRun.name !== name) Object.assign(refreshRun, { name, said: null, bad: false });
-  if (srv && srv.run && refreshRun.timer === null) {
-    refreshSay(name, runSaid(srv.run));
-    followRefresh(name, new Date().toISOString());
-  }
-  // The card that says "ask your own assistant" goes while a run of this
-  // character goes, the server's or the assistant's (it was drawn before).
-  const box = $('#nudgebox');
-  if (box && (s.run || serverRuns(s))) box.hidden = true;
+// The words for your own assistant, under the status line: where the viewer
+// can act on them (an assistant with the wow connector: the MCP is on), never
+// on a published page, and never while the server's own run goes (a second
+// driver on one run).
+function promptRow(st) {
+  const text = st && st.refresh && st.refresh.assistant;
+  if (!text || PUBLIC || STATIC || !feat('mcp') || serverRuns(st) || st.run) return null;
+  return h('div', { class: 'anaprompt' },
+    h('p', { class: 'sub', text: 'Or paste this in your own assistant (Claude, ChatGPT, any with the wow connector):' }),
+    copyRow(text));
 }
 
 function renderAnalysis(a, name) {
   const body = $('#analysis .body');
-  const kids = [];
   const st = a.analysis_status;
+  // Where it stands: a status line only when there is something to do (out
+  // of date, older data, getting old, never run, a read that failed, a run
+  // going); "Current" goes to the Sources line.
+  const head = st && st.state !== 'current' ? [statusLine(st), promptRow(st)] : [];
   if (!a.available) {  // no analysis kept at all: the status and the ways to a first one
-    fill(body, st ? [statusLine(st), refreshRow(st, name)] : []);
+    fill(body, st ? [statusLine(st), promptRow(st)] : []);
     return;
   }
   // Owner, 2026-11-18: everything shown is actionable. Nudges and the
@@ -3391,8 +3438,8 @@ function renderAnalysis(a, name) {
   const steps = (x) => [x.where ? ['Where', x.where] : null, x.blocked_by ? ['Blocked by', x.blocked_by] : null,
     x.next_step ? ['Next step', x.next_step] : null].filter(Boolean);
   const stepList = (x) => {
-    const s = steps(x);
-    return s.length ? h('dl', { class: 'steps' }, s.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])) : null;
+    const sl = steps(x);
+    return sl.length ? h('dl', { class: 'steps' }, sl.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])) : null;
   };
   const nudgeList = (ns) => h('ul', { class: 'nudges' }, ns.map((n) => h('li', {},
     n.verdict === 'at_level' && n.at_level ? h('span', { class: 'tag', text: `from level ${n.at_level}` }) : null, n.text,
@@ -3401,31 +3448,36 @@ function renderAnalysis(a, name) {
     // /zogzog/: the nudges the analysis screened for it, whole (what,
     // where, what blocks it, the next step), and the time per level.
     // Descriptions (pattern lines) never reach it.
-    if ((a.nudges || []).length) kids.push(h('h3', { text: 'What to do' }), nudgeList(a.nudges));
-    if ((a.time_budget || []).length) kids.push(h('h3', { text: 'Time per level' }), budgetTable(a.time_budget));
-    if (!kids.length) kids.push(h('p', { class: 'empty', text: 'Nothing to act on from the play analysis yet.' }));
+    const ns = a.nudges || [];
+    const kids = [];
+    if (ns.length) kids.push(headline(`${plural(ns.length, 'thing')} to do from the play analysis.`), doLine(ns[0].text),
+      more(h('h3', { text: 'What to do' }), nudgeList(ns), (a.time_budget || []).length ? [h('h3', { text: 'Time per level' }), budgetTable(a.time_budget)] : null));
+    else kids.push(h('p', { class: 'empty', text: 'Nothing to act on from the play analysis yet.' }));
     fill(body, kids);
     return;
   }
   const run = a.last_analysis;
-  if (!run && !st) kids.push(h('p', { class: 'empty', text: 'No analysis yet: Ask Claude or ChatGPT above.' }));
+  const kids = [...head];
+  if (!st) { const old = staleLine(a.age); if (old) kids.push(old); }
+  const ns = a.nudges || [];
+  const acts = (a.findings || []).filter((f) => f.action);
+  const obs = (a.findings || []).filter((f) => !f.action);
   // When and who (owner, 2026-11-21): the player's own model, or the
   // server's (wowstats/analysis/auto.py, kind "server").
-  else if (run && run.at) kids.push(h('p', { class: 'sub asof', text: `As of ${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}.` }));
-  // Where it stands, in every state, then the server's own refresh.
-  if (st) kids.push(statusLine(st), refreshRow(st, name));
-  else if (run) { const old = staleLine(a.age); if (old) kids.push(old); }
-  if ((a.nudges || []).length) kids.push(h('h3', { text: 'What to do' }), nudgeList(a.nudges));
+  const by = run && run.at ? `${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}` : null;
+  const count = [ns.length ? plural(ns.length, 'thing') + ' to do' : null,
+    acts.length ? `${plural(acts.length, 'finding')} to act on` : null].filter(Boolean).join(' and ');
+  if (!run && !st) kids.push(h('p', { class: 'empty', text: 'No analysis yet: Ask Claude or ChatGPT above.' }));
+  else kids.push(headline(`${count ? cap(count) : 'Nothing to act on'} from the play analysis${by ? ` of ${by}` : ''}.`));
+  const first = ns[0] || (acts[0] && acts[0].action ? { text: acts[0].action.do } : null);
+  kids.push(first ? doLine(first.text) : obsLine());
   // A nudge on a finding to revalidate is held out of "What to do" until an
   // analysis judges the finding again (wowstats/analysis standing()): one line.
   const held = (a.on_hold || []).filter((x) => x.kind === 'nudge').length;
-  if (held) kids.push(h('p', { class: 'sub onhold', text: held > 1
-    ? `${held} steps are on hold until the next analysis judges their findings again.`
-    : '1 step is on hold until the next analysis judges its finding again.' }));
   const finding = (f) => h('li', {},
     h('div', { class: 'ftitle' }, f.title,
-      // Judged under other definitions (wowstats/analysis/manifest.py): not
-      // rechecked until an analysis proposes it again, so no "seen" count.
+      // Judged under other definitions (wowstats/analysis/manifest.py): the
+      // next analysis judges it again, so no "seen" count.
       f.revalidate ? h('span', { class: 'tag', text: `to revalidate: ${(f.revalidate.why || []).join(', ')}` })
         : f.confirmations ? h('span', { class: 'tag', text: `seen ${f.confirmations + 1}×` }) : null,
       f.doubtful ? h('span', { class: 'tag', text: 'doubtful: another finding disagrees' }) : null),
@@ -3438,22 +3490,26 @@ function renderAnalysis(a, name) {
     // When its query last ran without a model (the judge or the nightly
     // recheck): the text above shows that run's numbers.
     f.last_checked ? h('p', { class: 'sub checked', text: `Numbers recomputed from your data ${ago(f.last_checked)}.` }) : null);
-  const acts = (a.findings || []).filter((f) => f.action);
-  const obs = (a.findings || []).filter((f) => !f.action);
-  if (acts.length) kids.push(h('h3', { text: 'Findings to act on' }), h('ol', { class: 'findings' }, acts.map(finding)));
   // Descriptions, folded: the findings with nothing to act on and the
   // analysis' pattern lines. Never on the shared page.
   const pats = (a.patterns || []).map((p) => (typeof p === 'string' ? p : p.text)).filter(Boolean);
   const nobs = obs.length + pats.length;
-  if (nobs) kids.push(h('details', { class: 'observations' },
-    h('summary', { text: `${nobs} observation${nobs > 1 ? 's' : ''}: what the data shows, nothing to do about it (this view only)` }),
-    obs.length ? h('ol', { class: 'findings' }, obs.map(finding)) : null,
-    pats.length ? h('ul', { class: 'patterns' }, pats.map((t) => h('li', { text: t }))) : null));
-  if ((a.time_budget || []).length) kids.push(h('h3', { text: 'Time per level' }), budgetTable(a.time_budget));
-  // How the findings stay current (wowstats/analysis refresh_policy).
+  // The time per level the analysis kept is not drawn here: The climb has it, current.
+  kids.push(more(
+    ns.length ? [h('h3', { text: 'What to do' }), nudgeList(ns)] : null,
+    held ? h('p', { class: 'sub onhold', text: held > 1
+      ? `${held} steps are on hold until the next analysis judges their findings again.`
+      : '1 step is on hold until the next analysis judges its finding again.' }) : null,
+    acts.length ? [h('h3', { text: 'Findings to act on' }), h('ol', { class: 'findings' }, acts.map(finding))] : null,
+    nobs ? [h('h3', { text: `${plural(nobs, 'observation')}: what the data shows, nothing to do about it (this view only)` }),
+      obs.length ? h('ol', { class: 'findings' }, obs.map(finding)) : null,
+      pats.length ? h('ul', { class: 'patterns' }, pats.map((t) => h('li', { text: t }))) : null] : null));
+  // How the findings stay current (wowstats/analysis refresh_policy), and a current status.
   const rf = a.refresh;
-  if (rf && (a.findings || []).length) kids.push(h('p', { class: 'sub refresh', text: rf.how
-    + (rf.last_recheck ? ` Last recheck: ${when(rf.last_recheck)}.` : ' No nightly recheck yet.') }));
+  kids.push(sourcesLine(
+    st && st.state === 'current' ? [statusLine(st), promptRow(st)] : null,
+    rf && (a.findings || []).length ? h('p', { class: 'refresh', text: rf.how
+      + (rf.last_recheck ? ` Last recheck: ${when(rf.last_recheck)}.` : ' No nightly recheck yet.') }) : null));
   fill(body, kids);
 }
 
@@ -3494,8 +3550,8 @@ function renderLoot(l) {
     return;
   }
   fill(body,
-    h('p', { class: 'lede', text: `${fmtNum(l.total)} items looted, ${l.notable} of them green or better.` }),
-    h('ol', { class: 'loot' }, groups.slice(0, 40).map((g, gi) => {
+    headline(`${fmtNum(l.total)} items looted, ${l.notable} of them green or better.`),
+    more(h('ol', { class: 'loot' }, groups.slice(0, 40).map((g, gi) => {
       const notable = g.items.filter((i) => (i.quality ?? 0) >= 2);
       const rest = g.items.filter((i) => (i.quality ?? 0) < 2);
       const title = g.kind === 'dungeon' ? g.name : `Level ${g.level ?? '?'}`;
@@ -3511,7 +3567,7 @@ function renderLoot(l) {
           rest.length > 30 ? h('span', { text: `and ${rest.length - 30} more` }) : null) : null);
       if (gi === 0) det.open = true;
       return h('li', {}, det);
-    })));
+    }))));
 }
 
 // ------------------------------------------------------------ people
@@ -3538,12 +3594,13 @@ async function loadPeople(name) {
     const p = await getJSON(api('people', { name }));
     if (!current()) return;
     const runs = p.runs || [];
-    fill(el, h('h3', { text: 'Dungeon groups' }),
+    // Folded like the rest of the block: the groups of each dungeon run.
+    fill(el, h('details', { class: 'more' }, h('summary', { text: 'Dungeon groups' }), h('div', { class: 'morebody' },
       runs.length ? h('ul', { class: 'runs' }, runs.map((r) => h('li', {},
         h('b', { text: r.name }), ` at level ${r.level}, ${day(r.t)}: ${dur(r.seconds)}`,
         r.party_size ? `, a group of ${r.party_size}` : '', r.bosses ? `, ${r.bosses} bosses` : '',
         r.wipes ? `, ${r.wipes} wipes` : '', r.deaths ? `, ${r.deaths} deaths` : '', partyLine(r)))) : h('p', { class: 'sub', text: 'No dungeon runs yet.' }),
-      h('p', { class: 'sub', text: p.roster_note }));
+      p.roster_note ? h('p', { class: 'sub', text: p.roster_note }) : null)));
   } catch (e) {
     if (!current()) return;
     fill(el, h('p', { class: 'err', text: `Couldn’t read the dungeon groups: ${e.message}.` }));
@@ -3573,12 +3630,15 @@ function peopleSources(p) {
   return h('p', { class: 'sub sources', text: parts.filter(Boolean).join(' ') });
 }
 
+// Polestar Recorder names nobody: the combat log does, ForeverDB_Helper's
+// journal (groupmates) and Polestar's version probe (docs audit, 30 Nov).
+const PEOPLE_ON = 'Type /combatlog in game: the combat log names the players around you. ForeverDB_Helper names the people you group with.';
 function renderPeople(d) {
   const body = $('#people .body');
   const p = d.players;
   if (!body || !p) return;
   if (!p.total) {
-    emptyNote(body, 'Nobody yet.', RECORDER_ON);
+    emptyNote(body, 'Nobody yet.', PEOPLE_ON);
     return;
   }
   // The strip: the last 14 days that end on the latest day anyone was seen.
@@ -3613,9 +3673,11 @@ function renderPeople(d) {
         h('td', { class: 'hide-s' }, h('span', { text: ago(r.last_seen) }), h('div', { class: 'sub', text: when(r.last_seen) })),
         h('td', { class: 'hide-s zones', text: z.slice(0, 3).join(', ') + (z.length > 3 ? `, ${z.length - 3} more` : '') }));
     })));
-  fill(body, h('p', { class: 'lede', text: lede }), peopleSources(p),
-    h('p', { class: 'legend' }, h('span', { class: 'dot seen', text: 'seen that day' }), h('span', { class: 'dot grp', text: 'grouped or in a dungeon together' })),
-    p.recurring.length ? table : h('p', { class: 'empty', text: 'Once someone shows up on two different days, they get a row here.' }));
+  fill(body, headline(lede),
+    more(h('p', { class: 'legend' }, h('span', { class: 'dot seen', text: 'seen that day' }), h('span', { class: 'dot grp', text: 'grouped or in a dungeon together' })),
+      p.recurring.length ? h('div', { class: 'tablewrap' }, table) : h('p', { class: 'empty', text: 'Once someone shows up on two different days, they get a row here.' })));
+  // Under the dungeon groups (#people-runs, loadPeople): the block's foot.
+  if ($('#people-src')) fill($('#people-src'), sourcesLine(peopleSources(p)));
 }
 
 // ------------------------------------------------------------ flights
@@ -3629,15 +3691,12 @@ function renderFlights(d) {
   }
   const longest = f.longest ? f.longest.secs : f.longest_s;
   fill(body,
-    h('dl', { class: 'sum' },
-      h('div', {}, h('dt', { text: 'Flights' }), h('dd', { text: f.count })),
-      h('div', {}, h('dt', { text: 'In the air' }), h('dd', { text: dur(f.total_s) })),
-      longest ? h('div', {}, h('dt', { text: 'Longest' }), h('dd', { text: dur(longest) })) : null),
-    f.recent ? h('ul', { class: 'list' }, f.recent.slice(0, 8).map((r) =>
+    headline(`${plural(f.count, 'flight')}, ${dur(f.total_s)} in the air${longest ? `, the longest ${dur(longest)}` : ''}.`),
+    more(f.recent ? h('ul', { class: 'list' }, f.recent.slice(0, 8).map((r) =>
       h('li', {},
         h('div', {}, `${r.from_zone || '?'} to ${r.to_zone || 'somewhere (no landing seen)'}`,
           h('div', { class: 'sub', text: when(r.t) })),
-        h('div', { class: 'r', text: dur(r.secs) })))) : null);
+        h('div', { class: 'r', text: dur(r.secs) })))) : null));
 }
 
 // ------------------------------------------------------------ prices (full view)
@@ -3906,11 +3965,25 @@ function overviewTiles(ov) {
     !hd.at_level_cap && tile('Next level', tr.eta_s ? 'in ' + dur(tr.eta_s) : 'not yet',
       hd.xp_per_hour ? `of play at ${fmtNum(hd.xp_per_hour)} XP an hour` : 'needs XP and a pace',
       null),
-    tile('Guide', g.total ? `${Math.round((100 * g.in_order) / g.total)}%` : 'not yet',
-      g.total ? `${fmtNum(g.in_order)} of ${fmtNum(g.total)} step${g.total === 1 ? '' : 's'} in order` : 'no guide steps recorded',
-      g.total ? `${fmtNum(g.skipped || 0)} skipped by hand, ${fmtNum(g.jumped || 0)} passed over` : 'Follow a Polestar guide to start it'),
+    STATIC ? null : h('div', { class: 'ovkill' }, killTile(state.fights && state.fights.char === state.char ? state.fights : undefined)),
     !hd.at_level_cap && tile('Rested', rt.value, rt.sub,
       hd.resting ? 'You are resting here: logging out here banks rested XP' : 'Grows while logged out in an inn or a city: log out there to bank it'));
+}
+
+// The Kill speed tile (the Fights block's answer, /api/fights): it replaced
+// the Guide tile, which had nothing to do about it. `f` undefined: not read yet.
+function killTile(f) {
+  const kids = (value, sub, hint) => [h('dt', { text: 'Kill speed' }), h('dd', {}, value, h('span', { class: 'sub', text: sub }),
+    hint ? h('a', { class: 'hint', href: '#fights', text: hint }) : null)];
+  if (f === undefined) return kids('…', 'reading your fights');
+  if (!f || !f.basis) return kids('unknown', 'no fight and no combat record yet', f && f.do ? 'Turn the combat log on: see Fights' : null);
+  const hint = f.do ? (f.do.rule === 'combatlog' ? 'Turn the combat log on: see Fights' : 'One thing to change: see Fights') : null;
+  if (f.basis === 'recorder') return kids(`${secs(f.s_per_kill)} a kill`, 'in combat, counted by Polestar Recorder', hint);
+  return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights, ${f.dps == null ? '?' : f.dps.toFixed(1)} damage a second`, hint);
+}
+function overviewKill(f) {
+  const el = document.querySelector('#home .ovkill');
+  if (el) fill(el, ...killTile(f));
 }
 
 // The Rested tile by what the Recorder read (wowstats/views.py rested_state):
@@ -4481,19 +4554,42 @@ const ASK = {
   askchatgpt: 'https://chatgpt.com/?prompt=',
 };
 
-function askText(name) {
-  return `Using the wow connector, run the analyse prompt for ${name}.`;
-}
-
-function setAsk(name) {
+// The Ask links carry the words the server gives (analysis_status.refresh.
+// assistant): never retyped here.
+function setAsk(text) {
   const box = $('#askbox');
-  if (!box || !feat('mcp')) return;
+  if (!box || !feat('mcp') || !text) return;
   box.hidden = false;
-  const q = encodeURIComponent(askText(name)).slice(0, 1900);
+  const q = encodeURIComponent(text).slice(0, 1900);
   for (const [id, base] of Object.entries(ASK)) {
     const a = document.getElementById(id);
     if (a) a.href = base + q;
   }
+}
+
+// The words to paste in your own assistant, with a copy control. Copying
+// can fail (no clipboard permission, an old browser): then the words are
+// selected, ready for a manual copy, and the button says so.
+function copyRow(text, cls) {
+  const code = h('code', { text });
+  const copy = h('button', { type: 'button', class: 'coachbtn', text: 'Copy' });
+  copy.addEventListener('click', () => {
+    const pick = () => {
+      const r = document.createRange();
+      r.selectNodeContents(code);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      copy.textContent = 'Selected: press Ctrl+C or ⌘C';
+    };
+    let job;
+    try { job = navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard')); } catch (e) { job = Promise.reject(e); }
+    job.then(() => {
+      copy.textContent = 'Copied';
+      setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
+    }, pick);
+  });
+  return h('div', { class: `nudgecmd ${cls || ''}`.trim() }, code, copy);
 }
 
 // The nudge: the character's play since its last analysis nears the
@@ -4525,27 +4621,13 @@ async function loadNudge(name) {
     : `The server ${what} after your next /reload or logout, on ${payer}.`;
   const ask = `${n.you_pay ? 'Cheaper' : `Be nice to ${n.operator}`}: ask your own assistant to run it${
     n.server_in_s > 0 ? '' : '; the server waits while it does'}.`;
-  const code = h('code', { text: n.ask });
-  const copy = h('button', { type: 'button', class: 'coachbtn', text: 'Copy' });
-  copy.addEventListener('click', () => {
-    (navigator.clipboard ? navigator.clipboard.writeText(n.ask) : Promise.reject()).then(() => {
-      copy.textContent = 'Copied';
-      setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
-    }, () => {
-      const r = document.createRange();
-      r.selectNodeContents(code);
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(r);
-    });
-  });
   const close = h('button', { type: 'button', class: 'nudgeclose', 'aria-label': 'Hide until the next visit', text: '×' });
   close.addEventListener('click', () => {
     try { sessionStorage.setItem(`wow-nudge:${name}`, '1'); } catch (e) { /* private mode */ }
     box.hidden = true;
   });
-  fill(box, close, h('p', { class: 'nudgehead', text: head }), h('p', { text: `${when} ${ask}` }),
-    h('div', { class: 'nudgecmd' }, code, copy));
+  // The words to paste, with their copy control, sit under the status line just below.
+  fill(box, close, h('p', { class: 'nudgehead', text: head }), h('p', { text: `${when} ${ask}` }));
 }
 
 // The session planner (wowstats/plan): the mount goal, how the last plan
@@ -4980,10 +5062,10 @@ async function loadChar(name, quiet) {
     if (feat('loot')) more.push(loadLoot(name));
     if (!PUBLIC) more.push(loadAnalysis(name));
     if (!PUBLIC) more.push(loadDungeons(name));
+    if (!PUBLIC && !STATIC) more.push(loadFights(name));
     if (!PUBLIC && !STATIC) more.push(loadMeta(name));
     more.push(loadTalentHistory(name));
     if (!PUBLIC && feat('plan')) more.push(loadPlan(name));
-    if (!PUBLIC) setAsk(name);
     if (!PUBLIC && !STATIC) more.push(loadNudge(name));
     if (state.tab === 'journal') more.push(loadJournal(quiet));
     if (state.tab === 'home') more.push(loadOverview(quiet));
