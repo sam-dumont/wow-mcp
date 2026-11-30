@@ -9,6 +9,12 @@ The deaths, in seconds from T0:
 - at 500, killer 34 and nothing seen: 1 around;
 - at 900, no killer and nothing seen: no count.
 The last logged fight (845) has 3 attackers and one death inside it.
+The build with a combat log also holds two positions, on foot at 100 and on
+a mount at 110; the required one holds none.
+
+The required build has no character sheet with professions. Its Recorder
+saw five skill-ups: Tailoring (197) at 140 of 150 then 148 of 225, Riding
+(762), a weapon skill (95) and Forever's own sub-line of Tailoring (2948).
 """
 
 from __future__ import annotations
@@ -35,14 +41,26 @@ def logged() -> list[dict]:
     return [*fights()[:-1], last]
 
 
+def moves() -> list[dict]:
+    return [rec(100, "pos", map_id=1, x=0.5, y=0.5, speed=7, flags=0),
+            rec(110, "pos", map_id=1, x=0.6, y=0.5, speed=14, flags=1)]
+
+
+def skills() -> list[dict]:
+    return [rec(200, "skill", skill_id=197, rank=140, max_rank=150),
+            rec(650, "skill", skill_id=197, rank=148, max_rank=225),
+            rec(651, "skill", skill_id=762, rank=75, max_rank=75), rec(652, "skill", skill_id=95, rank=60, max_rank=65),
+            rec(653, "skill", skill_id=2948, rank=148, max_rank=225)]
+
+
 @pytest.fixture(scope="module")
 def full() -> Asked:
-    return Asked(recorder() + deaths() + logged())
+    return Asked(recorder() + deaths() + moves() + logged())
 
 
 @pytest.fixture(scope="module")
 def required() -> Asked:
-    return Asked(recorder() + deaths())
+    return Asked(recorder() + deaths() + skills())
 
 
 def profile(a: Asked, recorded: bool = True) -> dict:
@@ -72,8 +90,9 @@ def test_the_profile_reads_the_layers_own_numbers(full):
     p = profile(full)
     assert set(p) == {"group", "xp_by_source", "travel", "downtime", "deaths", "gold", "professions", "pull_size",
                       "damage_make_up"}
-    # Every field says what it rests on, or what is missing.
-    assert all(("unknown" in f) or ({"n", "n_of", "basis"} <= set(f)) for f in p.values())
+    # Every field says its source, what it rests on and what that source
+    # cannot see, or what is missing.
+    assert all(("unknown" in f) or ({"n", "n_of", "source", "basis", "cannot_see"} <= set(f)) for f in p.values())
     assert all(f["metrics"] for f in p.values())
     d = p["deaths"]
     assert d["deaths"] == d["n"] == 3 and d["in_logged_fights"] == {"deaths": 1, "fights": 6}
@@ -87,16 +106,47 @@ def test_the_profile_reads_the_layers_own_numbers(full):
     assert [r["attackers"] for r in p["pull_size"]["by_attackers"]] == [1, 2, 3] and p["pull_size"]["n"] == 6
     assert p["pull_size"]["by_attackers"][2]["deaths_in_them"] == 1
     assert p["damage_make_up"]["top"][0]["spell"] == "Bolt"
+    t, moved = p["travel"], full.one("unmounted_move_s", "mounted_move_s", "online_s")
+    assert moved["unmounted_move_s"] > 0 and moved["mounted_move_s"] > 0
+    assert t["on_foot_share"] == round(moved["unmounted_move_s"] / moved["online_s"], 2) and t["n"] == round(
+        moved["online_s"])
 
 
 def test_the_required_addons_alone_answer_and_say_what_is_missing(required):
     p = profile(required)
-    assert "combat log" in p["pull_size"]["unknown"] and "combat log" in p["damage_make_up"]["unknown"]
-    assert "unknown" in p["professions"] and "unknown" in p["gold"]
+    assert "combat log" in p["damage_make_up"]["unknown"]
+    # No logged fight: the Recorder's kills per pull, and what only the log sees.
+    size, k = p["pull_size"], required.one("kill_records", "pulls")
+    assert size["source"] == "Recorder" and size["kills_per_pull"] == round(k["kill_records"] / k["pulls"], 2)
+    assert size["by_attackers"] is None and "combat log" in size["cannot_see"]
+    assert "unknown" in p["gold"]
+    # No sheet: the Recorder's newest skill-up of each profession, and only professions.
+    pr = p["professions"]
+    assert pr["list"] == [{"profession": "Tailoring", "rank": 148, "max_rank": 225}]
+    assert pr["source"] == "Recorder skill-ups" and "may be short" in pr["cannot_see"]
     d = p["deaths"]
     assert d["deaths"] == 3 and "unknown" in d["in_logged_fights"] and len(d["by_creatures_around"]) == 3
-    assert p["downtime"]["n"] > 0 and p["xp_by_source"]["n"] > 0 and "unknown" not in p["travel"]
+    assert p["downtime"]["n"] > 0 and p["xp_by_source"]["n"] > 0
+    # Online with no position record: the time on foot is unknown, never 0.
+    assert required.one("online_s", "unmounted_move_s") == {"online_s": pytest.approx(900, abs=100),
+                                                            "unmounted_move_s": 0}
+    assert p["travel"]["unknown"].startswith("no position record") and "on_foot" not in p["travel"]
 
 
 def test_no_recorder_record_leaves_the_deaths_unknown(required):
     assert profile(required, recorded=False)["deaths"]["unknown"].startswith("unknown, not 0")
+
+
+def test_the_combat_log_answers_where_the_recorder_wrote_nothing():
+    """The next source before unknown: a Recorder that wrote its sessions but
+    no combat record (an old one), and no Recorder at all."""
+    old = Asked([r for r in recorder() if r.get("kind") != "combat"] + logged())
+    d = profile(old)["downtime"]
+    assert d["source"] == "combat log" and d["n"] == 6 and d["between_pulls_share"] == old.one(
+        "fight_down_share")["fight_down_share"]
+    p = profile(Asked(logged()), recorded=False)
+    assert p["deaths"]["source"] == "combat log" and p["deaths"]["deaths"] is None  # no total from the log
+    assert p["deaths"]["in_logged_fights"] == {"deaths": 1, "fights": 6}
+    assert p["group"]["source"] == "combat log" and p["group"]["group_share"] is None
+    assert p["group"]["others_damage_share_in_logged_fights"] is not None and p["group"]["dungeon_runs"] == 0
+    assert all("unknown" in p[k] for k in ("downtime", "professions", "travel", "xp_by_source", "gold"))

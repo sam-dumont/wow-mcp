@@ -34,7 +34,7 @@ The same list, generated from the server's registry with every argument:
 | Tool | What it answers |
 | --- | --- |
 | `data_status` | Running wow-stats version, bundled data releases and builds, last accepted source change, weights fetch date and KB digest weeks. Takes no arguments and works without any characters. |
-| `character_summary` | Level, XP, gold, time in this level, pace over the last 3 levels, ETA to the next, and `play`: how the player plays in one read (group share, XP by source, time on foot, downtime between pulls, deaths, gold an hour, professions, pull size, damage make-up), each field with its n, basis and metrics or `unknown` |
+| `character_summary` | Level, XP, gold, time in this level, pace over the last 3 levels, ETA to the next, and `play`: how the player plays in one read (group share, XP by source, time on foot, downtime between pulls, deaths, gold an hour, professions, pull size, damage make-up), each field with the source that answered, its n, basis, what that source cannot see and its metrics, or `unknown` when no source has it |
 | `levels` | Time per level, slowest and median, from Polestar's splits |
 | `sessions` | Play sessions (330 s without a Recorder record ends one), with XP, deaths, quests, dungeons, who you grouped with |
 | `zones` | Time, XP and deaths per zone, XP per hour |

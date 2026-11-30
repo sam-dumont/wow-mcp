@@ -446,6 +446,16 @@ records:
       description: "The highest rank the skill records saw: group or filter by skill_id (Riding is 762)."
       metadata: {kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: rank,
                  caveats: "Only ranks the Recorder saw change: a skill learned before it ran and never raised since has no record. NULL without a skill record."}
+    skill_rank_now:
+      expr: _.skill_rank.argmax(_.t, where=_.kind == 'skill')
+      description: "The skill's rank on its newest skill record: by skill_id."
+      metadata: {kind: simple, aggregation: latest, time_meaning: event, evidence_basis: observed, unit: rank, needs_group: [skill_id],
+                 caveats: "As skill_rank: only a skill the Recorder saw change. Below skill_rank after a profession was dropped and learned again."}
+    skill_cap_now:
+      expr: _.skill_max_rank.argmax(_.t, where=_.kind == 'skill')
+      description: "The skill's cap on its newest skill record: by skill_id."
+      metadata: {kind: simple, aggregation: latest, time_meaning: event, evidence_basis: observed, unit: rank, needs_group: [skill_id],
+                 caveats: "The cap at that skill-up: a tier trained since with no point gained isn't seen."}
     skill_ups:
       expr: _.rec_id.count(where=_.kind == 'skill')
       description: "Skill rank changes (skill records): a profession, a weapon skill or Riding going up a point."
