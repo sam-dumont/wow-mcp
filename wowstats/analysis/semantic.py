@@ -687,7 +687,7 @@ def _view_sql(sig: tuple) -> tuple:
     out = []
     for name, v in views().items():
         c = layer.compile({"metrics": v["metrics"], "group_by": [v["entity"]], "where": v["where"]},
-                          attrs=v["dimensions"], view=True, no_key=v["no_key"])
+                          attrs=v["dimensions"], view=True, no_key=v["no_key"], zero=tuple(v["zero"]))
         if c["params"]:
             raise ValueError(f"view {name}: a view binds no value (its where tests for null only)")
         out.append((name, c["sql"]))
@@ -1028,6 +1028,10 @@ def _store_layer(sig: tuple):
         return Layer(sig=sig, store=True)
 
 
+# The units of a count a view may read as 0 where its model has no row (views' `zero`).
+COUNT_UNITS = ("deaths", "fights", "kills", "records")
+
+
 @functools.cache
 def views() -> dict[str, dict]:
     """semantic.yaml's views per grain, checked: each metric can be grouped by
@@ -1081,9 +1085,13 @@ def views() -> dict[str, dict]:
                 cols.append({"name": f"{n}_evidence", "unit": "observations",
                              "description": f"How many observations {n} rests on: below "
                                             f"{m['min_evidence']['at_least']} it is NULL (0: none, unavailable)."})
+        zero = list(v.get("zero") or [])
+        for n in zero:
+            if n not in metrics or by_name[n]["model"] == "cross" or by_name[n].get("unit") not in COUNT_UNITS:
+                raise ValueError(f"view {name}: zero lists the view's own counts only, not {n!r}")
         out[name] = {"name": name, "entity": entity, "description": v.get("description"), "metrics": metrics,
-                     "dimensions": attrs, "where": where, "no_key": no_key, "models": sorted(models),
-                     "columns": cols}
+                     "dimensions": attrs, "where": where, "no_key": no_key, "zero": zero,
+                     "models": sorted(models), "columns": cols}
     return out
 
 
@@ -1300,7 +1308,7 @@ class Layer:
             raise QueryError(f"can't compile that: {str(e).splitlines()[0][:240]}") from None
 
     def compile(self, q: dict, attrs=(), view: bool = False, max_limit: int | None = None,
-                no_key: str | None = None, exact: bool = False) -> dict:
+                no_key: str | None = None, exact: bool = False, zero: tuple = ()) -> dict:
         """The query checked and compiled: {sql, params, columns, definitions, query}.
         One model: its aggregate. Several: each model's aggregate, joined on
         the group_by columns (a full outer join, so a level with time but no
@@ -1311,7 +1319,11 @@ class Layer:
         shows its rows with no key under (per_zone's XP with no zone), where
         a NULL key would read as a row to skip. `exact`: the values before
         their rounding, for a check that works a ratio out again from its
-        sides (tests/invariants/test_paired.py); no answer shown uses it."""
+        sides (tests/invariants/test_paired.py); no answer shown uses it.
+        `zero`: a view's counts that read 0, not NULL, on a row their model
+        has nothing at, when that model has rows at all (its source ran: a
+        pull size with no death record had no death; with no record at all
+        the count stays unknown)."""
         q = normalise(q, max_metrics=None if view else MAX_METRICS, cat=self.cat, max_limit=max_limit)
         cat = self.cat
 
@@ -1413,6 +1425,14 @@ class Layer:
                 value = _sql_of(tree, lambda n, p=p: part_col(*p[n]))
             else:
                 value = part_col(*p[m["name"]])
+                if m["name"] in zero:
+                    # 0 only when every count of the model is on a row the view has (none on an unknown key)
+                    # and the model has rows at all (its source ran).
+                    model, measure = p[m["name"]]
+                    total, _ = self._one(model, [measure], m["name"], {**q, "group_by": [], "where": []}, [], ())
+                    value = (f"COALESCE({value}, CASE WHEN EXISTS (SELECT 1 FROM {_q(spec()[model]['table'])}) "
+                             f"AND (SELECT {_q(measure)} FROM ({total})) = (SELECT COALESCE(SUM({_q(measure)}), 0) "
+                             f"FROM m{names.index(model)}) THEN 0 END)")
             # A float only: a count or a whole sum reads as it is (floats).
             digits = decimals_of(m)
             if digits is not None and not exact and (m["model"] == "cross"

@@ -3361,9 +3361,10 @@ views:
     metrics: [solo_kills, solo_kill_s_median, solo_s_per_1000hp, kills_by_others, kills_by_others_unpaid]
   per_pull_size:
     entity: attackers
-    description: "One row per pull size: the logged fights of that size (the most attackers at once, combat log) with their kills, damage taken, lowest health and deaths inside them (fight_deaths), beside the Recorder's deaths that had that many hostile creatures around (deaths). Two sources: a death is in fight_deaths only when the combat log was on; an empty deaths is no death record with that count."
+    description: "One row per pull size: the logged fights of that size (the most attackers at once, combat log) with their kills, damage taken, lowest health and deaths inside them (fight_deaths), beside the Recorder's deaths that had that many hostile creatures around (deaths). Two sources: a death is in fight_deaths only when the combat log was on; deaths reads 0 for a size no death record has, NULL only with no Recorder record at all."
     where: [{dimension: attackers, op: is not null}]
     metrics: [fights, fight_kills, damage_taken, damage_taken_per_fight, lowest_health_pct, fight_deaths, deaths]
+    zero: [deaths]
   per_opener:
     entity: opener
     description: "One row per opening spell: the fights that began with it, their kills and their seconds per kill (NULL under 5 fights)."

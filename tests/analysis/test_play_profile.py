@@ -80,6 +80,15 @@ def test_pull_size_holds_the_fights_and_the_deaths_of_each_size(full):
     assert full.one("fight_deaths", "fights", "deaths") == {"fight_deaths": 1, "fights": 6, "deaths": 3}
 
 
+def test_a_pull_size_no_death_had_reads_zero_deaths():
+    """Parked 73 (30 Nov): a pull size with fights and no death record read
+    NULL deaths, where 0 is the truth once every death has its size. Here
+    the death with no count (900) is left out: size 3 had none. With it in
+    (the test above) a size with no death could be that one: unknown."""
+    a = Asked(recorder() + deaths()[:-1] + logged())
+    assert a.sql("SELECT attackers, deaths FROM per_pull_size ORDER BY 1") == [(1, 1), (2, 1), (3, 0)]
+
+
 def test_without_a_combat_log_the_deaths_still_have_their_size(required):
     assert required.sql("SELECT attackers, fights, fight_deaths, deaths FROM per_pull_size ORDER BY 1") == [
         (1, None, None, 1), (2, None, None, 1)]
