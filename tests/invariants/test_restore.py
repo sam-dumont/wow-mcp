@@ -115,8 +115,10 @@ def test_replay_restores_the_same_events_and_facts(played):
     store.lines.clear()  # the server is lost; the PC keeps its files and state.json
     assert run("--replay") == 0
     after = store.canonical()
-    assert after == before
-    assert prepared(after) == facts
+    differs = H.first_unequal(after, before)
+    assert not differs, f"the events differ after the restore. {differs}"
+    differs = H.first_unequal(prepared(after), facts)
+    assert not differs, f"the prepared facts differ after the restore. {differs}"
 
 
 def test_reextract_keeps_every_observation_time(played):
@@ -131,5 +133,7 @@ def test_reextract_keeps_every_observation_time(played):
     after = history(store.canonical())
     assert {k: v["_time"] for k, v in after.items()} == {k: v["_time"] for k, v in before.items()}
     assert not [k for k, v in after.items() if v.get("at_basis")], "an approximate time on a captured snapshot"
-    assert after == before
-    assert prepared(after) == facts
+    differs = H.first_unequal(after, before)
+    assert not differs, f"the events differ after the restore. {differs}"
+    differs = H.first_unequal(prepared(after), facts)
+    assert not differs, f"the prepared facts differ after the restore. {differs}"
