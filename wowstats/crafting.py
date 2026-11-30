@@ -299,6 +299,16 @@ class Ledger:
         self.who = who
         self.need: dict[int, int] = {}
         self.order: list[int] = []
+        self.made: dict[int, int] = {}  # what the route's own crafts made and later crafts haven't used yet
+
+    def produce(self, item_id: int, n: int) -> None:
+        self.made[item_id] = self.made.get(item_id, 0) + max(0, n)
+
+    def use_made(self, item_id: int, n: int) -> int:
+        """Takes up to n of what the route made; how many it took."""
+        took = min(n, self.made.get(item_id, 0))
+        self.made[item_id] = self.made.get(item_id, 0) - took
+        return took
 
     def add(self, item_id: int, n: int) -> None:
         if n <= 0:
@@ -350,6 +360,9 @@ def _book_recipe(spell: int, crafts: int, led: Ledger, made_here: dict[int, int]
     extra = []
     for item, n in r["r"]:
         need = n * crafts
+        need -= led.use_made(item, need)  # made earlier on the route (the guide's skill-up bolts)
+        if need <= 0:
+            continue
         via = (made_here or {}).get(item)
         if via:
             have = led.held_left(item) or 0
@@ -387,6 +400,11 @@ def _bracket_from(g: dict, st: dict) -> int | None:
     sec = st.get("section")
     secs = g.get("sections") or []
     return secs[sec - 1][0] if isinstance(sec, int) and 0 < sec <= len(secs) else None
+
+
+def _section(g: dict, st: dict) -> list | None:
+    sec, secs = st.get("section"), g.get("sections") or []
+    return secs[sec - 1] if isinstance(sec, int) and 0 < sec <= len(secs) else None
 
 
 def _rank_from(g: dict, mx, st: dict) -> int | None:
@@ -432,11 +450,37 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
     pending: list[tuple[dict, dict]] = []  # the guide's learn goals met on the way
     between = {x["item"]: x["spell"] for st in g["steps"] for x in st.get("goals") or []
                if x["t"] == "craft" and not x.get("until") and x.get("item")}
+    until_sections = {st.get("section") for st in g["steps"] for x in st.get("goals") or []
+                      if x["t"] == "craft" and x.get("until")}
     for st in g["steps"]:
         if s >= target:
             break
         goals = st.get("goals") or []
         mains = [x for x in goals if x["t"] == "craft" and x.get("until")]
+        # Polestar v0.4.4 levels some brackets with counted crafts ("Craft 30 Bolts of Linen Cloth", 1-30): a
+        # counted craft in a section with no `until` craft is that section's skill-up, up to its end. What it
+        # makes goes to the ledger for the crafts after it, never made twice.
+        sec = _section(g, st)
+        if not mains and not st.get("spec") and sec and st.get("section") not in until_sections:
+            for x in (x for x in goals if x["t"] == "craft" and not x.get("until") and x.get("count")):
+                y = x.get("yellow") or (recipe(x["spell"]) or {}).get("y") or 0
+                gr = x.get("grey") or (recipe(x["spell"]) or {}).get("g") or 0
+                stop = min(sec[1], target, gr) if gr else min(sec[1], target)
+                if s >= stop:
+                    continue
+                exp = crafts_between(s, stop, y, gr)
+                if exp is None:
+                    continue
+                n = math.ceil(exp)
+                extra = _book_recipe(x["spell"], n, led, between)
+                if x.get("item"):
+                    led.produce(x["item"], n * ((recipe(x["spell"]) or {}).get("n") or 1))
+                out["steps"].append({"step": st["n"], "title": st.get("title"), "spell": x["spell"],
+                                     "item_id": x.get("item"), "name": (recipe(x["spell"]) or {}).get("name")
+                                     or name(x.get("item")), "from": s, "to": stop, "crafts": n,
+                                     "yellow": y, "grey": gr, "known": who.knows(line, x["spell"]),
+                                     "also": [{**e, "name": name(e["item"])} for e in extra], "note": st.get("note")})
+                s = stop
         for tr in (x for x in goals if x["t"] == "train" and not x.get("optional")):
             # A rank opens the bracket (from, max]: needed when the route goes
             # past `from` and the cap (or, unknown, the skill) is still below.

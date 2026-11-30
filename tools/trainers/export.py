@@ -165,8 +165,6 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--notes", type=Path, help="tools/polestar_notes.py's pinned guides: ranks' levels and prices "
                                                "where the release's guides have none")
-    ap.add_argument("--allow-shrink", action="append", default=[], metavar="TABLE",
-                    help="take a table that lost rows (tools/shrink_guard.py); say why in the commit")
     a = ap.parse_args(argv)
     root = a.polestar
     lua = (root / "addon" / "Polestar_Guides" / "Guides.lua").read_text(encoding="utf-8")
@@ -196,7 +194,7 @@ def main(argv: list[str]) -> int:
         "riding": riding((root / "addon" / "Polestar" / "QoL" / "Riding.lua").read_text(encoding="utf-8"), zones),
         "zones": {str(k): v for k, v in sorted(zones.items())},
     }
-    lost = shrink_guard.shrunk(shrink_guard.committed(a.out), doc, list(GUARDED), set(a.allow_shrink))
+    lost = shrink_guard.shrunk(shrink_guard.committed(a.out), doc, list(GUARDED))
     if lost:
         print(f"{a.out}: tables lost rows, nothing written ({'; '.join(lost)}): tools/shrink_guard.py",
               file=sys.stderr)

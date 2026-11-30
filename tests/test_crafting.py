@@ -46,9 +46,10 @@ def test_headband_at_200_and_artisan_only_past_225():
     w = who(ranks={TAILORING: 197}, caps={TAILORING: 225})
     assert crafting.recipe_state(TAILORING, 12072, w)["trainer_skill"] == 200
     route = crafting.route(TAILORING, 197, 225, w)
-    # Polestar 0.4.4's route (it trains Artisan in its 200-205 section, a rank ahead of its cap).
+    # Polestar 0.4.4's route: Runecloth bolts are the 205-215 bracket's skill-up, the bags take 215-225 (it
+    # trains Artisan in its 200-205 section, a rank ahead of its cap).
     assert [(s["spell"], s["from"], s["to"]) for s in route["steps"]] == [(12049, 197, 200), (12074, 200, 205),
-                                                                          (12079, 205, 225)]
+                                                                          (18401, 205, 215), (12079, 215, 225)]
     assert route["train"] == []  # Artisan opens past Expert's 225, wherever the guide trains it
     artisan, = crafting.route(TAILORING, 197, 226, w)["train"]
     assert (artisan["from"], artisan["max"]) == (225, 300)
@@ -292,3 +293,46 @@ def test_client_recipe_alone_cannot_make_a_gear_upgrade_available():
                      crafting.Who(listings={pattern: {"price_copper": 100}})):
         assert crafting.gear_sources(evidence)[item][0]["spell"] == spell
     assert item not in crafting.gear_sources(crafting.Who(known={333: {spell}}))
+
+
+def test_a_counted_craft_levels_its_bracket_tailoring_starts_with_linen_bolts():
+    """Polestar 0.4.4 levels whole brackets with a counted craft ("Craft 30 Bolts of Linen Cloth", 1-30, no
+    `until`). The route took only `until` crafts, so it started Linen Belts at 1 and Woolen Capes at 55 (the
+    cape is learnt at 75). The bolts it makes are the later crafts' bolts, not made twice."""
+    w = who(ranks={TAILORING: 1}, caps={TAILORING: 75})
+    led = crafting.Ledger(w)
+    rt = crafting.route(TAILORING, 1, 75, w, led)
+    assert [(s["name"], s["from"], s["to"]) for s in rt["steps"]][:2] == [("Bolt of Linen Cloth", 1, 30),
+                                                                          ("Linen Belt", 30, 55)]
+    bolts, belts = rt["steps"][:2]
+    assert belts["also"] == []  # the belts' bolts are the ones the 1-30 step made
+    assert bolts["crafts"] >= belts["crafts"]
+    w = who(ranks={TAILORING: 55}, caps={TAILORING: 150})
+    caps = [s for s in crafting.route(TAILORING, 55, 100, w)["steps"] if s["name"] == "Woolen Cape"]
+    assert caps and all(s["from"] >= 75 for s in caps)
+
+
+def _learnt_at(spell: int) -> int | None:
+    """The skill a recipe is learnt at, from every source the server has: the trainer row (guide notes, EG
+    Link's trainers) and the patterns that teach it."""
+    ref = crafting.reference()
+    tr = crafting._trainer_recipe(spell)
+    pats = [ref["patterns"][str(p)][1] for p in ref.get("_teaches", {}).get(int(spell), [])]
+    got = [v for v in (tr.get("skill"), *pats) if isinstance(v, int) and v > 0]
+    return min(got) if got else None
+
+
+@pytest.mark.parametrize("line", [129, 164, 165, 171, 185, 197, 202, 333])
+def test_every_crafting_route_covers_its_guide_without_a_gap_or_an_unlearnable_start(line):
+    """From the guide's first skill to its last: each step starts where the one before ended, none starts a
+    craft below the skill its recipe is learnt at, and the route reaches the end."""
+    g = crafting.guide(line)
+    start, end = g["sections"][0][0], g["sections"][-1][1]
+    rt = crafting.route(line, start, end, who(ranks={line: start}, caps={line: 300}))
+    at = start
+    for s in rt["steps"]:
+        assert s["from"] == at, (s["name"], s["from"], at)
+        need = _learnt_at(s["spell"])
+        assert need is None or s["from"] >= need, (s["name"], s["from"], need)
+        at = s["to"]
+    assert at == end and rt["complete"], rt.get("why")

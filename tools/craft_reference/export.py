@@ -184,6 +184,15 @@ def guide_out(g: dict) -> tuple[int, dict, dict, dict, dict, dict]:
     return line, out, learn, patterns, vendor, {k: sorted(v) for k, v in teachers.items()}
 
 
+def keep_guide(by_line: dict, line, g: dict, out: dict) -> None:
+    """One guide per skill line. v0.4.4 adds paired guides (mining-blacksmithing, tailoring-enchanting) that
+    start on the same line: the profession's own guide is the route of record, whichever comes first."""
+    skill = next((s.get("skill") for s in g.get("sections") or [] if s.get("skillLine") == line), None) or ""
+    own = g["id"].rsplit("/", 1)[-1] == skill.lower().replace(" ", "-")
+    if line and (own or str(line) not in by_line):
+        by_line[str(line)] = out
+
+
 def notes_tables(compiled: list[dict]) -> tuple[dict, dict, dict]:
     """The trainer recipes, pattern prices and vendor prices the guides' notes carry."""
     learn, patterns, vendor = {}, {}, {}
@@ -279,8 +288,6 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--check", action="store_true", help="check the committed file, offline")
     ap.add_argument("--notes", type=Path, help="tools/polestar_notes.py's pinned guides: the note tables' "
                                                "fallback, where the release's guides carry none")
-    ap.add_argument("--allow-shrink", action="append", default=[], metavar="TABLE",
-                    help="take a table that lost rows (tools/shrink_guard.py); say why in the commit")
     a = ap.parse_args(argv)
     if a.check:
         bad = check(a.out)
@@ -297,12 +304,7 @@ def main(argv: list[str]) -> int:
     by_line, learn, patterns, vendor, teachers = {}, {}, {}, {}, {}
     for g in guides(a.polestar, a.lua):
         line, out, ln, pt, vd, tc = guide_out(g)
-        # v0.4.4 adds paired guides (mining-blacksmithing, tailoring-enchanting) that start on the same skill
-        # line: the profession's own guide is the route of record, whichever comes first in the pack.
-        skill = next((s.get("skill") for s in g.get("sections") or [] if s.get("skillLine") == line), None) or ""
-        own = g["id"].rsplit("/", 1)[-1] == skill.lower().replace(" ", "-")
-        if line and (own or str(line) not in by_line):
-            by_line[str(line)] = out
+        keep_guide(by_line, line, g, out)
         learn.update(ln)
         patterns.update(pt)
         vendor.update(vd)
@@ -343,7 +345,7 @@ def main(argv: list[str]) -> int:
         "trainer_npcs": {str(k): v for k, v in sorted(teachers.items())},
         **client(build),
     }
-    lost = shrink_guard.shrunk(shrink_guard.committed(a.out), doc, list(GUARDED), set(a.allow_shrink))
+    lost = shrink_guard.shrunk(shrink_guard.committed(a.out), doc, list(GUARDED))
     if lost:
         print(f"{a.out}: tables lost rows, nothing written ({'; '.join(lost)}): tools/shrink_guard.py",
               file=sys.stderr)

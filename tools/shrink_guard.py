@@ -5,9 +5,9 @@ rerun on them, wrote its trainer, pattern-vendor and vendor tables empty
 (100 rows) with exit 0: the notes it parsed were gone. Every export that
 reads text it doesn't own counts the rows of its named tables against the
 committed file and refuses a table that came out empty or lost more than
-SHARE of its rows, naming the table and both counts. A person's answer is
-explicit: another input (tools/polestar_notes.py) or `--allow-shrink
-<table>` with the reason in the commit.
+SHARE of its rows, naming the table and both counts. The only way past it is
+a recorded input that gives the rows back (tools/polestar_notes.py), never a
+flag.
 
 Stdlib only.
 """
@@ -34,15 +34,12 @@ def count(doc: dict, path: str) -> int:
     return sum(len(n) if isinstance(n, dict | list) else n is not None for n in nodes)
 
 
-def shrunk(old: dict | None, new: dict, tables: list[str], allow: set[str] = frozenset(),
-           share: float = SHARE) -> list[str]:
+def shrunk(old: dict | None, new: dict, tables: list[str], share: float = SHARE) -> list[str]:
     """What lost rows between the committed doc and the new one, in words; [] when nothing did."""
     if not old:
         return []
     out = []
     for t in tables:
-        if t in allow:
-            continue
         a, b = count(old, t), count(new, t)
         if a and (b == 0 or b < a * (1 - share)):
             out.append(f"{t}: {a} rows in the committed file, {b} now")

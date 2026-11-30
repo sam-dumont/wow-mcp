@@ -57,6 +57,31 @@ def test_a_table_that_lost_rows_is_refused_with_its_counts():
     assert shrink_guard.shrunk(old, new, tables) == [
         "trainer: 67 rows in the committed file, 0 now",
         "professions.*.ranks.*.price_copper: 2 rows in the committed file, 1 now"]
-    # 23 to 20 is within the share; a person's explicit allowance takes a table; a first export has no baseline.
-    assert shrink_guard.shrunk(old, new, tables, allow={"trainer", "professions.*.ranks.*.price_copper"}) == []
+    # 23 to 20 is within the share; a first export has no baseline.
     assert shrink_guard.shrunk(None, new, tables) == []
+
+
+def test_the_professions_own_guide_wins_over_a_paired_one_in_either_order():
+    """v0.4.4's tailoring-enchanting starts on Tailoring's line: it replaced tailoring in the export."""
+    own = {"id": "forever/professions/tailoring", "sections": [{"skillLine": 197, "skill": "Tailoring"}]}
+    pair = {"id": "forever/professions/tailoring-enchanting", "sections": [{"skillLine": 197, "skill": "Tailoring"},
+                                                                         {"skillLine": 333, "skill": "Enchanting"}]}
+    for order in ((own, pair), (pair, own)):
+        by_line: dict = {}
+        for g in order:
+            craft.keep_guide(by_line, 197, g, {"id": g["id"]})
+        assert by_line == {"197": {"id": "forever/professions/tailoring"}}
+
+
+def test_the_trainers_export_reads_a_train_goals_own_trainer():
+    """v0.4.4 names Expert and Artisan Blacksmithing's trainer as the goal's own `npc`, one step per faction,
+    where earlier packs listed `candidates`: the export skipped those ranks."""
+    from tools.trainers import export as trainers
+
+    def step(npc, name, side):
+        return {"note": "", "goals": [{"t": "train", "rank": 3, "rankMax": 225, "skill": "Blacksmithing",
+                                       "skillLine": 164, "npc": npc, "npcName": name, "map": 1453, "x": 1.0,
+                                       "y": 2.0, "only": {"factions": [side]}}]}
+    compiled = [{"steps": [step(4258, "Bengus Deepforge", "Alliance"), step(3355, "Saru Steelfury", "Horde")]}]
+    rank = trainers.professions(compiled, {1453: "Stormwind City"})["164"]["ranks"]["3"]
+    assert [(t["npc"], t["side"]) for t in rank["trainers"]] == [(4258, "A"), (3355, "H")]

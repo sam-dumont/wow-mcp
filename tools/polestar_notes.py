@@ -41,7 +41,8 @@ FILES = {
 URL = "https://raw.githubusercontent.com/fitzforge/polestar/{commit}/{path}"
 WHY = ("Polestar v0.4.4's regenerated profession guides no longer carry the trainer recipe prices and "
        "\"from\" skills, the pattern and vendor prices, or the rank prices and levels: these come from "
-       f"{TAG}'s guide notes (tools/polestar_notes.py).")
+       f"{TAG}'s guide notes (tools/polestar_notes.py), until a Polestar release or another first source "
+       "carries them again.")
 
 
 def fetch(work: Path) -> Path:
