@@ -3997,6 +3997,8 @@ function goTo(link, tries = 0) {
   const el = document.querySelector(link);
   setTab(tabOf(el));
   if (!el) {
+    // Its tab's answers were asked for just now (setTab): look again once they are in.
+    if (!tries && state.drawn) { state.drawn.then(() => goTo(link, 1)); return; }
     if (link.startsWith('#up-')) {
       if (tries < 20) setTimeout(() => goTo(link, tries + 1), 150); else goTo('#advice');
     }

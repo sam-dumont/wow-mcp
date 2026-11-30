@@ -669,7 +669,7 @@ def test_overview_names_its_moves_and_leads_to_them(served, pw, engine, width):
     errors.clear()
     pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     pg.goto(f"{base}/zogzog/#{key}")
-    wait_count(pg, "#home .ovtiles > div", 4)
+    wait_count(pg, "#home .ovtiles > div", 3)  # Kill speed is the full view's: no bundle carries fights
     assert pg.locator("#home .verdict").inner_text().strip()
     wait_count(pg, "#home .move")
     assert pg.locator("#home .moves:not(.more) > .move").count() <= 3
@@ -726,9 +726,11 @@ def test_an_item_no_source_names_shows_its_slot(served, pw):
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_zogzog_section_links_keep_the_key(served, pw, engine):
-    """/zogzog/'s section nav (#levels...) used to put "levels" where the key
-    was: the hashchange reload then showed "Nothing here." on a plain click.
-    The link scrolls to its section; the page and its address keep the key."""
+    """/zogzog/'s section links (#levels, now an Overview move's "See the
+    upgrade") used to put the section where the key was: the hashchange
+    reload then showed "Nothing here." on a plain click. The link opens its
+    tab and scrolls to its card; the page and its address keep the key.
+    (The section nav shows only on the public page since the page rework.)"""
     base, key = served
     try:
         b = getattr(pw, engine).launch()
@@ -736,23 +738,25 @@ def test_zogzog_section_links_keep_the_key(served, pw, engine):
         pytest.skip(f"no {engine}: {e}")
     pg = b.new_page(viewport={"width": 1280, "height": 900})
     pg.goto(f"{base}/zogzog/#{key}")
-    to_gear(pg)
-    pg.locator('.sections a[href="#levels"]').click()
+    go = pg.locator("#home .move.k-upgrade .mgo").first
+    go.wait_for()
+    target = go.get_attribute("href")
+    go.click()
     settled(pg)  # the jump has landed: the page drawn, the target in place
     assert pg.locator("main.locked").count() == 0
     assert pg.evaluate("() => location.hash.slice(1)") == key
-    assert pg.locator(".slotitm").first.is_visible()
-    top = pg.locator("#levels").evaluate("(e) => e.getBoundingClientRect().top")
-    assert 0 <= top < 300, top
+    box = pg.locator(target).evaluate("(e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]")
+    assert 0 <= box[0] and box[1] <= 900, box  # an upgrade's card lands in view (centred)
     b.close()
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_zogzog_section_link_lands_when_the_advice_comes_late(served, pw, engine):
-    """The gear advice is drawn in #gear, above every section, after the page
-    shows. A section link followed before it came used to end a screen lower
-    (the 0.7.0 release gate: #levels at 522 px in WebKit on a loaded runner).
-    Here the advice is held until after the click: the jump still lands."""
+    """The gear advice is drawn in #gear after the page shows. A link
+    followed before it came used to end a screen lower (the 0.7.0 release
+    gate: #levels at 522 px in WebKit on a loaded runner). Here the advice
+    is held until after an Overview move's "See the upgrade" is clicked:
+    the jump waits for its card and lands on it."""
     base, key = served
     try:
         b = getattr(pw, engine).launch()
@@ -769,17 +773,20 @@ def test_zogzog_section_link_lands_when_the_advice_comes_late(served, pw, engine
     pg = c.new_page()
     pg.route(f"**/zogzog/{gear}", lambda r: held.append(r))
     pg.goto(f"{base}/zogzog/#{key}")
-    to_gear(pg)
+    go = pg.locator("#home .move.k-upgrade .mgo").first
+    go.wait_for()
+    target = go.get_attribute("href")
+    go.click()  # Character opens and asks for the advice, held
+    for _ in range(100):  # the request reaches the route a moment after the click
+        if held:
+            break
+        pg.wait_for_timeout(100)
     assert len(held) == 1 and pg.locator("#advice .adv-h").count() == 0
-    before = pg.locator("#gear").evaluate("(e) => e.getBoundingClientRect().height")
-    pg.locator('.sections a[href="#levels"]').click()
     assert pg.locator(BUSY).count() == 1  # the jump waits for the advice
     held[0].continue_()
     settled(pg)
     assert pg.locator("#advice .adv-h").count() >= 1
-    grew = pg.locator("#gear").evaluate("(e) => e.getBoundingClientRect().height") - before
-    assert grew > 900, grew  # the advice did push the sections down a screen
-    top = pg.locator("#levels").evaluate("(e) => e.getBoundingClientRect().top")
-    assert 0 <= top < 300, top
+    box = pg.locator(target).evaluate("(e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]")
+    assert 0 <= box[0] and box[1] <= 900, box  # an upgrade's card lands in view (centred)
     c.close()
     b.close()

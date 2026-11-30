@@ -101,10 +101,11 @@ def test_dungeon_item_lines_are_the_overviews(site, pw, engine, width):
         assert cards.count(), "no dungeon card shows an item"
         card = cards.first.text_content()
         assert re.search(r"(empty|\d+%) → \d+% on your ", card), card
-        show(pg)
-        pg.wait_for_selector("#gear .slot .ifr .ibis", state="attached", timeout=30000)  # the doll is the Character tab's
-        pg.wait_for_selector(".dg .dgdrop.missing .dgmeta .gain", timeout=30000)
+        show(pg, "overview")  # the doll is the Character tab's, asked for when the tab opens
+        pg.wait_for_selector("#gear .slot .ifr .ibis", state="attached", timeout=30000)
         doll = doll_badges(pg)
+        show(pg)
+        pg.wait_for_selector(".dg .dgdrop.missing .dgmeta .gain", timeout=30000)
         lines = pg.eval_on_selector_all(".dg .dgdrop.missing:has(.ifr .ibis) .dgmeta .gain",
                                         "els => els.map(e => e.textContent)")
         assert len(lines) >= 5, lines
