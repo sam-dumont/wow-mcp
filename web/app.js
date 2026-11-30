@@ -2730,7 +2730,7 @@ function renderFights(f) {
       figures([
         [secs(f.s_per_kill), 'a kill'],
         [mx.level_gap == null ? '?' : `${mx.level_gap > 0 ? '+' : ''}${Number(mx.level_gap).toFixed(1)}`, 'level gap, mobs against you',
-          mx.above == null ? null : `${pct(mx.above)} above your level`],
+          mx.above == null ? null : `${pct(mx.above)} 3 or more levels above you`],
         [mx.pull_creatures == null ? '?' : Number(mx.pull_creatures).toFixed(2), 'mobs a pull',
           mx.multi_pull == null ? null : `${pct(mx.multi_pull)} of pulls 2 or more`]]),
       tip || obsLine());

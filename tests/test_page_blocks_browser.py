@@ -213,7 +213,7 @@ def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
         labels = box.locator(".figures dt").all_inner_texts()
         assert labels == ["a kill", "level gap, mobs against you", "mobs a pull"]
         assert figs[0] == "17.4 s"
-        assert figs[1].startswith("+1.4") and "30% above your level" in figs[1]
+        assert figs[1].startswith("+1.4") and "30% 3 or more levels above you" in figs[1]
         assert figs[2].startswith("1.35") and "22% of pulls 2 or more" in figs[2]
         assert head.startswith("17.4 s a kill over your 120 logged fights since ")
         assert "17.4 s a kill" in tile
@@ -276,7 +276,7 @@ def test_fights_with_their_context_say_what_the_server_answered(site, browser, w
         assert head.startswith(f"{speed} a kill over your {a['fights']} logged fights since "), head
         assert figs[0] == speed and speed in tile
         gap = round(mx["level_gap"], 1) + 0.0  # no "-0.0"
-        assert figs[1].startswith(f"{'+' if gap > 0 else ''}{gap:.1f}\n") and f"{round(mx['above'] * 100)}% above" in figs[1]
+        assert figs[1].startswith(f"{'+' if gap > 0 else ''}{gap:.1f}\n") and f"{round(mx['above'] * 100)}% 3 or more levels above you" in figs[1]
         assert figs[2].startswith(f"{mx['pull_creatures']:.2f}")
         assert f"{round(mx['multi_pull'] * 100)}% of pulls 2 or more" in figs[2]
         if newest["dps_index"] is not None:
