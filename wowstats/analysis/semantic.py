@@ -54,6 +54,21 @@ _WHO = ("(SELECT value FROM meta WHERE key = 'char') AS character, "
 # The dated changes a kill time is compared across: a spell learned, the gear
 # worn, the talents. w0 to w1 is the window the change fell in (one instant
 # for a change the Recorder dated). change_id numbers them in time order.
+# A kill's creature level against the character's, in the game's bands
+# (owner, 2026-11-30: kill speed is never comparable without it). below: 3 or
+# more levels under (green and grey: less XP, the creature misses more);
+# at: within 2 (yellow); above: 3 or more over (orange and red: the
+# creature's extra miss, dodge and crit against a 3-level gap, and deaths
+# are read with the same 3 in deaths_above). NULL when either level is
+# unknown, never 'at'.
+GAP_BELOW, GAP_ABOVE = -3, 3
+
+
+def _band(gap: str) -> str:
+    return (f"CASE WHEN {gap} <= {GAP_BELOW} THEN 'below' WHEN {gap} >= {GAP_ABOVE} THEN 'above' "
+            f"WHEN {gap} IS NOT NULL THEN 'at' END")
+
+
 _CHANGES = ("SELECT ROW_NUMBER() OVER (ORDER BY seen_t, kind, key, source, new) AS change_id, kind, key, key_label, "
             "CASE WHEN op = 'first' THEN '(unknown)' ELSE COALESCE(old_label, '(absent)') END || ' -> ' || "
             "COALESCE(new_label, '(absent)') AS change_text, source, window_start_t AS w0, seen_t AS w1, window_s, "
@@ -89,6 +104,8 @@ VIEWS = {
     # run). run_start is a join for the same reason (a correlated subquery
     # beside the other joins).
     "sem_records": ("SELECT r.*, CASE WHEN l.played_s > 0 AND l.partial = 0 THEN 1 ELSE 0 END AS level_whole, "
+                    "CASE WHEN r.kind = 'kill' THEN r.npc_level - r.level END AS kill_level_gap, "
+                    + _band("CASE WHEN r.kind = 'kill' THEN r.npc_level - r.level END") + " AS kill_gap_band, "
                     "CASE WHEN json_extract_string(r.extra, '$.classification') IN ('e', 'R', 'b') THEN 1 ELSE 0 "
                     "END AS elite, TRY_CAST(json_extract_string(r.extra, '$.skill_id') AS BIGINT) AS skill_id, "
                     "TRY_CAST(json_extract_string(r.extra, '$.rank') AS BIGINT) AS skill_rank, "
@@ -140,9 +157,30 @@ VIEWS = {
                             "FROM quest_kill_pace"),
     # The combat log's own fights, one row per fight.
     "sem_fights": "SELECT *, {ts:t} AS at_local, {who}, CAST(ROUND(target_level) AS INTEGER) AS target_level_r, "
-                  "CAST(ROUND(target_level) AS INTEGER) - level AS target_vs_char FROM fights",
+                  "CAST(ROUND(target_level) AS INTEGER) - level AS target_vs_char, "
+                  "ROUND(target_level - level, 1) AS level_gap, "
+                  + _band("CAST(ROUND(target_level) AS INTEGER) - level") + " AS gap_band FROM fights",
     # Kill speed per login span and level: the fights', else the Recorder's.
-    "sem_kill_speed": "SELECT *, {ts:t} AS at_local, {who} FROM kill_speed",
+    # With the level gap of the kills each row counts (its basis's own):
+    # the combat log's fights, each fight's gap weighted by its kills; the
+    # Recorder's paid kills outside instances, each its own creature's.
+    "sem_kill_speed": (
+        "WITH fg AS (SELECT session_id, level, SUM(kills) FILTER (WHERE g IS NOT NULL) AS gap_kills, "
+        "SUM(g * kills) AS gap_sum, SUM(kills) FILTER (WHERE g <= " + str(GAP_BELOW) + ") AS below, "
+        "SUM(kills) FILTER (WHERE g >= " + str(GAP_ABOVE) + ") AS above FROM (SELECT session_id, level, kills, "
+        "CAST(ROUND(target_level) AS INTEGER) - level AS g FROM fights) GROUP BY ALL), "
+        "rg AS (SELECT r.session_id, r.level, COUNT(*) FILTER (WHERE g IS NOT NULL) AS gap_kills, SUM(g) AS gap_sum, "
+        "COUNT(*) FILTER (WHERE g <= " + str(GAP_BELOW) + ") AS below, COUNT(*) FILTER (WHERE g >= "
+        + str(GAP_ABOVE) + ") AS above FROM (SELECT r.*, r.npc_level - r.level AS g FROM records r) r "
+        "ASOF LEFT JOIN timeline tl ON r.t > tl.t0 WHERE r.kind = 'kill' AND r.xp_reward > 0 "
+        "AND r.session_id IS NOT NULL AND (r.t > tl.t1 OR tl.instance IS NULL) GROUP BY ALL) "
+        "SELECT k.*, COALESCE(fg.gap_kills, rg.gap_kills) AS gap_kills, COALESCE(fg.gap_sum, rg.gap_sum) AS gap_sum, "
+        "CASE WHEN k.basis = 'combatlog' THEN fg.below ELSE rg.below END AS gap_below, "
+        "CASE WHEN k.basis = 'combatlog' THEN fg.above ELSE rg.above END AS gap_above, "
+        "{ts:k.t} AS at_local, {who} FROM kill_speed k "
+        "LEFT JOIN fg ON k.basis = 'combatlog' AND fg.session_id IS NOT DISTINCT FROM k.session_id "
+        "AND fg.level IS NOT DISTINCT FROM k.level "
+        "LEFT JOIN rg ON k.basis = 'recorder' AND rg.session_id = k.session_id AND rg.level = k.level"),
     # A lockout's time: its reset (Altoholic), else the last raid boss kill
     # (the Recorder's estimate, which has no reset time).
     "sem_lockouts": ("SELECT *, {ts:at_t} AS at_local, {who} FROM (SELECT *, COALESCE(expires_t, scan_t) AS at_t "
@@ -332,7 +370,13 @@ VIEWS = {
         "ROUND(AVG(p.npc_level - p.level) FILTER (WHERE p.t < c.w0), 1) AS level_gap_before, "
         "ROUND(AVG(p.npc_level - p.level) FILTER (WHERE p.t > c.w1), 1) AS level_gap_after, "
         "COUNT(*) FILTER (WHERE p.t < c.w0 AND p.elite = 1) AS elite_before, "
-        "COUNT(*) FILTER (WHERE p.t > c.w1 AND p.elite = 1) AS elite_after "
+        "COUNT(*) FILTER (WHERE p.t > c.w1 AND p.elite = 1) AS elite_after, "
+        "COUNT(p.npc_level) FILTER (WHERE p.t < c.w0) AS gap_kills_before, "
+        "COUNT(p.npc_level) FILTER (WHERE p.t > c.w1) AS gap_kills_after, "
+        "COUNT(*) FILTER (WHERE p.t < c.w0 AND p.npc_level - p.level <= " + str(GAP_BELOW) + ") AS below_before, "
+        "COUNT(*) FILTER (WHERE p.t > c.w1 AND p.npc_level - p.level <= " + str(GAP_BELOW) + ") AS below_after, "
+        "COUNT(*) FILTER (WHERE p.t < c.w0 AND p.npc_level - p.level >= " + str(GAP_ABOVE) + ") AS above_before, "
+        "COUNT(*) FILTER (WHERE p.t > c.w1 AND p.npc_level - p.level >= " + str(GAP_ABOVE) + ") AS above_after "
         "FROM chg c JOIN pk p ON p.level = c.level GROUP BY c.change_id), "
         "ca AS (SELECT c.change_id, SUM(GREATEST(0, LEAST(m.t1, c.w0) - m.t0)) AS combat_s_before, "
         "SUM(GREATEST(0, m.t1 - GREATEST(m.t0, c.w1))) AS combat_s_after FROM chg c JOIN timeline m "
@@ -342,7 +386,8 @@ VIEWS = {
         "combat_s_before, ROUND(COALESCE(ca.combat_s_after, 0), 1) AS combat_s_after, "
         "ka.npc_level_min_before, ka.npc_level_max_before, ka.npc_level_min_after, ka.npc_level_max_after, "
         "ka.level_gap_before, ka.level_gap_after, COALESCE(ka.elite_before, 0) AS elite_before, "
-        "COALESCE(ka.elite_after, 0) AS elite_after, "
+        "COALESCE(ka.elite_after, 0) AS elite_after, ka.gap_kills_before, ka.gap_kills_after, ka.below_before, "
+        "ka.below_after, ka.above_before, ka.above_after, "
         "CASE WHEN COALESCE(ka.kills_in_window, 0) = 0 AND COALESCE(ka.kills_before, 0) >= 10 AND "
         "COALESCE(ka.kills_after, 0) >= 10 THEN 1 ELSE 0 END AS comparable, {ts:c.w1} AS at_local, {who} "
         "FROM chg c LEFT JOIN ka ON ka.change_id = c.change_id LEFT JOIN ca ON ca.change_id = c.change_id"),
@@ -375,7 +420,8 @@ VIEWS = {
         "CASE WHEN fc.kill_by = 'player' THEN 1 ELSE 0 END AS by_other, "
         "CASE WHEN fc.kill_by = 'player' AND COALESCE(k.xp_reward, 0) = 0 THEN 1 ELSE 0 END AS by_other_unpaid, "
         "CASE WHEN fc.died = 1 AND fc.other_sources = 0 AND fc.kill_s > 0 THEN 1 ELSE 0 END AS solo, "
-        "f.level, f.zone, f.session_id, {ts:fc.fight_t} AS at_local, {who} FROM fight_creatures fc "
+        "f.level, f.zone, f.session_id, fc.level - f.level AS level_gap, " + _band("fc.level - f.level")
+        + " AS gap_band, {ts:fc.fight_t} AS at_local, {who} FROM fight_creatures fc "
         "JOIN fights f ON f.t = fc.fight_t LEFT JOIN records k ON k.rec_id = fc.kill_rec_id"),
     # Pulls and the time between them, within a login span: the Recorder's
     # combat spans (basis recorder), and the combat log's fights (basis
