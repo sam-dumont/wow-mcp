@@ -27,10 +27,13 @@ over their due characters, never blocking the rebuild. A character's
 timer resets whenever its analysis is refreshed by anyone: this server's
 run, or a full analysis from the player's own client.
 
-The timer is the only way a server run starts. No MCP call starts one: the
-player's `dashboard_refresh` hands the analysis to their own model and shows
-the timers (Service.status). It used to queue a server run, and the owner's
-own AI calling it spent the host's provider money in the lab (2026-11-21).
+A server run starts from the timer, or from the person's own click on their
+full page (Service.refresh_now, since 2026-11-30: one character, on the
+timer's worker, the cost and the payer shown before the click). No MCP call
+starts one: the player's `dashboard_refresh` hands the analysis to their own
+model and shows the timers (Service.status). It used to queue a server run,
+and the owner's own AI calling it spent the host's provider money in the lab
+(2026-11-21).
 
 Money: each response's usage is counted (tokens always) and priced:
 Anthropic from PRICES (its pricing page), an OpenAI-compatible endpoint
@@ -709,6 +712,35 @@ def hours(s: float) -> str:
     return f"{s // 3600} h {s % 3600 // 60:02d}"
 
 
+def status_said(s: dict) -> str:
+    """Service.freshness in one sentence, for an assistant to pass on and
+    for a reader of the JSON: the state, the facts behind it, what to do."""
+    srv = (s.get("refresh") or {}).get("server")
+    how = "To refresh it: call dashboard_refresh and follow it (run by the assistant, free for the server)"
+    if srv:
+        cost = f"about ${srv['cost_usd']:.2f}" if srv.get("cost_usd") is not None else "its tokens"
+        payer = "your credit" if srv["you_pay"] else f"{srv['payer']}'s credit"
+        how += f", or the Refresh button on the dashboard's full page ({cost} on {payer})"
+    how += "."
+    if s["state"] == "never_run":
+        n = f"{hours(s['played_s'])} of play on record and " if s.get("played_s") else ""
+        return f"{s['char']}: {n}no play analysis yet. {how.replace('To refresh it', 'To run the first one')}"
+    who = "the server" if s.get("by") == "server" else "your assistant"
+    since = f"{s['played_since']} of play ago" if s.get("played_since") else "the play since can't be counted"
+    made = f"made by {who} on {str(s.get('made_at') or '')[:10]}, {since}"
+    lv = (f", at level {s['level_then']} (now {s['level_now']})"
+          if s.get("level_then") is not None and s.get("level_now") not in (None, s.get("level_then")) else "")
+    v = s["version"]
+    head = {"current": f"current ({made}{lv}; getting old at {s['getting_old_after']}, out of date at "
+                       f"{s['refresh_after']})",
+            "getting_old": f"getting old ({made}{lv}; out of date at {s['refresh_after']})",
+            "out_of_date": f"out of date ({made}{lv}; it counts as current for {s['refresh_after']})",
+            "age_unknown": f"may be out of date ({made}: {s.get('unknown_why')})",
+            "older_version": f"made on older analysis data (prepared data {v['made_on']}, the server now serves "
+                             f"{v['now']}; {made}{lv})"}[s["state"]]
+    return f"{s['char']}'s play analysis is {head}. {how}"
+
+
 # ---------------------------------------------------------------- one run
 
 
@@ -725,10 +757,11 @@ class Runner:
     """One character's analysis, the server playing the MCP client through
     a provider adapter (wowstats.analysis.providers)."""
 
-    def __init__(self, cfg: Config, client, spend: Spend, ctx, char: str):
+    def __init__(self, cfg: Config, client, spend: Spend, ctx, char: str, via: str = "auto"):
         from wowstats.mcp import tools as T
 
         self.cfg, self.spend, self.ctx, self.char, self.T = cfg, spend, ctx, char, T
+        self.via = via  # "auto": the timer; "page": the person's own click (Service.refresh_now)
         self.tenant = tenant_key(ctx.environ())
         self.usd: float | None = 0.0 if cfg.priced else None
         self.tokens = 0
@@ -800,7 +833,7 @@ class Runner:
         from . import drive, folder_lock, guard
 
         token = drive.DRIVER.set({"kind": "server", "driver": f"{self.cfg.provider}:{self.cfg.model}",
-                                  "by": "server", "via": "auto"})
+                                  "by": "server", "via": self.via})
         status, why = "stopped", ""
         with guard(self.ctx.environ(), self.char) as watch:
             kept = self.snapshot()
@@ -986,6 +1019,8 @@ class Service:
         self._lock = threading.Lock()
         self._queued: dict[str, tuple] = {}  # key -> (env, ctx), oldest first
         self._running: set[str] = set()  # the worker's job
+        self._asked: dict[str, dict] = {}  # key -> the page's own request (refresh_now), until its run ends
+        self._runner: dict[str, Runner] = {}  # key -> the run in progress, for the page's progress line
         self._checked: dict[str, float] = {}
         self._q: queue.Queue = queue.Queue()  # the keys, in the order they were queued
         self._thread: threading.Thread | None = None
@@ -1093,6 +1128,125 @@ class Service:
                 "warn_at": hours(warn_s), "refresh_after": hours(cfg.stale_s), "you_pay": payer_is_you(env),
                 "operator": operator(env), "others": len(near) - 1, "ask": ASK.format(char=t["char"])}
 
+    # -- the status every answer carries, and the page's own refresh
+
+    def freshness(self, env: dict, char: str, store=None) -> dict:
+        """Where the character's analysis stands, in one object the page and
+        the MCP both read (owner, 2026-11-30: an answer said "11 h 14 of
+        play old" and he wanted to see it, and what to do, everywhere):
+
+        - `state`: never_run; older_version (made on other prepared data
+          than the server serves now: the manifest of its run against
+          prep.PREP_VERSION); out_of_date and current (age: the timer);
+          getting_old (past `getting_old_after`: half the threshold, or the
+          nudge's lead before it, whichever comes later); age_unknown (the
+          play since can't be counted: never called current);
+        - the facts behind it: when it was made, by whom and how, the play
+          since, the level then and now, the two versions;
+        - `refresh`: the two ways to a new one. `assistant` is free for the
+          server (the words to give one's own assistant); `server` is this
+          server's own run as the page's button offers it (offer), absent
+          when no model is configured;
+        - `said`: all of it in one sentence."""
+        from . import last_refresh, load_state, made_on, prep
+
+        st = store
+        g = self.age(env, char, st)
+        lead = self.cfg.nudge_lead_s or NUDGE_LEAD_H * 3600
+        warn_s = max(self.cfg.stale_s / 2, self.cfg.stale_s - lead)
+        out: dict = {"state": "never_run", "char": char}
+        if g is None:
+            try:
+                out["played_s"] = self.timer_of(env, char, st or _store(env))["played_since_s"]
+            except Exception:  # noqa: BLE001 - a line of status, never an error
+                out["played_s"] = None
+        else:
+            state = load_state(env, char)
+            v = made_on(state)
+            older = v is not None and v != prep.PREP_VERSION
+            played = g.get("played_since_s")
+            out = {"state": ("older_version" if older else "age_unknown" if g["out_of_date"] is None
+                             else "out_of_date" if g["out_of_date"]
+                             else "getting_old" if played is not None and played >= warn_s else "current"),
+                   "char": char, **{k: x for k, x in g.items() if k != "ask"},
+                   "via": (last_refresh(state) or {}).get("via"),
+                   "getting_old_after_s": round(warn_s), "getting_old_after": hours(warn_s),
+                   "version": {"made_on": v, "now": prep.PREP_VERSION, "older": older}}
+        out["refresh"] = {"assistant": ASK.format(char=char)}
+        offer = self.offer(env)
+        if offer is not None:
+            out["refresh"]["server"] = offer
+        out["said"] = status_said(out)
+        return out
+
+    def offer(self, env: dict) -> dict | None:
+        """This server's own run of one character, as the page's Refresh
+        button offers it before the click: what it costs (this install's
+        average run, else the guess: Spend.run_estimate), on whose credit,
+        and what would refuse it now (a run of theirs in progress, the
+        month's cap). None when no model is configured: there is no button."""
+        cfg = self.cfg
+        if not cfg.on:
+            return None
+        usd, toks = self.spend.run_estimate(cfg.model, cfg.run_guess())
+        k = self.key(env)
+        with self._lock:
+            st = self.state(k) if k else None
+        out = {"cost_usd": round(usd, 2) if cfg.priced else None, "tokens": toks,
+               "you_pay": payer_is_you(env), "payer": "you" if payer_is_you(env) else operator(env),
+               "model": f"{cfg.provider}:{cfg.model}"}
+        if st is not None:
+            out["run"] = st
+        why = "" if st is not None else ("this server keeps no analysis (no state folder)" if not k
+                                         else self.would_cross())
+        if why:
+            out["blocked"] = why
+        return out
+
+    def refresh_now(self, env: dict, char: str) -> dict:
+        """The page's Refresh button: one run of this character on the
+        worker the timer uses (the same queue, caps, spend file and last-try
+        record), whatever its timer says. One job per person: refused, with
+        the reason, while a run of theirs runs or waits, when a run would
+        cross the month's cap, and when no model is configured."""
+        if not self.cfg.on:
+            return {"started": False, "refused": "no_model", "why": self.cfg.why_off()}
+        k = self.key(env)
+        if not k:
+            return {"started": False, "refused": "no_state", "why": "this server keeps no analysis (no state folder)"}
+        with self._lock:
+            st = self.state(k)
+            if st is not None:
+                asked = self._asked.get(k) or {}
+                return {"started": False, "refused": "in_progress", **st, **({"char": asked["char"]} if asked else {}),
+                        "why": "a refresh of yours is already " + ("running" if st["state"] == "running" else "queued")}
+            why = self.would_cross()
+            if why:
+                return {"started": False, "refused": "cap", "why": why}
+            asked = self._asked[k] = {"char": char, "asked_at": now_iso()}
+            self._queued[k] = (dict(env), None, char)
+            st = self.state(k)
+        self._enqueue(k)
+        return {"started": True, **asked, **st}
+
+    def progress(self, env: dict) -> dict:
+        """Where the person's run stands, for the page to poll: `run` (queued
+        with its place, or running with the character, the pass it is at,
+        the calls and the cost so far), None once it ended; `last`: how
+        their last run ended (LAST_FILE)."""
+        k = self.key(env)
+        with self._lock:
+            st = self.state(k) if k else None
+            asked = dict(self._asked.get(k) or {})
+            runner = self._runner.get(k)
+        run = None
+        if st is not None:
+            run = {**st, **asked}
+            if st["state"] == "running" and runner is not None:
+                run.update(char=runner.char, at=runner.at_pass(), calls=runner.calls,
+                           usd=round(runner.usd, 2) if runner.usd is not None else None, tokens=runner.tokens)
+        return {"run": run, "last": self.last_try(env) or None}
+
     def state(self, k: str) -> dict | None:
         """Where the player's automatic refresh stands: running, or queued at
         a position (1: next to start) with `ahead` other refreshes before it
@@ -1117,7 +1271,7 @@ class Service:
         usd, toks = self.spend.run_estimate(self.cfg.model, self.cfg.run_guess())
         return over(self.cfg, self.spend, usd, toks, run=True)
 
-    # -- the one way in
+    # -- the timer's way in
 
     def on_rebuild(self, env: dict) -> str | None:
         """The page rebuild's hook: never blocks. Queues a check of the
@@ -1211,27 +1365,34 @@ class Service:
         finally:
             with self._lock:
                 self._running.discard(k)
+                self._asked.pop(k, None)
+                self._runner.pop(k, None)
 
-    def run_job(self, env: dict, ctx=None) -> dict:
-        """One player's automatic refresh: the characters whose timer is due,
-        once the last try didn't stop recently. One run each, MAX_CHARS at
-        most, the caps checked before each."""
+    def run_job(self, env: dict, ctx=None, only: str | None = None) -> dict:
+        """One player's refresh. The timer's: the characters whose timer is
+        due, once the last try didn't stop recently, MAX_CHARS at most.
+        `only`: that character, asked for from the page (refresh_now),
+        whatever its timer and the last try say. One run each, the caps
+        checked before each."""
         from wowstats.mcp import context
 
         ctx = replace(ctx if ctx is not None else context(env), bnet=False)
-        try:
-            timers = self.timers(env, ctx.store)
-        except Exception as e:  # noqa: BLE001 - the store down: the timer waits
-            return {"started": False, "skipped": f"couldn't read the play time: {type(e).__name__}"}
-        due = [t["char"] for t in timers if t["due"]]
-        if not due:
-            most = sorted(timers, key=lambda t: -t["played_since_s"])[:MAX_CHARS]
-            return {"started": False, "skipped": "not due: " + ("; ".join(t["said"] for t in most)
-                                                                or "no play on record")}
-        last = self.last_try(env)
-        if last.get("status") != "done" and (self.clock() - (_epoch(last.get("at")) or 0)) < RETRY_S:
-            return {"started": False, "skipped": "the last try stopped recently: " + str(last.get("why") or "")}
-        chars = due[:MAX_CHARS]
+        if only is None:
+            try:
+                timers = self.timers(env, ctx.store)
+            except Exception as e:  # noqa: BLE001 - the store down: the timer waits
+                return {"started": False, "skipped": f"couldn't read the play time: {type(e).__name__}"}
+            due = [t["char"] for t in timers if t["due"]]
+            if not due:
+                most = sorted(timers, key=lambda t: -t["played_since_s"])[:MAX_CHARS]
+                return {"started": False, "skipped": "not due: " + ("; ".join(t["said"] for t in most)
+                                                                    or "no play on record")}
+            last = self.last_try(env)
+            if last.get("status") != "done" and (self.clock() - (_epoch(last.get("at")) or 0)) < RETRY_S:
+                return {"started": False, "skipped": "the last try stopped recently: " + str(last.get("why") or "")}
+        chars = [only] if only is not None else due[:MAX_CHARS]
+        via = "auto" if only is None else "page"
+        k = self.key(env)
         results = []
         for char in chars:
             why = self.would_cross()
@@ -1240,7 +1401,10 @@ class Service:
                 continue
             t0 = time.monotonic()
             try:
-                r = Runner(self.cfg, self.client(), self.spend, ctx, char).run()
+                runner = Runner(self.cfg, self.client(), self.spend, ctx, char, via=via)
+                with self._lock:
+                    self._runner[k] = runner
+                r = runner.run()
             except Exception as e:  # noqa: BLE001 - no client (an unreadable key file): said, nothing spent
                 r = {"char": char, "status": "stopped", "why": api_error(e), "usd": None, "tokens": 0, "calls": 0}
             r["seconds"] = round(time.monotonic() - t0)
@@ -1256,7 +1420,7 @@ class Service:
         d = person_dir(env)
         if d is not None:
             _write_json(d / LAST_FILE, {
-                "at": now_iso(), "by": "server", "status": status,
+                "at": now_iso(), "by": "server", "via": via, "chars": chars, "status": status,
                 "why": "; ".join(dict.fromkeys(r["why"] for r in results if r.get("why")))[:400],
                 "usd": round(sum(r.get("usd") or 0 for r in results), 4) if self.cfg.priced else None,
                 "tokens": sum(r.get("tokens") or 0 for r in results)})

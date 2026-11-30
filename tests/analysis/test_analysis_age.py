@@ -15,7 +15,7 @@ import pytest
 
 from tests import degraded as D
 from wowstats import analysis
-from wowstats.analysis import auto
+from wowstats.analysis import auto, prep
 from wowstats.mcp import tools
 from wowstats.mcp.store import Store
 from wowstats.stores import SourceError, parse_t
@@ -120,3 +120,65 @@ def test_a_fresh_one_says_current_and_none_has_no_age(stores, tmp_path, monkeypa
     env, st = setup(tmp_path / "none", monkeypatch, stores["full"], None)
     a = tools.call(ctx(env, st), "play_analysis", {})
     assert not a["available"] and "age" not in a
+
+
+# ---------------------------------------------------------------- the status, in every state
+
+
+def versioned(env: dict, at: str, prep_version: int) -> None:
+    """An analysis whose run kept its manifest, as every run since 0.7.0 does."""
+    analysis.save_state(env, D.CHAR, {
+        "schema": analysis.SCHEMA, "char": D.CHAR, "manifests": {"m1": {"id": "m1", "prep_version": prep_version}},
+        "runs": [{"at": at, "kind": "client", "by": "player", "manifest": "m1"}]})
+
+
+@pytest.mark.parametrize("vl,day,state,said", [
+    ("full", None, "never_run", "no play analysis yet"),
+    ("full", "2026-11-18T21:00:00Z", "current", "is current (made by your assistant on 2026-11-18, 0 h 00 of play ago"),
+    ("full", "2026-11-13T12:00:00Z", "getting_old", "is getting old (made by your assistant on 2026-11-13, 13 h 22"),
+    ("full", "2026-11-10T12:00:00Z", "out_of_date", "is out of date (made by your assistant on 2026-11-10, 17 h 07 "
+                                                    "of play ago, at level 38 (now 46)"),
+    ("gap", "2026-11-12T12:00:00Z", "age_unknown", "may be out of date"),
+])
+def test_the_status_says_where_the_analysis_stands_in_every_state(stores, tmp_path, monkeypatch, vl, day, state,
+                                                                  said):
+    """One object for the page's line and the MCP's field (Service.freshness):
+    the owner read "11 h 14 of play old" in an answer and found nothing on
+    the page until it was out of date (2026-11-30)."""
+    env, st = setup(tmp_path, monkeypatch, stores[vl], made(day) if day else None)
+    s = auto.service().freshness(env, D.CHAR, st)
+    assert s["state"] == state and said in s["said"], s["said"]
+    # No model on this server: the one way is the person's own assistant, and it says so.
+    assert s["refresh"] == {"assistant": f"Using the wow connector, run the analyse prompt for {D.CHAR}."}
+    assert "call dashboard_refresh" in s["said"] and "Refresh button" not in s["said"]
+    if state == "never_run":
+        assert s["played_s"] > 40 * 3600 and "made_at" not in s
+    else:
+        # The age's own facts, unchanged: one timer under both.
+        g = auto.service().age(env, D.CHAR, st)
+        assert {k: s[k] for k in g if k != "ask"} == {k: v for k, v in g.items() if k != "ask"}
+        assert (s["getting_old_after"], s["refresh_after"]) == ("10 h 00", "15 h 00")  # the nudge's lead: 5 h before
+        assert s["version"] == {"made_on": None, "now": prep.PREP_VERSION, "older": False}
+
+
+def test_an_analysis_made_on_older_prepared_data_says_so_whatever_its_age(stores, tmp_path, monkeypatch):
+    env, st = setup(tmp_path, monkeypatch, stores["full"], None)
+    versioned(env, made("2026-11-18T21:00:00Z"), prep.PREP_VERSION - 2)
+    s = auto.service().freshness(env, D.CHAR, st)
+    assert s["state"] == "older_version" and s["out_of_date"] is False
+    assert s["version"] == {"made_on": prep.PREP_VERSION - 2, "now": prep.PREP_VERSION, "older": True}
+    assert (f"made on older analysis data (prepared data {prep.PREP_VERSION - 2}, the server now serves "
+            f"{prep.PREP_VERSION}") in s["said"]
+    versioned(env, made("2026-11-18T21:00:00Z"), prep.PREP_VERSION)
+    assert auto.service().freshness(env, D.CHAR, st)["state"] == "current"
+
+
+def test_play_analysis_and_character_summary_carry_the_same_status_on_every_answer(stores, tmp_path, monkeypatch):
+    env, st = setup(tmp_path, monkeypatch, stores["full"], made("2026-11-10T12:00:00Z"))
+    want = auto.service().freshness(env, D.CHAR, st)
+    assert tools.call(ctx(env, st), "play_analysis", {})["analysis_status"] == want
+    assert tools.call(ctx(env, st), "character_summary", {})["analysis_status"] == want
+    # With none kept too: never run, not an absent field.
+    env, st = setup(tmp_path / "none", monkeypatch, stores["full"], None)
+    a = tools.call(ctx(env, st), "play_analysis", {})
+    assert not a["available"] and a["analysis_status"]["state"] == "never_run"
