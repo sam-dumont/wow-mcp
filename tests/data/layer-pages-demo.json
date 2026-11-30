@@ -1073,7 +1073,7 @@
   "missing": [],
   "players": {
    "last_day": "2026-11-18",
-   "once": 0,
+   "once": 1,
    "recurring": [
     {
      "class": "Hunter",
@@ -1163,43 +1163,6 @@
       "seen": 11
      },
      "day_list": [
-      "2026-10-17",
-      "2026-10-20",
-      "2026-10-23",
-      "2026-10-26",
-      "2026-10-29",
-      "2026-11-01",
-      "2026-11-04",
-      "2026-11-07",
-      "2026-11-10",
-      "2026-11-14",
-      "2026-11-17"
-     ],
-     "days": 11,
-     "group_days": [],
-     "grouped": 0,
-     "last_seen": "2026-11-17T18:25:40.000Z",
-     "level": null,
-     "player": "Jessamy-Larkspur",
-     "race": null,
-     "sightings": 11,
-     "zones": [
-      "Arathi Highlands",
-      "Darkshore",
-      "Dustwallow Marsh",
-      "Hillsbrad Foothills",
-      "Loch Modan",
-      "Uldaman",
-      "Wetlands",
-      "Zul'Farrak"
-     ]
-    },
-    {
-     "class": null,
-     "contexts": {
-      "seen": 11
-     },
-     "day_list": [
       "2026-10-18",
       "2026-10-21",
       "2026-10-24",
@@ -1272,6 +1235,43 @@
     {
      "class": null,
      "contexts": {
+      "seen": 11
+     },
+     "day_list": [
+      "2026-10-17",
+      "2026-10-20",
+      "2026-10-23",
+      "2026-10-26",
+      "2026-10-29",
+      "2026-11-01",
+      "2026-11-04",
+      "2026-11-07",
+      "2026-11-10",
+      "2026-11-14",
+      "2026-11-17"
+     ],
+     "days": 11,
+     "group_days": [],
+     "grouped": 0,
+     "last_seen": "2026-11-17T18:25:40.000Z",
+     "level": null,
+     "player": "Jessamy-Larkspur",
+     "race": null,
+     "sightings": 11,
+     "zones": [
+      "Arathi Highlands",
+      "Darkshore",
+      "Dustwallow Marsh",
+      "Hillsbrad Foothills",
+      "Loch Modan",
+      "Uldaman",
+      "Wetlands",
+      "Zul'Farrak"
+     ]
+    },
+    {
+     "class": null,
+     "contexts": {
       "seen": 10
      },
      "day_list": [
@@ -1303,6 +1303,42 @@
       "Scarlet Monastery",
       "Stranglethorn Vale",
       "Wetlands"
+     ]
+    },
+    {
+     "class": "Paladin",
+     "contexts": {
+      "grouped": 19
+     },
+     "day_list": [
+      "2026-10-19",
+      "2026-10-26",
+      "2026-11-02",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-17"
+     ],
+     "days": 6,
+     "group_days": [
+      "2026-10-19",
+      "2026-10-26",
+      "2026-11-02",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-17"
+     ],
+     "grouped": 19,
+     "last_seen": "2026-11-17T18:10:03.000Z",
+     "level": 45,
+     "player": "Mirelle-Dawnsong",
+     "race": "Human",
+     "sightings": 19,
+     "zones": [
+      "Blackfathom Deeps",
+      "City of Dalaran",
+      "Stormwind Stockade",
+      "Tanaris",
+      "Tirisfal Glades"
      ]
     },
     {
@@ -1344,42 +1380,6 @@
     {
      "class": "Paladin",
      "contexts": {
-      "grouped": 19
-     },
-     "day_list": [
-      "2026-10-19",
-      "2026-10-26",
-      "2026-11-02",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-17"
-     ],
-     "days": 6,
-     "group_days": [
-      "2026-10-19",
-      "2026-10-26",
-      "2026-11-02",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-17"
-     ],
-     "grouped": 19,
-     "last_seen": "2026-11-17T18:10:03.000Z",
-     "level": 45,
-     "player": "Mirelle-Dawnsong",
-     "race": "Human",
-     "sightings": 19,
-     "zones": [
-      "Blackfathom Deeps",
-      "City of Dalaran",
-      "Stormwind Stockade",
-      "Tanaris",
-      "Tirisfal Glades"
-     ]
-    },
-    {
-     "class": "Paladin",
-     "contexts": {
       "grouped": 10
      },
      "day_list": [
@@ -1409,36 +1409,6 @@
      ]
     },
     {
-     "class": "Druid",
-     "contexts": {
-      "grouped": 7
-     },
-     "day_list": [
-      "2026-11-02",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-14"
-     ],
-     "days": 4,
-     "group_days": [
-      "2026-11-02",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-14"
-     ],
-     "grouped": 7,
-     "last_seen": "2026-11-14T17:55:36.000Z",
-     "level": 42,
-     "player": "Sefa-Moonbrook",
-     "race": "Night Elf",
-     "sightings": 7,
-     "zones": [
-      "Badlands",
-      "City of Dalaran",
-      "Tirisfal Glades"
-     ]
-    },
-    {
      "class": "Rogue",
      "contexts": {
       "grouped": 7
@@ -1465,6 +1435,36 @@
      "zones": [
       "City of Dalaran",
       "Tanaris",
+      "Tirisfal Glades"
+     ]
+    },
+    {
+     "class": "Druid",
+     "contexts": {
+      "grouped": 7
+     },
+     "day_list": [
+      "2026-11-02",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-14"
+     ],
+     "days": 4,
+     "group_days": [
+      "2026-11-02",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-14"
+     ],
+     "grouped": 7,
+     "last_seen": "2026-11-14T17:55:36.000Z",
+     "level": 42,
+     "player": "Sefa-Moonbrook",
+     "race": "Night Elf",
+     "sightings": 7,
+     "zones": [
+      "Badlands",
+      "City of Dalaran",
       "Tirisfal Glades"
      ]
     },
@@ -1548,28 +1548,33 @@
       "Badlands",
       "Stormwind Stockade"
      ]
+    }
+   ],
+   "recurring_total": 14,
+   "sources": [
+    {
+     "first_day": "2026-10-19",
+     "last_day": "2026-11-03",
+     "name": "the combat log",
+     "players": 10,
+     "sees": "everyone fighting or casting near the character while combat logging is on, once per player per 10 minutes",
+     "source": "combatlog"
     },
     {
-     "class": null,
-     "contexts": {
-      "grouped": 3
-     },
-     "day_list": [
-      "2026-10-26"
-     ],
-     "days": 1,
-     "group_days": [
-      "2026-10-26"
-     ],
-     "grouped": 3,
-     "last_seen": "2026-10-26T17:30:05.000Z",
-     "level": null,
-     "player": "Quenby-Marshwell",
-     "race": null,
-     "sightings": 3,
-     "zones": [
-      "Stormwind Stockade"
-     ]
+     "first_day": "2026-11-06",
+     "last_day": "2026-11-17",
+     "name": "ForeverDB_Helper's journal",
+     "players": 9,
+     "sees": "groupmates only, once a day each",
+     "source": "foreverdb-helper"
+    },
+    {
+     "first_day": "2026-10-17",
+     "last_day": "2026-11-18",
+     "name": "Polestar's version probe",
+     "players": 6,
+     "sees": "a player targeted or moused over out of combat and outside a group, once a week each and 10 a session at most",
+     "source": "polestar-probe"
     }
    ],
    "total": 15

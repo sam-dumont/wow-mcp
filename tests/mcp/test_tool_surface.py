@@ -49,8 +49,13 @@ def test_options_and_groups_answer_what_the_old_tools_did(lab):  # noqa: F811
     runs = tools.call(ctx, "dungeons", {"char": CHAR})
     assert "runs" in runs and "total" in runs
     p = tools.call(ctx, "players", {"char": CHAR, "groups": True})
-    assert {"players", "dungeon_runs", "rosters", "sources"} <= set(p) and p["untrusted"]
-    assert "dungeon_runs" not in tools.call(ctx, "players", {"char": CHAR})
+    assert {"players", "dungeon_runs", "rosters", "sources", "group_sources"} <= set(p) and p["untrusted"]
+    plain = tools.call(ctx, "players", {"char": CHAR})
+    assert "dungeon_runs" not in plain and "group_sources" not in plain
+    # `groups` adds to the answer: what named the players is the same list with it, and what each addon keeps
+    # of a group stands beside it (it used to replace it).
+    assert p["sources"] == plain["sources"] and isinstance(p["sources"], list)
+    assert isinstance(p["group_sources"], dict) and p["group_sources"]
     # Who was in each run: the same party on both tools, marked as other people's text.
     run = p["dungeon_runs"][0]
     assert run["party"] and {"player", "level", "class", "role"} <= set(run["party"][0])

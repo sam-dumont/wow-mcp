@@ -919,8 +919,9 @@ def t_players(ctx: Ctx, args: dict) -> dict:
 
         v = _views(ctx)
         v.chars()
+        # `sources` stays what named the players (_players); what each addon keeps of a group goes beside it.
         out.update({"dungeon_runs": insights.dungeon_runs(v.q, v.char_filter(char)), "rosters": insights.ROSTER_NOTE,
-                    "sources": insights.GROUP_SOURCES})
+                    "group_sources": insights.GROUP_SOURCES})
     return out
 
 
@@ -1776,10 +1777,9 @@ TOOLS: tuple[Tool, ...] = (
          t_dungeons),
     Tool("players", "People met",
          "Other players the character keeps running into, one row a person whatever named them: days seen, days "
-         "grouped (`grouped` counts sightings: a groupmate is named every 10 minutes by the combat log), contexts, "
-         "level, class, zones; `sources` says what named them and what each can see. "
-         "With `groups`: also the dungeon runs with group size, bosses, wipes, deaths and who was in the party "
-         "(names from the optional ForeverDB_Helper; `names_known` when some are missing).",
+         "grouped (`grouped` counts sightings), contexts, level, class, zones; `sources`: what named them, "
+         "what each can see. With `groups`: also the dungeon runs with group size, bosses, wipes, deaths and who "
+         "was in the party (names from the optional ForeverDB_Helper; `names_known` when some are missing).",
          schema({"char": CHAR, "name": {"type": "string", "description": "Part of a player name to filter on."},
                  "since": SINCE, "until": UNTIL, "limit": lim(20),
                  "groups": {"type": "boolean",
