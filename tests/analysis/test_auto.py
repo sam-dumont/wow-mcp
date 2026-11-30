@@ -1260,15 +1260,24 @@ def test_the_pages_refresh_runs_one_character_on_the_timers_worker_and_refuses_w
     """Service.refresh_now, the full view's button (owner, 2026-11-30: "i'd
     like also to be able to refresh"): the character asked for, whatever its
     timer says, through the queue and run_job the timer uses; one job a
-    person; the cost and the payer known before the click."""
-    e = lab.env("a")
+    person; the cost and the payer known before the click. Only for the one
+    who pays (ruling of 2026-11-30): the owner of a shared install here."""
+    mine = {auto.OWNER_MARK: "1"}
+    e = lab.env("a", **mine)
     s = service(e, FakeAnthropic(Script()), played=1 * H)  # an hour of play: the timer would not run it
     assert not s.run_job(e, lab.ctx(e))["started"]
     offer = s.offer(e)
-    assert offer == {"cost_usd": 0.5, "tokens": auto.RUN_GUESS_TOKENS, "you_pay": False, "payer": "the host",
+    assert offer == {"cost_usd": 0.5, "tokens": auto.RUN_GUESS_TOKENS, "you_pay": True, "payer": "you",
                      "model": "anthropic:claude-opus-5-5"}
     queued = []
     monkeypatch.setattr(s, "_enqueue", queued.append)
+    # A friend's account on the same install: the run would be on the host's credit.
+    friend = lab.env("d", OPERATOR_NAME="Sam")
+    assert s.offer(friend) is None
+    no = s.refresh_now(friend, CHAR)
+    assert not no["started"] and no["refused"] == "not_your_credit" and queued == [] and s._queued == {}
+    assert no["why"] == ("a run started here would be on Sam's credit: only Sam can start one. "
+                         "Asking your own assistant is free")
     k = s.key(e)
     r = s.refresh_now(e, CHAR)
     assert r["started"] and (r["state"], r["position"], r["char"]) == ("queued", 1, CHAR) and queued == [k]
@@ -1292,7 +1301,7 @@ def test_the_pages_refresh_runs_one_character_on_the_timers_worker_and_refuses_w
 
     # The month's cap (one spend file for the install: the run above counts):
     # said before the click, and refused at it.
-    e2 = lab.env("b", ANALYSIS_MONTHLY_BUDGET="0.1")
+    e2 = lab.env("b", ANALYSIS_MONTHLY_BUDGET="0.1", **mine)
     capped = service(e2, FakeAnthropic(Script()))
     assert capped.offer(e2)["blocked"].startswith("budget spent: $") and "of $0.10 this month" in capped.offer(e2)["blocked"]
     r = capped.refresh_now(e2, CHAR)
