@@ -733,7 +733,8 @@ def mounts(inp: dict, p: dict) -> dict:
         fell = {"window": gr.get("window"), "on": gr.get("window_text"), "net_copper": use.get("net_copper"),
                 "spent_copper": spent, "income_copper": income,
                 "why": (f"{fgold(spent)} of training in the window (trainer visits the Recorder saw, measured on the "
-                        f"purse or estimated), more than the {fgold(income)} that came in" if spent > max(income, 0)
+                        f"purse or at the trainer's price), more than the {fgold(income)} that came in"
+                        if spent > max(income, 0)
                         else "no record explains the fall: repairs, vendor and auction purchases and mail have none")}
     return {"tiers": tiers, "current": current, "gold_copper": gold, "gold_rate": inp.get("gold_rate"),
             "rates": rates, "purse_fell": fell,

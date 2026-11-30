@@ -468,10 +468,11 @@ def _content_id(sid: str) -> bool:
     same for every id of that form: Altoholic's modules and sheet
     (altoholic:<kind>:<char>:<digest>), the PvP rank (<source>:pvp:<char>:
     <digest>) and ForeverDB's quest kill pace (quest_kill_pace:<char>:
-    <digest>, kill_speed:<char>:<digest> from the shippers of 0.13.5): a
+    <digest>, kill_speed:<char>:<digest> from the shippers of 0.13.5) and
+    its trainer prices (trainer_prices:<char>:<digest>): a
     state seen again later (A, B, A) erased its first sighting (9 PvP rank
     observations of a real history read as 5)."""
-    if sid.startswith(("bags:", "quests:", "altoholic:", "quest_kill_pace:", "kill_speed:")):
+    if sid.startswith(("bags:", "quests:", "altoholic:", "quest_kill_pace:", "kill_speed:", "trainer_prices:")):
         return True
     if sid.split(":", 2)[1:2] == ["pvp"]:
         return True

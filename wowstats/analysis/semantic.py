@@ -157,6 +157,8 @@ VIEWS = {
                    "AS complete_t FROM quests q)"),
     "sem_gold_moves": "SELECT *, {ts:t0} AS at_local, {who} FROM gold_moves",
     "sem_gold_spend": "SELECT *, {ts:t} AS at_local, {who} FROM gold_spend",
+    "sem_trainer_prices": ("SELECT *, ROW_NUMBER() OVER (ORDER BY t, source, spell_id) AS ord, {ts:t} AS at_local, "
+                           "{who} FROM trainer_prices"),
     # Each interval between two XP records where the rested pool went down,
     # with the kill XP inside it outside dungeon trips (kill_xp) and inside
     # them (trip_kill_xp): what rested_per_kill_xp pairs.
@@ -536,12 +538,12 @@ def _class_spells_sql() -> str:
                     root = prev[root]
                 rows.append("(" + ", ".join(_lit(x) for x in (
                     cls, r["id"], r.get("name"), r.get("rank") or 1, int(lv), r.get("cost_copper"),
-                    int(r.get("races") or 0), root, needs.get(r["id"]))) + ")")
-    values = ", ".join(rows) or "(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
+                    int(r.get("races") or 0), root, needs.get(r["id"]), int(r.get("cost_from") == "forever"))) + ")")
+    values = ", ".join(rows) or "(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
     race_bit = " ".join(f"WHEN {_lit(k)} THEN {v}" for k, v in sorted(classguide.RACE_BIT.items()))
     sky_bit = " ".join(f"WHEN {_lit(k)} THEN {v}" for k, v in sorted(classguide.SKYBORNE_BITS.items()))
     return (
-        "WITH ref(cls, spell_id, spell, rank, spell_level, cost_copper, races, chain, needs_talent) AS "
+        "WITH ref(cls, spell_id, spell, rank, spell_level, cost_copper, races, chain, needs_talent, listed) AS "
         f"(VALUES {values}), "
         "me AS (SELECT (SELECT value FROM meta WHERE key = 'class') AS cls, "
         "(SELECT MAX(l) FROM (SELECT level AS l FROM records UNION ALL SELECT level FROM snapshots "
@@ -555,16 +557,27 @@ def _class_spells_sql() -> str:
         # Every rank seen learned, with its chain and rank; Altoholic's spells
         # still to come (known 0) are not learned.
         "got AS (SELECT r.chain, MAX(r.rank) AS rank FROM spells_known k JOIN ref r ON r.spell_id = k.spell_id "
-        "JOIN me ON r.cls = me.cls WHERE COALESCE(k.known, 1) = 1 GROUP BY r.chain) "
+        "JOIN me ON r.cls = me.cls WHERE COALESCE(k.known, 1) = 1 GROUP BY r.chain), "
+        # The price chain of wowstats.spending: what the trainer's window asked,
+        # else Forever's list price at the share the window asked of the list
+        # on other ranks (the character's discount), else the table's price.
+        "win AS (SELECT spell_id, copper FROM trainer_prices WHERE newest = 1), "
+        "off AS (SELECT SUM(w.copper) * 1.0 / SUM(r.cost_copper) AS share FROM win w JOIN ref r "
+        "ON r.spell_id = w.spell_id JOIN me ON r.cls = me.cls WHERE r.listed = 1 AND r.cost_copper > 0) "
         "SELECT c.*, CASE WHEN c.learned = 1 THEN 'learned' WHEN c.needs_talent IS NOT NULL AND c.chain_learned = 0 "
         "THEN 'talent' WHEN c.basis = 'altoholic' OR c.spell_level > c.recorder_level THEN 'missing' "
         "ELSE 'unknown' END AS status, {who} "
-        "FROM (SELECT ref.spell_id, ref.spell, ref.rank, ref.spell_level, ref.cost_copper, ref.needs_talent, "
+        "FROM (SELECT ref.spell_id, ref.spell, ref.rank, ref.spell_level, COALESCE(win.copper, CASE WHEN "
+        "ref.listed = 1 THEN CAST(ROUND(ref.cost_copper * COALESCE((SELECT share FROM off), 1)) AS BIGINT) "
+        "ELSE ref.cost_copper END) AS cost_copper, CASE WHEN win.copper IS NOT NULL THEN 'window' WHEN "
+        "ref.listed = 1 THEN 'list' WHEN ref.cost_copper IS NOT NULL THEN 'classic' END AS cost_from, "
+        "ref.needs_talent, "
         "(SELECT k.source FROM spells_known k WHERE k.spell_id = ref.spell_id AND COALESCE(k.known, 1) = 1) "
         "AS source, me.recorder_level, me.basis, CASE WHEN got.rank >= ref.rank THEN 1 ELSE 0 END AS learned, "
         "CASE WHEN got.chain IS NOT NULL THEN 1 ELSE 0 END AS chain_learned FROM ref JOIN me ON me.cls = ref.cls "
         "AND ref.spell_level <= me.level_now AND (ref.races = 0 OR me.race_bit IS NULL OR "
-        "(ref.races // me.race_bit) % 2 = 1) LEFT JOIN got ON got.chain = ref.chain) c")
+        "(ref.races // me.race_bit) % 2 = 1) LEFT JOIN got ON got.chain = ref.chain "
+        "LEFT JOIN win ON win.spell_id = ref.spell_id) c")
 
 
 VIEWS.update({"sem_reps": _reps_sql(), "sem_riding": _riding_sql(), "sem_class_spells": _class_spells_sql()})

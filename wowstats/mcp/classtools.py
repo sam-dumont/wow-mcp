@@ -51,13 +51,13 @@ def _spellbook(ctx: T.Ctx, char: str) -> dict | None:
             "sources": [s for s in ("altoholic", "learn", "combatlog") if any(r["spell_source"] == s for r in rows)]}
 
 
-def _paid(ctx: T.Ctx, char: str) -> dict | None:
-    """What this character's measured class trainer visits paid of the
-    bundled (Classic) table: the guide prices its ranks with it."""
+def _shown(ctx: T.Ctx, char: str) -> dict | None:
+    """What the trainer's window asked this character, per spell: the guide
+    prices its ranks with it."""
     from wowstats import spending
 
     m = T.metrics(ctx, char)
-    return spending.paid_share(m.ask) if m is not None else None
+    return spending.window_prices(m.ask) if m is not None else None
 
 
 def _no_class(char: str | None) -> dict:
@@ -94,7 +94,7 @@ def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
     own = bool(who.get("class")) and int(level) == int(who.get("level") or 0)
     try:
         g = classguide.guide(asked, int(level), who.get("race"), who.get("faction"), who.get("talents"),
-                             _spellbook(ctx, char) if own else None, _paid(ctx, char) if own else None)
+                             _spellbook(ctx, char) if own else None, _shown(ctx, char) if own else None)
     except ValueError as e:
         raise T.ToolError(str(e)) from None
     # The next bracket repeats what still holds from this one: say so instead

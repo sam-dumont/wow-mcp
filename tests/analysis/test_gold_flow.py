@@ -3,13 +3,17 @@
 
 Hand-written play of a level 40 priest, in seconds from T0. Four purse
 readings: 10g at 10, 9g at 1,000, 8g 4s at 1,200, 15g at 3,000. Between the
-first two the Recorder saw Prayer of Healing learned (1g 80s in the class
-trainer's table, which is Classic's), a talent (free), a recipe the guides
-price (Minor Mana Potion, 1s, Forever's price), one no table prices,
+first two the Recorder saw Prayer of Healing learned (1g 30s in Forever's
+class price list, 1g 80s in Classic's table), a talent (free), a recipe the
+guides price (Minor Mana Potion, 1s, Forever's price), one no table prices,
 Cooking's cap go from 75 to 150 (5s in Classic's table), a flight (no fare
 in the data) and a hand-in that paid 20s. Between the second and the third,
-Smite alone (1g 60s in the table): the purse fell 96s, so the trainer asked
-0.6 of the table. Nothing between the last two.
+Smite alone (1g 20s in Forever's list, 1g 60s in Classic's): the purse fell
+96s, 0.8 of the list and 0.6 of Classic's. Nothing between the last two.
+
+That is the required set alone (Polestar and the Recorder). `windows` adds
+what a trainer's window asked: the Recorder's trainer record with its list,
+and ForeverDB's saved prices.
 """
 
 from __future__ import annotations
@@ -23,7 +27,8 @@ from wowstats.mcp import tools as T
 
 SPELL, TALENT, RECIPE, NO_PRICE, ALONE = 996, 15326, 2331, 818, 6060
 PAID = 9600  # Smite alone between two readings: measured
-FIRST = 10800 + 100  # Prayer of Healing at 0.6 of its table price (estimated), the recipe at Forever's price
+FIRST = 13000 + 100  # Prayer of Healing at Forever's list price, the recipe at Forever's price
+MIND_BLAST, HOLY_FIRE, BINDING_HEAL, NO_TABLE = 8106, 15265, 1240770, 1277638
 SPENT = FIRST + PAID
 
 
@@ -49,25 +54,73 @@ def a() -> Asked:
 
 
 def test_a_classic_table_price_is_never_the_amount_spent(a):
-    """The chain: the purse's own fall around a trainer visit alone, then
-    Forever's price, then the Classic table scaled by the measured visits;
-    a Classic price with nothing to scale it is an upper bound, not spent."""
+    """The required set alone: the purse's own fall around a trainer visit,
+    then Forever's list price; a Classic price with nothing to scale it is
+    an upper bound, not spent."""
     rows = a.sql("SELECT kind, name, copper, table_copper, basis_kind FROM gold_spend ORDER BY t")
-    assert rows == [("class training", "Prayer of Healing", 10800, 18000, "estimated"),
+    assert rows == [("class training", "Prayer of Healing", 13000, 13000, "forever price"),
                     ("recipe", "Minor Mana Potion", 100, 100, "forever price"),
                     ("recipe", "Basic Campfire", None, None, "none"), ("flight", None, None, None, "none"),
                     ("profession rank", "Cooking to 150", None, 500, "classic table (upper bound)"),
-                    ("class training", "Smite", PAID, 16000, "measured")]
+                    ("class training", "Smite", PAID, 12000, "measured")]
+    assert "before a reputation discount" in a.sql("SELECT basis FROM gold_spend WHERE name = 'Prayer of Healing'")[0][0]
+    assert a.sql("SELECT COUNT(*) FROM trainer_prices") == [(0,)]
     assert "fell 9600 copper" in a.sql("SELECT basis FROM gold_spend WHERE name = 'Smite'")[0][0]
     by = {r["spend_kind"]: r for r in a("spend_copper", "spend_records", "spend_unpriced", by=["spend_kind"])}
     assert by["recipe"] == {"spend_kind": "recipe", "spend_copper": 100, "spend_records": 2, "spend_unpriced": 1}
     assert by["flight"]["spend_copper"] is None  # unknown, not 0
     assert spending.paid_share(lambda **q: a(*q["metrics"], by=q["group_by"], where=q["where"])) == {
-        "share": 0.6, "paid_copper": PAID, "table_copper": 16000, "ranks": 1}
+        "share": 0.8, "paid_copper": PAID, "table_copper": 12000, "ranks": 1}
     # Something else moved money beside the visit (a hand-in that paid): no measure, no estimate, nothing spent.
     alone = [{"t": 5, "kind": spending.CLASS, "copper": 18000, "basis": ""}]
     assert spending.settle(alone, [(0, 10, -9000, 1)]) == {}
     assert (alone[0]["copper"], alone[0]["table_copper"], alone[0]["basis_kind"]) == (None, 18000, spending.BOUND)
+
+
+def windows() -> list[dict]:
+    """The same play with the trainer's own prices. The Recorder's trainer
+    record at 400 lists Prayer of Healing at 1g 17s, Mind Blast with a
+    hidden cost (0) and a service with no spell id. ForeverDB's save at 900
+    has Prayer of Healing at 1g 23s 50c (a later price), Mind Blast at the
+    same, a recipe, a spell no table knows, a hidden price, and another
+    class's table. Learned in the first visit besides: Mind Blast, Binding
+    Heal (Classic's table only), Holy Fire (no window showed it) and the
+    spell no table knows."""
+    def saved(cls: str, prices: list) -> dict:
+        return {"_time": iso(900), "char": CHAR, "feed": "wow-foreverdb", "kind": "trainer_prices",
+                "source_id": f"trainer_prices:{CHAR}:{cls}", "price_class": cls, "prices": prices}
+
+    return play() + [
+        rec(400, "trainer", npc_id=376, services=f"{SPELL}:11700:40:a;{MIND_BLAST}:0:40:u;0:300:1:a:Placeholder"),
+        rec(540, "learn", spell_id=MIND_BLAST), rec(550, "learn", spell_id=BINDING_HEAL),
+        rec(560, "learn", spell_id=HOLY_FIRE), rec(570, "learn", spell_id=NO_TABLE),
+        saved("PRIEST", [[SPELL, 12350], [MIND_BLAST, 12350], [NO_PRICE, 4500], [NO_TABLE, 24300], [HOLY_FIRE, 0]]),
+        saved("MAGE", [[HOLY_FIRE, 1]])]
+
+
+def test_each_row_takes_the_first_basis_of_the_chain_that_has_it():
+    w = Asked(windows())
+    got = {name or kind: (copper, basis) for kind, name, copper, basis in
+           w.sql("SELECT kind, name, copper, basis_kind FROM gold_spend")}
+    assert got["Smite"] == (PAID, "measured")  # 1: the purse, even with a list price
+    assert got["Prayer of Healing"] == (11700, "game price")  # 2: the newest window price up to the learn
+    assert got["Mind Blast"] == (12350, "game price")  # the Recorder's 0 is unknown: the first price seen after
+    assert got["Basic Campfire"] == (4500, "game price") and got["other learned"] == (24300, "game price")
+    # 3: no window showed Holy Fire (0 is unknown, another class's table is not read): the list price, 1g 40s,
+    # times what the windows asked of the list on the two ranks that have both, (11700 + 12350) / 26000.
+    assert got["Holy Fire"] == (12950, "forever price")
+    # 4: Binding Heal is in Classic's table only (1g 10s): times 0.6, what the measured visit paid of Classic's.
+    assert got["Binding Heal"] == (6600, "estimated")
+    assert got["Cooking to 150"] == (None, "classic table (upper bound)")  # 5
+    said = dict(w.sql("SELECT name, basis FROM gold_spend WHERE name IN ('Prayer of Healing', 'Mind Blast')"))
+    assert "the Recorder's trainer record of" in said["Prayer of Healing"] and "ForeverDB's save" in said["Mind Blast"]
+    # One row per spell, source and price; the newest of a spell is marked, and the layer reads that one.
+    assert w.sql("SELECT spell_id, copper, source, newest FROM trainer_prices ORDER BY t, spell_id") == [
+        (SPELL, 11700, "recorder", 0), (NO_PRICE, 4500, "foreverdb", 1), (SPELL, 12350, "foreverdb", 1),
+        (MIND_BLAST, 12350, "foreverdb", 1), (NO_TABLE, 24300, "foreverdb", 1)]
+    assert spending.window_prices(lambda **q: w(*q["metrics"], by=q["group_by"])) == {
+        SPELL: 12350, MIND_BLAST: 12350, NO_PRICE: 4500, NO_TABLE: 24300}
+    assert w.one("trainer_prices_seen") == {"trainer_prices_seen": 4}
 
 
 def test_income_is_net_plus_spent_and_the_rest_is_named(a):
@@ -94,10 +147,11 @@ def test_the_profile_tells_net_spent_income_and_the_unexplained_part(a):
     assert every["unexplained"] == T.gold(48000 + SPENT) and every["purse_moves"] == g["n"] == 3
     assert g["recent"] is None and g["recent_is"].startswith("no recent window")
     assert {(k["kind"], k["basis"]): k["spent"] for k in g["spent_by_kind"]} == {
-        ("class training", "measured"): T.gold(PAID), ("class training", "estimated"): T.gold(10800),
+        ("class training", "measured"): T.gold(PAID), ("class training", "forever price"): T.gold(13000),
         ("recipe", "forever price"): T.gold(100), ("recipe", "none"): None, ("flight", "none"): None,
         ("profession rank", "classic table (upper bound)"): None}
-    assert g["trainer_price"]["paid_share_of_table"] == 0.6 and g["trainer_price"]["n"] == 1
+    assert g["trainer_price"]["paid_share_of_table"] == 0.8 and g["trainer_price"]["n"] == 1
+    assert g["trainer_price"]["window_prices"] == 0
     assert "repairs" in g["cannot_see"] and "Classic's" in g["basis"]
 
 

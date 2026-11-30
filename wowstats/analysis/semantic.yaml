@@ -1015,9 +1015,9 @@ gold_moves:
                  caveats: "Quest rewards the Recorder saw; one handed in with the Recorder off is unexplained."}
     gold_spent_copper:
       expr: _.spent_copper.sum()
-      description: "Training spent in the moves, copper: measured or estimated."
+      description: "Training spent in the moves, copper: measured on the purse, else at the trainer's price."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: inferred, unit: copper,
-                 caveats: "What the Recorder saw learned, at the purse's own fall where two readings sit around a trainer visit alone, else at Forever's price (recipe, riding), else at the Classic table's price times what those visits paid of it (spend_copper by spend_kind and spend_basis splits it). Never a Classic table price itself: with no measured visit no class training is counted and gold_income_copper is at least the net. Repairs, vendor and auction purchases, flights and mail have no price here: they sit in unexplained_gold_delta. A move counts in the level and day of its first snapshot."}
+                 caveats: "What the Recorder saw learned, at the purse's own fall where two readings sit around a trainer visit alone, else at the price the trainer's window asked, else at Forever's list price, else for what only Classic's table prices at that price times what those visits paid of Classic's (spend_copper by spend_kind and spend_basis splits it). Never a Classic table price itself. Repairs, vendor and auction purchases, flights and mail have no price here: they sit in unexplained_gold_delta. A move counts in the level and day of its first snapshot."}
     gold_income_copper:
       expr: _.income_copper.sum()
       description: "Income, copper: gold_moved_copper + gold_spent_copper."
@@ -1076,12 +1076,12 @@ gold_moves:
 
 gold_spend:
   table: sem_gold_spend
-  description: "Money spent, as far as a record shows it: what the Recorder saw learned (a class spell, a recipe, a profession rank, a riding tier) and each flight, unpriced. The amount is the purse's own fall around a trainer visit (measured), else Forever's own price where the data has one (a recipe, riding), else the Classic table's price times what those visits paid of it (estimated); a Classic price alone is an upper bound and is never counted."
+  description: "Money spent, as far as a record shows it: what the Recorder saw learned (a class spell, a recipe, a profession rank, a riding tier) and each flight, unpriced. The amount is the purse's own fall around a trainer visit (measured), else what the trainer's window asked the character (game price), else Forever's list price (forever price), else for what only Classic's table prices, that price times what the measured visits paid of Classic's (estimated); a Classic price alone is an upper bound and is never counted."
   dimensions:
     spend_kind: {expr: _.kind, description: "What was paid for: class training, recipe, profession rank, riding, flight or other learned."}
     spend_name: {expr: _.name, description: "The spell or the rank learned, when a table names it."}
-    spend_basis: {expr: _.basis_kind, description: "What the amount rests on: measured (the purse fell between two readings with this trainer visit alone in between), forever price (a recipe or riding, at Forever's price), estimated (the Classic table's price times what the measured visits paid of it), classic table (upper bound) (nothing counted) or none."}
-    spend_table_copper: {expr: _.table_copper, description: "The bundled table's price of the thing learned, copper: Classic's for a class spell or a profession rank (an upper bound on Forever's), Forever's for a recipe or riding. NULL without one."}
+    spend_basis: {expr: _.basis_kind, description: "What the amount rests on: measured (the purse fell between two readings with this trainer visit alone in between), game price (what the trainer's window asked this character for the spell, its reputation discount included: trainer_prices), forever price (Forever's list price: a class spell's from the bundled class lists, times the share this character's window asked of the list on other ranks when one was seen; a recipe; riding), estimated (only Classic's table prices it: that price times what the measured visits paid of Classic's), classic table (upper bound) (nothing counted) or none."}
+    spend_table_copper: {expr: _.table_copper, description: "The bundled table's price of the thing learned, copper: Forever's list price for a class spell the bundled class lists have, a recipe or riding, before a reputation discount; Classic's for a profession rank and a class spell the lists lack (an upper bound on Forever's). NULL without one."}
     level: {expr: _.level, is_entity: true, description: "Character level."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
@@ -1094,7 +1094,7 @@ gold_spend:
       expr: _.copper.sum()
       description: "Money spent on training, copper: by spend_kind, spend_basis."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: inferred, unit: copper,
-                 caveats: "Measured where two purse readings sit around a trainer visit alone, else Forever's price (recipe, riding), else estimated from those visits (spend_basis says which, the row's basis in gold_spend says how). A Classic table price is never in it: spend_table_copper has it, an upper bound. Training only: vendor purchases, repairs, the auction house and mail have no record. Counts the record's own level, where gold_spent_copper counts its move's. NULL with nothing counted."}
+                 caveats: "Measured where two purse readings sit around a trainer visit alone, else the price the trainer's window asked, else Forever's list price, else estimated from those visits where only Classic's table prices the thing (spend_basis says which, the row's basis in gold_spend says how). A Classic table price is never in it: spend_table_copper has it, an upper bound. Training only: vendor purchases, repairs, the auction house and mail have no record. Counts the record's own level, where gold_spent_copper counts its move's. NULL with nothing counted."}
     spend_records:
       expr: _.rec_id.count()
       description: "Spend records: things learned, and flights."
@@ -1105,6 +1105,28 @@ gold_spend:
       description: "Spend records with no amount."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: records,
                  caveats: "A flight's fare isn't in the bundled data; a recipe may be a trainer's the guides don't list, or a pattern bought, looted or mailed; a thing learned with only Classic's table price and no measured trainer visit to scale it."}
+
+trainer_prices:
+  table: sem_trainer_prices
+  description: "What a trainer's window asked this character for a spell: the game's own price, its reputation discount included, for every rank the window listed (the ones not trainable yet too). From ForeverDB's saved class trainer prices (optional addon) and the Recorder's trainer record when it carries the list."
+  dimensions:
+    trainer_spell_id: {expr: _.spell_id, is_entity: true, description: "The spell the trainer sells."}
+    trainer_price_source: {expr: _.source, description: "Who saw the price: foreverdb (the addon's saved table, one per account and class) or recorder (its trainer record)."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "When the price was seen, local time: the save of the addon's file, or the Recorder's record."}
+  measures:
+    trainer_price_copper:
+      expr: _.copper.argmax(_.ord)
+      description: "Trainer's price, copper. What the window asked for the spell, the newest seen in the group: group by trainer_spell_id."
+      metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: copper,
+                 caveats: "The price asked of the character who opened the window, after its reputation discount; ForeverDB keeps one table per account and class, so two characters of a class share it. Only spells a window listed since the addon ran. NULL without ForeverDB or a Recorder trainer record that carries the list."}
+    trainer_prices_seen:
+      expr: _.spell_id.nunique()
+      description: "Spells with a trainer price seen."
+      metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: observed, unit: spells,
+                 caveats: "Spells a trainer's window listed with a price; a hidden price is left out."}
 
 rested:
   table: sem_rested
@@ -2054,6 +2076,7 @@ class_spells:
     spell: {expr: _.spell, description: "The spell's name (the game client's)."}
     rank: {expr: _.rank, description: "The rank (1 for a spell with one)."}
     spell_level: {expr: _.spell_level, description: "The level the trainer teaches it from."}
+    training_cost_from: {expr: _.cost_from, description: "What a rank's cost is: window (what the trainer's window asked this character), list (Forever's list price, at the window's share of it when one was seen) or classic (Classic's table price, an upper bound). NULL without a cost."}
     spell_status: {expr: _.status, description: "learned (spells_known has it or a later rank), missing (still to train: with Altoholic's spellbook any rank not known; without it, ranks from a level above the one the Recorder started at), talent (a rank of a talent's spell with no rank learned) or unknown (without Altoholic's spellbook, from that level or below: learned before the Recorder, or not)."}
     spells_basis: {expr: _.basis, description: "altoholic: Altoholic's spellbook is in spells_known, the list is exact. recorder: no spellbook, an estimate from the Recorder's learn records and the ranks the player cast in a logged fight (a rank from before the Recorder that no logged fight shows cast is unknown)."}
     spell_source: {expr: _.source, description: "Who showed this very rank known: learn (the Recorder's learn record), altoholic (Altoholic's spellbook) or combatlog (the player cast it in a logged fight). NULL for a rank known only through a later rank of its spell, and for one not known."}
@@ -2070,7 +2093,7 @@ class_spells:
       expr: _.cost_copper.sum(where=_.status == 'missing')
       description: "What the missing ranks cost at the trainer, copper."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: estimated, unit: copper,
-                 caveats: "The bundled trainer table's price, Classic's: an upper bound, Forever asks less (spend_copper against spend_table_copper, spend_basis measured, is what this character's trainers took of it). A rank the lists only know from the client has no cost and adds nothing. NULL with nothing missing. An estimate without Altoholic's spellbook (spells_trainable_now): install Altoholic for the exact list."}
+                 caveats: "A rank costs what the trainer's window asked this character where one showed it (trainer_prices), else Forever's list price at the share the window asked of the list on other ranks (the character's reputation discount; the list price itself with no window seen), else Classic's table price for the few ranks the list lacks, an upper bound. A rank the lists only know from the client has no cost and adds nothing. NULL with nothing missing. An estimate without Altoholic's spellbook (spells_trainable_now): install Altoholic for the exact list."}
     spells_unknown:
       expr: _.spell_id.count(where=_.status == 'unknown')
       description: "Trainer ranks from the level the Recorder started at or below, never seen learned: learned before it, or still to learn."

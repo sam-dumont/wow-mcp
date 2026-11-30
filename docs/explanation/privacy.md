@@ -43,6 +43,8 @@ the computer you play on:
   objectives put each quest (map, x, y). No names, no GUIDs, nothing from other players' installs
   (its `relay` table is never read); and its planner's seconds per quest kill, per band of
   levels (no names, no hearth spot), and not the rest of its outbox (vendors, nodes, census);
+  and what your class trainer's window asked per spell (spell id and copper, not its
+  profession part or its trainer names);
   and your own characters' talents (its talent capture) and worn items (item and enchant ids
   from its armory snapshot), nothing else of the snapshot: never its guild roster, guild,
   realm, pets or mounts, and no other player's record.
