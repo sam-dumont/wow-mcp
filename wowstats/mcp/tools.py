@@ -1758,8 +1758,7 @@ TOOLS: tuple[Tool, ...] = (
          "Where the character stands now: level, XP, zone, gold, time in this level, pace (XP/hour over the last 3 "
          "levels), ETA to the next level, deaths, kills and quests in named populations (counts), the other "
          "characters. `play`: how the player plays (group share, XP by source, travel, downtime, deaths by "
-         "creatures around, gold an hour, professions, pull size, damage, kill speed), each with n and basis, or "
-         "unknown.",
+         "creatures around, gold an hour, professions, pull size, damage, kill speed), each with n and basis.",
          schema({"char": CHAR, "kill_speed": {"type": "string", "enum": ["full"], "description":
                  "full: play.kill_speed for every level and dated change, each with its mix and like-for-like index"}}),
          t_character_summary),
