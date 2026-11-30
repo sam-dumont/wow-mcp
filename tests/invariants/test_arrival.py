@@ -93,9 +93,11 @@ def test_arrival_schedule_changes_no_answer(history, schedule, monkeypatch):
     seed, rows, facts, metrics = history
     got = through_cache(schedules(rows, seed)[schedule], monkeypatch)
     db = H.build(got)
-    assert H.facts(db) == facts, f"seed {seed}, {schedule}: the prep differs"
+    differs = H.difference(H.facts(db), facts, db)
+    assert not differs, f"seed {seed}, {schedule}: the prep differs. {differs}"
     if schedule == "late" and seed == SEEDS[0]:
-        assert H.metrics(db) == metrics()
+        differs = H.first_unequal(H.metrics(db), metrics())
+        assert not differs, f"seed {seed}, {schedule}: a metric differs. {differs}"
 
 
 @pytest.mark.usefixtures("demo_clock")
@@ -109,7 +111,8 @@ def test_a_resent_batch_changes_no_total(history, monkeypatch):
     got = through_cache([rows, batch], monkeypatch)
     assert len(got) > len(_analysed(rows)), "the resend is in the store"
     db = H.build(got)
-    assert H.facts(db) == facts  # equal facts give equal metrics: asked once, by the "late" schedule above
+    differs = H.difference(H.facts(db), facts, db)  # equal facts give equal metrics: asked once, by the "late" schedule above
+    assert not differs, f"seed {seed}, a batch sent twice: the prep differs. {differs}"
 
 
 # ---------------------------------------------------------------- the shipper's side
@@ -196,7 +199,9 @@ def test_any_chunk_schedule_gives_the_same_facts(shipper, seed):
         return {r["source_id"]: {k: v for k, v in r.items()
                                  if not (k == "duration_s" and r["kind"] in ("zone", "taxi"))} for r in rows}
     assert sent(split) == sent(whole)
-    assert H.facts(prep.build([dict(r) for r in split], ZCHAR)) == H.facts(prep.build([dict(r) for r in whole], ZCHAR))
+    db = prep.build([dict(r) for r in split], ZCHAR)
+    differs = H.difference(H.facts(db), H.facts(prep.build([dict(r) for r in whole], ZCHAR)), db)
+    assert not differs, f"seed {seed}: the prep of the split runs differs from one run's. {differs}"
     # The page's flights: the land record's own seconds, else the two records' times.
     flights = [V.build_flights(stores.dedupe([dict(r) for r in rows if r["kind"] in ("taxi", "land")]))
                for rows in (whole, split)]
@@ -225,7 +230,8 @@ def test_equal_times_keep_the_recorders_order(seed):
         mixed = rows[:]
         random.Random(seed * 10 + k).shuffle(mixed)
         db = H.build(mixed)
-        assert H.facts(db) == want
+        differs = H.difference(H.facts(db), want, db)
+        assert not differs, f"seed {seed}, shuffle {k}: the prep differs. {differs}"
         got = db.execute("SELECT t, rec_id FROM records ORDER BY rec_id").fetchall()
         assert [t for t, _ in got] == sorted(t for t, _ in got)
     # The records and positions tables together are the Recorder's order,

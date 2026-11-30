@@ -19,9 +19,9 @@ CHAR = fakes.CHAR
 # Claude Code's default MCP output limit is about 25,000 tokens; the server's
 # own analysis runner cuts a tool result at 40,000 characters (auto.RESULT_CHARS),
 # counted with json.dumps' default separators: about 1,100 more than this compact
-# size on the index. 403 metrics at a line each are 36,900 (the nine measures over
-# fights and changes added 61, a ratio's two sides included), so the next 10 need a
-# second level in the index.
+# size on the index. 413 metrics at a line each were 37,900, and ten more passed
+# it (2026-11-30): the index has two levels since, a model's one line with its
+# metrics' names (about 23,000), and a metric's own text with model, names or search.
 INDEX_BUDGET = 38_000
 
 
@@ -49,8 +49,13 @@ def test_options_and_groups_answer_what_the_old_tools_did(lab):  # noqa: F811
     runs = tools.call(ctx, "dungeons", {"char": CHAR})
     assert "runs" in runs and "total" in runs
     p = tools.call(ctx, "players", {"char": CHAR, "groups": True})
-    assert {"players", "dungeon_runs", "rosters", "sources"} <= set(p) and p["untrusted"]
-    assert "dungeon_runs" not in tools.call(ctx, "players", {"char": CHAR})
+    assert {"players", "dungeon_runs", "rosters", "sources", "group_sources"} <= set(p) and p["untrusted"]
+    plain = tools.call(ctx, "players", {"char": CHAR})
+    assert "dungeon_runs" not in plain and "group_sources" not in plain
+    # `groups` adds to the answer: what named the players is the same list with it, and what each addon keeps
+    # of a group stands beside it (it used to replace it).
+    assert p["sources"] == plain["sources"] and isinstance(p["sources"], list)
+    assert isinstance(p["group_sources"], dict) and p["group_sources"]
     # Who was in each run: the same party on both tools, marked as other people's text.
     run = p["dungeon_runs"][0]
     assert run["party"] and {"player", "level", "class", "role"} <= set(run["party"][0])
@@ -86,10 +91,16 @@ def test_list_metrics_without_a_filter_is_a_compact_index():
     out = analysistools.t_list_metrics(None, {})
     assert size(out) < INDEX_BUDGET, size(out)
     cat = semantic.catalogue()["metrics"]
-    listed = {n for ms in out["models"].values() for n in ms}
-    assert listed == {m["name"] for m in cat}
+    listed = [n for m in out["models"].values() for n in m["metrics"]]
+    assert sorted(listed) == sorted(m["name"] for m in cat)
     assert set(out["models"]) == {m["model"] for m in cat}
-    assert all(isinstance(d, str) and len(d) <= 120 for ms in out["models"].values() for d in ms.values())
+    # First level: a model in one line. Second: its metrics in full, every one of the index.
+    assert all(m["about"] and len(m["about"]) <= 120 for m in out["models"].values())
+    assert size(out) < 26_000, size(out)  # room for the next hundred names
+    for model in ("change_kills", "gold_spend"):
+        full = analysistools.t_list_metrics(None, {"model": model})
+        assert [x["name"] for x in full["metrics"]] == out["models"][model]["metrics"] and "more" not in full
+        assert all(x["caveats"] and x["group_by"] for x in full["metrics"])
     assert "names" in out["how"] and "model" in out["how"]
 
 

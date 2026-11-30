@@ -3,9 +3,10 @@
 `plan(env, char, hours, constraints, context)` gathers the character's state
 and history (wowstats.plan.facts, game data only), lets the estimator
 compute every number (wowstats.plan.estimate) and keeps the plan for a later
-comparison (wowstats.plan.store). The text is the estimator's own; the
-client's model writes it up over MCP (plan_session's brief, check_plan).
-No model runs on the server.
+comparison (wowstats.plan.store). The text is the estimator's own, for
+the full view; over MCP the client's model gets the facts and the priced
+options, chooses, and check_plan checks its numbers. No model runs on the
+server.
 
 Only levelling is planned so far; max-level PvE and PvP answer "not
 supported yet" and point to the knowledge base.
@@ -101,8 +102,13 @@ def compute(env: dict, char: str | None = None, hours: float | None = None, cons
 
 
 def plan(env: dict, char: str | None = None, hours: float | None = None, constraints: str = "",
-         context: str | None = None, store=None, battlenet=None) -> dict:
-    """The plan: {markdown, writer, checked, estimate}."""
+         context: str | None = None, store=None, battlenet=None, options=None) -> dict:
+    """The plan: {markdown, writer, checked, estimate}. `markdown` is the
+    estimator's own text, which the full view shows. `options(inp, e)`:
+    the caller's priced options over the same inputs (plan_session:
+    wowstats.plan.price), returned as `options` and their numbers kept with
+    the plan, so check_plan accepts a write-up that picks a runner-up."""
+    from . import price
     from . import write as writer
 
     inp, seen = eventcache.computed(lambda: inputs(env, char, store, battlenet))
@@ -111,9 +117,22 @@ def plan(env: dict, char: str | None = None, hours: float | None = None, constra
         return {"markdown": e["message"], "writer": "estimator", "checked": True, "estimate": e}
     # The cached inputs may predate a run the player has already entered.
     e["made_t"] = time.time()
+    priced = options(inp, e) if options else None
+    if priced:
+        e["option_facts"] = price.texts(priced["options"])
     at = eventcache.as_of(seen, inp["who"]["char"])
     plan_store.save(env, inp["who"]["char"], {**e, "as_of": at} if at else e, inp)
-    return {"markdown": writer.fallback(e), "writer": "estimator", "checked": True, "estimate": e}
+    return {"markdown": writer.fallback(e), "writer": "estimator", "checked": True, "estimate": e,
+            **({"options": priced} if priced else {})}
+
+
+def rate_of(window: dict | None, field: str) -> str | None:
+    return (est_mod.fgold(window[field]) + "/h") if window and window.get(field) is not None else None
+
+
+def rate_all(gr: dict) -> str | None:
+    """The all-time net rate, when another window projects (else it is the rate itself)."""
+    return rate_of(gr.get("all_time"), "net_copper_per_hour") if gr.get("window") == "recent" else None
 
 
 def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_inputs=None, *, archive=False) -> dict:
@@ -128,13 +147,21 @@ def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_
               if t["target_copper"] and t["left_copper"] is not None else None,
               "quest": t.get("quest"), "trainer_alternative": est_mod.fgold(t.get("trainer_alternative_copper")),
               "eta": est_mod.fdur(t["eta_played_s"]) if t.get("eta_played_s") is not None else None,
+              "eta_all_time": est_mod.fdur(t["eta_all_time_played_s"])
+              if t.get("eta_all_time_played_s") is not None else None, "purse_fell": t.get("purse_fell", False),
+              "eta_income": est_mod.fdur(t["eta_income_played_s"])
+              if t.get("eta_income_played_s") is not None else None,
               "eta_level": t.get("eta_level"), "source": (t.get("source") or {}).get("source_type")}
              for t in m["tiers"]]
     gr = (inp.get("gold_rate") or {})
     last = revs[-1] if revs else None
     return {"available": True, "char": inp["who"]["char"], "gold": est_mod.fgold(m["gold_copper"]),
             "gold_rate": (est_mod.fgold(gr["copper_per_hour"]) + "/h") if gr.get("copper_per_hour") is not None
-            else None, "gold_rate_n": gr.get("n"), "tiers": tiers, "unknown": m.get("unknown") or [],
+            else None, "gold_rate_n": gr.get("n"), "gold_rate_window": gr.get("window_text"),
+            "gold_rate_all_time": rate_all(gr), "gold_income_rate": rate_of(gr.get("recent") or gr.get("all_time"),
+                                                                "income_copper_per_hour"),
+            "purse_fell_why": (m.get("purse_fell") or {}).get("why"),
+            "tiers": tiers, "unknown": m.get("unknown") or [],
             "review": None if not last else {
                 "hours": last["hours"], "ratio": last["ratio"], "end_planned": last["end_planned_level"],
                 "end_actual": last["end_actual_level"], "checkpoints": len(last["checkpoints"]),

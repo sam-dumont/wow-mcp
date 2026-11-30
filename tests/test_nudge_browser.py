@@ -137,13 +137,18 @@ def test_no_card_below_the_threshold_and_the_first_one_said_apart(site, pw, engi
         pg.wait_for_selector("#planbox:not([hidden])", timeout=30000)
         settled(pg)  # the nudge's answer in too
         assert pg.locator("#nudgebox").is_hidden()
+        # No analysis kept, and nothing this viewer can do about it here (no MCP to ask an assistant
+        # through, no model for the server's own run): "How you play" stays absent, never an empty section.
+        assert pg.locator("#analysis").is_hidden() and pg.locator("#analysis [data-state]").count() == 0
         state["n"] = nudge(never_refreshed=True, played_since_s=15 * H, server_in_s=0, you_pay=True)
         pg.reload()
         pg.click("#tab-overview")
         pg.wait_for_selector("#nudgebox:not([hidden])", timeout=30000)
         text = pg.locator("#nudgebox").inner_text()
         assert "15h of play and no analysis yet." in text
-        assert "The server runs the first one any time now, on your own credit. Cheaper: ask your own assistant to run it." in text
+        # Due: when the server starts is something the player does, and asking the assistant holds it back.
+        assert ("The server runs the first one after your next /reload or logout, on your own credit. Cheaper: ask "
+                "your own assistant to run it; the server waits while it does.") in text
         assert not errors, errors
     finally:
         b.close()

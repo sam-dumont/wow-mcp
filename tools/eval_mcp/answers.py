@@ -307,20 +307,22 @@ def quest_to_drop(t: Tools) -> str:
 
 
 def plan_first_step(t: Tools) -> int:
-    """The first block's first step, from the plan's markdown, which its
-    facts must say too."""
+    """The first block's first step, from the plan's facts, which the
+    route option's own line must say too."""
     got = t("plan_session", hours=2)
-    first = int(re.search(r"steps? (\d+)", got["markdown"].split("### Blocks", 1)[1]).group(1))
-    if int(got["facts"]["b1.steps"].split("-")[0]) != first:
-        raise ValueError(f"the markdown starts at {first}, the facts at {got['facts']['b1.steps']}")
+    first = int(got["facts"]["b1.steps"].split("-")[0])
+    route = got["options"][0]["priced"][0]["what"]
+    if int(re.search(r"steps? (\d+)", route).group(1)) != first:
+        raise ValueError(f"the route option starts at {route!r}, the facts at {got['facts']['b1.steps']}")
     return first
 
 
 def plan_end_level(t: Tools) -> float:
     got = t("plan_session", hours=2)
-    level = float(re.search(r"about ([\d.]+) at the end", got["markdown"]).group(1))
-    if float(got["facts"]["end.level"]) != level:
-        raise ValueError(f"the markdown ends at {level}, the facts at {got['facts']['end.level']}")
+    level = float(got["facts"]["end.level"])
+    route = got["options"][0]["total"]["level_to"]["t"]
+    if float(route) != level:
+        raise ValueError(f"the route option ends at {route}, the facts at {level}")
     return level
 
 

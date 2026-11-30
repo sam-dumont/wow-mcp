@@ -100,13 +100,15 @@ def test_the_unlock_line_follows_the_setup(served):
 def test_the_estimated_gold_rate_matches_the_recorded_one(served):
     """The splits' played time between two sheets against the Recorder's
     timeline on the same play: within a tenth."""
-    rec = served["full"]["inputs"]["gold_rate"]["copper_per_hour"]
-    est = served["recorder-off"]["inputs"]["gold_rate"]["copper_per_hour"]
+    full, off = served["full"]["inputs"]["gold_rate"], served["recorder-off"]["inputs"]["gold_rate"]
+    # Over the same moves: every purse reading. The rate that projects is
+    # the recent sessions' with the Recorder and the all-time one without
+    # (no session known), so the two top-level rates are not one window.
+    rec, est = full["all_time"]["net_copper_per_hour"], off["all_time"]["net_copper_per_hour"]
     assert rec and est and abs(est - rec) / rec < 0.1
-    # The same sheets every day: the 14 days count back from the demo's
-    # clock. On the wall clock they lost about one sheet a day (16 on the
-    # 18th, 12 from the 21st at 19:16 UTC, the two rates then 22% apart).
-    assert served["full"]["inputs"]["gold_rate"]["n"] == served["recorder-off"]["inputs"]["gold_rate"]["n"] == 14
+    assert full["window"] == "recent" and full["copper_per_hour"] == full["recent"]["net_copper_per_hour"]
+    assert off["window"] == "all time" and off["copper_per_hour"] == est and off["recent"] is None
+    assert full["all_time"]["moves"] == off["all_time"]["moves"] and off["n"] == off["all_time"]["moves"] + 1
 
 
 def test_level_from_the_splits_alone(served):
@@ -132,8 +134,10 @@ def test_the_mcp_answers_by_level(served, sc):
     planmod._CACHE.clear()
     out = T.call(ctx, "plan_session", {"char": D.CHAR, "hours": 2})
     assert out["supported"] and out["estimated"] and "/psrec on" in out["unlock"]
-    assert "estimated" in out["brief"] and out["facts"]["unlock"] == out["unlock"]
-    assert out["blocks"] and out["markdown"]
+    assert out["facts"]["unlock"] == out["unlock"]
+    # The plan as data to choose from: no scripted text, the route priced as option o0.
+    assert out["blocks"] and "markdown" not in out and "brief" not in out
+    assert out["options"][0]["id"] == "o0" and out["options"][0]["total"]["s"]["v"] == 7200
     step = T.call(ctx, "next_step", {"char": D.CHAR})
     assert step["estimated"] and step["blocks"] and step["unlock"] == out["unlock"]
     mount = T.call(ctx, "mount_goal", {"char": D.CHAR})

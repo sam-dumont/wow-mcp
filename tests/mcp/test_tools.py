@@ -359,3 +359,20 @@ def test_gear_scores_a_worn_random_suffix_on_battlenet_stats_like_the_page():
     assert chest["worn_standing"] == (on_page.get("standing") or {}).get("label")
     assert chest["best_now"]["item_id"] == on_page["best"]["item_id"]
     assert chest["best_now"]["gain_points"] == round(on_page["best"]["gain"], 2)
+
+
+def test_route_reference_is_per_class_without_a_level():
+    """With a class and no level the table was the side's median under the
+    class's name, the same for all nine. It is the class's own (what a
+    `level` lookup answers), and class_totals has every class's whole route
+    in the one answer, each the sum of its own levels."""
+    ref = route._load(next(p for p in route.BUNDLED if p.exists()))
+    hunter = ref.lookup({"class": "Hunter", "faction": "Alliance"})
+    warrior = ref.lookup({"class": "Warrior", "faction": "Alliance"})
+    assert hunter["levels_basis"].startswith("Hunter") and hunter["levels"] != warrior["levels"]
+    assert hunter["levels"]["Alliance"]["30"]["expected"] == ref.level(30, "Alliance", "Hunter")["expected"]
+    totals = warrior["class_totals"]["Alliance"]
+    assert len(totals) == 9 and list(totals)[0] == "HUNTER" and list(totals)[-1] == "WARRIOR"
+    assert totals["WARRIOR"]["expected_s"] == sum(
+        ref.level(int(lv), "Alliance", "Warrior")["expected_s"] for lv in ref.levels["Alliance"])
+    assert ref.lookup({})["levels_basis"] == "median over races and classes"

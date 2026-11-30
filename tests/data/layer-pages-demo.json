@@ -13,31 +13,31 @@
    "spec": "Shadow",
    "talents": [
     {
+     "level": 11,
+     "max": 2,
+     "now": false,
+     "rank": 1,
+     "talent": "Wand Specialization",
+     "tree": "Discipline",
+     "url": "https://www.wowhead.com/forever/spell=14524"
+    },
+    {
+     "level": 14,
+     "max": 2,
+     "now": false,
+     "rank": 2,
+     "talent": "Wand Specialization",
+     "tree": "Discipline",
+     "url": "https://www.wowhead.com/forever/spell=14524"
+    },
+    {
      "level": 46,
      "max": 5,
-     "now": true,
+     "now": false,
      "rank": 4,
      "talent": "Shadow Focus",
      "tree": "Shadow",
      "url": "https://www.wowhead.com/forever/spell=15260"
-    },
-    {
-     "level": 47,
-     "max": 5,
-     "now": false,
-     "rank": 5,
-     "talent": "Shadow Focus",
-     "tree": "Shadow",
-     "url": "https://www.wowhead.com/forever/spell=15260"
-    },
-    {
-     "level": 48,
-     "max": 3,
-     "now": false,
-     "rank": 3,
-     "talent": "Shadow Weaving",
-     "tree": "Shadow",
-     "url": "https://www.wowhead.com/forever/spell=15257"
     }
    ],
    "train": {
@@ -45,7 +45,7 @@
      "level": 48,
      "spells": [
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10875,
        "level": 48,
        "name": "Mana Burn",
@@ -54,7 +54,7 @@
        "url": "https://www.wowhead.com/forever/spell=10875"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10899,
        "level": 48,
        "name": "Power Word: Shield",
@@ -63,7 +63,7 @@
        "url": "https://www.wowhead.com/forever/spell=10899"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10937,
        "level": 48,
        "name": "Power Word: Fortitude",
@@ -72,7 +72,7 @@
        "url": "https://www.wowhead.com/forever/spell=10937"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 15266,
        "level": 48,
        "name": "Holy Fire",
@@ -81,7 +81,7 @@
        "url": "https://www.wowhead.com/forever/spell=15266"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 1309635,
        "level": 48,
        "name": "Shadow Word: Death",
@@ -95,7 +95,7 @@
      "level": 46,
      "spells": [
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10881,
        "level": 46,
        "name": "Resurrection",
@@ -104,7 +104,7 @@
        "url": "https://www.wowhead.com/forever/spell=10881"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10933,
        "level": 46,
        "name": "Smite",
@@ -113,7 +113,7 @@
        "url": "https://www.wowhead.com/forever/spell=10933"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10945,
        "level": 46,
        "name": "Mind Blast",
@@ -122,7 +122,7 @@
        "url": "https://www.wowhead.com/forever/spell=10945"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10963,
        "level": 46,
        "name": "Greater Heal",
@@ -764,7 +764,7 @@
    "sources": [],
    "spec": "Shadow",
    "time_in_level_s": 8903,
-   "title": "Priest",
+   "title": "Priest · Shadow 0/0/37",
    "xp": 45000,
    "xp_max": 123200,
    "xp_per_hour": 44631,
@@ -1073,7 +1073,7 @@
   "missing": [],
   "players": {
    "last_day": "2026-11-18",
-   "once": 0,
+   "once": 1,
    "recurring": [
     {
      "class": "Hunter",
@@ -1163,43 +1163,6 @@
       "seen": 11
      },
      "day_list": [
-      "2026-10-17",
-      "2026-10-20",
-      "2026-10-23",
-      "2026-10-26",
-      "2026-10-29",
-      "2026-11-01",
-      "2026-11-04",
-      "2026-11-07",
-      "2026-11-10",
-      "2026-11-14",
-      "2026-11-17"
-     ],
-     "days": 11,
-     "group_days": [],
-     "grouped": 0,
-     "last_seen": "2026-11-17T18:25:40.000Z",
-     "level": null,
-     "player": "Jessamy-Larkspur",
-     "race": null,
-     "sightings": 11,
-     "zones": [
-      "Arathi Highlands",
-      "Darkshore",
-      "Dustwallow Marsh",
-      "Hillsbrad Foothills",
-      "Loch Modan",
-      "Uldaman",
-      "Wetlands",
-      "Zul'Farrak"
-     ]
-    },
-    {
-     "class": null,
-     "contexts": {
-      "seen": 11
-     },
-     "day_list": [
       "2026-10-18",
       "2026-10-21",
       "2026-10-24",
@@ -1272,6 +1235,43 @@
     {
      "class": null,
      "contexts": {
+      "seen": 11
+     },
+     "day_list": [
+      "2026-10-17",
+      "2026-10-20",
+      "2026-10-23",
+      "2026-10-26",
+      "2026-10-29",
+      "2026-11-01",
+      "2026-11-04",
+      "2026-11-07",
+      "2026-11-10",
+      "2026-11-14",
+      "2026-11-17"
+     ],
+     "days": 11,
+     "group_days": [],
+     "grouped": 0,
+     "last_seen": "2026-11-17T18:25:40.000Z",
+     "level": null,
+     "player": "Jessamy-Larkspur",
+     "race": null,
+     "sightings": 11,
+     "zones": [
+      "Arathi Highlands",
+      "Darkshore",
+      "Dustwallow Marsh",
+      "Hillsbrad Foothills",
+      "Loch Modan",
+      "Uldaman",
+      "Wetlands",
+      "Zul'Farrak"
+     ]
+    },
+    {
+     "class": null,
+     "contexts": {
       "seen": 10
      },
      "day_list": [
@@ -1303,6 +1303,42 @@
       "Scarlet Monastery",
       "Stranglethorn Vale",
       "Wetlands"
+     ]
+    },
+    {
+     "class": "Paladin",
+     "contexts": {
+      "grouped": 19
+     },
+     "day_list": [
+      "2026-10-19",
+      "2026-10-26",
+      "2026-11-02",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-17"
+     ],
+     "days": 6,
+     "group_days": [
+      "2026-10-19",
+      "2026-10-26",
+      "2026-11-02",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-17"
+     ],
+     "grouped": 19,
+     "last_seen": "2026-11-17T18:10:03.000Z",
+     "level": 45,
+     "player": "Mirelle-Dawnsong",
+     "race": "Human",
+     "sightings": 19,
+     "zones": [
+      "Blackfathom Deeps",
+      "City of Dalaran",
+      "Stormwind Stockade",
+      "Tanaris",
+      "Tirisfal Glades"
      ]
     },
     {
@@ -1344,42 +1380,6 @@
     {
      "class": "Paladin",
      "contexts": {
-      "grouped": 19
-     },
-     "day_list": [
-      "2026-10-19",
-      "2026-10-26",
-      "2026-11-02",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-17"
-     ],
-     "days": 6,
-     "group_days": [
-      "2026-10-19",
-      "2026-10-26",
-      "2026-11-02",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-17"
-     ],
-     "grouped": 19,
-     "last_seen": "2026-11-17T18:10:03.000Z",
-     "level": 45,
-     "player": "Mirelle-Dawnsong",
-     "race": "Human",
-     "sightings": 19,
-     "zones": [
-      "Blackfathom Deeps",
-      "City of Dalaran",
-      "Stormwind Stockade",
-      "Tanaris",
-      "Tirisfal Glades"
-     ]
-    },
-    {
-     "class": "Paladin",
-     "contexts": {
       "grouped": 10
      },
      "day_list": [
@@ -1409,36 +1409,6 @@
      ]
     },
     {
-     "class": "Druid",
-     "contexts": {
-      "grouped": 7
-     },
-     "day_list": [
-      "2026-11-02",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-14"
-     ],
-     "days": 4,
-     "group_days": [
-      "2026-11-02",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-14"
-     ],
-     "grouped": 7,
-     "last_seen": "2026-11-14T17:55:36.000Z",
-     "level": 42,
-     "player": "Sefa-Moonbrook",
-     "race": "Night Elf",
-     "sightings": 7,
-     "zones": [
-      "Badlands",
-      "City of Dalaran",
-      "Tirisfal Glades"
-     ]
-    },
-    {
      "class": "Rogue",
      "contexts": {
       "grouped": 7
@@ -1465,6 +1435,36 @@
      "zones": [
       "City of Dalaran",
       "Tanaris",
+      "Tirisfal Glades"
+     ]
+    },
+    {
+     "class": "Druid",
+     "contexts": {
+      "grouped": 7
+     },
+     "day_list": [
+      "2026-11-02",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-14"
+     ],
+     "days": 4,
+     "group_days": [
+      "2026-11-02",
+      "2026-11-06",
+      "2026-11-09",
+      "2026-11-14"
+     ],
+     "grouped": 7,
+     "last_seen": "2026-11-14T17:55:36.000Z",
+     "level": 42,
+     "player": "Sefa-Moonbrook",
+     "race": "Night Elf",
+     "sightings": 7,
+     "zones": [
+      "Badlands",
+      "City of Dalaran",
       "Tirisfal Glades"
      ]
     },
@@ -1548,28 +1548,33 @@
       "Badlands",
       "Stormwind Stockade"
      ]
+    }
+   ],
+   "recurring_total": 14,
+   "sources": [
+    {
+     "first_day": "2026-10-19",
+     "last_day": "2026-11-03",
+     "name": "the combat log",
+     "players": 10,
+     "sees": "everyone fighting or casting near the character while combat logging is on, once per player per 10 minutes",
+     "source": "combatlog"
     },
     {
-     "class": null,
-     "contexts": {
-      "grouped": 3
-     },
-     "day_list": [
-      "2026-10-26"
-     ],
-     "days": 1,
-     "group_days": [
-      "2026-10-26"
-     ],
-     "grouped": 3,
-     "last_seen": "2026-10-26T17:30:05.000Z",
-     "level": null,
-     "player": "Quenby-Marshwell",
-     "race": null,
-     "sightings": 3,
-     "zones": [
-      "Stormwind Stockade"
-     ]
+     "first_day": "2026-11-06",
+     "last_day": "2026-11-17",
+     "name": "ForeverDB_Helper's journal",
+     "players": 9,
+     "sees": "groupmates only, once a day each",
+     "source": "foreverdb-helper"
+    },
+    {
+     "first_day": "2026-10-17",
+     "last_day": "2026-11-18",
+     "name": "Polestar's version probe",
+     "players": 6,
+     "sees": "a player targeted or moused over out of combat and outside a group, once a week each and 10 a session at most",
+     "source": "polestar-probe"
     }
    ],
    "total": 15
@@ -1580,16 +1585,29 @@
    "archive_after_days": 89
   },
   "spec": {
-   "name": null,
-   "points": [],
+   "name": "Shadow",
+   "points": [
+    {
+     "points": 0,
+     "tree": "Discipline"
+    },
+    {
+     "points": 0,
+     "tree": "Holy"
+    },
+    {
+     "points": 37,
+     "tree": "Shadow"
+    }
+   ],
    "scored_for": {
     "key": "shadow",
     "label": "Shadow",
     "sanity_check": null,
     "source": "your pick"
    },
-   "source": null,
-   "split": null
+   "source": "WoWSims Exporter",
+   "split": "0/0/37"
   },
   "steps": {
    "clicked_total": 0,
@@ -1898,14 +1916,521 @@
    "total": 478
   },
   "talents": {
-   "at": null,
-   "available": false,
+   "at": "2026-11-17T18:51:37Z",
+   "available": true,
+   "learned_since": [],
    "level": null,
-   "points": [],
-   "sections": [],
-   "source": null,
-   "spec": null,
-   "why": "No talents known yet. They come from Battle.net's profile read, every 2 hours, once it knows the character (a site without a Battle.net API client has none)."
+   "points": [
+    {
+     "points": 0,
+     "tree": "Discipline"
+    },
+    {
+     "points": 0,
+     "tree": "Holy"
+    },
+    {
+     "points": 37,
+     "tree": "Shadow"
+    }
+   ],
+   "sections": [
+    {
+     "edges": [],
+     "name": "Discipline",
+     "nodes": [
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_searinglight",
+       "max": 5,
+       "name": "Power in Light",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "inv_wand_01",
+       "max": 2,
+       "name": "Wand Specialization",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_sealofvengeance",
+       "max": 5,
+       "name": "Twin Disciplines",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_nature_manaregentotem",
+       "max": 3,
+       "name": "Silent Resolve",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_divineillumination",
+       "max": 3,
+       "name": "Holy Precision",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_nature_enchantarmor",
+       "max": 5,
+       "name": "Mental Strength",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_nature_tranquility",
+       "max": 2,
+       "name": "Martyrdom",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "ability_hibernation",
+       "max": 3,
+       "name": "Mental Agility",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_frost_windwalkon",
+       "max": 1,
+       "name": "Inner Focus",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_powerwordshield",
+       "max": 3,
+       "name": "Improved Power Word: Shield",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_nature_sleep",
+       "max": 3,
+       "name": "Meditation",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_innerfire",
+       "max": 3,
+       "name": "Improved Inner Fire",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_manaburn",
+       "max": 2,
+       "name": "Improved Mana Burn",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_pureofheart",
+       "max": 1,
+       "name": "Soul Warding",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_penance",
+       "max": 1,
+       "name": "Penance",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_holyprotection",
+       "max": 5,
+       "name": "Renewed Hope",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_devineaegis",
+       "max": 3,
+       "name": "Divine Aegis",
+       "rank": 0,
+       "row": 5
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_powerinfusion",
+       "max": 1,
+       "name": "Power Infusion",
+       "rank": 0,
+       "row": 6
+      }
+     ],
+     "points": 0
+    },
+    {
+     "edges": [],
+     "name": "Holy",
+     "nodes": [
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_healingfocus",
+       "max": 3,
+       "name": "Twilight Focus",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_renew",
+       "max": 3,
+       "name": "Improved Renew",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_sealofsalvation",
+       "max": 5,
+       "name": "Holy Specialization",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_spellwarding",
+       "max": 5,
+       "name": "Spell Warding",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_sealofwrath",
+       "max": 5,
+       "name": "Divine Fury",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_holynova",
+       "max": 1,
+       "name": "Holy Nova",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_blessedrecovery",
+       "max": 3,
+       "name": "Blessed Recovery",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_holy_layonhands",
+       "max": 3,
+       "name": "Inspiration",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_purify",
+       "max": 2,
+       "name": "Holy Reach",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_heal02",
+       "max": 3,
+       "name": "Improved Healing",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_searinglightpriest",
+       "max": 2,
+       "name": "Searing Light",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_holy_blindingheal",
+       "max": 1,
+       "name": "Holy Binding",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "inv_scroll_07",
+       "max": 2,
+       "name": "Litany of Light",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "inv_enchant_essenceeternallarge",
+       "max": 1,
+       "name": "Spirit of Redemption",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_spiritualguidence",
+       "max": 5,
+       "name": "Spiritual Guidance",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_nature_moonglow",
+       "max": 3,
+       "name": "Spiritual Healing",
+       "rank": 0,
+       "row": 5
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_prayerofmendingtga",
+       "max": 1,
+       "name": "Prayer of Mending",
+       "rank": 0,
+       "row": 6
+      }
+     ],
+     "points": 0
+    },
+    {
+     "edges": [],
+     "name": "Shadow",
+     "nodes": [
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_shadow_burningspirit",
+       "max": 5,
+       "name": "Shadow Focus",
+       "rank": 3,
+       "row": 0
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_gathershadows",
+       "max": 5,
+       "name": "Blackout",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_requiem",
+       "max": 5,
+       "name": "Spirit Tap",
+       "rank": 5,
+       "row": 0
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_shadow_unholyfrenzy",
+       "max": 5,
+       "name": "Improved Mind Blast",
+       "rank": 5,
+       "row": 1
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_shadowwordpain",
+       "max": 2,
+       "name": "Improved Shadow Word: Pain",
+       "rank": 2,
+       "row": 1
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_shadow_chilltouch",
+       "max": 2,
+       "name": "Shadow Reach",
+       "rank": 2,
+       "row": 1
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_psychicscream",
+       "max": 2,
+       "name": "Improved Psychic Scream",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_siphonmana",
+       "max": 1,
+       "name": "Mind Flay",
+       "rank": 1,
+       "row": 2
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_shadow_soulleech_2",
+       "max": 2,
+       "name": "Improved Mind Flay",
+       "rank": 2,
+       "row": 2
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_warlock_demonsoul",
+       "max": 5,
+       "name": "Dark Inspiration",
+       "rank": 2,
+       "row": 3
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_unsummonbuilding",
+       "max": 1,
+       "name": "Vampiric Embrace",
+       "rank": 1,
+       "row": 3
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_blackplague",
+       "max": 3,
+       "name": "Shadow Weaving",
+       "rank": 3,
+       "row": 3
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_shadow_impphaseshift",
+       "max": 1,
+       "name": "Silence",
+       "rank": 1,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_devouringplague",
+       "max": 2,
+       "name": "Devouring Contagion",
+       "rank": 2,
+       "row": 4
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_shadow_demonicfortitude",
+       "max": 2,
+       "name": "Early Demise",
+       "rank": 2,
+       "row": 5
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_twilight",
+       "max": 5,
+       "name": "Darkness",
+       "rank": 5,
+       "row": 5
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_shadowform",
+       "max": 1,
+       "name": "Shadowform",
+       "rank": 1,
+       "row": 6
+      }
+     ],
+     "points": 37
+    }
+   ],
+   "source": "WoWSims Exporter",
+   "source_key": "wowsims",
+   "spec": "Shadow",
+   "status": "outpaced",
+   "unmatched": 0,
+   "why": null
   },
   "zones": [
    {
@@ -5754,7 +6279,7 @@
    "sources": [],
    "spec": "Shadow",
    "time_in_level_s": 8903,
-   "title": "Priest",
+   "title": "Priest · Shadow 0/0/37",
    "xp": 45000,
    "xp_max": 123200,
    "xp_per_hour": 44631,
@@ -9246,31 +9771,31 @@
    "spec": "Shadow",
    "talents": [
     {
+     "level": 11,
+     "max": 2,
+     "now": false,
+     "rank": 1,
+     "talent": "Wand Specialization",
+     "tree": "Discipline",
+     "url": "https://www.wowhead.com/forever/spell=14524"
+    },
+    {
+     "level": 14,
+     "max": 2,
+     "now": false,
+     "rank": 2,
+     "talent": "Wand Specialization",
+     "tree": "Discipline",
+     "url": "https://www.wowhead.com/forever/spell=14524"
+    },
+    {
      "level": 46,
      "max": 5,
-     "now": true,
+     "now": false,
      "rank": 4,
      "talent": "Shadow Focus",
      "tree": "Shadow",
      "url": "https://www.wowhead.com/forever/spell=15260"
-    },
-    {
-     "level": 47,
-     "max": 5,
-     "now": false,
-     "rank": 5,
-     "talent": "Shadow Focus",
-     "tree": "Shadow",
-     "url": "https://www.wowhead.com/forever/spell=15260"
-    },
-    {
-     "level": 48,
-     "max": 3,
-     "now": false,
-     "rank": 3,
-     "talent": "Shadow Weaving",
-     "tree": "Shadow",
-     "url": "https://www.wowhead.com/forever/spell=15257"
     }
    ],
    "train": {
@@ -9278,7 +9803,7 @@
      "level": 48,
      "spells": [
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10875,
        "level": 48,
        "name": "Mana Burn",
@@ -9287,7 +9812,7 @@
        "url": "https://www.wowhead.com/forever/spell=10875"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10899,
        "level": 48,
        "name": "Power Word: Shield",
@@ -9296,7 +9821,7 @@
        "url": "https://www.wowhead.com/forever/spell=10899"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10937,
        "level": 48,
        "name": "Power Word: Fortitude",
@@ -9305,7 +9830,7 @@
        "url": "https://www.wowhead.com/forever/spell=10937"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 15266,
        "level": 48,
        "name": "Holy Fire",
@@ -9314,7 +9839,7 @@
        "url": "https://www.wowhead.com/forever/spell=15266"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 1309635,
        "level": 48,
        "name": "Shadow Word: Death",
@@ -9328,7 +9853,7 @@
      "level": 46,
      "spells": [
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10881,
        "level": 46,
        "name": "Resurrection",
@@ -9337,7 +9862,7 @@
        "url": "https://www.wowhead.com/forever/spell=10881"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10933,
        "level": 46,
        "name": "Smite",
@@ -9346,7 +9871,7 @@
        "url": "https://www.wowhead.com/forever/spell=10933"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10945,
        "level": 46,
        "name": "Mind Blast",
@@ -9355,7 +9880,7 @@
        "url": "https://www.wowhead.com/forever/spell=10945"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10963,
        "level": 46,
        "name": "Greater Heal",
@@ -9489,7 +10014,7 @@
    "polestar": true,
    "race": "Gnome",
    "time_in_level_s": 8903,
-   "title": "Priest",
+   "title": "Priest · Shadow 0/0/37",
    "xp": 45000,
    "xp_max": 123200
   },
@@ -9649,26 +10174,545 @@
   ],
   "route_source": "Polestar 0.4.3.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "spec": {
-   "name": null,
-   "points": [],
+   "name": "Shadow",
+   "points": [
+    {
+     "points": 0,
+     "tree": "Discipline"
+    },
+    {
+     "points": 0,
+     "tree": "Holy"
+    },
+    {
+     "points": 37,
+     "tree": "Shadow"
+    }
+   ],
    "scored_for": {
     "key": "shadow",
     "label": "Shadow",
     "source": "your pick"
    },
-   "source": null,
-   "split": null
+   "source": "WoWSims Exporter",
+   "split": "0/0/37"
   },
   "talents": {
-   "at": null,
-   "available": false,
+   "at": "2026-11-17T18:51:37Z",
+   "available": true,
+   "learned_since": [],
    "level": null,
-   "points": [],
-   "sections": [],
-   "source": null,
-   "spec": null,
-   "unmatched": null,
-   "why": "No talents known yet. They come from Battle.net's profile read, every 2 hours, once it knows the character (a site without a Battle.net API client has none)."
+   "points": [
+    {
+     "points": 0,
+     "tree": "Discipline"
+    },
+    {
+     "points": 0,
+     "tree": "Holy"
+    },
+    {
+     "points": 37,
+     "tree": "Shadow"
+    }
+   ],
+   "sections": [
+    {
+     "edges": [],
+     "name": "Discipline",
+     "nodes": [
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_searinglight",
+       "max": 5,
+       "name": "Power in Light",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "inv_wand_01",
+       "max": 2,
+       "name": "Wand Specialization",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_sealofvengeance",
+       "max": 5,
+       "name": "Twin Disciplines",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_nature_manaregentotem",
+       "max": 3,
+       "name": "Silent Resolve",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_divineillumination",
+       "max": 3,
+       "name": "Holy Precision",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_nature_enchantarmor",
+       "max": 5,
+       "name": "Mental Strength",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_nature_tranquility",
+       "max": 2,
+       "name": "Martyrdom",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "ability_hibernation",
+       "max": 3,
+       "name": "Mental Agility",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_frost_windwalkon",
+       "max": 1,
+       "name": "Inner Focus",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_powerwordshield",
+       "max": 3,
+       "name": "Improved Power Word: Shield",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_nature_sleep",
+       "max": 3,
+       "name": "Meditation",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_innerfire",
+       "max": 3,
+       "name": "Improved Inner Fire",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_manaburn",
+       "max": 2,
+       "name": "Improved Mana Burn",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_pureofheart",
+       "max": 1,
+       "name": "Soul Warding",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_penance",
+       "max": 1,
+       "name": "Penance",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_holyprotection",
+       "max": 5,
+       "name": "Renewed Hope",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_devineaegis",
+       "max": 3,
+       "name": "Divine Aegis",
+       "rank": 0,
+       "row": 5
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_powerinfusion",
+       "max": 1,
+       "name": "Power Infusion",
+       "rank": 0,
+       "row": 6
+      }
+     ],
+     "points": 0
+    },
+    {
+     "edges": [],
+     "name": "Holy",
+     "nodes": [
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_healingfocus",
+       "max": 3,
+       "name": "Twilight Focus",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_renew",
+       "max": 3,
+       "name": "Improved Renew",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_sealofsalvation",
+       "max": 5,
+       "name": "Holy Specialization",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_spellwarding",
+       "max": 5,
+       "name": "Spell Warding",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_sealofwrath",
+       "max": 5,
+       "name": "Divine Fury",
+       "rank": 0,
+       "row": 1
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_holynova",
+       "max": 1,
+       "name": "Holy Nova",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_blessedrecovery",
+       "max": 3,
+       "name": "Blessed Recovery",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_holy_layonhands",
+       "max": 3,
+       "name": "Inspiration",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_holy_purify",
+       "max": 2,
+       "name": "Holy Reach",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_heal02",
+       "max": 3,
+       "name": "Improved Healing",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_searinglightpriest",
+       "max": 2,
+       "name": "Searing Light",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_holy_blindingheal",
+       "max": 1,
+       "name": "Holy Binding",
+       "rank": 0,
+       "row": 3
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "inv_scroll_07",
+       "max": 2,
+       "name": "Litany of Light",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "inv_enchant_essenceeternallarge",
+       "max": 1,
+       "name": "Spirit of Redemption",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_holy_spiritualguidence",
+       "max": 5,
+       "name": "Spiritual Guidance",
+       "rank": 0,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_nature_moonglow",
+       "max": 3,
+       "name": "Spiritual Healing",
+       "rank": 0,
+       "row": 5
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_holy_prayerofmendingtga",
+       "max": 1,
+       "name": "Prayer of Mending",
+       "rank": 0,
+       "row": 6
+      }
+     ],
+     "points": 0
+    },
+    {
+     "edges": [],
+     "name": "Shadow",
+     "nodes": [
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_shadow_burningspirit",
+       "max": 5,
+       "name": "Shadow Focus",
+       "rank": 3,
+       "row": 0
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_gathershadows",
+       "max": 5,
+       "name": "Blackout",
+       "rank": 0,
+       "row": 0
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_requiem",
+       "max": 5,
+       "name": "Spirit Tap",
+       "rank": 5,
+       "row": 0
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_shadow_unholyfrenzy",
+       "max": 5,
+       "name": "Improved Mind Blast",
+       "rank": 5,
+       "row": 1
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_shadowwordpain",
+       "max": 2,
+       "name": "Improved Shadow Word: Pain",
+       "rank": 2,
+       "row": 1
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_shadow_chilltouch",
+       "max": 2,
+       "name": "Shadow Reach",
+       "rank": 2,
+       "row": 1
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_psychicscream",
+       "max": 2,
+       "name": "Improved Psychic Scream",
+       "rank": 0,
+       "row": 2
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_siphonmana",
+       "max": 1,
+       "name": "Mind Flay",
+       "rank": 1,
+       "row": 2
+      },
+      {
+       "col": 3,
+       "desc": null,
+       "icon": "spell_shadow_soulleech_2",
+       "max": 2,
+       "name": "Improved Mind Flay",
+       "rank": 2,
+       "row": 2
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_warlock_demonsoul",
+       "max": 5,
+       "name": "Dark Inspiration",
+       "rank": 2,
+       "row": 3
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_unsummonbuilding",
+       "max": 1,
+       "name": "Vampiric Embrace",
+       "rank": 1,
+       "row": 3
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_blackplague",
+       "max": 3,
+       "name": "Shadow Weaving",
+       "rank": 3,
+       "row": 3
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_shadow_impphaseshift",
+       "max": 1,
+       "name": "Silence",
+       "rank": 1,
+       "row": 4
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_devouringplague",
+       "max": 2,
+       "name": "Devouring Contagion",
+       "rank": 2,
+       "row": 4
+      },
+      {
+       "col": 0,
+       "desc": null,
+       "icon": "spell_shadow_demonicfortitude",
+       "max": 2,
+       "name": "Early Demise",
+       "rank": 2,
+       "row": 5
+      },
+      {
+       "col": 2,
+       "desc": null,
+       "icon": "spell_shadow_twilight",
+       "max": 5,
+       "name": "Darkness",
+       "rank": 5,
+       "row": 5
+      },
+      {
+       "col": 1,
+       "desc": null,
+       "icon": "spell_shadow_shadowform",
+       "max": 1,
+       "name": "Shadowform",
+       "rank": 1,
+       "row": 6
+      }
+     ],
+     "points": 37
+    }
+   ],
+   "source": "WoWSims Exporter",
+   "source_key": "wowsims",
+   "spec": "Shadow",
+   "status": "outpaced",
+   "unmatched": 0,
+   "why": null
   }
  },
  "public:snapshot:Nibbet-Gearholt:22": {

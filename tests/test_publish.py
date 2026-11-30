@@ -372,8 +372,9 @@ TREE = ("tree", "points")
 TALENT_KEYS = {
     "spec", "talents", "legacy", *keys("spec.", ("name", "source", "split", "points", "scored_for")),
     *keys("spec.points[].", TREE), *keys("spec.scored_for.", ("key", "label", "source")),
-    *keys("talents.", ("available", "source", "at", "level", "spec", "why", "unmatched", "points",
-                       "sections")),
+    # source_key, status, learned_since: who read the build the card draws (Views.talents_now).
+    *keys("talents.", ("available", "source", "source_key", "status", "learned_since", "at", "level", "spec", "why",
+                       "unmatched", "points", "sections")),
     *keys("talents.points[].", TREE), *keys("talents.sections[].", ("name", "points", "nodes", "edges")),
     *keys("talents.sections[].nodes[].", ("col", "row", "name", "icon", "rank", "max", "desc")),
     *keys("talents.sections[].edges[].", ("fc", "fr", "tc", "tr")),
@@ -436,6 +437,18 @@ ALLOWED = {
                  "gear_reconstructed", *keys("gear.items[].", (*ITEM, "certainty", "source")),
                  "gear.items[].source.kind", "picture", "picture.ext", "picture.pending"},
     "items": {"items", *keys("items[].", CARD)},
+    # The talent changes (owner, 2026-11-30): what the section draws, as on the friends' page but
+    # for the time: each change's source and its day (`date`), never `t` or a window, which would
+    # tell a visitor when the player played. The points per tree, the talents gained and dropped;
+    # no fight, no build per fight, no other player.
+    "talents": {"char", "available", "why", "generated_at", "sources", "changes", "disagree", "not_recorded",
+                *keys("sources[].", ("source", "name", "status", "why")),
+                *keys("changes[].", ("date", "source", "source_name", "basis", "before", "after", "gained",
+                                     "dropped")),
+                *keys("changes[].before[].", TREE), *keys("changes[].after[].", TREE),
+                *keys("changes[].gained[].", ("name", "spell", "from", "to")),
+                *keys("changes[].dropped[].", ("name", "spell", "from", "to")),
+                "disagree[].what", "disagree[].values", "disagree[].values[].source", "disagree[].values[].value"},
     # The recipe's nested render data is checked below.
     "model3d": {"race", "sex", "sex_known", "class", "level", "why", "appearance", "items", "missing",
                 "appearance.source", "appearance.refreshed", "appearance.scope", "recipe", "recipe_sd", "no_classic", "models",

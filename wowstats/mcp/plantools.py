@@ -9,8 +9,9 @@ read, every statement with where it comes from and when it was checked.
 
 Every number in these answers comes from the estimator; a client model
 should quote them as they are and say "unknown" where an answer has none.
-plan_session answers with the estimator's own text and a brief; the client's
-model writes it up and check_plan lists any number no fact holds. No model
+plan_session answers with the plan's facts and the options priced beside
+the route (price_options' shape, runners-up included); the client's model
+chooses, writes, and check_plan lists any number neither holds. No model
 runs on the server.
 """
 
@@ -64,27 +65,46 @@ def answers(fn):
     return wrapped
 
 
+PLAN_NOTE = (
+    "blocks and facts are the estimator's plan along the route. options are the choices it can price, on one scale "
+    "(price_options' shape: seconds, XP and level, each {v, t, b} with b a key of bases): o0 is that route, the "
+    "others are runners-up with what they give up against it (vs_default), their risk and what can't be priced "
+    "(cant_price, with the reason). Choose for this player and say why: character_summary's play says how they "
+    "play, the constraints are theirs. An idea of your own: price it with price_options. Quote numbers as facts "
+    "and options give them (t), then check_plan (a number another tool gave: in its `other`). estimated: "
+    "a plan by level from the level times, not from guide "
+    "steps; unlock says what lifts it. ")
+
+
 def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
     from wowstats import plan
+    from wowstats.plan import price
 
     char = T.resolve_char(ctx, args).replace(" ", "-")
+
+    def priced(inp: dict, e: dict) -> dict:
+        # The same inputs and hours as the plan; no dungeon runner-up for a
+        # player who ruled dungeons out.
+        runners = 0 if (e.get("constraints") or {}).get("no_dungeons") else price.RUNNERS
+        return price.price(inp, e["hours"], None, None, T.coverage_for(ctx, inp["who"]["char"]), runners)
+
     try:
         out = plan.plan(_env(ctx), char, T.opt_num(args.get("hours")), str(args.get("constraints") or "")[:300],
-                        args.get("context") or None, store=ctx.store)
+                        args.get("context") or None, store=ctx.store, options=priced)
     except LookupError as e:
         return _no_data(char, str(e))
     e = out["estimate"]
-    from wowstats.plan import write
-
+    opts = out.get("options") or {}
     return {"char": char, "context": e.get("context"), "supported": e.get("supported"),
             "estimated": bool(e.get("estimated")), "unlock": e.get("unlock"),
-            "brief": (write.CLIENT_BRIEF + (write.ESTIMATED_BRIEF if e.get("estimated") else ""))
-            if e.get("supported") else None,
-            "markdown": out["markdown"], "facts": e.get("facts") or {},
+            # Not supported (max-level PvE, PvP): the estimator's one line.
+            **({} if e.get("supported") else {"message": out["markdown"]}),
+            "options": opts.get("options") or [], "bases": opts.get("bases") or {},
+            "facts": e.get("facts") or {},
             "blocks": [{"id": b["id"], "keys": sorted(k for k in e["facts"] if k.startswith(b["id"] + "."))}
                        for b in e.get("blocks") or []],
             "constraints": e.get("constraints"), "coming_up": _near_events(ctx, char),
-            "note": "markdown is the estimator's own text; write it up per brief, from facts only. " + CITE
+            "note": PLAN_NOTE + CITE
                     + " coming_up: Forever events within 4 weeks that concern the character (news tool), with "
                       "their announced day; mention one when it changes what the session should do."}
 
@@ -119,8 +139,17 @@ def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
     # the write-up must keep them too, not only quote the facts' numbers.
     cons = E.parse_constraints(p.get("constraints") or "")
     # as_of: the data the plan was made from (none for a plan kept before it was recorded).
+    # The plan's facts and its priced options' numbers (plan_session's
+    # options): a write-up may pick a runner-up and quote it.
+    known = {**(p.get("option_facts") or {}), **p["facts"]}
+    other = args.get("other") if isinstance(args.get("other"), list) else []
+    names = {t.name for t in T.TOOLS}
+    unknown = sorted({str(o.get("tool")) for o in other if isinstance(o, dict) and o.get("tool") not in names})
+    if unknown:
+        raise T.ToolError(f"other: no tool named {', '.join(unknown)}; name the tool whose answer holds the number")
+    year = datetime.fromtimestamp(p["made_t"], UTC).year
     return {**({"as_of": p["as_of"]} if p.get("as_of") else {}), "char": char, "plan_made": _iso(p["made_t"]),
-            **write.check(str(args.get("text") or ""), p["facts"], cons, p.get("hours"))}
+            **write.check(str(args.get("text") or ""), known, cons, p.get("hours"), other, year)}
 
 
 @answers
@@ -302,8 +331,13 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
     dl = E.dungeons(inp, p, m)
     return {"char": inp["who"]["char"], "level": inp["level"], "gold": T.gold(m["gold_copper"]),
             "gold_rate": inp.get("gold_rate"),
+            "rates": [{**r, "per_hour": T.gold(r["copper_per_hour"])} for r in m.get("rates") or []],
+            "purse_fell": m.get("purse_fell"),
             "tiers": [{**t, "need": T.gold(t["need_copper"]), "left": T.gold(t["left_copper"]),
-                       "eta_played": T.dur(t["eta_played_s"]), "gold_at_level": T.gold(t["gold_at_level_copper"])}
+                       "eta_played": T.dur(t["eta_played_s"]),
+                       "eta_all_time_played": T.dur(t.get("eta_all_time_played_s")),
+                       "eta_income_played": T.dur(t.get("eta_income_played_s")),
+                       "gold_at_level": T.gold(t["gold_at_level_copper"])}
                       for t in m["tiers"]],
             "current": (m.get("current") or {}).get("name"), "behind": m["behind"], "discount": m.get("discount"),
             "unknown": m.get("unknown"), "gold_options": E.gold_options(inp, m, dl),
@@ -312,7 +346,16 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                     "left and eta_played include earlier unpurchased tiers. When comes_with_mount is true the "
                     "training includes the mount; "
                     "extra_mount_copper is a second vendor mount, optional and not in need: never quote it as the "
-                    "price of riding. Net gold per online hour between logout snapshots (n given). The savings roll "
+                    "price of riding. gold_rate is net gold per online hour between purse readings, over two "
+                    "windows: `recent` (the newest sessions holding 5 h online) and `all_time`, each with what the "
+                    "records show spent (training: the purse's own fall, else the trainer's price), the income (net + "
+                    "spent) and the part "
+                    "no record explains. Its top-level rate (`window` says which, `window_text` on how much) "
+                    "projects eta_played and gold_at_level; eta_all_time_played is the same at the all-time rate, "
+                    "eta_income_played at the window's income rate: the time if nothing more is spent. `rates` "
+                    "names each time's rate, window and n. purse_fell: the purse fell over the window, so no time "
+                    "at that net rate; `why` says what the window holds. Then give the other two times with their "
+                    "window, never \"never\". No forecast: say which rate a time rests on. The savings roll "
                     "over to the next tier once one is bought. may_be_trained: the tier counts as not bought, but "
                     "nothing that reads the game saw it either way (no Altoholic spellbook with riding in it): say "
                     "\"if not trained yet\", never that it isn't. Gold options are priced, never required. " + CITE}
@@ -427,10 +470,10 @@ PART = {"type": "object", "properties": {
     "required": ["do"]}
 PLAN_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("plan_session", "Plan my next hours",
-           "A plan for the next N hours (default 3): blocks, checkpoints, the level, XP and gold at "
-           "the end, a town stop, where to log out, what to skip, a dungeon branch, the mount, from the character's "
-           "own pace. No Recorder events: a plan by level and the line that unlocks the full one. Constraints "
-           "in plain words ('no dungeons', 'only 2h'). Kept for how_did_my_plan_go.",
+           "A plan for the next N hours (default 3) to choose from: the route's blocks, checkpoints, end level, XP "
+           "and gold, town stop, skips and mount (facts), and `options`: the route and up to 2 runners-up priced "
+           "like price_options (value, basis, cant_price). By level without Recorder events. Constraints in "
+           "plain words ('no dungeons'). Kept for how_did_my_plan_go.",
            S({"char": CHAR, "hours": {"type": "number", "minimum": 0.5, "maximum": 8,
                                  "description": "How long to plan for, in hours."},
               "constraints": {"type": "string", "maxLength": 300,
@@ -438,11 +481,17 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
               "context": CONTEXT}), t_plan_session, writes="replaces"),
     T.Tool("check_plan", "Check a plan write-up",
            "Checks a write-up of the latest plan: lists every number in the text that none of the plan's facts "
-           "holds, and every sentence that breaks the player's own constraints from plan_session (an activity they "
-           "ruled out, such as 'no dungeons', or more time than they gave), naming the constraint. Call it before "
-           "showing a plan you wrote.",
+           "or priced options holds, and every sentence that breaks the player's own constraints from "
+           "plan_session (an activity ruled out, more time than given). A number another tool gave goes in "
+           "`other`; dates and links aren't checked. Call it before showing a plan you wrote.",
            S({"char": CHAR, "text": {"type": "string", "maxLength": 12000,
-                                "description": "Your write-up of the latest plan."}}, ("text",)), t_check_plan),
+                                "description": "Your write-up of the latest plan."},
+              "other": {"type": "array", "maxItems": 40, "description":
+                        "Numbers in the text that another tool's answer gave, as written: accepted, and listed back.",
+                        "items": {"type": "object", "required": ["value", "tool"], "properties": {
+                            "value": {"type": "string", "maxLength": 40},
+                            "tool": {"type": "string", "maxLength": 40, "description": "The tool that gave it."}}}}},
+             ("text",)), t_check_plan),
     T.Tool("how_did_my_plan_go", "Plan vs actual",
            "The latest plan against what happened: each checkpoint's planned and actual online time, the end "
            "level, and the calibration it feeds into the next plans. Dungeon forecast errors compare whole trips "

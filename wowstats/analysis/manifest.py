@@ -102,6 +102,23 @@ def build(db, rows: list, knowledge=None, route_ref=None, now: datetime | None =
     return m
 
 
+def serving(last: dict | None) -> dict | None:
+    """What a kept finding's definitions are compared with on read, between
+    two builds: the last build's manifest (its reference versions and
+    settings come from the KB and the character's events, read at a build),
+    with what the running code itself defines read from the code now: the
+    prepared data's version and the semantic model. A manifest kept by the
+    last recheck names the version the server had that night; after an
+    upgrade it isn't the one the server serves (2026-11-30: chips said
+    "prep version 17 -> 25" under a status line saying the server serves
+    30). None without a whole last manifest: nothing to compare with."""
+    from . import prep
+
+    if not last or "reference" not in last:
+        return None
+    return {**last, "prep_version": prep.PREP_VERSION, "semantic_hash": semantic_hash()}
+
+
 # The prep tables the gear scoring fills (from analysis.advice_for): prep's
 # upgrade_candidates (and ah_upgrades, its items on the auction house), and
 # gear's score, bis_pct and fit for the scored spec.

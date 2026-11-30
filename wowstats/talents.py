@@ -934,6 +934,33 @@ def from_battlenet(cat: dict | None, cls, bnet: dict | None = None) -> tuple[dic
     return ans, spec
 
 
+def from_addon(cat: dict | None, cls, build: dict) -> tuple[dict, dict]:
+    """The card's talents and its spec line from an addon's whole build
+    (views.addon_talents: ForeverDB's capture, WoWSims Exporter's save), as
+    from_battlenet gives them: the next link of the chain when Battle.net
+    has no read, or an older one. The frame the game draws (tooltips, the
+    prerequisite arrows) when the talent tables hold every point of the
+    build; else the build's own trees on the client's grid, without them.
+    The answer keeps who read it (`source`, `source_key`), when (`at`), its
+    standing (`status`) and `learned_since`."""
+    said = [{"spell": nd.get("spell"), "name": nd.get("name"), "rank": nd.get("rank")}
+            for sec in build.get("sections") or [] for nd in sec.get("nodes") or []]
+    ranks = match_ranks(cat, cls, said)
+    ans = answer(cat, cls, ranks, build.get("source"), build.get("at")) if cat and ranks else {}
+    total = sum(_i(p.get("points")) for p in build.get("points") or [])
+    if not ans.get("available") or sum(_i(p.get("points")) for p in ans.get("points") or []) != total:
+        card = ("col", "row", "name", "icon", "rank", "max")
+        ans = {**build, "sections": [{**sec, "nodes": [{**{k: nd.get(k) for k in card}, "desc": None}
+                                                       for nd in sec.get("nodes") or []]}
+                                     for sec in build.get("sections") or []]}
+    ans = {**ans, **{k: build.get(k) for k in ("source_key", "status", "learned_since")}}
+    split = [{"tree": p["tree"], "points": _i(p.get("points"))} for p in build.get("points") or []]
+    name = top_tree(split)
+    return ans, {"name": name, "source": build.get("source") if name else None,
+                 "split": "/".join(str(t["points"]) for t in split) if name else None,
+                 "points": split if name else []}
+
+
 def _node_names(cat: dict | None, cls) -> dict[str, str]:
     """Every rank spell of the class's talents -> the talent's name (the
     catalog's), for readings Battle.net sent without one."""
