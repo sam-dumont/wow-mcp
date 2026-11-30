@@ -151,7 +151,11 @@ def test_check_plan_passes_the_plan_s_own_numbers_and_what_is_no_number_of_it(tm
     assert check(env, text)["problems"] == ["numbers not in the facts: 60.8"]
     out = check(env, text, other=[{"value": "60.8%", "tool": "character_summary"}])
     assert out["ok"] is True and out["declared"] == [{"value": "60.8%", "tool": "character_summary"}]
-    assert check(env, "Kill 12 Marsh Murlocs.")["ok"] is False  # a count before a word that starts like a month
+    # A count before a word that starts like a month is a number, not a date. The count is one no fact holds:
+    # 12 became one with Polestar 0.4.4's route.
+    blob = " ".join(map(str, f.values()))
+    n = next(k for k in range(11, 1000) if str(k) not in blob)
+    assert check(env, f"Kill {n} Marsh Murlocs.")["ok"] is False
     # A number typed by hand is still refused, and so is one from a tool that doesn't exist.
     assert check(env, text + " Level 101 by the end.", other=out["declared"])["ok"] is False
     with pytest.raises(tools.ToolError, match="no tool named"):

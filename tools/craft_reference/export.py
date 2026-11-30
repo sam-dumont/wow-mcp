@@ -45,7 +45,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import shrink_guard  # noqa: E402 - tools/shrink_guard.py
+
 OUT = ROOT / "data" / "craft-reference.json"
+# The tables read from text Polestar writes for players (its notes and goals): checked for lost rows.
+GUARDED = ("guides", "trainer", "pattern_vendor", "vendor", "trainer_npcs", "recipes", "patterns")
 DUMP = ROOT / "tools" / "route_reference" / "dump.lua"
 GAME_ITEMS = ROOT / "data" / "game-items.json"
 # The crafting skill lines (and the gathering ones whose guides craft:
@@ -119,8 +124,16 @@ def _goal(g: dict, orange: dict) -> dict | None:
             out["orange"] = orange[g["spell"]]
         return out
     if t == "learn":
+        # `learn <spell> npc <id>,<id>` (pack format 12): the trainers who teach it, one as `npc`, several as
+        # `candidates`; a recipe item's learn names none.
+        npcs = {c["npc"] for c in g.get("candidates") or [] if c.get("npc")} | ({g["npc"]} if g.get("npc") else set())
+        npcs = sorted(npcs)
         return {"t": "learn", "spell": g["spell"], **({"item": g["item"]} if g.get("item") else {}),
-                **({"only": g["only"]} if g.get("only") else {})}
+                **({"only": g["only"]} if g.get("only") else {}), **({"npcs": npcs} if npcs else {})}
+    if t == "spec":
+        # A profession specialisation to pick (pack format 12): the spell, the choice it is one of, who starts it.
+        return {"t": "spec", "spell": g["spell"], "choices": sorted(g.get("specs") or [g["spell"]]),
+                **({"npc": g["npc"]} if g.get("npc") else {}), **({"only": g["only"]} if g.get("only") else {})}
     if t == "train":
         # A gathering guide's train goal names the cap only (Fishing, Mining).
         return {"t": "train", **({"rank": g["rank"]} if g.get("rank") else {}),
@@ -133,11 +146,13 @@ def _goal(g: dict, orange: dict) -> dict | None:
     return None  # goto, accept, turnin, complete: the guide's own errands, shown by its text
 
 
-def guide_out(g: dict) -> tuple[int, dict, dict, dict, dict]:
-    """(skill line, the guide as kept, trainer recipes, pattern prices, vendor unit prices)."""
+def guide_out(g: dict) -> tuple[int, dict, dict, dict, dict, dict]:
+    """(skill line, the guide as kept, trainer recipes, pattern prices, vendor unit prices, the trainers
+    who teach each recipe)."""
     names = g.get("names") or {}
     line = next((s["skillLine"] for s in g.get("sections") or [] if s.get("skillLine")), None)
     learn: dict[int, dict] = {}
+    teachers: dict[int, set] = {}
     patterns: dict[int, dict] = {}
     vendor: dict[int, int] = {}
     steps = []
@@ -157,11 +172,36 @@ def guide_out(g: dict) -> tuple[int, dict, dict, dict, dict]:
             if int(count) > 0:
                 vendor[int(item)] = round(copper(price) / int(count))
         goals = [x for x in (_goal(x, orange) for x in s.get("goals") or []) if x]
+        for x in goals:
+            if x["t"] == "learn" and x.get("npcs") and not x.get("item"):
+                teachers.setdefault(x["spell"], set()).update(x["npcs"])
+        # `when spec <spell>` (pack format 12): the step belongs to that specialisation's branch only.
+        spec = next((w["spell"] for w in s.get("when") or [] if w.get("k") == "spec" and not w.get("neg")), None)
         steps.append({"n": n, "title": render(s.get("title"), names), "note": render(note, names),
-                      "section": s.get("section"), "goals": goals})
+                      "section": s.get("section"), "goals": goals, **({"spec": spec} if spec else {})})
     out = {"id": g["id"], "title": render(g.get("title"), names),
            "sections": [[x["from"], x["to"]] for x in g.get("sections") or []], "steps": steps}
-    return line, out, learn, patterns, vendor
+    return line, out, learn, patterns, vendor, {k: sorted(v) for k, v in teachers.items()}
+
+
+def keep_guide(by_line: dict, line, g: dict, out: dict) -> None:
+    """One guide per skill line. v0.4.4 adds paired guides (mining-blacksmithing, tailoring-enchanting) that
+    start on the same line: the profession's own guide is the route of record, whichever comes first."""
+    skill = next((s.get("skill") for s in g.get("sections") or [] if s.get("skillLine") == line), None) or ""
+    own = g["id"].rsplit("/", 1)[-1] == skill.lower().replace(" ", "-")
+    if line and (own or str(line) not in by_line):
+        by_line[str(line)] = out
+
+
+def notes_tables(compiled: list[dict]) -> tuple[dict, dict, dict]:
+    """The trainer recipes, pattern prices and vendor prices the guides' notes carry."""
+    learn, patterns, vendor = {}, {}, {}
+    for g in compiled:
+        _, _, ln, pt, vd, _ = guide_out(g)
+        learn.update(ln)
+        patterns.update(pt)
+        vendor.update(vd)
+    return learn, patterns, vendor
 
 
 def client(build: str) -> dict:
@@ -218,6 +258,9 @@ def check(path: Path) -> list[str]:
             for x in s.get("goals") or []:
                 if x.get("t") == "craft" and not (x.get("count") or x.get("until")):
                     bad.append(f"guide {line} step {s.get('n')}: a craft with neither a count nor a skill")
+    for t in ("trainer", "pattern_vendor", "vendor"):
+        if not doc.get(t):
+            bad.append(f"{t}: empty (the guides' notes gave none: tools/polestar_notes.py, tools/shrink_guard.py)")
     for spell, r in doc["recipes"].items():
         if not spell.isdigit() or not r.get("r") or r.get("p") not in CRAFTING:
             bad.append(f"recipe {spell}: malformed")
@@ -243,6 +286,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--build", help="Forever's client build (default: data/game-items.json's)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--check", action="store_true", help="check the committed file, offline")
+    ap.add_argument("--notes", type=Path, help="tools/polestar_notes.py's pinned guides: the note tables' "
+                                               "fallback, where the release's guides carry none")
     a = ap.parse_args(argv)
     if a.check:
         bad = check(a.out)
@@ -256,20 +301,40 @@ def main(argv: list[str]) -> int:
     tag = (ROOT / "tools" / "polestar-tag").read_text(encoding="utf-8").strip()
     commit = subprocess.run(["git", "-C", str(a.polestar), "rev-parse", "HEAD"], capture_output=True, text=True,
                             check=False).stdout.strip() or None
-    by_line, learn, patterns, vendor = {}, {}, {}, {}
+    by_line, learn, patterns, vendor, teachers = {}, {}, {}, {}, {}
     for g in guides(a.polestar, a.lua):
-        line, out, ln, pt, vd = guide_out(g)
-        if line:
-            by_line[str(line)] = out
+        line, out, ln, pt, vd, tc = guide_out(g)
+        keep_guide(by_line, line, g, out)
         learn.update(ln)
         patterns.update(pt)
         vendor.update(vd)
+        for k, v in tc.items():
+            teachers[k] = sorted(set(teachers.get(k, [])) | set(v))
+    # The chain for the note tables: the release's own notes, then the pinned ones (tools/polestar_notes.py).
+    notes_src = None
+    if a.notes:
+        import polestar_notes as PN  # noqa: PLC0415 - tools/polestar_notes.py
+
+        n_learn, n_pat, n_vend = notes_tables(guides(a.notes, a.lua))
+        took = {"trainer": n_learn.keys() - learn.keys(), "pattern_vendor": n_pat.keys() - patterns.keys(),
+                "vendor": n_vend.keys() - vendor.keys()}
+        learn = {**n_learn, **learn}
+        patterns = {**n_pat, **patterns}
+        vendor = {**n_vend, **vendor}
+        if any(took.values()):
+            notes_src = {"tag": PN.TAG, "commit": PN.COMMIT, "licence": "GPL-3.0", "files": sorted(PN.FILES),
+                         "why": PN.WHY, "rows": {k: len(v) for k, v in took.items()}}
+            for k in took["trainer"]:
+                learn[k] = {**learn[k], "source": PN.LABEL}
+            for k in took["pattern_vendor"]:
+                patterns[k] = {**patterns[k], "source": PN.LABEL}
     doc = {
         "schema": 1,
         "source": {
             "polestar": {"tag": tag, "commit": commit, "licence": "GPL-3.0",
                          "files": ["addon/Polestar_Guides/Guides.lua"],
                          "note": "profession guides: the route, trainer recipes and prices, vendor goods"},
+            **({"polestar_notes": notes_src} if notes_src else {}),
             "client_tables": {"via": "wago.tools", "product": "wowf", "build": build, "tables": list(TABLES),
                               "note": "Game data (c) Blizzard Entertainment, used as facts"},
         },
@@ -277,8 +342,14 @@ def main(argv: list[str]) -> int:
         "trainer": {str(k): v for k, v in sorted(learn.items())},
         "pattern_vendor": {str(k): v for k, v in sorted(patterns.items())},
         "vendor": {str(k): v for k, v in sorted(vendor.items())},
+        "trainer_npcs": {str(k): v for k, v in sorted(teachers.items())},
         **client(build),
     }
+    lost = shrink_guard.shrunk(shrink_guard.committed(a.out), doc, list(GUARDED))
+    if lost:
+        print(f"{a.out}: tables lost rows, nothing written ({'; '.join(lost)}): tools/shrink_guard.py",
+              file=sys.stderr)
+        return 1
     # indent 1 (one key per line, like data/dungeons/wings.json): git merges disjoint changes, where the
     # one-line file conflicted on every PR that touched it (2026-11-25).
     a.out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

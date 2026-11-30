@@ -84,7 +84,9 @@ def test_the_route_pays_the_recent_rate(priest):
     assert E.recent_pace(priest, E.pace(priest)) == (rate, E.PACE_LEVELS)  # the dungeon comparison reads the same rate
     for b in e["blocks"]:
         if b.get("step_from"):
-            assert b["xp"] == pytest.approx(b["dur_s"] / 3600 * rate / cal, abs=2), b["title"]
+            # dur_s is whole seconds rounded at both ends (estimate.py) and xp a whole number: the rounding is
+            # one second of XP at the rate plus one (Polestar 0.4.4's route landed one step 2.07 off).
+            assert b["xp"] == pytest.approx(b["dur_s"] / 3600 * rate / cal, abs=rate / cal / 3600 + 1), b["title"]
     first = next(b for b in e["blocks"] if b.get("step_from"))
     assert any("last" in w["from"] and "finished level" in w["from"] for w in first["why"])
     assert e["facts"]["xph"] == E.fint(rate) and not any(k.startswith("xph.") and k != "xph.n" for k in e["facts"])

@@ -299,6 +299,16 @@ class Ledger:
         self.who = who
         self.need: dict[int, int] = {}
         self.order: list[int] = []
+        self.made: dict[int, int] = {}  # what the route's own crafts made and later crafts haven't used yet
+
+    def produce(self, item_id: int, n: int) -> None:
+        self.made[item_id] = self.made.get(item_id, 0) + max(0, n)
+
+    def use_made(self, item_id: int, n: int) -> int:
+        """Takes up to n of what the route made; how many it took."""
+        took = min(n, self.made.get(item_id, 0))
+        self.made[item_id] = self.made.get(item_id, 0) - took
+        return took
 
     def add(self, item_id: int, n: int) -> None:
         if n <= 0:
@@ -350,6 +360,9 @@ def _book_recipe(spell: int, crafts: int, led: Ledger, made_here: dict[int, int]
     extra = []
     for item, n in r["r"]:
         need = n * crafts
+        need -= led.use_made(item, need)  # made earlier on the route (the guide's skill-up bolts)
+        if need <= 0:
+            continue
         via = (made_here or {}).get(item)
         if via:
             have = led.held_left(item) or 0
@@ -389,13 +402,34 @@ def _bracket_from(g: dict, st: dict) -> int | None:
     return secs[sec - 1][0] if isinstance(sec, int) and 0 < sec <= len(secs) else None
 
 
+def _section(g: dict, st: dict) -> list | None:
+    sec, secs = st.get("section"), g.get("sections") or []
+    return secs[sec - 1] if isinstance(sec, int) and 0 < sec <= len(secs) else None
+
+
+def _rank_from(g: dict, mx, st: dict) -> int | None:
+    """Where a rank starts to matter: the cap of the rank below it among the guide's own train goals.
+    Polestar v0.4.4's guides train a rank ahead, in the section before its cap (Artisan Tailoring in the
+    200-205 section), so the section's start is not the rank's; a guide with one rank keeps the section's."""
+    below = [x.get("max") for s in g.get("steps") or [] for x in s.get("goals") or []
+             if x["t"] == "train" and isinstance(x.get("max"), int) and isinstance(mx, int) and x["max"] < mx]
+    return max(below) if below else _bracket_from(g, st)
+
+
 def _trainer_recipe(spell: int) -> dict:
     ref = reference()
     guide_row = (ref.get("trainer") or {}).get(str(spell)) or {}
     observed = (ref.get("_observations", {}).get("trainer") or {}).get(str(spell)) or {}
-    if not guide_row and not observed:
+    # Who teaches it: the guide's `learn ... npc` trainers (Polestar v0.4.4 on).
+    npcs = (ref.get("trainer_npcs") or {}).get(str(spell)) or []
+    if not guide_row and not observed and not npcs:
         return {}
-    return {"kind": "trainer", "skill": guide_row.get("from"), "copper": guide_row.get("copper"), **observed}
+    out = {"kind": "trainer", "skill": guide_row.get("from"), "copper": guide_row.get("copper")}
+    if guide_row.get("source"):  # a row from the pinned guide notes (tools/polestar_notes.py) says so
+        out["source"] = guide_row["source"]
+    if npcs:
+        out["npcs"] = npcs
+    return {**out, **observed}
 
 
 def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None) -> dict:
@@ -414,15 +448,43 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
     cap = who.caps.get(line)
     s = rank
     pending: list[tuple[dict, dict]] = []  # the guide's learn goals met on the way
+    between = {x["item"]: x["spell"] for st in g["steps"] for x in st.get("goals") or []
+               if x["t"] == "craft" and not x.get("until") and x.get("item")}
+    until_sections = {st.get("section") for st in g["steps"] for x in st.get("goals") or []
+                      if x["t"] == "craft" and x.get("until")}
     for st in g["steps"]:
         if s >= target:
             break
         goals = st.get("goals") or []
         mains = [x for x in goals if x["t"] == "craft" and x.get("until")]
+        # Polestar v0.4.4 levels some brackets with counted crafts ("Craft 30 Bolts of Linen Cloth", 1-30): a
+        # counted craft in a section with no `until` craft is that section's skill-up, up to its end. What it
+        # makes goes to the ledger for the crafts after it, never made twice.
+        sec = _section(g, st)
+        if not mains and not st.get("spec") and sec and st.get("section") not in until_sections:
+            for x in (x for x in goals if x["t"] == "craft" and not x.get("until") and x.get("count")):
+                y = x.get("yellow") or (recipe(x["spell"]) or {}).get("y") or 0
+                gr = x.get("grey") or (recipe(x["spell"]) or {}).get("g") or 0
+                stop = min(sec[1], target, gr) if gr else min(sec[1], target)
+                if s >= stop:
+                    continue
+                exp = crafts_between(s, stop, y, gr)
+                if exp is None:
+                    continue
+                n = math.ceil(exp)
+                extra = _book_recipe(x["spell"], n, led, between)
+                if x.get("item"):
+                    led.produce(x["item"], n * ((recipe(x["spell"]) or {}).get("n") or 1))
+                out["steps"].append({"step": st["n"], "title": st.get("title"), "spell": x["spell"],
+                                     "item_id": x.get("item"), "name": (recipe(x["spell"]) or {}).get("name")
+                                     or name(x.get("item")), "from": s, "to": stop, "crafts": n,
+                                     "yellow": y, "grey": gr, "known": who.knows(line, x["spell"]),
+                                     "also": [{**e, "name": name(e["item"])} for e in extra], "note": st.get("note")})
+                s = stop
         for tr in (x for x in goals if x["t"] == "train" and not x.get("optional")):
             # A rank opens the bracket (from, max]: needed when the route goes
             # past `from` and the cap (or, unknown, the skill) is still below.
-            mx, frm = tr.get("max"), _bracket_from(g, st)
+            mx, frm = tr.get("max"), _rank_from(g, tr.get("max"), st)
             if not mx or frm is None or target <= frm or any(t["max"] == mx for t in out["train"]):
                 continue
             if (cap is not None and cap < mx) or (cap is None and s <= frm):
@@ -442,7 +504,10 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
             if exp is None:
                 continue  # grey before the stretch ends: the guide's next craft takes over
             n = math.ceil(exp)
-            made = {x["item"]: x["spell"] for x in goals if x["t"] == "craft" and not x.get("until") and x.get("item")}
+            # The in-between crafts (bolts): the step's own, else the guide's. Polestar v0.4.4 gives them their
+            # own step ahead of the craft that uses them ("Craft 37 Bolts of Woolen Cloth", then the capes).
+            made = {**between, **{x["item"]: x["spell"] for x in goals
+                                  if x["t"] == "craft" and not x.get("until") and x.get("item")}}
             extra = _book_recipe(m["spell"], n, led, made)
             out["steps"].append({"step": st["n"], "title": st.get("title"), "spell": m["spell"],
                                  "item_id": m.get("item"), "name": (recipe(m["spell"]) or {}).get("name")
@@ -518,7 +583,8 @@ def recipe_state(line: int, spell: int, who: Who) -> dict:
                 (k for k in ("bags", "bank") if who.minimum(k, p)), None), "copper": 0})
         vendor = (ref.get("pattern_vendor") or {}).get(str(p))
         if vendor:
-            paths.append({**pattern, "kind": "vendor", "copper": vendor.get("copper")})
+            paths.append({**pattern, "kind": "vendor", "copper": vendor.get("copper"),
+                          **({"source": vendor["source"]} if vendor.get("source") else {})})
         listing = who.listings.get(p)
         if not bop and listing and listing.get("price_copper"):
             paths.append({**pattern, "kind": "ah", "copper": listing["price_copper"], "seen_day": listing["seen_day"]})

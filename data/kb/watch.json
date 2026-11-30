@@ -1,6 +1,6 @@
 {
   "about": "What the knowledge base was last checked against (tools/kb/watch.py). A value here that no longer matches today's opens one issue per kind (label kb-watch). The refresh job moves it in the PR that brings the KB up to date (`tools/kb/watch.py --accept <kind>`); an addon's `contract` is what tools/kb/bump.py checks is unchanged before taking a release.",
-  "checked": "2026-11-29",
+  "checked": "2026-11-30",
   "client_build": {
     "url": "https://wago.tools/api/builds/wowf/latest",
     "page": "https://wago.tools/builds",
@@ -37,7 +37,7 @@
   ],
   "polestar": {
     "repo": "fitzforge/polestar",
-    "known": "v0.4.3.1"
+    "known": "v0.4.4"
   },
   "forever_db": {
     "repo": "fitzforge/polestar",
