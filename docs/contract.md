@@ -22,9 +22,15 @@ itself.
   POSTs of at most 4 MB; the UI's ingest refuses more than 8 MB (413).
 - 2xx means stored. Anything else: the shipper keeps the spool file and tries
   again on its next run, so a server outage loses nothing.
+- 429: the person's daily budget of accepted bytes is used up
+  (`INGEST_DAILY_MB`, 512 by default, 0 for none); the rest goes the next day.
+  503 with `Retry-After: 60`: more than `INGEST_CONCURRENCY` (4) uploads at
+  once and no slot came free within `INGEST_WAIT_S` (10 s).
 - The UI's ingest accepts a POST only when every line is a JSON object with a
-  string `_time` and a `feed` starting with `wow-` (otherwise 400, nothing
-  stored). It sets `component` to `wow` on every line (never the sender's
+  `feed` matching `^wow-[a-z]{1,24}$` (otherwise 400, nothing stored). A line
+  whose `_time` doesn't parse, is before 2004-11-09 or more than a day ahead
+  is stored as `feed: wow-invalid`, at the server's time, with `feed_sent`,
+  `ingest_error` and `time_sent`. It sets `component` to `wow` on every line (never the sender's
   value), and forwards the lines to
   VictoriaLogs' `/insert/jsonline` with `_stream_fields=component,feed`,
   `_time_field=_time`, `_msg_field=_msg` and
@@ -42,8 +48,9 @@ itself.
   snapshot had no time at all and carries the shipper's clock. Readers pick
   a snapshot with an exact time before an approximate one.
 - `feed`: `wow-recorder`, `wow-level`, `wow-dungeon`, `wow-character`,
-  `wow-gear`, `wow-bags`, `wow-quests`, `wow-player`, `wow-prices`, `wow-talents`, `wow-combatlog` or
-  `wow-fight`.
+  `wow-gear`, `wow-bags`, `wow-quests`, `wow-player`, `wow-prices`, `wow-talents`,
+  `wow-altoholic`, `wow-foreverdb`, `wow-combatlog`, `wow-fight`, `wow-companion` or
+  `wow-setup`.
 - `char`: `Name-Surname` as in the WTF folder, `Testchar-Demo`. Polestar's
   account data writes `Testchar Demo` (a space): the UI treats both as one
   character.
@@ -58,7 +65,7 @@ itself.
   `gear:<char>:<hash>`, which the UI tells apart by `_time`),
   `player:<source>:<player>:<epoch>`,
   `price:<realm>:<item key>:<day>`,
-  `cl:<file>:<byteOffset>`, `fight:<char>:<start, unix ms>`. The UI keeps the newest `_time` per `source_id`
+  `cl-run:<digest of the bytes read>`, `fight:<char>:<start, unix ms>`. The UI keeps the newest `_time` per `source_id`
   (then the highest `rev`). An id made of the content alone (the bags, a
   quest set, Altoholic's `altoholic:<kind>:<char>:<hash>`, the PvP rank's
   `<source>:pvp:<char>:<hash>`, `quest_kill_pace:<char>:<hash>` (`kill_speed:` from the shippers of 0.13.5), `trainer_prices:<char>:<hash>`) is told apart by
@@ -145,7 +152,9 @@ marks a split where tracking started partway through the level: the ding is
 real, the played time is short.
 
 **`wow-dungeon`** (`PolestarCharDB.instanceRuns`): `dungeon_id`, `name`,
-`level`, `seconds`, `xp`; `_time` is when the run started.
+`dungeon_kind` (Polestar's `kind`), `level`, `seconds`, `xp`, `left` (when the
+run ended) and `resumed` (when it went on after a break, else null); `_time` is
+when the run started. A run still going is sent once it is over.
 
 **`wow-character`** (account `PolestarDB.alts.chars`): a snapshot saved at
 logout: `level`, `xp`, `xp_max`, `money_copper`, `zone`, `race`, `class`,
@@ -276,7 +285,8 @@ Only the account's own roster; the fields below only (the shipper's
   trusted. The lifetime count on every row is Altoholic's (`wow-altoholic`
   kind `stats`).
 
-Never read: the rest of the snapshot (guild roster, gear, talents),
+Never read for this kind: the rest of the snapshot (its talents and gear go
+as kinds `talents` and `gear`, below; its guild roster never),
 ForeverDB's battleground history, `dk` (-64 with no kill in the Forever
 client: not a count). The gear advice takes the newest event as the rank
 held (`gear.standings_of`).
@@ -325,7 +335,8 @@ the account's, so no `char`; `extract_foreverdb_own`):
   (obsChar's `pace.lv`), else the armory snapshot's. `ks_bands`: `[[band, kill,
   item, object]]`, each a list of seconds. `_time` is the file's own time, sent
   again only when the samples or the level change (state `foreverdb_ks`), so
-  `--backfill` replays the archive's versions as the series they were. The run
+  the archive's history (`archive_history`, by itself after an update) replays its
+  versions as the series they were. The run
   speed, the hearth spot, the pooled lists and the GUID are not sent. The
   server's `quest_kill_pace` table and metrics (`wowstats.analysis.prep`): one row
   per save and band; a sample at the 120 s clamp means "two minutes or more", so it is
@@ -373,7 +384,7 @@ days).
   one above sends nothing for itself and one note with `source: unread` and
   `why` (`capture`, `nodes`, `trees`, `gear`); the first read after it sends one
   with `source: ok`. Dated by the run (`at_basis: run`). Coverage's
-  `foreverdb` entry reads the newest: "ForeverDB's talents could not be read:
+  `foreverdb_armory` entry reads the newest: "ForeverDB's talents could not be read:
   its format changed."
 - Never read: the snapshot's guild, guild roster, realm, pets, mounts and the
   rest of the record, and the tables `peerRoutes`, `relay`, `botDays`,
@@ -419,9 +430,11 @@ the newer time.
   edits in its Adjust weights window) and `min_upgrade` (its smallest
   upgrade worth showing): still stored, read by nothing. The gear scores are
   ForeverDB.net's weights only (docs/gear-reference.md).
-- No talents. They come from Battle.net's API (the exporter's
-  `/specializations`, below), else from the whole build an addon read
-  (`wow-foreverdb` kind `talents`, `wow-talents`). Shippers before 0.7.0 sent `talents`,
+- No talents. They come from the whole build an addon read
+  (`wow-foreverdb` kind `talents`, then `wow-talents`) and from Battle.net's API
+  (the exporter's `/specializations`, below): the newest read is in force, and a
+  Battle.net read that shows a build an addon's earlier capture has grown out of
+  is `behind`, never in force. Shippers before 0.7.0 sent `talents`,
   `talent_ranks`, `talent_nodes`, `talents_level` and `talents_date` from
   Vulcan SimBench's `/simx` export: still stored, read by nothing.
 - `spec` (ForeverLevelingBiS, else GearQuestForever's pick) and `spec_from`, the addon it came from
@@ -622,6 +635,15 @@ again by itself, once, and sends those sightings with whole names under the
 character's own key (`PLAYER_READER`); a first-name row is then replaced,
 and no longer counted apart, once the log named a player of that first name
 on that day.
+
+**`wow-companion`** (from the same combat logs; shipper `emit_companions`): a
+hunter's or warlock's latest combat pet, one event each time it changes.
+`kind` (the class: `hunter` or `warlock`), `display_id` (its look, from the
+game's `Cache/WDB/<locale>/creaturecache.wdb`; 0 when that file doesn't say,
+and sent again once it does). `_time` is when the log saw the pet. The
+creature's id rides only in `source_id`
+(`companion:<char>:<kind>:<time>:<npc>:<display>`); nothing else of the cache
+leaves the PC. The 3D view draws the pet beside the character (current view only).
 
 **`wow-fight`** (the player's own fights, from the same combat logs, read the same
 incremental way; shipper `fight_send`): one event per fight, summed on the PC, never a
@@ -825,11 +847,14 @@ The combat log events have no feature reading them, so the first set can
 go whole. The other two are real records with one field too many:
 deleting them loses the record.
 
-**`wow-setup`** (the shipper's own check, no character): `addons` (the
+**`wow-setup`** (the shipper's own check, no `char` field): `addons` (the
 addons of `docs/videos/steps.json` found in `Interface/AddOns`, id to its
 .toc version), `recorder_on` (Polestar Recorder's switch,
-`PolestarRecorderDB.enabled`; missing when no account saved it yet),
-`saved_chars` (how many characters have Polestar's saved data), `shipper`
+`PolestarRecorderDB.enabled`; `unknown` when no account saved it yet),
+`saved_chars` (how many characters have Polestar's saved data), `off` (per
+character, the installed addons it doesn't load: unticked at character select,
+or off by default), `update_refused` (why the last auto-update was refused,
+only then), `shipper`
 (the shipper's own version; missing from one older than its auto-update,
 which `/start` then asks to update once by hand), and `versions` (how many
 versions of the addon files this PC keeps) or `versions_off` (why it keeps
@@ -838,7 +863,7 @@ neither from a shipper up to 0.13.5, which kept them only on a PC with
 git). The owner's overview flags a person whose newest report has
 `versions_off`. Sent with
 each send, when it changes (the count of versions alone is no change), and
-once a day; no folder, name or character.
+once a day; no folder or path, and no name but the characters' in `off`.
 The start page (`/api/me/status` `setup`) and the "Missing:" lines
 (`wowstats/missing.py`) read the newest one; it is not game data, so it
 counts for nothing else.
@@ -889,7 +914,8 @@ counts for nothing else.
   `state_one`, `state_sources`, `state_by_session`;
   `wowstats/analysis/state.py`): every
   snapshot feed above (`wow-gear`, `wow-bags`, `wow-character`,
-  `wow-altoholic`, `wow-talents`, `wow-foreverdb` kind `pvp`) and the
+  `wow-altoholic`, `wow-talents`, `wow-foreverdb` kinds `pvp`, `talents` and
+  `gear`) and the
   Recorder's `learn`, `skill`, `level`, `group` and `bind` records, as spans
   of values per source. A change's window runs from the previous stored event
   of the same feed and part (nothing is stored for an unchanged read), a

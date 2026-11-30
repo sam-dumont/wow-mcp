@@ -25,7 +25,9 @@ every player runs the update line once ([Upgrade](upgrade.md#signing-your-own-bu
 
 On the computer you play on, the shipper's archive is a second copy of everything:
 `~/WoWArchive` (Mac) or `%USERPROFILE%\WoWArchive` (Windows). Its `sent/` folder holds every
-event already sent, and `wtf/` every version of your game files (unless you turned that off).
+event already sent, `versions/` every version of the addon files it reads (21 file names,
+unless you turned that off) and `combatlog/` every combat log it read, gzipped. `wtf/` is the
+git archive a shipper up to 0.13.5 made, taken over into `versions/` once.
 Copy it with the shipper's config, which holds your upload password: `~/.config/wow-stats/` or
 `%APPDATA%\wow-stats\`.
 
@@ -133,7 +135,8 @@ to it). Never delete `state.json` for a restore.
 It writes the events as today's shipper does: quest, NPC and item names come from the data
 addons installed now, and a snapshot an older version sent under another id comes back under
 today's.
-Two things it can't bring back: combat logs (`Logs/` isn't archived; `sent/` has them) and the
+It reads your fights again from the logs kept in `combatlog/`; the players and pets those
+logs named come back only from `sent/` (`--replay`). It can't bring back the
 exact time of a snapshot archived before 0.7.0 (it gets the archive's time instead, marked as
 approximate: [the contract's "Times"](../contract.md#times)).
 
