@@ -1846,6 +1846,21 @@ from .proftools import PROF_TOOLS  # noqa: E402
 
 TOOLS = TOOLS + PLAN_TOOLS + ANALYSIS_TOOLS + CLASS_TOOLS + PROF_TOOLS
 
+from .skilltools import t_skills  # noqa: E402
+
+# The skills over a tool call, for a client that has no skills (skilltools):
+# the same files the Skills extension serves.
+TOOLS = TOOLS + (
+    Tool("skills", "How-to skills",
+         "How to answer the common questions with these tools: plan a session, gear, professions, dungeons, gold, "
+         "analyse the play, and the analyst's method for advice. When your client offers skills, load the matching "
+         "wow-* skill instead. When it doesn't, call this first for a how-to question: no argument for the list, "
+         "then `name`. Reads no player data.",
+         schema({"name": {"type": "string", "description": "a skill's name from the list (wow-...)"},
+                 "file": {"type": "string", "description": "another file the skill lists; default SKILL.md"}}),
+         t_skills),
+)
+
 # Knowledge-base text is written by a model from web pages and merges on its
 # own when the gates pass (docs/kb.md, "The refresh job"): a stored
 # prompt-injection path into the player's assistant (security review
@@ -1964,7 +1979,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     extra = sorted(set(args) - allowed)
     if extra:
         raise ToolError(f"unknown argument(s): {', '.join(extra)}")
-    if name == "data_status":  # No account data or character-store dependency.
+    if name in ("data_status", "skills"):  # No account data or character-store dependency.
         return tool.fn(ctx, args)
     from wowstats import eventcache, itemfacts
     from wowstats.analysis import copies, drive

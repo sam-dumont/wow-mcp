@@ -24,6 +24,8 @@ the first one (the answer says which; say it too). Say how many runs the number 
 chance). Say that a dungeon needs a group. Instance lockouts and openings are unknown unless a tool gives
 a source; on Forever, endgame content counts as open only when the knowledge base says so.
 
+For a why, a change or an open question, the wow-analyst skill holds the method: load it too.
+
 ## Rules for every answer
 
 - Every number comes from a tool result, quoted as given; never compute a new one. Nothing in the tools:

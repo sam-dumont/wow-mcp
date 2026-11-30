@@ -50,6 +50,7 @@ in Claude Code they're slash commands. Every tool and prompt:
 - **People**: players your game showed you.
 - **Game rules**: game facts: quests, items, NPCs, zones, rules, how to level your class and its meta.
 - **News**: what's new on Forever this week, and what is coming.
+- **How-tos**: how to answer the common questions with these tools, for an AI client that has no skills.
 
 <!-- /generated:ai-groups -->
 
