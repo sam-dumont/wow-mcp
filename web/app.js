@@ -3139,9 +3139,15 @@ async function loadAnalysis(name) {
   const a = await getAnalysis(name);
   if (!current()) return;
   const link = document.querySelector('.sections a[href="#analysis"]');
-  // No analysis yet still has a status on the full view (never run, and
-  // the ways to run the first one).
-  const ok = Boolean(a && (a.available || a.analysis_status) && (!a.char || a.char === name));
+  // No analysis yet has its line only where the viewer can act on it: an
+  // assistant to ask (the MCP is on) or the server's own run offered to
+  // them. With neither the section stays absent, as it always was (ruling
+  // of 2026-11-30: the kit's demo has neither and showed an empty "How you
+  // play"). A read that failed (state `unknown`) is always said.
+  const st = a && a.analysis_status;
+  const canAct = feat('mcp') || Boolean(st && st.refresh && st.refresh.server);
+  const said = Boolean(st && (st.state !== 'never_run' || canAct));
+  const ok = Boolean(a && (a.available || said) && (!a.char || a.char === name));
   box.hidden = !ok;
   if (link) link.hidden = !ok;
   if (ok) renderAnalysis(a, name);

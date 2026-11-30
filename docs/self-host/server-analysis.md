@@ -41,10 +41,12 @@ The section says where the analysis stands in every state, not only once it is o
 **Current**, **Getting old** (from 5 hours of play before the threshold, `ANALYSIS_NUDGE_LEAD`,
 and never before half of it), **Out of date**, **Made on older analysis data** (the prepared
 data it was made on is not the version this server serves now, whatever its age) and
-**No analysis yet**. A read that failed is said in the same place, in the store's own words
-("the data store didn't answer"), and never shown as current or as no analysis.
-`play_analysis` and `character_summary` carry the same object on every
-answer, as `analysis_status`, with one sentence (`said`) for the assistant to pass on.
+**No analysis yet**. That last one shows only where there is something to do about it (the MCP
+is on, so an assistant can be asked, or the button below is offered); otherwise the section
+stays hidden until the first analysis, as before. A read that failed is said in the same place,
+in the store's own words ("the data store didn't answer"), and never shown as current or as no
+analysis. `play_analysis` and `character_summary` carry the same object on every answer, as
+`analysis_status`, with one sentence (`said`) for the assistant to pass on.
 
 With a provider configured, the full page of whoever pays for the runs has a
 **Refresh on the server** button under that line: you on your own install, the owner's account

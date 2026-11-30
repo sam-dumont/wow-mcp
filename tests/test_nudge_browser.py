@@ -137,6 +137,9 @@ def test_no_card_below_the_threshold_and_the_first_one_said_apart(site, pw, engi
         pg.wait_for_selector("#planbox:not([hidden])", timeout=30000)
         settled(pg)  # the nudge's answer in too
         assert pg.locator("#nudgebox").is_hidden()
+        # No analysis kept, and nothing this viewer can do about it here (no MCP to ask an assistant
+        # through, no model for the server's own run): "How you play" stays absent, never an empty section.
+        assert pg.locator("#analysis").is_hidden() and pg.locator("#analysis [data-state]").count() == 0
         state["n"] = nudge(never_refreshed=True, played_since_s=15 * H, server_in_s=0, you_pay=True)
         pg.reload()
         pg.click("#tab-overview")
