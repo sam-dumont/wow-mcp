@@ -610,6 +610,13 @@ class App:
         d = self.cached(f"snapshot:{name}:{level}", lambda: self.views.snapshot(name, level))
         return d if self.view == "full" else redact.public("snapshot", d)
 
+    def fights(self, name: str) -> dict:
+        """The Fights block (Views.fights), with the build in force at each
+        fight from the talent history (Battle.net's reads live, as
+        /api/talents). Full view only: no bundle carries it."""
+        self._full_only()
+        return self.cached(f"fights:{name}", lambda: self.views.fights(name, self.talent_history(name)))
+
     def loot(self, name: str) -> dict:
         self._full_only()
         return self.cached(f"loot:{name}", lambda: self.views.loot(name))
@@ -1342,11 +1349,12 @@ def make_handler(root: App, tenancy=None):
                         return self.json(404, {"error": f"no events for {name}"})
                     return self.json(200, app.gear(name, spec, mode, pvp))
                 if path in ("/api/overview", "/api/timeline", "/api/snapshot", "/api/people", "/api/loot",
-                            "/api/dungeons", "/api/meta", "/api/talents"):
+                            "/api/dungeons", "/api/meta", "/api/talents", "/api/fights"):
                     name = qs.get("name", [""])[0]
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
-                    if path in ("/api/people", "/api/overview", "/api/loot", "/api/dungeons", "/api/meta") and not full:
+                    if path in ("/api/people", "/api/overview", "/api/loot", "/api/dungeons", "/api/meta",
+                                "/api/fights") and not full:
                         return self.not_found()  # full view only (redact.PUBLIC)
                     if not app.known(name):
                         return self.json(404, {"error": f"no events for {name}"})
@@ -1362,6 +1370,8 @@ def make_handler(root: App, tenancy=None):
                         return self.json(200, app.meta(name))
                     if path == "/api/talents":
                         return self.json(200, app.talent_history(name))
+                    if path == "/api/fights":
+                        return self.json(200, app.fights(name))
                     if path == "/api/people":
                         return self.json(200, app.people(name))
                     lv = qs.get("level", [""])[0]

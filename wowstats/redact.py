@@ -226,7 +226,7 @@ PUBLIC: dict[str, dict] = {
     # each addon reads, and what its reads missed: the player's business).
     "talents": {**{k: None for k in ("char", "available", "why", "generated_at")},
                 "sources": [{k: None for k in ("source", "name", "status", "why")}],
-                "changes": [{**{k: None for k in ("date", "source", "source_name", "basis")},
+                "changes": [{**{k: None for k in ("date", "source", "source_name", "basis", "row")},
                              "before": [TREE_POINTS], "after": [TREE_POINTS],
                              "gained": [{k: None for k in ("name", "spell", "from", "to")}],
                              "dropped": [{k: None for k in ("name", "spell", "from", "to")}]}],
