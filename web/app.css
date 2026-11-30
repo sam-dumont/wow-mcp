@@ -743,8 +743,8 @@ a.whx:hover { color: var(--gold-hi); background: color-mix(in srgb, var(--rule) 
 @media (max-width: 600px) {
   body { font-size: 15px; }
   .switcher select { max-width: 100%; width: 100%; }
-  /* Four tabs on a phone: they share the width instead of pushing it. */
-  .tabs button { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; letter-spacing: .01em; font-size: 12px; }
+  /* Five tabs on a phone: each as wide as its name, none pushing the page. */
+  .tabs button { flex: 1 1 auto; min-width: 0; padding-left: 3px; padding-right: 3px; letter-spacing: 0; font-size: 12px; }
   .banner { padding: 18px 16px 16px; }
   .ident { grid-template-columns: auto 1fr; }
   .crest { width: 52px; height: 62px; }
@@ -783,6 +783,10 @@ a.whx:hover { color: var(--gold-hi); background: color-mix(in srgb, var(--rule) 
 .newsbtn:hover { border-color: var(--gold); }
 .newsbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @keyframes newsin { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (max-width: 380px) {
+  .tabs button { font-size: 11px; padding-left: 2px; padding-right: 2px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .newspill { animation: none; }

@@ -23,7 +23,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from tests.test_browser import Catalog, wait_count  # noqa: E402
+from tests.test_browser import Catalog, settled, wait_count  # noqa: E402
 from tests.test_public_view import CHAR, PoisonStore  # noqa: E402
 from tests.test_talents import MAGE_BNET, TABLES  # noqa: E402
 from wowstats import itemcard, publish, static, talents, ui, views, wowsims  # noqa: E402
@@ -171,6 +171,7 @@ def open_page(pw, engine, url, width, scheme="dark"):
     pg.goto(url)
     pg.locator(".tabs button", has_text="Character").first.click()
     wait_count(pg, "#talents .tframe")
+    settled(pg, 60)  # every answer in, every fold open
     return b, pg, errors
 
 
@@ -322,6 +323,7 @@ def to_talents(pg, url):
     pg.wait_for_selector("#talents, .tabs button", state="attached")
     if tab.count() and tab.first.is_visible():
         tab.first.click()
+    settled(pg, 60)  # every answer in, every fold open
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])

@@ -101,7 +101,7 @@ def open_page(pw, engine, url, width, scheme="dark"):
     pg.click("#tab-leveling")  # How you play sits in the Leveling tab
     # "Current" sits in the closed Sources and method line: attached, not visible.
     pg.wait_for_selector("#analysis:not([hidden]) [data-state]", state="attached", timeout=30000)
-    settled(pg)
+    settled(pg, folds=True)
     return b, pg, errors
 
 

@@ -2708,10 +2708,12 @@ function renderFights(f) {
     // The all-fights speed leads; the like-for-like index (wowstats.fightmix,
     // B over A on the same mix of fights) says how the newest build moved.
     const mx = f.mix;
+    // Did you get stronger: the damage-a-second index on like fights against
+    // the build before (your own output). The seconds-a-kill index moves with
+    // the mobs' health too: it sits in Details.
     const last = (f.builds || []).slice(-1)[0];
     const lf = last && last.like_for_like;
-    const moved = lf && lf.index != null
-      ? `; on like fights ${Number(lf.index).toFixed(2)}× the build before (under 1 is faster)` : '';
+    const moved = lf && lf.dps_index != null ? `; your damage on like fights is ${idxSaid(lf.dps_index, 'dps')}` : '';
     kids.push(headline(`${secs(f.s_per_kill)} a kill over your ${fmtNum(f.fights)} logged fights since ${day(f.since)}${moved}.`),
       figures([
         [secs(f.s_per_kill), 'a kill'],
@@ -2734,7 +2736,7 @@ function renderFights(f) {
       ...(mx.finishers_per_fight != null ? [['Finishers a fight', Number(mx.finishers_per_fight).toFixed(2)],
         ['Points a finisher', mx.points_per_finisher == null ? '?' : Number(mx.points_per_finisher).toFixed(2)]] : [])]),
     pw.length ? [h('h3', { text: 'Your resource at the pull' }), fightTable(['Resource', 'Fights', 'At the pull'], pw)] : null,
-    m ? h('p', { class: 'sub', text: m.s_per_kill != null
+    m && !(f.builds || []).some((r) => r.like_for_like) ? h('p', { class: 'sub', text: m.s_per_kill != null
       ? `Strictly comparable fights (alone, one mob within a level of you): ${secs(m.s_per_kill)} a kill over ${plural(m.n, 'fight')}.`
       : `Strictly comparable fights: no number, ${m.why || 'none yet'}.` }) : null];
   }
@@ -2749,14 +2751,15 @@ function renderFights(f) {
     // By build: fights, the all-fights speed, the like-for-like index against
     // the build before (wowstats.fightmix) and how many fights it could use.
     const bd = (f.builds || []).map((r) => [`${r.spec || ''} ${r.build || ''}`.trim(), `${day(r.from)} to ${r.until ? day(r.until) : 'now'}`,
-      fmtNum(r.fights), secs(r.s_per_kill), lfText(r.like_for_like), lfCover(r.like_for_like)]);
+      fmtNum(r.fights), secs(r.s_per_kill), lfText(r.like_for_like, 'dps'), lfText(r.like_for_like, 's'), lfCover(r.like_for_like)]);
     const pl = (f.by_pull || []).map((r) => [r.attackers, fmtNum(r.fights), secs(r.s_per_kill),
       r.lowest_health_pct == null ? '?' : `${Math.round(r.lowest_health_pct)}%`, fmtNum(r.deaths)]);
     const mb = (f.by_mob || []).map((r) => [r.vs > 0 ? `+${r.vs}` : String(r.vs), fmtNum(r.fights), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
     const op = (f.openers || []).map((r) => [r.opener, fmtNum(r.fights), r.s_per_kill == null ? 'under 5 fights' : secs(r.s_per_kill)]);
     kids.push(more(mixDetails,
       lv.length ? [h('h3', { text: 'By level' }), fightTable(['Level', 'Fights', 'Kills', 'A kill', 'Damage a second'], lv)] : null,
-      bd.length ? [h('h3', { text: 'By talent build' }), fightTable(['Build', 'In force', 'Fights', 'A kill', 'Like fights, against the build before', 'Fights used'], bd),
+      bd.length ? [h('h3', { text: 'By talent build' }), fightTable(['Build', 'In force', 'Fights', 'A kill', 'Damage on like fights, against the build before', 'A kill on like fights, against the build before', 'Like fights used'], bd),
+        h('p', { class: 'sub', text: 'On like fights: both builds read on the same mix of fights (level gap, mobs a pull, elites, alone or grouped, health at the pull). Damage a second is your own output; seconds a kill also moves with the mobs’ health.' }),
         h('p', { class: 'sub', text: 'Two builds are also two stretches of play, with other levels, mobs, zones and gear: no proof the build did it.' })] : null,
       pl.length ? [h('h3', { text: 'By pull size' }), fightTable(['Attackers at once', 'Fights', 'A kill', 'Lowest health', 'Deaths'], pl)] : null,
       mb.length ? [h('h3', { text: 'By mob level' }), fightTable(['Mob level against yours', 'Fights', 'A kill', 'Damage a second'], mb)] : null,
@@ -2783,17 +2786,25 @@ function renderFights(f) {
 }
 // The like-for-like index (B over A on the same mix of fights) and what it
 // could use, as the server gives them; '–' where nothing came before.
-function lfText(lf) {
+// An index always with its plain word (flat within 0.03): seconds a kill
+// up is slower, damage a second up is more.
+function idxWord(x, kind) {
+  const v = Number(x);
+  return Math.abs(v - 1) <= 0.03 ? 'flat' : kind === 'dps' ? (v > 1 ? 'more' : 'less') : (v > 1 ? 'slower' : 'faster');
+}
+// "0.99× the build before: flat"
+function idxSaid(x, kind) { return `${Number(x).toFixed(2)}× the build before: ${idxWord(x, kind)}`; }
+function idxText(x, kind) { return `${Number(x).toFixed(2)}×, ${idxWord(x, kind)}`; }
+function lfText(lf, kind) {
   if (!lf) return '–';
-  return lf.index != null ? `${Number(lf.index).toFixed(2)}×` : (lf.why || '?');
+  const x = kind === 'dps' ? lf.dps_index : lf.index;
+  return x != null ? idxText(x, kind) : (lf.why || '?');
 }
 function lfCover(lf) {
-  const c = lf && lf.coverage;
-  if (!c) return '–';
-  const side = (x) => (x && x.used != null && x.fights != null ? `${fmtNum(x.used)} of ${fmtNum(x.fights)}`
-    : typeof x === 'number' ? pct(x) : '?');
-  const [a, b] = Array.isArray(c) ? c : [c.a ?? c.before, c.b ?? c.after];
-  return `${side(b)} (before: ${side(a)})`;
+  const u = lf && lf.fights_used;
+  const n = lf && lf.fights;
+  if (!Array.isArray(u) || !Array.isArray(n)) return '–';
+  return `${fmtNum(u[1])} of ${fmtNum(n[1])} (before: ${fmtNum(u[0])} of ${fmtNum(n[0])})`;
 }
 async function loadFights(name) {
   const current = latestRequest('fights');
@@ -4078,8 +4089,8 @@ function killTile(f) {
   const hint = f.do ? (f.do.rule === 'combatlog' ? 'Turn the combat log on: see Fights' : 'One thing to change: see Fights') : null;
   if (f.basis === 'recorder') return kids(`${secs(f.s_per_kill)} a kill`, 'in combat, counted by Polestar Recorder', hint);
   const lf = ((f.builds || []).slice(-1)[0] || {}).like_for_like;
-  if (lf && lf.index != null) {
-    return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights; on like fights ${Number(lf.index).toFixed(2)}× the build before`, hint);
+  if (lf && lf.dps_index != null) {
+    return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights; damage on like fights ${idxSaid(lf.dps_index, 'dps')}`, hint);
   }
   return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights, ${f.dps == null ? '?' : f.dps.toFixed(1)} damage a second`, hint);
 }

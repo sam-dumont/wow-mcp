@@ -71,10 +71,10 @@ def _open(browser, site, tab, width):
     errors = []
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(f"{site.base}/?char={D.CHAR}", wait_until="domcontentloaded")
-    settled(pg, timeout=60)
+    settled(pg, timeout=60, folds=True)
     pg.click(f"#tab-{tab}")
     pg.wait_for_selector("#fights .body > *", timeout=60000) if tab == "leveling" else None
-    settled(pg, timeout=60)
+    settled(pg, timeout=60, folds=True)
     return pg, errors
 
 
@@ -184,8 +184,12 @@ def fights_answer(lf: dict | None) -> dict:
 
 
 @pytest.mark.parametrize("lf", [
-    {"index": 0.96, "why": None, "coverage": {"a": {"used": 40, "fights": 50}, "b": {"used": 80, "fights": 99}}},
-    {"index": None, "why": "too few like fights before"}, None], ids=["index", "no-index", "no-comparison"])
+    # The owner's third build against his second (fight agent, 2026-11-30).
+    {"index": 1.04, "s_per_kill": [16.1, 16.8], "dps_index": 0.99, "dps": [131.0, 129.7], "fights_used": [89, 89],
+     "fights": [106, 99], "coverage": [0.84, 0.9], "cells": 12, "why": None,
+     "strict": {"n": [20, 18], "pet": False, "s_per_kill": [15.0, 15.4]}},
+    {"index": None, "dps_index": None, "fights_used": [3, 2], "fights": [10, 9], "why": "too few like fights before"},
+    None], ids=["index", "no-index", "no-comparison"])
 def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
     """Owner, 2026-11-30: no kill speed without its level gap and pull mix;
     "keep also all the fights": the all-fights speed leads, the
@@ -200,10 +204,10 @@ def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
     pg.route("**/api/fights*", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
     try:
         pg.goto(f"{site.base}/?char={D.CHAR}", wait_until="domcontentloaded")
-        settled(pg, timeout=60)
+        settled(pg, timeout=60, folds=True)
         tile = pg.locator(".ovkill").inner_text()
         pg.click("#tab-leveling")
-        settled(pg, timeout=60)
+        settled(pg, timeout=60, folds=True)
         box = pg.locator("#fights")
         head = box.locator(".headline").inner_text()
         figs = box.locator(".figures dd").all_inner_texts()
@@ -215,8 +219,9 @@ def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
         assert head.startswith("17.4 s a kill over your 120 logged fights since ")
         assert "17.4 s a kill" in tile
         if lf and lf["index"] is not None:
-            assert head.endswith("; on like fights 0.96× the build before (under 1 is faster).")
-            assert "on like fights 0.96× the build before" in tile
+            # The damage index in the sentence (your own output), with its plain word.
+            assert head.endswith("; your damage on like fights is 0.99× the build before: flat.")
+            assert "damage on like fights 0.99× the build before: flat" in tile
         else:
             assert "like fights" not in head and "like fights" not in tile
         # Behind Details: the mix in full, the resource by its own name, the build's index and coverage.
@@ -225,9 +230,8 @@ def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
         text = details.text_content()
         assert "Health at the pull" in text and "Mana" in text
         if lf:
-            assert (lf["why"] or "0.96×") in text
-        if lf and lf.get("coverage"):
-            assert "80 of 99 (before: 40 of 50)" in text
+            assert (lf["why"] or "1.04×, slower") in text and (lf["why"] or "0.99×, flat") in text
+            assert "89 of 99 (before: 89 of 106)" in text or lf["why"]
         assert not errors, errors
     finally:
         pg.close()

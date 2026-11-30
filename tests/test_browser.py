@@ -211,8 +211,10 @@ FOLDS = "details.more, details.srcs, details.dgline, .srcgroup.later > details, 
 
 def show(pg, tab="leveling", timeout=60.0):
     """A tab as a test reads it: the tab clicked, every answer in and drawn,
-    and every fold open, so what used to show on the page shows again."""
-    pg.click(f"#tab-{tab}")
+    and every fold open, so what used to show on the page shows again. The
+    public page has no Leveling tab: its blocks are all on one page."""
+    if pg.locator(f"#tab-{tab}").count():
+        pg.click(f"#tab-{tab}")
     settled(pg, timeout)
     unfold(pg)
 
@@ -222,12 +224,19 @@ def unfold(pg):
     pg.evaluate(f"() => document.querySelectorAll({FOLDS!r}).forEach((d) => {{ d.open = true; }})")
 
 
-def settled(pg, timeout=30.0):
+def settled(pg, timeout=30.0, folds=False):
     """The page is done (web/app.js data-busy): every answer it asked for
     is in and drawn, its fonts are in, no section jump is on its way. Read
     a page only then: before, its late sections, its fonts and its jumps
-    are still moving it (the 0.7.0 release gate, three runs in a row)."""
+    are still moving it (the 0.7.0 release gate, three runs in a row).
+
+    Since the page rework (30 Nov 2026) a block keeps its rest behind
+    Details and its sources behind "Sources and method": a test that reads
+    them opens them (unfold), by default; folds=True leaves them as the
+    page draws them, for a test of the folds themselves."""
     pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=timeout * 1000)
+    if not folds:
+        unfold(pg)
 
 
 def wait_count(pg, selector, n=None, timeout=15.0):
