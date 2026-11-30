@@ -430,6 +430,8 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
     cap = who.caps.get(line)
     s = rank
     pending: list[tuple[dict, dict]] = []  # the guide's learn goals met on the way
+    between = {x["item"]: x["spell"] for st in g["steps"] for x in st.get("goals") or []
+               if x["t"] == "craft" and not x.get("until") and x.get("item")}
     for st in g["steps"]:
         if s >= target:
             break
@@ -458,7 +460,10 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
             if exp is None:
                 continue  # grey before the stretch ends: the guide's next craft takes over
             n = math.ceil(exp)
-            made = {x["item"]: x["spell"] for x in goals if x["t"] == "craft" and not x.get("until") and x.get("item")}
+            # The in-between crafts (bolts): the step's own, else the guide's. Polestar v0.4.4 gives them their
+            # own step ahead of the craft that uses them ("Craft 37 Bolts of Woolen Cloth", then the capes).
+            made = {**between, **{x["item"]: x["spell"] for x in goals
+                                  if x["t"] == "craft" and not x.get("until") and x.get("item")}}
             extra = _book_recipe(m["spell"], n, led, made)
             out["steps"].append({"step": st["n"], "title": st.get("title"), "spell": m["spell"],
                                  "item_id": m.get("item"), "name": (recipe(m["spell"]) or {}).get("name")

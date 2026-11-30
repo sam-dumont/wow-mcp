@@ -21,7 +21,8 @@ def test_the_skill_up_follows_polestars_guide_and_says_what_it_lacks(ctx):
     (p,) = out["professions"]
     assert (p["profession"], p["skill"], p["target"]) == ("Tailoring", 60, 100)
     crafts = p["route"]["crafts"]
-    assert crafts[0]["craft"] == "Linen Belt" and crafts[0]["first_make"][0]["craft"] == "Bolt of Linen Cloth"
+    # Polestar 0.4.4's route: Linen Belts end at 55, Woolen Capes from 60; the bolts are their own step ahead.
+    assert crafts[0]["craft"] == "Woolen Cape" and crafts[0]["first_make"][0]["craft"] == "Bolt of Woolen Cloth"
     assert [c["skill_from"] for c in crafts] == sorted(c["skill_from"] for c in crafts)
     assert crafts[-1]["skill_to"] == 100
     # Journeyman (cap 150) at 75, from the trainers data.
@@ -29,9 +30,9 @@ def test_the_skill_up_follows_polestars_guide_and_says_what_it_lacks(ctx):
     assert p["recipes_known"] is None and p["recipes_unlock"]
     assert out["inventory"]["counts_known"] is False and out["inventory"]["unlock"]
     assert out["auction_house"]["prices_known"] is False
-    assert "Linen Cloth" in p["gold"]["unpriced"]
+    assert "Wool Cloth" in p["gold"]["unpriced"]
     assert p["gold"]["line"].startswith("Tailoring 60 → 100: ~")
-    assert p["next_step"].startswith("Make 32 Bolt of Linen Cloth first")
+    assert p["next_step"].startswith("Make 40 Bolt of Woolen Cloth first")
 
 
 def test_one_item_craft_or_buy(ctx):
