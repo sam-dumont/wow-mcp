@@ -12,9 +12,10 @@ CHAR = T.CHAR
 
 
 def _who(ctx: T.Ctx, char: str) -> dict:
-    """The character's class, race, side and level, and its talents as
-    Battle.net reads them now (T.current_talents: live from vm-wow, never
-    kept; None without them)."""
+    """The character's class, race, side and level, and its talents now
+    (T.current_talents: Battle.net's, else the newest whole build an addon
+    read, with `source`, `at` and `status`; None when no source has the
+    build)."""
     st = ctx.store
     snap = sheet_rows(T.one_row(st), T.cf(char))
     last = st.logs(f"{T.rec(char)} kind:in(xp, level) | fields _time, level | sort by (_time desc) | limit 1",

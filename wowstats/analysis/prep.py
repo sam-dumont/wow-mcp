@@ -151,7 +151,14 @@ from wowstats.stores import (
 # log's word after the Recorder's and Altoholic's: a spell the player cast in
 # a logged fight is known (source combatlog), so a rank learned with the
 # Recorder off no longer reads missing once it was cast.
-PREP_VERSION = 26
+# 27 (analyst A/B of 2026-11-30): a ride is a boat, zeppelin or tram of
+# Polestar's TravelData (_rides: the flag raised at a dock to the route's
+# other end, and the tram, which raises no flag, from the positions at its
+# two stations); the timeline names it (ride_route, ride_began). Every other
+# ride flag stays a record and is no ride in the timeline, the spans, ride_s
+# or rides. The owner's 430 flags (4 h) held 13 crossings: the rest were
+# stops in fights.
+PREP_VERSION = 27
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -188,7 +195,10 @@ KINDS = {
     "group": "group size changed (0 solo, 1-4 party members, raid size); never who",
     "pos": "a position: after 25 yd and 2 s since the last, or 4 yd and 20 s (in the positions table)",
     "zone": "the zone or subzone text changed",
-    "ride": "moved while the player's own speed is 0 (boat, zeppelin, lift, tram) on=1, and when that stops on=0",
+    "ride": "the Recorder's ride flag: the position moved while the player's own speed is 0, on=1, and when "
+            "that stops on=0. It comes on aboard a boat or a zeppelin, and also at a stop in a fight, on a lift "
+            "and on a flight: the flag alone is no ride. The rides are the spans of kind ride and the "
+            "timeline's ride and ride_route (a flag raised at one of Polestar's docks, and the tram)",
     "taxi": "a flight took off (from_node, to_node)",
     "land": "a flight landed (seconds in the air)",
     "death": "the player died; npc_id/npc_level: the last hostile creature that targeted or hit the player within "
@@ -340,7 +350,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "instance": "dungeon name while inside a dungeon run (dungeon_runs), else NULL",
         "dungeon_trip_id": "dungeon_trips.trip_id when the segment starts inside a trip, else NULL",
         "afk": "1 while the AFK flag is on", "combat": "1 while in combat", "dead": "1 from death to revive",
-        "taxi": "1 from taxi to land", "ride": "1 while the ride flag is on",
+        "taxi": "1 from taxi to land",
+        "ride": "1 during a boat, zeppelin or tram ride (ride_route), not whenever the ride flag is on",
         "mounted": "flags bit 1 of the last position", "speed": "speed of the last position, yards/s",
         "since_pos_s": "seconds from the last position record to t0 (NULL before the first)",
         "opened_by": "kind of the record that starts the interval",
@@ -349,9 +360,18 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "in_raid": "1 in a raid, 0 not, from the same group record (NULL: unknown)",
         "swimming": "flags bit 2 of the last position",
         "ghost": "flags bit 32 (dead or ghost) of the last position, until a revive",
-        "indoors": "flags bit 4 of the last position"}),
+        "indoors": "flags bit 4 of the last position",
+        "ride_route": "during a ride: the boat, zeppelin or tram, Polestar's TravelData id "
+                      "(boat-menethil-southshore, tram-stormwind-ironforge); else NULL. A boat or zeppelin: from "
+                      "the Recorder's ride flag raised within 100 yd of the route's dock to its off within 1,000 "
+                      "yd of the other end (a flag that ends elsewhere: to the last position there). The tram, "
+                      "where the game gives no position and so no flag: from the last position at one station to "
+                      "the first at the other, the wait on the platform in it",
+        "ride_began": "1 on the interval a ride begins at, else 0: summed, the rides"}),
     "spans": ("Things the records give a start and an end for (on/off pairs and durations), as observed.", {
-        "kind": "afk, combat, ride, escort, dead (death to revive), taxi (taxi to land), rest (eat/drink aura), "
+        "kind": "afk, combat, ride (a boat, zeppelin or tram ride as timeline.ride_route reads it, the route "
+                "in detail; not every ride flag), "
+                "escort, dead (death to revive), taxi (taxi to land), rest (eat/drink aura), "
                 "instance (a dungeon run), zone (a zone record to the next one or the session's end)",
         "t0": "start, unix seconds", "t1": "end, unix seconds", "dur_s": "t1 - t0",
         "session_id": "login span of t0", "detail": "what (instance name, rest kind, zone|subzone, quest id)"}),
@@ -946,6 +966,113 @@ def query(store, stream: str, char: str) -> list[dict]:
     return store.vl(f"{stream} {cf} -feed:wow-player -feed:wow-prices -feed:wow-combatlog", limit=VL_PAGE)
 
 
+def _rides(rec: list[dict], sess_of: list[int], trips: dict) -> tuple[dict[int, str], set[int]]:
+    """The boat, zeppelin and tram rides: ({the index of the record a ride
+    begins at: its route, Polestar's TravelData id}, {the index of the record
+    each ends at}). Polestar lists the real routes with their docks and
+    stations (Nav/TravelData.lua, the route reference's transports), so a
+    ride is read from the records against them, each source in turn:
+
+    1. The Recorder's ride flag, raised within DOCK_REACH_YD of a route's
+       end. The ride lasts to the flag's off when that is within
+       ARRIVAL_REACH_YD of the route's other end. A flag that ends
+       elsewhere (a hearth cast on deck, a flight taken straight off the
+       boat, a logout aboard: the flag then runs on, or has no off) is
+       ended by the next source, the records' own positions: at the last
+       record of the unbroken run that places the character within
+       ARRIVAL_REACH_YD of the other end, a taxi record cutting it short.
+       No record there while the flag is on: boarded and stepped off, no
+       ride.
+    2. No flag at all: the Recorder raises it when the position moves while
+       the player's own speed is 0, and the Deeprun Tram's instance gives
+       no position. The positions on both sides say it: a record within
+       DOCK_REACH_YD of one end of a route and the very next record with a
+       position within DOCK_REACH_YD of its other end, in one login, is that
+       ride, the wait on the platform in it.
+
+    Every other ride flag is no ride: a knockback or a pull in a fight
+    moves the character at speed 0 too (430 flags on the owner's records:
+    13 boats, and 6 trams with no flag)."""
+    from wowstats.plan import tripcost  # wowstats.plan reads this module's TRAVEL
+
+    legs = tripcost.transport_legs(trips)
+    frames = trips.get("frames") or {}
+    reach, far = tripcost.DOCK_REACH_YD, tripcost.ARRIVAL_REACH_YD
+    # The maps an end can be seen from (its frame, the arrival reach wider): most records are on none.
+    ends = {pt for _tid, s, e in legs for pt in (s, e)}
+    maps = {int(m) for m, (c, left, right, top, bottom) in frames.items()
+            if any(pt[0] == c and min(top, bottom) - far <= pt[1] <= max(top, bottom) + far
+                   and min(left, right) - far <= pt[2] <= max(left, right) + far for pt in ends)}
+    at: dict[int, tuple] = {}  # record index -> its world point, for a record with a position near a route
+    placed: list[int] = []  # every record with a position, in order
+    for i, r in enumerate(rec):
+        m = _int(r.get("map_id")) if r.get("kind") not in ("map", "poi") else None
+        x, y = (_flt(r.get("x")), _flt(r.get("y"))) if m is not None else (None, None)
+        if x is None or y is None:
+            continue
+        placed.append(i)
+        pt = tripcost.to_world(trips, m, x, y) if m in maps else None
+        if pt:
+            at[i] = pt
+    starts: dict[int, str] = {}
+    stops: set[int] = set()
+    taken: list[tuple[int, int]] = []
+
+    def ride(a: int, b: int, tid: str) -> None:
+        starts[a] = tid
+        stops.add(b)
+        taken.append((a, b))
+
+    def flag(on: int, off: int | None, last: int) -> None:
+        best = None
+        for tid, s, e in legs:
+            if tripcost.yards(at.get(on), s) > reach:
+                continue
+            if off is not None and tripcost.yards(at.get(off), e) <= far:
+                end = off
+            else:
+                run = []
+                for k in range(on + 1, (off if off is not None else last) + 1):
+                    if rec[k].get("kind") == "taxi":
+                        break
+                    if k not in at_all:
+                        continue
+                    if tripcost.yards(at.get(k), e) <= far:
+                        run.append(k)
+                    elif run:
+                        break  # left the far end: a hearth, a walk away
+                end = run[-1] if run else None
+            if end is not None and (best is None or tripcost.yards(at.get(end), e) < best[0]):
+                best = (tripcost.yards(at.get(end), e), end, tid)
+        if best:
+            ride(on, best[1], best[2])
+
+    at_all = set(placed)
+    on = None
+    for i, r in enumerate(rec):
+        if i and sess_of[i] != sess_of[i - 1]:
+            if on is not None:
+                flag(on, None, i - 1)  # logged out aboard: the positions end it
+            on = None
+        if r.get("kind") != "ride":
+            continue
+        if _on(r.get("on")):
+            on = i if on is None else on
+        elif on is not None:
+            flag(on, i, i)
+            on = None
+    if on is not None:
+        flag(on, None, len(rec) - 1)
+    for a, b in zip(placed, placed[1:], strict=False):
+        if a not in at or b not in at or sess_of[a] != sess_of[b] or any(x <= a < y for x, y in taken):
+            continue
+        tid = next((tid for tid, s, e in legs
+                    if tripcost.yards(at[a], s) <= reach and tripcost.yards(at[b], e) <= reach), None)
+        if tid:
+            ride(a, b, tid)
+    return starts, stops
+
+
 class _Frames:
     """Map sizes in yards (map records first, then the KB's ui_map frames)."""
 
@@ -1176,8 +1303,10 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     # Walk the records once: state, tables.
     st = {"zone": None, "subzone": None, "map_id": None, "guide": None, "step": None, "afk": 0, "combat": 0,
           "dead": 0, "taxi": 0, "ride": 0, "mounted": 0, "speed": None, "pos_t": None, "group_size": None,
-          "in_raid": None, "swimming": 0, "ghost": 0, "indoors": 0}
+          "in_raid": None, "swimming": 0, "ghost": 0, "indoors": 0, "ride_route": None}
     open_spans: dict[str, tuple[float, str | None]] = {}
+    rides, ride_ends = _rides(rec, sess_of, getattr(route, "trips", None) or {})
+    ride_began = 0  # 1 until the ride's first interval is written
     air_end = math.inf  # when the flight in the air ends (flights)
     last_pos: dict | None = None
     bar: tuple[int, int] | None = None  # the previous xp record's (xp, xp_max): xp_gained
@@ -1205,6 +1334,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                     close(kk, tlast, sess_of[i - 1])
             for f in ("afk", "combat", "taxi", "ride"):
                 st[f] = 0
+            st["ride_route"], ride_began = None, 0
             # The Recorder writes a group record at each session's start:
             # until it comes, the group is unknown (never "solo").
             st["group_size"] = st["in_raid"] = None
@@ -1218,6 +1348,13 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         # (a position, a kill, loot, a quest, a death, combat, another
         # take-off). 8 take-offs with no landing doubled taxi_s on real data
         # (audit 2026-11-28); zone_time above cuts the same seconds.
+        # A boat, zeppelin or tram ride ends and begins at the records _rides named.
+        if i in ride_ends:
+            st["ride"], st["ride_route"] = 0, None
+            close("ride", t, s_id)
+        if i in rides:
+            st["ride"], st["ride_route"], ride_began = 1, rides[i], 1
+            opn("ride", t, rides[i], s_id)
         if st["taxi"] and t >= air_end:
             st["taxi"] = 0
             close("taxi", t, s_id)
@@ -1328,7 +1465,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
             elif k == "group":
                 st["group_size"], st["in_raid"] = _int(r.get("size")), _on(r.get("raid"))
             on = _on(r.get("on"))
-            if k in ("afk", "combat", "ride", "escort"):
+            if k in ("afk", "combat", "escort"):  # the ride flag alone is no ride (_rides): it stays a record
                 if k != "escort":
                     st[k] = 1 if on else 0
                 if on:
@@ -1360,7 +1497,9 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                                 st["zone"], st["subzone"], st["map_id"], st["guide"], st["step"], instance_at(t),
                                 st["afk"], st["combat"], st["dead"], st["taxi"], st["ride"], st["mounted"],
                                 st["speed"], (t - st["pos_t"]) if st["pos_t"] is not None else None, k,
-                                st["group_size"], st["in_raid"], st["swimming"], st["ghost"], st["indoors"]))
+                                st["group_size"], st["in_raid"], st["swimming"], st["ghost"], st["indoors"],
+                                st["ride_route"], ride_began))
+                ride_began = 0
     if rec:
         for kk in list(open_spans):
             close(kk, rec[-1]["_t"], sess_of[-1])
@@ -1375,7 +1514,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     db.executemany("INSERT INTO xp VALUES (?,?,?,?,?,?,?,?,?,?)", xp_rows)
     db.executemany("INSERT INTO timeline (session_id,t0,t1,dur_s,time_local,hour_local,level,zone,subzone,map_id,"
                    "guide,step,instance,afk,combat,dead,taxi,ride,mounted,speed,since_pos_s,opened_by,group_size,"
-                   "in_raid,swimming,ghost,indoors) VALUES (" + ",".join("?" * 27) + ")", tl_rows)
+                   "in_raid,swimming,ghost,indoors,ride_route,ride_began) VALUES (" + ",".join("?" * 29) + ")", tl_rows)
     db.executemany("INSERT INTO spans VALUES (?,?,?,?,?,?)", span_rows)
     db.execute("UPDATE spans SET session_id = (SELECT r.session_id FROM records r WHERE r.t <= spans.t0 "
                "ORDER BY r.t DESC LIMIT 1) WHERE session_id IS NULL")
@@ -1445,7 +1584,7 @@ def _schema(db: sqlite3.Connection) -> None:
         time_local TEXT, hour_local INTEGER, level INTEGER, zone TEXT, subzone TEXT, map_id INTEGER, guide TEXT,
         step INTEGER, instance TEXT, afk INTEGER, combat INTEGER, dead INTEGER, taxi INTEGER, ride INTEGER,
         mounted INTEGER, speed REAL, since_pos_s REAL, opened_by TEXT, dungeon_trip_id INTEGER, group_size INTEGER,
-        in_raid INTEGER, swimming INTEGER, ghost INTEGER, indoors INTEGER);
+        in_raid INTEGER, swimming INTEGER, ghost INTEGER, indoors INTEGER, ride_route TEXT, ride_began INTEGER);
     CREATE INDEX timeline_t ON timeline(t0);
     CREATE TABLE spans (kind TEXT, t0 REAL, t1 REAL, dur_s REAL, session_id INTEGER, detail TEXT);
     CREATE TABLE sessions (session_id INTEGER PRIMARY KEY, start_t REAL, end_t REAL, start_local TEXT,

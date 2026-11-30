@@ -460,15 +460,127 @@ def test_mcp_reads_the_current_talents_from_battlenet(loaded):
         assert out["talents"]["spec"] == "Discipline" and out["talents"]["source"] == "Battle.net"
         assert [t["points"] for t in out["talents"]["points"]] == [16, 0, 7]
         assert out["talents"]["as_of"].startswith("2025-11-18") and out["talents_why"] is None
-        assert classtools._who(ctx, fakes.CHAR)["talents"]["spec"] == "Discipline"
+        assert out["talents"]["status"] == "current"
+        who = classtools._who(ctx, fakes.CHAR)["talents"]
+        assert (who["spec"], who["source"], who["source_key"], who["status"]) == (
+            "Discipline", "Battle.net", "battlenet", "current")
         # The person turned the switch off (a multi-user install): no talents in the chat.
         off = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url), env={}, bnet=False)
         out = tools.call(off, "character_summary", {"char": fakes.CHAR})
         assert out["talents"] is None and "Battle.net data to my AI" in out["talents_why"]
+        assert tools.NO_ADDON_BUILD in out["talents_why"]
         assert classtools._who(off, fakes.CHAR)["talents"] is None
-        # No vm-wow at all: none, and the reason the page gives.
+    finally:
+        fake.close()
+
+
+FDB_BUILD = {"feed": "wow-foreverdb", "kind": "talents", "source": "foreverdb", "talents": "02--10542001251202051",
+             "layout": "1a2b3c", "class": "PRIEST", "level": 43, "addon_version": "0.77.3", "fdb_v": 1}
+
+
+def test_mcp_reads_the_current_talents_from_an_addon_without_battlenet(loaded):
+    """No Battle.net (no vm-wow, or the person's switch off), and ForeverDB
+    captured the whole build: Discipline 2, Shadow 31. The talents are that
+    build, in the client's trees, with who read it, when, and its standing:
+    never "no talents known" while a source has them."""
+    from tests.mcp import fakes
+    from wowstats import classguide
+    from wowstats.mcp import classtools, tools
+    from wowstats.mcp.store import Store
+
+    reads = [{**FDB_BUILD, "_time": fakes._t(d, 20), "source_id": f"foreverdb:talents:x:{d}"} for d in (15, 16)]
+    fake = fakes.FakeStores(raw=[*fakes.RAW, *reads])
+    try:
+        for ctx in (tools.Ctx(store=Store(vl_url=fake.url)),
+                    tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url), env={}, bnet=False)):
+            out = tools.call(ctx, "character_summary", {"char": fakes.CHAR})
+            tal = out["talents"]
+            assert out["talents_why"] is None and (tal["spec"], tal["source"]) == ("Shadow", "ForeverDB")
+            assert tal["points"] == [{"tree": "Discipline", "points": 2}, {"tree": "Holy", "points": 0},
+                                     {"tree": "Shadow", "points": 31}]
+            assert tal["as_of"] == fakes._t(16, 20)[:19] + "Z" and tal["status"] in ("current", "outpaced")
+        who = classtools._who(ctx, fakes.CHAR)["talents"]
+        ranks = classguide.ranks_of(who)
+        assert who["source_key"] == "foreverdb" and ranks["Shadowform"] == 1 and sum(ranks.values()) == 33
+        g = tools.call(ctx, "class_guide", {"char": fakes.CHAR})
+        assert g["talents_from"].startswith("ForeverDB's newest read of the whole build, ")
+    finally:
+        fake.close()
+    # Battle.net on, its read of 2025 older than the addon's of 16 Nov 2026: the newest whole read is the
+    # current one, the addon's. And the Recorder saw a talent spell learned after that read: said with it.
+    learned = {"_time": fakes._t(17, 9), "feed": "wow-recorder", "kind": "learn", "spell_id": 14751,
+               "name": "Inner Focus", "source_id": "rec:9:9:9"}
+    fake = fakes.FakeStores(raw=[*fakes.RAW, *reads, learned], metrics=_bnet_metrics(PRIEST_BNET))
+    try:
+        tal = tools.call(tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url)), "character_summary",
+                         {"char": fakes.CHAR})["talents"]
+        assert (tal["source"], tal["spec"], tal["learned_since"]) == ("ForeverDB", "Shadow", ["Inner Focus"])
+    finally:
+        fake.close()
+
+
+def test_the_gear_advice_and_the_card_read_an_addons_build_without_battlenet(loaded):
+    """The same chain as the MCP's (Views.talents_now), for the gear
+    advice's spec detection and the page's talent card: no Battle.net, no
+    spec picked in a gear addon, and ForeverDB captured a build with its 5
+    points in Discipline. The advice scores for Discipline and says who
+    read the talents; the card draws that build and names its source.
+    Without the capture: the levelling default, and what would bring the
+    talents."""
+    from tests.mcp import fakes
+    from wowstats.mcp import tools
+    from wowstats.mcp.store import Store
+
+    sheet = {**{k: v for k, v in fakes.GEAR[0].items() if k != "spec"}, "feed": "wow-gear"}
+    reads = [{**FDB_BUILD, "talents": "5--", "_time": fakes._t(d, 20), "source_id": f"foreverdb:talents:x:{d}"}
+             for d in (15, 16)]
+    got = {}
+    for name, extra in (("none", []), ("addon", reads)):
+        fake = fakes.FakeStores(raw=[*fakes.raw_but("wow-gear", add=(sheet,)), *extra])
+        try:
+            ctx = tools.Ctx(store=Store(vl_url=fake.url))
+            got[name] = (tools.call(ctx, "gear", {"char": fakes.CHAR}), tools._views(ctx).char(fakes.CHAR))
+        finally:
+            fake.close()
+    gear, card = got["addon"]
+    assert gear["spec"] == "Discipline"
+    assert "most of your talent points are in Discipline (Discipline 5, as ForeverDB last read them)" in gear["spec_from"]
+    tal = card["talents"]
+    assert (tal["available"], tal["source"], tal["source_key"]) == (True, "ForeverDB", "foreverdb")
+    assert tal["status"] in ("current", "outpaced") and tal["at"] == fakes._t(16, 20)[:19] + "Z"
+    assert card["spec"]["name"] == "Discipline" and card["spec"]["split"] == "5/0/0"
+    assert [(s["name"], s["points"]) for s in tal["sections"]] == [("Discipline", 5), ("Holy", 0), ("Shadow", 0)]
+    assert all({"col", "row", "name", "rank", "max"} <= set(n) for s in tal["sections"] for n in s["nodes"])
+    gear, card = got["none"]
+    assert gear["spec"] == "Shadow" and "or an addon that saves the whole build" in gear["spec_from"]
+    assert not card["talents"]["available"] and card["spec"]["name"] is None
+
+
+def test_mcp_says_no_talents_only_when_no_source_has_the_build(loaded):
+    """Neither Battle.net nor an addon's whole build: none, and why. The
+    Recorder's learned talent spells alone are not a build, so they give
+    none either."""
+    from tests.mcp import fakes
+    from wowstats.mcp import classtools, tools
+    from wowstats.mcp.store import Store
+
+    learned = {"_time": fakes._t(16, 20), "feed": "wow-recorder", "kind": "learn", "spell_id": 15473,
+               "name": "Shadowform", "source_id": "rec:9:9:9"}
+    # The combat log: the player cast Inner Focus in a fight, with no learn record of it.
+    cast = {"_time": fakes._t(16, 21), "feed": "wow-fight", "source_id": "fight:x:1", "rev": 2_000_009,
+            "duration_s": 10.0, "active_s": 10.0, "damage": 100, "hits": 1, "kills": 0, "absorbed": 0,
+            "damage_taken": 0, "spells": json.dumps([{"id": 14751, "name": "Inner Focus", "damage": 0,
+                                                      "overkill": 0, "hits": 0, "crits": 0, "casts": 1}])}
+    fake = fakes.FakeStores(raw=[*fakes.RAW, learned, cast])
+    try:
         bare = tools.Ctx(store=Store(vl_url=fake.url))
-        assert tools.call(bare, "character_summary", {"char": fakes.CHAR})["talents_why"] == talents.NO_TALENTS
+        out = tools.call(bare, "character_summary", {"char": fakes.CHAR})
+        assert out["talents"] is None and out["talents_why"] == (
+            talents.NO_TALENTS + tools.NO_ADDON_BUILD + " Talent spells they show known: Inner Focus (Discipline, "
+            "the combat log's casts); Shadowform (Shadow, Polestar Recorder). `talent_changes` has when.")
+        assert classtools._who(bare, fakes.CHAR)["talents"] is None
+        g = tools.call(bare, "class_guide", {"char": fakes.CHAR})
+        assert g["talents_from"].startswith("the class path (no talents from Battle.net or an addon")
     finally:
         fake.close()
 

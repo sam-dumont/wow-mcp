@@ -405,8 +405,9 @@ the newer time.
   edits in its Adjust weights window) and `min_upgrade` (its smallest
   upgrade worth showing): still stored, read by nothing. The gear scores are
   ForeverDB.net's weights only (docs/gear-reference.md).
-- No talents. They come from Battle.net's API only (the exporter's
-  `/specializations`, below). Shippers before 0.7.0 sent `talents`,
+- No talents. They come from Battle.net's API (the exporter's
+  `/specializations`, below), else from the whole build an addon read
+  (`wow-foreverdb` kind `talents`, `wow-talents`). Shippers before 0.7.0 sent `talents`,
   `talent_ranks`, `talent_nodes`, `talents_level` and `talents_date` from
   Vulcan SimBench's `/simx` export: still stored, read by nothing.
 - `spec` (ForeverLevelingBiS, else GearQuestForever's pick) and `spec_from`, the addon it came from

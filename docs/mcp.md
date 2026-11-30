@@ -680,15 +680,27 @@ comparison off and the `coach` prompt compares you with your own past levels ins
 
 ## Battle.net data reaches the MCP only when you turn it on
 
-Your character's current talents come from Battle.net:
+Your character's current talents come from Battle.net first (the page's
+talent card and the gear advice's spec read the same chain, described below):
 `character_summary` gives the spec, the points per tree and when Battle.net
 read them, `talent_changes` what changed (the stored history's sources, and Battle.net's last 3 weeks), and
 `class_guide`, `class_meta` and `sanity_check` work from them. The MCP reads them live from vm-wow, the store the dashboard reads
 (23 days), and keeps nothing. On a multi-user install the same "Battle.net
 data to my AI" setting as below decides; without it `talents` is null and
 `talents_why` says so. A one-person install has no such setting: the
-person who set `VM_URL` gets their talents. No Battle.net client: no
-talents, and the class guide follows the class path.
+person who set `VM_URL` gets their talents.
+
+Without Battle.net (no client, or the setting off), or when an addon read
+the build after Battle.net's last read, the current build is the newest
+whole build an addon read: ForeverDB's capture or WoWSims Exporter's save,
+your own addon data. `talents.source` names it, `as_of` is its read time,
+`status` is `outpaced` when other sources stored talent changes after that
+read (the build may be older than the character) and `learned_since` lists
+the talent spells the Recorder saw learned after it. The Recorder's learn
+records, Altoholic's spellbook and the combat log's casts hold talent
+spells, never points per tree, so they are not a build: with no whole build
+`talents` is null, `talents_why` lists the talent spells they show known,
+and the class guide follows the class path.
 
 The WoW Token price and the ruleset status come from Blizzard's API (the
 project reads no Auction House API: auction prices are your own Auctionator

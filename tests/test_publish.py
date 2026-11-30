@@ -372,8 +372,9 @@ TREE = ("tree", "points")
 TALENT_KEYS = {
     "spec", "talents", "legacy", *keys("spec.", ("name", "source", "split", "points", "scored_for")),
     *keys("spec.points[].", TREE), *keys("spec.scored_for.", ("key", "label", "source")),
-    *keys("talents.", ("available", "source", "at", "level", "spec", "why", "unmatched", "points",
-                       "sections")),
+    # source_key, status, learned_since: who read the build the card draws (Views.talents_now).
+    *keys("talents.", ("available", "source", "source_key", "status", "learned_since", "at", "level", "spec", "why",
+                       "unmatched", "points", "sections")),
     *keys("talents.points[].", TREE), *keys("talents.sections[].", ("name", "points", "nodes", "edges")),
     *keys("talents.sections[].nodes[].", ("col", "row", "name", "icon", "rank", "max", "desc")),
     *keys("talents.sections[].edges[].", ("fc", "fr", "tc", "tr")),

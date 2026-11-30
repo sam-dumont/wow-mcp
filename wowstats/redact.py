@@ -120,10 +120,12 @@ M3D_RECIPE = {
     "collections": [{"slot": None, "model": None, "textures": {}, "geosets": M3D_GEOSETS}],
 }
 # The card's talents (wowstats.talents): the frame the game draws, filled in
-# from Battle.net's API.
+# from Battle.net's API or from the newest whole build an addon read
+# (Views.talents_now), with who read it, when, and its standing.
 TREE_POINTS = {"tree": None, "points": None}
 TALENTS = {
-    **{k: None for k in ("available", "source", "at", "level", "spec", "why", "unmatched")},
+    **{k: None for k in ("available", "source", "source_key", "status", "at", "level", "spec", "why", "unmatched")},
+    "learned_since": [None],
     "points": [TREE_POINTS],
     "sections": [{"name": None, "points": None,
                   "nodes": [{k: None for k in ("col", "row", "name", "icon", "rank", "max", "desc")}],
