@@ -1093,6 +1093,17 @@ def last_refresh(state: dict) -> dict | None:
     return {"at": r.get("at"), "by": by, "via": r.get("via") or ("auto" if by == "server" else "client")}
 
 
+def made_on(state: dict) -> int | None:
+    """The prepared data's version the character's last analysis was made
+    on: prep_version in the manifest of its last run that explored. None:
+    no such run, or one kept before a run recorded its manifest (never
+    guessed)."""
+    r = explored(state.get("runs") or [])
+    m = (state.get("manifests") or {}).get((r or {}).get("manifest") or "") or {}
+    v = m.get("prep_version")
+    return v if isinstance(v, int) else None
+
+
 def names_mark(finding: dict) -> dict:
     """The `untrusted` field of a finding whose text may hold another
     player's name: its evidence reads a table with a name column

@@ -466,6 +466,17 @@ class App:
 
         return auto.service().age(self.env, name)
 
+    def analysis_status(self, name: str) -> dict | None:
+        """Where the character's analysis stands and the ways to refresh it
+        (auto.Service.freshness): the full view's line and its button, the
+        MCP's `analysis_status`. None when it can't be read."""
+        from wowstats.analysis import auto
+
+        try:
+            return auto.service().freshness(self.env, name)
+        except Exception:  # noqa: BLE001 - a line of status, never the page's error
+            return None
+
     def public_off(self) -> bool:
         """The person turned their public page off in Settings (public view only)."""
         return self.page_settings is not None and not self.page_settings.get().public
@@ -1221,6 +1232,27 @@ def make_handler(root: App, tenancy=None):
                     except gearmode.ModeError as e:
                         return self.json(409, {"error": str(e)})
                     return self.json(200, {"ok": True, "mode": gearmod.modes_out(kept)})
+                if full and path == "/api/analysis/refresh" and self.command == "POST":
+                    # The full view's Refresh button: the server's own run of one
+                    # character (auto.Service.refresh_now). JSON only, as /api/plan.
+                    from wowstats.analysis import auto
+
+                    if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
+                        return self.json(415, {"error": "send JSON (Content-Type: application/json)"})
+                    try:
+                        n = int(self.headers.get("Content-Length") or "0")
+                        body = json.loads(self.rfile.read(n) if 0 < n <= 1024 else b"{}")
+                    except ValueError:
+                        body = None
+                    name = str(body.get("name") or "").replace(" ", "-") if isinstance(body, dict) else ""
+                    if not CHAR_RE.match(name):
+                        return self.json(400, {"error": "expected {\"name\": \"Name-Realm\"}"})
+                    if not app.known(name):
+                        return self.json(404, {"error": f"no events for {name}"})
+                    r = auto.service().refresh_now(app.env, name)
+                    if not r["started"]:
+                        return self.json(409, {"error": r["why"], **r})
+                    return self.json(202, r)
                 if full and path == "/api/plan" and self.command == "POST":
                     from wowstats.plan import http as plan_http
 
@@ -1340,7 +1372,14 @@ def make_handler(root: App, tenancy=None):
                     a = analysis.answer(app.analysis_env, name, "full")
                     if a.get("last_analysis"):  # how old it is (auto.Service.age): the page marks it out of date
                         a["age"] = app.analysis_age(name)
+                    # Where it stands, in every state, and the ways to refresh it.
+                    if app.analysis_env.get("ANALYSIS_STATE_DIR") and app.known(name):
+                        a["analysis_status"] = app.analysis_status(name)
                     return self.json(200, a)
+                if path == "/api/analysis/refresh":  # the page polls its own run (POST above starts it)
+                    from wowstats.analysis import auto
+
+                    return self.json(200, auto.service().progress(app.env))
                 if path == "/api/nudge":  # refresh from your own assistant before the server pays for it
                     name = (qs.get("name", [""])[0] or "").replace(" ", "-")
                     if not CHAR_RE.match(name):

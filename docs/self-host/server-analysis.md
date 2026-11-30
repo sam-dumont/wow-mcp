@@ -21,7 +21,8 @@ vLLM and LM Studio speak the same API but nobody has tried them yet.
 A player who refreshes from their own AI never costs you anything. The server's runs are there
 for the friends who never do: the timer only starts one once a character has {{analysis_hours}} hours of play
 since anyone last refreshed it. No MCP call starts a server run, `dashboard_refresh` included,
-and /admin has no "run now" button either: the timer is the only way in.
+and /admin has no "run now" button. Besides the timer there is one way in: the person's own
+**Refresh on the server** button under "How you play" on their full page (below).
 
 ## What the server does
 
@@ -34,6 +35,22 @@ with or without a provider: when it was made, the play since, the level then and
 refresh it. The findings stay below it, as they were then. When the Recorder missed play since
 (off for an evening), it says the play can't be counted rather than calling it current.
 `play_analysis` and `whats_new` carry the same facts as `age`.
+
+The section says where the analysis stands in every state, not only once it is out of date:
+**Current**, **Getting old** (from 5 hours of play before the threshold, `ANALYSIS_NUDGE_LEAD`,
+and never before half of it), **Out of date**, **Made on older analysis data** (the prepared
+data it was made on is not the version this server serves now, whatever its age) and
+**No analysis yet**. `play_analysis` and `character_summary` carry the same object on every
+answer, as `analysis_status`, with one sentence (`said`) for the assistant to pass on.
+
+With a provider configured, the full page has a **Refresh on the server** button under that
+line. It starts one run of that character on the same worker, caps and spend file as the timer,
+whatever the timer says. Before the click it says what a run costs (your install's average run,
+else the estimate below) and on whose credit. It is refused, with the reason on the page, while
+a run of that person runs or waits, and when a run would cross the month's budget. The page
+follows the run and shows the new analysis when it ends, without a reload. One run at a time per
+person. Without a provider there is no button, and the line says to ask your own assistant, which
+stays the free way. The public page, a friend's view and a zogzog bundle never have the button.
 
 - **When:** once a character has been played {{analysis_hours}} hours (`ANALYSIS_STALE_PLAYED_HOURS`) since its
   analysis was last refreshed. Each character has its own timer. Play time is the journal's
