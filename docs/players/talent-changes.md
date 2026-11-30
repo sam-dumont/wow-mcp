@@ -25,8 +25,12 @@ Each source says where it stands:
   That read never counts as your build;
 - **nothing from it yet**.
 
-When two sources hold different builds right now, the block says "The sources differ now" and
-gives each one's value.
+When two sources hold different builds right now, a status line at the top of the block says
+"The sources differ now on 2 points: the newest read wins on the build above." Each source's
+value sits under "Sources and method", with where each source stands.
+
+The block shows the three newest changes; the older ones are behind Details. When two sources
+saw the same change, it is one row, "also seen by" the other.
 
 Your zogzog link shows the same changes. Your public page shows each one's day and source,
 never a time of day.

@@ -35,7 +35,22 @@ AI fall back to the Recorder's time in combat per kill and say so: that one coun
 between pulls too, so it reads slower and hides a damage change.
 
 The Fights block sits in the Leveling tab, and Kill speed is one of the Overview's four
-numbers. Your AI gets the same from the semantic layer (`kill_speed`, `fight_seconds_per_kill`,
+numbers.
+
+## The Fights block
+
+Closed, it says your kill speed over all your logged fights, and three numbers about those
+fights: seconds a kill, the level gap (how far above or below your level the mobs were, with
+the share above it) and mobs a pull (with the share of pulls of 2 or more). The to-do line
+under them names one change your own fights back, like picking mobs at or below your level.
+
+A faster kill can mean a better build or easier mobs. So when your talents change, the page
+also compares like with like: fights of the same kind (level gap, pull size, elite or not) on
+both sides of the change. The sentence then adds your damage on like fights against the build
+before, always with a word: "0.99× the build before: flat" (within 0.03 is flat), "more" or
+"less". Details has the full mix and a row per build: its fights, its kill speed, the damage
+and seconds on like fights against the build before ("1.04×, slower"), and how many fights
+the comparison used. Your AI gets the same from the semantic layer (`kill_speed`, `fight_seconds_per_kill`,
 `dps`), per level, per talent build, per pull size and per opener.
 
 Quest-kill pace is something else: ForeverDB's seconds between two quest kills, finding the mob

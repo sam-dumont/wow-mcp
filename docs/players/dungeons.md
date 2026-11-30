@@ -3,8 +3,10 @@
 **For:** players with a wow-stats page. **At the end:** you know which dungeon to run at your
 level, what to do before you go, and what to expect from one run.
 
-The Dungeons section is in the Leveling tab: a card for every dungeon around your level. The
-one worth running now is also the Overview's Dungeon move.
+The Dungeons section is in the Leveling tab. A dungeon worth a run now gets a card; every
+other dungeon around your level is one line with why not yet ("only if a group is going",
+"opens at 46"), and the line opens to the same details. The one worth running now is also the
+Overview's Dungeon move.
 
 ![Zul’Farrak lists gear drops, a quest handed in outside and the party from Nibbet’s last run. Uldaman lists Explorer’s League Lodestar as a quest reward.](../images/dungeons.webp)
 
@@ -19,6 +21,8 @@ one worth running now is also the Overview's Dungeon move.
 
 <details>
 <summary>A card, top to bottom</summary>
+
+A card shows the header, the verdict and Next; the rest sits behind its Details.
 
 **The header**: the dungeon, its level range, a link to its dungeon guide, and how many
 times you ran it ("ran it 1×").

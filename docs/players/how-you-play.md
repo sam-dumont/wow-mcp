@@ -26,8 +26,8 @@ do". The next analysis checks it again: proposed again, it's back; not proposed,
 
 - **Ask your own AI**: the block shows the prompt to paste, with a copy control. It costs the
   server nothing.
-- **Wait**: when the host turned it on, the server refreshes it by itself after enough play, on
-  the host's AI credit. The line says when.
+- **Wait**: when the host turned it on, the server refreshes it by itself after enough play, and
+  the host pays for it: on your own credit if you host it yourself. The line says when and whose.
 
 One analysis runs at a time per character. While your AI runs one (its last call under an hour
 old), the server's run waits. While the server runs one, your AI's analysis calls
