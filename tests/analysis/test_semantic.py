@@ -724,3 +724,24 @@ def test_records_fall_in_their_dungeon_run(fights):
     assert {r["run"]: r["kill_records"] for r in got} == want
     runs = {r["run"] for r in table(ask(fights, metrics=["run_count"], group_by=["run"]))}
     assert set(want) <= runs
+
+
+def test_the_compiled_views_are_kept_on_disk(demo, tmp_path, monkeypatch):
+    """A new process reads the views per grain it compiled before (1.6 to
+    5.3 s each start, 2026-11-30), under a key of everything the compile
+    reads: other column types or other code are compiled again."""
+    monkeypatch.setenv("WOW_STATE_DIR", str(tmp_path))
+    compiled = []
+    real = semantic._compile_views
+    monkeypatch.setattr(semantic, "_compile_views", lambda sig: compiled.append(sig) or real(sig))
+    semantic._view_sql.cache_clear()
+    try:
+        first = semantic.view_sql(demo["con"])
+        semantic._view_sql.cache_clear()  # a new process
+        again = semantic.view_sql(demo["con"])
+        assert again == first and len(compiled) == 1
+        sig = semantic.signature(demo["con"])
+        assert semantic.views_kept(sig).is_file()
+        assert semantic.views_kept(sig[:-1]) != semantic.views_kept(sig)
+    finally:
+        semantic._view_sql.cache_clear()
