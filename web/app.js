@@ -1041,11 +1041,12 @@ const THIST_TITLE = 'Talent changes';
 const THIST_STATUS = {
   current: 'up to date',
   outpaced: 'may be out of date: other addons saw changes after its last save',
+  behind: 'behind the game: an addon had already saved a newer build when it was last read',
   no_events: 'nothing from it yet',
   unavailable: 'not available here',
   expired: `no longer current: this page was built more than ${BNET_KEPT_DAYS} days ago`,
 };
-const THIST_NAMES = { wowsims: 'WoWSims Exporter', foreverdb: 'ForeverDB' };
+const THIST_NAMES = { wowsims: 'WoWSims Exporter', foreverdb: 'ForeverDB', battlenet: 'Battle.net' };
 const THIST_WHY = {
   unreachable: STATIC ? 'didn\u2019t answer when this page was built' : 'didn\u2019t answer: reload the page in a minute',
   no_client: 'not on this site (no Battle.net client)',
@@ -1054,9 +1055,12 @@ const THIST_WHY = {
 // its changes go, its source line says why.
 function withoutExpiredBnet(t) {
   if (!t || !bnetExpired(t.generated_at)) return t;
-  const sources = (t.sources || []).map((s) => (s.source === 'battlenet' && s.status === 'current'
-    ? { ...s, status: 'expired', first_read: null, last_read: null } : s));
-  return { ...t, sources, changes: (t.changes || []).filter((c) => c.source !== 'battlenet'),
+  const sources = (t.sources || []).map((s) => (s.source === 'battlenet' && (s.status === 'current' || s.status === 'behind')
+    ? { ...s, status: 'expired', first_read: null, last_read: null, behind: null } : s));
+  // Where the sources differ: without Battle.net's value, and only what still differs.
+  const disagree = (t.disagree || []).map((d) => ({ ...d, values: d.values.filter((v) => v.source !== 'battlenet') }))
+    .filter((d) => new Set(d.values.map((v) => v.value)).size > 1);
+  return { ...t, sources, disagree, changes: (t.changes || []).filter((c) => c.source !== 'battlenet'),
     available: sources.some((s) => s.source !== 'battlenet' && s.status !== 'no_events' && s.status !== 'unavailable')
       || sources.some((s) => s.status === 'expired') };
 }

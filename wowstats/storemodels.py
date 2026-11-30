@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 
-from wowstats.stores import num, opt_num, parse_t
+from wowstats.stores import SESSION_GAP_S, num, opt_num, parse_t
 
 GROUPED = ("grouped", "dungeon")
 # The people met, as every reader of wow-player asks for them: a name the
@@ -24,6 +24,10 @@ GROUPED = ("grouped", "dungeon")
 # the People list went from 353 to 479 on the owner's data (2026-11-29).
 # The combat log's groupmates (context "grouped") are met and stay.
 MET = 'player:* -context:="combat"'
+# Two addons saving at one logout land seconds apart: a snapshot's change
+# seen within one session gap of another addon's newest read is that same
+# save (as wowstats.analysis.state counts a source's changes_since).
+SAME_SAVE_S = SESSION_GAP_S
 
 
 def fold_names(rows: list[dict]) -> list[dict]:
@@ -157,13 +161,68 @@ BUILD_WHY = {
     "after_newest_read": "after Battle.net's newest read, and a stored source saw the talents change since (the "
                          "Recorder saw a talent spell learned, or an addon saved another build): Battle.net's next "
                          "read (2 hours apart) settles it",
-    "source_outpaced": "after the addon's newest read, and other sources stored talent changes since",
+    "source_outpaced": "after the addon's newest read, and other sources stored a talent change or a level "
+                       "gained since",
     "no_source": "no source has read the whole build",
 }
 
 
+def behind(y: dict, x: dict) -> bool:
+    """Whether build `y` is one that build `x` grew out of: no tree with more
+    points than `x` has there, and fewer in total. Points only ever leave a
+    tree by a respec, and a respec shows as a tree with more points than
+    before. So a source that shows `y` after another source read `x` is
+    running late; it has seen no change."""
+    def points(z: dict) -> list[int]:
+        return [int(n) for n in str(z.get("build") or "").split("/") if n.strip().isdigit()]
+
+    a, b = points(y), points(x)
+    n = max(len(a), len(b))
+    a, b = a + [0] * (n - len(a)), b + [0] * (n - len(b))
+    return n > 0 and all(i <= j for i, j in zip(a, b, strict=True)) and sum(a) < sum(b)
+
+
+def settle(builds: list[dict], addons: tuple[str, ...]) -> list[dict]:
+    """`builds` with Battle.net's late reads marked. Battle.net's profile
+    lags the game: on 2026-11-30 it still read 2/0/31 nine minutes after
+    ForeverDB had captured 4/0/31, and build_at took that later read for the
+    newer truth (280 fights under the old build). The chain is the addons
+    first, Battle.net last, so a Battle.net build whose last read comes
+    after an addon's capture of a build it is `behind` gets:
+
+    - `behind`: {source, build, read}, the addon's capture that shows it;
+    - `held_until_t`: how far it still holds a fight. Up to the addon's last
+      read before that capture, the start of the window the change fell in:
+      Battle.net showed the old build until after that window had closed, so
+      it can't say where in it the change happened. When the capture is the
+      addon's first read there is no window, and it holds up to the capture.
+
+    Such a build is never in force after its newest read and never a move
+    past the addon's (build_at). The comparison is with the addon's newest
+    capture at that last read, so a respec the addon itself captured since
+    is the addon's word. One that only took points out (reset, not yet
+    spent again) can't be told from a late read until the next capture: the
+    addon's build stands meanwhile."""
+    mine = sorted((x for x in builds if x["source"] in addons), key=lambda x: x["from_t"])
+    out = []
+    for y in builds:
+        # Each addon's newest capture made before this build's last read.
+        newest = [max(xs, key=lambda x: x["from_t"]) for s in addons
+                  if (xs := [x for x in mine if x["source"] == s and x["from_t"] < y["until_t"]])]
+        ahead = [x for x in newest if y["source"] == "battlenet" and behind(y, x)]
+        if not ahead:
+            out.append(y)
+            continue
+        x = min(ahead, key=lambda x: (x["from_t"], addons.index(x["source"])))
+        before = max((z["until_t"] for z in mine if z["source"] == x["source"] and z["until_t"] < x["from_t"]),
+                     default=x["from_t"])
+        out.append({**y, "behind": {"source": x["source"], "build": x["build"], "read": x["from"]},
+                    "held_until_t": max(y["from_t"], min(before, y["until_t"]))})
+    return out
+
+
 def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
-             changed: tuple | list = ()) -> tuple[dict | None, str, str | None]:
+             changed: tuple | list = (), leveled: tuple | list = ()) -> tuple[dict | None, str, str | None]:
     """(the build in force over a fight from `a` to `b`, its basis, why not):
     from the first source of `order` (the addons that read the whole build,
     then Battle.net) with a build whose span holds the whole fight: `reads`,
@@ -181,38 +240,54 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
     44 fights and 68 kills on the current build where the log had 52 and 80
     (A/B, 2026-11-30).
 
+    An addon's newest build holds the same way: until a stored source says
+    the talents may have moved, which is `changed` or `leveled`, the levels
+    gained as (earliest, seen) (a point to spend). A snapshot's change seen
+    within one session gap of the addon's newest read is the same logout's
+    save, not a later change. The source's standing is not asked: it reads
+    outpaced once any other source stores a change of any kind (a weapon
+    skill-up), which set ForeverDB's capture aside for every later fight.
+
     An addon's `in_force` build yields to Battle.net's reads. The addons
     save at logout and a fight is sent in the middle of a session, so after
-    a respec the addon's newest build is the old one, and its standing
-    (`current`) only knows the stored sources, which Battle.net is not.
-    When Battle.net shows another build after the addon's newest read, the
-    addon's build holds only up to the last Battle.net read that still
-    showed it (the start of the window the change fell in; the addon's own
-    newest read when Battle.net has none in between). A later fight gets
-    Battle.net's build when its span holds the whole fight, else none
-    (`source_outpaced`)."""
-    bnet = sorted((x for x in builds if x["source"] == "battlenet"), key=lambda x: x["from_t"])
+    a respec the addon's newest build is the old one. When Battle.net shows
+    another build after the addon's newest read, the addon's build holds
+    only up to the last Battle.net read that still showed it (the start of
+    the window the change fell in; the addon's own newest read when
+    Battle.net has none in between). A later fight gets Battle.net's build
+    when its span holds the whole fight, else none (`source_outpaced`).
+
+    The other way round, a Battle.net build an addon's capture shows was
+    `behind` (settle) is no move: it holds a fight only up to its
+    `held_until_t`, and past that the addons' reason stands."""
+    bnet = sorted((x for x in builds if x["source"] == "battlenet" and not x.get("behind")),
+                  key=lambda x: x["from_t"])
     why, outpaced = "no_source", False
     for source in order:
         mine = [x for x in builds if x["source"] == source]
         if not mine:
             continue
+        late = False
         for x in mine:
-            if x["from_t"] <= a and b <= x["until_t"]:
+            if x["from_t"] <= a and b <= x.get("held_until_t", x["until_t"]):
                 return x, "reads", None
+            if x.get("behind"):
+                late = late or x["from_t"] <= a
+                continue
             if (x["from_t"] <= a and x.get("open") and source == "battlenet"
                     and not any(seen > x["until_t"] and first <= b for first, seen in changed)):
                 return x, "in_force", None
-            if x["from_t"] <= a and x.get("open") and source != "battlenet" and x.get("status") == "current":
+            if x["from_t"] <= a and x.get("open") and source != "battlenet":
                 # Battle.net's first build after the addon's newest read that isn't the addon's.
                 moved = next((y for y in bnet if y["until_t"] > x["until_t"] and y["build"] != x["build"]), None)
-                if moved is None:
+                if moved is not None and b > max((y["until_t"] for y in bnet if y["build"] == x["build"]
+                                                  and y["from_t"] < moved["from_t"]), default=x["until_t"]):
+                    outpaced = True
+                elif not any(seen > x["until_t"] + (SAME_SAVE_S if first < seen else 0) and first <= b
+                             for first, seen in (*changed, *leveled)):
                     return x, "in_force", None
-                still = max((y["until_t"] for y in bnet if y["build"] == x["build"]
-                             and y["from_t"] < moved["from_t"]), default=x["until_t"])
-                if b <= still:
-                    return x, "in_force", None
-                outpaced = True
+        if late:
+            continue  # Battle.net's reads there were late: the addons' reason stands
         if a < min(x["from_t"] for x in mine):
             why = "before_first_read"
         elif b > max(x["until_t"] for x in mine):
@@ -223,14 +298,15 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
 
 
 def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
-                 changed: tuple | list = ()) -> dict:
+                 changed: tuple | list = (), leveled: tuple | list = ()) -> dict:
     """Each fight with the build in force (build_at), read back through the
     `fight_builds` model: per build, oldest first, its fights, kills, active
     seconds, damage, damage per second and seconds per kill, then the fights
     with no build by reason. `fights`: {fight_t, t_end, level, zone, damage,
     active_s, kills}, from the prepared copy; `builds`: Views.talent_history's
     spans, Battle.net's among them when the person lets them reach the
-    model; `changed`: build_at's. Joined for this one answer: the relation lives for the call, so
+    model (its late reads marked: settle); `changed`, `leveled`:
+    build_at's. Joined for this one answer: the relation lives for the call, so
     nothing of Battle.net's reaches the prepared tables or the copy.
 
     One build is one row whatever the source: fights one after the other
@@ -241,7 +317,7 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
     rows in a row are the before and after of a change."""
     rel, runs = [], []
     for f in sorted(fights, key=lambda f: float(f["fight_t"])):
-        x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order, changed)
+        x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order, changed, leveled)
         rel.append({"fight_t": f["fight_t"], "level": f.get("level"), "zone": f.get("zone"),
                     "damage": f.get("damage"), "active_s": f.get("active_s"), "kills": f.get("kills"),
                     "build_source": (x or {}).get("source"), "build": (x or {}).get("build"),

@@ -325,6 +325,32 @@ def talent_spells_seen(ask, cls) -> list[dict]:
                   key=lambda x: (x["tree"] or "", x["talent"], x["source"]))
 
 
+def _with_battlenet(found: list[dict], builds: list[dict]) -> list[dict]:
+    """`found` (the stored sources' disagreements) with Battle.net's newest
+    read where its points in a tree differ from an addon's newest build
+    (the builds' open spans; none of Battle.net's without `live`): its
+    value beside theirs, points per tree first. `behind`: "battlenet" when
+    an addon's capture shows that read was late (storemodels.settle), so
+    its build is not the one the fights are filed under. Said, never
+    dropped: a late read is still what Battle.net shows."""
+    newest = {b["source"]: b for b in builds if b.get("open")}
+    bn = newest.pop("battlenet", None)
+    if bn is None or not newest:
+        return found
+    trees = {(d["kind"], d["what"]): dict(d) for d in found if d["kind"] == "talent_tree"}
+    for t in bn["trees"]:
+        theirs = {s: next((x["points"] for x in b["trees"] if x["tree"] == t["tree"]), 0)
+                  for s, b in sorted(newest.items())}
+        if all(n == t["points"] for n in theirs.values()):
+            continue
+        d = trees.setdefault(("talent_tree", t["tree"]), {"kind": "talent_tree", "what": t["tree"]})
+        d["values"] = [{"source": "battlenet", "value": t["points"]},
+                       *({"source": s, "value": n} for s, n in theirs.items())]
+        if bn.get("behind"):
+            d["behind"] = "battlenet"
+    return [*trees.values(), *(d for d in found if d["kind"] != "talent_tree")]
+
+
 def _talent_disagreements(ask) -> list[dict]:
     """Where the stored sources that hold the whole build (WoWSims Exporter,
     ForeverDB) show different values now: [{kind, what, values: [{source,
@@ -676,6 +702,13 @@ class Views:
         text whoever read it: ForeverDB's Shadow 31 and Battle.net's "Shadow
         Magic" 31 with no Holy line are both 2/0/31.
 
+        Battle.net's profile lags the game. A read of its that shows a build
+        an addon's earlier capture has grown out of is a late read
+        (storemodels.settle): its span says so (`behind`), it is no change
+        (nor is the profile catching up afterwards), Battle.net's source
+        line reads `behind` with the capture that shows it, and `disagree`
+        lists its value beside the addon's.
+
         {"char", "available", "why", "sources": [...], "changes": [...] newest
         first, "builds", "days", "since", "not_recorded", "addon"}."""
         from wowstats import classguide, missing, storemodels, wowsims
@@ -797,7 +830,12 @@ class Views:
                             "battlenet", talents.in_tabs(x.get("trees") or [], trees), parse_t(x["t"]).timestamp(),
                             parse_t(x.get("until") or x["t"]).timestamp(), status="current", open=False))
                     mine[-1]["open"] = True
-                    builds += mine
+                    # The addons first: a read that shows a build an addon's capture already grew out
+                    # of is the profile running late (storemodels.settle), no build and no change.
+                    builds = storemodels.settle(builds + mine, BUILD_SOURCES)
+                    late = {b["until_t"]: b["behind"] for b in builds if b.get("behind")}
+                    if builds[-1].get("behind"):
+                        bn["status"], bn["behind"] = "behind", builds[-1]["behind"]
                     # The addons first: an addon that read the whole build before the window and after it
                     # tells this change itself, between its own two reads.
                     reads = {}
@@ -815,6 +853,12 @@ class Views:
                         c["after"] = talents.in_tabs(c["after"], trees)
                         if c["before"] == c["after"] and not c["gained"] and not c["dropped"]:
                             continue  # the same build, spelled another way by two reads
+                        # From a late read to no more than the addon had captured: the profile
+                        # catching up with a change the addon told with its own window.
+                        told = late.get(w0)
+                        now = "/".join(str(x["points"]) for x in c["after"])
+                        if told and (now == told["build"] or storemodels.behind({"build": now}, told)):
+                            continue
                         out.append({**c, "t": _utc(t), "source": "battlenet", "source_name": info["name"],
                                     "basis": "reads" if w0 is not None else "open_start",
                                     "window_start": _utc(w0) if w0 is not None else None,
@@ -822,7 +866,7 @@ class Views:
                                     # Reads were missed inside the window: wider than the 2 hours between two reads.
                                     "outage": bool(x.get("outage"))})
             sources.append(bn)
-            res["available"] = res["available"] or bn["status"] == "current"
+            res["available"] = res["available"] or bn["status"] in ("current", "behind")
             if any(x["source"] == "wowsims" and x["status"] != "no_events" for x in sources):
                 try:
                     res["not_recorded"] = wowsims.missing_from(cat or talents.shared().get(), cls,
@@ -833,7 +877,7 @@ class Views:
         res["changes"] = out
         res["builds"] = sorted(builds, key=lambda b: (b["from_t"], b["source"]))
         res["since"] = min((x["last_read"] for x in sources if x["last_read"]), default=None)
-        res["disagree"] = _talent_disagreements(ask)
+        res["disagree"] = _with_battlenet(_talent_disagreements(ask), res["builds"])
         if not res["available"]:
             res["why"] = "no_source"
         return res
@@ -845,7 +889,10 @@ class Views:
         (ForeverDB, then WoWSims Exporter), else Battle.net's (in `history`,
         talent_history's answer, only when it was asked with `live`). A
         source's newest build stays in force after its newest read until a
-        stored source says the talents changed (`history`'s changes). Joined
+        stored source says the talents changed (`history`'s changes; for an
+        addon's build a level gained too, a point to spend). A Battle.net
+        read an addon's capture shows was late holds no fight past the start
+        of the window that change fell in (storemodels.settle). Joined
         for this one answer through the `fight_builds` store model
         (wowstats.storemodels.fight_builds): Battle.net's builds are read
         from vm-wow per call and reach no prepared table, no copy on disk
@@ -878,7 +925,15 @@ class Views:
         # build in force after Battle.net's newest read (storemodels.build_at).
         changed = [(t - float(c.get("window_s") or 0), t) for c in history.get("changes") or []
                  if c.get("source") != "battlenet" for t in [parse_t(c["t"]).timestamp()]]
-        out = storemodels.fight_builds(fights, history.get("builds") or [], order, changed)
+        # The levels gained (a point to spend), each by its most exact source: what ends an
+        # addon's newest build in force besides a talent change.
+        dings: dict = {}
+        for r in self.layer_ask(char)(metrics=["change_to", "window_s_max"], group_by=["state_source", "seen_t"],
+                                      where=[{"dimension": "state_kind", "op": "=", "value": "level"}]):
+            t, w = float(r["seen_t"]), float(r["window_s_max"] or 0)
+            if r["change_to"] not in dings or w < dings[r["change_to"]][1] - dings[r["change_to"]][0]:
+                dings[r["change_to"]] = (t - w, t)
+        out = storemodels.fight_builds(fights, history.get("builds") or [], order, changed, sorted(dings.values()))
         have = {b["source"] for b in history.get("builds") or []}
         return {**out, "sources": [s for s in order if s in have]}
 

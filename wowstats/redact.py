@@ -536,8 +536,8 @@ ZOGZOG: dict[str, dict] = {
     # `generated_at`: the page drops the Battle.net part of a bundle older
     # than the store's 23 days (web/app.js BNET_KEPT_DAYS).
     "talents": {**_keys("char", "days", "available", "why", "since", "generated_at"),
-                "sources": [_keys("source", "name", "status", "why", "first_read", "last_read", "cadence", "shows",
-                                  "cannot_show")],
+                "sources": [{**_keys("source", "name", "status", "why", "first_read", "last_read", "cadence", "shows",
+                                     "cannot_show"), "behind": _keys("source", "build", "read")}],
                 "addon": _keys("name", "url", "then"),
                 "changes": [{**_keys("date", "t", "source", "source_name", "basis", "window_start", "window_s",
                                      "outage"),
@@ -545,7 +545,7 @@ ZOGZOG: dict[str, dict] = {
                              "after": [_keys("tree", "points")],
                              "gained": [_keys("name", "spell", "from", "to")],
                              "dropped": [_keys("name", "spell", "from", "to")]}],
-                "disagree": [{**_keys("kind", "what"), "values": [_keys("source", "value")]}],
+                "disagree": [{**_keys("kind", "what", "behind"), "values": [_keys("source", "value")]}],
                 "not_recorded": [None]},
     "analysis": {**_keys("available", "char"),
                  "nudges": [_keys("text", "where", "blocked_by", "next_step", "verdict", "at_level")],

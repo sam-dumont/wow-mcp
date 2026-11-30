@@ -452,10 +452,11 @@ def test_a_battlenet_change_is_shown_where_no_addon_read_covers_it(cat):
     """WoWSims Exporter saved on 09-01, 09-03 and 11-18. Battle.net's change
     of 09-02 lies between two of its reads (the addon tells that change
     itself, the same respec isn't listed twice); the one of 11-19, after its
-    last save, is Battle.net's alone: listed, with its two reads."""
+    last save (17/0/7), is Battle.net's alone, a build past that save: listed,
+    with its two reads."""
     covered = reading("2026-09-02T14:00:00Z", 3, 0, until="2026-11-19T10:00:00Z",
                       window_start="2026-09-02T12:00:00Z")
-    after = reading("2026-11-19T12:00:00Z", 9, 0, window_start="2026-11-19T10:00:00Z")
+    after = reading("2026-11-19T12:00:00Z", 19, 7, window_start="2026-11-19T10:00:00Z")
     store = Plain(readings=[reading("2026-09-02T10:00:00Z", 0, 3, until="2026-09-02T12:00:00Z"), covered, after])
     h = AddonViews(ROWS, store=store).talent_history("Testpriest-Fixture", "PRIEST")
     [bn] = [c for c in h["changes"] if c["source"] == "battlenet"]
@@ -582,6 +583,108 @@ def test_an_addons_newest_build_yields_to_a_later_battlenet_read():
     assert storemodels.build_at(21000, 21100, builds[1:], order, learned) == (None, None, "after_newest_read")
     # No Battle.net at all (the switch off): the addon's build stands, as before.
     assert storemodels.build_at(10000, 10100, builds[:1], order)[1] == "in_force"
+
+
+def lagging(bnet_readings, extra=()):
+    """The lab's case of 2026-11-30, with placeholder names and days:
+    ForeverDB captured 2/0/31 on the 8th and the 9th (10:39:35), then
+    4/0/31 on the 10th at 11:51:14 (two points in Discipline). The Recorder
+    went on recording after that capture (a weapon skill-up, nothing about
+    talents), which is all it takes for ForeverDB's standing to read
+    outpaced. Battle.net's profile lags the game."""
+    char = "Testpriest-Fixture"
+    fdb = [{"_time": t, "feed": "wow-foreverdb", "kind": "talents", "char": char, "source": "foreverdb",
+            "talents": f"{disc}--10542001251202051", "layout": "1a2b3c", "class": "PRIEST", "level": 44,
+            "addon_version": "0.77.3", "fdb_v": 1, "source_id": f"foreverdb:talents:{char}:{i}"}
+           for i, (t, disc) in enumerate((("2026-11-08T08:44:39Z", "02"), ("2026-11-09T10:39:35Z", "02"),
+                                          ("2026-11-10T11:51:14Z", "22")))]
+    skill = [{"_time": t, "feed": "wow-recorder", "kind": "skill", "char": char, "skill_id": 228, "rank": rank,
+              "max_rank": 220, "source_id": f"recorder:{char}:skill:{rank}"}
+             for t, rank in (("2026-11-10T08:10:00Z", 200), ("2026-11-10T12:40:00Z", 201))]
+    fights = [fight("2026-11-08T20:00:00Z"),  # between ForeverDB's two captures of 2/0/31
+              fight("2026-11-09T20:00:00Z"), fight("2026-11-10T09:00:00Z"),  # inside the window the change fell in
+              fight("2026-11-10T11:55:00Z"),  # after the capture, before Battle.net's read of 12:00
+              fight("2026-11-10T13:00:00Z"), fight("2026-11-10T14:20:00Z")]  # after it
+    v = FightViews([], [*fdb, *skill, *extra, *fights], store=Plain(readings=bnet_readings))
+    h = v.talent_history(char, "PRIEST")
+    return h, v.fight_builds(char, h)
+
+
+def test_a_battlenet_read_never_puts_back_a_build_an_addon_has_moved_past(cat):
+    """Battle.net read 2/0/31 at 12:00, nine minutes after ForeverDB captured
+    4/0/31, and all 280 fights of the lab were filed under 2/0/31: the later
+    read was taken for the newer truth, and ForeverDB's capture was set
+    aside as outpaced. A read that shows a build an addon's earlier capture
+    has grown out of (no tree with more points, fewer in total) is the
+    profile running late: no build for a fight, no change, and said. The
+    fights after the capture have the addon's build; the ones inside the
+    window the change fell in have none, since Battle.net showed the old
+    build until after that window had closed and can't say where in it the
+    points were spent."""
+    h, got = lagging([reading("2026-11-08T08:00:00Z", 2, 31, until="2026-11-10T12:00:00Z")])
+    src = {s["source"]: s for s in h["sources"]}
+    assert src["foreverdb"]["status"] == "outpaced"  # as on the lab: the Recorder stored a skill-up since
+    assert (src["battlenet"]["status"], src["battlenet"]["behind"]) == (
+        "behind", {"source": "foreverdb", "build": "4/0/31", "read": "2026-11-10T11:51:14Z"})
+    assert h["disagree"] == [{"kind": "talent_tree", "what": "Discipline", "behind": "battlenet",
+                              "values": [{"source": "battlenet", "value": 2}, {"source": "foreverdb", "value": 4}]}]
+    assert [(c["source"], c["t"], c["window_start"]) for c in h["changes"]] == [
+        ("foreverdb", "2026-11-10T11:51:14Z", "2026-11-09T10:39:35Z")]
+    assert [(b["build"], b["sources"], b["fights"]) for b in got["builds"]] == [
+        ("2/0/31", [read_by("foreverdb", "reads", 1)], 1), ("4/0/31", [read_by("foreverdb", "in_force", 3)], 3)]
+    assert [(u["why"], u["fights"]) for u in got["unknown"]] == [("change_window", 2)]
+
+
+def test_battlenet_catching_up_is_no_second_change(cat):
+    """Two hours later Battle.net reads 4/0/31 too. Between its two reads lies
+    the profile catching up with a change ForeverDB already told with its
+    own window, not a change at 14:00: not listed, nothing differs any
+    more, and the fights are filed as before."""
+    h, got = lagging([reading("2026-11-08T08:00:00Z", 2, 31, until="2026-11-10T12:00:00Z"),
+                      reading("2026-11-10T14:00:00Z", 4, 31, window_start="2026-11-10T12:00:00Z")])
+    assert [c["source"] for c in h["changes"]] == ["foreverdb"] and h["disagree"] == []
+    assert bnet(h)["status"] == "current" and "behind" not in bnet(h)
+    assert [(b["build"], b["fights"]) for b in got["builds"]] == [("2/0/31", 1), ("4/0/31", 3)]
+    assert [(u["why"], u["fights"]) for u in got["unknown"]] == [("change_window", 2)]
+
+
+def test_a_level_gained_after_the_capture_ends_the_build_in_force(cat):
+    """What keeps an addon's newest build in force after its newest read is
+    that no stored source says the talents may have moved: a talent change
+    seen, or a level gained (a point to spend). The Recorder's ding at 13:30
+    ends it: the fight before keeps 4/0/31, the one after has no build."""
+    ding = [{"_time": t, "feed": "wow-recorder", "kind": "level", "char": "Testpriest-Fixture", "level": level,
+             "source_id": f"recorder:Testpriest-Fixture:level:{level}"}
+            for t, level in (("2026-11-10T08:05:00Z", 44), ("2026-11-10T13:30:00Z", 45))]
+    _, got = lagging([reading("2026-11-08T08:00:00Z", 2, 31, until="2026-11-10T12:00:00Z")], extra=ding)
+    assert [(b["build"], b["fights"]) for b in got["builds"]] == [("2/0/31", 1), ("4/0/31", 2)]
+    assert {u["why"]: u["fights"] for u in got["unknown"]} == {"change_window": 2, "source_outpaced": 1}
+
+
+def test_a_later_battlenet_build_with_a_tree_ahead_is_a_change_not_a_late_read():
+    """Behind means the addon's build grew out of it. A read with more points
+    in some tree than the capture had (a respec) is a change: the addon's
+    newest build yields to it, as before."""
+    from wowstats import storemodels
+
+    def span(source, build, t0, t1, **more):
+        return {"source": source, "build": build, "from": str(t0), "until": str(t1), "from_t": float(t0),
+                "until_t": float(t1), **more}
+
+    order = ("foreverdb", "wowsims", "battlenet")
+    fdb = [span("foreverdb", "2/0/31", 100, 1000), span("foreverdb", "4/0/31", 5000, 5000, open=True)]
+    late = storemodels.settle([*fdb, span("battlenet", "2/0/31", 50, 6000, open=True)], order[:2])
+    assert late[-1]["behind"] == {"source": "foreverdb", "build": "4/0/31", "read": "5000"}
+    assert late[-1]["held_until_t"] == 1000.0  # the addon's last read before the capture
+    assert storemodels.build_at(5500, 5600, late, order)[:2] == (fdb[1], "in_force")
+    assert storemodels.build_at(7000, 7100, late, order)[:2] == (fdb[1], "in_force")
+    assert storemodels.build_at(3000, 3100, late, order) == (None, None, "change_window")
+    assert storemodels.build_at(500, 600, late, order)[:2] == (fdb[0], "reads")
+    respec = storemodels.settle([*fdb, span("battlenet", "2/0/31", 50, 4000),
+                                 span("battlenet", "10/0/20", 6000, 8000, open=True)], order[:2])
+    assert not any(x.get("behind") for x in respec)
+    assert storemodels.build_at(7000, 7100, respec, order)[:2] == (respec[-1], "reads")
+    assert storemodels.build_at(5500, 5600, respec, order) == (None, None, "source_outpaced")
 
 
 def test_with_the_switch_off_the_tool_reads_no_battlenet_build(cat, monkeypatch):

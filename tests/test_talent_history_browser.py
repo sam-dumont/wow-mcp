@@ -55,6 +55,10 @@ READINGS = [
 ]
 
 
+# Mode "late": Battle.net's profile running behind the game. Half a day after
+# ForeverDB captured Fire 5 (mode "both"), it still reads Fire 3.
+LATE = [_r(0.5, [("Arcane", 2), ("Fire", 3), ("Frost", 0)], [(11210, "Arcane Subtlety", 2), (11119, "Ignite", 3)])]
+
 # The same story as WoWSims Exporter saves it (the addon's own string, its
 # table data/wowsims-talents.json): Arcane Subtlety 2 and Ignite 3, the
 # same again, a respec into Improved Frostbolt 5, then Precision 1 and
@@ -69,7 +73,7 @@ class MageStore(PoisonStore):
     def talent_readings(self, name, days=21, now=None):
         if MODE["v"] == "down":
             raise OSError("vm-wow down")
-        return {"history": READINGS, "same": READINGS[3:4] * 2, "none": []}[MODE["v"]]
+        return {"history": READINGS, "same": READINGS[3:4] * 2, "none": [], "late": LATE}[MODE["v"]]
 
 
 @pytest.fixture(scope="module")
@@ -106,7 +110,7 @@ def site(tmp_path_factory):
     fdb.append({**fdb[-1], "talents": "0002-005", "_time": _t(1), "source_id": f"foreverdb:talents:{CHAR}:9"})
     both = pages.asker(CHAR, copies.build(saves + fdb, CHAR))
     mp.setattr(views.Views, "layer_ask",
-               lambda self, char: {"addon": held, "card": held, "both": both}.get(MODE["v"])
+               lambda self, char: {"addon": held, "card": held, "both": both, "late": both}.get(MODE["v"])
                or pages.asker(char, None))
     mp.setattr(wowsims, "missing_from", lambda cat, cls, bnet: ["Arctic Reach"] if MODE["v"] == "addon" else [])
     env = {"VL_URL": "http://vl.invalid", "MODEL3D": "off", "PUBLISH_DIR": str(tmp / "site"),
@@ -381,6 +385,26 @@ def test_two_builds_that_differ_are_both_shown(site, pw, engine):
         differ = box.locator(".tdiffer").inner_text()
         assert differ.startswith("The sources differ now: ") and "WoWSims Exporter" in differ and "ForeverDB" in differ
         assert "Fire" in differ and "ForeverDB" in box.locator(".tsources").inner_text()
+        assert no_side_scroll(pg) and not errors
+    finally:
+        MODE["v"] = "history"
+        b.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_a_battlenet_read_behind_an_addons_capture_says_so(site, pw, engine):
+    """Battle.net read Fire 3 after ForeverDB had captured Fire 5: its line
+    says it is behind the game, and the two values are shown side by side
+    under its own name."""
+    MODE["v"] = "late"
+    b, pg, errors = open_page(pw, engine, site["full"], 390)
+    try:
+        wait_count(pg, "#talents .thistory .tdiffer")
+        box = pg.locator("#talents .thistory")
+        assert "Battle.net behind the game: an addon had already saved a newer build when it was last read" in (
+            box.locator(".tsources").inner_text())
+        differ = box.locator(".tdiffer").inner_text()
+        assert "Battle.net 3" in differ and "ForeverDB 5" in differ and "battlenet" not in differ
         assert no_side_scroll(pg) and not errors
     finally:
         MODE["v"] = "history"
