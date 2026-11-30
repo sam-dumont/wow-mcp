@@ -5,8 +5,10 @@ when asked.
 
 Limits are about 3x what the owner's Mac measured on 30 Nov 2026 with the
 whole suite beside it (CI runners are slower). A failure names the endpoint,
-its time and its limit. The module costs about 40 s: one set build, one cold
-walk, the MCP answers twice."""
+its time and its limit. The demo here is one character, so SET_BUILD_S is
+one character's set: the kit's nine-character demo (dev/seed.py) took 144 s,
+16 s a character. The module costs about 40 s: one set build, one cold walk,
+the MCP answers twice."""
 
 from __future__ import annotations
 
@@ -23,12 +25,12 @@ from wowstats.mcp.store import Store as MStore
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
-SET_BUILD_S = 60.0  # measured 16.9 s quiet to 27.6 s loaded (audit), see the PR for after
+SET_BUILD_S = 60.0  # one character's set: 18 s first build, 8.5 s again, on the owner's Mac
 FROM_SET_MS = 50.0  # each endpoint served from the set
 WALK_FROM_SET_S = 1.0
 COLD_CHAR_S = 30.0  # /api/char on a fresh process, before any set
 COLD_WALK_S = 60.0
-TOOL_S = {"next_moves": 6.0, "character_summary": 4.0, "gear": 3.0}
+TOOL_S = {"next_moves": 3.0, "character_summary": 4.0, "gear": 1.0}  # warm: 1.05 s, 0.3 to 1.4 s, 0.2 s
 KEPT_MS = 50.0  # a kept tool answer
 
 
