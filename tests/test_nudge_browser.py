@@ -146,7 +146,9 @@ def test_no_card_below_the_threshold_and_the_first_one_said_apart(site, pw, engi
         pg.wait_for_selector("#nudgebox:not([hidden])", timeout=30000)
         text = pg.locator("#nudgebox").inner_text()
         assert "15h of play and no analysis yet." in text
-        assert "The server runs the first one any time now, on your own credit. Cheaper: ask your own assistant to run it." in text
+        # Due: when the server starts is something the player does, and asking the assistant holds it back.
+        assert ("The server runs the first one after your next /reload or logout, on your own credit. Cheaper: ask "
+                "your own assistant to run it; the server waits while it does.") in text
         assert not errors, errors
     finally:
         b.close()

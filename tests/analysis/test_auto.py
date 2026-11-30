@@ -992,21 +992,24 @@ def test_a_model_that_never_finishes_is_incomplete_and_the_old_text_stays(lab, k
     assert not again["started"] and "stopped recently" in again["skipped"]
 
 
-def test_a_rollback_never_erases_the_players_own_session(lab):
+def test_a_rollback_never_erases_a_write_from_this_process(lab):
     """External review of 0.7.0-rc.5: a server run that didn't finish put
-    back the files it found at its start, over whatever the player's own MCP
-    session wrote to the same character meanwhile. Two actors: the server's
-    run in this thread, the player in another (its own context, as an MCP
-    request has), proposing a finding while the server's model stalls."""
+    back the files it found at its start, over whatever was written to the
+    same character meanwhile. It was the player's own MCP session then; that
+    one is refused while the server's run goes (one driver per run, below),
+    so the other writer here is one that isn't a driver: the kept analysis
+    saved from another thread of this process while the server's model stalls."""
     import contextvars
     import threading
 
     e = lab.env("a")
-    mine = {**FINDINGS[0], "key": "players-own"}
     said: list = []
 
     def player():
-        said.append(tools.call(lab.ctx(e), "propose_finding", {"char": CHAR, "finding": mine}))
+        state = load_state(e, CHAR)
+        analysis.save_state(e, CHAR, {"schema": analysis.SCHEMA, "char": CHAR, "findings": {}, **state,
+                                      "own_mark": "written meanwhile"})
+        said.append({"stored": True})
 
     def server_model():
         inner = quits_after_a_lane()
@@ -1021,7 +1024,7 @@ def test_a_rollback_never_erases_the_players_own_session(lab):
 
     r = service(e, FakeAnthropic(Script(server_model()))).run_job(e, lab.ctx(e))["runs"][0]
     assert said and said[0]["stored"], said
-    assert "players-own" in kept(e), kept(e)  # the player's own finding survives the server's failed run
+    assert load_state(e, CHAR).get("own_mark") == "written meanwhile"  # it survives the server's failed run
     assert r["status"] == "incomplete" and "not rolled back" in r["why"], r
     # Nobody else wrote: the rollback runs as before (the old text stays).
     drive._WS.clear()
@@ -1143,10 +1146,13 @@ def test_an_automatic_refresh_waiting_behind_another_is_queued_not_running(lab, 
     assert b["state"] == "queued" and b["position"] == 1
     assert "queued behind another refresh (position 1)" in b["said"] and "running" not in json.dumps(b["said"])
     assert "queued behind 2 other refreshes (position 2)" in s.status(lab.ctx(ec))["said"]
-    # The client is told to let the server's run end before starting its own.
+    # While the server's run of that character goes, the client isn't handed
+    # the procedure to run beside it: refused, with who runs it.
     monkeypatch.setattr(auto, "_SERVICE", s)
-    assert tools.call(lab.ctx(ea), "dashboard_refresh", {})["do"].startswith(
-        "The server's automatic refresh is running for you now: let it end")
+    with drive.serving(ea, CHAR):
+        no = tools.call(lab.ctx(ea), "dashboard_refresh", {})
+    assert no["refused"] == "second_driver" and "do" not in no and "instructions" not in no
+    assert no["why"].startswith(f"The server is running {CHAR}'s analysis itself (its automatic refresh, started ")
     # a finishes; b's job is next.
     assert s._run_job(ka, job_a)["runs"][0]["status"] == "done"
     assert s.status(lab.ctx(eb))["position"] == 1 and s.status(lab.ctx(eb))["ahead"] == 0
@@ -1321,3 +1327,122 @@ def test_the_timers_own_run_still_says_auto(lab):
     s = service(e, FakeAnthropic(Script()), played=12 * H)
     assert s.run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
     assert refreshed(e)["via"] == "auto" and s.last_try(e)["via"] == "auto"
+
+
+# ---------------------------------------------------------------- one driver per run
+#
+# 2026-11-30, the live server. The owner's analysis was past its threshold; the
+# page and the MCP notice said the server would refresh it on his credit and
+# that running it from his own assistant was cheaper. He did. The timer's run
+# started on the same character meanwhile, resumed the same run file (a run
+# open since 28 Nov), and both drove it: his assistant saw a lane handed in
+# and findings it had not proposed, he paid for the server's run, and neither
+# side was told about the other.
+
+
+def mid_run(meanwhile, calls: list):
+    """`brain`, with `meanwhile()` called once, right after its first lane is
+    handed in: the server's run is in its lanes then. `calls`: the tools it called."""
+    inner = brain()
+    step, called = next(inner), False
+    while True:
+        calls.append(step[0])
+        got = yield step
+        if not called and step[0] == "analysis_submit" and step[1]["pass"] == "lane":
+            called = True
+            meanwhile()
+        step = inner.send(got)
+
+
+def test_while_the_servers_run_goes_the_players_assistant_is_refused_and_everything_says_so(lab, monkeypatch):
+    import contextvars
+    import threading
+
+    e = lab.env("a", **{auto.OWNER_MARK: "1"})
+    ctx = lab.ctx(e)
+    seen: dict = {}
+    s = service(e, None, played=16 * H)
+    monkeypatch.setattr(auto, "_SERVICE", s)
+
+    def assistant():  # an MCP request of the player's own client: its own thread and context
+        seen["progress"] = tools.call(ctx, "analysis_progress", {"char": CHAR})
+        seen["propose"] = tools.call(ctx, "propose_finding", {"char": CHAR,
+                                                             "finding": {**FINDINGS[0], "key": "players-own"}})
+        seen["refresh"] = tools.call(ctx, "dashboard_refresh", {"char": CHAR})
+        seen["sql"] = tools.call(ctx, "play_sql", {"char": CHAR, "query": "SELECT COUNT(*) AS n FROM levels"})
+        seen["status"] = s.freshness(e, CHAR, ctx.store)
+        seen["nudge"] = s.nudge(e, ctx.store)
+        seen["click"] = s.refresh_now(e, CHAR)
+
+    def meanwhile():
+        t = threading.Thread(target=contextvars.Context().run, args=(assistant,))
+        t.start()
+        t.join()
+
+    calls: list = []
+    s._client = FakeAnthropic(Script(mid_run(meanwhile, calls)))
+    k = s.key(e)
+    s._queued[k] = (e, ctx)
+    out = s._run_job(k, s._next(k))  # the timer's job, as the worker runs it
+    assert out["runs"][0]["status"] == "done", out
+    for name in ("progress", "propose", "refresh"):
+        got = seen[name]
+        assert got["refused"] == "second_driver", (name, got)
+        assert got["why"].startswith(f"The server is running {CHAR}'s analysis itself (its automatic refresh, started ")
+        assert "UTC, now at lane 2 of " in got["why"] and "wait for the server's" in got["why"]
+    assert seen["sql"]["result"].startswith("n\n")  # a question of the player's own is still answered
+    # What the page and the MCP read meanwhile: the server is doing it, never "run it yourself".
+    st = seen["status"]
+    assert (st["run"]["by"], st["run"]["via"]) == ("server", "auto") and st["run"]["at"].startswith("lane 2 of ")
+    assert "The server is running one itself right now (started " in st["said"]
+    assert "don't run it from the assistant" in st["said"] and "dashboard_refresh" not in st["said"]
+    assert seen["nudge"] is None
+    assert seen["click"]["refused"] == "in_progress"
+    # And the run is the server's alone: its own findings, its own counts, nothing of the assistant's.
+    last = load_state(e, CHAR)["runs"][-1]
+    assert sorted(kept(e)) == ["sessions-online", "xp-by-level"]
+    assert (last["kind"], last["findings"]["proposed"]) == ("server", len(FINDINGS))
+    assert last["coverage"]["sql_calls"] == calls.count("play_sql") > 0
+    assert drive.holder(e, CHAR) is None and "run" not in s.freshness(e, CHAR, ctx.store)
+
+
+def test_the_timer_and_the_button_wait_while_the_players_assistant_drives_the_run(lab):
+    from tests.analysis.test_drive import aged
+
+    e = lab.env("a", **{auto.OWNER_MARK: "1"})
+    ctx = lab.ctx(e)
+    s = service(e, NoProvider(), played=16 * H)  # past the threshold: the timer would run it now
+    assert s.nudge(e, ctx.store)["server_in_s"] == 0
+    # Past the threshold the status says when the server starts as something the player does, never "any time now".
+    assert s.freshness(e, CHAR, ctx.store)["said"].endswith(
+        "Otherwise the server runs one itself after the player's next /reload or logout (it waits while an "
+        "assistant runs one), on your credit.")
+    # He does what the notice asks: his assistant opens the run and hands in its survey.
+    assert tools.call(ctx, "analysis_brief", {"char": CHAR})["next"]["pass"] == "survey"
+    assert tools.call(ctx, "analysis_submit", {"char": CHAR, "pass": "survey", "answer": {"questions": QUESTIONS}})["accepted"]
+    why = s.run_job(e, ctx)
+    assert not why["started"] and why["skipped"].startswith(
+        f"your assistant is running {CHAR}'s analysis (at lane 1 of "), why
+    assert why["skipped"].endswith("the server's own run waits until 60 min after its last call")
+    assert s.last_try(e) == {}  # not a try: the next rebuild's check looks again, no 6 h wait
+    # The page's button says why not, and its click is refused with the same words.
+    st = s.freshness(e, CHAR, ctx.store)
+    assert st["run"]["by"] == "client" and st["refresh"]["server"]["blocked"] == why["skipped"]
+    click = s.refresh_now(e, CHAR)
+    assert (click["started"], click["refused"], click["why"]) == (False, "assistant_running", why["skipped"])
+    assert s.nudge(e, ctx.store) is None  # nothing to ask for: it is being done
+    # The assistant never comes back (the 28 Nov run sat for two days). An hour after its last call the
+    # run is nobody's: the timer's run starts, takes it over on the record, and keeps what was handed in.
+    aged(e, 1.5)
+    assert "blocked" not in s.freshness(e, CHAR, ctx.store)["refresh"]["server"]
+    s = service(e, FakeAnthropic(Script()), played=16 * H)
+    out = s.run_job(e, ctx)
+    assert out["started"] and out["runs"][0]["status"] == "done", out
+    run = json.loads(drive._run_path(e, CHAR).read_text())
+    (r,) = run["resumed"]
+    assert (r["by"], r["from"]) == ("server", "client") and r["idle_s"] >= 5400
+    assert r["kept"]["questions"] >= len(QUESTIONS) and r["kept"]["lanes"] > 0  # the survey, with what it added
+    # And the finished run's record says it was one: never a resumed run shown as if it were fresh.
+    last = load_state(e, CHAR)["runs"][-1]
+    assert last["kind"] == "server" and last["resumed"] == run["resumed"]
+    assert analysis.answer(e, CHAR)["last_run"]["resumed"] == run["resumed"]

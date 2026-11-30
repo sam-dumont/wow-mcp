@@ -1186,10 +1186,10 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     ups = upgrades(sem, (advice or {}).get("upgrades_all") or [])
     for u in ups:
         u["ah_copper"] = (scans.get(u.get("item_id")) or {}).get("copper")
-    from wowstats.analysis import standing
+    from wowstats.analysis import rank, standing
 
     st = state or {}
-    findings = sorted((st.get("findings") or {}).values(), key=lambda f: -float(f.get("score") or 0))
+    findings = rank((st.get("findings") or {}).values())  # judged under today's definitions first, as the page
     dungeons = []
     for aid, a in ((forever.data() or {}).get("areas") or {}).items():
         lv = a.get("levels") or []

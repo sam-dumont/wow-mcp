@@ -199,21 +199,27 @@ def test_every_place_that_names_the_version_the_server_serves_names_the_same_one
     analysis.save_state(env, D.CHAR, {
         "schema": analysis.SCHEMA, "char": D.CHAR,
         "manifests": {b["id"]: b for b in (build(judged, "2026.11.1"), build(made_on, "2026.11.2"),
-                                           build(rechecked, "2026.11.2"))},
+                                           build(rechecked, "2026.11.2"), build(now, "2026.11.2"))},
         "findings": {"old": kept("old", judged, [f"prep version {judged} -> {rechecked}",
                                                  "forever_db 2026.11.1 -> 2026.11.2"]),
-                     "newer": kept("newer", made_on, [f"prep version {made_on} -> {rechecked}"])},
+                     "newer": kept("newer", made_on, [f"prep version {made_on} -> {rechecked}"]),
+                     # Judged under what the server serves again (a rollback since the recheck marked it).
+                     "back": kept("back", now, [f"prep version {now} -> {rechecked}"])},
         "runs": [{"at": made("2026-11-18T21:00:00Z"), "kind": "client", "by": "player", "manifest": f"m{made_on}"},
                  {"at": made("2026-11-19T03:00:00Z"), "kind": "recheck", "manifest": f"m{rechecked}"}]})
     a = tools.call(ctx(env, st), "play_analysis", {})
     assert a["analysis_status"]["version"] == {"made_on": made_on, "now": now, "older": True}
     why = {f["key"]: f["revalidate"]["why"] for f in a["findings"]}
+    back = why.pop("back")
     assert why == {"old": [f"prep version {judged} -> {now}", "forever_db 2026.11.1 -> 2026.11.2"],
                    "newer": [f"prep version {made_on} -> {now}"]}
     assert {f["key"]: f["why"] for f in drive.to_revalidate(env, D.CHAR)} == why
+    # "back" is the next recheck's: said so, shown as not checked yet, handed to no run and retired by none.
+    assert back == [analysis.HOLDS_AGAIN] and not analysis.awaits_analysis({"revalidate": {"why": back}})
+    assert analysis.awaits_analysis({"revalidate": {"why": why["old"]}}) and not analysis.awaits_analysis({})
     # The build of the last run is that run's: no version beside the status that reads as the server's.
     assert "manifest" not in a and a["last_run"]["build"]["prep_version"] == rechecked
-    assert a["last_run"]["kind"] == "recheck" and a["to_revalidate"] == 2
+    assert a["last_run"]["kind"] == "recheck" and a["to_revalidate"] == 3
 
 
 def test_play_analysis_and_character_summary_carry_the_same_status_on_every_answer(stores, tmp_path, monkeypatch):

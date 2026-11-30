@@ -418,6 +418,15 @@ def migrate(state: dict, now: str | None = None) -> int:
 HOLDS_AGAIN = "judged under the definitions the server has again: the next recheck runs it"
 
 
+def awaits_analysis(f: dict) -> bool:
+    """Whether a kept finding waits for an analysis to judge it again: marked
+    `revalidate` for a reason that stands. One whose definitions are the
+    server's again (HOLDS_AGAIN) is the recheck's: no run is handed it and
+    none retires it."""
+    mark = f.get("revalidate")
+    return bool(mark) and mark.get("why") != [HOLDS_AGAIN]
+
+
 def _why_now(key: str, f: dict, builds: dict, serving: dict | None) -> list[str] | None:
     """Why a finding marked to revalidate is, against what the server serves
     now (manifest.serving) instead of the build of the recheck that marked
@@ -510,6 +519,27 @@ def score(f: dict) -> float:
     eff = math.log1p(float(f.get("effect") or 0) / 60.0) + 1.0
     smp = min(1.0, math.sqrt(float(f.get("sample") or 1) / 5.0))
     return round(float(f.get("weight", 1.0)) * int(f.get("relevance") or 1) * eff * smp, 4)
+
+
+def rank(findings) -> list[dict]:
+    """The order findings are kept in under the cap and shown in: the ones
+    judged under today's definitions first, then the ones marked
+    `revalidate`, each group by score. A marked finding's weight is frozen
+    (the recheck doesn't run it, so it neither fades nor is confirmed): by
+    score alone forty of them, at the weight of their old confirmations,
+    stood above every finding of a finished run, and the cap cut that run's
+    twenty-four (2026-11-30: a run that said "kept 24" changed nothing the
+    player saw)."""
+    return sorted(findings, key=lambda f: (bool(f.get("revalidate")), -float(f.get("score") or 0)))
+
+
+def capped(kept: dict) -> tuple[dict, list[str]]:
+    """The findings kept, MAX_KEPT at most, scored and in rank's order; and
+    the keys the cap cut."""
+    for f in kept.values():
+        f["score"] = score(f)
+    ranked = rank(kept.values())
+    return {f["key"]: f for f in ranked[:MAX_KEPT]}, [f["key"] for f in ranked[MAX_KEPT:]]
 
 
 def other_players(store, stream: str, char: str) -> set[str]:
@@ -884,10 +914,9 @@ def finish(env: dict, char: str, state: dict, kept: dict, nudges: list, patterns
         # the share port can't do again: a state from before (a gist
         # screened as a line) is never shared until a run screens it so.
         n["screen"] = "action"
-    for f in kept.values():
-        f["score"] = score(f)
-    ranked = sorted(kept.values(), key=lambda f: -f["score"])[:MAX_KEPT]
-    kept = {f["key"]: f for f in ranked}
+    kept, cut = capped(kept)
+    if cut:  # on the run's record, by key: never cut in silence
+        info["cut"] = [*info.get("cut", []), *cut]
     # A line on a finding to revalidate is kept (it comes back once the
     # finding is judged again) but held: out of every "do now" list.
     info["on_hold"] = 0
@@ -1118,7 +1147,7 @@ def time_budget(db, layer=None, ro=None) -> list[dict]:
 
 RUN_KEYS = ("at", "kind", "by", "via", "driver", "passes", "coverage", "questions", "findings", "clashes",
             "feasibility", "new", "confirmed", "faded", "revalidate", "carried_over", "manifest", "dropped",
-            "refused", "seconds_total")
+            "retired", "cut", "resumed", "refused", "seconds_total")
 
 
 def explored(runs: list[dict]) -> dict | None:
@@ -1181,7 +1210,7 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
     s = load_state(env, char) if char else {}
     if not s:
         return {"available": False, "why": "no analysis yet" if state_dir(env) else "analysis off"}
-    findings = sorted((s.get("findings") or {}).values(), key=lambda f: -float(f.get("score") or 0))
+    findings = rank((s.get("findings") or {}).values())
     runs = s.get("runs") or []
     last = runs[-1] if runs else {}
     # Pattern lines describe: never shared (a state kept by an older run
