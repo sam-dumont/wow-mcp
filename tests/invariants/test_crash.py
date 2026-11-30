@@ -310,12 +310,14 @@ def test_a_crash_loses_and_doubles_nothing(shipper, tmp_path, monkeypatch, run_a
     try:
         got = srv.canonical()
         assert set(got) == set(want), "an event lost, or one the play never had"
-        assert got == want, f"events changed (now, without the crash): {_changed(got, want)}"
+        assert not _changed(got, want), f"events changed (now, without the crash): {_changed(got, want)}"
         # A copy sent twice is the same line, so no dedupe rule can pick another one.
         differ = [ev["source_id"] for ev in srv.history() if ev != got[ev["source_id"]]]
         assert not differ, f"copies of one event differ: {differ[:5]}"
         for c in CHARS:
-            assert H.facts(H.build([dict(r) for r in got.values()], c)) == facts[c]
+            db = H.build([dict(r) for r in got.values()], c)
+            differs = H.difference(H.facts(db), facts[c], db)
+            assert not differs, f"the prep of a character differs after the crash. {differs}"
     finally:
         srv.close()
 
