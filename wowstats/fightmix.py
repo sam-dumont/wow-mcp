@@ -1,0 +1,229 @@
+"""What makes two kill speeds comparable: a fight's context, the mix of a set
+of fights, and the matched comparison (owner, 2026-11-30: "The zones go
+higher in levels so don't forget to have some kind of ratio" and "pulling 3
+vs 1 is not the same"). One definition each, read by the prep (each fight's
+level_gap_band and matched columns, kill_speed's mix counts), the store
+models (fight_builds) and every tool that puts a kill speed beside another.
+
+A fight here is a dict with the prepared fights' columns: grouped, elites,
+ranks_unknown, creatures, attackers_peak, level_gap, level_gap_band,
+hp_start_pct, power_type, power_start_pct, gap_before_s, finishers,
+finisher_points, pet_present, pet_hp_start_pct, pet_damage_share,
+pet_taken_share, dur_s, active_s, damage, kills. A key that is missing or None is unknown, never 0.
+"""
+
+from __future__ import annotations
+
+from statistics import median
+
+# The game's con colours against the character's level: yellow is within 2
+# levels either side, orange and red 3 or more above, green and grey 3 or more
+# below. One band per fight, from its level_gap.
+CON_AT = 2
+BANDS = ("below", "at", "above")
+
+# The matching rule: the fights two periods are compared on. A solo pull
+# (no other player: the own pet is no groupmate) of exactly one creature
+# that is no elite, within one level of the character, with the character
+# (and the pet, when one fought) at 80% health or more at the pull. An
+# unknown on any of these is not matched. Sides are compared on fights with
+# a pet or on fights without one, never one against the other.
+MATCH_CREATURES = 1
+MATCH_GAP_MIN, MATCH_GAP_MAX = -1, 1
+MATCH_HP_PCT = 80
+MATCH_PET_HP_PCT = 80
+# Under this many matched fights a side's matched number is NULL with why.
+MATCH_MIN_FIGHTS = 5
+
+# What a power type's value at the pull MEANS, one row per type, for every
+# class alike. `ready`: its share at the pull says whether the character was
+# ready for the pull. Where it doesn't, health at the pull and the time since
+# the last fight (gap_before_s) carry that question.
+POWER = {
+    "mana": {"ready": True, "means": "drains over fights and limits the next pull: its share at the pull says how "
+                                     "ready the character was; recovery between fights is drinking time"},
+    "rage": {"ready": False, "means": "starts near 0, builds from damage dealt and taken, decays out of combat: rage "
+                                      "at the pull is a bonus, not a reserve, and a share of max is not readiness"},
+    "energy": {"ready": False, "means": "refills itself in seconds: nearly always full at the pull, so its share "
+                                        "says little; the limit is its regen rate"},
+    "focus": {"ready": False, "means": "refills itself like energy: its share at the pull says little"},
+    "combo_points": {"ready": False, "means": "built from 0 in each fight, spent by finishers, lost when the target "
+                                              "dies: 0 at the pull by nature; finishers per fight and points per "
+                                              "finisher tell how it was used"},
+    "other": {"ready": False, "means": "a resource with no rule here: its share at the pull is not read"},
+}
+NOT_READY = "health at the pull and the time since the last fight say whether the character was ready"
+ELITE_RANKS = ("elite", "rare elite", "boss")
+
+
+def band(gap) -> str | None:
+    """below, at or above for a level gap (creature less character), the
+    con colours' boundaries (CON_AT) on the gap rounded to whole levels (a
+    mean of -2.5 is 3 under, half away from 0); None when it is unknown."""
+    if gap is None:
+        return None
+    whole = int(abs(gap) + 0.5) * (1 if gap >= 0 else -1)
+    return "above" if whole > CON_AT else "below" if whole < -CON_AT else "at"
+
+
+def unmatched_why(f: dict) -> str | None:
+    """Why a fight is not one the matched comparison reads; None when it is.
+    The first failing condition of the rule, in the rule's order."""
+    if f.get("grouped") is None:
+        return "grouped or solo unknown"
+    if f["grouped"]:
+        return "grouped"
+    if f.get("creatures") is None:
+        return "pull size unknown (older reader)"
+    if f["creatures"] != MATCH_CREATURES:
+        return f"{f['creatures']} creatures in the pull"
+    if f.get("elites"):
+        return "an elite in the pull"
+    if f.get("ranks_unknown"):
+        return "the creature's rank is unknown"
+    if f.get("level_gap") is None:
+        return "level gap unknown"
+    if not MATCH_GAP_MIN <= f["level_gap"] <= MATCH_GAP_MAX:
+        return "level gap outside -1..+1"
+    if f.get("hp_start_pct") is None:
+        return "health at the pull unknown"
+    if f["hp_start_pct"] < MATCH_HP_PCT:
+        return f"health under {MATCH_HP_PCT}% at the pull"
+    if f.get("pet_present") is None:
+        return "pet or no pet unknown"
+    if f["pet_present"]:
+        if f.get("pet_hp_start_pct") is None:
+            return "the pet's health at the pull unknown"
+        if f["pet_hp_start_pct"] < MATCH_PET_HP_PCT:
+            return f"the pet under {MATCH_PET_HP_PCT}% health at the pull"
+    return None
+
+
+def tally(fights: list[dict]) -> dict:
+    """The counts a mix is read from, so a share over many rows is a ratio of
+    sums (the prep keeps them per kill_speed row; mix() divides). Each count
+    has its own known-denominator: a fight whose value is unknown is left
+    out of that one share, never read as 0."""
+    out = {"n": len(fights), "gap_n": 0, "gap_sum": 0.0, "below_n": 0, "at_n": 0, "above_n": 0, "pull_n": 0,
+           "pull_sum": 0, "multi_n": 0, "elite_known_n": 0, "elite_n": 0, "grouped_known_n": 0, "grouped_n": 0,
+           "hp_n": 0, "hp_sum": 0.0, "pet_known_n": 0, "pet_n": 0}
+    for f in fights:
+        if (g := f.get("level_gap")) is not None:
+            out["gap_n"] += 1
+            out["gap_sum"] += g
+            out[f"{band(g)}_n"] += 1
+        if (c := f.get("creatures")) is not None:
+            out["pull_n"] += 1
+            out["pull_sum"] += c
+            out["multi_n"] += c >= 2
+        if f.get("elites"):
+            out["elite_known_n"] += 1
+            out["elite_n"] += 1
+        elif f.get("elites") is not None and not f.get("ranks_unknown"):
+            out["elite_known_n"] += 1
+        if (g := f.get("grouped")) is not None:
+            out["grouped_known_n"] += 1
+            out["grouped_n"] += bool(g)
+        if (h := f.get("hp_start_pct")) is not None:
+            out["hp_n"] += 1
+            out["hp_sum"] += h
+        if (p := f.get("pet_present")) is not None:
+            out["pet_known_n"] += 1
+            out["pet_n"] += bool(p)
+    out["gap_sum"] = round(out["gap_sum"], 2)
+    out["hp_sum"] = round(out["hp_sum"], 1)
+    return out
+
+
+def _share(a, b, digits=2):
+    return round(a / b, digits) if b else None
+
+
+def _mean(v: list, digits=1):
+    v = [x for x in v if x is not None]
+    return round(sum(v) / len(v), digits) if v else None
+
+
+def mix(fights: list[dict]) -> dict:
+    """The mix of a set of fights, what a kill speed is read beside: n, the
+    mean level gap and the share in each con band, creatures per pull and
+    the share of pulls of 2 or more, the share with an elite, grouped, the
+    mean health share at the pull, the power at the pull per power type
+    (POWER says which type's share means readiness; the others say what
+    they cannot tell), the median seconds since the fight before, and the
+    pet's part; finishers per fight and combo points per finisher where the
+    fights have combo points (NULL otherwise). Each share over the fights
+    where that value is known."""
+    t = tally(fights)
+    power = {}
+    for f in fights:
+        if (p := f.get("power_type")) is not None:
+            power.setdefault(p, []).append(f.get("power_start_pct"))
+    gaps = [f["gap_before_s"] for f in fights if f.get("gap_before_s") is not None]
+    out = {"n": t["n"], "level_gap": _share(t["gap_sum"], t["gap_n"], 1),
+           **{b: _share(t[f"{b}_n"], t["gap_n"]) for b in BANDS},
+           "pull_creatures": _share(t["pull_sum"], t["pull_n"]), "multi_pull": _share(t["multi_n"], t["pull_n"]),
+           "elite": _share(t["elite_n"], t["elite_known_n"]), "grouped": _share(t["grouped_n"], t["grouped_known_n"]),
+           "hp_start_pct": _share(t["hp_sum"], t["hp_n"], 1),
+           "power": [_power(p, v) for p, v in sorted(power.items(), key=lambda kv: -len(kv[1]))],
+           "gap_before_s": round(median(gaps), 1) if gaps else None,
+           "pet": _share(t["pet_n"], t["pet_known_n"])}
+    fin = [f for f in fights if f.get("finishers") is not None]
+    if fin:
+        n = sum(f["finishers"] for f in fin)
+        out["finishers_per_fight"] = round(n / len(fin), 2)
+        out["points_per_finisher"] = round(sum(f.get("finisher_points") or 0 for f in fin) / n, 2) if n else None
+    else:
+        out["finishers_per_fight"] = out["points_per_finisher"] = None
+    if t["pet_n"]:
+        out["pet_damage_share"] = _mean([f.get("pet_damage_share") for f in fights if f.get("pet_present")], 2)
+        out["pet_taken_share"] = _mean([f.get("pet_taken_share") for f in fights if f.get("pet_present")], 2)
+    return out
+
+
+def _power(kind: str, pcts: list) -> dict:
+    """One power type's line in a mix: its mean share at the pull where
+    POWER says that share is readiness, else what it cannot tell."""
+    rule = POWER.get(kind, POWER["other"])
+    if rule["ready"]:
+        return {"type": kind, "fights": len(pcts), "start_pct": _mean(pcts)}
+    return {"type": kind, "fights": len(pcts), "start_pct": None, "means": rule["means"], "ready": NOT_READY}
+
+
+def _speed(fights: list[dict], seconds: str) -> tuple[float | None, float | None]:
+    kills = sum(f.get("kills") or 0 for f in fights)
+    secs = sum(f.get(seconds) or 0 for f in fights)
+    hit = [f for f in fights if f.get("damage") is not None]
+    active = sum(f.get("active_s") or 0 for f in hit)
+    return (round(secs / kills, 1) if kills else None,
+            round(sum(f["damage"] for f in hit) / active, 1) if active else None)
+
+
+def compare(sides: list[list[dict]], seconds: str = "dur_s") -> list[dict]:
+    """Each side's mix and its matched number: seconds per kill (`seconds`
+    over kills: dur_s for fight seconds, active_s for active seconds) and
+    dps over the side's matched fights (unmatched_why is None). Every side
+    reads the same pet stratum, with a pet or without, the one with the
+    most matched fights over all sides, so no side with its pet up is put
+    against one without. NULL with why under MATCH_MIN_FIGHTS on a side."""
+    ok = [[f for f in fights if unmatched_why(f) is None] for fights in sides]
+    pets = [bool(f.get("pet_present")) for side in ok for f in side]
+    pet = pets.count(True) > pets.count(False)
+    out = []
+    for fights, good in zip(sides, ok, strict=True):
+        good = [f for f in good if bool(f.get("pet_present")) == pet]
+        m = {"n": len(good), "pet": pet, "s_per_kill": None, "dps": None, "why": None}
+        if len(good) < MATCH_MIN_FIGHTS:
+            m["why"] = f"{len(good)} matched fights, under {MATCH_MIN_FIGHTS}"
+        else:
+            m["s_per_kill"], m["dps"] = _speed(good, seconds)
+            if m["s_per_kill"] is None:
+                m["why"] = "no kill in the matched fights"
+        out.append({"mix": mix(fights), "matched": m})
+    return out
+
+
+# The rule in words, for a tool's `how` and a page's note.
+MATCH_RULE = (f"matched: solo, one creature, no elite, level gap {MATCH_GAP_MIN}..+{MATCH_GAP_MAX}, health (and "
+              f"the pet's) {MATCH_HP_PCT}%+ at the pull, the same pet or no pet each side; NULL under "
+              f"{MATCH_MIN_FIGHTS} fights")

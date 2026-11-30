@@ -183,7 +183,12 @@ from wowstats.stores import (
 # follows this character's own class trainer visit; the list share is
 # taken over the character's newest window prices everywhere; Binding Heal
 # and the other ranks the client doesn't teach left the class reference.
-PREP_VERSION = 31
+# 32 (the owner on kill speed, 2026-11-30: "pulling 3 vs 1 is not the same"): each fight carries what
+# makes it comparable (wowstats.fightmix): the player's and the pet's state at the pull and the end, the
+# seconds since the fight before, grouped (combat log, then the Recorder), elites, the level gap and its
+# con band, creatures already hurt, aura counts and matched; fight_creatures their health and power at
+# their first line; kill_speed its mix counts, over its fights or the Recorder's paid kills.
+PREP_VERSION = 32
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -807,14 +812,68 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "since (a form the player stays in) is in none of that log's fights",
         "names_dropped": "other players' names left out of this fight's rows, by the shipper or the server: "
         "not a name the game allows, or the game's placeholder for a unit it hasn't named",
-        "names_placeholder": "of them, the placeholder (Unknown)"}),
+        "names_placeholder": "of them, the placeholder (Unknown)",
+        "hp_start": "the player's health at the pull: the line of the fight, or the player's last line within 6 s "
+        "before its first damage, that states it (start_s); NULL with start_basis saying why",
+        "hp_start_max": "the player's max health on that line", "hp_start_pct": "hp_start over hp_start_max, percent",
+        "power_type": "the player's power type at the pull: mana, rage, energy, focus or other (wowstats.fightmix."
+        "POWER says what its value means: only mana's share at the pull is readiness)",
+        "power_start": "the player's power of that type at the pull (rage is rage, never mana)",
+        "power_start_max": "its max then", "power_start_pct": "power_start over power_start_max, percent",
+        "start_s": "seconds from the fight's start to that line (negative: before the first damage)",
+        "start_basis": "combatlog, or why the pull's state is NULL: an older reader (the log read before the reader "
+        "that reads the units' state), or no line described the player",
+        "hp_end": "the player's health on the fight's last line that describes the player (end_s). Recovery between "
+        "fights reads off two rows: this fight's _end and the next fight's _start (gap_before_s apart)",
+        "hp_end_max": "max health then", "hp_end_pct": "hp_end over hp_end_max, percent",
+        "power_type_end": "the power type then; differs from power_type when the player changed form (a druid)",
+        "power_end": "power then", "power_end_max": "its max", "power_end_pct": "power_end over power_end_max, percent",
+        "end_s": "seconds from the fight's start to that line", "end_basis": "as start_basis, for the end",
+        "pet_present": "1 when the player's own pet or guardian acted in the fight, 0 when the reader saw none; "
+        "NULL with pet_basis saying why. The own pet is never another player, a groupmate or an attacker",
+        "pet_basis": "combatlog; combatlog (the pet's damage) for an older reader whose fight had pet damage; or why "
+        "pet_present is NULL", "pet_npc": "its npc id (from its GUID): the demon's type, the beast tamed",
+        "pet_kind": "pet (a Pet- GUID) or guardian (a creature the player owns)",
+        "pet_units": "the player's own units that acted", "pet_damage_taken": "damage creatures did to them",
+        "pet_damage_share": "damage_pet over damage, 2 decimals",
+        "pet_taken_share": "pet_damage_taken over it plus damage_taken: the pet's part of the hits taken",
+        "pet_hp_start": "the pet's health at the pull", "pet_hp_start_max": "its max then",
+        "pet_hp_start_pct": "percent", "pet_hp_low": "its lowest health in the fight",
+        "pet_hp_end": "its health at the end", "pet_hp_max": "its max health",
+        "pet_hp_end_pct": "pet_hp_end over pet_hp_max, percent", "pet_power_type": "its power type",
+        "pet_power_start": "its power at the pull", "pet_power_start_max": "its max",
+        "pet_died": "1 when it died in the fight",
+        "power2_type": "a second power the player's lines state (a rogue's or a cat's combo_points beside energy)",
+        "power2_start": "its value at the pull", "power2_end": "at the end", "power2_max": "its max",
+        "finishers": "casts that spent combo points (the cast line's own cost column, never a name list); NULL "
+        "without combo points", "finisher_points": "combo points those casts spent, summed",
+        "gap_before_s": "seconds from the previous fight's end to this one's start in the same login span; NULL for "
+        "a span's first fight or outside one. The readiness number for a class whose power isn't mana",
+        "grouped": "1 grouped, 0 solo (another player only: the own pet never counts); NULL with grouped_basis",
+        "grouped_basis": "combatlog (a party or raid member in the fight's players), recorder (the Recorder's group "
+        "record in force: size above 0), combatlog with no member and no group record, or why NULL",
+        "elites": "the fight's creatures ranked elite, rare elite or boss (fight_creatures.rank); NULL for an older "
+        "reader", "ranks_unknown": "creatures whose rank is unknown",
+        "level_gap": "creature level less the character's: the mean over the creatures that died in the fight, over "
+        "all of them when none did; 1 decimal; NULL with level_gap_why",
+        "level_gap_min": "the lowest creature's level less the character's", "level_gap_max": "the highest's",
+        "level_gap_band": "the game's con colours on level_gap rounded to whole levels: at within 2 either side "
+        "(yellow), above 3 or more over (orange, red), below 3 or more under (green, grey)",
+        "level_gap_why": "why level_gap is NULL",
+        "creatures_hurt": "creatures already under max health at their first line (someone else had hit them); "
+        "NULL for an older reader",
+        "auras_self": "fight_auras rows on the player", "auras_target": "fight_auras rows the player put on creatures",
+        "matched": "1 when the fight passes wowstats.fightmix's matching rule: solo, one creature, no elite, rank "
+        "known, level gap -1..+1, the player and the pet (when one fought) at 80%+ health at the pull; else 0",
+        "matched_why": "why it doesn't (the rule's first failing condition)"}),
     "fight_spells": ("A fight's damage and casts per spell: one row per fight, spell and who dealt it. For a "
                      "fight this project's shipper read whole, the rows sum to its damage, overkill and hits (so "
                      "on the owner's logs); the server doesn't check it.", {
         "fight_t": "the fight (fights.t)", "spell_id": "spell id (0: melee)", "spell": "spell name",
         "by": "player, or pet (the player's pets, guardians and totems)", "damage": "damage less overkill",
         "overkill": "overkill, apart", "hits": "damage lines", "crits": "of them critical",
-        "casts": "the player's casts of it in the fight (fights.casts); 0 for a pet"}),
+        "casts": "the player's casts of it in the fight (fights.casts); 0 for a pet",
+        "points": "combo points its casts spent (the cast line's cost column); NULL when none or an older reader"}),
     "fight_damage_sources": ("The damage the player took in a fight, one row per fight, source and spell. For "
                              "a fight this project's shipper read whole, the rows sum to its damage_taken (so on the "
                              "owner's logs); the server doesn't check it.", {
@@ -848,7 +907,12 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "hp_ratio": "hp_max over hp_typical, 2 decimals",
         "hp_typical": "the median max health of the normal creatures of its level in the player's fights outside "
         "instances", "hp_typical_n": "how many such creatures there "
-        "are; under 3 there is no median, hp_typical and hp_ratio are NULL"}),
+        "are; under 3 there is no median, hp_typical and hp_ratio are NULL",
+        "hp_first": "its health at the fight's first line that describes it; below hp_max it was already hurt",
+        "hp_first_pct": "hp_first over hp_max, percent", "power_type": "mana, rage, energy, focus or other",
+        "power": "its power of that type at that line (a rage creature's is rage, never mana)",
+        "power_max": "its max power", "power_unknown": "why power is NULL: an older reader, or no line described "
+        "it"}),
     "fight_players": ("The other players in a fight, one row per fight and player: who fought beside the player, "
                       "who tagged the same creatures, who was fought. player is the People list's name.", {
         "fight_t": "the fight (fights.t)", "player": "the player, as the People list names them "
@@ -894,7 +958,17 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
                    "no combat record)",
         "kills": "kills in the fights (combatlog) or kill records that paid XP (recorder)",
         "fights": "fights (combatlog), NULL for recorder",
-        "seconds_per_kill": "seconds over kills, NULL without a kill"}),
+        "seconds_per_kill": "seconds over kills, NULL without a kill",
+        "mix_basis": "what the mix counts below are over: combatlog (the row's fights) or recorder (its paid kills: "
+        "the kill record's creature level and rank, the group record in force; no pull size, no health)",
+        "mix_n": "fights or paid kills counted", "gap_n": "of them with a level gap",
+        "gap_sum": "their level gaps summed (creature less character)",
+        "below_n": "level gap 3 or more under", "at_n": "within 2 either side", "above_n": "3 or more over",
+        "pull_n": "fights with a pull size", "pull_sum": "their creatures summed", "multi_n": "of them 2 or more",
+        "elite_known_n": "with every rank known or an elite", "elite_n": "with an elite",
+        "grouped_known_n": "grouped or solo known", "grouped_n": "grouped",
+        "hp_n": "fights with the health at the pull", "hp_sum": "their health percent summed",
+        "pet_known_n": "fights where pet or no pet is known", "pet_n": "with the pet in it"}),
     "lockouts": ("Raid and dungeon lockouts as Altoholic saved them (DataStore_Agenda), one row per lockout "
                  "(instance and reset time), with its bosses (source altoholic). Without Altoholic's lockouts, an "
                  "estimate from the Recorder: one row per raid with a boss killed (encounter records of raid "
@@ -1620,6 +1694,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _fights(db, rows)
     _spells_cast(db)
     _fight_ranks(db)
+    _fight_context(db)
     _kill_speed(db)
     _lockouts(db, rows, now)
     _flight_nodes(db)
@@ -1749,16 +1824,30 @@ def _schema(db: sqlite3.Connection) -> None:
         hp_low INTEGER, hp_low_max INTEGER, hp_low_t REAL, attackers INTEGER, attackers_peak INTEGER,
         damage_others INTEGER, own_share REAL, other_players INTEGER, other_pets INTEGER, deaths INTEGER,
         pvp INTEGER, pvp_outcome TEXT, pvp_opponents INTEGER, pvp_allies INTEGER, log_start_t REAL,
-        auras_partial INTEGER, names_dropped INTEGER, names_placeholder INTEGER);
+        auras_partial INTEGER, names_dropped INTEGER, names_placeholder INTEGER, hp_start INTEGER,
+        hp_start_max INTEGER, hp_start_pct REAL, power_type TEXT, power_start INTEGER, power_start_max INTEGER,
+        power_start_pct REAL, start_s REAL, start_basis TEXT, hp_end INTEGER, hp_end_max INTEGER, hp_end_pct REAL,
+        power_type_end TEXT, power_end INTEGER, power_end_max INTEGER, power_end_pct REAL, end_s REAL,
+        end_basis TEXT, pet_present INTEGER, pet_basis TEXT, pet_npc INTEGER, pet_kind TEXT,
+        pet_units INTEGER, pet_damage_taken INTEGER, pet_damage_share REAL, pet_taken_share REAL,
+        pet_hp_start INTEGER, pet_hp_start_max INTEGER, pet_hp_start_pct REAL, pet_hp_low INTEGER,
+        pet_hp_end INTEGER, pet_hp_max INTEGER, pet_hp_end_pct REAL, pet_power_type TEXT, pet_power_start INTEGER,
+        pet_power_start_max INTEGER, pet_died INTEGER, power2_type TEXT, power2_start INTEGER,
+        power2_end INTEGER, power2_max INTEGER, finishers INTEGER, finisher_points INTEGER, gap_before_s REAL,
+        grouped INTEGER, grouped_basis TEXT,
+        elites INTEGER, ranks_unknown INTEGER, level_gap REAL, level_gap_min INTEGER, level_gap_max INTEGER,
+        level_gap_band TEXT, level_gap_why TEXT, creatures_hurt INTEGER, auras_self INTEGER, auras_target INTEGER,
+        matched INTEGER, matched_why TEXT);
     CREATE TABLE fight_spells (fight_t REAL, spell_id INTEGER, spell TEXT, by TEXT, damage INTEGER,
-        overkill INTEGER, hits INTEGER, crits INTEGER, casts INTEGER);
+        overkill INTEGER, hits INTEGER, crits INTEGER, casts INTEGER, points INTEGER);
     CREATE TABLE fight_damage_sources (fight_t REAL, kind TEXT, npc_id INTEGER, name TEXT, player TEXT,
         spell_id INTEGER, spell TEXT, damage INTEGER, hits INTEGER);
     CREATE TABLE fight_creatures (fight_t REAL, idx INTEGER, npc_id INTEGER, name TEXT, level INTEGER,
         hp_max INTEGER, unread TEXT, first_s REAL, died_s REAL, kill_s REAL, damage INTEGER, damage_others INTEGER,
         other_sources INTEGER, damage_to_me INTEGER, died INTEGER, kill_by TEXT, kill_player TEXT,
         kill_rec_id INTEGER, xp INTEGER, xp_basis TEXT, rank TEXT, rank_basis TEXT, hp_ratio REAL,
-        hp_typical REAL, hp_typical_n INTEGER);
+        hp_typical REAL, hp_typical_n INTEGER, hp_first INTEGER, hp_first_pct REAL, power_type TEXT, power INTEGER,
+        power_max INTEGER, power_unknown TEXT);
     CREATE TABLE fight_players (fight_t REAL, player TEXT, side TEXT, affiliation TEXT, reaction TEXT,
         damage INTEGER, heal_to_me INTEGER, heal_from_me INTEGER, damage_to_me INTEGER, damage_from_me INTEGER,
         hp_max INTEGER, died INTEGER, kill_by TEXT, kill_player TEXT);
@@ -1768,7 +1857,10 @@ def _schema(db: sqlite3.Connection) -> None:
         last_name TEXT, last_player TEXT, last_spell_id INTEGER, last_spell TEXT, last_amount INTEGER,
         taken_10s INTEGER, sources TEXT);
     CREATE TABLE kill_speed (session_id INTEGER, level INTEGER, t REAL, time_local TEXT, basis TEXT,
-        seconds REAL, kills INTEGER, fights INTEGER, seconds_per_kill REAL);
+        seconds REAL, kills INTEGER, fights INTEGER, seconds_per_kill REAL, mix_basis TEXT, mix_n INTEGER,
+        gap_n INTEGER, gap_sum REAL, below_n INTEGER, at_n INTEGER, above_n INTEGER, pull_n INTEGER,
+        pull_sum INTEGER, multi_n INTEGER, elite_known_n INTEGER, elite_n INTEGER, grouped_known_n INTEGER,
+        grouped_n INTEGER, hp_n INTEGER, hp_sum REAL, pet_known_n INTEGER, pet_n INTEGER);
     CREATE TABLE lockouts (instance TEXT, instance_id INTEGER, raid INTEGER, extended INTEGER, scan_t REAL,
         expires_t REAL, expires_local TEXT, active INTEGER, bosses_killed INTEGER, bosses_total INTEGER,
         bosses TEXT, weekly_reset_day INTEGER, weekly_reset_hour INTEGER, source TEXT);
@@ -2792,6 +2884,92 @@ def superseded(rows: list[dict]) -> list[dict]:
     return [r for r in fights if not inside(r)] if len(spans) > 1 else fights
 
 
+# The player's state at a fight's pull and end, and the pet's (the wire's
+# keys, shipper fight_send; absent from a reader before they were read).
+STATE_COLS = ("hp_start", "hp_start_max", "hp_start_pct", "power_type", "power_start", "power_start_max",
+              "power_start_pct", "start_s", "start_basis", "hp_end", "hp_end_max", "hp_end_pct", "power_type_end",
+              "power_end", "power_end_max", "power_end_pct", "end_s", "end_basis", "pet_present", "pet_basis",
+              "pet_npc", "pet_kind", "pet_units", "pet_damage_taken", "pet_damage_share",
+              "pet_taken_share", "pet_hp_start", "pet_hp_start_max", "pet_hp_start_pct", "pet_hp_low", "pet_hp_end",
+              "pet_hp_max", "pet_hp_end_pct", "pet_power_type", "pet_power_start", "pet_power_start_max", "pet_died",
+              "power2_type", "power2_start", "power2_end", "power2_max", "finishers", "finisher_points")
+# What makes one fight comparable with another, worked out from its rows
+# once every table is in (_fight_context).
+CONTEXT_COLS = ("gap_before_s", "grouped", "grouped_basis", "elites", "ranks_unknown", "level_gap", "level_gap_min",
+                "level_gap_max", "level_gap_band", "level_gap_why", "creatures_hurt", "auras_self", "auras_target",
+                "matched", "matched_why")
+AURAS_PARTIAL = 49  # fights.auras_partial's place in a row (log_start_t's is the one before)
+# A wow-fight key or a creature key only a reader that reads the units' state sends.
+STATE_KEYS = frozenset({"hp_start", "hp_start_max", "hp_end", "hp_end_max", "power_type", "power_type_end",
+                        "pet_kind", "pet_units"})
+OLDER_READER = "older reader: the log was read before the reader that reads the units' state"
+POWER_TYPES = ("mana", "rage", "energy", "focus", "combo_points", "other")
+
+
+def _state_reader(r: dict) -> bool:
+    """Whether the fight's reader reads the units' state: one of its keys
+    on the fight or on a creature row."""
+    return bool(STATE_KEYS & set(r)) or any("hp_first" in c or "power_type" in c for c in _dicts(r.get("creatures")))
+
+
+def _ptype(v) -> str | None:
+    return (v if v in POWER_TYPES else "other") if isinstance(v, str) and v else None
+
+
+def _fight_state(r: dict, has: bool, damage) -> list:
+    """STATE_COLS of one fight: the player at the pull and at the end, the
+    pet's part. A value no line gave is NULL, its basis says why."""
+    newer = _state_reader(r)
+    i = lambda k: _int(r.get(k))  # noqa: E731
+    pct = lambda a, b: _ratio(a * 100, b, 1) if a is not None and b else None  # noqa: E731
+    out = []
+    for end in (False, True):
+        hp, hp_max = (i("hp_end"), i("hp_end_max")) if end else (i("hp_start"), i("hp_start_max"))
+        pw, pw_max = (i("power_end"), i("power_end_max")) if end else (i("power_start"), i("power_start_max"))
+        when = _flt(r.get("end_s" if end else "start_s"))
+        why = ("combatlog" if hp is not None else
+               OLDER_READER if not newer else
+               f"no line of the fight described the player {'at its end' if end else 'at the pull'}")
+        out += [hp, hp_max, pct(hp, hp_max)]
+        if not end:
+            out.append(_ptype(r.get("power_type")))
+        else:
+            out.append(_ptype(r.get("power_type_end")) or (_ptype(r.get("power_type")) if pw is not None else None))
+        out += [pw, pw_max, pct(pw, pw_max), when, why]
+    pet_dmg = _int(r.get("damage_pet")) or 0
+    if newer:
+        present, basis = int(bool(r.get("pet_kind") or _int(r.get("pet_units")) or pet_dmg)), "combatlog"
+    elif pet_dmg:
+        present, basis = 1, "combatlog (the pet's damage)"
+    else:
+        present, basis = None, OLDER_READER
+    taken, mine = i("pet_damage_taken"), _int(r.get("damage_taken"))
+    php, php_max = i("pet_hp_start"), i("pet_hp_start_max")
+    out += [present, basis, i("pet_npc"), r.get("pet_kind") or None, i("pet_units"),
+            taken, _ratio(pet_dmg, damage, 2) if present and damage else None,
+            _ratio(taken, (mine or 0) + taken, 2) if present and taken is not None else None,
+            php, php_max, pct(php, php_max), i("pet_hp_low"), i("pet_hp_end"), i("pet_hp_max"),
+            pct(i("pet_hp_end"), i("pet_hp_max")), _ptype(r.get("pet_power_type")), i("pet_power_start"),
+            i("pet_power_start_max"), (int(truthy(r.get("pet_died"))) if present else None),
+            _ptype(r.get("power2_type")), i("power2_start"), i("power2_end"), i("power2_max")]
+    # Finishers: casts whose own cost column spent combo points (the shipper's count); NULL for a
+    # reader before it, and for a fight with no combo points stated (no such resource).
+    combo = "combo_points" in (r.get("power_type"), r.get("power2_type"), r.get("power_type_end"))
+    out += [i("finishers") if combo or r.get("finishers") else None,
+            i("finisher_points") if combo or r.get("finishers") else None]
+    return out
+
+
+def _creature_state(c: dict, newer: bool) -> list:
+    """A creature's health and power at its first line in the fight:
+    hp_first, hp_first_pct, power_type, power, power_max, power_unknown. The
+    power is its power type's (a rage creature's is rage), NULL with why."""
+    hp, top = _int(c.get("hp_first")), _int(c.get("hp_max"))
+    pw, pw_max, kind = _int(c.get("power_first")), _int(c.get("power_max")), _ptype(c.get("power_type"))
+    why = None if pw is not None else OLDER_READER if not newer else "no line of the fight described this creature"
+    return [hp, _ratio(hp * 100, top, 1) if hp is not None and top else None, kind, pw, pw_max, why]
+
+
 def _fights(db, rows) -> None:
     """The player's own fights from the combat log (shipper fight_send,
     feed wow-fight): one row per fight, and its detail's rows (fight_spells,
@@ -2837,6 +3015,7 @@ def _fights(db, rows) -> None:
         if start is not None and (gone or not truthy(r.get("auras_listed"))):
             late.add(start)
         pvp = truthy(r.get("pvp")) if has else None
+        newer = _state_reader(r)
         foes = sum(1 for p in pls if p.get("side") == "opponent")
         out.append([t, round(t + dur, 3), _iso(t, TZ), _session_at(db, t), level, r.get("zone") or None, dur,
                     active, damage, part("damage_pet"), part("overkill"), part("damage_taken"),
@@ -2858,13 +3037,14 @@ def _fights(db, rows) -> None:
                     _ratio(damage, damage + others, 2) if has else None, num("others"), num("other_pets"),
                     len(_dicts(r.get("deaths"))) if has else None, int(pvp) if has else None,
                     r.get("pvp_outcome") if pvp else None, foes if pvp else None, len(pls) - foes if pvp else None,
-                    start, 0 if has else None, num("names_dropped"), num("names_placeholder")])
+                    start, 0 if has else None, num("names_dropped"), num("names_placeholder"),
+                    *_fight_state(r, has, damage), *[None] * len(CONTEXT_COLS)])
         if not has:
             continue
         for s in sps:
             spells.append((t, _int(s.get("id")), s.get("name"), s.get("by") or "player", _int(s.get("damage")) or 0,
                            _int(s.get("overkill")) or 0, _int(s.get("hits")) or 0, _int(s.get("crits")) or 0,
-                           _int(s.get("casts")) or 0))
+                           _int(s.get("casts")) or 0, _int(s.get("points"))))
         for s in _dicts(r.get("taken")):
             sources.append((t, s.get("kind"), _int(s.get("npc")), s.get("name"), s.get("player"),
                             _int(s.get("spell")), s.get("spell_name"), _int(s.get("damage")) or 0,
@@ -2880,7 +3060,7 @@ def _fights(db, rows) -> None:
                               _int(c.get("others")) or 0, _int(c.get("damage_to_me")) or 0,
                               int(died is not None), c.get("kill_by"), c.get("kill_player"),
                               None, None, None if died is not None else "not killed in the fight",
-                              None, None, None, None, None])
+                              None, None, None, None, None, *_creature_state(c, newer)])
         for p in pls:
             players.append((t, p.get("player"), p.get("side"), p.get("aff"), p.get("reaction"),
                             _int(p.get("damage")) or 0, _int(p.get("heal_to_me")) or 0,
@@ -2899,8 +3079,8 @@ def _fights(db, rows) -> None:
         add_deaths(None, r)
     # A log that didn't begin by listing the player's auras: any of its fights may miss one.
     for f in out:
-        if f[-3] is not None:  # auras_partial, with log_start_t before it
-            f[-3] = int(f[-4] is None or f[-4] in late)
+        if f[AURAS_PARTIAL] is not None:  # with log_start_t before it
+            f[AURAS_PARTIAL] = int(f[AURAS_PARTIAL - 1] is None or f[AURAS_PARTIAL - 1] in late)
     # Each killed creature to the Recorder's kill record of its npc nearest its death: its XP. The Recorder's
     # clock and the log's differ by a second or so, the same way all along: nearest once that offset is taken
     # out, the closest pairs first, so two creatures of one npc dying a second apart keep each their own record.
@@ -2925,10 +3105,10 @@ def _fights(db, rows) -> None:
     for c in creatures:
         if c[8] is not None and c[17] is None:
             c[19] = "no kill record of this creature within 5 s of its death"
-    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * 52)})", out)
-    db.executemany(f"INSERT INTO fight_spells VALUES ({','.join('?' * 9)})", spells)
+    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * (52 + len(STATE_COLS) + len(CONTEXT_COLS)))})", out)
+    db.executemany(f"INSERT INTO fight_spells VALUES ({','.join('?' * 10)})", spells)
     db.executemany(f"INSERT INTO fight_damage_sources VALUES ({','.join('?' * 9)})", sources)
-    db.executemany(f"INSERT INTO fight_creatures VALUES ({','.join('?' * 25)})", creatures)
+    db.executemany(f"INSERT INTO fight_creatures VALUES ({','.join('?' * 31)})", creatures)
     db.executemany(f"INSERT INTO fight_players VALUES ({','.join('?' * 14)})", players)
     db.executemany(f"INSERT INTO fight_auras VALUES ({','.join('?' * 6)})", auras)
     db.executemany(f"INSERT INTO fight_deaths VALUES ({','.join('?' * 12)})", deaths)
@@ -2984,6 +3164,81 @@ def _fight_ranks(db) -> None:
                    "hp_typical_n = ? WHERE rowid = ?", out)
 
 
+def _fight_context(db) -> None:
+    """CONTEXT_COLS of every fight, what makes it comparable with another
+    (wowstats.fightmix): the seconds since the fight before in its login
+    span; grouped, by the combat log (a party or raid member in the fight)
+    then the Recorder (its group record in force); the elites and the ranks
+    nobody knows; the creatures' level against the character's; the
+    creatures someone else had hurt before the player's first line on them;
+    the player's auras on self and on the creatures; matched."""
+    from wowstats import fightmix
+
+    party = {t for (t,) in db.execute("SELECT DISTINCT fight_t FROM fight_players "
+                                      "WHERE affiliation IN ('party', 'raid')")}
+    crs: dict[float, list] = {}
+    for row in db.execute("SELECT fight_t, level, died, rank, hp_first, hp_max FROM fight_creatures"):
+        crs.setdefault(row[0], []).append(row[1:])
+    auras = {(t, u): n for t, u, n in db.execute("SELECT fight_t, on_unit, COUNT(*) FROM fight_auras "
+                                                  "GROUP BY fight_t, on_unit")}
+    cols = ["t", "t_end", "session_id", "level", "detail", "creatures", "hp_start_pct", "pet_present",
+            "pet_hp_start_pct"]
+    fights = [dict(zip(cols, r, strict=True)) for r in db.execute(f"SELECT {', '.join(cols)} FROM fights ORDER BY t")]
+    out, prev = [], None
+    for f in fights:
+        t, full = f["t"], f["detail"] == "full"
+        gap = (round(max(0.0, t - prev["t_end"]), 1) if prev is not None and f["session_id"] is not None
+               and prev["session_id"] == f["session_id"] else None)
+        prev = f
+        size = _group_size_at(db, t, f["session_id"])
+        if t in party:
+            grouped, gb = 1, "combatlog"
+        elif size is not None:
+            grouped, gb = int(size > 0), "recorder"
+        elif full:
+            grouped, gb = 0, "combatlog: no party or raid member in the fight, no group record in force"
+        else:
+            grouped, gb = None, "older reader: no player list, and no group record of the Recorder in force"
+        rows = crs.get(t, [])
+        elites = sum(1 for c in rows if c[2] in fightmix.ELITE_RANKS) if full else None
+        unknown = sum(1 for c in rows if c[2] in (None, "unknown")) if full else None
+        died = [c[0] - f["level"] for c in rows if c[1] and c[0] is not None and f["level"] is not None]
+        every = [c[0] - f["level"] for c in rows if c[0] is not None and f["level"] is not None]
+        gaps = died or every
+        why = (None if gaps else "no level of the character at the fight" if f["level"] is None else
+               "older reader: no creature rows" if not full else "no line of the fight gave a creature's level")
+        lg = round(sum(gaps) / len(gaps), 1) if gaps else None
+        hurt = ([c for c in rows if c[3] is not None and c[4]] if full else [])
+        state = any(c[3] is not None for c in rows)
+        f.update(grouped=grouped, elites=elites, ranks_unknown=unknown, level_gap=lg)
+        out.append((gap, grouped, gb, elites, unknown, lg, min(every) if every else None,
+                    max(every) if every else None, fightmix.band(lg), why,
+                    sum(1 for c in hurt if c[3] < c[4]) if state else None,
+                    auras.get((t, "self"), 0) if full else None, auras.get((t, "target"), 0) if full else None,
+                    int(fightmix.unmatched_why(f) is None), fightmix.unmatched_why(f), t))
+    db.executemany(f"UPDATE fights SET {', '.join(c + ' = ?' for c in CONTEXT_COLS)} WHERE t = ?", out)
+
+
+def _group_size_at(db, t: float, session_id) -> int | None:
+    """The size the Recorder's group record in force at t in its login span
+    gives (as the timeline's group_size: 0 solo, else the others in the
+    party or the raid's size); None before the span's first group record."""
+    if session_id is None:
+        return None
+    row = db.execute(GROUP_AT, (session_id, t)).fetchone()
+    return _int(row[0]) if row else None
+
+
+GROUP_AT = ("SELECT json_extract(extra, '$.size') FROM records WHERE kind = 'group' AND session_id = ? AND t <= ? "
+            "ORDER BY t DESC LIMIT 1")
+
+
+# kill_speed's mix: fightmix.tally's counts per row, so a share over many
+# rows is a ratio of sums (the semantic layer's kill_speed_* mix measures).
+MIX_COUNTS = ("n", "gap_n", "gap_sum", "below_n", "at_n", "above_n", "pull_n", "pull_sum", "multi_n",
+              "elite_known_n", "elite_n", "grouped_known_n", "grouped_n", "hp_n", "hp_sum", "pet_known_n", "pet_n")
+
+
 def _kill_speed(db) -> None:
     """Seconds per kill, one row per login span and level: from the combat
     log's fights where that span and level has any (basis combatlog: fight
@@ -2993,33 +3248,59 @@ def _kill_speed(db) -> None:
     outside instances: inside one the group's kills mostly carry no XP line,
     so a dungeon level read 239 s a kill where Polestar's count gave 16
     (semantic check 2026-11-29). Fights outside any span the Recorder saw
-    are one row per level with no session_id."""
+    are one row per level with no session_id. Each row carries its mix
+    (fightmix.tally): over its fights, else over its paid kills as the
+    Recorder sees them (the creature's level and rank from the kill record,
+    grouped from the group record in force; no pull size, no health)."""
+    from wowstats import fightmix
+
+    cols = ["session_id", "level", "creatures", "elites", "ranks_unknown", "level_gap", "grouped", "hp_start_pct",
+            "pet_present"]
+    by: dict[tuple, list[dict]] = {}
+    for r in db.execute(f"SELECT {', '.join(cols)} FROM fights"):
+        f = dict(zip(cols, r, strict=True))
+        by.setdefault((f["session_id"], f["level"]), []).append(f)
+
+    def counts(rows, basis):
+        t = fightmix.tally(rows)
+        return (basis, *(t[k] for k in MIX_COUNTS))
+
     out = []
     have = set()
     for sid, lv, t, secs, kills, n in db.execute(
             "SELECT session_id, level, MIN(t), SUM(dur_s), SUM(kills), COUNT(*) FROM fights "
             "GROUP BY session_id, level").fetchall():
         have.add((sid, lv))
-        out.append((sid, lv, t, _iso(t, TZ), "combatlog", secs, kills, n, secs / kills if kills else None))
+        out.append((sid, lv, t, _iso(t, TZ), "combatlog", secs, kills, n, secs / kills if kills else None,
+                    *counts(by.get((sid, lv), []), "combatlog")))
     combat = {(sid, lv): (t, s) for sid, lv, t, s in db.execute(
         "SELECT session_id, level, MIN(t0), SUM(dur_s) FROM timeline WHERE combat = 1 AND session_id IS NOT NULL "
         "AND instance IS NULL GROUP BY session_id, level").fetchall()}
-    kills = {(sid, lv): (t, k) for sid, lv, t, k in db.execute(
-        "SELECT r.session_id, r.level, MIN(r.t), COUNT(*) FROM records r WHERE r.kind = 'kill' AND r.xp_reward > 0 "
-        "AND r.session_id IS NOT NULL AND (SELECT CASE WHEN r.t <= tl.t1 THEN tl.instance END FROM timeline tl "
-        "WHERE tl.t0 < r.t ORDER BY tl.t0 DESC LIMIT 1) IS NULL "
-        "GROUP BY r.session_id, r.level").fetchall()}
-    for key in sorted(set(combat) | set(kills), key=lambda k: (k[0], k[1] if k[1] is not None else -1)):
+    paid: dict[tuple, list] = {}
+    for sid, lv, kt, npc_lv, cls, size in db.execute(
+            "SELECT r.session_id, r.level, r.t, r.npc_level, json_extract(r.extra, '$.classification'), "
+            "(SELECT json_extract(g.extra, '$.size') FROM records g WHERE g.kind = 'group' AND g.session_id = "
+            "r.session_id AND g.t <= r.t ORDER BY g.t DESC LIMIT 1) FROM records r WHERE r.kind = 'kill' "
+            "AND r.xp_reward > 0 AND r.session_id IS NOT NULL AND (SELECT CASE WHEN r.t <= tl.t1 "
+            "THEN tl.instance END FROM timeline tl WHERE tl.t0 < r.t ORDER BY tl.t0 DESC LIMIT 1) IS NULL "
+            "ORDER BY r.t").fetchall():
+        rank = RANKS.get(cls)
+        paid.setdefault((sid, lv), []).append(
+            {"t": kt, "level_gap": npc_lv - lv if npc_lv is not None and lv is not None else None,
+             "elites": None if rank is None else int(rank in fightmix.ELITE_RANKS),
+             "grouped": None if _int(size) is None else int(_int(size) > 0)})
+    for key in sorted(set(combat) | set(paid), key=lambda k: (k[0], k[1] if k[1] is not None else -1)):
         if key in have:
             continue
         # Paid kills with no combat interval: the Recorder's combat records
         # are missing there (a kill never takes 0 s), so the seconds are
         # unknown, never 0.
-        (t1, secs), (t2, k) = combat.get(key, (None, None)), kills.get(key, (None, 0))
-        t = min(x for x in (t1, t2) if x is not None)
+        (t1, secs), kl = combat.get(key, (None, None)), paid.get(key, [])
+        t = min(x for x in (t1, kl[0]["t"] if kl else None) if x is not None)
+        k = len(kl)
         out.append((key[0], key[1], t, _iso(t, TZ), "recorder", secs, k, None,
-                    secs / k if k and secs is not None else None))
-    db.executemany(f"INSERT INTO kill_speed VALUES ({','.join('?' * 9)})", out)
+                    secs / k if k and secs is not None else None, *counts(kl, "recorder")))
+    db.executemany(f"INSERT INTO kill_speed VALUES ({','.join('?' * (10 + len(MIX_COUNTS)))})", out)
 
 
 def _lockouts(db, rows, now: datetime | None) -> None:
