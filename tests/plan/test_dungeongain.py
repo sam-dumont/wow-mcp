@@ -685,10 +685,13 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     assert R.drop_rate(100, 1) is None and R.drop_rate(100, R.MIN_DROP_KILLS) == 100
     assert R.drop_rate(7, None) == 7 and R.drop_rate(None, 50) is None
     ref = gearmod.reference()
-    raw = next(s for s in ref.data["sources"]["274425"] if s.get("kills"))
+    # Any one-kill drop of the shipped data: which items have one moves with
+    # every ForeverDB.net refresh (the wand reached 8 kills on 2026-11-30, #430).
+    iid, raw = next((int(k), s) for k, ss in sorted(ref.data["sources"].items(), key=lambda kv: int(kv[0]))
+                    for s in ss if s.get("kind") == "drop" and s.get("kills") == 1 and ref.item(int(k)))
     assert raw["kills"] < R.MIN_DROP_KILLS and raw["pct"] is None
     who = gearmod.Who(cls="PRIEST", level=42, side=1, race_id=1, professions={}, done=set(), zone=None)
-    src = gearmod._source(ref, raw, who, ref.item(274425), 274425)
+    src = gearmod._source(ref, raw, who, ref.item(iid), iid)
     assert src["chance_pct"] is None and src["kills"] == raw["kills"]
     assert gearmod.source_effort(src) == gearmod.HARD
     # "hard" here is _drop_effort's assumption for a drop with no rate, not a
