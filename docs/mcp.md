@@ -687,8 +687,16 @@ read them, `talent_changes` what changed (the stored history's sources, and Batt
 (23 days), and keeps nothing. On a multi-user install the same "Battle.net
 data to my AI" setting as below decides; without it `talents` is null and
 `talents_why` says so. A one-person install has no such setting: the
-person who set `VM_URL` gets their talents. No Battle.net client: no
-talents, and the class guide follows the class path.
+person who set `VM_URL` gets their talents.
+
+Without Battle.net (no client, or the setting off) the current build comes
+from the newest whole build an addon read: ForeverDB's capture or WoWSims
+Exporter's save, your own addon data. `talents.source` names it, `as_of` is
+its read time and `status` is `outpaced` when other sources stored talent
+changes after that read, so the build may be older than the character. The
+Recorder's learned talent spells alone are not a build: with neither source
+`talents` is null, `talents_why` says so, and the class guide follows the
+class path.
 
 The WoW Token price and the ruleset status come from Blizzard's API (the
 project reads no Auction House API: auction prices are your own Auctionator

@@ -242,6 +242,81 @@ def addon_builds(ask, trees: list[str]) -> list[dict]:
     return out
 
 
+def addon_talents(ask, cls) -> dict | None:
+    """The build now as the addon that read the whole build last has it
+    (ForeverDB's capture, WoWSims Exporter's save: the state history's
+    values in force, the readings talent_history's spans are made of), in
+    the shape of talents.answer so every reader of Battle.net's talents
+    reads it too: {available, source, source_key, at: its newest read,
+    status: current or outpaced (other sources stored talent changes after
+    that read, so the build may be older than the character), spec, points
+    per tree in the client's trees (wowsims.tabs), sections: each tree with
+    the talents it holds ({name, rank, max, spell}), learned_since: the
+    talent spells the Recorder saw learned after that read (spec_now), the
+    next source's word on what the build lacks}. None when no addon read a
+    whole build: the Recorder's learned spells alone are not one, and
+    nothing is guessed from them (talent_spells_seen lists them)."""
+    from wowstats import classguide, wowsims
+
+    tok = classguide.token(cls)
+    ref = ((classguide.reference().get("classes") or {}).get(tok) or {}).get("talents") or {}
+    if not tok or not ref:
+        return None
+    rows = ask(metrics=["state_value", "state_last_t"],
+               group_by=["state_kind", "state_key", "what", "state_source", "source_status"],
+               where=[{"dimension": "state_kind", "op": "in", "values": ["talent", "talent_tree"]},
+                      {"dimension": "in_force", "op": "=", "value": 1},
+                      {"dimension": "state_source", "op": "in", "values": list(BUILD_SOURCES)}])
+    whole = [r for r in rows if r["state_kind"] == "talent_tree" and r["state_last_t"] is not None]
+    if not whole:
+        return None
+    # The source whose newest read of the whole build is the latest; on a tie, BUILD_SOURCES' order.
+    read = {s: max(float(r["state_last_t"]) for r in whole if r["state_source"] == s)
+            for s in {r["state_source"] for r in whole}}
+    source = max(read, key=lambda s: (read[s], -BUILD_SOURCES.index(s)))
+    mine = [r for r in rows if r["state_source"] == source]
+    tabs = wowsims.tabs(tok) or list(dict.fromkeys(t.get("tree") for t in ref.values() if t.get("tree")))
+    points = talents.in_tabs([{"tree": r["what"], "points": int(r["state_value"] or 0)} for r in mine
+                              if r["state_kind"] == "talent_tree"], tabs)
+    nodes: dict[str, list[dict]] = {}
+    for r in sorted(mine, key=lambda r: str(r["what"])):
+        t = ref.get(r["what"]) or {}
+        if r["state_kind"] == "talent" and int(r["state_value"] or 0) > 0:
+            nodes.setdefault(t.get("tree"), []).append({"name": r["what"], "rank": int(r["state_value"]),
+                                                        "max": t.get("max"), "spell": t.get("spell")})
+    top = max((p["points"] for p in points), default=0)
+    since = ask(metrics=["spec_talent_spells_since"], group_by=["spec_source", "spec_spells_since"],
+                where=[{"dimension": "spec_source", "op": "=", "value": source}])
+    return {"available": True, "source": TALENT_SOURCES[source]["name"], "source_key": source,
+            "at": _utc(read[source]), "status": next(r["source_status"] for r in mine if r in whole), "level": None,
+            "learned_since": sorted({n.strip() for r in since for n in (r["spec_spells_since"] or "").split(",")
+                                     if n.strip()}),
+            # The tree with the most points; two level trees are no spec (as a build span's).
+            "spec": next(p["tree"] for p in points if p["points"] == top)
+            if top and sum(p["points"] == top for p in points) == 1 else None,
+            "points": points, "sections": [{"name": p["tree"], "points": p["points"], "nodes": nodes.get(p["tree"], [])}
+                                           for p in points], "unmatched": [], "why": None}
+
+
+def talent_spells_seen(ask, cls) -> list[dict]:
+    """What the sources with no whole build show of the talents: each talent
+    with a spell of its own (Shadowform, not a passive rank) that a source
+    shows known now, [{talent, tree, source}], by tree then name. The
+    Recorder's learn records and Altoholic's spellbook hold spells, never
+    points per tree: this is what they can say, and no build."""
+    from wowstats import classguide
+
+    ref = ((classguide.reference().get("classes") or {}).get(classguide.token(cls)) or {}).get("talents") or {}
+    of = {str(t["spell"]): (name, t.get("tree")) for name, t in ref.items() if t.get("spell")}
+    rows = ask(metrics=["state_value"], group_by=["state_key", "state_source"],
+               where=[{"dimension": "state_kind", "op": "=", "value": "spell"},
+                      {"dimension": "in_force", "op": "=", "value": 1}]) if of else []
+    return sorted(({"talent": of[str(r["state_key"])][0], "tree": of[str(r["state_key"])][1],
+                    "source": (TALENT_SOURCES.get(r["state_source"]) or {}).get("name") or r["state_source"]}
+                   for r in rows if str(r["state_key"]) in of),
+                  key=lambda x: (x["tree"] or "", x["talent"], x["source"]))
+
+
 def _talent_disagreements(ask) -> list[dict]:
     """Where the stored sources that hold the whole build (WoWSims Exporter,
     ForeverDB) show different values now: [{kind, what, values: [{source,

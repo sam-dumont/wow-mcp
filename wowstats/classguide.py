@@ -343,6 +343,18 @@ def reference_guides(cls: str) -> dict:
     return {"build": p.get("split"), "guides": guides}
 
 
+def _talents_from(tal: dict) -> str:
+    """Who read the talents the guide's "now" points stand on, and when an
+    addon's read may be behind the character."""
+    if (tal.get("source_key") or "battlenet") == "battlenet":
+        return "Battle.net's talents now"
+    late = (": outpaced, other sources stored talent changes after that read, so the build may be older than "
+            "the character") if tal.get("status") == "outpaced" else ""
+    since = tal.get("learned_since") or []
+    more = f"; the Recorder saw {', '.join(since)} learned after it" if since else ""
+    return f"{tal.get('source')}'s newest read of the whole build, {tal.get('at')}{late}{more}"
+
+
 def ranks_of(tal: dict | None) -> dict[str, int] | None:
     """{talent name: rank} from the character page's talents answer, or None
     when Battle.net gave none."""
@@ -441,8 +453,8 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, boo
         "reference_talents": next_talents(c, level, ranks, 6),
         "reference_label": REFERENCE_LABEL,
         "reference_guides": reference_guides(c),
-        "talents_from": ("Battle.net's talents now" if ranks is not None
-                         else "the class path (no talents from Battle.net)"),
+        "talents_from": _talents_from(tal) if ranks is not None else "the class path (no talents from Battle.net "
+                                                                      "or an addon that saves the build)",
         "respec": respec(c, level),
         "talents": topic("talents", 1, MAX_LEVEL),
         "spells": topic("spells", 1, MAX_LEVEL),
