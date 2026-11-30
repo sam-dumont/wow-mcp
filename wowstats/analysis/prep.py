@@ -163,7 +163,11 @@ from wowstats.stores import (
 # flights, unpriced; a purse move carries its session, what was spent in it,
 # the income that makes, who read each end, and other_copper is what no
 # record names with that spending counted.
-PREP_VERSION = 28
+# 29 (A/B of 2026-11-30: the trainer tables are Classic's, the purse fell
+# 0.6 of them): gold_spend counts the purse's own fall around a trainer
+# visit, or the table's price times what those visits paid of it, and
+# keeps the table's price apart (table_copper, basis_kind).
+PREP_VERSION = 29
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -569,14 +573,23 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "source_before": "who read the first snapshot (polestar, altoholic)",
         "source_after": "who read the second"}),
     "gold_spend": ("Money spent, as far as a record shows it (wowstats.spending): a spell, a recipe, a profession "
-                   "rank or a riding tier the Recorder saw learned, at the price the bundled trainer tables ask "
-                   "(derived, never a payment seen), and each flight taken, unpriced. Vendor purchases, repairs, "
-                   "the auction house and mail have no record and no row.", {
+                   "rank or a riding tier the Recorder saw learned, and each flight taken, unpriced. The bundled "
+                   "trainer tables hold Classic's prices and Forever asks less, so the amount is the purse's own "
+                   "fall where two readings sit around a trainer visit alone (measured), else Forever's own "
+                   "price where the data has one (a recipe, riding), else the Classic table's price times what "
+                   "those visits paid of it (estimated), else nothing counted and the table's price as an upper "
+                   "bound. Vendor purchases, repairs, the auction house and mail have no record and no "
+                   "row.", {
         "rec_id": "the learn, skill or taxi record", "t": "its time, unix s", "time_local": "t, local",
         "level": "level then", "session_id": "its login span",
         "kind": "class training, recipe, profession rank, riding, flight or other learned",
         "ref_id": "the spell learned, or the skill line", "name": "the spell or the rank, when a table names it",
-        "copper": "the price, copper; NULL when no table has one", "basis": "where the price is from, or why none"}),
+        "copper": "the amount counted, copper: measured or estimated; NULL when only an upper bound or nothing "
+                  "is known",
+        "basis": "what the amount rests on, in words, or why there is none",
+        "table_copper": "the bundled table's price, copper (Classic's for a class spell or a profession rank: an upper "
+                        "bound); NULL without one",
+        "basis_kind": "measured, forever price, estimated, classic table (upper bound) or none"}),
     "upgrade_candidates": ("Every gear upgrade the player's own gear advice finds (ForeverDB.net's weights for "
                            "the spec the player chose, Leveling mode, items within 3 levels), one row per item and "
                            "source. Facts of the advice, no ranking: join on instance or zone to compare places.", {
@@ -1658,7 +1671,7 @@ def _schema(db: sqlite3.Connection) -> None:
         other_copper INTEGER, dings INTEGER, online_s REAL, session_id INTEGER, spent_copper INTEGER,
         income_copper INTEGER, unpriced_spends INTEGER, source_before TEXT, source_after TEXT);
     CREATE TABLE gold_spend (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, session_id INTEGER,
-        kind TEXT, ref_id INTEGER, name TEXT, copper INTEGER, basis TEXT);
+        kind TEXT, ref_id INTEGER, name TEXT, copper INTEGER, basis TEXT, table_copper INTEGER, basis_kind TEXT);
     CREATE TABLE reps (rec_id INTEGER, t REAL, time_local TEXT, session_id INTEGER, level INTEGER, zone TEXT,
         faction_id INTEGER, reaction INTEGER, rep_points INTEGER, rep_gained INTEGER, source TEXT);
     CREATE TABLE offers (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, zone TEXT, subzone TEXT,
@@ -2252,9 +2265,17 @@ def _gold_spend(db, cls: str | None) -> None:
         [(i, t, _int(_extra(x).get("skill_id")), _int(_extra(x).get("rank")), _int(_extra(x).get("max_rank")))
          for i, t, x in db.execute("SELECT rec_id, t, extra FROM records WHERE kind = 'skill' ORDER BY t")],
         db.execute("SELECT rec_id, t FROM records WHERE kind = 'taxi' ORDER BY t").fetchall())
-    db.executemany("INSERT INTO gold_spend VALUES (?,?,?,?,?,?,?,?,?,?)", [
+    # What else moved money between two purse readings: a trainer visit
+    # alone between them is a price measured (spending.settle).
+    snaps = db.execute("SELECT t, money_copper FROM snapshots ORDER BY t").fetchall()
+    spending.settle(rows, [
+        (t0, t1, m1 - m0, db.execute(
+            "SELECT COUNT(*) FROM records WHERE t > ? AND t <= ? AND (kind IN ('kill', 'loot', 'vendor', 'craft') "
+            "OR (kind = 'turnin' AND COALESCE(money_copper, 0) > 0))", (t0, t1)).fetchone()[0])
+        for (t0, m0), (t1, m1) in zip(snaps, snaps[1:], strict=False)])
+    db.executemany("INSERT INTO gold_spend VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", [
         (r["rec_id"], r["t"], _iso(r["t"], TZ), *at.get(r["rec_id"], (None, None)), r["kind"], r["ref_id"],
-         r["name"], r["copper"], r["basis"]) for r in rows])
+         r["name"], r["copper"], r["basis"], r["table_copper"], r["basis_kind"]) for r in rows])
 
 
 def _gold_moves(db) -> None:

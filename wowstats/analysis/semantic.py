@@ -312,13 +312,25 @@ VIEWS = {
                        "WHERE r.kind IN ('kill', 'turnin', 'explore') AND r.xp_prev_level > 0"),
     # Before and after a dated change, from the Recorder alone: the kills
     # that paid XP and the seconds in combat, both outside instances, at the
-    # character level of the change, each side of its window.
+    # character level of the change, each side of its window. With what was
+    # killed on each side: the creatures' level range, their mean level
+    # against the character's, and how many were elites (the kill record's
+    # own rank), so two sides on other mobs don't read as one change's work.
     "sem_change_kills": (
         "WITH chg AS (" + _CHANGES + "), "
-        "pk AS (SELECT r.t, r.level FROM records r ASOF LEFT JOIN timeline tl ON r.t > tl.t0 WHERE r.kind = 'kill' "
-        "AND r.xp_reward > 0 AND (r.t > tl.t1 OR tl.instance IS NULL)), "
+        "pk AS (SELECT r.t, r.level, r.npc_level, CASE WHEN json_extract_string(r.extra, '$.classification') IN "
+        "('e', 'R', 'b') THEN 1 ELSE 0 END AS elite FROM records r ASOF LEFT JOIN timeline tl ON r.t > tl.t0 "
+        "WHERE r.kind = 'kill' AND r.xp_reward > 0 AND (r.t > tl.t1 OR tl.instance IS NULL)), "
         "ka AS (SELECT c.change_id, COUNT(*) FILTER (WHERE p.t < c.w0) AS kills_before, COUNT(*) FILTER "
-        "(WHERE p.t > c.w1) AS kills_after, COUNT(*) FILTER (WHERE p.t >= c.w0 AND p.t <= c.w1) AS kills_in_window "
+        "(WHERE p.t > c.w1) AS kills_after, COUNT(*) FILTER (WHERE p.t >= c.w0 AND p.t <= c.w1) AS kills_in_window, "
+        "MIN(p.npc_level) FILTER (WHERE p.t < c.w0) AS npc_level_min_before, "
+        "MAX(p.npc_level) FILTER (WHERE p.t < c.w0) AS npc_level_max_before, "
+        "MIN(p.npc_level) FILTER (WHERE p.t > c.w1) AS npc_level_min_after, "
+        "MAX(p.npc_level) FILTER (WHERE p.t > c.w1) AS npc_level_max_after, "
+        "ROUND(AVG(p.npc_level - p.level) FILTER (WHERE p.t < c.w0), 1) AS level_gap_before, "
+        "ROUND(AVG(p.npc_level - p.level) FILTER (WHERE p.t > c.w1), 1) AS level_gap_after, "
+        "COUNT(*) FILTER (WHERE p.t < c.w0 AND p.elite = 1) AS elite_before, "
+        "COUNT(*) FILTER (WHERE p.t > c.w1 AND p.elite = 1) AS elite_after "
         "FROM chg c JOIN pk p ON p.level = c.level GROUP BY c.change_id), "
         "ca AS (SELECT c.change_id, SUM(GREATEST(0, LEAST(m.t1, c.w0) - m.t0)) AS combat_s_before, "
         "SUM(GREATEST(0, m.t1 - GREATEST(m.t0, c.w1))) AS combat_s_after FROM chg c JOIN timeline m "
@@ -326,6 +338,9 @@ VIEWS = {
         "SELECT c.*, COALESCE(ka.kills_before, 0) AS kills_before, COALESCE(ka.kills_after, 0) AS kills_after, "
         "COALESCE(ka.kills_in_window, 0) AS kills_in_window, ROUND(COALESCE(ca.combat_s_before, 0), 1) AS "
         "combat_s_before, ROUND(COALESCE(ca.combat_s_after, 0), 1) AS combat_s_after, "
+        "ka.npc_level_min_before, ka.npc_level_max_before, ka.npc_level_min_after, ka.npc_level_max_after, "
+        "ka.level_gap_before, ka.level_gap_after, COALESCE(ka.elite_before, 0) AS elite_before, "
+        "COALESCE(ka.elite_after, 0) AS elite_after, "
         "CASE WHEN COALESCE(ka.kills_in_window, 0) = 0 AND COALESCE(ka.kills_before, 0) >= 10 AND "
         "COALESCE(ka.kills_after, 0) >= 10 THEN 1 ELSE 0 END AS comparable, {ts:c.w1} AS at_local, {who} "
         "FROM chg c LEFT JOIN ka ON ka.change_id = c.change_id LEFT JOIN ca ON ca.change_id = c.change_id"),
@@ -334,7 +349,8 @@ VIEWS = {
     "sem_change_fights": (
         "WITH chg AS (SELECT c.*, (SELECT COUNT(*) FROM fights f WHERE f.t <= c.w1 AND f.t_end >= c.w0) AS "
         "fights_in_window FROM (" + _CHANGES + ") c), "
-        "solo AS (SELECT fc.fight_t, f.t_end, fc.level AS npc_level, fc.kill_s, fc.hp_max FROM fight_creatures fc "
+        "solo AS (SELECT fc.fight_t, f.t_end, fc.level AS npc_level, fc.kill_s, fc.hp_max, f.level AS char_level "
+        "FROM fight_creatures fc "
         "JOIN fights f ON f.t = fc.fight_t WHERE fc.died = 1 AND fc.other_sources = 0 AND fc.kill_s > 0 AND "
         "fc.hp_max > 0 AND fc.rank = 'normal' AND fc.level IS NOT NULL) "
         "SELECT g.*, CAST(g.change_id AS VARCHAR) || ':' || CAST(g.npc_level AS VARCHAR) AS change_mob, "
@@ -345,7 +361,9 @@ VIEWS = {
         "kills_after, ROUND(COALESCE(SUM(s.kill_s) FILTER (WHERE s.t_end < c.w0), 0), 1) AS kill_s_before, "
         "ROUND(COALESCE(SUM(s.kill_s) FILTER (WHERE s.fight_t > c.w1), 0), 1) AS kill_s_after, "
         "CAST(COALESCE(SUM(s.hp_max) FILTER (WHERE s.t_end < c.w0), 0) AS BIGINT) AS hp_before, "
-        "CAST(COALESCE(SUM(s.hp_max) FILTER (WHERE s.fight_t > c.w1), 0) AS BIGINT) AS hp_after "
+        "CAST(COALESCE(SUM(s.hp_max) FILTER (WHERE s.fight_t > c.w1), 0) AS BIGINT) AS hp_after, "
+        "ROUND(AVG(s.npc_level - s.char_level) FILTER (WHERE s.t_end < c.w0), 1) AS level_gap_before, "
+        "ROUND(AVG(s.npc_level - s.char_level) FILTER (WHERE s.fight_t > c.w1), 1) AS level_gap_after "
         "FROM chg c JOIN solo s ON TRUE GROUP BY ALL) g WHERE g.kills_before + g.kills_after > 0"),
     # A fight's creatures with the fight's level, zone and login span. solo:
     # it died and nobody else damaged it, the kills a kill time is read on.

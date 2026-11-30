@@ -17,8 +17,8 @@ Prices come from the player's own Auctionator scans of their ruleset and faction
 4. Gold from a dungeon loop: `dungeons` with `options` set to true (gold per hour, runs for the mount).
 5. Where the gold went: `character_summary`'s play has net, spent, income and the unexplained part, recent
    against earlier. By level or session: `query_metric` with `gold_moved_copper` (net), `gold_spent_copper`
-   (training the records price: derived), `gold_income_copper`, `gold_quest_copper` and
-   `unexplained_gold_delta`; `spend_copper` by spend kind splits the spending. Repairs, purchases, sales and
+   (training: measured on the purse, else estimated), `gold_income_copper`, `gold_quest_copper` and
+   `unexplained_gold_delta`; `spend_copper` by spend kind and basis splits the spending. Repairs, purchases, sales and
    fares have no record: they are in the unexplained part, never a category.
 6. The WoW Token and whether a realm is up: `market`, only when the server lists it.
 

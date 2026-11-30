@@ -448,19 +448,21 @@ def test_a_battlenet_change_is_shown_where_no_addon_read_covers_it(cat):
 
 def test_a_fight_gets_the_build_whose_reads_hold_it_whole(cat):
     """Required addons only: Battle.net is the one build source. A fight
-    between two reads that showed a build has it; one inside the window the
-    change fell in, before the first read or after the newest has none, and
-    says which. Two builds one after the other are the change's before and
+    between two reads that showed a build has it, and so has one after the
+    newest read (in force until a source says otherwise: 44 fights on the
+    current build where the log had 52, A/B 2026-11-30); one inside the
+    window the change fell in or before the first read has none, and says
+    which. Two builds one after the other are the change's before and
     after."""
     v = FightViews([], FIGHTS, store=Plain(readings=BNET))
     got = v.fight_builds("Testpriest-Fixture", v.talent_history("Testpriest-Fixture", "PRIEST"))
     assert got["fights"] == 6 and got["sources"] == ["battlenet"]
     assert [(b["build"], b["spec"], b["sources"], b["fights"], b["kills"], b["dps"], b["s_per_kill"])
             for b in got["builds"]] == [("0/0/13", "Shadow", [read_by("battlenet", "reads", 2)], 2, 1, 20.0, 40.0),
-                                        ("13/0/0", "Discipline", [read_by("battlenet", "reads", 1)], 1, 1, 50.0,
-                                         10.0)]
-    assert {u["why"]: u["fights"] for u in got["unknown"]} == {"before_first_read": 1, "change_window": 1,
-                                                               "after_newest_read": 1}
+                                        ("13/0/0", "Discipline", [read_by("battlenet", "reads", 1),
+                                                                  read_by("battlenet", "in_force", 1)], 2, 2, 30.0,
+                                         15.0)]
+    assert {u["why"]: u["fights"] for u in got["unknown"]} == {"before_first_read": 1, "change_window": 1}
     assert all(u["means"] for u in got["unknown"])
 
 
@@ -551,7 +553,14 @@ def test_an_addons_newest_build_yields_to_a_later_battlenet_read():
     assert at(10000, 10100) == ("battlenet", "0/31/0", "reads", None)
     assert at(6000, 6100) == (None, None, None, "source_outpaced")
     assert at(3000, 3100) == ("foreverdb", "31/0/0", "in_force", None)
-    assert at(21000, 21100) == (None, None, None, "source_outpaced")
+    # After Battle.net's newest read its build stays in force, until a stored source says the talents
+    # changed: the Recorder saw a talent spell learned at 20500 (to the second), so a fight before it
+    # keeps the build and one after it has none.
+    assert at(21000, 21100) == ("battlenet", "0/31/0", "in_force", None)
+    learned = [(20500.0, 20500.0)]
+    assert storemodels.build_at(20100, 20200, builds, order, learned)[1] == "in_force"
+    assert storemodels.build_at(21000, 21100, builds, order, learned) == (None, None, "source_outpaced")
+    assert storemodels.build_at(21000, 21100, builds[1:], order, learned) == (None, None, "after_newest_read")
     # No Battle.net at all (the switch off): the addon's build stands, as before.
     assert storemodels.build_at(10000, 10100, builds[:1], order)[1] == "in_force"
 

@@ -8,17 +8,17 @@ only. Survey of 2026-11-30, every source that carries a money fact:
 |---|---|---|
 | the purse | Polestar's sheet, Altoholic's DataStore_Characters | a reading at logout and /reload (snapshots) |
 | quest money | the Recorder's turnin record | observed, per hand-in |
-| training | the Recorder's learn and skill records, at the bundled trainer tables' price | derived, no payment seen |
+| training | the Recorder's learn and skill records | an amount by the chain below (`settle`) |
 | flights | the Recorder's taxi record | counted; the fare is in the client's TaxiPath table, not bundled |
 | vendor purchases, repairs | the Recorder's vendor record is the stock at a visit, not a purchase | nothing |
 | auction house | Auctionator and the price scans hold prices, no purchase and no sale | nothing |
 | coin looted, vendor sales, mail | no record (the loot record lists items) | nothing |
 | ForeverDB, the combat log, Battle.net's profile | no money field | nothing |
 
-So one category is priced, training, and it is derived: a spell or a rank
-the Recorder saw learned, at the price the trainer table asks, before any
-reputation discount. Everything with no record stays in the purse's
-unexplained part (wowstats.analysis.prep gold_moves), never in a category.
+So one category has an amount, training: a spell or a rank the Recorder saw
+learned (`settle` says what the amount rests on). Everything with no record
+stays in the purse's unexplained part (wowstats.analysis.prep gold_moves),
+never in a category.
 
 `facts` turns the learn, skill and taxi records into spend rows:
 - class training: a learned spell the class's trainer table sells
@@ -41,12 +41,16 @@ from __future__ import annotations
 RIDING = 762
 CLASS, RECIPE, RANK, RIDE, FLIGHT, OTHER = ("class training", "recipe", "profession rank", "riding", "flight",
                                            "other learned")
+# Where a table price is from. Forever's own (Polestar's profession guide,
+# the KB's riding rule) counts as spent; Classic's (the class trainer table,
+# the profession ranks) never does on its own (settle).
 BASIS = {
-    CLASS: "derived: the class trainer table's price, before a reputation discount",
-    RECIPE: "derived: the trainer price in Polestar's profession guide",
-    RANK: "derived: the trainer price of the rank (Classic's; Forever's is not in the data)",
-    RIDE: "derived: the riding trainer's price before a discount; a class quest route pays less",
+    CLASS: "the class trainer table's price, Classic's",
+    RECIPE: "Forever's price: the trainer price in Polestar's profession guide, before a reputation discount",
+    RANK: "the trainer price of the rank, Classic's",
+    RIDE: "Forever's price: the riding trainer's, before a discount; a class quest route pays less",
 }
+FOREVER_PRICED = (RECIPE, RIDE)
 NO_PRICE = {
     RECIPE: "no price in the data: a trainer recipe the guides don't list, or a pattern bought, looted or mailed",
     RANK: "no price in the data for this rank",
@@ -110,6 +114,96 @@ def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list
     for rec_id, t in taxis:
         row(rec_id, t, FLIGHT, None, None, None)
     return sorted(out, key=lambda r: r["t"])
+
+
+# ------------------------------------------------------------ what a price rests on
+# The bundled trainer tables hold Classic's prices, and Forever asks less
+# (A/B of 2026-11-30: six ranks priced 11g 60s, the purse fell 6g 78s 97c).
+# So a table price is never the amount spent. In the owner's order:
+# 1. measured: two purse readings with a trainer visit between them and
+#    nothing else that moves money (no kill, loot, vendor, craft or paid
+#    hand-in; a flight's fare stays in it and the basis says so). The fall
+#    is what was paid, split over the things learned by the table's prices.
+# 2. forever price: a recipe (Polestar's Forever guide) or a riding tier (the
+#    KB's Forever rule), at that price. No Forever list of class spell or
+#    profession rank prices is bundled (the KB holds the official 1 to 60
+#    total only, 206 to 207g a class), so for those:
+# 3. estimated: the Classic table's price times what the purse paid of it
+#    over this character's measured visits for the same kind of thing.
+# 4. the Classic table's price alone: an upper bound, never counted as spent.
+MEASURED, FOREVER, ESTIMATED, BOUND, NONE = ("measured", "forever price", "estimated",
+                                             "classic table (upper bound)", "none")
+
+
+def settle(rows: list[dict], moves: list[tuple]) -> dict:
+    """Give each spend row of `facts` the amount that counts and its basis.
+    `moves`: (t0, t1, delta_copper, other) per pair of purse readings,
+    `other` the records in between that move money besides training and
+    flights. A row gets `table_copper` (the bundled table's price, None
+    without one), `copper` (measured or estimated, None when only an upper
+    bound or nothing is known), `basis_kind` and `basis`. Returns what the
+    measured visits paid of the table, by kind: {kind: [paid, table, visits]}."""
+    for r in rows:
+        r["table_copper"], r["copper"], r["basis_kind"] = r["copper"], None, NONE
+    seen: dict[str, list] = {}
+    for t0, t1, delta, other in moves:
+        inside = [r for r in rows if t0 < r["t"] <= t1]
+        priced = [r for r in inside if r["table_copper"]]
+        total = sum(r["table_copper"] for r in priced)
+        if not priced or other or not 0 < -delta <= total:
+            continue
+        fall = left = -delta
+        for r in priced[:-1]:
+            r["copper"] = round(fall * r["table_copper"] / total)
+            left -= r["copper"]
+        priced[-1]["copper"] = left
+        flights = sum(r["kind"] == FLIGHT for r in inside)
+        for r in priced:
+            r["basis_kind"] = MEASURED
+            r["basis"] = (f"measured: the purse fell {fall} copper between two readings {round(t1 - t0)} s apart with "
+                          "this trainer visit and nothing else that moves money in between"
+                          + (f" but {flights} flight's fare" if flights else "")
+                          + f", split by the trainer table's prices ({round(100 * fall / total)}% of them)")
+        for kind in {r["kind"] for r in priced}:
+            k = seen.setdefault(kind, [0, 0, 0])
+            k[0] += sum(r["copper"] for r in priced if r["kind"] == kind)
+            k[1] += sum(r["table_copper"] for r in priced if r["kind"] == kind)
+            k[2] += 1
+    for r in rows:
+        if not r["table_copper"] or r["basis_kind"] != NONE:
+            continue
+        paid, table, visits = seen.get(r["kind"], (0, 0, 0))
+        if r["kind"] in FOREVER_PRICED:
+            r["copper"], r["basis_kind"] = r["table_copper"], FOREVER
+        elif table:
+            r["copper"], r["basis_kind"] = round(r["table_copper"] * paid / table), ESTIMATED
+            r["basis"] = (f"estimated: the trainer table's price ({r['table_copper']} copper, Classic's) times "
+                          f"{paid / table:.2f}, what the purse paid of it over this character's {visits} measured "
+                          f"trainer visits for {r['kind']}")
+        else:
+            r["basis_kind"] = BOUND
+            r["basis"] = ("the bundled trainer table's price, Classic's: an upper bound, not counted as spent (no "
+                          f"trainer visit of this character for {r['kind']} sits alone between two purse readings)")
+    return seen
+
+
+TABLE_IS = "the bundled trainer table's price, Classic's: an upper bound, Forever asks less"
+
+
+def paid_share(ask, kind: str = CLASS) -> dict | None:
+    """What this character's measured trainer visits paid of the bundled
+    table's prices for one kind of spending: {share, paid_copper,
+    table_copper, ranks}, or None with no measured visit.
+    `ask(**question)` returns a metrics question's rows."""
+    rows = ask(metrics=["spend_copper", "spend_records"], group_by=["spend_table_copper"],
+               where=[{"dimension": "spend_basis", "op": "=", "value": MEASURED},
+                      {"dimension": "spend_kind", "op": "=", "value": kind}])
+    table = sum((r["spend_table_copper"] or 0) * (r["spend_records"] or 0) for r in rows)
+    paid = sum(r["spend_copper"] or 0 for r in rows)
+    if not table:
+        return None
+    return {"share": round(paid / table, 2), "paid_copper": round(paid), "table_copper": round(table),
+            "ranks": round(sum(r["spend_records"] or 0 for r in rows))}
 
 
 # ------------------------------------------------------------ net, income, spent

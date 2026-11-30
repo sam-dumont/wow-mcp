@@ -174,6 +174,12 @@ def test_train_now_lists_only_what_the_spellbook_lacks():
     now = cg.train("PRIEST", 42, "Human", "Alliance", book={"status": status, "basis": "recorder"})["now"]
     assert [(r["name"], r["rank"], r["cost"]) for r in now["spells"]] == [("Holy Fire", 5, "2g 20s")]
     assert (now["cost"], now["cost_copper"], now["unknown_ranks"], now["basis"]) == ("2g 20s", 22000, 1, "recorder")
+    # The table is Classic's: said as an upper bound, and scaled by what this character's trainers took of it.
+    book = {"status": status, "basis": "recorder"}
+    assert "upper bound" in cg.train("PRIEST", 42, "Human", "Alliance", book=book)["cost_basis"]
+    paid = cg.train("PRIEST", 42, "Human", "Alliance", book=book, paid={"share": 0.6, "ranks": 12})
+    assert (paid["now"]["cost"], paid["now"]["spells"][0]["cost"]) == ("1g 32s", "1g 32s")
+    assert paid["cost_basis"].startswith("estimated") and "12 ranks" in paid["cost_basis"]
     # A character that skipped dozens of ranks: the newest ten one by one, the rest counted and priced.
     none = cg.train("PRIEST", 42, "Human", "Alliance", book={"status": {r["id"]: "missing" for r in ranks}})["now"]
     assert len(none["spells"]) == cg.TRAIN_ROWS and none["spells"][0]["level"] == 42

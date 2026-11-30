@@ -273,6 +273,33 @@ def test_before_and_after_a_dated_change_from_the_recorder(play):
         play("change_s_per_kill_before")
 
 
+def test_a_change_says_what_was_killed_on_each_side():
+    """A/B 2026-11-30: an answer read "easier mobs" off the XP per kill where
+    the store had creatures of 35 to 38 before and 40 to 42 after. Level 40:
+    ten paid kills of level 35 to 38, a spell learned, ten of 40 to 42, three
+    of them elites."""
+    rows = [rec(0, "session", level=40)]
+    for i in range(10):
+        rows += [rec(10 + 20 * i, "combat", on=1),
+                 rec(20 + 20 * i, "kill", npc_id=1, level=35 + i % 4, classification="n", xp_reward=20),
+                 rec(22 + 20 * i, "combat", on=0)]
+    rows.append(rec(300, "learn", spell_id=990001))
+    for i in range(10):
+        rows += [rec(310 + 20 * i, "combat", on=1),
+                 rec(314 + 20 * i, "kill", npc_id=2, level=40 + i % 3, classification="e" if i < 3 else "n",
+                     xp_reward=20), rec(316 + 20 * i, "combat", on=0)]
+    a = Asked(rows)
+    (row,) = a("change_kills_before", "change_kills_after", "change_creature_level_min_before",
+               "change_creature_level_max_before", "change_creature_level_min_after",
+               "change_creature_level_max_after", by=["change_id", "level"])
+    assert [row[k] for k in list(row)[1:]] == [40, 10, 10, 35, 38, 40, 42]
+    (gap,) = a("change_level_gap_before", "change_level_gap_after", "change_elite_kills_before",
+               "change_elite_kills_after", by=["change_id"])
+    assert [gap[k] for k in list(gap)[1:]] == [-3.7, 0.9, 0, 3]
+    assert a.sql("SELECT change_creature_level_max_before, change_level_gap_after, change_elite_kills_after "
+                 "FROM per_change") == [(38, 0.9, 3)]
+
+
 def test_before_and_after_a_dated_change_on_fights(play):
     rows = {r["change_what"]: r for r in play(
         "change_solo_kills_before", "change_solo_kills_after", "change_window_fights",
@@ -281,6 +308,11 @@ def test_before_and_after_a_dated_change_on_fights(play):
     first, second = rows["spell 990001"], rows["spell 990002"]
     assert (first["comparable"], first["change_solo_kills_before"], first["change_solo_kills_after"],
             first["change_s_per_1000hp_before"], first["change_s_per_1000hp_after"]) == (1, 2, 3, 10.0, 4.33)
+    # Level 10 creatures at character level 10 before, and one of the three after at level 11.
+    (gap,) = [r for r in play("change_solo_level_gap_before", "change_solo_level_gap_after",
+                              by=["change_mob", "change_what", "creature_level"])
+              if r["creature_level"] == 10 and r["change_what"] == "spell 990001"]
+    assert (gap["change_solo_level_gap_before"], gap["change_solo_level_gap_after"]) == (0.0, -0.3)
     # The second spell: four kills before, one after.
     assert (second["comparable"], second["change_solo_kills_before"], second["change_solo_kills_after"]) == (1, 4, 1)
     # A creature level with a kill on one side only reads unknown.
