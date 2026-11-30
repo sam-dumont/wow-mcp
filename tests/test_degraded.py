@@ -98,18 +98,19 @@ NO_QUESTS_LINE = "Missing: quests you did before installing. "
 NO_PRICES_LINE = "Missing: auction prices. "
 UNLOCK_ADD = "Add Polestar's Recorder, then switch it on (/psrec on, then /reload) for a step-by-step plan."
 UNLOCK_ON = "Switch on Polestar's Recorder (/psrec on, then /reload) for a step-by-step plan."
-NO_BAGS = (("inventory", "items", NOTHING), ("inventory", "bags_at", UNKNOWN),
+NO_BAGS = (("inventory", "items", NOTHING), ("inventory", "bags_at", UNKNOWN), ("inventory", "total_items", UNKNOWN),
            ("inventory", "note", says("no bags read yet")))
 NO_WORN = (("page:gear", "estimated", True), ("page:gear", "unlock", says("Altoholic", never=("Syndicator",))),
            ("gear", "estimated", True), ("gear", "worn_items_from", ABSENT), ("gear", "note", says("isn't known")),
+           ("gear", "gear_score", UNKNOWN),
            ("gear", "unlock", TICK_ALTOHOLIC))
-NO_PRICES = (("prices", "items", NOTHING), ("prices", "house", UNKNOWN),
+NO_PRICES = (("prices", "items", NOTHING), ("prices", "house", UNKNOWN), ("prices", "total", UNKNOWN),
              ("prices", "note", says("No matching Auctionator prices")), ("gear", "buy_now", NOTHING),
              ("mount_goal", "gold_options", NOTHING), ("next_step", "town_errands", NOTHING))
 # What only the Recorder gives: deaths, zones, guide steps, sessions, the time in the level.
 NO_PLAY = (("deaths", "total", UNKNOWN), ("deaths", "note", says("unknown, not 0")), ("deaths", "recent", NOTHING),
            ("character_summary", "deaths", UNKNOWN), ("character_summary", "time_in_level", UNKNOWN),
-           ("zones", "zones", NOTHING), ("guide_steps", "guides", NOTHING), ("guide_steps", "median_step", UNKNOWN),
+           ("zones", "zones", NOTHING), ("zones", "zones_total", UNKNOWN), ("guide_steps", "guides", NOTHING), ("guide_steps", "median_step", UNKNOWN),
            ("sessions", "estimated", True), ("sessions", "unlock", says("/psrec on")),
            ("page:journal", "sessions", every("estimated")),
            ("plan_session", "estimated", True), ("next_step", "estimated", True))
@@ -195,7 +196,7 @@ LOSSES = {
          "quests": ("unavailable", A_QUEST + CHECK.format("Altoholic"))},
         {"bags": "Missing: your bags. " + RELOAD + CHECK.format("Altoholic"),
          "quests": NO_QUESTS_LINE + A_QUEST + CHECK.format("Altoholic")},
-        lost=(*NO_BAGS, ("players", "players", NOTHING)),
+        lost=(*NO_BAGS, ("players", "players", NOTHING), ("players", "total", UNKNOWN)),
         kept=(("deaths", "total"), ("gear", "gear_score"))),
     # ---- the two required addons alone: the sum of the losses
     "required-only": Loss(
