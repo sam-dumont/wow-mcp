@@ -14,6 +14,7 @@ from tests.test_fight_detail import ALLY, CHAR, ME, WOLF, WOLF2, at, creature, d
 from tests.test_fight_reader_context import PRIEST, blk, cast, g, hit, one
 from wowstats import fightmix
 from wowstats.analysis import prep
+from wowstats.mcp import playstyle
 
 
 @pytest.fixture
@@ -129,7 +130,8 @@ def test_a_level_with_no_chained_pull_and_a_fight_with_no_span_read_unknown():
     assert [f["chain_end_why"] for f in got] == [None] * 5 and not any(f["ready_stop"] for f in got)
     assert got[0]["chain_why"] == "no chained pull at its level to judge readiness against"
     m = fightmix.mix(got)
-    assert (m["in_chain"], m["ready_stops"]) == (0.0, 0)
+    assert (m["in_chain"], m["ready_stops"], m["ready_stop_s"]) == (0.0, None, None)
+    assert "ready stops" not in playstyle._mix_line(m)
     alone = cols(prep.build([fight(100, [creature(501, 1000)], **low), fight(130, [creature(502, 1000)], **low)],
                             CHAR, None), "fights")
     assert [(f["chain_id"], f["chain_end_why"], f["ready_stop"]) for f in alone] == [(None, None, None)] * 2

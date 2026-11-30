@@ -266,9 +266,10 @@ def mix(fights: list[dict]) -> dict:
     lens = {f["chain_id"]: f["chain_len"] for f in ch}
     out["in_chain"] = _share(sum(f["chain_len"] >= 2 for f in ch), len(ch))
     out["chain_fights"] = _mean(list(lens.values()), 2)
-    stops = [f for f in fights if f.get("ready_stop")]
-    out["ready_stops"] = len(stops) if ch else None
-    out["ready_stop_s"] = round(sum(f.get("ready_stop_s") or 0 for f in stops)) if ch else None
+    judged = [f for f in fights if f.get("ready_stop") is not None]  # chain ends with a known answer
+    stops = [f for f in judged if f["ready_stop"]]
+    out["ready_stops"] = len(stops) if judged else None
+    out["ready_stop_s"] = round(sum(f.get("ready_stop_s") or 0 for f in stops)) if judged else None
     aoe = [f["aoe_pull"] for f in fights if f.get("aoe_pull") is not None]
     out["aoe_pull"] = _share(sum(aoe), len(aoe))
     bands = [b for f in fights if (b := pull_band(f.get("creatures")))]
