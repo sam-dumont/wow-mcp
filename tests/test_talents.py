@@ -519,6 +519,43 @@ def test_mcp_reads_the_current_talents_from_an_addon_without_battlenet(loaded):
         fake.close()
 
 
+def test_the_gear_advice_and_the_card_read_an_addons_build_without_battlenet(loaded):
+    """The same chain as the MCP's (Views.talents_now), for the gear
+    advice's spec detection and the page's talent card: no Battle.net, no
+    spec picked in a gear addon, and ForeverDB captured a build with its 5
+    points in Discipline. The advice scores for Discipline and says who
+    read the talents; the card draws that build and names its source.
+    Without the capture: the levelling default, and what would bring the
+    talents."""
+    from tests.mcp import fakes
+    from wowstats.mcp import tools
+    from wowstats.mcp.store import Store
+
+    sheet = {**{k: v for k, v in fakes.GEAR[0].items() if k != "spec"}, "feed": "wow-gear"}
+    reads = [{**FDB_BUILD, "talents": "5--", "_time": fakes._t(d, 20), "source_id": f"foreverdb:talents:x:{d}"}
+             for d in (15, 16)]
+    got = {}
+    for name, extra in (("none", []), ("addon", reads)):
+        fake = fakes.FakeStores(raw=[*fakes.raw_but("wow-gear", add=(sheet,)), *extra])
+        try:
+            ctx = tools.Ctx(store=Store(vl_url=fake.url))
+            got[name] = (tools.call(ctx, "gear", {"char": fakes.CHAR}), tools._views(ctx).char(fakes.CHAR))
+        finally:
+            fake.close()
+    gear, card = got["addon"]
+    assert gear["spec"] == "Discipline"
+    assert "most of your talent points are in Discipline (Discipline 5, as ForeverDB last read them)" in gear["spec_from"]
+    tal = card["talents"]
+    assert (tal["available"], tal["source"], tal["source_key"]) == (True, "ForeverDB", "foreverdb")
+    assert tal["status"] in ("current", "outpaced") and tal["at"] == fakes._t(16, 20)[:19] + "Z"
+    assert card["spec"]["name"] == "Discipline" and card["spec"]["split"] == "5/0/0"
+    assert [(s["name"], s["points"]) for s in tal["sections"]] == [("Discipline", 5), ("Holy", 0), ("Shadow", 0)]
+    assert all({"col", "row", "name", "rank", "max"} <= set(n) for s in tal["sections"] for n in s["nodes"])
+    gear, card = got["none"]
+    assert gear["spec"] == "Shadow" and "or an addon that saves the whole build" in gear["spec_from"]
+    assert not card["talents"]["available"] and card["spec"]["name"] is None
+
+
 def test_mcp_says_no_talents_only_when_no_source_has_the_build(loaded):
     """Neither Battle.net nor an addon's whole build: none, and why. The
     Recorder's learned talent spells alone are not a build, so they give

@@ -169,15 +169,6 @@ def t_class_meta(ctx: T.Ctx, args: dict) -> dict:
         if not cls and not mine:
             return _no_class(char)
         if not cls or classguide.token(cls) == classguide.token(mine):
-            if not (data.get("talents") or {}).get("available"):
-                # The page's talents are Battle.net's alone; the build an addon read counts here too
-                # (T.current_talents), with the spec it shows when nothing else names one.
-                tal, _ = T.current_talents(ctx, char, mine)
-                if tal:
-                    data = {**data, "talents": tal}
-                    if tal.get("spec") and not (data.get("spec") or {}).get("name"):
-                        data = {**data, "spec": {**(data.get("spec") or {}), "name": tal["spec"],
-                                                 "source": tal.get("source")}}
             if spec:
                 data = {**data, "spec": {**(data.get("spec") or {}), "name": spec}}
             a = v.meta(char, data, cite=True, cov=T.coverage_for(ctx, char))

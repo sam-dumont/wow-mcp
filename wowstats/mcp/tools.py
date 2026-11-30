@@ -1536,7 +1536,8 @@ NO_ADDON_BUILD = (" No addon that saves the whole build (ForeverDB, WoWSims Expo
 
 def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
     """The talents now, from whichever source has the whole build: (the
-    talents answer, None), or (None, why). The chain, each link tried
+    talents answer, None), or (None, why). The chain is Views.talents_now's,
+    the one the page's card and the gear advice read, each link tried
     before the answer says unknown:
 
     - Battle.net's read, when the person lets it reach the model and it has
@@ -1553,20 +1554,14 @@ def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
       tree, so no build is made of them: the why lists the talent spells
       they show known (views.talent_spells_seen)."""
     from wowstats import talents
-    from wowstats.views import addon_talents, talent_spells_seen
+    from wowstats.views import talent_spells_seen
 
-    why, bnet = (BNET_OFF if ctx.store.vm_url else talents.NO_TALENTS), None
-    if bnet_vm_url(ctx):
-        tal, _ = talents.from_battlenet(talents.shared().get(), cls, _views(ctx).bnet_talents(char))
-        if tal.get("available"):
-            bnet = {**tal, "source_key": "battlenet", "status": "current"}
-        why = tal.get("why") or talents.NO_TALENTS
-    m = metrics(ctx, char)
-    addon = addon_talents(m.ask, cls) if m is not None else None
-    if bnet and not (addon and bnet.get("at") and parse_t(addon["at"]) > parse_t(bnet["at"])):
-        return bnet, None
-    if addon:
-        return addon, None
+    on, v, m = bool(bnet_vm_url(ctx)), _views(ctx), metrics(ctx, char)
+    tal, _ = v.talents_now(char, cls, v.bnet_talents(char) if on else None,
+                           ask=m.ask if m is not None else (lambda **_: []))
+    if tal.get("available"):
+        return tal, None
+    why = (tal.get("why") or talents.NO_TALENTS) if on else (BNET_OFF if ctx.store.vm_url else talents.NO_TALENTS)
     seen = talent_spells_seen(m.ask, cls) if m is not None else []
     known = "; ".join(f"{s['talent']} ({s['tree']}, {s['source']})" for s in seen)
     return None, why + NO_ADDON_BUILD + (f" Talent spells they show known: {known}. `talent_changes` has when."

@@ -245,17 +245,16 @@ def addon_builds(ask, trees: list[str]) -> list[dict]:
 def addon_talents(ask, cls) -> dict | None:
     """The build now as the addon that read the whole build last has it
     (ForeverDB's capture, WoWSims Exporter's save: the state history's
-    values in force, the readings talent_history's spans are made of), in
-    the shape of talents.answer so every reader of Battle.net's talents
-    reads it too: {available, source, source_key, at: its newest read,
-    status: current or outpaced (other sources stored talent changes after
-    that read, so the build may be older than the character), spec, points
-    per tree in the client's trees (wowsims.tabs), sections: each tree with
-    the talents it holds ({name, rank, max, spell}), learned_since: the
-    talent spells the Recorder saw learned after that read (spec_now), the
-    next source's word on what the build lacks}. None when no addon read a
-    whole build: the Recorder's learned spells alone are not one, and
-    nothing is guessed from them (talent_spells_seen lists them)."""
+    values in force, the readings talent_history's spans are made of):
+    {available, source, source_key, at: its newest read, status: current or
+    outpaced (other sources stored talent changes after that read, so the
+    build may be older than the character), spec, points per tree in the
+    client's trees (wowsims.tabs), sections: each tree with every talent on
+    the client's grid ({col, row, name, icon, rank, max, spell}, from
+    data/class-reference.json)}. talents.from_addon makes the card's answer
+    of it. None when no addon read a whole build: the Recorder's learned
+    spells alone are not one, and nothing is guessed from them
+    (talent_spells_seen lists them)."""
     from wowstats import classguide, wowsims
 
     tok = classguide.token(cls)
@@ -278,24 +277,29 @@ def addon_talents(ask, cls) -> dict | None:
     tabs = wowsims.tabs(tok) or list(dict.fromkeys(t.get("tree") for t in ref.values() if t.get("tree")))
     points = talents.in_tabs([{"tree": r["what"], "points": int(r["state_value"] or 0)} for r in mine
                               if r["state_kind"] == "talent_tree"], tabs)
+    rank = {r["what"]: int(r["state_value"] or 0) for r in mine if r["state_kind"] == "talent"}
     nodes: dict[str, list[dict]] = {}
-    for r in sorted(mine, key=lambda r: str(r["what"])):
-        t = ref.get(r["what"]) or {}
-        if r["state_kind"] == "talent" and int(r["state_value"] or 0) > 0:
-            nodes.setdefault(t.get("tree"), []).append({"name": r["what"], "rank": int(r["state_value"]),
-                                                        "max": t.get("max"), "spell": t.get("spell")})
+    for name, t in sorted(ref.items(), key=lambda kv: (kv[1].get("row") or 0, kv[1].get("col") or 0, kv[0])):
+        nodes.setdefault(t.get("tree"), []).append({
+            "col": t.get("col") or 0, "row": t.get("row") or 0, "name": name, "icon": t.get("icon"),
+            "rank": rank.get(name, 0), "max": t.get("max"), "spell": t.get("spell")})
     top = max((p["points"] for p in points), default=0)
-    since = ask(metrics=["spec_talent_spells_since"], group_by=["spec_source", "spec_spells_since"],
-                where=[{"dimension": "spec_source", "op": "=", "value": source}])
     return {"available": True, "source": TALENT_SOURCES[source]["name"], "source_key": source,
             "at": _utc(read[source]), "status": next(r["source_status"] for r in mine if r in whole), "level": None,
-            "learned_since": sorted({n.strip() for r in since for n in (r["spec_spells_since"] or "").split(",")
-                                     if n.strip()}),
             # The tree with the most points; two level trees are no spec (as a build span's).
             "spec": next(p["tree"] for p in points if p["points"] == top)
             if top and sum(p["points"] == top for p in points) == 1 else None,
-            "points": points, "sections": [{"name": p["tree"], "points": p["points"], "nodes": nodes.get(p["tree"], [])}
-                                           for p in points], "unmatched": [], "why": None}
+            "points": points, "sections": [{"name": p["tree"], "points": p["points"], "nodes": nodes.get(p["tree"], []),
+                                           "edges": []} for p in points], "unmatched": 0, "why": None}
+
+
+def learned_since(ask, source: str) -> list[str]:
+    """The talent spells the Recorder saw learned after an addon's newest
+    read of the build (spec_now), by name: the next source's word on what
+    that build lacks."""
+    rows = ask(metrics=["spec_talent_spells_since"], group_by=["spec_source", "spec_spells_since"],
+               where=[{"dimension": "spec_source", "op": "=", "value": source}])
+    return sorted({n.strip() for r in rows for n in (r["spec_spells_since"] or "").split(",") if n.strip()})
 
 
 def talent_spells_seen(ask, cls) -> list[dict]:
@@ -556,7 +560,9 @@ class Views:
         cat = talents.shared().get()
         bnet = self.bnet_talents(char)
         cls = header.get("class") or (gear or {}).get("class")
-        tal, spec = talents.from_battlenet(cat, cls, bnet)
+        # The card's talents: Battle.net's read, or the newest whole build an addon read (talents_now).
+        tal, spec = self.talents_now(char, cls, bnet, cat,
+                                     pages.asker(char, res["layer"]) if res.get("layer") is not None else None)
         spec["scored_for"] = self.scored_for(char, gearmod.pick_sheet(res["gear"]), header, cat, tal)
         if spec.get("name"):
             header["spec"] = spec["name"]  # the hero line says what the talents are
@@ -602,7 +608,7 @@ class Views:
             return None
         ref = gearmod.reference()
         sheet = gearmod.sheet(row, header)
-        sheet["talents"] = (tal.get("points") or None) if tal.get("available") else None
+        self.sheet_talents(sheet, tal)
         w = gearmod.scored_for(ref, sheet.get("class"), sheet, self.settings.weights.get(char))
         if not w:
             return None
@@ -887,12 +893,47 @@ class Views:
         except Exception:  # noqa: BLE001
             return {"error": True}
 
-    def talent_points(self, char: str, cls) -> list[dict] | None:
-        """Points per tree under the frame's own names, in the game's tab
-        order (Battle.net says "Shadow Magic" and lists it second), for the
-        gear advice's spec detection. None without Battle.net's talents."""
-        tal, _ = talents.from_battlenet(talents.shared().get(), cls, self.bnet_talents(char))
-        return (tal.get("points") or None) if tal.get("available") else None
+    def talents_now(self, char: str, cls, bnet: dict | None, cat: dict | None = None, ask=None) -> tuple[dict, dict]:
+        """The talents now and the spec line, from whichever source has the
+        whole build: the one chain the card, the gear advice's spec
+        detection and the MCP read (tools.current_talents), each link tried
+        before the answer says there are none.
+
+        - Battle.net's read (`bnet`: bnet_talents' answer; None where it
+          may not be read, the MCP with the person's switch off);
+        - the newest whole build an addon read (addon_talents: ForeverDB's
+          capture, WoWSims Exporter's save), when Battle.net has none or
+          that read is the newer one. It carries its source, its read time,
+          `status` (outpaced: other sources stored talent changes after it)
+          and `learned_since`, the talent spells the Recorder saw learned
+          after it;
+        - neither: Battle.net's answer with its why. No build is made of
+          learned spells (talent_spells_seen lists them).
+
+        `ask`: the character's semantic asker, layer_ask's by default; a
+        layer that doesn't answer leaves Battle.net's word alone."""
+        cat = cat if cat is not None else talents.shared().get()
+        tal, spec = talents.from_battlenet(cat, cls, bnet)
+        if tal.get("available"):
+            tal = {**tal, "source_key": "battlenet", "status": "current"}
+        try:
+            ask = ask or self.layer_ask(char)
+            build = addon_talents(ask, cls)
+        except Exception:  # noqa: BLE001 - no layer for this character: no addon build to read
+            build = None
+        if not build or (tal.get("available") and not (tal.get("at") and parse_t(build["at"]) > parse_t(tal["at"]))):
+            return tal, spec
+        return talents.from_addon(cat, cls, {**build, "learned_since": learned_since(ask, build["source_key"])})
+
+    @staticmethod
+    def sheet_talents(sheet: dict, tal: dict) -> None:
+        """The gear advice's spec detection on a sheet: the points per tree
+        in the game's tab order and who read them (talents_now's answer:
+        Battle.net, or the newest whole build an addon read). None when no
+        source has the build."""
+        known = bool(tal.get("available"))
+        sheet["talents"] = (tal.get("points") or None) if known else None
+        sheet["talents_from"] = tal.get("source") if known else None
 
     def quests_done(self, char: str, worn: dict | None = None) -> dict[int, str]:
         """Every quest the character has done -> what says so: the history
@@ -985,7 +1026,7 @@ class Views:
                 return {**base, "available": False, "why": "no character sheet yet"}
             row, worn_from = gearmod.no_sheet(header, worn, row)
         sheet = gearmod.sheet(row, header)
-        sheet["talents"] = self.talent_points(char, sheet.get("class"))  # spec detection: Battle.net only
+        self.sheet_talents(sheet, self.talents_now(char, sheet.get("class"), self.bnet_talents(char))[0])
         sheet["worn_stats"] = worn
         try:
             sheet["reps"], sheet["pvp_rank"] = gearmod.standings_of(standings.result())

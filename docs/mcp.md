@@ -680,7 +680,8 @@ comparison off and the `coach` prompt compares you with your own past levels ins
 
 ## Battle.net data reaches the MCP only when you turn it on
 
-Your character's current talents come from Battle.net:
+Your character's current talents come from Battle.net first (the page's
+talent card and the gear advice's spec read the same chain, described below):
 `character_summary` gives the spec, the points per tree and when Battle.net
 read them, `talent_changes` what changed (the stored history's sources, and Battle.net's last 3 weeks), and
 `class_guide`, `class_meta` and `sanity_check` work from them. The MCP reads them live from vm-wow, the store the dashboard reads
