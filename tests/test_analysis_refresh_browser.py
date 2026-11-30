@@ -164,6 +164,13 @@ def test_an_old_analysis_is_refreshed_from_the_page_without_a_reload(site, serve
                                                      r"It takes a few minutes; this page follows it\.$"), timeout=15000)
         assert pg.locator("#anarefresh").is_disabled()
         assert s.refresh_now(site["env"], D.CHAR)["refused"] == "in_progress"  # one run at a time
+        # While the server runs it, nothing here says to run it from your own assistant as well
+        # (2026-11-30: the owner did both at once, and paid for the one he was avoiding).
+        line = pg.locator("#analysis [data-state]")
+        sync_api.expect(line).to_contain_text("What follows is from then. The server is refreshing it now.")
+        assert "Ask Claude" not in line.inner_text()
+        assert pg.locator("#anarefreshcost").inner_text() == "About $3.50 on your own credit."
+        sync_api.expect(pg.locator("#nudgebox")).to_be_hidden()
         shot(pg, f"running-{engine}-{width}-{scheme}")
 
         FakeRunner.go.set()
@@ -219,6 +226,29 @@ def test_every_state_has_its_line(site, server, pw):
     finally:
         if b is not None:
             b.close()
+
+
+def test_findings_judged_today_come_before_the_ones_to_revalidate(site, server, pw):
+    """2026-11-30: forty findings marked "to revalidate", at the weight of
+    their old confirmations, headed "Findings to act on" after a finished
+    run. A marked one never comes before one judged under today's
+    definitions, whatever its score (wowstats.analysis.rank)."""
+    server()
+    kept = state(FRESH)
+    kept["findings"] = {
+        "old": {**FINDING, "key": "old", "title": "Farm at level 28", "score": 9.0, "confirmations": 3,
+                "revalidate": {"since": OLD, "why": ["prep version 13 -> 25"]}},
+        "new": {**FINDING, "key": "new", "title": "Fights take longer in this zone", "score": 1.0}}
+    analysis.save_state(site["analysis_env"], D.CHAR, kept)
+    b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
+    try:
+        titles = pg.locator("#analysis ol.findings").first.locator(".ftitle")
+        assert pg.locator("#analysis h3", has_text="Findings to act on").count() == 1
+        assert titles.nth(0).inner_text() == "Fights take longer in this zone"
+        assert titles.nth(1).inner_text().startswith("Farm at level 28") and "to revalidate" in titles.nth(1).inner_text()
+        assert not errors, errors
+    finally:
+        b.close()
 
 
 def test_without_a_model_there_is_no_button_and_the_line_says_how(site, server, pw):

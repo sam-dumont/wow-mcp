@@ -3168,11 +3168,28 @@ function budgetTable(rows) {
 // timer, no model): when it was made, the play since against the
 // threshold, the level then and now, and the one way to refresh it. The
 // findings below stay, as they were then. Nothing on a fresh one.
+// The way to a new one, in the status line. While the server's own run goes
+// (this character's: `run`, drive.holder; or the person's job running or
+// queued: `refresh.server.run`) it never says to ask your own assistant:
+// that would be a second driver on one run, and paying for the server's run
+// while doing it yourself (2026-11-30).
+function serverRuns(s) {
+  const srv = s && s.refresh && s.refresh.server;
+  return Boolean(s && ((s.run && s.run.by === 'server') || (srv && srv.run)));
+}
+
+function howToRefresh(s) {
+  const at = s && s.run ? ` (at ${s.run.at})` : '';
+  if (serverRuns(s)) return `The server is refreshing it now${at}.`;
+  if (at) return `Your assistant is refreshing it now${at}.`;
+  return feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+}
+
 function staleLine(g) {
   if (!g || g.out_of_date === false) return null;
   const lv = g.level_then != null && g.level_now != null && g.level_now !== g.level_then
     ? ` You were level ${g.level_then} then, ${g.level_now} now.` : '';
-  const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+  const how = howToRefresh(g);
   const head = g.out_of_date
     ? `Out of date: made ${day(g.made_at)}, ${dur(g.played_since_s)} of play ago (it counts as current for ${dur(g.refresh_after_s)}).`
     : `May be out of date: made ${day(g.made_at)}, and the play since can’t be counted: ${g.unknown_why}.`;
@@ -3194,18 +3211,23 @@ function statusLine(s) {
 
 // A friend's account on a shared server has no Refresh button (the run would
 // be on the host's credit): its line says when the server's own run comes.
+// Due: the timer is checked when new play lands, so the run starts after
+// the next /reload or logout; it waits while your own assistant runs one.
+// Nothing while the server's run already goes, and nothing for the one who
+// pays: their card above the Ask links says it (loadNudge), beside the button.
 function timerSaid(s) {
   const t = s.refresh && s.refresh.server_timer;
-  if (!t) return '';
+  if (!t || t.you_pay || serverRuns(s)) return '';
   const when = t.in_s == null ? `after ${dur(t.after_s)} of play`
-    : t.in_s > 0 ? `in about ${dur(t.in_s)} of play` : 'any time now';
+    : t.in_s > 0 ? `in about ${dur(t.in_s)} of play` : 'after your next /reload or logout';
   const does = s.state === 'never_run' ? 'runs the first one' : 'refreshes it';
-  return ` The server ${does} itself ${when}, on ${t.payer}’s credit.`
+  const waits = feat('mcp') && t.in_s === 0 ? '; it waits while your own assistant runs one' : '';
+  return ` The server ${does} itself ${when}, on ${t.payer}’s credit${waits}.`
     + (feat('mcp') ? ' Asking your own assistant is free.' : '');
 }
 
 function stateLine(s) {
-  const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+  const how = howToRefresh(s);
   const mark = (cls, head, rest) => h('p', { class: cls, role: 'status', 'data-state': s.state },
     h('strong', { text: head }), rest);
   // A read that failed is said, never shown as a state it didn't read.
@@ -3215,8 +3237,9 @@ function stateLine(s) {
   if (s.state === 'never_run') {
     const n = s.played_s ? `${dur(s.played_s)} of play on record. `
       : s.unknown_why ? `The play on record couldn’t be counted: ${s.unknown_why}. ` : '';
-    return mark('sub anastate', 'No analysis yet.',
-      ` ${n}${feat('mcp') ? 'Ask Claude or ChatGPT above to run the first one.' : 'The first analysis fills this in.'}`);
+    const first = serverRuns(s) ? `The server is running the first one now${s.run ? ` (at ${s.run.at})` : ''}.`
+      : feat('mcp') ? 'Ask Claude or ChatGPT above to run the first one.' : 'The first analysis fills this in.';
+    return mark('sub anastate', 'No analysis yet.', ` ${n}${first}`);
   }
   if (s.state === 'out_of_date' || s.state === 'age_unknown') {
     const old = staleLine(s);
@@ -3257,7 +3280,8 @@ function refreshRow(s, name) {
     text: s.state === 'never_run' ? 'Run it on the server' : 'Refresh on the server' });
   const busy = Boolean(srv.run) || (refreshRun.name === name && refreshRun.timer !== null);
   btn.disabled = busy || Boolean(srv.blocked);
-  const free = feat('mcp') ? ' Free: ask your own assistant above.' : '';
+  // Not while a run of this character goes, the server's or the assistant's own.
+  const free = feat('mcp') && !busy && !s.run && !serverRuns(s) ? ' Free: ask your own assistant above.' : '';
   const note = h('span', { class: 'sub', id: 'anarefreshcost',
     text: srv.blocked ? `Not now: ${srv.blocked}.${free}` : `${refreshCost(srv)}${free}` });
   const out = h('p', { class: `sub anarun${refreshRun.bad ? ' err' : ''}`, id: 'anarefreshout', role: 'status',
@@ -3296,6 +3320,9 @@ async function startRefresh(name, btn) {
     }
     refreshSay(name, body.started ? runSaid(body) : `Not started: ${body.why}.`);
     followRefresh(name, body.asked_at || new Date().toISOString());
+    // The lines above the button said "ask your own assistant": drawn again, they say the server runs it.
+    analysisMemo = { name: null, at: 0, p: null };
+    loadAnalysis(name);
   } catch (e) {
     refreshSay(name, `Not started: ${e.message}.`, true);
     btn.disabled = false;
@@ -3338,6 +3365,10 @@ function watchRefresh(name, s) {
     refreshSay(name, runSaid(srv.run));
     followRefresh(name, new Date().toISOString());
   }
+  // The card that says "ask your own assistant" goes while a run of this
+  // character goes, the server's or the assistant's (it was drawn before).
+  const box = $('#nudgebox');
+  if (box && (s.run || serverRuns(s))) box.hidden = true;
 }
 
 function renderAnalysis(a, name) {
@@ -4446,9 +4477,11 @@ async function loadNudge(name) {
   const what = n.never_refreshed ? 'runs the first one' : 'refreshes it';
   const head = n.never_refreshed ? `${dur(n.played_since_s)} of play and no analysis yet.`
     : `Your analysis is ${dur(n.played_since_s)} of play old.`;
+  // Due: the timer is checked when new play lands, so that is when it starts.
   const when = n.server_in_s > 0 ? `In about ${dur(n.server_in_s)} of play the server ${what} on ${payer}.`
-    : `The server ${what} any time now, on ${payer}.`;
-  const ask = n.you_pay ? 'Cheaper: ask your own assistant to run it.' : `Be nice to ${n.operator}: ask your own assistant to run it.`;
+    : `The server ${what} after your next /reload or logout, on ${payer}.`;
+  const ask = `${n.you_pay ? 'Cheaper' : `Be nice to ${n.operator}`}: ask your own assistant to run it${
+    n.server_in_s > 0 ? '' : '; the server waits while it does'}.`;
   const code = h('code', { text: n.ask });
   const copy = h('button', { type: 'button', class: 'coachbtn', text: 'Copy' });
   copy.addEventListener('click', () => {

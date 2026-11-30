@@ -71,7 +71,7 @@ The same list, generated from the server's registry with every argument:
 | `query_metric` | Named metrics grouped, filtered and cut by day, week or month; the server writes the SQL from the model file and returns the rows, that SQL with its bound parameters and each metric's definition. A metric counted in copper also gets a `<metric>_gold` column (16g 72s 10c), so nobody converts by hand |
 | `propose_finding` | The judge: re-runs the finding's SQL (or its `metric_query`), checks every number, `expect`, `holds` and KB ids, then stores it for the character or refuses it with the reason |
 | `analysis_submit` | Hands in a pass (`survey`, `lane`, `pick`, `synthesis`); the server checks it and answers with the next step |
-| `analysis_progress` | Where the run stands (pass, lanes, queries, tables untouched, proposed, verified, refused with why), the next step, the last run and the nightly recheck |
+| `analysis_progress` | Where the run stands (pass, lanes, queries, tables untouched, proposed, verified, refused with why), the next step, the last run and the nightly recheck. `resumes` says what going on keeps when the run sat for an hour or was another driver's. While the server's own run of the character goes, this and every tool that drives a run answer `refused: "second_driver"` with who runs it, since when and where it is ([one driver per run](self-host/server-analysis.md)) |
 | `kb_get`, `kb_lookup` | Knowledge base documents (up to 10) and names (up to 100) by id |
 | `dashboard_refresh` | Refreshes the caller's play analysis on the client: their own model runs it, so it costs the server nothing and starts nothing there ([Server-side analysis](self-host/server-analysis.md)). Picks the character whose analysis is most out of date (or `char`) and returns `analyse`'s answer for it, plus `do` (analysis_brief, the passes, then analysis_submit, which refreshes the dashboard and resets that character's timer) and `then`, the caller's other characters with play since their refresh, one run each. Under `server_automatic_refresh`, the server's automatic refreshes only: each character's play since its refresh against the threshold, the last refresh and who did it, whether an automatic refresh of theirs runs or waits, `last_try` (how the last one ended), `budget` (`scope: "install"`: every person's runs this month against the one cap) and `yours` (`scope: "you"`: the caller's own runs, cost and tokens) |
 
@@ -391,8 +391,8 @@ again from that night's result; the page and `play_analysis` show
 `last_checked` per finding and `refresh` (the policy and the person's last
 recheck). A finding kept before the placeholder rule above whose text types
 a number its query doesn't fill and nothing declares keeps its text and is
-marked to revalidate (`unbound_numbers`), never deleted, until an analysis
-proposes it again. A kept finding whose text today's renderer refuses on its kept row
+marked to revalidate (`unbound_numbers`), until an analysis proposes it again
+or finishes without doing so, which retires it. A kept finding whose text today's renderer refuses on its kept row
 (a `{col:pct}` whose column declares no unit, or any other render error) is
 marked to revalidate (`unrendered`) on read and fades at the recheck; the
 character's other findings are untouched. Such a finding had no `constants`, so a number its own SQL
@@ -438,7 +438,12 @@ keeps its weight, counts as `revalidate` in the run instead of `still` or
 `confirmed`, and is left out of `checked` in `play_analysis` and the page,
 which tags it "to revalidate". The next analysis gets the list in
 `analysis_brief` (`to_revalidate`); proposing one again under today's
-definitions clears the mark.
+definitions clears the mark. One the run doesn't propose again is retired
+when the run finishes (its synthesis accepted): it leaves the kept findings
+and the run's record lists it (`retired`, and `findings.retired`). A run
+that stops half-way and the nightly recheck retire nothing. Findings judged
+under today's definitions come before the marked ones, in the list and
+under the cap of 40; what the cap cuts is on the record too (`cut`).
 
 The advice built on such a finding waits with it. A nudge or a pattern line
 that cites a finding to revalidate, a doubtful one or one no longer kept is

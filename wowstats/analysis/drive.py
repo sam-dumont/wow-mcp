@@ -25,6 +25,15 @@ wowstats.mcp.analysistools:
 The run lives in ANALYSIS_STATE_DIR/chars/<char>/drive.json, the kept
 analysis next to it (analysis.json). Game data only: the prep database,
 never vm-wow.
+
+One driver per run. A character has one run file, whoever drives: a
+player's MCP client or the server's own runner (wowstats.analysis.auto),
+which plays the same tools. The run's record names its driver (`driver`:
+kind, via, since, last call), and the other kind is refused while the run
+is held (SecondDriver, `holder`): the server's for as long as its runner
+runs it (`serving`), a client's for ACTIVE_S after its last call. A run
+nobody holds can be taken over: the take-over is written on the run
+(`resumed`) and said to whoever goes on (`progress`), with what it keeps.
 """
 
 from __future__ import annotations
@@ -72,6 +81,21 @@ FOLLOWUPS = 8
 MIN_QUESTIONS = 10
 MAX_QUESTIONS = 40
 RUN_FILE = "drive.json"
+# How long after its last call a client still holds its run. A client's run is
+# paced by a person: its calls come seconds to minutes apart, and a long chat
+# stops after a handed-in lane until they say "continue" in a new one (the
+# `analyse` prompt, step 4). An hour covers that pause. Erring long costs
+# nothing: the server's refresh of an analysis already hours of play old comes
+# an hour later. Erring short costs the player the server's run on top of
+# their own (2026-11-30: both drove one run, and the owner paid for the
+# server's while running his own to avoid that).
+ACTIVE_S = 3600
+TOUCH_S = 60  # the driver's last call is written at most this often
+# The runs the server's runner drives now, in this process (`serving`): the
+# run file's path -> {via, since}. The MCP's calls are answered by this same
+# process, so this is exact; a run file left claimed by a server run that died
+# with its process is held by nobody.
+_SERVING: dict[str, dict] = {}
 _LOCK = threading.RLock()
 _WS: dict = {}
 # The workspaces the current request opened (tools.call's scope, `holding`):
@@ -372,6 +396,181 @@ def _save_run(env: dict, char: str, run: dict) -> None:
         os.replace(tmp, p)
 
 
+class SecondDriver(LookupError):
+    """The character's run is someone else's now: `holder` says whose, since
+    when and where it is; the message is for the one refused."""
+
+    def __init__(self, char: str, holder: dict):
+        super().__init__(held_said(char, holder))
+        self.char, self.holder = char, holder
+
+
+WAIT = {"pass": "wait", "do": "Don't start or continue a run of your own. Tell the player the server is "
+        "refreshing the analysis itself; when it is done (a few minutes), read play_analysis."}
+
+
+def _me() -> dict:
+    d = DRIVER.get() or {}
+    return {"kind": d.get("kind") or "client", "via": d.get("via") or "client"}
+
+
+def _age_s(at) -> float | None:
+    try:
+        return (datetime.now(UTC) - datetime.fromisoformat(at)).total_seconds()
+    except (TypeError, ValueError):
+        return None
+
+
+def _when(at) -> str:
+    return f"{str(at or '')[:16].replace('T', ' ')} UTC"
+
+
+def _where(run: dict | None) -> str:
+    """Where a run is, in words: "lane 21 of 27"."""
+    p = (run or {}).get("pass")
+    if p == "lanes":
+        done = sum(1 for x in run["lanes"] if x.get("done"))
+        return f"lane {min(done + 1, len(run['lanes']))} of {len(run['lanes'])}"
+    return {"survey": "the survey", "pick": "the follow-up picks", "synthesis": "the synthesis"}.get(p, "its start")
+
+
+def _last(run: dict) -> str | None:
+    """The run's last call by its driver; a run from before drivers were
+    recorded, or one a stray query opened, has its last write."""
+    return (run.get("driver") or {}).get("last") or run.get("updated") or run.get("started")
+
+
+def _stale(run: dict) -> bool:
+    idle = _age_s(_last(run))
+    return idle is not None and idle >= ACTIVE_S
+
+
+def _holder(env: dict, char: str, run: dict | None) -> dict | None:
+    p = _run_path(env, char)
+    live = _SERVING.get(str(p)) if p is not None else None
+    d = (run or {}).get("driver") or {}
+    if live is not None:
+        # Until its first call the file still holds the run it found.
+        return {"by": "server", **live, "at": _where(run if d.get("kind") == "server" else None)}
+    if run and run.get("pass") != "done" and d.get("kind") == "client" and not _stale(run):
+        return {"by": "client", "via": "client", "since": d.get("since"), "last": d.get("last"), "at": _where(run)}
+    return None
+
+
+def holder(env: dict, char: str) -> dict | None:
+    """Who drives the character's run now: {by: "server" or "client", via,
+    since, at: where it is, last: a client's last call}. None: nobody (no
+    open run, or one whose client hasn't called for ACTIVE_S)."""
+    from . import prep
+
+    c = prep.norm(char)
+    return _holder(env, c, _load_run(env, c))  # no lock: a read, and a query may hold it for seconds
+
+
+def held_said(char: str, h: dict) -> str:
+    """The holder in words, for the one it keeps out: a client's call while
+    the server runs (a tool answer), or the server's own run while a client
+    drives (a reason after "Not now:", so no capital and no full stop)."""
+    if h["by"] == "server":
+        what = "the refresh asked from the full page" if h.get("via") == "page" else "its automatic refresh"
+        return (f"The server is running {char}'s analysis itself ({what}, started {_when(h.get('since'))}, now at "
+                f"{h['at']}). A run has one driver: this call was refused and changed nothing. Don't start or "
+                "continue a run of your own: wait for the server's (a few minutes), then read play_analysis.")
+    return (f"your assistant is running {char}'s analysis (at {h['at']}, last call {_when(h.get('last'))}); the "
+            f"server's own run waits until {ACTIVE_S // 60} min after its last call")
+
+
+def _only_driver(env: dict, char: str, run: dict | None) -> None:
+    """Refuses the caller when the other kind of driver holds the run."""
+    h = _holder(env, char, run)
+    if h is not None and h["by"] != _me()["kind"]:
+        raise SecondDriver(char, h)
+
+
+def _gate(env: dict, char: str) -> None:
+    """Before a driving call does any work (a workspace to build, a finding
+    to judge): SecondDriver when the run is the other kind's. No lock:
+    `current` checks again under it before any write."""
+    from . import prep
+
+    c = prep.norm(char)
+    _only_driver(env, c, _load_run(env, c))
+
+
+@contextlib.contextmanager
+def serving(env: dict, char: str, via: str = "auto"):
+    """Around the server's own run of one character: it holds the run from
+    here to its end, whatever the file says, and every client call that
+    drives it is refused meanwhile. SecondDriver, before anything is spent,
+    when a client holds the run (or another server run does)."""
+    from . import prep
+
+    c = prep.norm(char)
+    p = _run_path(env, c)
+    with _LOCK:
+        h = _holder(env, c, _load_run(env, c))
+        if h is not None:
+            raise SecondDriver(c, h)
+        if p is not None:
+            _SERVING[str(p)] = {"via": via, "since": _now()}
+    try:
+        yield
+    finally:
+        with _LOCK:
+            _SERVING.pop(str(p), None)
+
+
+def _kept(run: dict) -> dict | None:
+    """What going on with an open run keeps, None when nothing was handed in."""
+    if not (run.get("submits") or run.get("verified")):
+        return None
+    return {"questions": len(run["questions"]), "lanes": len(run["lanes"]),
+            "lanes_done": sum(1 for x in run["lanes"] if x.get("done")), "findings": len(run["verified"])}
+
+
+def _taken_over(run: dict) -> bool:
+    """The caller going on with this run would not be continuing its own
+    work in progress: it has no driver on record, another kind's, or sat
+    for ACTIVE_S."""
+    d = run.get("driver") or {}
+    return d.get("kind") != _me()["kind"] or _stale(run)
+
+
+def _resume_said(run: dict) -> str | None:
+    """For whoever is about to go on with a run that sat, or was someone
+    else's: never resumed as if it were fresh."""
+    if run.get("pass") == "done" or not _taken_over(run):
+        return None
+    who = {"client": "an assistant", "server": "the server"}.get((run.get("driver") or {}).get("kind"),
+                                                                 "a driver that isn't on record")
+    head = f"This run was opened on {_when(run.get('started'))} by {who}, last call {_when(_last(run))}"
+    k = _kept(run)
+    if k is None:  # `current` drops it for a new one once it sat; before that there is nothing to say
+        return f"{head}, and nothing was handed in: analysis_brief opens a new run in its place." if _stale(run) \
+            else None
+    return (f"{head}. Going on resumes it: it keeps its {k['questions']} questions, the {k['lanes_done']} of "
+            f"{k['lanes']} lanes handed in and its {k['findings']} verified findings, judged on the data of then. "
+            "analysis_brief(restart=true) starts a new run instead.")
+
+
+def _claim(run: dict) -> bool:
+    """The caller is the run's driver from here, and this is its last call.
+    A take-over of a run with work in it is written on the run (`resumed`).
+    True when the record changed. Call with _LOCK held, after _only_driver."""
+    me, now, d = _me(), _now(), run.get("driver") or {}
+    if _taken_over(run):
+        if _kept(run):
+            run.setdefault("resumed", []).append({"at": now, "by": me["kind"], "from": d.get("kind"),
+                                                  "idle_s": round(_age_s(_last(run)) or 0), "kept": _kept(run)})
+        run["driver"] = {**me, "since": now, "last": now}
+        return True
+    idle = _age_s(d.get("last"))
+    if idle is None or idle >= TOUCH_S:
+        d["last"] = now
+        return True
+    return False
+
+
 def _new_run(goals: str) -> dict:
     return {"id": datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ"), "started": _now(), "goals": goals,
             "pass": "survey", "questions": [], "lanes": [], "ask_next": [], "picks": [], "submits": 0,
@@ -396,19 +595,47 @@ def _keep_goals(env: dict, char: str, goals: str) -> None:
 
 
 def current(env: dict, char: str, goals: str | None = None, restart: bool = False) -> dict:
-    """The open run, or a new one (none yet, the last one finished, or
-    `restart`). Goals given now replace the run's and the character's."""
+    """The caller's run: the open one, or a new one (none yet, the last one
+    finished, `restart`, or the open one sat for ACTIVE_S with nothing
+    handed in). The caller drives it from here (_claim); SecondDriver when
+    the other kind of driver holds it. Goals given now replace the run's
+    and the character's."""
     with _LOCK:
+        run = _load_run(env, char)
+        _only_driver(env, char, run)
         if goals and goals.strip():
             _keep_goals(env, char, goals.strip()[:600])
-        run = _load_run(env, char)
-        if run is None or restart or run.get("pass") == "done":
-            run = _new_run(_goals(env, char, goals))
-            _save_run(env, char, run)
+        changed = False
+        if run is None or restart or run.get("pass") == "done" or (_stale(run) and not _kept(run)):
+            run, changed = _new_run(_goals(env, char, goals)), True
         elif goals and goals.strip() and goals.strip()[:600] != run.get("goals"):
-            run["goals"] = goals.strip()[:600]
+            run["goals"], changed = goals.strip()[:600], True
+        if _claim(run) or changed:
             _save_run(env, char, run)
         return run
+
+
+def _open(env: dict, char: str) -> dict:
+    """The open run or a new one, for a call that only counts in it (a
+    query, a KB read): no driver claimed. Call with _LOCK held."""
+    run = _load_run(env, char)
+    return _new_run(_goals(env, char, None)) if run is None or run.get("pass") == "done" else run
+
+
+def _counts(env: dict, char: str, run: dict) -> bool:
+    """Whether the caller's query or KB read counts in this run: not in a
+    run the other kind of driver holds (play_sql and query_metric answer
+    any question, also while the server runs; its coverage is its own
+    queries'). The driver's own is a call of its run, unless the run sat for
+    ACTIVE_S: a stray query never makes an abandoned run look alive. Call
+    with _LOCK held."""
+    h = _holder(env, char, run)
+    if h is not None and h["by"] != _me()["kind"]:
+        return False
+    d = run.get("driver") or {}
+    if d.get("kind") == _me()["kind"] and not _stale(run):
+        d["last"] = _now()
+    return True
 
 
 def _open_lanes(run: dict) -> list[dict]:
@@ -521,13 +748,14 @@ def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: st
           restart: bool = False, store=None) -> dict:
     from . import semantic
 
+    _gate(env, char)
     w = workspace(env, char, store)
     run = current(env, w.char, goals, restart)
     section = (section or "start").strip().lower()
     if section not in SECTIONS:
         raise ValueError(f"unknown section {section!r}: {', '.join(SECTIONS)}")
     if section == "start":
-        out = {"char": w.char, "run": {k: run[k] for k in ("id", "started", "pass")},
+        out = {"char": w.char, "run": {k: run[k] for k in ("id", "started", "pass", "resumed") if k in run},
                "intro": passes.INTRO, "goals": run.get("goals") or passes.GOALS_UNKNOWN,
                "procedure": passes.PROCEDURE, "finding_rules": passes.FINDING_RULES,
                "sections": {k: {"about": v, **({"pages": len(_pages(w.text(k)))} if k in ("schema", "profile", "kb")
@@ -757,7 +985,7 @@ def gear_fit(layer, ro) -> tuple[str | None, list[dict], dict | None]:
 REVALIDATE_DO = ("Kept findings judged under other definitions (prep version, semantic model or reference data): "
                  "the nightly recheck no longer runs them and the page shows them as to revalidate. In a lane, "
                  "check each with play_sql or query_metric under today's tables and propose it again with the "
-                 "same key if it still holds; one you don't propose stays marked.")
+                 "same key if it still holds; one you don't propose again is retired when the run ends.")
 
 
 def to_revalidate(env: dict, char: str) -> list[dict]:
@@ -860,7 +1088,9 @@ def _count_query(env: dict, w: Workspace, touched: set[tuple[str, str]], query: 
             if not c or c in w.ro.columns(base):
                 flat.add((base, c))
             flat.add((base, ""))
-    run = current(env, w.char)
+    run = _open(env, w.char)
+    if not _counts(env, w.char, run):
+        return {"pass": None}
     run["queries"] += 1
     run["lane_queries"] += 1
     if err is None:
@@ -874,7 +1104,7 @@ def note_kb(env: dict, char: str) -> None:
     """A knowledge base call, for the run's coverage."""
     with _LOCK, contextlib.suppress(LookupError, OSError):
         run = _load_run(env, char)
-        if run and run.get("pass") != "done":
+        if run and run.get("pass") != "done" and _counts(env, char, run):
             run["kb_calls"] += 1
             _save_run(env, char, run)
 
@@ -995,6 +1225,7 @@ def metric(env: dict, char: str, query: dict, store=None) -> dict:
 def propose(env: dict, char: str, finding: dict, store=None) -> dict:
     """Judge one finding and store it in the character's analysis, or
     refuse it with the reason."""
+    _gate(env, char)
     w = workspace(env, char, store)
     finding, why_mq = _with_metric_query(w, finding)
     if why_mq:
@@ -1079,6 +1310,7 @@ def _after_round(w: Workspace, run: dict) -> None:
 
 
 def submit(env: dict, char: str, pass_: str, answer: dict, store=None) -> dict:
+    _gate(env, char)
     w = workspace(env, char, store)
     pass_ = (pass_ or "").strip().lower()
     if not isinstance(answer, dict):
@@ -1171,7 +1403,7 @@ def _submit_pick(env, w, run, answer):
 
 
 def _submit_synthesis(env, w, run, answer):
-    from . import bind, current_level, feasible, finish, load_state, other_players
+    from . import bind, capped, current_level, feasible, finish, load_state, other_players
     from .sql import QueryError
     from .verify import history_read
 
@@ -1231,6 +1463,17 @@ def _submit_synthesis(env, w, run, answer):
         gone = k in replaced or (k not in keep_keys and k in run["new_keys"])
         if gone and kept.pop(k, None) is not None:
             dropped.append(f"{k}: " + ("merged after a clash" if k in replaced else f"dropped ({drops[k]})"))
+    # A finished run is what the player sees. A kept finding still marked
+    # `revalidate` here was handed to this run (the brief's to_revalidate)
+    # and not proposed again: it is retired, by key on the run's record.
+    # Only here: a run that never reaches its synthesis, and the nightly
+    # recheck, retire nothing. Then the cap, on what is left, before the
+    # record is written: its counts are of the list as it is kept.
+    retired = sorted(k for k, f in kept.items() if f.get("revalidate"))
+    for k in retired:
+        kept.pop(k)
+    kept, cut = capped(kept)
+
     def cites(line):
         return list(dict.fromkeys(into.get(str(k), str(k)) for k in line.get("findings") or []))
 
@@ -1264,10 +1507,13 @@ def _submit_synthesis(env, w, run, answer):
                          "untouched": _untouched(w, run), "columns": len(run["columns"]), "columns_total": w.ncols,
                          "sql_calls": run["queries"], "kb_calls": run["kb_calls"]},
             "findings": {"proposed": run["proposed"], "verified": len(verified),
-                         "kept": len([k for k in keep_keys if k in kept])},
+                         "kept": len([k for k in keep_keys if k in kept]), "cut": len(cut), "retired": len(retired)},
+            "retired": retired, "cut": cut,
             "clashes": clashes, "feasibility": feas, "new": len([k for k in run["new_keys"] if k in kept]),
             "confirmed": 0, "faded": 0, "dropped": dropped, "refused": len(_refusals(run)),
             "seconds_total": round((datetime.now(UTC) - datetime.fromisoformat(run["started"])).total_seconds())}
+    if run.get("resumed"):  # a run someone went on with after it sat: on its record, with what it kept from then
+        info["resumed"] = run["resumed"]
     out = finish(env, w.char, {**state, "goals": run.get("goals") or state.get("goals") or ""}, kept, nudges,
                  patterns, w.db, w.kb, other_players(w.store, w.store.stream, w.char), info, info["at"],
                  w.manifest, (w.layer(), w.metrics), w.as_of)
@@ -1278,7 +1524,7 @@ def _submit_synthesis(env, w, run, answer):
                        for n in out["nudges"]],
             "patterns": [{k: p.get(k) for k in ("text", "shareable", "why_not")} for p in out["patterns"]],
             "clashes": clashes, "feasibility": feas, "dropped": out["runs"][-1]["dropped"],
-            "kept_unlisted": unlisted, "refused": _refusals(run)[-20:]}
+            "retired": retired, "cut": cut, "kept_unlisted": unlisted, "refused": _refusals(run)[-20:]}
 
 
 # ---------------------------------------------------------------- progress
@@ -1293,6 +1539,7 @@ def _refusals(run: dict) -> list[str]:
 def progress(env: dict, char: str, store=None) -> dict:
     from . import load_state
 
+    _gate(env, char)
     w = workspace(env, char, store)
     run = _load_run(env, w.char)
     state = load_state(env, w.char)
@@ -1316,5 +1563,8 @@ def progress(env: dict, char: str, store=None) -> dict:
         "queries": run["queries"], "kb_calls": run["kb_calls"],
         "tables_touched": len(run["touched"]), "tables_total": len(w.tables), "untouched": _untouched(w, run),
         "proposed": run["proposed"], "verified": len(run["verified"]), "refused": _refusals(run)[-20:],
-        "fixed_on_retry": len(run["refused"]) - len(_refusals(run))},
+        "fixed_on_retry": len(run["refused"]) - len(_refusals(run)),
+        **({"driver": run["driver"]} if run.get("driver") else {}),
+        **({"resumed": run["resumed"]} if run.get("resumed") else {})},
+        **({"resumes": said} if (said := _resume_said(run)) else {}),
         "next": next_step(run)}
