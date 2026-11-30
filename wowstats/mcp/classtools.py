@@ -246,7 +246,7 @@ def t_news(ctx: T.Ctx, args: dict) -> dict:
 
 
 TALENT_HOW = ("Every source of the talent history, none hidden (sources): what each can and can't show, its "
-              "standing (current; outpaced: other sources stored changes after its newest read, so its newest "
+              "standing (current; outpaced: other sources stored talent changes after its newest read, so its newest "
               "value may be old: say so; no_events: nothing from it for this character, unknown, never 'no "
               "change'; unavailable: not on this site, or Battle.net data to my AI is off; behind: Battle.net's "
               "profile lags the game and its newest read shows a build an addon's earlier capture (`behind`) has "
