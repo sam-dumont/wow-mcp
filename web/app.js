@@ -1218,16 +1218,25 @@ async function loadTalentHistory(name) {
 // capital first), the next talent points, a habit or two. Actions only:
 // where the advice comes from stays in the data and the MCP's class_guide.
 const titleCase = (t) => String(t || '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+// A rank only Classic's table prices (cost_from 'classic') has an upper
+// bound, not a price (wowstats/spending.py): it counts in no total, and
+// the total says how many ranks it leaves out and why.
+const cgPriced = (sp) => sp.cost_copper != null && sp.cost_from !== 'classic';
 function cgSpell(sp) {
   return h('li', { class: 'cgspell' }, wh('spell', sp.id, sp.name),
     sp.rank ? h('span', { class: 'sub', text: ` rank ${sp.rank}` }) : null,
-    sp.cost_copper ? h('span', { class: 'cgcost', text: coinText(sp.cost_copper) }) : null);
+    cgPriced(sp) ? (sp.cost_copper ? h('span', { class: 'cgcost', text: coinText(sp.cost_copper) }) : null)
+      : h('span', { class: 'cgcost sub', text: sp.cost_copper ? `up to ${coinText(sp.cost_copper)}` : 'price unknown' }));
 }
 function cgTrain(t, head) {
   if (!t || !(t.spells || []).length) return null;
-  const total = t.spells.reduce((a, sp) => a + (sp.cost_copper || 0), 0);
+  const total = t.spells.reduce((a, sp) => a + (cgPriced(sp) ? sp.cost_copper : 0), 0);
+  const unknown = t.spells.filter((sp) => !cgPriced(sp)).length;
+  const cost = unknown
+    ? `${total ? `${coinText(total)} and ` : ''}${unknown} rank${unknown === 1 ? '' : 's'} not priced: Forever’s list lacks ${unknown === 1 ? 'it' : 'them'}`
+    : (total ? coinText(total) : null);
   return h('div', { class: 'cgtrain' },
-    h('h3', {}, head, total ? h('span', { class: 'cgcost', text: coinText(total) }) : null),
+    h('h3', {}, head, cost ? h('span', { class: 'cgcost', text: cost }) : null),
     capped(t.spells.map(cgSpell), 3, (n) => `${n} more spell${n === 1 ? '' : 's'}`, 'cgspells'));
 }
 function cgTalent(p) {
