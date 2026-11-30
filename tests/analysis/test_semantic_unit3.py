@@ -229,7 +229,7 @@ def test_class_spells_partition_the_trainer_list(demo):
     db = demo["db"]
     by = {r["spell_status"]: r for r in demo["ask"](
         metrics=["spells_trainable_now", "spells_unknown", "spell_ranks_learned"], group_by=["spell_status"])}
-    assert set(by) <= {"learned", "missing", "talent", "unknown"}
+    assert set(by) <= {"learned", "missing", "talent", "unknown", "later"}
     assert by["learned"]["spell_ranks_learned"] >= q1(db, "SELECT COUNT(*) FROM spells_known")
     assert by["missing"]["spells_trainable_now"] > 0 and by["unknown"]["spells_unknown"] > 0
     first = q1(db, "SELECT level FROM records WHERE level IS NOT NULL ORDER BY t, rec_id LIMIT 1")
@@ -352,7 +352,9 @@ def test_a_spell_learned_counts_its_earlier_ranks():
     assert smite[2] == smite[3] == smite[4] == (1, 0)
     # Rank 5 is from level 30, the Recorder's first: learned before it, or not.
     assert smite[5] == (0, 1)
-    assert 6 not in smite  # level 38: above the character's
+    assert smite[6] == (0, 0)  # level 38: above the character's, a later rank
+    later = b["ask"](metrics=["spells_trainable_now"], group_by=["spell", "rank", "spell_status"])
+    assert {x["spell_status"] for x in later if x["spell"] == "Smite" and x["rank"] == 6} == {"later"}
 
 
 # ------------------------------------------------- degraded

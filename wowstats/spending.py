@@ -157,29 +157,86 @@ def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list
 #    Forever list lacks, a profession rank), that price times what the purse
 #    paid of Classic's over this character's measured visits for the kind.
 # 5. the Classic table's price alone: an upper bound, never counted as spent.
+# Links 2 to 5 of a class rank are rank_price, and nowhere else: settle
+# prices a rank learned with it (the window's price of that day), and
+# rank_prices prices every rank now for the prepared class_rank_prices,
+# which sem_class_spells and class_guide read (tests/analysis/
+# test_price_chain.py runs one set of rows through every surface).
 MEASURED, GAME, FOREVER, ESTIMATED, BOUND, NONE = ("measured", "game price", "forever price", "estimated",
                                                    "classic table (upper bound)", "none")
 WINDOWS = {"foreverdb": "ForeverDB's save", "recorder": "the Recorder's trainer record"}
 FOREVER_LIST = "Forever's list price"
 
 
-def discount(rows: list[dict]) -> tuple[float, int] | None:
-    """(share, ranks): what the trainer's window asked this character of
-    Forever's list price, over the class spells that have both. 0.90 at
-    Honored on the owner's rows, to the copper on 83 ranks."""
-    both = [r for r in rows if r.get("table") == "forever" and r.get("shown") and r.get("table_copper")]
-    listed = sum(r["table_copper"] for r in both)
-    return (sum(r["shown"][1] for r in both) / listed, len(both)) if listed else None
+def list_share(cls: str | None, window: dict[int, int]) -> tuple[float, int] | None:
+    """(share, ranks): what this character's own trainer windows asked of
+    Forever's list price, over the class ranks both price (`window`: {spell:
+    copper}, the newest each). 0.90 at Honored on the owner's rows, to the
+    copper on 83 ranks. None when no window priced a listed rank."""
+    listed = {s["id"]: s["cost_copper"] for rows in _ref(cls).values() for s in rows
+              if s.get("cost_from") == "forever" and s.get("cost_copper")}
+    both = [i for i in window if i in listed]
+    return (sum(window[i] for i in both) / sum(listed[i] for i in both), len(both)) if both else None
 
 
-def settle(rows: list[dict], moves: list[tuple]) -> dict:
+def _ref(cls: str | None) -> dict:
+    from wowstats import classguide
+
+    return ((classguide.reference().get("classes") or {}).get(str(cls or "").upper()) or {}).get("spells") or {}
+
+
+def rank_price(rank: dict, window: int | None, share: float | None, est: float | None) -> tuple[int | None, str]:
+    """(copper, basis_kind) of one class trainer rank by the chain below the
+    measured link, the one place it is written: the price the character's
+    own window asked (game price), else Forever's list price at the share
+    its windows asked of the list (forever price; the list price itself
+    with no window), else Classic's table price times what its measured
+    visits paid of Classic's (estimated), else nothing counted (Classic's
+    price is an upper bound; none without a price). `rank` is a row of
+    data/class-reference.json as classguide.reference() prices it."""
+    if window:
+        return window, GAME
+    table = rank.get("cost_copper")
+    if table is None:
+        return None, NONE
+    if rank.get("cost_from") == "forever":
+        return (round(table * share) if share else table), FOREVER
+    if est:
+        return round(table * est), ESTIMATED
+    return None, BOUND
+
+
+def rank_prices(cls: str | None, window: dict[int, int], est: float | None) -> dict[int, tuple]:
+    """{spell: (copper, basis_kind, table_copper)} for every rank the class's
+    trainer teaches, priced now by rank_price: `window` the newest price the
+    character's own window asked per spell, `est` what its measured trainer
+    visits paid of Classic's table for class training (settle's return)."""
+    off = list_share(cls, window)
+    out = {}
+    for rows in _ref(cls).values():
+        for s in rows:
+            copper, kind = rank_price(s, window.get(s["id"]), off[0] if off else None, est)
+            out[s["id"]] = (copper, kind, s.get("cost_copper"))
+    return out
+
+
+def classic_share(seen: dict, kind: str = CLASS) -> float | None:
+    """What the measured visits paid of Classic's table for `kind` (settle's
+    return), None without one."""
+    paid, table, _visits = seen.get(kind, (0, 0, 0))
+    return paid / table if table else None
+
+
+def settle(rows: list[dict], moves: list[tuple], share: tuple[float, int] | None = None) -> dict:
     """Give each spend row of `facts` the amount that counts and its basis.
     `moves`: (t0, t1, delta_copper, other) per pair of purse readings,
     `other` the records in between that move money besides training and
-    flights. A row gets `table_copper` (the bundled table's price, None
-    without one), `copper` (None when only an upper bound or nothing is
-    known), `basis_kind` and `basis`. Returns what the measured visits paid
-    of Classic's table, by kind: {kind: [paid, table, visits]}."""
+    flights; `share`: list_share of the character's own windows. A row gets
+    `table_copper` (the bundled table's price, None without one), `copper`
+    (None when only an upper bound or nothing is known), `basis_kind` and
+    `basis`; a class spell below the measured link by rank_price. Returns
+    what the measured visits paid of Classic's table, by kind: {kind:
+    [paid, table, visits]}."""
     for r in rows:
         r["table_copper"], r["copper"], r["basis_kind"] = r["copper"], None, NONE
         # What the split weighs a row by: the table's price, or the window's for a spell no table knows.
@@ -208,40 +265,49 @@ def settle(rows: list[dict], moves: list[tuple]) -> dict:
             k[0] += sum(r["copper"] for r in priced if r["kind"] == kind)
             k[1] += sum(r.get("classic_copper") or r["_ask"] for r in priced if r["kind"] == kind)
             k[2] += 1
-    off = discount(rows)
     for r in rows:
         if not r.pop("_ask") or r["basis_kind"] != NONE:
             continue
-        paid, table, visits = seen.get(r["kind"], (0, 0, 0))
-        if r.get("shown"):
-            _t, copper, source, day = r["shown"]
-            r["copper"], r["basis_kind"] = copper, GAME
-            r["basis"] = (f"the game's own price: what the trainer's window asked this character for it "
-                          f"({WINDOWS.get(source, source)} of {day}), its reputation discount included")
+        est = classic_share(seen, r["kind"])
+        if r["kind"] == CLASS:
+            r["copper"], r["basis_kind"] = rank_price(
+                {"cost_copper": r["table_copper"], "cost_from": r.get("table")},
+                r["shown"][1] if r.get("shown") else None, share[0] if share else None, est)
+        elif r.get("shown"):
+            r["copper"], r["basis_kind"] = r["shown"][1], GAME
         elif r["kind"] in FOREVER_PRICED:
             r["copper"], r["basis_kind"] = r["table_copper"], FOREVER
-        elif r.get("table") == "forever":
-            r["basis_kind"] = FOREVER
-            if off:
-                r["copper"] = round(r["table_copper"] * off[0])
-                r["basis"] = (f"{FOREVER_LIST} ({r['table_copper']} copper) times {off[0]:.2f}, what this "
-                              f"character's trainer window asked of the list on {off[1]} other ranks (its "
-                              "reputation discount when the window was seen; the one on the day learned is "
-                              "not recorded); no window showed this rank")
-            else:
-                r["copper"] = r["table_copper"]
-                r["basis"] = f"{FOREVER_LIST}, before a reputation discount (no trainer window of this character seen)"
-        elif table:
-            r["copper"], r["basis_kind"] = round(r["table_copper"] * paid / table), ESTIMATED
-            r["basis"] = (f"estimated: the trainer table's price ({r['table_copper']} copper, Classic's) times "
-                          f"{paid / table:.2f}, what the purse paid of Classic's over this character's {visits} "
-                          f"measured trainer visits for {r['kind']}")
+        elif est:
+            r["copper"], r["basis_kind"] = round(r["table_copper"] * est), ESTIMATED
         else:
             r["basis_kind"] = BOUND
-            r["basis"] = ("the bundled trainer table's price, Classic's: an upper bound, not counted as spent (no "
-                          f"Forever price for it, and no trainer visit of this character for {r['kind']} sits alone "
-                          "between two purse readings)")
+        r["basis"] = _said(r, share, seen) or r["basis"]
     return seen
+
+
+def _said(r: dict, share: tuple | None, seen: dict) -> str | None:
+    """The basis of a row priced below the measured link, in words."""
+    kind = r["basis_kind"]
+    if kind == GAME:
+        _t, _copper, source, day = r["shown"]
+        return (f"the game's own price: what the trainer's window asked this character for it "
+                f"({WINDOWS.get(source, source)} of {day}), its reputation discount included")
+    if kind == FOREVER and r["kind"] == CLASS:
+        if share:
+            return (f"{FOREVER_LIST} ({r['table_copper']} copper) times {share[0]:.2f}, what this character's own "
+                    f"trainer window asked of the list on {share[1]} ranks (its reputation discount when the window "
+                    "was seen; the one on the day learned is not recorded); no window showed this rank")
+        return f"{FOREVER_LIST}, before a reputation discount (no trainer window of this character seen)"
+    if kind == ESTIMATED:
+        paid, table, visits = seen.get(r["kind"], (0, 0, 0))
+        return (f"estimated: the trainer table's price ({r['table_copper']} copper, Classic's) times "
+                f"{paid / table:.2f}, what the purse paid of Classic's over this character's {visits} "
+                f"measured trainer visits for {r['kind']}")
+    if kind == BOUND:
+        return ("the bundled trainer table's price, Classic's: an upper bound, not counted as spent (no "
+                f"Forever price for it, and no trainer visit of this character for {r['kind']} sits alone "
+                "between two purse readings)")
+    return None
 
 
 def paid_share(ask, kind: str = CLASS) -> dict | None:

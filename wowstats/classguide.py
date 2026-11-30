@@ -250,52 +250,54 @@ SPELL_SOURCES = {"altoholic": "Altoholic's spellbook", "learn": "the Recorder's 
                  "combatlog": "the combat log's casts"}
 
 
-WINDOW, LIST, CLASSIC = "window", "list", "classic table (upper bound)"
+def _asked(cls: str, prices: dict[int, tuple] | None):
+    """A pricer of training rows. `prices` {spell: (copper, basis_kind,
+    table_copper)} is the character's, prepared (class_rank_prices, read
+    through the semantic layer's class_spells); without one, every rank is
+    priced by the same chain with nothing of a character's
+    (wowstats.spending.rank_prices: Forever's list price, else nothing but
+    Classic's upper bound). Returns (price(rows), counts {basis: ranks}, the
+    share of the list the character's own window asked and its ranks, or
+    None)."""
+    from wowstats import spending
 
-
-def _asked(cls: str, shown: dict[int, int]):
-    """A pricer of training rows by the chain of wowstats.spending: what the
-    trainer's window asked this character (`shown`: {spell: copper}), else
-    Forever's list price times what the window asked of the list on other
-    ranks (the character's discount), else the list price, else Classic's
-    table price, an upper bound (the row says so: `cost_from`). Returns
-    (price(rows), counts {basis: ranks}, the share and its ranks or None)."""
-    spells = ((reference().get("classes") or {}).get(cls) or {}).get("spells") or {}
-    listed = {r["id"]: r["cost_copper"] for rows in spells.values() for r in rows
-              if r.get("cost_from") == "forever" and r.get("cost_copper")}
-    both = [i for i in shown if i in listed]
-    share = sum(shown[i] for i in both) / sum(listed[i] for i in both) if both else None
+    prices = prices or spending.rank_prices(cls, {}, None)
+    off = spending.list_share(cls, {s: v[0] for s, v in prices.items() if v[1] == spending.GAME})
     counts: dict[str, int] = {}
 
     def price(rows: list[dict]) -> list[dict]:
         for r in rows:
-            if r.get("cost_copper") is None:
+            copper, how, table = prices.get(r["id"], (None, spending.NONE, None))
+            if how == spending.BOUND:
+                r["upper_bound_copper"] = table or r.get("cost_copper")  # the bundled table's, Classic's
+            r["cost_copper"] = copper
+            if how == spending.NONE:
                 continue
-            how = WINDOW if r["id"] in shown else LIST if r["id"] in listed else CLASSIC
             counts[how] = counts.get(how, 0) + 1
-            if how == WINDOW:
-                r["cost_copper"] = shown[r["id"]]
-            elif how == LIST and share:
-                r["cost_copper"] = round(r["cost_copper"] * share)
-            elif how == CLASSIC:
-                r["cost_from"] = CLASSIC
+            r["cost_from"] = how
         return rows
 
-    return price, counts, (share, len(both)) if both else None
+    return price, counts, off
 
 
 def _cost_basis(counts: dict[str, int], off: tuple | None) -> str:
+    from wowstats import spending
+
     listed = ("{n} at Forever's list price times " + f"{off[0]:.2f}, what the window asked of the list on "
               f"{off[1]} rank{'' if off[1] == 1 else 's'} (the character's discount)") if off else (
         "{n} at Forever's list price, before a reputation discount (no trainer window of this character seen)")
-    said = {WINDOW: "{n} at the price the trainer's window asked this character, its reputation discount included",
-            LIST: listed,
-            CLASSIC: "{n} at Classic's table price, an upper bound (Forever's list lacks them)"}
-    return "; ".join(said[k].format(n=counts[k]) for k in (WINDOW, LIST, CLASSIC) if counts.get(k)) or "no priced rank"
+    said = {spending.GAME: "{n} at the price the trainer's window asked this character, its reputation discount "
+                           "included",
+            spending.FOREVER: listed,
+            spending.ESTIMATED: "{n} at Classic's table price times what this character's measured trainer visits "
+                                "paid of Classic's (Forever's list lacks them)",
+            spending.BOUND: "{n} not counted: only Classic's table prices them, an upper bound (upper_bound_copper; "
+                            "Forever's list lacks them and no measured trainer visit scales it)"}
+    return "; ".join(said[k].format(n=counts[k]) for k in said if counts.get(k)) or "no priced rank"
 
 
 def train(cls: str, level: int, race=None, faction=None, have: set[str] | None = None,
-          book: dict | None = None, tool: bool = False, shown: dict[int, int] | None = None) -> dict:
+          book: dict | None = None, tool: bool = False, prices: dict[int, tuple] | None = None) -> dict:
     """{now, next}: the newest training level at or below `level` and the
     next one above it, each {level, spells}; None where there is none. For
     the MCP (`tool`, or a spellbook) a rank's price is also `cost` as a
@@ -313,13 +315,16 @@ def train(cls: str, level: int, race=None, faction=None, have: set[str] | None =
     counts and prices the rest, so the answer keeps its room for the guide.
     `how` says which of the two lists `now` is.
 
-    A price is Forever's list price (data/class-prices-forever.json),
-    before a reputation discount. For the MCP, with `shown` (the prices the
-    trainer's window asked this character, wowstats.spending.window_prices)
-    a rank costs what the window asked, or the list price at the discount
-    the window showed; `cost_basis` counts the ranks on each basis."""
+    For the MCP a rank's price and its basis (`cost_from`) come from
+    wowstats.spending's chain: `prices`, the character's (class_rank_prices:
+    its own window's price, else Forever's list at its discount, else
+    Classic's scaled by its measured visits), else the chain with nothing
+    of a character's; `cost_basis` counts the ranks on each basis. A rank
+    only Classic's table prices, with nothing to scale it, counts no cost
+    and carries `upper_bound_copper`. The page's block keeps the bundled
+    list's price."""
     spells = ((reference().get("classes") or {}).get(cls) or {}).get("spells") or {}
-    price, counts, off = _asked(cls, shown or {}) if (tool or book is not None) else (lambda rows: rows, {}, None)
+    price, counts, off = _asked(cls, prices) if (tool or book is not None) else (lambda rows: rows, {}, None)
     levels = sorted(int(k) for k in spells)
     now = nxt = None
     if book is not None:
@@ -498,7 +503,7 @@ def _cite(s: dict) -> dict:
 
 
 def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, book: dict | None = None,
-          shown: dict[int, int] | None = None) -> dict:
+          prices: dict[int, tuple] | None = None) -> dict:
     """The MCP's class guide: the class's plan at this level (bracket), the
     next bracket, what to train and where, the next talent points, and every
     statement of the class with its source; contradictions stay explicit."""
@@ -525,7 +530,7 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, boo
             "source_url", "source_type", "date", "confidence", "scope", "last_verified", "based_on")},
         "now": bracket_of(lo, hi),
         "next": bracket_of(*nxt) if nxt else None,
-        "train": train(c, level, race, faction, have, book, tool=True, shown=shown),
+        "train": train(c, level, race, faction, have, book, tool=True, prices=prices),
         "trainers": trainers(c, race, faction),
         # The KB's consensus path is a reference (what the guides take), not the
         # points to spend: the legal ones are wowstats.talentgen.legal_space's.

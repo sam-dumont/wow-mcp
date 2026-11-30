@@ -1108,10 +1108,10 @@ gold_spend:
 
 trainer_prices:
   table: sem_trainer_prices
-  description: "What a trainer's window asked this character for a spell: the game's own price, its reputation discount included, for every rank the window listed (the ones not trainable yet too). From ForeverDB's saved class trainer prices (optional addon) and the Recorder's trainer record when it carries the list."
+  description: "What a trainer's window asked this character for a spell: the game's own price, its reputation discount included, for every rank the window listed (the ones not trainable yet too). From ForeverDB's saved class trainer prices (optional addon; a save that follows this character's own class trainer visit) and the Recorder's trainer record when it carries the list."
   dimensions:
     trainer_spell_id: {expr: _.spell_id, is_entity: true, description: "The spell the trainer sells."}
-    trainer_price_source: {expr: _.source, description: "Who saw the price: foreverdb (the addon's saved table, one per account and class) or recorder (its trainer record)."}
+    trainer_price_source: {expr: _.source, description: "Who saw the price: foreverdb (the addon's saved table, one per account and class, kept when it follows this character's own visit) or recorder (its trainer record)."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
     class: {expr: _.char_class, description: "The character's class, from its latest session record."}
     time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
@@ -1121,7 +1121,7 @@ trainer_prices:
       expr: _.copper.argmax(_.ord)
       description: "Trainer's price, copper. What the window asked for the spell, the newest seen in the group: group by trainer_spell_id."
       metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: copper,
-                 caveats: "The price asked of the character who opened the window, after its reputation discount; ForeverDB keeps one table per account and class, so two characters of a class share it. Only spells a window listed since the addon ran. NULL without ForeverDB or a Recorder trainer record that carries the list."}
+                 caveats: "The price asked of the character who opened the window, after its reputation discount; ForeverDB keeps one table per account and class: a save counts only when the Recorder saw this character at its class trainer since its previous save, so another character's discount never prices this one. Only spells a window listed since the addon ran. NULL without ForeverDB or a Recorder trainer record that carries the list."}
     trainer_prices_seen:
       expr: _.spell_id.nunique()
       description: "Spells with a trainer price seen."
@@ -2070,14 +2070,15 @@ achievements:
 
 class_spells:
   table: sem_class_spells
-  description: "The class trainer's ranks up to the character's level (the bundled class reference, for its race), each with what spells_known says: learned, missing, a talent's, or unknown. Exact with Altoholic's spellbook; without it, the Recorder's learn records and the ranks the combat log shows cast give an estimate."
+  description: "The class trainer's ranks (the bundled class reference, for its race), each with what spells_known says: learned, missing, a talent's, unknown, or later (above the character's level). Exact with Altoholic's spellbook; without it, the Recorder's learn records and the ranks the combat log shows cast give an estimate."
   dimensions:
     spell_id: {expr: _.spell_id, description: "Spell id (its Wowhead page: spell=<id>)."}
     spell: {expr: _.spell, description: "The spell's name (the game client's)."}
     rank: {expr: _.rank, description: "The rank (1 for a spell with one)."}
     spell_level: {expr: _.spell_level, description: "The level the trainer teaches it from."}
-    training_cost_from: {expr: _.cost_from, description: "What a rank's cost is: window (what the trainer's window asked this character), list (Forever's list price, at the window's share of it when one was seen) or classic (Classic's table price, an upper bound). NULL without a cost."}
-    spell_status: {expr: _.status, description: "learned (spells_known has it or a later rank), missing (still to train: with Altoholic's spellbook any rank not known; without it, ranks from a level above the one the Recorder started at), talent (a rank of a talent's spell with no rank learned) or unknown (without Altoholic's spellbook, from that level or below: learned before the Recorder, or not)."}
+    training_cost_from: {expr: _.cost_from, description: "What a rank's price rests on, the chain gold_spend uses (spend_basis): game price (what this character's own trainer window asked), forever price (Forever's list price, at the share its windows asked of the list when one was seen), estimated (Classic's table price times what its measured visits paid of Classic's) or classic table (upper bound) (no price counted). NULL without a price."}
+    training_rank_copper: {expr: _.cost_copper, description: "The rank's price now, copper, by training_cost_from; NULL when only an upper bound or nothing is known."}
+    spell_status: {expr: _.status, description: "learned (spells_known has it or a later rank), missing (still to train: with Altoholic's spellbook any rank not known; without it, ranks from a level above the one the Recorder started at), talent (a rank of a talent's spell with no rank learned) unknown (without Altoholic's spellbook, from that level or below: learned before the Recorder, or not) or later (from a level above the character's)."}
     spells_basis: {expr: _.basis, description: "altoholic: Altoholic's spellbook is in spells_known, the list is exact. recorder: no spellbook, an estimate from the Recorder's learn records and the ranks the player cast in a logged fight (a rank from before the Recorder that no logged fight shows cast is unknown)."}
     spell_source: {expr: _.source, description: "Who showed this very rank known: learn (the Recorder's learn record), altoholic (Altoholic's spellbook) or combatlog (the player cast it in a logged fight). NULL for a rank known only through a later rank of its spell, and for one not known."}
     needs_talent: {expr: _.needs_talent, description: "The talent the spell's first rank comes from, NULL for a trainer spell."}
@@ -2093,7 +2094,7 @@ class_spells:
       expr: _.cost_copper.sum(where=_.status == 'missing')
       description: "What the missing ranks cost at the trainer, copper."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: estimated, unit: copper,
-                 caveats: "A rank costs what the trainer's window asked this character where one showed it (trainer_prices), else Forever's list price at the share the window asked of the list on other ranks (the character's reputation discount; the list price itself with no window seen), else Classic's table price for the few ranks the list lacks, an upper bound. A rank the lists only know from the client has no cost and adds nothing. NULL with nothing missing. An estimate without Altoholic's spellbook (spells_trainable_now): install Altoholic for the exact list."}
+                 caveats: "A rank costs what the trainer's window asked this character where one showed it (trainer_prices), else Forever's list price at the share the window asked of the list on other ranks (the character's reputation discount; the list price itself with no window seen), else for the few ranks the list lacks Classic's table price times what the measured trainer visits paid of Classic's; with no measured visit such a rank adds nothing (Classic's price is only an upper bound), and neither does a rank the lists only know from the client. NULL with nothing missing. An estimate without Altoholic's spellbook (spells_trainable_now): install Altoholic for the exact list."}
     spells_unknown:
       expr: _.spell_id.count(where=_.status == 'unknown')
       description: "Trainer ranks from the level the Recorder started at or below, never seen learned: learned before it, or still to learn."

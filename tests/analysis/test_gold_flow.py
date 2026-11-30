@@ -28,7 +28,7 @@ from wowstats.mcp import tools as T
 SPELL, TALENT, RECIPE, NO_PRICE, ALONE = 996, 15326, 2331, 818, 6060
 PAID = 9600  # Smite alone between two readings: measured
 FIRST = 13000 + 100  # Prayer of Healing at Forever's list price, the recipe at Forever's price
-MIND_BLAST, HOLY_FIRE, BINDING_HEAL, NO_TABLE = 8106, 15265, 1240770, 1277638
+MIND_BLAST, HOLY_FIRE, NO_TABLE = 8106, 15265, 1277638
 SPENT = FIRST + PAID
 
 
@@ -83,17 +83,15 @@ def windows() -> list[dict]:
     hidden cost (0) and a service with no spell id. ForeverDB's save at 900
     has Prayer of Healing at 1g 23s 50c (a later price), Mind Blast at the
     same, a recipe, a spell no table knows, a hidden price, and another
-    class's table. Learned in the first visit besides: Mind Blast, Binding
-    Heal (Classic's table only), Holy Fire (no window showed it) and the
-    spell no table knows."""
+    class's table. Learned in the first visit besides: Mind Blast, Holy
+    Fire (no window showed it) and the spell no table knows."""
     def saved(cls: str, prices: list) -> dict:
         return {"_time": iso(900), "char": CHAR, "feed": "wow-foreverdb", "kind": "trainer_prices",
                 "source_id": f"trainer_prices:{CHAR}:{cls}", "price_class": cls, "prices": prices}
 
     return play() + [
         rec(400, "trainer", npc_id=376, services=f"{SPELL}:11700:40:a;{MIND_BLAST}:0:40:u;0:300:1:a:Placeholder"),
-        rec(540, "learn", spell_id=MIND_BLAST), rec(550, "learn", spell_id=BINDING_HEAL),
-        rec(560, "learn", spell_id=HOLY_FIRE), rec(570, "learn", spell_id=NO_TABLE),
+        rec(540, "learn", spell_id=MIND_BLAST), rec(560, "learn", spell_id=HOLY_FIRE), rec(570, "learn", spell_id=NO_TABLE),
         saved("PRIEST", [[SPELL, 12350], [MIND_BLAST, 12350], [NO_PRICE, 4500], [NO_TABLE, 24300], [HOLY_FIRE, 0]]),
         saved("MAGE", [[HOLY_FIRE, 1]])]
 
@@ -107,10 +105,9 @@ def test_each_row_takes_the_first_basis_of_the_chain_that_has_it():
     assert got["Mind Blast"] == (12350, "game price")  # the Recorder's 0 is unknown: the first price seen after
     assert got["Basic Campfire"] == (4500, "game price") and got["other learned"] == (24300, "game price")
     # 3: no window showed Holy Fire (0 is unknown, another class's table is not read): the list price, 1g 40s,
-    # times what the windows asked of the list on the two ranks that have both, (11700 + 12350) / 26000.
-    assert got["Holy Fire"] == (12950, "forever price")
-    # 4: Binding Heal is in Classic's table only (1g 10s): times 0.6, what the measured visit paid of Classic's.
-    assert got["Binding Heal"] == (6600, "estimated")
+    # times what the character's windows ask now of the list on the two ranks that have both, 24700 / 26000.
+    # (4, estimated, is in tests/analysis/test_price_chain.py: a priest has no Classic-only rank left.)
+    assert got["Holy Fire"] == (13300, "forever price")
     assert got["Cooking to 150"] == (None, "classic table (upper bound)")  # 5
     said = dict(w.sql("SELECT name, basis FROM gold_spend WHERE name IN ('Prayer of Healing', 'Mind Blast')"))
     assert "the Recorder's trainer record of" in said["Prayer of Healing"] and "ForeverDB's save" in said["Mind Blast"]

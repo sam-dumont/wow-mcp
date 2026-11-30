@@ -51,13 +51,17 @@ def _spellbook(ctx: T.Ctx, char: str) -> dict | None:
             "sources": [s for s in ("altoholic", "learn", "combatlog") if any(r["spell_source"] == s for r in rows)]}
 
 
-def _shown(ctx: T.Ctx, char: str) -> dict | None:
-    """What the trainer's window asked this character, per spell: the guide
-    prices its ranks with it."""
-    from wowstats import spending
-
+def _prices(ctx: T.Ctx, char: str) -> dict | None:
+    """What each rank of the class costs this character now, {spell:
+    (copper, basis_kind, None)}: the prepared class_rank_prices through the
+    semantic layer's class_spells (wowstats.spending.rank_prices, the chain
+    gold_spend uses). None without the prepared data."""
     m = T.metrics(ctx, char)
-    return spending.window_prices(m.ask) if m is not None else None
+    if m is None:
+        return None
+    rows = m.ask(metrics=["spells_trainable_now"], group_by=["spell_id", "training_rank_copper", "training_cost_from"])
+    return {int(r["spell_id"]): (None if r["training_rank_copper"] is None else round(r["training_rank_copper"]),
+                                 r["training_cost_from"] or "none", None) for r in rows if r.get("spell_id")} or None
 
 
 def _no_class(char: str | None) -> dict:
@@ -94,7 +98,7 @@ def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
     own = bool(who.get("class")) and int(level) == int(who.get("level") or 0)
     try:
         g = classguide.guide(asked, int(level), who.get("race"), who.get("faction"), who.get("talents"),
-                             _spellbook(ctx, char) if own else None, _shown(ctx, char) if own else None)
+                             _spellbook(ctx, char) if own else None, _prices(ctx, char) if own else None)
     except ValueError as e:
         raise T.ToolError(str(e)) from None
     # The next bracket repeats what still holds from this one: say so instead

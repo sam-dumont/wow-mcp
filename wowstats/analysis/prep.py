@@ -177,7 +177,13 @@ from wowstats.stores import (
 # the Recorder's trainer record); a class spell's table price is Forever's
 # list price where the bundled list has it, and gold_spend counts the game's
 # own price, then the list's, before any estimate from Classic's table.
-PREP_VERSION = 30
+# 31 (30 Nov, one price chain): class_rank_prices, every rank of the class
+# priced now by wowstats.spending.rank_prices (sem_class_spells and
+# class_guide read it); trainer_prices keeps a ForeverDB save only when it
+# follows this character's own class trainer visit; the list share is
+# taken over the character's newest window prices everywhere; Binding Heal
+# and the other ranks the client doesn't teach left the class reference.
+PREP_VERSION = 31
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -584,7 +590,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "source_after": "who read the second"}),
     "trainer_prices": ("What a trainer's window asked this character for a spell, copper: the game's own price, "
                        "its reputation discount included. From ForeverDB's saved class trainer prices (optional "
-                       "addon; one table per account and class, so two characters of a class share it) and from "
+                       "addon; one table per account and class, kept only when the Recorder saw this character at "
+                       "its class trainer since the previous save) and from "
                        "the Recorder's trainer record when it carries the list. Every rank the window listed, "
                        "the ones the character could not train yet too. One row per spell, source and price: a "
                        "price that changed makes a new row.", {
@@ -611,6 +618,14 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
                         "a recipe or riding, before a reputation discount; Classic's for the rest (an upper "
                         "bound); NULL without one",
         "basis_kind": "measured, game price, forever price, estimated, classic table (upper bound) or none"}),
+    "class_rank_prices": ("What each rank the character's class trainer teaches costs now (wowstats.spending."
+                          "rank_prices, the chain gold_spend uses below its measured link): the price the "
+                          "character's own window asked, else Forever's list price at the share its windows asked "
+                          "of the list, else Classic's price times what its measured visits paid of Classic's, else "
+                          "nothing counted. One row per rank of the class, every level.", {
+        "spell_id": "the rank's spell", "copper": "its price now, copper; NULL when only an upper bound or nothing",
+        "basis_kind": "game price, forever price, estimated, classic table (upper bound) or none",
+        "table_copper": "the bundled table's price: Forever's list price, else Classic's; NULL without one"}),
     "upgrade_candidates": ("Every gear upgrade the player's own gear advice finds (ForeverDB.net's weights for "
                            "the spec the player chose, Leveling mode, items within 3 levels), one row per item and "
                            "source. Facts of the advice, no ranking: join on instance or zone to compare places.", {
@@ -1701,6 +1716,7 @@ def _schema(db: sqlite3.Connection) -> None:
         newest INTEGER);
     CREATE TABLE gold_spend (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, session_id INTEGER,
         kind TEXT, ref_id INTEGER, name TEXT, copper INTEGER, basis TEXT, table_copper INTEGER, basis_kind TEXT);
+    CREATE TABLE class_rank_prices (spell_id INTEGER, copper INTEGER, basis_kind TEXT, table_copper INTEGER);
     CREATE TABLE reps (rec_id INTEGER, t REAL, time_local TEXT, session_id INTEGER, level INTEGER, zone TEXT,
         faction_id INTEGER, reaction INTEGER, rep_points INTEGER, rep_gained INTEGER, source TEXT);
     CREATE TABLE offers (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, zone TEXT, subzone TEXT,
@@ -2284,18 +2300,34 @@ def _quests(db, done: dict[int, dict] | None = None) -> None:
 
 
 def _trainer_prices(db, rows, cls: str | None) -> None:
-    """trainer_prices: what a trainer's window asked, per spell. ForeverDB's
-    table of the character's class (shipper extract_trainer_prices, feed
-    wow-foreverdb kind trainer_prices: [[spell, copper]]) and the Recorder's
-    trainer record (`services`: "spell:cost:level:state;..."; empty on every
-    record up to Recorder 0.4.3.1, which reads the list before the game has
-    loaded it). 0 is a price the addon could not read, never free."""
-    seen = []
+    """trainer_prices: what this character's own trainer window asked, per
+    spell. ForeverDB's table of the character's class (shipper
+    extract_trainer_prices, feed wow-foreverdb kind trainer_prices: [[spell,
+    copper]]) and the Recorder's trainer record (`services`:
+    "spell:cost:level:state;..."; empty on every record up to Recorder
+    0.4.3.1, which reads the list before the game has loaded it). 0 is a
+    price the addon could not read, never free.
+
+    ForeverDB keeps one table per account and class: a save counts as this
+    character's own window only when the Recorder saw it at one of its
+    class's trainers since its previous save (or before the first). A save
+    that changed with no such visit is another character's of the class
+    (its reputation discount, not this one's), and is left out."""
+    from wowstats import classguide
+
+    mine = {int(t["npc"]) for t in ((classguide.reference().get("classes") or {}).get(str(cls or "").upper())
+                                    or {}).get("trainers") or [] if t.get("npc")}
+    visits = [t for t, npc in db.execute("SELECT t, npc_id FROM records WHERE kind = 'trainer' ORDER BY t")
+              if npc in mine]
+    seen, before = [], None
     for r in rows:
         if (r.get("feed") == "wow-foreverdb" and r.get("kind") == "trainer_prices" and cls
                 and str(r.get("price_class") or "").upper() == str(cls).upper()):
-            seen += [(r["_t"], _int(e[0]), _int(e[1]), "foreverdb") for e in _json_list(r.get("prices"))
-                     if isinstance(e, list) and len(e) == 2]
+            own = any((before is None or v > before) and v <= r["_t"] for v in visits)
+            before = r["_t"]
+            if own:
+                seen += [(r["_t"], _int(e[0]), _int(e[1]), "foreverdb") for e in _json_list(r.get("prices"))
+                         if isinstance(e, list) and len(e) == 2]
     for t, x in db.execute("SELECT t, extra FROM records WHERE kind = 'trainer' ORDER BY t"):
         for part in _ids(_extra(x).get("services")):
             f = part.split(":")
@@ -2333,12 +2365,16 @@ def _gold_spend(db, cls: str | None) -> None:
         db.execute("SELECT rec_id, t FROM records WHERE kind = 'taxi' ORDER BY t").fetchall(), shown)
     # What else moved money between two purse readings: a trainer visit
     # alone between them is a price measured (spending.settle).
+    window = dict(db.execute("SELECT spell_id, copper FROM trainer_prices WHERE newest = 1").fetchall())
     snaps = db.execute("SELECT t, money_copper FROM snapshots ORDER BY t").fetchall()
-    spending.settle(rows, [
+    seen = spending.settle(rows, [
         (t0, t1, m1 - m0, db.execute(
             "SELECT COUNT(*) FROM records WHERE t > ? AND t <= ? AND (kind IN ('kill', 'loot', 'vendor', 'craft') "
             "OR (kind = 'turnin' AND COALESCE(money_copper, 0) > 0))", (t0, t1)).fetchone()[0])
-        for (t0, m0), (t1, m1) in zip(snaps, snaps[1:], strict=False)])
+        for (t0, m0), (t1, m1) in zip(snaps, snaps[1:], strict=False)], spending.list_share(cls, window))
+    # Every rank of the class priced now by the same chain: class_guide and sem_class_spells read it.
+    db.executemany("INSERT INTO class_rank_prices VALUES (?,?,?,?)", [
+        (spell, *v) for spell, v in spending.rank_prices(cls, window, spending.classic_share(seen)).items()])
     db.executemany("INSERT INTO gold_spend VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", [
         (r["rec_id"], r["t"], _iso(r["t"], TZ), *at.get(r["rec_id"], (None, None)), r["kind"], r["ref_id"],
          r["name"], r["copper"], r["basis"], r["table_copper"], r["basis_kind"]) for r in rows])
