@@ -173,10 +173,35 @@ def test_same_speed_per_cell_and_another_mix_is_index_one():
 
 
 def test_a_cell_on_one_side_only_is_left_out_and_lowers_the_coverage():
-    before = [matched_fight()] * 6 + [matched_fight(elites=1, dur_s=60.0)] * 2
-    after = [matched_fight(dur_s=12.0)] * 6
+    before = [matched_fight()] * 12 + [matched_fight(elites=1, dur_s=60.0)] * 4
+    after = [matched_fight(dur_s=12.0)] * 10
     lfl = fightmix.like_for_like(before, after)
-    assert (lfl["cells"], lfl["fights_used"], lfl["coverage"], lfl["index"]) == (1, [6, 6], [0.75, 1.0], 0.8)
+    assert (lfl["cells"], lfl["fights_used"], lfl["coverage"], lfl["index"]) == (1, [12, 10], [0.75, 1.0], 0.8)
+
+
+def test_a_side_too_small_gives_no_index_and_says_why():
+    """The level-44 change on the owner's archive with one fight after it:
+    72 before, 1 after, full coverage, and still no index (the floors of the
+    strict rule and of a change's kills)."""
+    before = [matched_fight(level_gap=-3.0)] * 34 + [matched_fight()] * 38
+    for after in ([matched_fight(dur_s=12.0)], [matched_fight(dur_s=12.0)] * 6):
+        lfl = fightmix.like_for_like(before, after)
+        assert lfl["index"] is None and lfl["coverage"] == [0.53, 1.0] and lfl["dps_index"] is None
+        assert lfl["why"].startswith(f"under {fightmix.MATCH_MIN_FIGHTS} fights or {fightmix.CHANGE_MIN_KILLS} kills")
+    assert fightmix.like_for_like(before, [matched_fight(dur_s=12.0)] * 10)["index"] == 0.8
+
+
+def test_a_totem_is_no_pet_in_the_cells():
+    assert fightmix.cell(matched_fight(pet_present=1, pet_kind="guardian"))[-1] is False
+    assert fightmix.cell(matched_fight(pet_present=1, pet_kind="pet"))[-1] is True
+    assert fightmix.cell(matched_fight(pet_present=1))[-1] is True  # an older reader: the pet's damage
+
+
+def test_a_creature_at_0_of_0_has_no_power():
+    rows = [rec(0, "session", 0, level=32),
+            fight(100, [creature(501, 1000, level=32, hp_first=1000, power_type="rage", power_first=0, power_max=0)])]
+    c = cols(prep.build(rows, CHAR, None), "fight_creatures")[0]
+    assert (c["power_type"], c["power"], c["power_unknown"]) == (None, None, "no power")
 
 
 def test_too_little_coverage_gives_no_index_and_says_why():
@@ -229,7 +254,7 @@ def test_no_kill_speed_comparison_surface_returns_a_speed_without_its_mix():
                 "until_t": float(t1), "points": 31, "spec": None, "trees": []}
 
     fights = [{**matched_fight(), "fight_t": t, "t_end": t + 15, "level": 32, "zone": "Fixture Vale"}
-              for t in (*range(100, 400, 50), *range(2100, 2400, 50))]
+              for t in (*range(100, 700, 50), *range(2100, 2700, 50))]
     out = storemodels.fight_builds(fights, [span("0/0/31", 0, 1000), span("0/5/26", 2000, 3000)], ("foreverdb",))
     assert len(out["builds"]) == 2
     for row in out["builds"]:

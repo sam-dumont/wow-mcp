@@ -2971,6 +2971,8 @@ def _creature_state(c: dict, newer: bool) -> list:
     hp, top = _int(c.get("hp_first")), _int(c.get("hp_max"))
     pw, pw_max, kind = _int(c.get("power_first")), _int(c.get("power_max")), _ptype(c.get("power_type"))
     why = None if pw is not None else OLDER_READER if not newer else "no line of the fight described this creature"
+    if pw_max == 0:  # the log writes rage or energy at 0 of 0 for a creature with no power
+        kind, pw, why = None, None, "no power"
     return [hp, _ratio(hp * 100, top, 1) if hp is not None and top else None, kind, pw, pw_max, why]
 
 

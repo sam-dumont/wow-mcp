@@ -34,6 +34,9 @@ MATCH_HP_PCT = 80
 MATCH_PET_HP_PCT = 80
 # Under this many matched fights a side's matched number is NULL with why.
 MATCH_MIN_FIGHTS = 5
+# Under this many kills before or after, a change's kill speeds compare
+# nothing (sem_change_kills.comparable reads it too).
+CHANGE_MIN_KILLS = 10
 
 # What a power type's value at the pull MEANS, one row per type, for every
 # class alike. `ready`: its share at the pull says whether the character was
@@ -220,6 +223,7 @@ PULL_CELLS = (1, 2, 3)  # 3 stands for 3 or more
 def cell(f: dict) -> tuple | None:
     """A fight's cell for the like-for-like index, None when a key of it is unknown."""
     b, c, g, p = band(f.get("level_gap")), f.get("creatures"), f.get("grouped"), f.get("pet_present")
+    p = p and f.get("pet_kind") != "guardian"  # a totem or a guardian alone is no pet: the no-pet cells
     if b is None or c is None or g is None or p is None or f.get("elites") is None or f.get("ranks_unknown"):
         return None
     return b, min(int(c), PULL_CELLS[-1]), bool(f["elites"]), bool(g), bool(p)
@@ -246,7 +250,8 @@ def like_for_like(before: list[dict], after: list[dict], seconds: str = "dur_s")
     of the cells both sides have kills in, the index after over before
     (1.00 the same; under 1 after kills faster on like fights), what each
     side used of its fights, the cells shared; NULL with why when a side
-    has under LFL_FLOOR of its fights in shared cells. And the strict rule's
+    has under LFL_FLOOR of its fights in shared cells, or under
+    MATCH_MIN_FIGHTS fights or CHANGE_MIN_KILLS kills there. And the strict rule's
     numbers (unmatched_why), the narrowest cell, as a detail."""
     a, b = _cells(before, seconds), _cells(after, seconds)
     shared = [k for k in a if k in b and a[k]["kills"] and b[k]["kills"]]
@@ -259,6 +264,11 @@ def like_for_like(before: list[dict], after: list[dict], seconds: str = "dur_s")
     if not shared or low:
         out["why"] = (f"under {round(LFL_FLOOR * 100)}% of a side's fights in cells both sides have kills in "
                       f"(uses {used[0]} of {len(before)} and {used[1]} of {len(after)})")
+        return out
+    kills = [sum(side[k]["kills"] for k in shared) for side in (a, b)]
+    if min(used) < MATCH_MIN_FIGHTS or min(kills) < CHANGE_MIN_KILLS:
+        out["why"] = (f"under {MATCH_MIN_FIGHTS} fights or {CHANGE_MIN_KILLS} kills on a side in cells both "
+                      f"sides have kills in (fights {used[0]} and {used[1]}, kills {kills[0]} and {kills[1]})")
         return out
     weight = {k: a[k]["n"] + b[k]["n"] for k in shared}
     total = sum(weight.values())
@@ -300,7 +310,10 @@ def compare(sides: list[list[dict]], seconds: str = "dur_s") -> list[dict]:
 # The rules in words, for a tool's `how` and a page's note.
 LFL_RULE = ("like_for_like: a period against the one before on the same mix of fights (cells: con band x pull "
             "size x elite x grouped x pet; each side's speed per cell weighted by both sides' fights there); index "
-            f"after/before, under 1 faster; NULL under {round(LFL_FLOOR * 100)}% of a side's fights in shared cells")
+            f"after/before, under 1 faster; NULL under {round(LFL_FLOOR * 100)}% of a side's fights in shared cells, "
+            f"or under {MATCH_MIN_FIGHTS} fights or {CHANGE_MIN_KILLS} kills a side there. Read the index with "
+            "fights_used and dps_index beside it: a slower index with a steady dps_index is time without kills, "
+            "not less output")
 MATCH_RULE = (f"solo, one creature, no elite, level gap {MATCH_GAP_MIN}..+{MATCH_GAP_MAX}, health (and "
               f"the pet's) {MATCH_HP_PCT}%+ at the pull, the same pet or no pet each side; NULL under "
               f"{MATCH_MIN_FIGHTS} fights")

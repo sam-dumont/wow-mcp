@@ -109,6 +109,38 @@ def test_a_warrior_carries_rage_never_mana(shipper, logs):
     assert f["hp_start"] == 3000 and "finishers" not in f
 
 
+def test_a_warriors_real_line_shapes_rage_at_the_pull_and_no_finishers(shipper, logs):
+    """The shapes other players' warriors write on the owner's log: a health
+    cost ("-2", the health as the power: Bloodrage) says nothing of the
+    rage, and Overpower costs rage and one combo point ("1|4", "50|1"): no
+    finisher, no combo points on a warrior. Rage is in tenths (1000 max)."""
+    f = one(shipper, logs, [
+        cast(5, ME, WOLF, blk(PRIEST, 1700, 1769, "1", "120", "1000", "100"), 6673, "Fixture Shout"),
+        cast(8, ME, WOLF, blk(PRIEST, 1638, 1769, "-2", "1638", "1769", "130"), 2687, "Fixture Health Cost"),
+        *swing(10, ME, WOLF, blk(PRIEST, 1638, 1769, "-2", "1638", "1769", "0"), blk(g(WOLF), 1700, 1814, "1"),
+               114),
+        cast(11, ME, WOLF, blk(PRIEST, 1600, 1769, "1|4", "353|1", "1050|5", "50|1"), 7384, "Fixture Overpower"),
+        hit(12, ME, WOLF, blk(g(WOLF), 0, 1814, "1"), 1700, overkill=0, sid=7384, name="Fixture Overpower"),
+        died(12, WOLF)])
+    assert (f["power_type"], f["power_start"], f["power_start_max"]) == ("rage", 120, 1000)
+    assert (f["power_type_end"], f["power_end"], f["power_end_max"]) == ("rage", 353, 1050)
+    assert "finishers" not in f and "power2_type" not in f
+    assert not [s for s in f["spells"] if s.get("points")]
+
+
+def test_a_cats_points_only_finisher_keeps_its_energy(shipper, logs):
+    """A cat's finisher written with points alone ("4", "5|5": Rip costing no
+    energy) is a finisher and leaves the energy as last read."""
+    f = one(shipper, logs, [
+        cast(9, ME, WOLF, blk(PRIEST, 2000, 2000, "3|4", "60|5", "100|5", "40|0"), 1082, "Fixture Claw"),
+        hit(10, ME, WOLF, blk(g(WOLF), 1500, 1814, "1"), 314, sid=1082, name="Fixture Claw"),
+        cast(11, ME, WOLF, blk(PRIEST, 2000, 2000, "4", "5", "5", "5"), 9493, "Fixture Rip"),
+        hit(12, ME, WOLF, blk(g(WOLF), 0, 1814, "1"), 1500, overkill=0, sid=1082, name="Fixture Claw"),
+        died(12, WOLF)])
+    assert (f["power_type_end"], f["power_end"], f["power2_end"]) == ("energy", 60, 5)
+    assert (f["finishers"], f["finisher_points"]) == (1, 5)
+
+
 def test_a_rogue_opens_from_stealth_and_spends_combo_points(shipper, logs):
     """Energy and combo points in one block ("3|4"); a finisher is a cast
     whose own cost column spends points ("35|4"), read from the log, no list

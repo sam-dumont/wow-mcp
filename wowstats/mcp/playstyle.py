@@ -46,6 +46,8 @@ no chain here (parked 2026-11-30 for professions).
 
 from __future__ import annotations
 
+from wowstats import fightmix
+
 OFF = "(/psrec on, then /reload; an old Recorder: update it)"
 NO_FIGHTS = "no fight logged: the combat log isn't shipped or Advanced Combat Logging is off (coverage.combatlog)"
 SPELLS = 4
@@ -337,7 +339,10 @@ def _damage(m) -> dict:
 CHANGES_SHOWN = 8  # the newest changes with fights on both sides, each with its like-for-like index
 SPEED_HOW = ("like_for_like compares a period with the one before on the same mix of fights (wowstats.fightmix "
              "cells); the all-fights s_per_kill uses every fight and moves with the mix. Seconds per kill moves "
-             "with the creatures' health (mix.creature_hp); damage per second is the character's own output.")
+             "with the creatures' health (mix.creature_hp); damage per second is the character's own output. "
+             "The index is NULL with why under " + str(fightmix.MATCH_MIN_FIGHTS) + " fights or "
+             + str(fightmix.CHANGE_MIN_KILLS) + " kills a side in shared cells; read it with fights_used and "
+             "dps_index beside it: a slower index with a steady dps_index is time without kills, not less output.")
 
 
 def _speed_side(fights: list[dict]) -> dict:

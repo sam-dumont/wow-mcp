@@ -3865,7 +3865,9 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 # (owner, 2026-11-30: "keep per fight the important things"): the player's
 # health and power at the pull and at the end, each creature's health at its
 # first line and its power, the player's own pet (fight_state, fight_pets).
-FIGHT_READER = 4
+# 5: a cast's cost is not the unit's power (a health cost, a warrior's
+# Overpower point: POWER_TYPES), and a Pet- unit is the pet over a totem.
+FIGHT_READER = 5
 FIGHT_REV = 1_000_000
 CAST_LEAD_S = FIGHT_GAP_S
 NEAR_S = 30.0
@@ -3912,7 +3914,23 @@ FIGHT_ROWS = {
     "last": frozenset({"kind", "npc", "name", "player", "spell", "spell_name", "amount"}),
 }
 # An advanced block's power type: the client's own ids (Enum.PowerType).
+# The block's power columns name the unit's power on most lines, and on a
+# cast line the powers the cast COSTS, which are not always the unit's
+# standing ones. Every shape the owner's logs show (5 logs, 28 Nov to 30 Nov
+# 2026, every player's lines):
+#   0 mana, 1 rage, 2 focus (a hunter's pet), 3 energy: the unit's power.
+#   3|4 energy and combo points: a rogue's or a cat's cast that spends
+#     points (Eviscerate 35|4, Ferocious Bite 35|5, Rip 30|3): a finisher.
+#   4 alone: a cat's finisher costing no energy, points only (Rip 5|5).
+#   1|4 rage and one combo point: a warrior's Overpower (50|1), the dodge
+#     window the client keeps as a point. Not a finisher, and no combo points
+#     on a warrior: points stand beside energy only.
+#   -2: a health cost (Bloodrage, Health Funnel, a self-damage buff). Health
+#     is no power: the block says nothing about the unit's power.
+# Creatures write 1 rage or 3 energy at 0 of 0 for no power at all (the
+# prep reads a 0 max as no power).
 POWER_TYPES = {0: "mana", 1: "rage", 2: "focus", 3: "energy", 4: "combo_points"}
+POINTS_BESIDE = ("energy",)  # the standing power combo points go with
 
 
 def _flags(v: str) -> int:
@@ -3957,10 +3975,37 @@ def cl_power(cols: list[str], at: int) -> list | None:
     "35|4", a finisher spending 4 points), None when they don't read."""
     try:
         parts = [cols[at + i].split("|") for i in (10, 11, 12, 13)]
-        rows = [[POWER_TYPES.get(int(k), "other"), int(n), int(m), int(c)] for k, n, m, c in zip(*parts, strict=True)]
+        rows = [[POWER_TYPES.get(int(k), "other"), int(n), int(m), int(c)] for k, n, m, c in zip(*parts, strict=True)
+                if int(k) >= 0]  # a negative type is a health cost, no power
     except (ValueError, IndexError):
         return None
     return rows if rows and all(0 <= r[1] <= max(r[2], 0) for r in rows) else None
+
+
+def cl_keep(old: list | None, new: list | None) -> list | None:
+    """A unit's powers after a block (cl_power): its main power, the block's
+    else the last one known (a health cost or a points-only cost doesn't
+    state it), then its combo points, only beside energy (POINTS_BESIDE: a
+    warrior's Overpower point is no standing power)."""
+    if not new:
+        return old
+
+    def pick(kind: bool) -> list | None:
+        return next((r for rows in (new, old or []) for r in rows if (r[0] == "combo_points") == kind), None)
+
+    main, points = pick(False), pick(True)
+    if main and main[0] not in POINTS_BESIDE:
+        points = None
+    return [r for r in (main, points) if r] or None
+
+
+def cl_finisher(power: list | None) -> int:
+    """The combo points a cast spends as a finisher: a points cost alone or
+    beside energy (a rogue's, a cat's); 0 beside any other power (a warrior's
+    Overpower spends rage and its dodge point)."""
+    if not power or any(r[0] not in ("combo_points", *POINTS_BESIDE) for r in power):
+        return 0
+    return sum(r[3] for r in power if r[0] == "combo_points" and r[3] > 0)
 
 
 def cl_unit(cols: list[str], at: int, advanced: int | None) -> tuple[str, str, int, int, list | None] | None:
@@ -4032,11 +4077,12 @@ def fight_block(f: dict | None, x: dict, block, cols: list[str], src: int, dst: 
     before = min(top, hp + took) if unit == cols[4] else hp
     mine = (unit == cols[0] and src & OWN == OWN) or (unit == cols[4] and dst & OWN == OWN)
     if mine:
+        power = cl_keep((x.get("me") or [None] * 4)[3], power)
         x["me"] = [t, hp, top, power]
     pet = (unit == cols[0] and _own_unit(src)) or (unit == cols[4] and _own_unit(dst))
     if pet:
         seen = x.setdefault("pets", {})
-        seen.pop(unit, None)
+        power = cl_keep((seen.pop(unit, None) or [None] * 4)[3], power)
         seen[unit] = [t, hp, top, power]
         for k in list(seen)[:max(0, len(seen) - 8)]:
             del seen[k]
@@ -4424,9 +4470,8 @@ def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, 
         if event == "SPELL_CAST_SUCCESS":
             if src & OWN == OWN:
                 hostile = cols[4] != ZERO_GUID and not dst & AFFIL_MINE and bool(dst & 0x60)
-                # a finisher: a cast whose cost spends combo points (the block's own cost column)
-                power = cl_power(cols, at[0])
-                points = sum(r[3] for r in power or [] if r[0] == "combo_points" and r[3] > 0)
+                # a finisher: a cast whose cost spends combo points (the block's own cost column, cl_finisher)
+                points = cl_finisher(cl_power(cols, at[0]))
                 x.setdefault("casts", []).append([t, cols[8], cols[9], hostile, points])
                 if f:
                     fight_on(f, cols[4], t)
@@ -4511,15 +4556,16 @@ def fight_state(f: dict) -> dict:
 
 
 def fight_pets(f: dict) -> dict:
-    """The player's own pet in the fight: the own unit with the most damage
-    dealt and taken (a hunter's or warlock's pet over a totem), what it is
+    """The player's own pet in the fight: a Pet- unit before any other (a
+    hunter's or warlock's pet over a totem), then the most damage dealt and
+    taken, what it is
     (`pet_kind`: pet, a Pet- GUID; guardian, any other owned unit), its
     state at the pull and at its last line, its lowest health, its death;
     and all own units' damage taken. Nothing when no own unit acted."""
     pets = f.get("pets") or {}
     if not pets:
         return {}
-    guid, p = max(pets.items(), key=lambda kv: kv[1]["d"] + kv[1]["tk"])
+    guid, p = max(pets.items(), key=lambda kv: (kv[0].startswith("Pet-"), kv[1]["d"] + kv[1]["tk"]))
     m = CL_PET_GUID.match(guid)
     out = {"pet_npc": int(m[2]) if m else None,
            "pet_kind": "pet" if guid.startswith("Pet-") else "guardian", "pet_units": len(pets),

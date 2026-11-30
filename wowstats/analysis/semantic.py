@@ -31,6 +31,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from wowstats import riding, timebounds
+from wowstats.fightmix import CHANGE_MIN_KILLS
 
 from .sql import QueryError
 
@@ -152,7 +153,8 @@ VIEWS = {
                    "json_object('creatures', creatures, 'elites', elites, 'ranks_unknown', ranks_unknown, "
                    "'grouped', grouped, 'level_gap', level_gap, 'hp_start_pct', hp_start_pct, 'power_type', "
                    "power_type, 'power_start_pct', power_start_pct, 'gap_before_s', gap_before_s, 'finishers', "
-                   "finishers, 'finisher_points', finisher_points, 'pet_present', pet_present, 'pet_hp_start_pct', "
+                   "finishers, 'finisher_points', finisher_points, 'pet_present', pet_present, 'pet_kind', pet_kind, "
+                   "'pet_hp_start_pct', "
                    "pet_hp_start_pct, 'pet_damage_share', pet_damage_share, 'pet_taken_share', "
                    "pet_taken_share, 'creature_hp', creature_hp)::VARCHAR AS fight_context FROM fights"),
     # Kill speed per login span and level: the fights', else the Recorder's.
@@ -378,8 +380,9 @@ VIEWS = {
         "COALESCE(mt.matched_after, 0) AS matched_after, mt.matched_s_before, mt.matched_s_after, "
         "CAST(mt.matched_kills_before AS BIGINT) AS matched_kills_before, "
         "CAST(mt.matched_kills_after AS BIGINT) AS matched_kills_after, "
-        "CASE WHEN COALESCE(ka.kills_in_window, 0) = 0 AND COALESCE(ka.kills_before, 0) >= 10 AND "
-        "COALESCE(ka.kills_after, 0) >= 10 THEN 1 ELSE 0 END AS comparable, {ts:c.w1} AS at_local, {who} "
+        "CASE WHEN COALESCE(ka.kills_in_window, 0) = 0 AND COALESCE(ka.kills_before, 0) >= "
+        + str(CHANGE_MIN_KILLS) + " AND COALESCE(ka.kills_after, 0) >= " + str(CHANGE_MIN_KILLS) +
+        " THEN 1 ELSE 0 END AS comparable, {ts:c.w1} AS at_local, {who} "
         "FROM chg c LEFT JOIN ka ON ka.change_id = c.change_id LEFT JOIN ca ON ca.change_id = c.change_id "
         "LEFT JOIN mt ON mt.change_id = c.change_id"),
     # The same on the combat log's fights: the kills nobody helped with, of
