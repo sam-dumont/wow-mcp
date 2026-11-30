@@ -127,3 +127,37 @@ def test_rows_that_did_not_come_from_the_cache_are_checked_by_content(read, monk
     monkeypatch.setattr(st, "cache", None)  # asking it would fail
     first = copies.of(st, CHAR)
     assert copies.of(st, CHAR) is first and first.snap is None
+
+
+def test_a_copy_built_before_the_item_catalog_is_built_again_with_it(monkeypatch):
+    """item_values is read from the item catalog the process holds, and a
+    page or the plan loads it: a copy built before that kept an empty
+    item_values for as long as it lived (same events, another table, by
+    what the process did first). The catalog is part of what says a copy is
+    out of date; without one the loot's value reads unknown, not 0."""
+    import time
+    from types import SimpleNamespace
+
+    from wowstats import itemcard
+    from wowstats.analysis import drive
+
+    copies.clear()
+    st = CachedStore([*rows3(), rec("2026-11-12T10:06:00Z", 5, "loot", items="11:2", zone="Duskwood")])
+    value = {"metrics": ["loot_vendor_copper", "loot_items_unpriced"]}
+    try:
+        before = copies.of(st, CHAR)
+        ws = SimpleNamespace(catalog=prep.catalog_mark(), mark=None)  # as a workspace built now keeps it
+        assert before.execute("SELECT COUNT(*) FROM item_values").fetchone()[0] == 0
+        assert [(r["loot_vendor_copper"], r["loot_items_unpriced"]) for r in before.rows(value)] == [(None, 2)]
+        assert copies.of(st, CHAR) is before and not drive._outdated(ws)
+
+        cat = itemcard.Catalog("https://wago.test", "wowf", None)
+        cat.cards, cat.build, cat.checked = {11: {"sell": 25}}, "1.15.8.1", time.time()
+        monkeypatch.setattr(itemcard, "_shared", cat)  # a page loaded the catalog
+        after = copies.of(st, CHAR)
+        assert after is not before and before.closed and drive._outdated(ws)
+        assert after.execute("SELECT * FROM item_values").fetchall() == [(11, 25)]
+        assert [(r["loot_vendor_copper"], r["loot_items_unpriced"]) for r in after.rows(value)] == [(50, 0)]
+        assert copies.of(st, CHAR) is after  # and it stands while the catalog does
+    finally:
+        copies.clear()

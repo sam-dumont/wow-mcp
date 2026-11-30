@@ -113,6 +113,7 @@ class Workspace:
         self.kb = kb.shared(env)
         ref = route.reference()
         advice = advice_for(rows, self.char, env)
+        self.catalog = prep.catalog_mark()  # read before the build: a catalog loaded meanwhile builds it once more
         self.db = prep.build(rows, self.char, ref, map_sizes=self.kb.meta.get("ui_map"),
                              advice=advice, prices=prices_for(st, env, self.char))
         # What this build was computed with: each finding judged here keeps its id.
@@ -183,9 +184,14 @@ def mark(store, char: str) -> int | None:
 
 def _outdated(w: Workspace) -> bool:
     """The character's events changed since `w` was built: the page already
-    shows them (it reads the same cache), so the analysis must too."""
+    shows them (it reads the same cache), so the analysis must too. Or the
+    item catalog its item_values were read from did (prep.catalog_mark)."""
     from wowstats.stores import SourceError
 
+    from . import prep
+
+    if prep.catalog_mark() != w.catalog:
+        return True
     if w.mark is None:
         return False
     try:

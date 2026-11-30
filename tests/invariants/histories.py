@@ -97,10 +97,19 @@ def rows_of(seed: int | None) -> list[dict]:
 # ---------------------------------------------------------------- what the analysis reads
 
 
+def cards(item_id: int) -> dict:
+    """An item card for any id, with a made-up vendor price: every build
+    here has the item catalog, so item_values is in each comparison and no
+    build depends on what the process loaded before (prep reads the catalog
+    the process holds when none is given: a module fixture built after a
+    test file that loaded it had 57 item values, its tests none)."""
+    return {"sell": 1 + item_id % 97}
+
+
 def build(rows: list[dict], char: str = CHAR):
     from wowstats.analysis import prep
 
-    return prep.build([dict(r) for r in rows], char)
+    return prep.build([dict(r) for r in rows], char, cards=cards)
 
 
 def facts(db) -> dict[str, list[tuple]]:
