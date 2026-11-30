@@ -12,9 +12,11 @@ engine and theme."""
 
 import io
 import os
+import re
 import threading
 import time
 from contextlib import redirect_stdout
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -53,6 +55,10 @@ READINGS = [
 ]
 
 
+# Mode "late": Battle.net's profile running behind the game. Half a day after
+# ForeverDB captured Fire 5 (mode "both"), it still reads Fire 3.
+LATE = [_r(0.5, [("Arcane", 2), ("Fire", 3), ("Frost", 0)], [(11210, "Arcane Subtlety", 2), (11119, "Ignite", 3)])]
+
 # The same story as WoWSims Exporter saves it (the addon's own string, its
 # table data/wowsims-talents.json): Arcane Subtlety 2 and Ignite 3, the
 # same again, a respec into Improved Frostbolt 5, then Precision 1 and
@@ -67,7 +73,7 @@ class MageStore(PoisonStore):
     def talent_readings(self, name, days=21, now=None):
         if MODE["v"] == "down":
             raise OSError("vm-wow down")
-        return {"history": READINGS, "same": READINGS[3:4] * 2, "none": []}[MODE["v"]]
+        return {"history": READINGS, "same": READINGS[3:4] * 2, "none": [], "late": LATE}[MODE["v"]]
 
 
 @pytest.fixture(scope="module")
@@ -85,7 +91,9 @@ def site(tmp_path_factory):
 
     def mage(self, name):
         d = char(self, name)
-        tal, spec = talents.from_battlenet(talents.shared().get(), "MAGE", MAGE_BNET)
+        # The card's own chain (Views.talents_now): Battle.net's read, or, in mode "card", none of it
+        # and the newest whole build an addon read.
+        tal, spec = self.talents_now(name, "MAGE", None if MODE["v"] == "card" else MAGE_BNET)
         return {**d, "talents": tal, "spec": spec,
                 "header": {**d["header"], "class": "MAGE", "race": "Gnome", "faction": "Alliance", "level": 30}}
 
@@ -102,7 +110,8 @@ def site(tmp_path_factory):
     fdb.append({**fdb[-1], "talents": "0002-005", "_time": _t(1), "source_id": f"foreverdb:talents:{CHAR}:9"})
     both = pages.asker(CHAR, copies.build(saves + fdb, CHAR))
     mp.setattr(views.Views, "layer_ask",
-               lambda self, char: {"addon": held, "both": both}.get(MODE["v"]) or pages.asker(char, None))
+               lambda self, char: {"addon": held, "card": held, "both": both, "late": both}.get(MODE["v"])
+               or pages.asker(char, None))
     mp.setattr(wowsims, "missing_from", lambda cat, cls, bnet: ["Arctic Reach"] if MODE["v"] == "addon" else [])
     env = {"VL_URL": "http://vl.invalid", "MODEL3D": "off", "PUBLISH_DIR": str(tmp / "site"),
            "ZOGZOG_KEY_FILE": str(tmp / "zogzog.key"), "MODEL3D_CACHE_DIR": str(tmp / "cache")}
@@ -117,11 +126,32 @@ def site(tmp_path_factory):
     live = ui.serve(app)
     threading.Thread(target=live.serve_forever, daemon=True).start()
     yield {"zogzog": f"http://wow.localhost:{srv.server_address[1]}/zogzog/?char={CHAR}#{key}",
-           "full": f"http://127.0.0.1:{live.server_address[1]}/?char={CHAR}", "bundle": tmp / "site"}
+           "public": f"http://wow.localhost:{srv.server_address[1]}/?char={CHAR}",
+           "full": f"http://127.0.0.1:{live.server_address[1]}/?char={CHAR}", "bundle": tmp / "site", "app": app}
     srv.shutdown()
     live.shutdown()
     live.server_close()
     mp.undo()
+
+
+@pytest.fixture(scope="module")
+def late_public(site, tmp_path_factory):
+    """The public page built while Battle.net was behind an addon's capture
+    (mode "late"), under `site`'s stand-ins."""
+    tmp = tmp_path_factory.mktemp("thistlate")
+    env = {"VL_URL": "http://vl.invalid", "MODEL3D": "off", "PUBLISH_DIR": str(tmp / "site"),
+           "ZOGZOG_KEY_FILE": str(tmp / "zogzog.key"), "MODEL3D_CACHE_DIR": str(tmp / "cache")}
+    MODE["v"] = "late"
+    try:
+        with redirect_stdout(io.StringIO()):
+            publish.publish(env)
+    finally:
+        MODE["v"] = "history"
+    s = static.Site({"SITE_DIR": str(tmp / "site"), "ZOGZOG_PATH": "/zogzog/", "BIND": "127.0.0.1", "PORT": "0"})
+    srv = static.Server(("127.0.0.1", 0), static.make_handler(s))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://wow.localhost:{srv.server_address[1]}/?char={CHAR}"
+    srv.shutdown()
 
 
 @pytest.fixture(scope="module")
@@ -172,6 +202,8 @@ def test_the_full_view_shows_three_weeks_of_changes(site, pw, engine, width, sch
         assert box.locator("a").count() >= 4
         order = pg.evaluate("[...document.querySelectorAll('#talents > *')].map(e => e.className)")
         assert order.index("thistory") > order.index("tframe") and order.index("thistory") < order.index("legacy")
+        # The card says who read the build it draws.
+        assert pg.locator("#talents .tsource").inner_text().startswith("From Battle.net")
         assert no_side_scroll(pg) and not errors
         shots = os.environ.get("TALENT_SHOTS")
         if shots and width == 1280:
@@ -250,16 +282,117 @@ def test_every_missing_source_says_one_line(site, pw, engine, mode, line):
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
-def test_zogzog_has_no_talent_history(site, pw, engine):
-    """Blizzard's 30 days: the bundle has no Battle.net history, so the
-    sealed page leaves the section out (no "not available" line)."""
-    b, pg, errors = open_page(pw, engine, site["zogzog"], 1280)
+def test_the_card_draws_an_addons_build_and_names_its_source(site, pw, engine):
+    """No Battle.net read, and WoWSims Exporter saved the whole build: the
+    card draws it (the next link of the chain, never "No talents yet") and
+    says who read it and when."""
+    MODE["v"] = "card"
+    site["app"]._cache.clear()  # the character's answer is kept 45 s: the other tests' card is Battle.net's
     try:
-        pg.wait_for_function("() => !document.querySelector('#talents .thistory[aria-busy]')", timeout=10000)
-        assert pg.locator("#talents .thistory:visible").count() == 0 and not errors
+        b, pg, errors = open_page(pw, engine, site["full"], 390)
+        try:
+            said = pg.locator("#talents .tsource").inner_text()
+            assert said.startswith("From WoWSims Exporter, read ") and "No talents yet" not in pg.locator(
+                "#talents").inner_text()
+            assert pg.locator("#talents .tspecname").inner_text().startswith("Frost")
+            assert pg.locator("#talents .tnode.learned").count() >= 3
+            assert no_side_scroll(pg) and not errors
+        finally:
+            b.close()
+    finally:
+        MODE["v"] = "history"
+        site["app"]._cache.clear()
+
+
+def open_published(pw, engine, url, width):
+    """A published page on its talents; the public one has no tabs."""
+    try:
+        b = getattr(pw, engine).launch()
+    except Exception as e:  # browsers not installed
+        pytest.skip(f"no {engine}: {e}")
+    pg = b.new_page(viewport={"width": width, "height": 1000})
+    errors = []
+    pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
+    return b, pg, errors
+
+
+def to_talents(pg, url):
+    pg.goto(url)
+    tab = pg.locator(".tabs button", has_text="Character")
+    pg.wait_for_selector("#talents, .tabs button", state="attached")
+    if tab.count() and tab.first.is_visible():
+        tab.first.click()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+@pytest.mark.parametrize("which", ["zogzog", "public"])
+def test_the_published_pages_tell_the_changes_with_their_source(site, pw, engine, which):
+    """The friends' page and the public page follow the full view's chain:
+    the card names who read the build, and the changes are there with their
+    source, Battle.net's readings among them (read from vm-wow when the page
+    was built). The public page draws nothing more of them than that: no
+    step for the player."""
+    b, pg, errors = open_published(pw, engine, site[which], 1280)
+    try:
+        to_talents(pg, site[which])
+        wait_count(pg, "#talents .tframe")
+        # The public page names the source, never when it read.
+        said = pg.locator("#talents .tsource").inner_text()
+        assert said == "From Battle.net." if which == "public" else said.startswith("From Battle.net, read "), said
+        if which == "public":
+            assert "(last " not in pg.locator("#talents").inner_text()
+        assert pg.locator("#talents .tsource").inner_text().startswith("From Battle.net")
+        wait_count(pg, "#talents .tchanges li")
+        box = pg.locator("#talents .thistory")
+        rows = box.locator(".tchanges li")
+        assert rows.count() == 3
+        assert all(rows.nth(i).locator(".tchw").inner_text().endswith(", Battle.net") for i in range(3))
+        assert "Battle.net up to date" in box.locator(".tsources").inner_text()
+        # The friends' page says when to the minute; the public page the day only, no time of day
+        # anywhere in the section: it would tell a visitor when the player played.
+        clock = re.compile(r"\b\d{1,2}:\d{2}\b")
+        if which == "public":
+            assert not clock.search(pg.locator("#talents").inner_text()), pg.locator("#talents").inner_text()
+            assert box.locator(".tsources .tshow").count() == 0  # a source is its name and state there
+            # The newest change's own day, as the server dated it (UTC) whatever the browser's time
+            # zone. WebKit on Linux writes "Thu, 26 Nov" where Chromium and macOS write "Thu 26 Nov".
+            d = datetime.strptime(READINGS[-1]["t"][:10], "%Y-%m-%d")
+            head = rows.nth(0).locator(".tchd").inner_text()
+            assert re.match(rf"^{d:%a},? {d.day} {d:%b}\b", head), head
+            assert rows.nth(0).locator(".tchw").inner_text() == "by this day, Battle.net"
+        else:
+            assert clock.search(rows.nth(0).locator(".tchw").inner_text())
+        assert box.locator(".thint").count() == (0 if which == "public" else 1)  # the addon hint: the player's
+        assert no_side_scroll(pg) and not errors
     finally:
         b.close()
-    assert not list(site["bundle"].rglob("*talents/*")), "a bundle holds a talent answer"
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+@pytest.mark.parametrize("which", ["zogzog", "public"])
+def test_a_page_nobody_rebuilt_drops_what_battlenet_read(site, pw, engine, which):
+    """vm-wow keeps Battle.net's reads 23 days (Blizzard's cap is 30) and the
+    publisher rebuilds every day. A published page still served 24 days
+    after its build (a publisher that stopped) draws no Battle.net talents
+    and none of its changes, and says the source is no longer current."""
+    b, pg, errors = open_published(pw, engine, site[which], 390)
+    try:
+        pg.clock.set_fixed_time(datetime.now(UTC) + timedelta(days=24))
+        to_talents(pg, site[which])
+        wait_count(pg, "#talents .texpired")
+        said = pg.locator("#talents .texpired").inner_text()
+        assert said == "Battle.net’s read is no longer current: this page was built more than 23 days ago."
+        assert pg.locator("#talents .tframe").count() == 0 and pg.locator("#talents .tsource").count() == 0
+        assert pg.locator("#talents .tspecname").inner_text() == "not known yet"
+        assert "Frost" not in pg.locator("#hero").inner_text()  # the title's spec was Battle.net's too
+        wait_count(pg, "#talents .thistory .tsources")
+        box = pg.locator("#talents .thistory")
+        assert box.locator(".tchanges").count() == 0
+        assert "Battle.net no longer current: this page was built more than 23 days ago" in box.locator(
+            ".tsources").inner_text()
+        assert no_side_scroll(pg) and not errors
+    finally:
+        b.close()
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
@@ -275,4 +408,43 @@ def test_two_builds_that_differ_are_both_shown(site, pw, engine):
         assert no_side_scroll(pg) and not errors
     finally:
         MODE["v"] = "history"
+        b.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_a_battlenet_read_behind_an_addons_capture_says_so(site, pw, engine):
+    """Battle.net read Fire 3 after ForeverDB had captured Fire 5: its line
+    says it is behind the game, and the two values are shown side by side
+    under its own name."""
+    MODE["v"] = "late"
+    b, pg, errors = open_page(pw, engine, site["full"], 390)
+    try:
+        wait_count(pg, "#talents .thistory .tdiffer")
+        box = pg.locator("#talents .thistory")
+        assert "Battle.net behind the game: an addon had already saved a newer build when it was last read" in (
+            box.locator(".tsources").inner_text())
+        differ = box.locator(".tdiffer").inner_text()
+        assert "Battle.net 3" in differ and "ForeverDB 5" in differ and "battlenet" not in differ
+        assert no_side_scroll(pg) and not errors
+    finally:
+        MODE["v"] = "history"
+        b.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_the_public_page_says_battlenet_is_behind_without_a_reading_moment(late_public, pw, engine):
+    """The public page draws Battle.net's state too. A source there is its
+    name and its state: no "last read", no time, nothing that tells a
+    visitor when the player played (tests/test_coverage_browser.py's rule,
+    which a page with no source behind could not catch)."""
+    b, pg, errors = open_published(pw, engine, late_public, 1280)
+    try:
+        to_talents(pg, late_public)
+        wait_count(pg, "#talents .thistory .tsources")
+        said = pg.locator("#talents .thistory .tsources").inner_text()
+        assert "Battle.net behind the game: an addon holds a newer build" in said, said
+        talents = pg.locator("#talents").inner_text()
+        assert not re.search(r"\b\d{1,2}:\d{2}\b|\bago\b|last read|missed|Shows ", talents), talents
+        assert no_side_scroll(pg) and not errors
+    finally:
         b.close()

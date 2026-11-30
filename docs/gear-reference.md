@@ -506,20 +506,24 @@ data has no recipe price or reputation gate, so none is shown).
 4. Only when none of the above says anything: the talent tree with the
    most points, as Polestar's Automatic picks it (`Gear.lua` `DetectSpec`,
    `mostPoints`), from Battle.net's API (the exporter's
-   `/specializations` read every 2 hours, under the talent frame's tree names). A hint,
-   not a choice. A site without a Battle.net client, or a character the
-   API doesn't know yet, skips it.
+   `/specializations` read every 2 hours, under the talent frame's tree names), or
+   from the newest whole build an addon read (ForeverDB's capture, WoWSims
+   Exporter's save) when Battle.net has none or that read is the newer one. A hint,
+   not a choice; the line says who read the talents. A character no source
+   has a whole build for skips it.
 5. The class's levelling default in Polestar's class rules (Shadow for a Priest).
 
 The page and the `gear` tool say which one won, in words: "Scored for Shadow
 because you picked Shadow in ForeverLevelingBiS." The shipper sends which
 addon the pick came from (`spec_from`).
 
-After a respec the talents catch up at Battle.net's next read, within 2 hours.
+After a respec the talents catch up at Battle.net's next read, within 2 hours,
+or at the addon's next capture when that comes first.
 
 The character card keeps two things apart: the talents
 as the game has them, named by points ("Discipline 16/0/7", from Battle.net
-every 2 hours), and what the gear is scored for, from the list above. A Shadow
+every 2 hours, else from the newest whole build an addon read; the card says
+which and when), and what the gear is scored for, from the list above. A Shadow
 priest levelling with most points in Discipline on the way to Shadowform
 gets Shadow weights as soon as anything the player chose says Shadow: the
 site's `WEIGHTS` or a gear addon's pick. From

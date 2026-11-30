@@ -84,6 +84,9 @@ def test_each_kind_maps_to_plain_keys():
     assert one("x^4636^Strong Iron Lockbox^k")["item"] == 4636
     assert one("p^14^a^f") == {"kind": "pvp", "rank": 14, "side": "Alliance", "label": "f"}
     assert one("r^576^5^Timbermaw Hold^k")["kind"] == "reputation"
+    # The rank counts from 0 (ItemSparse): Talisman of Arathor's 4 is Friendly, its Wowhead tooltip's.
+    assert one("r^509^4^The League of Arathor^f")["standing"] == "Friendly"
+    assert one("r^890^7^Silverwing Sentinels^k")["standing"] == "Exalted"
     with pytest.raises(fdb.Refused):
         one("q^1^x^1^^z")  # an unknown label
 

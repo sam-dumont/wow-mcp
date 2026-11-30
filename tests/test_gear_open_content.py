@@ -17,8 +17,8 @@ TODAY, OPENING = "2026-11-25", "2026-12-09"  # Onyxia, Barrow Deeps and Hyjal Su
 ARENA_MASTER = 18706
 ARENA = {18706: "Arena Master", 18709: "Arena Wristguards", 18710: "Arena Bracers", 18711: "Arena Bands",
          18712: "Arena Vambraces"}
-TALISMAN = 21119  # Talisman of Arathor: The League of Arathor's quartermaster, Neutral
-LOREKEEPER = 19525  # Lorekeeper's Ring: Silverwing Sentinels, Friendly
+TALISMAN = 21119  # Talisman of Arathor: The League of Arathor's quartermaster, Friendly
+LOREKEEPER = 19525  # Lorekeeper's Ring: Silverwing Sentinels, Honored
 # Theramore Expeditionary Force (Darkspear Islands, the Alliance's side), sold
 # by Bryanna Embreeze, whom ForeverDB gives the Horde's side.
 SEALS = {271904: "Volunteer's Lucky Seal", 271905: "Enriched Seal"}

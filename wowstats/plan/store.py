@@ -78,6 +78,8 @@ def record(est: dict) -> dict:
             "pace": {k: est["pace"][k]["factor"] for k in ("questing", "travel", "town", "dungeon")},
             **({"dungeon_forecast": est["dungeon_forecast"]} if est.get("dungeon_forecast") else {}),
             "facts": est.get("facts") or {},  # for check_plan: a client's write-up against these numbers
+            # plan_session's priced options (price.texts): numbers a write-up may quote too.
+            **({"option_facts": est["option_facts"]} if est.get("option_facts") else {}),
             # The newest event the plan's numbers stand on (wowstats.eventcache); check_plan says it.
             **({"as_of": est["as_of"]} if est.get("as_of") else {})}
 

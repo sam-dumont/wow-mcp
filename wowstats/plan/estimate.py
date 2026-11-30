@@ -635,9 +635,24 @@ def redo(inp: dict, mine: list[dict], entry: dict, mount: dict, quests_open: lis
 def mounts(inp: dict, p: dict) -> dict:
     """Both riding goals: what they cost, the gold now, his net gold per
     hour, and when he'd have it, in played hours and in levels at his pace.
-    The savings roll over to the epic once the first is bought."""
+    The savings roll over to the epic once the first is bought. The time
+    is told at two rates (facts.gold_rate): the one that projects, the
+    recent sessions' when the history is longer than them, and the
+    all-time one next to it, plus the window's income rate: the time if
+    nothing more is spent. A purse that fell over the window gives no time
+    at that net rate; the tier says so, `purse_fell` says what the window
+    holds, and the other two times still stand (never "never"). `rates`
+    names each rate with its window and n."""
     m = inp.get("mount") or {}
-    rate_c = (inp.get("gold_rate") or {}).get("copper_per_hour")
+    gr = inp.get("gold_rate") or {}
+    rate_c = gr.get("copper_per_hour")
+    every = gr.get("all_time") or {}
+    rate_all = every.get("net_copper_per_hour", rate_c)
+    use = (gr.get("recent") if gr.get("window") == "recent" else every) or {}
+    rate_inc = use.get("income_copper_per_hour")
+
+    def eta(left, rate):
+        return 0 if left == 0 else left / rate * 3600 if left is not None and rate and rate > 0 else None
     gold = inp.get("gold_copper")
     lf = p["level_factor"]["factor"] or p["overall"]["factor"]
     route = {int(k): v for k, v in (inp.get("route_levels") or {}).items()}
@@ -662,15 +677,17 @@ def mounts(inp: dict, p: dict) -> dict:
         hrs_to_level = played_to(inp, route, lf, t["level"])
         # No route time to that level (the route stops before it): what is
         # known still comes, the gold at that level is unknown, never guessed.
+        # A purse that fell over the window says nothing of a level hours away.
         at_level_gold = (max(0, gold + rate_c * hrs_to_level / 3600 - committed)
-                         if None not in (gold, rate_c, hrs_to_level, committed) else None)
+                         if None not in (gold, rate_c, hrs_to_level, committed)
+                         and (rate_c > 0 or not hrs_to_level) else None)
         if hrs_to_level is None and not bought:
             missing.append(f"time to level {t['level']}: the route has no clock that far")
         target = committed + need if need is not None and committed is not None else None
         left = max(0, target - gold) if gold is not None and target is not None else None
         if bought or target == 0:
             left = 0
-        eta_s = 0 if left == 0 else left / rate_c * 3600 if left is not None and rate_c and rate_c > 0 else None
+        eta_s, eta_all, eta_inc = eta(left, rate_c), eta(left, rate_all), eta(left, rate_inc)
         tiers.append({"name": t["name"], "level": t["level"], "need_copper": need,
                       # Forever's training comes with a mount: the vendor's
                       # price is then a second, optional mount, not part of need.
@@ -683,7 +700,12 @@ def mounts(inp: dict, p: dict) -> dict:
                       "source": t.get("source"),
                       "prior_cost_copper": committed, "target_copper": target, "left_copper": left,
                       "eta_played_s": round(eta_s) if eta_s is not None else None,
+                      "eta_all_time_played_s": round(eta_all) if eta_all is not None else None,
+                      "eta_income_played_s": round(eta_inc) if eta_inc is not None else None,
+                      "purse_fell": bool(left and rate_c is not None and rate_c <= 0),
                       "eta_level": level_at(inp, route, lf, eta_s) if eta_s is not None else None,
+                      "eta_all_time_level": level_at(inp, route, lf, eta_all) if eta_all is not None else None,
+                      "eta_income_level": level_at(inp, route, lf, eta_inc) if eta_inc is not None else None,
                       "played_to_level_s": round(hrs_to_level) if hrs_to_level is not None else None,
                       "gold_at_level_copper": round(at_level_gold) if at_level_gold is not None else None,
                       "behind": bool(not bought and None not in (at_level_gold, need) and at_level_gold < need),
@@ -696,7 +718,26 @@ def mounts(inp: dict, p: dict) -> dict:
         missing.append(f"whether {current['name']} is trained: no read saw it (Altoholic's spellbook, read at each "
                        "login, would; Polestar Recorder misses a training it didn't see), so it counts as not "
                        "trained yet")
+    on_all = f"every purse reading, {(every.get('online_s') or 0) / 3600:.1f} h online"
+    rates = [r for r in (
+        {"time": "eta_played_s", "rate": "net", "copper_per_hour": rate_c, "window": gr.get("window"),
+         "on": gr.get("window_text"), "n": gr.get("n")},
+        {"time": "eta_all_time_played_s", "rate": "net", "copper_per_hour": rate_all, "window": "all time",
+         "on": on_all, "n": (every.get("moves") or 0) + 1},
+        {"time": "eta_income_played_s", "rate": "income", "if": "nothing more is spent",
+         "copper_per_hour": rate_inc, "window": gr.get("window"), "on": gr.get("window_text"), "n": gr.get("n")})
+        if r["copper_per_hour"] is not None]
+    fell = None
+    if rate_c is not None and rate_c <= 0 and use:
+        spent, income = use.get("spent_copper") or 0, use.get("income_copper") or 0
+        fell = {"window": gr.get("window"), "on": gr.get("window_text"), "net_copper": use.get("net_copper"),
+                "spent_copper": spent, "income_copper": income,
+                "why": (f"{fgold(spent)} of training in the window (trainer visits the Recorder saw, measured on the "
+                        f"purse or at the trainer's price), more than the {fgold(income)} that came in"
+                        if spent > max(income, 0)
+                        else "no record explains the fall: repairs, vendor and auction purchases and mail have none")}
     return {"tiers": tiers, "current": current, "gold_copper": gold, "gold_rate": inp.get("gold_rate"),
+            "rates": rates, "purse_fell": fell,
             "behind": bool(current and current["behind"]), "discount": m.get("discount"),
             "unknown": (m.get("unknown") or []) + missing, "level": level, "xp": xp}
 
@@ -945,6 +986,10 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
     buffer = budget - used
     gold = inp.get("gold_copper")
     gold_end = round(gold + (gold_rate or 0) * used / 3600) if gold is not None else None
+    # Next to it, the same at the all-time rate when another window projects (facts.gold_rate).
+    gr = inp.get("gold_rate") or {}
+    rate_all = (gr.get("all_time") or {}).get("net_copper_per_hour") if gr.get("window") == "recent" else None
+    gold_end_all = round(gold + rate_all * used / 3600) if gold is not None and rate_all is not None else None
     town = town_stop(inp, p, blocks, mount, cons)
     checkpoints = [{"after": b["id"], "at_s": b["start_s"] + b["dur_s"], "level": b["level_to"],
                     "step": (f"{b.get('guide', '').split('/')[-1]} step {b['step_to']}" if b.get("step_to") else None),
@@ -953,7 +998,8 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
     end = {"level": round(lfloat(inp, lv, x), 2), "level_int": lv, "xp": round(x), "route_clock": route_mode,
            "xp_gained": None if route_mode else round(sum(b["xp"] + b["rested_bonus"] for b in blocks)),
            "rested_used": 0 if route_mode else round(sum(b["rested_bonus"] for b in blocks)),
-        "rested_left": round(rested), "gold_copper": gold_end, "played_s": round(used),
+        "rested_left": round(rested), "gold_copper": gold_end, "gold_all_time_copper": gold_end_all,
+           "played_s": round(used),
            # Play time no block fills: a town or travel step too long for what was left, or the end of the route.
            "unplanned_s": max(0, round(play) - round(used))}
     est = {
@@ -975,7 +1021,8 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
         "dungeons": [d for i, d in enumerate(dl) if i < 6 or d.get("redo")],
         "branch": None if cons.get("no_dungeons") or group_mode else branch(fitting_trips),
         # A dungeon loop isn't a gold option for a player who ruled dungeons out.
-        "gold_options": gold_options(inp, mount, [] if cons.get("no_dungeons") else dl) if mount.get("behind") else [],
+        "gold_options": gold_options(inp, mount, [] if cons.get("no_dungeons") else dl, blocks)
+        if mount.get("behind") else [],
         "logout": logout(inp, blocks), "findings": inp.get("findings") or [], "nudges": inp.get("nudges") or [],
         "gear_now": gear_now(inp), "gear_mode": inp.get("gear_mode"), "gear_spec": inp.get("gear_spec"),
     }
@@ -1143,6 +1190,7 @@ def route_blocks(p: dict, groups: list[list[dict]], ses: Blocks) -> int:
                         "from": "a questing step can stop anywhere; a town or travel step is whole or left out"})
         extra = {"guide": first["guide"], "step_from": first["step"], "step_to": last["step"], "_full": dur,
                  "town": "town" in kinds, "capital": any(c in (s["title"] or "") for s in g for c in CITIES),
+                 "ah": next((c for s in g for c in ah_towns() if c in (s["title"] or "")), None),
                  **({"partial_step": partial} if partial else {})}
         if ses.add(kind, title, dur, xp_gain, why, extra):
             taken += len(g)
@@ -1194,9 +1242,37 @@ def level_blocks(inp: dict, p: dict, play: float, add_block, now, route_mode: bo
         first = False
 
 
+AH_RULE = "econ.ah.cut"
+
+
+def ah_towns() -> tuple[str, ...]:
+    """The towns with an auction house: the six capitals (the faction
+    houses) and the knowledge base's neutral ones (econ.ah.cut: Gadgetzan,
+    Booty Bay, Everlook). Any other town has none, whatever its vendors: the
+    plan sent the player to sell in Powderfuse Port, which has the Black
+    Market only (analyst A/B, 2026-11-29)."""
+    from wowstats.analysis.kb import static_rule
+
+    neutral = ((static_rule(AH_RULE) or {}).get("value") or {}).get("neutral_locations") or []
+    return (*CITIES, *(str(n) for n in neutral))
+
+
+def ah_where(blocks: list[dict]) -> str | None:
+    """Said with the sell-on-the-AH option when the session's route passes
+    no town that has one; None when it does, or when no route step is known
+    (a plan by level)."""
+    if not any(b.get("step_from") is not None for b in blocks) or any(b.get("ah") for b in blocks):
+        return None
+    neutral = [t for t in ah_towns() if t not in CITIES]
+    return ("no auction house on this session's route: the faction ones are in the capitals"
+            + (f", the neutral one in {', '.join(neutral[:-1])} and {neutral[-1]}" if len(neutral) > 1 else "")
+            + f" (knowledge base, {AH_RULE})")
+
+
 def town_stop(inp: dict, p: dict, blocks: list[dict], mount: dict, cons: dict | None = None) -> dict | None:
     """One stop for every errand: hand-ins, class and profession training,
-    the AH, crafting. At the plan's first town step (or its end)."""
+    the AH, crafting. At the plan's first town step (or its end). The AH
+    errand only at a stop whose town has one (ah_towns)."""
     errands = []
     tr = inp.get("trainer") or {}
     lvl = inp["level"]
@@ -1214,15 +1290,20 @@ def town_stop(inp: dict, p: dict, blocks: list[dict], mount: dict, cons: dict | 
     for u in crafts[:2]:
         s = next(s for s in u.get("sources") or [] if s["kind"] == "craft" and s.get("can_make"))
         errands.append({"what": f"craft {u['name']}", "why": f"{gearmod.gain_words(u)}; {gearmod.craft_status(s)}"})
-    if mount.get("behind") and (inp.get("loot_value") or {}).get("ah_per_hour"):
+    sell = bool(mount.get("behind") and (inp.get("loot_value") or {}).get("ah_per_hour"))
+    if not errands and not sell:
+        return None
+    # Trainers are in the capitals: the first block that goes to one, else
+    # (to sell) the first that passes an auction house, else the first with
+    # a town step, else the end of the session.
+    trainers = any("trainer" in e["what"] for e in errands)
+    b = next((b for b in blocks if b.get("capital")), None) if trainers else None
+    b = b or (next((b for b in blocks if b.get("ah")), None) if sell else None)
+    b = b or next((b for b in blocks if b.get("town")), None)
+    if sell and b and b.get("ah"):
         errands.append({"what": "auction house", "why": "sell the cloth and trade goods you loot (mount savings)"})
     if not errands:
         return None
-    # Trainers are in the capitals: the first block that goes to one, else
-    # the first with a town step, else the end of the session.
-    trainers = any("trainer" in e["what"] for e in errands)
-    b = next((b for b in blocks if b.get("capital")), None) if trainers else None
-    b = b or next((b for b in blocks if b.get("town")), None)
     if b:
         b["town_stop"] = True
     hist = [h["actual_s"] for h in inp.get("step_history") or [] if h["kind"] == "town" and h["actual_s"] > 30]
@@ -1307,13 +1388,15 @@ def branch(dl: list[dict]) -> dict | None:
             "vs_guide": d.get("vs_guide")}
 
 
-def gold_options(inp: dict, mount: dict, dl: list[dict]) -> list[dict]:
+def gold_options(inp: dict, mount: dict, dl: list[dict], blocks: list[dict] | None = None) -> list[dict]:
     out = []
     lv = inp.get("loot_value") or {}
     if lv.get("ah_per_hour"):
+        where = ah_where(blocks or [])
         out.append({"what": "sell the cloth and trade goods you loot on the AH", "copper_per_hour": lv["ah_per_hour"],
                     "items": [i["name"] for i in lv.get("ah_items") or []][:3],
-                    "from": "your loot over the last 14 days at your own Auctionator scan prices"})
+                    "from": "your loot over the last 14 days at your own Auctionator scan prices",
+                    **({"where": where} if where else {})})
     for d in dl:
         lp = (d.get("redo") or {}).get("loop")
         if lp and lp.get("gold_copper_per_hour"):
@@ -1468,9 +1551,21 @@ def facts(e: dict) -> dict[str, str]:
         f["end.xp"] = fint(end["xp_gained"])
     f["end.rested_used"] = fint(end["rested_used"])
     f["end.gold"] = fgold(end["gold_copper"])
+    if end.get("gold_all_time_copper") is not None:
+        f["end.gold_all_time"] = fgold(end["gold_all_time_copper"])
     gr = (e["mount"].get("gold_rate") or {})
     f["gold.rate"] = (fgold(gr["copper_per_hour"]) + "/h") if gr.get("copper_per_hour") is not None else "n/a"
     f["gold.rate.n"] = str(gr.get("n") or 0)
+    if gr.get("window_text"):
+        f["gold.rate.window"] = gr["window_text"]
+    for key, w in (("recent", gr.get("recent")), ("all_time", gr.get("all_time"))):
+        for name, field in (("net", "net_copper_per_hour"), ("income", "income_copper_per_hour")):
+            if w and w.get(field) is not None:
+                f[f"gold.{key}.{name}"] = fgold(w[field]) + "/h"
+        if w and w.get("spent_copper") is not None:
+            f[f"gold.{key}.spent"] = fgold(w["spent_copper"])
+    if (e["mount"].get("purse_fell") or {}).get("why"):
+        f["gold.fell"] = e["mount"]["purse_fell"]["why"]
     for i, t in enumerate(e["mount"]["tiers"], 1):
         k = f"mount{i}"
         f[f"{k}.level"] = str(t["level"])
@@ -1481,6 +1576,10 @@ def facts(e: dict) -> dict[str, str]:
             f[f"{k}.trainer"] = fgold(t["trainer_alternative_copper"])
         if t.get("eta_played_s") is not None:
             f[f"{k}.eta"] = fdur(t["eta_played_s"])
+        if t.get("eta_all_time_played_s") is not None:
+            f[f"{k}.eta_all_time"] = fdur(t["eta_all_time_played_s"])
+        if t.get("eta_income_played_s") is not None:
+            f[f"{k}.eta_income"] = fdur(t["eta_income_played_s"])
         if t.get("eta_level") is not None:
             f[f"{k}.eta_level"] = flevel(t["eta_level"])
         if t.get("gold_at_level_copper") is not None:
@@ -1558,7 +1657,7 @@ def facts(e: dict) -> dict[str, str]:
     for j, g in enumerate(e["gold_options"], 1):
         f[f"goldopt{j}"] = (f"{g['what']}: about {fgold(g['copper_per_hour'])}/h"
                             + (f" (≈ {g['runs_for_mount']} runs for the next mount)" if g.get("runs_for_mount")
-                               else "") + f" ({g['from']})")
+                               else "") + f" ({g['from']})" + (f"; {g['where']}" if g.get("where") else ""))
     lo = e["logout"]
     f["logout.where"] = lo["where"]
     f["logout.how"] = lo["how"]

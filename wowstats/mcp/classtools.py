@@ -12,9 +12,10 @@ CHAR = T.CHAR
 
 
 def _who(ctx: T.Ctx, char: str) -> dict:
-    """The character's class, race, side and level, and its talents as
-    Battle.net reads them now (T.current_talents: live from vm-wow, never
-    kept; None without them)."""
+    """The character's class, race, side and level, and its talents now
+    (T.current_talents: Battle.net's, else the newest whole build an addon
+    read, with `source`, `at` and `status`; None when no source has the
+    build)."""
     st = ctx.store
     snap = sheet_rows(T.one_row(st), T.cf(char))
     last = st.logs(f"{T.rec(char)} kind:in(xp, level) | fields _time, level | sort by (_time desc) | limit 1",
@@ -28,6 +29,35 @@ def _who(ctx: T.Ctx, char: str) -> dict:
     who["level"] = T.opt_num(newer.get("level")) or T.opt_num(s.get("level")) or T.opt_num(r.get("level"))
     who["talents"], _ = T.current_talents(ctx, char, who.get("class"))
     return who
+
+
+def _spellbook(ctx: T.Ctx, char: str) -> dict | None:
+    """What the character knows of its class trainer's ranks, by spell (the
+    semantic layer's class_spells: learned, missing, talent or unknown, the
+    basis, and `sources`: each source that showed a rank known, in the
+    chain's order: Altoholic's spellbook, the Recorder's learn records, the
+    player's casts in the combat log). None when no rank is known learned
+    or missing (no source has one): every rank is unknown, and the guide
+    says so."""
+    m = T.metrics(ctx, char)
+    if m is None:
+        return None
+    rows = m.ask(metrics=["spells_trainable_now"],
+                 group_by=["spell_id", "spell_status", "spells_basis", "spell_source"])
+    if not any(r["spell_status"] in ("learned", "missing") for r in rows):
+        return None
+    return {"status": {int(r["spell_id"]): r["spell_status"] for r in rows},
+            "basis": next((r["spells_basis"] for r in rows if r["spells_basis"]), None),
+            "sources": [s for s in ("altoholic", "learn", "combatlog") if any(r["spell_source"] == s for r in rows)]}
+
+
+def _shown(ctx: T.Ctx, char: str) -> dict | None:
+    """What the trainer's window asked this character, per spell: the guide
+    prices its ranks with it."""
+    from wowstats import spending
+
+    m = T.metrics(ctx, char)
+    return spending.window_prices(m.ask) if m is not None else None
 
 
 def _no_class(char: str | None) -> dict:
@@ -61,8 +91,10 @@ def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
         # its side still says which trainers it can reach.
         who = {"faction": who.get("faction")} if who.get("faction") else {}
     level = T.opt_num(args.get("level")) or who.get("level") or 1
+    own = bool(who.get("class")) and int(level) == int(who.get("level") or 0)
     try:
-        g = classguide.guide(asked, int(level), who.get("race"), who.get("faction"), who.get("talents"))
+        g = classguide.guide(asked, int(level), who.get("race"), who.get("faction"), who.get("talents"),
+                             _spellbook(ctx, char) if own else None, _shown(ctx, char) if own else None)
     except ValueError as e:
         raise T.ToolError(str(e)) from None
     # The next bracket repeats what still holds from this one: say so instead
@@ -212,21 +244,28 @@ def t_news(ctx: T.Ctx, args: dict) -> dict:
 TALENT_HOW = ("Every source of the talent history, none hidden (sources): what each can and can't show, its "
               "standing (current; outpaced: other sources stored changes after its newest read, so its newest "
               "value may be old: say so; no_events: nothing from it for this character, unknown, never 'no "
-              "change'; unavailable: not on this site, or Battle.net data to my AI is off) and its newest read. "
+              "change'; unavailable: not on this site, or Battle.net data to my AI is off; behind: Battle.net's "
+              "profile lags the game and its newest read shows a build an addon's earlier capture (`behind`) has "
+              "grown out of: not used for a fight, not a change) and its newest read. "
               "Each change, newest first: its source, basis (event: the change itself, to the second; reads or "
               "first_seen: somewhere between window_start and t; open_start: already there at the source's first "
               "read), the points per tree before and after (WoWSims Exporter, Battle.net) and the talents gained "
               "or dropped (rank before and after; from and to null: a talent spell learned or removed, its rank "
               "unknown). Two sources can show one respec twice, each with its own window. disagree: where two "
-              "sources' current builds differ, both values (say both). not_recorded: talents "
+              "sources' current builds differ, both values (say both), Battle.net's newest read among them; "
+              "`behind`: the source whose build is not the one the fights are filed under. not_recorded: talents "
               "Battle.net shows learned that WoWSims Exporter can't save. A Battle.net change is listed only "
               "where no addon that reads the whole build has a read on both sides of its window; outage: reads "
               "were missed inside the window, so it is wider than the 2 hours between two reads. fight_builds: "
               "the combat log's fights by the build in force, oldest build first, with fights, kills, dps and "
               "s_per_kill. One build is one row whatever the source: every source's build is told in the class's "
               "three trees, in the game's order (sources: who read it for how many of the fights; basis reads: "
-              "between two reads that showed the build; in_force: after an addon's newest read with no talent "
-              "change stored since); two builds one after the other are the "
+              "between two reads that showed the build; in_force: after the source's newest read with no talent "
+              "change and, for an addon, no level gained stored since; level: no read holds the fight, it is "
+              "placed between two captures of an addon by the level then: certain at the level of the earlier "
+              "build's points, above it on the assumption that each point was spent at its ding, so say it as "
+              "placed by level, never as read; a build no read ever showed has the two captures around it as from "
+              "and until); two builds one after the other are the "
               "before and after of the change between them, and they are also two periods (other levels, zones, "
               "creatures, gear): no proof the build did it. unknown: the fights with no build and why, never "
               "guessed. keepable false: joined for this answer and kept nowhere (Battle.net's builds live 3 "

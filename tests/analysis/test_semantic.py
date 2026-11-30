@@ -319,8 +319,8 @@ def test_xp_per_hour_by_level_over_mcp(lab, played_splits):
     assert float(xph) == pytest.approx(29400 / (played_splits[23] / 3600), rel=1e-3)
     assert out["params"] == {"p0": 23} and out["definitions"]["xp_per_hour"]["kind"] == "ratio"
     cat = call(lab[0], "list_metrics", {})
-    assert {"played_s", "online_s", "active_s", "calendar_s"} <= set(cat["models"]["levels"]) | set(
-        cat["models"]["timeline"])
+    assert {"played_s", "online_s", "active_s", "calendar_s"} <= set(cat["models"]["levels"]["metrics"]) | set(
+        cat["models"]["timeline"]["metrics"])
 
 
 def test_a_money_change_says_why_it_is_empty_over_mcp(lab):
@@ -443,7 +443,7 @@ def test_the_slice_metrics_over_mcp_keep_the_findings_contract(testchar_lab):
     propose_finding: Testchar's kills carry no XP, so kill XP counts none
     of them and the finding says it with placeholders; a number typed in is refused."""
     lab, CHAR = testchar_lab, "Testchar-Demo"  # noqa: N806
-    names = {n for ms in call(lab[0], "list_metrics", {})["models"].values() for n in ms}
+    names = {n for m in call(lab[0], "list_metrics", {})["models"].values() for n in m["metrics"]}
     assert {"kills_without_xp", "kill_xp_per_online_hour", "gold_earned_copper", "gear_changes"} <= names
     out = call(lab[0], "query_metric", {"char": CHAR, "metrics": ["kill_records", "kills_without_xp", "kill_xp"]})
     head, row = out["result"].splitlines()[:2]
@@ -549,11 +549,13 @@ def test_unexplained_gold_per_level(testchar):
     """The purse's moves between snapshots, less the quest money the records
     saw: on Testchar, the rest is the flights (80-260 copper each)."""
     db = demo["db"]
-    rows = table(ask(demo, metrics=["gold_moved_copper", "gold_quest_copper", "unexplained_gold_delta"],
+    rows = table(ask(demo, metrics=["gold_moved_copper", "gold_quest_copper", "unexplained_gold_delta",
+                                    "gold_spent_copper", "gold_income_copper"],
                      group_by=["level"], where=[{"dimension": "dings", "op": "=", "value": 0}]))
     assert rows
     for r in rows:
-        assert r["unexplained_gold_delta"] == r["gold_moved_copper"] - r["gold_quest_copper"]
+        assert r["gold_income_copper"] == r["gold_moved_copper"] + r["gold_spent_copper"]
+        assert r["unexplained_gold_delta"] == r["gold_income_copper"] - r["gold_quest_copper"]
     flights = {lv for (lv,) in db.execute("SELECT DISTINCT level FROM records WHERE kind = 'taxi'")}
     for r in rows:
         if r["level"] in flights:

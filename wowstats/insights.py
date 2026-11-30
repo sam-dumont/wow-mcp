@@ -719,10 +719,13 @@ IMPLEMENTED_SANITY = [
     "enchantable slots with no enchant (from the item links, shipper 0.2.2 on)",
     "levels much slower than your own usual pace",
 ]
+# True only while the combat log holds no fight for the character: the MCP's
+# sanity_check leaves it out when coverage says fights are stored.
+NO_COMBATLOG = "what killed you in a dungeon fight blow by blow: no combat log, only the recorder's likely killer"
 UNSUPPORTED_SANITY = [
     "bags full and vendor trash not sold: the shipper sends which items the bags hold (Syndicator), not how "
     "full they are or what each sells for",
-    "what killed you in a dungeon fight blow by blow: no combat log, only the recorder's likely killer",
+    NO_COMBATLOG,
 ]
 IMPLEMENTED_NEXT = [
     "upgrades in reach now, best first, with where to get them",
@@ -932,7 +935,13 @@ def enchant_claims(items: list[dict] | None, profs: list[dict] | None) -> list[d
     sheet whose links said so (enchant_id 0); an older shipper's (no
     enchant_id at all) proves nothing. Which recipes the character knows
     isn't recorded anywhere we read, and Forever's SkillLineAbility gives
-    every Enchanting recipe rank 1, so no recipe is named."""
+    every Enchanting recipe rank 1, so no recipe is named.
+
+    An Enchanter's own slots are the ones its skill reaches: the lowest
+    skill at which a recipe for the slot can be learned
+    (crafting.enchant_skill: the trainer's, or a formula's). A slot above
+    its skill is said with the skill it needs, never as its to do; a slot
+    with no known skill is in neither list."""
     items = [i for i in items or [] if i.get("slot") in ENCHANTABLE and i.get("item_id")]
     if not items or any(i.get("enchant_id") is None for i in items):
         return []
@@ -942,13 +951,24 @@ def enchant_claims(items: list[dict] | None, profs: list[dict] | None) -> list[d
     ench = next((p for p in profs or [] if p.get("skill_id") == 333 and p.get("rank")), None)
     names = ", ".join(f"{ENCHANTABLE[i['slot']]} ({i.get('name') or 'item ' + str(i['item_id'])})" for i in bare)
     text = f"No enchant on {len(bare)} slot{'s' if len(bare) > 1 else ''} that can take one: {names}."
+    need: dict[int, int] = {}
     if ench:
-        text += f" You're an Enchanter ({ench['rank']}): these are yours to do."
+        from . import crafting
+
+        need = crafting.enchant_skill()
+        mine = [ENCHANTABLE[i["slot"]] for i in bare if need.get(i["slot"], 10**6) <= ench["rank"]]
+        later = [f"{ENCHANTABLE[i['slot']]} needs {need[i['slot']]}" for i in bare
+                 if need.get(i["slot"], 0) > ench["rank"]]
+        text += f" You're an Enchanter ({ench['rank']})"
+        text += f": {', '.join(mine)} {'is' if len(mine) == 1 else 'are'} yours to do." if mine else "."
+        if later:
+            text += f" Not yet at your skill: {', '.join(later)} at the least."
     return [claim(text, "#gear", "the item links Syndicator saves (enchant id), Enchanting's slots from Forever's "
                   "DB2", kind="enchant", weight=2, item_id=bare[0]["item_id"],
                   title=f"No enchant on {len(bare)} slot{'s' if len(bare) > 1 else ''} that can take one",
                   items=[{**{k: i.get(k) for k in ("item_id", "name", "quality", "slot")},
-                          "slot_name": ENCHANTABLE[i["slot"]], "url": wowhead_url("item", i["item_id"])}
+                          "slot_name": ENCHANTABLE[i["slot"]], "url": wowhead_url("item", i["item_id"]),
+                          **({"enchanting_needed": need.get(i["slot"])} if ench else {})}
                          for i in bare])]
 
 

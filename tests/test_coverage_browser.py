@@ -218,6 +218,12 @@ def test_public_says_it_without_a_time(sites, engine, width, scheme):
         assert pg.locator("p.covnote").all_inner_texts() == ["Equipment may be out of date."]
         assert pg.locator("#deaths").count() == 0 and pg.locator("#journal").count() == 0
         text = pg.locator("body").inner_text()
-        assert not re.search(r"\bago\b|last read|missed|Recorder", text), text
+        assert not re.search(r"\bago\b|last read|missed", text), text
+        # The Recorder is named only as a source of the talent changes (its name and state, each
+        # change's source: owner, 2026-11-30), never for what it recorded or missed.
+        wait_count(pg, "#talents .thistory .tsources", 1)
+        talents = pg.locator("#talents").inner_text()
+        assert pg.locator("body").inner_text().count("Recorder") == talents.count("Recorder"), text
+        assert not re.search(r"\b\d{1,2}:\d{2}\b|\bago\b|last read|missed|Shows ", talents), talents
         assert pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth") <= 0
         _shot(pg, "#gear", f"public-equipment-{engine}-{width}-{scheme}", until="#gear .dollfoot")
