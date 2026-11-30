@@ -1101,6 +1101,12 @@ The player's own fights from the combat log (combat logging on), summed on the P
 
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|
+| `fight_level_gap` | ratio | levels | Mean level gap of the fights. Creature less character; read it beside any kill speed. | Over the fights with a gap. Above 0: higher mobs, slower kills. | ratio_of_sums; time: event; observed. Rows: Fights with a level gap. |
+| `fight_pull_creatures` | ratio | creatures | Creatures per fight. | Fights an older reader read have none. | ratio_of_sums; time: event; observed. Rows: Fights with their creature rows. |
+| `fight_elite_share` | ratio | share | Share of fights with an elite. | A rank nobody knows counts as no elite here (ranks_unknown). | ratio_of_sums; time: event; observed. Rows: Fights with their creature rows. |
+| `fight_grouped_share` | ratio | share | Share of fights grouped. | Grouped kills read only your damage. | ratio_of_sums; time: event; observed. Rows: Fights grouped or solo known. |
+| `fight_hp_start_pct` | ratio | percent | Mean health at the pull, percent. | NULL on logs read before the state reader. | ratio_of_sums; time: event; observed. Rows: Fights with the health at the pull. |
+| `matched_fights` | simple | fights | Matched fights. The fights the matching rule keeps (dimension matched). | Unknown health at the pull is never matched. | sum; time: event; observed. |
 | `fights` | simple | fights | Fights. The combat log's fights that dealt damage. | NULL without the combat log (optional, off by default: unknown, never 'no fights'). Fights cover only the play logged: coverage.combatlog's gaps are the kills outside any fight (logging off then), so compare only periods both inside the log. A fight that only took damage isn't one. | sum; time: event; observed. |
 | `fight_s` | simple | seconds | Seconds in fights. First to last damage dealt or taken, each fight at least 1 s. | The run to the next pull counts when it takes under 6 s (chain pulls); a longer one, drinking and looting don't. | sum; time: event; observed. |
 | `fight_active_s` | simple | seconds | Active seconds. First to last own hit of each fight, a pause between two hits counted 3.5 s at most. | At least 1 s a fight. Casting a long spell with nothing landing counts up to 3.5 s. | sum; time: event; observed. |
@@ -1124,9 +1130,11 @@ The player's own fights from the combat log (combat logging on), summed on the P
 | `absorbed_share` | ratio | share | Share of incoming damage absorbed. A shield's absorbs over absorbed plus taken. | Unknown (NULL) without the combat log. | ratio_of_sums; time: event; observed. Rows: Fights whose absorbs and damage taken read. |
 | `overheal_share` | ratio | share | Share of healing that was overheal. Past the health missing. | Heals cast during fights only. Unknown (NULL) without a heal. | ratio_of_sums; time: event; observed. Rows: Fights whose heals read. |
 | `others_damage_share` | ratio | share | Share of damage others dealt. On the player's creatures, by other players and their pets. | Unknown (NULL) without the combat log. Who they were: fight_players. | ratio_of_sums; time: event; observed. Rows: Fights whose damage read. |
+| `matched_s_per_kill` | ratio | seconds | Fight seconds per kill over matched fights. The only kill speed that compares two periods, builds or levels. | Group by with_pet: a side with its pet up never against one without. NULL under 5 matched fights. | ratio_of_sums; time: event; observed. Rows: Matched fights (wowstats.fightmix). Needs Matched fights. (else NULL; `matched_s_per_kill_evidence` counts them). One `with_pet`'s value: group by it or filter on one (refused otherwise). |
+| `matched_dps` | ratio | damage/second | Damage per active second over matched fights. | As matched_s_per_kill. | ratio_of_sums; time: event; observed. Rows: Matched fights whose damage read. Needs Matched fights. (else NULL; `matched_dps_evidence` counts them). One `with_pet`'s value: group by it or filter on one (refused otherwise). |
 | `opener_s_per_kill` | ratio | seconds | Fight seconds per kill for one opener. The fights that began with that spell. Unknown (NULL) under 5 fights. | The opener is chosen for the mob (a far one, a caster): a faster opener is no proof it is the better one. One opener's: group by opener. | ratio_of_sums; time: event; observed. Rows: Fights whose first cast read. Needs Fights that began with the opener. (else NULL; `opener_s_per_kill_evidence` counts them). One `opener`'s value: group by it or filter on one (refused otherwise). |
 
-Group or filter by: `attackers`, `character`, `class`, `fight_t`, `level`, `log_layout`, `opener`, `session_id`, `target_level`, `target_level_vs_char`, `time`, `week`, `zone`.
+Group or filter by: `attackers`, `character`, `class`, `elites`, `fight_t`, `grouped`, `hp_start_band`, `level`, `level_gap_band`, `level_gap_whole`, `log_layout`, `matched`, `matched_why`, `opener`, `power_start_band`, `power_type`, `pull_creatures`, `session_id`, `target_level`, `target_level_vs_char`, `time`, `week`, `with_pet`, `zone`.
 
 ### kill_speed
 
@@ -1138,6 +1146,15 @@ Kill speed per login span and level, two quantities kept apart: kill_speed_fight
 | `kill_speed_fight_kills` | simple | kills | Kills in fights (basis combatlog). | As kill_speed_fight_seconds. | sum; time: event; observed. |
 | `kill_speed_combat_seconds` | simple | seconds | Combat seconds outside instances (basis recorder). The Recorder's, runs between pulls included, where no fight is. | NULL where every span and level of the group has fights. | sum; time: event; reconstructed. |
 | `kill_speed_paid_kills` | simple | kills | Paid kills outside instances (basis recorder). | As kill_speed_combat_seconds. | sum; time: event; observed. |
+| `kill_speed_mix_n` | simple | fights or kills | What the mix counts: fights (basis combatlog) or paid kills (recorder). | Group by kill_speed_basis: the two count other things. | sum; time: event; observed. |
+| `kill_speed_level_gap` | ratio | levels | Mean level gap beside the kill speed. Creature less character, over fights or paid kills. | Recorder: the kill record's creature level. A kill speed is never read without it. | ratio_of_sums; time: event; observed. Rows: Rows with a level gap. |
+| `kill_speed_below_share` | ratio | share | Share 3+ levels under the character. | As kill_speed_level_gap. | ratio_of_sums; time: event; observed. Rows: Rows with a level gap. |
+| `kill_speed_at_share` | ratio | share | Share within 2 levels of the character. | As kill_speed_level_gap. | ratio_of_sums; time: event; observed. Rows: Rows with a level gap. |
+| `kill_speed_above_share` | ratio | share | Share 3+ levels over the character. | As kill_speed_level_gap. | ratio_of_sums; time: event; observed. Rows: Rows with a level gap. |
+| `kill_speed_elite_share` | ratio | share | Share with an elite. | Recorder: the kill record's own rank. | ratio_of_sums; time: event; observed. Rows: Rows with a rank known. |
+| `kill_speed_grouped_share` | ratio | share | Share grouped. | Recorder: the group record in force at the kill. | ratio_of_sums; time: event; observed. Rows: Rows grouped or solo known. |
+| `kill_speed_pull_creatures` | ratio | creatures | Creatures per fight. | Combat log only: the Recorder doesn't see a pull's size. | ratio_of_sums; time: event; observed. Rows: Rows with a pull size. |
+| `kill_speed_hp_start_pct` | ratio | percent | Mean health at the pull, percent. | Combat log only. The matched number by level: matched_s_per_kill grouped by level. | ratio_of_sums; time: event; observed. Rows: Rows with the health at the pull. |
 | `kill_speed_fight_s` | ratio | seconds | Fight seconds per kill, from the combat log (basis combatlog). Over the spans and levels with fights; not comparable with kill_speed_combat_s: other seconds over the same kind of kills. | NULL where the group has no fight with a kill (combat log off or partial: coverage.combatlog's gaps). | ratio_of_sums; time: event; observed. Rows: The span and level rows with fights. |
 | `kill_speed_combat_s` | ratio | seconds | Combat seconds per paid kill, outside instances, where no fight is (basis recorder). NULL under 10 paid kills. The Recorder's fallback; its seconds hold the runs between pulls in combat, so it reads slower than kill_speed_fight_s and understates a damage change. Never call it the combat log's kill speed. | On the owner's data: 25.8 s a paid kill, where the fights read 15.8 s over the same kills. Reads slow in a group (paid_kills undercounts there). NULL without a paid kill, and NULL (unknown, never 0) where the paid kills have no combat time: the Recorder's combat records are missing there. | ratio_of_sums; time: event; reconstructed. Rows: The span and level rows with no fight and with combat time: a row whose paid kills have no combat record has unknown seconds and stays out of both sides. Needs Paid kills outside instances. Under 10 the ratio is unknown. (else NULL; `kill_speed_combat_s_evidence` counts them). |
 
@@ -1451,6 +1468,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `effort` | upgrades | How hard this source is: easy (a quest, a vendor, the auction house, a craft you make, a drop of 25% or more), some effort (a drop of 8-25%, a reputation within reach), hard (a rarer drop, a world drop, a raid), long shot (a drop under 1%, a PvP rank you don't hold). Long shots are upgrades at level 60 only. |
 | `effort_elsewhere` | ah_upgrades | The easiest other source's effort (easy, some effort, hard): buying beats an easy quest only when the quest is out of the way. NULL when the auction house is the only way. |
 | `elite` | records, xp_sources | 1 when a kill's creature was an elite, a rare elite or a boss (classification e, R or b), else 0. |
+| `elites` | fights | Elites, rare elites and bosses in the fight (rank); NULL for an older reader. |
 | `end_t` | sessions | When the span ended, unix seconds (UTC): its last record. |
 | `faction` | attunements | Alliance or Horde: the character's side, both when it isn't known. |
 | `faction_id` | reputation | The game's faction id (its Wowhead page: faction=<id>). Its name: the KB's Faction table is a follow-up, so look the id up for now. |
@@ -1460,6 +1478,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `fills_empty` | upgrades | 1 when the slot is empty now. |
 | `fit` | upgrades, worn, ah_upgrades | How the item fits the scored spec: yes (built for it), any, spec (built for another spec of the class), class (made for another class), unknown. |
 | `group_size` | timeline | The group then, from the session's last group record: 0 solo, 1-4 the other party members, or a raid's size with the character. NULL before the session's first group record: unknown, never solo. |
+| `grouped` | fights | 1 grouped, 0 solo: a party or raid member in the fight (combat log), else the Recorder's group record. The own pet is no groupmate. NULL: unknown (grouped_basis). |
 | `guide` | timeline, records, xp_sources, xp | The Polestar guide active then (the last step record), its id. NULL before the first step record. |
 | `guide_title` | timeline | That guide's title, from the route reference (NULL when the reference doesn't have the guide). |
 | `handed_in` | quest_rewards | 1 when a turnin record of the quest exists, else 0. |
@@ -1468,6 +1487,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `hour` | timeline, records, xp_sources, xp | Hour of day 0-23, local time. |
 | `house` | auction | The auction house: ruleset and side (Alliance, Horde or Neutral). |
 | `how` | revives | How the character came back: c at the corpse, s at a spirit healer, r resurrected by another player. NULL: no revive seen (logged out dead, or the Recorder stopped). |
+| `hp_start_band` | fights | The player's health at the pull: under 50, 50-79, 80-99 or full (percent). NULL: no line said (start_basis). |
 | `in_band` | quest_kill_pace | 1 when the character was inside the band then (still collecting its samples), 0 when the band was already left behind: its numbers are what he left it with. |
 | `in_force` | state | 1 for the value each source shows now (no later value), else 0. |
 | `in_play` | levels | The climb's population: 1 for the level being played (the highest level known, with no ding out of it and no whole split), 0 for a completed level. Filter in_play = 0 for the completed levels, in_play = 1 for the current level so far; no filter counts both. |
@@ -1484,10 +1504,14 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `level` | levels, timeline, records, xp_sources, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, rested, loot, xp, progress, sheets, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, char_stats, quest_kill_pace, fights, kill_speed, change_kills, fight_kills, pulls, damage_sources, fight_spells, fight_players, state, state_changes | Character level. |
 | `level_accepted` | quests | Level at the accept (NULL for untimed). |
 | `level_end` | sessions | Level at the end of the span (its last record with one). |
+| `level_gap_band` | fights | The creatures' level against the character's, the con colours: below (3+ under), at (within 2), above (3+ over). |
+| `level_gap_whole` | fights | Creature level less the character's, rounded: the mean over the creatures that died, else all. |
 | `level_start` | sessions | Level at the start of the span. |
 | `lockout_active` | lockouts | 1 when the lockout hadn't reset when the data was read, else 0. |
 | `lockouts_basis` | lockouts | altoholic: Altoholic's saved instances, exact. recorder: an estimate from the Recorder's raid boss kills (reset time and lockout id unknown). |
 | `log_layout` | fights | The combat log's own header on a fight whose damage lines didn't read (22,ADVANCED_LOG_ENABLED,0: advanced logging off); NULL on a fight that read. |
+| `matched` | fights | 1 when the fight passes the matching rule (wowstats.fightmix): solo, one creature, no elite, level gap -1..+1, the player and the pet at 80%+ health at the pull. |
+| `matched_why` | fights | Why a fight isn't matched: the rule's first failing condition. |
 | `needs_talent` | class_spells | The talent the spell's first rank comes from, NULL for a trainer spell. |
 | `node_id` | flight_nodes | The game's taxi node id. Its name and place: the KB's TaxiNodes table is a follow-up, so look the id up for now. |
 | `now` | upgrades, ah_upgrades | 1 when the character can wear it at its level now, 0 within 3 levels. |
@@ -1502,7 +1526,10 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `player_affiliation` | fight_players | party, raid or outsider (not grouped with the player). |
 | `player_reaction` | fight_players | friendly (the player's faction) or hostile (the other one). |
 | `player_side` | fight_players | ally (hit the player's creatures or healed the player) or opponent (fought the player). |
+| `power_start_band` | fights | The power's share at the pull, banded as hp_start_band. Readiness for mana only: rage starts near 0, energy refills in seconds. |
+| `power_type` | fights | The player's power at the pull: mana, rage, energy, focus or other. Group by it before power_start_band. |
 | `profession` | professions | The profession's name (Tailoring, Cooking...). |
+| `pull_creatures` | fights | Creatures in the fight: the ones the player or a pet damaged or that attacked the player. 3 against 1 is another fight. |
 | `quest` | quests | Quest title (the records' own; "Quest <id>" when none names it). Two quests with one title group together: add quest_id. |
 | `quest_id` | quests, done_quests, offers, quest_rewards, quest_loot, attunements | Quest id. |
 | `rank` | class_spells | The rank (1 for a spell with one). |
@@ -1580,6 +1607,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `window` | state_changes | When it happened, local time: 'after .. seen' (one time for an exact change). |
 | `window_start_t` | state_changes | The start of the change's window, unix seconds (the last stored read still showing the old state; seen_t for an exact change). |
 | `with_item_id` | upgrades | For a one-hander: the item in the other hand it is scored with (a weapon is a whole setup), NULL alone or for any other slot. |
+| `with_pet` | fights | 1 when the player's own pet or guardian fought, 0 when none did; NULL: unknown (older reader). |
 | `zone` | timeline, records, xp_sources, zone_time, snapshots, quests, rested, loot, xp, upgrades, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, state_changes | Zone name, as the last zone record said, the same names as zone_time (inside a dungeon, the game usually names the dungeon). An inn or subzone name a record carries is in subzone. |
 
 <!-- /generated:semantic-catalogue -->

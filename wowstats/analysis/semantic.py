@@ -139,8 +139,16 @@ VIEWS = {
     "sem_quest_kill_pace": ("SELECT *, ROW_NUMBER() OVER (ORDER BY t, band) AS ord, {ts:t} AS at_local, {who} "
                             "FROM quest_kill_pace"),
     # The combat log's own fights, one row per fight.
-    "sem_fights": "SELECT *, {ts:t} AS at_local, {who}, CAST(ROUND(target_level) AS INTEGER) AS target_level_r, "
-                  "CAST(ROUND(target_level) AS INTEGER) - level AS target_vs_char FROM fights",
+    # hp_start_band, power_start_band: a share at the pull in four bands
+    # (under 50, 50-79, 80-99, full); the power's reads as readiness only for
+    # mana (wowstats.fightmix.POWER).
+    "sem_fights": ("SELECT *, {ts:t} AS at_local, {who}, CAST(ROUND(target_level) AS INTEGER) AS target_level_r, "
+                   "CAST(ROUND(target_level) AS INTEGER) - level AS target_vs_char, "
+                   "CASE WHEN hp_start_pct IS NULL THEN NULL WHEN hp_start_pct >= 100 THEN 'full' "
+                   "WHEN hp_start_pct >= 80 THEN '80-99' WHEN hp_start_pct >= 50 THEN '50-79' ELSE 'under 50' END "
+                   "AS hp_start_band, CASE WHEN power_start_pct IS NULL THEN NULL WHEN power_start_pct >= 100 "
+                   "THEN 'full' WHEN power_start_pct >= 80 THEN '80-99' WHEN power_start_pct >= 50 THEN '50-79' "
+                   "ELSE 'under 50' END AS power_start_band FROM fights"),
     # Kill speed per login span and level: the fights', else the Recorder's.
     "sem_kill_speed": "SELECT *, {ts:t} AS at_local, {who} FROM kill_speed",
     # A lockout's time: its reset (Altoholic), else the last raid boss kill

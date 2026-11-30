@@ -153,3 +153,31 @@ def test_the_matched_comparison_counts_each_side_and_says_why_when_short():
     assert (left["matched"]["pet"], left["matched"]["n"], right["matched"]["n"]) == (True, 9, 0)
     # Unknown health at the pull is not matched.
     assert fightmix.unmatched_why(matched_fight(hp_start_pct=None)) == "health at the pull unknown"
+
+
+def test_the_semantic_layer_slices_kill_speed_by_the_context():
+    """matched_s_per_kill reads the matched fights only, per pet stratum;
+    the kill_speed model's mix sits beside its seconds per kill."""
+    from wowstats.analysis import TABLES, duck, semantic
+
+    one = {**STATE, "damage": 1400, "active_s": 14.0, "duration_s": 15.0}
+    rows = [rec(0, "session", 0, level=32), rec(1, "group", 1, size=0),
+            *(fight(100 + 30 * i, [creature(500 + i, 1000, level=32)], **one, pet_units=0) for i in range(5)),
+            fight(400, [creature(600, 1000, level=32), creature(601, 1000, level=38)],
+                  **{**one, "kills": 2, "duration_s": 40.0})]
+    con = duck.mirror(prep.build(rows, CHAR, None), TABLES)
+    semantic.prepare(con)
+    lay, ro = semantic.Layer(con), duck.ReadOnlyDuck(con)
+
+    def ask(**q):
+        got = semantic.run(lay, ro, q)
+        return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
+
+    [row] = ask(metrics=["fight_seconds_per_kill", "matched_s_per_kill", "matched_fights", "fight_pull_creatures"],
+                group_by=["with_pet"])
+    assert (row["with_pet"], row["matched_fights"], row["matched_s_per_kill"]) == (0, 5, 15.0)
+    assert row["fight_seconds_per_kill"] == round(115 / 7, 2) and row["fight_pull_creatures"] == 1.17
+    [k] = ask(metrics=["kill_speed_fight_s", "kill_speed_mix_n", "kill_speed_level_gap", "kill_speed_above_share",
+                       "kill_speed_grouped_share"], group_by=["level"])
+    assert (k["kill_speed_mix_n"], k["kill_speed_level_gap"], k["kill_speed_grouped_share"]) == (6, 0.5, 0.0)
+    assert k["kill_speed_above_share"] == round(1 / 6, 2)
