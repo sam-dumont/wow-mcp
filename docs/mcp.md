@@ -34,7 +34,7 @@ The same list, generated from the server's registry with every argument:
 | Tool | What it answers |
 | --- | --- |
 | `data_status` | Running wow-stats version, bundled data releases and builds, last accepted source change, weights fetch date and KB digest weeks. Takes no arguments and works without any characters. |
-| `character_summary` | Level, XP, gold, time in this level, pace over the last 3 levels, ETA to the next, and `play`: how the player plays in one read (group share, XP by source, time on foot, downtime between pulls, deaths, gold an hour, professions, pull size, damage make-up), each field with the source that answered, its n, basis, what that source cannot see and its metrics, or `unknown` when no source has it |
+| `character_summary` | Level, XP, gold, time in this level, pace over the last 3 levels, ETA to the next, and `play`: how the player plays in one read (group share, XP by source, time on foot, downtime between pulls, deaths, gold (net, spent, income, unexplained, recent against earlier), professions, pull size, damage make-up), each field with the source that answered, its n, basis, what that source cannot see and its metrics, or `unknown` when no source has it |
 | `levels` | Time per level, slowest and median, from Polestar's splits |
 | `sessions` | Play sessions (330 s without a Recorder record ends one), with XP, deaths, quests, dungeons, who you grouped with |
 | `zones` | Time, XP and deaths per zone, XP per hour |
@@ -53,7 +53,7 @@ The same list, generated from the server's registry with every argument:
 | `check_plan` | A write-up of the latest plan against its facts and the player's own constraints: lists every number in the text that no fact holds, and every sentence that breaks a constraint from `plan_session` (an activity ruled out, such as "no dungeons", or more time than the plan has), naming it |
 | `how_did_my_plan_go` | Planned and actual online time per checkpoint, plus the calibration factor for the next plan. For dungeon forecasts saved before entry, it reports the number of matched trips and mean absolute error in seconds and XP, separately for modeled and personal-run forecasts. The XP ranking counts pairs of eligible dungeons you actually played. The three latest decisions show what happened to the first pick. |
 | `next_step` | The next 30 to 45 minutes: the first block of a short plan, the town errands, what to drop |
-| `mount_goal` | Each riding tier (from `data/kb/rules.json`): gold needed, gold left, net gold per hour, ETA in played time and level, priced options to speed it up; what isn't known (the time to a level past the route's clock) is listed under `unknown` |
+| `mount_goal` | Each riding tier (from `data/kb/rules.json`): gold needed, gold left, net gold per hour over the recent sessions and all-time (each window with spent, income and the unexplained part), ETA in played time at both rates and in levels, priced options to speed it up; what isn't known (the time to a level past the route's clock) is listed under `unknown` |
 | `whats_new` | Analysis findings new, held again on newer play or dropped in the last `days` (7 by default), and the nudges |
 | `kb_search` | The knowledge base, full text, each hit with its source URL, type, confidence and scope (`forever` or `classic_fallback`); `scope` filters |
 | `kb_rule` | One static rule (`riding.apprentice`, `rested.accrual`...) with its value, source and `last_verified`, plus any other lane's differing version under `conflicts`, or "unknown" |

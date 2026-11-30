@@ -625,36 +625,47 @@ def progress(db, sem=None, levels: list[dict] | None = None) -> list[dict]:
     return out
 
 
-def gold_rate(db, days: float = 14, now: float | None = None, sem: tuple | None = None,
-              levels: list[dict] | None = None) -> dict:
-    """Net gold per online hour between logout snapshots in the window: the
-    moves between consecutive snapshots (gold_moves) summed, over the online
-    time between them (everything earned less everything spent). The rate is
-    gold_per_online_hour: the moves the Recorder saw time for, on both sides."""
+def gold_rate(db, now: float | None = None, sem: tuple | None = None, levels: list[dict] | None = None) -> dict:
+    """Net gold per online hour between the purse readings (gold_moves:
+    everything earned less everything spent), over two windows
+    (wowstats.spending.flow): `recent`, the newest sessions that hold 5 h
+    online, and `all_time`. What projects (the mount goal, the session's
+    end) reads the top-level rate: the recent one when the history is longer
+    than its window, else the all-time one; `window` says which and
+    `window_text` on how much. Each window also carries what the records
+    price as spent (training, derived), the income that makes and the part
+    no record explains. No forecast: two rates and what they rest on."""
+    from wowstats import spending
+
     sem = sem or semantic_of(db)
-    since = since_local((now or time.time()) - days * 86400)
     snap = metric_row(sem, {"metrics": ["snapshot_count", "snapshot_first_level", "snapshot_first_xp",
-                                        "snapshot_last_level", "snapshot_last_xp"], "since": since})
+                                        "snapshot_last_level", "snapshot_last_xp"]})
     n = snap.get("snapshot_count") or 0
-    if n < 2:
+    f = spending.flow(lambda **q: ask(sem, **q)) if n >= 2 else {}
+    every = f.get("all_time")
+    if not every:
         return {"n": n, "copper_per_hour": None}
-    g = metric_row(sem, {"metrics": ["gold_moved_copper", "gold_move_online_s", "gold_changes", "gold_per_online_hour",
-                                     "gold_first_t", "gold_last_t"], "since": since})
-    online = g.get("gold_move_online_s") or 0
-    net = g.get("gold_moved_copper") or 0
-    rate = g.get("gold_per_online_hour")
     estimated = False
-    if online <= 0:
+    if every["online_s"] <= 0:
         # No Recorder timeline: the played time between the two snapshots
         # from Polestar's level splits (seconds per XP of each level crossed).
         online = played_between(levels if levels is not None else level_rows(db, *sem),
                                 (snap["snapshot_first_level"], snap["snapshot_first_xp"]),
                                 (snap["snapshot_last_level"], snap["snapshot_last_xp"])) or 0
         estimated = online > 0
-        rate = net / online * 3600 if online > 0 else None
-    return {"n": n, "changes": g.get("gold_changes") or 0, "net_copper": net, "online_s": round(online),
-            "copper_per_hour": round(rate) if rate is not None else None,
-            "from_t": g.get("gold_first_t"), "to_t": g.get("gold_last_t"), **({"estimated": True} if estimated else {})}
+        every = {**every, "online_s": round(online),
+                 "net_copper_per_hour": round(every["net_copper"] / online * 3600) if online > 0 else None,
+                 "income_copper_per_hour": round(every["income_copper"] / online * 3600) if online > 0 else None}
+    recent = f.get("recent")
+    use, window = (recent, "recent") if recent and recent["net_copper_per_hour"] is not None else (every, "all time")
+    hours = f"{use['online_s'] / 3600:.1f} h online"
+    return {"n": use["moves"] + 1, "changes": use["changes"], "net_copper": use["net_copper"],
+            "online_s": use["online_s"], "copper_per_hour": use["net_copper_per_hour"],
+            "from_t": use["from_t"], "to_t": use["to_t"], "window": window,
+            "window_text": (f"the last {use['sessions']} sessions, {hours}" if window == "recent"
+                            else f"every purse reading, {hours}"),
+            "recent": recent, "earlier": f.get("earlier"), "all_time": every, "recent_rule": f["recent_rule"],
+            **({"estimated": True} if estimated else {})}
 
 
 def played_between(levels: list[dict], a: tuple, b: tuple) -> float | None:

@@ -158,7 +158,12 @@ from wowstats.stores import (
 # ride flag stays a record and is no ride in the timeline, the spans, ride_s
 # or rides. The owner's 430 flags (4 h) held 13 crossings: the rest were
 # stops in fights.
-PREP_VERSION = 27
+# 28 (the owner on the gold rate, 2026-11-30; 26 on its own branch): gold_spend, the spending the
+# records price (training, derived from the bundled trainer tables) and the
+# flights, unpriced; a purse move carries its session, what was spent in it,
+# the income that makes, who read each end, and other_copper is what no
+# record names with that spending counted.
+PREP_VERSION = 28
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -544,18 +549,34 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "source": "turnin, flagged, questie, altoholic, reward or inferred (the first, in that order of trust)",
         "why": "the evidence in words", "seen_t": "first time that source said so, unix s (NULL when unknown)",
         "seen_local": "seen_t, local time"}),
-    "gold_moves": ("The purse between two consecutive snapshots (logout or /reload): what it moved and the part "
-                   "the records name (quest money). No addon the kit reads saves spending (repairs, vendors, "
-                   "training), so other_copper is everything else together.", {
+    "gold_moves": ("The purse between two consecutive snapshots (logout or /reload): net (what it moved), the "
+                   "spending the records price (gold_spend: training, derived), the income that makes (net plus "
+                   "spent), the income the records show (quest money) and the rest, which no record names.", {
         "t0": "first snapshot, unix s", "t1": "second snapshot, unix s", "time_local": "first snapshot, local",
         "level": "level at the first snapshot", "level_end": "level at the second",
         "money_before": "money at the first, copper", "money_after": "money at the second, copper",
-        "delta_copper": "money_after - money_before",
+        "delta_copper": "net: money_after - money_before",
         "quest_copper": "money paid by hand-ins after the first snapshot, up to the second",
-        "other_copper": "delta_copper - quest_copper: loot coin, sales and mail in, less repairs, "
-                        "purchases, training, flights and mail out",
+        "other_copper": "the rest: delta_copper - quest_copper + spent_copper. Loot coin, vendor and auction "
+                        "sales and mail in, less repairs, purchases, unpriced training, flights and mail out: "
+                        "no record names any of them",
         "dings": "level-ups strictly between the two snapshots",
-        "online_s": "online time (timeline) between the two"}),
+        "online_s": "online time (timeline) between the two",
+        "session_id": "the login span the second snapshot falls in or follows (sessions)",
+        "spent_copper": "gold_spend's priced rows after the first snapshot, up to the second, copper",
+        "income_copper": "delta_copper + spent_copper: at least this was earned",
+        "unpriced_spends": "gold_spend's rows with no price between the two (flights, recipes with no price)",
+        "source_before": "who read the first snapshot (polestar, altoholic)",
+        "source_after": "who read the second"}),
+    "gold_spend": ("Money spent, as far as a record shows it (wowstats.spending): a spell, a recipe, a profession "
+                   "rank or a riding tier the Recorder saw learned, at the price the bundled trainer tables ask "
+                   "(derived, never a payment seen), and each flight taken, unpriced. Vendor purchases, repairs, "
+                   "the auction house and mail have no record and no row.", {
+        "rec_id": "the learn, skill or taxi record", "t": "its time, unix s", "time_local": "t, local",
+        "level": "level then", "session_id": "its login span",
+        "kind": "class training, recipe, profession rank, riding, flight or other learned",
+        "ref_id": "the spell learned, or the skill line", "name": "the spell or the rank, when a table names it",
+        "copper": "the price, copper; NULL when no table has one", "basis": "where the price is from, or why none"}),
     "upgrade_candidates": ("Every gear upgrade the player's own gear advice finds (ForeverDB.net's weights for "
                            "the spec the player chose, Leveling mode, items within 3 levels), one row per item and "
                            "source. Facts of the advice, no ranking: join on instance or zone to compare places.", {
@@ -1528,6 +1549,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _snapshots(db, rows)
     _route_position(db)
     _quests(db, questsmod.explain(rows))
+    _gold_spend(db, _who(rows, rec).get("class"))
     _gold_moves(db)
     _loot_wanted(db)
     _reps(db)
@@ -1633,7 +1655,10 @@ def _schema(db: sqlite3.Connection) -> None:
         seen_local TEXT);
     CREATE TABLE gold_moves (t0 REAL, t1 REAL, time_local TEXT, level INTEGER, level_end INTEGER,
         money_before INTEGER, money_after INTEGER, delta_copper INTEGER, quest_copper INTEGER,
-        other_copper INTEGER, dings INTEGER, online_s REAL);
+        other_copper INTEGER, dings INTEGER, online_s REAL, session_id INTEGER, spent_copper INTEGER,
+        income_copper INTEGER, unpriced_spends INTEGER, source_before TEXT, source_after TEXT);
+    CREATE TABLE gold_spend (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, session_id INTEGER,
+        kind TEXT, ref_id INTEGER, name TEXT, copper INTEGER, basis TEXT);
     CREATE TABLE reps (rec_id INTEGER, t REAL, time_local TEXT, session_id INTEGER, level INTEGER, zone TEXT,
         faction_id INTEGER, reaction INTEGER, rep_points INTEGER, rep_gained INTEGER, source TEXT);
     CREATE TABLE offers (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, zone TEXT, subzone TEXT,
@@ -2216,22 +2241,44 @@ def _quests(db, done: dict[int, dict] | None = None) -> None:
                "AND r.quest_id = quests.quest_id AND r.t = quests.closed_t)")
 
 
+def _gold_spend(db, cls: str | None) -> None:
+    """gold_spend: what the records show of the money spent (wowstats.spending)."""
+    from wowstats import spending
+
+    at = {r[0]: r[1:] for r in db.execute("SELECT rec_id, level, session_id FROM records "
+                                          "WHERE kind IN ('learn', 'skill', 'taxi')")}
+    rows = spending.facts(
+        cls, db.execute("SELECT rec_id, t, spell_id FROM records WHERE kind = 'learn' ORDER BY t").fetchall(),
+        [(i, t, _int(_extra(x).get("skill_id")), _int(_extra(x).get("rank")), _int(_extra(x).get("max_rank")))
+         for i, t, x in db.execute("SELECT rec_id, t, extra FROM records WHERE kind = 'skill' ORDER BY t")],
+        db.execute("SELECT rec_id, t FROM records WHERE kind = 'taxi' ORDER BY t").fetchall())
+    db.executemany("INSERT INTO gold_spend VALUES (?,?,?,?,?,?,?,?,?,?)", [
+        (r["rec_id"], r["t"], _iso(r["t"], TZ), *at.get(r["rec_id"], (None, None)), r["kind"], r["ref_id"],
+         r["name"], r["copper"], r["basis"]) for r in rows])
+
+
 def _gold_moves(db) -> None:
-    """The purse between two logout snapshots: what it moved, the part the
-    records name (quest money handed in after the first and up to the
-    second), and the rest. Nothing the addons save records spending, so the
-    rest is never called repairs: it is loot coin, vendor and auction sales
-    and mail in, less repairs, purchases, training, flights and mail out."""
-    snaps = db.execute("SELECT t, level, money_copper FROM snapshots ORDER BY t").fetchall()
+    """The purse between two logout snapshots: net (what it moved), the
+    spending the records price in between (gold_spend), the income that
+    makes (net plus spent), the part of it the records name (quest money
+    handed in after the first and up to the second), and the rest. The rest
+    is never called repairs: it is loot coin, vendor and auction sales and
+    mail in, less repairs, purchases, unpriced training, flights and mail
+    out, and no record names any of them."""
+    snaps = db.execute("SELECT t, level, money_copper, source FROM snapshots ORDER BY t").fetchall()
     out = []
-    for (t0, lv0, m0), (t1, lv1, m1) in zip(snaps, snaps[1:], strict=False):
+    for (t0, lv0, m0, s0), (t1, lv1, m1, s1) in zip(snaps, snaps[1:], strict=False):
         quest = db.execute("SELECT COALESCE(SUM(money_copper), 0) FROM records WHERE kind = 'turnin' AND t > ? "
                            "AND t <= ?", (t0, t1)).fetchone()[0]
         dings = db.execute("SELECT COUNT(*) FROM records WHERE kind = 'level' AND t > ? AND t < ?",
                            (t0, t1)).fetchone()[0]
-        out.append((t0, t1, _iso(t0, TZ), lv0, lv1, m0, m1, m1 - m0, quest, m1 - m0 - quest, dings,
-                    _online(db, t0, t1)))
-    db.executemany("INSERT INTO gold_moves VALUES (" + ",".join("?" * 12) + ")", out)
+        spent, unpriced = db.execute("SELECT COALESCE(SUM(copper), 0), COUNT(*) - COUNT(copper) FROM gold_spend "
+                                     "WHERE t > ? AND t <= ?", (t0, t1)).fetchone()
+        session = db.execute("SELECT session_id FROM sessions WHERE start_t <= ? ORDER BY start_t DESC LIMIT 1",
+                             (t1,)).fetchone()
+        out.append((t0, t1, _iso(t0, TZ), lv0, lv1, m0, m1, m1 - m0, quest, m1 - m0 - quest + spent, dings,
+                    _online(db, t0, t1), session[0] if session else None, spent, m1 - m0 + spent, unpriced, s0, s1))
+    db.executemany("INSERT INTO gold_moves VALUES (" + ",".join("?" * 18) + ")", out)
 
 
 # ---------------------------------------------------------------- the fields

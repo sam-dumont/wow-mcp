@@ -156,6 +156,7 @@ VIEWS = {
                    "AND (q.accepted_t IS NULL OR c.t >= q.accepted_t) AND (q.closed_t IS NULL OR c.t <= q.closed_t)) "
                    "AS complete_t FROM quests q)"),
     "sem_gold_moves": "SELECT *, {ts:t0} AS at_local, {who} FROM gold_moves",
+    "sem_gold_spend": "SELECT *, {ts:t} AS at_local, {who} FROM gold_spend",
     # Each interval between two XP records where the rested pool went down,
     # with the kill XP inside it outside dungeon trips (kill_xp) and inside
     # them (trip_kill_xp): what rested_per_kill_xp pairs.
