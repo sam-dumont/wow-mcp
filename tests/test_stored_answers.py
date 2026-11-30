@@ -161,3 +161,19 @@ def test_a_friend_s_set_is_in_their_folder_and_goes_with_them(server):  # noqa: 
     theirs.write_text("{}")
     tenancy.delete_tenant(t, u)
     assert not theirs.exists()
+
+
+def test_the_page_s_html_never_waits_on_the_cold_path(tmp_path, monkeypatch, run_app):
+    """The link preview's tags only from answers already worked out: a fresh
+    process sends the HTML at once (the local demo's first page took 16 to
+    25 s, past the browser tests' 30 s on slow runners), with its tags once
+    the set is in."""
+    app, _ = app_on(tmp_path, monkeypatch)
+    computed = []
+    build = app._build
+    monkeypatch.setattr(app, "_build", lambda key, fn, lock: computed.append(key) or build(key, fn, lock))
+    srv = run_app(app)
+    html = srv.get("/")[2].decode()
+    assert computed == [] and "og:title" not in html
+    app.prebuilt.check()
+    assert "og:title" in srv.get("/")[2].decode()

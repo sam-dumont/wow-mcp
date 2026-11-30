@@ -872,13 +872,23 @@ class App:
         html = bar.fill(html, "./", nav).replace('rel="icon" href="favicon.svg"', f'rel="icon" href="{bar.ICON}"', 1)
         return og_tags(html, self.default_header()).encode()
 
+    def worked_out(self, key: str) -> bool:
+        """An answer already worked out: in the set, or fresh in memory."""
+        hit = self._cache.get(key)
+        return self.prebuilt.get(key) is not None or bool(
+            hit and time.time() - hit[0] < self.cache_ttl and hit[2] == self.generation())
+
     def default_header(self) -> dict | None:
         """The page's own character's header (as this view may show it), for
-        the og tags; None when the store can't answer."""
+        the og tags; None when the store can't answer, or when the answer
+        isn't worked out yet: the page's HTML never waits on the cold path
+        (a fresh process took 16 to 25 s on the demo before sending it)."""
         try:
+            if not self.worked_out("chars"):
+                return None
             name = self.settings.default_char if self.settings.default_char not in self.hidden() else ""
             name = name or next(iter(c["char"] for c in self.chars()["chars"]), "")
-            return self.char(name)["header"] if name else None
+            return self.char(name)["header"] if name and self.worked_out(f"char:{name}") else None
         except Exception:  # noqa: BLE001 - a link preview is never worth a failed page
             return None
 
