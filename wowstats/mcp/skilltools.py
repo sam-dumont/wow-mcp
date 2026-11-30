@@ -2,9 +2,8 @@
 
 The server serves its skills (wowstats/mcp/skills) through the MCP Skills
 extension (io.modelcontextprotocol/skills, SEP-2640) and as skill://
-resources. A host that shows the model neither (most of them on 30 Nov 2026:
-the extension's client matrix lists partial support in three clients) never
-saw them, and its model answered how-to questions without the method. The
+resources. A host that shows the model neither never passed them on, and
+its model answered how-to questions without the method. The
 `skills` tool hands the same files over a tool call: the list first (name
 and description, so the model picks one), a skill's file only when asked.
 

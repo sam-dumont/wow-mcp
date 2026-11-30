@@ -210,10 +210,13 @@ What a client sees: on protocol 2026-07-28, a client that declares the
 extension gets `skills/list` (each skill's frontmatter, and its files with a
 SHA-256 and a size) and `skills/get`, then reads the file with
 `resources/read` on `skill://<name>/SKILL.md`. Any other client sees the
-same files as plain `skill://` resources. A client that gives the model tools
-only (most hosts: the extension's client matrix showed partial support in
-three clients on 30 Nov 2026) gets them from the `skills` tool, and the
-server's instructions say to call it first for a how-to question. The tool
+same files as plain `skill://` resources. We have seen Claude Code,
+connected through claude.ai, load them natively. The extension's client
+matrix (community-maintained, undated, read on 30 Nov 2026) lists ChatGPT,
+fast-agent and MCP Inspector as partial and leaves the rest blank, Claude
+included, so it lags. A client that gives the model tools only gets the
+same files from the `skills` tool, and the server's instructions say to call
+it first for a how-to question when the client offers no skills. The tool
 reads the provider the extension serves, so its bytes are the extension's. If claude.ai
 doesn't offer them on a connector added before the server had them,
 disconnect and connect it again (Settings > Connectors) so it reads the new
