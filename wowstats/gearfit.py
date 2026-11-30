@@ -164,7 +164,7 @@ def partial(cls: str, key: str | None) -> dict[str, str]:
 
 
 def spec_points(ref: gm.Reference, cls: str, key: str, sheet: dict | None) -> int | None:
-    """Talent points in the spec's tree, as Battle.net last read them; None
+    """Talent points in the spec's tree, as the sheet holds them (views.sheet_talents); None
     when unknown."""
     rows = [t for t in (sheet or {}).get("talents") or [] if isinstance(t, dict) and t.get("tree")]
     if not rows:

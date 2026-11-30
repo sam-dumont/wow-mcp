@@ -952,6 +952,14 @@ function legacyBlock(lg) {
     h('p', {}, ...head));
 }
 
+function talentSource(t) {
+  if (!t.source) return '';
+  const since = t.learned_since || [];
+  return `From ${t.source}${t.at ? `, read ${when(t.at)}` : ''}.`
+    + (t.status === 'outpaced' ? ' Other sources stored talent changes after that read: the build may be older than the character.' : '')
+    + (since.length ? ` Learned since, as the Recorder saw: ${since.join(', ')}.` : '');
+}
+
 function renderTalents(d) {
   let box = $('#talents');
   if (!box) {
@@ -977,8 +985,13 @@ function renderTalents(d) {
   const kids = [h('h2', { class: 'rule-title', text: 'Talents' }), head, ...notes];
   if (!t.available) {
     kids.push(h('p', { class: 'empty' }, h('strong', { text: 'No talents yet.' }),
-      ' They show once Battle.net has read this character: it reads every 2 hours.'));
+      ' They show once Battle.net has read this character (it reads every 2 hours), or once an addon that saves ' +
+      'the whole build (ForeverDB, WoWSims Exporter) has sent one.'));
   } else {
+    // Who read this build and when (views.talents_now): Battle.net, or the
+    // newest whole build an addon read, with what that read may lack.
+    const src = talentSource(t);
+    if (src) kids.push(h('p', { class: 'sub tsource', text: src }));
     kids.push(h('div', { class: 'tframe' }, (t.sections || []).map((sec) => {
       // The game's frame: 4 columns by 7 tiers, always (a phone shrinks the
       // icons, never the columns), the prerequisite arrows under the icons.

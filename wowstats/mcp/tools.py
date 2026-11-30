@@ -473,9 +473,13 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
 
 
 def summary_talents(ctx: Ctx, char: str) -> dict:
-    """The talents as Battle.net last read them (read every 2 hours, live from
-    vm-wow): the tree with the most points, the split in the game's tab
-    order and when it was read; or why there are none."""
+    """The talents now (current_talents: Battle.net's last read, else the
+    newest whole build an addon read): the tree with the most points, the
+    split in the game's tab order, who read it (`source`), when (`as_of`),
+    its standing (`status`: outpaced when other sources stored talent
+    changes after that read) and, for an addon's build, the talent spells
+    the Recorder saw learned after it (`learned_since`); or why there are
+    none, with the talent spells the other sources show known."""
     cls = who(ctx, char).get("class")
     if not cls:
         sheet = ctx.store.logs(f'feed:="wow-gear" {cf(char)} | fields _time, at_basis, source_id, class '
@@ -492,7 +496,9 @@ def summary_talents(ctx: Ctx, char: str) -> dict:
     if not tal:
         return {"title": title, "talents": None, "talents_why": why}
     return {"title": title, "talents": {"spec": tal.get("spec"), "points": tal.get("points"), "as_of": tal.get("at"),
-                        "source": tal.get("source")}, "talents_why": None}
+                        "source": tal.get("source"), "status": tal.get("status"),
+                        **({"learned_since": tal["learned_since"]} if tal.get("learned_since") else {})},
+            "talents_why": None}
 
 
 def t_levels(ctx: Ctx, args: dict) -> dict:
@@ -1522,15 +1528,44 @@ BNET_OFF = ("Battle.net data to my AI is off in this person's settings: the tale
             "in the chat.")
 
 
-def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
-    """Battle.net's talents now (wowstats.talents.from_battlenet), read live
-    from vm-wow, never kept: (the talents answer, None), or (None, why)."""
-    from wowstats import talents
+# No whole build from an addon either, said after why Battle.net has none.
+NO_ADDON_BUILD = (" No addon that saves the whole build (ForeverDB, WoWSims Exporter) has sent one either; the "
+                  "Recorder's learn records, Altoholic's spellbook and the combat log's casts hold talent spells, "
+                  "never points per tree, so they are not a build.")
 
-    if not bnet_vm_url(ctx):
-        return None, (BNET_OFF if ctx.store.vm_url else talents.NO_TALENTS)
-    tal, _ = talents.from_battlenet(talents.shared().get(), cls, _views(ctx).bnet_talents(char))
-    return (tal, None) if tal.get("available") else (None, tal.get("why") or talents.NO_TALENTS)
+
+def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
+    """The talents now, from whichever source has the whole build: (the
+    talents answer, None), or (None, why). The chain is Views.talents_now's,
+    the one the page's card and the gear advice read, each link tried
+    before the answer says unknown:
+
+    - Battle.net's read, when the person lets it reach the model and it has
+      the character (wowstats.talents.from_battlenet: live from vm-wow,
+      never kept), `status` current;
+    - the newest whole build an addon read (wowstats.views.addon_talents:
+      ForeverDB's capture or WoWSims Exporter's save, the player's own
+      events), with its `source`, its read time `at`, `status` (outpaced
+      when other sources stored talent changes after that read) and
+      `learned_since`, the talent spells the Recorder saw learned after it.
+      An addon's read newer than Battle.net's is the current one: it wins;
+    - neither: none. The Recorder's learn records, Altoholic's spellbook
+      and the combat log's casts hold talent spells, never points per
+      tree, so no build is made of them: the why lists the talent spells
+      they show known (views.talent_spells_seen)."""
+    from wowstats import talents
+    from wowstats.views import talent_spells_seen
+
+    on, v, m = bool(bnet_vm_url(ctx)), _views(ctx), metrics(ctx, char)
+    tal, _ = v.talents_now(char, cls, v.bnet_talents(char) if on else None,
+                           ask=m.ask if m is not None else (lambda **_: []))
+    if tal.get("available"):
+        return tal, None
+    why = (tal.get("why") or talents.NO_TALENTS) if on else (BNET_OFF if ctx.store.vm_url else talents.NO_TALENTS)
+    seen = talent_spells_seen(m.ask, cls) if m is not None else []
+    known = "; ".join(f"{s['talent']} ({s['tree']}, {s['source']})" for s in seen)
+    return None, why + NO_ADDON_BUILD + (f" Talent spells they show known: {known}. `talent_changes` has when."
+                                         if known else "")
 
 
 def _overview(ctx: Ctx, args: dict) -> tuple[str, dict]:

@@ -225,6 +225,7 @@ timeline:
     week: {expr: _.at_local.truncate('W').date(), description: "The week of the interval's start, local time, named by its Monday (YYYY-MM-DD)."}
     group_size: {expr: _.group_size, description: "The group then, from the session's last group record: 0 solo, 1-4 the other party members, or a raid's size with the character. NULL before the session's first group record: unknown, never solo."}
     in_raid: {expr: _.in_raid, description: "1 in a raid, 0 not, from the same group record (NULL: unknown)."}
+    ride_route: {expr: _.ride_route, description: "During a boat, zeppelin or tram ride: the route, Polestar's TravelData id (boat-menethil-southshore, tram-stormwind-ironforge). NULL outside a ride: filter is not null with ride_s or rides to name each route."}
     time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
            description: "Start of the interval, local time."}
   measures:
@@ -275,9 +276,14 @@ timeline:
                  caveats: "Not additive: over several groups it is the earliest. Online time only: a step shown while offline isn't seen."}
     ride_s:
       expr: _.dur_s.sum(where=_.ride == 1).fill_null(0)
-      description: "Online seconds between a ride record's on and its off: a boat, a zeppelin, a tram."
+      description: "Online seconds on a boat, a zeppelin or a tram, each a route Polestar lists (ride_route)."
       metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
-                 caveats: "From the Recorder's ride records' on/off pairs; flight paths are taxi_s, not in it. An upper bound, not time on transports: the Recorder turns the flag on whenever the character moved while its own speed read 0, which also happens at a stop in a fight and can overlap a flight. Nothing recorded tells a boat from those, so don't quote it as travel time."}
+                 caveats: "A boat or zeppelin: from the Recorder's ride flag raised at the route's dock to its off at the other end; when that flag ends elsewhere (a hearth cast on deck, a flight taken straight off the boat, a logout aboard), to the last position at the other end. The tram, where the game gives no position and so no flag: from the last position at one station to the first at the other, the wait on the platform in it. A ride flag anywhere else (the Recorder raises it whenever the position moves while the player's own speed is 0: a knockback in a fight, a lift) is no ride and not in it. Flight paths are taxi_s, not in it."}
+    rides:
+      expr: _.ride_began.sum().fill_null(0)
+      description: "Boat, zeppelin and tram rides: each one a route Polestar lists (ride_route), counted where it began."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: rides,
+                 caveats: "A ride is read as ride_s reads it: the ride flag raised at a dock, or the tram from the positions at its two stations. The Recorder's other ride flags (a knockback in a fight, a lift) are records of kind ride and no ride: not counted. Group by ride_route to name each route. Flight paths are flights."}
     solo_s:
       expr: _.dur_s.sum(where=_.group_size == 0).fill_null(0)
       description: "Online seconds with no group (group_size 0)."
@@ -531,11 +537,6 @@ records:
       description: "Kill records with no XP line matched to them (no xp_reward): kill_xp counts them 0."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
                  caveats: "The Recorder writes a kill's XP only from the game's XP line for it. No line comes for a creature another player tapped first (no XP) or one grey to the character; inside an instance a kill the group made may have none; and a line the Recorder couldn't match to the kill (another name, too late) leaves its kill without one, so kill_xp and the rates built on it undercount by that much. A count, not an amount: the XP bar (xp_gained) has the total."}
-    rides:
-      expr: _.rec_id.count(where=(_.kind == 'ride') & (_.on_flag == 1))
-      description: "Boat, zeppelin and tram rides boarded (ride records turning on)."
-      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: rides,
-                 caveats: "Counted where the flag turned on; its time is ride_s. Flight paths are flights. Not a count of boardings: the Recorder's flag (moved while own speed read 0) also turns on at stops in a fight, so a zone with no boat can show dozens. Read it as an upper bound."}
   calculated_measures:
     deaths_per_100_kills:
       expr: _.deaths * 100 / _.paid_kills

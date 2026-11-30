@@ -171,8 +171,9 @@ def test_lifetime_yards_money_and_rides(demo):
     assert got["distance_yd"] == pytest.approx(db.execute("SELECT SUM(dist_yd) FROM positions").fetchone()[0])
     assert got["gold_earned_copper"] == db.execute(
         "SELECT SUM(delta_copper) FROM gold_moves WHERE delta_copper > 0").fetchone()[0] > 0
-    assert got["rides"] == db.execute("SELECT COUNT(*) FROM records WHERE kind = 'ride' AND on_flag = 1").fetchone()[
-        0] > 0
+    # A ride is a route Polestar lists, never the ride flag alone (tests/analysis/test_rides.py).
+    assert got["rides"] == db.execute("SELECT COUNT(*) FROM spans WHERE kind = 'ride' AND detail IS NOT NULL"
+                                      ).fetchone()[0] > 0
 
 
 # ---------------------------------------------------------------- gear over time
