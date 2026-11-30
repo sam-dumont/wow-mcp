@@ -689,14 +689,17 @@ data to my AI" setting as below decides; without it `talents` is null and
 `talents_why` says so. A one-person install has no such setting: the
 person who set `VM_URL` gets their talents.
 
-Without Battle.net (no client, or the setting off) the current build comes
-from the newest whole build an addon read: ForeverDB's capture or WoWSims
-Exporter's save, your own addon data. `talents.source` names it, `as_of` is
-its read time and `status` is `outpaced` when other sources stored talent
-changes after that read, so the build may be older than the character. The
-Recorder's learned talent spells alone are not a build: with neither source
-`talents` is null, `talents_why` says so, and the class guide follows the
-class path.
+Without Battle.net (no client, or the setting off), or when an addon read
+the build after Battle.net's last read, the current build is the newest
+whole build an addon read: ForeverDB's capture or WoWSims Exporter's save,
+your own addon data. `talents.source` names it, `as_of` is its read time,
+`status` is `outpaced` when other sources stored talent changes after that
+read (the build may be older than the character) and `learned_since` lists
+the talent spells the Recorder saw learned after it. The Recorder's learn
+records, Altoholic's spellbook and the combat log's casts hold talent
+spells, never points per tree, so they are not a build: with no whole build
+`talents` is null, `talents_why` lists the talent spells they show known,
+and the class guide follows the class path.
 
 The WoW Token price and the ruleset status come from Blizzard's API (the
 project reads no Auction House API: auction prices are your own Auctionator

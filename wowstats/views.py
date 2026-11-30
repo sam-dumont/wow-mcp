@@ -300,10 +300,11 @@ def addon_talents(ask, cls) -> dict | None:
 
 def talent_spells_seen(ask, cls) -> list[dict]:
     """What the sources with no whole build show of the talents: each talent
-    with a spell of its own (Shadowform, not a passive rank) that a source
-    shows known now, [{talent, tree, source}], by tree then name. The
-    Recorder's learn records and Altoholic's spellbook hold spells, never
-    points per tree: this is what they can say, and no build."""
+    whose spell a source shows known now, [{talent, tree, source}], by tree
+    then name. The Recorder's learn records and Altoholic's spellbook hold
+    spells, and the combat log the ones the player cast in a fight
+    (Shadowform, Inner Focus), never points per tree: this is what they
+    can say, and no build."""
     from wowstats import classguide
 
     ref = ((classguide.reference().get("classes") or {}).get(classguide.token(cls)) or {}).get("talents") or {}
@@ -311,9 +312,12 @@ def talent_spells_seen(ask, cls) -> list[dict]:
     rows = ask(metrics=["state_value"], group_by=["state_key", "state_source"],
                where=[{"dimension": "state_kind", "op": "=", "value": "spell"},
                       {"dimension": "in_force", "op": "=", "value": 1}]) if of else []
-    return sorted(({"talent": of[str(r["state_key"])][0], "tree": of[str(r["state_key"])][1],
-                    "source": (TALENT_SOURCES.get(r["state_source"]) or {}).get("name") or r["state_source"]}
-                   for r in rows if str(r["state_key"]) in of),
+    seen = {(str(r["state_key"]), (TALENT_SOURCES.get(r["state_source"]) or {}).get("name") or r["state_source"])
+            for r in rows}
+    cast = ask(metrics=["spell_casts"], group_by=["fight_spell_id"],
+               where=[{"dimension": "damage_by", "op": "=", "value": "player"}]) if of else []
+    seen |= {(str(r["fight_spell_id"]), "the combat log's casts") for r in cast if r["spell_casts"]}
+    return sorted(({"talent": of[k][0], "tree": of[k][1], "source": s} for k, s in seen if k in of),
                   key=lambda x: (x["tree"] or "", x["talent"], x["source"]))
 
 

@@ -529,13 +529,18 @@ def test_mcp_says_no_talents_only_when_no_source_has_the_build(loaded):
 
     learned = {"_time": fakes._t(16, 20), "feed": "wow-recorder", "kind": "learn", "spell_id": 15473,
                "name": "Shadowform", "source_id": "rec:9:9:9"}
-    fake = fakes.FakeStores(raw=[*fakes.RAW, learned])
+    # The combat log: the player cast Inner Focus in a fight, with no learn record of it.
+    cast = {"_time": fakes._t(16, 21), "feed": "wow-fight", "source_id": "fight:x:1", "rev": 2_000_009,
+            "duration_s": 10.0, "active_s": 10.0, "damage": 100, "hits": 1, "kills": 0, "absorbed": 0,
+            "damage_taken": 0, "spells": json.dumps([{"id": 14751, "name": "Inner Focus", "damage": 0,
+                                                      "overkill": 0, "hits": 0, "crits": 0, "casts": 1}])}
+    fake = fakes.FakeStores(raw=[*fakes.RAW, learned, cast])
     try:
         bare = tools.Ctx(store=Store(vl_url=fake.url))
         out = tools.call(bare, "character_summary", {"char": fakes.CHAR})
         assert out["talents"] is None and out["talents_why"] == (
-            talents.NO_TALENTS + tools.NO_ADDON_BUILD + " Talent spells they show known: Shadowform (Shadow, "
-            "Polestar Recorder). `talent_changes` has when.")
+            talents.NO_TALENTS + tools.NO_ADDON_BUILD + " Talent spells they show known: Inner Focus (Discipline, "
+            "the combat log's casts); Shadowform (Shadow, Polestar Recorder). `talent_changes` has when.")
         assert classtools._who(bare, fakes.CHAR)["talents"] is None
         g = tools.call(bare, "class_guide", {"char": fakes.CHAR})
         assert g["talents_from"].startswith("the class path (no talents from Battle.net or an addon")

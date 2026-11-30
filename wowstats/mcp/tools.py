@@ -1530,8 +1530,8 @@ BNET_OFF = ("Battle.net data to my AI is off in this person's settings: the tale
 
 # No whole build from an addon either, said after why Battle.net has none.
 NO_ADDON_BUILD = (" No addon that saves the whole build (ForeverDB, WoWSims Exporter) has sent one either; the "
-                  "Recorder's learn records and Altoholic's spellbook hold talent spells, never points per tree, "
-                  "so they are not a build.")
+                  "Recorder's learn records, Altoholic's spellbook and the combat log's casts hold talent spells, "
+                  "never points per tree, so they are not a build.")
 
 
 def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
@@ -1548,9 +1548,10 @@ def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
       when other sources stored talent changes after that read) and
       `learned_since`, the talent spells the Recorder saw learned after it.
       An addon's read newer than Battle.net's is the current one: it wins;
-    - neither: none. The Recorder's learn records and Altoholic's spellbook
-      hold talent spells, never points per tree, so no build is made of
-      them: the why lists the talent spells they show known."""
+    - neither: none. The Recorder's learn records, Altoholic's spellbook
+      and the combat log's casts hold talent spells, never points per
+      tree, so no build is made of them: the why lists the talent spells
+      they show known (views.talent_spells_seen)."""
     from wowstats import talents
     from wowstats.views import addon_talents, talent_spells_seen
 
