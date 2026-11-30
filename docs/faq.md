@@ -24,7 +24,7 @@ Each optional one fills one more part of the page; a missing one leaves that par
 - **[Polestar Recorder](https://github.com/fitzforge/polestar/releases/latest)** (required): your play sessions, zone by zone. The install command adds it: type `/psrec on` once in game.
 - **[Auctionator](https://www.curseforge.com/wow/addons/auctionator)** (optional): prices from your own auction house scans. Install it, then scan the auction house once.
 - **[Altoholic](https://www.curseforge.com/wow/addons/altoholic)** (optional): your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character. Install it, then log in once with each character.
-- **[ForeverDB](https://foreverdb.net)** (optional): your own kill and drop counts, where quest objectives are, your pace between quest kills, your talents and worn gear, and your PvP rank. Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.
+- **[ForeverDB](https://foreverdb.net)** (optional): your own kill and drop counts, where quest objectives are, your pace between quest kills, what your class trainer asks per spell, your talents and worn gear, and your PvP rank. Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.
 
 <!-- /generated:addon-list -->
 
@@ -156,7 +156,9 @@ conversation, not yours: [What's shared](players/privacy.md).
 Only if the host turned it on. Then, once one of your characters has {{analysis_hours}} hours of play since its
 analysis was last refreshed (the host can change the number), the server has the host's AI
 provider rewrite that character's "How you play" section. Your own AI never starts one: asking
-it to refresh your analysis does the work in your account and resets the timer. The Privacy page
+it to refresh your analysis does the work in your account and resets the timer. You can start
+one yourself with the Refresh button under "How you play" on your own page; it shows the cost
+and who pays before you click. The Privacy page
 in the app says whether it's on.
 
 ### "Client Not Registered" in Claude

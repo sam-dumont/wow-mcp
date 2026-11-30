@@ -1,6 +1,6 @@
 [project]
 name = "wow-stats"
-version = "0.13.6"
+version = "0.13.8"
 description = "A WoW Forever leveling log: the shipper's events in a web page, with a public view for friends"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
@@ -20,7 +20,7 @@ requires-python = ">=3.11"
 # AES-256-GCM, which the standard library doesn't have (pyca/cryptography,
 # well known; no hand-made crypto), and the MCP endpoint runs on FastMCP
 # (`mcp`).
-dependencies = ["duckdb==2.0.0", "boring-semantic-layer==0.3.19"]
+dependencies = ["duckdb==2.0.1", "boring-semantic-layer==0.3.19"]
 
 [project.urls]
 # wowstats.SOURCE_URL says the same (tests/test_license.py).
@@ -48,10 +48,10 @@ render = ["playwright==1.65.2"]
 # (ANALYSIS_PROVIDER). One extra per provider; only the configured one is
 # imported. Without it, or without credentials, the feature is off.
 # analysis: Anthropic's official SDK (pinned like the kb group's).
-analysis = ["anthropic==2.8.0"]
+analysis = ["anthropic==2.12.0"]
 # analysis-openai: OpenAI's official SDK, for any OpenAI-compatible Chat
 # Completions endpoint (OpenAI, OpenRouter, Ollama, vLLM, LM Studio...).
-analysis-openai = ["openai==3.51.0"]
+analysis-openai = ["openai==3.57.0"]
 
 [project.scripts]
 wow-stats = "wowstats.cli:main"
@@ -77,7 +77,7 @@ audit = [
 # tools/kb/refresh.py and meta.py's model pass (.github/workflows/kb-refresh.yaml):
 # locked with hashes like everything else, never resolved at run time.
 kb = [
-    "anthropic==2.8.0",
+    "anthropic==2.12.0",
 ]
 # tools/fixtures/demo_icons.py: BLP icons to JPEG for the demo art. Never in the main image.
 demo-art = [
@@ -119,6 +119,7 @@ packages = ["wowstats"]
 # The class trainers, what they teach per level and Forever's talent names (Polestar GPL-3.0, client tables:
 # tools/class_reference/export.py), read by wowstats/classguide.py.
 "data/class-reference.json" = "wowstats/data/class-reference.json"
+"data/class-prices-forever.json" = "wowstats/data/class-prices-forever.json"
 # WoWDBDefs' definitions of the client tables the 3D view reads, trimmed to Forever's builds (CC BY-SA 4.0,
 # THIRD_PARTY.md: tools/model3d_dbd.py), read by wowstats/db2.py.
 "data/dbd" = "wowstats/data/dbd"

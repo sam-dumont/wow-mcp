@@ -466,6 +466,14 @@ class App:
 
         return auto.service().age(self.env, name)
 
+    def analysis_status(self, name: str) -> dict:
+        """Where the character's analysis stands and the ways to refresh it
+        (auto.Service.freshness): the full view's line and its button, the
+        MCP's `analysis_status`. A read that failed is said in it."""
+        from wowstats.analysis import auto
+
+        return auto.service().freshness(self.env, name)
+
     def public_off(self) -> bool:
         """The person turned their public page off in Settings (public view only)."""
         return self.page_settings is not None and not self.page_settings.get().public
@@ -671,12 +679,14 @@ class App:
 
     def talent_history(self, name: str, live: bool = True) -> dict:
         """The talent history (wowstats.views): every stored source, and with
-        `live` Battle.net's last 3 weeks, read from vm-wow per request and
-        kept nowhere else. Full view only and never through the answer
-        cache; the sealed bundle asks without `live` (publish)."""
-        self._full_only()
+        `live` Battle.net's last 3 weeks, read from vm-wow per request.
+        Never through the answer cache. Every view has it (owner,
+        2026-11-30: the published pages follow the private page's chain):
+        the public one cut down to what its section draws (redact.PUBLIC),
+        and both bundles are built with it (publish)."""
         hd = (self.char(name) or {}).get("header") or {}
-        return self.views.talent_history(name, hd.get("class"), live=live)
+        h = self.views.talent_history(name, hd.get("class"), live=live)
+        return h if self.view == "full" else redact.public("talents", h)
 
     def news(self, name: str | None, week: str | None = None) -> dict:
         """This week on Forever (wowstats.news): the weekly digest, what
@@ -1219,6 +1229,27 @@ def make_handler(root: App, tenancy=None):
                     except gearmode.ModeError as e:
                         return self.json(409, {"error": str(e)})
                     return self.json(200, {"ok": True, "mode": gearmod.modes_out(kept)})
+                if full and path == "/api/analysis/refresh" and self.command == "POST":
+                    # The full view's Refresh button: the server's own run of one
+                    # character (auto.Service.refresh_now). JSON only, as /api/plan.
+                    from wowstats.analysis import auto
+
+                    if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
+                        return self.json(415, {"error": "send JSON (Content-Type: application/json)"})
+                    try:
+                        n = int(self.headers.get("Content-Length") or "0")
+                        body = json.loads(self.rfile.read(n) if 0 < n <= 1024 else b"{}")
+                    except ValueError:
+                        body = None
+                    name = str(body.get("name") or "").replace(" ", "-") if isinstance(body, dict) else ""
+                    if not CHAR_RE.match(name):
+                        return self.json(400, {"error": "expected {\"name\": \"Name-Realm\"}"})
+                    if not app.known(name):
+                        return self.json(404, {"error": f"no events for {name}"})
+                    r = auto.service().refresh_now(app.env, name)
+                    if not r["started"]:
+                        return self.json(409, {"error": r["why"], **r})
+                    return self.json(202, r)
                 if full and path == "/api/plan" and self.command == "POST":
                     from wowstats.plan import http as plan_http
 
@@ -1296,8 +1327,7 @@ def make_handler(root: App, tenancy=None):
                     name = qs.get("name", [""])[0]
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
-                    if path in ("/api/people", "/api/overview", "/api/loot", "/api/dungeons", "/api/meta",
-                                "/api/talents") and not full:
+                    if path in ("/api/people", "/api/overview", "/api/loot", "/api/dungeons", "/api/meta") and not full:
                         return self.not_found()  # full view only (redact.PUBLIC)
                     if not app.known(name):
                         return self.json(404, {"error": f"no events for {name}"})
@@ -1339,7 +1369,14 @@ def make_handler(root: App, tenancy=None):
                     a = analysis.answer(app.analysis_env, name, "full")
                     if a.get("last_analysis"):  # how old it is (auto.Service.age): the page marks it out of date
                         a["age"] = app.analysis_age(name)
+                    # Where it stands, in every state, and the ways to refresh it.
+                    if app.analysis_env.get("ANALYSIS_STATE_DIR") and app.known(name):
+                        a["analysis_status"] = app.analysis_status(name)
                     return self.json(200, a)
+                if path == "/api/analysis/refresh":  # the page polls its own run (POST above starts it)
+                    from wowstats.analysis import auto
+
+                    return self.json(200, auto.service().progress(app.env))
                 if path == "/api/nudge":  # refresh from your own assistant before the server pays for it
                     name = (qs.get("name", [""])[0] or "").replace(" ", "-")
                     if not CHAR_RE.match(name):

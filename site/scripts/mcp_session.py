@@ -19,7 +19,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import re
 import sys
 import tempfile
 from pathlib import Path
@@ -108,17 +107,9 @@ async def record(vl: str) -> str:
                     last_seen = got["last_seen"][:10]
                     count = 1 + len(got["other_characters"])
                     roster = "one character" if count == 1 else f"{count} characters"
-                # A plan comes with its own Markdown draft: shown as the page
-                # would, not as one long JSON string.
-                md = got.pop("markdown", None) if isinstance(got, dict) else None
                 body = json.dumps(trim(got), indent=1, ensure_ascii=False)
                 parts.append(f"## {ask}\n\nThe assistant calls `{tool}`:\n\n```json\n{json.dumps(args)}\n```\n\n"
                              + reply('The server answers', body))
-                if md:
-                    # Its headings as bold lines: they'd fill the page's own contents.
-                    lines = [re.sub(r"^#+ +(.*)$", r"**\1**", ln) for ln in md.strip().splitlines()]
-                    quoted = "\n".join("> " + ln if ln else ">" for ln in lines)
-                    parts.append(f"Its `markdown` field, the draft the assistant starts from:\n\n{quoted}\n")
     return f"""# An MCP session, recorded
 
 This recording uses `wow-stats mcp-stdio` {version} and the play history of

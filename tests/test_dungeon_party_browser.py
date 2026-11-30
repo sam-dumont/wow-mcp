@@ -9,6 +9,7 @@ Needs the `browser` group."""
 from __future__ import annotations
 
 import os
+import re
 
 import pytest
 
@@ -32,6 +33,31 @@ def test_the_party_under_each_run(site, pw, engine, width):  # noqa: F811
         shot = os.environ.get("PARTY_SHOTS")
         if shot:
             hist.screenshot(path=f"{shot}/party-{engine}-{width}.png")
+        over = pg.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        assert over <= 1, f"{over}px sideways at {width}"
+        assert not errors, errors
+    finally:
+        b.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+@pytest.mark.parametrize("width", [1280, 390])
+def test_people_says_who_came_back_and_what_named_them(site, pw, engine, width):  # noqa: F811
+    """The People section: how many crossed the path, how many came back,
+    a row for each of those, and under the count what named them and why a
+    second day may not show (owner, 2026-11-30, on a section with a count
+    and no row: "shows nothing ???")."""
+    b, pg, errors = open_page(pw, engine, site, width)
+    try:
+        pg.click("#tab-overview")
+        pg.wait_for_selector("#people .lede", timeout=30000)
+        lede = pg.locator("#people .lede").text_content()
+        back = re.search(r"players crossed your path\. (\d+) of them more than once", lede)
+        assert back, lede
+        assert pg.locator("#people table.people tbody tr").count() == min(int(back.group(1)), 30)
+        said = pg.locator("#people .sources").text_content()
+        assert said.startswith("Named by ") and "Polestar's version probe since " in said, said
+        assert "a second day" in said and "Polestar names a player once a week" in said, said
         over = pg.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
         assert over <= 1, f"{over}px sideways at {width}"
         assert not errors, errors

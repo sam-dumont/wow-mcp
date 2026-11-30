@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import time
@@ -36,8 +37,11 @@ def test_shot_writes_the_captures_in_the_run_folder(tmp_path):
             proc.kill()
     cap = run / "captures"
     assert (cap / "S0-page.png").stat().st_size > 10_000
-    # No analysis yet on a fresh stack: the section is absent, and the capture says so.
-    assert (cap / "S0-analysis.txt").read_text() == "(no How you play section on the page)"
+    # No analysis yet on a fresh stack. Its MCP is on, so the section says where the analysis stands and
+    # what to do (since 2026-11-30; before, the section was absent and the capture said so).
+    assert re.fullmatch(r"How you play\n+No analysis yet\. \d+h( \d+m)? of play on record\. "
+                        r"Ask Claude or ChatGPT above to run the first one\.",
+                        (cap / "S0-analysis.txt").read_text())
     assert (cap / "S0-console.txt").exists()
     # Nothing written where shot.py ran (the smoke run's browser tool left a console log in the repo).
     assert list(tmp_path.iterdir()) == [run]

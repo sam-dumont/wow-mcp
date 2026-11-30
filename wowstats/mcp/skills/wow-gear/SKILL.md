@@ -24,6 +24,8 @@ anything else; don't search the web for BiS lists and don't write SQL for gear.
 Effort comes first: an item on the route or in the bags beats a quarter of a percent from a long-shot drop.
 A world drop is a lucky bonus, never a plan step. A slot with no upgrade worth doing needs no line.
 
+For a why, a change or an open question, the wow-analyst skill holds the method: load it too.
+
 ## Rules for every answer
 
 - Every number comes from a tool result, quoted as given; never compute a new one. Nothing in the tools:

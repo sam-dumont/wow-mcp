@@ -82,7 +82,8 @@ def test_unbound_numbers_say_to_revalidate_and_each_finding_says_when_checked(ur
         pg.click("#tab-overview")
         pg.wait_for_selector("#analysis:not([hidden]) .findings", timeout=30000)
         items = pg.locator("#analysis .findings > li")
-        typed, bound = items.nth(0).inner_text(), items.nth(1).inner_text()
+        # The finding still judged comes first, whatever the scores; the one to revalidate after it (analysis.rank).
+        bound, typed = items.nth(0).inner_text(), items.nth(1).inner_text()
         assert f"to revalidate: {verify.UNBOUND_WHY} (3)" in typed and "You died 3 times." in typed
         assert "to revalidate" not in bound and "You died 5 times." in bound
         checked = pg.locator("#analysis .findings .checked").all_inner_texts()
