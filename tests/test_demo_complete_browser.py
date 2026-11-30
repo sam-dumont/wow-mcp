@@ -448,8 +448,9 @@ def test_the_talents_say_who_read_them(browser, base, which):
         assert re.match(rf"^From ({'|'.join(map(re.escape, TALENT_READERS))}){end}", said), said
         page.locator("#talents .tchanges li").first.wait_for(timeout=30000)
         when = page.locator("#talents .tchanges li .tchw").all_inner_texts()
-        assert when and all(w.endswith(tuple(f", {r}" for r in TALENT_READERS)) or "(already so at its first save)" in w
-                            for w in when), when
+        assert when and all(w.endswith(TALENT_READERS) or "(already so at its first save)" in w for w in when), when
+        if which == "public":  # the day of each change, never a time of day
+            assert not re.search(r"\b\d{1,2}:\d{2}\b", page.locator("#talents").inner_text())
         assert "Battle.net up to date" in page.locator("#talents .tsources").inner_text()
 
 

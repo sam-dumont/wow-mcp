@@ -232,8 +232,10 @@ def test_public_bundle_has_talents_and_their_icons(loaded, tmp_path, monkeypatch
     assert (d["talents"]["source"], d["talents"]["source_key"], d["talents"]["at"]) == (
         "Battle.net", "battlenet", MAGE_BNET["refreshed"])
     shown = json.loads(pub[publish.data_path("talents", CHAR)])
-    assert shown["generated_at"] and [(c["source"], c["source_name"], c["t"]) for c in shown["changes"]] == [
-        ("battlenet", "Battle.net", "2026-11-18T06:00:00Z")]
+    # The day of each change, never its time: that would say when the player played.
+    assert shown["generated_at"] and [(c["source"], c["source_name"], c["date"]) for c in shown["changes"]] == [
+        ("battlenet", "Battle.net", "2026-11-18")]
+    assert not {"t", "window_start", "window_s"} & {k for c in shown["changes"] for k in c}
     assert next(s for s in shown["sources"] if s["source"] == "battlenet")["status"] == "current"
     assert not {"builds", "addon", "days", "since"} & set(shown)
     icons = {n["icon"] for s in d["talents"]["sections"] for n in s["nodes"] if n["icon"]}

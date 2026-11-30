@@ -113,7 +113,7 @@ apart.
 | The Overview's next moves | `overview` | yes | items, dungeons, professions and zones; no creatures | no |
 | The Dungeons panel | `dungeons` | yes | yes, without the party | no |
 | Loot history | `loot` | yes | yes | no |
-| Talent changes | `talents` | yes | yes: each change with when and who read it, from your addons (the Recorder, WoWSims Exporter, Altoholic, ForeverDB) and from Battle.net's readings of the last 3 weeks, taken from the server's own store when the page is built; a page not rebuilt for 23 days drops the Battle.net part (its 30-day rule) | yes: the same changes with when and who read them, and each source's state; not when a source last read, not the builds per fight |
+| Talent changes | `talents` | yes | yes: each change with when and who read it, from your addons (the Recorder, WoWSims Exporter, Altoholic, ForeverDB) and from Battle.net's readings of the last 3 weeks, taken from the server's own store when the page is built; a page not rebuilt for 23 days drops the Battle.net part (its 30-day rule) | yes: the same changes with their day and who read them, and each source's state; never a time of day, not when a source last read, not the builds per fight |
 | The play analysis' nudges | `analysis` | yes | screened nudges and time per level | no |
 | WoW Token, realm status (Battle.net, with the exporter) | `market` | yes | yes | no |
 | Your own Auctionator prices | `prices` | yes | yes | no |

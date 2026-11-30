@@ -272,9 +272,13 @@ def test_the_sealed_bundle_tells_the_changes_as_the_full_view_does():
     for tier in (redact.zogzog, redact.public):
         out = tier("talents", h)
         assert out["generated_at"] == h["generated_at"] and "builds" not in out
-        assert [(c["t"], c["source"], c["source_name"]) for c in out["changes"]] == [
-            (c["t"], c["source"], c["source_name"]) for c in h["changes"]]
-        assert all(c["source_name"] for c in out["changes"])
+        # The friends' page has each change's time; the public one its day only.
+        when = "t" if tier is redact.zogzog else "date"
+        assert [(c[when], c["source"], c["source_name"]) for c in out["changes"]] == [
+            (c[when], c["source"], c["source_name"]) for c in h["changes"]]
+        assert all(c["source_name"] and c[when] for c in out["changes"])
+        if tier is redact.public:
+            assert not {"t", "window_start", "window_s"} & {k for c in out["changes"] for k in c}
         said = next(s for s in out["sources"] if s["source"] == "battlenet")
         # The public page gets the source's state, never when it was last read.
         assert said["status"] == "current" and bool(said.get("last_read")) == (tier is redact.zogzog)

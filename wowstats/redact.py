@@ -214,8 +214,10 @@ PUBLIC: dict[str, dict] = {
     "items": {"items": [CARD]},
     # The talent changes (views.talent_history; owner, 2026-11-30: the public
     # page tells them as the friends' page does): exactly what the section
-    # draws. Each change with its source, when, the points per tree before
-    # and after and the talents gained and dropped; each source's standing;
+    # draws. Each change with its source, its day (never a time of day: that
+    # tells a visitor when the player played; owner, 2026-11-30), the points
+    # per tree before and after and the talents gained and dropped; each
+    # source's standing;
     # where two sources differ now; what WoWSims Exporter can't save. No
     # builds per fight, no fight, no other player. Not the addon hint (a
     # step for the player, not for a visitor), and a source's standing is a
@@ -223,7 +225,7 @@ PUBLIC: dict[str, dict] = {
     # coverage).
     "talents": {**{k: None for k in ("char", "available", "why", "generated_at")},
                 "sources": [{k: None for k in ("source", "name", "status", "why", "shows", "cannot_show")}],
-                "changes": [{**{k: None for k in ("t", "source", "source_name", "basis", "window_start", "window_s")},
+                "changes": [{**{k: None for k in ("date", "source", "source_name", "basis")},
                              "before": [TREE_POINTS], "after": [TREE_POINTS],
                              "gained": [{k: None for k in ("name", "spell", "from", "to")}],
                              "dropped": [{k: None for k in ("name", "spell", "from", "to")}]}],

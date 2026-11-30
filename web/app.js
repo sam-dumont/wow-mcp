@@ -1067,7 +1067,13 @@ function talentRow(x, gained) {
     : x.from && x.to ? ` ${x.from}\u2192${x.to}` : ` rank ${x.to || x.from}`;
   return h('span', { class: 'tch' }, name, h('span', { class: 'sub', text: rank }));
 }
+// A change's day as the server dated it (UTC), for the public page: no time
+// of day there, it would tell a visitor when the player played (owner,
+// 2026-11-30).
+const utcDayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayOnly = (date) => (date ? utcDayFmt.format(new Date(`${date}T00:00:00Z`)) : '?');
 function talentWhen(c) {
+  if (PUBLIC) return `${c.basis === 'event' ? '' : 'by this day, '}${c.source_name || c.source}`;
   if (c.basis === 'event' || !c.window_s) return `${when(c.t)}, ${c.source_name || c.source}`;
   if (!c.window_start) return `by ${when(c.t)}, ${c.source_name || c.source} (already so at its first save)`;
   return `between ${when(c.window_start)} and ${when(c.t)}, ${c.source_name || c.source}`;
@@ -1084,7 +1090,7 @@ function talentChange(c) {
       ...xs.flatMap((x, i) => [i ? ', ' : null, talentRow(x, gained)]))
     : null;
   return h('li', {},
-    h('p', { class: 'tchd' }, h('b', { text: day(c.t) }), moved.length ? ` ${moved.join(' \u00b7 ')}` : ''),
+    h('p', { class: 'tchd' }, h('b', { text: PUBLIC ? dayOnly(c.date) : day(c.t) }), moved.length ? ` ${moved.join(' \u00b7 ')}` : ''),
     h('p', { class: 'sub tchw', text: talentWhen(c) }),
     list('Gained ', c.gained || [], true), list('Dropped ', c.dropped || [], false));
 }

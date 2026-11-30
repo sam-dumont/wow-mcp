@@ -171,7 +171,7 @@ your events from one to the other.
 
 | Address | What | Who |
 |---|---|---|
-| <http://127.0.0.1:8081/> | the public view: the character card (level, race, class, gear, professions, talents and their changes with when and who read them, the 3D character), time per level, dungeons cleared, and each past level's gear. No zones, journal, deaths, gold or other players | anyone you give the address to |
+| <http://127.0.0.1:8081/> | the public view: the character card (level, race, class, gear, professions, talents and their changes with the day and who read them, the 3D character), time per level, dungeons cleared, and each past level's gear. No zones, journal, deaths, gold or other players | anyone you give the address to |
 | `http://127.0.0.1:8081/zogzog/#<key>` | the public view plus zones, guide steps, the journal, loot, gear advice, prices and deaths as counts, as a sealed static copy; no other players, no killers, nothing about where the character is now | friends you give the whole link to |
 | <http://127.0.0.1:8080/> | the live full view: the same plus the MCP endpoint, the Ask Claude and Ask ChatGPT links and the query box | you |
 

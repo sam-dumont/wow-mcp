@@ -12,6 +12,7 @@ engine and theme."""
 
 import io
 import os
+import re
 import threading
 import time
 from contextlib import redirect_stdout
@@ -323,6 +324,15 @@ def test_the_published_pages_tell_the_changes_with_their_source(site, pw, engine
         assert rows.count() == 3
         assert all(rows.nth(i).locator(".tchw").inner_text().endswith(", Battle.net") for i in range(3))
         assert "Battle.net up to date" in box.locator(".tsources").inner_text()
+        # The friends' page says when to the minute; the public page the day only, no time of day
+        # anywhere in the section: it would tell a visitor when the player played.
+        clock = re.compile(r"\b\d{1,2}:\d{2}\b")
+        if which == "public":
+            assert not clock.search(pg.locator("#talents").inner_text()), pg.locator("#talents").inner_text()
+            assert re.match(r"^\w{3} \d{1,2} \w{3}\b", rows.nth(0).locator(".tchd").inner_text())
+            assert rows.nth(0).locator(".tchw").inner_text() == "by this day, Battle.net"
+        else:
+            assert clock.search(rows.nth(0).locator(".tchw").inner_text())
         assert box.locator(".thint").count() == (0 if which == "public" else 1)  # the addon hint: the player's
         assert no_side_scroll(pg) and not errors
     finally:
