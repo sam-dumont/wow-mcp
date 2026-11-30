@@ -765,6 +765,7 @@ def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: st
         stale = to_revalidate(env, w.char)
         if stale:
             out["to_revalidate"] = {"findings": stale, "do": REVALIDATE_DO}
+            _hand(env, w.char, [f["key"] for f in stale])
         return out
     if section in ("schema", "profile", "kb"):
         from . import prep
@@ -986,6 +987,17 @@ REVALIDATE_DO = ("Kept findings judged under other definitions (prep version, se
                  "the nightly recheck no longer runs them and the page shows them as to revalidate. In a lane, "
                  "check each with play_sql or query_metric under today's tables and propose it again with the "
                  "same key if it still holds; one you don't propose again is retired when the run ends.")
+
+
+def _hand(env: dict, char: str, keys: list[str]) -> None:
+    """Write on the open run the findings to revalidate its brief listed
+    (`handed`): what the run was asked to judge again, so what its end may
+    retire. One a recheck marks while the run goes was never handed."""
+    with _LOCK:
+        run = _load_run(env, char)
+        if run and run.get("pass") != "done" and set(keys) - set(run.get("handed") or []):
+            run["handed"] = sorted({*(run.get("handed") or []), *keys})
+            _save_run(env, char, run)
 
 
 def to_revalidate(env: dict, char: str) -> list[dict]:
@@ -1465,14 +1477,17 @@ def _submit_synthesis(env, w, run, answer):
         gone = k in replaced or (k not in keep_keys and k in run["new_keys"])
         if gone and kept.pop(k, None) is not None:
             dropped.append(f"{k}: " + ("merged after a clash" if k in replaced else f"dropped ({drops[k]})"))
-    # A finished run is what the player sees. A kept finding still marked
-    # `revalidate` here was handed to this run (the brief's to_revalidate)
-    # and not proposed again: it is retired, by key on the run's record.
-    # Not one whose definitions are the server's again: the recheck runs it.
+    # A finished run is what the player sees. A kept finding the brief
+    # handed to this run (its to_revalidate, on the run as `handed`), still
+    # marked `revalidate` here and so not proposed again, is retired, by key
+    # on the run's record. Not one a recheck marked while the run went: no
+    # brief listed it. Nor one whose definitions are the server's again:
+    # the recheck runs it.
     # Only here: a run that never reaches its synthesis, and the nightly
     # recheck, retire nothing. Then the cap, on what is left, before the
     # record is written: its counts are of the list as it is kept.
-    retired = sorted(k for k, f in kept.items() if awaits_analysis(f))
+    handed = set(run.get("handed") or [])
+    retired = sorted(k for k, f in kept.items() if k in handed and awaits_analysis(f))
     for k in retired:
         kept.pop(k)
     kept, cut = capped(kept)

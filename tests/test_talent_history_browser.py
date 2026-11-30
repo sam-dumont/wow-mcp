@@ -135,6 +135,26 @@ def site(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
+def late_public(site, tmp_path_factory):
+    """The public page built while Battle.net was behind an addon's capture
+    (mode "late"), under `site`'s stand-ins."""
+    tmp = tmp_path_factory.mktemp("thistlate")
+    env = {"VL_URL": "http://vl.invalid", "MODEL3D": "off", "PUBLISH_DIR": str(tmp / "site"),
+           "ZOGZOG_KEY_FILE": str(tmp / "zogzog.key"), "MODEL3D_CACHE_DIR": str(tmp / "cache")}
+    MODE["v"] = "late"
+    try:
+        with redirect_stdout(io.StringIO()):
+            publish.publish(env)
+    finally:
+        MODE["v"] = "history"
+    s = static.Site({"SITE_DIR": str(tmp / "site"), "ZOGZOG_PATH": "/zogzog/", "BIND": "127.0.0.1", "PORT": "0"})
+    srv = static.Server(("127.0.0.1", 0), static.make_handler(s))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://wow.localhost:{srv.server_address[1]}/?char={CHAR}"
+    srv.shutdown()
+
+
+@pytest.fixture(scope="module")
 def pw(site):
     with sync_api.sync_playwright() as p:
         yield p
@@ -408,4 +428,23 @@ def test_a_battlenet_read_behind_an_addons_capture_says_so(site, pw, engine):
         assert no_side_scroll(pg) and not errors
     finally:
         MODE["v"] = "history"
+        b.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_the_public_page_says_battlenet_is_behind_without_a_reading_moment(late_public, pw, engine):
+    """The public page draws Battle.net's state too. A source there is its
+    name and its state: no "last read", no time, nothing that tells a
+    visitor when the player played (tests/test_coverage_browser.py's rule,
+    which a page with no source behind could not catch)."""
+    b, pg, errors = open_published(pw, engine, late_public, 1280)
+    try:
+        to_talents(pg, late_public)
+        wait_count(pg, "#talents .thistory .tsources")
+        said = pg.locator("#talents .thistory .tsources").inner_text()
+        assert "Battle.net behind the game: an addon holds a newer build" in said, said
+        talents = pg.locator("#talents").inner_text()
+        assert not re.search(r"\b\d{1,2}:\d{2}\b|\bago\b|last read|missed|Shows ", talents), talents
+        assert no_side_scroll(pg) and not errors
+    finally:
         b.close()

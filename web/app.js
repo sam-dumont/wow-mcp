@@ -1041,7 +1041,9 @@ const THIST_TITLE = 'Talent changes';
 const THIST_STATUS = {
   current: 'up to date',
   outpaced: 'may be out of date: other addons saw changes after its last save',
-  behind: 'behind the game: an addon had already saved a newer build when it was last read',
+  // The public page says a source's name and state, never when it was read.
+  behind: PUBLIC ? 'behind the game: an addon holds a newer build'
+    : 'behind the game: an addon had already saved a newer build when it was last read',
   no_events: 'nothing from it yet',
   unavailable: 'not available here',
   expired: `no longer current: this page was built more than ${BNET_KEPT_DAYS} days ago`,

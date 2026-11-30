@@ -1047,6 +1047,35 @@ def test_a_finished_run_shows_its_own_findings_and_retires_what_it_did_not_judge
     assert a["last_run"]["retired"] == gone and a["last_run"]["cut"] == []
 
 
+def test_a_finding_marked_while_a_run_goes_is_not_retired_by_that_run(driven, rows, knowledge, monkeypatch):
+    """A finished run retires what it did not judge again: the marked
+    findings its brief listed. One the nightly recheck marks after the
+    brief was read was never handed to the run, so the run's end leaves it,
+    marked, for the next run's brief."""
+    env, drive = driven
+    assert walk(env, drive, findings=[*FINDINGS, {**finding(), "key": "elder"}])["accepted"]
+    assert "elder" in analysis.load_state(env, CHAR)["findings"]
+    submit, landed = drive.submit, []
+
+    def then_the_recheck(env, char, kind, answer):
+        if kind == "survey" and not landed:  # the brief is read, nothing was to revalidate; then the night
+            landed.append(monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1))
+            drive._WS.clear()
+            night = recheck_night(env, rows, knowledge)
+            assert night["findings"]["elder"]["revalidate"]
+        return submit(env, char, kind, answer)
+
+    monkeypatch.setattr(drive, "submit", then_the_recheck)
+    out = walk(env, drive)
+    assert landed and out["accepted"] and out["retired"] == []
+    a = analysis.answer(env, CHAR)
+    assert next(f for f in a["findings"] if f["key"] == "elder")["revalidate"]
+    # The next run's brief lists it: that run is handed it, and retires it when it doesn't propose it again.
+    b = drive.brief(env, CHAR)
+    assert [f["key"] for f in b["to_revalidate"]["findings"]] == ["elder"]
+    assert drive._load_run(env, CHAR)["handed"] == ["elder"]
+
+
 def test_the_cap_cuts_marked_findings_before_current_ones():
     marked = {f"old-{i}": {"key": f"old-{i}", "weight": 3.0, "relevance": 3, "revalidate": {"why": ["prep"]}}
               for i in range(analysis.MAX_KEPT)}

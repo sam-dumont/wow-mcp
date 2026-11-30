@@ -444,7 +444,9 @@ which tags it "to revalidate". The next analysis gets the list in
 definitions clears the mark. One the run doesn't propose again is retired
 when the run finishes (its synthesis accepted): it leaves the kept findings
 and the run's record lists it (`retired`, and `findings.retired`). A run
-that stops half-way and the nightly recheck retire nothing. A marked
+that stops half-way and the nightly recheck retire nothing. Only what the
+run's brief listed is retired (the run keeps the keys, `handed`): a finding
+a recheck marks while the run goes waits for the next run. A marked
 finding whose definitions are the running server's again (a rollback) is
 the next recheck's: its reason says so, the brief doesn't list it and no
 run retires it. Findings judged
