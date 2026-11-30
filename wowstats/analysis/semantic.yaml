@@ -2494,8 +2494,8 @@ kill_speed:
       expr: _.kill_speed_combat_seconds / _.kill_speed_paid_kills
       description: "Combat seconds per paid kill, outside instances, where no fight is (basis recorder). NULL under 10 paid kills. The Recorder's fallback; its seconds hold the runs between pulls in combat, so it reads slower than kill_speed_fight_s and understates a damage change. Never call it the combat log's kill speed."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: reconstructed, unit: seconds,
-                 caveats: "On the owner's data: 25.8 s a paid kill, where the fights read 15.8 s over the same kills. Reads slow in a group (paid_kills undercounts there). NULL without a paid kill.",
-                 eligibility: {where: "_.basis == 'recorder'", means: "The span and level rows with no fight."},
+                 caveats: "On the owner's data: 25.8 s a paid kill, where the fights read 15.8 s over the same kills. Reads slow in a group (paid_kills undercounts there). NULL without a paid kill, and NULL (unknown, never 0) where the paid kills have no combat time: the Recorder's combat records are missing there.",
+                 eligibility: {where: "(_.basis == 'recorder') & _.seconds.notnull()", means: "The span and level rows with no fight and with combat time: a row whose paid kills have no combat record has unknown seconds and stays out of both sides."},
                  min_evidence: {count: "_.kills.sum(where=_.basis == 'recorder')", at_least: 10, means: "Paid kills outside instances. Under 10 the ratio is unknown."}}
 
 # The measures over fights and dated changes (semantic check 2026-11-29).
@@ -3133,10 +3133,10 @@ cross_model_metrics:
                eligibility: {where: {xp: "_.xp_gained.notnull()", xp_sources: "_.bar_read == 1"},
                  means: "The XP readings, and the XP records up to the newest of them: a record after it is on no reading yet."}}
   combat_seconds_per_kill:
-    expr: combat_s / paid_kills
+    expr: 1 / (paid_kills / combat_s)
     description: "Combat s per paid kill, outside instances. Kill speed's fallback, from the Recorder: seconds in combat (timeline) over paid_kills (records), the same kills the combat log's fights count. NULL under 10 paid kills. Read fight_seconds_per_kill (the combat log's fights) when it has fights."
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: seconds,
-               caveats: "Same kills as the fights, other seconds: combat time includes running to the next mob while in combat, fights that ended in no kill and waiting to leave combat, so it understates a damage change (a spec that triples the damage can show it a third shorter here). Reads slow in a group, where paid_kills undercounts. NULL without a paid kill.",
+               caveats: "Same kills as the fights, other seconds: combat time includes running to the next mob while in combat, fights that ended in no kill and waiting to leave combat, so it understates a damage change (a spec that triples the damage can show it a third shorter here). Reads slow in a group, where paid_kills undercounts. NULL without a paid kill, and NULL (unknown, never 0) where paid kills have no combat time: the Recorder's combat records are missing there, a kill never takes 0 s.",
                eligibility: {where: {records: "_.session_id.notnull() & _.instance.isnull()", timeline: "_.session_id.notnull() & _.instance.isnull()"},
                  means: "Inside a login span the Recorder saw and outside instances, on both sides: inside one a group's kills mostly carry no XP line, so a dungeon level read 239 s a kill."},
                min_evidence: {count: paid_kills, at_least: 10, means: "Paid kills outside instances. Under 10 the ratio is unknown: 3 kills between two dungeon runs are no kill speed."}}

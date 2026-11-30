@@ -889,7 +889,9 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
                    "fights with no kill.", {
         "session_id": "login span (NULL: fights outside any span the Recorder saw)", "level": "level then",
         "t": "the row's first fight or combat interval, unix seconds", "time_local": "ISO time, local",
-        "basis": "combatlog or recorder", "seconds": "fight seconds (combatlog) or combat seconds (recorder)",
+        "basis": "combatlog or recorder",
+        "seconds": "fight seconds (combatlog) or combat seconds (recorder; NULL, unknown, where paid kills have "
+                   "no combat record)",
         "kills": "kills in the fights (combatlog) or kill records that paid XP (recorder)",
         "fights": "fights (combatlog), NULL for recorder",
         "seconds_per_kill": "seconds over kills, NULL without a kill"}),
@@ -3010,10 +3012,13 @@ def _kill_speed(db) -> None:
     for key in sorted(set(combat) | set(kills), key=lambda k: (k[0], k[1] if k[1] is not None else -1)):
         if key in have:
             continue
-        (t1, secs), (t2, k) = combat.get(key, (None, 0.0)), kills.get(key, (None, 0))
+        # Paid kills with no combat interval: the Recorder's combat records
+        # are missing there (a kill never takes 0 s), so the seconds are
+        # unknown, never 0.
+        (t1, secs), (t2, k) = combat.get(key, (None, None)), kills.get(key, (None, 0))
         t = min(x for x in (t1, t2) if x is not None)
-        out.append((key[0], key[1], t, _iso(t, TZ), "recorder", secs or 0.0, k, None,
-                    (secs or 0.0) / k if k else None))
+        out.append((key[0], key[1], t, _iso(t, TZ), "recorder", secs, k, None,
+                    secs / k if k and secs is not None else None))
     db.executemany(f"INSERT INTO kill_speed VALUES ({','.join('?' * 9)})", out)
 
 
