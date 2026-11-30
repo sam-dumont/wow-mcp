@@ -105,6 +105,7 @@ TABLES = {
     "spans": "game", "sessions": "game", "levels": "game", "route_steps": "game", "route_position": "game",
     "dungeon_runs": "game",
     "dungeon_trips": "game", "quests": "game", "quests_done": "game", "gold_moves": "game", "gold_spend": "game",
+    "trainer_prices": "game",
     "gear": "game", "gear_sheets": "game", "professions": "game", "snapshots": "game",
     "upgrade_candidates": "game", "reps": "game", "offers": "game", "quest_rewards": "game",
     "spells_known": "game", "flight_nodes": "game", "attunement_steps": "game", "achievements_seen": "game",
@@ -313,6 +314,19 @@ def _read(p: Path) -> dict:
         if isinstance(s, dict) and s.get("schema") == SCHEMA:
             return s
     return {}
+
+
+def state_unreadable(env: dict, char: str) -> bool:
+    """The character has a state file that can't be read as one (damaged,
+    cut short, not ours to open). load_state gives {} for it, as for no
+    file at all: whoever says "no analysis" from that asks here first."""
+    d = char_dir(env, char)
+    if d is None or not (d / STATE_FILE).is_file():
+        return False
+    try:
+        return not isinstance(json.loads((d / STATE_FILE).read_text(encoding="utf-8")), dict)
+    except (OSError, ValueError):
+        return True
 
 
 def load_state(env: dict, char: str) -> dict:
@@ -1091,6 +1105,17 @@ def last_refresh(state: dict) -> dict | None:
         return None
     by = r.get("by") or ("server" if r.get("kind") == "server" else "player")
     return {"at": r.get("at"), "by": by, "via": r.get("via") or ("auto" if by == "server" else "client")}
+
+
+def made_on(state: dict) -> int | None:
+    """The prepared data's version the character's last analysis was made
+    on: prep_version in the manifest of its last run that explored. None:
+    no such run, or one kept before a run recorded its manifest (never
+    guessed)."""
+    r = explored(state.get("runs") or [])
+    m = (state.get("manifests") or {}).get((r or {}).get("manifest") or "") or {}
+    v = m.get("prep_version")
+    return v if isinstance(v, int) else None
 
 
 def names_mark(finding: dict) -> dict:

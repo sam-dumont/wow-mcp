@@ -45,7 +45,7 @@
      "level": 48,
      "spells": [
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10875,
        "level": 48,
        "name": "Mana Burn",
@@ -54,7 +54,7 @@
        "url": "https://www.wowhead.com/forever/spell=10875"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10899,
        "level": 48,
        "name": "Power Word: Shield",
@@ -63,7 +63,7 @@
        "url": "https://www.wowhead.com/forever/spell=10899"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10937,
        "level": 48,
        "name": "Power Word: Fortitude",
@@ -72,7 +72,7 @@
        "url": "https://www.wowhead.com/forever/spell=10937"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 15266,
        "level": 48,
        "name": "Holy Fire",
@@ -81,7 +81,7 @@
        "url": "https://www.wowhead.com/forever/spell=15266"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 1309635,
        "level": 48,
        "name": "Shadow Word: Death",
@@ -95,7 +95,7 @@
      "level": 46,
      "spells": [
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10881,
        "level": 46,
        "name": "Resurrection",
@@ -104,7 +104,7 @@
        "url": "https://www.wowhead.com/forever/spell=10881"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10933,
        "level": 46,
        "name": "Smite",
@@ -113,7 +113,7 @@
        "url": "https://www.wowhead.com/forever/spell=10933"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10945,
        "level": 46,
        "name": "Mind Blast",
@@ -122,7 +122,7 @@
        "url": "https://www.wowhead.com/forever/spell=10945"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10963,
        "level": 46,
        "name": "Greater Heal",
@@ -9798,7 +9798,7 @@
      "level": 48,
      "spells": [
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10875,
        "level": 48,
        "name": "Mana Burn",
@@ -9807,7 +9807,7 @@
        "url": "https://www.wowhead.com/forever/spell=10875"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10899,
        "level": 48,
        "name": "Power Word: Shield",
@@ -9816,7 +9816,7 @@
        "url": "https://www.wowhead.com/forever/spell=10899"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 10937,
        "level": 48,
        "name": "Power Word: Fortitude",
@@ -9825,7 +9825,7 @@
        "url": "https://www.wowhead.com/forever/spell=10937"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 15266,
        "level": 48,
        "name": "Holy Fire",
@@ -9834,7 +9834,7 @@
        "url": "https://www.wowhead.com/forever/spell=15266"
       },
       {
-       "cost_copper": 28000,
+       "cost_copper": 18000,
        "id": 1309635,
        "level": 48,
        "name": "Shadow Word: Death",
@@ -9848,7 +9848,7 @@
      "level": 46,
      "spells": [
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10881,
        "level": 46,
        "name": "Resurrection",
@@ -9857,7 +9857,7 @@
        "url": "https://www.wowhead.com/forever/spell=10881"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10933,
        "level": 46,
        "name": "Smite",
@@ -9866,7 +9866,7 @@
        "url": "https://www.wowhead.com/forever/spell=10933"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10945,
        "level": 46,
        "name": "Mind Blast",
@@ -9875,7 +9875,7 @@
        "url": "https://www.wowhead.com/forever/spell=10945"
       },
       {
-       "cost_copper": 26000,
+       "cost_copper": 17000,
        "id": 10963,
        "level": 46,
        "name": "Greater Heal",

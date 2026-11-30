@@ -468,10 +468,11 @@ def _content_id(sid: str) -> bool:
     same for every id of that form: Altoholic's modules and sheet
     (altoholic:<kind>:<char>:<digest>), the PvP rank (<source>:pvp:<char>:
     <digest>) and ForeverDB's quest kill pace (quest_kill_pace:<char>:
-    <digest>, kill_speed:<char>:<digest> from the shippers of 0.13.5): a
+    <digest>, kill_speed:<char>:<digest> from the shippers of 0.13.5) and
+    its trainer prices (trainer_prices:<char>:<digest>): a
     state seen again later (A, B, A) erased its first sighting (9 PvP rank
     observations of a real history read as 5)."""
-    if sid.startswith(("bags:", "quests:", "altoholic:", "quest_kill_pace:", "kill_speed:")):
+    if sid.startswith(("bags:", "quests:", "altoholic:", "quest_kill_pace:", "kill_speed:", "trainer_prices:")):
         return True
     if sid.split(":", 2)[1:2] == ["pvp"]:
         return True
@@ -1136,8 +1137,9 @@ class Store:
         store of Battle.net's data (23 days, under Blizzard's 30), and never
         from Battle.net: the exporter alone calls it, every 2 hours, and
         pushes the build every minute, so the series themselves are the
-        history (owner, 2026-11-20). Copied nowhere else: no log store, no
-        file, no bundle.
+        history (owner, 2026-11-20). Copied to no log store and no file but
+        the sealed bundle, which is rebuilt from here every day at least
+        (wowstats.publish; its page drops them when older than the 23 days).
 
         Asked often (a private page, a tool), worked out once: the readings
         of a character are reused in this process until vm-wow holds a newer

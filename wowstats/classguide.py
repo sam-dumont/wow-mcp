@@ -76,7 +76,32 @@ def _load(key: str, name: str) -> dict:
 
 
 def reference() -> dict:
-    return _load("ref", "class-reference.json")
+    """data/class-reference.json with Forever's prices laid over it. Its own
+    prices are Classic's (Polestar's training lists); the server's changed
+    on 3 Nov 2026. Where data/class-prices-forever.json has the spell,
+    `cost_copper` is that price, before a reputation discount (`cost_from`
+    "forever"), and `classic_copper` keeps the old one; else `cost_from` is
+    "classic": an upper bound in practice, said as such where it is shown."""
+    ref = _load("ref", "class-reference.json")
+    prices = _load("prices", "class-prices-forever.json").get("classes") or {}
+    with _lock:
+        if not ref.get("_priced"):
+            for cls, c in (ref.get("classes") or {}).items():
+                mine = prices.get(cls) or {}
+                for rows in (c.get("spells") or {}).values():
+                    for s in rows:
+                        if s.get("cost_copper") is not None:
+                            s["classic_copper"] = s["cost_copper"]
+                            s["cost_from"] = "classic"
+                        if str(s.get("id")) in mine:
+                            s["cost_copper"], s["cost_from"] = mine[str(s["id"])], "forever"
+            ref["_priced"] = True
+    return ref
+
+
+def prices_source() -> dict:
+    """Where Forever's prices come from ({site, url, read, ...}); {} without the file."""
+    return _load("prices", "class-prices-forever.json").get("_source") or {}
 
 
 def lane() -> dict:
@@ -225,8 +250,52 @@ SPELL_SOURCES = {"altoholic": "Altoholic's spellbook", "learn": "the Recorder's 
                  "combatlog": "the combat log's casts"}
 
 
+WINDOW, LIST, CLASSIC = "window", "list", "classic table (upper bound)"
+
+
+def _asked(cls: str, shown: dict[int, int]):
+    """A pricer of training rows by the chain of wowstats.spending: what the
+    trainer's window asked this character (`shown`: {spell: copper}), else
+    Forever's list price times what the window asked of the list on other
+    ranks (the character's discount), else the list price, else Classic's
+    table price, an upper bound (the row says so: `cost_from`). Returns
+    (price(rows), counts {basis: ranks}, the share and its ranks or None)."""
+    spells = ((reference().get("classes") or {}).get(cls) or {}).get("spells") or {}
+    listed = {r["id"]: r["cost_copper"] for rows in spells.values() for r in rows
+              if r.get("cost_from") == "forever" and r.get("cost_copper")}
+    both = [i for i in shown if i in listed]
+    share = sum(shown[i] for i in both) / sum(listed[i] for i in both) if both else None
+    counts: dict[str, int] = {}
+
+    def price(rows: list[dict]) -> list[dict]:
+        for r in rows:
+            if r.get("cost_copper") is None:
+                continue
+            how = WINDOW if r["id"] in shown else LIST if r["id"] in listed else CLASSIC
+            counts[how] = counts.get(how, 0) + 1
+            if how == WINDOW:
+                r["cost_copper"] = shown[r["id"]]
+            elif how == LIST and share:
+                r["cost_copper"] = round(r["cost_copper"] * share)
+            elif how == CLASSIC:
+                r["cost_from"] = CLASSIC
+        return rows
+
+    return price, counts, (share, len(both)) if both else None
+
+
+def _cost_basis(counts: dict[str, int], off: tuple | None) -> str:
+    listed = ("{n} at Forever's list price times " + f"{off[0]:.2f}, what the window asked of the list on "
+              f"{off[1]} rank{'' if off[1] == 1 else 's'} (the character's discount)") if off else (
+        "{n} at Forever's list price, before a reputation discount (no trainer window of this character seen)")
+    said = {WINDOW: "{n} at the price the trainer's window asked this character, its reputation discount included",
+            LIST: listed,
+            CLASSIC: "{n} at Classic's table price, an upper bound (Forever's list lacks them)"}
+    return "; ".join(said[k].format(n=counts[k]) for k in (WINDOW, LIST, CLASSIC) if counts.get(k)) or "no priced rank"
+
+
 def train(cls: str, level: int, race=None, faction=None, have: set[str] | None = None,
-          book: dict | None = None, tool: bool = False) -> dict:
+          book: dict | None = None, tool: bool = False, shown: dict[int, int] | None = None) -> dict:
     """{now, next}: the newest training level at or below `level` and the
     next one above it, each {level, spells}; None where there is none. For
     the MCP (`tool`, or a spellbook) a rank's price is also `cost` as a
@@ -242,15 +311,22 @@ def train(cls: str, level: int, race=None, faction=None, have: set[str] | None =
     learned. A character that skips ranks (a Shadow priest's healing
     spells) has dozens: the list shows the newest TRAIN_ROWS and `older`
     counts and prices the rest, so the answer keeps its room for the guide.
-    `how` says which of the two lists `now` is."""
+    `how` says which of the two lists `now` is.
+
+    A price is Forever's list price (data/class-prices-forever.json),
+    before a reputation discount. For the MCP, with `shown` (the prices the
+    trainer's window asked this character, wowstats.spending.window_prices)
+    a rank costs what the window asked, or the list price at the discount
+    the window showed; `cost_basis` counts the ranks on each basis."""
     spells = ((reference().get("classes") or {}).get(cls) or {}).get("spells") or {}
+    price, counts, off = _asked(cls, shown or {}) if (tool or book is not None) else (lambda rows: rows, {}, None)
     levels = sorted(int(k) for k in spells)
     now = nxt = None
     if book is not None:
         st = book.get("status") or {}
         mine = [r for lv in levels if lv <= level for r in taught(cls, lv, race, faction, have)]
-        rows = sorted((r for r in mine if st.get(r["id"]) == "missing"),
-                      key=lambda r: (-r["level"], r["name"], r["rank"] or 0))
+        rows = price(sorted((r for r in mine if st.get(r["id"]) == "missing"),
+                            key=lambda r: (-r["level"], r["name"], r["rank"] or 0)))
         cost = sum(r["cost_copper"] or 0 for r in rows)
         rest = rows[TRAIN_ROWS:]
         now = {"spells": _priced(rows[:TRAIN_ROWS]), "ranks": len(rows), "basis": book.get("basis"),
@@ -272,7 +348,7 @@ def train(cls: str, level: int, race=None, faction=None, have: set[str] | None =
     for lv in [] if book is not None else reversed([x for x in levels if x <= level]):
         rows = taught(cls, lv, race, faction, have)
         if rows:
-            now = {"level": lv, "spells": _priced(rows) if tool else rows}
+            now = {"level": lv, "spells": _priced(price(rows)) if tool else rows}
             if tool:
                 now["how"] = ("Every rank the trainer teaches at this level, learned or not: no spellbook is "
                               "recorded for this class and level.")
@@ -280,9 +356,11 @@ def train(cls: str, level: int, race=None, faction=None, have: set[str] | None =
     for lv in [x for x in levels if x > level]:
         rows = taught(cls, lv, race, faction, have)
         if rows:
-            nxt = {"level": lv, "spells": _priced(rows) if tool else rows}
+            nxt = {"level": lv, "spells": _priced(price(rows)) if tool else rows}
             break
-    return {"now": now, "next": nxt}
+    if not (tool or book is not None):
+        return {"now": now, "next": nxt}
+    return {"now": now, "next": nxt, "cost_basis": _cost_basis(counts, off)}
 
 
 # ------------------------------------------------------------------ talents
@@ -419,7 +497,8 @@ def _cite(s: dict) -> dict:
     return {k: s[k] for k in CITE if s.get(k) not in (None, "")}
 
 
-def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, book: dict | None = None) -> dict:
+def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, book: dict | None = None,
+          shown: dict[int, int] | None = None) -> dict:
     """The MCP's class guide: the class's plan at this level (bracket), the
     next bracket, what to train and where, the next talent points, and every
     statement of the class with its source; contradictions stay explicit."""
@@ -446,7 +525,7 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, boo
             "source_url", "source_type", "date", "confidence", "scope", "last_verified", "based_on")},
         "now": bracket_of(lo, hi),
         "next": bracket_of(*nxt) if nxt else None,
-        "train": train(c, level, race, faction, have, book, tool=True),
+        "train": train(c, level, race, faction, have, book, tool=True, shown=shown),
         "trainers": trainers(c, race, faction),
         # The KB's consensus path is a reference (what the guides take), not the
         # points to spend: the legal ones are wowstats.talentgen.legal_space's.

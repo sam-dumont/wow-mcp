@@ -100,6 +100,8 @@ VIEWS_HOW = ("The views per grain are these metrics compiled at one entity each,
 # 200,000, over Claude Code's MCP output limit and the server runner's cut
 # (analysis.auto.RESULT_CHARS), so a model saw a fifth of it (2026-11-23).
 METRICS_PER_CALL = 40
+# The index's line for the metrics that read two models (the model file's cross section).
+CROSS = "Ratios and shares across two models on a shared dimension: XP an hour by source, kills and deaths an hour."
 # 110 until the fights metrics (2026-11-28, 32,295 characters then, over INDEX_BUDGET: 32,000); 100 until
 # the kill counts (2026-11-29: 32,200 with 342 metrics; 31,407 at 90).
 LINE_CHARS = 90
@@ -129,20 +131,27 @@ def t_list_metrics(ctx: T.Ctx, args: dict) -> dict:
     model = str(args.get("model") or "").strip()
     search = str(args.get("search") or "").strip().lower()
     if not (names or model or search):
+        # Two levels (the index passed its budget at 413 metrics a line each,
+        # tests/mcp/test_tool_surface.py): here a model's one line and its
+        # metrics' names; a metric's own text comes with the model, the
+        # names or the search, in full.
+        spec = semantic.spec()
         index: dict[str, dict] = {}
         for m in cat["metrics"]:
-            index.setdefault(m["model"], {})[m["name"]] = _line(m["description"])
+            index.setdefault(m["model"], {"about": _line((spec.get(m["model"]) or {}).get("description")) or CROSS,
+                                          "metrics": []})["metrics"].append(m["name"])
         tool_index: dict[str, list] = {}
         for m in store:
             tool_index.setdefault(m["model"], []).append(m["name"])
         return {"models": index, "tool_metrics": tool_index,
                 "views": {n: _line(v["description"]) for n, v in views.items()},
                 "dimensions": [d["name"] for d in cat["dimensions"]], "grains": cat["grains"], "ops": cat["ops"],
-                "how": "An index: each model's metrics with one line each. For full definitions (kind, unit, "
-                       "caveats, aggregation, eligibility, min_evidence, group_by) call list_metrics with names "
-                       "(metric or view names), model (one model above) or search (words in a name or "
-                       "description). query_metric's arguments are in its input schema; a filtered call "
-                       "here also gives their grammar."}
+                "how": "An index, first level: each model with one line on what its rows are, and its metrics' "
+                       "names. Second level, a metric's definition (description, kind, unit, caveats, aggregation, "
+                       "eligibility, min_evidence, group_by): call list_metrics with model (one model above: all "
+                       "its metrics), names (metric or view names) or search (words in a name or description). "
+                       "Read a metric's definition before you quote it. query_metric's arguments are in its "
+                       "input schema; a filtered call here also gives their grammar."}
     known_models = {m["model"] for m in cat["metrics"]} | {m["model"] for m in store}
     if model and model not in known_models:
         raise T.ToolError(f"unknown model {model!r}: list_metrics without arguments lists the models")
@@ -348,8 +357,8 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
                             "description": "Rows per page (default 40)."}}, ("char", "query")),
            _guard(t_play_sql), writes="counts", task=True),
     T.Tool("list_metrics", "Metric catalogue",
-           "The semantic layer's catalogue. Without arguments: an index (each model's metrics, one line each; "
-           "the views per grain play_sql reads; dimensions, grains). With names, model or search: full "
+           "The semantic layer's catalogue. Without arguments: an index (each model in one line with its "
+           "metrics' names; the views per grain play_sql reads; dimensions, grains). With names, model or search: full "
            "definitions (kind, unit, caveats, dimensions) and the views' columns. Time at a level: played_s "
            "(Polestar's split), online_s (Recorder), active_s (AFK off), calendar_s (ding to ding).",
            S({"names": {"type": "array", "items": {"type": "string"}, "maxItems": 40,

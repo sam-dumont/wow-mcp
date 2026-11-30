@@ -291,7 +291,7 @@ def copy_static(app: ui.App, b: Bundle, stats: dict | None = None) -> None:
 # one, reaches a static site only once it is listed in both places. No
 # "people" in either: other players stay in the live full view (/full/).
 FILES = {
-    "public": ("config", "chars", "char", "timeline", "snapshot", "model3d", "items"),
+    "public": ("config", "chars", "char", "timeline", "snapshot", "model3d", "items", "talents"),
     "zogzog": ("config", "chars", "market", "prices", "char", "journal", "gear", "overview", "timeline", "loot",
                "dungeons", "snapshot", "model3d", "items", "analysis", "talents"),
 }
@@ -490,13 +490,18 @@ def build_view(app: ui.App, full_app: ui.App, b: Bundle, chars: list[dict], m3d_
         put("timeline", data_path("timeline", name), lambda: tl)
         put("loot", data_path("loot", name), lambda: app.loot(name))
         put("dungeons", data_path("dungeons", name), lambda: app.dungeons(name))
-        if full:
-            # The talent changes the stored history holds (the player's own
-            # addons' saves and records): Battle.net's readings stay live (its
-            # 30-day cap: never a bundle), so they are asked for without.
-            th = app.talent_history(name, live=False)
+        if "talents" in files:
+            # The talent changes as the full view tells them, by the same
+            # chain: the stored history (the player's own addons' saves and
+            # records) and Battle.net's readings of the last 3 weeks, read
+            # from the server's own store (vm-wow, 23 days) as the page is
+            # built, never from Battle.net. `generated_at`: when, so a page
+            # nobody rebuilt drops the Battle.net part once that is past the
+            # store's days (web/app.js BNET_KEPT_DAYS; Blizzard's cap is 30).
+            th = app.talent_history(name)
             if th.get("available"):
-                put("talents", data_path("talents", name), lambda: th)
+                put("talents", data_path("talents", name),
+                    lambda: {**th, "generated_at": ui.iso(datetime.now(UTC))})
         # Every character gets the file (the page asks for it); those with a
         # kept analysis get their lines.
         sh = ((shared or {}).get("chars") or {}).get(name) or {"available": False}

@@ -8,21 +8,23 @@ only. Survey of 2026-11-30, every source that carries a money fact:
 |---|---|---|
 | the purse | Polestar's sheet, Altoholic's DataStore_Characters | a reading at logout and /reload (snapshots) |
 | quest money | the Recorder's turnin record | observed, per hand-in |
-| training | the Recorder's learn and skill records, at the bundled trainer tables' price | derived, no payment seen |
+| training | the Recorder's learn and skill records | an amount by the chain below (`settle`) |
+| a trainer's price | ForeverDB's trainerPrices, the Recorder's trainer record | what the window asked, per spell |
 | flights | the Recorder's taxi record | counted; the fare is in the client's TaxiPath table, not bundled |
 | vendor purchases, repairs | the Recorder's vendor record is the stock at a visit, not a purchase | nothing |
 | auction house | Auctionator and the price scans hold prices, no purchase and no sale | nothing |
 | coin looted, vendor sales, mail | no record (the loot record lists items) | nothing |
 | ForeverDB, the combat log, Battle.net's profile | no money field | nothing |
 
-So one category is priced, training, and it is derived: a spell or a rank
-the Recorder saw learned, at the price the trainer table asks, before any
-reputation discount. Everything with no record stays in the purse's
-unexplained part (wowstats.analysis.prep gold_moves), never in a category.
+So one category has an amount, training: a spell or a rank the Recorder saw
+learned (`settle` says what the amount rests on). Everything with no record
+stays in the purse's unexplained part (wowstats.analysis.prep gold_moves),
+never in a category.
 
 `facts` turns the learn, skill and taxi records into spend rows:
 - class training: a learned spell the class's trainer table sells
-  (data/class-reference.json, cost_copper).
+  (data/class-reference.json; its price is Forever's list price where
+  data/class-prices-forever.json has the spell, else Classic's).
 - recipe: a learned profession recipe; priced when Polestar's guide gives
   its trainer price (data/craft-reference.json `trainer`), else unpriced: a
   trainer recipe the guides don't list, or a pattern bought, looted or mailed.
@@ -32,7 +34,8 @@ unexplained part (wowstats.analysis.prep gold_moves), never in a category.
 - riding: the first Riding (762) record of a tier, at the trainer's price;
   a class quest route pays less.
 - flight: a taxi record, unpriced.
-- other learned: a learned spell no bundled table knows, unpriced.
+- other learned: a learned spell no bundled table knows; priced only when
+  a trainer's window showed its price (a spell the lists lack).
 A talent learned is free and makes no row.
 """
 
@@ -41,12 +44,16 @@ from __future__ import annotations
 RIDING = 762
 CLASS, RECIPE, RANK, RIDE, FLIGHT, OTHER = ("class training", "recipe", "profession rank", "riding", "flight",
                                            "other learned")
+# Where a table price is from. Forever's own (the class price list, Polestar's
+# profession guide, the KB's riding rule) counts as spent; Classic's (a class
+# spell the list lacks, the profession ranks) never does on its own (settle).
 BASIS = {
-    CLASS: "derived: the class trainer table's price, before a reputation discount",
-    RECIPE: "derived: the trainer price in Polestar's profession guide",
-    RANK: "derived: the trainer price of the rank (Classic's; Forever's is not in the data)",
-    RIDE: "derived: the riding trainer's price before a discount; a class quest route pays less",
+    CLASS: "the class trainer table's price",
+    RECIPE: "Forever's price: the trainer price in Polestar's profession guide, before a reputation discount",
+    RANK: "the trainer price of the rank, Classic's",
+    RIDE: "Forever's price: the riding trainer's, before a discount; a class quest route pays less",
 }
+FOREVER_PRICED = (RECIPE, RIDE)
 NO_PRICE = {
     RECIPE: "no price in the data: a trainer recipe the guides don't list, or a pattern bought, looted or mailed",
     RANK: "no price in the data for this rank",
@@ -56,20 +63,35 @@ NO_PRICE = {
 }
 
 
-def _class_prices(cls: str | None) -> tuple[dict[int, tuple[int, str]], set[int]]:
+def _class_prices(cls: str | None) -> tuple[dict[int, tuple], set[int]]:
+    """{spell: (price, name, whose price: "forever" or "classic", Classic's price)} and the talents' spells."""
     from wowstats import classguide
 
     c = (classguide.reference().get("classes") or {}).get(str(cls or "").upper()) or {}
-    prices = {int(s["id"]): (int(s.get("cost_copper") or 0), str(s.get("name") or ""))
+    prices = {int(s["id"]): (int(s.get("cost_copper") or 0), str(s.get("name") or ""),
+                             s.get("cost_from") or "classic", int(s.get("classic_copper") or 0))
               for rows in (c.get("spells") or {}).values() for s in rows if s.get("id")}
     talents = {int(t["spell"]) for t in (c.get("talents") or {}).values() if t.get("spell")}
     return prices, talents
 
 
-def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list[tuple]) -> list[dict]:
+def _shown(seen: list[tuple] | None, t: float) -> tuple | None:
+    """The trainer window's price that goes with a spell learned at `t`: the
+    newest one seen up to then, else the first seen after (ForeverDB's file
+    is saved at the logout after the visit)."""
+    before = [o for o in seen or [] if o[0] <= t]
+    return before[-1] if before else (seen[0] if seen else None)
+
+
+def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list[tuple],
+          shown: dict[int, list[tuple]] | None = None) -> list[dict]:
     """Spend rows, oldest first. `learns`: (rec_id, t, spell_id); `skills`:
-    (rec_id, t, skill_id, rank, max_rank), oldest first; `taxis`: (rec_id, t).
-    Each row: rec_id, t, kind, ref_id, name, copper (None: unpriced), basis."""
+    (rec_id, t, skill_id, rank, max_rank), oldest first; `taxis`: (rec_id, t);
+    `shown`: {spell: [(t, copper, source, day)], oldest first}, what a trainer
+    window asked this character (prep trainer_prices).
+    Each row: rec_id, t, kind, ref_id, name, copper (None: unpriced), basis;
+    a class spell also table ("forever" or "classic"), classic_copper and
+    shown (its (t, copper, source, day), when a window showed it)."""
     from wowstats import crafting, trainers
 
     prices, talents = _class_prices(cls)
@@ -88,11 +110,15 @@ def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list
         if spell in prices:
             if prices[spell][0] > 0:  # 0: a quest or the level teaches it
                 row(rec_id, t, CLASS, spell, prices[spell][1], prices[spell][0])
+                out[-1].update(table=prices[spell][2], classic_copper=prices[spell][3] or prices[spell][0],
+                               shown=_shown((shown or {}).get(spell), t))
         elif str(spell) in recipes:
             row(rec_id, t, RECIPE, spell, recipes[str(spell)].get("name"),
                 crafting._trainer_recipe(spell).get("copper"))
+            out[-1]["shown"] = _shown((shown or {}).get(spell), t)
         else:
             row(rec_id, t, OTHER, spell, None, None)
+            out[-1]["shown"] = _shown((shown or {}).get(spell), t)
     cap: dict[int, int] = {}
     for rec_id, t, skill, _rank, top in skills:
         if skill is None or top is None:
@@ -110,6 +136,137 @@ def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list
     for rec_id, t in taxis:
         row(rec_id, t, FLIGHT, None, None, None)
     return sorted(out, key=lambda r: r["t"])
+
+
+# ------------------------------------------------------------ what a price rests on
+# Blizzard changed every class's training costs for Forever (3 Nov 2026) and
+# Polestar's lists still hold Classic's (A/B of 2026-11-30: six ranks priced
+# 11g 60s, the purse fell 6g 78s 97c). In the owner's order, per row:
+# 1. measured: two purse readings with a trainer visit between them and
+#    nothing else that moves money (no kill, loot, vendor, craft or paid
+#    hand-in; a flight's fare stays in it and the basis says so). The fall
+#    is what was paid, split over the things learned by the table's prices.
+# 2. game price: what the trainer's window asked this character for that
+#    spell, its reputation discount included (ForeverDB's trainerPrices,
+#    the Recorder's trainer record when it carries the list).
+# 3. forever price: Forever's list price (Method's class lists, Polestar's
+#    profession guide for a recipe, the KB's riding rule), times what this
+#    character's trainer asked of the list where a window showed it (its
+#    discount), else as listed, before a discount.
+# 4. estimated: for a thing only Classic's table prices (a class spell the
+#    Forever list lacks, a profession rank), that price times what the purse
+#    paid of Classic's over this character's measured visits for the kind.
+# 5. the Classic table's price alone: an upper bound, never counted as spent.
+MEASURED, GAME, FOREVER, ESTIMATED, BOUND, NONE = ("measured", "game price", "forever price", "estimated",
+                                                   "classic table (upper bound)", "none")
+WINDOWS = {"foreverdb": "ForeverDB's save", "recorder": "the Recorder's trainer record"}
+FOREVER_LIST = "Forever's list price"
+
+
+def discount(rows: list[dict]) -> tuple[float, int] | None:
+    """(share, ranks): what the trainer's window asked this character of
+    Forever's list price, over the class spells that have both. 0.90 at
+    Honored on the owner's rows, to the copper on 83 ranks."""
+    both = [r for r in rows if r.get("table") == "forever" and r.get("shown") and r.get("table_copper")]
+    listed = sum(r["table_copper"] for r in both)
+    return (sum(r["shown"][1] for r in both) / listed, len(both)) if listed else None
+
+
+def settle(rows: list[dict], moves: list[tuple]) -> dict:
+    """Give each spend row of `facts` the amount that counts and its basis.
+    `moves`: (t0, t1, delta_copper, other) per pair of purse readings,
+    `other` the records in between that move money besides training and
+    flights. A row gets `table_copper` (the bundled table's price, None
+    without one), `copper` (None when only an upper bound or nothing is
+    known), `basis_kind` and `basis`. Returns what the measured visits paid
+    of Classic's table, by kind: {kind: [paid, table, visits]}."""
+    for r in rows:
+        r["table_copper"], r["copper"], r["basis_kind"] = r["copper"], None, NONE
+        # What the split weighs a row by: the table's price, or the window's for a spell no table knows.
+        r["_ask"] = r["table_copper"] or (r["shown"][1] if r.get("shown") else None)
+    seen: dict[str, list] = {}
+    for t0, t1, delta, other in moves:
+        inside = [r for r in rows if t0 < r["t"] <= t1]
+        priced = [r for r in inside if r["_ask"]]
+        total = sum(r["_ask"] for r in priced)
+        if not priced or other or not 0 < -delta <= total:
+            continue
+        fall = left = -delta
+        for r in priced[:-1]:
+            r["copper"] = round(fall * r["_ask"] / total)
+            left -= r["copper"]
+        priced[-1]["copper"] = left
+        flights = sum(r["kind"] == FLIGHT for r in inside)
+        for r in priced:
+            r["basis_kind"] = MEASURED
+            r["basis"] = (f"measured: the purse fell {fall} copper between two readings {round(t1 - t0)} s apart with "
+                          "this trainer visit and nothing else that moves money in between"
+                          + (f" but {flights} flight's fare" if flights else "")
+                          + f", split by the trainer table's prices ({round(100 * fall / total)}% of them)")
+        for kind in {r["kind"] for r in priced}:
+            k = seen.setdefault(kind, [0, 0, 0])
+            k[0] += sum(r["copper"] for r in priced if r["kind"] == kind)
+            k[1] += sum(r.get("classic_copper") or r["_ask"] for r in priced if r["kind"] == kind)
+            k[2] += 1
+    off = discount(rows)
+    for r in rows:
+        if not r.pop("_ask") or r["basis_kind"] != NONE:
+            continue
+        paid, table, visits = seen.get(r["kind"], (0, 0, 0))
+        if r.get("shown"):
+            _t, copper, source, day = r["shown"]
+            r["copper"], r["basis_kind"] = copper, GAME
+            r["basis"] = (f"the game's own price: what the trainer's window asked this character for it "
+                          f"({WINDOWS.get(source, source)} of {day}), its reputation discount included")
+        elif r["kind"] in FOREVER_PRICED:
+            r["copper"], r["basis_kind"] = r["table_copper"], FOREVER
+        elif r.get("table") == "forever":
+            r["basis_kind"] = FOREVER
+            if off:
+                r["copper"] = round(r["table_copper"] * off[0])
+                r["basis"] = (f"{FOREVER_LIST} ({r['table_copper']} copper) times {off[0]:.2f}, what this "
+                              f"character's trainer window asked of the list on {off[1]} other ranks (its "
+                              "reputation discount when the window was seen; the one on the day learned is "
+                              "not recorded); no window showed this rank")
+            else:
+                r["copper"] = r["table_copper"]
+                r["basis"] = f"{FOREVER_LIST}, before a reputation discount (no trainer window of this character seen)"
+        elif table:
+            r["copper"], r["basis_kind"] = round(r["table_copper"] * paid / table), ESTIMATED
+            r["basis"] = (f"estimated: the trainer table's price ({r['table_copper']} copper, Classic's) times "
+                          f"{paid / table:.2f}, what the purse paid of Classic's over this character's {visits} "
+                          f"measured trainer visits for {r['kind']}")
+        else:
+            r["basis_kind"] = BOUND
+            r["basis"] = ("the bundled trainer table's price, Classic's: an upper bound, not counted as spent (no "
+                          f"Forever price for it, and no trainer visit of this character for {r['kind']} sits alone "
+                          "between two purse readings)")
+    return seen
+
+
+def paid_share(ask, kind: str = CLASS) -> dict | None:
+    """What this character's measured trainer visits paid of the bundled
+    table's prices for one kind of spending (a class spell's is Forever's
+    list price where the list has it): {share, paid_copper, table_copper,
+    ranks}, or None with no measured visit.
+    `ask(**question)` returns a metrics question's rows."""
+    rows = ask(metrics=["spend_copper", "spend_records"], group_by=["spend_table_copper"],
+               where=[{"dimension": "spend_basis", "op": "=", "value": MEASURED},
+                      {"dimension": "spend_kind", "op": "=", "value": kind}])
+    table = sum((r["spend_table_copper"] or 0) * (r["spend_records"] or 0) for r in rows)
+    paid = sum(r["spend_copper"] or 0 for r in rows)
+    if not table:
+        return None
+    return {"share": round(paid / table, 2), "paid_copper": round(paid), "table_copper": round(table),
+            "ranks": round(sum(r["spend_records"] or 0 for r in rows))}
+
+
+def window_prices(ask) -> dict[int, int]:
+    """{spell: copper}: the newest price a trainer's window showed this
+    character for each spell (prep trainer_prices), {} without one."""
+    rows = ask(metrics=["trainer_price_copper"], group_by=["trainer_spell_id"])
+    return {int(r["trainer_spell_id"]): round(r["trainer_price_copper"]) for r in rows
+            if r.get("trainer_spell_id") and r.get("trainer_price_copper")}
 
 
 # ------------------------------------------------------------ net, income, spent

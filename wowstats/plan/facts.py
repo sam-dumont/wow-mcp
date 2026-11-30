@@ -633,7 +633,8 @@ def gold_rate(db, now: float | None = None, sem: tuple | None = None, levels: li
     end) reads the top-level rate: the recent one when the history is longer
     than its window, else the all-time one; `window` says which and
     `window_text` on how much. Each window also carries what the records
-    price as spent (training, derived), the income that makes and the part
+    show as spent (training: measured on the purse, else the trainer's price,
+    wowstats.spending.settle), the income that makes and the part
     no record explains. No forecast: two rates and what they rest on."""
     from wowstats import spending
 
@@ -1058,6 +1059,18 @@ def _one_per_title(rows: list[dict]) -> list[dict]:
     return out
 
 
+def rested_after(then: float, xp_max: int | None, away_s: float, resting: bool | None, rule: dict | None) -> float:
+    """Rested XP now: what the game last said plus what `away_s` offline
+    added by the KB's accrual rule (none: only what the game said). The time
+    away counts in whole hours: by the second, two plans of the same store
+    a few minutes apart gave two XP totals (46,734 then 46,733) and
+    check_plan refused the first one's write-up (A/B, 2026-11-30)."""
+    if not rule:
+        return then
+    gain = (xp_max or 0) * rule["per_8h_rested_area"] * (away_s // 3600 / 8) * (1 if resting else rule["away_factor"])
+    return min(then + gain, (xp_max or 0) * rule["cap_levels"])
+
+
 def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | None = None, state: dict | None = None,
             reviews: dict | None = None, now: float | None = None, cards=None, loot: dict | None = None,
             bags: dict | None = None, done: dict[int, str] | None = None, sem=None) -> dict:
@@ -1102,12 +1115,7 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     resting = bool(snap[7]) if snap and snap[7] is not None else None
     away = max(0.0, now - last_t)
     acc = knowledge.rule("rested.accrual") if knowledge is not None else None
-    if acc:
-        v = acc["value"]
-        gain = (xp_max or 0) * v["per_8h_rested_area"] * (away / 28800) * (1 if resting else v["away_factor"])
-        rested_now = min(rested_then + gain, (xp_max or 0) * v["cap_levels"])
-    else:
-        rested_now = rested_then  # no sourced accrual rule: only what the game last said
+    rested_now = rested_after(rested_then, xp_max, away, resting, acc["value"] if acc else None)
     xp_table = {lv["level"]: lv["xp"] for lv in levels if lv["xp"]}
     if xp_max:
         xp_table[level] = xp_max

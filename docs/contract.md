@@ -61,7 +61,7 @@ itself.
   `cl:<file>:<byteOffset>`, `fight:<char>:<start, unix ms>`. The UI keeps the newest `_time` per `source_id`
   (then the highest `rev`). An id made of the content alone (the bags, a
   quest set, Altoholic's `altoholic:<kind>:<char>:<hash>`, the PvP rank's
-  `<source>:pvp:<char>:<hash>`, `quest_kill_pace:<char>:<hash>` (`kill_speed:` from the shippers of 0.13.5)) is told apart by
+  `<source>:pvp:<char>:<hash>`, `quest_kill_pace:<char>:<hash>` (`kill_speed:` from the shippers of 0.13.5), `trainer_prices:<char>:<hash>`) is told apart by
   its `_time` too: the same state seen again later is a second observation
   and never erases the first (`wowstats/stores.py` `record_id`).
 - Numbers are JSON numbers, booleans JSON booleans, names in snake_case.
@@ -281,7 +281,7 @@ ForeverDB's battleground history, `dk` (-64 with no kill in the Forever
 client: not a count). The gear advice takes the newest event as the rank
 held (`gear.standings_of`).
 
-**`wow-foreverdb`, kinds `obs`, `quest_pos` and `quest_kill_pace`** (optional, ForeverDB 0.58+;
+**`wow-foreverdb`, kinds `obs`, `quest_pos`, `quest_kill_pace` and `trainer_prices`** (optional, ForeverDB 0.58+;
 the account's, so no `char`; `extract_foreverdb_own`):
 
 - `kind: obs`: the new batches of `ForeverDB_DB.obs.out` (the addon's outbox,
@@ -330,6 +330,20 @@ the account's, so no `char`; `extract_foreverdb_own`):
   server's `quest_kill_pace` table and metrics (`wowstats.analysis.prep`): one row
   per save and band; a sample at the 120 s clamp means "two minutes or more", so it is
   left out of the median and counted (`capped`).
+- `kind: trainer_prices` (ForeverDB 0.55+; one per character, `char`;
+  `extract_trainer_prices`): what a class trainer's window asked, from
+  `ForeverDB_DB.trainerPrices.class[<CLASS>]` (TrainerMap.lua). `price_class`: the
+  class token; `prices`: `[[spell id, copper]]`, every rank the window listed, the
+  ones the character could not train yet too. The price is the game's own, as shown
+  to the character who opened the window, its reputation discount included; the
+  addon keeps one table per account and class, so each roster character of the
+  class gets it. A cost of 0 is one the addon could not read, never free: left
+  out. `_time` is the file's own time; sent again only when the table changes
+  (state `foreverdb_trainer_prices`). Not read: the table's `prof` (keyed by name
+  and the window's status, no rank) and `learn` parts, the older `trainers` table
+  (name and status, no spell id), and nothing of the guild roster. The server's
+  `trainer_prices` table, and the second basis of a training's amount after the
+  purse's own fall (`wowstats.spending`).
 
 **`wow-foreverdb`, kinds `talents`, `gear`, `talents_format` and `gear_format`**
 (optional, ForeverDB 0.75+; shipper `extract_foreverdb_armory`): the player's own
@@ -600,13 +614,24 @@ covers the sightings that shipper keyed by the first name alone.
 incremental way; shipper `fight_send`): one event per fight, summed on the PC, never a
 line. A fight runs from the first damage dealt or taken to the last one and ends after
 `FIGHT_GAP_S` (6) seconds with neither, at a new `COMBAT_LOG_VERSION` (a login) or another
-character. Still open when a run ends, it stays open in `state.json`, so a run that reads
+character. It stays open while the player and a living unit of it still act on each other
+(reader 3, shipper `fight_on`): the 6 seconds count from the last damage line or the last
+line that proves that, whichever is later. Those lines are an attack that did no damage
+either way (a `*_MISSED` line: missed, dodged, parried, blocked, resisted, immune, fully
+absorbed; never `EVADE`), a `SPELL_ABSORBED` either way, the player's own cast on that unit,
+and a debuff put up, refreshed or stacked either way. "Either way" is by the player or a pet
+on a unit of the fight that is not dead, or by such a unit on the player. None of them opens
+a fight or moves its end. Reader 2 counted damage lines only, so a pull whose hits a shield
+took for more than 6 seconds went as two fights; read again by reader 3 it is one, under the
+first half's id, and the server leaves the second half out (`wowstats.analysis.prep`
+`superseded`: an older reader's fight or lone death that starts inside a newer reader's
+fight). Still open when a run ends, it stays open in `state.json`, so a run that reads
 half of it sends the same fight; after 5 minutes of the PC's clock with no new line it is
 sent and kept: a line of it the client writes later (it writes the log late) reopens it,
 and it goes again, whole, under the same `source_id` with a higher `rev`, which is what a
 later full read of the file sends too. `rev` is the reader's own revision times 1,000,000
-plus the lines the fight holds (`FIGHT_READER`, 2 since the fight detail; a shipper before
-it sent the line count alone), so a fight read again by a newer reader replaces the older
+plus the lines the fight holds (`FIGHT_READER`, 2 since the fight detail, 3 since a fight
+stays open while its units act on each other; a shipper before 2 sent the line count alone), so a fight read again by a newer reader replaces the older
 copy whatever its line count. A chain pull is one fight
 with several kills. Own damage is a `SWING_DAMAGE`, `RANGE_DAMAGE`, `SPELL_DAMAGE`,
 `SPELL_PERIODIC_DAMAGE` or `DAMAGE_SHIELD` line whose source the client flags as its own
@@ -658,7 +683,7 @@ only the keys below per row (`FIGHT_ROWS`). A key with no value is left out of a
 - `heal_taken`, `overheal_taken` (heals onto the player, the player's own included, the
   first less the second), `heal_done`, `overheal_done` (the player's heals onto anyone).
   These, `absorbed`, `hp_low` and `attackers` count every line read with the fight open:
-  from its first damage to 6 s after its last, or to the next fight. `duration_s` stops
+  from its first damage to 6 s after the last line that kept it open, or to the next fight. `duration_s` stops
   at the last damage, so a heal that ticks on after the kill is in the fight's heals.
 - `hp_low`, `hp_low_max`, `hp_low_time`: the player's lowest health in a line of the
   fight whose advanced parameters describe the player (a hit taken, a heal received, the
@@ -752,7 +777,7 @@ with its basis), `fight_players`, `fight_auras` and `fight_deaths`, all joined t
 reader'` and no rows there.
 
 A death no sent fight carries goes as a small `wow-fight` event of its own (`lone_death`,
-shipper `death_send`): one with no fight open (more than 6 s after the last damage line,
+shipper `death_send`): one with no fight open (more than 6 s after the last line that kept one open,
 or after nothing but a fall), and one in a fight that is never sent because you dealt no
 damage in it. It has the death's time, `zone` and `deaths` (one row: the last hit, the
 10 s before per source), no `duration_s` and no damage. The prep lists it in
@@ -768,7 +793,8 @@ with it.
 state's prefix digest); a rewritten log starts over as it always did. With the archive
 on, each run also appends the lines it read to `<archive>/combatlog/<log name>.gz`
 (`cl_archive`), whole lines only, and `--reextract` reads the fights of every log kept
-there.
+there. A log an older reader read that is gone from `Logs/` is read again from that copy,
+once, for its fights (`cl_reread_kept`); without a copy there is nothing to read again.
 
 **Stored before 0.7.0.** Every shipper up to 0.6.1 sent other players' data
 that 0.7.0 no longer sends, and `/ingest` stored it as it came. To find it

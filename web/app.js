@@ -503,7 +503,7 @@ function renderHero(d) {
 
   // The one title line (views.card_title): class, dominant tree and split,
   // what the gear is levelling for; the class alone without talents.
-  const cls = hd.title || hd.class || '';
+  const cls = (talentsExpired(d) ? '' : hd.title) || hd.class || '';
   const where = [];
   if (hd.zone) where.push(hd.zone);
   if (hd.seen) where.push(`${when(hd.seen)} (${ago(hd.seen)})`);
@@ -952,10 +952,22 @@ function legacyBlock(lg) {
     h('p', {}, ...head));
 }
 
+// A page nobody rebuilt (a publisher that stopped) must not go on showing
+// what Battle.net read: the server's own store keeps it 23 days (Blizzard's
+// API terms cap it at 30), and the publisher rebuilds every day. Past that,
+// a static page drops the Battle.net part and says so.
+const BNET_KEPT_DAYS = 23;
+const bnetExpired = (builtAt) => STATIC && !!builtAt && Date.now() - new Date(builtAt).getTime() > BNET_KEPT_DAYS * 864e5;
+// The card's talents are Battle.net's and the static page is too old for them.
+const talentsExpired = (d) => !!(d && d.talents && d.talents.available && bnetExpired(d.generated_at)
+  && (d.talents.source_key || 'battlenet') === 'battlenet');
+const BNET_EXPIRED = `Battle.net’s read is no longer current: this page was built more than ${BNET_KEPT_DAYS} days ago.`;
+
 function talentSource(t) {
   if (!t.source) return '';
   const since = t.learned_since || [];
-  return `From ${t.source}${t.at ? `, read ${when(t.at)}` : ''}.`
+  // The public page names the source, never when it read (owner, 2026-11-22).
+  return `From ${t.source}${t.at && !PUBLIC ? `, read ${when(t.at)}` : ''}.`
     + (t.status === 'outpaced' ? ' Other sources stored talent changes after that read: the build may be older than the character.' : '')
     + (since.length ? ` Learned since, as the Recorder saw: ${since.join(', ')}.` : '');
 }
@@ -968,12 +980,15 @@ function renderTalents(d) {
     box = h('section', { id: 'talents', class: 'plate talents', 'aria-label': 'Talents and Legacy points' });
     gear.after(box);
   }
-  const t = d.talents;
+  let t = d.talents;
   if (!t) { box.hidden = true; return; }
   box.hidden = false;
   // Two lines (owner, 2026-11-18): the talents as they are, by points, and
   // what the gear is scored for, the player's choice.
-  const sp = d.spec || {};
+  let sp = d.spec || {};
+  // An old static page: Battle.net's talents are dropped, with the reason.
+  const expired = talentsExpired(d);
+  if (expired) { t = { available: false }; sp = { scored_for: sp.scored_for }; }
   const spec = sp.name;
   const w = sp.scored_for;
   const head = h('div', { class: 'tspec' },
@@ -983,7 +998,9 @@ function renderTalents(d) {
   const notes = [w && w.sanity_check].filter(Boolean)
     .map((x) => h('p', { class: 'sub tnote', text: x }));
   const kids = [h('h2', { class: 'rule-title', text: 'Talents' }), head, ...notes];
-  if (!t.available) {
+  if (expired) {
+    kids.push(h('p', { class: 'empty texpired', text: BNET_EXPIRED }));
+  } else if (!t.available) {
     kids.push(h('p', { class: 'empty' }, h('strong', { text: 'No talents yet.' }),
       ' They show once Battle.net has read this character (it reads every 2 hours), or once an addon that saves ' +
       'the whole build (ForeverDB, WoWSims Exporter) has sent one.'));
@@ -1006,12 +1023,12 @@ function renderTalents(d) {
     })));
   }
   // The changes (where "Build by level" was), fetched on its own
-  // (/api/talents): the live full view, and a sealed bundle when they come
-  // from WoWSims Exporter's saves (Battle.net's are never in a bundle).
-  if (!PUBLIC) {
-    const keep = state.thist && state.thist.name === d.char ? state.thist.node : null;
-    kids.push(keep || h('div', { class: 'thistory', 'aria-busy': 'true' }, h('h3', { text: THIST_TITLE })));
-  }
+  // (/api/talents): every view has them, the public one too (owner,
+  // 2026-11-30). A bundle holds what its sources had when it was built
+  // (Battle.net's readings from the server's own store among them, dropped
+  // once the page is too old: bnetExpired).
+  const keep = state.thist && state.thist.name === d.char ? state.thist.node : null;
+  kids.push(keep || h('div', { class: 'thistory', 'aria-busy': 'true' }, h('h3', { text: THIST_TITLE })));
   kids.push(legacyBlock(d.legacy));
   fill(box, ...kids);
 }
@@ -1026,12 +1043,23 @@ const THIST_STATUS = {
   outpaced: 'may be out of date: other addons saw changes after its last save',
   no_events: 'nothing from it yet',
   unavailable: 'not available here',
+  expired: `no longer current: this page was built more than ${BNET_KEPT_DAYS} days ago`,
 };
 const THIST_NAMES = { wowsims: 'WoWSims Exporter', foreverdb: 'ForeverDB' };
 const THIST_WHY = {
-  unreachable: 'didn\u2019t answer: reload the page in a minute',
+  unreachable: STATIC ? 'didn\u2019t answer when this page was built' : 'didn\u2019t answer: reload the page in a minute',
   no_client: 'not on this site (no Battle.net client)',
 };
+// The talent history of an old static page, without what Battle.net read:
+// its changes go, its source line says why.
+function withoutExpiredBnet(t) {
+  if (!t || !bnetExpired(t.generated_at)) return t;
+  const sources = (t.sources || []).map((s) => (s.source === 'battlenet' && s.status === 'current'
+    ? { ...s, status: 'expired', first_read: null, last_read: null } : s));
+  return { ...t, sources, changes: (t.changes || []).filter((c) => c.source !== 'battlenet'),
+    available: sources.some((s) => s.source !== 'battlenet' && s.status !== 'no_events' && s.status !== 'unavailable')
+      || sources.some((s) => s.status === 'expired') };
+}
 function talentRow(x, gained) {
   const n = x.name || `talent ${x.spell}`;
   const name = x.spell ? wh('spell', x.spell, n) : n;
@@ -1039,7 +1067,13 @@ function talentRow(x, gained) {
     : x.from && x.to ? ` ${x.from}\u2192${x.to}` : ` rank ${x.to || x.from}`;
   return h('span', { class: 'tch' }, name, h('span', { class: 'sub', text: rank }));
 }
+// A change's day as the server dated it (UTC), for the public page: no time
+// of day there, it would tell a visitor when the player played (owner,
+// 2026-11-30).
+const utcDayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayOnly = (date) => (date ? utcDayFmt.format(new Date(`${date}T00:00:00Z`)) : '?');
 function talentWhen(c) {
+  if (PUBLIC) return `${c.basis === 'event' ? '' : 'by this day, '}${c.source_name || c.source}`;
   if (c.basis === 'event' || !c.window_s) return `${when(c.t)}, ${c.source_name || c.source}`;
   if (!c.window_start) return `by ${when(c.t)}, ${c.source_name || c.source} (already so at its first save)`;
   return `between ${when(c.window_start)} and ${when(c.t)}, ${c.source_name || c.source}`;
@@ -1056,7 +1090,7 @@ function talentChange(c) {
       ...xs.flatMap((x, i) => [i ? ', ' : null, talentRow(x, gained)]))
     : null;
   return h('li', {},
-    h('p', { class: 'tchd' }, h('b', { text: day(c.t) }), moved.length ? ` ${moved.join(' \u00b7 ')}` : ''),
+    h('p', { class: 'tchd' }, h('b', { text: PUBLIC ? dayOnly(c.date) : day(c.t) }), moved.length ? ` ${moved.join(' \u00b7 ')}` : ''),
     h('p', { class: 'sub tchw', text: talentWhen(c) }),
     list('Gained ', c.gained || [], true), list('Dropped ', c.dropped || [], false));
 }
@@ -1098,9 +1132,11 @@ async function loadTalentHistory(name) {
   let t = null;
   try { t = await getJSON(api('talents', { name })); } catch (e) { t = { available: false, why: 'unreachable' }; }
   if (!current()) return;
-  if (STATIC && !(t && t.available)) {
-    // A bundle holds the changes only from WoWSims Exporter's saves
-    // (wowstats/publish.py): without them the section stays out.
+  t = withoutExpiredBnet(t);
+  if ((STATIC || PUBLIC) && !(t && t.available)) {
+    // A bundle holds the changes its sources had when it was built
+    // (wowstats/publish.py): with none the section stays out. The public
+    // page too: its empty lines speak to the player, not to a visitor.
     const node = h('div', { class: 'thistory', hidden: '' });
     state.thist = { name, node };
     const old = $('#talents .thistory');
@@ -3103,10 +3139,19 @@ async function loadAnalysis(name) {
   const a = await getAnalysis(name);
   if (!current()) return;
   const link = document.querySelector('.sections a[href="#analysis"]');
-  const ok = Boolean(a && a.available && (!a.char || a.char === name));
+  // No analysis yet has its line only where the viewer can act on it: an
+  // assistant to ask (the MCP is on) or the server's own run offered to
+  // them. With neither the section stays absent, as it always was (ruling
+  // of 2026-11-30: the kit's demo has neither and showed an empty "How you
+  // play"). A read that failed (state `unknown`) is always said.
+  const st = a && a.analysis_status;
+  const canAct = feat('mcp') || Boolean(st && st.refresh && st.refresh.server);
+  const said = Boolean(st && (st.state !== 'never_run' || canAct));
+  const ok = Boolean(a && (a.available || said) && (!a.char || a.char === name));
   box.hidden = !ok;
   if (link) link.hidden = !ok;
-  if (ok) renderAnalysis(a);
+  if (ok) renderAnalysis(a, name);
+  if (ok && a.analysis_status) watchRefresh(name, a.analysis_status);
 }
 
 function budgetTable(rows) {
@@ -3135,9 +3180,174 @@ function staleLine(g) {
     `${g.out_of_date ? lv : ''} What follows is from then. ${how}`);
 }
 
-function renderAnalysis(a) {
+// Where the analysis stands, in every state (wowstats/analysis/auto.py,
+// Service.freshness: one object for this line and the MCP's
+// `analysis_status`): current, getting old, out of date, made on older
+// analysis data, never run. Owner, 2026-11-30: an answer told him its age
+// and the page said nothing until it was out of date.
+function statusLine(s) {
+  const el = stateLine(s);
+  const more = timerSaid(s);
+  if (more) el.append(more);
+  return el;
+}
+
+// A friend's account on a shared server has no Refresh button (the run would
+// be on the host's credit): its line says when the server's own run comes.
+function timerSaid(s) {
+  const t = s.refresh && s.refresh.server_timer;
+  if (!t) return '';
+  const when = t.in_s == null ? `after ${dur(t.after_s)} of play`
+    : t.in_s > 0 ? `in about ${dur(t.in_s)} of play` : 'any time now';
+  const does = s.state === 'never_run' ? 'runs the first one' : 'refreshes it';
+  return ` The server ${does} itself ${when}, on ${t.payer}’s credit.`
+    + (feat('mcp') ? ' Asking your own assistant is free.' : '');
+}
+
+function stateLine(s) {
+  const how = feat('mcp') ? 'Ask Claude or ChatGPT above to refresh it.' : 'The next analysis refreshes it.';
+  const mark = (cls, head, rest) => h('p', { class: cls, role: 'status', 'data-state': s.state },
+    h('strong', { text: head }), rest);
+  // A read that failed is said, never shown as a state it didn't read.
+  if (s.state === 'unknown') {
+    return mark('stale', 'The analysis couldn’t be read:', ` ${s.unknown_why}.`);
+  }
+  if (s.state === 'never_run') {
+    const n = s.played_s ? `${dur(s.played_s)} of play on record. `
+      : s.unknown_why ? `The play on record couldn’t be counted: ${s.unknown_why}. ` : '';
+    return mark('sub anastate', 'No analysis yet.',
+      ` ${n}${feat('mcp') ? 'Ask Claude or ChatGPT above to run the first one.' : 'The first analysis fills this in.'}`);
+  }
+  if (s.state === 'out_of_date' || s.state === 'age_unknown') {
+    const old = staleLine(s);
+    old.dataset.state = s.state;
+    return old;
+  }
+  const since = `${dur(s.played_since_s)} of play since it was made`;
+  if (s.state === 'older_version') {
+    const v = s.version;
+    const age = s.played_since_s != null ? `${since}. `
+      : s.unknown_why ? `The play since can’t be counted: ${s.unknown_why}. ` : '';
+    return mark('stale', `Made on older analysis data: prepared data ${v.made_on}, the server now serves ${v.now}.`,
+      ` ${age}What follows is from then. ${how}`);
+  }
+  if (s.state === 'getting_old') {
+    return mark('sub anastate', 'Getting old:', ` ${since}, out of date at ${dur(s.refresh_after_s)}. ${how}`);
+  }
+  return mark('sub anastate', 'Current:', ` ${since}, out of date at ${dur(s.refresh_after_s)}.`);
+}
+
+// The full view's own refresh (POST /api/analysis/refresh: the server's own
+// run of this character, wowstats/analysis/auto.py Service.refresh_now).
+// Before the click: what it costs, on the clicker's own credit. Absent when
+// the server has no model and on an account that wouldn't pay for the run;
+// the free way (your own assistant) is the line above.
+const refreshRun = { name: null, asked: null, timer: null, said: null, bad: false };
+
+function refreshCost(srv) {
+  const cost = srv.cost_usd != null ? `About $${srv.cost_usd.toFixed(2)}`
+    : `About ${(srv.tokens / 1e6).toFixed(1)} M tokens`;
+  return `${cost} on your own credit.`;
+}
+
+function refreshRow(s, name) {
+  const srv = s.refresh && s.refresh.server;
+  if (!srv || PUBLIC || STATIC) return null;
+  const btn = h('button', { type: 'button', class: 'coachbtn', id: 'anarefresh',
+    text: s.state === 'never_run' ? 'Run it on the server' : 'Refresh on the server' });
+  const busy = Boolean(srv.run) || (refreshRun.name === name && refreshRun.timer !== null);
+  btn.disabled = busy || Boolean(srv.blocked);
+  const free = feat('mcp') ? ' Free: ask your own assistant above.' : '';
+  const note = h('span', { class: 'sub', id: 'anarefreshcost',
+    text: srv.blocked ? `Not now: ${srv.blocked}.${free}` : `${refreshCost(srv)}${free}` });
+  const out = h('p', { class: `sub anarun${refreshRun.bad ? ' err' : ''}`, id: 'anarefreshout', role: 'status',
+    text: refreshRun.name === name && refreshRun.said ? refreshRun.said : '' });
+  btn.addEventListener('click', () => startRefresh(name, btn));
+  return h('div', { class: 'anarefresh' }, btn, note, out);
+}
+
+function refreshSay(name, text, bad) {
+  Object.assign(refreshRun, { name, said: text, bad: Boolean(bad) });
+  const out = $('#anarefreshout');
+  if (out) { out.textContent = text; out.classList.toggle('err', Boolean(bad)); }
+}
+
+function runSaid(run) {
+  if (run.state === 'queued') {
+    return run.ahead ? `Queued behind ${run.ahead} other refresh${run.ahead > 1 ? 'es' : ''}.` : 'Queued: starts next.';
+  }
+  const cost = run.usd != null ? `, $${run.usd.toFixed(2)} so far` : '';
+  return `Running${run.at ? `: ${run.at}` : ''}${run.calls ? `, ${run.calls} model calls${cost}` : ''}. `
+    + 'It takes a few minutes; this page follows it.';
+}
+
+async function startRefresh(name, btn) {
+  btn.disabled = true;
+  refreshSay(name, 'Asking the server.');
+  try {
+    const r = await fetch('/api/analysis/refresh', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    const body = await r.json().catch(() => null);
+    if (!r.ok && !(body && body.refused === 'in_progress')) {
+      throw new Error((body && (body.why || body.error)) || `${r.status} ${r.statusText}`);
+    }
+    refreshSay(name, body.started ? runSaid(body) : `Not started: ${body.why}.`);
+    followRefresh(name, body.asked_at || new Date().toISOString());
+  } catch (e) {
+    refreshSay(name, `Not started: ${e.message}.`, true);
+    btn.disabled = false;
+  }
+}
+
+// Polls the run until it ends, then draws the section again from the new
+// analysis. One poll loop at a time; a change of character stops it.
+function followRefresh(name, asked) {
+  if (refreshRun.timer !== null) clearTimeout(refreshRun.timer);
+  Object.assign(refreshRun, { name, asked });
+  const tick = async () => {
+    refreshRun.timer = null;
+    if (state.char !== name) return;
+    let p = null;
+    try { p = await getJSON('/api/analysis/refresh'); } catch (e) { p = null; }
+    if (state.char !== name) return;
+    if (!p || p.run) {
+      if (p) refreshSay(name, runSaid(p.run));
+      refreshRun.timer = setTimeout(tick, 4000);
+      return;
+    }
+    const last = p.last && String(p.last.at || '') >= String(asked || '') ? p.last : null;
+    const cost = last && last.usd != null ? ` It cost $${last.usd.toFixed(2)}.` : '';
+    const done = Boolean(last && last.status === 'done');
+    refreshSay(name, !last ? 'The run ended; nothing says how.' : done ? `Refreshed.${cost}`
+      : `Not refreshed: ${last.why || last.status}.${cost}`, !done);
+    analysisMemo = { name: null, at: 0, p: null };
+    loadAnalysis(name);
+  };
+  refreshRun.timer = setTimeout(tick, 1500);
+}
+
+// A run already going when the page opens (the timer's, or a click in
+// another tab): followed the same way.
+function watchRefresh(name, s) {
+  const srv = s.refresh && s.refresh.server;
+  if (refreshRun.name !== name) Object.assign(refreshRun, { name, said: null, bad: false });
+  if (srv && srv.run && refreshRun.timer === null) {
+    refreshSay(name, runSaid(srv.run));
+    followRefresh(name, new Date().toISOString());
+  }
+}
+
+function renderAnalysis(a, name) {
   const body = $('#analysis .body');
   const kids = [];
+  const st = a.analysis_status;
+  if (!a.available) {  // no analysis kept at all: the status and the ways to a first one
+    fill(body, st ? [statusLine(st), refreshRow(st, name)] : []);
+    return;
+  }
   // Owner, 2026-11-18: everything shown is actionable. Nudges and the
   // findings' actions come first (what, where, what blocks it, the next
   // step); findings with nothing to act on are observations, apart.
@@ -3161,11 +3371,13 @@ function renderAnalysis(a) {
     return;
   }
   const run = a.last_analysis;
-  if (!run) kids.push(h('p', { class: 'empty', text: 'No analysis yet: Ask Claude or ChatGPT above.' }));
+  if (!run && !st) kids.push(h('p', { class: 'empty', text: 'No analysis yet: Ask Claude or ChatGPT above.' }));
   // When and who (owner, 2026-11-21): the player's own model, or the
   // server's (wowstats/analysis/auto.py, kind "server").
-  else if (run.at) kids.push(h('p', { class: 'sub asof', text: `As of ${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}.` }));
-  if (run) { const old = staleLine(a.age); if (old) kids.push(old); }
+  else if (run && run.at) kids.push(h('p', { class: 'sub asof', text: `As of ${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}.` }));
+  // Where it stands, in every state, then the server's own refresh.
+  if (st) kids.push(statusLine(st), refreshRow(st, name));
+  else if (run) { const old = staleLine(a.age); if (old) kids.push(old); }
   if ((a.nudges || []).length) kids.push(h('h3', { text: 'What to do' }), nudgeList(a.nudges));
   // A nudge on a finding to revalidate is held out of "What to do" until an
   // analysis judges the finding again (wowstats/analysis standing()): one line.
@@ -4283,8 +4495,9 @@ async function loadPlan(name) {
       (t.eta ? ` (about ${t.eta} of play at ${s.gold_rate}${t.eta_level ? `, level ${t.eta_level}` : ''}` +
         (t.eta_all_time && s.gold_rate_all_time ? `; ${t.eta_all_time} at the all-time ${s.gold_rate_all_time}` : '') + ')' :
         // The purse fell over the window: no time at that rate, the all-time one stands next to it.
-        t.purse_fell ? ` (the purse fell over ${s.gold_rate_window}` +
-          (t.eta_all_time && s.gold_rate_all_time ? `; about ${t.eta_all_time} of play at the all-time ${s.gold_rate_all_time})` : ')') :
+        t.purse_fell ? ` (the purse fell over ${s.gold_rate_window}` + (s.purse_fell_why ? `: ${s.purse_fell_why}` : '') +
+          (t.eta_all_time && s.gold_rate_all_time ? `; about ${t.eta_all_time} of play at the all-time ${s.gold_rate_all_time}` : '') +
+          (t.eta_income && s.gold_income_rate ? `; about ${t.eta_income} at the ${s.gold_income_rate} that came in, if nothing more is spent` : '') + ')' :
         s.gold_rate ? '' : ' (no gold rate measured yet)') + (t.behind ? '. Behind your level pace.' : '.') }),
     t.pct != null ? h('div', { class: 'bar', role: 'img', 'aria-label': `${t.pct}% saved` },
       h('i', { 'width%': Math.max(0, Math.min(100, t.pct)) })) : null));
@@ -4691,7 +4904,7 @@ async function loadChar(name, quiet) {
     if (!PUBLIC) more.push(loadAnalysis(name));
     if (!PUBLIC) more.push(loadDungeons(name));
     if (!PUBLIC && !STATIC) more.push(loadMeta(name));
-    if (!PUBLIC) more.push(loadTalentHistory(name));
+    more.push(loadTalentHistory(name));
     if (!PUBLIC && feat('plan')) more.push(loadPlan(name));
     if (!PUBLIC) setAsk(name);
     if (!PUBLIC && !STATIC) more.push(loadNudge(name));

@@ -1015,9 +1015,9 @@ gold_moves:
                  caveats: "Quest rewards the Recorder saw; one handed in with the Recorder off is unexplained."}
     gold_spent_copper:
       expr: _.spent_copper.sum()
-      description: "Spending the records price in the moves, copper: training."
+      description: "Training spent in the moves, copper: measured on the purse, else at the trainer's price."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: inferred, unit: copper,
-                 caveats: "Derived, never a payment seen: what the Recorder saw learned, at the bundled trainer tables' price before a reputation discount (spend_copper by spend_kind splits it). Repairs, vendor and auction purchases, flights and mail have no price here: they sit in unexplained_gold_delta. A move counts in the level and day of its first snapshot."}
+                 caveats: "What the Recorder saw learned, at the purse's own fall where two readings sit around a trainer visit alone, else at the price the trainer's window asked, else at Forever's list price, else for what only Classic's table prices at that price times what those visits paid of Classic's (spend_copper by spend_kind and spend_basis splits it). Never a Classic table price itself. Repairs, vendor and auction purchases, flights and mail have no price here: they sit in unexplained_gold_delta. A move counts in the level and day of its first snapshot."}
     gold_income_copper:
       expr: _.income_copper.sum()
       description: "Income, copper: gold_moved_copper + gold_spent_copper."
@@ -1076,10 +1076,12 @@ gold_moves:
 
 gold_spend:
   table: sem_gold_spend
-  description: "Money spent, as far as a record shows it: what the Recorder saw learned (a class spell, a recipe, a profession rank, a riding tier) at the bundled trainer tables' price, and each flight, unpriced."
+  description: "Money spent, as far as a record shows it: what the Recorder saw learned (a class spell, a recipe, a profession rank, a riding tier) and each flight, unpriced. The amount is the purse's own fall around a trainer visit (measured), else what the trainer's window asked the character (game price), else Forever's list price (forever price), else for what only Classic's table prices, that price times what the measured visits paid of Classic's (estimated); a Classic price alone is an upper bound and is never counted."
   dimensions:
     spend_kind: {expr: _.kind, description: "What was paid for: class training, recipe, profession rank, riding, flight or other learned."}
     spend_name: {expr: _.name, description: "The spell or the rank learned, when a table names it."}
+    spend_basis: {expr: _.basis_kind, description: "What the amount rests on: measured (the purse fell between two readings with this trainer visit alone in between), game price (what the trainer's window asked this character for the spell, its reputation discount included: trainer_prices), forever price (Forever's list price: a class spell's from the bundled class lists, times the share this character's window asked of the list on other ranks when one was seen; a recipe; riding), estimated (only Classic's table prices it: that price times what the measured visits paid of Classic's), classic table (upper bound) (nothing counted) or none."}
+    spend_table_copper: {expr: _.table_copper, description: "The bundled table's price of the thing learned, copper: Forever's list price for a class spell the bundled class lists have, a recipe or riding, before a reputation discount; Classic's for a profession rank and a class spell the lists lack (an upper bound on Forever's). NULL without one."}
     level: {expr: _.level, is_entity: true, description: "Character level."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
@@ -1090,9 +1092,9 @@ gold_spend:
   measures:
     spend_copper:
       expr: _.copper.sum()
-      description: "Money spent that a record prices, copper: by spend_kind."
+      description: "Money spent on training, copper: by spend_kind, spend_basis."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: inferred, unit: copper,
-                 caveats: "Derived, never a payment seen: the trainer tables' price before a reputation discount (a profession rank at Classic's price). Training only: vendor purchases, repairs, the auction house and mail have no record. Counts the record's own level, where gold_spent_copper counts its move's. NULL with no priced record."}
+                 caveats: "Measured where two purse readings sit around a trainer visit alone, else the price the trainer's window asked, else Forever's list price, else estimated from those visits where only Classic's table prices the thing (spend_basis says which, the row's basis in gold_spend says how). A Classic table price is never in it: spend_table_copper has it, an upper bound. Training only: vendor purchases, repairs, the auction house and mail have no record. Counts the record's own level, where gold_spent_copper counts its move's. NULL with nothing counted."}
     spend_records:
       expr: _.rec_id.count()
       description: "Spend records: things learned, and flights."
@@ -1100,9 +1102,31 @@ gold_spend:
                  caveats: "Only what the Recorder saw: a training with it off has no row."}
     spend_unpriced:
       expr: _.rec_id.count(where=_.copper.isnull())
-      description: "Spend records with no price."
+      description: "Spend records with no amount."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: records,
-                 caveats: "A flight's fare isn't in the bundled data; a recipe may be a trainer's the guides don't list, or a pattern bought, looted or mailed."}
+                 caveats: "A flight's fare isn't in the bundled data; a recipe may be a trainer's the guides don't list, or a pattern bought, looted or mailed; a thing learned with only Classic's table price and no measured trainer visit to scale it."}
+
+trainer_prices:
+  table: sem_trainer_prices
+  description: "What a trainer's window asked this character for a spell: the game's own price, its reputation discount included, for every rank the window listed (the ones not trainable yet too). From ForeverDB's saved class trainer prices (optional addon) and the Recorder's trainer record when it carries the list."
+  dimensions:
+    trainer_spell_id: {expr: _.spell_id, is_entity: true, description: "The spell the trainer sells."}
+    trainer_price_source: {expr: _.source, description: "Who saw the price: foreverdb (the addon's saved table, one per account and class) or recorder (its trainer record)."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "When the price was seen, local time: the save of the addon's file, or the Recorder's record."}
+  measures:
+    trainer_price_copper:
+      expr: _.copper.argmax(_.ord)
+      description: "Trainer's price, copper. What the window asked for the spell, the newest seen in the group: group by trainer_spell_id."
+      metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: copper,
+                 caveats: "The price asked of the character who opened the window, after its reputation discount; ForeverDB keeps one table per account and class, so two characters of a class share it. Only spells a window listed since the addon ran. NULL without ForeverDB or a Recorder trainer record that carries the list."}
+    trainer_prices_seen:
+      expr: _.spell_id.nunique()
+      description: "Spells with a trainer price seen."
+      metadata: {kind: simple, aggregation: count_distinct, time_meaning: snapshot_observation, evidence_basis: observed, unit: spells,
+                 caveats: "Spells a trainer's window listed with a price; a hidden price is left out."}
 
 rested:
   table: sem_rested
@@ -2052,6 +2076,7 @@ class_spells:
     spell: {expr: _.spell, description: "The spell's name (the game client's)."}
     rank: {expr: _.rank, description: "The rank (1 for a spell with one)."}
     spell_level: {expr: _.spell_level, description: "The level the trainer teaches it from."}
+    training_cost_from: {expr: _.cost_from, description: "What a rank's cost is: window (what the trainer's window asked this character), list (Forever's list price, at the window's share of it when one was seen) or classic (Classic's table price, an upper bound). NULL without a cost."}
     spell_status: {expr: _.status, description: "learned (spells_known has it or a later rank), missing (still to train: with Altoholic's spellbook any rank not known; without it, ranks from a level above the one the Recorder started at), talent (a rank of a talent's spell with no rank learned) or unknown (without Altoholic's spellbook, from that level or below: learned before the Recorder, or not)."}
     spells_basis: {expr: _.basis, description: "altoholic: Altoholic's spellbook is in spells_known, the list is exact. recorder: no spellbook, an estimate from the Recorder's learn records and the ranks the player cast in a logged fight (a rank from before the Recorder that no logged fight shows cast is unknown)."}
     spell_source: {expr: _.source, description: "Who showed this very rank known: learn (the Recorder's learn record), altoholic (Altoholic's spellbook) or combatlog (the player cast it in a logged fight). NULL for a rank known only through a later rank of its spell, and for one not known."}
@@ -2068,7 +2093,7 @@ class_spells:
       expr: _.cost_copper.sum(where=_.status == 'missing')
       description: "What the missing ranks cost at the trainer, copper."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: estimated, unit: copper,
-                 caveats: "Forever's training lists before any reputation discount; a rank the lists only know from the client has no cost and adds nothing. NULL with nothing missing. An estimate without Altoholic's spellbook (spells_trainable_now): install Altoholic for the exact list."}
+                 caveats: "A rank costs what the trainer's window asked this character where one showed it (trainer_prices), else Forever's list price at the share the window asked of the list on other ranks (the character's reputation discount; the list price itself with no window seen), else Classic's table price for the few ranks the list lacks, an upper bound. A rank the lists only know from the client has no cost and adds nothing. NULL with nothing missing. An estimate without Altoholic's spellbook (spells_trainable_now): install Altoholic for the exact list."}
     spells_unknown:
       expr: _.spell_id.count(where=_.status == 'unknown')
       description: "Trainer ranks from the level the Recorder started at or below, never seen learned: learned before it, or still to learn."
@@ -2508,6 +2533,46 @@ change_kills:
       description: "Paid kills inside the change's window. At its character level: they belong to neither side."
       metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
                  caveats: "One change's: group by change_id (per_change). Above 0 the change can't be read (comparable 0): a gear change read from a logout sheet holds 42% of the kills in its window on the owner's data."}
+    change_creature_level_min_before:
+      expr: _.npc_level_min_before.min()
+      description: "Lowest creature level among the paid kills before the change."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: min, time_meaning: event, evidence_basis: observed, unit: level,
+                 caveats: "One change's: group by change_id (per_change). The Recorder's paid kills at the change's character level, outside instances. NULL with no such kill on that side."}
+    change_creature_level_max_before:
+      expr: _.npc_level_max_before.max()
+      description: "Highest creature level among the paid kills before the change."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: level,
+                 caveats: "One change's: group by change_id (per_change). The Recorder's paid kills at the change's character level, outside instances. NULL with no such kill on that side."}
+    change_level_gap_before:
+      expr: _.level_gap_before.max()
+      description: "Mean creature level minus the character's, paid kills before the change."
+      metadata: {needs_group: [change_id], decimals: 1, kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: levels,
+                 caveats: "One change's: group by change_id (per_change). The Recorder's paid kills at the change's character level, outside instances. NULL with no such kill on that side. Above 0 the creatures were higher than the character. Two sides with another gap are other mobs: their kill times don't compare."}
+    change_elite_kills_before:
+      expr: _.elite_before.sum()
+      description: "Paid kills of elites before the change. Elite, rare elite or boss, by the kill record's own rank."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
+                 caveats: "One change's: group by change_id (per_change). The Recorder's paid kills at the change's character level, outside instances. An elite beside a normal creature is not comparable: read it with change_kills_before."}
+    change_creature_level_min_after:
+      expr: _.npc_level_min_after.min()
+      description: "Lowest creature level among the paid kills after the change."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: min, time_meaning: event, evidence_basis: observed, unit: level,
+                 caveats: "One change's: group by change_id (per_change). The Recorder's paid kills at the change's character level, outside instances. NULL with no such kill on that side."}
+    change_creature_level_max_after:
+      expr: _.npc_level_max_after.max()
+      description: "Highest creature level among the paid kills after the change."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: level,
+                 caveats: "One change's: group by change_id (per_change). The Recorder's paid kills at the change's character level, outside instances. NULL with no such kill on that side."}
+    change_level_gap_after:
+      expr: _.level_gap_after.max()
+      description: "Mean creature level minus the character's, paid kills after the change."
+      metadata: {needs_group: [change_id], decimals: 1, kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: levels,
+                 caveats: "One change's: group by change_id (per_change). The Recorder's paid kills at the change's character level, outside instances. NULL with no such kill on that side. Above 0 the creatures were higher than the character. Two sides with another gap are other mobs: their kill times don't compare."}
+    change_elite_kills_after:
+      expr: _.elite_after.sum()
+      description: "Paid kills of elites after the change. Elite, rare elite or boss, by the kill record's own rank."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
+                 caveats: "One change's: group by change_id (per_change). The Recorder's paid kills at the change's character level, outside instances. An elite beside a normal creature is not comparable: read it with change_kills_after."}
     change_combat_s_before:
       expr: _.combat_s_before.sum()
       description: "Combat seconds before the change, at its level."
@@ -2523,7 +2588,7 @@ change_kills:
       expr: _.change_combat_s_before / _.change_kills_before
       description: "Combat seconds per paid kill before the change. At its character level, outside instances. Unknown (NULL) when a paid kill falls inside the change's window, with under 10 paid kills on either side, or when the level has kills on one side only."
       metadata: {needs_group: [change_id], decimals: 1, kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: reconstructed, unit: seconds,
-                 caveats: "One change's: group by change_id (per_change). The Recorder's combat time, runs between pulls included: it understates a damage change (kill_speed_combat_s). The same character level each side, not the same mobs. A change is no cause by itself: another change in the same hours shares the credit.",
+                 caveats: "One change's: group by change_id (per_change). The Recorder's combat time, runs between pulls included: it understates a damage change (kill_speed_combat_s). The same character level each side, not the same mobs: change_creature_level_min_before to change_elite_kills_after say what was killed on each side. A change is no cause by itself: another change in the same hours shares the credit.",
                  eligibility: {where: "_.comparable == 1", means: "Changes with no paid kill inside their window and 10 or more on each side."}}
     change_s_per_kill_after:
       expr: _.change_combat_s_after / _.change_kills_after
@@ -2576,6 +2641,16 @@ change_fights:
       description: "Seconds on those solo kills after the change."
       metadata: {needs_group: [change_mob], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: seconds,
                  caveats: "One change and creature level's: group by change_mob."}
+    change_solo_level_gap_before:
+      expr: _.level_gap_before.max()
+      description: "Creature level minus the character's at those solo kills before the change, mean."
+      metadata: {needs_group: [change_mob], decimals: 1, kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: levels,
+                 caveats: "One change and creature level's: group by change_mob (per_change_mob). The fight's own character level, so a side fought a level later reads a lower gap. NULL with no solo kill on that side."}
+    change_solo_level_gap_after:
+      expr: _.level_gap_after.max()
+      description: "Creature level minus the character's at those solo kills after the change, mean."
+      metadata: {needs_group: [change_mob], decimals: 1, kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: levels,
+                 caveats: "One change and creature level's: group by change_mob (per_change_mob). The fight's own character level, so a side fought a level later reads a lower gap. NULL with no solo kill on that side."}
     change_hp_before:
       expr: _.hp_before.sum()
       description: "Health of those solo kills before the change, summed."
@@ -3268,14 +3343,16 @@ views:
     dimensions: [change_kind, change_what, change_text, change_source, change_t, change_window_s, level, comparable]
     where: [{dimension: change_id, op: is not null}]
     metrics: [change_kills_before, change_kills_after, change_window_kills, change_s_per_kill_before,
-              change_s_per_kill_after]
+              change_s_per_kill_after, change_creature_level_min_before, change_creature_level_max_before,
+              change_creature_level_min_after, change_creature_level_max_after, change_level_gap_before,
+              change_level_gap_after, change_elite_kills_before, change_elite_kills_after]
   per_change_mob:
     entity: change_mob
     description: "One row per dated change and creature level, on the combat log's fights: the solo kills of normal creatures of that level before and after the change, and the seconds per 1,000 health on each side."
     dimensions: [change_id, creature_level, change_kind, change_what, change_text, change_t, comparable]
     where: [{dimension: change_mob, op: is not null}]
     metrics: [change_solo_kills_before, change_solo_kills_after, change_window_fights, change_s_per_1000hp_before,
-              change_s_per_1000hp_after]
+              change_s_per_1000hp_after, change_solo_level_gap_before, change_solo_level_gap_after]
   per_creature_level:
     entity: creature_level
     description: "One row per creature level fought in the combat log's fights: solo kills, their median kill time and seconds per 1,000 health, and the kills another player landed."
@@ -3458,10 +3535,10 @@ store_models:
       build_spec: {expr: _.spec, description: "The tree with the most points, by the client's name for it; NULL when two trees are level."}
       build_points: {expr: _.points, description: "Points spent in the build."}
       build_source: {expr: _.build_source, description: "Who read the build for this fight: foreverdb, wowsims or battlenet. One build can be read by several."}
-      build_basis: {expr: _.basis, description: "reads: the fight is between two reads that showed the build. in_force: after an addon's newest read, with no talent change stored since."}
+      build_basis: {expr: _.basis, description: "reads: the fight is between two reads that showed the build. in_force: after the source's newest read, with no talent change stored since."}
       build_from: {expr: _.build_from, description: "The first read that showed the build, by any source, UTC ISO time."}
       build_until: {expr: _.build_until, description: "The last read that still showed it, by any source, UTC ISO time."}
-      build_unknown_why: {expr: _.why, description: "Why a fight has no build: change_window (inside the window a change fell in), before_first_read, after_newest_read (Battle.net's next read settles it), source_outpaced, no_source."}
+      build_unknown_why: {expr: _.why, description: "Why a fight has no build: change_window (inside the window a change fell in), before_first_read, after_newest_read (a stored source saw the talents change after Battle.net's newest read: its next read settles it), source_outpaced, no_source."}
       build_fight: {expr: _.fight_t, description: "One fight, named by its first damage (unix seconds)."}
       build_level: {expr: _.level, description: "Character level at the fight."}
       build_zone: {expr: _.zone, description: "Zone of the fight."}

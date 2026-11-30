@@ -168,6 +168,14 @@ class TalentStore(PoisonStore):
     def character_talents(self, name):
         return {**MAGE_BNET, "ranks": [{**x, "name": SECRET_PLAYER} for x in MAGE_BNET["ranks"]]}
 
+    def talent_readings(self, name, days=21, now=None):
+        # vm-wow's history of the build: Frost 6, then 8 at the read of the 18th.
+        ranks = {str(x["spell"]): {**x} for x in MAGE_BNET["ranks"]}
+        was = [{**t, "points": 6} if t["tree"] == "Frost" else t for t in MAGE_BNET["trees"]]
+        return [{"t": "2026-11-16T06:00:00Z", "until": "2026-11-18T04:00:00Z", "trees": was, "ranks": ranks},
+                {"t": "2026-11-18T06:00:00Z", "until": "2026-11-18T06:00:00Z", "trees": MAGE_BNET["trees"],
+                 "ranks": ranks}]
+
 
 @pytest.fixture
 def loaded(cat, monkeypatch):
@@ -219,6 +227,17 @@ def test_public_bundle_has_talents_and_their_icons(loaded, tmp_path, monkeypatch
     assert_public_allowlist(pub)
     d = json.loads(pub[publish.data_path("char", CHAR)])
     assert d["talents"]["spec"] == "Frost" and (d["spec"]["name"], d["spec"]["split"]) == ("Frost", "2/0/8")
+    # The public card says who read the build, and the public site tells the talent changes with
+    # their source, as the friends' page does (the allow-list above pins its fields).
+    assert (d["talents"]["source"], d["talents"]["source_key"], d["talents"]["at"]) == (
+        "Battle.net", "battlenet", MAGE_BNET["refreshed"])
+    shown = json.loads(pub[publish.data_path("talents", CHAR)])
+    # The day of each change, never its time: that would say when the player played.
+    assert shown["generated_at"] and [(c["source"], c["source_name"], c["date"]) for c in shown["changes"]] == [
+        ("battlenet", "Battle.net", "2026-11-18")]
+    assert not {"t", "window_start", "window_s"} & {k for c in shown["changes"] for k in c}
+    assert next(s for s in shown["sources"] if s["source"] == "battlenet")["status"] == "current"
+    assert not {"builds", "addon", "days", "since"} & set(shown)
     icons = {n["icon"] for s in d["talents"]["sections"] for n in s["nodes"] if n["icon"]}
     assert icons and all(pub[f"data/icon/medium/{i}.jpg"].endswith(i.encode()) for i in icons)
     for body in pub.values():
@@ -229,6 +248,17 @@ def test_public_bundle_has_talents_and_their_icons(loaded, tmp_path, monkeypatch
     assert any(re.match(r"data/icon/medium/[\w-]+\.jpg\.enc$", p) for p in zz)
     site = (env, None, (tmp_path / "zogzog.key").read_text().strip(), tmp_path / "site" / "current")
     test_zogzog_bundle_holds_only_its_allowlist(site)
+    # The friends' page: the same card, and the talent changes with their source, Battle.net's
+    # readings (vm-wow's, read as the page is built) among them, and when the page was built.
+    from tests.test_publish import opened
+
+    sealed = opened(site[2], zz)
+    card = json.loads(sealed[publish.data_path("char", CHAR)])["talents"]
+    assert (card["source"], card["source_key"]) == ("Battle.net", "battlenet")
+    th = json.loads(sealed[publish.data_path("talents", CHAR)])
+    assert th["generated_at"] and [(c["source"], c["source_name"], c["t"]) for c in th["changes"]] == [
+        ("battlenet", "Battle.net", "2026-11-18T06:00:00Z")]
+    assert next(s for s in th["sources"] if s["source"] == "battlenet")["status"] == "current"
 
 
 def test_character_battlenet_doesnt_know_gets_the_empty_card(monkeypatch, loaded):

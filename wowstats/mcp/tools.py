@@ -462,6 +462,9 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
         # How the player plays, in one read (wowstats.mcp.playstyle): what
         # each answer rebuilt in tens of calls (analyst A/B, 2026-11-29).
         "play": playstyle.profile(m, recorded, dur, gold) if m else None,
+        # Where the play analysis stands and how to refresh it, on every
+        # answer (auto.Service.freshness): the page's line, the same object.
+        "analysis_status": analysis_status(ctx, char),
         **summary_talents(ctx, char),
         "other_characters": sorted({c["char"] for c in chars if c.get("char") and c["char"] != char}),
         # From Polestar's level splits rather than the Recorder or the sheet.
@@ -1651,6 +1654,7 @@ def t_play_analysis(ctx: Ctx, args: dict) -> dict:
     a.pop("runs", None)
     if a.get("last_analysis"):
         a["age"] = analysis_age(ctx, char)
+    a["analysis_status"] = analysis_status(ctx, char)
     return a
 
 
@@ -1660,6 +1664,22 @@ def analysis_age(ctx: Ctx, char: str) -> dict | None:
     from wowstats.analysis import auto
 
     return auto.service().age(ctx.environ(), char, ctx.store)
+
+
+def analysis_status(ctx: Ctx, char: str) -> dict:
+    """Where the character's analysis stands (wowstats.analysis.auto,
+    Service.freshness): current, getting old, out of date, made on older
+    analysis data or never run, with the facts and the ways to refresh it.
+    On every answer of play_analysis and character_summary, and the page's
+    line (owner, 2026-11-30). A read that failed is said in it (state
+    `unknown`, or `unknown_why`): never None, never the answer's error."""
+    from wowstats import eventcache
+    from wowstats.analysis import auto
+
+    # Its own read of the play since: not the data the answer's `as_of`
+    # speaks for (a kept analysis says the data it was built on).
+    with eventcache.reading():
+        return auto.service().freshness(ctx.environ(), char.replace(" ", "-"), ctx.store)
 
 
 # What a tool does to the person's state (the analysis run and kept
@@ -1834,7 +1854,7 @@ MARKET = Tool("market", "WoW Token and rulesets (API)",
 TOOLS = TOOLS + (
     Tool("play_analysis", "Play analysis",
          "The kept analysis of how the player plays: findings (each with its SQL, re-run nightly), nudges, time per "
-         "level. `age`: out_of_date true, or null (unknown_why): say so, offer dashboard_refresh. A finding with "
+         "level. `analysis_status`: say it when its state isn't current, and offer dashboard_refresh. A finding with "
          "`revalidate` is unconfirmed; advice resting on one is in `on_hold`, not `nudges`: don't give it. Quote a "
          "`carried_note` as is. Read it before advising.",
          schema({"char": CHAR}), t_play_analysis),
@@ -1845,6 +1865,21 @@ from .plantools import PLAN_TOOLS  # noqa: E402
 from .proftools import PROF_TOOLS  # noqa: E402
 
 TOOLS = TOOLS + PLAN_TOOLS + ANALYSIS_TOOLS + CLASS_TOOLS + PROF_TOOLS
+
+from .skilltools import t_skills  # noqa: E402
+
+# The skills over a tool call, for a client that has no skills (skilltools):
+# the same files the Skills extension serves.
+TOOLS = TOOLS + (
+    Tool("skills", "How-to skills",
+         "How to answer the common questions with these tools: plan a session, gear, professions, dungeons, gold, "
+         "analyse the play, and the analyst's method for advice. When your client offers skills, load the matching "
+         "wow-* skill instead. When it doesn't, call this first for a how-to question: no argument for the list, "
+         "then `name`. Reads no player data.",
+         schema({"name": {"type": "string", "description": "a skill's name from the list (wow-...)"},
+                 "file": {"type": "string", "description": "another file the skill lists; default SKILL.md"}}),
+         t_skills),
+)
 
 # Knowledge-base text is written by a model from web pages and merges on its
 # own when the gates pass (docs/kb.md, "The refresh job"): a stored
@@ -1964,7 +1999,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     extra = sorted(set(args) - allowed)
     if extra:
         raise ToolError(f"unknown argument(s): {', '.join(extra)}")
-    if name == "data_status":  # No account data or character-store dependency.
+    if name in ("data_status", "skills"):  # No account data or character-store dependency.
         return tool.fn(ctx, args)
     from wowstats import eventcache, itemfacts
     from wowstats.analysis import copies, drive

@@ -42,7 +42,7 @@ def test_the_reference_has_every_class():
         # lists miss (Druid 8 to 14) comes from the client, without a price.
         assert [n for n in range(4, 61, 2) if str(n) not in v["spells"]] == [], c
         for rows in v["spells"].values():
-            assert all((r.get("from") == "client") == (r["cost_copper"] is None) for r in rows), c
+            assert all((r.get("from") == "client") == (r.get("classic_copper") is None) for r in rows), c
 
 
 @pytest.mark.parametrize("cls", cg.CLASSES)
@@ -172,8 +172,21 @@ def test_train_now_lists_only_what_the_spellbook_lacks():
     ranks = [r for lv in range(1, 43) for r in cg.taught("PRIEST", lv, "Human", "Alliance")]
     status = {r["id"]: "learned" for r in ranks} | {15265: "missing", 10957: "unknown"}
     now = cg.train("PRIEST", 42, "Human", "Alliance", book={"status": status, "basis": "recorder"})["now"]
-    assert [(r["name"], r["rank"], r["cost"]) for r in now["spells"]] == [("Holy Fire", 5, "2g 20s")]
-    assert (now["cost"], now["cost_copper"], now["unknown_ranks"], now["basis"]) == ("2g 20s", 22000, 1, "recorder")
+    assert [(r["name"], r["rank"], r["cost"]) for r in now["spells"]] == [("Holy Fire", 5, "1g 40s")]
+    assert (now["cost"], now["cost_copper"], now["unknown_ranks"], now["basis"]) == ("1g 40s", 14000, 1, "recorder")
+    # Forever's list price, before a discount; with the trainer's own window, what it asked: the rank itself,
+    # or the list at the share the window asked on other ranks (Mind Blast rank 6: 1g 17s of 1g 30s, 0.90).
+    book = {"status": status, "basis": "recorder"}
+    assert cg.train("PRIEST", 42, "Human", "Alliance", book=book)["cost_basis"] == (
+        "1 at Forever's list price, before a reputation discount (no trainer window of this character seen)")
+    seen = cg.train("PRIEST", 42, "Human", "Alliance", book=book, shown={15265: 12345})
+    assert (seen["now"]["cost"], seen["cost_basis"].split(";")[0]) == (
+        "1g 23s", "1 at the price the trainer's window asked this character, its reputation discount included")
+    off = cg.train("PRIEST", 42, "Human", "Alliance", book=book, shown={8106: 11700})
+    assert off["now"]["cost"] == "1g 26s" and "times 0.90, what the window asked of the list on 1 rank " in off["cost_basis"]
+    # A rank only Classic's table prices (Binding Heal rank 2) says so on its row.
+    old = cg.train("PRIEST", 42, "Human", "Alliance", book={"status": status | {15265: "learned", 1240770: "missing"}})
+    assert old["now"]["spells"][0]["cost_from"] == "classic table (upper bound)" and "upper bound" in old["cost_basis"]
     # A character that skipped dozens of ranks: the newest ten one by one, the rest counted and priced.
     none = cg.train("PRIEST", 42, "Human", "Alliance", book={"status": {r["id"]: "missing" for r in ranks}})["now"]
     assert len(none["spells"]) == cg.TRAIN_ROWS and none["spells"][0]["level"] == 42

@@ -15,6 +15,7 @@ since 2026-11-20 they come from Battle.net's API only (no add-on).
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
 import math
@@ -163,7 +164,20 @@ from wowstats.stores import (
 # flights, unpriced; a purse move carries its session, what was spent in it,
 # the income that makes, who read each end, and other_copper is what no
 # record names with that spending counted.
-PREP_VERSION = 28
+# 29 (the owner's split pull, 2026-11-30): a fight or lone death an older
+# reader of the shipper sent that starts inside a fight a newer reader sent
+# is left out (superseded): the newer reader read those lines as part of its
+# fight, so the older row is a second half no reader sends again.
+# also 29 (A/B of 2026-11-30: the trainer tables are Classic's, the purse fell
+# 0.6 of them): gold_spend counts the purse's own fall around a trainer
+# visit, or the table's price times what those visits paid of it, and
+# keeps the table's price apart (table_copper, basis_kind).
+# 30 (the owner, 2026-11-30: "we need to find that"): trainer_prices, what a
+# trainer's window asked the character per spell (ForeverDB's trainerPrices,
+# the Recorder's trainer record); a class spell's table price is Forever's
+# list price where the bundled list has it, and gold_spend counts the game's
+# own price, then the list's, before any estimate from Classic's table.
+PREP_VERSION = 30
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -568,15 +582,35 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "unpriced_spends": "gold_spend's rows with no price between the two (flights, recipes with no price)",
         "source_before": "who read the first snapshot (polestar, altoholic)",
         "source_after": "who read the second"}),
+    "trainer_prices": ("What a trainer's window asked this character for a spell, copper: the game's own price, "
+                       "its reputation discount included. From ForeverDB's saved class trainer prices (optional "
+                       "addon; one table per account and class, so two characters of a class share it) and from "
+                       "the Recorder's trainer record when it carries the list. Every rank the window listed, "
+                       "the ones the character could not train yet too. One row per spell, source and price: a "
+                       "price that changed makes a new row.", {
+        "t": "when it was seen, unix s: the save of the addon's file, or the Recorder's record",
+        "time_local": "t, local", "spell_id": "the spell", "copper": "the price asked, copper",
+        "source": "foreverdb or recorder", "newest": "1 on the newest price of the spell, else 0"}),
     "gold_spend": ("Money spent, as far as a record shows it (wowstats.spending): a spell, a recipe, a profession "
-                   "rank or a riding tier the Recorder saw learned, at the price the bundled trainer tables ask "
-                   "(derived, never a payment seen), and each flight taken, unpriced. Vendor purchases, repairs, "
-                   "the auction house and mail have no record and no row.", {
+                   "rank or a riding tier the Recorder saw learned, and each flight taken, unpriced. The amount "
+                   "is, in this order: the purse's own fall where two readings sit around a trainer visit alone "
+                   "(measured); what the trainer's window asked the character for that spell (game price, "
+                   "trainer_prices); Forever's list price (forever price: a class spell from the bundled class "
+                   "lists, times the share the character's window asked of the list on other ranks when one was "
+                   "seen; a recipe; riding); for what only Classic's table prices, that price times what the "
+                   "measured visits paid of Classic's (estimated); else nothing counted and Classic's price as "
+                   "an upper bound. Vendor purchases, repairs, the auction house and mail have no record and no "
+                   "row.", {
         "rec_id": "the learn, skill or taxi record", "t": "its time, unix s", "time_local": "t, local",
         "level": "level then", "session_id": "its login span",
         "kind": "class training, recipe, profession rank, riding, flight or other learned",
         "ref_id": "the spell learned, or the skill line", "name": "the spell or the rank, when a table names it",
-        "copper": "the price, copper; NULL when no table has one", "basis": "where the price is from, or why none"}),
+        "copper": "the amount counted, copper; NULL when only an upper bound or nothing is known",
+        "basis": "what the amount rests on, in words, or why there is none",
+        "table_copper": "the bundled table's price, copper: Forever's list price for a class spell the list has, "
+                        "a recipe or riding, before a reputation discount; Classic's for the rest (an upper "
+                        "bound); NULL without one",
+        "basis_kind": "measured, game price, forever price, estimated, classic table (upper bound) or none"}),
     "upgrade_candidates": ("Every gear upgrade the player's own gear advice finds (ForeverDB.net's weights for "
                            "the spec the player chose, Leveling mode, items within 3 levels), one row per item and "
                            "source. Facts of the advice, no ranking: join on instance or zone to compare places.", {
@@ -697,7 +731,10 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
     "fights": ("The player's own fights from the combat log (Logs/WoWCombatLog*.txt, combat logging on), summed "
                "on the PC: one row per fight. A fight runs from the first damage the player (or the player's "
                "pet, guardians, totems) dealt or the player took to the last one; 6 seconds with neither ends it, "
-               "so a chain pull is one fight with several kills. Only the player's own numbers: another player's "
+               "so a chain pull is one fight with several kills. It stays open past those 6 seconds while the "
+               "player and a living unit of it still act on each other with no damage (attacks missed, dodged, "
+               "resisted or fully absorbed, the player's casts on it, debuffs put up either way): a pull a shield "
+               "soaks for a while is one fight. Only the player's own numbers: another player's "
                "damage is in no column.", {
         "t": "first damage, unix seconds", "t_end": "last damage dealt or taken, unix seconds (t + dur_s, to "
         "the millisecond)",
@@ -731,7 +768,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "when only a pet dealt damage", "opener_spell": "its name",
         "absorbed": "damage absorbed on the player (shields), not in damage_taken",
         "heal_taken": "healing the player received, less overheal, own heals included. The heals and absorbed "
-        "count from the first damage to 6 s after the last (or the next fight): past dur_s",
+        "count from the first damage to 6 s after the last line that kept the fight open (or the next fight): "
+        "past dur_s",
         "overheal_taken": "the overheal of it", "heal_done": "healing by the player, less overheal, on anyone",
         "overheal_done": "the overheal of it",
         "hp_low": "the player's lowest health in a line of the fight that states it; NULL when none does",
@@ -819,7 +857,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "was up since the log began, and the fights of that log before this one miss it (fights.auras_partial)"}),
     "fight_deaths": ("The player's own deaths while the combat log was on, one row each: what hit last and the "
                      "10 s before. In a fight, or outside one: no fight open then (more than 6 s after the last "
-                     "damage line, a fall), or one the player dealt no damage in, which is no row of fights.", {
+                     "line that kept one open, a fall), or one the player dealt no damage in, which is no row of "
+                     "fights.", {
         "fight_t": "the fight (fights.t); NULL for a death outside one", "t": "death, unix seconds",
         "time_local": "ISO time, local",
         "last_kind": "the last hit's source: creature, player, pet or environment",
@@ -1549,6 +1588,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _snapshots(db, rows)
     _route_position(db)
     _quests(db, questsmod.explain(rows))
+    _trainer_prices(db, rows, _who(rows, rec).get("class"))
     _gold_spend(db, _who(rows, rec).get("class"))
     _gold_moves(db)
     _loot_wanted(db)
@@ -1657,8 +1697,10 @@ def _schema(db: sqlite3.Connection) -> None:
         money_before INTEGER, money_after INTEGER, delta_copper INTEGER, quest_copper INTEGER,
         other_copper INTEGER, dings INTEGER, online_s REAL, session_id INTEGER, spent_copper INTEGER,
         income_copper INTEGER, unpriced_spends INTEGER, source_before TEXT, source_after TEXT);
+    CREATE TABLE trainer_prices (t REAL, time_local TEXT, spell_id INTEGER, copper INTEGER, source TEXT,
+        newest INTEGER);
     CREATE TABLE gold_spend (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, session_id INTEGER,
-        kind TEXT, ref_id INTEGER, name TEXT, copper INTEGER, basis TEXT);
+        kind TEXT, ref_id INTEGER, name TEXT, copper INTEGER, basis TEXT, table_copper INTEGER, basis_kind TEXT);
     CREATE TABLE reps (rec_id INTEGER, t REAL, time_local TEXT, session_id INTEGER, level INTEGER, zone TEXT,
         faction_id INTEGER, reaction INTEGER, rep_points INTEGER, rep_gained INTEGER, source TEXT);
     CREATE TABLE offers (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, zone TEXT, subzone TEXT,
@@ -2241,9 +2283,46 @@ def _quests(db, done: dict[int, dict] | None = None) -> None:
                "AND r.quest_id = quests.quest_id AND r.t = quests.closed_t)")
 
 
+def _trainer_prices(db, rows, cls: str | None) -> None:
+    """trainer_prices: what a trainer's window asked, per spell. ForeverDB's
+    table of the character's class (shipper extract_trainer_prices, feed
+    wow-foreverdb kind trainer_prices: [[spell, copper]]) and the Recorder's
+    trainer record (`services`: "spell:cost:level:state;..."; empty on every
+    record up to Recorder 0.4.3.1, which reads the list before the game has
+    loaded it). 0 is a price the addon could not read, never free."""
+    seen = []
+    for r in rows:
+        if (r.get("feed") == "wow-foreverdb" and r.get("kind") == "trainer_prices" and cls
+                and str(r.get("price_class") or "").upper() == str(cls).upper()):
+            seen += [(r["_t"], _int(e[0]), _int(e[1]), "foreverdb") for e in _json_list(r.get("prices"))
+                     if isinstance(e, list) and len(e) == 2]
+    for t, x in db.execute("SELECT t, extra FROM records WHERE kind = 'trainer' ORDER BY t"):
+        for part in _ids(_extra(x).get("services")):
+            f = part.split(":")
+            if len(f) >= 4 and f[0].isdigit() and f[1].isdigit():
+                seen.append((t, int(f[0]), int(f[1]), "recorder"))
+    out, last = [], {}
+    for t, spell, copper, source in sorted((o for o in seen if o[1] and o[2] and o[1] > 0 and o[2] > 0),
+                                           key=lambda o: (o[0], o[3], o[1])):
+        if last.get((spell, source)) != copper:
+            last[(spell, source)] = copper
+            out.append([t, _iso(t, TZ), spell, copper, source, 0])
+    newest = {}
+    for row in out:
+        newest[row[2]] = row
+    for row in newest.values():
+        row[5] = 1
+    db.executemany("INSERT INTO trainer_prices VALUES (?,?,?,?,?,?)", out)
+
+
 def _gold_spend(db, cls: str | None) -> None:
     """gold_spend: what the records show of the money spent (wowstats.spending)."""
     from wowstats import spending
+
+    shown: dict[int, list] = {}
+    for t, day, spell, copper, source in db.execute(
+            "SELECT t, SUBSTR(time_local, 1, 10), spell_id, copper, source FROM trainer_prices ORDER BY t"):
+        shown.setdefault(spell, []).append((t, copper, source, day))
 
     at = {r[0]: r[1:] for r in db.execute("SELECT rec_id, level, session_id FROM records "
                                           "WHERE kind IN ('learn', 'skill', 'taxi')")}
@@ -2251,10 +2330,18 @@ def _gold_spend(db, cls: str | None) -> None:
         cls, db.execute("SELECT rec_id, t, spell_id FROM records WHERE kind = 'learn' ORDER BY t").fetchall(),
         [(i, t, _int(_extra(x).get("skill_id")), _int(_extra(x).get("rank")), _int(_extra(x).get("max_rank")))
          for i, t, x in db.execute("SELECT rec_id, t, extra FROM records WHERE kind = 'skill' ORDER BY t")],
-        db.execute("SELECT rec_id, t FROM records WHERE kind = 'taxi' ORDER BY t").fetchall())
-    db.executemany("INSERT INTO gold_spend VALUES (?,?,?,?,?,?,?,?,?,?)", [
+        db.execute("SELECT rec_id, t FROM records WHERE kind = 'taxi' ORDER BY t").fetchall(), shown)
+    # What else moved money between two purse readings: a trainer visit
+    # alone between them is a price measured (spending.settle).
+    snaps = db.execute("SELECT t, money_copper FROM snapshots ORDER BY t").fetchall()
+    spending.settle(rows, [
+        (t0, t1, m1 - m0, db.execute(
+            "SELECT COUNT(*) FROM records WHERE t > ? AND t <= ? AND (kind IN ('kill', 'loot', 'vendor', 'craft') "
+            "OR (kind = 'turnin' AND COALESCE(money_copper, 0) > 0))", (t0, t1)).fetchone()[0])
+        for (t0, m0), (t1, m1) in zip(snaps, snaps[1:], strict=False)])
+    db.executemany("INSERT INTO gold_spend VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", [
         (r["rec_id"], r["t"], _iso(r["t"], TZ), *at.get(r["rec_id"], (None, None)), r["kind"], r["ref_id"],
-         r["name"], r["copper"], r["basis"]) for r in rows])
+         r["name"], r["copper"], r["basis"], r["table_copper"], r["basis_kind"]) for r in rows])
 
 
 def _gold_moves(db) -> None:
@@ -2593,7 +2680,7 @@ def _session_at(db, t: float):
     return row[0] if row and t <= row[1] + SESSION_GAP_S else None
 
 
-# A fight event with the reader's detail (shipper FIGHT_READER 2) always carries `absorbed`.
+# A fight event with the reader's detail (shipper FIGHT_READER 2 and later) always carries `absorbed`.
 # A killed creature is the Recorder's kill record of the same npc nearest its
 # death in the log, within these seconds. On the owner's two logged sessions
 # (2026-11-28 and 29) 80 of 80 kills matched, the record 1.9 s before to 0.6 s
@@ -2635,6 +2722,38 @@ def _ratio(over, under, digits: int) -> float | None:
     return round(over / under, digits)
 
 
+def superseded(rows: list[dict]) -> list[dict]:
+    """The wow-fight rows less the ones a newer reader's fight holds. The
+    shipper's reader 3 keeps a fight open while its units still act on each
+    other, so a pull reader 2 cut in two comes again as one fight under the
+    first half's id (the same start, a higher rev: dedupe keeps it). The
+    second half has an id no reader sends again; it is left out here, by
+    the rows alone: a fight or lone death whose time lies inside a fight
+    of a higher reader (after its start, up to its last damage) was read by
+    that reader as part of that fight. The reader is the rev's millions
+    (shipper FIGHT_READER * FIGHT_REV). Fights of one reader don't overlap,
+    so the one that began last before the row is the only one that can
+    hold it."""
+    fights = [r for r in rows if r.get("feed") == "wow-fight"]
+    spans: dict[int, list[tuple[float, float]]] = {}
+    for r in fights:
+        dur = _flt(r.get("duration_s"))
+        if dur is not None:
+            spans.setdefault((_int(r.get("rev")) or 0) // 1_000_000, []).append((r["_t"], r["_t"] + dur))
+    for held in spans.values():
+        held.sort()
+
+    def inside(r) -> bool:
+        reader = (_int(r.get("rev")) or 0) // 1_000_000
+        for newer, held in spans.items():
+            i = bisect.bisect_left(held, (r["_t"],)) - 1
+            if newer > reader and i >= 0 and held[i][1] + 0.0005 >= r["_t"]:
+                return True
+        return False
+
+    return [r for r in fights if not inside(r)] if len(spans) > 1 else fights
+
+
 def _fights(db, rows) -> None:
     """The player's own fights from the combat log (shipper fight_send,
     feed wow-fight): one row per fight, and its detail's rows (fight_spells,
@@ -2642,11 +2761,13 @@ def _fights(db, rows) -> None:
     fight_deaths, each joined to it on fight_t). A fight the shipper sent,
     then reopened with lines the client wrote late, or read again with a
     newer reader, comes again whole under the same source_id and a higher
-    rev: build's dedupe keeps that copy. Its level is the Recorder's at the
-    fight's start (the log has no level of the player). A fight an older
-    shipper read has no detail: its detail columns are NULL and `detail`
-    says why."""
-    fights = [r for r in rows if r.get("feed") == "wow-fight" and _flt(r.get("duration_s")) is not None]
+    rev: build's dedupe keeps that copy, and the half of a pull an older
+    reader cut in two is left out (superseded). Its level is the Recorder's
+    at the fight's start (the log has no level of the player). A fight an
+    older shipper read has no detail: its detail columns are NULL and
+    `detail` says why."""
+    rows = superseded(rows)
+    fights = [r for r in rows if _flt(r.get("duration_s")) is not None]
     out, spells, sources, creatures, players, auras, deaths = [], [], [], [], [], [], []
 
     def add_deaths(fight_t, r) -> None:
@@ -2735,7 +2856,7 @@ def _fights(db, rows) -> None:
                           int(a.get("on") == "self" and _int(a.get("id")) in known)))
         add_deaths(t, r)
     # A death no fight carries (shipper death_send): no fight open, or one the player dealt no damage in.
-    for r in sorted((r for r in rows if r.get("feed") == "wow-fight" and truthy(r.get("lone_death"))),
+    for r in sorted((r for r in rows if truthy(r.get("lone_death"))),
                     key=lambda r: r["_t"]):
         add_deaths(None, r)
     # A log that didn't begin by listing the player's auras: any of its fights may miss one.

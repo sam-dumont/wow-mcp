@@ -212,6 +212,26 @@ PUBLIC: dict[str, dict] = {
                  "picture": {"ext": None, "pending": None}},
     # The cards of the items the answers above name (their tooltips).
     "items": {"items": [CARD]},
+    # The talent changes (views.talent_history; owner, 2026-11-30: the public
+    # page tells them as the friends' page does): exactly what the section
+    # draws. Each change with its source, its day (never a time of day: that
+    # tells a visitor when the player played; owner, 2026-11-30), the points
+    # per tree before and after and the talents gained and dropped; each
+    # source's standing;
+    # where two sources differ now; what WoWSims Exporter can't save. No
+    # builds per fight, no fight, no other player. Not the addon hint (a
+    # step for the player, not for a visitor), and a source is its name and
+    # its state: never when it was last read (owner, 2026-11-22, as the
+    # card's coverage), nor the lines on what it can and can't show (how
+    # each addon reads, and what its reads missed: the player's business).
+    "talents": {**{k: None for k in ("char", "available", "why", "generated_at")},
+                "sources": [{k: None for k in ("source", "name", "status", "why")}],
+                "changes": [{**{k: None for k in ("date", "source", "source_name", "basis")},
+                             "before": [TREE_POINTS], "after": [TREE_POINTS],
+                             "gained": [{k: None for k in ("name", "spell", "from", "to")}],
+                             "dropped": [{k: None for k in ("name", "spell", "from", "to")}]}],
+                "disagree": [{"what": None, "values": [{"source": None, "value": None}]}],
+                "not_recorded": [None]},
     # The 3D viewer's answer (wowstats.model3d): the recipes to draw (the
     # updated model, and the original one for the page's Classic toggle),
     # the look's source and the gear it wears.
@@ -510,12 +530,17 @@ ZOGZOG: dict[str, dict] = {
     # .verify.shareable_action: actions with where, what blocks them and the
     # next step; no player, creature, time, date or where the character is
     # now) and the time per level. Pattern lines describe: never here.
-    # The talent history's stored sources (views.talent_history without its
-    # live reads: publish never bundles Battle.net's).
-    "talents": {**_keys("char", "days", "available", "why", "since"),
-                "sources": [_keys("source", "name", "status", "last_read", "cadence", "shows", "cannot_show")],
+    # The talent history as the full view tells it (views.talent_history):
+    # the stored sources and Battle.net's readings of the last 3 weeks, read
+    # from vm-wow when the bundle is built, each change with its source.
+    # `generated_at`: the page drops the Battle.net part of a bundle older
+    # than the store's 23 days (web/app.js BNET_KEPT_DAYS).
+    "talents": {**_keys("char", "days", "available", "why", "since", "generated_at"),
+                "sources": [_keys("source", "name", "status", "why", "first_read", "last_read", "cadence", "shows",
+                                  "cannot_show")],
                 "addon": _keys("name", "url", "then"),
-                "changes": [{**_keys("date", "t", "source", "source_name", "basis", "window_start", "window_s"),
+                "changes": [{**_keys("date", "t", "source", "source_name", "basis", "window_start", "window_s",
+                                     "outage"),
                              "before": [_keys("tree", "points")],
                              "after": [_keys("tree", "points")],
                              "gained": [_keys("name", "spell", "from", "to")],

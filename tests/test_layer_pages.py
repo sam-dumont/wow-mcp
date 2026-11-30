@@ -26,6 +26,9 @@ once. Nibbet's gear history also waits for Whitemane's Chapeau's required level.
 Retaken once for the layer's rounding (2026-11-29: a sum of seconds carries 1 decimal,
 a ratio 2, so both stores and any row order give the same digits): one dungeon's XP an
 hour moved from 20,991 to 20,992, nothing else.
+Retaken once for Forever's class training prices (2026-11-30, the owner: "we need to find
+that"): the class guide's `cost_copper` is Forever's list price where it was Classic's (a
+level 46 priest rank 2g 60s, now 1g 70s), nothing else.
 This test builds the answers again and compares them number for number.
 
 The snapshot leaves out what isn't the layer's (NOT_LAYER): the gear advice

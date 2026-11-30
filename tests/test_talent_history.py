@@ -253,19 +253,38 @@ def test_every_missing_source_says_one_honest_thing():
     assert bnet(h)["status"] == "current"
 
 
-def test_no_bundle_carries_battle_nets_readings():
-    """Blizzard's 30 days: Battle.net's talent readings are the live full
-    view's own answer (/api/talents), never in a bundle. The sealed bundle
-    may carry the changes only when they come from the player's own WoWSims
-    Exporter saves and the rest of the stored history (wowstats/publish.py
-    asks without the live reads); the public one never has them."""
-    assert "changes" not in json.dumps(redact.PUBLIC, default=str) and "talents" not in redact.PUBLIC
+def test_the_sealed_bundle_tells_the_changes_as_the_full_view_does():
+    """The talent changes of a published page follow the full view's chain
+    (owner, 2026-11-30): the sealed bundle's answer is talent_history's own,
+    Battle.net's readings among its sources, read from vm-wow when the page
+    is built, each change with its source and the answer with its build
+    time (the page drops the Battle.net part of a bundle older than vm-wow's
+    23 days: tests/test_talent_history_browser.py). The public bundle has
+    them too, cut down to what its section draws: no builds (what a fight's
+    build is read from), no addon hint. No card answer carries a history."""
+    assert "talents" in redact.PUBLIC and "talent_history" not in json.dumps(redact.PUBLIC, default=str)
     assert "talents" in redact.ZOGZOG and "talent_history" not in json.dumps(redact.ZOGZOG, default=str)
     d = {"char": "X", "header": {}, "talent_history": {"changes": [{"date": "2026-11-01"}]}}
     for tier in (redact.public, redact.zogzog):
         assert "talent_history" not in json.dumps(tier("char", d))
+    h = {**hist(Plain(readings=BNET)), "generated_at": "2026-11-30T08:00:00Z"}
+    assert any(c["source"] == "battlenet" for c in h["changes"])
+    for tier in (redact.zogzog, redact.public):
+        out = tier("talents", h)
+        assert out["generated_at"] == h["generated_at"] and "builds" not in out
+        # The friends' page has each change's time; the public one its day only.
+        when = "t" if tier is redact.zogzog else "date"
+        assert [(c[when], c["source"], c["source_name"]) for c in out["changes"]] == [
+            (c[when], c["source"], c["source_name"]) for c in h["changes"]]
+        assert all(c["source_name"] and c[when] for c in out["changes"])
+        if tier is redact.public:
+            assert not {"t", "window_start", "window_s"} & {k for c in out["changes"] for k in c}
+        said = next(s for s in out["sources"] if s["source"] == "battlenet")
+        # The public page gets the source's state, never when it was last read.
+        assert said["status"] == "current" and bool(said.get("last_read")) == (tier is redact.zogzog)
+    assert "addon" not in redact.PUBLIC["talents"] and "builds" not in redact.PUBLIC["talents"]
     src = (Path(__file__).resolve().parents[1] / "wowstats" / "publish.py").read_text(encoding="utf-8")
-    assert "app.talent_history(name, live=False)" in src  # the only way into a bundle
+    assert "th = app.talent_history(name)" in src and "live=False" not in src
 
 
 def test_the_exporter_reads_the_build_daily_and_pushes_it_every_minute():
@@ -448,19 +467,21 @@ def test_a_battlenet_change_is_shown_where_no_addon_read_covers_it(cat):
 
 def test_a_fight_gets_the_build_whose_reads_hold_it_whole(cat):
     """Required addons only: Battle.net is the one build source. A fight
-    between two reads that showed a build has it; one inside the window the
-    change fell in, before the first read or after the newest has none, and
-    says which. Two builds one after the other are the change's before and
+    between two reads that showed a build has it, and so has one after the
+    newest read (in force until a source says otherwise: 44 fights on the
+    current build where the log had 52, A/B 2026-11-30); one inside the
+    window the change fell in or before the first read has none, and says
+    which. Two builds one after the other are the change's before and
     after."""
     v = FightViews([], FIGHTS, store=Plain(readings=BNET))
     got = v.fight_builds("Testpriest-Fixture", v.talent_history("Testpriest-Fixture", "PRIEST"))
     assert got["fights"] == 6 and got["sources"] == ["battlenet"]
     assert [(b["build"], b["spec"], b["sources"], b["fights"], b["kills"], b["dps"], b["s_per_kill"])
             for b in got["builds"]] == [("0/0/13", "Shadow", [read_by("battlenet", "reads", 2)], 2, 1, 20.0, 40.0),
-                                        ("13/0/0", "Discipline", [read_by("battlenet", "reads", 1)], 1, 1, 50.0,
-                                         10.0)]
-    assert {u["why"]: u["fights"] for u in got["unknown"]} == {"before_first_read": 1, "change_window": 1,
-                                                               "after_newest_read": 1}
+                                        ("13/0/0", "Discipline", [read_by("battlenet", "reads", 1),
+                                                                  read_by("battlenet", "in_force", 1)], 2, 2, 30.0,
+                                         15.0)]
+    assert {u["why"]: u["fights"] for u in got["unknown"]} == {"before_first_read": 1, "change_window": 1}
     assert all(u["means"] for u in got["unknown"])
 
 
@@ -479,11 +500,11 @@ def test_an_addons_build_comes_first_and_stands_while_nothing_moved_past_it(cat)
     assert store.asked == 0 and got["sources"] == ["wowsims"]
 
 
-def test_a_site_built_once_takes_nothing_from_battlenet(cat):
-    """The public site and the demo are built once and then static: their
-    talent history is asked with live=False (wowstats/publish.py, the only
-    way into a bundle). Then vm-wow is never asked, no change, source or
-    build of Battle.net's is in the answer, and no fight gets one."""
+def test_asked_without_battlenet_the_history_takes_nothing_from_it(cat):
+    """Where Battle.net may not be read (the MCP with the person's "Battle.net
+    data to my AI" switch off: live=False), vm-wow is never asked, no change,
+    source or build of Battle.net's is in the answer, and no fight gets one.
+    No bundle holds the builds per fight."""
     store = Counted(readings=BNET)
     v = FightViews(ROWS, FIGHTS, store=store)
     h = v.talent_history("Testpriest-Fixture", "PRIEST", live=False)
@@ -491,7 +512,7 @@ def test_a_site_built_once_takes_nothing_from_battlenet(cat):
     got = v.fight_builds("Testpriest-Fixture", h)
     assert store.asked == 0 and "battlenet" not in json.dumps(got) and got["sources"] == ["wowsims"]
     src = (Path(__file__).resolve().parents[1] / "wowstats" / "publish.py").read_text(encoding="utf-8")
-    assert "talent_history(name, live=False)" in src and "fight_builds" not in src
+    assert "fight_builds" not in src
 
 
 def test_one_build_is_one_build_whatever_the_source(cat):
@@ -551,7 +572,14 @@ def test_an_addons_newest_build_yields_to_a_later_battlenet_read():
     assert at(10000, 10100) == ("battlenet", "0/31/0", "reads", None)
     assert at(6000, 6100) == (None, None, None, "source_outpaced")
     assert at(3000, 3100) == ("foreverdb", "31/0/0", "in_force", None)
-    assert at(21000, 21100) == (None, None, None, "source_outpaced")
+    # After Battle.net's newest read its build stays in force, until a stored source says the talents
+    # changed: the Recorder saw a talent spell learned at 20500 (to the second), so a fight before it
+    # keeps the build and one after it has none.
+    assert at(21000, 21100) == ("battlenet", "0/31/0", "in_force", None)
+    learned = [(20500.0, 20500.0)]
+    assert storemodels.build_at(20100, 20200, builds, order, learned)[1] == "in_force"
+    assert storemodels.build_at(21000, 21100, builds, order, learned) == (None, None, "source_outpaced")
+    assert storemodels.build_at(21000, 21100, builds[1:], order, learned) == (None, None, "after_newest_read")
     # No Battle.net at all (the switch off): the addon's build stands, as before.
     assert storemodels.build_at(10000, 10100, builds[:1], order)[1] == "in_force"
 
