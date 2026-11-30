@@ -135,6 +135,8 @@ def test_the_mcp_answers_by_level(served, sc):
     out = T.call(ctx, "plan_session", {"char": D.CHAR, "hours": 2})
     assert out["supported"] and out["estimated"] and "/psrec on" in out["unlock"]
     assert out["facts"]["unlock"] == out["unlock"]
+    # A plan made without the Recorder says so in its own answer, as every read does (parked 25).
+    assert out["coverage"]["recorder"]["state"] == "unavailable" and out["missing"]
     # The plan as data to choose from: no scripted text, the route priced as option o0.
     assert out["blocks"] and "markdown" not in out and "brief" not in out
     assert out["options"][0]["id"] == "o0" and out["options"][0]["total"]["s"]["v"] == 7200

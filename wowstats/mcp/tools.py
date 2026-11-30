@@ -1734,6 +1734,15 @@ class Tool:
     # May run as an MCP task (wowstats.mcp.tasks): its first call for a
     # character builds the analysis workspace, seconds of work.
     task: bool = False
+    # Carries `coverage` and `missing` (call): what the answer stood on and
+    # what it can't see. None: every tool that only reads. A tool that
+    # writes and still answers from the character's play (plan_session)
+    # says True.
+    footnotes: bool | None = None
+
+    @property
+    def says_sources(self) -> bool:
+        return (not self.writes) if self.footnotes is None else self.footnotes
 
     def __post_init__(self):
         if self.writes not in WRITES:
@@ -2058,12 +2067,12 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         # 1,500 and a longer coverage line cut the answer.
         note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
         out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note)
-    if isinstance(out, dict) and not tool.writes and "missing" not in out:
+    if isinstance(out, dict) and tool.says_sources and "missing" not in out:
         gap = missing_for(ctx, tool, args, out)
         if gap is not None:
             out = {**out, "missing": gap}
     # A one-character answer (it names its `char`) says what it stood on.
-    if isinstance(out, dict) and not tool.writes and "coverage" not in out and isinstance(out.get("char"), str):
+    if isinstance(out, dict) and tool.says_sources and "coverage" not in out and isinstance(out.get("char"), str):
         cov = coverage_for(ctx, out["char"])
         if cov is not None:
             out = {**out, "coverage": cov}

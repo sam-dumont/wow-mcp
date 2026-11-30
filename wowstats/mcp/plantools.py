@@ -478,7 +478,7 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
                                  "description": "How long to plan for, in hours."},
               "constraints": {"type": "string", "maxLength": 300,
                               "description": "Limits in plain words: 'no dungeons', 'only 2h', 'level tailoring'."},
-              "context": CONTEXT}), t_plan_session, writes="replaces"),
+              "context": CONTEXT}), t_plan_session, writes="replaces", footnotes=True),
     T.Tool("check_plan", "Check a plan write-up",
            "Checks a write-up of the latest plan: lists every number in the text that none of the plan's facts "
            "or priced options holds, and every sentence that breaks the player's own constraints from "
