@@ -15,10 +15,9 @@ the run's state and judges every number: a kept finding is one whose numbers
 match its saved query on a re-run, and the query is kept with it for you to
 read. That checks the numbers, not the reading. The one exception is opt-in:
 a host who configures an AI provider has the server run the analysis itself
-after `ANALYSIS_STALE_PLAYED_HOURS` of play without a refresh, or when the
-one who pays for it clicks Refresh on their own page
-([Server-side analysis](self-host/server-analysis.md)); no MCP call starts
-one. The character page's **Ask Claude** and **Ask ChatGPT** links
+after `ANALYSIS_STALE_PLAYED_HOURS` of play without a refresh
+([Server-side analysis](self-host/server-analysis.md)); no MCP call and no
+button starts one. The character page's **Ask Claude** and **Ask ChatGPT** links
 open a new chat (`https://claude.ai/new?q=`, `https://chatgpt.com/?prompt=`: ChatGPT's `?q=` would send it at once) with
 one instruction typed in, "Using the wow connector, run the analyse prompt
 for <character>.", and nothing else: no data in the link, nothing sent
@@ -35,14 +34,14 @@ The same list, generated from the server's registry with every argument:
 | Tool | What it answers |
 | --- | --- |
 | `data_status` | Running wow-stats version, bundled data releases and builds, last accepted source change, weights fetch date and KB digest weeks. Takes no arguments and works without any characters. |
-| `character_summary` | Level, XP, gold, time in this level, pace over the last 3 levels, ETA to the next, and `play`: how the player plays in one read (group share, XP by source, time on foot, downtime between pulls, deaths, gold (net, spent, income, unexplained, recent against earlier), professions, pull size, damage make-up), each field with the source that answered, its n, basis, what that source cannot see and its metrics, or `unknown` when no source has it |
+| `character_summary` | Level, XP, gold, time in this level, pace over the last 3 levels, ETA to the next, the talents now (`talents`, with its source and read time, or `talents_why`), `analysis_status` (where the play analysis stands and how to refresh it), and `play`: how the player plays in one read (group share, XP by source, time on foot, downtime between pulls, deaths, gold (net, spent, income, unexplained, recent against earlier), professions, pull size, damage make-up), each field with the source that answered, its n, basis, what that source cannot see and its metrics, or `unknown` when no source has it |
 | `levels` | Time per level, slowest and median, from Polestar's splits |
 | `sessions` | Play sessions (330 s without a Recorder record ends one), with XP, deaths, quests, dungeons, who you grouped with |
 | `zones` | Time, XP and deaths per zone, XP per hour |
 | `guide_steps` | Time per guide step, steps you jumped or skipped, and the guide's expected time on Polestar's route |
 | `deaths` | Deaths by zone and what killed you |
 | `dungeons` | Runs, length, XP per hour. With `options`: dungeons ranked, fits now or opens at level N; one more run at your level now (`gain`: time, XP, share of the level, XP/h against your recent XP rate (`pace_xp_per_hour`: XP per played hour over the last 3 finished levels, or the planner's questing rate before one, `pace_from` says which), the quests to pick up; the same line as the Overview and the Dungeons panel); expected gear per clear, top items (with `bis_pct`, `bis_pct_worn`, `delta_pct`); for done ones a redo verdict and the loop numbers |
-| `players` | People you grouped with, how often. With `groups`: also the dungeon runs with group size, bosses, wipes and deaths. No addon saves who was in a group, and the tool says so |
+| `players` | Other players the character keeps running into, one row a person whatever named them: days seen, days grouped, contexts, level, class, zones, and `sources` (what named them: the combat log, ForeverDB_Helper, Polestar's probe; what each can see). A regular is someone seen on two different days. With `groups`: also the dungeon runs with group size, bosses, wipes, deaths and who was in the party (`names_known` when some names are missing) |
 | `prices` | Your own Auctionator scans (feed `wow-prices`) |
 | `inventory` | What the character holds in its bags and bank with counts (feed `wow-bags`), filtered by part of a name or an id, and when each was read: the bank is as of the last time you opened it, and `note` says so past 3 days. A shipper from before the counts gives the IDs only, `counts_known` false |
 | `professions` | Per crafting profession: skill and cap, recipes known, patterns held, the skill-up route from Polestar's profession guide up to `target` (crafts in order with counts, bolts first, recipes to learn, trainer ranks), the mats against the bags and bank (counts) priced at vendor and auction house prices, the gold against the character's gold and riding goal, and the crafted gear it opens, craft or buy. `item`: one crafted item's recipe, mats and price. Data: `data/craft-reference.json` (`tools/craft_reference/export.py`) |
@@ -51,33 +50,35 @@ The same list, generated from the server's registry with every argument:
 | `next_moves` | "Besides following Polestar, what should I do now?" Upgrades in reach (with the same `bis_pct`, `bis_pct_worn`, `delta_pct` as `gear`), dungeons that drop them, profession trainer visits due, rested XP, time to the next level; each point with the data it came from |
 | `sanity_check` | "Is there anything stupid I'm doing?" Death clusters (zone, creature, level gap) with the likely killer, guide steps far over plan, steps passed over, upgrades not taken, a capped profession, unspent talent points, slow levels; each finding with its data. `combatlog` says what the combat log holds for the character (state, fights, how many of the deaths listed are inside one), and the note is written from it. An Enchanter's bare slots are its own to do only where its skill reaches the lowest recipe for the slot; the others say the skill they need |
 | `plan_session` | A time-boxed plan for the next `hours` (0.5 to 8), with `constraints` in plain text ("no dungeons", "level tailoring") and `context` (`levelling`; `max-level-pve` and `pvp` answer "not supported yet" with KB pointers). Returns the estimator's `facts` (every number), the `blocks`, and `options`: the route and up to two runners-up priced as `price_options` prices them, for the client's model to choose from. See "Session plans" |
-| `check_plan` | A write-up of the latest plan against its facts and the player's own constraints: lists every number in the text that no fact holds, and every sentence that breaks a constraint from `plan_session` (an activity ruled out, such as "no dungeons", or more time than the plan has), naming it |
+| `check_plan` | A write-up of the latest plan against its facts and the player's own constraints: lists every number in the text that neither the facts nor the priced options hold (a number another tool gave goes in `other`, `[{value, tool}]`, and is listed back; dates and links aren't checked), and every sentence that breaks a constraint from `plan_session` (an activity ruled out, such as "no dungeons", or more time than the plan has), naming it. `ok` is true when it found nothing |
+| `price_options` | Prices up to 4 options for the next `hours`, each a list of parts run in order (the route, a dungeon by its legs, other): per part and option the seconds, XP and level reached, each with its basis, whether it fits, the route's XP over the same seconds (`vs_default`) and what can't be priced (`cant_price`). Without `options`: the route and the best dungeon trip. Stores nothing |
 | `how_did_my_plan_go` | Planned and actual online time per checkpoint, plus the calibration factor for the next plan. For dungeon forecasts saved before entry, it reports the number of matched trips and mean absolute error in seconds and XP, separately for modeled and personal-run forecasts. The XP ranking counts pairs of eligible dungeons you actually played. The three latest decisions show what happened to the first pick. |
 | `next_step` | The next 30 to 45 minutes: the first block of a short plan, the town errands, what to drop |
-| `mount_goal` | Each riding tier (from `data/kb/rules.json`): gold needed, gold left, net gold per hour over the recent sessions and all-time (each window with spent, income and the unexplained part), ETA in played time at both rates and in levels, priced options to speed it up; what isn't known (the time to a level past the route's clock) is listed under `unknown` |
+| `mount_goal` | Each riding tier (from `data/kb/rules.json`): gold needed, gold left, net gold per hour over the recent sessions and all-time (`rates`, each window with spent, income and the unexplained part), three ETAs in played time (the recent rate, the all-time rate, the income rate: the time if nothing more is spent) and in levels, `purse_fell` when the purse fell over the window (no time at that net rate), priced options to speed it up; what isn't known (the time to a level past the route's clock) is listed under `unknown` |
 | `whats_new` | Analysis findings new, held again on newer play or dropped in the last `days` (7 by default), and the nudges |
 | `kb_search` | The knowledge base, full text, each hit with its source URL, type, confidence and scope (`forever` or `classic_fallback`); `scope` filters |
 | `kb_rule` | One static rule (`riding.apprentice`, `rested.accrual`...) with its value, source and `last_verified`, plus any other lane's differing version under `conflicts`, or "unknown" |
 | `kb_topics` | The research catalogue by lane (game rules, dungeons, levelling, economy and professions, PvP, raids): counts and the day each was checked; with `lane`, its documents, contradictions (with sources) and open questions |
-| `class_guide` | How to level the character's class at its level (or `class` and `level`): the levelling spec, the guides' reference talent picks for this bracket and the next (`reference_talents`: a median over the guides, not the points to spend, with `reference_guides`: each guide's URL, build and what it takes instead; from the character's current talents on Battle.net when the MCP may read them, see below), the trainer spells to buy now and next (for the character's own class and level, `train.now` is only the ranks its recorded spellbook lacks, newest level first, the newest ten one by one and the rest counted and priced under `older`, with `cost` as 2g 20s beside `cost_copper`; the spellbook is Altoholic's, then the Recorder's learn records, then the ranks the combat log shows you cast, and `sources` names the ones used) with the class trainers in the capitals of its side, stat priority, solo play, dungeon role, class quests, mistakes and the respec moment; every statement with its source, date, confidence and scope, and the contradictions between sources (the KB's `classes` lane) |
+| `class_guide` | How to level the character's class at its level (or `class` and `level`): the levelling spec, the guides' reference talent picks for this bracket and the next (`reference_talents`: a median over the guides, not the points to spend, with `reference_guides`: each guide's URL, build and what it takes instead; from the character's current talents on Battle.net when the MCP may read them, see below), the trainer spells to buy now and next (for the character's own class and level, `train.now` is only the ranks its recorded spellbook lacks, newest level first, the newest ten one by one and the rest counted and priced under `older`, with `cost` as 2g 20s beside `cost_copper`, each priced by the first that has it: what the trainer's window asked this character, Forever's list price times the character's discount, Forever's list price, then Classic's table as an upper bound (`cost_from` on that row, `cost_basis` counts the ranks per basis); the spellbook is Altoholic's, then the Recorder's learn records, then the ranks the combat log shows you cast, and `sources` names the ones used) with the class trainers in the capitals of its side, stat priority, solo play, dungeon role, class quests, mistakes and the respec moment; every statement with its source, date, confidence and scope, and the contradictions between sources (the KB's `classes` lane) |
 | `class_meta` | The state of the meta for the character's class and spec (or `class`, `spec`, `level`): how each spec stands, the build, stat priority, gear, enchants by slot, consumables, professions and what changed lately, every statement with its source, date and confidence (the KB's `class-meta` lane and the weekly meta pass); for the character, how close it is: a 0-100 score from its talents, gear and enchants, and the top gaps with where to fix each and what is coming that concerns it, with the prep it needs (see "How close am I to the meta" in the player's guide) |
 | `talent_changes` | The character's talent changes from every source, none hidden: the Recorder's learned talent spells (to the second, no points per tree), WoWSims Exporter's saves (points per tree and ranks; as of v3.2.20 it saves by itself only at the level cap), Altoholic's spellbook, ForeverDB's talent captures, and Battle.net's last 3 weeks (read live, kept nowhere). Each change names its `source`, its `basis` (`event`: the change itself; `reads`, `first_seen`: between `window_start` and `t`) and its window. `sources` lists each one with what it can and can't show and its `status`: `current`, `outpaced` (other sources stored changes after its newest read, so its newest value may be old), `no_events`, `unavailable`, or `behind` for Battle.net when its newest read shows a build an addon's earlier capture has grown out of (no tree with more points, fewer in total: the profile lags the game; `behind` names the capture). `disagree` lists where two builds differ now (WoWSims Exporter, ForeverDB, and Battle.net's newest read), with every value and `behind`, the source whose build the fights are not filed under. `not_recorded` names talents the addon can't save. Newest first. A Battle.net change is dated between two of its reads (2 hours apart; `outage` when reads were missed and the window is wider) and listed only where no addon that reads the whole build has a read on both sides of it; a late read is no change, and neither is the profile catching up with what the addon already captured. `fight_builds`: the combat log's fights by the talent build in force, from the best source whose build holds the whole fight (ForeverDB, then WoWSims Exporter, then Battle.net between two of its reads; an addon's newest build stays in force until a stored source saw a talent change or a level gained, and a late Battle.net read holds no fight past the start of the window the addon saw the change in; a fight no read holds, between two captures of an addon, is placed by the character's level then, basis `level`: the earlier build at the level of its points, which is certain, and above it the build that level's points give, on the assumption that each point was spent at its ding, the builds in between only when the whole gain is in one talent), with fights, kills, `dps` and `s_per_kill` per build (one row per build whatever the source: every source's build is told in the class's three trees in the game's order, and `sources` says who read it for how many fights), and `unknown` for the fights with none and why (`change_window`, `before_first_read`, `after_newest_read`, `source_outpaced`, `talent_order`, `no_source`). It is joined for the answer and kept nowhere (`keepable: false`): nothing from Battle.net enters the prepared tables, so a kept finding can't quote it |
 | `news` | What's new on Forever: this week's digest from the weekly KB pass (or everything `since` a day, or an earlier `week`), one line per item in our words with its category, day, source and who it concerns (classes, levels, roles), the character's first (or filtered by `class`, `level`, `role`); the events to come with their announced day, or "announced, no date"; and `community`, what players are saying on the forums and r/wowforever (opinions, never facts; `category=community` for those alone) |
 | `skills` | The how-to skills below, for a client that gives the model tools only: the list (name and description), then a skill's `SKILL.md` or another of its files by `name` and `file`, byte for byte what the Skills extension serves. Reads no player data |
-| `play_analysis` | The character's kept analysis: findings with their SQL, nudges with feasibility, the shared lines, the last run and recheck |
+| `play_analysis` | The character's kept analysis: findings with their SQL, nudges with feasibility, the shared lines, `last_run` (with `build`, the manifest that run read) and the recheck, and `analysis_status` |
 | `analyse` | The `analyse` prompt as a tool (ChatGPT has no prompts): the procedure and where the run stands |
 | `analysis_brief` | The play analysis' brief in sections sized for a 32k context: `start`, `schema`, `profile` and `kb` (paged, 12,000 characters a page), `survey`, `lane`, `followups`, `coverage`, `synthesis` |
 | `play_sql` | One read-only SELECT on that database, paged (40 rows by default, 60 at most, 1,000 deep, 6,000 characters a page). It runs in a child process with 512 MB over the data and the query's timeout: a query past either fails alone, with a plain error, and the server carries on |
 | `list_metrics` | The semantic layer's catalogue ([Semantic layer](reference/semantic-layer.md)). Without arguments an index that fits a client's output limit: each model in one line with its metrics' names, the views per grain, the dimension names and the time grains. With `names`, `model` or `search`: each metric's kind, unit, definition, caveats and dimensions, and the views' columns (40 metrics a call) |
 | `query_metric` | Named metrics grouped, filtered and cut by day, week or month; the server writes the SQL from the model file and returns the rows, that SQL with its bound parameters and each metric's definition. A metric counted in copper also gets a `<metric>_gold` column (16g 72s 10c), so nobody converts by hand |
 | `propose_finding` | The judge: re-runs the finding's SQL (or its `metric_query`), checks every number, `expect`, `holds` and KB ids, then stores it for the character or refuses it with the reason |
-| `analysis_submit` | Hands in a pass (`survey`, `lane`, `pick`, `synthesis`); the server checks it and answers with the next step |
-| `analysis_progress` | Where the run stands (pass, lanes, queries, tables untouched, proposed, verified, refused with why), the next step, the last run and the nightly recheck. `resumes` says what going on keeps when the run sat for an hour or was another driver's. While the server's own run of the character goes, this and every tool that drives a run answer `refused: "second_driver"` with who runs it, since when and where it is ([one driver per run](self-host/server-analysis.md)) |
+| `analysis_submit` | Hands in a pass (`survey`, `lane`, `pick`, `synthesis`; a synthesis lists in `drop` each finding it leaves out, with why); the server checks it and answers with the next step |
+| `analysis_progress` | Where the run stands (pass, lanes, queries, tables untouched, proposed, verified, refused with why), the next step, the last run and the nightly recheck. `resumes` says what going on keeps when the run sat for an hour or was another driver's. While the server's own run of the character goes, this and every tool that drives a run answer `refused: "second_driver"` with who runs it, since when and where it is. The other way round, while an assistant drives (its last call under 60 minutes ago), the server's timer waits ([one driver per run](self-host/server-analysis.md)) |
 | `kb_get`, `kb_lookup` | Knowledge base documents (up to 10) and names (up to 100) by id |
 | `dashboard_refresh` | Refreshes the caller's play analysis on the client: their own model runs it, so it costs the server nothing and starts nothing there ([Server-side analysis](self-host/server-analysis.md)). Picks the character whose analysis is most out of date (or `char`) and returns `analyse`'s answer for it, plus `do` (analysis_brief, the passes, then analysis_submit, which refreshes the dashboard and resets that character's timer) and `then`, the caller's other characters with play since their refresh, one run each. Under `server_automatic_refresh`, the server's automatic refreshes only: each character's play since its refresh against the threshold, the last refresh and who did it, whether an automatic refresh of theirs runs or waits, `last_try` (how the last one ended), `budget` (`scope: "install"`: every person's runs this month against the one cap) and `yours` (`scope: "you"`: the caller's own runs, cost and tokens) |
 
-Every tool takes `char` (default: `DEFAULT_CHAR`, else the character seen
-last). A name that isn't one of yours is an error (`isError`) naming your
+Every tool about a character takes `char` (default: `DEFAULT_CHAR`, else
+the character seen last); `data_status`, `kb_rule`, `kb_topics`,
+`list_metrics`, `skills` and `market` take none. A name that isn't one of yours is an error (`isError`) naming your
 characters; a character of yours with nothing arrived yet is not, and says so
 under `missing`. An unknown metric in `query_metric` or `list_metrics` is an
 error too. Time ranges take `7d`, `36h`, `2w` or an ISO date. Rates per hour are
@@ -159,8 +160,9 @@ link without touching the tool.
 
 ## Prompts
 
-In claude.ai's `+` menu and as Claude Code slash commands. Each takes at
-most one optional argument and answers in a phone-sized format. The
+In claude.ai's `+` menu and as Claude Code slash commands. The short ones
+take at most one optional argument and answer in a phone-sized format;
+`analyse` and `coach` take two. The
 examples show the shape of what the tools return for a level 32 character;
 the client's model writes them up.
 
@@ -193,11 +195,11 @@ much does it cost to level Tailoring" went to web searches and wrote raw
 | Skill | When the model loads it | Points it at |
 | --- | --- | --- |
 | `wow-plan-session` | what to do next, a plan for N hours, how the last session went | `next_step`, `plan_session` + `check_plan`, `next_moves`, `sanity_check`, `how_did_my_plan_go` |
-| `wow-gear` | upgrades, BiS, stat weights, buy or farm an item | `gear` (`options`, `export`), `prices`, `inventory`, `mount_goal` |
-| `wow-dungeons` | is a dungeon worth it, one more run, loop it for gold | `dungeons` (`options`), `gear` (`options`) |
+| `wow-gear` | upgrades, BiS, stat weights, buy or farm an item | `gear` (`options`, `export`, `buy_now`), `prices`, `inventory`, `mount_goal` |
+| `wow-dungeons` | is a dungeon worth it, one more run, loop it for gold | `dungeons` (`options`, the quests in each option), `gear` (`options`), `price_options` |
 | `wow-professions` | what a profession costs to level, what to craft next, craft or buy | `professions`, then `inventory`, `prices`, `gear` (`options`) |
-| `wow-gold` | prices, buy or sell, gold per hour, the mount | `prices`, `inventory`, `mount_goal`, `dungeons`, `market` |
-| `wow-analyse-play` | analyse my play, or a question no typed tool answers | the typed tools first, then `list_metrics`, `query_metric`, `play_sql` on the `per_*` views, the analysis run and `propose_finding` |
+| `wow-gold` | prices, buy or sell, gold per hour, training costs, the mount | `prices`, `inventory`, `mount_goal`, `dungeons`, `class_guide` (`train`), `query_metric` on the gold metrics, `market` |
+| `wow-analyse-play` | analyse my play, or a question no typed tool answers | the typed tools first, then `list_metrics`, `query_metric`, `play_sql` on the `per_*` views (the fight and change views for "why am I slow"), the analysis run and `propose_finding` |
 | `wow-analyst` | a why, a change to make, an open question, with the topic's own skill | the method: start from `character_summary`'s play block, join two or more sources into a conclusion with its mechanism, check comparability and game rules, end on what to do tonight. Its `failures.md` lists what the A/B judges marked down |
 
 Each one is a `SKILL.md` under `wowstats/mcp/skills/`, and every other skill points to `wow-analyst` in one line (the Agent Skills
@@ -269,7 +271,8 @@ judges). A deterministic estimator
 (`wowstats/plan/estimate.py`) computes every number from your own play:
 pace per kind of step (questing, travel, town, dungeon: your time over the
 route's planned time, from 5 steps up, else your overall factor, else the
-route's own), XP per hour per kind, rested burn (measured), unplanned stops
+route's own), one XP rate for every route step (your XP per played hour over
+the last 3 finished levels, the planner's questing rate before one), rested burn (measured), unplanned stops
 (the AFK share of your recent sessions), your dungeon trips, gear sources,
 gold per hour and the mount tiers from the KB's sourced rules. A missing
 rule is "unknown", never a guess. A character with no finished level
@@ -278,8 +281,10 @@ measured gets the route's clock instead.
 Plans are kept in `ANALYSIS_STATE_DIR/plans.json` (30 per character, game
 data only: the planner never reads Battle.net data, so nothing there needs
 the 30-day expiry). `how_did_my_plan_go` lays each plan over the XP that
-followed; the median of time needed over time planned becomes the
-calibration the next plans divide their XP rate by (0.5 to 2, with its n).
+followed. The calibration the next plans divide their XP rate by is the
+median, over the reviewed plans this estimator version made, of the review's
+ratio (time needed over time planned) times the factor that plan was made
+with: the time it would have needed uncalibrated (0.5 to 2, with its n).
 
 When a session plan includes a dungeon, it also saves the other trips that
 fit your goal and time budget. Run any of them and the next review can score
@@ -296,8 +301,9 @@ size is pairs of runs. One run can appear in
 several pairs. A gear plan contributes trip times but has no XP ranking to test.
 Plans saved before this change can still score their first pick.
 
-The client's model writes the plan up from `facts` per the `brief`, then
-calls `check_plan`, which lists any number not in the facts and any sentence
+The client's model chooses among `options` and writes the plan up from
+`facts`, then calls `check_plan`, which lists any number that neither the facts
+nor the priced options hold (one from another tool goes in `other`) and any sentence
 that breaks the player's constraints from the request (an activity they ruled
 out, more time than they gave). The full view's
 plan box shows the estimator's own text.
@@ -512,16 +518,15 @@ before anything else does. Three parts behind one sticky switch:
   links, the shipper and how to tell it runs, updating (the code-free
   update line), uninstalling and troubleshooting. The personal install
   command stays on `/start`; the page points there.
-- **Your page**, from the same file's `guide.page`: the Overview, the
-  Character tab, dungeons, the plan, the Timeline, the Journal, the private
-  and public pages, Settings.
+- **Your page**, from the same file's `guide.page`: each tab of the page,
+  the private and public pages, Settings.
 - **Your AI** (MCP), short on purpose: the server URL, a client picker
   ("How to connect" is `CLIENTS` in `wowstats/mcp/helppage.py`: name, steps,
   a snippet to copy, how to tell it worked, unchecked clients marked:
   Claude, Claude Code, ChatGPT, Codex, opencode, VS Code, Copilot CLI,
   Cursor, Gemini CLI, Zed, Goose, pi with its MCP adapter, LM Studio,
-  Windsurf), four or five one-line things to ask (`ASKS`) and what the AI
-  sees (`GROUPS`), in plain words. No tool reference: the AI reads it from
+  Windsurf), three one-line things to ask (`ASKS`), what the AI sees
+  (`GROUPS`) and the skills it gets, in plain words. No tool reference: the AI reads it from
   the server, so every argument describes itself in its schema. Tests fail
   on a tool without a group or an argument without a description.
 
@@ -553,15 +558,18 @@ list what they checked and what the saved data can't support yet:
   hostile creature that targeted you within 10 s, and the units and combat
   records before it give the fight's length and the attackers); guide steps
   over 3x their planned time; steps skipped or passed over; upgrades you
-  could wear now; a profession capped at its trainer tier; unspent talent points (from Battle.net's current talents,
-  when the MCP may read them: see below);
+  could wear now; a profession capped at its trainer tier; unspent talent points (from the newest whole
+  build: ForeverDB's capture, WoWSims Exporter's save, then Battle.net's read when the MCP may read it);
+  enchantable slots with no enchant (the worn items' enchant ids from Altoholic, ForeverDB or Syndicator);
   levels much slower than your own.
 - Not possible yet: bags full and vendor trash (the shipper sends which
-  items the bags hold, not how full they are or what each sells for),
-  dungeon deaths blow by blow (no combat log).
+  items the bags hold, not how full they are or what each sells for);
+  dungeon deaths blow by blow while the combat log holds no fight for the
+  character (once it does, `sanity_check` drops that line and its
+  `combatlog` says what the fights hold).
 - Checked by `next_moves`: upgrades in reach, dungeons with upgrades,
-  profession trainer visits, rested XP, time to the next level.
-- Not possible yet: cheap auction-house wins.
+  profession trainer visits, rested XP, time to the next level. Its "not
+  possible yet" list is empty.
 
 ## How login works, and why it isn't the page login
 

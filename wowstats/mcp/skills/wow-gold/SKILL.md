@@ -20,7 +20,9 @@ Prices come from the player's own Auctionator scans of their ruleset and faction
    (training: measured on the purse, else the trainer's own price), `gold_income_copper`, `gold_quest_copper` and
    `unexplained_gold_delta`; `spend_copper` by spend kind and basis splits the spending. Repairs, purchases, sales and
    fares have no record: they are in the unexplained part, never a category.
-6. The WoW Token and whether a realm is up: `market`, only when the server lists it.
+6. Training costs: `class_guide`'s `train` prices each rank and says whose price it is (`cost_from`,
+   `cost_basis`: the trainer's window, Forever's list, or Classic's table as an upper bound).
+7. The WoW Token and whether a realm is up: `market`, only when the server lists it.
 
 Copper is the unit in the answers: 10000 copper is 1 gold. Convert only to say a tool's number in gold and
 silver, never to make a new one.

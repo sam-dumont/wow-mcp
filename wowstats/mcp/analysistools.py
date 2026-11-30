@@ -416,16 +416,18 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            _guard(t_propose_finding), writes="replaces", task=True),
     T.Tool("analysis_submit", "Hand in a pass",
            "Hand in what a pass produced: pass survey ({questions}), lane ({lane, answers, ask_next}), pick "
-           "({picks}) or synthesis ({keep, findings, nudges, patterns, clashes, driver}; add early: true to "
-           "finish before the lanes are done). The server checks it and answers with the next step.",
+           "({picks}) or synthesis ({keep, drop, findings, nudges, patterns, clashes, driver}; drop: each finding "
+           "left out, with why; early: true finishes before the lanes are done). The server checks it and "
+           "answers with the next step.",
            S({"char": CHAR, "pass": {"type": "string", "enum": ["survey", "lane", "pick", "synthesis"],
                                 "description": "The pass this answer is for (analysis_progress says which is next)."},
               "answer": {"type": "object", "description": "The pass's answer, in the shape analysis_brief gives."}},
              ("char", "pass", "answer")), _guard(t_analysis_submit), writes="replaces"),
     T.Tool("analysis_progress", "Analysis progress",
-           "Where the character's analysis run stands (pass, lanes open and done, queries, tables touched and "
-           "untouched, findings proposed, verified, refused with why), the next step, the last finished run and "
-           "the last nightly recheck. Call it first to continue in a new chat.",
+           "Where the analysis run stands (pass, lanes, queries, tables touched and untouched, findings proposed, "
+           "verified, refused with why), the next step, the last run and nightly recheck. Call it first to "
+           "continue in a new chat. `resumes`: what going on keeps when the run sat an hour or was another "
+           "driver's. While the server runs it, driving calls answer refused: second_driver, with who and where.",
            S({"char": CHAR}), _guard(t_analysis_progress)),
     T.Tool("dashboard_refresh", "Refresh my dashboard",
            "Refresh your dashboard (How you play) on the client: you, the calling model, run the analysis; it "

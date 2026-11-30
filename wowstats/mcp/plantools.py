@@ -386,7 +386,8 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
             # Held lines (on findings to revalidate) apart: analysis.standing.
             "nudges": (lines := analysis.standing(s))["nudges"], "on_hold": lines["on_hold"],
             "updated": s.get("updated"), "age": T.analysis_age(ctx, char),
-            "note": "Each night every finding's SQL runs again on the latest data and its numbers are recomputed."}
+            "note": "Each night every kept finding's SQL runs again on the latest data and its numbers are recomputed, "
+                    "except one marked to revalidate: the next analysis judges it again, or retires it."}
 
 
 def t_kb_search(ctx: T.Ctx, args: dict) -> dict:
@@ -515,8 +516,10 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "The first 45 minutes of a plan: the block(s), why, a town stop if it falls there, the two quests "
            "most worth dropping.", S({"char": CHAR}), t_next_step),
     T.Tool("mount_goal", "Mount progress",
-           "Each riding tier from the knowledge base: gold needed, gold now, net gold per hour, ETA in played hours "
-           "and in levels, whether the character is behind, and priced gold options.", S({"char": CHAR}), t_mount_goal),
+           "Each riding tier from the knowledge base: gold needed, gold now, net gold per hour over recent "
+           "sessions and all-time (`rates`, each with spent, income and the unexplained part), three ETAs in "
+           "played hours (recent, all-time, income alone) and in levels, `purse_fell`, whether the "
+           "character is behind, and priced gold options.", S({"char": CHAR}), t_mount_goal),
     T.Tool("whats_new", "New this week",
            "The play analysis' findings new in the last days, those that held again on newer play, those "
            "dropped, and the nudges. `age`: how old the analysis is, as in play_analysis.",

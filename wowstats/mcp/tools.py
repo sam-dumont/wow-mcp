@@ -1452,7 +1452,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "auction_house on an upgrade: "
                "it was listed in the player's own newest Auctionator scan, today or yesterday (auctions last 24 h "
                "at most), at that price; cheap means at most the gold the character nets in one level. buy_now: the "
-               "upgrades on sale he can wear now, the most gain per gold first.",
+               "upgrades on sale the character can wear now, the most gain per gold first.",
     }
 
 
@@ -1733,10 +1733,10 @@ class Tool:
 
 TOOLS: tuple[Tool, ...] = (
     Tool("character_summary", "Character summary",
-         "Where the character stands now: level, XP, zone, gold, time in this level, pace (XP/hour over the last 3 "
-         "levels), ETA to the next level, deaths, kills and quests in named populations (counts), the other "
-         "characters. `play`: how the player plays (group share, XP by source, travel, downtime, deaths by "
-         "creatures around, gold an hour, professions, pull size, damage), each with n and basis, or unknown.",
+         "Where the character stands: level, XP, zone, gold, time in this level, pace (XP/hour, last 3 levels), "
+         "ETA to the next, deaths, kills, quests, other characters, `talents` now (or `talents_why`), "
+         "`analysis_status`. `play`: how the player plays (group share, XP by source, travel, downtime, deaths, "
+         "gold an hour, professions, pull size, damage), each with n and basis, or unknown.",
          schema({"char": CHAR}), t_character_summary),
     Tool("data_status", "Version and data sources",
          "The running wow-stats version and bundled source revisions, client builds, ForeverDB weights fetch date "
@@ -1868,10 +1868,10 @@ MARKET = Tool("market", "WoW Token and rulesets (API)",
 # Last: clients that list the tools show the long-standing ones first.
 TOOLS = TOOLS + (
     Tool("play_analysis", "Play analysis",
-         "The kept analysis of how the player plays: findings (each with its SQL, re-run nightly), nudges, time per "
-         "level. `analysis_status`: say it when its state isn't current, and offer dashboard_refresh. A finding with "
-         "`revalidate` is unconfirmed; advice resting on one is in `on_hold`, not `nudges`: don't give it. Quote a "
-         "`carried_note` as is. Read it before advising.",
+         "The kept analysis of how the player plays: findings (SQL re-run nightly), nudges, `last_run`. "
+         "`analysis_status`: say it when it isn't current, and offer dashboard_refresh (refused while the server "
+         "runs one). A finding with `revalidate` is unconfirmed and not re-run; advice resting on one is in "
+         "`on_hold`, not `nudges`: don't give it. Quote a `carried_note` as is. Read it before advising.",
          schema({"char": CHAR}), t_play_analysis),
 )
 from .analysistools import ANALYSIS_TOOLS  # noqa: E402 - they build on the helpers above

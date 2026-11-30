@@ -76,7 +76,7 @@ def a_gap(off_s: float, of_s: float | None = None) -> bool:
     the level), GAP_SHARE of it too."""
     return off_s >= GAP_MIN_S and (of_s is None or off_s >= GAP_SHARE * of_s)
 RECORDER_OFF_FIX = "Type /psrec on once in game, then /reload."
-BNET_NEVER = "Battle.net reads each character within 2 hours of its first upload."
+BNET_NEVER = "Battle.net reads a new character within about 10 minutes of its first upload, then every 2 hours."
 BNET_DOWN = "Battle.net's store didn't answer: this is its last read. It comes back on its own."
 
 

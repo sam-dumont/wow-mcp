@@ -511,8 +511,8 @@ items from the game's cache. Game data, nothing about you.</li>
 asked a plan to work around (up to 300 characters), and the findings the analysis kept about your play.</li>
 <li>Your login's id (a number from the login service) and your page's name, set by the owner. No email address, no
 password: the login service keeps those.</li>
-<li>Battle.net data about your characters (their look, item level, gear, talents, achievements), fetched every 2 hours from
-Blizzard's public API, for your own characters only: a character name someone else here also sends
+<li>Battle.net data about your characters (their look, item level, gear, talents, achievements), fetched every 2
+hours from Blizzard's public API, for your own characters only: a character name someone else here also sends
 gets none, unless it is the owner's. It is deleted after 30 days at most, as Blizzard's API terms
 require. What Battle.net says your character wears also shows which quests it finished (by their
 rewards): that is read when a page or your AI asks, and never kept.</li>

@@ -15,7 +15,9 @@ don't search the web for dungeon guides and don't write SQL for this.
 2. Past runs: `dungeons` without `options`, newest first, with `trip` (quests turned in outside, trip XP
    per hour) and `party`.
 3. Gear from a dungeon: `gear` with `options` set to true names the boss and the drop chance.
-4. The quests behind a trip: `guide_steps`, or `kb_search` for a quest's giver and prerequisites.
+4. The quests behind a trip: each option's `gain.quests` and `gain.handins`; `kb_search` for a quest's
+   giver and prerequisites.
+5. A trip against the route for the next hours: `price_options` puts both on one scale.
 
 Offer up to three high-priority trips that fit now. Match the verdict and goals to the request. A group-only
 trip is worth joining when a group is already going. Give the trip time and XP per hour against the
