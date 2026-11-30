@@ -330,7 +330,11 @@ def test_the_published_pages_tell_the_changes_with_their_source(site, pw, engine
         if which == "public":
             assert not clock.search(pg.locator("#talents").inner_text()), pg.locator("#talents").inner_text()
             assert box.locator(".tsources .tshow").count() == 0  # a source is its name and state there
-            assert re.match(r"^\w{3} \d{1,2} \w{3}\b", rows.nth(0).locator(".tchd").inner_text())
+            # The newest change's own day, as the server dated it (UTC) whatever the browser's time
+            # zone. WebKit on Linux writes "Thu, 26 Nov" where Chromium and macOS write "Thu 26 Nov".
+            d = datetime.strptime(READINGS[-1]["t"][:10], "%Y-%m-%d")
+            head = rows.nth(0).locator(".tchd").inner_text()
+            assert re.match(rf"^{d:%a},? {d.day} {d:%b}\b", head), head
             assert rows.nth(0).locator(".tchw").inner_text() == "by this day, Battle.net"
         else:
             assert clock.search(rows.nth(0).locator(".tchw").inner_text())
