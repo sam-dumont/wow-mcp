@@ -2417,6 +2417,8 @@ FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "
                       "quest_id", "spots",
                       # kind quest_kill_pace (extract_quest_kill_pace)
                       "level", "ks_bands",
+                      # kind trainer_prices (extract_trainer_prices)
+                      "price_class", "prices",
                       # kinds talents, gear, talents_format, gear_format (extract_foreverdb_armory)
                       "talents", "layout", "class", "items", "addon_version", "fdb_v", "why"})
 
@@ -2675,6 +2677,51 @@ def extract_quest_kill_pace(acct: Path, chars: dict[str, dict], state: dict, out
         out.emit({"_time": iso(at), "feed": "wow-foreverdb", "kind": "quest_kill_pace", "char": char,
                   "at_basis": basis, "source_id": f"quest_kill_pace:{char}:{digest}", **body,
                   "_msg": f"{char}: quest-kill pace, {len(bands)} bands" + (f" at level {level}" if level else "")})
+
+
+# TrainerMap.lua (0.55): ForeverDB_DB.trainerPrices.class[<CLASS>][<spell ID>]
+# is the copper a class trainer's window asked for that spell, saved each time
+# the window opens or updates, for every rank it lists (the ones the character
+# can't train yet too). It is the game's own price as shown to the character
+# who opened the window, its reputation discount included; the table is one
+# per account and class, so two characters of a class share it. A hidden or
+# zero cost is unknown, never free. Not read: `prof` (keyed by name and the
+# window's status, no rank on this client), `learn` (profession totals by
+# character), and the older `trainers` table (name and status, no spell id).
+TRAINER_PRICES_MAX = 600  # spells of one class; the largest list has under 250
+
+
+def extract_trainer_prices(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-foreverdb event (kind trainer_prices) per roster character
+    each time its class's price table changes: `price_class`, `prices`
+    [[spell id, copper]]. Dated by the file's own time. Only the roster, only
+    this account's own table, only spell ids and copper."""
+    dbs = [d.get("ForeverDB_DB") for d in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")]
+    db = next((d for d in dbs if isinstance(d, dict) and isinstance(d.get("trainerPrices"), dict)), None)
+    by_class = (db or {}).get("trainerPrices", {}).get("class")
+    if not isinstance(by_class, dict):
+        return
+    at, basis = dated(*observed(acct / "SavedVariables" / "ForeverDB.lua"))
+    seen = state.setdefault("foreverdb_trainer_prices", {})
+    for char, c in sorted(chars.items()):
+        cls = str(c.get("class") or "").upper()
+        table = by_class.get(cls)
+        if not cls or not isinstance(table, dict):
+            continue
+        prices = sorted([int(k), v] for k, v in table.items()
+                        if str(k).isdigit() and isinstance(v, int) and not isinstance(v, bool)
+                        and 0 < int(k) < 10_000_000 and 0 < v < 100_000_000)[:TRAINER_PRICES_MAX]
+        if not prices:
+            continue
+        body = {"price_class": cls, "prices": prices}
+        digest = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+        if seen.get(char) == digest:
+            continue
+        seen[char] = digest
+        ev = {"_time": iso(at), "feed": "wow-foreverdb", "kind": "trainer_prices", "char": char, "at_basis": basis,
+              "source_id": f"trainer_prices:{char}:{digest}", **body,
+              "_msg": f"{char}: {len(prices)} class trainer prices seen"}
+        out.emit({k: v for k, v in ev.items() if k in EVENT_BASE or k in FDB_KEYS})
 
 
 # ForeverDB's own records of what this player killed, looted and walked
@@ -4847,6 +4894,7 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True, only: froz
         run("foreverdb", extract_foreverdb, acct, chars, state, out)
         run("foreverdb-own", extract_foreverdb_own, acct, chars, state, out)
         run("foreverdb-quest-kill-pace", extract_quest_kill_pace, acct, chars, state, out)
+        run("foreverdb-trainer-prices", extract_trainer_prices, acct, chars, state, out)
         run("foreverdb-groups", extract_foreverdb_groups, acct, chars, state, out)
         run("foreverdb-armory", extract_foreverdb_armory, acct, chars, state, out)
         run("talents", extract_talents, acct, chars, state, out)

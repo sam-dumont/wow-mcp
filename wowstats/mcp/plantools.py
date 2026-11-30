@@ -348,7 +348,7 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                     "extra_mount_copper is a second vendor mount, optional and not in need: never quote it as the "
                     "price of riding. gold_rate is net gold per online hour between purse readings, over two "
                     "windows: `recent` (the newest sessions holding 5 h online) and `all_time`, each with what the "
-                    "records show spent (training: the purse's own fall, or estimated from it), the income (net + "
+                    "records show spent (training: the purse's own fall, else the trainer's price), the income (net + "
                     "spent) and the part "
                     "no record explains. Its top-level rate (`window` says which, `window_text` on how much) "
                     "projects eta_played and gold_at_level; eta_all_time_played is the same at the all-time rate, "

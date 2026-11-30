@@ -26,7 +26,8 @@ The chains, as the data stands:
   (inside the logged fights only, so no total).
 - gold: the sheets' money between two readings (net), the training the
   Recorder saw (spent: the purse's own fall around a trainer visit, else
-  estimated from those visits, never the Classic table's price), their
+  the price the trainer's window asked, else Forever's list price; never
+  a Classic table's price), their
   sum (income) and the quest money recorded, over the Recorder's online
   time; with no online time, the amounts with no rate. Nothing records a
   repair, a purchase, a sale or a fare: they stay in `unexplained`.
@@ -226,13 +227,19 @@ def _gold(m, gold, dur) -> dict:
               "spent": gold(r["spend_copper"]) if r["spend_copper"] is not None else None,
               "records": _n(r["spend_records"])}
              for r in m.ask(metrics=["spend_copper", "spend_records"], group_by=["spend_kind", "spend_basis"])]
-    # What the trainer really asked: the purse's own fall against the bundled (Classic) table.
+    # What the trainer really asked: the purse's own fall against the bundled table (Forever's list price for
+    # a class spell), and how many prices the trainer's own window showed.
     paid = spending.paid_share(m.ask)
-    price = ({"paid_share_of_table": paid["share"], "paid": gold(paid["paid_copper"]),
-              "table": gold(paid["table_copper"]), "n": paid["ranks"],
-              "n_of": "ranks learned between two purse readings with nothing else that moves money"}
-             if paid else {"unknown": "no trainer visit sits alone between two purse readings: the bundled table's "
-                                      "price is Classic's, an upper bound, and no training is counted as spent"})
+    shown = len(spending.window_prices(m.ask))
+    price = {**({"paid_share_of_table": paid["share"], "paid": gold(paid["paid_copper"]),
+                 "table": gold(paid["table_copper"]), "n": paid["ranks"],
+                 "n_of": "ranks learned between two purse readings with nothing else that moves money"}
+                if paid else {"measured": "no trainer visit sits alone between two purse readings"}),
+             "table_is": "Forever's list price for a class spell, a recipe and riding, before a reputation "
+                         "discount; Classic's for a profession rank, an upper bound never counted as spent",
+             "window_prices": shown,
+             "window_prices_of": "spells whose price the trainer's own window showed this character (ForeverDB, "
+                                 "or the Recorder's trainer record), its reputation discount included"}
     timed = every["net_copper_per_hour"] is not None
     return {"all_time": window(every), "recent": window(f["recent"]), "earlier": window(f["earlier"]),
             "recent_is": f["recent_rule"] if f["recent"] else
@@ -242,8 +249,10 @@ def _gold(m, gold, dur) -> dict:
             "source": f"{SHEET} and {RECORDER}" if timed else SHEET,
             "basis": "net: the purse at the last reading less the purse at the first, summed over the moves. "
                      "spent: what the Recorder saw learned, at the purse's own fall where two readings sit around "
-                     "a trainer visit alone (measured), else at the bundled table's price times what those visits "
-                     "paid of it (estimated); never the table's price itself, which is Classic's. income: net plus "
+                     "a trainer visit alone (measured), else at the price the trainer's window asked (game price), "
+                     "else at Forever's list price (forever price), else for what only Classic's table prices at "
+                     "that price times what those visits paid of Classic's (estimated); never a Classic price "
+                     "itself. income: net plus "
                      "spent, so at least this was earned (at least the net when nothing is counted). quest_money: "
                      "the hand-ins "
                      "recorded. unexplained: income less quest_money, loot coin and sales less the spending no "

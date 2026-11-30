@@ -172,7 +172,12 @@ from wowstats.stores import (
 # 0.6 of them): gold_spend counts the purse's own fall around a trainer
 # visit, or the table's price times what those visits paid of it, and
 # keeps the table's price apart (table_copper, basis_kind).
-PREP_VERSION = 29
+# 30 (the owner, 2026-11-30: "we need to find that"): trainer_prices, what a
+# trainer's window asked the character per spell (ForeverDB's trainerPrices,
+# the Recorder's trainer record); a class spell's table price is Forever's
+# list price where the bundled list has it, and gold_spend counts the game's
+# own price, then the list's, before any estimate from Classic's table.
+PREP_VERSION = 30
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -577,24 +582,35 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "unpriced_spends": "gold_spend's rows with no price between the two (flights, recipes with no price)",
         "source_before": "who read the first snapshot (polestar, altoholic)",
         "source_after": "who read the second"}),
+    "trainer_prices": ("What a trainer's window asked this character for a spell, copper: the game's own price, "
+                       "its reputation discount included. From ForeverDB's saved class trainer prices (optional "
+                       "addon; one table per account and class, so two characters of a class share it) and from "
+                       "the Recorder's trainer record when it carries the list. Every rank the window listed, "
+                       "the ones the character could not train yet too. One row per spell, source and price: a "
+                       "price that changed makes a new row.", {
+        "t": "when it was seen, unix s: the save of the addon's file, or the Recorder's record",
+        "time_local": "t, local", "spell_id": "the spell", "copper": "the price asked, copper",
+        "source": "foreverdb or recorder", "newest": "1 on the newest price of the spell, else 0"}),
     "gold_spend": ("Money spent, as far as a record shows it (wowstats.spending): a spell, a recipe, a profession "
-                   "rank or a riding tier the Recorder saw learned, and each flight taken, unpriced. The bundled "
-                   "trainer tables hold Classic's prices and Forever asks less, so the amount is the purse's own "
-                   "fall where two readings sit around a trainer visit alone (measured), else Forever's own "
-                   "price where the data has one (a recipe, riding), else the Classic table's price times what "
-                   "those visits paid of it (estimated), else nothing counted and the table's price as an upper "
-                   "bound. Vendor purchases, repairs, the auction house and mail have no record and no "
+                   "rank or a riding tier the Recorder saw learned, and each flight taken, unpriced. The amount "
+                   "is, in this order: the purse's own fall where two readings sit around a trainer visit alone "
+                   "(measured); what the trainer's window asked the character for that spell (game price, "
+                   "trainer_prices); Forever's list price (forever price: a class spell from the bundled class "
+                   "lists, times the share the character's window asked of the list on other ranks when one was "
+                   "seen; a recipe; riding); for what only Classic's table prices, that price times what the "
+                   "measured visits paid of Classic's (estimated); else nothing counted and Classic's price as "
+                   "an upper bound. Vendor purchases, repairs, the auction house and mail have no record and no "
                    "row.", {
         "rec_id": "the learn, skill or taxi record", "t": "its time, unix s", "time_local": "t, local",
         "level": "level then", "session_id": "its login span",
         "kind": "class training, recipe, profession rank, riding, flight or other learned",
         "ref_id": "the spell learned, or the skill line", "name": "the spell or the rank, when a table names it",
-        "copper": "the amount counted, copper: measured or estimated; NULL when only an upper bound or nothing "
-                  "is known",
+        "copper": "the amount counted, copper; NULL when only an upper bound or nothing is known",
         "basis": "what the amount rests on, in words, or why there is none",
-        "table_copper": "the bundled table's price, copper (Classic's for a class spell or a profession rank: an upper "
+        "table_copper": "the bundled table's price, copper: Forever's list price for a class spell the list has, "
+                        "a recipe or riding, before a reputation discount; Classic's for the rest (an upper "
                         "bound); NULL without one",
-        "basis_kind": "measured, forever price, estimated, classic table (upper bound) or none"}),
+        "basis_kind": "measured, game price, forever price, estimated, classic table (upper bound) or none"}),
     "upgrade_candidates": ("Every gear upgrade the player's own gear advice finds (ForeverDB.net's weights for "
                            "the spec the player chose, Leveling mode, items within 3 levels), one row per item and "
                            "source. Facts of the advice, no ranking: join on instance or zone to compare places.", {
@@ -1572,6 +1588,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _snapshots(db, rows)
     _route_position(db)
     _quests(db, questsmod.explain(rows))
+    _trainer_prices(db, rows, _who(rows, rec).get("class"))
     _gold_spend(db, _who(rows, rec).get("class"))
     _gold_moves(db)
     _loot_wanted(db)
@@ -1680,6 +1697,8 @@ def _schema(db: sqlite3.Connection) -> None:
         money_before INTEGER, money_after INTEGER, delta_copper INTEGER, quest_copper INTEGER,
         other_copper INTEGER, dings INTEGER, online_s REAL, session_id INTEGER, spent_copper INTEGER,
         income_copper INTEGER, unpriced_spends INTEGER, source_before TEXT, source_after TEXT);
+    CREATE TABLE trainer_prices (t REAL, time_local TEXT, spell_id INTEGER, copper INTEGER, source TEXT,
+        newest INTEGER);
     CREATE TABLE gold_spend (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, session_id INTEGER,
         kind TEXT, ref_id INTEGER, name TEXT, copper INTEGER, basis TEXT, table_copper INTEGER, basis_kind TEXT);
     CREATE TABLE reps (rec_id INTEGER, t REAL, time_local TEXT, session_id INTEGER, level INTEGER, zone TEXT,
@@ -2264,9 +2283,46 @@ def _quests(db, done: dict[int, dict] | None = None) -> None:
                "AND r.quest_id = quests.quest_id AND r.t = quests.closed_t)")
 
 
+def _trainer_prices(db, rows, cls: str | None) -> None:
+    """trainer_prices: what a trainer's window asked, per spell. ForeverDB's
+    table of the character's class (shipper extract_trainer_prices, feed
+    wow-foreverdb kind trainer_prices: [[spell, copper]]) and the Recorder's
+    trainer record (`services`: "spell:cost:level:state;..."; empty on every
+    record up to Recorder 0.4.3.1, which reads the list before the game has
+    loaded it). 0 is a price the addon could not read, never free."""
+    seen = []
+    for r in rows:
+        if (r.get("feed") == "wow-foreverdb" and r.get("kind") == "trainer_prices" and cls
+                and str(r.get("price_class") or "").upper() == str(cls).upper()):
+            seen += [(r["_t"], _int(e[0]), _int(e[1]), "foreverdb") for e in _json_list(r.get("prices"))
+                     if isinstance(e, list) and len(e) == 2]
+    for t, x in db.execute("SELECT t, extra FROM records WHERE kind = 'trainer' ORDER BY t"):
+        for part in _ids(_extra(x).get("services")):
+            f = part.split(":")
+            if len(f) >= 4 and f[0].isdigit() and f[1].isdigit():
+                seen.append((t, int(f[0]), int(f[1]), "recorder"))
+    out, last = [], {}
+    for t, spell, copper, source in sorted((o for o in seen if o[1] and o[2] and o[1] > 0 and o[2] > 0),
+                                           key=lambda o: (o[0], o[3], o[1])):
+        if last.get((spell, source)) != copper:
+            last[(spell, source)] = copper
+            out.append([t, _iso(t, TZ), spell, copper, source, 0])
+    newest = {}
+    for row in out:
+        newest[row[2]] = row
+    for row in newest.values():
+        row[5] = 1
+    db.executemany("INSERT INTO trainer_prices VALUES (?,?,?,?,?,?)", out)
+
+
 def _gold_spend(db, cls: str | None) -> None:
     """gold_spend: what the records show of the money spent (wowstats.spending)."""
     from wowstats import spending
+
+    shown: dict[int, list] = {}
+    for t, day, spell, copper, source in db.execute(
+            "SELECT t, SUBSTR(time_local, 1, 10), spell_id, copper, source FROM trainer_prices ORDER BY t"):
+        shown.setdefault(spell, []).append((t, copper, source, day))
 
     at = {r[0]: r[1:] for r in db.execute("SELECT rec_id, level, session_id FROM records "
                                           "WHERE kind IN ('learn', 'skill', 'taxi')")}
@@ -2274,7 +2330,7 @@ def _gold_spend(db, cls: str | None) -> None:
         cls, db.execute("SELECT rec_id, t, spell_id FROM records WHERE kind = 'learn' ORDER BY t").fetchall(),
         [(i, t, _int(_extra(x).get("skill_id")), _int(_extra(x).get("rank")), _int(_extra(x).get("max_rank")))
          for i, t, x in db.execute("SELECT rec_id, t, extra FROM records WHERE kind = 'skill' ORDER BY t")],
-        db.execute("SELECT rec_id, t FROM records WHERE kind = 'taxi' ORDER BY t").fetchall())
+        db.execute("SELECT rec_id, t FROM records WHERE kind = 'taxi' ORDER BY t").fetchall(), shown)
     # What else moved money between two purse readings: a trainer visit
     # alone between them is a price measured (spending.settle).
     snaps = db.execute("SELECT t, money_copper FROM snapshots ORDER BY t").fetchall()

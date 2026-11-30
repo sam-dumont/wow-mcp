@@ -633,7 +633,7 @@ def gold_rate(db, now: float | None = None, sem: tuple | None = None, levels: li
     end) reads the top-level rate: the recent one when the history is longer
     than its window, else the all-time one; `window` says which and
     `window_text` on how much. Each window also carries what the records
-    show as spent (training: measured on the purse or estimated from it,
+    show as spent (training: measured on the purse, else the trainer's price,
     wowstats.spending.settle), the income that makes and the part
     no record explains. No forecast: two rates and what they rest on."""
     from wowstats import spending
