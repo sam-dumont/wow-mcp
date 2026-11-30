@@ -1143,7 +1143,7 @@ Group or filter by: `attackers`, `character`, `class`, `elites`, `fight_context`
 
 ### kill_speed
 
-Kill speed per login span and level, two quantities kept apart: kill_speed_fight_s (the combat log's fight seconds per kill, basis combatlog) where that span and level has fights, else kill_speed_combat_s (the Recorder's seconds in combat per paid kill, basis recorder). Each row is one basis.
+Kill speed per login span and level, two quantities kept apart: kill_speed_fight_s (the combat log's fight seconds per kill, basis combatlog) where that span and level has fights, else kill_speed_combat_s (the Recorder's seconds in combat per paid kill, basis recorder). Each row is one basis. The bare speeds move with the mix of fights: character_summary's play.kill_speed gives the like-for-like index (by level, around each change).
 
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|
@@ -1172,7 +1172,7 @@ Group or filter by: `character`, `class`, `kill_speed_basis`, `level`, `session_
 
 ### change_kills
 
-Before and after a dated change, from the Recorder alone (the required addons): one row per change of a spell, the gear or the talents, with the kills that paid XP and the seconds in combat at the change's character level, outside instances, each side of it. A change the Recorder dated (a spell learned) is one instant; one read from a snapshot fell somewhere in its window, and a kill inside the window belongs to neither side.
+Before and after a dated change, from the Recorder alone (the required addons): one row per change of a spell, the gear or the talents, with the kills that paid XP and the seconds in combat at the change's character level, outside instances, each side of it. A change the Recorder dated (a spell learned) is one instant; one read from a snapshot fell somewhere in its window, and a kill inside the window belongs to neither side. The bare speeds move with the mix of fights: character_summary's play.kill_speed gives the like-for-like index (by level, around each change).
 
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|
@@ -1204,7 +1204,7 @@ Group or filter by: `change_id`, `change_kind`, `change_source`, `change_t`, `ch
 
 ### change_fights
 
-Before and after a dated change, on the combat log's fights: one row per change and creature level, with the kills nobody helped with (normal creatures, health read) each side of the change. Seconds per 1,000 health compares the same kind of mob across it.
+Before and after a dated change, on the combat log's fights: one row per change and creature level, with the kills nobody helped with (normal creatures, health read) each side of the change. Seconds per 1,000 health compares the same kind of mob across it. The bare speeds move with the mix of fights: character_summary's play.kill_speed gives the like-for-like index (by level, around each change).
 
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|

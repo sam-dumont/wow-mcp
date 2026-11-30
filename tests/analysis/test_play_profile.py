@@ -98,7 +98,7 @@ def test_without_a_combat_log_the_deaths_still_have_their_size(required):
 def test_the_profile_reads_the_layers_own_numbers(full):
     p = profile(full)
     assert set(p) == {"group", "xp_by_source", "travel", "downtime", "deaths", "gold", "professions", "pull_size",
-                      "damage_make_up"}
+                      "damage_make_up", "kill_speed"}
     # Every field says its source, what it rests on and what that source
     # cannot see, or what is missing.
     assert all(("unknown" in f) or ({"n", "n_of", "source", "basis", "cannot_see"} <= set(f)) for f in p.values())
@@ -115,6 +115,11 @@ def test_the_profile_reads_the_layers_own_numbers(full):
     assert [r["attackers"] for r in p["pull_size"]["by_attackers"]] == [1, 2, 3] and p["pull_size"]["n"] == 6
     assert p["pull_size"]["by_attackers"][2]["deaths_in_them"] == 1
     assert p["damage_make_up"]["top"][0]["spell"] == "Bolt"
+    # Kill speed by level: every logged fight, its mix, and no index without a level before it.
+    k = p["kill_speed"]
+    assert k["n"] == 6 and sum(r["fights"] for r in k["by_level"]) == 6
+    assert all({"s_per_kill", "dps", "mix", "like_for_like"} <= set(r) for r in k["by_level"])
+    assert k["by_level"][0]["like_for_like"] is None and "like_for_like" in k["how"]
     t, moved = p["travel"], full.one("unmounted_move_s", "mounted_move_s", "online_s")
     assert moved["unmounted_move_s"] > 0 and moved["mounted_move_s"] > 0
     assert t["on_foot_share"] == round(moved["unmounted_move_s"] / moved["online_s"], 2) and t["n"] == round(
@@ -124,6 +129,7 @@ def test_the_profile_reads_the_layers_own_numbers(full):
 def test_the_required_addons_alone_answer_and_say_what_is_missing(required):
     p = profile(required)
     assert "combat log" in p["damage_make_up"]["unknown"]
+    assert "kill_speed_combat_s" in p["kill_speed"]["unknown"]
     # No logged fight: the Recorder's kills per pull, and what only the log sees.
     size, k = p["pull_size"], required.one("kill_records", "pulls")
     assert size["source"] == "Recorder" and size["kills_per_pull"] == round(k["kill_records"] / k["pulls"], 2)

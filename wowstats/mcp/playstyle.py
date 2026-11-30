@@ -36,6 +36,9 @@ The chains, as the data stands:
 - pull_size: the combat log's attackers at once; then the Recorder's kills
   per pull.
 - damage_make_up: the combat log; nothing else measures damage.
+- kill_speed: the combat log's fights, by level and around each change,
+  with their mix and like-for-like index; the Recorder's kill speed has no
+  mix of pulls (kill_speed_combat_s).
 Battle.net's profile read (wowstats.exporter) keeps the level, talents, worn
 gear and achievements: none of these nine facts, so it is the last rung of
 no chain here (parked 2026-11-30 for professions).
@@ -331,6 +334,77 @@ def _damage(m) -> dict:
             "cannot_see": "the fights before combat logging was on", "metrics": [*names, "fight_spell"]}
 
 
+CHANGES_SHOWN = 8  # the newest changes with fights on both sides, each with its like-for-like index
+SPEED_HOW = ("like_for_like compares a period with the one before on the same mix of fights (wowstats.fightmix "
+             "cells); the all-fights s_per_kill uses every fight and moves with the mix. Seconds per kill moves "
+             "with the creatures' health (mix.creature_hp); damage per second is the character's own output.")
+
+
+def _speed_side(fights: list[dict]) -> dict:
+    from wowstats import fightmix
+
+    kills = sum(f["kills"] or 0 for f in fights)
+    hit = [f for f in fights if f["damage"] is not None]
+    active = sum(f["active_s"] or 0 for f in hit)
+    return {"fights": len(fights), "kills": kills,
+            "s_per_kill": round(sum(f["dur_s"] or 0 for f in fights) / kills, 1) if kills else None,
+            "dps": round(sum(f["damage"] for f in hit) / active, 1) if active else None, "mix": fightmix.mix(fights)}
+
+
+def _kill_speed(m) -> dict:
+    """Kill speed by level and around each dated change (a spell, the gear,
+    the talents), every logged fight in it, each with its mix and, against
+    the level before or the change's before, the like-for-like index
+    (wowstats.fightmix.like_for_like, at read time)."""
+    import json
+
+    from wowstats import fightmix
+
+    names = ["fight_s", "fight_active_s", "fight_kills", "damage"]
+    rows = m.every("fight_t", metrics=names, group_by=["fight_t", "level", "fight_context"])
+    fights = [{**json.loads(r["fight_context"] or "{}"), "t": float(r["fight_t"]),
+               "t_end": float(r["fight_t"]) + float(r["fight_s"] or 0), "level": r["level"], "dur_s": r["fight_s"],
+               "active_s": r["fight_active_s"], "kills": r["fight_kills"], "damage": r["damage"]}
+              for r in rows if r.get("fight_t") is not None]
+    if not fights:
+        return _unknown(NO_FIGHTS + "; the Recorder's kill speed per level is kill_speed_combat_s, with no mix "
+                        "of pulls", *names)
+    levels: dict = {}
+    for f in fights:
+        if f["level"] is not None:
+            levels.setdefault(int(f["level"]), []).append(f)
+    by_level, prev = [], None
+    for lv in sorted(levels):
+        by_level.append({"level": lv, **_speed_side(levels[lv]),
+                         "like_for_like": fightmix.like_for_like(prev[1], levels[lv]) if prev else None,
+                         "against": prev[0] if prev else None})
+        prev = (lv, levels[lv])
+    changes = []
+    said = {r["change_id"]: r for r in m.every("change_id", metrics=["change_kills_before"],
+                                               group_by=["change_id", "change_kind", "change_what", "change_text"])}
+    for c in m.every("change_id", metrics=["change_kills_before"],
+                     group_by=["change_id", "change_t", "change_window_s", "level"]):
+        c = {**said.get(c["change_id"], {}), **c}
+        w1 = float(c["change_t"])
+        w0 = w1 - float(c["change_window_s"] or 0)
+        at = levels.get(int(c["level"])) if c["level"] is not None else None
+        before = [f for f in at or [] if f["t_end"] < w0]
+        after = [f for f in at or [] if f["t"] > w1]
+        if before and after:
+            changes.append({"change_id": c["change_id"], "kind": c["change_kind"], "what": c["change_what"],
+                            "change": c["change_text"], "t": w1, "level": c["level"],
+                            "before": _speed_side(before), "after": _speed_side(after),
+                            "like_for_like": fightmix.like_for_like(before, after)})
+    changes.sort(key=lambda c: -c["t"])
+    return {"by_level": by_level, "changes": changes[:CHANGES_SHOWN], "changes_with_fights": len(changes),
+            "how": SPEED_HOW, "n": len(fights), "n_of": "logged fights", "source": COMBATLOG,
+            "basis": "fight seconds over kills, every logged fight; a change's sides: the fights at its level "
+                     "before its window and after it",
+            "cannot_see": "the fights before combat logging was on (kill_speed_combat_s: the Recorder's, no mix of "
+                          "pulls)",
+            "metrics": [*names, "change_id"]}
+
+
 def profile(m, recorded: bool, dur, gold) -> dict:
     """`m`: the character's Metrics (wowstats.mcp.tools); `recorded`: a
     Recorder record exists (else its death count is unknown, never 0); `dur`
@@ -339,4 +413,5 @@ def profile(m, recorded: bool, dur, gold) -> dict:
     online = t.get("online_s")
     return {"group": _group(m, t, dur), "xp_by_source": _xp(m), "travel": _travel(m, online, dur),
             "downtime": _downtime(m), "deaths": _deaths(m, recorded), "gold": _gold(m, gold, dur),
-            "professions": _professions(m), "pull_size": _pull_size(m), "damage_make_up": _damage(m)}
+            "professions": _professions(m), "pull_size": _pull_size(m), "damage_make_up": _damage(m),
+            "kill_speed": _kill_speed(m)}

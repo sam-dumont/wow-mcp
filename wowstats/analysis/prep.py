@@ -860,6 +860,9 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "level_gap_band": "the game's con colours on level_gap rounded to whole levels: at within 2 either side "
         "(yellow), above 3 or more over (orange, red), below 3 or more under (green, grey)",
         "level_gap_why": "why level_gap is NULL",
+        "creature_hp": "the creatures' mean max health, over the ones that died in the fight, else all of them "
+        "(fight_creatures.hp_max): what makes a kill longer at the same damage per second; NULL when no line gave "
+        "one",
         "creatures_hurt": "creatures already under max health at their first line (someone else had hit them); "
         "NULL for an older reader",
         "auras_self": "fight_auras rows on the player", "auras_target": "fight_auras rows the player put on creatures",
@@ -1836,7 +1839,8 @@ def _schema(db: sqlite3.Connection) -> None:
         power2_end INTEGER, power2_max INTEGER, finishers INTEGER, finisher_points INTEGER, gap_before_s REAL,
         grouped INTEGER, grouped_basis TEXT,
         elites INTEGER, ranks_unknown INTEGER, level_gap REAL, level_gap_min INTEGER, level_gap_max INTEGER,
-        level_gap_band TEXT, level_gap_why TEXT, creatures_hurt INTEGER, auras_self INTEGER, auras_target INTEGER,
+        level_gap_band TEXT, level_gap_why TEXT, creatures_hurt INTEGER, creature_hp REAL,
+        auras_self INTEGER, auras_target INTEGER,
         matched INTEGER, matched_why TEXT);
     CREATE TABLE fight_spells (fight_t REAL, spell_id INTEGER, spell TEXT, by TEXT, damage INTEGER,
         overkill INTEGER, hits INTEGER, crits INTEGER, casts INTEGER, points INTEGER);
@@ -2896,8 +2900,8 @@ STATE_COLS = ("hp_start", "hp_start_max", "hp_start_pct", "power_type", "power_s
 # What makes one fight comparable with another, worked out from its rows
 # once every table is in (_fight_context).
 CONTEXT_COLS = ("gap_before_s", "grouped", "grouped_basis", "elites", "ranks_unknown", "level_gap", "level_gap_min",
-                "level_gap_max", "level_gap_band", "level_gap_why", "creatures_hurt", "auras_self", "auras_target",
-                "matched", "matched_why")
+                "level_gap_max", "level_gap_band", "level_gap_why", "creatures_hurt", "creature_hp", "auras_self",
+                "auras_target", "matched", "matched_why")
 AURAS_PARTIAL = 49  # fights.auras_partial's place in a row (log_start_t's is the one before)
 # A wow-fight key or a creature key only a reader that reads the units' state sends.
 STATE_KEYS = frozenset({"hp_start", "hp_start_max", "hp_end", "hp_end_max", "power_type", "power_type_end",
@@ -3213,10 +3217,17 @@ def _fight_context(db) -> None:
         f.update(grouped=grouped, elites=elites, ranks_unknown=unknown, level_gap=lg)
         out.append((gap, grouped, gb, elites, unknown, lg, min(every) if every else None,
                     max(every) if every else None, fightmix.band(lg), why,
-                    sum(1 for c in hurt if c[3] < c[4]) if state else None,
+                    sum(1 for c in hurt if c[3] < c[4]) if state else None, _creature_hp(rows),
                     auras.get((t, "self"), 0) if full else None, auras.get((t, "target"), 0) if full else None,
                     int(fightmix.unmatched_why(f) is None), fightmix.unmatched_why(f), t))
     db.executemany(f"UPDATE fights SET {', '.join(c + ' = ?' for c in CONTEXT_COLS)} WHERE t = ?", out)
+
+
+def _creature_hp(rows: list) -> float | None:
+    """The mean max health of a fight's creatures that died, else of all of
+    them; rows: (level, died, rank, hp_first, hp_max)."""
+    tops = [c[4] for c in rows if c[1] and c[4]] or [c[4] for c in rows if c[4]]
+    return round(sum(tops) / len(tops), 1) if tops else None
 
 
 def _group_size_at(db, t: float, session_id) -> int | None:

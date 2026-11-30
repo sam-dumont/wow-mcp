@@ -175,6 +175,10 @@ def mix(fights: list[dict]) -> dict:
         out["points_per_finisher"] = round(sum(f.get("finisher_points") or 0 for f in fin) / n, 2) if n else None
     else:
         out["finishers_per_fight"] = out["points_per_finisher"] = None
+    # The creatures' health per kill: at the same damage per second, a kill takes longer on a bigger creature.
+    hp = [(f["creature_hp"], f.get("kills") or 0) for f in fights if f.get("creature_hp") is not None]
+    out["creature_hp"] = (round(sum(h * k for h, k in hp) / sum(k for _, k in hp))
+                          if sum(k for _, k in hp) else None)
     if t["pet_n"]:
         out["pet_damage_share"] = _mean([f.get("pet_damage_share") for f in fights if f.get("pet_present")], 2)
         out["pet_taken_share"] = _mean([f.get("pet_taken_share") for f in fights if f.get("pet_present")], 2)
@@ -294,7 +298,7 @@ def compare(sides: list[list[dict]], seconds: str = "dur_s") -> list[dict]:
 
 
 # The rules in words, for a tool's `how` and a page's note.
-LFL_RULE = ("like_for_like: the build against the one before on the same mix of fights (cells: con band x pull "
+LFL_RULE = ("like_for_like: a period against the one before on the same mix of fights (cells: con band x pull "
             "size x elite x grouped x pet; each side's speed per cell weighted by both sides' fights there); index "
             f"after/before, under 1 faster; NULL under {round(LFL_FLOOR * 100)}% of a side's fights in shared cells")
 MATCH_RULE = (f"solo, one creature, no elite, level gap {MATCH_GAP_MIN}..+{MATCH_GAP_MAX}, health (and "
