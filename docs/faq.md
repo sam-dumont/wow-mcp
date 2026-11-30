@@ -156,10 +156,12 @@ conversation, not yours: [What's shared](players/privacy.md).
 Only if the host turned it on. Then, once one of your characters has {{analysis_hours}} hours of play since its
 analysis was last refreshed (the host can change the number), the server has the host's AI
 provider rewrite that character's "How you play" section. Your own AI never starts one: asking
-it to refresh your analysis does the work in your account and resets the timer. You can start
-one yourself with the Refresh button under "How you play" on your own page; it shows the cost
-and who pays before you click. The Privacy page
-in the app says whether it's on.
+it to refresh your analysis does the work in your account and resets the timer. The person who
+pays for the provider (the owner of a shared server, or you on a server of your own) also has a
+Refresh button under "How you play": it shows the cost before the click and runs one character
+of theirs, even when the host turned the automatic run off. On a friend's server you have no
+such button: your line says when the server's own run comes. The Privacy page in the app says
+whether it's on.
 
 ### "Client Not Registered" in Claude
 

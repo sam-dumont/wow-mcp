@@ -16,12 +16,15 @@ the computer you play on:
   install, a scan with a faction label shares its item, price, quantity, scan day, ruleset
   and faction. Realm-only scans stay private. See
   [Shared auction scans](../self-host/friends.md#shared-auction-scans).
-- **The combat log** (`Logs/WoWCombatLog*.txt`), when you turn it on in game: its events,
-  parsed. Only your own character and creatures are named; any other player is "another
-  player". The players it saw go to the People list by name only. Your own fights, summed on
-  your computer: when, how long, the zone, your damage and your pet's, the damage you took,
-  how many of which creatures died (creature ids) and those creatures' levels. Never another
-  player's damage, name, level or id: they count nowhere in it.
+- **The combat log** (`Logs/WoWCombatLog*.txt`), when you turn it on in game. No line of the
+  log leaves your computer: the shipper reads it there and sends what it read. Your fights,
+  one event each: when, how long, the zone, your damage and your pet's per spell, the damage
+  and heals you took, your lowest health, your auras, which creatures died (ids and levels),
+  and the other players in the fight. Each of them goes with their in-game name and their
+  numbers: grouped with you or not, their damage, the heals and damage between them and you,
+  their health, whether they died and who landed the kill. The players the log named also go
+  as sightings (name, when, zone, grouped or nearby): the People section counts them. Your
+  pets and demons, and one line per log saying what was read. Never a realm or a game id.
 - **Other players**, everywhere: only what the People section of the Character tab shows (name, when, zone, how you
   met). No realm, no game id, and nothing a Recorder version records beyond what the shipper
   knows ([The event contract](../contract.md), `wow-player`).
@@ -181,10 +184,13 @@ OpenAI-compatible endpoint) and leaves `ANALYSIS_AUTO` on. Then the server runs 
 analysis itself for a character with `ANALYSIS_STALE_PLAYED_HOURS` of play (10 by default; the
 host picks) since its analysis was last refreshed, by the person's own AI or the server. That
 provider receives what the analysis tools answer about that character: its events and the
-names of other players its game showed, never Battle.net data. The host pays for it. Nothing
-else starts a server run: no MCP call (`dashboard_refresh` included: it hands the work to your
-own AI), no button. The app's Privacy page gives the host's hours when it's on, and says so
-when a provider is configured but `ANALYSIS_AUTO=off`: then nothing goes to it.
+names of other players its game showed, never Battle.net data. The host pays for it. One other
+thing starts a server run: the Refresh button under "How you play", which only the person who
+pays for the provider has (the owner of a shared install, or you on an install of your own),
+for a character of their own. It works with `ANALYSIS_AUTO=off` too: off stops the automatic
+run, not the button. No MCP call starts one (`dashboard_refresh` included: it hands the work
+to your own AI). The app's Privacy page gives the host's hours when the automatic run is on,
+and says so when a provider is configured but `ANALYSIS_AUTO=off`.
 [Server-side analysis](../self-host/server-analysis.md).
 
 ## Visitor counts

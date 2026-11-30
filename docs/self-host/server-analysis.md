@@ -5,7 +5,8 @@ server writes "How you play" itself, with the AI provider you pick, inside a mon
 
 Optional, and off until you give it a provider. Without it, "How you play" changes only when a
 player runs the analysis from their own AI client, as before. `ANALYSIS_AUTO=off` keeps the
-provider configured (/admin still shows it) but the server never starts a run.
+provider configured (/admin still shows it) and stops the automatic run. Your own Refresh
+button under "How you play" still starts one, for one character of yours, on your credit.
 
 Experimental. Real runs so far went through the OpenAI-compatible path (OpenAI's gpt-6 models,
 z.ai's glm-5.3). Anthropic's path is covered by the test suite; its costs below are estimates. Ollama,
@@ -286,5 +287,6 @@ Allow egress from the full view's pod to `api.anthropic.com` or `api.openai.com`
 What the analysis tools answer about a player's characters goes to the provider you configured
 when the server refreshes their analysis: their events and the names of other players their
 game showed them, never Battle.net data. The in-app Privacy page says so, with your threshold.
-When no provider is configured, or `ANALYSIS_AUTO=off`, it says the server sends nothing. Tell
-your friends before you turn it on.
+With no provider configured it says the server sends nothing. With `ANALYSIS_AUTO=off` it says
+nothing goes on a timer, and that the one who pays can still start a run of their own
+character with the Refresh button. Tell your friends before you turn it on.

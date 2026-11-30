@@ -15,7 +15,8 @@ the run's state and judges every number: a kept finding is one whose numbers
 match its saved query on a re-run, and the query is kept with it for you to
 read. That checks the numbers, not the reading. The one exception is opt-in:
 a host who configures an AI provider has the server run the analysis itself
-after `ANALYSIS_STALE_PLAYED_HOURS` of play without a refresh
+after `ANALYSIS_STALE_PLAYED_HOURS` of play without a refresh, or when the
+one who pays for it clicks Refresh on their own page
 ([Server-side analysis](self-host/server-analysis.md)); no MCP call starts
 one. The character page's **Ask Claude** and **Ask ChatGPT** links
 open a new chat (`https://claude.ai/new?q=`, `https://chatgpt.com/?prompt=`: ChatGPT's `?q=` would send it at once) with
