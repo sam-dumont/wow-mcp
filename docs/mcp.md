@@ -34,7 +34,7 @@ The same list, generated from the server's registry with every argument:
 | Tool | What it answers |
 | --- | --- |
 | `data_status` | Running wow-stats version, bundled data releases and builds, last accepted source change, weights fetch date and KB digest weeks. Takes no arguments and works without any characters. |
-| `character_summary` | Level, XP, gold, time in this level, pace over the last 3 levels, ETA to the next |
+| `character_summary` | Level, XP, gold, time in this level, pace over the last 3 levels, ETA to the next, and `play`: how the player plays in one read (group share, XP by source, time on foot, downtime between pulls, deaths, gold an hour, professions, pull size, damage make-up), each field with the source that answered, its n, basis, what that source cannot see and its metrics, or `unknown` when no source has it |
 | `levels` | Time per level, slowest and median, from Polestar's splits |
 | `sessions` | Play sessions (330 s without a Recorder record ends one), with XP, deaths, quests, dungeons, who you grouped with |
 | `zones` | Time, XP and deaths per zone, XP per hour |
@@ -49,7 +49,7 @@ The same list, generated from the server's registry with every argument:
 | `route_reference` | Expected time per level, per guide and per step on Polestar's route (see "Route times") |
 | `next_moves` | "Besides following Polestar, what should I do now?" Upgrades in reach (with the same `bis_pct`, `bis_pct_worn`, `delta_pct` as `gear`), dungeons that drop them, profession trainer visits due, rested XP, time to the next level; each point with the data it came from |
 | `sanity_check` | "Is there anything stupid I'm doing?" Death clusters (zone, creature, level gap) with the likely killer, guide steps far over plan, steps passed over, upgrades not taken, a capped profession, unspent talent points, slow levels; each finding with its data |
-| `plan_session` | A time-boxed plan for the next `hours` (0.5 to 8), with `constraints` in plain text ("no dungeons", "level tailoring") and `context` (`levelling`; `max-level-pve` and `pvp` answer "not supported yet" with KB pointers). Returns the estimator's `facts` (every number), its own `markdown`, the `blocks` and a `brief` for the client's model. See "Session plans" |
+| `plan_session` | A time-boxed plan for the next `hours` (0.5 to 8), with `constraints` in plain text ("no dungeons", "level tailoring") and `context` (`levelling`; `max-level-pve` and `pvp` answer "not supported yet" with KB pointers). Returns the estimator's `facts` (every number), the `blocks`, and `options`: the route and up to two runners-up priced as `price_options` prices them, for the client's model to choose from. See "Session plans" |
 | `check_plan` | A write-up of the latest plan against its facts and the player's own constraints: lists every number in the text that no fact holds, and every sentence that breaks a constraint from `plan_session` (an activity ruled out, such as "no dungeons", or more time than the plan has), naming it |
 | `how_did_my_plan_go` | Planned and actual online time per checkpoint, plus the calibration factor for the next plan. For dungeon forecasts saved before entry, it reports the number of matched trips and mean absolute error in seconds and XP, separately for modeled and personal-run forecasts. The XP ranking counts pairs of eligible dungeons you actually played. The three latest decisions show what happened to the first pick. |
 | `next_step` | The next 30 to 45 minutes: the first block of a short plan, the town errands, what to drop |
@@ -252,7 +252,10 @@ without the extension.
 
 ## Session plans
 
-`plan_session` never calls a model. A deterministic estimator
+`plan_session` never calls a model, and writes no text for one: it hands
+over the plan's facts and the options priced on one scale, and the client's
+model chooses and says why (`docs/north-star.md`: code computes, the model
+judges). A deterministic estimator
 (`wowstats/plan/estimate.py`) computes every number from your own play:
 pace per kind of step (questing, travel, town, dungeon: your time over the
 route's planned time, from 5 steps up, else your overall factor, else the

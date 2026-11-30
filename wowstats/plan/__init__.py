@@ -3,9 +3,10 @@
 `plan(env, char, hours, constraints, context)` gathers the character's state
 and history (wowstats.plan.facts, game data only), lets the estimator
 compute every number (wowstats.plan.estimate) and keeps the plan for a later
-comparison (wowstats.plan.store). The text is the estimator's own; the
-client's model writes it up over MCP (plan_session's brief, check_plan).
-No model runs on the server.
+comparison (wowstats.plan.store). The text is the estimator's own, for
+the full view; over MCP the client's model gets the facts and the priced
+options, chooses, and check_plan checks its numbers. No model runs on the
+server.
 
 Only levelling is planned so far; max-level PvE and PvP answer "not
 supported yet" and point to the knowledge base.
@@ -101,8 +102,13 @@ def compute(env: dict, char: str | None = None, hours: float | None = None, cons
 
 
 def plan(env: dict, char: str | None = None, hours: float | None = None, constraints: str = "",
-         context: str | None = None, store=None, battlenet=None) -> dict:
-    """The plan: {markdown, writer, checked, estimate}."""
+         context: str | None = None, store=None, battlenet=None, options=None) -> dict:
+    """The plan: {markdown, writer, checked, estimate}. `markdown` is the
+    estimator's own text, which the full view shows. `options(inp, e)`:
+    the caller's priced options over the same inputs (plan_session:
+    wowstats.plan.price), returned as `options` and their numbers kept with
+    the plan, so check_plan accepts a write-up that picks a runner-up."""
+    from . import price
     from . import write as writer
 
     inp, seen = eventcache.computed(lambda: inputs(env, char, store, battlenet))
@@ -111,9 +117,13 @@ def plan(env: dict, char: str | None = None, hours: float | None = None, constra
         return {"markdown": e["message"], "writer": "estimator", "checked": True, "estimate": e}
     # The cached inputs may predate a run the player has already entered.
     e["made_t"] = time.time()
+    priced = options(inp, e) if options else None
+    if priced:
+        e["option_facts"] = price.texts(priced["options"])
     at = eventcache.as_of(seen, inp["who"]["char"])
     plan_store.save(env, inp["who"]["char"], {**e, "as_of": at} if at else e, inp)
-    return {"markdown": writer.fallback(e), "writer": "estimator", "checked": True, "estimate": e}
+    return {"markdown": writer.fallback(e), "writer": "estimator", "checked": True, "estimate": e,
+            **({"options": priced} if priced else {})}
 
 
 def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_inputs=None, *, archive=False) -> dict:
