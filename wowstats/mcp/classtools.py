@@ -5,6 +5,7 @@ and Forever's own trainer and talent data, every statement with its source.
 
 from __future__ import annotations
 
+from .. import fightmix
 from ..stores import SNAPSHOT_SORT, newest, pick_sheet, sheet_rows
 from . import tools as T
 
@@ -262,7 +263,15 @@ TALENT_HOW = ("Every source of the talent history, none hidden (sources): what e
               "where no addon that reads the whole build has a read on both sides of its window; outage: reads "
               "were missed inside the window, so it is wider than the 2 hours between two reads. fight_builds: "
               "the combat log's fights by the build in force, oldest build first, with fights, kills, dps and "
-              "s_per_kill. One build is one row whatever the source: every source's build is told in the class's "
+              "s_per_kill, and beside them each build's mix (n; level_gap and the below/at/above shares; "
+              "pull_creatures and multi_pull; elite; grouped; hp_start_pct; power per type, its share given only "
+              "where it means readiness (mana), else what it can't tell; gap_before_s; the pet's part) and "
+              "like_for_like (" + fightmix.LFL_RULE + "; strict: " + fightmix.MATCH_RULE + ", a detail). The "
+              "index compares two builds on the same mix of fights; the all-fights s_per_kill and dps use every "
+              "fight and move with the mix: show both, the mix beside them. Seconds per kill moves with the "
+              "creatures' health (mix.creature_hp); damage per second is the character's own output. One build is "
+              "one row "
+              "whatever the source: every source's build is told in the class's "
               "three trees, in the game's order (sources: who read it for how many of the fights; basis reads: "
               "between two reads that showed the build; in_force: after the source's newest read with no talent "
               "change and, for an addon, no level gained stored since; level: no read holds the fight, it is "

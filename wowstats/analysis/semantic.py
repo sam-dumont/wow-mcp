@@ -31,6 +31,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from wowstats import riding, timebounds
+from wowstats.fightmix import CHANGE_MIN_KILLS
 
 from .sql import QueryError
 
@@ -139,8 +140,23 @@ VIEWS = {
     "sem_quest_kill_pace": ("SELECT *, ROW_NUMBER() OVER (ORDER BY t, band) AS ord, {ts:t} AS at_local, {who} "
                             "FROM quest_kill_pace"),
     # The combat log's own fights, one row per fight.
-    "sem_fights": "SELECT *, {ts:t} AS at_local, {who}, CAST(ROUND(target_level) AS INTEGER) AS target_level_r, "
-                  "CAST(ROUND(target_level) AS INTEGER) - level AS target_vs_char FROM fights",
+    # hp_start_band, power_start_band: a share at the pull in four bands
+    # (under 50, 50-79, 80-99, full); the power's reads as readiness only for
+    # mana (wowstats.fightmix.POWER).
+    "sem_fights": ("SELECT *, {ts:t} AS at_local, {who}, CAST(ROUND(target_level) AS INTEGER) AS target_level_r, "
+                   "CAST(ROUND(target_level) AS INTEGER) - level AS target_vs_char, "
+                   "CASE WHEN hp_start_pct IS NULL THEN NULL WHEN hp_start_pct >= 100 THEN 'full' "
+                   "WHEN hp_start_pct >= 80 THEN '80-99' WHEN hp_start_pct >= 50 THEN '50-79' ELSE 'under 50' END "
+                   "AS hp_start_band, CASE WHEN power_start_pct IS NULL THEN NULL WHEN power_start_pct >= 100 "
+                   "THEN 'full' WHEN power_start_pct >= 80 THEN '80-99' WHEN power_start_pct >= 50 THEN '50-79' "
+                   "ELSE 'under 50' END AS power_start_band, "
+                   "json_object('creatures', creatures, 'elites', elites, 'ranks_unknown', ranks_unknown, "
+                   "'grouped', grouped, 'level_gap', level_gap, 'hp_start_pct', hp_start_pct, 'power_type', "
+                   "power_type, 'power_start_pct', power_start_pct, 'gap_before_s', gap_before_s, 'finishers', "
+                   "finishers, 'finisher_points', finisher_points, 'pet_present', pet_present, 'pet_kind', pet_kind, "
+                   "'pet_hp_start_pct', "
+                   "pet_hp_start_pct, 'pet_damage_share', pet_damage_share, 'pet_taken_share', "
+                   "pet_taken_share, 'creature_hp', creature_hp)::VARCHAR AS fight_context FROM fights"),
     # Kill speed per login span and level: the fights', else the Recorder's.
     "sem_kill_speed": "SELECT *, {ts:t} AS at_local, {who} FROM kill_speed",
     # A lockout's time: its reset (Altoholic), else the last raid boss kill
@@ -320,9 +336,24 @@ VIEWS = {
     # own rank), so two sides on other mobs don't read as one change's work.
     "sem_change_kills": (
         "WITH chg AS (" + _CHANGES + "), "
-        "pk AS (SELECT r.t, r.level, r.npc_level, CASE WHEN json_extract_string(r.extra, '$.classification') IN "
-        "('e', 'R', 'b') THEN 1 ELSE 0 END AS elite FROM records r ASOF LEFT JOIN timeline tl ON r.t > tl.t0 "
-        "WHERE r.kind = 'kill' AND r.xp_reward > 0 AND (r.t > tl.t1 OR tl.instance IS NULL)), "
+        "grp AS (SELECT session_id, t, TRY_CAST(json_extract_string(extra, '$.size') AS INTEGER) AS size "
+        "FROM records WHERE kind = 'group' AND session_id IS NOT NULL), "
+        "pk0 AS (SELECT r.t, r.level, r.npc_level, r.session_id, CASE WHEN json_extract_string(r.extra, "
+        "'$.classification') IN ('e', 'R', 'b') THEN 1 ELSE 0 END AS elite FROM records r ASOF LEFT JOIN "
+        "timeline tl ON r.t > tl.t0 WHERE r.kind = 'kill' AND r.xp_reward > 0 AND (r.t > tl.t1 OR tl.instance "
+        "IS NULL)), "
+        "pk AS (SELECT p.*, CASE WHEN g.size > 0 THEN 1 ELSE 0 END AS grouped FROM pk0 p ASOF LEFT JOIN grp g "
+        "ON p.session_id = g.session_id AND p.t >= g.t), "
+        # The matched fights (fights.matched, wowstats.fightmix) at the change's level, in the pet stratum
+        # most of that level's matched fights are in: never a side with its pet against one without.
+        "mf AS (SELECT f.t, f.t_end, f.level, f.dur_s, f.kills FROM fights f WHERE f.matched = 1 AND "
+        "f.pet_present = (SELECT m.pet_present FROM fights m WHERE m.matched = 1 AND m.level = f.level "
+        "GROUP BY m.pet_present ORDER BY COUNT(*) DESC, m.pet_present LIMIT 1)), "
+        "mt AS (SELECT c.change_id, COUNT(*) FILTER (WHERE m.t_end < c.w0) AS matched_before, "
+        "COUNT(*) FILTER (WHERE m.t > c.w1) AS matched_after, SUM(m.dur_s) FILTER (WHERE m.t_end < c.w0) AS "
+        "matched_s_before, SUM(m.dur_s) FILTER (WHERE m.t > c.w1) AS matched_s_after, SUM(m.kills) FILTER "
+        "(WHERE m.t_end < c.w0) AS matched_kills_before, SUM(m.kills) FILTER (WHERE m.t > c.w1) AS "
+        "matched_kills_after FROM chg c JOIN mf m ON m.level = c.level GROUP BY c.change_id), "
         "ka AS (SELECT c.change_id, COUNT(*) FILTER (WHERE p.t < c.w0) AS kills_before, COUNT(*) FILTER "
         "(WHERE p.t > c.w1) AS kills_after, COUNT(*) FILTER (WHERE p.t >= c.w0 AND p.t <= c.w1) AS kills_in_window, "
         "MIN(p.npc_level) FILTER (WHERE p.t < c.w0) AS npc_level_min_before, "
@@ -332,7 +363,9 @@ VIEWS = {
         "ROUND(AVG(p.npc_level - p.level) FILTER (WHERE p.t < c.w0), 1) AS level_gap_before, "
         "ROUND(AVG(p.npc_level - p.level) FILTER (WHERE p.t > c.w1), 1) AS level_gap_after, "
         "COUNT(*) FILTER (WHERE p.t < c.w0 AND p.elite = 1) AS elite_before, "
-        "COUNT(*) FILTER (WHERE p.t > c.w1 AND p.elite = 1) AS elite_after "
+        "COUNT(*) FILTER (WHERE p.t > c.w1 AND p.elite = 1) AS elite_after, "
+        "COUNT(*) FILTER (WHERE p.t < c.w0 AND p.grouped = 1) AS grouped_before, "
+        "COUNT(*) FILTER (WHERE p.t > c.w1 AND p.grouped = 1) AS grouped_after "
         "FROM chg c JOIN pk p ON p.level = c.level GROUP BY c.change_id), "
         "ca AS (SELECT c.change_id, SUM(GREATEST(0, LEAST(m.t1, c.w0) - m.t0)) AS combat_s_before, "
         "SUM(GREATEST(0, m.t1 - GREATEST(m.t0, c.w1))) AS combat_s_after FROM chg c JOIN timeline m "
@@ -342,10 +375,16 @@ VIEWS = {
         "combat_s_before, ROUND(COALESCE(ca.combat_s_after, 0), 1) AS combat_s_after, "
         "ka.npc_level_min_before, ka.npc_level_max_before, ka.npc_level_min_after, ka.npc_level_max_after, "
         "ka.level_gap_before, ka.level_gap_after, COALESCE(ka.elite_before, 0) AS elite_before, "
-        "COALESCE(ka.elite_after, 0) AS elite_after, "
-        "CASE WHEN COALESCE(ka.kills_in_window, 0) = 0 AND COALESCE(ka.kills_before, 0) >= 10 AND "
-        "COALESCE(ka.kills_after, 0) >= 10 THEN 1 ELSE 0 END AS comparable, {ts:c.w1} AS at_local, {who} "
-        "FROM chg c LEFT JOIN ka ON ka.change_id = c.change_id LEFT JOIN ca ON ca.change_id = c.change_id"),
+        "COALESCE(ka.elite_after, 0) AS elite_after, COALESCE(ka.grouped_before, 0) AS grouped_before, "
+        "COALESCE(ka.grouped_after, 0) AS grouped_after, COALESCE(mt.matched_before, 0) AS matched_before, "
+        "COALESCE(mt.matched_after, 0) AS matched_after, mt.matched_s_before, mt.matched_s_after, "
+        "CAST(mt.matched_kills_before AS BIGINT) AS matched_kills_before, "
+        "CAST(mt.matched_kills_after AS BIGINT) AS matched_kills_after, "
+        "CASE WHEN COALESCE(ka.kills_in_window, 0) = 0 AND COALESCE(ka.kills_before, 0) >= "
+        + str(CHANGE_MIN_KILLS) + " AND COALESCE(ka.kills_after, 0) >= " + str(CHANGE_MIN_KILLS) +
+        " THEN 1 ELSE 0 END AS comparable, {ts:c.w1} AS at_local, {who} "
+        "FROM chg c LEFT JOIN ka ON ka.change_id = c.change_id LEFT JOIN ca ON ca.change_id = c.change_id "
+        "LEFT JOIN mt ON mt.change_id = c.change_id"),
     # The same on the combat log's fights: the kills nobody helped with, of
     # normal creatures of one level, each side of the change.
     "sem_change_fights": (

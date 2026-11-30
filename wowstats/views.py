@@ -884,6 +884,18 @@ class Views:
         return res
 
     def fight_builds(self, char: str, history: dict) -> dict:
+        """_fight_builds, once per copy of the character's events and talent
+        history (the newest Battle.net read included): kept with the copy
+        (copies.Copy.kept), outside the prepared tables, gone with it."""
+        import hashlib
+
+        cp = self.layer_copy(char)
+        if cp is None or not hasattr(cp, "kept"):
+            return self._fight_builds(char, history)
+        key = ("fight_builds", hashlib.sha256(json.dumps(history, sort_keys=True, default=str).encode()).hexdigest())
+        return cp.kept(key, lambda: self._fight_builds(char, history))
+
+    def _fight_builds(self, char: str, history: dict) -> dict:
         """The talent build in force at each of the character's fights (the
         combat log's, from the prepared copy), from the best source whose
         build holds the whole fight: an addon's read of the whole build
@@ -905,7 +917,7 @@ class Views:
 
         {"fights", "builds": [...] oldest first, one per build whatever the
         source ({build, spec, sources: [{source, basis, fights}], from, until,
-        fights, kills, active_s, damage, dps, s_per_kill}), "unknown": [{why,
+        fights, kills, active_s, damage, dps, s_per_kill, mix, like_for_like}), "unknown": [{why,
         means, fights, kills}], "sources": the build sources in the order
         tried}."""
         from wowstats import storemodels, talentgen
@@ -914,11 +926,13 @@ class Views:
         cp, fights, last = self.layer_copy(char), [], None
         while cp is not None:  # every fight, a page at a time: the layer hands out MAX_LIMIT rows a question
             got = cp.run({"metrics": ["damage", "fight_s", "fight_active_s", "fight_kills"],
-                          "group_by": ["fight_t", "level", "zone"], "order_by": ["fight_t"],
+                          "group_by": ["fight_t", "level", "zone", "fight_context"], "order_by": ["fight_t"],
                           "limit": semantic.MAX_LIMIT,
                           "where": [] if last is None else [{"dimension": "fight_t", "op": ">", "value": last}]})
             rows = [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
-            fights += [{"fight_t": r["fight_t"], "t_end": float(r["fight_t"]) + float(r["fight_s"] or 0),
+            # Each fight with its context (fightmix): what its build row's mix and like_for_like read.
+            fights += [{**json.loads(r["fight_context"] or "{}"), "fight_t": r["fight_t"],
+                        "t_end": float(r["fight_t"]) + float(r["fight_s"] or 0),
                         "level": r["level"], "zone": r["zone"], "damage": r["damage"],
                         "active_s": r["fight_active_s"], "kills": r["fight_kills"]}
                        for r in rows if r["fight_t"] is not None]

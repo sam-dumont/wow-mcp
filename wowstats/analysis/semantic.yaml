@@ -2311,6 +2311,18 @@ fights:
     opener: {expr: _.opener_spell, description: "The first spell the player cast in the fight, by name; NULL when none read."}
     log_layout: {expr: _.layout, description: "The combat log's own header on a fight whose damage lines didn't read (22,ADVANCED_LOG_ENABLED,0: advanced logging off); NULL on a fight that read."}
     zone: {expr: _.zone, description: "Zone name (the combat log's last zone change before the fight)."}
+    pull_creatures: {expr: _.creatures, description: "Creatures in the fight: the ones the player or a pet damaged or that attacked the player. 3 against 1 is another fight."}
+    elites: {expr: _.elites, description: "Elites, rare elites and bosses in the fight (rank); NULL for an older reader."}
+    grouped: {expr: _.grouped, description: "1 grouped, 0 solo: a party or raid member in the fight (combat log), else the Recorder's group record. The own pet is no groupmate. NULL: unknown (grouped_basis)."}
+    level_gap_band: {expr: _.level_gap_band, description: "The creatures' level against the character's, the con colours: below (3+ under), at (within 2), above (3+ over)."}
+    level_gap_whole: {expr: _.level_gap.round(0).cast('int64'), description: "Creature level less the character's, rounded: the mean over the creatures that died, else all."}
+    hp_start_band: {expr: _.hp_start_band, description: "The player's health at the pull: under 50, 50-79, 80-99 or full (percent). NULL: no line said (start_basis)."}
+    power_type: {expr: _.power_type, description: "The player's power at the pull: mana, rage, energy, focus or other. Group by it before power_start_band."}
+    power_start_band: {expr: _.power_start_band, description: "The power's share at the pull, banded as hp_start_band. Readiness for mana only: rage starts near 0, energy refills in seconds."}
+    with_pet: {expr: _.pet_present, description: "1 when the player's own pet or guardian fought, 0 when none did; NULL: unknown (older reader)."}
+    matched: {expr: _.matched, description: "1 when the fight passes the strict rule (wowstats.fightmix), the narrowest cell, a detail and never the fights that count: solo, one creature, no elite, level gap -1..+1, the player and the pet at 80%+ health at the pull."}
+    fight_context: {expr: _.fight_context, description: "One fight's context as JSON (the columns wowstats.fightmix reads): group by it with fight_t to read the mix of any set of fights."}
+    matched_why: {expr: _.matched_why, description: "Why a fight isn't matched: the rule's first failing condition."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions); NULL for a fight outside the spans the Recorder saw."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
     class: {expr: _.char_class, description: "The character's class, from its latest session record."}
@@ -2318,6 +2330,36 @@ fights:
     time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
            description: "When the fight began, local time."}
   measures:
+    fight_level_gap_sum:
+      expr: _.level_gap.sum()
+      description: "Level gaps summed. Creature less character, over the fights with one: fight_level_gap's top."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: levels,
+                 caveats: "Read fight_level_gap."}
+    fight_creatures_sum:
+      expr: _.creatures.sum()
+      description: "Creatures fought, summed over fights: fight_pull_creatures' top."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: creatures,
+                 caveats: "Fights an older reader read have none."}
+    elite_fights:
+      expr: _.t.count(where=_.elites > 0)
+      description: "Fights with an elite, rare elite or boss."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights,
+                 caveats: "A rank nobody knows counts as no elite (ranks_unknown)."}
+    grouped_fights:
+      expr: _.t.count(where=_.grouped == 1)
+      description: "Fights grouped: a party or raid member in it, else the Recorder's group record."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights,
+                 caveats: "The own pet is no groupmate."}
+    fight_hp_start_sum:
+      expr: _.hp_start_pct.sum()
+      description: "Health at the pull, percent, summed: fight_hp_start_pct's top."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: percent,
+                 caveats: "NULL on logs read before the state reader."}
+    matched_fights:
+      expr: _.t.count(where=_.matched == 1)
+      description: "Matched fights. The fights the matching rule keeps (dimension matched)."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights,
+                 caveats: "Unknown health at the pull is never matched."}
     fights:
       expr: _.t.count().nullif(0)
       description: "Fights. The combat log's fights that dealt damage."
@@ -2442,6 +2484,50 @@ fights:
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: share,
                  caveats: "Unknown (NULL) without the combat log. Who they were: fight_players.",
                  eligibility: {where: "_.damage_others.notnull() & _.damage.notnull()", means: "Fights whose damage read."}}
+    fight_level_gap:
+      expr: _.fight_level_gap_sum / _.fights
+      description: "Mean level gap of the fights. Creature less character; read it beside any kill speed."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, decimals: 1, unit: levels,
+                 caveats: "Above 0: higher mobs, slower kills. Its bands: group by level_gap_band.",
+                 eligibility: {where: "_.level_gap.notnull()", means: "Fights with a level gap."}}
+    fight_pull_creatures:
+      expr: _.fight_creatures_sum / _.fights
+      description: "Creatures per fight."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: creatures,
+                 caveats: "Fights an older reader read have none.",
+                 eligibility: {where: "_.creatures.notnull()", means: "Fights with their creature rows."}}
+    fight_elite_share:
+      expr: _.elite_fights / _.fights
+      description: "Share of fights with an elite."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: share,
+                 caveats: "A rank nobody knows counts as no elite.",
+                 eligibility: {where: "_.elites.notnull()", means: "Fights with their creature rows."}}
+    fight_grouped_share:
+      expr: _.grouped_fights / _.fights
+      description: "Share of fights grouped."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: share,
+                 caveats: "Grouped kills read only your damage.",
+                 eligibility: {where: "_.grouped.notnull()", means: "Fights grouped or solo known."}}
+    fight_hp_start_pct:
+      expr: _.fight_hp_start_sum / _.fights
+      description: "Mean health at the pull, percent."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, decimals: 1, unit: percent,
+                 caveats: "NULL on logs read before the state reader.",
+                 eligibility: {where: "_.hp_start_pct.notnull()", means: "Fights with the health at the pull."}}
+    matched_s_per_kill:
+      expr: _.fight_s / _.fight_kills
+      description: "Fight seconds per kill over the strict rule's fights: the narrowest cell, a detail. Two builds compare by talent_changes' like_for_like index over all fights; the all-fights speed moves with the mix."
+      metadata: {needs_group: [with_pet], decimals: 1, kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
+                 caveats: "Group by with_pet: a side with its pet up never against one without. NULL under 5 matched fights.",
+                 eligibility: {where: "_.matched == 1", means: "Matched fights (wowstats.fightmix)."},
+                 min_evidence: {count: "_.t.count(where=_.matched == 1)", at_least: 5, means: "Matched fights."}}
+    matched_dps:
+      expr: _.damage / _.fight_active_s
+      description: "Damage per active second over matched fights."
+      metadata: {needs_group: [with_pet], decimals: 1, kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: damage/second,
+                 caveats: "As matched_s_per_kill.",
+                 eligibility: {where: "(_.matched == 1) & _.damage.notnull()", means: "Matched fights whose damage read."},
+                 min_evidence: {count: "_.t.count(where=_.matched == 1)", at_least: 5, means: "Matched fights."}}
     opener_s_per_kill:
       expr: _.fight_s / _.fight_kills
       description: "Fight seconds per kill for one opener. The fights that began with that spell. Unknown (NULL) under 5 fights."
@@ -2452,7 +2538,7 @@ fights:
 
 kill_speed:
   table: sem_kill_speed
-  description: "Kill speed per login span and level, two quantities kept apart: kill_speed_fight_s (the combat log's fight seconds per kill, basis combatlog) where that span and level has fights, else kill_speed_combat_s (the Recorder's seconds in combat per paid kill, basis recorder). Each row is one basis."
+  description: "Kill speed per login span and level, two quantities kept apart: kill_speed_fight_s (the combat log's fight seconds per kill, basis combatlog) where that span and level has fights, else kill_speed_combat_s (the Recorder's seconds in combat per paid kill, basis recorder). Each row is one basis. The bare speeds move with the mix of fights: character_summary's play.kill_speed gives the like-for-like index (by level, around each change)."
   dimensions:
     level: {expr: _.level, is_entity: true, description: "Character level."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions); NULL for fights outside the spans the Recorder saw."}
@@ -2483,6 +2569,51 @@ kill_speed:
       description: "Paid kills outside instances (basis recorder)."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
                  caveats: "As kill_speed_combat_seconds."}
+    kill_speed_mix_n:
+      expr: _.mix_n.sum()
+      description: "What the mix counts: fights (basis combatlog) or paid kills (recorder)."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights or kills,
+                 caveats: "Group by kill_speed_basis: the two count other things."}
+    kill_speed_gap_sum:
+      expr: _.gap_sum.sum()
+      description: "Level gaps summed beside the kill speed: kill_speed_level_gap's top."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: levels,
+                 caveats: "Creature less character; the Recorder's from the kill record."}
+    kill_speed_gap_n:
+      expr: _.gap_n.sum()
+      description: "Fights or paid kills with a level gap."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights or kills,
+                 caveats: "Group by kill_speed_basis."}
+    kill_speed_below_n:
+      expr: _.below_n.sum()
+      description: "Of them 3+ levels under the character."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights or kills,
+                 caveats: "As kill_speed_gap_n."}
+    kill_speed_above_n:
+      expr: _.above_n.sum()
+      description: "Of them 3+ levels over the character."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights or kills,
+                 caveats: "As kill_speed_gap_n."}
+    kill_speed_elite_n:
+      expr: _.elite_n.sum()
+      description: "Fights or paid kills with an elite."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights or kills,
+                 caveats: "Recorder: the kill record's own rank."}
+    kill_speed_rank_n:
+      expr: _.elite_known_n.sum()
+      description: "Fights or paid kills whose ranks are known."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights or kills,
+                 caveats: "As kill_speed_elite_n."}
+    kill_speed_grouped_n:
+      expr: _.grouped_n.sum()
+      description: "Fights or paid kills grouped."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights or kills,
+                 caveats: "Recorder: the group record in force."}
+    kill_speed_group_known_n:
+      expr: _.grouped_known_n.sum()
+      description: "Fights or paid kills grouped or solo known."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights or kills,
+                 caveats: "As kill_speed_grouped_n."}
   calculated_measures:
     kill_speed_fight_s:
       expr: _.kill_speed_fight_seconds / _.kill_speed_fight_kills
@@ -2490,6 +2621,36 @@ kill_speed:
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
                  caveats: "NULL where the group has no fight with a kill (combat log off or partial: coverage.combatlog's gaps).",
                  eligibility: {where: "_.basis == 'combatlog'", means: "The span and level rows with fights."}}
+    kill_speed_level_gap:
+      expr: _.kill_speed_gap_sum / _.kill_speed_gap_n
+      description: "Mean level gap beside the kill speed. Creature less character, over fights or paid kills."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, decimals: 1, unit: levels,
+                 caveats: "Recorder: the kill record's creature level. A kill speed is never read without it.",
+                 eligibility: {where: "_.gap_n.notnull()", means: "Rows with their mix counts."}}
+    kill_speed_below_share:
+      expr: _.kill_speed_below_n / _.kill_speed_gap_n
+      description: "Share 3+ levels under the character."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: share,
+                 caveats: "As kill_speed_level_gap.",
+                 eligibility: {where: "_.gap_n.notnull()", means: "Rows with their mix counts."}}
+    kill_speed_above_share:
+      expr: _.kill_speed_above_n / _.kill_speed_gap_n
+      description: "Share 3+ levels over the character."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: share,
+                 caveats: "As kill_speed_level_gap. The rest is within 2 levels.",
+                 eligibility: {where: "_.gap_n.notnull()", means: "Rows with their mix counts."}}
+    kill_speed_elite_share:
+      expr: _.kill_speed_elite_n / _.kill_speed_rank_n
+      description: "Share with an elite."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: share,
+                 caveats: "Recorder: the kill record's own rank.",
+                 eligibility: {where: "_.elite_known_n.notnull()", means: "Rows with their mix counts."}}
+    kill_speed_grouped_share:
+      expr: _.kill_speed_grouped_n / _.kill_speed_group_known_n
+      description: "Share grouped."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: share,
+                 caveats: "Recorder: the group record in force at the kill. Pull size and health at the pull: the fights model (combat log only).",
+                 eligibility: {where: "_.grouped_known_n.notnull()", means: "Rows with their mix counts."}}
     kill_speed_combat_s:
       expr: _.kill_speed_combat_seconds / _.kill_speed_paid_kills
       description: "Combat seconds per paid kill, outside instances, where no fight is (basis recorder). NULL under 10 paid kills. The Recorder's fallback; its seconds hold the runs between pulls in combat, so it reads slower than kill_speed_fight_s and understates a damage change. Never call it the combat log's kill speed."
@@ -2502,7 +2663,7 @@ kill_speed:
 # Each says in its definition when it reads unknown (NULL), never 0.
 change_kills:
   table: sem_change_kills
-  description: "Before and after a dated change, from the Recorder alone (the required addons): one row per change of a spell, the gear or the talents, with the kills that paid XP and the seconds in combat at the change's character level, outside instances, each side of it. A change the Recorder dated (a spell learned) is one instant; one read from a snapshot fell somewhere in its window, and a kill inside the window belongs to neither side."
+  description: "Before and after a dated change, from the Recorder alone (the required addons): one row per change of a spell, the gear or the talents, with the kills that paid XP and the seconds in combat at the change's character level, outside instances, each side of it. A change the Recorder dated (a spell learned) is one instant; one read from a snapshot fell somewhere in its window, and a kill inside the window belongs to neither side. The bare speeds move with the mix of fights: character_summary's play.kill_speed gives the like-for-like index (by level, around each change)."
   dimensions:
     change_id: {expr: _.change_id, is_entity: true, description: "One change of a spell, the gear or the talents (state_changes), numbered in time order: group by it."}
     change_kind: {expr: _.kind, description: "What kind of state changed: spell, gear, talent or talent_spec."}
@@ -2584,7 +2745,51 @@ change_kills:
       description: "Combat seconds after the change, at its level."
       metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: reconstructed, unit: seconds,
                  caveats: "Outside instances. One change's: group by change_id."}
+    change_grouped_kills_before:
+      expr: _.grouped_before.sum()
+      description: "Paid kills grouped before the change. The Recorder's group record in force at the kill."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
+                 caveats: "One change's: group by change_id. Read it with change_kills_before: grouped kills are slower to read."}
+    change_grouped_kills_after:
+      expr: _.grouped_after.sum()
+      description: "Paid kills grouped after the change."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
+                 caveats: "As change_grouped_kills_before."}
+    change_matched_s_before:
+      expr: _.matched_s_before.sum()
+      description: "Fight seconds of the matched fights before the change, at its level."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: seconds,
+                 caveats: "One change's: group by change_id. Matched: wowstats.fightmix's rule, in the level's main pet stratum."}
+    change_matched_kills_before:
+      expr: _.matched_kills_before.sum()
+      description: "Kills in those fights."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
+                 caveats: "One change's: group by change_id. As change_matched_s_before."}
+    change_matched_s_after:
+      expr: _.matched_s_after.sum()
+      description: "Fight seconds of the matched fights after the change, at its level."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: seconds,
+                 caveats: "One change's: group by change_id. As change_matched_s_before."}
+    change_matched_kills_after:
+      expr: _.matched_kills_after.sum()
+      description: "Kills in those fights."
+      metadata: {needs_group: [change_id], kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: kills,
+                 caveats: "One change's: group by change_id. As change_matched_s_before."}
   calculated_measures:
+    change_matched_s_per_kill_before:
+      expr: _.change_matched_s_before / _.change_matched_kills_before
+      description: "Fight seconds per kill over the strict rule's fights before the change, at its level: a detail beside the all-fights speed, not the fights that count."
+      metadata: {needs_group: [change_id], decimals: 1, kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
+                 caveats: "Matched: wowstats.fightmix's rule, in the level's main pet stratum. NULL under 5 matched fights on the side.",
+                 eligibility: {where: "_.matched_before > 0", means: "Changes with matched fights before."},
+                 min_evidence: {count: "_.matched_before.sum()", at_least: 5, means: "Matched fights before the change."}}
+    change_matched_s_per_kill_after:
+      expr: _.change_matched_s_after / _.change_matched_kills_after
+      description: "Fight seconds per kill over the strict rule's fights after the change, at its level: a detail beside the all-fights speed, not the fights that count."
+      metadata: {needs_group: [change_id], decimals: 1, kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
+                 caveats: "Matched: wowstats.fightmix's rule, in the level's main pet stratum. NULL under 5 matched fights on the side.",
+                 eligibility: {where: "_.matched_after > 0", means: "Changes with matched fights after."},
+                 min_evidence: {count: "_.matched_after.sum()", at_least: 5, means: "Matched fights after the change."}}
     change_s_per_kill_before:
       expr: _.change_combat_s_before / _.change_kills_before
       description: "Combat seconds per paid kill before the change. At its character level, outside instances. Unknown (NULL) when a paid kill falls inside the change's window, with under 10 paid kills on either side, or when the level has kills on one side only."
@@ -2599,7 +2804,7 @@ change_kills:
                  eligibility: {where: "_.comparable == 1", means: "Changes with no paid kill inside their window and 10 or more on each side."}}
 change_fights:
   table: sem_change_fights
-  description: "Before and after a dated change, on the combat log's fights: one row per change and creature level, with the kills nobody helped with (normal creatures, health read) each side of the change. Seconds per 1,000 health compares the same kind of mob across it."
+  description: "Before and after a dated change, on the combat log's fights: one row per change and creature level, with the kills nobody helped with (normal creatures, health read) each side of the change. Seconds per 1,000 health compares the same kind of mob across it. The bare speeds move with the mix of fights: character_summary's play.kill_speed gives the like-for-like index (by level, around each change)."
   dimensions:
     change_mob: {expr: _.change_mob, description: "One change and one creature level, as '<change_id>:<creature level>': the row a before and after is read on."}
     change_id: {expr: _.change_id, is_entity: true, description: "One change of a spell, the gear or the talents (state_changes), numbered in time order: group by it."}

@@ -461,7 +461,7 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
         "deaths": n_deaths if recorded else None,
         # How the player plays, in one read (wowstats.mcp.playstyle): what
         # each answer rebuilt in tens of calls (analyst A/B, 2026-11-29).
-        "play": playstyle.profile(m, recorded, dur, gold) if m else None,
+        "play": playstyle.profile(m, recorded, dur, gold, args.get("kill_speed") == "full") if m else None,
         # Where the play analysis stands and how to refresh it, on every
         # answer (auto.Service.freshness): the page's line, the same object.
         "analysis_status": analysis_status(ctx, char),
@@ -1758,8 +1758,10 @@ TOOLS: tuple[Tool, ...] = (
          "Where the character stands now: level, XP, zone, gold, time in this level, pace (XP/hour over the last 3 "
          "levels), ETA to the next level, deaths, kills and quests in named populations (counts), the other "
          "characters. `play`: how the player plays (group share, XP by source, travel, downtime, deaths by "
-         "creatures around, gold an hour, professions, pull size, damage), each with n and basis, or unknown.",
-         schema({"char": CHAR}), t_character_summary),
+         "creatures around, gold an hour, professions, pull size, damage, kill speed), each with n and basis.",
+         schema({"char": CHAR, "kill_speed": {"type": "string", "enum": ["full"], "description":
+                 "full: play.kill_speed for every level and dated change, each with its mix and like-for-like index"}}),
+         t_character_summary),
     Tool("data_status", "Version and data sources",
          "The running wow-stats version and bundled source revisions, client builds, ForeverDB weights fetch date "
          "and knowledge-base digest weeks. checked is the date of the last accepted watch change. No character needed.",

@@ -188,7 +188,9 @@ def test_a_solo_kill(shipper, logs):
         45, 60, 68, 60, 68)
     # His lowest health: the swing's LANDED line (its block is his), not the heal's 2368 after it.
     assert (f["hp_low"], f["hp_low_max"], f["hp_low_time"]) == (2240, 2368, "2026-11-17T15:00:12.000Z")
-    assert f["creatures"] == [{"npc": 299, "name": "Young Wolf", "level": 38, "hp_max": 1814, "first_s": 0.0,
+    # Fresh when he hit it: its health before his first hit (1414 after it, plus the 400) is its max.
+    assert f["creatures"] == [{"npc": 299, "name": "Young Wolf", "level": 38, "hp_max": 1814, "hp_first": 1814,
+                               "power_type": "rage", "power_first": 0, "power_max": 0, "first_s": 0.0,
                                "died_s": 6.5, "damage": 1814, "damage_others": 0, "others": 0, "damage_to_me": 60,
                                "kill_by": "self"}]
     assert (f["attackers"], f["attackers_peak"]) == (1, 1)  # a hit, an absorbed swing and a miss: one wolf
@@ -297,7 +299,7 @@ def test_a_death_no_fight_carries_is_a_record_of_its_own(shipper, logs):
                                    fall(15, ME, 250, hp=50), died(19, ME)])
     assert "deaths" not in f and f["damage"] == 500
     assert late == {"_time": "2026-11-17T15:00:19.000Z", "feed": "wow-fight", "char": CHAR,
-                    "source_id": f"death:{CHAR}:{round((T0 + 19) * 1000)}", "rev": 3_000_001, "lone_death": True,
+                    "source_id": f"death:{CHAR}:{round((T0 + 19) * 1000)}", "rev": shipper.FIGHT_READER * 1_000_000 + 1, "lone_death": True,
                     "_msg": f"{CHAR}: died outside a fight in Fixture Vale", "zone": "Fixture Vale",
                     "deaths": [{"s": 0, "last": {**falling, "amount": 250},
                                 "taken": [{**ogre, "damage": 900, "hits": 1}, {**falling, "damage": 250, "hits": 1}]}]}
