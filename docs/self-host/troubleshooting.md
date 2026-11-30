@@ -116,7 +116,7 @@ stopped shows its reason as a red flag on /admin ([Admin overview](admin.md)).
 | `analysis not configured: ANALYSIS_MODEL is required with ANALYSIS_PROVIDER=openai` | Name a model that supports tool calling |
 | `the identity token's audience is ..., not ...` | The projected token's `audience` doesn't match the provider: fix the volume, or set `ANALYSIS_WIF_AUDIENCE` |
 | `a run would likely cross the budget` or `budget spent` | The month's `ANALYSIS_MONTHLY_BUDGET` is used up, or one more run would cross it. It resets on the 1st (UTC) |
-| `off (ANALYSIS_AUTO)` at the end of the start line | On purpose: no automatic run. Players refresh from their own AI; your own Refresh button still starts a run for your character |
+| `off (ANALYSIS_AUTO)` at the end of the start line | On purpose: the server never starts a run. Players refresh from their own AI |
 
 ## Friends
 

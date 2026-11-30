@@ -52,7 +52,7 @@ usual ones:
   seen and when: already trained, skip it. [Why](../faq.md#why-does-a-move-say-if-not-done-yet).
 
 Do the first one. "See the upgrade" or "See the drops" jumps to the details in the Character
-tab.
+or Leveling tab.
 
 <details>
 <summary>Time per level</summary>

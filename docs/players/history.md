@@ -3,7 +3,7 @@
 **For:** players with a wow-stats page. **At the end:** you can find any evening, any level and
 any death in your history, and see your character as they looked back then.
 
-Three places hold your history: the climb (Character tab), the Timeline and the Journal (their
+Three places hold your history: the climb (Leveling tab), the Timeline and the Journal (their
 own tabs).
 
 ## The climb
@@ -19,7 +19,7 @@ Nibbet handed in 155 quests across levels 22–45 and another five at level 46. 
 counts finished levels together and shows the current level separately. Ask your assistant
 for `character_summary` to see both counts and their total.
 
-Find the long bars, then open those days in the Journal. The Character tab's **Where the time
+Find the long bars, then open those days in the Journal. The Leveling tab's **Where the time
 went** and **Guide steps** say which zone or step ate the time.
 
 ## Timeline

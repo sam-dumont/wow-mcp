@@ -492,9 +492,9 @@ see it too, plus a few logs listed below.</p>
 <ul>
 <li>What your addons save in your WoW folder (Polestar, Polestar Recorder and the optional ones you
 installed): your characters, their levels, quests, zones, deaths, dungeons, gear, gold, and the auction
-prices you scanned. Also the names of other players your game showed you, with when and where: in
-groups, nearby in your combat logs if you turned combat logging on, and the ones you targeted. Never their
-realm or game id.</li>
+prices you scanned. Also the names of other players your game showed you, with when and where, and their
+level, class, race and role when the addon saved them: in groups, nearby in your combat logs if you turned
+combat logging on, and the ones you targeted. Never their realm or game id.</li>
 <li>With combat logging on: each of your fights, read from the log on your computer (no line of the log
 is sent). A fight goes with the in-game names of the other players in it and their numbers: grouped with
 you or not, their damage, the heals and damage between them and you, whether they died. The People list
@@ -502,11 +502,16 @@ counts the players your combat log named.</li>
 <li>With Altoholic installed, also: your spellbook, reputations, character sheet stats and lifetime
 honorable kills, raid and dungeon lockouts, and each character's money, XP and hearthstone at logout.
 Never Altoholic's friends list, calendar, guild data or your mail.</li>
+<li>With ForeverDB installed, also: your own kill and drop counts, where your quest objectives are, its
+seconds per quest kill, what your class trainer asked per spell, and your talents, worn gear and PvP rank.
+Never what it relays from other players.</li>
+<li>From the game's own files: the 3D models and textures your page's 3D view needs, and the facts of new
+items from the game's cache. Game data, nothing about you.</li>
 <li>What you or your AI write down: the goals you gave the play analysis (up to 600 characters), what you
 asked a plan to work around (up to 300 characters), and the findings the analysis kept about your play.</li>
 <li>Your login's id (a number from the login service) and your page's name, set by the owner. No email address, no
 password: the login service keeps those.</li>
-<li>Battle.net data about your characters (their look, item level, gear, talents), fetched every 2 hours from
+<li>Battle.net data about your characters (their look, item level, gear, talents, achievements), fetched every 2 hours from
 Blizzard's public API, for your own characters only: a character name someone else here also sends
 gets none, unless it is the owner's. It is deleted after 30 days at most, as Blizzard's API terms
 require. What Battle.net says your character wears also shows which quests it finished (by their
@@ -613,10 +618,9 @@ def privacy_page(logged_in: bool, env: dict) -> bytes:
                  "Log lines about you stay until the logs expire: ask the owner how long.")
     from wowstats.analysis import auto
 
-    # The server's own analysis (wowstats.analysis.auto): a server run starts from the timer (a provider
-    # configured and ANALYSIS_AUTO on) or from the Refresh button of the one who pays (auto.refresh_now:
-    # a provider configured, ANALYSIS_AUTO on or off). No MCP call starts one. Review 2 of 0.7.0 found
-    # the page said the server ran it by itself with ANALYSIS_AUTO off.
+    # The server's own analysis (wowstats.analysis.auto): only when the host configured an AI provider
+    # and left ANALYSIS_AUTO on. The timer is the only way a server run starts (no MCP call does), so
+    # configured but off sends nothing: review 2 of 0.7.0 found the page said it ran anyway.
     cfg = auto.Config.from_env(env)
     every = f"{cfg.stale_s / 3600:g} hours"
     if cfg.on and cfg.auto:
@@ -624,14 +628,11 @@ def privacy_page(logged_in: bool, env: dict) -> bytes:
                      f"once a character has {every} of play since its analysis was last refreshed (by your own AI "
                      "or the server): what the analysis tools answer about that character (your events, the names "
                      "of other players your game showed you included, never Battle.net data) goes to that "
-                     "provider then. Your AI never starts one. The person who pays for these runs can also "
-                     "start one for a character of their own, with the Refresh button on their page.")
+                     "provider then. Your AI never starts one.")
     elif cfg.on:
-        server_ai = ("This server doesn't run the play analysis by itself: the host configured an AI provider but "
-                     "turned the automatic run off, so nothing goes to it on a timer. The person who pays for "
-                     "that provider can still start a run for a character of their own, with the Refresh button "
-                     "on their page: that character's data goes to the provider then. If the host turns the "
-                     "automatic run on, this page says so.")
+        server_ai = ("This server doesn't run the play analysis itself: the host configured an AI provider but "
+                     "turned the server's own analysis off, so nothing goes to it from here. If they turn it on, "
+                     "this page says so.")
     else:
         server_ai = ("This server doesn't run the play analysis itself: the host hasn't configured an AI provider "
                      "for it, so nothing goes to one from here.")
