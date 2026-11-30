@@ -60,7 +60,7 @@ needed, so a long history comes back whole rather than cut.
 | `VL_URL` | `http://victorialogs:9428` | VictoriaLogs holding the events |
 | `VL_ARCHIVE_URL`, `VL_ARCHIVE_AFTER_DAYS` | empty, `89` | optional second VictoriaLogs for days older than that; empty: one store holds everything |
 | `LOGS_FILTER` | `feed:wow-*` | LogsQL filter that selects the events (add your own labels here) |
-| `VM_URL` | empty | VictoriaMetrics the exporter pushes to. With `VIEW=public` only the character profile is read from it (the look, Battle.net's item level, the talents: the card shows them); no market or prices, which are never public |
+| `VM_URL` | empty | VictoriaMetrics the exporter pushes to. With `VIEW=public` only the character profile is read from it (the look, Battle.net's item level, the talents and their readings: the card and the talent changes show them); no market or prices, which are never public |
 | `DEFAULT_CHAR` | empty (latest seen) | `Name-Surname` |
 | `WEIGHTS` | empty | the spec each character's gear is scored for, over what its add-ons say: `Nibbet-Gearholt:shadow,Name-Surname:holy` (a spec key or name of the class). The page's own selector still wins. The card shows it next to the talents, which stay as the game has them |
 | `PRICE_DAYS` | `90` | days of Auctionator scans in the prices panel |
@@ -432,9 +432,16 @@ a new key and rebuilds: every old link stops working. The publisher holds
 the key; the static server never does.
 
 The 30-day rule: both bundles carry Battle.net data (the look from the
-profile API; in `/zogzog/` also the token and ruleset status), so a build is never older
-than a day and each build replaces the last; at most two older builds stay
-on disk for requests in flight.
+profile API, the talents on the card and Battle.net's talent readings of
+the last 3 weeks in the talent changes; in `/zogzog/` also the token and
+the ruleset status), so a build is never older than a day and each build
+replaces the last; at most two older builds stay on disk for requests in
+flight. Every build reads vm-wow, never Battle.net, and vm-wow keeps 23
+days: a character Battle.net stopped reading loses its Battle.net talents
+at the first build after that. A page nobody rebuilt (a publisher that
+stopped) drops them itself: 23 days after its build it draws no Battle.net
+talents or talent changes and says the source is no longer current. The
+files of that last build stay on disk until the publisher runs again.
 
 ### How the build reaches the static server
 

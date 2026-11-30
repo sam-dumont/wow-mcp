@@ -1136,8 +1136,9 @@ class Store:
         store of Battle.net's data (23 days, under Blizzard's 30), and never
         from Battle.net: the exporter alone calls it, every 2 hours, and
         pushes the build every minute, so the series themselves are the
-        history (owner, 2026-11-20). Copied nowhere else: no log store, no
-        file, no bundle.
+        history (owner, 2026-11-20). Copied to no log store and no file but
+        the sealed bundle, which is rebuilt from here every day at least
+        (wowstats.publish; its page drops them when older than the 23 days).
 
         Asked often (a private page, a tool), worked out once: the readings
         of a character are reused in this process until vm-wow holds a newer
