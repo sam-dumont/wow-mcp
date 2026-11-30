@@ -2712,7 +2712,10 @@ function renderFights(f) {
   const tip = fightDo(f);
   const kids = [];
   let mixDetails = null;
-  if (f.basis === 'combatlog' && f.mix) {
+  // A mix with neither a level gap nor a pull size (fights logged before
+  // the fight context) says nothing: the block reads as it did without one.
+  const mixed = f.mix && (f.mix.level_gap != null || f.mix.pull_creatures != null);
+  if (f.basis === 'combatlog' && mixed) {
     // No kill speed without its level gap and pull mix (owner, 2026-11-30).
     // The all-fights speed leads; the like-for-like index (wowstats.fightmix,
     // B over A on the same mix of fights) says how the newest build moved.
@@ -2731,7 +2734,6 @@ function renderFights(f) {
         [mx.pull_creatures == null ? '?' : Number(mx.pull_creatures).toFixed(2), 'mobs a pull',
           mx.multi_pull == null ? null : `${pct(mx.multi_pull)} of pulls 2 or more`]]),
       tip || obsLine());
-    const m = f.matched;
     const pw = (mx.power || []).map((p) => [cap(String(p.type).replace('_', ' ')), fmtNum(p.fights),
       p.start_pct != null ? `${Math.round(p.start_pct)}% at the pull` : p.means || '?']);
     mixDetails = [h('h3', { text: 'What the fights were' }), fightTable(['', 'All fights'], [
@@ -2745,12 +2747,9 @@ function renderFights(f) {
       ...(mx.pet_damage_share != null ? [['Your pet’s share of the damage', pct(mx.pet_damage_share)]] : []),
       ...(mx.finishers_per_fight != null ? [['Finishers a fight', Number(mx.finishers_per_fight).toFixed(2)],
         ['Points a finisher', mx.points_per_finisher == null ? '?' : Number(mx.points_per_finisher).toFixed(2)]] : [])]),
-    pw.length ? [h('h3', { text: 'Your resource at the pull' }), fightTable(['Resource', 'Fights', 'At the pull'], pw)] : null,
-    m && !(f.builds || []).some((r) => r.like_for_like) ? h('p', { class: 'sub', text: m.s_per_kill != null
-      ? `Strictly comparable fights (alone, one mob within a level of you): ${secs(m.s_per_kill)} a kill over ${plural(m.n, 'fight')}.`
-      : `Strictly comparable fights: no number, ${m.why || 'none yet'}.` }) : null];
+    pw.length ? [h('h3', { text: 'Your resource at the pull' }), fightTable(['Resource', 'Fights', 'At the pull'], pw)] : null];
   }
-  if (f.basis === 'combatlog' && !f.mix) {
+  if (f.basis === 'combatlog' && !mixed) {
     kids.push(headline(`Kill speed over your ${fmtNum(f.fights)} logged fights since ${day(f.since)}.`),
       figures([[secs(f.s_per_kill), 'a kill'], [f.dps == null ? '?' : f.dps.toFixed(1), 'damage a second'],
         [pct(f.multi_share), 'fights with 2+ attackers']]),
@@ -2760,16 +2759,18 @@ function renderFights(f) {
     const lv = (f.by_level || []).map((r) => [r.level, fmtNum(r.fights), fmtNum(r.kills), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
     // By build: fights, the all-fights speed, the like-for-like index against
     // the build before (wowstats.fightmix) and how many fights it could use.
+    // Without the fights' context there is no like-for-like: the builds' own numbers only.
     const bd = (f.builds || []).map((r) => [`${r.spec || ''} ${r.build || ''}`.trim(), `${day(r.from)} to ${r.until ? day(r.until) : 'now'}`,
-      fmtNum(r.fights), secs(r.s_per_kill), lfText(r.like_for_like, 'dps'), lfText(r.like_for_like, 's'), lfCover(r.like_for_like)]);
+      fmtNum(r.fights), secs(r.s_per_kill), ...(mixed ? [lfText(r.like_for_like, 'dps'), lfText(r.like_for_like, 's'), lfCover(r.like_for_like)] : [])]);
     const pl = (f.by_pull || []).map((r) => [r.attackers, fmtNum(r.fights), secs(r.s_per_kill),
       r.lowest_health_pct == null ? '?' : `${Math.round(r.lowest_health_pct)}%`, fmtNum(r.deaths)]);
     const mb = (f.by_mob || []).map((r) => [r.vs > 0 ? `+${r.vs}` : String(r.vs), fmtNum(r.fights), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
     const op = (f.openers || []).map((r) => [r.opener, fmtNum(r.fights), r.s_per_kill == null ? 'under 5 fights' : secs(r.s_per_kill)]);
     kids.push(more(mixDetails,
       lv.length ? [h('h3', { text: 'By level' }), fightTable(['Level', 'Fights', 'Kills', 'A kill', 'Damage a second'], lv)] : null,
-      bd.length ? [h('h3', { text: 'By talent build' }), fightTable(['Build', 'In force', 'Fights', 'A kill', 'Damage on like fights, against the build before', 'A kill on like fights, against the build before', 'Like fights used'], bd),
-        h('p', { class: 'sub', text: 'On like fights: both builds read on the same mix of fights (level gap, mobs a pull, elites, alone or grouped, health at the pull). Damage a second is your own output; seconds a kill also moves with the mobs’ health.' }),
+      bd.length ? [h('h3', { text: 'By talent build' }), fightTable(['Build', 'In force', 'Fights', 'A kill',
+        ...(mixed ? ['Damage on like fights, against the build before', 'A kill on like fights, against the build before', 'Like fights used'] : [])], bd),
+        mixed ? h('p', { class: 'sub', text: 'On like fights: both builds read on the same mix of fights (level gap, mobs a pull, elites, alone or grouped, health at the pull). Damage a second is your own output; seconds a kill also moves with the mobs’ health.' }) : null,
         h('p', { class: 'sub', text: 'Two builds are also two stretches of play, with other levels, mobs, zones and gear: no proof the build did it.' })] : null,
       pl.length ? [h('h3', { text: 'By pull size' }), fightTable(['Attackers at once', 'Fights', 'A kill', 'Lowest health', 'Deaths'], pl)] : null,
       mb.length ? [h('h3', { text: 'By mob level' }), fightTable(['Mob level against yours', 'Fights', 'A kill', 'Damage a second'], mb)] : null,
@@ -2781,7 +2782,7 @@ function renderFights(f) {
       'A kill: the seconds in fights over the kills in them. Damage a second: your damage, pets included, over the seconds you were hitting, as a damage meter counts it.',
       cov.gaps ? `The combat log was off for part of your play (${cov.gaps} stretch${cov.gaps === 1 ? '' : 'es'} of kills outside every fight): those kills aren’t in these numbers.` : null,
       `A line to do comes only from a rule with its evidence: ${f.min_fights} fights on each side and ${Math.round(f.gap * 100)}% or more apart.`,
-      f.mix ? 'Comparable fights: alone (your pet is no groupmate), one mob, no elite, within one level of you, at 80% health or more at the pull, with your pet on every side or on none; under 5 of them there is no number. Level gap: the mobs’ level less yours, mobs within 2 levels count as at your level.' : null));
+      mixed ? 'Like fights: the same level gap, pull size, elite or not, grouped or not and pet or not on both sides of a talent change, each side weighted by both sides’ fights there; with under half of a side’s fights in such pairs there is no index. Level gap: the mobs’ level less yours, mobs within 2 levels count as at your level.' : null));
   } else if (f.basis === 'recorder') {
     const r = f.recorder || {};
     kids.push(headline('Kill speed: ', h('b', { text: secs(f.s_per_kill) }), ' in combat a kill, counted by Polestar Recorder: the combat log has no fight yet.'),

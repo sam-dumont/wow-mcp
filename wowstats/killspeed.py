@@ -28,20 +28,16 @@ When two rules speak, the one with the wider gap wins.
 
 Every kill speed is read beside its mix (owner, 2026-11-30: no kill speed
 without its level gap and pull mix): wowstats.fightmix, when this build has
-it, gives the fights' `mix` and the like-for-like `matched` number from each
-fight's context (the layer's fight_context). An older copy or layer without
-it answers without them, and the page says the bare speed alone."""
+gives the fights' `mix` from each fight's context (the layer's
+fight_context), and Views.fight_builds each build's mix and its
+like-for-like index against the build before. A layer without the
+context answers without them, and the page says the bare speed alone."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from wowstats import coverage
-
-try:  # the fights' context and the matching rule (feat/fight-context)
-    from wowstats import fightmix
-except ImportError:  # pragma: no cover - a build before it
-    fightmix = None
+from wowstats import coverage, fightmix
 
 MIN_FIGHTS = 10  # fights on each side before a rule speaks
 GAP = 0.10  # seconds per kill apart, as a share of the faster side
@@ -87,11 +83,9 @@ def log_coverage(run) -> dict:
 
 
 def fight_mix(run) -> dict | None:
-    """{"mix", "matched"} over every fight, as wowstats.fightmix.compare reads
-    them (the fights' context, read like Views.fight_builds); None when this
-    build or this copy has no fight context."""
-    if fightmix is None:
-        return None
+    """The mix of every fight, as wowstats.fightmix.mix reads it (the fights'
+    context, read like Views.fight_builds); None when this layer has no
+    fight context."""
     import json
 
     try:
@@ -103,7 +97,7 @@ def fight_mix(run) -> dict | None:
                "active_s": r["fight_active_s"], "kills": r["fight_kills"]} for r in rows if r["fight_t"] is not None]
     if not fights:
         return None
-    return fightmix.compare([fights])[0]
+    return fightmix.mix(fights)
 
 
 def _side(rows: list[dict]) -> dict | None:
@@ -160,8 +154,9 @@ def answer(run, builds: dict | None = None) -> dict:
     {"basis": "combatlog" | "recorder" | None, "since", "until", "fights",
     "kills", "s_per_kill", "dps", "multi_share", "do", "by_level",
     "by_pull", "by_mob", "openers", "builds", "recorder", "coverage",
-    "min_fights", "gap", "mix", "matched"}: `mix` and `matched` (fightmix's)
-    for all fights and on each build, absent before the fight context."""
+    "min_fights", "gap", "mix"}: `mix` (fightmix's) for all fights, and on
+    each build its `mix` and `like_for_like`, absent without the fight
+    context."""
     out: dict = {"basis": None, "min_fights": MIN_FIGHTS, "gap": GAP}
     if run is None:
         return {**out, "coverage": coverage.entry("unavailable", fix=coverage.COMBATLOG_FIX), "do": None}
@@ -218,11 +213,11 @@ def answer(run, builds: dict | None = None) -> dict:
                         "until": b.get("until"), "fights": b.get("fights"), "kills": b.get("kills"),
                         "s_per_kill": _r(b.get("s_per_kill")), "dps": _r(b.get("dps")),
                         "sources": list(dict.fromkeys(s.get("source") for s in b.get("sources") or [])),
-                        **{k: b[k] for k in ("mix", "matched", "like_for_like") if b.get(k) is not None}}
+                        **{k: b[k] for k in ("mix", "like_for_like") if b.get(k) is not None}}
                        for b in (builds or {}).get("builds") or [] if b.get("fights")],
         })
         if (fm := fight_mix(run)) is not None:
-            out.update(mix=fm["mix"], matched=fm["matched"])
+            out["mix"] = fm
         return out
     # No fight: the Recorder's combat seconds per paid kill and its pulls, that basis said.
     ks = (ask(metrics=["kill_speed_combat_s", "kill_speed_paid_kills", "kill_speed_combat_seconds"]) or [{}])[0]

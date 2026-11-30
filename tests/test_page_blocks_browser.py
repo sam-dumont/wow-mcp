@@ -179,8 +179,7 @@ def fights_answer(lf: dict | None) -> dict:
     return {"char": D.CHAR, "basis": "combatlog", "since": "2026-11-28T10:00:00Z", "until": "2026-11-30T10:00:00Z",
             "fights": 120, "kills": 140, "s_per_kill": 17.4, "dps": 133.2, "multi_share": 0.21, "do": None,
             "by_level": [], "by_pull": [], "by_mob": [], "openers": [], "builds": builds, "min_fights": 10,
-            "gap": 0.1, "coverage": {"state": "complete"}, "mix": MIX,
-            "matched": {"n": 41, "pet": False, "s_per_kill": 15.2, "dps": 140.0, "why": None}}
+            "gap": 0.1, "coverage": {"state": "complete"}, "mix": MIX}
 
 
 @pytest.mark.parametrize("lf", [
