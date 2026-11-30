@@ -674,8 +674,29 @@ def _one(db, sp: list[dict], ctx: _Context) -> None:
     db.executemany(f"INSERT INTO state_one VALUES ({','.join('?' * 20)})", out)
 
 
+def _talent_spells(db) -> set[str]:
+    """The class's talent spells (data/class-reference.json), as state keys."""
+    from wowstats import talents as talentsmod
+
+    row = db.execute("SELECT value FROM meta WHERE key = 'class'").fetchone()
+    token = talentsmod.class_token(row[0] if row else None) or ""
+    return {str(spell) for _name, _tree, spell, _ in _talent_defs(token).values() if spell}
+
+
+def _same_fact(kind: str, c: tuple, talent_spells: set[str]) -> bool:
+    """Whether a stored change `c` (a state_changes row) is news about what
+    a source's `kind` reads: a change of the same kind, and for the talents
+    (talent, talent_tree, talent_spec) any talent change, a talent spell
+    learned included: the changes storemodels.build_at ends a build in
+    force on. A weapon skill-up says nothing of the talents."""
+    if kind.startswith("talent"):
+        return str(c[0]).startswith("talent") or (c[0] == "spell" and str(c[1]) in talent_spells)
+    return c[0] == kind
+
+
 def _sources(db, rd, sp, change_rows) -> None:
     pairs = dict.fromkeys(KINDS)
+    talent_spells = _talent_spells(db)
     for x in rd:
         pairs.setdefault((x["kind"], x["source"]), None)
     out = []
@@ -685,9 +706,11 @@ def _sources(db, rd, sp, change_rows) -> None:
         last = max(mine) if mine else None
         # Sources saving at the same logout land seconds apart: a change
         # stored within one session gap of this source's newest read is the
-        # same save, not one it missed.
+        # same save, not one it missed. Only a change of what this kind
+        # reads counts (_same_fact).
         since = 0 if last is None else sum(1 for c in change_rows
-                                           if c[9] != source and c[11] > last + prep.OFFLINE_S)
+                                           if c[9] != source and c[11] > last + prep.OFFLINE_S
+                                           and _same_fact(kind, c, talent_spells))
         cad, what = SOURCES.get(source, ("on_demand", source))
         # An event source records each change as it happens while it runs
         # (its coverage says when it didn't): quiet is no change. Any other
@@ -870,8 +893,9 @@ DICTIONARY = {
         "first_t": "its first stored read: nothing before it is known from this source",
         "last_read_t": "its newest stored read (an unchanged read is not stored: a floor, not the last look)",
         "spans": "rows in state",
-        "changes_since": "changes other sources stored more than one session gap (prep.OFFLINE_S) after "
-                         "last_read_t: the same logout's other saves don't count",
+        "changes_since": "changes of what this kind reads (the same kind; for the talent kinds any talent "
+                         "change, a talent spell learned included) other sources stored more than one session "
+                         "gap (prep.OFFLINE_S) after last_read_t: the same logout's other saves don't count",
         "status": "no_events (reads 0: not installed, off, or never saved for this character; unknown, never "
                   "'nothing changed'), outpaced (a source that saves snapshots, and changes_since > 0: it "
                   "may be unchanged or have stopped saving, the store can't tell, so "

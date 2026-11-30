@@ -402,9 +402,9 @@ def build_at(a: float, b: float, builds: list[dict], order: tuple[str, ...],
     the talents may have moved, which is `changed` or `earned`, the points
     the levels gained gave as {points: (earliest, seen)}. A snapshot's change seen
     within one session gap of the addon's newest read is the same logout's
-    save, not a later change. The source's standing is not asked: it reads
-    outpaced once any other source stores a change of any kind (a weapon
-    skill-up), which set ForeverDB's capture aside for every later fight.
+    save, not a later change. The source's standing (state_sources) is not
+    asked here; it counts the same talent changes (state._same_fact), so a
+    weapon skill-up leaves both the build in force and the standing alone.
 
     An addon's `in_force` build yields to Battle.net's reads. The addons
     save at logout and a fight is sent in the middle of a session, so after

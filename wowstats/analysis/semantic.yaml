@@ -2928,7 +2928,7 @@ spec_now:
     spec_source: {expr: _.source, description: "Who read the build (state_source)."}
     spec: {expr: _.spec, description: "The spec now: the build's, or NULL (unknown) when its source is outpaced and talent spells were learned after its read. Never guessed from the evidence: read spec_trees_since and spec_auras_up."}
     spec_read: {expr: _.spec_read, description: "The tree with the most points on the source's newest build."}
-    spec_source_status: {expr: _.source_status, description: "The source's status for the build (state_sources): current, or outpaced (other sources stored changes after its newest read)."}
+    spec_source_status: {expr: _.source_status, description: "The source's status for the build (state_sources): current, or outpaced (other sources stored talent changes after its newest read)."}
     spec_read_time: {expr: _.read_local, description: "When that build was read, local time."}
     spec_spells_since: {expr: _.spells_since, description: "The talent spells the Recorder saw learned after the read, by name."}
     spec_trees_since: {expr: _.trees_since, description: "The trees those talent spells belong to."}
@@ -3018,7 +3018,7 @@ state:
     state_source: {expr: _.source, description: "Who read it: recorder (to the second), polestar (logout sheet); optional: syndicator, altoholic, wowsims (saves only when the player exports, below the level cap), foreverdb, pvp (the PvP rank the shipper merges from three addons). Two sources are two sets of rows, never merged."}
     basis: {expr: _.basis, description: "How the change into the value is bounded: event (the change itself, to the second), reads (the previous stored read of the same source), first_seen (that previous read is the only one that showed the old value: wide), open_start (already held at the source's first read), approx (a read dated only by an archive commit)."}
     in_force: {expr: _.in_force, description: "1 for the value each source shows now (no later value), else 0."}
-    source_status: {expr: _.source_status, description: "The source's standing for this kind (state_sources.status): current, or outpaced (a snapshot source other sources moved past since its newest read: its value may be old)."}
+    source_status: {expr: _.source_status, description: "The source's standing for this kind (state_sources.status): current, or outpaced (a snapshot source after whose newest read other sources stored a change of what it reads: its value may be old)."}
     held_from_t: {expr: _.from_t, description: "The first stored read showing the value, unix seconds."}
     held_until_t: {expr: _.held_until_t, description: "The first stored read showing the next value, unix seconds; 4102444800 (year 2100) while in force, so held_until_t > T works."}
     level: {expr: _.level, is_entity: true, description: "Character level when the value was first seen."}
