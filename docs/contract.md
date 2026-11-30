@@ -552,8 +552,12 @@ dungeon or raid, else `grouped`): `player` (`Name-Surname`, the
 character-folder form), `context`, `source`, `zone` when known; from
 ForeverDB_Helper also `dungeon` (the instance's name), `level`, `class`,
 `race` and `role` (`tank`, `healer`, `damage`). The journal's realm, guild,
-map id and group size are never sent. The People tab, the journal's
-"players met" and the MCP's `players` reads these; nothing else about another
+map id and group size are never sent. The People tab and the MCP's `players`
+read all of them, one row a person whatever named them, a day counted
+whichever source saw them (`sources` says what named them and what each can
+see: Polestar's probe names a player once a week, so without the combat log a
+second day is rare). The journal's "players met" leaves the `combat`
+sightings out. Nothing else about another
 player is sent (`PLAYER_KEYS`): no realm, no GUID, no position. Shippers
 before 0.7.0 also sent `player_realm` and `map_id`; `/ingest` drops them.
 Player names are fields, never stream fields. Full view only. A name is text
@@ -607,8 +611,10 @@ on the PC. A shipper up to 0.13.5 sent one event per line: `event`,
 still parses again the same way (`wowstats/otherplayers.py`). Those rows
 stay stored. One place still reads them: the combat log's coverage counts
 them for a character no fight and no run speaks for (`lines`, the log was
-on and an older shipper stored it), and the People model's first-name rule
-covers the sightings that shipper keyed by the first name alone.
+on and an older shipper stored it). The sightings that shipper keyed by the
+first name alone (the surname cut, up to 0.13.5) are nobody's day in the
+People list: a first name is shared, so they are counted apart
+(`sources[].uncounted`) and never joined to a namesake.
 
 **`wow-fight`** (the player's own fights, from the same combat logs, read the same
 incremental way; shipper `fight_send`): one event per fight, summed on the PC, never a
@@ -753,8 +759,9 @@ and `.sources`). An answer of `play_sql` or `query_metric` that names one of the
 every column of its table, opens with the `untrusted` note the `players` tool's answers
 carry, and the profile an analysis is briefed with says so beside the names it quotes.
 Not marked yet, for the next stage: a finding that renders a name into its text. That
-stage also joins `fight_players.player` to the People list, with its first-name rule: on
-rows a shipper up to 0.13.5 stored, a combat sighting is keyed by the first name alone.
+stage also joins `fight_players.player` to the People list by the whole name: on
+rows a shipper up to 0.13.5 stored, a combat sighting is keyed by the first name alone,
+and the People list sets those apart.
 
 A fight with no damage dealt sends nothing. The layout read is the one the
 log's `COMBAT_LOG_VERSION` line declares, only when a real log has shown it

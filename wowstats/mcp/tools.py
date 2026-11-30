@@ -929,13 +929,23 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
     limit = limit_arg(args, 20)
     name = (args.get("name") or "").strip().lower()
     st = ctx.store
-    days = st.logs(f'feed:="wow-player" {cf(char)} {storemodels.MET} | stats by (player, context, _time:1d) '
-                   f"count_uniq(source_id) as n", start, end)
-    info = st.logs(f'feed:="wow-player" {cf(char)} {storemodels.MET} | stats by (player) max(_time) as last_seen, '
+    # Everyone a source named (storemodels.NAMED): the combat log's sightings
+    # count as days seen, as Polestar's and the helper's do. The rows an old
+    # shipper filed under the first name alone are read too, to be set apart
+    # (storemodels.cut_rows: first names only, nobody's day).
+    first = storemodels.first_key(char)
+    who = f"char:in({lq(char)}, {lq(first)})" if first else cf(char)
+    days = st.logs(f'feed:="wow-player" {who} {storemodels.NAMED} | stats by (char, player, context, source, '
+                   f"_time:1d) count_uniq(source_id) as n", start, end)
+    info = st.logs(f'feed:="wow-player" {cf(char)} {storemodels.NAMED} | stats by (player) max(_time) as last_seen, '
                    f"max(level) as level, uniq_values(class) limit 3 as classes, uniq_values(zone) limit 8 as zones",
                    start, end)
 
-    per = storemodels.players(days, info, lambda p: p != char and (not name or name in p.lower()))
+    def keep(p):
+        return p != char and (not name or name in p.lower())
+
+    days, cut = storemodels.cut_rows(days, char)
+    per = storemodels.players(days, info, keep)
     out = []
     for p, d in per.items():
         out.append({"player": p, "days": d["days"], "grouped": d["grouped"], "sightings": d["sightings"],
@@ -948,7 +958,9 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
     out.sort(key=lambda r: parse_t(r["last_seen"]), reverse=True)
     out.sort(key=lambda r: (-r["days"], -r["grouped"], -r["sightings"]))
     return {"char": char, "players": out[:limit], "total": len(out),
-            "met_once": sum(1 for r in out if r["days"] < 2 and r["grouped"] < 2)}
+            "met_once": sum(1 for r in out if r["days"] < 2 and r["grouped"] < 2),
+            # What named them, the source that sees a person day after day first, and what each can see.
+            "sources": storemodels.player_sources(days, keep, cut)}
 
 
 def t_prices(ctx: Ctx, args: dict) -> dict:
@@ -1762,7 +1774,8 @@ TOOLS: tuple[Tool, ...] = (
                              "description": "The dungeons worth running now, ranked, instead of past runs."}}),
          t_dungeons),
     Tool("players", "People met",
-         "Other players the character keeps running into: days seen, times grouped, contexts, level, class, zones. "
+         "Other players the character keeps running into, one row a person whatever named them: days seen, times "
+         "grouped, contexts, level, class, zones; `sources` says what named them and what each can see. "
          "With `groups`: also the dungeon runs with group size, bosses, wipes, deaths and who was in the party "
          "(names from the optional ForeverDB_Helper; `names_known` when some are missing).",
          schema({"char": CHAR, "name": {"type": "string", "description": "Part of a player name to filter on."},
