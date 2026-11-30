@@ -18,6 +18,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_bis_one_number import _talents  # noqa: E402
+from tests.test_browser import show, unfold  # noqa: E402
 from tests.test_demo_complete_browser import doll_badges  # noqa: E402
 from wowstats import plan as planmod  # noqa: E402
 from wowstats import ui  # noqa: E402
@@ -100,8 +101,8 @@ def test_dungeon_item_lines_are_the_overviews(site, pw, engine, width):
         assert cards.count(), "no dungeon card shows an item"
         card = cards.first.text_content()
         assert re.search(r"(empty|\d+%) → \d+% on your ", card), card
-        pg.click("#tab-overview")
-        pg.wait_for_selector("#gear .slot .ifr .ibis", timeout=30000)
+        show(pg)
+        pg.wait_for_selector("#gear .slot .ifr .ibis", state="attached", timeout=30000)  # the doll is the Character tab's
         pg.wait_for_selector(".dg .dgdrop.missing .dgmeta .gain", timeout=30000)
         doll = doll_badges(pg)
         lines = pg.eval_on_selector_all(".dg .dgdrop.missing:has(.ifr .ibis) .dgmeta .gain",
@@ -144,7 +145,7 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         if not pickup.is_visible():
             pickup.locator("xpath=ancestor::details").locator("summary").click()
         assert re.search(r"A Host of Evil from Myriam Moonsinger.*4,100 XP", pickup.inner_text())
-        page.get_by_role("tab", name="Character", exact=True).click()
+        show(page)  # the dungeons sit in the Leveling tab, each card's rest behind its Details
         zf = page.locator(".dg").filter(has=page.get_by_role("heading", name="Zul'Farrak", exact=True))
         inspect_handins(zf, "12 hand-ins this trip (91,031 XP)", 12,
                         "Prerequisites (5), 11,200 XP", "Dungeon quests (7), 79,831 XP")
@@ -154,7 +155,9 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         armory = page.locator(".dg").filter(has=page.get_by_role("heading", name="Scarlet Monastery: Armory"))
         assert "kill Herod" in armory.locator(".dgverdict").inner_text()
         assert "Down the Scarlet Path" in armory.locator(".dgnext").inner_text()
+        show(page, "overview")
         page.get_by_role("button", name="By where you get it").click()
+        unfold(page)
         mask = page.locator("#advice .srcgroup .cand[data-up='1-9470']").first
         mask.locator("xpath=ancestor::details").evaluate_all("els => els.forEach(e => e.open = true)")
         line = mask.locator(".srcline").inner_text()

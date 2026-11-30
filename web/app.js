@@ -2702,21 +2702,61 @@ function renderFights(f) {
   if (!f) { fill(body, h('p', { class: 'empty', text: 'Kill speed can’t be read right now. Reload the page in a minute.' })); return; }
   const tip = fightDo(f);
   const kids = [];
-  if (f.basis === 'combatlog') {
+  let mixDetails = null;
+  if (f.basis === 'combatlog' && f.mix) {
+    // No kill speed without its level gap and pull mix (owner, 2026-11-30).
+    // The all-fights speed leads; the like-for-like index (wowstats.fightmix,
+    // B over A on the same mix of fights) says how the newest build moved.
+    const mx = f.mix;
+    const last = (f.builds || []).slice(-1)[0];
+    const lf = last && last.like_for_like;
+    const moved = lf && lf.index != null
+      ? `; on like fights ${Number(lf.index).toFixed(2)}× the build before (under 1 is faster)` : '';
+    kids.push(headline(`${secs(f.s_per_kill)} a kill over your ${fmtNum(f.fights)} logged fights since ${day(f.since)}${moved}.`),
+      figures([
+        [secs(f.s_per_kill), 'a kill'],
+        [mx.level_gap == null ? '?' : `${mx.level_gap > 0 ? '+' : ''}${Number(mx.level_gap).toFixed(1)}`, 'level gap, mobs against you',
+          mx.above == null ? null : `${pct(mx.above)} above your level`],
+        [mx.pull_creatures == null ? '?' : Number(mx.pull_creatures).toFixed(2), 'mobs a pull',
+          mx.multi_pull == null ? null : `${pct(mx.multi_pull)} of pulls 2 or more`]]),
+      tip || obsLine());
+    const m = f.matched;
+    const pw = (mx.power || []).map((p) => [cap(String(p.type).replace('_', ' ')), fmtNum(p.fights),
+      p.start_pct != null ? `${Math.round(p.start_pct)}% at the pull` : p.means || '?']);
+    mixDetails = [h('h3', { text: 'What the fights were' }), fightTable(['', 'All fights'], [
+      ['Fights', fmtNum(mx.n)],
+      ['Mobs below / at / above your level', [mx.below, mx.at, mx.above].map(pct).join(' / ')],
+      ['With an elite', pct(mx.elite)], ['Grouped', pct(mx.grouped)],
+      ['Health at the pull', mx.hp_start_pct == null ? '?' : `${Math.round(mx.hp_start_pct)}%`],
+      ['Between fights (median)', secs(mx.gap_before_s)],
+      ...(mx.pet != null ? [['With your pet', pct(mx.pet)]] : []),
+      ...(mx.pet_damage_share != null ? [['Your pet’s share of the damage', pct(mx.pet_damage_share)]] : []),
+      ...(mx.finishers_per_fight != null ? [['Finishers a fight', Number(mx.finishers_per_fight).toFixed(2)],
+        ['Points a finisher', mx.points_per_finisher == null ? '?' : Number(mx.points_per_finisher).toFixed(2)]] : [])]),
+    pw.length ? [h('h3', { text: 'Your resource at the pull' }), fightTable(['Resource', 'Fights', 'At the pull'], pw)] : null,
+    m ? h('p', { class: 'sub', text: m.s_per_kill != null
+      ? `Strictly comparable fights (alone, one mob within a level of you): ${secs(m.s_per_kill)} a kill over ${plural(m.n, 'fight')}.`
+      : `Strictly comparable fights: no number, ${m.why || 'none yet'}.` }) : null];
+  }
+  if (f.basis === 'combatlog' && !f.mix) {
     kids.push(headline(`Kill speed over your ${fmtNum(f.fights)} logged fights since ${day(f.since)}.`),
       figures([[secs(f.s_per_kill), 'a kill'], [f.dps == null ? '?' : f.dps.toFixed(1), 'damage a second'],
         [pct(f.multi_share), 'fights with 2+ attackers']]),
       tip || obsLine());
+  }
+  if (f.basis === 'combatlog') {
     const lv = (f.by_level || []).map((r) => [r.level, fmtNum(r.fights), fmtNum(r.kills), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
+    // By build: fights, the all-fights speed, the like-for-like index against
+    // the build before (wowstats.fightmix) and how many fights it could use.
     const bd = (f.builds || []).map((r) => [`${r.spec || ''} ${r.build || ''}`.trim(), `${day(r.from)} to ${r.until ? day(r.until) : 'now'}`,
-      fmtNum(r.fights), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
+      fmtNum(r.fights), secs(r.s_per_kill), lfText(r.like_for_like), lfCover(r.like_for_like)]);
     const pl = (f.by_pull || []).map((r) => [r.attackers, fmtNum(r.fights), secs(r.s_per_kill),
       r.lowest_health_pct == null ? '?' : `${Math.round(r.lowest_health_pct)}%`, fmtNum(r.deaths)]);
     const mb = (f.by_mob || []).map((r) => [r.vs > 0 ? `+${r.vs}` : String(r.vs), fmtNum(r.fights), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
     const op = (f.openers || []).map((r) => [r.opener, fmtNum(r.fights), r.s_per_kill == null ? 'under 5 fights' : secs(r.s_per_kill)]);
-    kids.push(more(
+    kids.push(more(mixDetails,
       lv.length ? [h('h3', { text: 'By level' }), fightTable(['Level', 'Fights', 'Kills', 'A kill', 'Damage a second'], lv)] : null,
-      bd.length ? [h('h3', { text: 'By talent build' }), fightTable(['Build', 'In force', 'Fights', 'A kill', 'Damage a second'], bd),
+      bd.length ? [h('h3', { text: 'By talent build' }), fightTable(['Build', 'In force', 'Fights', 'A kill', 'Like fights, against the build before', 'Fights used'], bd),
         h('p', { class: 'sub', text: 'Two builds are also two stretches of play, with other levels, mobs, zones and gear: no proof the build did it.' })] : null,
       pl.length ? [h('h3', { text: 'By pull size' }), fightTable(['Attackers at once', 'Fights', 'A kill', 'Lowest health', 'Deaths'], pl)] : null,
       mb.length ? [h('h3', { text: 'By mob level' }), fightTable(['Mob level against yours', 'Fights', 'A kill', 'Damage a second'], mb)] : null,
@@ -2727,7 +2767,8 @@ function renderFights(f) {
       'From the combat log, with Advanced Combat Logging. A fight runs from the first damage dealt or taken to the last; 6 s with neither ends it, so a chain pull is one fight with several kills.',
       'A kill: the seconds in fights over the kills in them. Damage a second: your damage, pets included, over the seconds you were hitting, as a damage meter counts it.',
       cov.gaps ? `The combat log was off for part of your play (${cov.gaps} stretch${cov.gaps === 1 ? '' : 'es'} of kills outside every fight): those kills aren’t in these numbers.` : null,
-      `A line to do comes only from a rule with its evidence: ${f.min_fights} fights on each side and ${Math.round(f.gap * 100)}% or more apart.`));
+      `A line to do comes only from a rule with its evidence: ${f.min_fights} fights on each side and ${Math.round(f.gap * 100)}% or more apart.`,
+      f.mix ? 'Comparable fights: alone (your pet is no groupmate), one mob, no elite, within one level of you, at 80% health or more at the pull, with your pet on every side or on none; under 5 of them there is no number. Level gap: the mobs’ level less yours, mobs within 2 levels count as at your level.' : null));
   } else if (f.basis === 'recorder') {
     const r = f.recorder || {};
     kids.push(headline('Kill speed: ', h('b', { text: secs(f.s_per_kill) }), ' in combat a kill, counted by Polestar Recorder: the combat log has no fight yet.'),
@@ -2739,6 +2780,20 @@ function renderFights(f) {
   }
   fill(body, ...kids);
   overviewKill(f);
+}
+// The like-for-like index (B over A on the same mix of fights) and what it
+// could use, as the server gives them; '–' where nothing came before.
+function lfText(lf) {
+  if (!lf) return '–';
+  return lf.index != null ? `${Number(lf.index).toFixed(2)}×` : (lf.why || '?');
+}
+function lfCover(lf) {
+  const c = lf && lf.coverage;
+  if (!c) return '–';
+  const side = (x) => (x && x.used != null && x.fights != null ? `${fmtNum(x.used)} of ${fmtNum(x.fights)}`
+    : typeof x === 'number' ? pct(x) : '?');
+  const [a, b] = Array.isArray(c) ? c : [c.a ?? c.before, c.b ?? c.after];
+  return `${side(b)} (before: ${side(a)})`;
 }
 async function loadFights(name) {
   const current = latestRequest('fights');
@@ -3282,7 +3337,7 @@ function renderDungeonPanel(d) {
     worth.length ? h('div', { class: 'dgs' }, worth.map((b) => dungeonBlock(b, d))) : obsLine(),
     other.length ? h('div', { class: 'dglines' }, other.map((b) => dungeonBlock(b, d))) : null,
     h('p', { class: 'sub dgcredit' }, creditEl()),
-    sourcesLine("Forever's dungeons are worth it for their quests and gear, not for running the same one over and over.", notes));
+    sourcesLine(h('p', { class: 'sub dgnote', text: "Forever's dungeons are worth it for their quests and gear, not for running the same one over and over." }), notes));
 }
 
 // ------------------------------------------------------------ deaths
@@ -3303,14 +3358,15 @@ function renderDeaths(d) {
   // The Recorder off now is something to do (a status line); a gap in the past is method.
   const offNow = gap && !((((d.coverage || {}).recorder) || {}).gaps || []).length;
   fill(body,
-    offNow ? blockStatus(gap) : null,
+    offNow ? h('p', { class: 'bstatus covnote', role: 'status', text: gap }) : null,
     headline(`${plural(de.total, 'death')}${worst ? `, the most at level ${worst[0]} (${worst[1]})` : ''}${pl ? `, ${pl.value.toFixed(1)} a level` : ''}.`),
     more(barRows(de.by_zone.slice(0, 8), { name: (r) => r.zone, value: (r) => r.n, cls: 'death' }),
     de.recent ? h('h3', { text: 'Most recent' }) : null,
     de.recent ? h('ul', { class: 'list' }, de.recent.slice(0, 6).map((r) =>
       h('li', {}, h('div', {}, r.zone || 'Somewhere', h('div', { class: 'sub', text: r.level ? `level ${r.level}` : '' })),
         h('div', { class: 'r sub', text: when(r.t) })))) : null),
-    sourcesLine(pl ? `A level: over the ${plural(pl.n, 'level')} Polestar Recorder saw whole.` : null, gap && !offNow ? gap : null));
+    sourcesLine(pl ? h('p', { class: 'sub perlevel', text: `${pl.value.toFixed(1)} a level, over ${pl.n} level${pl.n > 1 ? 's' : ''} recorded whole by Polestar Recorder.` }) : null,
+      gap && !offNow ? h('p', { class: 'sub covnote', text: gap }) : null));
 }
 
 // ------------------------------------------------------------ analysis
@@ -3335,8 +3391,10 @@ async function loadAnalysis(name) {
   const canAct = feat('mcp') || Boolean(st && st.refresh && st.refresh.server_timer);
   const said = Boolean(st && (st.state !== 'never_run' || canAct));
   const ok = Boolean(a && (a.available || said) && (!a.char || a.char === name));
-  box.hidden = !ok;
-  if (link) link.hidden = !ok;
+  // The nudge card (loadNudge) keeps the block shown on its own.
+  const card = $('#nudgebox');
+  box.hidden = !ok && !(card && !card.hidden);
+  if (link) link.hidden = box.hidden;
   if (ok) renderAnalysis(a, name);
   if (ok && st) setAsk(st.refresh && st.refresh.assistant);
   // The card that says "ask your own assistant" goes while a run of this
@@ -3453,6 +3511,8 @@ function stateLine(s) {
 function promptRow(st) {
   const text = st && st.refresh && st.refresh.assistant;
   if (!text || PUBLIC || STATIC || !feat('mcp') || serverRuns(st) || st.run) return null;
+  const card = $('#nudgebox');
+  if (card && !card.hidden && card.querySelector('code')) return null;  // the card has them
   return h('div', { class: 'anaprompt' },
     h('p', { class: 'sub', text: 'Or paste this in your own assistant (Claude, ChatGPT, any with the wow connector):' }),
     copyRow(text));
@@ -3544,6 +3604,7 @@ function renderAnalysis(a, name) {
   // How the findings stay current (wowstats/analysis refresh_policy), and a current status.
   const rf = a.refresh;
   kids.push(sourcesLine(
+    run && run.at ? h('p', { class: 'sub asof', text: `As of ${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}.` }) : null,
     st && st.state === 'current' ? [statusLine(st), promptRow(st)] : null,
     rf && (a.findings || []).length ? h('p', { class: 'refresh', text: rf.how
       + (rf.last_recheck ? ` Last recheck: ${when(rf.last_recheck)}.` : ' No nightly recheck yet.') }) : null));
@@ -4016,6 +4077,10 @@ function killTile(f) {
   if (!f || !f.basis) return kids('unknown', 'no fight and no combat record yet', f && f.do ? 'Turn the combat log on: see Fights' : null);
   const hint = f.do ? (f.do.rule === 'combatlog' ? 'Turn the combat log on: see Fights' : 'One thing to change: see Fights') : null;
   if (f.basis === 'recorder') return kids(`${secs(f.s_per_kill)} a kill`, 'in combat, counted by Polestar Recorder', hint);
+  const lf = ((f.builds || []).slice(-1)[0] || {}).like_for_like;
+  if (lf && lf.index != null) {
+    return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights; on like fights ${Number(lf.index).toFixed(2)}× the build before`, hint);
+  }
   return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights, ${f.dps == null ? '?' : f.dps.toFixed(1)} damage a second`, hint);
 }
 function overviewKill(f) {
@@ -4677,8 +4742,13 @@ async function loadNudge(name) {
     try { sessionStorage.setItem(`wow-nudge:${name}`, '1'); } catch (e) { /* private mode */ }
     box.hidden = true;
   });
-  // The words to paste, with their copy control, sit under the status line just below.
-  fill(box, close, h('p', { class: 'nudgehead', text: head }), h('p', { text: `${when} ${ask}` }));
+  // The words to paste with their copy control: here, in place of the ones
+  // under the status line (one copy control in the block, never two).
+  fill(box, close, h('p', { class: 'nudgehead', text: head }), h('p', { text: `${when} ${ask}` }), copyRow(n.ask));
+  document.querySelectorAll('#analysis .anaprompt').forEach((el) => el.remove());
+  // The card is How you play's: the block shows with it.
+  const sec = box.closest('#analysis');
+  if (sec) sec.hidden = false;
 }
 
 // The session planner (wowstats/plan): the mount goal, how the last plan

@@ -118,6 +118,7 @@ def test_one_line_per_section_with_the_fix(live, pw, engine, width):
         # Nothing cut or overflowing on a phone.
         over = pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         assert over <= 0, over
+        pg.click("#tab-leveling")  # the climb sits in the Leveling tab
         pg.locator("#levels p.missing").scroll_into_view_if_needed()
     finally:
         b.close()

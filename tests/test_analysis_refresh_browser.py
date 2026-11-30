@@ -132,10 +132,10 @@ def test_the_prompt_for_your_own_assistant_sits_under_the_status_line_with_a_cop
         line = pg.locator("#analysis [data-state]")
         assert line.get_attribute("data-state") == "out_of_date"
         assert pg.locator("#anarefresh, .anarefresh, #anarefreshcost").count() == 0
-        box = pg.locator("#analysis .anaprompt")
-        # Right under the status line.
-        assert pg.evaluate("document.querySelector('#analysis [data-state]').nextElementSibling"
-                           ".classList.contains('anaprompt')")
+        # One copy control in the block: under the status line, or in the card that says the
+        # analysis is getting old (loadNudge) when that one shows.
+        box = pg.locator("#analysis .nudgecmd")
+        assert box.count() == 1
         words = assistant_words(pg)
         assert words and box.locator("code").inner_text() == words
         # The clipboard refuses (no permission here): the words are selected instead.
@@ -156,7 +156,7 @@ def test_copy_puts_the_servers_words_on_the_clipboard(site, server, pw):
     b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
     try:
         pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
-        box = pg.locator("#analysis .anaprompt")
+        box = pg.locator("#analysis .nudgecmd")
         box.get_by_role("button", name="Copy").click()
         sync_api.expect(box.locator("button")).to_have_text("Copied")
         assert pg.evaluate("navigator.clipboard.readText()") == assistant_words(pg)
@@ -248,7 +248,7 @@ def test_a_friends_account_line_says_when_the_server_runs(site, server, pw, monk
                             r"Ask Claude or ChatGPT above to refresh it\. The server refreshes it itself in about "
                             r"1h [34]\dm of play, on Sam’s credit\. Asking your own assistant is free\.",
                             line.inner_text()), line.inner_text()
-        assert pg.locator("#analysis .anaprompt code").is_visible()
+        assert pg.locator("#analysis .nudgecmd code").is_visible()
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         shot(pg, "friend")
         assert not errors, errors

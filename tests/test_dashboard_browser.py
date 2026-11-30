@@ -13,7 +13,7 @@ import pytest
 
 from tests import degraded as D
 from tests.conftest import Running
-from tests.test_browser import JPEG, Catalog, settled, sync_api
+from tests.test_browser import JPEG, Catalog, settled, show, sync_api
 from wowstats import gear, gearmode, itemcard, publish, static, talents, ui
 
 ESTIMATE = "Apprentice-Gearholt"
@@ -188,7 +188,7 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
                 for args in ((D.CHAR,), (D.CHAR, int(sn))):
                     rel = publish.data_path("model3d", *args)
                     assert "/zogzog/" + publish.sealed_name(key, rel) not in paths
-            page.locator("#tab-overview").click()
+            show(page, "overview")
             page.locator("#foot-sources summary").click()
             page.locator("#char").select_option(ESTIMATE)
             settled(page, 60)
@@ -381,7 +381,7 @@ def test_late_panel_answers_cannot_redraw_a_new_selection(dashboards, browser):
         page.locator(f'html[data-held="{len(panels)}"]').wait_for(state="attached", timeout=60000)
         assert set(page.evaluate("Array.from(held.keys())")) == panels
         page.locator("#char").select_option(ESTIMATE)
-        page.locator("#tab-overview").click()
+        show(page, "overview")
         page.locator("#advice .adv-h", has_text="Gear for your level").wait_for()
         for tab in ("home", "timeline", "journal"):
             page.locator("#tab-" + tab).click()

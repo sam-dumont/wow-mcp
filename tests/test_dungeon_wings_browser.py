@@ -19,6 +19,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 
+from tests.test_browser import show  # noqa: E402
 from tests.test_dungeon_lines_browser import open_moves, open_page, pw, site  # noqa: E402, F401
 from tests.test_dungeon_trip_line_browser import LINE  # noqa: E402
 
@@ -36,7 +37,7 @@ def test_a_wing_is_its_own_dungeon(site, pw, engine, width):  # noqa: F811
         move = pg.locator("#home .move.k-dungeon .mgain").first.text_content()
         if shot:
             pg.locator("#home .move.k-dungeon").first.screenshot(path=f"{shot}/wings-after-move-{engine}-{width}.png")
-        pg.click("#tab-overview")
+        show(pg)
         pg.wait_for_selector(".dg .dggain", timeout=30000)
         rows = pg.eval_on_selector_all(
             ".dg", """els => els.map(e => ({

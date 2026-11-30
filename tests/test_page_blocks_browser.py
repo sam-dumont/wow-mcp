@@ -161,3 +161,73 @@ def test_the_kill_speed_tile_takes_the_guide_tiles_place(site, browser):
     finally:
         pg.close()
 
+
+
+MIX = {"n": 120, "level_gap": 1.4, "below": 0.1, "at": 0.6, "above": 0.3, "pull_creatures": 1.35, "multi_pull": 0.22,
+       "elite": 0.05, "grouped": 0.1, "hp_start_pct": 91.0, "gap_before_s": 14.0, "pet": None,
+       "power": [{"type": "mana", "fights": 120, "start_pct": 72.0}], "finishers_per_fight": None,
+       "points_per_finisher": None}
+
+
+def fights_answer(lf: dict | None) -> dict:
+    """The server's Fights answer with the fights' mix (wowstats.fightmix)
+    and the newest build's like-for-like comparison, as killspeed.answer
+    passes them through."""
+    builds = [{"build": "4/0/31", "spec": "Shadow", "from": "2026-11-29T10:00:00Z", "until": None, "fights": 99,
+               "kills": 110, "s_per_kill": 18.5, "dps": 130.0, "sources": ["foreverdb"],
+               **({"like_for_like": lf} if lf else {})}]
+    return {"char": D.CHAR, "basis": "combatlog", "since": "2026-11-28T10:00:00Z", "until": "2026-11-30T10:00:00Z",
+            "fights": 120, "kills": 140, "s_per_kill": 17.4, "dps": 133.2, "multi_share": 0.21, "do": None,
+            "by_level": [], "by_pull": [], "by_mob": [], "openers": [], "builds": builds, "min_fights": 10,
+            "gap": 0.1, "coverage": {"state": "complete"}, "mix": MIX,
+            "matched": {"n": 41, "pet": False, "s_per_kill": 15.2, "dps": 140.0, "why": None}}
+
+
+@pytest.mark.parametrize("lf", [
+    {"index": 0.96, "why": None, "coverage": {"a": {"used": 40, "fights": 50}, "b": {"used": 80, "fights": 99}}},
+    {"index": None, "why": "too few like fights before"}, None], ids=["index", "no-index", "no-comparison"])
+def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
+    """Owner, 2026-11-30: no kill speed without its level gap and pull mix;
+    "keep also all the fights": the all-fights speed leads, the
+    like-for-like index beside it where a build before compares. The same
+    on the Overview's tile."""
+    if site.scenario != "full":
+        pytest.skip("one store is enough: the answer is the test's")
+    pg = browser.new_page(viewport={"width": 1280, "height": 900})
+    errors = []
+    pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
+    body = json.dumps(fights_answer(lf))
+    pg.route("**/api/fights*", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+    try:
+        pg.goto(f"{site.base}/?char={D.CHAR}", wait_until="domcontentloaded")
+        settled(pg, timeout=60)
+        tile = pg.locator(".ovkill").inner_text()
+        pg.click("#tab-leveling")
+        settled(pg, timeout=60)
+        box = pg.locator("#fights")
+        head = box.locator(".headline").inner_text()
+        figs = box.locator(".figures dd").all_inner_texts()
+        labels = box.locator(".figures dt").all_inner_texts()
+        assert labels == ["a kill", "level gap, mobs against you", "mobs a pull"]
+        assert figs[0] == "17.4 s"
+        assert figs[1].startswith("+1.4") and "30% above your level" in figs[1]
+        assert figs[2].startswith("1.35") and "22% of pulls 2 or more" in figs[2]
+        assert head.startswith("17.4 s a kill over your 120 logged fights since ")
+        assert "17.4 s a kill" in tile
+        if lf and lf["index"] is not None:
+            assert head.endswith("; on like fights 0.96× the build before (under 1 is faster).")
+            assert "on like fights 0.96× the build before" in tile
+        else:
+            assert "like fights" not in head and "like fights" not in tile
+        # Behind Details: the mix in full, the resource by its own name, the build's index and coverage.
+        details = box.locator("details.more").first
+        assert not details.evaluate("d => d.open")
+        text = details.text_content()
+        assert "Health at the pull" in text and "Mana" in text
+        if lf:
+            assert (lf["why"] or "0.96×") in text
+        if lf and lf.get("coverage"):
+            assert "80 of 99 (before: 40 of 50)" in text
+        assert not errors, errors
+    finally:
+        pg.close()

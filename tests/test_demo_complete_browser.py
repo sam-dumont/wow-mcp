@@ -47,7 +47,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests.demo_models import LEVEL, MOUNT, PET, RANGED, ROSTER, check_answer, check_m2  # noqa: E402
-from tests.test_browser import settled  # noqa: E402
+from tests.test_browser import settled, show  # noqa: E402
 from tests.test_model3d_browser import COVERED  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -410,8 +410,9 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
         for name, level in LEVEL.items():
             select.select_option(name)
             page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True).wait_for()
+            # The climb's sentence sits behind its Details (and in the Leveling tab on the friends' page).
             climb = page.locator("#levels .lede")
-            climb.filter(has_text=re.compile(r"played since tracking began at level \d+")).wait_for()
+            climb.filter(has_text=re.compile(r"played since tracking began at level \d+")).wait_for(state="attached")
             d = page.evaluate("name => window.wowGetJSON(window.wowApi('char', {name}))", name)
             hd = d["header"]
             text = climb.inner_text()
@@ -705,7 +706,7 @@ def test_items_carry_the_bis_badge(browser, base, width):
             text = shown.nth(i).inner_text()
             assert re.search(r"(empty|\d+%) → \d+% on your ", text) and "of your gear" not in text, text
             assert not re.search(r"[+−]\d+% on your ", text), text
-    page.click("#tab-overview")
+    show(page)
     page.wait_for_selector(".dg .dgdrop")
     settled(page)
     drops = badges(page, ".dg .dgdrop")

@@ -203,6 +203,25 @@ def page_with_plausible(browser, **ctx):
 BUSY = "html[data-busy]"
 
 
+# What the page keeps closed since the page rework (30 Nov 2026): a block's
+# Details and its Sources and method, a dungeon's one line, an upgrade
+# source with nothing open yet, the players' threads.
+FOLDS = "details.more, details.srcs, details.dgline, .srcgroup.later > details, details.nwcommunity"
+
+
+def show(pg, tab="leveling", timeout=60.0):
+    """A tab as a test reads it: the tab clicked, every answer in and drawn,
+    and every fold open, so what used to show on the page shows again."""
+    pg.click(f"#tab-{tab}")
+    settled(pg, timeout)
+    unfold(pg)
+
+
+def unfold(pg):
+    """Every fold on the page open (FOLDS)."""
+    pg.evaluate(f"() => document.querySelectorAll({FOLDS!r}).forEach((d) => {{ d.open = true; }})")
+
+
 def settled(pg, timeout=30.0):
     """The page is done (web/app.js data-busy): every answer it asked for
     is in and drawn, its fonts are in, no section jump is on its way. Read
