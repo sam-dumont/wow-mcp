@@ -884,6 +884,18 @@ class Views:
         return res
 
     def fight_builds(self, char: str, history: dict) -> dict:
+        """_fight_builds, once per copy of the character's events and talent
+        history (the newest Battle.net read included): kept with the copy
+        (copies.Copy.kept), outside the prepared tables, gone with it."""
+        import hashlib
+
+        cp = self.layer_copy(char)
+        if cp is None or not hasattr(cp, "kept"):
+            return self._fight_builds(char, history)
+        key = ("fight_builds", hashlib.sha256(json.dumps(history, sort_keys=True, default=str).encode()).hexdigest())
+        return cp.kept(key, lambda: self._fight_builds(char, history))
+
+    def _fight_builds(self, char: str, history: dict) -> dict:
         """The talent build in force at each of the character's fights (the
         combat log's, from the prepared copy), from the best source whose
         build holds the whole fight: an addon's read of the whole build

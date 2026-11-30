@@ -297,3 +297,50 @@ def test_a_change_carries_its_matched_kill_speed_each_side():
     # After: 4 matched fights, under 5: unknown, with the count beside it.
     assert (row["change_matched_s_per_kill_before"], row["change_matched_s_per_kill_after"]) == (15.0, None)
     assert row["change_matched_s_per_kill_after_evidence"] == 4 and row["change_grouped_kills_after"] == 0
+
+
+def test_the_index_is_computed_once_per_copy_of_the_events(monkeypatch):
+    """kill_speed (character_summary's play) and fight_builds (talent_changes)
+    are functions of the store: a second answer on an unchanged copy computes
+    no index again; fight_builds again only for another talent history."""
+    from wowstats import views as V
+    from wowstats.analysis import copies
+    from wowstats.mcp import playstyle
+    from wowstats.mcp import tools as T
+
+    one = {**STATE, "damage": 1400, "active_s": 14.0}
+    rows = [rec(0, "session", 0, level=32), rec(1, "group", 1, size=0), rec(1000, "learn", 2, spell_id=990001),
+            *(fight(100 + 40 * i, [creature(500 + i, 1000, level=32)], **one, duration_s=15.0) for i in range(6)),
+            *(fight(1100 + 40 * i, [creature(600 + i, 1000, level=32)], **one, duration_s=12.0) for i in range(6))]
+    cp = copies.build(rows, CHAR)
+    calls = []
+    real = fightmix.like_for_like
+    monkeypatch.setattr(fightmix, "like_for_like", lambda *a, **k: calls.append(1) or real(*a, **k))
+    m = T.Metrics(cp.layer, cp.ro, cp)
+    first = playstyle.kill_speed(m)
+    n = len(calls)
+    assert n and first["changes"]
+    second = playstyle.kill_speed(m)
+    assert len(calls) == n and second == first
+    brief = playstyle.kill_speed_brief(second)
+    assert brief["latest_change"]["like_for_like"].keys() == {"index", "dps_index", "coverage", "fights_used", "why"}
+    assert "full" in brief["more"] and len(calls) == n
+
+    made = []
+
+    class Views(V.Views):
+        def __init__(self):
+            pass
+
+        def layer_copy(self, char):
+            return cp
+
+        def _fight_builds(self, char, history):
+            made.append(history)
+            return {"builds": [], "history": history}
+
+    v = Views()
+    assert v.fight_builds(CHAR, {"builds": [1]}) == v.fight_builds(CHAR, {"builds": [1]})
+    assert len(made) == 1
+    v.fight_builds(CHAR, {"builds": [1], "read": "newer"})  # a newer Battle.net read: computed again
+    assert len(made) == 2

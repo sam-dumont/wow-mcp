@@ -116,7 +116,10 @@ def test_the_profile_reads_the_layers_own_numbers(full):
     assert p["pull_size"]["by_attackers"][2]["deaths_in_them"] == 1
     assert p["damage_make_up"]["top"][0]["spell"] == "Bolt"
     # Kill speed by level: every logged fight, its mix, and no index without a level before it.
-    k = p["kill_speed"]
+    k = p["kill_speed"]  # the brief: the current level, the latest change, where the rest is
+    assert k["n"] == 6 and k["levels"] >= 1 and "full" in k["more"]
+    assert set(k["level"]) >= {"s_per_kill", "dps", "mix", "like_for_like"} and isinstance(k["level"]["mix"], str)
+    k = playstyle.kill_speed(T.Metrics(full.layer, full.ro))
     assert k["n"] == 6 and sum(r["fights"] for r in k["by_level"]) == 6
     assert all({"s_per_kill", "dps", "mix", "like_for_like"} <= set(r) for r in k["by_level"])
     assert k["by_level"][0]["like_for_like"] is None and "like_for_like" in k["how"]

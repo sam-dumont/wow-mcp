@@ -3791,7 +3791,9 @@ def cl_companion_tail(path: Path, end: int, fs: dict, state: dict) -> None:
 # The 19 advanced parameters, read on the owner's log (30 Nov 2026, build
 # 1.60.1): unit GUID, owner GUID (a pet's or guardian's player; zeros
 # otherwise), health, max health, attack power, spell power, armor, two
-# always 0, absorb, power type (0 mana, 1 rage, 2 focus, 3 energy; several
+# always 0 (0 on every block of the 5 kept logs), absorb (the priest's own
+# Power Word: Shield cast reads "...,armor,0,0,474,0,..." : the shield's
+# absorb after the two zeros), power type (0 mana, 1 rage, 2 focus, 3 energy; several
 # joined by "|", a rogue's "3|4"), power, max power, the line's power cost,
 # x, y, map, facing, level. Written after the line lands: a damage line's
 # health is the unit's after the hit. Which unit: the dest of a spell,

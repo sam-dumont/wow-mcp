@@ -410,13 +410,63 @@ def _kill_speed(m) -> dict:
             "metrics": [*names, "change_id"]}
 
 
-def profile(m, recorded: bool, dur, gold) -> dict:
+def kill_speed(m) -> dict:
+    """_kill_speed, once per copy of the character's events (copies.Copy.kept):
+    a function of the store, never computed again per answer."""
+    cp = getattr(m, "copy", None)
+    return cp.kept("kill_speed", lambda: _kill_speed(m)) if cp is not None else _kill_speed(m)
+
+
+def _mix_line(mix: dict) -> str:
+    """A mix in one line: what a first answer needs to read a speed."""
+    power = ", ".join(f"{p['type']} {p['start_pct']}% at the pull" for p in mix.get("power") or []
+                      if p.get("start_pct") is not None)
+    parts = [f"{mix.get('n')} fights", f"level gap {mix.get('level_gap')}", f"{mix.get('pull_creatures')} a pull",
+             f"multi-pull {mix.get('multi_pull')}", f"elite {mix.get('elite')}", f"grouped {mix.get('grouped')}",
+             f"pet {mix.get('pet')}", f"health {mix.get('hp_start_pct')}% at the pull", power,
+             f"creature hp {mix.get('creature_hp')}"]
+    return "; ".join(p for p in parts if p)
+
+
+def _lfl_brief(lfl: dict | None) -> dict | None:
+    if lfl is None:
+        return None
+    return {k: lfl.get(k) for k in ("index", "dps_index", "coverage", "fights_used", "why")}
+
+
+def kill_speed_brief(k: dict) -> dict:
+    """The summary's kill speed: the current level against the one before and
+    the latest dated change, each with its all-fights speed, the index, its
+    coverage and the mix in a line; the rest from character_summary with
+    kill_speed "full"."""
+    if "unknown" in k:
+        return k
+    lv = k["by_level"][-1] if k["by_level"] else None
+    ch = k["changes"][0] if k["changes"] else None
+
+    def side(s: dict) -> dict:
+        return {"fights": s["fights"], "kills": s["kills"], "s_per_kill": s["s_per_kill"], "dps": s["dps"],
+                "mix": _mix_line(s["mix"])}
+
+    return {"level": lv and {"level": lv["level"], "against": lv["against"], **side(lv),
+                             "like_for_like": _lfl_brief(lv["like_for_like"])},
+            "latest_change": ch and {"kind": ch["kind"], "what": ch["what"], "change": ch["change"], "t": ch["t"],
+                                     "level": ch["level"], "before": side(ch["before"]),
+                                     "after": side(ch["after"]), "like_for_like": _lfl_brief(ch["like_for_like"])},
+            "levels": len(k["by_level"]), "changes_with_fights": k["changes_with_fights"],
+            "more": 'character_summary with kill_speed "full": every level and dated change with its full mix and '
+                    'like_for_like; talent_changes: per build',
+            **{x: k[x] for x in ("how", "n", "n_of", "source", "basis", "cannot_see", "metrics")}}
+
+
+def profile(m, recorded: bool, dur, gold, full_speed: bool = False) -> dict:
     """`m`: the character's Metrics (wowstats.mcp.tools); `recorded`: a
     Recorder record exists (else its death count is unknown, never 0); `dur`
-    and `gold`: the tools' own formats."""
+    and `gold`: the tools' own formats; `full_speed`: kill_speed whole, not
+    the brief (kill_speed_brief)."""
     t = _one(m, "online_s", "solo_s", "grouped_s", "group_unknown_s", "group_share", "dungeon_s", "dungeon_share")
     online = t.get("online_s")
     return {"group": _group(m, t, dur), "xp_by_source": _xp(m), "travel": _travel(m, online, dur),
             "downtime": _downtime(m), "deaths": _deaths(m, recorded), "gold": _gold(m, gold, dur),
             "professions": _professions(m), "pull_size": _pull_size(m), "damage_make_up": _damage(m),
-            "kill_speed": _kill_speed(m)}
+            "kill_speed": kill_speed(m) if full_speed else kill_speed_brief(kill_speed(m))}

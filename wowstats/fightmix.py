@@ -52,7 +52,9 @@ POWER = {
     "focus": {"ready": False, "means": "refills itself like energy: its share at the pull says little"},
     "combo_points": {"ready": False, "means": "built from 0 in each fight, spent by finishers, lost when the target "
                                               "dies: 0 at the pull by nature; finishers per fight and points per "
-                                              "finisher tell how it was used"},
+                                              "finisher tell how it was used. Beside energy only: the "
+                                              "one point a rage cast costs is a proc marker, never a "
+                                              "finisher (shipper POWER_TYPES)"},
     "other": {"ready": False, "means": "a resource with no rule here: its share at the pull is not read"},
 }
 NOT_READY = "health at the pull and the time since the last fight say whether the character was ready"
