@@ -30,6 +30,8 @@ prices what it is asked. The choice is yours to make and to argue.
 Answer: a numbered plan with rough times, where to start (zone, guide, step), when to train, hearth or fly,
 at most three gear pickups, and one thing to watch.
 
+For a why, a change or an open question, the wow-analyst skill holds the method: load it too.
+
 ## Rules for every answer
 
 - Every number comes from a tool result, quoted as given. A number the tools don't have: ask them

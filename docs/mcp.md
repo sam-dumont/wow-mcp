@@ -62,6 +62,7 @@ The same list, generated from the server's registry with every argument:
 | `class_meta` | The state of the meta for the character's class and spec (or `class`, `spec`, `level`): how each spec stands, the build, stat priority, gear, enchants by slot, consumables, professions and what changed lately, every statement with its source, date and confidence (the KB's `class-meta` lane and the weekly meta pass); for the character, how close it is: a 0-100 score from its talents, gear and enchants, and the top gaps with where to fix each and what is coming that concerns it, with the prep it needs (see "How close am I to the meta" in the player's guide) |
 | `talent_changes` | The character's talent changes from every source, none hidden: the Recorder's learned talent spells (to the second, no points per tree), WoWSims Exporter's saves (points per tree and ranks; as of v3.2.20 it saves by itself only at the level cap), Altoholic's spellbook, ForeverDB's talent captures, and Battle.net's last 3 weeks (read live, kept nowhere). Each change names its `source`, its `basis` (`event`: the change itself; `reads`, `first_seen`: between `window_start` and `t`) and its window. `sources` lists each one with what it can and can't show and its `status`: `current`, `outpaced` (other sources stored changes after its newest read, so its newest value may be old), `no_events` or `unavailable`. `disagree` lists where two stored builds (WoWSims Exporter, ForeverDB) differ now, with both values. `not_recorded` names talents the addon can't save. Newest first. A Battle.net change is dated between two of its reads (2 hours apart; `outage` when reads were missed and the window is wider) and listed only where no addon that reads the whole build has a read on both sides of it. `fight_builds`: the combat log's fights by the talent build in force, from the best source whose build holds the whole fight (ForeverDB, then WoWSims Exporter, then Battle.net between two of its reads), with fights, kills, `dps` and `s_per_kill` per build (one row per build whatever the source: every source's build is told in the class's three trees in the game's order, and `sources` says who read it for how many fights), and `unknown` for the fights with none and why (`change_window`, `before_first_read`, `after_newest_read`, `source_outpaced`, `no_source`). It is joined for the answer and kept nowhere (`keepable: false`): nothing from Battle.net enters the prepared tables, so a kept finding can't quote it |
 | `news` | What's new on Forever: this week's digest from the weekly KB pass (or everything `since` a day, or an earlier `week`), one line per item in our words with its category, day, source and who it concerns (classes, levels, roles), the character's first (or filtered by `class`, `level`, `role`); the events to come with their announced day, or "announced, no date"; and `community`, what players are saying on the forums and r/wowforever (opinions, never facts; `category=community` for those alone) |
+| `skills` | The how-to skills below, for a client that gives the model tools only: the list (name and description), then a skill's `SKILL.md` or another of its files by `name` and `file`, byte for byte what the Skills extension serves. Reads no player data |
 | `play_analysis` | The character's kept analysis: findings with their SQL, nudges with feasibility, the shared lines, the last run and recheck |
 | `analyse` | The `analyse` prompt as a tool (ChatGPT has no prompts): the procedure and where the run stands |
 | `analysis_brief` | The play analysis' brief in sections sized for a 32k context: `start`, `schema`, `profile` and `kb` (paged, 12,000 characters a page), `survey`, `lane`, `followups`, `coverage`, `synthesis` |
@@ -196,8 +197,9 @@ much does it cost to level Tailoring" went to web searches and wrote raw
 | `wow-professions` | what a profession costs to level, what to craft next, craft or buy | `professions`, then `inventory`, `prices`, `gear` (`options`) |
 | `wow-gold` | prices, buy or sell, gold per hour, the mount | `prices`, `inventory`, `mount_goal`, `dungeons`, `market` |
 | `wow-analyse-play` | analyse my play, or a question no typed tool answers | the typed tools first, then `list_metrics`, `query_metric`, `play_sql` on the `per_*` views, the analysis run and `propose_finding` |
+| `wow-analyst` | a why, a change to make, an open question, with the topic's own skill | the method: start from `character_summary`'s play block, join two or more sources into a conclusion with its mechanism, check comparability and game rules, end on what to do tonight. Its `failures.md` lists what the A/B judges marked down |
 
-Each one is a `SKILL.md` under `wowstats/mcp/skills/` (the Agent Skills
+Each one is a `SKILL.md` under `wowstats/mcp/skills/`, and every other skill points to `wow-analyst` in one line (the Agent Skills
 format: `name` and `description` in the frontmatter, a dozen steps at most
 below), and repeats the rules every answer keeps: numbers only from tool
 results, every point says what to do, "the character" or "you" (never he or
@@ -207,8 +209,12 @@ update updates them: nothing to install on the client.
 What a client sees: on protocol 2026-07-28, a client that declares the
 extension gets `skills/list` (each skill's frontmatter, and its files with a
 SHA-256 and a size) and `skills/get`, then reads the file with
-`resources/read` on `skill://<name>/SKILL.md`. Any other client works as
-before and sees the same files as plain `skill://` resources. If claude.ai
+`resources/read` on `skill://<name>/SKILL.md`. Any other client sees the
+same files as plain `skill://` resources. A client that gives the model tools
+only (most hosts: the extension's client matrix showed partial support in
+three clients on 30 Nov 2026) gets them from the `skills` tool, and the
+server's instructions say to call it first for a how-to question. The tool
+reads the provider the extension serves, so its bytes are the extension's. If claude.ai
 doesn't offer them on a connector added before the server had them,
 disconnect and connect it again (Settings > Connectors) so it reads the new
 list. `tests/mcp/test_skills.py` checks that every tool, argument, view and

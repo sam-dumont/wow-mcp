@@ -25,6 +25,8 @@ Prices come from the player's own Auctionator scans of their ruleset and faction
 Copper is the unit in the answers: 10000 copper is 1 gold. Convert only to say a tool's number in gold and
 silver, never to make a new one.
 
+For a why, a change or an open question, the wow-analyst skill holds the method: load it too.
+
 ## Rules for every answer
 
 - Every number comes from a tool result, quoted as given. Nothing in the tools: say so.

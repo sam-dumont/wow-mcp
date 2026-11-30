@@ -25,6 +25,8 @@ guide and don't write SQL for it.
 5. An `unlock` field says what the player does to fill a gap (counts, recipes, scans): say it as the next
    step. Gold against the riding goal: `mount_goal`.
 
+For a why, a change or an open question, the wow-analyst skill holds the method: load it too.
+
 ## Rules for every answer
 
 - Every number comes from a tool result, quoted as given; never compute a new one. Nothing in the tools:
