@@ -166,6 +166,22 @@ class Reference:
                 "guide": rows[0][1].get("guide"), "range_s": [min(r["min_s"] for _, r in rows),
                                                               max(r["max_s"] for _, r in rows)]}
 
+    def class_totals(self, side: str | None = None) -> dict:
+        """Every class's route from level 1 to the last level the route
+        times, fastest first: {CLASS: {expected_s, expected, levels}}, each
+        level as level() gives it for the class (so a total is the sum of
+        that class's own table). {} for a hand-made file: it has no class."""
+        side = norm_side(side)
+        rows = [(self.levels.get(s) or {}) for s in ([side] if side else SIDES)]
+        classes = sorted({c for r in rows for lv in r.values() for c in lv.get("by_class") or {}})
+        lvls = sorted({int(lv) for r in rows for lv in r})
+        out = {}
+        for c in classes:
+            got = [x["expected_s"] for x in (self.level(lv, side, c) for lv in lvls) if x and x.get("expected_s")]
+            if got:
+                out[c] = {"expected_s": sum(got), "expected": _dur(sum(got)), "levels": len(got)}
+        return dict(sorted(out.items(), key=lambda kv: (kv[1]["expected_s"], kv[0])))
+
     # ------------------------------------------------------------ the tool
 
     def lookup(self, args: dict, who: dict | None = None) -> dict:
@@ -200,14 +216,26 @@ class Reference:
                                      for st in steps]
                 out["guide"] = info
         if lvl is None and not args.get("guide"):
-            side = norm_side(who.get("faction"))
+            side, cls = norm_side(who.get("faction")), norm_class(who.get("class"))
             if self.legacy_levels:
                 out["levels"] = self.legacy_levels
             else:
+                # The class's own table when a class is known (level()'s definition, the one a
+                # `level` lookup answers with), never the side's median under the class's name.
+                own = False
                 for s in [side] if side else SIDES:
-                    out.setdefault("levels", {})[s] = {
-                        lv: {"expected": _dur(r["seconds"]), "guide": r.get("guide")}
-                        for lv, r in (self.levels.get(s) or {}).items()}
+                    table = {}
+                    for lv, r in (self.levels.get(s) or {}).items():
+                        mine = (r.get("by_class") or {}).get(cls) if cls else None
+                        own = own or mine is not None
+                        table[lv] = {"expected": _dur(r["seconds"] if mine is None else self.level(
+                            int(lv), s, cls)["expected_s"]), "guide": r.get("guide")}
+                    out.setdefault("levels", {})[s] = table
+                out["levels_basis"] = (f"{cls.title()}, median over the side's starting races" if own
+                                       else "median over races and classes")
+                out["class_totals"] = {s: self.class_totals(s) for s in ([side] if side else SIDES)}
+                out["class_totals_basis"] = ("each class's levels summed, level 1 to the last level the route "
+                                             "times, per side, fastest first")
             gl = [(k, v) for k, v in self.guides.items() if not side or v.get("faction") in (None, side)]
             out["guides"] = {k: {"expected": _dur(self.guide_seconds(k)), "levels": v.get("levels")}
                              for k, v in gl[:80]}

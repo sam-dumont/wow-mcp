@@ -266,7 +266,7 @@ def save(p, c, outfit, final, cap_sessions):
             p.rec("craft", count=1, item_id=it["item_id"], spell_id=craft["spell"], zone=p.zone)
             p.crafted.add(it["item_id"])
     if c.cls == "DRUID" and level >= 38 and not p.rep_saved:
-        p.rec("rep", faction_id=2799, reaction=5, standing=3100, zone=p.zone)
+        p.rec("rep", faction_id=2799, reaction=6, standing=9100, zone=p.zone)
         p.rep_saved = True
     if final and len(items) != len(outfit):
         raise ValueError(f"{c.name} cannot wear the final outfit at level {level}")
