@@ -13,9 +13,9 @@
    "what": "quests, objectives and item sources",
    "version": "2026.11.2",
    "polestar": {
-    "version": "0.4.3.1",
-    "tag": "v0.4.3.1",
-    "commit": "efccd3c027327537746819a6e60ec689ca2e6a71",
+    "version": "0.4.4",
+    "tag": "v0.4.4",
+    "commit": "bb67eaaf0e55258d098e5880f82f1dfba22301c1",
     "license": "GPL-3.0-only",
     "forever_db": "2026.11.2"
    }
@@ -641,6 +641,21 @@
        ]
       ]
      ]
+    },
+    "79946": {
+     "wings": [],
+     "how": "outside",
+     "by": []
+    },
+    "79963": {
+     "wings": [],
+     "how": "outside",
+     "by": []
+    },
+    "79970": {
+     "wings": [],
+     "how": "outside",
+     "by": []
     },
     "96800": {
      "wings": [
@@ -2790,6 +2805,11 @@
        []
       ]
      ]
+    },
+    "97179": {
+     "wings": [],
+     "how": "outside",
+     "by": []
     }
    }
   },

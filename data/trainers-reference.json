@@ -2,13 +2,26 @@
  "schema": 1,
  "source": {
   "polestar": {
-   "tag": "v0.4.3.1",
-   "commit": "efccd3c027327537746819a6e60ec689ca2e6a71",
+   "tag": "v0.4.4",
+   "commit": "bb67eaaf0e55258d098e5880f82f1dfba22301c1",
    "licence": "GPL-3.0",
    "files": [
     "addon/Polestar_Guides/Guides.lua",
     "addon/Polestar/QoL/Riding.lua"
    ]
+  },
+  "polestar_notes": {
+   "tag": "v0.4.3.1",
+   "commit": "efccd3c027327537746819a6e60ec689ca2e6a71",
+   "licence": "GPL-3.0",
+   "files": [
+    "addon/Polestar/Nav/TravelData.lua",
+    "addon/Polestar_Guides/Guides.lua",
+    "addon/Polestar_Guides_Alliance/Guides.lua",
+    "addon/Polestar_Guides_Horde/Guides.lua"
+   ],
+   "why": "Polestar v0.4.4's regenerated profession guides no longer carry the trainer recipe prices and \"from\" skills, the pattern and vendor prices, or the rank prices and levels: these come from v0.4.3.1's guide notes (tools/polestar_notes.py).",
+   "ranks": 31
   },
   "note": "trainer lists: Forever's, as Polestar's guides ship them; prices as each note scopes them"
  },
@@ -19,7 +32,7 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": null,
      "price_scope": null,
      "trainers": [
@@ -165,7 +178,7 @@
      "max": 150,
      "level": 0,
      "price_copper": 500,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 4211,
@@ -303,6 +316,33 @@
        "zone": "Zephras Isle"
       }
      ]
+    },
+    "3": {
+     "name": "Expert",
+     "max": 225,
+     "level": null,
+     "price_copper": null,
+     "price_scope": null,
+     "trainers": [
+      {
+       "npc": 2805,
+       "name": "Deneb Walker",
+       "map": 1417,
+       "x": 26.92,
+       "y": 58.67,
+       "side": "A",
+       "zone": "Arathi Highlands"
+      },
+      {
+       "npc": 13476,
+       "name": "Balai Lok'Wein",
+       "map": 1445,
+       "x": 36.41,
+       "y": 30.35,
+       "side": "H",
+       "zone": "Dustwallow Marsh"
+      }
+     ]
     }
    }
   },
@@ -312,9 +352,9 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": 10,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 6299,
@@ -431,7 +471,7 @@
      "max": 150,
      "level": 10,
      "price_copper": 500,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 3136,
@@ -521,14 +561,14 @@
      "max": 225,
      "level": 20,
      "price_copper": 5000,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 4258,
        "name": "Bengus Deepforge",
        "map": 1455,
-       "x": 52.27,
-       "y": 41.27,
+       "x": 52.38,
+       "y": 41.36,
        "side": "A",
        "zone": "Ironforge"
       },
@@ -536,8 +576,8 @@
        "npc": 3355,
        "name": "Saru Steelfury",
        "map": 1454,
-       "x": 82.11,
-       "y": 23.29,
+       "x": 82.19,
+       "y": 23.22,
        "side": "H",
        "zone": "Orgrimmar"
       }
@@ -548,7 +588,7 @@
      "max": 300,
      "level": 35,
      "price_copper": 50000,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 2836,
@@ -569,9 +609,9 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": 10,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 11083,
@@ -688,7 +728,7 @@
      "max": 150,
      "level": 10,
      "price_copper": 500,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 3967,
@@ -802,8 +842,8 @@
        "npc": 4212,
        "name": "Telonis",
        "map": 1457,
-       "x": 64.2,
-       "y": 21.38,
+       "x": 64.26,
+       "y": 21.5,
        "side": "A",
        "zone": "Darnassus"
       },
@@ -811,8 +851,8 @@
        "npc": 3007,
        "name": "Una",
        "map": 1456,
-       "x": 41.71,
-       "y": 42.84,
+       "x": 41.75,
+       "y": 42.67,
        "side": "H",
        "zone": "Thunder Bluff"
       }
@@ -837,11 +877,11 @@
       {
        "npc": 11097,
        "name": "Drakk Stonehand",
-       "map": 1424,
-       "x": 98.7,
-       "y": 2.3,
+       "map": 1425,
+       "x": 13.35,
+       "y": 43.34,
        "side": "A",
-       "zone": "Hillsbrad Foothills"
+       "zone": "The Hinterlands"
       }
      ]
     }
@@ -853,9 +893,9 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": 10,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 11041,
@@ -990,7 +1030,7 @@
      "max": 150,
      "level": 10,
      "price_copper": 450,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 2391,
@@ -1089,7 +1129,7 @@
      "max": 225,
      "level": 20,
      "price_copper": 5000,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 4160,
@@ -1116,8 +1156,17 @@
      "max": 300,
      "level": 35,
      "price_copper": 45000,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
+      {
+       "npc": 259585,
+       "name": "Master Mycologist Shurome",
+       "map": 1448,
+       "x": 51.45,
+       "y": 81.96,
+       "side": "AH",
+       "zone": "Felwood"
+      },
       {
        "npc": 7948,
        "name": "Kylanna Windwhisper",
@@ -1146,7 +1195,7 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": null,
      "price_scope": null,
      "trainers": [
@@ -1418,7 +1467,7 @@
      "max": 150,
      "level": 0,
      "price_copper": 500,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 2390,
@@ -1634,7 +1683,7 @@
      "max": 225,
      "level": 0,
      "price_copper": 5000,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 2390,
@@ -1850,7 +1899,7 @@
      "max": 300,
      "level": 0,
      "price_copper": 50000,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 2390,
@@ -2069,7 +2118,7 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": null,
      "price_scope": null,
      "trainers": [
@@ -2242,7 +2291,7 @@
      "max": 150,
      "level": 0,
      "price_copper": 500,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 4210,
@@ -2398,6 +2447,33 @@
        "zone": "Zephras Isle"
       }
      ]
+    },
+    "3": {
+     "name": "Expert",
+     "max": 225,
+     "level": null,
+     "price_copper": null,
+     "price_scope": null,
+     "trainers": [
+      {
+       "npc": 3955,
+       "name": "Shandrina",
+       "map": 1440,
+       "x": 49.47,
+       "y": 67.1,
+       "side": "A",
+       "zone": "Ashenvale"
+      },
+      {
+       "npc": 12033,
+       "name": "Wulan",
+       "map": 1443,
+       "x": 26.11,
+       "y": 69.72,
+       "side": "H",
+       "zone": "Desolace"
+      }
+     ]
     }
    }
   },
@@ -2407,7 +2483,7 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": null,
      "price_scope": null,
      "trainers": [
@@ -2607,7 +2683,7 @@
      "max": 150,
      "level": 0,
      "price_copper": 500,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 6297,
@@ -2751,7 +2827,7 @@
      "max": 225,
      "level": 0,
      "price_copper": 5000,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 6297,
@@ -2895,7 +2971,7 @@
      "max": 300,
      "level": 0,
      "price_copper": 50000,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 6297,
@@ -3042,10 +3118,19 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": 10,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
+      {
+       "npc": 251972,
+       "name": "Charles Worth",
+       "map": 1416,
+       "x": 17.72,
+       "y": 60.23,
+       "side": "A",
+       "zone": "Alterac Mountains"
+      },
       {
        "npc": 4193,
        "name": "Grondal Moonbreeze",
@@ -3161,8 +3246,17 @@
      "max": 150,
      "level": 10,
      "price_copper": 500,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
+      {
+       "npc": 251972,
+       "name": "Charles Worth",
+       "map": 1416,
+       "x": 17.72,
+       "y": 60.23,
+       "side": "A",
+       "zone": "Alterac Mountains"
+      },
       {
        "npc": 4159,
        "name": "Me'lynn",
@@ -3266,8 +3360,8 @@
        "npc": 1346,
        "name": "Georgio Bolero",
        "map": 1453,
-       "x": 53.11,
-       "y": 81.31,
+       "x": 53.15,
+       "y": 81.47,
        "side": "A",
        "zone": "Stormwind City"
       },
@@ -3275,8 +3369,8 @@
        "npc": 4576,
        "name": "Josef Gregorian",
        "map": 1458,
-       "x": 70.55,
-       "y": 30.38,
+       "x": 70.53,
+       "y": 30.39,
        "side": "H",
        "zone": "Undercity"
       }
@@ -3290,15 +3384,6 @@
      "price_scope": null,
      "trainers": [
       {
-       "npc": 2399,
-       "name": "Daryl Stack",
-       "map": 1416,
-       "x": 62.7,
-       "y": 82.7,
-       "side": "H",
-       "zone": "Alterac Mountains"
-      },
-      {
        "npc": 11052,
        "name": "Timothy Worthington",
        "map": 1445,
@@ -3306,6 +3391,15 @@
        "y": 51.75,
        "side": "A",
        "zone": "Dustwallow Marsh"
+      },
+      {
+       "npc": 2399,
+       "name": "Daryl Stack",
+       "map": 1424,
+       "x": 63.59,
+       "y": 20.78,
+       "side": "H",
+       "zone": "Hillsbrad Foothills"
       }
      ]
     }
@@ -3317,9 +3411,9 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": 10,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 11037,
@@ -3409,7 +3503,7 @@
      "max": 150,
      "level": 10,
      "price_copper": 500,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 1676,
@@ -3454,14 +3548,14 @@
      "max": 225,
      "level": 20,
      "price_copper": 5000,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 5174,
        "name": "Springspindle Fizzlegear",
        "map": 1455,
-       "x": 68.35,
-       "y": 43.99,
+       "x": 68.29,
+       "y": 43.85,
        "side": "A",
        "zone": "Ironforge"
       },
@@ -3469,8 +3563,8 @@
        "npc": 11017,
        "name": "Roxxik",
        "map": 1454,
-       "x": 75.87,
-       "y": 24.95,
+       "x": 75.99,
+       "y": 25.02,
        "side": "H",
        "zone": "Orgrimmar"
       }
@@ -3481,7 +3575,7 @@
      "max": 300,
      "level": 35,
      "price_copper": 45000,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 8736,
@@ -3502,9 +3596,9 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": 10,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 11070,
@@ -3612,7 +3706,7 @@
      "max": 150,
      "level": 10,
      "price_copper": 500,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 4213,
@@ -3684,7 +3778,7 @@
      "max": 225,
      "level": 20,
      "price_copper": 5000,
-     "price_scope": "Classic Era price",
+     "price_scope": "Classic Era price, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 11072,
@@ -3714,7 +3808,7 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": null,
      "price_scope": null,
      "trainers": [
@@ -3932,7 +4026,7 @@
      "max": 150,
      "level": 10,
      "price_copper": 500,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 12961,
@@ -4142,6 +4236,42 @@
        "zone": "Zephras Isle"
       }
      ]
+    },
+    "3": {
+     "name": "Expert",
+     "max": 225,
+     "level": 20,
+     "price_copper": null,
+     "price_scope": null,
+     "trainers": [
+      {
+       "npc": 2626,
+       "name": "Old Man Heming",
+       "map": 1434,
+       "x": 27.38,
+       "y": 77.15,
+       "side": "AH",
+       "zone": "Stranglethorn Vale"
+      }
+     ]
+    },
+    "4": {
+     "name": "Artisan",
+     "max": 300,
+     "level": 35,
+     "price_copper": null,
+     "price_scope": null,
+     "trainers": [
+      {
+       "npc": 12919,
+       "name": "Nat Pagle",
+       "map": 1445,
+       "x": 58.48,
+       "y": 59.97,
+       "side": "AH",
+       "zone": "Dustwallow Marsh"
+      }
+     ]
     }
    }
   },
@@ -4151,7 +4281,7 @@
     "1": {
      "name": "Apprentice",
      "max": 75,
-     "level": null,
+     "level": 0,
      "price_copper": null,
      "price_scope": null,
      "trainers": [
@@ -4369,7 +4499,7 @@
      "max": 150,
      "level": 0,
      "price_copper": 500,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 6288,
@@ -4531,7 +4661,7 @@
      "max": 225,
      "level": 0,
      "price_copper": 5000,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 6288,
@@ -4693,7 +4823,7 @@
      "max": 300,
      "level": 0,
      "price_copper": 50000,
-     "price_scope": "Polestar's guide",
+     "price_scope": "Polestar's guide, Polestar v0.4.3.1 guide notes",
      "trainers": [
       {
        "npc": 6288,

@@ -1,7 +1,7 @@
 {
  "about": "Which dungeon (instance map) each quest belongs to, so its hand-in counts toward the run it came from (wowstats.dungeonquests). quests: {quest id: [[map, [sources]]]}; sources: zone (forever-db zones it in the dungeon), boss (it kills one of the dungeon's bosses), journal (Polestar's cited journal-quests.json), route (Polestar's dungeon runs), flag (forever-db's dungeon type, beside one of the others). dungeons: {map: {name, area, quests, none?}}: `none` says why a dungeon has no quest. contact_sides: NPC faction bits (1 Alliance, 2 Horde). sole: quest-specific contacts known only from its single recorded endpoint. Written by tools/dungeon_quests/export.py.",
  "source": {
-  "polestar": "v0.4.3.1",
+  "polestar": "v0.4.4",
   "forever_db": "2026.11.2",
   "client_build": "1.60.1.70888",
   "contact_sides": {
@@ -68,12 +68,12 @@
   },
   "189": {
    "name": "Scarlet Monastery",
-   "quests": 10,
+   "quests": 13,
    "area": 796
   },
   "209": {
    "name": "Zul'Farrak",
-   "quests": 12,
+   "quests": 13,
    "area": 1176
   },
   "229": {
@@ -93,7 +93,7 @@
   },
   "329": {
    "name": "Stratholme",
-   "quests": 17,
+   "quests": 18,
    "area": 2017
   },
   "349": {
@@ -123,7 +123,7 @@
   },
   "2974": {
    "name": "Blackmaw Hold",
-   "quests": 2,
+   "quests": 3,
    "area": 16554
   },
   "2994": {
@@ -823,10 +823,40 @@
    8589934770,
    0
   ],
+  "79945": [
+   1,
+   5,
+   2
+  ],
+  "79946": [
+   1,
+   5,
+   2
+  ],
+  "79963": [
+   1,
+   5,
+   2
+  ],
+  "79970": [
+   1,
+   5,
+   2
+  ],
   "80325": [
    2,
    8589934770,
    0
+  ],
+  "80411": [
+   0,
+   12884902111,
+   8
+  ],
+  "80526": [
+   0,
+   12884902111,
+   8
   ],
   "92343": [
    2,
@@ -1058,6 +1088,11 @@
    4294967373,
    0
   ],
+  "97179": [
+   2,
+   16,
+   2
+  ],
   "97196": [
    2,
    8589934770,
@@ -1223,6 +1258,7 @@
    "5384": 1,
    "5387": 1,
    "5479": 1,
+   "5492": 1,
    "5497": 1,
    "5502": 1,
    "5598": 3,
@@ -1247,6 +1283,7 @@
    "6548": 3,
    "6569": 1,
    "6579": 1,
+   "6707": 3,
    "6826": 1,
    "6868": 2,
    "6906": 1,
@@ -1426,6 +1463,8 @@
     "6585": 10321,
     "6601": 10321,
     "7703": 14325,
+    "79963": 217996,
+    "79970": 217996,
     "91862": 248755,
     "92345": 239822,
     "92432": 247264,
@@ -1490,6 +1529,9 @@
     "6584": 10321,
     "6585": 10321,
     "7703": 14325,
+    "79946": 217996,
+    "79963": 217996,
+    "79970": 218160,
     "91861": 248755,
     "91862": 248755,
     "92432": 269127,
@@ -4352,11 +4394,51 @@
     ]
    ]
   ],
+  "79946": [
+   [
+    189,
+    [
+     "journal"
+    ]
+   ]
+  ],
+  "79963": [
+   [
+    189,
+    [
+     "journal"
+    ]
+   ]
+  ],
+  "79970": [
+   [
+    189,
+    [
+     "journal"
+    ]
+   ]
+  ],
   "80325": [
    [
     90,
     [
      "zone"
+    ]
+   ]
+  ],
+  "80411": [
+   [
+    209,
+    [
+     "journal"
+    ]
+   ]
+  ],
+  "92066": [
+   [
+    2974,
+    [
+     "journal"
     ]
    ]
   ],
@@ -4975,6 +5057,14 @@
   "97130": [
    [
     2970,
+    [
+     "journal"
+    ]
+   ]
+  ],
+  "97179": [
+   [
+    329,
     [
      "journal"
     ]
