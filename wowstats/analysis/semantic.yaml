@@ -277,7 +277,7 @@ timeline:
       expr: _.dur_s.sum(where=_.ride == 1).fill_null(0)
       description: "Online seconds between a ride record's on and its off: a boat, a zeppelin, a tram."
       metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
-                 caveats: "From the Recorder's ride records' on/off pairs; flight paths are taxi_s, not in it."}
+                 caveats: "From the Recorder's ride records' on/off pairs; flight paths are taxi_s, not in it. An upper bound, not time on transports: the Recorder turns the flag on whenever the character moved while its own speed read 0, which also happens at a stop in a fight and can overlap a flight. Nothing recorded tells a boat from those, so don't quote it as travel time."}
     solo_s:
       expr: _.dur_s.sum(where=_.group_size == 0).fill_null(0)
       description: "Online seconds with no group (group_size 0)."
@@ -535,7 +535,7 @@ records:
       expr: _.rec_id.count(where=(_.kind == 'ride') & (_.on_flag == 1))
       description: "Boat, zeppelin and tram rides boarded (ride records turning on)."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: rides,
-                 caveats: "Counted where the ride began; its time is ride_s. Flight paths are flights."}
+                 caveats: "Counted where the flag turned on; its time is ride_s. Flight paths are flights. Not a count of boardings: the Recorder's flag (moved while own speed read 0) also turns on at stops in a fight, so a zone with no boat can show dozens. Read it as an upper bound."}
   calculated_measures:
     deaths_per_100_kills:
       expr: _.deaths * 100 / _.paid_kills

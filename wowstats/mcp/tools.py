@@ -1565,16 +1565,37 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
 
 
 def t_sanity_check(ctx: Ctx, args: dict) -> dict:
+    """The page's findings, the latest deaths, and what the killers stand on:
+    the Recorder's death record, with the combat log's standing beside it
+    from coverage and the fights stored (never a fixed sentence: the log is
+    optional, and a character with fights has one)."""
+    from wowstats import coverage, insights
+
     char, ov = _overview(ctx, args)
     sc = ov["sanity_check"]
+    deaths = [{k: d.get(k) for k in ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap")}
+              for d in ov["deaths_detail"]]
+    fights, kills = combatlog_rows(metrics(ctx, char))
+    log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char))
+    times = [parse_t(d["t"]).timestamp() for d in deaths if d.get("t")]
+    inside = sum(any(a - coverage.KILL_BEFORE_S <= t <= b + coverage.KILL_AFTER_S for a, b, *_ in fights)
+                 for t in times)
+    note = ("Killers are likely, not certain: Polestar_Recorder's death record (the last hostile creature that "
+            "targeted the player within 10 s) and the units and combat before it. ")
+    if fights:
+        note += (f"The combat log holds {len(fights)} fight{'s' if len(fights) != 1 else ''} for this character "
+                 f"(coverage {log['state']}); {inside} of the {len(times)} deaths listed "
+                 f"{'is' if inside == 1 else 'are'} inside one. A death outside every logged fight has no blow by "
+                 "blow.")
+    else:
+        note += "The combat log holds no fight for this character, so no death can be read blow by blow."
     return {"char": char, "question": "Is there anything stupid I'm doing?",
-            "findings": _cited(sc["findings"]), "death_clusters": ov["clusters"],
-            "deaths": [{k: d.get(k) for k in ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap")}
-                       for d in ov["deaths_detail"]],
-            "checked": sc["checks"], "not_possible_yet": sc["not_possible_yet"],
-            "note": "Killers are likely, not certain: there is no combat log, only Polestar_Recorder's death "
-                    "record (the last hostile creature that targeted the player within 10 s) and the units and "
-                    "combat before it."}
+            "findings": _cited(sc["findings"]), "death_clusters": ov["clusters"], "deaths": deaths,
+            "checked": sc["checks"],
+            "not_possible_yet": [x for x in sc["not_possible_yet"] if not (fights and x == insights.NO_COMBATLOG)],
+            "combatlog": {"state": log["state"], "fights": len(fights), "deaths_listed": len(times),
+                          "deaths_in_a_fight": inside, "fix": log.get("fix")},
+            "note": note}
 
 
 def lim(default: int, cap: int = 200) -> dict:
@@ -1749,9 +1770,10 @@ TOOLS: tuple[Tool, ...] = (
          "lists the checks the data can't support yet.",
          schema({"char": CHAR}), t_sanity_check),
     Tool("route_reference", "Route reference",
-         "Polestar's planned route clock: expected time per level (for the character's class, the median over "
-         "its side's starting races), per guide and per guide step. Guide ids as the recorder writes them, "
-         "e.g. forever/alliance/05-duskwood; steps count from 1. A planner's model of a quick player, not /played.",
+         "Polestar's planned route clock: expected time per level (for the character's or the asked class, the "
+         "median over its side's starting races), per guide and per guide step, and class_totals: every class's "
+         "whole route in one answer. Guide ids as the recorder writes them, e.g. forever/alliance/05-duskwood; "
+         "steps count from 1. A planner's model of a quick player, not /played.",
          schema({"char": CHAR, "level": {"type": "integer", "minimum": 1, "maximum": 80,
                                   "description": "A level: the route's expected time for it."},
                  "guide": {"type": "string", "description": "A guide id, or part of one."},
@@ -1834,7 +1856,9 @@ KB_CHARS = 24_000
 # "unknown" when the store can't be read whole is shorter than "complete").
 FOOTNOTE_CHARS = 1_500
 TRIM_FIRST = ("open_questions", "coming_up", "upcoming", "known", "weeks")
-TRIM_LAST = ("contradictions", "conflicts", "levelling_ids")
+TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides")
+# Lists that read as the whole of something when cut (what is left to train): last too.
+TRIM_LAST_PATHS = ("train.",)
 KB_TEXT = 1_200  # one string, once the lists are as short as they go
 
 
@@ -1875,7 +1899,7 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
             return re.sub(r"\[\d+\]", "", p).rsplit(".", 1)[-1]
 
         side = [(p, x) for p, x in lists if name(p) in TRIM_FIRST]
-        rest = [(p, x) for p, x in lists if name(p) not in TRIM_LAST]
+        rest = [(p, x) for p, x in lists if name(p) not in TRIM_LAST and not p.startswith(TRIM_LAST_PATHS)]
         lists = side or rest or lists
         path, big = max(lists, key=lambda px: _size(px[1]))
         keep = max(1, len(big) - max(1, len(big) // 4))
