@@ -2739,6 +2739,7 @@ function renderFights(f) {
       ['Mobs below / at / above your level', [mx.below, mx.at, mx.above].map(pct).join(' / ')],
       ['With an elite', pct(mx.elite)], ['Grouped', pct(mx.grouped)],
       ['Health at the pull', mx.hp_start_pct == null ? '?' : `${Math.round(mx.hp_start_pct)}%`],
+      ...(mx.creature_hp != null ? [['A mob’s health (mean a kill)', fmtNum(mx.creature_hp)]] : []),
       ['Between fights (median)', secs(mx.gap_before_s)],
       ...(mx.pet != null ? [['With your pet', pct(mx.pet)]] : []),
       ...(mx.pet_damage_share != null ? [['Your pet’s share of the damage', pct(mx.pet_damage_share)]] : []),
