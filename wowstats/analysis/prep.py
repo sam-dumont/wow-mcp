@@ -168,11 +168,11 @@ from wowstats.stores import (
 # reader of the shipper sent that starts inside a fight a newer reader sent
 # is left out (superseded): the newer reader read those lines as part of its
 # fight, so the older row is a second half no reader sends again.
-# 30 (A/B of 2026-11-30, 29 on its own branch: the trainer tables are Classic's, the purse fell
+# also 29 (A/B of 2026-11-30: the trainer tables are Classic's, the purse fell
 # 0.6 of them): gold_spend counts the purse's own fall around a trainer
 # visit, or the table's price times what those visits paid of it, and
 # keeps the table's price apart (table_copper, basis_kind).
-PREP_VERSION = 30
+PREP_VERSION = 29
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
