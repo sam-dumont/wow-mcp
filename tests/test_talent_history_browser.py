@@ -329,6 +329,7 @@ def test_the_published_pages_tell_the_changes_with_their_source(site, pw, engine
         clock = re.compile(r"\b\d{1,2}:\d{2}\b")
         if which == "public":
             assert not clock.search(pg.locator("#talents").inner_text()), pg.locator("#talents").inner_text()
+            assert box.locator(".tsources .tshow").count() == 0  # a source is its name and state there
             assert re.match(r"^\w{3} \d{1,2} \w{3}\b", rows.nth(0).locator(".tchd").inner_text())
             assert rows.nth(0).locator(".tchw").inner_text() == "by this day, Battle.net"
         else:

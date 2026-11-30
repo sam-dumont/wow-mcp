@@ -442,7 +442,7 @@ ALLOWED = {
     # tell a visitor when the player played. The points per tree, the talents gained and dropped;
     # no fight, no build per fight, no other player.
     "talents": {"char", "available", "why", "generated_at", "sources", "changes", "disagree", "not_recorded",
-                *keys("sources[].", ("source", "name", "status", "why", "shows", "cannot_show")),
+                *keys("sources[].", ("source", "name", "status", "why")),
                 *keys("changes[].", ("date", "source", "source_name", "basis", "before", "after", "gained",
                                      "dropped")),
                 *keys("changes[].before[].", TREE), *keys("changes[].after[].", TREE),

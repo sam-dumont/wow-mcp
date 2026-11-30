@@ -220,11 +220,12 @@ PUBLIC: dict[str, dict] = {
     # source's standing;
     # where two sources differ now; what WoWSims Exporter can't save. No
     # builds per fight, no fight, no other player. Not the addon hint (a
-    # step for the player, not for a visitor), and a source's standing is a
-    # state, never when it was last read (owner, 2026-11-22, as the card's
-    # coverage).
+    # step for the player, not for a visitor), and a source is its name and
+    # its state: never when it was last read (owner, 2026-11-22, as the
+    # card's coverage), nor the lines on what it can and can't show (how
+    # each addon reads, and what its reads missed: the player's business).
     "talents": {**{k: None for k in ("char", "available", "why", "generated_at")},
-                "sources": [{k: None for k in ("source", "name", "status", "why", "shows", "cannot_show")}],
+                "sources": [{k: None for k in ("source", "name", "status", "why")}],
                 "changes": [{**{k: None for k in ("date", "source", "source_name", "basis")},
                              "before": [TREE_POINTS], "after": [TREE_POINTS],
                              "gained": [{k: None for k in ("name", "spell", "from", "to")}],
