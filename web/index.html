@@ -33,6 +33,9 @@
     <button type="button" role="tab" id="tab-home" aria-controls="home" aria-selected="true">Overview</button>
 <!--/full-->
     <button type="button" role="tab" id="tab-overview" aria-controls="main" aria-selected="false">Character</button>
+<!--full-->
+    <button type="button" role="tab" id="tab-leveling" aria-controls="leveling" aria-selected="false">Leveling</button>
+<!--/full-->
     <button type="button" role="tab" id="tab-timeline" aria-controls="timeline" aria-selected="false">Timeline</button>
 <!--full-->
     <button type="button" role="tab" id="tab-journal" aria-controls="journal" aria-selected="false">Journal</button>
@@ -41,24 +44,9 @@
 <!--/bar-->
 
 <!--full-->
-<section id="home" class="home" aria-label="Overview" aria-live="polite"><p class="loading">Reading the logs</p></section>
-<!--/full-->
-
-<main id="main" hidden>
-  <section id="hero" class="plate banner" aria-live="polite">
-    <p class="loading">Reading the logs</p>
-  </section>
-  <section id="gear" class="plate gear" aria-label="Equipment and professions" hidden></section>
-<!--full-->
-  <section id="market" class="market" aria-label="Ruleset status and WoW Token"></section>
-  <section id="prices" class="prices" aria-label="Your Auctionator scans" hidden></section>
-  <section id="nudgebox" class="nudge" aria-label="Refresh your analysis" hidden></section>
-  <section id="askbox" class="coach askbox" aria-label="Ask your assistant" hidden>
-    <p class="asklinks"><a id="askclaude" class="coachbtn" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ask Claude</a>
-      <a id="askchatgpt" class="coachbtn" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ask ChatGPT</a></p>
-    <p class="sub">Opens a new chat that runs the play analysis with your own assistant, through the wow connector (add it once). You read the message and send it.</p>
-  </section>
-  <section id="planbox" class="coach planbox" aria-label="Plan the next hours" hidden>
+<section id="home" class="home" aria-label="Overview">
+  <div id="ovtop" aria-live="polite"><p class="loading">Reading the logs</p></div>
+  <section id="planbox" class="block coach planbox" aria-label="Plan the next hours" hidden>
     <div id="planstatus" class="planstatus"></div>
     <form id="planform" class="planform">
       <label for="planhours">Next</label>
@@ -69,6 +57,18 @@
     </form>
     <div id="planout" class="coachout" aria-live="polite"></div>
   </section>
+  <div id="ovnews"></div>
+</section>
+<!--/full-->
+
+<main id="main" hidden>
+  <section id="hero" class="plate banner" aria-live="polite">
+    <p class="loading">Reading the logs</p>
+  </section>
+  <section id="gear" class="plate gear" aria-label="Equipment and professions" hidden></section>
+<!--full-->
+  <section id="market" class="market" aria-label="Ruleset status and WoW Token"></section>
+  <section id="prices" class="prices" aria-label="Your Auctionator scans" hidden></section>
 <!--/full-->
 
   <nav class="sections" aria-label="Sections">
@@ -87,19 +87,28 @@
 <!--/full-->
   </nav>
 
-  <div class="grid">
+  <div class="grid" id="leveling">
     <section id="levels" class="block wide"><h2>The climb</h2><div class="body"></div></section>
 <!--full-->
-    <section id="analysis" class="block wide" hidden><h2>How you play</h2><div class="body"></div></section>
-    <section id="zones" class="block"><h2>Where the time went</h2><div class="body"></div></section>
-    <section id="guide" class="block"><h2>Guide steps</h2><div class="body"></div></section>
+    <section id="fights" class="block wide" hidden><h2>Fights</h2><div class="body"></div></section>
+    <section id="analysis" class="block wide" hidden><h2>How you play</h2>
+      <section id="nudgebox" class="nudge" aria-label="Refresh your analysis" hidden></section>
+      <section id="askbox" class="coach askbox" aria-label="Ask your assistant" hidden>
+        <p class="asklinks"><a id="askclaude" class="coachbtn" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ask Claude</a>
+          <a id="askchatgpt" class="coachbtn" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ask ChatGPT</a></p>
+        <p class="sub">Opens a new chat that runs the play analysis with your own assistant, through the wow connector (add it once). You read the message and send it.</p>
+      </section>
+      <div class="body"></div></section>
 <!--/full-->
     <section id="dungeons" class="block"><h2>Dungeons</h2><div class="body"></div></section>
 <!--full-->
-    <section id="loot" class="block wide" hidden><h2>Loot</h2><div class="body"></div></section>
+    <h2 id="records" class="wide records">The record <small>what happened, nothing to do about it</small></h2>
+    <section id="zones" class="block"><h2>Where the time went</h2><div class="body"></div></section>
+    <section id="guide" class="block"><h2>Guide steps</h2><div class="body"></div></section>
     <section id="deaths" class="block"><h2>Deaths</h2><div class="body"></div></section>
-    <section id="people" class="block wide"><h2>People you keep running into</h2><div class="body"></div><div id="people-runs" class="body"></div></section>
     <section id="flights" class="block"><h2>Flights</h2><div class="body"></div></section>
+    <section id="loot" class="block" hidden><h2>Loot</h2><div class="body"></div></section>
+    <section id="people" class="block"><h2>People you keep running into</h2><div class="body"></div><div id="people-runs" class="body"></div></section>
 <!--/full-->
   </div>
 <!--full-->

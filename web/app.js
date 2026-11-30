@@ -3776,16 +3776,20 @@ async function loadJournal(quiet) {
 }
 
 // The tabs this page has: the public one has Character and the level slider.
-const TABS = Object.fromEntries(Object.entries({ home: '#home', overview: '#main', timeline: '#timeline', journal: '#journal' })
+// Character and Leveling share <main>: the sheet (the card, the gear, the
+// talents, the class and the meta) or the levelling blocks (the climb, the
+// fights, the analysis, the dungeons, the record). The public page has no
+// Leveling tab: its <main> shows its four blocks on one page.
+const TABS = Object.fromEntries(Object.entries({ home: '#home', overview: '#main', leveling: '#main', timeline: '#timeline', journal: '#journal' })
   .filter(([k]) => document.getElementById('tab-' + k)));
 const HOME = 'home' in TABS ? 'home' : 'overview';
+const SPLIT = 'leveling' in TABS;
 function setTab(tab) {
   if (!(tab in TABS)) tab = HOME;
   state.tab = tab;
-  for (const [k, sel] of Object.entries(TABS)) {
-    $(sel).hidden = k !== tab;
-    $('#tab-' + k).setAttribute('aria-selected', String(k === tab));
-  }
+  for (const sel of new Set(Object.values(TABS))) $(sel).hidden = sel !== TABS[tab];
+  for (const k of Object.keys(TABS)) $('#tab-' + k).setAttribute('aria-selected', String(k === tab));
+  if (SPLIT) $('#main').dataset.panel = tab === 'leveling' ? 'leveling' : 'sheet';
   const u = new URL(location.href);
   if (tab !== HOME) u.searchParams.set('tab', tab); else u.searchParams.delete('tab');
   history.replaceState(null, '', u);
@@ -3794,14 +3798,20 @@ function setTab(tab) {
   if (tab === 'home' && state.char) loadOverview();
 }
 
+// The tab a section lives on: the Overview's own, the Leveling blocks, else the sheet.
+function tabOf(el) {
+  if (el && el.closest('#home')) return 'home';
+  return SPLIT && el && el.closest('#leveling') ? 'leveling' : 'overview';
+}
+
 // A section of the Character tab (or another tab): opened, scrolled to and
 // marked for a moment. An upgrade's card (#up-<slot>) appears once the gear
 // advice is in: a missing one waits for it, then falls back to #advice.
 function goTo(link, tries = 0) {
   if (link === '#timeline') { setTab('timeline'); window.scrollTo({ top: 0 }); return; }
   if (link === '#journal') { setTab('journal'); window.scrollTo({ top: 0 }); return; }
-  setTab('overview');
   const el = document.querySelector(link);
+  setTab(tabOf(el));
   if (!el) {
     if (link.startsWith('#up-')) {
       if (tries < 20) setTimeout(() => goTo(link, tries + 1), 150); else goTo('#advice');
@@ -4187,7 +4197,8 @@ function capped(items, shown, more, cls) {
 }
 
 function renderOverview(ov, err, an) {
-  const el = $('#home');
+  // The Overview's own top (index.html #ovtop); the plan and the news sit under it.
+  const el = $('#ovtop');
   if (err) { fill(el, h('p', { class: 'err', text: `Couldn’t read the overview: ${err}.` })); return; }
   const hd = ov.header || {};
   const tr = ov.on_track || {};
@@ -4230,7 +4241,7 @@ function renderOverview(ov, err, an) {
       h('h2', { text: 'Time per level' }),
       recent.length ? paceHost : h('p', { class: 'empty', text: 'Finish a level with Polestar on: its time shows here next to the route’s.' }))));
   const newsHost = h('section', { class: 'block ovnews', id: 'news', 'aria-label': 'This week on Forever', hidden: true });
-  if (!PUBLIC && !STATIC) kids.push(newsHost);
+  if (!PUBLIC && !STATIC) fill($('#ovnews'), newsHost);
   fill(el, ...kids);
   if (recent.length) drawPace(paceHost, recent);
   if (!PUBLIC && !STATIC) loadNews(newsHost, null);
@@ -4939,7 +4950,8 @@ function selectChar(name) {
     el.hidden = true;
   }
   for (const el of document.querySelectorAll('#main .body, #journal-list, #planout, #foot-status')) el.replaceChildren();
-  for (const el of document.querySelectorAll('#hero, #home, #timeline, #journal-lede')) {
+  if ($('#ovnews')) $('#ovnews').replaceChildren();
+  for (const el of document.querySelectorAll('#hero, #ovtop, #timeline, #journal-lede')) {
     fill(el, h('span', { class: 'loading', text: `Reading the logs for ${name.split('-')[0]}` }));
   }
   if ($('#planbtn')) $('#planbtn').disabled = false;
@@ -5020,7 +5032,7 @@ async function renderNoChars() {
   if (home) {
     // The full view opens on the Overview: the panel goes there.
     home.hidden = false;
-    fill(home, h('section', { class: 'plate banner' }, panel));
+    fill($('#ovtop'), h('section', { class: 'plate banner' }, panel));
     $('#main').hidden = true;
   } else {
     $('#main').hidden = false;
