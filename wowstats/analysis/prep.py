@@ -846,7 +846,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "min_level": "level needed to take it", "needs": "JSON list of the quest ids it needs first",
         "done": "1 when quests_done has it, else 0", "done_source": "quests_done.source, when done"}),
     "item_values": ("What a vendor pays for the items the records name (loot, rewards, crafts): the game "
-                    "client's sell price only, never auction prices.", {
+                    "client's sell price only, never auction prices. No row for an item is a price not "
+                    "known, never a price of 0; the table is empty while the server has no item catalog.", {
         "item_id": "item id", "vendor_copper": "a vendor's price for one, copper"}),
     "inventory": ("What the character holds in its bags and bank now (Syndicator, the shipper's newest wow-bags "
                   "per container): one row per item. The bank is as of the last time the character opened it "
@@ -2946,7 +2947,7 @@ def _attunements(db, faction: str | None) -> None:
     db.executemany("INSERT INTO attunement_steps VALUES (?,?,?,?,?,?,?,?,?,?)", out)
 
 
-def _held_cards():
+def _held_catalog():
     """The item catalog this process already loaded (the pages and the plan
     load it), or None: prep never fetches it, so a build stays offline and
     its tests too."""
@@ -2955,7 +2956,24 @@ def _held_cards():
     cat = itemcard._shared
     if cat is None or not cat.on or not cat.cards:
         return None
-    return cat.cards.get
+    return cat
+
+
+def _held_cards():
+    cat = _held_catalog()
+    return None if cat is None else cat.cards.get
+
+
+def catalog_mark() -> str | None:
+    """Which item catalog a build made now would read for item_values: the
+    game build and size of the one this process holds, None while it holds
+    none. Whoever keeps a prep compares it (copies.of's probe, the
+    workspace's _outdated): the same events gave an empty item_values for
+    as long as the copy lived when it was built before a page or the plan
+    had loaded the catalog. Now that copy is built again the first time it
+    is read with the catalog there, and again on a new game build."""
+    cat = _held_catalog()
+    return None if cat is None else f"{cat.build}:{len(cat.cards)}"
 
 
 def _item_values(db, cards) -> None:
