@@ -389,13 +389,29 @@ def _bracket_from(g: dict, st: dict) -> int | None:
     return secs[sec - 1][0] if isinstance(sec, int) and 0 < sec <= len(secs) else None
 
 
+def _rank_from(g: dict, mx, st: dict) -> int | None:
+    """Where a rank starts to matter: the cap of the rank below it among the guide's own train goals.
+    Polestar v0.4.4's guides train a rank ahead, in the section before its cap (Artisan Tailoring in the
+    200-205 section), so the section's start is not the rank's; a guide with one rank keeps the section's."""
+    below = [x.get("max") for s in g.get("steps") or [] for x in s.get("goals") or []
+             if x["t"] == "train" and isinstance(x.get("max"), int) and isinstance(mx, int) and x["max"] < mx]
+    return max(below) if below else _bracket_from(g, st)
+
+
 def _trainer_recipe(spell: int) -> dict:
     ref = reference()
     guide_row = (ref.get("trainer") or {}).get(str(spell)) or {}
     observed = (ref.get("_observations", {}).get("trainer") or {}).get(str(spell)) or {}
-    if not guide_row and not observed:
+    # Who teaches it: the guide's `learn ... npc` trainers (Polestar v0.4.4 on).
+    npcs = (ref.get("trainer_npcs") or {}).get(str(spell)) or []
+    if not guide_row and not observed and not npcs:
         return {}
-    return {"kind": "trainer", "skill": guide_row.get("from"), "copper": guide_row.get("copper"), **observed}
+    out = {"kind": "trainer", "skill": guide_row.get("from"), "copper": guide_row.get("copper")}
+    if guide_row.get("source"):  # a row from the pinned guide notes (tools/polestar_notes.py) says so
+        out["source"] = guide_row["source"]
+    if npcs:
+        out["npcs"] = npcs
+    return {**out, **observed}
 
 
 def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None) -> dict:
@@ -422,7 +438,7 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
         for tr in (x for x in goals if x["t"] == "train" and not x.get("optional")):
             # A rank opens the bracket (from, max]: needed when the route goes
             # past `from` and the cap (or, unknown, the skill) is still below.
-            mx, frm = tr.get("max"), _bracket_from(g, st)
+            mx, frm = tr.get("max"), _rank_from(g, tr.get("max"), st)
             if not mx or frm is None or target <= frm or any(t["max"] == mx for t in out["train"]):
                 continue
             if (cap is not None and cap < mx) or (cap is None and s <= frm):
@@ -518,7 +534,8 @@ def recipe_state(line: int, spell: int, who: Who) -> dict:
                 (k for k in ("bags", "bank") if who.minimum(k, p)), None), "copper": 0})
         vendor = (ref.get("pattern_vendor") or {}).get(str(p))
         if vendor:
-            paths.append({**pattern, "kind": "vendor", "copper": vendor.get("copper")})
+            paths.append({**pattern, "kind": "vendor", "copper": vendor.get("copper"),
+                          **({"source": vendor["source"]} if vendor.get("source") else {})})
         listing = who.listings.get(p)
         if not bop and listing and listing.get("price_copper"):
             paths.append({**pattern, "kind": "ah", "copper": listing["price_copper"], "seen_day": listing["seen_day"]})

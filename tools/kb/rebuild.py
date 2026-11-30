@@ -60,12 +60,12 @@ PY = ("uv", "run", "--frozen", "python")
 @dataclass(frozen=True)
 class Export:
     name: str
-    cmd: tuple[str, ...]  # placeholders: {polestar} {latest} {fdb} {lua} {cmangos} {wowsims} {files}
+    cmd: tuple[str, ...]  # placeholders: {polestar} {latest} {fdb} {lua} {cmangos} {wowsims} {notes} {files}
     outputs: tuple[str, ...]
     inputs: tuple[str, ...]  # watch kinds whose move changes the outputs
     doc: str  # where the export is described
     manual: str = ""  # why a person runs it, not the daily job
-    needs: tuple[str, ...] = field(default=())  # fetched inputs beyond the checkout: cmangos, wowsims
+    needs: tuple[str, ...] = field(default=())  # fetched inputs beyond the checkout: cmangos, wowsims, notes
     reads: tuple[str, ...] = field(default=())  # other exports' outputs it reads: rerun when one moves
 
     @property
@@ -98,12 +98,16 @@ EXPORTS: tuple[Export, ...] = (
            ("data/kb-reference.json.gz",), ("polestar", "forever-db"), "docs/kb.md"),
     Export("class-reference", (*PY, "tools/class_reference/export.py", "--polestar", "{polestar}"),
            ("data/class-reference.json",), ("polestar", "client-build"), "docs/kb.md"),
-    Export("trainers", (*PY, "tools/trainers/export.py", "--polestar", "{polestar}", "--lua", "{lua}"),
-           ("data/trainers-reference.json",), ("polestar",), "docs/kb.md"),
+    # Both read the prices and levels Polestar v0.4.4's guides dropped from the pinned notes
+    # (tools/polestar_notes.py, `notes`), behind the release's own.
+    Export("trainers", (*PY, "tools/trainers/export.py", "--polestar", "{polestar}", "--lua", "{lua}",
+                        "--notes", "{notes}"),
+           ("data/trainers-reference.json",), ("polestar",), "docs/kb.md", needs=("notes",)),
     # Polestar's profession guides and the client tables at data/game-items.json's
     # build (#267): it moves with Polestar here, and with the item table by hand.
-    Export("craft-reference", (*PY, "tools/craft_reference/export.py", "--polestar", "{polestar}", "--lua", "{lua}"),
-           ("data/craft-reference.json",), ("polestar",), "docs/architecture.md"),
+    Export("craft-reference", (*PY, "tools/craft_reference/export.py", "--polestar", "{polestar}", "--lua", "{lua}",
+                               "--notes", "{notes}"),
+           ("data/craft-reference.json",), ("polestar",), "docs/architecture.md", needs=("notes",)),
     Export("dungeon-wings",
            (*PY, "tools/dungeon_wings/export.py", "--cmangos", "{cmangos}", "--polestar", "{latest}"),
            ("data/dungeons/wings.json",), ("polestar", "forever-db"), "docs/dungeon-xp.md", needs=("cmangos",),
@@ -178,7 +182,15 @@ def fetch_wowsims(work: Path) -> Path:
     return out
 
 
-FETCH = {"cmangos": fetch_cmangos, "wowsims": fetch_wowsims}
+def fetch_notes(work: Path) -> Path:
+    """Polestar's guide packs at tools/polestar_notes.py's pinned tag, checked against their SHA-256s."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import polestar_notes  # noqa: PLC0415
+
+    return polestar_notes.fetch(work)
+
+
+FETCH = {"cmangos": fetch_cmangos, "wowsims": fetch_wowsims, "notes": fetch_notes}
 
 
 def command(e: Export, values: dict[str, str]) -> list[str]:

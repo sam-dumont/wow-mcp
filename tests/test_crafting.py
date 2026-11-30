@@ -46,8 +46,10 @@ def test_headband_at_200_and_artisan_only_past_225():
     w = who(ranks={TAILORING: 197}, caps={TAILORING: 225})
     assert crafting.recipe_state(TAILORING, 12072, w)["trainer_skill"] == 200
     route = crafting.route(TAILORING, 197, 225, w)
-    assert [(s["spell"], s["from"], s["to"]) for s in route["steps"]] == [(12048, 197, 200), (12072, 200, 225)]
-    assert route["train"] == []
+    # Polestar 0.4.4's route (it trains Artisan in its 200-205 section, a rank ahead of its cap).
+    assert [(s["spell"], s["from"], s["to"]) for s in route["steps"]] == [(12049, 197, 200), (12074, 200, 205),
+                                                                          (12079, 205, 225)]
+    assert route["train"] == []  # Artisan opens past Expert's 225, wherever the guide trains it
     artisan, = crafting.route(TAILORING, 197, 226, w)["train"]
     assert (artisan["from"], artisan["max"]) == (225, 300)
 
@@ -57,15 +59,18 @@ def test_four_points_on_polestars_route_with_the_bolts_first():
     led = crafting.Ledger(w)
     rt = crafting.route(TAILORING, 121, 125, w, led)
     (step,) = rt["steps"]
-    assert (step["spell"], step["from"], step["to"], step["step"]) == (3866, 121, 125, 15)
-    assert step["crafts"] == 7
-    # 7 shirts take 21 Bolts of Woolen Cloth: 6 in the bags, 15 made from Wool Cloth.
-    assert step["also"] == [{"spell": 2964, "item": 2997, "count": 15, "name": "Bolt of Woolen Cloth"}]
+    # Polestar 0.4.4's route: Azure Silk Hoods from 121 (0.4.3.1 made Stylish Red Shirts there).
+    assert (step["spell"], step["from"], step["to"], step["step"]) == (8760, 121, 125, 22)
+    assert step["crafts"] == 4 and step["also"] == []
+    # 4 hoods take 8 Bolts of Silk Cloth (auction house), 8 Blue Dye and 4 Fine Thread (3 in the bags), vendor.
     rows = {r["item_id"]: r for r in led.rows()}
-    assert rows[2997]["need"] == 6 and rows[2997]["buy"] == 0
-    assert rows[2592]["need"] == 45 and rows[2592]["cost_copper"] == 45 * 60
-    assert rows[2321]["need"] == 7 and rows[2321]["bags"] == 3 and rows[2321]["price_from"] == "vendor"
-    assert not rt["train"] and not rt["learn"]
+    assert rows[4305]["need"] == 8 and rows[4305]["price_from"] == "ah"
+    assert rows[6260]["need"] == 8 and rows[6260]["price_from"] == "vendor"
+    assert rows[2321]["need"] == 4 and rows[2321]["bags"] == 3 and rows[2321]["price_from"] == "vendor"
+    # The hood is a trainer recipe the character doesn't know: learnt on the way, no price in any source.
+    assert not rt["train"]
+    (learn,) = rt["learn"]
+    assert (learn["spell"], learn["trainer"], learn["copper"]) == (8760, True, None)
 
 
 def test_the_circlet_says_which_pattern_is_held_and_that_it_cant_be_bought():
@@ -79,11 +84,11 @@ def test_the_circlet_says_which_pattern_is_held_and_that_it_cant_be_bought():
     line = p["line"]
     assert "You don't have Pattern: Filigreed Shadow Circlet." in line
     assert "75s" in line
-    assert "4 Tailoring points to go: ~7 Stylish Red Shirt" in line
+    assert "4 Tailoring points to go: ~4 Azure Silk Hood; learn 1 recipe on the way" in line
     assert "binds when picked up" in line
     assert f"of your {ahsource.price_text(296965)}" in line
     assert p["effort"] == crafting.SOME
-    assert p["action"] == "Craft ~7 Stylish Red Shirt (Tailoring 121 → 125)."
+    assert p["action"] == "Craft ~4 Azure Silk Hood (Tailoring 121 → 125)."
 
 
 def test_a_pattern_in_the_bank_is_learnt_and_a_known_recipe_is_made():

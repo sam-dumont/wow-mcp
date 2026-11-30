@@ -1,0 +1,65 @@
+"""Polestar's guide notes at a pinned release: the prices and "from" skills
+its profession guides no longer carry.
+
+Polestar v0.4.4 (2026-11-30) regenerated its profession guides from route
+files, and their step notes lost the text the exports read: a trainer
+recipe's skill and price ("{spell:3866} (from 85, 2s 50c)"), a pattern's
+vendor price ("teaches ... for 15s"), vendor goods' prices ("44 {item:2321}
+(44s)"), a profession rank's price and character level. Nothing in v0.4.4
+has them. The craft and trainer exports read those from the compiled guide
+packs of TAG instead (owner, 2026-11-30), and say so in their files. The pin
+can go when a Polestar release carries them again, or when another source in
+the chain has them (parked: the client's ItemSparse BuyPrice for vendor and
+pattern prices, Polestar's route files for recipe vendors).
+
+Only the three compiled packs and the travel table dump.lua loads are fetched (raw.githubusercontent.com at the
+tag), each checked against its SHA-256 below; nothing in them runs outside
+tools/route_reference/dump.lua's empty environment.
+
+    python3 tools/polestar_notes.py /tmp/notes      # -> /tmp/notes/polestar-notes-v0.4.3.1 (an addon tree)
+
+Stdlib only.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+import urllib.request
+from pathlib import Path
+
+TAG = "v0.4.3.1"
+COMMIT = "efccd3c027327537746819a6e60ec689ca2e6a71"
+LABEL = f"Polestar {TAG} guide notes"
+FILES = {
+    "addon/Polestar_Guides/Guides.lua": "e2de421e9f11c334f085e615c1b73b5e89831266fe38656f912bd9525ee922d4",
+    "addon/Polestar_Guides_Alliance/Guides.lua": "da1a849d5b87790c9d4f56ad9f86cf13cc6cde03bebfad0602c631c7626f65ed",
+    "addon/Polestar_Guides_Horde/Guides.lua": "729a5f994cceba85e718704d39741f022b477973b6d6c31999ff198e380806c3",
+    # dump.lua's guides mode loads it too (the travel table its guides name).
+    "addon/Polestar/Nav/TravelData.lua": "e6f99b71a149eb36717240b31dbce247ac4d6095bb297f260f5dcf522eb2b08c",
+}
+URL = "https://raw.githubusercontent.com/fitzforge/polestar/{commit}/{path}"
+WHY = ("Polestar v0.4.4's regenerated profession guides no longer carry the trainer recipe prices and "
+       "\"from\" skills, the pattern and vendor prices, or the rank prices and levels: these come from "
+       f"{TAG}'s guide notes (tools/polestar_notes.py).")
+
+
+def fetch(work: Path) -> Path:
+    """A checkout-shaped tree with the pinned packs (`<dir>/addon/...`), fetched once."""
+    out = Path(work) / f"polestar-notes-{TAG}"
+    for rel, sha in FILES.items():
+        p = out / rel
+        if p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == sha:
+            continue
+        req = urllib.request.Request(URL.format(commit=COMMIT, path=rel), headers={"User-Agent": "wow-mcp data export"})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            body = r.read(64 << 20)
+        if hashlib.sha256(body).hexdigest() != sha:
+            raise SystemExit(f"{rel} at {TAG} doesn't match its SHA-256: nothing written")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(body)
+    return out
+
+
+if __name__ == "__main__":
+    print(fetch(Path(sys.argv[1] if len(sys.argv) > 1 else ".")))
