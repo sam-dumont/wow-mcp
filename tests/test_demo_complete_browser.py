@@ -63,6 +63,12 @@ FALLBACK = ("not known yet", "No talents yet", "unknown until", "No 3D model", "
 EMPTY_OK = ("And ", "None: every step was reached in order")
 
 
+def hm(sec: float) -> str:
+    """web/app.js dur() for spans of an hour or more."""
+    h, m = divmod(int(int(sec + 0.5) / 60 + 0.5), 60)
+    return f"{h}h {m:02d}m" if m else f"{h}h"
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -412,7 +418,11 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
             assert f"played since tracking began at level {hd['first_level']}" in text, name
             if name == "Brakka-Ironvale":
                 assert "31h 30m played since tracking began at level 55, including 10h 22m at level 60" in text
-                assert "Polestar’s route plans 19h 28m for 5 finished levels. You played 21h 09m on those levels" in text
+                # The plan is Polestar's, so it moves with each route release: sum it like web/app.js routeTotals.
+                done = [s for s in d["levels"] if not s.get("partial") and s.get("route_s") and s["seconds"]]
+                assert len(done) == 5
+                plan = sum(s["route_s"] for s in done)
+                assert f"Polestar’s route plans {hm(plan)} for 5 finished levels. You played 21h 09m on those levels" in text
                 ticks = page.locator("#levels .climb svg text.axis").all_text_contents()
                 assert max(int(t) for t in ticks if t.isdecimal()) == 60
             assert hd["level"] == level and hd["played_s"] > 3600
