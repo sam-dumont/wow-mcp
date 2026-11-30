@@ -102,3 +102,39 @@ def test_a_first_name_alias_is_answered_from_the_cache():
         assert got == walk, q
     # Two full names are two characters: never one answer.
     assert cache.answer(f'feed:wow-* feed:="wow-recorder" char:in("{CHAR}", "Other-Realm") | fields _time') is None
+
+
+def test_a_demo_character_with_first_name_rows_reads_the_store_s_rows(tmp_path):
+    """The demo never had rows under the first name alone; the owner's data
+    has (the combat log's players up to shipper 0.13.5). On the demo with
+    such rows added: every aliased query the views write gives the store's
+    own rows, in write order, from the cache."""
+    import time_machine
+
+    from tests import degraded as D
+    from wowstats import names
+    from wowstats.mcp.store import Store as MStore
+
+    rows = D.rows_for("full")
+    first = D.CHAR.split("-")[0]
+    picked = [r for r in rows if r.get("char") == D.CHAR and r["feed"] in ("wow-player", "wow-recorder")][::40]
+    alias = [{**r, "char": first, "source_id": f"alias:{i}"} for i, r in enumerate(picked)]
+    assert names.first_name_aliases([D.CHAR, first]) == {first: D.CHAR}
+    env, vl = D.store_env("sqlite", rows + alias, tmp_path)
+    try:
+        with time_machine.travel(D.now(), tick=False):
+            store = MStore.from_env(env).events
+            both = f'char:in("{first}", "{D.CHAR}")'
+            asked = 0
+            for q in (f'feed:="wow-player" {both} | fields _time, source_id, rev, player',
+                      f'feed:="wow-recorder" {both} kind:in(kill, death) | fields _time, source_id, rev, kind',
+                      f'feed:in("wow-player", "wow-recorder") {both} | fields _time, source_id, rev'):
+                q = f"{store.stream} {q}"
+                got = store.cache.answer(q)
+                assert got is not None, q
+                direct = store.vl_direct(q)
+                assert got == in_write_order(direct), q
+                asked += len(got)
+            assert asked and any(r["source_id"].startswith("alias:") for r in got)
+    finally:
+        vl.close()

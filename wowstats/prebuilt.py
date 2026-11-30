@@ -29,15 +29,19 @@ set, built from its own stores, and the routes answer it only after their
 usual login checks; never on the share port.
 
 On disk (2026-11-30): each full build writes the set to the person's state
-folder (ANALYSIS_STATE_DIR, else WOW_STATE_DIR: answers-<view>.json, 0600,
-written to a temp file then renamed, one set kept), so a restart serves it
-at once instead of working every answer out again (119 s on the owner's
-data). It is read back only from the same release (an answer's shape can
-change with any release) and the same prepared-data version, and only while
-younger than MAX_AGE_S: Battle.net's part stays far inside the store's 23
-days. It goes with the person's state folder (tenancy.delete_tenant). Read
-back, it is served like a set of this process' own until the builder's
-first check, which rebuilds only when the data moved since it was built.
+folder (ANALYSIS_STATE_DIR, else WOW_STATE_DIR: answers-<view>-<account>.json,
+0600, written to a temp file then renamed, one set kept), so a restart serves
+it at once instead of working every answer out again (119 s on the owner's
+data). It is read back only by a released build (released: a source checkout
+keeps its number across code changes), from the same release and
+prepared-data version, view, stores and account, and only while younger than
+MAX_AGE_S: Battle.net's part stays far inside the store's 23 days. It goes
+with the person's state folder (tenancy.delete_tenant). Read back, it is
+served like a set of this process' own until the builder's first check,
+which rebuilds only when the data moved since it was built; its time-of-day
+parts (rested XP, lockouts, the price windows) are as old as in a set kept
+in memory, never older: built_at is kept, so the daily rebuild comes when it
+would have.
 """
 
 from __future__ import annotations
@@ -107,6 +111,13 @@ def soon(delay: float | None = None) -> None:
         _soon.start()
 
 
+def released() -> bool:
+    """Running a released build, not a source checkout: a checkout keeps its
+    release number across code changes, so a set it wrote may have another
+    shape than its code makes now (the image has no .git)."""
+    return not (Path(__file__).resolve().parent.parent / ".git").exists()
+
+
 def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "prebuilt:", *a, flush=True)
 
@@ -132,17 +143,23 @@ class Prebuilt:
         self.cold = False  # the set came from disk: the builder opens the copies once (warm)
 
     def path(self) -> Path | None:
-        """Where this App's set is kept; None: the install keeps no state."""
+        """Where this App's set is kept: the person's state folder, the view
+        and the account in the name; None: the install keeps no state."""
         env = self.app.env
         d = (env.get("ANALYSIS_STATE_DIR") or env.get("WOW_STATE_DIR") or "").strip()
-        return Path(d) / f"answers-{self.app.view}.json" if d else None
+        account = getattr(self.app.store, "account_id", 0) or 0
+        return Path(d) / f"answers-{self.app.view}-{account}.json" if d else None
 
-    @staticmethod
-    def version() -> list:
+    def version(self) -> list:
+        """What a set read back must have been built with: the release, the
+        prepared-data version, this App's view and its stores (the account
+        too: a file never answers for another person)."""
         from wowstats import __version__
         from wowstats.analysis.prep import PREP_VERSION
 
-        return [__version__, PREP_VERSION]
+        st = self.app.store
+        return [__version__, PREP_VERSION, self.app.view, getattr(st, "vl_url", None),
+                getattr(st, "vl_archive_url", None), getattr(st, "account_id", 0) or 0]
 
     def load(self) -> None:
         """The set the last build wrote, once per App, when it is still good
@@ -155,7 +172,7 @@ class Prebuilt:
                 return
             self._read = True
             p = self.path()
-            if p is None or self.answers is not None:
+            if p is None or self.answers is not None or not released():
                 return
             try:
                 doc = json.loads(p.read_text(encoding="utf-8"))

@@ -12,18 +12,25 @@ import stat
 import pytest
 
 from tests.test_prebuilt import CHAR, CountingStore, body_of, page_open, without_clock
-from wowstats import prebuilt, ui
+from tests.test_tenancy import FRIEND, OWNER, env, friend_ready, server, vl  # noqa: F401
+from wowstats import prebuilt, tenancy, ui
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
+
+
+@pytest.fixture(autouse=True)
+def released(monkeypatch):
+    """A released build: a source checkout never reads a set back (prebuilt.released)."""
+    monkeypatch.setattr(prebuilt, "released", lambda: True)
 
 
 def app_on(tmp_path, monkeypatch, store=None):
     from wowstats.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: like)
-    env = {"VIEW": "full", "BIND": "127.0.0.1", "MODEL3D": "off", "ANALYSIS_STATE_DIR": str(tmp_path / "state")}
+    e = {"VIEW": "full", "BIND": "127.0.0.1", "MODEL3D": "off", "ANALYSIS_STATE_DIR": str(tmp_path / "state")}
     store = store or CountingStore()
-    return ui.App(env, store=store), store
+    return ui.App(e, store=store), store
 
 
 def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeypatch, run_app):
@@ -86,8 +93,8 @@ def test_new_data_after_a_restart_serves_the_old_set_until_the_new_one(tmp_path,
 
 @pytest.fixture
 def ctx(tmp_path):
-    env = {"EVENTS_STORE": "sqlite:" + str(tmp_path / "ev"), "VL_URL": "", "VM_URL": ""}
-    return T.Ctx(store=MStore.from_env(env), default_char=CHAR, env=env)
+    e = {"EVENTS_STORE": "sqlite:" + str(tmp_path / "ev"), "VL_URL": "", "VM_URL": ""}
+    return T.Ctx(store=MStore.from_env(e), default_char=CHAR, env=e)
 
 
 def test_a_kept_tool_answer_is_worked_out_once_per_set(ctx, monkeypatch):
@@ -109,3 +116,38 @@ def test_a_kept_tool_answer_is_worked_out_once_per_set(ctx, monkeypatch):
     T.call(ctx, "sessions", {})  # not kept
     T.call(ctx, "sessions", {})
     assert calls.count("sessions") == 2
+
+
+def test_a_source_checkout_never_reads_a_set_back(tmp_path, monkeypatch):
+    first, _ = app_on(tmp_path, monkeypatch)
+    first.prebuilt.check()
+    monkeypatch.undo()
+    assert not prebuilt.released()  # these tests run from a checkout
+    again, _ = app_on(tmp_path, monkeypatch)
+    assert again.prebuilt.get(f"char:{CHAR}") is None
+
+
+def test_one_account_never_reads_another_s_set(tmp_path, monkeypatch):
+    first, _ = app_on(tmp_path, monkeypatch)
+    first.prebuilt.check()
+    other = CountingStore()
+    other.account_id = 7
+    second, _ = app_on(tmp_path, monkeypatch, other)
+    assert second.prebuilt.path() != first.prebuilt.path()
+    assert second.prebuilt.get(f"char:{CHAR}") is None
+    # Even under its name, another account's file is refused, and goes.
+    second.prebuilt.path().write_bytes(first.prebuilt.path().read_bytes())
+    third, _ = app_on(tmp_path, monkeypatch, other)
+    assert third.prebuilt.get(f"char:{CHAR}") is None and not third.prebuilt.path().exists()
+
+
+def test_a_friend_s_set_is_in_their_folder_and_goes_with_them(server):  # noqa: F811
+    friend_ready(server)
+    t = server.t
+    u = t.registry.get(FRIEND)
+    mine, theirs = t.app_for(t.registry.get(OWNER)).prebuilt.path(), t.app_for(u).prebuilt.path()
+    assert mine != theirs and theirs.is_relative_to(t.user_dir(u))
+    theirs.parent.mkdir(parents=True, exist_ok=True)
+    theirs.write_text("{}")
+    tenancy.delete_tenant(t, u)
+    assert not theirs.exists()
