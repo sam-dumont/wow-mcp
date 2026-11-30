@@ -2270,10 +2270,9 @@ function byWhere(a, list) {
   const head = (g, tag) => h(tag, { class: 'sghead' }, h('h4', {}, g.title),
     levelRange(g.levels) ? h('span', { class: 'sub', text: `levels ${levelRange(g.levels)}` }) : null,
     h('span', { class: 'sgval', text: g.label }));
-  const el = h('ol', { class: 'srcgroups' }, ranked.map((g) => (g.now
+  const el = h('ol', { class: 'srcgroups', 'data-now': String(ranked.reduce((x, g) => x + (g.now || 0), 0)) }, ranked.map((g) => (g.now
     ? h('li', { class: 'srcgroup' }, head(g, 'div'), ...groupRows(g, a))
     : h('li', { class: 'srcgroup later' }, h('details', {}, head(g, 'summary'), ...groupRows(g, a))))));
-  el.dataset.now = String(ranked.reduce((x, g) => x + (g.now || 0), 0));
   return el;
 }
 
