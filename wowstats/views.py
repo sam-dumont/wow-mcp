@@ -533,10 +533,11 @@ class Views:
                                 f"seconds, xp, source_id"),
             "deaths": sub(vl, f"{rec} kind:=death | fields _time, zone, level, source_id"),
             "flights": sub(vl, f"{rec} {FLIGHT_RECORDS}"),
-            "player_days": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | stats by (player, context, '
-                                   f"_time:1d) count_uniq(source_id) as n",
-                               ("player", "context", "_time"), {"n": "sum"}),
-            "players": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.MET} | stats by (player) max(_time) as '
+            # By char too: the rows under the first name alone are set apart (storemodels.cut_rows).
+            "player_days": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.NAMED} | stats by (char, player, '
+                                   f"context, source, _time:1d) count_uniq(source_id) as n",
+                               ("char", "player", "context", "source", "_time"), {"n": "sum"}),
+            "players": sub(vl, f'{st} feed:="wow-player" {cf} {storemodels.NAMED} | stats by (player) max(_time) as '
                                f"last_seen, max(level) as level, uniq_values(class) limit 3 as classes, "
                                f"uniq_values(race) limit 3 as races, uniq_values(zone) limit 12 as zones",
                            ("player",), {"last_seen": "maxtime", "level": "max", "classes": "union",
@@ -1429,8 +1430,9 @@ class Views:
                 "notable": sum(g["notable"] for g in out), "quality_known": names.table != {}}
 
     def people(self, char: str) -> dict:
-        """FULL view only: other players seen (Polestar's sightings) and the
-        dungeon runs with what the addons saved about each group."""
+        """FULL view only: other players seen (every source's sightings,
+        build_players) and the dungeon runs with what the addons saved about
+        each group."""
         data = self.char(char)
         runs = insights.dungeon_runs(self.q, self.char_filter(char))
         players = data.get("players") or {}
@@ -1965,8 +1967,17 @@ def deaths_per_level(by_level: dict, climb: list[dict], spans: list[tuple], gaps
 
 def build_players(char: str, summary: list[dict], days: list[dict]) -> dict:
     """The People tab's players: the `players` store model's metrics per
-    player (wowstats.storemodels.players), the regulars first."""
-    per = storemodels.players(days, summary, lambda p: norm_char(p) != char)
+    player (wowstats.storemodels.players), the regulars first: everyone a
+    source named, a day counted whichever source saw them. `days`: the
+    store's rows by char, player, context, source and day. `recurring`: the
+    30 seen on the most days; `recurring_total`: how many there are;
+    `sources`: what named them, what each can see and what isn't counted
+    (storemodels.player_sources)."""
+    def keep(p):
+        return norm_char(p) != char
+
+    days, cut = storemodels.cut_rows(days, char)
+    per = storemodels.players(days, summary, keep)
     out = []
     for p, d in per.items():
         out.append({"player": p, "days": d["days"], "day_list": d["day_list"], "group_days": d["group_days"],
@@ -1974,10 +1985,18 @@ def build_players(char: str, summary: list[dict], days: list[dict]) -> dict:
                     "last_seen": d["last_seen"], "level": opt_num(d["level"]),
                     "class": (jlist(d["classes"]) or [None])[0], "race": (jlist(d["races"]) or [None])[0],
                     "zones": jlist(d["zones"])})
+    # Ties as the players tool breaks them (the one seen last, then by name):
+    # the store's stats rows come in no set order, and only 30 are shown.
+    out.sort(key=lambda r: r["player"])
+    out.sort(key=lambda r: parse_t(r["last_seen"]), reverse=True)
     out.sort(key=lambda r: (-r["days"], -r["grouped"], -r["sightings"]))
-    recurring = [r for r in out if r["days"] >= 2 or r["grouped"] >= 2]
+    # Seen on two days. Not "grouped twice" by sightings: the combat log names a groupmate every 10 minutes
+    # and ForeverDB_Helper once a day, so one group is several sightings; two groups are two days or can't be told.
+    recurring = [r for r in out if r["days"] >= 2]
     last_day = max((day for d in per.values() for day in d["day_list"] if day), default=None)
-    return {"recurring": recurring[:30], "total": len(out), "once": len(out) - len(recurring), "last_day": last_day}
+    return {"recurring": recurring[:30], "recurring_total": len(recurring), "total": len(out),
+            "once": len(out) - len(recurring), "last_day": last_day,
+            "sources": storemodels.player_sources(days, keep, cut)}
 
 
 def build_flights(rows: list[dict]) -> dict:

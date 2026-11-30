@@ -123,7 +123,7 @@ Players your game showed you.
 
 | Tool | What it answers | Arguments | Kind |
 |---|---|---|---|
-| `players` | Other players the character keeps running into: days seen, times grouped, contexts, level, class, zones. With `groups`: also the dungeon runs with group size, bosses, wipes, deaths and who was in the party (names from the optional ForeverDB_Helper; `names_known` when some are missing). | `name`: Part of a player name to filter on.; `since`: Start of the range: 7d, 36h, 2w, or an ISO date (UTC).; `until`: End of the range, same forms as since. Default: now.; `limit`: Max rows (default 20).; `groups`: Add the dungeon runs with who was in each party. | reads |
+| `players` | Other players the character keeps running into, one row a person whatever named them: days seen, days grouped (`grouped` counts sightings: a groupmate is named every 10 minutes by the combat log), contexts, level, class, zones; `sources` says what named them and what each can see. With `groups`: also the dungeon runs with group size, bosses, wipes, deaths and who was in the party (names from the optional ForeverDB_Helper; `names_known` when some are missing). | `name`: Part of a player name to filter on.; `since`: Start of the range: 7d, 36h, 2w, or an ISO date (UTC).; `until`: End of the range, same forms as since. Default: now.; `limit`: Max rows (default 20).; `groups`: Add the dungeon runs with who was in each party. | reads |
 
 ## Game rules
 

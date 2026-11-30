@@ -3403,12 +3403,13 @@ views:
 store_models:
   players:
     table: sem_players
-    description: "Other players Polestar saw (update.probed, feed wow-player): one row per player, context and day, with that day's sightings and the player's last known level, class, race and zones."
-    columns: {player: TEXT, context: TEXT, day: TEXT, sightings: INTEGER, last_seen: TEXT, level: REAL,
+    description: "Other players any source named (feed wow-player: the combat log, ForeverDB_Helper's journal, Polestar's version probe): one row per player, context, source and day, with that day's sightings and the player's last known level, class, race and zones. One person is one player whatever the source."
+    columns: {player: TEXT, context: TEXT, source: TEXT, day: TEXT, sightings: INTEGER, last_seen: TEXT, level: REAL,
               classes: TEXT, races: TEXT, zones: TEXT}
     dimensions:
       player: {expr: _.player, description: "The other player's name."}
-      context: {expr: _.context, description: "Where Polestar saw them: seen, grouped, dungeon, quest-nearby..."}
+      context: {expr: _.context, description: "How they were seen: seen (Polestar's probe), combat (nearby in the combat log), grouped, dungeon."}
+      source: {expr: _.source, description: "What named them that day: combatlog, foreverdb-helper, polestar-probe. NULL when the reader didn't ask."}
       day: {expr: _.day, description: "The day of the sightings, YYYY-MM-DD (UTC)."}
       classes: {expr: _.classes, description: "The classes seen for the player, a JSON list (up to 3)."}
       races: {expr: _.races, description: "The races seen for the player, a JSON list (up to 3)."}
@@ -3416,9 +3417,9 @@ store_models:
     measures:
       player_sightings:
         expr: _.sightings.sum()
-        description: "Sightings: the update.probed saves that listed the player, summed."
+        description: "Sightings: the times a source named the player, summed."
         metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: sightings,
-                   caveats: "Polestar saves its list on logout and /reload: a long evening with one player counts once."}
+                   caveats: "Not comparable across sources: the combat log names a player nearby once per 10 minutes, ForeverDB_Helper a groupmate once a day, Polestar a player once a week."}
       player_grouped_sightings:
         expr: _.sightings.sum(where=(_.context == 'grouped') | (_.context == 'dungeon'))
         description: "Sightings in a group or a dungeon (contexts grouped and dungeon)."
@@ -3426,9 +3427,9 @@ store_models:
                    caveats: "NULL when never grouped."}
       player_days:
         expr: _.day.nunique()
-        description: "Days the player was seen."
+        description: "Days the player was seen, by any source."
         metadata: {kind: simple, aggregation: count_distinct, time_meaning: event, evidence_basis: observed, unit: days,
-                   caveats: "Not additive across players: two players on one day are one day each."}
+                   caveats: "Not additive across players: two players on one day are one day each. Days are UTC. Without the combat log a second day is rare: Polestar names a player once a week."}
       player_group_days:
         expr: _.day.nunique(where=(_.context == 'grouped') | (_.context == 'dungeon'))
         description: "Days the player was seen in a group or a dungeon."

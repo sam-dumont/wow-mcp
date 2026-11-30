@@ -17,17 +17,34 @@ import json
 from wowstats.stores import SESSION_GAP_S, num, opt_num, parse_t
 
 GROUPED = ("grouped", "dungeon")
-# The people met, as every reader of wow-player asks for them: a name the
-# combat log saw nearby (context "combat") is someone in a fight, not someone
-# met. A shipper up to 0.13.5 filed those under the first name alone; once
+# Everyone a source named, as the People list reads wow-player: one person is
+# one row whatever the source, and a day counts whoever saw them. Until
+# 2026-11-30 the list dropped the combat log's sightings (MET), which left
+# Polestar's version probe (a player once a week, PLAYER_SOURCES) and the
+# helper's groupmates: 381 names on the owner's data and nobody on two days,
+# with the same faces fighting beside him day after day in the log.
+NAMED = "player:*"
+# The people met, as a session's list asks for them (the journal's "Players
+# around", the sessions tool's groupmates): a name the combat log saw nearby
+# (context "combat") is someone in a fight, hundreds a session in a busy
+# zone. A shipper up to 0.13.5 filed those under the first name alone; once
 # those rows were read as the character's (names.first_name_aliases, #393)
-# the People list went from 353 to 479 on the owner's data (2026-11-29).
+# the newest session went from 8 names to 130 (2026-11-29).
 # The combat log's groupmates (context "grouped") are met and stay.
 MET = 'player:* -context:="combat"'
 # Two addons saving at one logout land seconds apart: a snapshot's change
 # seen within one session gap of another addon's newest read is that same
 # save (as wowstats.analysis.state counts a source's changes_since).
 SAME_SAVE_S = SESSION_GAP_S
+# What names other players (wow-player `source`), the one that sees a person
+# day after day first: (how the answers call it, what it can see).
+PLAYER_SOURCES = {
+    "combatlog": ("the combat log", "everyone fighting or casting near the character while combat logging is on, "
+                                    "once per player per 10 minutes"),
+    "foreverdb-helper": ("ForeverDB_Helper's journal", "groupmates only, once a day each"),
+    "polestar-probe": ("Polestar's version probe", "a player targeted or moused over out of combat and outside a "
+                                                   "group, once a week each and 10 a session at most"),
+}
 
 
 def fold_names(rows: list[dict]) -> list[dict]:
@@ -57,21 +74,56 @@ def _text(v) -> str | None:
 # ---------------------------------------------------------------- players
 
 
-def players(days: list[dict], info: list[dict], keep) -> dict[str, dict]:
-    """Per other player (the `players` model): days seen, days and sightings
-    in a group, sightings, the contexts with their sightings, the days seen
-    and grouped, last seen and level, and the classes, races and zones as the
-    store listed them (JSON text). `days`: the store's (player, context,
-    day) rows with their sightings `n`; `info`: its per-player summary;
-    `keep(player)`: whether the player counts (not the character itself, a
-    name filter)."""
-    from wowstats import names
+def first_key(char: str) -> str | None:
+    """The key a shipper up to 0.13.5 filed the combat log's rows under: the
+    character's first name alone (names.first_name_aliases). None for a
+    character without a surname."""
+    c = char.strip().replace(" ", "-")
+    return c.split("-")[0] if "-" in c else None
 
-    alias = names.first_name_aliases([*(r.get("player") for r in days), *(r.get("player") for r in info)])
-    days = [{**r, "player": alias.get(r.get("player"), r.get("player"))} for r in days]
+
+def cut_rows(days: list[dict], char: str) -> tuple[list[dict], list[dict]]:
+    """`days` (the store's rows by char, player, context, source and day) as
+    (the rows filed under the character's own key, the rows under its first
+    name alone that nothing replaces). The second are the combat log's
+    sightings from a shipper up to 0.13.5, which cut every name at its first
+    hyphen: the first name is left, and on Forever a first name is shared
+    (the owner's log, 28 to 30 Nov 2026: of 37 such names with one surnamed
+    namesake in the store, 11 were somebody else, and they made 11 of 30
+    "regulars"). They are nobody's day: counted apart (uncounted), never
+    folded into a namesake. A newer shipper reads those logs again by itself
+    and sends the sightings with whole names under the character's own key
+    (its PLAYER_READER): a cut row is replaced, and in neither list, once
+    the log named a player of that first name on that day there."""
+    own, first = char.strip().replace(" ", "-"), first_key(char)
+    mine, cut = [], []
+    for r in days:
+        c = (r.get("char") or own).strip().replace(" ", "-")
+        (cut if first and c == first and c != own else mine).append(r)
+    whole = {((r.get("player") or "").split("-")[0], (r.get("_time") or "")[:10]) for r in mine
+             if r.get("source") == "combatlog" and "-" in (r.get("player") or "")}
+    return mine, [r for r in cut if (r.get("player"), (r.get("_time") or "")[:10]) not in whole]
+
+
+def uncounted(cut: list[dict]) -> dict | None:
+    """The sightings cut_rows set apart: {sightings, first_day, last_day,
+    why}, None when there are none."""
+    rel = _player_rows(cut, [], lambda p: True)
+    if not rel:
+        return None
+    by_day = _read("players", rel, {"metrics": ["player_sightings"], "group_by": ["day"], "order_by": ["day"]})
+    total = _read("players", rel, {"metrics": ["player_sightings"]})[0]["player_sightings"]
+    return {"sightings": total or 0, "first_day": by_day[0]["day"], "last_day": by_day[-1]["day"],
+            "why": "a shipper up to 0.13.5 kept first names only, and a first name is shared by several players"}
+
+
+def _player_rows(days: list[dict], info: list[dict], keep) -> list[dict]:
+    """The `players` relation: one row per player, context, source and day.
+    A name is read as it is stored: one person is one name, surname
+    included."""
     meta: dict = {}
     for r in info:
-        p = alias.get(r.get("player"), r.get("player"))
+        p = r.get("player")
         if p not in meta or str(r.get("last_seen") or "") > str(meta[p].get("last_seen") or ""):
             meta[p] = r
     rel = []
@@ -80,10 +132,50 @@ def players(days: list[dict], info: list[dict], keep) -> dict[str, dict]:
         if not p or not keep(p):
             continue
         m = meta.get(p, {})
-        rel.append({"player": p, "context": r.get("context") or "seen", "day": (r.get("_time") or "")[:10],
+        rel.append({"player": p, "context": r.get("context") or "seen", "source": r.get("source") or None,
+                    "day": (r.get("_time") or "")[:10],
                     "sightings": int(num(r.get("n"))), "last_seen": m.get("last_seen"),
                     "level": opt_num(m.get("level")), "classes": _text(m.get("classes")),
                     "races": _text(m.get("races")), "zones": _text(m.get("zones"))})
+    return rel
+
+
+def player_sources(days: list[dict], keep, cut: list[dict] | None = None) -> list[dict]:
+    """What named the players of `days` (the store's player, context, source
+    and day rows), per source in PLAYER_SOURCES' order and then any other:
+    {source, name, sees, players, first_day, last_day}, and on the combat
+    log's line `uncounted` for the sightings in `cut` (cut_rows). A row
+    without a source (a shipper before 0.5.0) is in no line."""
+    def line(source):
+        name, sees = PLAYER_SOURCES.get(source, (source, None))
+        return {"source": source, "name": name, "sees": sees, "players": 0, "first_day": None, "last_day": None}
+
+    rel = [r for r in _player_rows(days, [], keep) if r["source"]]
+    out: dict[str, dict] = {}
+    for r in _read("players", rel, {"metrics": ["player_days"], "group_by": ["source", "player"]}):
+        out.setdefault(r["source"], line(r["source"]))["players"] += 1
+    for r in _read("players", rel, {"metrics": ["player_sightings"], "group_by": ["source", "day"],
+                                    "order_by": ["source", "day"]}):
+        d = out[r["source"]]
+        d["first_day"] = d["first_day"] or r["day"]
+        d["last_day"] = r["day"]
+    left = uncounted(cut or [])
+    if left:
+        out.setdefault("combatlog", line("combatlog"))["uncounted"] = left
+    order = list(PLAYER_SOURCES)
+    return sorted(out.values(), key=lambda d: (order.index(d["source"]) if d["source"] in order else len(order),
+                                               d["source"]))
+
+
+def players(days: list[dict], info: list[dict], keep) -> dict[str, dict]:
+    """Per other player (the `players` model): days seen, days and sightings
+    in a group, sightings, the contexts with their sightings, the days seen
+    and grouped, last seen and level, and the classes, races and zones as the
+    store listed them (JSON text). `days`: the store's (player, context,
+    day) rows with their sightings `n`, split by source or not; `info`: its
+    per-player summary; `keep(player)`: whether the player counts (not the
+    character itself, a name filter)."""
+    rel = _player_rows(days, info, keep)
     out: dict[str, dict] = {}
     for r in _read("players", rel, {"metrics": ["player_days", "player_group_days", "player_grouped_sightings",
                                                 "player_sightings", "player_last_seen", "player_level"],

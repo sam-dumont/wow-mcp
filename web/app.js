@@ -3548,6 +3548,29 @@ async function loadPeople(name) {
   }
 }
 
+// What named the people (players.sources: the combat log, ForeverDB_Helper's
+// journal, Polestar's version probe), why a second day may not show (only
+// the combat log names a person day after day) and what isn't counted (the
+// first names an old shipper kept: sources[].uncounted).
+function peopleSources(p) {
+  const src = p.sources || [];
+  if (!src.length) return null;
+  const on = (d) => day(d + 'T12:00:00Z');
+  const named = src.filter((x) => x.players)
+    .map((x) => `${x.name}${x.first_day ? ` since ${on(x.first_day)}` : ''} (${fmtNum(x.players)})`).join(', ');
+  const log = src.find((x) => x.source === 'combatlog');
+  const rest = 'Polestar names a player once a week, ForeverDB_Helper only your groupmates';
+  const parts = [named ? `Named by ${named}.` : null];
+  if (!log || !log.players) parts.push(`Without the combat log (/combatlog in game) a second day can hardly show: ${rest}.`);
+  else if (src.length > 1) parts.push(`Before ${on(log.first_day)} a second day could hardly show: ${rest}.`);
+  const un = log && log.uncounted;
+  if (un) {
+    const span = un.first_day === un.last_day ? `on ${on(un.first_day)}` : `from ${on(un.first_day)} to ${on(un.last_day)}`;
+    parts.push(`Not counted: ${fmtNum(un.sightings)} combat log sightings ${span}, when the shipper (up to 0.13.5) kept first names only. An up-to-date shipper reads those logs again by itself while it still has them.`);
+  }
+  return h('p', { class: 'sub sources', text: parts.filter(Boolean).join(' ') });
+}
+
 function renderPeople(d) {
   const body = $('#people .body');
   const p = d.players;
@@ -3560,9 +3583,12 @@ function renderPeople(d) {
   const last = p.last_day ? new Date(p.last_day + 'T00:00:00Z') : new Date();
   const strip = [];
   for (let i = 13; i >= 0; i--) strip.push(new Date(last.getTime() - i * 86400000).toISOString().slice(0, 10));
-  const lede = p.recurring.length
-    ? `${p.total} players crossed your path. ${p.recurring.length} of them more than once; the rest only for a day.`
-    : `${p.total} players crossed your path, none of them twice yet.`;
+  // How many came back, not how many rows fit (recurring holds the 30 seen on the most days).
+  const back = p.recurring_total == null ? p.recurring.length : p.recurring_total;
+  const lede = back
+    ? `${fmtNum(p.total)} players crossed your path. ${fmtNum(back)} of them more than once; the rest only for a day.`
+      + (back > p.recurring.length ? ` Here are the ${p.recurring.length} you saw on the most days.` : '')
+    : `${fmtNum(p.total)} players crossed your path, none of them twice yet.`;
   const table = h('table', { class: 'people' },
     h('thead', {}, h('tr', {},
       h('th', { text: 'Player' }),
@@ -3581,13 +3607,13 @@ function renderPeople(d) {
         h('td', {}, h('span', { class: 'days', role: 'img', 'aria-label': `seen on ${r.days} days, grouped on ${r.group_days.length}` },
           strip.map((dd) => h('i', { class: grpDays.has(dd) ? 'grp' : seenDays.has(dd) ? 'on' : '', title: dd, 'aria-hidden': 'true' }))),
           h('div', { class: 'sub', text: `${r.days} day${r.days === 1 ? '' : 's'}` })),
-        h('td', { class: 'num' }, r.grouped ? fmtNum(r.grouped) : '–'),
+        h('td', { class: 'num' }, grpDays.size ? `${grpDays.size} day${grpDays.size === 1 ? '' : 's'}` : '–'),
         h('td', { class: 'hide-s' }, h('span', { text: ago(r.last_seen) }), h('div', { class: 'sub', text: when(r.last_seen) })),
         h('td', { class: 'hide-s zones', text: z.slice(0, 3).join(', ') + (z.length > 3 ? `, ${z.length - 3} more` : '') }));
     })));
-  fill(body, h('p', { class: 'lede', text: lede }),
+  fill(body, h('p', { class: 'lede', text: lede }), peopleSources(p),
     h('p', { class: 'legend' }, h('span', { class: 'dot seen', text: 'seen that day' }), h('span', { class: 'dot grp', text: 'grouped or in a dungeon together' })),
-    p.recurring.length ? table : h('p', { class: 'empty', text: 'Once someone shows up on two different days, or groups with you twice, they get a row here.' }));
+    p.recurring.length ? table : h('p', { class: 'empty', text: 'Once someone shows up on two different days, they get a row here.' }));
 }
 
 // ------------------------------------------------------------ flights

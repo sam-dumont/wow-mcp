@@ -228,7 +228,7 @@ LOGS = [
     ("min(_time) as t0", BUCKETS),
     ("kind:in(zone, step, skip, kill", EVENTS),
     ('feed:="wow-dungeon"', DUNGEONS),
-    ("stats by (player, context, _time:1d)", PLAYER_DAYS),
+    ("stats by (char, player, context, source, _time:1d)", PLAYER_DAYS),
     ("stats by (player) max(_time)", PLAYER_INFO),
     ("fields _time, player, context", MET),
     ("kind:=zone | fields", ZONE_RECS),

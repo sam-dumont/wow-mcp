@@ -505,6 +505,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
 .dot.seen { --c: var(--xp-hi); }
 .dot.grp { --c: var(--gold); }
 .levels li.partial .fill { background: repeating-linear-gradient(135deg, var(--gold) 0 6px, transparent 6px 9px); }
+#people .sources { margin: -6px 0 12px; max-width: 75ch; }
 .legend { display: flex; gap: 16px; font-size: 14px; color: var(--muted); margin: 0 0 8px; flex-wrap: wrap; }
 
 .climb { width: 100%; margin: 4px 0 18px; }
