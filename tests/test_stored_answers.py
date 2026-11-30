@@ -9,8 +9,12 @@ import json
 import os
 import stat
 
+import pytest
+
 from tests.test_prebuilt import CHAR, CountingStore, body_of, page_open, without_clock
 from wowstats import prebuilt, ui
+from wowstats.mcp import tools as T
+from wowstats.mcp.store import Store as MStore
 
 
 def app_on(tmp_path, monkeypatch, store=None):
@@ -78,3 +82,30 @@ def test_new_data_after_a_restart_serves_the_old_set_until_the_new_one(tmp_path,
     store.mark = ("2026-11-17T16:00:00Z", "13")
     assert again.prebuilt.check() == "new data"
     assert again.prebuilt.get(f"char:{CHAR}") is not None
+
+
+@pytest.fixture
+def ctx(tmp_path):
+    env = {"EVENTS_STORE": "sqlite:" + str(tmp_path / "ev"), "VL_URL": "", "VM_URL": ""}
+    return T.Ctx(store=MStore.from_env(env), default_char=CHAR, env=env)
+
+
+def test_a_kept_tool_answer_is_worked_out_once_per_set(ctx, monkeypatch):
+    calls = []
+    monkeypatch.setattr(T, "_call", lambda c, name, args, reg: calls.append(name) or {"char": CHAR, "n": len(calls)})
+    T._KEPT.clear()
+    monkeypatch.delitem(prebuilt._EPOCH, prebuilt._store_key(ctx.store), raising=False)
+    T.call(ctx, "next_moves", {})
+    T.call(ctx, "next_moves", {})
+    assert calls == ["next_moves", "next_moves"], "no builder here: nothing is kept"
+    prebuilt.bump(ctx.store)
+    first = T.call(ctx, "next_moves", {})
+    assert T.call(ctx, "next_moves", {}) == first and len(calls) == 3
+    T.call(ctx, "next_moves", {"char": "Other-Realm"})  # other arguments: their own answer
+    assert len(calls) == 4
+    T.call(ctx, "plan_session", {"hours": 1})  # a tool that writes: the kept answers go
+    T.call(ctx, "next_moves", {})
+    assert len(calls) == 6
+    T.call(ctx, "sessions", {})  # not kept
+    T.call(ctx, "sessions", {})
+    assert calls.count("sessions") == 2
