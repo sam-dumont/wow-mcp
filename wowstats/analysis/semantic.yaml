@@ -986,9 +986,10 @@ quests:
 
 gold_moves:
   table: sem_gold_moves
-  description: "The purse between two consecutive snapshots (logout or /reload): what it moved and the part the records name (quest money)."
+  description: "The purse between two consecutive snapshots (logout or /reload): net, the spending the records price, the income that makes, the quest money and the part no record explains."
   dimensions:
     level: {expr: _.level, is_entity: true, description: "Level at the first of the two snapshots."}
+    session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}
     dings: {expr: _.dings, description: "Level-ups between the two snapshots: 0 for a move inside one level."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
     class: {expr: _.char_class, description: "The character's class, from its latest session record."}
@@ -1011,11 +1012,26 @@ gold_moves:
       description: "Money hand-ins paid inside the moves, copper."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: observed, unit: copper,
                  caveats: "Quest rewards the Recorder saw; one handed in with the Recorder off is unexplained."}
+    gold_spent_copper:
+      expr: _.spent_copper.sum()
+      description: "Spending the records price in the moves, copper: training."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: inferred, unit: copper,
+                 caveats: "Derived, never a payment seen: what the Recorder saw learned, at the bundled trainer tables' price before a reputation discount (spend_copper by spend_kind splits it). Repairs, vendor and auction purchases, flights and mail have no price here: they sit in unexplained_gold_delta. A move counts in the level and day of its first snapshot."}
+    gold_income_copper:
+      expr: _.income_copper.sum()
+      description: "Income, copper: gold_moved_copper + gold_spent_copper."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: inferred, unit: copper,
+                 caveats: "At least this was earned: spending no record prices isn't added back. gold_quest_copper is the part the records show paid."}
+    gold_unpriced_spends:
+      expr: _.unpriced_spends.sum()
+      description: "Spend records with no price in the moves."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: observed, unit: records,
+                 caveats: "Flights, recipes no table prices. Counted, not priced: their cost is inside unexplained_gold_delta."}
     unexplained_gold_delta:
       expr: _.other_copper.sum()
-      description: "The purse's change no record explains, copper: gold_moved_copper minus gold_quest_copper."
+      description: "The purse's change no record explains, copper: gold_income_copper minus gold_quest_copper."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: inferred, unit: copper,
-                 caveats: "Loot coin, vendor and auction sales and mail in, less repairs, vendor purchases, training, flights, auction deposits and mail out, all together. No addon the kit reads saves spending (the Recorder has quest money only; Auctionator saves prices, not sales), so this is never repairs. A move counts in the level of its first snapshot: filter dings = 0 for moves inside one level."}
+                 caveats: "Loot coin, vendor and auction sales and mail in, less repairs, vendor and auction purchases, unpriced training, flights and mail out, all together: no addon the kit reads saves any of them (Auctionator saves prices, not sales), so this is never repairs. Above 0, more came in unrecorded than went out. A move counts in the level and day of its first snapshot."}
     gold_move_online_s:
       expr: _.online_s.sum()
       description: "Online seconds (timeline) between the two snapshots of each move, summed."
@@ -1042,6 +1058,13 @@ gold_moves:
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: reconstructed, unit: copper,
                  caveats: "Since the first snapshot, never a lifetime total. Each move is net: money earned and spent between the same two snapshots cancels, so the true income is at least this."}
   calculated_measures:
+    gold_income_per_online_hour:
+      expr: _.gold_income_copper / (_.gold_move_online_s / 3600)
+      description: "Income per online hour, copper: gold_income_copper over gold_move_online_s."
+      metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: snapshot_observation, evidence_basis: inferred, unit: copper/hour,
+                 caveats: "What the play brings in before the spending the records price (training): the rate to read a trend on, next to gold_per_online_hour. NULL when no move has online time (no Recorder).",
+                 eligibility: {where: "_.online_s > 0",
+                   means: "A move the Recorder saw time for: one without it is in neither side."}}
     gold_per_online_hour:
       expr: _.gold_moved_copper / (_.gold_move_online_s / 3600)
       description: "Net gold per online hour: gold_moved_copper over gold_move_online_s, copper an hour."
@@ -1049,6 +1072,36 @@ gold_moves:
                  caveats: "Everything earned less everything spent. NULL when no move has online time (no Recorder): the plan then estimates the time from the level splits.",
                  eligibility: {where: "_.online_s > 0",
                    means: "Moves with online time the Recorder saw: the money and the hours come from the same moves. A move it missed would add money with no time."}}
+
+gold_spend:
+  table: sem_gold_spend
+  description: "Money spent, as far as a record shows it: what the Recorder saw learned (a class spell, a recipe, a profession rank, a riding tier) at the bundled trainer tables' price, and each flight, unpriced."
+  dimensions:
+    spend_kind: {expr: _.kind, description: "What was paid for: class training, recipe, profession rank, riding, flight or other learned."}
+    spend_name: {expr: _.name, description: "The spell or the rank learned, when a table names it."}
+    level: {expr: _.level, is_entity: true, description: "Character level."}
+    session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    week: {expr: _.at_local.truncate('W').date(), description: "The week of the record, local time, named by its Monday (YYYY-MM-DD)."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "The learn, skill or taxi record, local time."}
+  measures:
+    spend_copper:
+      expr: _.copper.sum()
+      description: "Money spent that a record prices, copper: by spend_kind."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: inferred, unit: copper,
+                 caveats: "Derived, never a payment seen: the trainer tables' price before a reputation discount (a profession rank at Classic's price). Training only: vendor purchases, repairs, the auction house and mail have no record. Counts the record's own level, where gold_spent_copper counts its move's. NULL with no priced record."}
+    spend_records:
+      expr: _.rec_id.count()
+      description: "Spend records: things learned, and flights."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: records,
+                 caveats: "Only what the Recorder saw: a training with it off has no row."}
+    spend_unpriced:
+      expr: _.rec_id.count(where=_.copper.isnull())
+      description: "Spend records with no price."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: records,
+                 caveats: "A flight's fare isn't in the bundled data; a recipe may be a trainer's the guides don't list, or a pattern bought, looted or mailed."}
 
 rested:
   table: sem_rested
@@ -3113,7 +3166,7 @@ cross_model_metrics:
 views:
   per_level:
     entity: level
-    description: "One row per level: time played, wall clock and the longest silence, how much of it the Recorder saw, active and AFK time, deaths, the route plan against the play, quests, XP by source (kills, quests, discoveries), dungeon trips against questing, gold and its rate, the money at the level's end, loot, gear changes, and the rested XP the kills used."
+    description: "One row per level: time played, wall clock and the longest silence, how much of it the Recorder saw, active and AFK time, deaths, the route plan against the play, quests, XP by source (kills, quests, discoveries), dungeon trips against questing, the purse (net, the spending the records price, the income that makes, quest money, its rates, and when its first and last reading were: a move counts in the level of its first reading, so compare them with ding_t; income less quest money is what no record names), the money at the level's end, loot, gear changes, and the rested XP the kills used."
     dimensions: [partial, ding_t]
     where: [{dimension: level, op: is not null}]
     metrics: [played_s, calendar_s, offline_s, longest_gap_s, longest_gap_from, longest_gap_to, recorder_missed_s,
@@ -3121,17 +3174,20 @@ views:
               class_planned_s, vs_route, split_quests, quests_done, xp_gained, kill_xp, quest_xp, explore_xp,
               kills_without_xp, dungeon_vs_quest_xp_ratio, ride_s,
               gold_moved_copper, gold_delta_copper, gold_changes, gold_move_online_s, gold_per_online_hour, money_copper,
+              gold_spent_copper, gold_income_copper, gold_quest_copper,
+              gold_income_per_online_hour, gold_first_t, gold_last_t,
               looted_items, gear_changes, rested_used_xp, rested_kill_xp, rested_per_kill_xp]
   per_session:
     entity: session_id
-    description: "One row per login span: when it began and ended, its length and XP, online, active, AFK, combat, dungeon, dead, flight and ride time, XP per active hour, kills, deaths, quests, the zone records' time, guide steps, skips, flights, the yards covered, and its pulls with the time between them."
+    description: "One row per login span: when it began and ended, its length and XP, online, active, AFK, combat, dungeon, dead, flight and ride time, XP per active hour, kills, deaths, quests, the zone records' time, guide steps, skips, flights, the yards covered, and its pulls with the time between them, and the purse over the moves that end in it (net, spent, income, quest money, its rates, and its first and last reading's time next to start_t and end_t)."
     dimensions: [weekday, start_hour, start_t, end_t, level_start, level_end]
     where: [{dimension: session_id, op: is not null}]
     metrics: [session_s, session_xp, xp_per_session_hour, online_s, active_s, afk_s, afk_share, combat_s, combat_share,
               dungeon_s, dead_s, taxi_s, ride_s, xp_per_active_hour, kill_records, deaths, quests_done, quests_accepted,
               deaths_per_online_hour, kills_per_combat_hour, xp_gained, zone_s, guide_steps, steps_skipped, flights,
               distance_yd, pulls, pull_s_median, pull_gap_s_median, pull_down_share, fight_gap_s_median,
-              fight_down_share]
+              fight_down_share, gold_moved_copper, gold_spent_copper, gold_income_copper, gold_quest_copper,
+              gold_per_online_hour, gold_income_per_online_hour, gold_first_t, gold_last_t]
   per_zone:
     entity: zone
     description: "One row per zone the Recorder saw, and one named unknown for what has no zone (XP read before the first zone record of a login, 8% of the owner's XP): online, combat, dungeon, dead, flight and ride time, kills (those with no XP line apart), deaths, quests, XP by source and each source's XP per online hour (the zone's own quest XP apart from the dungeon quests handed in there, which count toward their runs), rides boarded, the zone records' own time and visits, and the XP bar's gain there."

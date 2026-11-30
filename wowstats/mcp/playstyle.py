@@ -24,8 +24,11 @@ The chains, as the data stands:
   log's fights (the logged sessions only).
 - deaths: the Recorder's death records, then the combat log's own deaths
   (inside the logged fights only, so no total).
-- gold: the sheets' money over the Recorder's online time; with no online
-  time, the net moved with no rate.
+- gold: the sheets' money between two readings (net), the training the
+  Recorder saw at the bundled trainer tables' price (spent, derived), their
+  sum (income) and the quest money recorded, over the Recorder's online
+  time; with no online time, the amounts with no rate. Nothing records a
+  repair, a purchase, a sale or a fare: they stay in `unexplained`.
 - professions: the character sheet, then the Recorder's newest skill-up per
   profession.
 - pull_size: the combat log's attackers at once; then the Recorder's kills
@@ -193,22 +196,51 @@ def _deaths(m, recorded: bool) -> dict:
             "metrics": [*names, "attackers"]}
 
 
-def _gold(m, gold) -> dict:
-    names = ("gold_per_online_hour", "gold_moved_copper", "gold_move_online_s", "gold_changes")
-    g = _one(m, *names)
-    if not g.get("gold_changes"):
+def _gold(m, gold, dur) -> dict:
+    """Net (the purse at the end less the purse at the start), what the
+    records price as spent, the income that makes, the income the records
+    show and the part no record explains, all-time and over the recent
+    sessions (wowstats.spending.flow): the trend is the two side by side."""
+    from wowstats import spending
+
+    names = [*spending.FLOW, "gold_moves", "gold_first_t", "gold_last_t", "spend_copper", "spend_records",
+             "spend_unpriced"]
+    f = spending.flow(m.ask)
+    every = f["all_time"]
+    if not every or not every["changes"]:
         return _unknown("no purse change between two character sheets (Polestar's, or Altoholic's); "
                         + BNET_NONE, *names)
-    out = {"net": gold(g.get("gold_moved_copper")), "n": _n(g["gold_changes"]), "n_of": "purse changes",
-           "metrics": list(names)}
-    if g.get("gold_per_online_hour") is None:
-        # The sheets alone: the money moved, over a time nobody recorded.
-        return {"net_per_hour": None, **out, "source": SHEET, "basis": "the sheets' money, earned less spent",
-                "cannot_see": f"the online time between two sheets, so no rate: that is the Recorder's {OFF}"}
-    rate = round(g["gold_per_online_hour"])
-    return {"net_per_hour": gold(rate), "net_copper_per_hour": rate, **out, "source": f"{SHEET} and {RECORDER}",
-            "basis": "the sheets' money (earned less spent) over the Recorder's online time between them",
-            "cannot_see": "what the gold was earned from or spent on; the time of a move with the Recorder off"}
+
+    def window(w: dict | None) -> dict | None:
+        if not w:
+            return None
+        rate = {} if w["net_copper_per_hour"] is None else {
+            "net_per_hour": gold(w["net_copper_per_hour"]), "income_per_hour": gold(w["income_copper_per_hour"])}
+        return {"net": gold(w["net_copper"]), "spent": gold(w["spent_copper"]), "income": gold(w["income_copper"]),
+                "quest_money": gold(w["quest_copper"]), "unexplained": gold(w["unexplained_copper"]), **rate,
+                "online": dur(w["online_s"]) if w["online_s"] else None, "purse_moves": w["moves"],
+                "sessions": w["sessions"], "unpriced_spends": w["unpriced_spends"]}
+
+    kinds = [{"kind": r["spend_kind"], "spent": gold(r["spend_copper"]) if r["spend_copper"] is not None else None,
+              "records": _n(r["spend_records"]), "unpriced": _n(r["spend_unpriced"])}
+             for r in m.ask(metrics=["spend_copper", "spend_records", "spend_unpriced"], group_by=["spend_kind"])]
+    timed = every["net_copper_per_hour"] is not None
+    return {"all_time": window(every), "recent": window(f["recent"]), "earlier": window(f["earlier"]),
+            "recent_is": f["recent_rule"] if f["recent"] else
+            "no recent window: the history is not longer than it, or no session is known (no Recorder)",
+            "spent_by_kind": kinds,
+            "n": every["moves"], "n_of": "purse moves between two readings (logout or /reload)",
+            "source": f"{SHEET} and {RECORDER}" if timed else SHEET,
+            "basis": "net: the purse at the last reading less the purse at the first, summed over the moves. "
+                     "spent: what the Recorder saw learned, at the bundled trainer tables' price (derived, never a "
+                     "payment seen). income: net plus spent, so at least this was earned. quest_money: the hand-ins "
+                     "recorded. unexplained: income less quest_money, loot coin and sales less the spending no "
+                     "record prices. spent_by_kind counts every record, the ones before the first purse reading too",
+            "cannot_see": "repairs, vendor and auction purchases and sales, coin looted, mail and flight fares: no "
+                          "addon the kit reads saves them, so they sit in unexplained; a reputation discount; "
+                          + ("the time of a move with the Recorder off" if timed else
+                             f"the online time between two sheets, so no rate: that is the Recorder's {OFF}"),
+            "metrics": names}
 
 
 def _professions(m) -> dict:
@@ -285,5 +317,5 @@ def profile(m, recorded: bool, dur, gold) -> dict:
     t = _one(m, "online_s", "solo_s", "grouped_s", "group_unknown_s", "group_share", "dungeon_s", "dungeon_share")
     online = t.get("online_s")
     return {"group": _group(m, t, dur), "xp_by_source": _xp(m), "travel": _travel(m, online, dur),
-            "downtime": _downtime(m), "deaths": _deaths(m, recorded), "gold": _gold(m, gold),
+            "downtime": _downtime(m), "deaths": _deaths(m, recorded), "gold": _gold(m, gold, dur),
             "professions": _professions(m), "pull_size": _pull_size(m), "damage_make_up": _damage(m)}

@@ -162,11 +162,17 @@ def fallback(est: dict) -> str:
             line = f"- Riding at {f[f'mount{i}.level']}: {f[f'mount{i}.need']} needed (your gold isn't known yet)"
         else:
             line = (f"- Riding at {f[f'mount{i}.level']}: {f[f'mount{i}.need']} needed, {f[f'mount{i}.left']} to go"
-                    + (f" at {f['gold.rate']} net" if f.get("gold.rate") != "n/a" else ", no gold rate measured yet"))
+                    + (f" at {f['gold.rate']} net" + (f" over {f['gold.rate.window']}" if "gold.rate.window" in f
+                                                      else "")
+                       if f.get("gold.rate") != "n/a" else ", no gold rate measured yet"))
         if f"mount{i}.eta" in f and not cur.get("quest"):
             line += f": about {f[f'mount{i}.eta']} of play" + (f" (level {f[f'mount{i}.eta_level']})"
                                                                if f"mount{i}.eta_level" in f else
                                                                ", past the route's last level at this rate")
+        # The all-time rate next to the one that projects, when they differ.
+        if f"mount{i}.eta_all_time" in f and "gold.all_time.net" in f and f.get("gold.rate.window", "").startswith(
+                "the last") and not cur.get("quest"):
+            line += f"; about {f[f'mount{i}.eta_all_time']} at the all-time {f['gold.all_time.net']}"
         out.append("\n### Mount")
         out.append(line)
         out += [f"- {f[k]}" for k in sorted(f) if k.startswith("goldopt")]

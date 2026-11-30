@@ -11,10 +11,15 @@ Prices come from the player's own Auctionator scans of their ruleset and faction
    the first scan. No scan for it: say so, and that a scan at the auction house fills it.
 2. What the character already has: `inventory` with `item`. The bank is as of the last time it was opened;
    `note` says when that is old.
-3. The mount: `mount_goal`: per riding tier the gold needed, gold now, net gold per hour, the ETA in played
-   hours and in levels, and the priced options when behind. Say them as options, never as orders.
+3. The mount: `mount_goal`: per riding tier the gold needed, gold now, net gold per hour over the recent
+   sessions and all-time, the ETA in played hours at each rate and in levels, and the priced options when
+   behind. Say which rate a time rests on, and the options as options, never as orders.
 4. Gold from a dungeon loop: `dungeons` with `options` set to true (gold per hour, runs for the mount).
-5. Gold over time: `query_metric` with `gold_per_online_hour` or `gold_delta_copper` grouped by `level`.
+5. Where the gold went: `character_summary`'s play has net, spent, income and the unexplained part, recent
+   against earlier. By level or session: `query_metric` with `gold_moved_copper` (net), `gold_spent_copper`
+   (training the records price: derived), `gold_income_copper`, `gold_quest_copper` and
+   `unexplained_gold_delta`; `spend_copper` by spend kind splits the spending. Repairs, purchases, sales and
+   fares have no record: they are in the unexplained part, never a category.
 6. The WoW Token and whether a realm is up: `market`, only when the server lists it.
 
 Copper is the unit in the answers: 10000 copper is 1 gold. Convert only to say a tool's number in gold and

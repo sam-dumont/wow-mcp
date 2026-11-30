@@ -549,11 +549,13 @@ def test_unexplained_gold_per_level(testchar):
     """The purse's moves between snapshots, less the quest money the records
     saw: on Testchar, the rest is the flights (80-260 copper each)."""
     db = demo["db"]
-    rows = table(ask(demo, metrics=["gold_moved_copper", "gold_quest_copper", "unexplained_gold_delta"],
+    rows = table(ask(demo, metrics=["gold_moved_copper", "gold_quest_copper", "unexplained_gold_delta",
+                                    "gold_spent_copper", "gold_income_copper"],
                      group_by=["level"], where=[{"dimension": "dings", "op": "=", "value": 0}]))
     assert rows
     for r in rows:
-        assert r["unexplained_gold_delta"] == r["gold_moved_copper"] - r["gold_quest_copper"]
+        assert r["gold_income_copper"] == r["gold_moved_copper"] + r["gold_spent_copper"]
+        assert r["unexplained_gold_delta"] == r["gold_income_copper"] - r["gold_quest_copper"]
     flights = {lv for (lv,) in db.execute("SELECT DISTINCT level FROM records WHERE kind = 'taxi'")}
     for r in rows:
         if r["level"] in flights:
