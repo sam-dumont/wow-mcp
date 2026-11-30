@@ -409,7 +409,9 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
         page.get_by_role("tab", name="Character", exact=True).click()
         for name, level in LEVEL.items():
             select.select_option(name)
-            page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True).wait_for()
+            # The card sits on Character; after the first one the test reads from Leveling.
+            page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True,
+                                              include_hidden=True).wait_for(state="attached")
             # The climb's sentence sits behind its Details (and in the Leveling tab on the friends' page).
             show(page)  # the climb sits on Leveling (the public page has no such tab: one page)
             climb = page.locator("#levels .lede")
@@ -722,6 +724,7 @@ def test_items_carry_the_bis_badge(browser, base, width):
       e.querySelector('.dgmeta .gain').textContent, e.querySelector('.ifr .ibis').textContent])""")
     assert gains
     assert not page.locator(".dg .dgdrop:has(.dgmeta .gain) .pill").count()
+    show(page, "overview")  # the doll's badges: Character's gear answer, asked for when the tab opens
     doll = doll_badges(page)
     for text, badge in gains:
         m = re.match(r"^(empty|\d+%) → (\d+)% on your ([a-z ]+?)( at level \d+)?$", text)
@@ -742,7 +745,10 @@ def test_items_carry_the_bis_badge(browser, base, width):
 
 
 def doll_state(page) -> dict:
-    """The doll's badges by slot, from the page's own drawing."""
+    """The doll's badges by slot, from the page's own drawing: the Character
+    tab opened, since its gear answer is asked for when the tab opens."""
+    page.wait_for_selector(".tabs [role=tab]")
+    show(page, "overview")
     page.wait_for_selector("#gear .slot .ifr .ibis", state="attached", timeout=15000)
     return dict(page.eval_on_selector_all("#gear .slot[data-slot]", """els => els.map(e => [
       e.dataset.slot, (e.querySelector('.ifr .ibis') || {}).textContent || null])"""))
