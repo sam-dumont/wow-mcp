@@ -551,3 +551,18 @@ def test_a_quest_blocks_by_the_level_that_takes_it_not_its_own_level():
     assert insights.blocker({**unknown, "work": {"chain": {"before": 1, "done": 0}}}, 39) \
         == "1 quest of its chain to do first"
     assert insights.blocker({**unknown, "work": {"chain": {"before": 2, "done": 2}}}, 39) is None
+
+
+def test_the_pace_verdict_names_the_route_and_its_band():
+    """Owner's data, 1 Dec 2026: "On track" beside "the last 5 levels took
+    1.4× Polestar's route time". One verdict, on the ratio as shown (one
+    decimal), whose words name what it compares with; the page's dot is its
+    tone. The bands are the ones the Overview has used since 0.5.0."""
+    said = {r: insights.pace_verdict(r) for r in (0.7, 1.04, 1.4, 1.54, 1.6, 3.04, 3.1)}
+    assert {r: (v["verdict"], v["verdict_tone"]) for r, v in said.items()} == {
+        0.7: ("at or ahead of Polestar's route", "good"), 1.04: ("at or ahead of Polestar's route", "good"),
+        1.4: ("within 1.5× of Polestar's route time", "good"), 1.54: ("within 1.5× of Polestar's route time", "good"),
+        1.6: ("behind Polestar's route", "mid"), 3.04: ("behind Polestar's route", "mid"),
+        3.1: ("well behind Polestar's route", "bad")}
+    assert insights.pace_verdict(None) == {"verdict": None, "verdict_tone": None}
+    assert not any("track" in v["verdict"] for v in said.values())

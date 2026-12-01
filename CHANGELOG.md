@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Polestar 0.4.4.1: 0.4.4's data with a fix for a blocked-action warning in the older dungeons, and the shipper installs Recorder 0.4.4.1. The prices of the patterns and vendor goods the profession guides buy now come from the release's Codex, which had them all along, instead of 0.4.3.1's pinned guides; the trainer recipe and rank prices, and 8 rows the guides no longer buy, still come from the pin.
+- The Overview's verdict says what it compares with. It read "On track" beside "the last 5 levels took 1.4× Polestar's route time": "on track" meant up to 1.5× the route, and the page never said so. The verdict now names the route and its band ("at or ahead of Polestar's route", "within 1.5× of Polestar's route time", "behind Polestar's route", "well behind Polestar's route"), the server picks it and its dot, and `next_moves` carries the same words as `pace_verdict`.
+- A fight's opener is something you did. A priest buffed with someone's Thorns and hit before casting had Thorns as the opener: the client writes a damage shield's hit with the buffed player as its source. The opener is now a cast, a swing, a shot, or a spell you cast in that fight; a damage shield, an item or enchant proc and a pet's hit never are. A damage shield's damage still counts in the fight's damage, on a spell row of its own (`by` shield). The shipper reads its combat logs again by itself (fight reader 7): on the owner's logs 4 of 352 fights had Thorns as their opener; 2 now open with the cast, 2 the shield alone answered have none.
 
 ## 0.13.9 (2026-12-01)
 

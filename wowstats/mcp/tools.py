@@ -1624,6 +1624,9 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
     nm = ov["next_moves"]
     return {"char": char, "question": "Besides following Polestar, what should I do now?",
             "answer": _cited(nm["moves"]), "on_track": _cited(ov["on_track"]["claims"]),
+            # The Overview's verdict on that pace, its words naming the route
+            # and the band (insights.pace_verdict): say this one, not another.
+            "pace_verdict": ov["on_track"].get("verdict"),
             "checked": nm["checks"], "not_possible_yet": nm["not_possible_yet"],
             "note": "Each point says what it was computed from. Gains are gear points from ForeverDB.net's "
                     "stat weights."}
@@ -1853,9 +1856,9 @@ TOOLS: tuple[Tool, ...] = (
                                             "`in_current_zone` marks the ones in `zone`."}}), t_gear),
     Tool("next_moves", "What to do now",
          "Answers 'besides following Polestar, what should I do now?': upgrades in reach (\"70% → 91% on "
-         "your chest\", where to get them), dungeons at the character's level that drop upgrades, "
-         "profession trainer visits due, rested XP, time to the next level, plus pace against the route. Each "
-         "point names its data; also lists the checks the data can't support yet.",
+         "your chest\", where to get them), dungeons at the character's level with upgrades, "
+         "profession trainer visits due, rested XP, time to the next level, the route pace and its verdict "
+         "(pace_verdict). Each point names its data; lists checks the data can't support yet.",
          schema({"char": CHAR}), t_next_moves),
     Tool("sanity_check", "Anything stupid?",
          "Answers 'is there anything stupid I'm doing?': death clusters by zone, creature and level gap (the "

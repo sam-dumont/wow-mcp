@@ -4082,15 +4082,15 @@ async function loadOverview(quiet) {
 }
 
 // The headline: the pace against Polestar's route and the next level, in
-// one sentence. The verdict's word carries the state; the dot repeats it.
+// one sentence. The verdict's words and its dot are the server's
+// (insights.pace_verdict): they name the route and the band.
 function verdictLine(ov) {
   const hd = ov.header || {};
   const tr = ov.on_track || {};
   const n = (tr.route_levels || []).length;
-  if (tr.route_ratio) {
-    const v = tr.verdict.charAt(0).toUpperCase() + tr.verdict.slice(1);
-    return [tr.route_ratio <= 1.5 ? 'good' : tr.route_ratio <= 3 ? 'mid' : 'bad',
-      `${v}: the last ${n === 1 ? 'level' : n + ' levels'} took ${fmtX(tr.route_ratio)} Polestar’s route time`
+  if (tr.route_ratio && tr.verdict) {
+    return [tr.verdict_tone || '',
+      `${cap(tr.verdict)}: the last ${n === 1 ? 'level' : n + ' levels'} took ${fmtX(tr.route_ratio)} its time`
       + (tr.eta_s && hd.level ? `, and level ${hd.level + 1} is about ${dur(tr.eta_s)} of play away.` : '.')];
   }
   if (hd.at_level_cap) return ['good', `Level ${hd.level}. Level cap reached.`];

@@ -476,19 +476,43 @@ def route_levels(ask: Ask) -> list[dict]:
         if r["level"] is not None]
 
 
+# The verdict on the pace against Polestar's route, on the ratio as it is
+# shown (one decimal): (highest ratio, words, tone). The words name the
+# route and the band, so the verdict can't read against the ratio beside it:
+# on the owner's data "On track" stood beside "the last 5 levels took 1.4×
+# Polestar's route time" (1 Dec 2026), the band up to 1.5× (since 0.5.0)
+# said nowhere on the page. The tone is the page's dot.
+PACE_BANDS = ((1.0, "at or ahead of Polestar's route", "good"),
+              (1.5, "within 1.5× of Polestar's route time", "good"),
+              (3.0, "behind Polestar's route", "mid"),
+              (None, "well behind Polestar's route", "bad"))
+
+
+def pace_verdict(ratio: float | None) -> dict:
+    """{verdict, verdict_tone} for a ratio of played over route time, both
+    None without one. The one wording of the pace verdict: the Overview's
+    headline, its MCP twin (next_moves) and /api/char's route_pace read it."""
+    if ratio is None:
+        return {"verdict": None, "verdict_tone": None}
+    shown = round(ratio, 1)
+    _top, words, tone = next(b for b in PACE_BANDS if b[0] is None or shown <= b[0])
+    return {"verdict": words, "verdict_tone": tone}
+
+
 def route_pace(ask: Ask, levels: list[dict] | None = None) -> dict:
     """The pace against Polestar's route: the last 5 finished levels with a
-    planned time, played over planned (the layer's vs_route). {} without
-    one. The Overview's verdict and the Leveling climb say this one figure,
-    with its levels."""
+    planned time, played over planned (the layer's vs_route), and its
+    verdict (pace_verdict). {} without one. The Overview's verdict and the
+    Leveling climb say this one figure, with its levels."""
     done = [lv for lv in (route_levels(ask) if levels is None else levels) if lv["partial"] == 0]
     vs_route = [lv for lv in done[-5:] if lv["route_s"]]
     if not vs_route:
         return {}
     pace = ask(metrics=["vs_route", "played_s", "planned_s"],
                where=[{"dimension": "level", "op": "in", "values": [r["level"] for r in vs_route]}])[0]
-    return {"route_ratio": round(pace["vs_route"], 2), "route_levels": [r["level"] for r in vs_route],
-            "played_s": int(pace["played_s"]), "route_s": round(pace["planned_s"])}
+    ratio = round(pace["vs_route"], 2)
+    return {"route_ratio": ratio, "route_levels": [r["level"] for r in vs_route],
+            "played_s": int(pace["played_s"]), "route_s": round(pace["planned_s"]), **pace_verdict(ratio)}
 
 
 def on_track(ask: Ask, header: dict) -> dict:
@@ -501,7 +525,8 @@ def on_track(ask: Ask, header: dict) -> dict:
     # The last 10 finished levels, played next to the route (the Overview's
     # chart); the pace is the last 5 of them (route_pace).
     recent = [lv for lv in done[-10:] if lv["route_s"]]
-    out: dict = {"claims": [], "per_level": [{k: r[k] for k in ("level", "seconds", "route_s")} for r in recent]}
+    out: dict = {"claims": [], "per_level": [{k: r[k] for k in ("level", "seconds", "route_s")} for r in recent],
+                 **pace_verdict(None)}
     out.update(route_pace(ask, levels))
     if out.get("route_ratio") is not None:
         vs_route = [r for r in recent if r["level"] in out["route_levels"]]
@@ -548,9 +573,6 @@ def on_track(ask: Ask, header: dict) -> dict:
             "#levels", "Polestar_Recorder logged-in time since the ding"))
     if cur and cur["route_s"] and header.get("xp_pct") is not None:
         out["current_route_s"] = cur["route_s"]
-    ratio = out.get("route_ratio")
-    out["verdict"] = (None if ratio is None else "on track" if ratio <= 1.5 else "behind the route"
-                      if ratio <= 3 else "well behind the route")
     return out
 
 
