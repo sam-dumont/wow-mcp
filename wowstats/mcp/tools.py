@@ -14,9 +14,7 @@ import logging
 import math
 import os
 import re
-import threading
 import time
-from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -2027,59 +2025,9 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
     return clip(out) if _size(out) > cap else out
 
 
-# The answers over a second warm on the owner's data (2026-11-30: next_moves
-# 17 to 19 s, gear 1 to 5 s, character_summary 1 to 2 s), kept whole per
-# arguments under two numbers: the one the character's copy is rebuilt on
-# (copies.of: its event snapshot, PREP_VERSION, the catalog), so a kept answer
-# never outlives the copy and what it keeps (Copy.kept, one layer down), and
-# the set of the page's answers (wowstats.prebuilt.epoch: a new one at every
-# build, a changed setting, a tool that writes) for what the copy doesn't
-# hold: Battle.net, prices, settings. Only where a builder runs: a process
-# without one works every answer out.
-KEPT = frozenset({"next_moves", "gear", "character_summary"})
-KEPT_MAX = 64
-_KEPT: OrderedDict[tuple, str] = OrderedDict()
-_KEPT_LOCK = threading.Lock()
-
-
 def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TOOLS) -> dict:
     """Run a tool of `registry` (default: the MCP's TOOLS, which never hold
-    `market`); an unknown name is a KeyError. A KEPT answer comes from the
-    keep while the page's answers stand (prebuilt.epoch)."""
-    from wowstats import prebuilt
-    from wowstats.stores import SourceError as ViewsSourceError
-
-    ep = prebuilt.epoch(ctx.store) if name in KEPT and registry is TOOLS else None
-    key = None
-    if ep is not None:
-        try:
-            from wowstats.analysis import prep
-
-            char = str((args or {}).get("char") or ctx.default_char or "")
-            snap = (ctx.store.events.cache.read_mark(char) if char else 0, prep.PREP_VERSION, prep.catalog_mark())
-            key = (name, json.dumps(args or {}, sort_keys=True), ep, snap, generation_of(ctx.store),
-                   ctx.store.vl_url, ctx.store.vl_archive_url, ctx.store.account_id, ctx.default_char,
-                   ctx.bnet, ctx.who, tuple(sorted(ctx.environ().items())))
-        except (TypeError, SourceError, ViewsSourceError):  # odd arguments, a store down: worked out, as before
-            key = None
-    if key is not None:
-        with _KEPT_LOCK:
-            hit = _KEPT.get(key)
-        if hit is not None:
-            return json.loads(hit)
-    out = _call(ctx, name, args, registry)
-    tool = BY_NAME.get(name) if registry is TOOLS else {t.name: t for t in registry}.get(name)
-    if tool is not None and not tool.read_only:
-        prebuilt.bump(ctx.store)  # what it wrote may be read by a kept answer
-    if key is not None and isinstance(out, dict):
-        with _KEPT_LOCK:
-            _KEPT[key] = json.dumps(out)
-            while len(_KEPT) > KEPT_MAX:
-                _KEPT.popitem(last=False)
-    return out
-
-
-def _call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TOOLS) -> dict:
+    `market`); an unknown name is a KeyError."""
     tool = BY_NAME.get(name) if registry is TOOLS else {t.name: t for t in registry}.get(name)
     if tool is None:
         raise KeyError(name)
