@@ -80,6 +80,7 @@ from wowstats.stores import SourceError, Store, env_account, iso, parse_t, publi
 from wowstats.views import (  # noqa: F401 - parse_weights: ui.parse_weights
     ConfigError,
     Views,
+    no_level,
     parse_weights,
     settings_from_env,
 )
@@ -180,6 +181,180 @@ def with_as_of(name: str, fn) -> dict:
     out, seen = eventcache.computed(fn)
     at = eventcache.as_of(seen, name)
     return {**out, "as_of": at} if at and isinstance(out, dict) else out
+
+
+def chars_out(rows: list[dict], view: str, hide) -> dict:
+    """/api/chars' roster as `view` shows it: the public one without the
+    hidden names, cut to what it draws."""
+    if view == "full":
+        return {"chars": rows}
+    return redact.public("chars", {"chars": [c for c in rows if c["char"] not in hide]})
+
+
+def char_out(d: dict, view: str, render_from: bool, standing) -> dict:
+    """The character page's answer as `view` shows it; `standing()` the
+    public doll's badges."""
+    if render_from and isinstance(d.get("gear"), dict):
+        # The live view can't know whether the publisher has drawn the
+        # still yet: the page asks /render/<char>.webp and keeps the
+        # silhouette and the 3D toggle when there is none.
+        d = {**d, "gear": {**d["gear"], "render": {"ext": "webp"}}}
+    if view == "full":
+        return d
+    if isinstance(d.get("gear"), dict):
+        # The doll's BiS badges (owner, 2026-11-23): the worn slots'
+        # standing from the gear advice, cut to rank, percent and label
+        # (redact.worn_standing). The advice itself stays full-view only.
+        d = {**d, "gear": {**d["gear"], "standing": standing()}}
+    return redact.char(d)
+
+
+def public_timeline(name: str, d: dict) -> dict:
+    """The public slider's stops only: the levels with a span of time, from
+    the character page's own answer (no events read at all)."""
+    return redact.public("timeline", {"char": name, "levels": sorted(insights.windows(d)),
+                                      "generated_at": d.get("generated_at")})
+
+
+def gear_choice(env: dict, name: str, mode: str | None, pvp: bool | None) -> tuple[str, bool]:
+    """The gear advice's mode and PvP toggle: the viewer's pick, else what
+    is saved for the character (wowstats.gearmode: Leveling when none is).
+    A file read, no store."""
+    mode = gearmod.mode_key(mode) if mode else gearmode.saved(env, name)
+    # The PvP rewards toggle in the key: a pick never serves the other's answer.
+    return mode, gearmode.pvp(env, name) if pvp is None else pvp
+
+
+def gear_key(name: str, spec: str | None, mode: str, pvp: bool) -> str:
+    return f"gear:{name}:{spec or ''}:{mode}:{pvp}"
+
+
+def as_built(answer: dict) -> dict:
+    """An answer without the time it was worked out or served at: what a
+    key made from it digests (fights_key)."""
+    return {k: v for k, v in answer.items() if k not in ("generated_at", "stale", "error")}
+
+
+def fights_key(name: str, history: dict) -> str:
+    """The Fights answer's key: the talent history it was worked out from,
+    by digest (views.fight_builds keys its own the same way)."""
+    digest = hashlib.sha256(json.dumps(as_built(history), sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return f"fights:{name}:{digest}"
+
+
+class Page:
+    """The page's answers as a request has them when a builder makes them
+    (prebuilt.BUILDER): each read from the set through a Shelf, shaped for
+    the view, with the viewer's choices (the gear mode and PvP toggle, a
+    news week) picking the key. It holds the Shelf and the request's facts
+    (the view, the settings folder, the hidden names) and nothing else: no
+    App, no Views, no store, so a route has no way to work an answer out.
+    The same methods as the App's, which an App no builder lists hands out
+    instead (App.page: a test, a script)."""
+
+    __slots__ = ("_shelf", "_view", "_env", "_hide", "_render_from")
+
+    def __init__(self, shelf: prebuilt.Shelf, view: str, env: dict, hide: frozenset, render_from: bool):
+        self._shelf, self._view, self._env, self._hide, self._render_from = shelf, view, env, hide, render_from
+
+    def _full_only(self) -> None:
+        if self._view != "full":
+            raise FullOnly()
+
+    def known(self, name: str) -> bool:
+        """In the set's roster: a name it lacks is "no events" once the set
+        is in, never looked up in the store. While a set is being built, a
+        name the set in hand has is known (its page then waits for the new
+        set), another waits too."""
+        if name in self._hide:
+            return False
+        try:
+            rows = self._shelf.read("chars")["chars"]
+        except prebuilt.Rebuilding:
+            if name not in {c.get("char") for c in (self._shelf.held("chars") or {}).get("chars") or []}:
+                raise
+            return True
+        return name in {c.get("char") for c in rows}
+
+    def chars(self) -> dict:
+        return chars_out(self._shelf.read("chars")["chars"], self._view, self._hide)
+
+    def api_chars(self) -> dict:
+        return self._shelf.read("api:chars") if self._view == "full" else self.chars()
+
+    def char(self, name: str) -> dict:
+        def standing():
+            try:
+                pvp = gearmode.pvp(self._env, name)
+                return redact.worn_standing(self._shelf.read(gear_key(name, None, gearmod.DEFAULT_MODE, pvp)))
+            except SourceError:
+                return []
+
+        return char_out(self._shelf.read(f"char:{name}"), self._view, self._render_from, standing)
+
+    def api_char(self, name: str) -> dict:
+        return self._shelf.read(f"api:char:{name}") if self._view == "full" else self.char(name)
+
+    def api_journal(self, name: str) -> dict:
+        self._full_only()
+        return self._shelf.read(f"api:journal:{name}")
+
+    def news(self, name: str | None, week: str | None = None) -> dict:
+        self._full_only()
+        return self._shelf.read(f"news:{name or ''}:{week or ''}")
+
+    def gear(self, name: str, spec: str | None, mode: str | None = None, pvp: bool | None = None) -> dict:
+        self._full_only()
+        return self._shelf.read(gear_key(name, spec, *gear_choice(self._env, name, mode, pvp)))
+
+    def timeline(self, name: str) -> dict:
+        if self._view == "full":
+            return self._shelf.read(f"timeline:{name}")
+        return public_timeline(name, self._shelf.read(f"char:{name}"))
+
+    def snapshot(self, name: str, level: int) -> dict:
+        """Built for each level of the timeline; another has no record."""
+        tl = self.timeline(name)
+        if level not in (tl.get("levels") or []):
+            d = {**no_level(name, level), "generated_at": tl.get("generated_at")}
+        else:
+            d = self._shelf.read(f"snapshot:{name}:{level}")
+        return d if self._view == "full" else redact.public("snapshot", d)
+
+    def fights(self, name: str) -> dict:
+        """Read with the talent history the set was built with (App.fights)."""
+        self._full_only()
+        return self._shelf.read(fights_key(name, self._shelf.read(f"talents:{name}")))
+
+    def _full(self, kind: str, name: str) -> dict:
+        self._full_only()
+        return self._shelf.read(f"{kind}:{name}")
+
+    def overview(self, name: str) -> dict:
+        return self._full("overview", name)
+
+    def loot(self, name: str) -> dict:
+        return self._full("loot", name)
+
+    def dungeons(self, name: str) -> dict:
+        return self._full("dungeons", name)
+
+    def meta(self, name: str) -> dict:
+        return self._full("meta", name)
+
+    def people(self, name: str) -> dict:
+        return self._full("people", name)
+
+    def plan(self, name: str) -> dict:
+        return self._full("plan", name)
+
+    def market(self) -> dict:
+        self._full_only()
+        return self._shelf.read("market:api")
+
+    def prices(self) -> dict:
+        self._full_only()
+        return self._shelf.read("prices")
 
 
 class App:
@@ -349,6 +524,15 @@ class App:
             ep.ctx.title = self.title  # character_summary's title: the page's own
         return ep
 
+    def page(self):
+        """What a request reads the page's answers from: with a builder
+        (prebuilt.BUILDER, every server), a Page over the set, which can't
+        work one out; without one (a test's App, a script), this App, which
+        works each out when asked."""
+        if not self.prebuilt.watched:
+            return self
+        return Page(prebuilt.Shelf(self.prebuilt), self.view, self.env, self.hidden(), bool(self.render_from))
+
     # ------------------------------------------------------------ cache
 
     def cached(self, key: str, fn):
@@ -502,10 +686,7 @@ class App:
             # A store with nothing yet (a fresh install, the demo before its
             # seed): ask again next time instead of showing no one for CACHE_TTL.
             self._cache.pop("chars", None)
-        if self.view == "full":
-            return {"chars": rows}
-        hide = self.hidden()
-        return redact.public("chars", {"chars": [c for c in rows if c["char"] not in hide]})
+        return chars_out(rows, self.view, self.hidden())
 
     @staticmethod
     def valid_char(name: str) -> bool:
@@ -559,19 +740,7 @@ class App:
 
     def char(self, name: str) -> dict:
         d = self.cached(f"char:{name}", lambda: with_as_of(name, lambda: self.views.char(name)))
-        if self.render_from and isinstance(d.get("gear"), dict):
-            # The live view can't know whether the publisher has drawn the
-            # still yet: the page asks /render/<char>.webp and keeps the
-            # silhouette and the 3D toggle when there is none.
-            d = {**d, "gear": {**d["gear"], "render": {"ext": "webp"}}}
-        if self.view == "full":
-            return d
-        if isinstance(d.get("gear"), dict):
-            # The doll's BiS badges (owner, 2026-11-23): the worn slots'
-            # standing from the gear advice, cut to rank, percent and label
-            # (redact.worn_standing). The advice itself stays full-view only.
-            d = {**d, "gear": {**d["gear"], "standing": self.worn_standing(name)}}
-        return redact.char(d)
+        return char_out(d, self.view, bool(self.render_from), lambda: self.worn_standing(name))
 
     def worn_standing(self, name: str) -> list[dict]:
         """The worn slots' standing for the public doll; none when the gear
@@ -579,7 +748,7 @@ class App:
         try:
             mode = gearmod.DEFAULT_MODE
             pvp = gearmode.pvp(self.env, name)
-            advice = self.cached(f"gear:{name}::{mode}:{pvp}", lambda: self.views.gear(name, None, mode))
+            advice = self.cached(gear_key(name, None, mode, pvp), lambda: self.views.gear(name, None, mode))
         except SourceError:
             return []
         return redact.worn_standing(advice)
@@ -637,11 +806,8 @@ class App:
     def timeline(self, name: str) -> dict:
         if self.view == "full":
             return self.cached(f"timeline:{name}", lambda: self.views.timeline(name))
-        # The slider's stops only: the levels with a span of time, from the
-        # character page's own answer (no events read at all).
         d = self.cached(f"char:{name}", lambda: with_as_of(name, lambda: self.views.char(name)))
-        return redact.public("timeline", {"char": name, "levels": sorted(insights.windows(d)),
-                                          "generated_at": d.get("generated_at")})
+        return public_timeline(name, d)
 
     def snapshot(self, name: str, level: int) -> dict:
         d = self.cached(f"snapshot:{name}:{level}", lambda: self.views.snapshot(name, level))
@@ -649,21 +815,19 @@ class App:
 
     def fights(self, name: str) -> dict:
         """The Fights block (Views.fights), with the build in force at each
-        fight from the talent history (Battle.net's reads live, as
-        /api/talents). Full view only: no bundle carries it."""
+        fight from the talent history. Built by the builder: the history is
+        one of the set's answers too (talents:<name>, outside the prepared
+        tables, gone with the set, built again when Battle.net reads the
+        talents: data_mark), and a request reads both (Page.fights). An App
+        no builder lists reads the history when asked, as /api/talents.
+        Full view only: no bundle carries it."""
         self._full_only()
-        self.prebuilt.wait()  # before the talent history's read, which the set's answer waits for anyway
-        # The talent history is read per request (Battle.net's reads come in
-        # at any time, and a source down at the build comes back): the kept
-        # answer serves only the history it was worked out from, by its
-        # digest in the key, as views.fight_builds keys its own.
-        history = self.talent_history(name)
-        # The digest of the history as the set keeps it (its JSON, without
-        # the time it was worked out): the same whether the history comes
-        # from the set or is worked out now.
-        kept = json.dumps({k: v for k, v in history.items() if k != "generated_at"}, default=str)
-        digest = hashlib.sha256(json.dumps(json.loads(kept), sort_keys=True).encode()).hexdigest()[:16]
-        return self.cached(f"fights:{name}:{digest}", lambda: self.views.fights(name, history))
+        if getattr(self._building, "answers", None) is not None:
+            history = self.cached(f"talents:{name}", lambda: self.talent_history(name))
+        else:
+            history = self.talent_history(name)
+        history = as_built(history)
+        return self.cached(fights_key(name, history), lambda: self.views.fights(name, history))
 
     def loot(self, name: str) -> dict:
         self._full_only()
@@ -701,10 +865,8 @@ class App:
         """The gear advice in `mode`, else in the mode saved for the
         character (wowstats.gearmode: Leveling when none is)."""
         self._full_only()
-        mode = gearmod.mode_key(mode) if mode else gearmode.saved(self.env, name)
-        # The PvP rewards toggle in the key: a pick never serves the other's answer.
-        pvp = gearmode.pvp(self.env, name) if pvp is None else pvp
-        return self.cached(f"gear:{name}:{spec or ''}:{mode}:{pvp}", lambda: self.views.gear(name, spec, mode, pvp))
+        mode, pvp = gear_choice(self.env, name, mode, pvp)
+        return self.cached(gear_key(name, spec, mode, pvp), lambda: self.views.gear(name, spec, mode, pvp))
 
     def save_gear_mode(self, name: str, mode: str) -> str:
         """The gear page's picker: keep the character's mode on the server
@@ -739,20 +901,14 @@ class App:
 
     def talent_history(self, name: str, live: bool = True) -> dict:
         """The talent history (wowstats.views): every stored source, and with
-        `live` Battle.net's last 3 weeks from vm-wow. With a builder it is
-        one of the set's answers, built again when Battle.net's read moves
-        (data_mark: vm-wow's fingerprint holds the read times), outside the
-        prepared tables, gone with the set (rebuilt each day, so never kept
-        past the store's 23 days). Without one (a static build, a test's
-        App), read when asked. Every view has it (owner, 2026-11-30: the
-        published pages follow the private page's chain): the public one cut
-        down to what its section draws (redact.PUBLIC), and both bundles are
-        built with it (publish)."""
-        if self.prebuilt.watched and live:
-            return self.cached(f"talents:{name}", lambda: self._talent_history(name, live))
-        return self._talent_history(name, live)
-
-    def _talent_history(self, name: str, live: bool) -> dict:
+        `live` Battle.net's last 3 weeks, read from vm-wow per request
+        (/api/talents: per request by design, the owner's cut of 1 Dec
+        2026). Never through the answer cache (a change the player just made
+        shows at once, and vm-wow down says so). The Fights block reads the
+        one its set was built with instead (fights). Every view has it
+        (owner, 2026-11-30: the published pages follow the private page's
+        chain): the public one cut down to what its section draws
+        (redact.PUBLIC), and both bundles are built with it (publish)."""
         try:
             hd = (self.char(name) or {}).get("header") or {}
         except prebuilt.Rebuilding:
@@ -889,7 +1045,8 @@ class App:
         and start), and the Timeline's, worked out now through the routes'
         own methods. `only`: rebuild those keys alone, over `keep`.
         A store down raises SourceError (the last set stays); any other
-        failure leaves that answer out, worked out when asked."""
+        failure leaves that answer out: a request for it is an error naming
+        its key (prebuilt.NotBuilt), never worked out instead."""
         out = {k: v for k, v in (keep or {}).items() if not (only and k.startswith(only))}
         self._building.answers = out
         if not only:
@@ -907,7 +1064,7 @@ class App:
                 if what in (self.market, self.prices):  # vm-wow down: that section only, as the publisher
                     return None
                 raise
-            except Exception as e:  # noqa: BLE001 - one answer's bug: that route works it out when asked
+            except Exception as e:  # noqa: BLE001 - one answer's bug: its route says NotBuilt
                 prebuilt.log(f"{getattr(what, '__name__', what)}{a}: {e!r}")
                 return None
 
@@ -934,7 +1091,6 @@ class App:
                     continue
                 ask(self.api_char, name)
                 tl = ask(self.timeline, name) or {}
-                ask(self.talent_history, name)  # before fights: they key on it
                 if full:
                     news_weeks(name)
                     ask(self.fights, name)
@@ -1342,7 +1498,7 @@ def make_handler(root: App, tenancy=None):
                         # The PvP rewards toggle: {"name", "pvp": true|false}.
                         if not isinstance(body["pvp"], bool):
                             return self.json(400, {"error": "pvp: true or false"})
-                        if not app.known(name):
+                        if not app.page().known(name):
                             return self.json(404, {"error": f"no events for {name}"})
                         try:
                             on = app.save_gear_pvp(name, body["pvp"])
@@ -1351,7 +1507,7 @@ def make_handler(root: App, tenancy=None):
                         return self.json(200, {"ok": True, "pvp": on})
                     if mode not in gearmod.MODE_NAMES:
                         return self.json(400, {"error": "bad mode: lvl, pvp or pve"})
-                    if not app.known(name):
+                    if not app.page().known(name):
                         return self.json(404, {"error": f"no events for {name}"})
                     try:
                         kept = app.save_gear_mode(name, mode)
@@ -1407,13 +1563,14 @@ def make_handler(root: App, tenancy=None):
                     # A new still (new gear) shows within 5 minutes.
                     return self.send(200, body, "image/webp", "private, max-age=300")
                 if path == "/api/chars":
-                    return self.json(200, app.api_chars())
+                    return self.json(200, app.page().api_chars())
                 if path == "/api/news" and full:
                     name = qs.get("name", [""])[0]
                     week = qs.get("week", [""])[0]
                     if (name and not CHAR_RE.match(name)) or (week and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", week)):
                         return self.json(400, {"error": "bad character name or week"})
-                    return self.json(200, app.news(name if name and app.known(name) else None, week or None))
+                    page = app.page()
+                    return self.json(200, page.news(name if name and page.known(name) else None, week or None))
                 if path == "/api/gear" and full:
                     name = qs.get("name", [""])[0]
                     spec = qs.get("spec", [""])[0].strip().lower() or None
@@ -1427,9 +1584,9 @@ def make_handler(root: App, tenancy=None):
                         return self.json(400, {"error": "bad spec"})
                     if mode is not None and mode not in gearmod.MODE_NAMES:
                         return self.json(400, {"error": "bad mode: lvl, pvp or pve"})
-                    if not app.known(name):
+                    if not app.page().known(name):
                         return self.json(404, {"error": f"no events for {name}"})
-                    return self.json(200, app.gear(name, spec, mode, pvp))
+                    return self.json(200, app.page().gear(name, spec, mode, pvp))
                 if path in ("/api/overview", "/api/timeline", "/api/snapshot", "/api/people", "/api/loot",
                             "/api/dungeons", "/api/meta", "/api/talents", "/api/fights"):
                     name = qs.get("name", [""])[0]
@@ -1438,37 +1595,37 @@ def make_handler(root: App, tenancy=None):
                     if path in ("/api/people", "/api/overview", "/api/loot", "/api/dungeons", "/api/meta",
                                 "/api/fights") and not full:
                         return self.not_found()  # full view only (redact.PUBLIC)
-                    if not app.known(name):
+                    if not app.page().known(name):
                         return self.json(404, {"error": f"no events for {name}"})
                     if path == "/api/overview":
-                        return self.json(200, app.overview(name))
+                        return self.json(200, app.page().overview(name))
                     if path == "/api/timeline":
-                        return self.json(200, app.timeline(name))
+                        return self.json(200, app.page().timeline(name))
                     if path == "/api/loot":
-                        return self.json(200, app.loot(name))
+                        return self.json(200, app.page().loot(name))
                     if path == "/api/dungeons":
-                        return self.json(200, app.dungeons(name))
+                        return self.json(200, app.page().dungeons(name))
                     if path == "/api/meta":
-                        return self.json(200, app.meta(name))
+                        return self.json(200, app.page().meta(name))
                     if path == "/api/talents":
                         return self.json(200, app.talent_history(name))
                     if path == "/api/fights":
-                        return self.json(200, app.fights(name))
+                        return self.json(200, app.page().fights(name))
                     if path == "/api/people":
-                        return self.json(200, app.people(name))
+                        return self.json(200, app.page().people(name))
                     lv = qs.get("level", [""])[0]
                     if not lv.isdigit() or not 1 <= int(lv) <= 60:
                         return self.json(400, {"error": "level is 1 to 60"})
-                    return self.json(200, app.snapshot(name, int(lv)))
+                    return self.json(200, app.page().snapshot(name, int(lv)))
                 if path == "/api/char" or (path == "/api/journal" and full):
                     name = qs.get("name", [""])[0]
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
-                    if not app.known(name):
+                    if not app.page().known(name):
                         return self.json(404, {"error": f"no events for {name}"})
                     if path == "/api/journal":
-                        return self.json(200, app.api_journal(name))
-                    return self.json(200, app.api_char(name))
+                        return self.json(200, app.page().api_journal(name))
+                    return self.json(200, app.page().api_char(name))
                 if not full:
                     return self.not_found()
                 if path == "/api/analysis":
@@ -1481,7 +1638,7 @@ def make_handler(root: App, tenancy=None):
                     if a.get("last_analysis"):  # how old it is (auto.Service.age): the page marks it out of date
                         a["age"] = app.analysis_age(name)
                     # Where it stands, in every state, and the ways to refresh it.
-                    if app.analysis_env.get("ANALYSIS_STATE_DIR") and app.known(name):
+                    if app.analysis_env.get("ANALYSIS_STATE_DIR") and app.page().known(name):
                         a["analysis_status"] = app.analysis_status(name)
                     return self.json(200, a)
                 if path == "/api/nudge":  # refresh from your own assistant before the server pays for it
@@ -1493,13 +1650,13 @@ def make_handler(root: App, tenancy=None):
                     name = (qs.get("char", [""])[0] or app.settings.default_char or "").replace(" ", "-")
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
-                    if not app.known(name):
+                    if not app.page().known(name):
                         return self.json(404, {"error": f"no events for {name}"})
-                    return self.json(200, app.plan(name))
+                    return self.json(200, app.page().plan(name))
                 if path == "/api/market":
-                    return self.json(200, app.market())
+                    return self.json(200, app.page().market())
                 if path == "/api/prices":
-                    return self.json(200, app.prices())
+                    return self.json(200, app.page().prices())
                 if path == "/api/logsql":
                     try:
                         rows = app.views.logsql(qs.get("q", [""])[0])

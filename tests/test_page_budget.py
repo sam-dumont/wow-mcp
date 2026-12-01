@@ -24,7 +24,7 @@ import pytest
 import time_machine
 
 from tests import degraded as D
-from wowstats import eventstore, prebuilt, ui
+from wowstats import eventcache, eventstore, prebuilt, stores, ui
 from wowstats.analysis import copies, semantic
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
@@ -42,7 +42,7 @@ class Work:
     store reads, copies of the events made, semantic-layer questions."""
 
     def __init__(self, monkeypatch, *apps):
-        self.built, self.reads, self.questions = [], [], 0
+        self.built, self.reads, self.vm, self.questions = [], [], [], 0
         self.copies0 = copies.STATS["builds"]
         for app in apps:
             build = app._build
@@ -50,6 +50,9 @@ class Work:
         for cls in (eventstore.SQLiteEvents, eventstore.VictoriaLogs):
             query = cls.query
             monkeypatch.setattr(cls, "query", lambda s, t, q, *a, f=query: self.reads.append(q) or f(s, t, q, *a))
+        # vm-wow's (the talent reads, the fingerprint): none in a request either.
+        query = stores.Store.profile_query
+        monkeypatch.setattr(stores.Store, "profile_query", lambda s, q, f=query: self.vm.append(q) or f(s, q))
         for name in ("run", "rows"):
             fn = getattr(semantic, name)
             monkeypatch.setattr(semantic, name, lambda *a, f=fn, **k: self.count() or f(*a, **k))
@@ -58,11 +61,11 @@ class Work:
         self.questions += 1
 
     def done(self) -> dict:
-        return {"builds": self.built, "store reads": len(self.reads), "copies made": copies.STATS["builds"] - self.copies0,
-                "semantic questions": self.questions}
+        return {"builds": self.built, "store reads": len(self.reads), "vm-wow reads": len(self.vm),
+                "copies made": copies.STATS["builds"] - self.copies0, "semantic questions": self.questions}
 
 
-NONE = {"builds": [], "store reads": 0, "copies made": 0, "semantic questions": 0}
+NONE = {"builds": [], "store reads": 0, "vm-wow reads": 0, "copies made": 0, "semantic questions": 0}
 
 
 def said(what: str, seconds: float) -> None:
@@ -83,14 +86,16 @@ def demo(tmp_path_factory):
 
 
 def walk(name: str, levels) -> list[str]:
-    """What the page asks for on open and per tab (web/app.js), but the
-    analysis, read from its run file per request."""
+    """What the page asks for on open and per tab (web/app.js), with the
+    gear page's other modes, but what is per request by design: the talent
+    history (one vm-wow read, ui.App.talent_history) and the analysis (its
+    run file)."""
     q = urllib.parse.quote(name)
     return ["/api/config", "/api/chars", f"/api/char?name={q}", "/api/market", "/api/prices",
             f"/api/gear?name={q}", f"/api/loot?name={q}", f"/api/dungeons?name={q}", f"/api/meta?name={q}",
             f"/api/plan?char={q}", f"/api/people?name={q}", f"/api/overview?name={q}",
             f"/api/timeline?name={q}", f"/api/journal?name={q}", f"/api/news?name={q}", f"/api/fights?name={q}",
-            f"/api/talents?name={q}", f"/api/gear?name={q}&mode=pvp", f"/api/gear?name={q}&mode=pve&pvp=1",
+            f"/api/gear?name={q}&mode=pvp", f"/api/gear?name={q}&mode=pve&pvp=1",
             *[f"/api/snapshot?name={q}&level={lv}" for lv in levels]]
 
 
@@ -193,8 +198,13 @@ def test_every_answer_from_the_set_is_the_one_worked_out_when_asked(built, cold,
 
 
 def test_a_restart_serves_from_disk_without_building(demo, built, cold, run_app_module, monkeypatch):
+    """The set read back from disk, with the event cache past its FRESH_S
+    (CI's set build alone took 31.5 s): /api/fights then refreshed the
+    cache in the request, one count over the whole history (861 ms on CI,
+    1 Dec 2026). Now no request reads a store at all."""
     again = ui.App(demo)
     again.prebuilt.watched = True
+    eventcache.shared(again.store).expire()
     work = Work(monkeypatch, again)
     srv = run_app_module(again)
     took = {}

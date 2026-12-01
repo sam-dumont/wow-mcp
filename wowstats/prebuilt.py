@@ -132,6 +132,12 @@ class NotBuilt(Exception):  # noqa: N818 - a state the route reports
         self.key = key
 
 
+# A builder runs in this process (start): every App's requests read its set
+# and work nothing out (Shelf). False in a static build, a script and a test
+# that doesn't start one: those Apps work their answers out when asked.
+BUILDER = False
+
+
 # What the page says while it waits (Prebuilt.rebuilding), per reason.
 REBUILDING_LINES = {
     "first": "Building the page for the first time",
@@ -196,9 +202,8 @@ class Prebuilt:
         self.until = math.inf  # the next instant a moving window drops a row the set counted (timebounds)
         self.inputs: str | None = None  # inputs() when the set was built
         self._cold = False  # read back from disk, this process' copy of the events not made yet
-        # The builder lists this App (start): only then does a request wait
-        # for the set (rebuilding) instead of working its answer out.
-        self.watched = False
+        # None: as the process (BUILDER); a test or a script sets it.
+        self._watched: bool | None = None
         # Why the set in hand can't be served until the next build is in
         # (REBUILDING_LINES' keys); None: it can, or there is none.
         self.replacing: str | None = None
@@ -212,6 +217,17 @@ class Prebuilt:
         # each is served as soon as it is in, the others wait for it.
         self.partial: dict | None = None
         self._since: float | None = None  # when the page started waiting
+
+    @property
+    def watched(self) -> bool:
+        """A builder makes this App's answers: its requests only read them
+        (Shelf). True for every App of a process that started the builder
+        (start), one made later too (a friend's, on their first visit)."""
+        return BUILDER if self._watched is None else self._watched
+
+    @watched.setter
+    def watched(self, on: bool) -> None:
+        self._watched = on
 
     def path(self) -> Path | None:
         """Where this App's set is kept: the person's state folder, the view
@@ -525,7 +541,11 @@ def health(apps) -> dict:
 def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
     """The builder: every `every` seconds (or when woken), each App that
     apps() lists, one after the other, so a process never builds two sets
-    at once."""
+    at once. From here every App of the process reads its set (BUILDER),
+    before the first pass lists it."""
+    global BUILDER
+    BUILDER = True
+
     def loop():
         while True:
             WAKE.clear()
@@ -534,10 +554,6 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
             except Exception as e:  # noqa: BLE001 - the list comes back at the next pass
                 log(f"no list of people: {e!r}")
                 todo = []
-            for app in todo:
-                # Each App's requests read its set from here (Prebuilt.miss),
-                # the live public view's (VIEW=public) too.
-                app.prebuilt.watched = True
             for app in todo:
                 try:
                     app.prebuilt.check()
@@ -687,3 +703,31 @@ def _news(d: dict, now: float) -> dict:
 # The answers with a clock part (the T, T+1 h, T+1 day check of
 # tests/test_page_budget.py lists them), each with its one function.
 CLOCKED = {"dungeons": _panel, "overview": _overview, "gear": _gear, "meta": _meta, "news": _news}
+
+
+class Shelf:
+    """What a request may do with one App's set: read an answer, never make
+    one (the owner, 2026-12-01: "every time data is sent: we recompute, AND
+    ONLY SERVE STATIC DATA"). It holds the set's read and miss and nothing
+    else: no App, no store, no compute function. A miss is the placeholder
+    while a build is due (Rebuilding), else NotBuilt naming the key
+    (Prebuilt.miss)."""
+
+    __slots__ = ("__get", "__miss", "__held")
+
+    def __init__(self, s: Prebuilt):
+        self.__get, self.__miss = s.get, s.miss
+        self.__held = lambda key: (s.answers or {}).get(key)
+
+    def held(self, key: str) -> dict | None:
+        """The set in hand's answer, served or not (one being replaced): for
+        what a rebuild doesn't change, a name the roster had."""
+        return self.__held(key)
+
+    def read(self, key: str) -> dict:
+        """The answer, the clock's part applied at this request's time."""
+        hit = self.__get(key)
+        if hit is None:
+            self.__miss(key)  # raises
+            raise NotBuilt(key)
+        return on_top(key, hit)

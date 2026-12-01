@@ -93,17 +93,15 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
 
 
 def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app, built):
-    """Health and the per-request reads of a character the set in hand has
-    (the analysis' run file, the nudge) are not held; its talent history is
-    one of the set's answers and waits with the page."""
+    """Health and the per-request answers of a character the set in hand
+    has (its talent history, the analysis' standing) are not held."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
     upload(store)
     assert srv.get("/healthz")[0] == 200
     assert app.known(CHAR)  # from the set in hand: no wait, no read
-    for path in ("/api/analysis", "/api/nudge"):
+    for path in ("/api/talents", "/api/analysis", "/api/nudge"):
         assert srv.get(f"{path}?name={CHAR}")[0] != 503, path
-    assert srv.get(f"/api/talents?name={CHAR}")[0] == 503
     assert srv.get("/api/config")[0] == 200
 
 
@@ -251,18 +249,24 @@ def test_an_app_no_builder_lists_never_waits(tmp_path, monkeypatch, run_app):
     assert run_app(app).get(f"/api/char?name={CHAR}")[0] == 200
 
 
-def test_the_builder_serves_every_view_from_its_set(monkeypatch):
-    """The live public view (VIEW=public) reads its set too, as each
-    person's full view: no view works an answer out in the request."""
-    from types import SimpleNamespace
-
-    apps = [SimpleNamespace(view=v, prebuilt=SimpleNamespace(watched=False, until=float("inf"), check=lambda: None))
-            for v in ("full", "public")]
+def test_every_app_of_a_process_with_a_builder_reads_its_set(tmp_path, monkeypatch, run_app):
+    """From the builder's start, every App of the process reads its set, one
+    made later (a friend's first visit) and the live public view's too,
+    before the builder's first pass lists it: no request works an answer
+    out."""
+    monkeypatch.setattr(prebuilt, "BUILDER", False)
     done = threading.Event()
     monkeypatch.setattr(prebuilt.WAKE, "wait", lambda _t=None: done.set() or time.sleep(3600))
-    prebuilt.start(lambda: apps)
+    prebuilt.start(lambda: [])
     assert done.wait(10)
-    assert [a.prebuilt.watched for a in apps] == [True, True]
+    app, store = app_on(tmp_path, monkeypatch)
+    public, _ = app_on(tmp_path / "public", monkeypatch, store)
+    public.view = "public"
+    for a in (app, public):
+        assert a.prebuilt.watched
+        status, _, body = run_app(a).get(f"/api/char?name={CHAR}")
+        assert status == 503 and json.loads(body)["why"] == "first", (a.view, status)
+    assert store.reads == []
 
 
 def test_an_answer_is_served_as_soon_as_the_build_makes_it(tmp_path, monkeypatch, run_app):
