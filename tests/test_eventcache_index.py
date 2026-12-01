@@ -138,3 +138,18 @@ def test_a_demo_character_with_first_name_rows_reads_the_store_s_rows(tmp_path):
             assert asked and any(r["source_id"].startswith("alias:") for r in got)
     finally:
         vl.close()
+
+
+def test_a_closed_stand_in_leaves_no_cache_for_its_port(tmp_path):
+    """The kernel hands a closed stand-in's port to a later test's: the
+    process's event cache under that URL goes with it, else the later store
+    is answered from the earlier one's rows (tests.degraded.VL.close)."""
+    from tests import degraded as D
+    from wowstats import eventcache, ui
+
+    vl = D.VL(D.rows_for("full", short=True))
+    ui.App({"VIEW": "full", "VL_URL": vl.url, "MODEL3D": "off", "HOME": str(tmp_path),
+            "WOW_ITEMS": "off"}).api_char(D.CHAR)
+    assert any(k[0] == vl.url for k in eventcache._SHARED)
+    vl.close()
+    assert not any(vl.url in (k[0], k[1]) for k in eventcache._SHARED)
