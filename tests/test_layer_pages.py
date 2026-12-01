@@ -36,7 +36,8 @@ Retaken once for the dashboard redesign (#467, 2026-12-01): fields added (the ch
 `time_use`, `on_track.per_level[].ratio/verdict/tone`, the slow-steps claim's `over_s`, the
 death claims' `last_level` and `past`), and the server's durations written one way, the
 page's (wowstats.durations: rounded half up where insights.dur floored, "2h" for "2h 00m"):
-33 texts moved by a minute, no number changed.
+33 texts moved by a minute, no number changed; and time use's "Not recorded" only for a hole
+(coverage.a_gap): the demo's 1 s of rounding per level moved to the rest.
 This test builds the answers again and compares them number for number.
 
 The snapshot leaves out what isn't the layer's (NOT_LAYER): the gear advice

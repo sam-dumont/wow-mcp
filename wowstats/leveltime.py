@@ -18,7 +18,7 @@ death, a flight and AFK), so the rest is online time less them, never below
 
 from __future__ import annotations
 
-from wowstats import insights
+from wowstats import coverage, insights
 
 OUTSIDE = (("fighting_s", ("combat_s",)), ("dead_s", ("dead_s",)), ("flying_s", ("taxi_s", "ride_s")),
            ("afk_s", ("afk_s",)))
@@ -36,7 +36,10 @@ def _level(r) -> int | None:
 
 def split(played: int, online: int | None, dungeon: int, outside: dict) -> dict:
     """One level's parts (PARTS), summing to `played`. `online`: the
-    Recorder's online seconds at that level (None: it saw none)."""
+    Recorder's online seconds at that level (None: it saw none). What the
+    Recorder missed counts as "Not recorded" only when it is a hole by the
+    coverage rule (coverage.a_gap: 15 min and a tenth of the level); less is
+    its rounding (a chunk's last seconds), counted with the rest."""
     out = dict.fromkeys(PARTS, 0)
     if not online:
         out["unrecorded_s"] = played
@@ -49,6 +52,9 @@ def split(played: int, online: int | None, dungeon: int, outside: dict) -> dict:
         out[k] = min(int(outside.get(k) or 0), left)
         left -= out[k]
     out["rest_s"] = left
+    if out["unrecorded_s"] and not coverage.a_gap(out["unrecorded_s"], played):
+        out["rest_s"] += out["unrecorded_s"]
+        out["unrecorded_s"] = 0
     return out
 
 

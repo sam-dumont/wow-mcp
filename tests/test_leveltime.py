@@ -17,7 +17,9 @@ def test_the_parts_add_up_to_the_played_time():
         assert sum(parts.values()) == played
         assert min(parts.values()) >= 0
     assert leveltime.split(3600, None, 0, {})["unrecorded_s"] == 3600
-    assert leveltime.split(3600, 3000, 600, cases[0][3])["rest_s"] == 3000 - 600 - 900 - 60 - 120 - 30
+    # A real hole (70 min of 2 h, coverage.a_gap): the rest is what the Recorder saw less the measured parts.
+    hole = leveltime.split(7200, 3000, 600, cases[0][3])
+    assert hole["unrecorded_s"] == 4200 and hole["rest_s"] == 3000 - 600 - 900 - 60 - 120 - 30
 
 
 def test_verdict_and_tone_are_the_overviews():
@@ -80,3 +82,14 @@ def test_pull_rows_fold_the_tail_and_name_zero():
     assert out[0]["label"] == "none attacked you" and out[1]["label"] == "1 mob" and out[2]["label"] == "2 mobs"
     assert out[-1] == {**out[-1], "label": "4 or more mobs", "fights": 3, "or_more": True}
     assert killspeed.pull_rows(rows, [r(None, 0)])[-1]["attackers"] == 3  # an empty tail adds no row
+
+
+def test_the_recorders_rounding_is_no_gap_and_a_hole_is():
+    """Under coverage.a_gap (15 min and a tenth of the level) the seconds the
+    Recorder missed are its rounding, in the rest; a real hole stays "Not
+    recorded"; a level it never saw is all "Not recorded"."""
+    small = leveltime.split(3600, 3586, 0, {"fighting_s": 1000})
+    assert small["unrecorded_s"] == 0 and small["rest_s"] == 2600 and sum(small.values()) == 3600
+    hole = leveltime.split(7200, 5400, 0, {"fighting_s": 1000})
+    assert hole["unrecorded_s"] == 1800 and sum(hole.values()) == 7200
+    assert leveltime.split(3600, None, 0, {})["unrecorded_s"] == 3600

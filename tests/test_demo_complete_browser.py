@@ -440,10 +440,12 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
                 assert str(lv[0]) in text and str(lv[-1]) in text
             else:
                 assert "Polestar’s route time" not in text
-            ticks = page.locator("#levels .chart.climb svg text.axis").all_text_contents()
-            assert max(int(t) for t in ticks if t.isdecimal()) == 60
-            assert hd["level"] == level and hd["played_s"] > 3600
+            # The climb's columns end at the character's own last level (60 only for the one at 60:
+            # before #467 this check ran for Brakka-Ironvale alone).
             splits = d["levels"]
+            ticks = page.locator("#levels .chart.climb svg text.axis").all_text_contents()
+            assert max(int(t) for t in ticks if t.isdecimal()) == max(s["level"] for s in splits), (name, ticks)
+            assert hd["level"] == level and hd["played_s"] > 3600
             assert len(splits) >= 5 and all(s["seconds"] > 0 for s in splits)
             assert any(s.get("route_s") for s in splits), name
             if name != "Nibbet-Gearholt":
