@@ -67,7 +67,13 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
 
     if pvp is None:
         pvp = gearmode.pvp(env, char or env.get("DEFAULT_CHAR") or "")
-    key = (tenant_of(env, store), (char or env.get("DEFAULT_CHAR") or "").lower(),
+    # The events' location first: the write generation below counts per
+    # location, so two stores of one process (the tests' demo stand-ins, a
+    # degraded copy beside the full one) each hold a generation 1, and a
+    # character of the same name was answered from the other store's inputs
+    # for CACHE_S (#461's CI shard 1: the Dungeons panel with no rested XP).
+    where = getattr(store, "vl_url", None) if store is not None else events_location(env)
+    key = (where, tenant_of(env, store), (char or env.get("DEFAULT_CHAR") or "").lower(),
            bn if battlenet is not None else None, gear_inputs is not None,
            scoring, mode, pvp)
     with _LOCK:

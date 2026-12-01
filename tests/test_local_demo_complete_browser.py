@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -64,6 +65,19 @@ def get(url: str) -> bytes:
         return r.read()
 
 
+def roster(url: str) -> bytes:
+    """/api/chars once the demo character's page is in, or nothing while the
+    seed's set is being built (its answers are a 503 until then: the page
+    waits for it, wowstats.prebuilt.Rebuilding)."""
+    try:
+        get(url + "/api/char?name=Nibbet-Gearholt")
+        return get(url + "/api/chars")
+    except urllib.error.HTTPError as e:
+        if e.code in (503, 404):  # being built, or not searchable yet
+            return b""
+        raise
+
+
 @pytest.fixture(scope="module")
 def base(tmp_path_factory):
     """The ui in its own process, as the kit runs it: the suite turns the
@@ -89,7 +103,7 @@ def base(tmp_path_factory):
                            capture_output=True, text=True, timeout=300, env={**os.environ, "INGEST_PASSWORD": PASSWORD})
         assert r.returncode == 0, r.stderr[-3000:]
         end = time.monotonic() + 120
-        while time.monotonic() < end and b"Nibbet-Gearholt" not in get(url + "/api/chars"):
+        while time.monotonic() < end and b"Nibbet-Gearholt" not in roster(url):
             time.sleep(0.5)
         yield url
     finally:
