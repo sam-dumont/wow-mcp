@@ -2308,7 +2308,7 @@ fights:
     target_level_vs_char: {expr: _.target_vs_char, description: "target_level less the character's level then: -3 is mobs three levels below."}
     fight_t: {expr: _.t, is_entity: true, description: "One fight, named by its first damage (unix seconds): group by it to list the fights one by one."}
     attackers: {expr: _.attackers_peak, description: "The pull's size: the most creatures and players attacking the player at once in the fight (records.attackers holds the description list_metrics shows)."}
-    opener: {expr: _.opener_spell, description: "The first spell the player cast in the fight, by name; NULL when none read."}
+    opener: {expr: _.opener_spell, description: "The first thing the player did in the fight (a cast, a swing, a shot), by name; never a damage shield or a proc. NULL when none read."}
     log_layout: {expr: _.layout, description: "The combat log's own header on a fight whose damage lines didn't read (22,ADVANCED_LOG_ENABLED,0: advanced logging off); NULL on a fight that read."}
     zone: {expr: _.zone, description: "Zone name (the combat log's last zone change before the fight)."}
     pull_creatures: {expr: _.creatures, description: "Creatures in the fight: the ones the player or a pet damaged or that attacked the player. 3 against 1 is another fight."}
@@ -3051,7 +3051,7 @@ fight_spells:
   dimensions:
     fight_spell: {expr: _.spell, description: "The spell or attack, by name."}
     fight_spell_id: {expr: _.spell_id, description: "Its spell id (its Wowhead page: spell=<id>)."}
-    damage_by: {expr: _.by, description: "player, or pet (pets, guardians and totems)."}
+    damage_by: {expr: _.by, description: "player, pet (pets, guardians and totems), or shield (a damage shield on the player, such as Thorns, hit an attacker: no cast of the player's)."}
     level: {expr: _.level, is_entity: true, description: "Character level."}
     zone: {expr: _.zone, description: "Zone name."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}

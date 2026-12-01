@@ -788,8 +788,10 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "that attacked the player",
         "casts": "the player's casts (SPELL_CAST_SUCCESS) from 6 s before the first damage, when no other fight "
         "was open, to the last damage",
-        "opener_spell_id": "the first spell the player cast onto a unit not friendly, or landed (0: melee); NULL "
-        "when only a pet dealt damage", "opener_spell": "its name",
+        "opener_spell_id": "the first thing the player did: a spell cast onto a unit not friendly, or a swing "
+        "(0: melee), a shot or a spell cast in the fight that landed first; never a damage shield (someone's "
+        "Thorns on the player), a proc or a pet's hit. NULL when the player did none of those (only a pet or a "
+        "shield dealt damage)", "opener_spell": "its name",
         "absorbed": "damage absorbed on the player (shields), not in damage_taken",
         "heal_taken": "healing the player received, less overheal, own heals included. The heals and absorbed "
         "count from the first damage to 6 s after the last line that kept the fight open (or the next fight): "
@@ -907,7 +909,9 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
                      "fight this project's shipper read whole, the rows sum to its damage, overkill and hits (so "
                      "on the owner's logs); the server doesn't check it.", {
         "fight_t": "the fight (fights.t)", "spell_id": "spell id (0: melee)", "spell": "spell name",
-        "by": "player, or pet (the player's pets, guardians and totems)", "damage": "damage less overkill",
+        "by": "player, pet (the player's pets, guardians and totems), or shield (a damage shield on the player "
+        "or a pet, such as Thorns or Retribution Aura, hit an attacker: whoever cast it, no cast of the "
+        "player's; counted in the fight's damage)", "damage": "damage less overkill",
         "overkill": "overkill, apart", "hits": "damage lines", "crits": "of them critical",
         "casts": "the player's casts of it in the fight (fights.casts); 0 for a pet",
         "points": "combo points its casts spent (the cast line's cost column); NULL when none or an older reader"}),

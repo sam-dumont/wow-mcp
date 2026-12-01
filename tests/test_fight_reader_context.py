@@ -217,3 +217,79 @@ def test_an_older_readers_open_fight_and_log_come_again_with_the_context(shipper
     monkeypatch.setattr(shipper, "FIGHT_IDLE_S", 0)
     ogre, = fights_of(run(shipper, state))
     assert ogre["damage"] == 1183 and ogre["rev"] > 4_000_000
+
+
+# The opener is something the player did (FIGHT_READER 7). On the owner's
+# logs a priest buffed with another player's Thorns was hit first, and the
+# damage shield's line (DAMAGE_SHIELD: the buffed player as its source, the
+# attacker as its dest, no cast) was taken for the priest's opener.
+
+def shield(sec, src, dst, amount, sid=9910, name="Fixture Thorns"):
+    """A damage shield's hit, in the owner's log's shape: the buffed unit is
+    the source, the attacker the dest and the block the attacker's."""
+    return (f'{at(sec)}DAMAGE_SHIELD,{src},{dst},{sid},"{name}",0x8,{blk(g(dst), 1500, 1814, "1")},{amount},'
+            f"{amount},-1,8,0,0,0,nil,nil,nil,ST")
+
+
+def test_a_buffed_player_hit_before_the_first_cast_opens_with_the_cast(shipper, logs):
+    """The wolf swings first and the shield answers: the shield's damage is
+    the fight's, on a row of its own, and the opener is the Mind Blast."""
+    f = one(shipper, logs, [
+        *swing(10, WOLF, ME, blk(g(WOLF), 1814, 1814, "1"), blk(PRIEST, 2300, 2443), 80),
+        shield(10, ME, WOLF, 30),
+        cast(11, ME, WOLF, blk(PRIEST, 2300, 2443, "0", "2000", "2449", "300")),
+        hit(12, ME, WOLF, blk(g(WOLF), 0, 1814, "1"), 1784, overkill=0),
+        died(12, WOLF)])
+    assert f["opener"] == {"id": 8092, "name": "Mind Blast"}
+    assert f["damage"] == 1814
+    assert {(s["name"], s.get("by"), s["casts"]) for s in f["spells"]} == {
+        ("Mind Blast", None, 1), ("Fixture Thorns", "shield", 0)}
+
+
+def test_a_fight_the_shield_alone_answered_has_no_opener(shipper, logs):
+    """Hit, the shield hits back, and the player does nothing: no opener."""
+    f = one(shipper, logs, [*swing(10, WOLF, ME, blk(g(WOLF), 1814, 1814, "1"), blk(PRIEST, 2300, 2443), 80),
+                            shield(10, ME, WOLF, 30)])
+    assert "opener" not in f or f["opener"] is None
+
+
+def test_a_warrior_whose_first_act_is_a_swing_opens_with_melee(shipper, logs):
+    f = one(shipper, logs, [
+        *swing(10, ME, WOLF, blk(PRIEST, 3000, 3046, "1"), blk(g(WOLF), 1700, 1814, "1"), 114),
+        cast(11, ME, WOLF, blk(PRIEST, 3000, 3046, "1", "200", "1000", "150"), 11567, "Fixture Strike"),
+        hit(11, ME, WOLF, blk(g(WOLF), 0, 1814, "1"), 1700, overkill=0, sid=11567, name="Fixture Strike"),
+        died(11, WOLF)])
+    assert f["opener"] == {"id": 0, "name": "Melee"}
+
+
+def test_a_hunter_whose_pet_hits_first_opens_with_the_shot(shipper, logs):
+    """The pet's hit is the pet's: the hunter's opener is the first shot."""
+    pet_b = blk(g(HUNTER_PET), 1500, 1500, "2", "100", "100", owner=PRIEST)
+    shot = (f'{at(11)}RANGE_DAMAGE,{ME},{WOLF},75,"Fixture Shot",0x1,{blk(g(WOLF), 1000, 1814, "1")},600,600,-1,'
+            "1,0,0,0,nil,nil,nil,ST")
+    f = one(shipper, logs, [
+        *swing(10, HUNTER_PET, WOLF, pet_b, blk(g(WOLF), 1600, 1814, "1"), 214),
+        shot,
+        hit(12, ME, WOLF, blk(g(WOLF), 0, 1814, "1"), 1000, overkill=0, sid=75, name="Fixture Shot"),
+        died(12, WOLF)])
+    assert f["opener"] == {"id": 75, "name": "Fixture Shot"}
+    assert f["damage_pet"] == 214
+
+
+def test_a_shamans_own_lightning_shield_is_no_opener(shipper, logs):
+    """Lightning Shield, cast on herself a minute before the pull: its hit on
+    the wolf answers the wolf's swing. The cast is out of the fight's cast
+    window and the hit is no act of hers, whichever line the client writes
+    for it (a spell line from her, or a damage shield's): the opener is her
+    first swing. (The owner's logs hold the aura on other shamans, never its
+    damage line.)"""
+    for event in ("SPELL_DAMAGE", "DAMAGE_SHIELD"):
+        answer = (f'{at(10.5)}{event},{ME},{WOLF},26364,"Fixture Lightning Shield",0x8,'
+                  f'{blk(g(WOLF), 1500, 1814, "1")},70,70,-1,8,0,0,0,nil,nil,nil,ST')
+        f = one(shipper, logs, [
+            cast(0, ME, ME, blk(PRIEST, 3000, 3046, "0", "900", "1000", "40"), 324, "Fixture Lightning Shield"),
+            *swing(10, WOLF, ME, blk(g(WOLF), 1814, 1814, "1"), blk(PRIEST, 2950, 3046), 50),
+            answer,
+            *swing(11, ME, WOLF, blk(PRIEST, 2950, 3046), blk(g(WOLF), 0, 1814, "1"), 1744, overkill=0),
+            died(11, WOLF)])
+        assert f["opener"] == {"id": 0, "name": "Melee"}, event

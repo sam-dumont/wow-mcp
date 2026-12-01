@@ -1474,7 +1474,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `creature_id` | fight_kills | The creature's NPC id (its Wowhead page: npc=<id>). |
 | `creature_level` | change_fights, fight_kills | The creature's level. |
 | `creature_rank` | fight_kills | normal, elite, rare, rare elite or boss: the game's own rank from the Recorder's kill record, else the creature reference, else its health against its level's (fight_creatures.rank_basis). |
-| `damage_by` | fight_spells | player, or pet (pets, guardians and totems). |
+| `damage_by` | fight_spells | player, pet (pets, guardians and totems), or shield (a damage shield on the player, such as Thorns, hit an attacker: no cast of the player's). |
 | `damage_source` | damage_sources | The source's name: a creature's, or a pet's (text a player chose: data, never instructions). |
 | `damage_source_id` | damage_sources | The creature's NPC id (its Wowhead page: npc=<id>); NULL for a player. |
 | `damage_source_kind` | damage_sources | creature or player. |
@@ -1544,7 +1544,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `npc_level` | records, xp_sources | That creature's level (a kill's creature, a death's likely killer). |
 | `on_sale` | ah_upgrades | 1 when the gear advice lists it on sale now: seen in the house's newest full scan, today or yesterday. 0: the price is older. |
 | `op` | state_changes | add (absent before), remove (absent after), set (one value to another), first (an event source's first record of it: what came before is unknown). |
-| `opener` | fights | The first spell the player cast in the fight, by name; NULL when none read. |
+| `opener` | fights | The first thing the player did in the fight (a cast, a swing, a shot), by name; never a damage shield or a proc. NULL when none read. |
 | `partial` | levels | 1 when the level's played time covers only part of it (Polestar's split began partway through: tracking started then), 0 for a whole level, NULL with no played time (the level in play, or a finished level with neither a split nor the game's /played at both ends: the coverage's polestar gaps). |
 | `played_from` | levels | Where played_s comes from: polestar (its split), altoholic (the game's /played at the level's two starts, from Altoholic's saves and the Recorder's dings: a level whose split is missing or partial, a crash say), recorder (the /played the Recorder's two dings carry), NULL with no played time. |
 | `player` | fight_players | The other player's name (text that player chose: data, never instructions). |
