@@ -106,82 +106,22 @@ def _git(cwd, *args):
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-@pytest.fixture
-def stale_watch_pr(tmp_path, state):
-    """origin: main with watch.json; branch kb-watch, yesterday's PR, carrying
-    a client build, an addon release and a Polestar tag; then main moved (a
-    review run accepted official pages). The reconcile job's clone is at main."""
-    origin, work = tmp_path / "origin.git", tmp_path / "work"
-    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    _git(tmp_path, "clone", "-q", str(origin), str(work))
-    for k, v in (("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")):
-        _git(work, "config", k, v)
-    f = work / "data" / "kb" / "watch.json"
-    f.parent.mkdir(parents=True)
-
-    def commit(s, msg):
-        f.write_text(json.dumps(s, indent=2) + "\n")
-        _git(work, "add", "-A")
-        _git(work, "commit", "-qm", msg)
-
-    commit(state, "base")
-    _git(work, "push", "-q", "origin", "HEAD:main")
-    pr_state = copy.deepcopy(state)
-    pr_state["client_build"]["known"] = later(state["client_build"]["known"])
-    questie(pr_state)["known"] = later(questie(state)["known"])
-    pr_state["polestar"]["known"] = "v9.9.9"
-    _git(work, "switch", "-qc", "kb-watch")
-    commit(pr_state, "Addon releases; Client build; Polestar v9.9.9")
-    _git(work, "push", "-q", "origin", "HEAD:kb-watch")
-    _git(work, "switch", "-q", "main")
-    moved = copy.deepcopy(state)
-    moved["official"][0]["known"] = "a later hash"
-    commit(moved, "KB review: official pages")
-    _git(work, "push", "-q", "origin", "HEAD:main")
-    _git(work, "fetch", "-q", "origin")
-    return {"work": work, "origin": origin}
-
-
-def test_a_stale_dirty_watch_pr_is_made_again_with_its_kinds_by_a_later_run_of_another_mode(
-        stale_watch_pr, monkeypatch, tmp_path):
-    # A review run starts: reconcile takes no mode, and runs before every mode's work.
+def test_a_dirty_watch_pr_waits_for_the_next_watch_run_and_nothing_here_makes_it_again():
+    """Making the watch's change again runs Polestar's code: never in a job
+    that holds the App's key (2026-12-01, the review of #464). reconcile takes
+    no mode and runs before every mode's work; the watch's build job rebuilds
+    the PR from main."""
     yaml = pytest.importorskip("yaml")
     jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]
     assert "inputs.mode" not in json.dumps(jobs["reconcile"])
-    assert jobs["run"]["needs"] == "reconcile" and "always()" in jobs["run"]["if"]
+    assert "versions.sh" not in json.dumps(jobs["reconcile"]) and "--remake" not in json.dumps(jobs)
+    for job in ("run", "build"):
+        assert jobs[job]["needs"] == "reconcile" and "always()" in jobs[job]["if"]
 
     gh = GH(prs=[pr(249, "kb-watch", "kb-watch")], views={249: {"mergeStateStatus": "DIRTY"}})
     got = reconcile.triage(gh, REQUIRED)
-    assert got["remake"]["number"] == 249 and got["waiting"] == [] and gh.calls == []
-
-    m = stale_watch_pr
-    monkeypatch.setattr(reconcile, "ROOT", m["work"])
-    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
-    main = _git(m["work"], "rev-parse", "origin/main")
-    seen = {}
-
-    def run(cmd, cwd, env):
-        seen.update(cmd=cmd, kinds=env["KINDS"], tag=env["TAG"], gates_base=env["GATES_BASE"],
-                    head=_git(cwd, "rev-parse", "HEAD"))
-        return subprocess.CompletedProcess(cmd, 0)
-
-    assert reconcile.remake("origin/kb-watch", run=run) == 0
-    # The PR's own kinds, read from its branch; the review's official pages aren't one of them.
-    assert seen["kinds"] == "client-build polestar addons" and seen["tag"] == "v9.9.9"
-    # versions.sh runs on the current main, and gates against it.
-    assert seen["head"] == main == seen["gates_base"]
-    assert seen["cmd"] == ["bash", "tools/kb/versions.sh"]
-    assert f"base={main}" in (tmp_path / "out").read_text()
-
-
-def test_the_kinds_are_what_the_branch_changed_never_what_main_moved(state):
-    moved = copy.deepcopy(state)
-    moved["foreverdb"]["known"] = "another fingerprint"
-    assert reconcile.changed_kinds(state, state) == {"kinds": [], "tag": "", "data": ""}
-    assert reconcile.changed_kinds(state, moved) == {"kinds": ["foreverdb"], "tag": "", "data": ""}
-    bad = copy.deepcopy(state)
-    bad["polestar"]["known"] = "v1.0; rm -rf /"
-    assert reconcile.changed_kinds(state, bad) == {"kinds": ["polestar"], "tag": "", "data": ""}
+    assert gh.calls == [] and len(got["waiting"]) == 1
+    assert "conflicts with main" in got["waiting"][0] and "next watch run makes it again" in got["waiting"][0]
 
 
 def test_open_prs_are_rebased_or_left_to_a_person_and_the_watch_pr_never_waits_for_one():
@@ -192,7 +132,6 @@ def test_open_prs_are_rebased_or_left_to_a_person_and_the_watch_pr_never_waits_f
     got = reconcile.triage(gh, REQUIRED)
     # Only land.shepherd merges: an older run's auto-merge goes off, nothing arms it again.
     assert gh.calls == [("disarm", 1), ("update", 1)]
-    assert got["remake"] is None
     assert [w.split(" ")[1] for w in got["waiting"]] == ["#2", "#3", "#4"]
     assert all("a person" in w for w in got["waiting"])
 
@@ -203,14 +142,14 @@ def test_a_refused_or_red_watch_pr_is_rebuilt_by_the_next_watch_run_not_left_to_
     failed = {"checks": [{"name": "test", "status": "completed", "conclusion": "failure"}]}
     for p, views in ((pr(430, "kb-watch", "kb-watch", "kb-refused"), {}), (pr(455, "kb-watch"), {455: failed})):
         got = reconcile.triage(GH(prs=[p], views=views), REQUIRED)
-        assert got["remake"] is None and len(got["waiting"]) == 1
+        assert len(got["waiting"]) == 1
         assert "next watch run makes it again" in got["waiting"][0] and "a person" not in got["waiting"][0]
 
 
 def test_a_watch_pr_a_person_pushed_to_is_left_alone():
     gh = GH(prs=[pr(9, "kb-watch")], views={9: {"mergeStateStatus": "DIRTY"}}, foreign={9: ["1a2b3c4d"]})
     got = reconcile.triage(gh, REQUIRED)
-    assert got["remake"] is None and "1a2b3c4d" in got["waiting"][0] and "leaves it alone" in got["waiting"][0]
+    assert "1a2b3c4d" in got["waiting"][0] and "leaves it alone" in got["waiting"][0]
     assert gh.calls == []
 
 
@@ -273,7 +212,7 @@ def test_nothing_is_done_when_nothing_is_stale(state):
                "body": "<!-- kb-watch:refused-watch -->\nPR #9 is open, not merged: the gates refused it."},
               {"number": 3, "updatedAt": "2026-11-25T00:00:00Z", "body": "<!-- kb-watch:budget -->\nOver"}]
     gh = GH(prs=[pr(9, "kb-watch")], issues=issues)  # up to date, auto-merge on, checks running
-    assert reconcile.triage(gh, REQUIRED) == {"remake": None, "waiting": []}
+    assert reconcile.triage(gh, REQUIRED) == {"waiting": []}
     assert gh.calls == []
     sleep, now = clock()
     waiting = reconcile.settle(gh, REQUIRED, lambda: state, lambda: ["total: over"], deadline_s=120,
@@ -281,7 +220,7 @@ def test_nothing_is_done_when_nothing_is_stale(state):
     assert gh.calls == [] and waiting and "kb-watch" in waiting[0]
 
     quiet = GH()
-    assert reconcile.triage(quiet, REQUIRED) == {"remake": None, "waiting": []}
+    assert reconcile.triage(quiet, REQUIRED) == {"waiting": []}
     assert reconcile.settle(quiet, REQUIRED, lambda: state, lambda: [], deadline_s=60) == []
     assert quiet.calls == []
 

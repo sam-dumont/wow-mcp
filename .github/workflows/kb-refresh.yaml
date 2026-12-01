@@ -8,23 +8,29 @@
 # public repository's checks like any other.
 #
 # Every run, whatever its mode, starts with `reconcile` (environment
-# main-only, the App's token, no model; tools/kb/reconcile.py): what earlier
-# runs left open is brought up to date before this run does anything. Every
-# open PR of the job is rebased when BEHIND; the watch PR, when it conflicts
-# with main, is made again on the current main with the kinds it carries (read
-# from its branch, never from this run) and gated; the job then stays with the
-# PRs until they merge (45 minutes for all). Every open kb-watch issue whose
-# condition holds on main is closed with a one-line why. Red while a PR waits
-# for a person. 2026-11-25: #249 sat CONFLICTING for hours and #212 and #171
-# stayed open a day after their PRs merged: only the same mode's next run
-# looked again, and only the run that opened a PR could make it again.
+# main-only, the App's token, no model, no upstream code;
+# tools/kb/reconcile.py): what earlier runs left open is brought up to date
+# before this run does anything. Every open PR of the job is rebased when
+# BEHIND; the job then stays with the PRs until they merge (45 minutes for
+# all). A watch PR that conflicts with main waits for the next watch run,
+# which rebuilds it from main. Every open kb-watch issue whose condition holds
+# on main is closed with a one-line why. Red while a PR waits. 2026-11-25:
+# #249 sat CONFLICTING for hours and #212 and #171 stayed open a day after
+# their PRs merged: only the same mode's next run looked again.
 #
-# Then two jobs, so the App's key and the model never meet: `run` (no
-# environment, so its OIDC subject stays the federation rule's) does the
-# work, the model passes and the gates, with the mirror's read-only token;
-# what it would write to GitHub (the commits, the issues) goes to `land` as
-# an artifact. `land` (environment main-only) holds the App's token, opens
-# and merges the PR and keeps the issues. Every
+# Then two trust levels (docs/kb.md, "Two jobs, two trust levels";
+# 2026-12-01, after the review of #464). The build jobs run what an upstream
+# controls: `build` (watch) runs Polestar's planner and Lua and the exporters
+# on its release; `run` (the model's modes) hands web pages to the model.
+# Neither has an environment, a secret, the App's token or a cache it writes;
+# `build` has no OIDC either. Each hands over one artifact (tools/kb/apply.py
+# pack), assumed written by an attacker. `land` (environment main-only) runs
+# only main's code from its own checkout, reads that artifact as data
+# (tools/kb/apply.py apply: every path and line against tools/kb/allowed.py,
+# no links, no executables, size caps, the shrink guard, the licence checks
+# made again from the releases), commits it itself, runs the gates, and only
+# then mints the App's token, opens and merges the PR and keeps the issues.
+# Nothing from the artifact is run, imported or sourced there. Every
 # mode ends in one PR that merges on its own when the gates pass (owner,
 # 2026-11-20: "the goal is automated refreshes"); an issue (label kb-watch)
 # is only for what the gates or a check refused, and says why.
@@ -93,13 +99,11 @@
 # main's ruleset wants a branch up to date, so whenever the
 # PR goes BEHIND it is rebased on main (`gh pr update-branch --rebase`, the
 # App's token, so the checks run again). Refused or red: one issue says what
-# a person decides, and the next watch run rebuilds the PR from main. A watch change is deterministic, so a conflict with a main
-# that moved never refuses it: `land` makes it again on the current main with
-# the kinds its commits carry (tools/kb/reconcile.py --remake: versions.sh,
-# the gates on it) and lands that, twice at most
-# (2026-11-22: #140, Polestar v0.4.2.2, refused on a fixture conflict).
+# a person decides, and the next watch run rebuilds the PR from main. A watch
+# change that conflicts with a main that moved is made again by the next
+# watch run, never in `land`: making it again runs Polestar's code.
 # The run ends red unless its PR merged: a refusal, a failed required check,
-# a conflict that outlived the tries, or no merge within 45 minutes. The lab's
+# a conflict, or no merge within 45 minutes. The lab's
 # scheduler waits for the run and fails its CronJob on red
 # (CronJobNotSucceeding), so a stuck PR reaches the owner. While a model's PR
 # is still open after `reconcile`, the run of its mode adds nothing; a watch
@@ -135,11 +139,9 @@ on:
         type: string
         default: ""
 
-# GITHUB_TOKEN only reads (the public repository too); writes go to the
-# public repository with the App's token, in `land`.
-permissions:
-  contents: read
-  id-token: write
+# Nothing by default: each job says what it needs. GITHUB_TOKEN only ever
+# reads; writes go to the public repository with the App's token, in `land`.
+permissions: {}
 
 concurrency:
   group: kb-refresh
@@ -147,16 +149,13 @@ concurrency:
 
 jobs:
   # What earlier runs left open, before this run's own work (header,
-  # tools/kb/reconcile.py). The lane made again here runs Polestar's code: it
-  # gets the mirror's read-only token, never the App's.
+  # tools/kb/reconcile.py). Only main's code runs here: no lane, no export.
   reconcile:
     if: github.repository_id == '1465633168' && (github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     environment: main-only
-    # A remake (the lane and its gates, up to an hour), the gates again if
-    # main moved meanwhile (an hour), up to 45 minutes with the PR, then 45
-    # with the other PRs.
-    timeout-minutes: 240
+    # Up to 45 minutes with the open PRs.
+    timeout-minutes: 90
     permissions:
       contents: read
     env:
@@ -173,6 +172,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # No cache: a build job (upstream code) could have written one.
+          enable-cache: false
       - run: uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai
       - name: Set up
         run: |
@@ -192,65 +194,11 @@ jobs:
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
-      - name: Open PRs (rebased, re-armed, the one to make again)
+      - name: Open PRs (rebased, auto-merge off)
         id: prs
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: uv run --frozen python tools/kb/reconcile.py --prs
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.prs.outputs.remake != ''
-        with:
-          node-version: 24.5.0
-      - name: The watch PR made again on the current main
-        id: remake
-        if: steps.prs.outputs.remake != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ steps.prs.outputs.remake }}
-        run: |
-          set -eu
-          git fetch -q origin +kb-watch:refs/remotes/origin/kb-watch
-          GATES_OUT="$RUNNER_TEMP/gates-remake.json" uv run --frozen python tools/kb/reconcile.py --remake origin/kb-watch
-          base=$(git rev-parse origin/main)
-          echo "title=KB watch $(date -u +%F): $(git log --reverse --format=%s "$base..HEAD" | paste -sd ';' - | cut -c1-180)" >> "$GITHUB_OUTPUT"
-          {
-            echo "PR #$PR conflicted with main. The versions lane is deterministic, so the refresh job made it again on the current main (tools/kb/reconcile.py --remake), with the kinds the PR carried:"
-            git log --reverse --format='- %s' "$base..HEAD"
-            cat "$RUNNER_TEMP/kb-foreverdb.md" 2>/dev/null || true
-          } > "$RUNNER_TEMP/remake-body.md"
-      # An App token lasts an hour; the remake and the gates after a rebase
-      # take about that each on this runner. So every step that writes gets a
-      # token minted just before it, and the rebase and its gates run in a
-      # step of their own, before it (tools/kb/land.py --rebase-out). 2026-11-24
-      # and 11-25: the push and the issues failed on an expired token.
-      - name: Rebased on main, the gates again (no token)
-        if: steps.remake.outcome == 'success'
-        env:
-          BRANCH: kb-watch
-          BASE: ${{ steps.remake.outputs.base }}
-        run: uv run --frozen python tools/kb/land.py --branch "$BRANCH" --base "$BASE" --rebase-out "$RUNNER_TEMP/land-prep.json"
-      - name: A fresh token to land it
-        id: token_land
-        if: steps.remake.outcome == 'success'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          owner: sam-dumont
-          repositories: wow-mcp
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-      - name: Land it
-        if: steps.remake.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ steps.token_land.outputs.token }}
-          TITLE: ${{ steps.remake.outputs.title }}
-          BASE: ${{ steps.remake.outputs.base }}
-        run: >-
-          uv run --frozen python tools/kb/land.py --mode watch --branch kb-watch --regen --last
-          --base "$BASE" --gates "$RUNNER_TEMP/gates-remake.json" --gates-md "$RUNNER_TEMP/gates-remake.md"
-          --title "$TITLE" --body-file "$RUNNER_TEMP/remake-body.md" --prepared "$RUNNER_TEMP/land-prep.json"
       - name: A fresh token to stay with the PRs
         id: token_settle
         if: always() && steps.token.outcome == 'success'
@@ -269,25 +217,131 @@ jobs:
           GH_TOKEN: ${{ steps.token_settle.outputs.token }}
         run: uv run --frozen python tools/kb/reconcile.py --settle
 
+  # The watch's build. Upstream release code runs here (Polestar's planner
+  # and Lua, the exporters on its files, ForeverDB.net's and forever-db's
+  # downloads), so the job holds nothing worth taking: no environment, no
+  # secret, no App token, no OIDC token (no id-token permission), no cache
+  # it reads or writes, and the mirror's read-only token only for the version
+  # checks (tools/kb/versions.sh drops it before any upstream code runs).
+  # Everything it hands over is one artifact that `land` checks as data.
+  build:
+    needs: reconcile
+    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode == 'watch'
+    runs-on: ubuntu-24.04
+    # A Polestar bump adds a 450 MB clone and the exports; the daily rebuild
+    # took 13 minutes on 2026-11-26.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      MODE: watch
+      BRANCH: kb-watch
+      KB_REPO: sam-dumont/wow-mcp
+      GH_REPO: sam-dumont/wow-mcp
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sam-dumont/wow-mcp
+          ref: main
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # No cache, read or written: upstream code runs in this job.
+          enable-cache: false
+      - run: uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai
+      - name: Where the run starts
+        id: base
+        run: |
+          set -eu
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "WHY=$RUNNER_TEMP/kb-why.json" >> "$GITHUB_ENV"
+          echo '{}' > "$RUNNER_TEMP/kb-why.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+      - name: Watch
+        id: watch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --frozen python tools/kb/watch.py --kinds versions
+      # --- The versions lane (tools/kb/versions.sh): addon releases checked
+      # and accepted, a Polestar or forever-db release checked, its tag moved,
+      # the exports that read it rerun and the test data regenerated, a client
+      # build's exports rerun, ForeverDB.net's data downloaded, checked and
+      # exported. One commit per kind; a refused kind gets its reason in $WHY.
+      # Then every daily export of tools/kb/rebuild.py, one more commit when
+      # a file came out different. Every watch run, a version moved or not.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # route-reference.yml's: Math.hypot and friends may round differently elsewhere.
+          node-version: 24.5.0
+      - name: Versions and the daily rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KINDS: ${{ steps.watch.outputs.kinds }}
+          TAG: ${{ steps.watch.outputs.polestar_tag }}
+          FDB_TAG: ${{ steps.watch.outputs.forever_db_tag }}
+        run: tools/kb/versions.sh
+      - name: Commit and describe
+        id: pr
+        if: always() && steps.base.outcome == 'success'
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          set -eu
+          git add -A
+          git diff --cached --quiet || git commit -qm "kb-refresh $MODE"
+          {
+            echo "What the refresh job landed, from what tools/kb/watch.py saw change:"
+            git log --reverse --format='- %s' "$BASE..HEAD"
+            # What ForeverDB's data moved (tools/kb/bump.py foreverdb --summary).
+            cat "$RUNNER_TEMP/kb-foreverdb.md" 2>/dev/null || true
+          } > "$RUNNER_TEMP/pr-body.md"
+          echo "title=KB $MODE $(date -u +%F): $(git log --reverse --format=%s "$BASE..HEAD" | paste -sd ';' - | cut -c1-180)" >> "$GITHUB_OUTPUT"
+      # One tar: the files each commit changed, a manifest, the reasons and
+      # the PR text. `land` reads it as data (tools/kb/apply.py).
+      - name: Hand over to land
+        if: always() && steps.base.outcome == 'success'
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+          TITLE: ${{ steps.pr.outputs.title }}
+          KINDS: ${{ steps.watch.outputs.kinds }}
+        run: >-
+          uv run --frozen python tools/kb/apply.py pack --base "$BASE" --mode "$MODE" --out "$RUNNER_TEMP/candidate"
+          --kinds "$KINDS" --title "$TITLE" --why "$WHY" --body "$RUNNER_TEMP/pr-body.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.base.outcome == 'success'
+        with:
+          name: kb-candidate
+          path: ${{ runner.temp }}/candidate/
+          retention-days: 1
+          if-no-files-found: ignore
+
+  # The model's modes (review, refresh, sweep). No upstream release code runs
+  # here, but the model reads web pages: the same rule as `build`, no write
+  # token, no key, one artifact `land` checks as data. The id-token
+  # permission is the model pass's (Workload Identity Federation).
   run:
     needs: reconcile
     # After reconcile, red or not: what this run does is its own.
-    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled'
+    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode != 'watch'
     runs-on: ubuntu-24.04
-    # The gates run the whole suite in one job here (pytest alone 51 minutes
-    # on 2026-11-25; CI splits it over 4): the step took 33 minutes on 11-23,
-    # 62 on 11-24, and passed 61 on 11-26, when the old 75-minute limit
-    # cancelled the run after a 13-minute daily rebuild. A Polestar bump adds
-    # a 450 MB clone and the exports.
+    permissions:
+      contents: read
+      # The model pass's token exchange (Workload Identity Federation).
+      id-token: write
+    # The model passes, the community and the lifecycle; the gates run in
+    # `land` and the suite as the PR's own CI.
     timeout-minutes: 150
     # GH_TOKEN (the mirror's token: it only reads) is given to the steps
     # that read GitHub and to no other: never to the model passes, which
-    # handle outside text, nor to the gates, which run the tests. The
+    # handle outside text. The
     # checkout keeps no credentials either.
     outputs:
-      base: ${{ steps.base.outputs.sha }}
-      title: ${{ steps.pr.outputs.title }}
-      kinds: ${{ steps.watch.outputs.kinds }}
       refresh: ${{ steps.refresh.outcome }}
     env:
       # The model pass's spend cap per run, in USD (tools/kb/refresh.py).
@@ -312,6 +366,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # No cache, read or written: the model reads web pages in this job.
+          enable-cache: false
       # The kb group (anthropic, by hash from uv.lock), and what the test
       # suite needs, as CI's test job installs it (the analysis extras too:
       # without openai the gates failed a test CI passes, 2026-11-22).
@@ -341,13 +398,12 @@ jobs:
       # Free: versions in watch mode, the official pages' hashes in review mode.
       - name: Watch
         id: watch
-        if: env.MODE == 'watch' || env.MODE == 'review'
+        if: env.MODE == 'review'
         env:
           GH_TOKEN: ${{ github.token }}
-          WATCH: ${{ env.MODE == 'watch' && 'versions' || 'official' }}
-        run: uv run --frozen python tools/kb/watch.py --kinds "$WATCH"
+        run: uv run --frozen python tools/kb/watch.py --kinds official
       - name: Nothing new while the last PR is open
-        if: (env.MODE == 'watch' || env.MODE == 'review') && steps.open.outputs.pr != ''
+        if: env.MODE == 'review' && steps.open.outputs.pr != ''
         env:
           KINDS: ${{ steps.watch.outputs.kinds }}
           PR: ${{ steps.open.outputs.pr }}
@@ -355,32 +411,6 @@ jobs:
           set -eu
           why="PR #$PR from an earlier run is still open: the reconcile job keeps it moving (its log says why it hasn't merged; one labelled kb-refused waits for a person), and the next run lands this change."
           for k in $KINDS; do jq --arg k "$k" --arg w "$why" '.[$k] = $w' "$WHY" > "$WHY.new" && mv "$WHY.new" "$WHY"; done
-
-      # --- The versions lane (tools/kb/versions.sh): addon releases checked
-      # and accepted, a Polestar or forever-db release checked, its tag moved,
-      # the exports that read it rerun and the test data regenerated, a client
-      # build's exports rerun, ForeverDB.net's data downloaded, checked and
-      # exported. One commit per kind; a refused kind gets its reason in $WHY.
-      # Then every daily export of tools/kb/rebuild.py, one more commit when
-      # a file came out different.
-      # GH_TOKEN (read-only) for the checks only: the script drops it, and
-      # the job's OIDC and runtime tokens, before it runs Polestar's code.
-      # `land` runs the same script again on the current main when main
-      # moved under the PR and the change conflicts with it.
-      # Every watch run, a version moved or not: the daily rebuild.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: env.MODE == 'watch' && steps.open.outputs.pr == ''
-        with:
-          # route-reference.yml's: Math.hypot and friends may round differently elsewhere.
-          node-version: 24.5.0
-      - name: Versions and the daily rebuild
-        if: env.MODE == 'watch' && steps.open.outputs.pr == ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          KINDS: ${{ steps.watch.outputs.kinds }}
-          TAG: ${{ steps.watch.outputs.polestar_tag }}
-          FDB_TAG: ${{ steps.watch.outputs.forever_db_tag }}
-        run: tools/kb/versions.sh
 
       # --- The model passes.
       - name: Pages for the model pass
@@ -560,56 +590,43 @@ jobs:
           # The model's records tools/kb/vet.py kept out of the PR, and why.
           cat "$RUNNER_TEMP/kb-dropped.md" >> "$body" 2>/dev/null || true
           echo "title=$title" >> "$GITHUB_OUTPUT"
-      # No token here. The test suite runs as the PR's own CI, which
-      # tools/kb/land.py waits for (every check green) before it merges. A
-      # refusal is the verdict in gates.json, not a red step.
-      - name: Gates
-        if: steps.pr.outputs.committed == '1'
-        env:
-          BASE: ${{ steps.base.outputs.sha }}
-        run: >-
-          uv run --frozen python tools/kb/gates.py --base "$BASE" --no-tests
-          --out "$RUNNER_TEMP/gates.json" --markdown "$RUNNER_TEMP/gates.md" || true
-      # Everything `land` needs, whatever happened: the commits since the
-      # base (a bundle), the reasons, the PR text, the gates' verdict, the
-      # texts the model read (the gates again after a rebase) and the
-      # issues the tools kept. One day, in this private repository.
+      # One tar: the files each commit changed, a manifest, the reasons, the
+      # PR text, the texts the model read (the licence gate's) and the issues
+      # the tools kept. `land` reads it as data (tools/kb/apply.py) and runs
+      # the gates itself.
       - name: Hand over to land
-        if: always()
+        if: always() && steps.base.outcome == 'success'
         env:
           BASE: ${{ steps.base.outputs.sha }}
-        run: |
-          set -u
-          out="$RUNNER_TEMP/handoff"
-          mkdir -p "$out"
-          if [ -n "$BASE" ] && [ "$(git rev-parse HEAD)" != "$BASE" ]; then
-            git bundle create "$out/kb.bundle" HEAD "^$BASE"
-          fi
-          for f in kb-why.json kb-sources.jsonl kb-issues.jsonl pr-body.md gates.json gates.md; do
-            [ -f "$RUNNER_TEMP/$f" ] && cp "$RUNNER_TEMP/$f" "$out/"
-          done
-          ls -la "$out"
+          TITLE: ${{ steps.pr.outputs.title }}
+          KINDS: ${{ steps.watch.outputs.kinds }}
+        run: >-
+          uv run --frozen python tools/kb/apply.py pack --base "$BASE" --mode "$MODE" --out "$RUNNER_TEMP/candidate"
+          --kinds "$KINDS" --title "$TITLE" --why "$WHY" --body "$RUNNER_TEMP/pr-body.md"
+          --sources "$KB_SOURCES" --issues "$KB_ISSUES_OUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && steps.base.outcome == 'success'
         with:
-          name: kb-handoff
-          path: ${{ runner.temp }}/handoff/
+          name: kb-candidate
+          path: ${{ runner.temp }}/candidate/
           retention-days: 1
           if-no-files-found: ignore
 
   # The writes, with the App's token: the PR (merged when the gates and the
   # public repository's checks pass), the issues. The App's key lives in the
-  # environment main-only; this job runs no model and reads no page.
+  # environment main-only. This job runs only main's code, from its own fresh
+  # checkout: it reads the build job's artifact as data (tools/kb/apply.py),
+  # commits it itself, runs the gates on it, and only then mints a token. No
+  # upstream code, no model, no page, no cache.
   land:
-    needs: run
-    if: github.repository_id == '1465633168' && (always() && github.ref == 'refs/heads/main' && needs.run.result != 'cancelled' && needs.run.result != 'skipped')
+    needs: [run, build]
+    if: github.repository_id == '1465633168' && (always() && github.ref == 'refs/heads/main' && !contains(needs.*.result, 'cancelled') && (needs.run.result != 'skipped' || needs.build.result != 'skipped'))
     runs-on: ubuntu-24.04
     environment: main-only
-    # Per try: the gates again after a rebase (up to an hour since
-    # 2026-11-24), then up to 45 minutes with the PR until it merges
-    # (tools/kb/land.py SHEPHERD_S); a change made again on a moved main adds
-    # a lane and its gates (up to an hour). Three tries: GitHub's 6 hours.
-    timeout-minutes: 360
+    # The licence checks again (a release zip or two), the gates after a
+    # rebase (up to an hour since 2026-11-24), then up to 45 minutes with the
+    # PR until it merges (tools/kb/land.py SHEPHERD_S).
+    timeout-minutes: 180
     permissions:
       contents: read
     env:
@@ -617,47 +634,69 @@ jobs:
       BRANCH: kb-${{ inputs.mode == 'meta' && 'review' || inputs.mode }}
       KB_REPO: sam-dumont/wow-mcp
       GH_REPO: sam-dumont/wow-mcp
-      BASE: ${{ needs.run.outputs.base }}
+      # The build job of this mode: `build` for watch, `run` for the others.
+      BUILT: ${{ inputs.mode == 'watch' && needs.build.result || needs.run.result }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
         with:
           egress-policy: audit
-      # The public repository at the run's base: land.py rebases on its main
-      # if it moved, and pushes there.
+      # Main as it is now, never the build job's tree: every script below is
+      # main's own.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sam-dumont/wow-mcp
-          ref: ${{ needs.run.outputs.base || 'main' }}
+          ref: main
           persist-credentials: false
           fetch-depth: 0
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      # The gates run again after a rebase: the suite's dependencies, as CI's.
+        with:
+          # No cache: a build job could have written one.
+          enable-cache: false
+      # The gates' dependencies, as CI's.
       - run: uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai
+      # Into its own folder outside the checkout; nothing in it is run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
-          name: kb-handoff
-          path: ${{ runner.temp }}/handoff
-      - name: Where the run left off
+          name: kb-candidate
+          path: ${{ runner.temp }}/candidate
+      # tools/kb/apply.py (module doc): every member read into memory, every
+      # path and line against tools/kb/allowed.py, the shrink guard, the
+      # licence checks made again from the releases (GH_TOKEN: the mirror's,
+      # read-only, for GitHub's API). Refused: nothing is committed and
+      # stopped.json says why; Land files the one stop issue.
+      - name: Check the build job's candidate and commit it (main's code; the candidate is data)
+        id: apply
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           HANDOFF="$RUNNER_TEMP/handoff"
-          echo "HANDOFF=$HANDOFF" >> "$GITHUB_ENV"
           mkdir -p "$HANDOFF"
-          [ -f "$HANDOFF/kb-why.json" ] || echo '{}' > "$HANDOFF/kb-why.json"
-          echo "WHY=$HANDOFF/kb-why.json" >> "$GITHUB_ENV"
-          echo "KB_SOURCES=$HANDOFF/kb-sources.jsonl" >> "$GITHUB_ENV"
+          {
+            echo "HANDOFF=$HANDOFF"
+            echo "WHY=$HANDOFF/kb-why.json"
+            echo "KB_SOURCES=$HANDOFF/kb-sources.jsonl"
+          } >> "$GITHUB_ENV"
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
-          if [ -f "$HANDOFF/kb.bundle" ]; then
-            git fetch -q "$HANDOFF/kb.bundle" HEAD
-            git switch -qc "$BRANCH" FETCH_HEAD
-          else
-            git switch -qc "$BRANCH"
-          fi
-          git log --oneline "${BASE:-HEAD}..HEAD"
+          uv run --frozen python tools/kb/apply.py apply --candidate "$RUNNER_TEMP/candidate" --mode "$MODE" \
+            --branch "$BRANCH" --out "$HANDOFF"
+          [ -f "$HANDOFF/kb-why.json" ] || echo '{}' > "$HANDOFF/kb-why.json"
+          git log --oneline -n 20 "origin/main..HEAD"
+      # No token here. The test suite runs as the PR's own CI, which
+      # tools/kb/land.py waits for (every check green) before it merges. A
+      # refusal is the verdict in gates.json, not a red step.
+      - name: Gates (main's code on the candidate's data, no token)
+        if: steps.apply.outputs.committed == '1'
+        env:
+          BASE: ${{ steps.apply.outputs.base }}
+        run: >-
+          uv run --frozen python tools/kb/gates.py --base "$BASE" --no-tests
+          --out "$HANDOFF/gates.json" --markdown "$HANDOFF/gates.md" || true
       - name: Mint the App's token for the public repository
         id: token
+        if: always() && steps.apply.outcome == 'success'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
@@ -668,32 +707,30 @@ jobs:
           permission-issues: write
           permission-pull-requests: write
       - name: Labels
+        if: always() && steps.token.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: |
           gh label create kb-watch --color 5319e7 --description "KB refresh job, a source changed" --force
           gh label create kb-refused --color b60205 --description "KB refresh job: the gates refused it, a person decides" --force
       - name: The issues the run kept (sweep, size budget)
-        if: hashFiles(format('{0}/handoff/kb-issues.jsonl', runner.temp)) != ''
+        if: always() && steps.token.outcome == 'success' && hashFiles(format('{0}/handoff/kb-issues.jsonl', runner.temp)) != ''
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: uv run --frozen python tools/kb/web.py --replay-issues "$HANDOFF/kb-issues.jsonl"
       # Red unless the PR merged (tools/kb/land.py): the lab's scheduler
-      # reports a red run. The issues below run anyway. In watch mode
-      # (`--regen`) a conflict with a main that moved is outcome `moved`: the
-      # versions lane runs again on the current main (GH_TOKEN read-only for
-      # its checks, no App token in reach of Polestar's code, the gates on
-      # what it made), then lands again; the third try's `moved` is red, and
-      # the next run's reconcile makes it again, whatever its mode.
+      # reports a red run. The issues below run anyway. In watch mode a
+      # conflict with a main that moved is outcome `moved`, red here; the next
+      # watch run makes it again from main.
       - name: Rebased on main, the gates again (no token)
         id: prep
-        if: needs.run.result == 'success'
+        if: env.BUILT == 'success' && steps.apply.outcome == 'success'
         env:
-          BASE: ${{ needs.run.outputs.base }}
+          BASE: ${{ steps.apply.outputs.base }}
         run: uv run --frozen python tools/kb/land.py --branch "$BRANCH" --base "$BASE" --rebase-out "$RUNNER_TEMP/land-prep.json"
       - name: A fresh token to land
         id: token_land
-        if: needs.run.result == 'success'
+        if: env.BUILT == 'success' && steps.apply.outcome == 'success'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
@@ -705,100 +742,19 @@ jobs:
           permission-pull-requests: write
       - name: Land (merge when the gates passed)
         id: land
-        if: needs.run.result == 'success'
+        if: env.BUILT == 'success' && steps.apply.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.token_land.outputs.token }}
-          TITLE: ${{ needs.run.outputs.title }}
-          KINDS: ${{ needs.run.outputs.kinds }}
+          TITLE: ${{ steps.apply.outputs.title }}
+          KINDS: ${{ steps.apply.outputs.kinds }}
+          BASE: ${{ steps.apply.outputs.base }}
           REGEN: ${{ env.MODE == 'watch' && '1' || '' }}
         run: >-
-          uv run --frozen python tools/kb/land.py --mode "$MODE" --branch "$BRANCH" ${REGEN:+"--regen"}
+          uv run --frozen python tools/kb/land.py --mode "$MODE" --branch "$BRANCH" ${REGEN:+--regen} ${REGEN:+--last}
           --base "$BASE" --gates "$HANDOFF/gates.json" --gates-md "$HANDOFF/gates.md"
-          --title "$TITLE" --body-file "$HANDOFF/pr-body.md"
+          --title "$TITLE" --body-file "$HANDOFF/pr-body.md" --stopped "$HANDOFF/stopped.json"
           --kinds "$KINDS" --why-out "$WHY" --landed-out "$RUNNER_TEMP/kb-landed.json" --state-out "$RUNNER_TEMP/watch-state.json"
           --prepared "$RUNNER_TEMP/land-prep.json"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.land.outputs.outcome == 'moved'
-        with:
-          node-version: 24.5.0
-      - name: Made again on the current main (1)
-        id: regen1
-        if: steps.land.outputs.outcome == 'moved'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # The kinds of the commits it couldn't land (HEAD), not a fresh look.
-        run: GATES_OUT="$RUNNER_TEMP/gates-regen.json" uv run --frozen python tools/kb/reconcile.py --remake HEAD
-      - name: Rebased on main, the gates again (1, no token)
-        id: prep1
-        if: steps.regen1.outcome == 'success'
-        env:
-          BASE: ${{ steps.regen1.outputs.base }}
-        run: uv run --frozen python tools/kb/land.py --branch "$BRANCH" --base "$BASE" --rebase-out "$RUNNER_TEMP/land-prep1.json"
-      - name: A fresh token to land again (1)
-        id: token_land1
-        if: steps.regen1.outcome == 'success'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          owner: sam-dumont
-          repositories: wow-mcp
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-      - name: Land again (1)
-        id: land1
-        if: steps.regen1.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ steps.token_land1.outputs.token }}
-          TITLE: ${{ needs.run.outputs.title }}
-          KINDS: ${{ needs.run.outputs.kinds }}
-          BASE: ${{ steps.regen1.outputs.base }}
-        run: >-
-          uv run --frozen python tools/kb/land.py --mode "$MODE" --branch "$BRANCH" --regen
-          --base "$BASE" --gates "$RUNNER_TEMP/gates-regen.json" --gates-md "$RUNNER_TEMP/gates-regen.md"
-          --title "$TITLE" --body-file "$HANDOFF/pr-body.md"
-          --kinds "$KINDS" --why-out "$WHY" --landed-out "$RUNNER_TEMP/kb-landed.json" --state-out "$RUNNER_TEMP/watch-state.json"
-          --prepared "$RUNNER_TEMP/land-prep1.json"
-      - name: Made again on the current main (2)
-        id: regen2
-        if: steps.land1.outputs.outcome == 'moved'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # The kinds of the commits it couldn't land (HEAD), not a fresh look.
-        run: GATES_OUT="$RUNNER_TEMP/gates-regen.json" uv run --frozen python tools/kb/reconcile.py --remake HEAD
-      - name: Rebased on main, the gates again (2, no token)
-        id: prep2
-        if: steps.regen2.outcome == 'success'
-        env:
-          BASE: ${{ steps.regen2.outputs.base }}
-        run: uv run --frozen python tools/kb/land.py --branch "$BRANCH" --base "$BASE" --rebase-out "$RUNNER_TEMP/land-prep2.json"
-      - name: A fresh token to land again (2)
-        id: token_land2
-        if: steps.regen2.outcome == 'success'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          owner: sam-dumont
-          repositories: wow-mcp
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-      - name: Land again (2, the last)
-        id: land2
-        if: steps.regen2.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ steps.token_land2.outputs.token }}
-          TITLE: ${{ needs.run.outputs.title }}
-          KINDS: ${{ needs.run.outputs.kinds }}
-          BASE: ${{ steps.regen2.outputs.base }}
-        run: >-
-          uv run --frozen python tools/kb/land.py --mode "$MODE" --branch "$BRANCH" --regen --last
-          --base "$BASE" --gates "$RUNNER_TEMP/gates-regen.json" --gates-md "$RUNNER_TEMP/gates-regen.md"
-          --title "$TITLE" --body-file "$HANDOFF/pr-body.md"
-          --kinds "$KINDS" --why-out "$WHY" --landed-out "$RUNNER_TEMP/kb-landed.json" --state-out "$RUNNER_TEMP/watch-state.json"
-          --prepared "$RUNNER_TEMP/land-prep2.json"
 
       # Last, whatever happened: a kind main still doesn't know keeps one
       # issue that says why (a step's reason, or this run's link when it
@@ -819,12 +775,14 @@ jobs:
         if: always() && (env.MODE == 'watch' || env.MODE == 'review')
         env:
           GH_TOKEN: ${{ steps.token_issues.outputs.token }}
+          BASE: ${{ steps.apply.outputs.base }}
           # Each mode keeps its own kinds' issues only.
           WATCH: ${{ env.MODE == 'watch' && 'versions' || 'official' }}
         run: |
           set -euo pipefail
           state="$RUNNER_TEMP/watch-state.json"
-          [ -s "$state" ] || git show "${BASE:-HEAD}:data/kb/watch.json" > "$state"
+          [ -s "$state" ] || git show "${BASE:-origin/main}:data/kb/watch.json" > "$state"
+          [ -f "${WHY:-}" ] || { WHY="$RUNNER_TEMP/kb-why-none.json"; echo '{}' > "$WHY"; }
           uv run --frozen python tools/kb/watch.py --github --kinds "$WATCH" --state "$state" --why "$WHY" \
             --landed "$RUNNER_TEMP/kb-landed.json" \
             | tee "$RUNNER_TEMP/issues.json"
@@ -834,9 +792,7 @@ jobs:
       # scheduler waits for it). 2026-11-22: Polestar v0.4.2.1 sat in an issue
       # nobody read.
       - name: Red when a change waits for a person
-        if: >-
-          (env.MODE == 'watch' || env.MODE == 'review') && steps.land.outcome == 'success'
-          && steps.land1.outcome != 'failure' && steps.land2.outcome != 'failure'
+        if: (env.MODE == 'watch' || env.MODE == 'review') && steps.land.outcome == 'success'
         run: |
           set -eu
           # tools/kb/watch.py `red_kinds`: a kind this run landed that only
@@ -852,10 +808,14 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.token_issues.outputs.token }}
         run: uv run --frozen python tools/kb/land.py --failed --mode "$MODE" --branch "$BRANCH"
-      - name: Red when the daily rebuild failed
+      - name: Red when the build failed or the daily rebuild did
         if: always() && env.MODE == 'watch'
         run: |
           set -eu
+          if [ "$BUILT" != success ]; then
+            echo "::error::The build job ended $BUILT: read its log."
+            exit 1
+          fi
           if jq -e '.rebuild' "$WHY" >/dev/null 2>&1; then
             echo "::error::$(jq -r '.rebuild' "$WHY")"
             exit 1

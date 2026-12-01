@@ -12,16 +12,18 @@ every run starts with tools/kb/reconcile.py, whatever its mode.
 Needs GH_TOKEN (contents, pull requests and issues write); it runs no model
 and reads no page. In order:
 
+0. `--stopped`: tools/kb/apply.py refused the build job's candidate. Nothing
+   is pushed; the stop is kept (outcome `candidate`).
 1. Nothing committed since `--base`: nothing to land.
 2. main moved since the run started: rebase on it and run the gates again
    (a subprocess without the token), so what merges is what was tested. A
    conflict refuses, except with `--regen` (watch mode: the versions lane is
    deterministic): the outcome is then `moved`, nothing is pushed, and the
-   workflow makes the change again on the current main with the kinds it
-   carries (tools/kb/reconcile.py --remake) and lands that, a bounded number of times (`--last`
-   on the final try makes `moved` red). 2026-11-22: #140, Polestar
-   v0.4.2.2, was refused because semantic wave 1 had regenerated the same
-   plan inputs meanwhile; Polestar's numbers are never a reason to refuse.
+   next watch run makes the change again from main (`--last` makes `moved`
+   red; since 2026-12-01 nothing makes it again in the job with the key).
+   2026-11-22: #140, Polestar v0.4.2.2, was refused because semantic wave 1
+   had regenerated the same plan inputs meanwhile; Polestar's numbers are
+   never a reason to refuse.
 3. Push the branch (one per mode, force-pushed), open or edit its PR, the
    gates' verdict in the body.
 4. Gates passed: the job stays with the PR (`shepherd`) and merges it
@@ -365,6 +367,9 @@ def why_text(outcome: str, n: int | None, detail: str, gates_md: str) -> str:
     pr = f"PR #{n}" if n else "The PR"
     if outcome == "refused":
         return f"{pr} is open, not merged: the gates refused it.\n\n{gates_md}"
+    if outcome == "candidate":
+        return ("The build job's update was refused by main's checks (tools/kb/apply.py) before anything was "
+                f"pushed; {'PR #' + str(n) + ' is left as it was' if n else 'no PR'}.\n\n{gates_md}")
     if outcome == "moved":
         return (f"{pr} wasn't merged: main kept moving and the change still conflicted after it was made again "
                 f"on it; the next watch run makes it again on the current main.")
@@ -400,6 +405,13 @@ def decide(outcome: str, n: int | None, refused: list[str]) -> str:
         return ("Nothing to decide yet: the checks or main kept moving. The next run tries again; read the PR if "
                 "it repeats.")
     lines = []
+    if any(r.startswith("candidate:") for r in refused):
+        lines.append("Candidate: the job that builds the update (it runs upstream release code, with no key) handed "
+                     "over something main's checks refuse: a file off the list, a link or an executable, a pinned "
+                     "line changed beyond its version, a file over its size cap, or a release whose licence moved. "
+                     "Read the build job's log of this run. A real upstream change that needs a new path or rule "
+                     "goes in a PR to main (tools/kb/allowed.py); anything else is upstream misbehaving: leave it "
+                     "stopped and look at the release.")
     if any(r.startswith("paths:") for r in refused):
         lines.append("Paths: the update writes outside the list the job may merge alone. Read those files in the "
                      "PR. If an exporter now writes there on purpose, add the path to `tools/kb/allowed.py` in a "
@@ -464,6 +476,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rebase-out", help="only rebase on main and run the gates again (no token); write the "
                     "result here for --prepared")
     ap.add_argument("--prepared", help="a --rebase-out file: the rebase is done, don't fetch or gate again")
+    ap.add_argument("--stopped", help="tools/kb/apply.py's stopped.json: the candidate was refused, nothing is "
+                    "pushed, the stop is kept")
     a = ap.parse_args(argv)
     gh_out = os.environ.get("GITHUB_OUTPUT")
     watching = a.branch == WATCH_BRANCH
@@ -516,7 +530,7 @@ def main(argv: list[str] | None = None) -> int:
             p = Path(a.why_out)
             why = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
             # The watch's PR-level stop has one issue (below); the kinds point there.
-            mark = f"{PR_STOP} PR #{n}" if a.mode == "watch" else reason
+            mark = f"{PR_STOP} " + (f"PR #{n}" if n else "the update") if a.mode == "watch" else reason
             why.update({k: mark for k in kinds if k not in why})
             p.write_text(json.dumps(why, indent=1) + "\n", encoding="utf-8")
         if outcome != "nothing" and code == exit_code(outcome):
@@ -544,6 +558,11 @@ def main(argv: list[str] | None = None) -> int:
         return code
 
     earlier = open_pr(a.branch)
+    if a.stopped and Path(a.stopped).is_file():
+        refused = [str(r) for r in json.loads(Path(a.stopped).read_text(encoding="utf-8")).get("refused") or []]
+        safe = [SAFE.sub("", r)[:400] for r in refused[:20]]
+        return finish("candidate", earlier, refused=safe,
+                      gates_md="**Refused before anything was pushed.**\n\n" + "".join(f"- {r}\n" for r in safe))
     mine = foreign_commits(earlier) if earlier and watching else []
     if mine:
         return finish("held", earlier, f"a person pushed {len(mine)} commit(s) to `kb-watch` ({', '.join(mine[:5])}): "

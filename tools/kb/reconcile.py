@@ -1,12 +1,14 @@
 """What earlier refresh runs left open, brought up to date: the first job of
 every run, whatever its mode, before the run does its own work.
 
-    uv run python tools/kb/reconcile.py --prs                  # rebase, re-arm, say which PR to make again
-    uv run python tools/kb/reconcile.py --remake origin/kb-watch   # that PR's kinds, made again on main
-    uv run python tools/kb/reconcile.py --settle               # stay with the PRs, close what main settled
+    uv run python tools/kb/reconcile.py --prs       # rebase the open PRs, say which wait
+    uv run python tools/kb/reconcile.py --settle    # stay with the PRs, close what main settled
 
-Needs GH_TOKEN (the App's: pull requests and issues write) for --prs and
---settle; --remake runs tools/kb/versions.sh, which wants a read-only one.
+Needs GH_TOKEN (the App's: pull requests and issues write). It runs no
+upstream code: since 2026-12-01 nothing here makes the watch's change again
+(that ran Polestar's code in the job that holds the App's key); the next
+watch run's build job does, from main (docs/kb.md, "Two jobs, two trust
+levels").
 
 Why (2026-11-25): a run only ever looked at its own mode's PR and issues, and
 only the run that opened a PR could make it again. #249 (watch) went
@@ -22,14 +24,9 @@ next run of that mode that merges".
    - labelled kb-refused, or a check failed: a model's PR waits for a person;
      the watch PR is rebuilt from main by the next watch run;
    - BEHIND: rebased on main (`gh pr update-branch --rebase`);
-   - DIRTY: the watch PR is made again (output `remake`); a model's PR can't
-     be made again for free, so it waits for a person.
-2. `--remake REF`: the change kinds REF carries (its watch.json against its
-   merge base with main: what the PR changed, never what this run saw), then
-   the tree reset to main and tools/kb/versions.sh run with those kinds and
-   gated. The workflow lands it with land.py. Also what land does when main
-   moves under the PR it just made (REF is then its own commits).
-3. `--settle`: the job stays with every open PR until it merges (land.py
+   - DIRTY: the watch PR waits for the next watch run, which rebuilds it from
+     main; a model's PR can't be made again for free, so it waits for a person.
+2. `--settle`: the job stays with every open PR until it merges (land.py
    shepherd, one deadline for all), then closes every open kb-watch issue
    whose condition holds on main, with a one-line why:
    - a change kind's (client-build, polestar, addons, foreverdb, official):
@@ -45,7 +42,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
@@ -129,15 +125,14 @@ REBUILT = ("the next watch run makes it again from the current main (its issue \
 
 
 def triage(gh, required: set[str]) -> dict:
-    """{'remake': the watch PR to make again or None, 'waiting': [why, one per PR a person must see]}.
+    """{'waiting': [why, one per PR a person or the next watch run must see]}.
 
     The watch's PR is deterministic: refused, red or conflicting, it is never
     left to a person, the next watch run rebuilds it from the current main
-    (land.py --check-open) and a conflicting one is made again here, unless a
-    person pushed to its branch (2026-11-30: #430 waited all day labelled
+    (land.py --check-open), unless a person pushed to its branch (2026-11-30: #430 waited all day labelled
     kb-refused, "a person merges or closes it", after main had fixed the
     cause)."""
-    remake, waiting = None, []
+    waiting = []
     for p in gh.prs():
         n, branch = p["number"], p["headRefName"]
         if branch == REMAKE and (mine := gh.foreign(n)):
@@ -163,51 +158,14 @@ def triage(gh, required: set[str]) -> dict:
         if state == "BEHIND":
             gh.update(n)
         elif state == "DIRTY" and branch == REMAKE:
-            remake = p
+            waiting.append(f"PR #{n} ({branch}) conflicts with main: {REBUILT}")
         elif state == "DIRTY":
             waiting.append(f"PR #{n} ({branch}) conflicts with main: a model's change can't be made again for free, "
                            "a person rebases it")
-    return {"remake": remake, "waiting": waiting}
+    return {"waiting": waiting}
 
 
-# ------------------------------------------------------------------ 2. made again on main
-
-
-def changed_kinds(was: dict, now: dict) -> dict:
-    """The version kinds `now` moved from `was` (two watch.json), and the Polestar and forever-db tags it holds."""
-    a, b = watch.known(was), watch.known(now)
-    kinds = [k for k in watch.VERSIONS if a[k] != b[k]]
-    tag = b["polestar"]["release"] if "polestar" in kinds else ""
-    data = b["forever-db"]["release"] if "forever-db" in kinds else ""
-    return {"kinds": kinds, "tag": tag if tag and watch.TAG.match(tag) else "",
-            "data": data if data and watch.DATA_TAG.match(data) else ""}
-
-
-def kinds_of(ref: str, main: str = "origin/main") -> dict:
-    """What `ref` changed since it left main: its own kinds, not what a later run saw."""
-    return changed_kinds(state_at(git("merge-base", ref, main)), state_at(ref))
-
-
-def remake(ref: str, run=subprocess.run) -> int:
-    """`ref`'s kinds made again on the current origin/main: the tree reset to
-    it, then tools/kb/versions.sh with KINDS and TAG set (so it doesn't detect
-    anything itself) and the gates (GATES_OUT, from the environment)."""
-    git("fetch", "-q", "origin", "main")
-    seen = kinds_of(ref)
-    git("reset", "-q", "--hard", "origin/main")
-    git("clean", "-qfd")
-    base = git("rev-parse", "HEAD")
-    print(f"{ref}'s kinds made again on main {base[:12]}: {' '.join(seen['kinds']) or 'none'}"
-          + (f" (Polestar {seen['tag']})" if seen["tag"] else ""))
-    if out := os.environ.get("GITHUB_OUTPUT"):
-        with open(out, "a", encoding="utf-8") as f:
-            f.write(f"base={base}\nkinds={' '.join(seen['kinds'])}\n")
-    env = {**os.environ, "KINDS": " ".join(seen["kinds"]), "TAG": seen["tag"], "FDB_TAG": seen["data"],
-           "GATES_BASE": base}
-    return run(["bash", "tools/kb/versions.sh"], cwd=ROOT, env=env).returncode
-
-
-# ------------------------------------------------------------------ 3. issues main settled
+# ------------------------------------------------------------------ 2. issues main settled
 
 
 def change_settled(kind: str, body: str, main: dict) -> str | None:
@@ -290,20 +248,13 @@ def settle(gh, required: set[str], main_state, over, deadline_s: int = land.SHEP
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     g = ap.add_mutually_exclusive_group(required=True)
-    g.add_argument("--prs", action="store_true", help="rebase and re-arm the open PRs; output the one to make again")
-    g.add_argument("--remake", metavar="REF", help="REF's version kinds made again on the current main")
+    g.add_argument("--prs", action="store_true", help="rebase the open PRs, say which wait")
     g.add_argument("--settle", action="store_true", help="stay with the open PRs, close the settled issues")
     a = ap.parse_args(argv)
-    if a.remake:
-        return remake(a.remake)
     gh = Live()
     if a.prs:
         got = triage(gh, land.required_checks())
-        p = got["remake"]
-        if out := os.environ.get("GITHUB_OUTPUT"):
-            with open(out, "a", encoding="utf-8") as f:
-                f.write(f"remake={p['number'] if p else ''}\n")
-        print(json.dumps({"remake": p and p["number"], "waiting": got["waiting"]}, indent=1))
+        print(json.dumps(got, indent=1))
         return 0
 
     def main_state() -> dict:
