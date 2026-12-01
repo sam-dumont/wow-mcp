@@ -1,10 +1,10 @@
 """The page's and the MCP's time budget on the demo (wowstats.prebuilt, the
-answers kept on disk, and wowstats.mcp.tools KEPT), and the acceptance test of
-both: every answer served from the set, or kept, equals the one worked out
-when asked.
+answers kept on disk), and the acceptance test: every answer served from the
+set equals the one worked out when asked.
 
-Limits are about 3x what the owner's Mac measured on 30 Nov 2026 with the
-whole suite beside it (CI runners are slower). A failure names the endpoint,
+Limits are about 3x what CI's runner measured on 30 Nov 2026 (the owner's
+Mac is about twice as fast): a slow runner holds them, a set that stopped
+serving does not (the computed == [] counts say that on any machine). A failure names the endpoint,
 its time and its limit. The demo here is one character, so SET_BUILD_S is
 one character's set: the kit's nine-character demo (dev/seed.py) took 144 s,
 16 s a character. The module costs about 40 s: one set build, one cold walk,
@@ -26,12 +26,11 @@ from wowstats.mcp.store import Store as MStore
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
 SET_BUILD_S = 60.0  # one character's set: 18 s first build, 8.5 s again, on the owner's Mac
-FROM_SET_MS = 50.0  # each endpoint served from the set
-WALK_FROM_SET_S = 1.0
+FROM_SET_MS = 250.0  # each endpoint served from the set: up to 63 ms on the runner, 2 ms here
+WALK_FROM_SET_S = 3.0  # 1.02 s on the runner
 COLD_CHAR_S = 30.0  # /api/char on a fresh process, before any set
 COLD_WALK_S = 60.0
-TOOL_S = {"next_moves": 3.0, "character_summary": 4.0, "gear": 1.0}  # warm: 1.05 s, 0.3 to 1.4 s, 0.2 s
-KEPT_MS = 50.0  # a kept tool answer
+TOOL_S = {"next_moves": 8.0, "character_summary": 6.0, "gear": 3.0}  # warm, the runner: about 2.5, 1.5, 0.8 s
 
 
 @pytest.fixture(scope="module")
@@ -47,11 +46,12 @@ def demo(tmp_path_factory):
 
 
 def walk(name: str, levels) -> list[str]:
-    """What the page asks for on open and per tab (web/app.js)."""
+    """What the page asks for on open and per tab (web/app.js), but the
+    talent history, read from vm-wow per request (ui.App.talent_history)."""
     q = urllib.parse.quote(name)
     return ["/api/config", "/api/chars", f"/api/char?name={q}", "/api/market", "/api/prices",
             f"/api/gear?name={q}", f"/api/loot?name={q}", f"/api/dungeons?name={q}", f"/api/meta?name={q}",
-            f"/api/talents?name={q}", f"/api/plan?char={q}", f"/api/people?name={q}", f"/api/overview?name={q}",
+            f"/api/plan?char={q}", f"/api/people?name={q}", f"/api/overview?name={q}",
             f"/api/timeline?name={q}", f"/api/journal?name={q}", f"/api/news?name={q}",
             *[f"/api/snapshot?name={q}&level={lv}" for lv in levels]]
 
@@ -151,54 +151,19 @@ def test_a_restart_serves_from_disk_without_building(demo, built, cold, run_app_
         assert ms < FROM_SET_MS, f"{path} after a restart: {ms:.0f} ms (limit {FROM_SET_MS:.0f} ms)"
         assert same(got) == same(fresh), path
     assert computed == [], f"worked out after a restart: {computed}"
-    assert again.prebuilt.check() in ("market", None)  # the market on its own clock, nothing else
+    # Built again in the background at the first check (what changed while
+    # the process was down besides the data isn't in the file's key).
+    assert again.prebuilt.check() == "changed"
 
 
 @pytest.mark.parametrize("name", sorted(TOOL_S))
-def test_a_costly_tool_answer_is_under_its_budget_and_kept_equal(demo, built, name):
+def test_a_costly_tool_answer_is_under_its_budget(demo, built, name):
+    """Worked out at every call, as on main: each carries the clock
+    (rested XP, time to the next level, the price scans' days ago)."""
     ctx = T.Ctx(store=MStore.from_env(demo), default_char=D.CHAR, env=demo)
-    T._KEPT.clear()
-    saved = prebuilt._EPOCH.pop(prebuilt._store_key(ctx.store), None)
-    try:
-        T.call(ctx, name, {})  # the copy and the caches warm
-        t = time.perf_counter()
-        fresh = T.call(ctx, name, {})  # no builder for this store yet: worked out
-        took = time.perf_counter() - t
-    finally:
-        if saved is not None:
-            prebuilt._EPOCH[prebuilt._store_key(ctx.store)] = saved
-    assert took < TOOL_S[name], f"{name} warm: {took:.2f} s (limit {TOOL_S[name]} s)"
-    prebuilt.bump(ctx.store)
-    first = T.call(ctx, name, {})
+    first = T.call(ctx, name, {})  # the copy and the caches warm
     t = time.perf_counter()
-    kept = T.call(ctx, name, {})
-    ms = (time.perf_counter() - t) * 1000
-    assert ms < KEPT_MS, f"{name} kept: {ms:.0f} ms (limit {KEPT_MS:.0f} ms)"
-    assert kept == first == fresh, f"{name}: the kept answer differs from the one worked out when asked"
-
-
-def test_the_publisher_takes_the_server_s_set_when_it_fits(demo, built):
-    """publish.server_set: the full-view bundle's answers come from the
-    server's set (gear advice ran 50 times per publish), equal to the ones
-    the publisher works out without it; another gear setting, or data that
-    moved, and it works them out."""
-    from wowstats import gearmode, publish
-
-    def publisher():
-        env = {**demo, "BIND": "127.0.0.1", "AUTH": "none", "MCP_PUBLIC_URL": "", "MCP_AUTH": "",
-               gearmode.PUBLISHED: gearmode.for_publish(demo)}
-        return ui.App({**env, "VIEW": "full"}), env
-
-    app, env = publisher()
-    assert publish.server_set(app, env)
-    fresh, _ = publisher()
-    fresh.prebuilt.answers, fresh.prebuilt._read = None, True
-    name = D.CHAR
-    for ask in (lambda a: a.char(name), lambda a: a.journal(name), lambda a: a.gear(name, None),
-                lambda a: a.overview(name), lambda a: a.timeline(name), lambda a: a.loot(name),
-                lambda a: a.dungeons(name), lambda a: a.talent_history(name),
-                lambda a: a.snapshot(name, built[0].prebuilt.answers[f"timeline:{name}"]["levels"][0])):
-        assert same(ask(app)) == same(ask(fresh))
-    other, _ = publisher()
-    assert not publish.server_set(other, {**env, "ANALYSIS_STATE_DIR": demo["ANALYSIS_STATE_DIR"] + "-elsewhere",
-                                          gearmode.PUBLISHED: {"chars": {name: "pvp"}, "pvp": []}})
+    again = T.call(ctx, name, {})
+    took = time.perf_counter() - t
+    assert took < TOOL_S[name], f"{name} warm: {took:.2f} s (limit {TOOL_S[name]} s)"
+    assert again == first

@@ -1,7 +1,7 @@
-"""The page's answer set kept on disk (wowstats.prebuilt: save, load) and the
-MCP's costly answers kept with it (wowstats.mcp.tools.call, KEPT): a restart
-serves the last set without working anything out, an old release's set is
-never served, and a kept tool answer goes when the set moves."""
+"""The page's answer set kept on disk (wowstats.prebuilt: save, load): a
+restart serves the last set without working anything out and builds it again
+in the background, and a set built under another release, settings, view or
+account is never served."""
 
 from __future__ import annotations
 
@@ -14,8 +14,6 @@ import pytest
 from tests.test_prebuilt import CHAR, CountingStore, body_of, page_open, without_clock
 from tests.test_tenancy import FRIEND, OWNER, env, friend_ready, server, vl  # noqa: F401
 from wowstats import prebuilt, tenancy, ui
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
 
 
 @pytest.fixture(autouse=True)
@@ -46,14 +44,14 @@ def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeyp
     monkeypatch.setattr(again, "_build", lambda key, fn, lock: computed.append(key) or fn())
     srv = run_app(again)
     store.reads.clear()
-    for path in page_open(CHAR)[1:] + [f"/api/snapshot?name={CHAR}&level=12", f"/api/talents?name={CHAR}",
+    for path in page_open(CHAR)[1:] + [f"/api/snapshot?name={CHAR}&level=12",
                                        f"/api/news?name={CHAR}"]:
         if path.startswith(("/api/analysis", "/api/nudge")):  # not in the set: read per request
             continue
         assert without_clock(body_of(srv, path)) == without_clock(body_of(built, path)), path
     assert computed == [], f"worked out after a restart: {computed[:5]}"
     assert store.reads == [], f"read the stores after a restart: {store.reads[:5]}"
-    assert again.prebuilt.check() == "market"  # same data: only the market, on its own clock
+    assert again.prebuilt.check() == "changed"  # built again in the background
     assert again.prebuilt.check() is None
 
 
@@ -92,40 +90,30 @@ def test_new_data_after_a_restart_serves_the_old_set_until_the_new_one(tmp_path,
     assert again.prebuilt.get(f"char:{CHAR}") is not None
 
 
-@pytest.fixture
-def ctx(tmp_path):
-    e = {"EVENTS_STORE": "sqlite:" + str(tmp_path / "ev"), "VL_URL": "", "VM_URL": ""}
-    return T.Ctx(store=MStore.from_env(e), default_char=CHAR, env=e)
+def test_a_set_built_under_other_settings_is_never_served(tmp_path, monkeypatch):
+    """PRICE_DAYS, WEIGHTS... are in the file's key: a restart with others
+    works its answers out until its own first build."""
+    first, _ = app_on(tmp_path, monkeypatch)
+    first.prebuilt.check()
+    kept = first.prebuilt.path()
+    store = CountingStore()
+    again = ui.App({**first.env, "PRICE_DAYS": "7", "WEIGHTS": f"{CHAR}:holy"}, store=store)
+    assert again.prebuilt.get(f"char:{CHAR}") is None and not kept.exists()
 
 
-def test_a_kept_tool_answer_is_worked_out_once_per_set(ctx, monkeypatch):
-    calls = []
-    monkeypatch.setattr(T, "_call", lambda c, name, args, reg: calls.append(name) or {"char": CHAR, "n": len(calls)})
-    T._KEPT.clear()
-    monkeypatch.delitem(prebuilt._EPOCH, prebuilt._store_key(ctx.store), raising=False)
-    T.call(ctx, "next_moves", {})
-    T.call(ctx, "next_moves", {})
-    assert calls == ["next_moves", "next_moves"], "no builder here: nothing is kept"
-    prebuilt.bump(ctx.store)
-    first = T.call(ctx, "next_moves", {})
-    assert T.call(ctx, "next_moves", {}) == first and len(calls) == 3
-    T.call(ctx, "next_moves", {"char": "Other-Realm"})  # other arguments: their own answer
-    assert len(calls) == 4
-    T.call(ctx, "plan_session", {"hours": 1})  # a tool that writes: the kept answers go
-    T.call(ctx, "next_moves", {})
-    assert len(calls) == 6
-    from wowstats import eventcache
-
-    T.call(ctx, "next_moves", {})
-    assert len(calls) == 6
-    # New events: the character's copy is built again (copies.of), and the
-    # kept answer goes with it, whatever the set's number says.
-    monkeypatch.setattr(eventcache.EventCache, "read_mark", lambda self, char: 99)
-    T.call(ctx, "next_moves", {})
-    assert len(calls) == 7
-    T.call(ctx, "sessions", {})  # not kept
-    T.call(ctx, "sessions", {})
-    assert calls.count("sessions") == 2
+def test_a_change_before_a_restart_is_built_at_the_first_check(tmp_path, monkeypatch):
+    """A PvP toggle, a plan (changed()) and a restart before the builder ran:
+    what it dropped is not served from the file, and the first check after
+    the start builds everything again."""
+    first, _ = app_on(tmp_path, monkeypatch)
+    first.prebuilt.check()
+    gear = next(k for k in first.prebuilt.answers if k.startswith("gear:"))
+    first.prebuilt.changed("gear:")
+    again, _ = app_on(tmp_path, monkeypatch)
+    assert again.prebuilt.get(gear) is None
+    assert again.prebuilt.get(f"char:{CHAR}") is not None  # the rest serves at once
+    assert again.prebuilt.check() == "changed"
+    assert again.prebuilt.get(gear) is not None
 
 
 def test_a_source_checkout_never_reads_a_set_back(tmp_path, monkeypatch):
@@ -177,3 +165,12 @@ def test_the_page_s_html_never_waits_on_the_cold_path(tmp_path, monkeypatch, run
     assert computed == [] and "og:title" not in html
     app.prebuilt.check()
     assert "og:title" in srv.get("/")[2].decode()
+
+
+def test_a_character_the_set_missed_is_still_known(tmp_path, monkeypatch):
+    """A set built before the last uploads were searchable lacks their
+    characters: the store is asked, never "no events" until the next build."""
+    app, _ = app_on(tmp_path, monkeypatch)
+    app.prebuilt.check()
+    app.prebuilt.answers["chars"] = {"chars": []}
+    assert app.known(CHAR)
