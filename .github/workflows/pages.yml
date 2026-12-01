@@ -148,7 +148,19 @@ jobs:
       # The runner image's Microsoft apt source answers 403 at times, and apt
       # then refuses every install. The browsers need nothing from it.
       - run: sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f
-      - run: uv run --frozen --extra render playwright install --with-deps chromium webkit
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(uv run --frozen --extra render python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      # The browsers' system packages (181 of them, 138 MB), kept per runner
+      # image and Playwright version: tools/ci/browser_packages.sh says why.
+      - name: Runner image
+        id: image
+        run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/browser-debs
+          key: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}
+      - run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
       # The project site's address: https://<owner>.github.io/<repo>/.
       - name: Site address
         run: |
