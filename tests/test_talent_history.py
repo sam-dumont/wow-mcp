@@ -232,6 +232,7 @@ def hist(store):
     v.store = store
     # No stored history (no events): these cases are Battle.net's alone.
     v.layer_ask = lambda char: pages.asker(char, None)
+    v.layer_copy = lambda char: None
     return v.talent_history("Testpriest-Fixture", "PRIEST")
 
 
@@ -336,6 +337,9 @@ class AddonViews(views.Views):
 
     def layer_ask(self, char):
         return self._ask
+
+    def layer_copy(self, char):
+        return None  # the history worked out at each call: these cases change the Battle.net read under it
 
     def bnet_talents(self, char):
         return self._bnet
@@ -796,3 +800,49 @@ def test_nothing_of_battlenets_reaches_the_prepared_tables(cat):
     assert any(s["source"] == "battlenet" for b in got["builds"] for s in b["sources"])  # it was in the answer
     assert dump() == before and "battlenet" not in before.lower().replace("battle.net", "")
     assert "fights" in before and '"sem_fight_builds"' not in before
+
+
+def test_the_history_is_worked_out_once_per_copy_and_battle_net_read():
+    """/api/fights reads the history per request to key its kept answer: on
+    an unchanged copy and Battle.net read it is the kept one (no semantic
+    question asked); a newer read works it out again; a vm-wow that didn't
+    answer is said, and not kept."""
+    import threading
+
+    class Cp:
+        lock, _kept, kept = threading.RLock(), {}, copies.Copy.kept
+
+    made, read = [], {"at": 1.0}
+
+    class St:
+        profile_vm_url = "http://vm"
+
+        def talent_read_at(self, char):
+            if read["at"] is None:
+                raise OSError("vm-wow down")
+            return read["at"]
+
+    class V(views.Views):
+        def __init__(self):
+            self.store = St()
+
+        def layer_copy(self, char):
+            return Cp()
+
+        def _talent_history(self, char, cls, live=True):
+            made.append(live)
+            return {"sources": [{"source": "battlenet", "why": "unreachable" if len(made) == 2 else None}]}
+
+    v = V()
+    assert v.talent_history("X", "PRIEST") == v.talent_history("X", "PRIEST")
+    assert len(made) == 1
+    read["at"] = 2.0  # the exporter read Battle.net again
+    v.talent_history("X", "PRIEST")
+    v.talent_history("X", "PRIEST")
+    assert len(made) == 3  # the newer read's first answer said unreachable: not kept
+    v.talent_history("X", "PRIEST")
+    assert len(made) == 3
+    read["at"] = None  # talent_read_at itself fails: worked out at each call, never kept
+    v.talent_history("X", "PRIEST")
+    v.talent_history("X", "PRIEST")
+    assert len(made) == 5

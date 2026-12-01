@@ -748,6 +748,28 @@ class Views:
         return out
 
     def talent_history(self, char: str, cls, live: bool = True) -> dict:
+        """_talent_history, once per copy of the character's events and
+        Battle.net read: kept with the copy (copies.Copy.kept, as
+        fight_builds), outside the prepared tables, gone with it. A request
+        then costs one instant query to vm-wow (talent_read_at, what
+        stores.talent_readings keys its own reuse on, with the UTC day:
+        its window slides) instead of the semantic layer's questions:
+        /api/fights reads it per request to key its kept answer. vm-wow not
+        answering: worked out as before, and kept nowhere."""
+        cp = self.layer_copy(char)
+        if cp is None or not hasattr(cp, "kept"):
+            return self._talent_history(char, cls, live)
+        read_at = None
+        if live and getattr(self.store, "profile_vm_url", ""):
+            try:
+                read_at = self.store.talent_read_at(char)
+            except Exception:  # noqa: BLE001 - vm-wow down: the answer says so, and is not kept
+                return self._talent_history(char, cls, live)
+        stamp = (live, read_at, datetime.now(UTC).strftime("%Y-%m-%d"))
+        return cp.kept(("talent_history", cls, stamp), lambda: self._talent_history(char, cls, live),
+                       keep=lambda h: not any(x.get("why") == "unreachable" for x in h.get("sources") or []))
+
+    def _talent_history(self, char: str, cls, live: bool = True) -> dict:
         """How the talents changed, from the state history (wowstats.analysis.
         state, read through the semantic layer's state and state_changes
         models), every source it holds and none hidden: WoWSims Exporter's

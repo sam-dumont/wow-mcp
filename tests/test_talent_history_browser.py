@@ -112,6 +112,7 @@ def site(tmp_path_factory):
     mp.setattr(views.Views, "layer_ask",
                lambda self, char: {"addon": held, "card": held, "both": both, "late": both}.get(MODE["v"])
                or pages.asker(char, None))
+    mp.setattr(views.Views, "layer_copy", lambda self, char: None)  # the history worked out per MODE
     mp.setattr(wowsims, "missing_from", lambda cat, cls, bnet: ["Arctic Reach"] if MODE["v"] == "addon" else [])
     env = {"VL_URL": "http://vl.invalid", "MODEL3D": "off", "PUBLISH_DIR": str(tmp / "site"),
            "ZOGZOG_KEY_FILE": str(tmp / "zogzog.key"), "MODEL3D_CACHE_DIR": str(tmp / "cache")}
