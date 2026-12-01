@@ -120,7 +120,8 @@ ANOTHER_PLAYER = "another player"
 CL_KEYS = frozenset({"event", "zone", "source_name", "dest_name"})  # a line, as a shipper up to 0.13.5 sent it
 # What one run read of one log (shipper cl_run): the only wow-combatlog event since.
 CL_RUN_KEYS = frozenset({"kind", "log", "first", "last", "lines", "unread", "version", "advanced"})
-PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source"})
+PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source",
+                         "guildmate"})
 # A wow-fight event (shipper fight_send): the player's own fight, summed on the PC.
 FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", "damage_pet", "overkill",
                         "damage_taken", "hits", "kills", "kill_npcs", "dps_active", "dps_fight", "unparsed",

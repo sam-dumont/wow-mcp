@@ -565,9 +565,13 @@ and ForeverDB_Helper's journal (optional,
 `source: foreverdb-helper`: each groupmate once a day, `dungeon` inside a
 dungeon or raid, else `grouped`): `player` (`Name-Surname`, the
 character-folder form), `context`, `source`, `zone` when known; from
-ForeverDB_Helper also `dungeon` (the instance's name), `level`, `class`,
-`race` and `role` (`tank`, `healer`, `damage`). The journal's realm, guild,
-map id and group size are never sent. The People tab and the MCP's `players`
+ForeverDB_Helper also `dungeon` (the instance's name), `level` (none when
+the game hadn't loaded the unit: its level 0), `class`, `race`, `role`
+(`tank`, `healer`, `damage`) and `guildmate` (true when the groupmate's guild,
+as the journal wrote it, is the character's own at that time, as the same
+journal dates it; false when it is another; absent when the journal gives
+no guild for either). The journal's realm, guilds, map id and group size
+are never sent. The People tab and the MCP's `players`
 read all of them, one row a person whatever named them, a day counted
 whichever source saw them (`sources` says what named them and what each can
 see: Polestar's probe names a player once a week, so without the combat log a

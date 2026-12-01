@@ -416,7 +416,7 @@ def dungeon_runs(q: Q, cf: str) -> list[dict]:
                      f"| fields _time, kind, size, raid, encounter_id, success, npc_id, npc_name, source_id"))
     players = _sorted(q(f'feed:="wow-player" {cf} player:* context:in(grouped, dungeon) '
                         f"_time:[{iso(lo - timedelta(hours=6))}, {iso(hi)}] "
-                        f"| fields _time, player, context, level, class, race, role, source_id"))
+                        f"| fields _time, player, context, level, class, race, role, guildmate, source, source_id"))
     from wowstats import storemodels
 
     return storemodels.run_groups(runs, rows, players)
@@ -429,6 +429,8 @@ def with_parties(panel: dict, runs: list[dict]) -> dict:
     only: the friends' and public tiers list no `party` (wowstats.redact)."""
     if not runs:
         return panel
+    from wowstats import storemodels
+
     spans = [(parse_t(r["t"]), r) for r in runs if r.get("party")]
     for d in panel.get("dungeons") or []:
         for h in d.get("history") or []:
@@ -438,7 +440,8 @@ def with_parties(panel: dict, runs: list[dict]) -> dict:
             known = None
             for t, r in spans:
                 if t0 - timedelta(seconds=60) <= t <= t1:
-                    mates.update({p["player"]: p for p in r["party"]})
+                    for p in r["party"]:
+                        mates[p["player"]] = storemodels.merge_mate(mates.get(p["player"], {}), p)
                     known = known or r.get("names_known")
             if mates:
                 h["party"] = sorted(mates.values(), key=lambda p: p["player"])
@@ -449,11 +452,15 @@ def with_parties(panel: dict, runs: list[dict]) -> dict:
 ROSTER_NOTE = ("Who was in the group comes from ForeverDB_Helper (optional, from ForeverDB.net), whose journal "
                "names each groupmate once a day, and from the combat log when it was on. Without either, no addon "
                "the kit reads saves names: Polestar_Recorder keeps the party size, Polestar's instance runs the "
-               "dungeon and the time. \"N of M names known\": the Recorder counted more players than were named.")
+               "dungeon and the time. \"N of M names known\": the Recorder counted more players than were named. "
+               "A groupmate's level, class, race, role and `guildmate` come from ForeverDB_Helper alone: null when "
+               "only the combat log named them, a level null when the game hadn't loaded the unit, `guildmate` "
+               "null when the journal doesn't give both guilds.")
 # What each addon keeps about other players and groups (`players` with groups).
 GROUP_SOURCES = {
     "ForeverDB_Helper journal (wow-player, optional)": "each groupmate's name, level, class, race and role, "
-                                                       "once a day; the zone or dungeon",
+                                                       "once a day; the zone or dungeon; whether they were "
+                                                       "in the character's guild",
     "Combat log (wow-player, when it's on)": "groupmates' names, once per player per 10 minutes",
     "Polestar update.probed (wow-player)": "names, last seen, zone; no class or level, never group members",
     "Polestar_Recorder group records": "party size and raid flag, no names",

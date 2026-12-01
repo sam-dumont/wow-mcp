@@ -3032,12 +3032,27 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
 # ForeverDB_Helper (ForeverDB.net's companion addon, 1.7+, optional): its
 # journal, ForeverDBHelperDB.journal["<first name>-<realm>"].entries, gets a
 # `k = "player"` entry for each party or raid member on GROUP_ROSTER_UPDATE,
-# once per player per day (Journal.lua captureGroup). The only addon that
+# once per player per day (Journal.lua captureGroup), when the group forms:
+# at the entrance or in town, so `instance` is rarely set. The only addon that
 # saves who you grouped with. Sent as wow-player, PLAYER_KEYS only: the name,
 # level, class, race, role, the zone and, inside a dungeon or raid, that
-# instance. Never the entry's realm, guild, map id or group size, and nothing
-# else of the journal (notes, gold ledger, sessions).
+# instance, and `guildmate`. Never the entry's realm, guild, map id or group
+# size, and nothing else of the journal (notes, gold ledger, sessions).
 FDBH_ROLES = {"TANK": "tank", "HEALER": "healer", "DAMAGER": "damage"}
+# The journal's layouts this reader knows, by ForeverDBHelperDB.schema: where
+# each fact of a groupmate is (Journal.lua captureGroup) and where the
+# character's own guild is (captureGuild: `snap.guild` = {guild, rank, index}
+# as the journal last saw it, a `k = "guild"` entry each time it changed:
+# `what` join, leave, change or promotion, `guild` the new one, or the one
+# left). Schema 1 is what 1.7.4 to 1.9.0 write (1.9.0, 2026-12-01: the same
+# keys as 1.7.4; its new runs, share and sync sections hold no groupmate).
+# A schema not listed is read for nothing and said in the log
+# (foreverdb_layout).
+FDBH_LAYOUTS = {
+    1: {"journal": "journal", "entries": "entries", "kind": "k", "player": "player", "guild_kind": "guild",
+        "name": "name", "t": "t", "level": "level", "class": "class", "race": "race", "role": "role",
+        "zone": "zone", "instance": "instance", "guild": "guild", "what": "what", "snap": "snap"},
+}
 
 
 def _lua_list(v) -> list:
@@ -3051,33 +3066,92 @@ def _str(v) -> str | None:
     return v if isinstance(v, str) and v else None
 
 
+def _own_guild(book: dict, t: float, lay: dict) -> str | None:
+    """The character's own guild at `t` as its journal says it: "" in none,
+    None when the journal can't tell (a `change` is its oldest guild entry
+    and `t` is before it, or no snapshot). Never a roster."""
+    changes = [e for e in _lua_list(book.get(lay["entries"]))
+               if isinstance(e, dict) and e.get(lay["kind"]) == lay["guild_kind"]
+               and isinstance(e.get(lay["t"]), (int, float)) and isinstance(e.get(lay["guild"]), str)]
+    if changes:
+        first = changes[0]
+        what = first.get(lay["what"])
+        now = "" if what == "join" else first[lay["guild"]] if what in ("leave", "promotion") else None
+    else:
+        snap = ((book.get(lay["snap"]) or {}).get(lay["guild"]))
+        now = snap.get(lay["guild"]) if isinstance(snap, dict) and isinstance(snap.get(lay["guild"]), str) else None
+    for e in changes:
+        if e[lay["t"]] > t:
+            break
+        now = "" if e.get(lay["what"]) == "leave" else e[lay["guild"]]
+    return now
+
+
+def _guildmate(e: dict, book: dict, t: float, lay: dict) -> bool | None:
+    """Whether a groupmate was in the character's guild, as the journal
+    states both at that time: True or False, None when it can't tell. The
+    helper writes a groupmate's guild only when the game gave one (no key:
+    no guild, or not read), so a groupmate without one is None. So is a
+    character without one: the journal writes a `leave` and a `join` a
+    second or two apart at most logins (the game hasn't loaded the guild
+    yet; 28 such pairs in the owner's two journals, 1 Dec 2026)."""
+    theirs = _str(e.get(lay["guild"]))
+    mine = _own_guild(book, t, lay)
+    if not theirs or not mine:
+        return None
+    return theirs == mine
+
+
+def foreverdb_layout(db: dict) -> tuple[dict | None, str | None]:
+    """(the layout of this ForeverDBHelperDB, None and why when this reader
+    doesn't know it)."""
+    schema = db.get("schema")
+    lay = FDBH_LAYOUTS.get(schema) if isinstance(schema, int) and not isinstance(schema, bool) else None
+    if lay is None:
+        return None, f"schema {schema!r}, known: {sorted(FDBH_LAYOUTS)}"
+    if not isinstance(db.get(lay["journal"]), dict):
+        return None, "no journal table"
+    return lay, None
+
+
 def extract_foreverdb_groups(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
     """One wow-player event per groupmate ForeverDB_Helper's journal names,
     for the roster's characters: context `dungeon` inside an instance, else
     `grouped`; source `foreverdb-helper`. A journal is keyed by the first
     name only (UnitName on Forever): one that matches two characters of the
-    roster is skipped rather than guessed."""
+    roster is skipped rather than guessed. A level of 0 is the game's for a
+    unit it hadn't loaded (out of range): sent as no level. Once a run, the
+    log says when the newest file is in a layout this reader doesn't know,
+    or when none of its groupmates has the facts the layout puts there."""
     seen = state.setdefault("fdbh_players", [])
     done = set(seen)
     by_first: dict[str, list[str]] = {}
     for c in chars:
         by_first.setdefault(c.split("-")[0], []).append(c)
+    checked = False
     for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB_Helper.lua"):
-        journal = (db.get("ForeverDBHelperDB") or {}).get("journal")
-        if not isinstance(journal, dict):
+        db = db.get("ForeverDBHelperDB")
+        if not isinstance(db, dict):
             continue
-        for key, book in journal.items():
+        lay, why = foreverdb_layout(db)
+        books = mates = bare = 0
+        for key, book in (db.get(lay["journal"]) if lay else {}).items():
             mine = by_first.get(char_of(str(key).split("-")[0]), [])
-            if len(mine) != 1 or not isinstance(book, dict):
+            if not isinstance(book, dict):
                 continue
-            char = mine[0]
-            for e in _lua_list(book.get("entries")):
-                if not isinstance(e, dict) or e.get("k") != "player" or not _str(e.get("name")):
+            books += 1
+            for e in _lua_list(book.get(lay["entries"])):
+                if not isinstance(e, dict) or e.get(lay["kind"]) != lay["player"] or not _str(e.get(lay["name"])):
                     continue
-                t, level = e.get("t"), e.get("level")
+                t, level = e.get(lay["t"]), e.get(lay["level"])
                 if not isinstance(t, (int, float)) or isinstance(t, bool):
                     continue
-                player = player_of(e["name"])[0]
+                mates += 1
+                bare += not _str(e.get(lay["class"]))
+                if len(mine) != 1:
+                    continue
+                char = mine[0]
+                player = player_of(e[lay["name"]])[0]
                 if not valid_char(player) or player in chars:
                     continue
                 sid = f"player:foreverdb-helper:{player}:{int(t)}"
@@ -3085,17 +3159,24 @@ def extract_foreverdb_groups(acct: Path, chars: dict[str, dict], state: dict, ou
                     continue
                 done.add(sid)
                 seen.append(sid)
-                inst = e.get("instance") is True
-                zone = _str(e.get("zone"))
+                inst = e.get(lay["instance"]) is True
+                zone = _str(e.get(lay["zone"]))
                 ctx = "dungeon" if inst else "grouped"
                 ev = {"_time": iso(t), "feed": "wow-player", "char": char, "source_id": sid,
                       "_msg": f"{ctx} {player}" + (f" in {zone}" if zone else ""),
                       "player": player, "context": ctx, "source": "foreverdb-helper", "zone": zone,
                       "dungeon": zone if inst else None,
-                      "level": level if isinstance(level, int) and not isinstance(level, bool) else None,
-                      "class": _str(e.get("class")), "race": _str(e.get("race")),
-                      "role": FDBH_ROLES.get(e.get("role"))}
+                      "level": level if isinstance(level, int) and not isinstance(level, bool) and level > 0 else None,
+                      "class": _str(e.get(lay["class"])), "race": _str(e.get(lay["race"])),
+                      "role": FDBH_ROLES.get(e.get(lay["role"])), "guildmate": _guildmate(e, book, t, lay)}
                 out.emit({k: v for k, v in ev.items() if v is not None and (k in EVENT_BASE or k in PLAYER_KEYS)})
+        if not checked:  # the newest file says the layout; the .bak is the same helper's or an older one's
+            checked = True
+            if why is None and mates and bare == mates:
+                why = "no groupmate has a class"
+            if why:
+                log(f"ForeverDB_Helper journal: {books} journals read, {mates} groupmates, {bare} without class: "
+                    f"layout not recognised ({why}); update the shipper")
 
 
 ALTO_MSG = {
@@ -3401,7 +3482,8 @@ PLAYER_READER = 2
 # up to 0.13.5 sent one event per line (wowstats/otherplayers.py still
 # screens those). tests/test_otherplayers.py keeps the two copies equal.
 CL_RUN_KEYS = frozenset({"kind", "log", "first", "last", "lines", "unread", "version", "advanced"})
-PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source"})
+PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source",
+                         "guildmate"})
 
 
 def cl_standard(cols: list[str]) -> bool:
