@@ -2622,6 +2622,379 @@
    "unmatched": 0,
    "why": null
   },
+  "time_use": {
+   "levels": {
+    "23": {
+     "parts": {
+      "afk_s": 420,
+      "dead_s": 235,
+      "dungeon_s": 1577,
+      "fighting_s": 2921,
+      "flying_s": 0,
+      "rest_s": 8245,
+      "unrecorded_s": 1
+     },
+     "played_s": 13399,
+     "ratio": 2.81,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
+    },
+    "24": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 92,
+      "dungeon_s": 3402,
+      "fighting_s": 491,
+      "flying_s": 378,
+      "rest_s": 2020,
+      "unrecorded_s": 1
+     },
+     "played_s": 6384,
+     "ratio": 1.17,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
+    },
+    "25": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 0,
+      "dungeon_s": 0,
+      "fighting_s": 1369,
+      "flying_s": 410,
+      "rest_s": 3759,
+      "unrecorded_s": 1
+     },
+     "played_s": 5539,
+     "ratio": 2.11,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
+    },
+    "26": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 0,
+      "dungeon_s": 0,
+      "fighting_s": 2020,
+      "flying_s": 0,
+      "rest_s": 4861,
+      "unrecorded_s": 0
+     },
+     "played_s": 6881,
+     "ratio": 1.5,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
+    },
+    "27": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 121,
+      "dungeon_s": 0,
+      "fighting_s": 2766,
+      "flying_s": 168,
+      "rest_s": 7255,
+      "unrecorded_s": 1
+     },
+     "played_s": 10311,
+     "ratio": 2.72,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
+    },
+    "28": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 70,
+      "dungeon_s": 0,
+      "fighting_s": 2181,
+      "flying_s": 129,
+      "rest_s": 6480,
+      "unrecorded_s": 0
+     },
+     "played_s": 8860,
+     "ratio": 1.65,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
+    },
+    "29": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 69,
+      "dungeon_s": 0,
+      "fighting_s": 1995,
+      "flying_s": 283,
+      "rest_s": 5094,
+      "unrecorded_s": 0
+     },
+     "played_s": 7441,
+     "ratio": 1.46,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
+    },
+    "30": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 0,
+      "dungeon_s": 0,
+      "fighting_s": 2368,
+      "flying_s": 545,
+      "rest_s": 6039,
+      "unrecorded_s": 1
+     },
+     "played_s": 8953,
+     "ratio": 1.76,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
+    },
+    "31": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 0,
+      "dungeon_s": 1376,
+      "fighting_s": 2124,
+      "flying_s": 503,
+      "rest_s": 6363,
+      "unrecorded_s": 1
+     },
+     "played_s": 10367,
+     "ratio": 1.49,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
+    },
+    "32": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 209,
+      "dungeon_s": 0,
+      "fighting_s": 7853,
+      "flying_s": 182,
+      "rest_s": 24354,
+      "unrecorded_s": 0
+     },
+     "played_s": 32598,
+     "ratio": 3.69,
+     "tone": "bad",
+     "verdict": "well behind Polestar's route"
+    },
+    "33": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 0,
+      "dungeon_s": 3792,
+      "fighting_s": 798,
+      "flying_s": 241,
+      "rest_s": 2325,
+      "unrecorded_s": 0
+     },
+     "played_s": 7156,
+     "ratio": 0.97,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
+    },
+    "34": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 121,
+      "dungeon_s": 0,
+      "fighting_s": 4269,
+      "flying_s": 0,
+      "rest_s": 9069,
+      "unrecorded_s": 0
+     },
+     "played_s": 13459,
+     "ratio": 1.6,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
+    },
+    "35": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 0,
+      "dungeon_s": 2963,
+      "fighting_s": 1865,
+      "flying_s": 461,
+      "rest_s": 4169,
+      "unrecorded_s": 0
+     },
+     "played_s": 9458,
+     "ratio": 1.63,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
+    },
+    "36": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 70,
+      "dungeon_s": 0,
+      "fighting_s": 1482,
+      "flying_s": 0,
+      "rest_s": 2708,
+      "unrecorded_s": 1
+     },
+     "played_s": 4261,
+     "ratio": 0.61,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
+    },
+    "37": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 0,
+      "dungeon_s": 0,
+      "fighting_s": 2031,
+      "flying_s": 210,
+      "rest_s": 6206,
+      "unrecorded_s": 1
+     },
+     "played_s": 8448,
+     "ratio": 1.63,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
+    },
+    "38": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 120,
+      "dungeon_s": 2975,
+      "fighting_s": 1995,
+      "flying_s": 469,
+      "rest_s": 4825,
+      "unrecorded_s": 0
+     },
+     "played_s": 10384,
+     "ratio": 1.24,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
+    },
+    "39": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 80,
+      "dungeon_s": 0,
+      "fighting_s": 1658,
+      "flying_s": 0,
+      "rest_s": 3981,
+      "unrecorded_s": 0
+     },
+     "played_s": 5719,
+     "ratio": 0.82,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
+    },
+    "40": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 126,
+      "dungeon_s": 1976,
+      "fighting_s": 999,
+      "flying_s": 937,
+      "rest_s": 4574,
+      "unrecorded_s": 0
+     },
+     "played_s": 8612,
+     "ratio": 1.24,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
+    },
+    "41": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 62,
+      "dungeon_s": 0,
+      "fighting_s": 1275,
+      "flying_s": 0,
+      "rest_s": 2204,
+      "unrecorded_s": 0
+     },
+     "played_s": 3541,
+     "ratio": 0.69,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
+    },
+    "42": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 118,
+      "dungeon_s": 0,
+      "fighting_s": 1283,
+      "flying_s": 0,
+      "rest_s": 3522,
+      "unrecorded_s": 1
+     },
+     "played_s": 4924,
+     "ratio": 0.34,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
+    },
+    "43": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 138,
+      "dungeon_s": 2862,
+      "fighting_s": 1205,
+      "flying_s": 873,
+      "rest_s": 4161,
+      "unrecorded_s": 0
+     },
+     "played_s": 9239,
+     "ratio": 0.61,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
+    },
+    "44": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 0,
+      "dungeon_s": 0,
+      "fighting_s": 1385,
+      "flying_s": 0,
+      "rest_s": 4060,
+      "unrecorded_s": 1
+     },
+     "played_s": 5446,
+     "ratio": 1.04,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
+    },
+    "45": {
+     "parts": {
+      "afk_s": 0,
+      "dead_s": 0,
+      "dungeon_s": 2335,
+      "fighting_s": 2863,
+      "flying_s": 729,
+      "rest_s": 6457,
+      "unrecorded_s": 1
+     },
+     "played_s": 12385,
+     "ratio": 1.24,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
+    }
+   },
+   "names": {
+    "afk_s": "AFK",
+    "dead_s": "Dead",
+    "dungeon_s": "In a dungeon",
+    "fighting_s": "Fighting",
+    "flying_s": "Flights and boats",
+    "rest_s": "Questing, moving, town",
+    "unrecorded_s": "Not recorded"
+   },
+   "slowest": 32,
+   "typical": {
+    "afk_s": 0,
+    "dead_s": 70,
+    "dungeon_s": 0,
+    "fighting_s": 1995,
+    "flying_s": 210,
+    "rest_s": 4825,
+    "unrecorded_s": 0
+   },
+   "typical_n": 23,
+   "why": {
+    "rest_s": "questing, moving, town and drinking: online time no measure splits further",
+    "unrecorded_s": "played time the Recorder didn't see: it was off, or the game closed between two of its records"
+   }
+  },
   "zones": [
    {
     "secs": 35390,
@@ -6401,10 +6774,11 @@
     {
      "action": "Once a step runs past 3× its plan, look at what holds it up: skip it only if no later step needs it.",
      "cite": "step durations vs the route's per-step plan",
-     "detail": "6h 08m more than planned in all. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 31m against 23m.",
+     "detail": "6h 08m more than planned in all. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 32m against 23m.",
      "kind": "slow_steps",
      "link": "#guide",
-     "text": "9 steps took over 3× their planned time, 6h 08m more than planned. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 31m against 23m.",
+     "over_s": 22081,
+     "text": "9 steps took over 3× their planned time, 6h 08m more than planned. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 32m against 23m.",
      "title": "9 guide steps took over 3× their plan",
      "zone": null
     }
@@ -6562,14 +6936,14 @@
     {
      "cite": "wow-level splits vs data/route-reference.json",
      "link": "#levels",
-     "text": "The last 5 levels (levels 41-45) took 9h 52m; Polestar's route plans 13h 50m for them (0.7×)."
+     "text": "The last 5 levels (levels 41-45) took 9h 52m; Polestar's route plans 13h 51m for them (0.7×)."
     },
     {
      "cite": "wow-level splits",
-     "detail": "3h 26m, against a median of 1h 30m over the 5 levels before.",
+     "detail": "3h 26m, against a median of 1h 31m over the 5 levels before.",
      "kind": "slow_level",
      "link": "#levels",
-     "text": "Level 45 took 3h 26m, slower than your median of the 5 before (1h 30m).",
+     "text": "Level 45 took 3h 26m, slower than your median of the 5 before (1h 31m).",
      "title": "Level 45 went slower than your own pace"
     },
     {
@@ -6581,7 +6955,7 @@
     {
      "cite": "Polestar_Recorder logged-in time since the ding",
      "link": "#levels",
-     "text": "2h 28m played at level 46 so far, 37% of the way; the route plans 2h 26m for the whole level."
+     "text": "2h 28m played at level 46 so far, 37% of the way; the route plans 2h 27m for the whole level."
     }
    ],
    "eta_s": 6307,
@@ -6593,53 +6967,83 @@
    "per_level": [
     {
      "level": 36,
+     "ratio": 0.61,
      "route_s": 7022,
-     "seconds": 4261
+     "seconds": 4261,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 37,
+     "ratio": 1.63,
      "route_s": 5176,
-     "seconds": 8448
+     "seconds": 8448,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
     },
     {
      "level": 38,
+     "ratio": 1.24,
      "route_s": 8400,
-     "seconds": 10384
+     "seconds": 10384,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     {
      "level": 39,
+     "ratio": 0.82,
      "route_s": 6963,
-     "seconds": 5719
+     "seconds": 5719,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 40,
+     "ratio": 1.24,
      "route_s": 6945,
-     "seconds": 8612
+     "seconds": 8612,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     {
      "level": 41,
+     "ratio": 0.69,
      "route_s": 5097,
-     "seconds": 3541
+     "seconds": 3541,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 42,
+     "ratio": 0.34,
      "route_s": 14440,
-     "seconds": 4924
+     "seconds": 4924,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 43,
+     "ratio": 0.61,
      "route_s": 15101,
-     "seconds": 9239
+     "seconds": 9239,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 44,
+     "ratio": 1.04,
      "route_s": 5240,
-     "seconds": 5446
+     "seconds": 5446,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 45,
+     "ratio": 1.24,
      "route_s": 9981,
-     "seconds": 12385
+     "seconds": 12385,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     }
    ],
    "played_s": 35535,
@@ -7217,6 +7621,7 @@
      "action": "Check a creature's level before you pull; come back at level 47 (you are 46).",
      "cite": "likely killer's level vs yours",
      "kind": "deaths_level_gap",
+     "last_level": 43,
      "link": "#deaths",
      "text": "4 deaths to creatures 3+ levels above you (up to 4): come back at level 47 (you are 46) for that zone.",
      "title": "4 deaths to creatures 3+ levels above you",
@@ -7227,6 +7632,7 @@
      "cite": "death records + the fight before each",
      "detail": null,
      "kind": "deaths_creature",
+     "last_level": 42,
      "link": "#deaths",
      "text": "3 deaths to Skullsplitter Hunter in Stranglethorn Vale (likely killer).",
      "title": "3 deaths to Skullsplitter Hunter",
@@ -7237,7 +7643,9 @@
      "cite": "death records + the fight before each",
      "detail": null,
      "kind": "deaths_creature",
+     "last_level": 23,
      "link": "#deaths",
+     "past": "About level 23, 23 levels ago.",
      "text": "2 deaths to Stormscale Myrmidon in Darkshore (likely killer).",
      "title": "2 deaths to Stormscale Myrmidon",
      "weight": 2.1666666666666665
@@ -7245,10 +7653,11 @@
     {
      "action": "Once a step runs past 3× its plan, look at what holds it up: skip it only if no later step needs it.",
      "cite": "step durations vs the route's per-step plan",
-     "detail": "6h 08m more than planned in all. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 31m against 23m.",
+     "detail": "6h 08m more than planned in all. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 32m against 23m.",
      "kind": "slow_steps",
      "link": "#guide",
-     "text": "9 steps took over 3× their planned time, 6h 08m more than planned. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 31m against 23m.",
+     "over_s": 22081,
+     "text": "9 steps took over 3× their planned time, 6h 08m more than planned. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 32m against 23m.",
      "title": "9 guide steps took over 3× their plan",
      "weight": 2,
      "zone": null
@@ -7263,10 +7672,10 @@
     },
     {
      "cite": "wow-level splits",
-     "detail": "3h 26m, against a median of 1h 30m over the 5 levels before.",
+     "detail": "3h 26m, against a median of 1h 31m over the 5 levels before.",
      "kind": "slow_level",
      "link": "#levels",
-     "text": "Level 45 took 3h 26m, slower than your median of the 5 before (1h 30m).",
+     "text": "Level 45 took 3h 26m, slower than your median of the 5 before (1h 31m).",
      "title": "Level 45 went slower than your own pace",
      "weight": 1
     }
@@ -9405,7 +9814,7 @@
     "link": "#timeline",
     "seconds": 11262,
     "t": "2026-11-15T18:00:00Z",
-    "text": "Session, 3h 07m",
+    "text": "Session, 3h 08m",
     "type": "session"
    },
    {
@@ -9429,7 +9838,7 @@
    {
     "link": "#dungeons",
     "t": "2026-11-14T17:57:35.000Z",
-    "text": "Uldaman at level 43, 47m, 7 bosses",
+    "text": "Uldaman at level 43, 48m, 7 bosses",
     "type": "dungeon"
    },
    {
@@ -9479,7 +9888,7 @@
     "link": "#timeline",
     "seconds": 12474,
     "t": "2026-11-13T14:00:00Z",
-    "text": "Session, 3h 27m",
+    "text": "Session, 3h 28m",
     "type": "session"
    },
    {
@@ -9503,14 +9912,14 @@
    {
     "link": "#dungeons",
     "t": "2026-11-12T13:38:05.600Z",
-    "text": "Razorfen Downs at level 40, 32m, 4 bosses",
+    "text": "Razorfen Downs at level 40, 33m, 4 bosses",
     "type": "dungeon"
    },
    {
     "link": "#timeline",
     "seconds": 2997,
     "t": "2026-11-12T13:30:00Z",
-    "text": "Session, 49m",
+    "text": "Session, 50m",
     "type": "session"
    },
    {
@@ -9634,7 +10043,7 @@
     "link": "#timeline",
     "seconds": 9040,
     "t": "2026-11-07T18:00:00Z",
-    "text": "Session, 2h 30m",
+    "text": "Session, 2h 31m",
     "type": "session"
    },
    {
@@ -9658,7 +10067,7 @@
    {
     "link": "#dungeons",
     "t": "2026-11-06T13:14:57.200Z",
-    "text": "Scarlet Monastery at level 35, 23m, 3 bosses",
+    "text": "Scarlet Monastery at level 35, 24m, 3 bosses",
     "type": "dungeon"
    },
    {
@@ -9697,7 +10106,7 @@
     "link": "#timeline",
     "seconds": 1541,
     "t": "2026-11-05T08:40:00Z",
-    "text": "Session, 25m",
+    "text": "Session, 26m",
     "type": "session"
    },
    {
@@ -9798,14 +10207,14 @@
     "link": "#timeline",
     "seconds": 153,
     "t": "2026-10-31T19:40:00Z",
-    "text": "Session, 2m",
+    "text": "Session, 3m",
     "type": "session"
    },
    {
     "link": "#timeline",
     "seconds": 214,
     "t": "2026-10-31T16:02:00Z",
-    "text": "Session, 3m",
+    "text": "Session, 4m",
     "type": "session"
    },
    {
@@ -9819,14 +10228,14 @@
     "link": "#timeline",
     "seconds": 7223,
     "t": "2026-10-29T17:00:00Z",
-    "text": "Session, 2h 00m",
+    "text": "Session, 2h",
     "type": "session"
    },
    {
     "link": "#timeline",
     "seconds": 7236,
     "t": "2026-10-28T17:00:00Z",
-    "text": "Session, 2h 00m",
+    "text": "Session, 2h 01m",
     "type": "session"
    },
    {
@@ -9839,7 +10248,7 @@
     "link": "#timeline",
     "seconds": 7232,
     "t": "2026-10-27T17:00:00Z",
-    "text": "Session, 2h 00m",
+    "text": "Session, 2h 01m",
     "type": "session"
    },
    {
@@ -9857,14 +10266,14 @@
    {
     "link": "#dungeons",
     "t": "2026-10-26T17:14:07.200Z",
-    "text": "Stormwind Stockade at level 31, 22m",
+    "text": "Stormwind Stockade at level 31, 23m",
     "type": "dungeon"
    },
    {
     "link": "#timeline",
     "seconds": 5194,
     "t": "2026-10-26T16:20:00Z",
-    "text": "Session, 1h 26m",
+    "text": "Session, 1h 27m",
     "type": "session"
    },
    {
@@ -9883,7 +10292,7 @@
     "link": "#timeline",
     "seconds": 8670,
     "t": "2026-10-25T16:40:00Z",
-    "text": "Session, 2h 24m",
+    "text": "Session, 2h 25m",
     "type": "session"
    },
    {
@@ -9908,7 +10317,7 @@
     "link": "#timeline",
     "seconds": 10178,
     "t": "2026-10-24T17:15:00Z",
-    "text": "Session, 2h 49m",
+    "text": "Session, 2h 50m",
     "type": "session"
    },
    {
@@ -9927,7 +10336,7 @@
     "link": "#timeline",
     "seconds": 8695,
     "t": "2026-10-23T17:00:00Z",
-    "text": "Session, 2h 24m",
+    "text": "Session, 2h 25m",
     "type": "session"
    },
    {
@@ -9940,7 +10349,7 @@
     "link": "#timeline",
     "seconds": 8800,
     "t": "2026-10-22T13:10:00Z",
-    "text": "Session, 2h 26m",
+    "text": "Session, 2h 27m",
     "type": "session"
    },
    {
@@ -9959,7 +10368,7 @@
     "link": "#timeline",
     "seconds": 8683,
     "t": "2026-10-21T16:50:00Z",
-    "text": "Session, 2h 24m",
+    "text": "Session, 2h 25m",
     "type": "session"
    },
    {
@@ -10015,7 +10424,7 @@
     "link": "#timeline",
     "seconds": 5374,
     "t": "2026-10-19T17:20:00Z",
-    "text": "Session, 1h 29m",
+    "text": "Session, 1h 30m",
     "type": "session"
    },
    {
@@ -10028,7 +10437,7 @@
     "link": "#timeline",
     "seconds": 7670,
     "t": "2026-10-18T17:05:00Z",
-    "text": "Session, 2h 07m",
+    "text": "Session, 2h 08m",
     "type": "session"
    },
    {
@@ -10053,7 +10462,7 @@
     "link": "#timeline",
     "seconds": 7724,
     "t": "2026-10-17T16:32:00Z",
-    "text": "Session, 2h 08m",
+    "text": "Session, 2h 09m",
     "type": "session"
    }
   ],

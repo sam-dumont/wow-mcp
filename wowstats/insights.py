@@ -205,13 +205,10 @@ def in_reach(advice: dict | None, level: int | None, *, dungeon_panel: dict | No
 
 
 def dur(s) -> str | None:
-    if s is None:
-        return None
-    s = int(s)
-    if s < 60:
-        return f"{s}s"
-    h, m = divmod(s // 60, 60)
-    return f"{h}h {m:02d}m" if h else f"{m}m"  # as the page writes it (app.js dur)
+    """As the page writes it (wowstats.durations, app.js dur)."""
+    from wowstats.durations import dur as _dur
+
+    return _dur(s)
 
 
 def _dedupe(rows: list[dict]) -> list[dict]:
@@ -1339,10 +1336,7 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
     found += enchant_claims(gear_items, gear_profs)
     if (track.get("own_ratio") or 0) >= 1.5:
         found.append({**track["claims"][1 if track.get("route_ratio") is not None else 0], "weight": 1})
-    for c in found:
-        if c.get("kind") in DEATH_KINDS and level and c.get("last_level") is not None \
-                and c["last_level"] <= level - PAST_LEVELS:
-            c["past"] = f"About level {c['last_level']}, {level - c['last_level']} levels ago."
+    mark_past(found, level)
     found.sort(key=lambda c: -c.get("weight", 0))
     return {"findings": found, "checks": IMPLEMENTED_SANITY, "not_possible_yet": UNSUPPORTED_SANITY}
 
@@ -1358,6 +1352,16 @@ DEATH_KINDS = frozenset({"deaths_zone", "deaths_creature", "deaths_level_gap"})
 # `past`): the MCP's sanity check keeps them, the moves leave them out, as
 # the analysis does with findings about levels already left.
 PAST_LEVELS = 5
+
+
+def mark_past(claims: list[dict], level: int | None) -> None:
+    """A death claim whose newest death is PAST_LEVELS or more levels back
+    gets `past` (its when, in words): an observation, no move. A claim
+    without a level is never past."""
+    for c in claims:
+        if c.get("kind") in DEATH_KINDS and level and c.get("last_level") is not None \
+                and c["last_level"] <= level - PAST_LEVELS:
+            c["past"] = f"About level {c['last_level']}, {level - c['last_level']} levels ago."
 
 
 def merge_deaths(cs: list[dict]) -> list[dict]:
@@ -1395,10 +1399,12 @@ def _lead_n(title: str | None) -> int | None:
 
 
 def _coins_short(copper: int) -> str:
-    """26g 92s: gold and silver, the copper left out (a figure, not a price)."""
-    g, rest = divmod(int(copper), 10000)
-    sv = rest // 100
-    return f"{g}g {sv}s" if g and sv else f"{g}g" if g else f"{sv}s"
+    """26g 92s: the Gold card's own wording (plan.estimate.fgold, the mount
+    goal's "to go"), so a move's figure and the card print one string for
+    one quantity (review of #467: "17g 69s" against "17g 68s")."""
+    from wowstats.plan.estimate import fgold
+
+    return fgold(copper)
 
 
 def move_figure(c: dict) -> dict | None:
@@ -1409,11 +1415,9 @@ def move_figure(c: dict) -> dict | None:
     k = c.get("kind")
     if k == "upgrade" and c.get("item"):
         it = c["item"]
-        slot = (it.get("slot_name") or "gear").lower()
+        slot = gearmod.slot_words(it)
         if it.get("bis_pct") is not None:
-            worn = it.get("bis_pct_worn")
-            return {"value": f"{f'{worn}%' if worn is not None else 'empty'} → {it['bis_pct']}%",
-                    "label": f"of best in slot on your {slot}"}
+            return {"value": gearmod.share_words(it), "label": f"of best in slot on your {slot}"}
         if it.get("gain"):
             return {"value": f"+{round(it['gain'], 1)}", "label": f"points on your {slot}"}
     if k in ("riding", "profession"):

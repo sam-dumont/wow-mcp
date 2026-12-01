@@ -50,3 +50,33 @@ def test_past_deaths_are_no_move_and_repeated_ones_merge():
          "zone": {"name": "Duskwood"}, "past": "About level 28, 17 levels ago."}]})
     assert [m["title"] for m in moves] == ["5 deaths in Feralas and Tanaris"]
     assert moves[0]["zone"] is None
+
+
+def test_a_death_five_levels_back_is_past_and_four_is_not():
+    """insights.PAST_LEVELS, applied by sanity_check (mark_past): the cut-off itself."""
+    from wowstats import insights
+
+    claims = [{"kind": "deaths_zone", "last_level": 25}, {"kind": "deaths_zone", "last_level": 26},
+              {"kind": "deaths_zone", "last_level": None}, {"kind": "talents", "last_level": 10}]
+    insights.mark_past(claims, 30)
+    assert claims[0]["past"] == "About level 25, 5 levels ago."
+    assert "past" not in claims[1] and "past" not in claims[2] and "past" not in claims[3]
+    insights.mark_past(claims[1:2], None)
+    assert "past" not in claims[1]
+
+
+def test_pull_rows_fold_the_tail_and_name_zero():
+    """killspeed.pull_rows: under PULL_TAIL one row a size, 0 in words; the
+    tail (the layer's attackers >= PULL_TAIL) one "4 or more" row."""
+    from wowstats import killspeed
+
+    def r(n, fights):
+        return {"attackers": n, "fights": fights, "fight_kills": fights, "fight_seconds_per_kill": 20.0,
+                "lowest_health_pct": 50.0, "fight_deaths": 0}
+
+    rows = [r(0, 3), r(1, 100), r(2, 30), r(3, 9), r(4, 2), r(6, 1), r(None, 5)]
+    out = killspeed.pull_rows(rows, [r(None, 3)])
+    assert [x["attackers"] for x in out] == [0, 1, 2, 3, killspeed.PULL_TAIL]
+    assert out[0]["label"] == "none attacked you" and out[1]["label"] == "1 mob" and out[2]["label"] == "2 mobs"
+    assert out[-1] == {**out[-1], "label": "4 or more mobs", "fights": 3, "or_more": True}
+    assert killspeed.pull_rows(rows, [r(None, 0)])[-1]["attackers"] == 3  # an empty tail adds no row

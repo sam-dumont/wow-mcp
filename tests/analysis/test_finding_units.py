@@ -35,7 +35,7 @@ def test_dur_on_seconds_stands_and_on_a_count_is_refused(env):  # noqa: F811
     ok = propose({"claim": "You played {online_s:dur}.", "sql": "", "expect": {"online_s": 31880}},
                  metric_query={"metrics": ["online_s"]})
     assert ok["stored"], ok
-    assert "8h51" in ok["finding"]["text"]
+    assert "8h 51m" in ok["finding"]["text"]
     bad = propose({"key": "units-kills", "claim": "You killed for {kill_records:dur}.", "sql": "",
                    "expect": {"kill_records": 272}}, metric_query={"metrics": ["kill_records"]})
     assert not bad["stored"] and "{kill_records:dur}" in bad["why"] and "seconds" in bad["why"]

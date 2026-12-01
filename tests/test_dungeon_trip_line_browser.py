@@ -3,7 +3,8 @@ desktop width) on the demo character: the Overview's dungeon move and the
 Dungeons panel say the same one line, the trip's time bold, then its XP,
 its pace against questing and its parts (owner, 2026-11-23: "~1h55 trip for
 ~58k XP + 4 quest upgrades, at least one of 9 drop upgrades drops: 88% a run, 2.1× your
-questing (20 min pickups · 1h15 inside · 15 min hand-ins)").
+questing (20 min pickups · 1h15 inside · 15 min hand-ins)"; since #467 written
+as the page writes durations: "20m pickups · 1h 15m inside").
 
 Needs the `browser` group."""
 
@@ -25,8 +26,8 @@ ODDS = r"(?:drop chance unknown|>?[\d.]+% a run(?: from known rates)?)"
 DROP = (r"(?:\d+ drop upgrades? \(" + ODDS + r"\)|at least one of \d+ drop upgrades drops: " + ODDS
         + r"|\d+ drop upgrades, and at least one of the \d+ with a known rate drops: " + ODDS + ")")
 UPS = r"(?: \+ (?:\d+ quest upgrades?(?:, " + DROP + r")?|" + DROP + r"))?"
-LINE = re.compile(r"^~(\d+ min|\d+h\d\d) trip for ~[\d.,]+k? (?P<known>known )?XP" + UPS + r", ([\d.]+×|under 0\.1×) "
-                  r"(your recent XP rate|the planner's questing XP rate) \(((\d+ min|\d+h\d\d) (pickups|inside|hand-ins|to find a group \(assumed\))( · )?)+\)\.$")
+LINE = re.compile(r"^~(\d+m|\d+h(?: \d\dm)?) trip for ~[\d.,]+k? (?P<known>known )?XP" + UPS + r", ([\d.]+×|under 0\.1×) "
+                  r"(your recent XP rate|the planner's questing XP rate) \(((\d+m|\d+h(?: \d\dm)?) (pickups|inside|hand-ins|to find a group \(assumed\))( · )?)+\)\.$")
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
@@ -39,7 +40,7 @@ def test_the_trip_line(site, pw, engine, width):  # noqa: F811
         move = pg.locator("#home .move.k-dungeon .mgain").first
         text = move.text_content()
         assert LINE.match(text), text
-        assert re.match(r"^~(\d+ min|\d+h\d\d) trip$", move.locator("b").text_content())
+        assert re.match(r"^~(\d+m|\d+h(?: \d\dm)?) trip$", move.locator("b").text_content())
         shot = os.environ.get("TRIP_SHOTS")
         if shot:
             pg.locator("#home .move.k-dungeon").first.screenshot(path=f"{shot}/trip-after-move-{engine}-{width}.png")

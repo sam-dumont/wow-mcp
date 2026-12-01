@@ -27,7 +27,7 @@ NOT_RECORDED = "played time the Recorder didn't see: it was off, or the game clo
 REST = "questing, moving, town and drinking: online time no measure splits further"
 # The parts' names as the page prints them, in PARTS order.
 NAMES = {"dungeon_s": "In a dungeon", "fighting_s": "Fighting", "dead_s": "Dead", "flying_s": "Flights and boats",
-         "afk_s": "AFK", "rest_s": "Not split further (questing, moving, town)", "unrecorded_s": "Not recorded"}
+         "afk_s": "AFK", "rest_s": "Questing, moving, town", "unrecorded_s": "Not recorded"}
 
 
 def _level(r) -> int | None:

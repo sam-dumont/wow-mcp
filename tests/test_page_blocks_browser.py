@@ -251,7 +251,7 @@ def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
         elif lf:
             # No index: the server's why, never a number.
             assert "Can’t tell yet" in rows and "too few like fights before" in rows
-            assert "can’t tell yet" in tile and "too few like fights before" in tile
+            assert "can’t tell yet" in tile and "Too few like fights before." in tile  # the server's why as a sentence
         else:
             assert "One talent build so far: nothing to compare yet." in box.inner_text()
             assert "One talent build so far" in tile
@@ -313,7 +313,7 @@ def test_fights_with_their_context_say_what_the_server_answered(site, browser, w
         if newest["dps_index"] is not None:
             assert f"{newest['dps_index']:.2f}× damage, {newest['dps_word']}" in tile
         else:
-            assert "can’t tell yet" in tile and newest["why"] in tile
+            assert "can’t tell yet" in tile and newest["why"][1:] in tile  # capitalised as a sentence
         details = box.locator("details.more").first
         assert not details.evaluate("d => d.open")
         text = details.text_content()

@@ -1586,3 +1586,15 @@ def test_hosted_demo_fails_loudly_for_an_icon_the_client_store_lacks(tmp_path, m
     with pytest.raises(publish.PublishError, match=r"inv_client_a"):
         publish_items(tmp_path, monkeypatch, ClientArtCatalog(), MODEL3D="on", MODEL3D_ASSETS_DIR=str(art))
     assert not (tmp_path / "site-gap" / "current").exists(), "nothing published"
+
+
+def test_zogzog_keeps_the_pace_cards_per_level_ratio_and_the_moves_figure():
+    """Review of #467: the friends' Pace card was an empty frame (per_level
+    lost ratio, verdict, tone) and the plate's moves lost their figure."""
+    from wowstats import redact
+
+    row = {"level": 30, "seconds": 3600, "route_s": 3000, "ratio": 1.2, "verdict": "behind the route", "tone": "mid"}
+    ov = redact.zogzog("overview", {"on_track": {"per_level": [{**row, "zone": "secret"}]},
+                                    "moves": [{"kind": "upgrade", "figure": {"value": "30% → 63%", "label": "of"}}]})
+    assert ov["on_track"]["per_level"] == [row]
+    assert ov["moves"][0]["figure"] == {"value": "30% → 63%", "label": "of"}

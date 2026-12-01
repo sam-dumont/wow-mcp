@@ -94,10 +94,10 @@ def test_check_plan_refuses_a_dungeon_after_no_dungeons(tmp_path, priest):
 def test_check_plan_refuses_more_time_than_asked(tmp_path, priest):
     env, e = stored_plan(tmp_path, priest, 3, "only 2h")
     assert e["hours"] == 2
-    # (5 hours: no fact of the plan says it; a dungeon trip's 3h00 does.)
+    # (5 hours: no fact of the plan says it; a dungeon trip's 3h does.)
     out = check(env, "Play for 5 hours in the Wetlands.")
     assert out["ok"] is False
-    assert any("time budget" in p and "2h00" in p for p in out["problems"]), out
+    assert any("time budget" in p and "2h" in p for p in out["problems"]), out
     out = check(env, "Play for 4h tonight.")
     assert out["ok"] is False and any("time budget" in p for p in out["problems"]), out
     # The plan's own numbers pass, a fact longer than the session (the mount's ETA) too.

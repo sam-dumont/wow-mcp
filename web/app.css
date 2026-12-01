@@ -1412,6 +1412,8 @@ body.rebuilding #home, body.rebuilding #main, body.rebuilding #timeline, body.re
 .col, .dumb { outline: none; }
 .mk { stroke: none; }
 .mk.c1 { fill: var(--c1); } .mk.c2 { fill: var(--c2); } .mk.c3 { fill: var(--c3); }
+/* c0: the other side of a quantity (gold spent, a net loss), never good or bad: blue and red mean ahead and behind. */
+.mk.c0 { fill: var(--muted); opacity: .7; } .sw.mk.c0 { background: var(--muted); opacity: .7; }
 .col.on .mk, .col:focus-visible .mk { filter: brightness(1.15); }
 .col:focus-visible .hit, .dumb:focus-visible .hit { stroke: var(--focus); stroke-width: 1.5; }
 .col.partial .mk { fill-opacity: .45; }
@@ -1434,9 +1436,9 @@ body.rebuilding #home, body.rebuilding #main, body.rebuilding #timeline, body.re
 .sw.ring { border-radius: 50%; border: 2px solid var(--c1); background: transparent; }
 .sw.dot { border-radius: 50%; }
 .sw.note { display: none; }
-.sw.p-below { background: color-mix(in srgb, var(--c2) 55%, var(--panel)); }
+.sw.p-below { background: color-mix(in srgb, var(--c1) 40%, var(--panel)); }
 .sw.p-at { background: var(--c1); }
-.sw.p-above { background: var(--c3); }
+.sw.p-above { background: color-mix(in srgb, var(--c1) 60%, var(--ink, #000)); }
 .cnote { margin: 0 0 10px; font: 14px/1.45 var(--sans); color: var(--muted); max-width: 70ch; }
 
 /* key figures: the value first and loud, what it is under it */
@@ -1468,9 +1470,10 @@ body.rebuilding #home, body.rebuilding #main, body.rebuilding #timeline, body.re
 .mixstrip { margin: 0 0 14px; max-width: 520px; }
 .mixstrip .seg { display: flex; gap: 2px; height: 8px; }
 .mixstrip .seg i { display: block; height: 100%; border-radius: 4px; }
-.mixstrip .p-below { background: color-mix(in srgb, var(--c2) 55%, var(--panel)); }
+/* Below, at, above: one hue, light to dark (a level band is no verdict; blue and red mean ahead and behind). */
+.mixstrip .p-below { background: color-mix(in srgb, var(--c1) 40%, var(--panel)); }
 .mixstrip .p-at { background: var(--c1); }
-.mixstrip .p-above { background: var(--c3); }
+.mixstrip .p-above { background: color-mix(in srgb, var(--c1) 60%, var(--ink, #000)); }
 
 /* talent changes on like fights */
 .builds { margin: 0 0 12px; }

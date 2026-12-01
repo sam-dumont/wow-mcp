@@ -551,6 +551,13 @@ function ticks(max, n, steps) {
   if (out[out.length - 1] < max) out.push(out[out.length - 1] + st);
   return out;
 }
+// The largest round value (1, 2 or 5 times a power of ten) not over v:
+// an axis tick that reads as a number a player would say.
+function roundBelow(v) {
+  if (!(v > 0)) return 0;
+  const p = 10 ** Math.floor(Math.log10(v));
+  return [5, 2, 1].map((x) => x * p).find((x) => x <= v);
+}
 const HOUR_STEPS = [600, 1200, 1800, 3600, 7200, 10800, 14400, 21600, 43200];
 const hoursTick = (v) => (v === 0 ? '0' : v < 3600 ? `${Math.round(v / 60)}m` : `${+(v / 3600).toFixed(1)}h`);
 // A legend: [[class of the swatch, label]], a line key for a line mark.
@@ -2200,7 +2207,7 @@ function scoringControls(a) {
 function srcShort(sr) {
   const where = sr.zone || sr.dungeon_name || '';
   if (sr.kind === 'drop') {
-    const odds = sr.chance_pct != null ? `${Math.round(sr.chance_pct)}% over ${fmtNum(sr.kills)} kills` : 'drop rate unknown';
+    const odds = sr.chance_pct == null ? 'drop rate unknown' : `${Math.round(sr.chance_pct)}%${sr.kills ? ` over ${fmtNum(sr.kills)} kills` : ''}`;
     return `drop in ${where || 'the world'}, ${odds}${sr.instance === 'dungeon' || sr.dungeon ? ', group needed' : ''}${sr.key ? `, needs ${sr.key}` : ''}`;
   }
   if (sr.kind === 'quest') return `quest${sr.zone ? ` in ${sr.zone}` : ''}${sr.level ? `, level ${sr.level}` : ''}`;
@@ -2496,6 +2503,11 @@ function bisOnly(a, shown) {
 }
 
 // "By slot": one line a slot, your pick for it, and its BiS under it.
+// Nothing worn in a slot: "empty" only when the worn gear is known; with
+// the character sheet unread (a.estimated) it is unknown, never empty.
+function wornNone(a) {
+  return h('span', { class: 'sub', text: a.estimated ? 'unknown' : 'empty' });
+}
 function bySlot(a, picks) {
   const rows = [];
   const fixed = ['Head', 'Neck', 'Shoulder', 'Back', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet', 'Finger', 'Trinket', 'Weapons', 'Ranged'];
@@ -2511,11 +2523,14 @@ function bySlot(a, picks) {
     // The worn item's share of the best in slot as a meter (the server's
     // standing), then the pick, its gain, and where it comes from in a few
     // words: the full source opens on click.
-    const st = (a.slots || []).find((x) => slotKey(x) === k && x.standing && x.standing.pct != null);
+    // The share of the item the pick replaces: the gain's left side (a pair
+    // slot's other ring or trinket is not this one), else that slot's standing.
+    const st = (a.slots || []).find((x) => x.slot === u.slot && x.standing && x.standing.pct != null);
+    const share = u.bis_pct != null ? (u.bis_pct_worn ?? 0) : st ? st.standing.pct : null;
     const tr = h('tr', { class: 'cand', 'data-slot': k, 'data-up': `${u.slot}-${u.item_id}` },
       h('th', { text: k }),
-      h('td', { class: 'worncell' }, worn.length ? worn.map((i) => itemChip(i, { label: false })) : h('span', { class: 'sub', text: 'empty' }),
-        st ? meter(st.standing.pct / 100, 'c1', `${st.standing.pct}% of best in slot`) : null),
+      h('td', { class: 'worncell' }, worn.length ? worn.map((i) => itemChip(i, { label: false })) : wornNone(a),
+        share != null && !a.estimated ? meter(share / 100, 'c1', `${share}% of best in slot`) : null),
       h('td', { class: 'best' }, itemChip(u)),
       h('td', { class: 'gain' }, upText(u)),
       h('td', {}, feasEl(u, a.level)),
@@ -2546,7 +2561,7 @@ function bySlot(a, picks) {
     const worn = sl.current ? [sl.current] : [];
     // Same columns as the others: the worn share, "keep it", the BiS out of reach folded.
     rows.push(h('tr', { class: 'pairrow only', 'data-slot': slotKey(sl) }, h('th', { text: slotKey(sl) }),
-      h('td', { class: 'worncell' }, worn.length ? worn.map((i) => itemChip(i, { label: false })) : h('span', { class: 'sub', text: 'empty' }),
+      h('td', { class: 'worncell' }, worn.length ? worn.map((i) => itemChip(i, { label: false })) : wornNone(a),
         sl.standing && sl.standing.pct != null ? meter(sl.standing.pct / 100, 'c1', `${sl.standing.pct}% of best in slot`) : null),
       h('td', { class: 'best' }, h('span', { class: 'sub', text: 'Keep what you wear' })),
       h('td', { class: 'gain', text: 'nothing better in reach' }),
@@ -2718,8 +2733,8 @@ function goldColumns(rows) {
     const bw = Math.max(3, Math.min(20, band - 2));
     const svg = svgOf(W, H, 'Gold in and out per level');
     const { wrap, bind } = plot(svg, W);
-    const g1 = Math.floor(up / 10000);
-    const g2 = Math.floor(dn / 10000);
+    const g1 = roundBelow(up / 10000);
+    const g2 = roundBelow(dn / 10000);
     for (const [v, yy] of [[g1, y0 - g1 * 10000 * k], [0, y0], [g2, y0 + g2 * 10000 * k]]) {
       if (v === 0 && yy !== y0) continue;
       svg.append(s('line', { class: yy === y0 ? 'baseline' : 'grid-line', x1: m.l, x2: W - m.r, y1: yy, y2: yy }),
@@ -2731,8 +2746,9 @@ function goldColumns(rows) {
       const cx = m.l + band * (i + 0.5);
       const g = s('g', { class: 'col' }, s('rect', { class: 'hit', x: cx - band / 2, y: m.t, width: band, height: H - m.t - m.b }));
       if (gd.net_copper != null) {
-        g.append(s('path', { class: 'mk c2', d: colPath(cx - bw / 2, bw, y0 - 1, y0 - 1 - (gd.income_copper || 0) * k) }),
-          s('path', { class: 'mk c3', d: colPath(cx - bw / 2, bw, y0 + 1, y0 + 1 + (gd.spent_copper || 0) * k) }));
+        // Gold in the series colour, spending muted: blue and red mean ahead and behind (pace).
+        g.append(s('path', { class: 'mk c1', d: colPath(cx - bw / 2, bw, y0 - 1, y0 - 1 - (gd.income_copper || 0) * k) }),
+          s('path', { class: 'mk c0', d: colPath(cx - bw / 2, bw, y0 + 1, y0 + 1 + (gd.spent_copper || 0) * k) }));
         bind(g, [`Level ${r.level}: ${gd.net_copper < 0 ? '−' : '+'}${coinText(Math.abs(gd.net_copper))} net`,
           `in ${coinText(gd.income_copper || 0)}, out ${coinText(gd.spent_copper || 0)}`,
           gd.to_level ? `counted to level ${gd.to_level}` : null], cx);
@@ -2798,7 +2814,7 @@ function renderLevels(d) {
       lv.some((l) => l.partial) ? ['mk partial', 'partly recorded'] : null]),
     tuHost,
     goldOn ? [h('h3', { text: 'Gold per level' }), chartHost('gold', goldColumns(lv.filter((l) => l.seconds > 0 || l.gold))),
-      legend([['mk c2', 'came in'], ['mk c3', 'spent on training']])] : null,
+      legend([['mk c1', 'came in'], ['mk c0', 'spent on training']])] : null,
     more(h('h3', { text: 'Every level' }), table),
     sourcesLine('Time played per level from Polestar’s splits; a striped column was only partly recorded (tracking started during it). The tick is Polestar’s route time for the level; the colour and its words are the pace against it, as on the Overview.',
       tu ? `Where the time went: the Recorder’s online time at that level, split by what it records (in a dungeon; outside one: fighting, dead, flights and boats, AFK). Questing, moving, town: ${(tu.why || {}).rest_s || ''}. Not recorded: ${(tu.why || {}).unrecorded_s || ''}. The parts add up to the level’s played time.` : null,
@@ -2861,12 +2877,10 @@ function buildDumbbells(f) {
   const prev = (b) => name(all[all.indexOf(b) - 1] || {});
   // One shared scale: seconds a kill on like fights, before and after (kill
   // speed is the goal; damage is the text beside it).
-  const vals = bs.flatMap((b) => b.like_for_like.s_per_kill || []).filter((x) => x != null);
-  const lo = vals.length ? Math.min(...vals) : 0;
-  const hi = vals.length ? Math.max(...vals) : 1;
-  const pad = Math.max((hi - lo) * 0.2, hi * 0.03, 1);
-  const x0 = Math.max(0, lo - pad);
-  const x1 = hi + pad;
+  // Set from the rows shown (below), so a folded old change can't widen
+  // it; its ends and ticks are round seconds.
+  let x0 = 0, x1 = 1, st = 1;
+  const grid = () => { const out = []; for (let v = x0; v <= x1 + 1e-9; v += st) out.push(v); return out; };
   const m = { l: 8, r: 8 };
   const xs = (W) => (v) => m.l + ((v - x0) / (x1 - x0)) * (W - m.l - m.r);
   const row = (b) => (W) => {
@@ -2876,7 +2890,7 @@ function buildDumbbells(f) {
     const x = xs(W);
     const svg = svgOf(W, H, `${name(b)} against ${prev(b)}: seconds a kill on like fights`);
     const { wrap, bind } = plot(svg, W);
-    for (const t of ticks(x1 - x0, 3).map((v) => x0 + v).filter((v) => v <= x1)) {
+    for (const t of grid()) {
       svg.append(s('line', { class: 'grid-line', x1: x(t), x2: x(t), y1: 0, y2: H }));
     }
     if (!pair || pair[0] == null || pair[1] == null) return wrap;
@@ -2891,8 +2905,8 @@ function buildDumbbells(f) {
   const axis = (W) => {
     const x = xs(W);
     const svg = svgOf(W, 18, 'Seconds a kill scale');
-    for (const t of ticks(x1 - x0, 3).map((v) => x0 + v).filter((v) => v <= x1)) {
-      svg.append(s('text', { class: 'axis', x: x(t), y: 12, 'text-anchor': 'middle', text: `${Math.round(t * 10) / 10} s` }));
+    for (const t of grid()) {
+      svg.append(s('text', { class: 'axis', x: x(t), y: 12, 'text-anchor': 'middle', text: `${t} s` }));
     }
     return svg;
   };
@@ -2912,6 +2926,13 @@ function buildDumbbells(f) {
   const shown = rated.slice(0, 4);
   if (!has(newest)) shown.unshift(newest);
   const left = bs.length - shown.length;
+  const vals = shown.flatMap((b) => b.like_for_like.s_per_kill || []).filter((x) => x != null);
+  if (vals.length) {
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    st = [1, 2, 5, 10, 20, 30, 60].find((x) => (hi - lo) / x <= 3) || 60;
+    x0 = Math.max(0, Math.floor(lo / st) * st - (lo % st === 0 ? st : 0));
+    x1 = Math.ceil(hi / st) * st + (hi % st === 0 ? st : 0);
+  }
   const li = (b) => h('li', {},
     h('span', { class: 'bname' }, h('b', { text: name(b) }), h('span', { class: 'sub', text: ` after ${prev(b)}` })),
     has(b) ? chartHost('dbrow', row(b)) : h('span'),
@@ -3079,7 +3100,7 @@ function idxSaid(lf, kind) { const [x, w] = idxOf(lf, kind); return `${Number(x)
 function lfText(lf, kind) {
   if (!lf) return '–';
   const [x, w] = idxOf(lf, kind);
-  return x != null ? `${Number(x).toFixed(2)}×, ${w}` : (lf.why || '?');
+  return x != null ? `${Number(x).toFixed(2)}×, ${w}` : (lf.why || 'too few like fights');
 }
 function lfCover(lf) {
   const u = lf && lf.fights_used;
@@ -3875,7 +3896,7 @@ function renderAnalysis(a, name) {
         f.last_checked ? h('p', { class: 'fcheck checked', text: `Numbers recomputed from your data ${ago(f.last_checked)}.` }) : null] }))];
   kids.push(h('p', { class: 'cnote' }, todos.length ? `${plural(todos.length, 'thing')} to do` : 'Nothing to do',
     by ? ` from the analysis of ${by}.` : '.'));
-  if (todos.length) kids.push(h('ol', { class: 'todos' }, todos));
+  if (todos.length) kids.push(h('ol', { class: 'findings todos' }, todos));
   // A finding marked to revalidate: its action waits for the next analysis.
   const held = (a.on_hold || []).filter((x) => x.kind === 'nudge').length;
   if (heldF.length || held) {
@@ -4637,13 +4658,19 @@ function sessionMove(mv, nowZone) {
       t.x != null ? h('span', { class: 'sub', text: ` (${t.x.toFixed(1)}, ${t.y.toFixed(1)})` }) : null);
   } else if (mv.kind === 'dungeon' && mv.zone) where = h('span', {}, whRef(mv.zone), levelRange(mv.zone.levels) ? ` levels ${levelRange(mv.zone.levels)}` : '');
   else if (mv.kind === 'deaths_zone' && mv.zone) where = h('span', {}, 'In ', whRef(mv.zone));
-  else if (mv.kind === 'analysis' && mv.detail) where = h('span', { text: mv.detail });
+  else if ((mv.kind === 'analysis' || mv.kind === 'slow_steps') && mv.detail) where = h('span', { text: mv.detail });
+  else if (mv.kind === 'enchant' && (mv.items || []).length) {
+    // The bare slots' items, and the meta's enchant for each when it names one (as moveEl).
+    const ens = (mv.enchants || []).filter((e) => e.name);
+    where = h('span', {}, h('span', { class: 'mitems' }, ...mv.items.flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
+      ens.length ? h('span', { class: 'sub' }, '. ', ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name])) : null);
+  }
   const title = mv.kind === 'upgrade' && mv.item ? itemWithLink(mv.item) : h('span', { class: 'mtitle', text: mv.title || mv.text });
-  return h('li', { class: 'smove k-' + mv.kind, title: (mv.kind === 'riding' || mv.kind === 'profession') && mv.action ? mv.action : null },
+  return h('li', { class: 'smove k-' + mv.kind },
     h('div', { class: 'sfig' }, fg ? [h('b', { text: fg.value }), h('span', { text: fg.label })] : h('span', { class: 'skind', text: label })),
     h('div', { class: 'sbody' }, h('div', { class: 'swhat' }, title),
       where ? h('div', { class: 'swhere' }, where) : null,
-      mv.action && mv.kind !== 'riding' && mv.kind !== 'profession' ? h('div', { class: 'sact', text: mv.action }) : null),
+      mv.action ? h('div', { class: 'sact', text: mv.action }) : null),
     a);
 }
 // Pace against Polestar's route per level (insights.on_track per_level):
@@ -4736,7 +4763,7 @@ function killCard(f) {
         lf.dps_index != null ? [h('b', { text: `${Number(lf.dps_index).toFixed(2)}×` }), ` damage, ${lf.dps_word}`] : null),
       Array.isArray(lf.fights_used) ? h('p', { class: 'cnote', text: `${fmtNum(lf.fights_used[1])} like fights after the change, ${fmtNum(lf.fights_used[0])} before` }) : null);
   } else if (bs.length >= 2 && lf) {
-    kids.push(h('p', { class: 'kline' }, h('b', { text: 'Since your last talent change: can’t tell yet. ' }), h('span', { class: 'sub', text: lf.why || 'too few like fights' })));
+    kids.push(h('p', { class: 'kline' }, h('b', { text: 'Since your last talent change: can’t tell yet. ' }), h('span', { class: 'sub', text: cap(lf.why || 'too few like fights') + '.' })));
   } else {
     kids.push(h('p', { class: 'kline sub', text: 'One talent build so far: nothing to compare yet.' }));
   }
@@ -4770,25 +4797,42 @@ function overviewKill(f) {
 // and the share saved, the time to it at the measured rate.
 function goldNet(rows) {
   return (W) => {
-    const H = 70;
-    const m = { l: 4, r: 4, t: 6, b: 16 };
-    const max = Math.max(...rows.map((r) => Math.abs(r.gold.net_copper)), 1);
+    const H = 80;
+    const m = { l: 34, r: 4, t: 8, b: 16 };
+    const got = rows.filter((r) => r.gold.net_copper != null);
+    const max = Math.max(...got.map((r) => Math.abs(r.gold.net_copper)), 1);
     const y0 = m.t + (H - m.t - m.b) / 2;
     const k = (H - m.t - m.b) / 2 / max;
     const band = (W - m.l - m.r) / rows.length;
     const bw = Math.max(4, Math.min(22, band - 6));
     const svg = svgOf(W, H, `Net gold over the last ${rows.length} levels`);
     const { wrap, bind } = plot(svg, W);
-    svg.append(s('line', { class: 'baseline', x1: m.l, x2: W - m.r, y1: y0, y2: y0 }));
+    // The scale: 0 and a round amount of gold each way.
+    const tk = roundBelow(max / 10000);
+    svg.append(s('line', { class: 'baseline', x1: m.l, x2: W - m.r, y1: y0, y2: y0 }),
+      s('text', { class: 'axis', x: m.l - 5, y: y0 + 4, 'text-anchor': 'end', text: '0' }));
+    if (tk) {
+      for (const sg of [1, -1]) {
+        const yy = y0 - sg * tk * 10000 * k;
+        svg.append(s('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: yy, y2: yy }),
+          s('text', { class: 'axis', x: m.l - 5, y: yy + 4, 'text-anchor': 'end', text: `${sg > 0 ? '+' : '−'}${tk}g` }));
+      }
+    }
     rows.forEach((r, i) => {
       const g = r.gold;
       const cx = m.l + band * (i + 0.5);
-      const up = g.net_copper >= 0;
       const el = s('g', { class: 'col' }, s('rect', { class: 'hit', x: cx - band / 2, y: 0, width: band, height: H }),
-        s('path', { class: `mk ${up ? 'c2' : 'c3'}`, d: colPath(cx - bw / 2, bw, y0, y0 - g.net_copper * k) }),
         s('text', { class: 'axis', x: cx, y: H - 3, 'text-anchor': 'middle', text: r.level }));
-      bind(el, [`Level ${r.level}: ${up ? '+' : '−'}${coinText(Math.abs(g.net_copper))} net`,
-        g.income_copper != null ? `${coinText(g.income_copper)} in, ${coinText(g.spent_copper || 0)} on training` : null], cx);
+      if (g.net_copper == null) {
+        // No figure for that level: a visible gap, the server's why on hover.
+        el.append(s('text', { class: 'axis', x: cx, y: y0 + 4, 'text-anchor': 'middle', text: '–' }));
+        bind(el, [`Level ${r.level}: no figure`, g.why || null], cx);
+      } else {
+        const up = g.net_copper >= 0;
+        el.append(s('path', { class: `mk ${up ? 'c1' : 'c0'}`, d: colPath(cx - bw / 2, bw, y0, y0 - g.net_copper * k) }));
+        bind(el, [`Level ${r.level}: ${up ? '+' : '−'}${coinText(Math.abs(g.net_copper))} net`,
+          g.income_copper != null ? `${coinText(g.income_copper)} in, ${coinText(g.spent_copper || 0)} on training` : null], cx);
+      }
       svg.append(el);
     });
     return wrap;
@@ -4802,7 +4846,10 @@ function goldCard(s, hd) {
   kids.push(h('dl', { class: 'kpis small' }, h('div', {}, h('dt', { text: 'in your bags' }), h('dd', {}, purse || 'unknown')),
     s && s.gold_rate ? kpi(s.gold_rate, 'net', s.gold_rate_window ? `over ${s.gold_rate_window}` : null) : null));
   const t = s && s.available ? (s.tiers || []).find((x) => !x.bought) : null;
-  if (t && !t.quest) {
+  // Riding once on the Overview: when a move carries it (its
+  // gold to save, its trainer), the card leaves it out.
+  const onPlate = !!document.querySelector('#home .k-riding');
+  if (t && !t.quest && !onPlate) {
     kids.push(h('div', { class: 'goal' },
       h('p', { class: 'goalline' }, h('b', { text: `Riding at ${t.level}` }), `: ${t.need} needed, `, h('b', { text: t.left }), ' to go'),
       t.pct != null ? meter(t.pct / 100, 'c1', `${t.pct}% saved`) : null,
@@ -4813,8 +4860,8 @@ function goldCard(s, hd) {
   // Gold per level (the char answer's levels[].gold, server-made): the net of
   // the last levels as small bars, income and spending in the hover.
   const lv = ((state.data && state.data.char === state.char && state.data.levels) || [])
-    .filter((l) => l.gold && l.gold.net_copper != null).slice(-8);
-  if (lv.length >= 2) {
+    .filter((l) => l.gold).slice(-8);
+  if (lv.filter((l) => l.gold.net_copper != null).length >= 2) {
     kids.push(h('p', { class: 'kline', text: `Net gold, the last ${lv.length} levels` }),
       chartHost('goldnet', goldNet(lv)));
   }
@@ -4827,7 +4874,7 @@ function renderOverview(ov, err, an) {
   if (err) { fill(el, h('p', { class: 'err', text: `Couldn’t read the overview: ${err}.` })); return; }
   const hd = ov.header || {};
   const tr = ov.on_track || {};
-  const [tone, verdict] = verdictLine(ov, true);
+  const [, verdict] = verdictLine(ov, true);
   const played = hd.played_total_s ? `${dur(hd.played_total_s)} played` : hd.played_s ? `${dur(hd.played_s)} played since level ${hd.first_level}` : null;
   const nowZone = (ov.now || []).find((c) => c.zone);
   const colour = classColour(hd.class);
@@ -4851,7 +4898,6 @@ function renderOverview(ov, err, an) {
     xpBar(hd),
     h('section', { class: 'session ovmoves', 'aria-label': 'Next session' },
       h('h2', { class: 'shead', text: 'Next session' }),
-      tr.route_ratio ? h('p', { class: 'verdict ' + tone, text: verdict }) : null,
       top.length ? h('ol', { class: 'smoves' }, top.map((mv) => sessionMove(mv, nowZone && nowZone.zone && nowZone.zone.name)))
         : h('p', { class: 'empty', text: (ov.levels_seen || 0) ? `Follow Polestar: nothing to add right now. ${verdict}`
           : 'Nothing to suggest yet. Play with Polestar and Polestar Recorder on, then /reload.' })));
