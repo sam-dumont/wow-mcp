@@ -159,9 +159,34 @@ def test_run_party_names_from_the_grouped_stretch():
     names = lambda r: [p["player"] for p in r["party"]]  # noqa: E731
     assert names(dm1) == names(dm2) == ["Strangerbar-Madeup", "Strangerfoo-Madeup"]
     assert dm1["party"][0] == {"player": "Strangerbar-Madeup", "level": 18, "class": "Priest", "race": "Dwarf",
-                               "role": "healer"}
+                               "role": "healer", "guildmate": None, "source": None}
     assert dm1["names_known"] == "2 of 4 names known"
     # The party broke up at 12:00: the afternoon run has its own.
     assert names(wc) == ["Strangerbar-Madeup"] and wc["party"][0]["level"] == 19 and wc["names_known"] == "1 of 2 names known"
     # No names, no "0 of N".
     assert storemodels.run_groups(runs, groups)[0]["names_known"] is None
+
+
+def test_run_party_keeps_the_helpers_facts_over_later_bare_rows():
+    """2026-12-01: ForeverDB_Helper names a groupmate with level, class, race,
+    role and guild when the group forms; the combat log then names them every
+    10 minutes with nothing more (since #439). The run's party took the newest
+    row and showed four bare names. Each fact comes from the best row that
+    has it; a level of 0 (unit not loaded) is no level."""
+    runs = [{"_time": "2026-11-01T10:40:00Z", "name": "Maraudon", "level": 45, "seconds": 3900, "xp": 30000}]
+    groups = [{"_time": "2026-11-01T10:20:00Z", "kind": "group", "size": "4"}]
+    helper = {"context": "grouped", "source": "foreverdb-helper", "_time": "2026-11-01T10:22:12Z"}
+    bare = {"context": "grouped", "source": "combatlog"}
+    players = [{**helper, "player": "Strangerfoo-Madeup", "level": "45", "class": "Warrior", "race": "Dwarf",
+                "role": "tank", "guildmate": "true"},
+               {**helper, "player": "Strangerbar-Madeup", "level": "0", "class": "Hunter", "role": "damage"},
+               *({**bare, "_time": f"2026-11-01T11:{m}0:00Z", "player": p}
+                 for m in range(5) for p in ("Strangerfoo-Madeup", "Strangerbar-Madeup", "Strangerqux-Madeup"))]
+    party = {p["player"]: p for p in storemodels.run_groups(runs, groups, players)[0]["party"]}
+    assert party["Strangerfoo-Madeup"] == {"player": "Strangerfoo-Madeup", "level": 45, "class": "Warrior",
+                                           "race": "Dwarf", "role": "tank", "guildmate": True,
+                                           "source": "foreverdb-helper"}
+    assert party["Strangerbar-Madeup"]["level"] is None and party["Strangerbar-Madeup"]["class"] == "Hunter"
+    # Named by the combat log alone: the name, nothing guessed.
+    assert party["Strangerqux-Madeup"] == {"player": "Strangerqux-Madeup", "level": None, "class": None,
+                                           "race": None, "role": None, "guildmate": None, "source": None}

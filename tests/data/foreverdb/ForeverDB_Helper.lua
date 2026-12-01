@@ -63,6 +63,24 @@ ForeverDBHelperDB = {
 ["lv"] = 20,
 },
 {
+["map"] = 1581,
+["zone"] = "The Deadmines",
+["id"] = 171,
+["t"] = 1795600002,
+["name"] = "Strangerlow Madeup",
+["instance"] = true,
+["guild"] = "Another Made Up Guild",
+["groupSize"] = 5,
+["level"] = 0,
+["role"] = "TANK",
+["k"] = "player",
+["classFile"] = "WARRIOR",
+["raceToken"] = "Dwarf",
+["lv"] = 20,
+["race"] = "Dwarf",
+["class"] = "Warrior",
+},
+{
 ["k"] = "note",
 ["id"] = 172,
 ["t"] = 1795600100,
@@ -70,6 +88,11 @@ ForeverDBHelperDB = {
 },
 },
 ["snap"] = {
+["guild"] = {
+["guild"] = "Made Up Guild",
+["rank"] = "Member",
+["index"] = 3,
+},
 ["group"] = {
 ["strangerbar madeup-otherrealm"] = "Strangerbar Madeup-Otherrealm",
 },
