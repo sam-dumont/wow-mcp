@@ -39,9 +39,24 @@ def set_ready(url: str) -> None:
         time.sleep(0.2)
 
 
-def load(b, url):
-    """Seconds to the Overview settled, the last answer (ms), the API paths asked."""
+# Per request by design (docs/architecture.md): how old the kept analysis
+# is and the refresh nudge count the play since it, through the event cache.
+PER_REQUEST = ("/api/analysis", "/api/nudge")
+
+
+def served(body: bytes):
+    """A route handler answering `body` (one argument: Playwright passes the
+    request too to a handler that takes two)."""
+    return lambda route: route.fulfill(status=200, body=body, content_type="application/json")
+
+
+def load(b, url, kept=None):
+    """Seconds to the Overview settled, the last answer (ms), the API paths
+    asked. `kept`: the per-request answers, served as they were (their own
+    reads are theirs, not the page's set)."""
     ctx = b.new_context(viewport={"width": 1280, "height": 900})
+    for path, body in (kept or {}).items():
+        ctx.route(f"**{path}?*", served(body))
     pg = ctx.new_page()
     t0 = time.monotonic()
     pg.goto(url, wait_until="commit")
@@ -65,8 +80,12 @@ def test_the_overview_asks_only_for_its_own_and_a_warm_load_works_nothing_out(mo
             pytest.skip(f"no chromium: {e}")
         cold, cold_last, _ = load(b, url)
         set_ready(url)  # the builder idle: whatever is counted below is the requests'
+        base = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(url))
+        name = json.loads(urllib.request.urlopen(base + "/api/chars").read())["chars"][0]["char"]  # noqa: S310
+        kept = {path: urllib.request.urlopen(f"{base}{path}?name={name}").read()  # noqa: S310
+                for path in PER_REQUEST}
         work = Work(monkeypatch)
-        warm, warm_last, paths = load(b, url)
+        warm, warm_last, paths = load(b, url, kept)
         assert work.done() == NONE, work.done()
         # In the run's warnings summary: measured, never a limit.
         warnings.warn(f"page speed: cold {cold:.2f} s (last answer {cold_last:.2f} s), "
