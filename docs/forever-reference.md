@@ -38,11 +38,15 @@ one of Forever's new dungeons, a valid source like any other.
 `publish.check_names` fails the publish when an answer shows a quest by id
 that forever-db names: a view skipped the lookup. A quest no source names is
 logged, not fatal. `publish.put_items` fails when an item's icon can't be
-fetched, with the list. An item with no icon in the client tables keeps its
-slot glyph or a drawn "?" on the page, titled "No icon in the game's data",
+fetched, with the list. An item whose icon the catalog can't name keeps its
+slot glyph or a drawn "?" on the page, titled "Icon not known",
 never an empty frame and never the game's red question mark
 (`inv_misc_questionmark`), which read as a broken page. An icon that fails to
-load is tried twice more before the page gives up on it the same way.
+load is tried twice more before the page gives up on it the same way. In
+1.60.1.71139 that is 111 of the catalog's 32,011 items: 45 with no icon file
+id in the Item table, 3 whose file id is the question mark's own (134400), and
+63 with a file id ManifestInterfaceData doesn't name, items that do have an
+icon in the game.
 
 ## Sources
 

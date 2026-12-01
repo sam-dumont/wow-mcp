@@ -6,7 +6,7 @@
 // static bundle (sealed in /zogzog/ like every data file). Icons are the
 // game's own, as Wowhead renders them: /icons/<size>/<name>.jpg in the live
 // full view, data/icon/<size>/<name>.jpg in a bundle. No third-party request
-// either way. An item the game's tables give no icon (or without a card),
+// either way. An item whose icon the catalog can't name (or without a card),
 // an icon that won't load after two more tries, and the live public view
 // (no icons at all) keep the caller's slot glyph or a drawn "?": never the
 // game's red question mark, which read as a broken page. Never an empty frame.
@@ -328,11 +328,13 @@
         // The doll's BiS label (app.js dollBadges) stays after the name.
         b.setAttribute('aria-label', b.dataset.also ? `${n}, ${b.dataset.also}` : n);
       }
-      // No card, or a card whose item the game's tables give no icon
-      // (wowstats/itemcard.py QUESTION): the frame stays on its slot glyph or
-      // drawn "?", and says why, rather than the game's red question mark.
+      // No card, or a card whose icon the catalog can't name
+      // (wowstats/itemcard.py QUESTION: no icon file id, the question mark's
+      // own file, or a file id ManifestInterfaceData doesn't name): the frame
+      // stays on its slot glyph or drawn "?", and says so, rather than the
+      // game's red question mark.
       if (!c || !c.i || c.i === QUESTION) {
-        frame.title = c ? 'No icon in the game\u2019s data' : 'Not in the item data';
+        frame.title = c ? 'Icon not known' : 'Not in the item data';
         return null;
       }
       return wowIcon(c.i, size).then((src) => show(src));

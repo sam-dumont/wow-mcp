@@ -325,10 +325,10 @@ def test_every_slot_shows_its_icon(served, browser, bundle):
     wait_count(pg, ".slotitm")
     to_gear(pg)
     n = pg.locator(".slotitm").count()
-    # The fixture's item with no icon in the game's tables keeps its glyph, titled.
+    # The fixture's item whose icon the catalog can't name keeps its glyph, titled.
     wait_count(pg, ".slotitm .ifr.has-icon, .slotitm .ifr[title]", n)
     # Square, 56 px, never stretched: the icon, or the frame of the fixture's
-    # one slot item, which has no icon in the game's tables.
+    # one slot item, whose icon the catalog can't name.
     icon = pg.locator(".slotitm .ifr.has-icon img")
     box = (icon.first if icon.count() else pg.locator(".slotitm .ifr").first).bounding_box()
     assert round(box["width"]) == round(box["height"]) == 56
@@ -431,7 +431,7 @@ FRAMES = """(els) => els.map((f) => {
 
 def frames_drawn(pg, where):
     """Every item frame shows a decoded image: no empty box (0.2.3: Forever's
-    new items in the upgrade list). An item the game's tables give no icon
+    new items in the upgrade list). An item whose icon the catalog can't name
     keeps its glyph or drawn "?" and says so in its title."""
     pg.evaluate("() => document.querySelectorAll('.ifr img').forEach((i) => { i.loading = 'eager'; })")
     n = wait_count(pg, ".itm .ifr")
@@ -471,8 +471,8 @@ def test_no_item_shows_without_its_image(served, pw, engine, bundle, width):
         if bundle == "public":
             # The doll's label may carry its BiS standing after the name (owner, 2026-11-23).
             q = [f for f in got if (f["name"] or "").split(", ")[0] == "Faerie Mantle"]
-            # No icon in the game's tables: its glyph, not the game's red question mark.
-            assert q and all(not f["img"] and f["none"] == "No icon in the game\u2019s data" for f in q), q
+            # An icon the catalog can't name: its glyph, not the game's red question mark.
+            assert q and all(not f["img"] and f["none"] == "Icon not known" for f in q), q
         if bundle == "zogzog":
             wait_count(pg, "#advice .cand .itm")
             pg.locator(".tabs button", has_text="Journal").first.click()
