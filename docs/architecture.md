@@ -341,26 +341,36 @@ Three layers, all in the UI process:
   gold per level over 30 days, the price list's days, a listing leaving
   the sale) changes the answer itself: the set notes the next instant one
   drops a row and is built again then, served as it was until that build is
-  in. The Fights block is in the set; the talent history and the analysis
-  are read per request, from a copy of the events the first check makes
-  when it has nothing to build. A set from another
+  in. The Fights block and the talent history are in the set: the talent
+  history (Battle.net's reads of the last 3 weeks among its sources) is a
+  derived answer kept with the set, outside the prepared tables, gone with
+  it and rebuilt each day, so never kept past the store's 23 days; the set
+  is built again when vm-wow's read times of the characters' talents move
+  (`App.data_mark`), and once when vm-wow stops answering and once when it
+  answers again. Every gear spec, mode and PvP choice and every news week
+  the page offers is in the set too. A set from another
   release, view, store, account or settings (PRICE_DAYS, WEIGHTS...), older
   than a day, or a source checkout, is never read back. While a person's
   set is being built and the one in hand can't be served (new events, a
-  choice changed while the process was down), the
-  page's answers are a 503 with Retry-After and the reason, the time the
-  last build took (`expected_s`, null when unknown) and the line the page
-  shows in place of its tabs (`prebuilt.Rebuilding`), with no store read:
-  an upload shows when its rebuild is done (decision 2026-12-01). What is
-  per request (the talent history, the analysis, health) answers as
-  before, the MCP tools never read the set, and an App no builder lists
-  (the live public view, a static build, a test's) works its answers out
-  when asked, as below. With no set yet (a first start, another release)
-  or one with no character, nor when only the day or Battle.net's
-  fingerprint moved, the page isn't held: the answers are worked out when
-  asked, or the set in hand is served, until the build is in. A failed build stops the wait: the last set is
-  served marked stale, or the answers are worked out when asked. The publisher
-  never reads it. The compiled view SQL is kept in the
+  choice changed), and before the first set (a first start, another
+  release or settings), the page's answers are a 503 with Retry-After and
+  the reason, the time the last build took (`expected_s`, null when
+  unknown) and the line the page shows in place of its tabs
+  (`prebuilt.Rebuilding`), with no store read: an upload shows when its
+  rebuild is done (decision 2026-12-01). With a builder, a request only
+  reads the set (owner, 2026-12-01: "every time data is sent: we
+  recompute, AND ONLY SERVE STATIC DATA", `Prebuilt.miss`): an answer a
+  finished set lacks is an error naming its key, never worked out. A plan
+  or gear choice drops the answers it changes, and the builder makes them
+  at once while the page waits for them. When only the day or Battle.net's
+  profile moved, the set in hand is served until the build is in. A failed
+  build stops the wait: the last set is served marked stale (none yet: the
+  store's error). Per request, by design: a plan the player asks for (POST
+  /api/plan), `/api/logsql`, the analysis' run file and the nudge, the 3D
+  viewer's answer, and the clock applied on top. The MCP tools never read
+  the set. An App no builder lists (a static build, a test's) works its
+  answers out when asked, as below; the live public view (`VIEW=public`)
+  reads its set like a person's page. The publisher never reads it. The compiled view SQL is kept in the
   state folder too, under a hash of everything the compile reads.
 
 - **Events** (`wowstats/eventcache.py`): every query scoped to one character
@@ -385,9 +395,9 @@ Three layers, all in the UI process:
   finer. A second still over a page can't be split, so the character's
   answers fail with "no answer rather than a partial one" until it fits.
   Same rule for any other paged VictoriaLogs read (`stores.paged_read`).
-- **Answers worked out when asked** (before the first build, a spec or
-  faction a plain open doesn't ask for, the publisher, the MCP): each one
-  kept for `CACHE_TTL` (45 s).
+- **Answers worked out when asked** (an App with no builder: the
+  publisher's static builds, the tests; the MCP): each one kept for
+  `CACHE_TTL` (45 s).
 
 New events reach the page within about a minute. An open page asks every 3
 minutes, only while its tab is in view, whether its character's answer

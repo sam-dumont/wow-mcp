@@ -107,6 +107,10 @@ def full_view():
     app = ui.App(env)
     app.port = 0
     srv = ui.serve(app)
+    # As a server does (prebuilt.start): the placeholder until the set is
+    # built in the background, then every answer read from it.
+    app.prebuilt.watched = True
+    threading.Thread(target=app.prebuilt.check, daemon=True).start()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{srv.server_address[1]}/?char={D.CHAR}"

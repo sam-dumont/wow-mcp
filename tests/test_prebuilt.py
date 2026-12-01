@@ -127,8 +127,9 @@ def test_a_check_without_new_data_builds_nothing(full):
     store.reads.clear()
     assert app.prebuilt.check(now=1001.0) is None
     assert app.prebuilt.answers is first
-    # One stats query and one vm-wow fingerprint: nothing a character's answers read.
-    assert len(store.reads) == 1 + len(store.PROFILE_SERIES), store.reads
+    # One stats query, vm-wow's fingerprint and its talent reads' times:
+    # nothing a character's answers read.
+    assert len(store.reads) == 2 + len(store.PROFILE_SERIES), store.reads
     store.mark = ("2026-11-17T15:11:00Z", "13")  # an old session sent late: same newest time, one more event
     assert app.prebuilt.check(now=1002.0) == "new data"
     assert app.prebuilt.answers is not first
@@ -284,11 +285,14 @@ def test_the_share_port_serves_no_page_answer(server, env, tmp_path):  # noqa: F
 
 
 def test_vm_wow_down_alone_is_not_a_stale_page(full, monkeypatch):
-    """The publisher's rule: without vm-wow, judge on the events alone."""
+    """The publisher's rule: without vm-wow, judge on the events alone. One
+    build when it goes down, so the set's talent history says Battle.net's
+    reads are missing, never a stale page."""
     app, store = full
     app.prebuilt.check(now=1000.0)
     monkeypatch.setattr(store, "profile_fingerprint", lambda: (_ for _ in ()).throw(SourceError("vm-wow down")))
-    assert app.prebuilt.check(now=1001.0) is None
+    assert app.prebuilt.check(now=1001.0) == "new data"
+    assert app.prebuilt.check(now=1002.0) is None
     assert app.prebuilt.error is None and "stale" not in app.prebuilt.get(f"api:char:{CHAR}")
 
 

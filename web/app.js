@@ -354,7 +354,7 @@ async function rebuildCheck() {
   let r = null;
   let body = null;
   try {
-    // The character's own answer (the roster isn't held while the set builds).
+    // The character's own answer, or the roster before one is open.
     const url = state.char ? api('char', { name: state.char }) : api('chars');
     r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     try { body = await r.json(); } catch (e) { body = null; }

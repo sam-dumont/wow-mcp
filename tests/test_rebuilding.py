@@ -85,7 +85,7 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
         assert 2 <= int(dict(headers)["Retry-After"]) <= 10
         assert took < 0.5, (path, took)
     assert store.reads == []  # the builder has the store to itself
-    assert srv.get("/api/chars")[0] == 200  # the roster (one read) isn't held: who has a page
+    assert srv.get("/api/chars")[0] == 503  # the roster is the set's too
     # The build is in: the answers are the new set's.
     assert app.prebuilt.check() == "new data"
     assert any(k.startswith("fights:") for k in app.prebuilt.answers)  # the builder's own thread never waits
@@ -93,15 +93,17 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
 
 
 def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app, built):
-    """Health and the per-request answers of a character the set in hand
-    has (its talent history, the analysis' standing) are not held."""
+    """Health and the per-request reads of a character the set in hand has
+    (the analysis' run file, the nudge) are not held; its talent history is
+    one of the set's answers and waits with the page."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
     upload(store)
     assert srv.get("/healthz")[0] == 200
     assert app.known(CHAR)  # from the set in hand: no wait, no read
-    for path in ("/api/talents", "/api/analysis", "/api/nudge"):
+    for path in ("/api/analysis", "/api/nudge"):
         assert srv.get(f"{path}?name={CHAR}")[0] != 503, path
+    assert srv.get(f"/api/talents?name={CHAR}")[0] == 503
     assert srv.get("/api/config")[0] == 200
 
 
@@ -115,9 +117,12 @@ def test_a_first_upload_s_character_waits_for_its_set_then_has_its_page(tmp_path
     upload(store)
     status, _, body = srv.get("/api/char?name=Newcomer-Gearholt")
     assert status == 503 and json.loads(body)["rebuilding"]
-    assert srv.get("/api/char?name=Nobody-Nowhere")[0] == 404  # a name the store lacks stays "no events"
+    # A name the store lacks: the roster is being built too, so the
+    # placeholder, then "no events" once the build is in.
+    assert srv.get("/api/char?name=Nobody-Nowhere")[0] == 503
     assert app.prebuilt.check() == "new data"
     assert app.known("Newcomer-Gearholt")
+    assert srv.get("/api/char?name=Nobody-Nowhere")[0] == 404
 
 
 def test_new_data_from_another_process_stops_serving_the_old_set_while_it_builds(tmp_path, monkeypatch, built):
@@ -183,25 +188,27 @@ def test_one_account_s_rebuild_never_holds_another_account_s_page(tmp_path, monk
     assert run_app(second).get(f"/api/char?name={CHAR}")[0] == 200
 
 
-def test_a_start_with_no_set_and_after_a_release_works_the_answers_out_as_before(tmp_path, monkeypatch, built):
-    """No set to wait behind (a first start, another release): the page's
-    first screen comes sooner on the cold path than after a whole build
-    (the local demo's: 21.5 s against 109 s, PR #461). A set with no
-    character in it is the same."""
-    fresh, _ = app_on(tmp_path / "fresh", monkeypatch)
+def test_a_start_with_no_set_and_after_a_release_waits_for_the_set(tmp_path, monkeypatch, run_app, built):
+    """No set to serve (a first start, another release, a set with no
+    character): the placeholder until the builder's set is in, never an
+    answer worked out in the request (owner, 2026-12-01)."""
+    fresh, store = app_on(tmp_path / "fresh", monkeypatch)
     fresh.prebuilt.watched = True
-    assert fresh.prebuilt.rebuilding() is None
-    app, store = built(tmp_path, monkeypatch)
+    srv = run_app(fresh)
+    status, _, body = srv.get(f"/api/char?name={CHAR}")
+    assert status == 503 and json.loads(body)["line"].startswith("Building the page for the first time")
+    assert store.reads == []
+    assert fresh.prebuilt.check() == "first build"
+    assert srv.get(f"/api/char?name={CHAR}")[0] == 200
+    app, _ = built(tmp_path, monkeypatch)
     doc = json.loads(app.prebuilt.path().read_text())
     doc["version"][0] = "0.0.0-old"
     app.prebuilt.path().write_text(json.dumps(doc))
-    again, _ = app_on(tmp_path, monkeypatch)
+    again, store = app_on(tmp_path, monkeypatch)
     again.prebuilt.watched = True
-    assert again.prebuilt.rebuilding() is None and again.char(CHAR)
-    # A set with no character yet (a fresh install's first upload): the same.
-    app.prebuilt.answers = {**app.prebuilt.answers, "chars": {"chars": []}}
-    upload(store)
-    assert app.prebuilt.rebuilding() is None
+    status, _, body = run_app(again).get(f"/api/char?name={CHAR}")
+    assert status == 503 and json.loads(body)["line"].startswith("A new version is in")
+    assert store.reads == []
 
 
 @pytest.mark.parametrize("moves", ["day", "fingerprint", "count"])
@@ -244,9 +251,9 @@ def test_an_app_no_builder_lists_never_waits(tmp_path, monkeypatch, run_app):
     assert run_app(app).get(f"/api/char?name={CHAR}")[0] == 200
 
 
-def test_the_builder_holds_only_the_full_view_s_pages(monkeypatch):
-    """The live public view (VIEW=public) is never put on hold: it works its
-    answers out as before; each person's full view waits for its set."""
+def test_the_builder_serves_every_view_from_its_set(monkeypatch):
+    """The live public view (VIEW=public) reads its set too, as each
+    person's full view: no view works an answer out in the request."""
     from types import SimpleNamespace
 
     apps = [SimpleNamespace(view=v, prebuilt=SimpleNamespace(watched=False, until=float("inf"), check=lambda: None))
@@ -255,7 +262,53 @@ def test_the_builder_holds_only_the_full_view_s_pages(monkeypatch):
     monkeypatch.setattr(prebuilt.WAKE, "wait", lambda _t=None: done.set() or time.sleep(3600))
     prebuilt.start(lambda: apps)
     assert done.wait(10)
-    assert [a.prebuilt.watched for a in apps] == [True, False]
+    assert [a.prebuilt.watched for a in apps] == [True, True]
+
+
+def test_an_answer_is_served_as_soon_as_the_build_makes_it(tmp_path, monkeypatch, run_app):
+    """The first build: the character's answer is read as soon as it is
+    in, while the ones not built yet wait (the install's smoke reads the
+    roster long before a nine-character set is done)."""
+    app, store = app_on(tmp_path, monkeypatch)
+    app.prebuilt.watched = True
+    srv = run_app(app)
+    seen = {}
+    timeline = app.timeline
+
+    def during(name):
+        if not seen:
+            seen.update({p: srv.get(f"{p}?name={CHAR}")[0] for p in ("/api/char", "/api/overview")})
+            seen["/api/chars"] = srv.get("/api/chars")[0]
+        return timeline(name)
+
+    monkeypatch.setattr(app, "timeline", during)
+    store.reads.clear()
+    assert app.prebuilt.check() == "first build"
+    assert seen == {"/api/char": 200, "/api/overview": 503, "/api/chars": 200}, seen
+
+
+def test_a_finished_set_without_an_answer_says_which_and_works_nothing_out(tmp_path, monkeypatch, run_app, built):
+    app, store = built(tmp_path, monkeypatch)
+    app.prebuilt.answers = {k: v for k, v in app.prebuilt.answers.items() if k != f"loot:{CHAR}"}
+    store.reads.clear()
+    status, _, body = run_app(app).get(f"/api/loot?name={CHAR}")
+    assert status == 500 and f"loot:{CHAR}" in json.loads(body)["error"]
+    assert store.reads == []
+
+
+def test_a_gear_choice_waits_for_the_answers_it_changes(tmp_path, monkeypatch, run_app, built):
+    """The PvP toggle drops the answers that rank gear: the builder makes
+    them at once and the page waits for them, never works them out."""
+    app, store = built(tmp_path, monkeypatch)
+    srv = run_app(app)
+    app.save_gear_pvp(CHAR, True)
+    store.reads.clear()
+    status, _, body = srv.get(f"/api/overview?name={CHAR}")
+    assert status == 503 and json.loads(body)["why"] == "changed"
+    assert srv.get(f"/api/char?name={CHAR}")[0] == 200  # what the choice doesn't touch
+    assert store.reads == []
+    assert app.prebuilt.check() == "changed"
+    assert srv.get(f"/api/overview?name={CHAR}")[0] == 200
 
 
 @pytest.mark.parametrize("s,said", [(42, "42s"), (59.4, "59s"), (60, "1m"), (89, "1m"), (98, "2m"), (168, "3m"),

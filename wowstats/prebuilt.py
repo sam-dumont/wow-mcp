@@ -110,19 +110,32 @@ def released() -> bool:
 
 
 class Rebuilding(Exception):  # noqa: N818 - a state, not a failure
-    """Raised for a request while this App's set is being built and the one
-    it has can't be served (new events, a choice changed while the process
-    was down): the answer is the set's, once it is in, never worked out
-    beside the builder on the cold path. The HTTP side answers 503 with
-    `body` and Retry-After `retry` (wowstats.ui)."""
+    """Raised for a request while this App's set is being built and none
+    can be served (no set yet, another release, new events, a choice
+    changed): the answer is the set's, once it is in, never worked out in
+    the request (owner, 2026-12-01: "every time data is sent: we recompute,
+    AND ONLY SERVE STATIC DATA"). The HTTP side answers 503 with `body` and
+    Retry-After `retry` (wowstats.ui)."""
 
     def __init__(self, body: dict, retry: int):
         super().__init__(body.get("line"))
         self.body, self.retry = body, retry
 
 
+class NotBuilt(Exception):  # noqa: N818 - a state the route reports
+    """Raised for a request whose answer a finished set doesn't hold: a
+    page that asks for something the build doesn't make, or an answer whose
+    build failed (the builder's log says why). Never worked out instead."""
+
+    def __init__(self, key: str):
+        super().__init__(f"not in the page's answers: {key}")
+        self.key = key
+
+
 # What the page says while it waits (Prebuilt.rebuilding), per reason.
 REBUILDING_LINES = {
+    "first": "Building the page for the first time",
+    "version": "A new version is in. Building the page again",
     "new data": "New data arrived. Rebuilding the page",
     "changed": "A setting changed. Rebuilding the page",
 }
@@ -190,6 +203,14 @@ class Prebuilt:
         # (REBUILDING_LINES' keys); None: it can, or there is none.
         self.replacing: str | None = None
         self.build_s: float | None = None  # how long the last full build took, kept with the set
+        self.dropped: str | None = None  # "version": the set on disk was another release's (load)
+        # changed() calls, and how many of them a finished build covers: the
+        # answers a choice dropped are the builder's to make, the page waits.
+        self.drops = 0
+        self.drops_built = 0
+        # The answers the build under way has made so far (ui.App.page_answers):
+        # each is served as soon as it is in, the others wait for it.
+        self.partial: dict | None = None
         self._since: float | None = None  # when the page started waiting
 
     def path(self) -> Path | None:
@@ -263,6 +284,8 @@ class Prebuilt:
                   and isinstance(doc.get("answers"), dict) and isinstance(doc.get("mark"), list)
                   and 0 <= time.time() - float(doc.get("built_at") or 0) < MAX_AGE_S)
             if not ok:
+                if isinstance(doc, dict) and isinstance(doc.get("answers"), dict):
+                    self.dropped = "version"  # the placeholder says a new version is in
                 with contextlib.suppress(OSError):
                     p.unlink()
                 return
@@ -320,30 +343,32 @@ class Prebuilt:
             # Built before an upload this process took, or being replaced:
             # never an answer that misses what /ingest just said 200 to (a
             # new character was "no events for X", testing #239). The page
-            # waits for the next set (rebuilding, decision 2026-12-01).
-            return None
+            # waits for the next set (rebuilding, decision 2026-12-01), or
+            # for this answer's part of it.
+            part = self.partial
+            hit = part.get(key) if part is not None else None
+            if hit is None:
+                return None
         out = {**hit, "generated_at": self.checked_at or hit.get("generated_at")}
         if self.error:  # the detail stays in self.error, for the owner's overview (wowstats.admin)
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
         return out
 
     def rebuilding(self) -> dict | None:
-        """While this App's set is being built and the one in hand can't be
-        served: why, since when, and how long the last full build took
-        (None when unknown, never a guess). None otherwise, and always when
-        no builder lists this App (a test's App, a static build: the cold
-        path as before) or its last build failed (the failure's own path).
-        No store read, no lock the builder holds."""
+        """While this App's set is being built and none can be served: why,
+        since when, and how long the last full build took (None when
+        unknown, never a guess). None otherwise, and always when no builder
+        lists this App (a static build, a test's App: worked out when asked)
+        or its last build failed (the failure's own path). No store read, no
+        lock the builder holds."""
         why = None
         building = getattr(getattr(self.app, "_building", None), "answers", None) is not None
         if self.watched and not self.error and not building:  # the builder's own thread never waits
             self.load()
-            # No set yet (a first start, another release) or one with no
-            # character (a fresh install's first upload): worked out when
-            # asked until the build is in, as before: the page's first screen
-            # comes sooner that way than after a whole build (PR #461).
-            held = bool(((self.answers or {}).get("chars") or {}).get("chars"))
-            why = (self.replacing or ("new data" if self.gen != self.app.generation() else None)) if held else None
+            if self.answers is None:  # a first start, another release, other settings
+                why = self.dropped or "first"
+            else:
+                why = self.replacing or ("new data" if self.gen != self.app.generation() else None)
         if why is None:
             self._since = None
             return None
@@ -366,6 +391,26 @@ class Prebuilt:
             left = r["expected_s"] - (time.time() - (self._since or time.time()))
         raise Rebuilding(r, 5 if left is None else int(min(10, max(2, left))))
 
+    def miss(self, key: str) -> None:
+        """A request whose answer the set doesn't serve, with a builder: it
+        is never worked out in the request. Raises Rebuilding while a build
+        is due (no set yet, new data, a choice dropped these answers: the
+        builder makes them now), the store's error when the first build
+        failed on it, else NotBuilt naming the key."""
+        self.wait()
+        if self.answers is None:
+            if self.error:
+                from wowstats.stores import SourceError
+
+                raise SourceError(self.public_error or "the data store didn't answer")
+            raise NotBuilt(key)
+        if self.drops != self.drops_built:  # dropped by changed(): back at the build the change woke
+            r = {"rebuilding": True, "why": "changed", "since": iso(datetime.now(UTC)),
+                 "expected_s": round(self.build_s) if self.build_s else None,
+                 "line": REBUILDING_LINES["changed"] + "."}
+            raise Rebuilding(r, 5)
+        raise NotBuilt(key)
+
     def changed(self, prefix: str = "") -> None:
         """Something the answers read besides the events changed (a plan was
         made): drop those answers, so they are worked out when asked, and
@@ -373,6 +418,7 @@ class Prebuilt:
         answers = self.answers
         if answers is not None and prefix:
             self.answers = {k: v for k, v in answers.items() if not k.startswith(prefix)}
+        self.drops += 1
         self.dirty = True
         if answers is not None and prefix:
             self.save()  # a restart before the rebuild never serves what was dropped
@@ -414,6 +460,7 @@ class Prebuilt:
                 self.checked_at, self.error = iso(datetime.now(UTC)), None
                 return None
             t0 = time.monotonic()
+            drops = self.drops  # the choices this build covers
             self.dirty = False
             if why == "new data" and (gen != self.gen or events_of(mark) != events_of(self.mark)):
                 # New events: the set no longer says what the store holds, and
@@ -449,7 +496,7 @@ class Prebuilt:
             self.checked_at, self.error = iso(datetime.now(UTC)), None
             self.seconds = round(time.monotonic() - t0, 1)
             if why != "market":
-                self.build_s, self.replacing = self.seconds, None
+                self.build_s, self.replacing, self.drops_built = self.seconds, None, drops
                 self.save()
                 store_views()
                 size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
@@ -488,10 +535,9 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
                 log(f"no list of people: {e!r}")
                 todo = []
             for app in todo:
-                # Each person's own page waits for its set from here
-                # (Prebuilt.rebuilding); the live public view (VIEW=public,
-                # strangers) works its answers out as before.
-                app.prebuilt.watched = app.view == "full"
+                # Each App's requests read its set from here (Prebuilt.miss),
+                # the live public view's (VIEW=public) too.
+                app.prebuilt.watched = True
             for app in todo:
                 try:
                     app.prebuilt.check()

@@ -97,10 +97,10 @@ SPEC_RE = re.compile(r"^[a-z]{1,20}$")
 FULL_BLOCK = re.compile(r"<!--full-->.*?<!--/full-->", re.S)
 MODEL3D_BLOCK = re.compile(r"<!--model3d-->.*?<!--/model3d-->", re.S)
 INGEST_MAX_BYTES = 8 * 1024 * 1024
-# Never held while a set is being built (App.cached, prebuilt.Rebuilding):
-# the 3D model is never in the set, and the roster (one read) says who has a
-# page while the pages wait (the install's smoke waits on it).
-UNHELD = ("model3d:", "chars", "api:chars")
+# Worked out in the request even with a builder (App.cached): the 3D
+# viewer's answer, keyed by the model files' stamp, which files arriving move
+# without new data, and what it reads while it is built (model3d_answer).
+UNHELD = ("model3d:",)
 MISS_S = 10  # how long a name the store lacked is answered from memory (App.known)
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -365,10 +365,12 @@ class App:
         hit = self.prebuilt.get(key)
         if hit is not None:
             return prebuilt.on_top(key, hit)  # the clock's part, at this request's time
-        if not key.startswith(UNHELD) and not getattr(self._unheld, "on", False):
-            # The set is being built and the one in hand can't be served:
-            # the page waits for it (Rebuilding: 503), no read beside the builder.
-            self.prebuilt.wait()
+        if self.prebuilt.watched and not key.startswith(UNHELD) and not getattr(self._unheld, "on", False):
+            # A builder makes this App's answers: a request only reads them
+            # (owner, 2026-12-01: "every time data is sent: we recompute, AND
+            # ONLY SERVE STATIC DATA"). No set yet, or one being built: the
+            # placeholder (503); not in a finished set: an error naming it.
+            self.prebuilt.miss(key)
         hit = self._cache.get(key)
         if hit and time.time() - hit[0] < self.cache_ttl and hit[2] == self.generation():
             return prebuilt.on_top(key, hit[1])
@@ -656,7 +658,11 @@ class App:
         # answer serves only the history it was worked out from, by its
         # digest in the key, as views.fight_builds keys its own.
         history = self.talent_history(name)
-        digest = hashlib.sha256(json.dumps(history, sort_keys=True, default=str).encode()).hexdigest()[:16]
+        # The digest of the history as the set keeps it (its JSON, without
+        # the time it was worked out): the same whether the history comes
+        # from the set or is worked out now.
+        kept = json.dumps({k: v for k, v in history.items() if k != "generated_at"}, default=str)
+        digest = hashlib.sha256(json.dumps(json.loads(kept), sort_keys=True).encode()).hexdigest()[:16]
         return self.cached(f"fights:{name}:{digest}", lambda: self.views.fights(name, history))
 
     def loot(self, name: str) -> dict:
@@ -733,12 +739,20 @@ class App:
 
     def talent_history(self, name: str, live: bool = True) -> dict:
         """The talent history (wowstats.views): every stored source, and with
-        `live` Battle.net's last 3 weeks, read from vm-wow per request.
-        Never through the answer cache (a change the player just made shows
-        at once, and vm-wow down says so). Every view has it (owner,
-        2026-11-30: the published pages follow the private page's chain):
-        the public one cut down to what its section draws (redact.PUBLIC),
-        and both bundles are built with it (publish)."""
+        `live` Battle.net's last 3 weeks from vm-wow. With a builder it is
+        one of the set's answers, built again when Battle.net's read moves
+        (data_mark: vm-wow's fingerprint holds the read times), outside the
+        prepared tables, gone with the set (rebuilt each day, so never kept
+        past the store's 23 days). Without one (a static build, a test's
+        App), read when asked. Every view has it (owner, 2026-11-30: the
+        published pages follow the private page's chain): the public one cut
+        down to what its section draws (redact.PUBLIC), and both bundles are
+        built with it (publish)."""
+        if self.prebuilt.watched and live:
+            return self.cached(f"talents:{name}", lambda: self._talent_history(name, live))
+        return self._talent_history(name, live)
+
+    def _talent_history(self, name: str, live: bool) -> dict:
         try:
             hd = (self.char(name) or {}).get("header") or {}
         except prebuilt.Rebuilding:
@@ -857,8 +871,13 @@ class App:
         events = self.event_mark()
         try:
             fp = self.store.profile_fingerprint()
+            reads = self.store.talent_reads_mark() if hasattr(self.store, "talent_reads_mark") else ""
+            fp = f"{fp}:{reads}" if reads else fp  # a talent read too: the set holds the talent history
         except Exception:  # noqa: BLE001 - vm-wow down: judge on the events alone
+            # Marked once: the set built then holds a talent history without
+            # Battle.net's reads, and vm-wow answering again moves the mark.
             fp = before[2] if before else ""
+            fp = fp if fp.endswith(":down") else fp + ":down"
         f = self.item_facts.facts()
         facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
         # The day too: what is coming up (news) and the other dated parts
@@ -873,6 +892,8 @@ class App:
         failure leaves that answer out, worked out when asked."""
         out = {k: v for k, v in (keep or {}).items() if not (only and k.startswith(only))}
         self._building.answers = out
+        if not only:
+            self.prebuilt.partial = out  # each answer served as soon as it is in (Prebuilt.get)
 
         def ask(what, *a):
             from wowstats.analysis import copies
@@ -890,6 +911,12 @@ class App:
                 prebuilt.log(f"{getattr(what, '__name__', what)}{a}: {e!r}")
                 return None
 
+        def news_weeks(name):
+            # This week, and each earlier week the digest offers a click to.
+            for w in (ask(self.news, name) or {}).get("weeks") or []:
+                if isinstance(w, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(w.get("week"))):
+                    ask(self.news, name, w["week"])
+
         try:
             full = self.view == "full"
             if full:
@@ -900,22 +927,29 @@ class App:
             ask(self.api_chars)
             if full:
                 ask(self.prices)
+                news_weeks(None)  # the page with no character
             for c in self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]:
                 name = c.get("char")
                 if not isinstance(name, str) or not self.valid_char(name) or name in self.hidden():
                     continue
                 ask(self.api_char, name)
                 tl = ask(self.timeline, name) or {}
+                ask(self.talent_history, name)  # before fights: they key on it
                 if full:
-                    ask(self.news, name)
+                    news_weeks(name)
                     ask(self.fights, name)
                     for fn in (self.api_journal, self.overview, self.dungeons, self.loot, self.people, self.plan,
                                self.meta):
                         ask(fn, name)
+                    # Every spec, mode and PvP choice the gear page can pick:
+                    # a pick reads the set, never works its answer out.
                     g = ask(self.gear, name, None) or {}
-                    for spec in ((g.get("spec") or {}).get("choices") or []):
-                        if isinstance(spec, dict) and SPEC_RE.match(str(spec.get("key") or "")):
-                            ask(self.gear, name, spec["key"])
+                    specs = [None] + [sp["key"] for sp in ((g.get("spec") or {}).get("choices") or [])
+                                      if isinstance(sp, dict) and SPEC_RE.match(str(sp.get("key") or ""))]
+                    for spec in specs:
+                        for mode in sorted(set(gearmod.MODE_NAMES.values())):
+                            for pvp in (False, True):
+                                ask(self.gear, name, spec, mode, pvp)
                     if self.model3d is not None:
                         ask(self.model3d_answer, name)
                 for lv in tl.get("levels") or []:
@@ -926,6 +960,7 @@ class App:
             return out
         finally:
             self._building.answers = None
+            self.prebuilt.partial = None
 
     def _full_only(self) -> None:
         if self.view != "full":
@@ -1474,6 +1509,11 @@ def make_handler(root: App, tenancy=None):
                 return self.not_found()
             except FullOnly:
                 return self.not_found()
+            except prebuilt.NotBuilt as e:
+                # A finished set without this answer: a bug of the build (its
+                # log says why), never worked out in the request instead.
+                sys.stdout.write(f"error on {path}: {e}\n")
+                return self.json(500, {"error": str(e)})
             except prebuilt.Rebuilding as r:
                 # Neither an error nor "no data": the page shows its
                 # placeholder and asks again after Retry-After.
