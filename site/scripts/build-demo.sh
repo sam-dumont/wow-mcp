@@ -89,6 +89,9 @@ up() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null && return 0; sleep 1; d
 up "http://127.0.0.1:$port/health" || { echo "VictoriaLogs didn't start" >&2; exit 1; }
 up "http://127.0.0.1:$vm_port/health" || { echo "VictoriaMetrics didn't start" >&2; exit 1; }
 up "http://127.0.0.1:$render_port/healthz" || { echo "the renderer didn't start:" >&2; cat "$state/render.log" >&2; exit 1; }
+# The seconds since the start (archive, images, the three servers): demo.py
+# prints its own stages after this.
+echo "build-demo: the store, the stores' servers and the renderer up after ${SECONDS} s"
 
 VM_URL="http://127.0.0.1:$vm_port" RENDER_URL="http://127.0.0.1:$render_port" RENDER_TOKEN_FILE="$state/render.token" \
   uv run --frozen --extra publish --extra render python site/scripts/demo.py "http://127.0.0.1:$port" "$out" "$@"
