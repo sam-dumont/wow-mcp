@@ -214,10 +214,52 @@ def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(t
     assert again.prebuilt.check() == "changed"
 
 
+@pytest.mark.parametrize("ref", ["off", "file"])
+def test_another_gear_reference_before_a_restart_is_never_served_from_the_set(tmp_path, monkeypatch, ref):
+    """GEAR_REFERENCE_FILE is read outside the settings (gear.reference): its
+    value and the file it names are in the set's key, so a restart with
+    another one works the gear advice out again."""
+    first, _ = app_on(tmp_path, monkeypatch)
+    first.prebuilt.check()
+    gear = next(k for k in first.prebuilt.answers if k.startswith("gear:"))
+    if ref == "off":
+        monkeypatch.setenv("GEAR_REFERENCE_FILE", "off")
+    else:
+        f = tmp_path / "gear.json"
+        f.write_text("{}")
+        monkeypatch.setenv("GEAR_REFERENCE_FILE", str(f))
+        mid, _ = app_on(tmp_path, monkeypatch)
+        mid.prebuilt.check()
+        assert mid.prebuilt.get(gear) is not None
+        f.write_text("{} ")  # the same name, another file
+    again, _ = app_on(tmp_path, monkeypatch)
+    assert again.prebuilt.get(gear) is None
+
+
+def test_the_fights_block_follows_a_talent_history_that_moved_after_the_build(tmp_path, monkeypatch):
+    """The talent history is read per request (a Battle.net read, a source
+    back after a build): the Fights block kept in the set serves only the
+    history it was worked out from, and a moved one is worked out again."""
+    app, _ = app_on(tmp_path, monkeypatch)
+    app.prebuilt.check()
+    kept = app.fights(CHAR)
+    history = app.views.talent_history
+    calls = []
+    fights = app.views.fights
+    monkeypatch.setattr(app.views, "fights", lambda name, h=None: calls.append(1) or fights(name, h))
+    assert app.fights(CHAR) == kept and calls == []  # the same history: from the set
+    moved = {**app.talent_history(CHAR), "builds": [{"source": "battlenet", "t": "2026-11-18T20:00:00Z"}]}
+    monkeypatch.setattr(app.views, "talent_history", lambda *a, **k: moved)
+    got = {k: v for k, v in app.fights(CHAR).items() if k != "generated_at"}
+    assert calls == [1] and got == fights(CHAR, moved)  # worked out again, with the moved history
+    monkeypatch.setattr(app.views, "talent_history", history)
+
+
 def test_a_name_the_store_lacks_costs_one_read_per_data_mark(tmp_path, monkeypatch):
     """An unknown name asks the store once; asked again before the data
-    moved it is answered from memory. A character uploaded after the set was
-    built is found at once: the upload moves the generation, new data the mark."""
+    moved, and within MISS_S, it is answered from memory. A character
+    uploaded after the set was built is found at once: the upload moves the
+    generation, new data the mark."""
     from wowstats import eventstore
 
     app, store = app_on(tmp_path, monkeypatch)
@@ -233,12 +275,29 @@ def test_a_name_the_store_lacks_costs_one_read_per_data_mark(tmp_path, monkeypat
     assert app.known("Nobody-Nowhere")
     # Or it lands without this process (another shipper path): the builder's
     # next check sees the new data and the name is asked again.
-    app._misses["Late-Comer"] = (app.prebuilt.mark, app.generation())
+    app._misses["Late-Comer"] = ((app.prebuilt.mark, app.generation()), time.monotonic())
     store.mark = ("2026-11-17T16:00:00Z", "13")
     assert app.prebuilt.check() == "new data"
     monkeypatch.setattr(app.views, "chars", lambda: [*chars(), {"char": "Late-Comer"}])
     app.prebuilt.answers["chars"] = {"chars": []}  # the new set missed it too
     assert app.known("Late-Comer")
+
+
+def test_a_name_the_store_shows_later_with_nothing_moved_is_found_within_the_memo_s_life(tmp_path, monkeypatch):
+    """A miss, then the store shows the name with the same data mark and
+    upload generation and no build yet (another process wrote it): found once
+    the memo entry is MISS_S old, never later than that."""
+    app, _ = app_on(tmp_path, monkeypatch)
+    app.prebuilt.check()
+    chars = app.views.chars
+    clock = [1000.0]
+    monkeypatch.setattr(ui.time, "monotonic", lambda: clock[0])
+    assert not app.known("Quiet-Arrival")
+    monkeypatch.setattr(app.views, "chars", lambda: [*chars(), {"char": "Quiet-Arrival"}])
+    clock[0] += ui.MISS_S - 1
+    assert not app.known("Quiet-Arrival")  # still answered from memory
+    clock[0] += 1
+    assert app.known("Quiet-Arrival")
 
 
 def test_a_moving_window_dropping_a_row_builds_the_set_again(tmp_path, monkeypatch):

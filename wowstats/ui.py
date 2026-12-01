@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import hashlib
 import hmac
 import importlib
 import ipaddress
@@ -96,6 +97,7 @@ SPEC_RE = re.compile(r"^[a-z]{1,20}$")
 FULL_BLOCK = re.compile(r"<!--full-->.*?<!--/full-->", re.S)
 MODEL3D_BLOCK = re.compile(r"<!--model3d-->.*?<!--/model3d-->", re.S)
 INGEST_MAX_BYTES = 8 * 1024 * 1024
+MISS_S = 10  # how long a name the store lacked is answered from memory (App.known)
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -505,19 +507,21 @@ class App:
             return True
         # A set built while the last uploads weren't searchable yet misses
         # their characters until the next build (the image smoke's 7th demo
-        # character, 404 for 120 s): a name it lacks is asked of the store,
-        # once per data mark and upload: a name the store lacks too is
-        # remembered until either moves (a read costs 2.6 s on SQLite).
+        # character, 404 for 120 s): a name it lacks is asked of the store.
+        # A name the store lacks too is remembered for MISS_S, or until an
+        # upload or a build moves (a read costs 2.6 s on SQLite): a
+        # character that lands meanwhile is found within MISS_S.
         if self.prebuilt.get("chars") is None:
             return False
         at = (self.prebuilt.mark, self.generation())
-        if self._misses.get(name) == at:
+        miss = self._misses.get(name)
+        if miss and miss[0] == at and time.monotonic() - miss[1] < MISS_S:
             return False
         if name in {c["char"] for c in self.views.chars()}:
             return True
         if len(self._misses) > 256:
             self._misses.clear()
-        self._misses[name] = at
+        self._misses[name] = (at, time.monotonic())
         return False
 
     def render(self, name: str) -> bytes | None:
@@ -628,7 +632,13 @@ class App:
         fight from the talent history (Battle.net's reads live, as
         /api/talents). Full view only: no bundle carries it."""
         self._full_only()
-        return self.cached(f"fights:{name}", lambda: self.views.fights(name, self.talent_history(name)))
+        # The talent history is read per request (Battle.net's reads come in
+        # at any time, and a source down at the build comes back): the kept
+        # answer serves only the history it was worked out from, by its
+        # digest in the key, as views.fight_builds keys its own.
+        history = self.talent_history(name)
+        digest = hashlib.sha256(json.dumps(history, sort_keys=True, default=str).encode()).hexdigest()[:16]
+        return self.cached(f"fights:{name}:{digest}", lambda: self.views.fights(name, history))
 
     def loot(self, name: str) -> dict:
         self._full_only()

@@ -154,9 +154,17 @@ class Prebuilt:
         # a digest: a set built under others is never served.
         settings = hashlib.sha256(json.dumps(dataclasses.asdict(self.app.settings), sort_keys=True,
                                              default=str).encode()).hexdigest()[:16]
+        # The gear advice's data (gear.reference) is set outside Settings: its
+        # value, and the file's size and time when it names one.
+        ref = os.environ.get("GEAR_REFERENCE_FILE", "").strip()
+        try:
+            st_ref = os.stat(ref) if ref and ref.lower() != "off" else None
+        except OSError:
+            st_ref = None
+        gear_ref = [ref, st_ref.st_size, st_ref.st_mtime_ns] if st_ref else [ref]
         return [__version__, PREP_VERSION, self.app.view, getattr(st, "vl_url", None),
                 getattr(st, "vl_archive_url", None), getattr(st, "account_id", 0) or 0,
-                getattr(st, "vm_url", None), getattr(st, "logs_filter", None), settings]
+                getattr(st, "vm_url", None), getattr(st, "logs_filter", None), settings, gear_ref]
 
     def inputs_now(self) -> str:
         """A digest of what the answers read from the person's state folder
