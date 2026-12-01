@@ -991,7 +991,7 @@ def test_a_prep_version_or_reference_change_means_to_revalidate(driven, rows, kn
     monkeypatch.setattr(manifest, "reference_versions", lambda *a: {**real(*a), "route": "v9.9.9"})
     # A release that changes the route's data (one that changes only its version marks nothing:
     # tests/test_analysis_manifest_data.py).
-    monkeypatch.setattr(manifest, "reference_data", lambda: {**real_data(), "route": "moved"})
+    monkeypatch.setattr(manifest, "reference_data", lambda: {**real_data(), "polestar": "moved"})
     out = analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
     assert any(w.startswith("route ") for w in out["findings"]["sessions-online"]["revalidate"]["why"])
 

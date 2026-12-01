@@ -1,6 +1,6 @@
-"""A reference bump that changes no data marks no finding "to revalidate"; one that changes a byte of a kind's
-data does (wowstats.analysis.manifest reference_data, owner 2026-12-01: Polestar 0.4.4 to 0.4.4.1 marked every
-kept finding for a version string)."""
+"""A Polestar bump that changes no data marks no finding "to revalidate"; one that changes a byte of any file it
+regenerates does (wowstats.analysis.manifest reference_data, owner 2026-12-01: Polestar 0.4.4 to 0.4.4.1 marked
+every kept finding for its version strings)."""
 
 from __future__ import annotations
 
@@ -16,108 +16,115 @@ from wowstats import analysis
 from wowstats.analysis import manifest as M
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = {"kb_polestar": "data/kb-reference.json.gz", "route": "data/route-reference.json",
-         "gear": "data/gear-reference.json"}
+KINDS = ["gear", "kb_polestar", "route"]
 
 
-def _load(path: Path) -> dict:
-    raw = path.read_bytes()
-    return json.loads(gzip.decompress(raw) if path.suffix == ".gz" else raw)
-
-
-def _build(tag: str, data: dict | None) -> dict:
-    m = {"prep_version": 1, "semantic_hash": "s", "settings": {},
-         "reference": {"kb_polestar": tag, "route": tag, "gear": tag, "forever_db": "2026.11.2"}}
-    if data is not None:
-        m["reference_data"] = data
-    return m
+def _load(name: str) -> dict:
+    raw = (ROOT / "data" / name).read_bytes()
+    return json.loads(gzip.decompress(raw) if name.endswith(".gz") else raw)
 
 
 @pytest.fixture(scope="module")
 def bundled():
-    return {k: _load(ROOT / p) for k, p in FILES.items()}
+    return {n: _load(n) for n in M.POLESTAR_FILES}
 
 
-def _version_only(kind: str, d: dict) -> dict:
-    """The file as a version-only bump writes it: Polestar's tag, commit and every source line moved."""
+def _digest(files: dict) -> str:
+    return M.polestar_digest({n: M.content_digest(d) for n, d in files.items()})
+
+
+def _version_only(d: dict) -> dict:
+    """A file as a version-only bump writes it: Polestar's tag and commit, and every source line, moved."""
     d = copy.deepcopy(d)
-    d["polestar"] = {**(d.get("polestar") or {}), "tag": "v9.9.9", "version": "9.9.9", "commit": "0" * 40}
-    if "source" in d:
-        d["source"] = f"{d['source']} (v9.9.9)"
+    for k in ("polestar", "sources"):
+        if isinstance(d.get(k), dict):
+            d[k] = {**d[k], "tag": "v9.9.9", "commit": "0" * 40}
+    if isinstance(d.get("source"), str):
+        d["source"] += " (v9.9.9)"
     for doc in d.get("docs") or []:
-        if isinstance(doc, dict) and "source" in doc:
-            doc["source"] = doc["source"].replace("Polestar v", "Polestar v9.9.9 was v")
+        if isinstance(doc, dict) and isinstance(doc.get("source"), str):
+            doc["source"] += " (v9.9.9)"
     return d
 
 
-def _one_byte(kind: str, d: dict) -> dict:
-    """The same file with one data value moved."""
-    d = copy.deepcopy(d)
-    key = next(k for k in d if k not in M.PROVENANCE and k != "schema")
-    d[key] = {"moved": True} if not isinstance(d[key], dict) else {**d[key], "moved": True}
-    return d
+def _build(tag: str, digest: str | None) -> dict:
+    m = {"prep_version": 1, "semantic_hash": "s", "settings": {},
+         "reference": {"kb_polestar": tag, "route": tag, "gear": tag, "forever_db": "2026.11.2"}}
+    if digest is not None:
+        m["reference_data"] = {"polestar": digest}
+    return m
 
 
-@pytest.mark.parametrize("kind", M.DATA_KINDS)
-def test_same_data_under_a_new_version_marks_nothing(kind, bundled):
-    d = bundled[kind]
-    old, new = M.content_digest(d), M.content_digest(_version_only(kind, d))
+def test_a_version_only_bump_of_every_file_marks_nothing(bundled):
+    old = _digest(bundled)
+    new = _digest({n: _version_only(d) for n, d in bundled.items()})
     assert old == new
-    judged, now = _build("v1.0", {kind: old}), _build("v1.0", {kind: new})
-    now["reference"][kind] = "v9.9.9"
-    assert M.changed(judged, now) == []
+    assert M.changed(_build("v1.0", old), _build("v9.9.9", new)) == []
 
 
-@pytest.mark.parametrize("kind", M.DATA_KINDS)
-def test_one_byte_of_a_kinds_data_marks_it(kind, bundled):
-    d = bundled[kind]
-    judged, now = _build("v1.0", {kind: M.content_digest(d)}), _build("v1.0", {kind: M.content_digest(_one_byte(kind, d))})
-    now["reference"][kind] = "v9.9.9"
-    assert M.changed(judged, now) == [f"{kind} v1.0 -> v9.9.9"]
+@pytest.mark.parametrize("name", M.POLESTAR_FILES)
+def test_one_value_moved_in_any_regenerated_file_marks_the_polestar_kinds(name, bundled):
+    moved = copy.deepcopy(bundled)
+    key = next(k for k in moved[name] if k not in M.PROVENANCE and k != "schema")
+    moved[name][key] = {"moved": True}
+    assert M.changed(_build("v1.0", _digest(bundled)), _build("v9.9.9", _digest(moved))) == [
+        f"{k} v1.0 -> v9.9.9" for k in KINDS]
 
 
-def test_a_kind_without_a_digest_compares_its_version_as_before():
-    judged, now = _build("v0.4.3.1", None), _build("v0.4.4.1", None)
-    assert M.changed(judged, now) == [f"{k} v0.4.3.1 -> v0.4.4.1" for k in ("gear", "kb_polestar", "route")]
+def test_a_craft_price_moved_marks_a_gold_spend_finding(bundled):
+    """0.4.3.1 to 0.4.4 changed only the profession guides' prices: a finding over spend_copper reads them."""
+    moved = copy.deepcopy(bundled)
+    row = next(iter(moved["craft-reference.json"]["vendor"]))
+    moved["craft-reference.json"]["vendor"][row] = moved["craft-reference.json"]["vendor"][row] + 1
+    assert M.changed(_build("v1.0", _digest(bundled)), _build("v1.1", _digest(moved))) != []
 
 
-def test_a_finding_judged_under_v044_before_digests_compares_on_content():
-    """0.13.9 shipped v0.4.4 with no reference_data in its manifests: KNOWN gives its digests."""
-    now = _build("v0.4.4.1", M.reference_data())
-    assert M.changed(_build("v0.4.4", None), now) == []
-    assert M.changed(_build("v0.4.3.1", None), now) == [f"{k} v0.4.3.1 -> v0.4.4.1"
-                                                        for k in ("gear", "kb_polestar", "route")]
+def test_a_build_without_a_digest_compares_its_version_as_before():
+    assert M.changed(_build("v0.4.3.1", None), _build("v0.4.4.1", None)) == [
+        f"{k} v0.4.3.1 -> v0.4.4.1" for k in KINDS]
+
+
+def test_a_manifest_kept_before_digests_compares_on_what_its_release_held():
+    """0.13.9 shipped manifests with tags only: KNOWN gives their releases' digests."""
+    # A later version-only release, against a finding judged under v0.4.4.1 before digests: same data.
+    assert M.changed(_build("v0.4.4.1", None), _build("v0.4.4.2", M.KNOWN["v0.4.4.1"])) == []
+    # v0.4.4 to v0.4.4.1 moved the craft reference's pattern and vendor prices: marked, rightly.
+    assert M.changed(_build("v0.4.4", None), _build("v0.4.4.1", M.KNOWN["v0.4.4.1"])) == [
+        f"{k} v0.4.4 -> v0.4.4.1" for k in KINDS]
 
 
 def test_the_known_digests_are_the_files_at_those_releases():
-    for kind, path in FILES.items():
-        for rev, tag in (("c668cd5d~1", "v0.4.4"), ("c668cd5d", "v0.4.4.1")):
-            r = subprocess.run(["git", "-C", str(ROOT), "show", f"{rev}:{path}"], capture_output=True)
+    for rev, tag in (("c668cd5d~1", "v0.4.4"), ("c668cd5d", "v0.4.4.1")):
+        files = {}
+        for n in M.POLESTAR_FILES:
+            r = subprocess.run(["git", "-C", str(ROOT), "show", f"{rev}:data/{n}"], capture_output=True)
             if r.returncode:
                 pytest.skip("no git history for the releases (a shallow clone)")
-            raw = r.stdout
-            d = json.loads(gzip.decompress(raw) if path.endswith(".gz") else raw)
-            assert M.KNOWN[kind][tag] == M.content_digest(d), (kind, tag)
+            files[n] = json.loads(gzip.decompress(r.stdout) if n.endswith(".gz") else r.stdout)
+        assert M.KNOWN[tag] == _digest(files), tag
 
 
-def test_a_finding_marked_by_the_v0441_bump_is_the_rechecks_again():
-    """A server that kept findings marked "kb_polestar v0.4.4 -> v0.4.4.1" by that bump: on load (migrate) the
-    reasons are said again against what it serves; the data is the same, so it holds again and the next
-    recheck runs it, with no analysis asked of it."""
-    judged = {**_build("v0.4.4", None), "id": "old"}
-    last = {**_build("v0.4.4.1", M.reference_data()), "id": "new"}
-    f = {"manifest": "old", "text": "x",
-         "revalidate": {"since": "2026-12-01T06:00:00+00:00",
-                        "why": ["gear v0.4.4 -> v0.4.4.1", "kb_polestar v0.4.4 -> v0.4.4.1", "route v0.4.4 -> v0.4.4.1"]}}
-    state = {"manifests": {"old": judged, "new": last}, "runs": [{"manifest": "new"}], "findings": {"k": f}}
+def _state(judged_tag: str, why: list[str]) -> tuple[dict, dict]:
     from wowstats.analysis import prep
 
+    judged = {**_build(judged_tag, None), "id": "old"}
+    last = {**_build("v0.4.4.2", M.KNOWN["v0.4.4.1"]), "id": "new"}
     for m in (judged, last):
         m["prep_version"], m["semantic_hash"] = prep.PREP_VERSION, M.semantic_hash()
+    f = {"manifest": "old", "text": "x", "revalidate": {"since": "2026-12-01T06:00:00+00:00", "why": why}}
+    return {"manifests": {"old": judged, "new": last}, "runs": [{"manifest": "new"}], "findings": {"k": f}}, f
+
+
+def test_a_finding_marked_for_a_version_alone_is_the_rechecks_again():
+    """A finding a version-only bump marked: on load (migrate) its reasons are said again against what the
+    server serves; the data is the same, so it holds again and the next recheck runs it."""
+    state, f = _state("v0.4.4.1", [f"{k} v0.4.4.1 -> v0.4.4.2" for k in KINDS])
     analysis.migrate(state)
     assert f["revalidate"]["why"] == [analysis.HOLDS_AGAIN] and not analysis.awaits_analysis(f)
-    # The same finding judged under v0.4.3.1, whose data differs, still waits for an analysis.
-    judged["reference"] = _build("v0.4.3.1", None)["reference"]
-    f["revalidate"]["why"] = ["route v0.4.3.1 -> v0.4.4.1"]
+
+
+def test_a_finding_marked_by_the_v0441_bump_still_waits_for_an_analysis():
+    """0.4.4.1 moved the craft reference's prices: a finding judged under v0.4.4 keeps its mark."""
+    state, f = _state("v0.4.4", [f"{k} v0.4.4 -> v0.4.4.1" for k in KINDS])
     analysis.migrate(state)
-    assert analysis.awaits_analysis(f) and "route v0.4.3.1 -> v0.4.4.1" in f["revalidate"]["why"]
+    assert analysis.awaits_analysis(f) and "route v0.4.4 -> v0.4.4.2" in f["revalidate"]["why"]

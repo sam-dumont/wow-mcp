@@ -64,20 +64,24 @@ def semantic_hash() -> str:
 
 
 # What a reference file says about where it comes from, not what it holds: the release's version, tag and
-# commit (`polestar`, `forever_db`, `_notice`), the export's `source` line, and each KB doc's `source`, which
-# names the Polestar release. A bump that changes only these changes nothing a finding read.
-PROVENANCE = ("source", "polestar", "forever_db", "_notice")
-# The reference kinds whose content is digested (reference_data): the bundled files they read.
+# commit (`polestar`, `forever_db`, `_notice`, dungeons/wings.json's `sources`), the export's `source` line,
+# and each KB doc's `source`, which names the Polestar release. A bump that changes only these changes
+# nothing a finding read.
+PROVENANCE = ("source", "sources", "polestar", "forever_db", "_notice")
+# The reference kinds a Polestar release moves (reference_versions: its tag for each).
 DATA_KINDS = ("kb_polestar", "route", "gear")
-# Digests of releases whose manifests were kept before reference_data (0.13.9 shipped Polestar v0.4.4): a
-# finding judged under one of them compares on content too. Computed with content_digest over the files at
-# c668cd5d~1 (v0.4.4) and c668cd5d (v0.4.4.1), whose data is the same byte for byte but for the version
+# Every bundled file a Polestar release regenerates (tools/kb/rebuild.py, the exports that read `polestar`):
+# the prepared tables and answers findings read come from all of them (spending from the craft and trainer
+# files, wowstats.forever, the dungeon quests...), so the three kinds are the same data only when all of
+# these are, provenance left out.
+POLESTAR_FILES = ("kb-reference.json.gz", "route-reference.json", "gear-reference.json", "class-reference.json",
+                  "craft-reference.json", "trainers-reference.json", "forever-reference.json",
+                  "dungeons/quests.json", "dungeons/wings.json")
+# The digests of releases whose manifests were kept before reference_data (0.13.9 shipped Polestar v0.4.4):
+# a finding judged under one of them compares on content too. content digests of POLESTAR_FILES at c668cd5d~1
+# (v0.4.4) and c668cd5d (v0.4.4.1): they differ, the craft reference's pattern and vendor prices moved
 # (tests/test_analysis_manifest_data.py checks them against git when it has the history).
-KNOWN = {
-    "kb_polestar": {"v0.4.4": "4ea61ed4f2c226be", "v0.4.4.1": "4ea61ed4f2c226be"},
-    "route": {"v0.4.4": "5d9bd40f85a8f1ab", "v0.4.4.1": "5d9bd40f85a8f1ab"},
-    "gear": {"v0.4.4": "dfe9b768526d12f4", "v0.4.4.1": "dfe9b768526d12f4"},
-}
+KNOWN = {"v0.4.4": "8643b9a51a5c5d7f", "v0.4.4.1": "166d2acfcc004e08"}
 
 
 def content_digest(d: dict) -> str:
@@ -87,6 +91,13 @@ def content_digest(d: dict) -> str:
         body["docs"] = [{k: v for k, v in x.items() if k != "source"} if isinstance(x, dict) else x
                         for x in body["docs"]]
     return _digest(body)[:16]
+
+
+def polestar_digest(files: dict[str, str | None]) -> str | None:
+    """One digest over the POLESTAR_FILES' content digests ({name: digest}); None when one is missing."""
+    if set(files) != set(POLESTAR_FILES) or not all(files.values()):
+        return None
+    return _digest(sorted(files.items()))[:16]
 
 
 @functools.cache
@@ -109,26 +120,31 @@ def _digest_of(p: Path | None) -> str | None:
 
 
 def reference_data() -> dict:
-    """{kind: content digest} of the bundled file each reference kind reads, where it is there."""
+    """{"polestar": one content digest of every file a Polestar release regenerates}, the files read where
+    the server reads them; {} when one is missing."""
     from wowstats import gear
     from wowstats.mcp import route
 
     from .kb import data_file
 
     chosen = route.reference_file()
-    files = {"kb_polestar": data_file("kb-reference.json.gz"), "route": chosen[0] if chosen else None,
-             "gear": next((p for p in gear.reference_files() if p.is_file()), None)}
-    return {k: d for k, p in files.items() if (d := _digest_of(p))}
+    where = {n: data_file(n) for n in POLESTAR_FILES}
+    where["route-reference.json"] = chosen[0] if chosen else None
+    where["gear-reference.json"] = next((p for p in gear.reference_files() if p.is_file()), None)
+    d = polestar_digest({n: _digest_of(p) for n, p in where.items()})
+    return {"polestar": d} if d else {}
+
+
+def _data_of(m: dict, kind: str) -> str | None:
+    """A build's Polestar data digest: its own, or the one KNOWN gives its tag (a manifest kept before)."""
+    return (m.get("reference_data") or {}).get("polestar") or KNOWN.get((m.get("reference") or {}).get(kind))
 
 
 def _same_data(kind: str, judged: dict, now: dict) -> bool:
-    """Whether a reference kind's data is the same in both builds though its version moved: both digests,
-    or the one a release kept before reference_data had (KNOWN)."""
+    """Whether a Polestar kind's data is the same in both builds though its version moved."""
     if kind not in DATA_KINDS:
         return False
-    a = (judged.get("reference_data") or {}).get(kind) or KNOWN.get(kind, {}).get(
-        (judged.get("reference") or {}).get(kind))
-    b = (now.get("reference_data") or {}).get(kind) or KNOWN.get(kind, {}).get((now.get("reference") or {}).get(kind))
+    a, b = _data_of(judged, kind), _data_of(now, kind)
     return bool(a) and a == b
 
 
