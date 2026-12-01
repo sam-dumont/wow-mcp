@@ -789,9 +789,10 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "casts": "the player's casts (SPELL_CAST_SUCCESS) from 6 s before the first damage, when no other fight "
         "was open, to the last damage",
         "opener_spell_id": "the first thing the player did: a spell cast onto a unit not friendly, or a swing "
-        "(0: melee), a shot or a spell cast in the fight that landed first; never a damage shield (someone's "
-        "Thorns on the player), a proc or a pet's hit. NULL when the player did none of those (only a pet or a "
-        "shield dealt damage)", "opener_spell": "its name",
+        "(0: melee), a shot, a spell cast in the fight, or the first hit after a cast with no target (a trap, "
+        "Consecration), whichever landed first; never a damage shield (someone's Thorns on the player), a hit "
+        "that answers a strike on the player (Lightning Shield, an on-hit proc), a proc of the player's swing or "
+        "a pet's hit. NULL when the player did none of those in the fight", "opener_spell": "its name",
         "absorbed": "damage absorbed on the player (shields), not in damage_taken",
         "heal_taken": "healing the player received, less overheal, own heals included. The heals and absorbed "
         "count from the first damage to 6 s after the last line that kept the fight open (or the next fight): "

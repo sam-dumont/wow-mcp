@@ -22,6 +22,7 @@ import pytest
 from tests.test_fight_detail import HEAD, ME, OGRE, WOLF, ZERO, at, died, fights_of, run, write
 
 PRIEST = "Player-9999-0BBBBBBB"
+NOBODY = f"{ZERO},nil,0x80000000,0x80000000"  # a cast with no target
 HUNTER_PET = 'Pet-0-1-2-3-3619-00000000AA,"Fixturecat",0x1111,0x0'
 
 
@@ -277,19 +278,43 @@ def test_a_hunter_whose_pet_hits_first_opens_with_the_shot(shipper, logs):
 
 
 def test_a_shamans_own_lightning_shield_is_no_opener(shipper, logs):
-    """Lightning Shield, cast on herself a minute before the pull: its hit on
-    the wolf answers the wolf's swing. The cast is out of the fight's cast
-    window and the hit is no act of hers, whichever line the client writes
-    for it (a spell line from her, or a damage shield's): the opener is her
-    first swing. (The owner's logs hold the aura on other shamans, never its
-    damage line.)"""
-    for event in ("SPELL_DAMAGE", "DAMAGE_SHIELD"):
-        answer = (f'{at(10.5)}{event},{ME},{WOLF},26364,"Fixture Lightning Shield",0x8,'
+    """Lightning Shield, cast with no target (as the owner's logs write it on
+    other shamans) a minute before the pull, or again 2 s before it: its hit
+    on the wolf, under another spell id, answers the wolf's swing, at its
+    instant or 0.3 s later (the log writes some answers late). Whichever line
+    the client writes for it (a spell line, as other shamans' are on the
+    owner's logs, or a damage shield's), it is no act of hers: the opener is
+    her first swing."""
+    for event, recast, late in (("SPELL_DAMAGE", 0, 0), ("DAMAGE_SHIELD", 0, 0), ("SPELL_DAMAGE", 8, 0.3)):
+        answer = (f'{at(10 + late)}{event},{ME},{WOLF},26364,"Fixture Lightning Shield",0x8,'
                   f'{blk(g(WOLF), 1500, 1814, "1")},70,70,-1,8,0,0,0,nil,nil,nil,ST')
         f = one(shipper, logs, [
-            cast(0, ME, ME, blk(PRIEST, 3000, 3046, "0", "900", "1000", "40"), 324, "Fixture Lightning Shield"),
+            cast(recast, ME, NOBODY, blk(PRIEST, 3000, 3046, "0", "900", "1000", "40"), 324,
+                 "Fixture Lightning Shield"),
             *swing(10, WOLF, ME, blk(g(WOLF), 1814, 1814, "1"), blk(PRIEST, 2950, 3046), 50),
             answer,
             *swing(11, ME, WOLF, blk(PRIEST, 2950, 3046), blk(g(WOLF), 0, 1814, "1"), 1744, overkill=0),
             died(11, WOLF)])
-        assert f["opener"] == {"id": 0, "name": "Melee"}, event
+        assert f["opener"] == {"id": 0, "name": "Melee"}, (event, recast, late)
+
+
+def test_a_cast_with_no_target_opens_with_its_hit(shipper, logs):
+    """A trap or Consecration: cast with no target (the hostile-cast path
+    has no unit), its hits under another spell id, direct or periodic."""
+    for event in ("SPELL_DAMAGE", "SPELL_PERIODIC_DAMAGE"):
+        f = one(shipper, logs, [
+            cast(9, ME, NOBODY, blk(PRIEST, 3000, 3046, "0", "900", "1000", "60"), 14303, "Fixture Trap"),
+            hit(10, ME, WOLF, blk(g(WOLF), 1500, 1814, "1"), 314, sid=14299, name="Fixture Trap Effect").replace(
+                "SPELL_DAMAGE", event),
+            *swing(11, ME, WOLF, blk(PRIEST, 3000, 3046), blk(g(WOLF), 0, 1814, "1"), 1500, overkill=0),
+            died(11, WOLF)])
+        assert f["opener"] == {"id": 14299, "name": "Fixture Trap Effect"}, event
+
+
+def test_a_weapon_proc_after_the_swing_is_not_the_opener(shipper, logs):
+    f = one(shipper, logs, [
+        *swing(10, ME, WOLF, blk(PRIEST, 3000, 3046), blk(g(WOLF), 1700, 1814, "1"), 114),
+        hit(10, ME, WOLF, blk(g(WOLF), 1600, 1814, "1"), 100, sid=7711, name="Fixture Weapon Proc"),
+        *swing(12, ME, WOLF, blk(PRIEST, 3000, 3046), blk(g(WOLF), 0, 1814, "1"), 1600, overkill=0),
+        died(12, WOLF)])
+    assert f["opener"] == {"id": 0, "name": "Melee"}

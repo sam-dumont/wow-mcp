@@ -2308,7 +2308,7 @@ fights:
     target_level_vs_char: {expr: _.target_vs_char, description: "target_level less the character's level then: -3 is mobs three levels below."}
     fight_t: {expr: _.t, is_entity: true, description: "One fight, named by its first damage (unix seconds): group by it to list the fights one by one."}
     attackers: {expr: _.attackers_peak, description: "The pull's size: the most creatures and players attacking the player at once in the fight (records.attackers holds the description list_metrics shows)."}
-    opener: {expr: _.opener_spell, description: "The first thing the player did in the fight (a cast, a swing, a shot), by name; never a damage shield or a proc. NULL when none read."}
+    opener: {expr: _.opener_spell, description: "The first thing the player did in the fight (a cast, a swing, a shot, a trap's or Consecration's hit), by name; never a damage shield, a hit answering a strike on the player or a proc. NULL when none read."}
     log_layout: {expr: _.layout, description: "The combat log's own header on a fight whose damage lines didn't read (22,ADVANCED_LOG_ENABLED,0: advanced logging off); NULL on a fight that read."}
     zone: {expr: _.zone, description: "Zone name (the combat log's last zone change before the fight)."}
     pull_creatures: {expr: _.creatures, description: "Creatures in the fight: the ones the player or a pet damaged or that attacked the player. 3 against 1 is another fight."}
@@ -2542,7 +2542,7 @@ fights:
       description: "Fight seconds per kill for one opener. The fights that began with that spell. Unknown (NULL) under 5 fights."
       metadata: {needs_group: [opener], decimals: 1, kind: ratio, aggregation: ratio_of_sums, time_meaning: event, evidence_basis: observed, unit: seconds,
                  caveats: "The opener is chosen for the mob (a far one, a caster): a faster opener is no proof it is the better one. One opener's: group by opener.",
-                 eligibility: {where: "_.opener_spell.notnull()", means: "Fights whose first cast read."},
+                 eligibility: {where: "_.opener_spell.notnull()", means: "Fights whose opener read."},
                  min_evidence: {count: "_.t.count(where=_.opener_spell.notnull())", at_least: 5, means: "Fights that began with the opener."}}
 
 kill_speed:
