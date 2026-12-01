@@ -2905,8 +2905,8 @@ function buildDumbbells(f) {
   const axis = (W) => {
     const x = xs(W);
     const svg = svgOf(W, 18, 'Seconds a kill scale');
-    for (const t of grid()) {
-      svg.append(s('text', { class: 'axis', x: x(t), y: 12, 'text-anchor': 'middle', text: `${t} s` }));
+    for (const t of grid()) {  // the end ticks anchored inward, never clipped
+      svg.append(s('text', { class: 'axis', x: x(t), y: 12, 'text-anchor': t === x0 ? 'start' : t >= x1 - 1e-9 ? 'end' : 'middle', text: `${t} s` }));
     }
     return svg;
   };
@@ -4662,7 +4662,7 @@ function sessionMove(mv, nowZone) {
   else if (mv.kind === 'enchant' && (mv.items || []).length) {
     // The bare slots' items, and the meta's enchant for each when it names one (as moveEl).
     const ens = (mv.enchants || []).filter((e) => e.name);
-    where = h('span', {}, h('span', { class: 'mitems' }, ...mv.items.flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
+    where = h('span', {}, h('span', {}, ...mv.items.flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
       ens.length ? h('span', { class: 'sub' }, '. ', ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name])) : null);
   }
   const title = mv.kind === 'upgrade' && mv.item ? itemWithLink(mv.item) : h('span', { class: 'mtitle', text: mv.title || mv.text });
@@ -4682,8 +4682,9 @@ function paceTrend(rows) {
     if (!got.length) return null;
     const H = 150;
     const m = { l: 34, r: 6, t: 16, b: 22 };
-    const hi = Math.max(1.5, ...got.map((r) => r.ratio));
-    const lo = Math.min(0.5, ...got.map((r) => r.ratio));
+    // Round ends (half steps): the axis reads 0.5×, 1×, 2×, never 1.6×.
+    const hi = Math.ceil(Math.max(1.5, ...got.map((r) => r.ratio)) * 2) / 2;
+    const lo = Math.floor(Math.min(0.5, ...got.map((r) => r.ratio)) * 2) / 2;
     const y = (v) => m.t + (H - m.t - m.b) * (1 - (v - lo) / (hi - lo));
     const band = (W - m.l - m.r) / rows.length;
     const bw = Math.max(4, Math.min(20, band - 4));
