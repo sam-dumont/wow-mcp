@@ -231,7 +231,9 @@ def test_each_upgrade_says_who_it_is_built_for(site, pw, engine, scheme):
         # The fit lines are the list's ("By where you get it"); the default view is by slot.
         pg.locator("#advice .order button", has_text="By where you get it").click()
         wait_count(pg, "#advice li.cand")
-        pg.locator("#advice details.upmore").evaluate_all("els => els.forEach(e => e.open = true)")
+        # The first such piece can sit past the top rows, in the section's Details fold
+        # (Gilded Slippers since caster weapons carry their spell power, 2026-12-01).
+        pg.locator("#advice details.more, #advice details.upmore").evaluate_all("els => els.forEach(e => e.open = true)")
         rows = pg.locator("#advice li.cand")
         assert rows.count() and rows.count() == pg.locator("#advice li.cand .fit").count()
         shroud = pg.locator(f"#advice li.cand[data-up='{off['slot']}-{off['item_id']}']").first
