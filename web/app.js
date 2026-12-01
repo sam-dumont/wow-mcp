@@ -2817,7 +2817,7 @@ function renderLevels(d) {
       legend([['mk c1', 'came in'], ['mk c0', 'spent on training']])] : null,
     more(h('h3', { text: 'Every level' }), table),
     sourcesLine('Time played per level from Polestar’s splits; a striped column was only partly recorded (tracking started during it). The tick is Polestar’s route time for the level; the colour and its words are the pace against it, as on the Overview.',
-      tu ? `Where the time went: the Recorder’s online time at that level, split by what it records (in a dungeon; outside one: fighting, dead, flights and boats, AFK). Questing, moving, town: ${(tu.why || {}).rest_s || ''}. Not recorded: ${(tu.why || {}).unrecorded_s || ''}. The parts add up to the level’s played time.` : null,
+      tu ? `Where the time went: the Recorder’s online time at that level, split by what it records (in a dungeon; outside one: fighting, dead, flights and boats, AFK). Questing, moving, town: ${(tu.why || {}).rest_s || ''}.${Object.values(tu.levels || {}).some((t) => t.parts.unrecorded_s > 0) ? ` Not recorded: ${(tu.why || {}).unrecorded_s || ''}.` : ''} The parts add up to the level’s played time.` : null,
       goldOn ? 'Gold per level: the purse between two readings counts in the level of the first, so a level can run to a later one.' : null));
   if (sel != null) pick(sel);
 }

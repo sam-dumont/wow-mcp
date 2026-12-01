@@ -443,6 +443,10 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
             # The climb's columns end at the character's own last level (60 only for the one at 60:
             # before #467 this check ran for Brakka-Ironvale alone).
             splits = d["levels"]
+            # The chart draws on the frame after its figures (web/app.js sized()): wait for this
+            # character's chart, not the last one's or none yet (a slow WebKit read none, CI 2026-12-01).
+            page.locator(f'#levels .chart.climb svg[aria-label$=" to {max(s["level"] for s in splits)}"]'
+                         ).wait_for(state="attached")
             ticks = page.locator("#levels .chart.climb svg text.axis").all_text_contents()
             assert max(int(t) for t in ticks if t.isdecimal()) == max(s["level"] for s in splits), (name, ticks)
             assert hd["level"] == level and hd["played_s"] > 3600
