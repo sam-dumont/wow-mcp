@@ -16,9 +16,9 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from tests.analysis.test_analysis import FINDINGS, QUESTIONS, SYNTH
+from tests.analysis.test_analysis import FINDINGS, SYNTH
 from wowstats import analysis
-from wowstats.analysis import auto, drive, load_state, prep, providers
+from wowstats.analysis import auto, drive, lanes, load_state, prep, providers
 from wowstats.mcp import tools
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
@@ -84,25 +84,17 @@ def brain(char_arg: str = CHAR):
     """The whole run as a model drives it (test_analysis.walk, over tool
     calls): each step gets the last tool result, gives the next call."""
     r = yield "analysis_brief", {"char": char_arg, "section": "start"}
-    r = yield "analysis_submit", {"char": char_arg, "pass": "survey", "answer": {"questions": QUESTIONS}}
     first = True
-    while r["next"]["pass"] in ("lane", "pick"):
-        nx = r["next"]
-        if nx["pass"] == "pick":
-            r = yield "analysis_submit", {"char": char_arg, "pass": "pick", "answer": {"picks": [0, 0, 99]}}
-            continue
-        if nx["questions"][0]["tables"]:
-            yield "play_sql", {"char": char_arg, "query": f"SELECT COUNT(*) AS n FROM {nx['questions'][0]['tables'][0]}"}
+    while r["next"]["pass"] == "lane":
+        lane = r["next"]["lane"]
+        yield "play_sql", {"char": char_arg, "query": "SELECT COUNT(*) AS n FROM levels"}
         if first:
             for f in FINDINGS:
                 yield "propose_finding", {"char": char_arg, "finding": f}
         cited = [f["key"] for f in FINDINGS] if first else []
-        ans = {"lane": nx["lane"], "answers": [{"question_id": q["id"], "answered": first, "note": "n",
-                                                "findings": cited} for q in nx["questions"]],
-               "ask_next": [{"question": "Which levels took longest?", "why": "pace", "tables": ["levels"]}]
-               if first else []}
         first = False
-        r = yield "analysis_submit", {"char": char_arg, "pass": "lane", "answer": ans}
+        r = yield "analysis_submit", {"char": char_arg, "pass": "lane",
+                                      "answer": {"lane": lane, "read": "r", "findings": cited}}
     assert r["next"]["pass"] == "synthesis"
     yield "analysis_submit", {"char": char_arg, "pass": "synthesis", "answer": SYNTH}
 
@@ -938,7 +930,7 @@ def test_a_model_that_asks_to_continue_is_nudged_and_finishes(lab, kind):
     assert load_state(e, CHAR)["runs"][-1]["kind"] == "server"
     nudges = said_to_model(client)
     assert len(nudges) == 3 and all(n.startswith("No one will reply") for n in nudges)
-    assert 'analysis_submit(pass="synthesis")' in nudges[0] and "Next: Investigate lane L2" in nudges[0]
+    assert 'analysis_submit(pass="synthesis")' in nudges[0] and "Next: Judge lane " in nudges[0]
     assert service(e, client).last_try(e)["status"] == "done"
 
 
@@ -967,8 +959,9 @@ def test_a_model_that_never_finishes_is_incomplete_and_the_old_text_stays(lab, k
     q = Script(quits_after_a_lane())
     r = service(e, fake(kind, q)).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "incomplete" and r["nudges"] == auto.NUDGES, r
-    assert r["why"] == ('the model ended its turn without analysis_submit(pass="synthesis") after 2 nudges '
-                        "(at the lane pass L2)")
+    head, _, at = r["why"].partition("(at the lane pass ")
+    assert head == 'the model ended its turn without analysis_submit(pass="synthesis") after 2 nudges '
+    assert at.rstrip(")") in {lane[0] for lane in lanes.LANES}, r["why"]  # which lane is second is the data's
     assert kept(e) == {} and set(files(e).values()) == {None}
     # A finished run publishes; the next run starts clean, not on gone findings.
     drive._WS.clear()
@@ -1108,7 +1101,7 @@ def test_the_unattended_wording_is_in_the_server_prompt_only(lab):
     service(e, ant).run_job(e, lab.ctx(e))
     req = ant.requests[0]
     assert "unattended" in req["system"] and "no one will reply" in req["system"]
-    assert "never ask to continue" in req["system"].lower()
+    assert "never ask a question" in req["system"].lower()
     assert req["messages"][0]["content"].endswith(auto.UNATTENDED)
     for kind in ("openai-chat", "openai-responses"):
         eo = lab.env("o", **ADAPTER_ENVS[kind])
@@ -1119,11 +1112,11 @@ def test_the_unattended_wording_is_in_the_server_prompt_only(lab):
         system = first.get("instructions") or first["messages"][0]["content"]
         user = (first.get("input") or first.get("messages"))[-1]["content"]
         assert system == auto.SYSTEM and user.endswith(auto.UNATTENDED)
-    # The MCP client's prompt is unchanged: a person is there to say "continue".
+    # The MCP client's prompt says nothing of the server's run, and nothing of stopping either
+    # (2026-12-01: a run goes through every lane in one chat; test_lanes scans for it).
     mcp = prompts.analyse_messages(CHAR)[0]["content"]["text"]
     assert mcp == prompts.analyse_text(CHAR, "")
-    assert "unattended" not in mcp and "no one will reply" not in mcp.lower()
-    assert 'say "continue" works in a new chat' in mcp
+    assert "unattended" not in mcp and "no one will reply" not in mcp.lower() and "new chat" not in mcp
 
 
 # ---------------------------------------------------------------- queued vs running, per person
@@ -1355,12 +1348,14 @@ def test_the_timer_waits_while_the_players_assistant_drives_the_run(lab):
     assert s.freshness(e, CHAR, ctx.store)["said"].endswith(
         "Otherwise the server runs one itself after the player's next /reload or logout (it waits while an "
         "assistant runs one), on your credit.")
-    # He does what the notice asks: his assistant opens the run and hands in its survey.
-    assert tools.call(ctx, "analysis_brief", {"char": CHAR})["next"]["pass"] == "survey"
-    assert tools.call(ctx, "analysis_submit", {"char": CHAR, "pass": "survey", "answer": {"questions": QUESTIONS}})["accepted"]
+    # He does what the notice asks: his assistant opens the run and hands in its first lane.
+    first = tools.call(ctx, "analysis_brief", {"char": CHAR})["next"]
+    assert first["pass"] == "lane"
+    assert tools.call(ctx, "analysis_submit", {"char": CHAR, "pass": "lane", "answer": {
+        "lane": first["lane"], "read": "r", "findings": []}})["accepted"]
     why = s.run_job(e, ctx)
     assert not why["started"] and why["skipped"].startswith(
-        f"your assistant is running {CHAR}'s analysis (at lane 1 of "), why
+        f"your assistant is running {CHAR}'s analysis (at lane 2 of "), why
     assert why["skipped"].endswith("the server's own run waits until 60 min after its last call")
     assert s.last_try(e) == {}  # not a try: the next rebuild's check looks again, no 6 h wait
     assert s.freshness(e, CHAR, ctx.store)["run"]["by"] == "client"
@@ -1374,7 +1369,7 @@ def test_the_timer_waits_while_the_players_assistant_drives_the_run(lab):
     run = json.loads(drive._run_path(e, CHAR).read_text())
     (r,) = run["resumed"]
     assert (r["by"], r["from"]) == ("server", "client") and r["idle_s"] >= 5400
-    assert r["kept"]["questions"] >= len(QUESTIONS) and r["kept"]["lanes"] > 0  # the survey, with what it added
+    assert r["kept"]["lanes_done"] == 1 and r["kept"]["lanes"] == 10  # the lane handed in, kept
     # And the finished run's record says it was one: never a resumed run shown as if it were fresh.
     last = load_state(e, CHAR)["runs"][-1]
     assert last["kind"] == "server" and last["resumed"] == run["resumed"]

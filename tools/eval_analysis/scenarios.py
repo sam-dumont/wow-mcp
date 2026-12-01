@@ -348,9 +348,12 @@ def facts(sc: dict, rows: list[dict] | None = None) -> dict:
     out["sessions"] = db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
     out["longest_gap_days"] = round((db.execute("SELECT MAX(gap_before_s) FROM sessions").fetchone()[0] or 0) / 86400,
                                     1)
-    from wowstats.analysis import drive
+    from wowstats.analysis import drive, lanes, semantic
 
-    out["brief_facts"] = drive.facts(db)  # what analysis_brief's start hands the client
+    layer, ro = semantic.local(db)
+    out["lane_facts"] = lanes.facts_of(lanes.pack(db, layer, ro))  # what the lanes hand the client
+    spec, worn, _ = drive.gear_fit(layer, ro)
+    out["gear_fit"] = {"scored_for": spec or "no gear sheet: unknown", "worn": worn}
     worn = {s: (i, n) for s, i, n in db.execute("SELECT slot_name, item_id, name FROM gear")}
     out["worn_head"] = worn.get("Head")
     out["top_upgrades"] = {}

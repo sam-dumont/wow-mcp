@@ -143,19 +143,20 @@ rows it got: the numbers above are what the demo returns.
 ## The long analysis
 
 "Analyse how I play" (the `analyse` prompt) runs a step-by-step analysis you drive from the
-chat: the assistant asks its own questions about your play and the server checks every
-answer. It takes a while; on a small model, say "continue" when it stops (a new chat picks it
-up). What comes out lands on your page, and the screened parts on your zogzog link.
+chat: the server measures ten things players ask about (kill speed, pulls, deaths, gear and
+more), the assistant reads them one at a time, asks its own follow-up questions, and the server
+checks every answer. One chat holds the whole run. What comes out lands on your page, and the
+screened parts on your zogzog link.
 
 <details>
-<summary>The five rounds</summary>
+<summary>The lanes and the synthesis</summary>
 
-1. **Survey:** 25 to 40 open questions about your play.
-2. **Lanes:** the questions in groups of three, each answered with queries; findings go to the
-   judge.
-3. **Follow-ups:** a second round on the most promising leads.
-4. **Coverage:** any table nothing has read yet gets its own look.
-5. **Synthesis:** the kept findings against each other; clashes get a deciding query.
+1. **Ten lanes,** the ones where you lost the most hours first: kill speed (like for like, never
+   bare), pulls and fights, deaths, gear, talents, route pace, zones and travel, dungeons against
+   questing, sessions and rested XP, gold and professions. Each comes with numbers the server
+   measured; the assistant judges them, asks what else it wants, and its findings go to the judge.
+2. **Synthesis:** every lane's kept findings against each other; clashes get a deciding query,
+   then the nudges.
 
 </details>
 

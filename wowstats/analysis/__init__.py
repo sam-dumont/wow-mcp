@@ -2,14 +2,16 @@
 
 1. prep: the character's events from VictoriaLogs into an in-memory SQLite
    database, facts and neutral sums only (wowstats.analysis.prep);
-2. explore: the user's own MCP client asks its own questions with
-   read-only SQL and the knowledge base, in passes (survey, lanes,
-   follow-ups, coverage, synthesis: wowstats.analysis.passes), through the
-   MCP tools (wowstats.mcp.analysistools). No model runs on the server
+2. explore: the user's own MCP client reads ten lanes, one at a time,
+   each a question with facts measured in code (wowstats.analysis.lanes),
+   judges them, asks its own questions with query_metric, read-only SQL
+   and the knowledge base, then writes the synthesis
+   (wowstats.analysis.passes), through the MCP tools
+   (wowstats.mcp.analysistools). No model runs on the server
    (owner, 2026-11-18): the server holds the run's state and judges
    (wowstats.analysis.drive);
-3. judge: each finding's SQL runs again and must give the numbers the
-   model saw; the text is rendered from the re-run (wowstats.analysis.verify);
+3. judge: each finding's evidence (a fact, a metric query or SQL) runs
+   again and must give the numbers the model saw; the text is rendered from the re-run (wowstats.analysis.verify);
    the synthesis' clashes, nudges' feasibility and shared lines are checked
    the same way, in code;
 4. recheck, nightly: every kept finding runs its SQL again on today's data;
@@ -684,7 +686,8 @@ def keep(kept: dict, got: dict, now: str, mark: str | None = None, as_of: str | 
 
 
 def recheck(kept: dict, ro, now: str, info: dict, duck=None, mark: str | None = None,
-            build: dict | None = None, builds: dict | None = None, as_of: str | None = None) -> None:
+            build: dict | None = None, builds: dict | None = None, as_of: str | None = None,
+            facts=None) -> None:
     """Every kept finding on today's data, in place: one that holds is still
     applicable, and gains weight only when `mark` (data_mark) moved since
     its last support; one that doesn't fades and goes under MIN_WEIGHT. A finding
@@ -704,6 +707,10 @@ def recheck(kept: dict, ro, now: str, info: dict, duck=None, mark: str | None = 
     still without a manifest, is "to revalidate" like any other finding.
     Without it, a friend who rarely plays would see every old finding "to
     revalidate" for weeks, until the next analysis.
+
+    A finding that cites a lane's fact (engine "fact") re-runs on that
+    night's facts: `facts()` gives their runner (lanes.Runner over a pack
+    of today's build), None when it can't: the finding waits, unchanged.
 
     The semantic model counts only through the definitions a finding reads
     (`semantic_reads`, wowstats.analysis.definitions): a metric it doesn't
@@ -733,8 +740,9 @@ def recheck(kept: dict, ro, now: str, info: dict, duck=None, mark: str | None = 
                 info["revalidate"] = info.get("revalidate", 0) + 1
                 continue
         runner = ro
-        if f.get("engine") == "duckdb":
-            runner = duck() if duck is not None else None
+        if f.get("engine") in ("duckdb", "fact"):
+            make = duck if f["engine"] == "duckdb" else facts
+            runner = make() if make is not None else None
             if runner is None:
                 continue
         upd, why = verify.recheck(f, runner)
@@ -939,7 +947,9 @@ def finish(env: dict, char: str, state: dict, kept: dict, nudges: list, patterns
            "nudges": nudges, "patterns": patterns, "runs": runs,
            "kb": {"docs": len(knowledge), "kinds": knowledge.kinds(), "game_build": knowledge.meta.get("game_build"),
                   "polestar": (knowledge.meta.get("polestar") or {}).get("tag")},
-           "time_budget": time_budget(db, *sem)}
+           "time_budget": time_budget(db, *sem),
+           # The character's level on this build: a finding about a level it has left reads as an observation.
+           "level": current_level(db, *sem)}
     save_state(env, char, out)
     return out
 
@@ -967,6 +977,21 @@ def _duck_runner(db):
             con = duck.mirror(db, TABLES, rows=False)
             views = semantic.prepare(con)
             made.append(duck.ReadOnlyDuck(con, worker=duckproc.Worker(db, TABLES, views=views)))
+        return made[0]
+
+    return get
+
+
+def _fact_runner(db):
+    """The lanes' facts on this build for the recheck, computed on first use
+    (lanes.pack): only when a kept finding cites one."""
+    made: list = []
+
+    def get():
+        from . import lanes
+
+        if not made:
+            made.append(lanes.Runner(lanes.facts_of(lanes.pack(db))))
         return made[0]
 
     return get
@@ -1012,7 +1037,7 @@ def run(env: dict | None = None, char: str | None = None, rows: list[dict] | Non
     info = {"at": now, "kind": "recheck", "char": char, "manifest": build["id"], "confirmed": 0, "still": 0,
             "faded": 0, "revalidate": 0, "carried_over": 0, "dropped": []}
     recheck(kept, ReadOnly(db), now, info, duck=_duck_runner(db), mark=data_mark(db), build=build,
-            builds=state.get("manifests"), as_of=as_of)
+            builds=state.get("manifests"), as_of=as_of, facts=_fact_runner(db))
     info["seconds_total"] = round(time.time() - t0, 1)
     from . import semantic
 
@@ -1145,7 +1170,7 @@ def time_budget(db, layer=None, ro=None) -> list[dict]:
 
 # ---------------------------------------------------------------- answers
 
-RUN_KEYS = ("at", "kind", "by", "via", "driver", "passes", "coverage", "questions", "findings", "clashes",
+RUN_KEYS = ("at", "kind", "by", "via", "driver", "passes", "coverage", "lanes", "findings", "clashes",
             "feasibility", "new", "confirmed", "faded", "revalidate", "carried_over", "manifest", "dropped",
             "retired", "cut", "resumed", "refused", "seconds_total")
 
@@ -1202,6 +1227,26 @@ def names_mark(finding: dict) -> dict:
     return {"untrusted": prep.NAMES_NOTE} if semantic.reads(read) & set(prep.NAME_COLUMNS) else {}
 
 
+# What the page says on a finding marked to revalidate, in the player's
+# words: its reasons (version tags) stay in `revalidate.why`, for the detail.
+HELD = "From an earlier analysis: not checked again since the data changed"
+
+
+def _now_or_past(f: dict, level: int | None) -> dict:
+    """A kept finding as a reader shows it: one marked to revalidate is
+    held (its action waits, like its nudges: HELD); one on a fact about a
+    level the character has left is an observation (lanes.past)."""
+    from . import lanes
+
+    sql = str(f.get("sql") or "")
+    gone = lanes.past(sql[len(lanes.PREFIX):], [f.get("row")], level) if sql.startswith(lanes.PREFIX) else None
+    if gone:
+        f = {**f, "action": None, "observation": True, "past": gone}
+    if f.get("revalidate"):
+        f = {**f, "held": HELD}
+    return f
+
+
 def answer(env: dict, char: str, tier: str = "full") -> dict:
     """GET /api/analysis: one character's kept state for the full view, or
     the shareable lines only (tier "zogzog")."""
@@ -1210,7 +1255,7 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
     s = load_state(env, char) if char else {}
     if not s:
         return {"available": False, "why": "no analysis yet" if state_dir(env) else "analysis off"}
-    findings = rank((s.get("findings") or {}).values())
+    findings = [_now_or_past(f, s.get("level")) for f in rank((s.get("findings") or {}).values())]
     runs = s.get("runs") or []
     last = runs[-1] if runs else {}
     # Pattern lines describe: never shared (a state kept by an older run
@@ -1247,7 +1292,8 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
                                                  "rows", "constants", "doubtful", "reconciles", "relevance", "effect",
                                                  "sample", "weight", "score", "confirmations", "first_seen",
                                                  "last_confirmed", "last_checked", "misses", "manifest",
-                                                 "revalidate", "unbound_numbers", "unrendered", "carried_over")}
+                                                 "revalidate", "unbound_numbers", "unrendered", "carried_over",
+                                                 "past", "held")}
                          # The data it last held on; absent on one kept before that was recorded.
                          | ({"as_of": f["as_of"]} if f.get("as_of") else {})
                          | ({"carried_note": carried_note(f)} if carried_note(f) else {})
