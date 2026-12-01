@@ -24,19 +24,49 @@ def released(monkeypatch):
     monkeypatch.setattr(prebuilt, "released", lambda: True)
 
 
-def built(tmp_path, monkeypatch, store=None):
-    """An App with its set built and the builder listing it, as ui.main runs it."""
-    app, store = app_on(tmp_path, monkeypatch, store)
-    assert app.prebuilt.check() == "first build"
-    app.prebuilt.watched = True
-    return app, store
+@pytest.fixture(scope="module")
+def kept(tmp_path_factory):
+    """One set per account, built once for the module (a build is 7 to 30 s
+    on CI's runner, beside the budget tests): each test reads a copy back."""
+    sets = {}
+
+    def get(account: int):
+        if account not in sets:
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(prebuilt, "released", lambda: True)
+                store = CountingStore()
+                store.account_id = account
+                app, _ = app_on(tmp_path_factory.mktemp("kept"), mp, store)
+                assert app.prebuilt.check() == "first build"
+                sets[account] = app.prebuilt.path().read_bytes()
+        return sets[account]
+
+    return get
+
+
+@pytest.fixture
+def built(kept):
+    def make(tmp_path, monkeypatch, store=None):
+        """An App serving its set, read back as after a restart, the builder
+        listing it as ui.main runs it."""
+        store = store or CountingStore()
+        app, store = app_on(tmp_path, monkeypatch, store)
+        app.prebuilt.path().parent.mkdir(parents=True, exist_ok=True)
+        # Its settings' digest holds the state folder: the copy says this one.
+        doc = {**json.loads(kept(getattr(store, "account_id", 0) or 0)), "version": app.prebuilt.version()}
+        app.prebuilt.path().write_text(json.dumps(doc))
+        assert app.prebuilt.get(f"char:{CHAR}") is not None
+        app.prebuilt.watched = True
+        return app, store
+
+    return make
 
 
 def upload(store) -> None:
     eventstore.changed(store.vl_url, store.account_id)  # what /ingest does after a write
 
 
-def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tmp_path, monkeypatch, run_app):
+def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tmp_path, monkeypatch, run_app, built):
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
     assert srv.get(f"/api/char?name={CHAR}")[0] == 200
@@ -62,7 +92,7 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
     assert srv.get(f"/api/char?name={CHAR}")[0] == 200
 
 
-def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app):
+def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app, built):
     """Health and the per-request answers of a character the set in hand
     has (its talent history, the analysis' standing) are not held."""
     app, store = built(tmp_path, monkeypatch)
@@ -75,7 +105,7 @@ def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app):
     assert srv.get("/api/config")[0] == 200
 
 
-def test_a_first_upload_s_character_waits_for_its_set_then_has_its_page(tmp_path, monkeypatch, run_app):
+def test_a_first_upload_s_character_waits_for_its_set_then_has_its_page(tmp_path, monkeypatch, run_app, built):
     """#240's case: a character the set in hand lacks gets the placeholder,
     never 404 "no events" while its first upload is being built."""
     app, store = built(tmp_path, monkeypatch)
@@ -90,7 +120,7 @@ def test_a_first_upload_s_character_waits_for_its_set_then_has_its_page(tmp_path
     assert app.known("Newcomer-Gearholt")
 
 
-def test_new_data_from_another_process_stops_serving_the_old_set_while_it_builds(tmp_path, monkeypatch):
+def test_new_data_from_another_process_stops_serving_the_old_set_while_it_builds(tmp_path, monkeypatch, built):
     """The store's mark moved (another server took the upload): from the
     check that sees it until its build is in, the page waits."""
     app, store = built(tmp_path, monkeypatch)
@@ -108,7 +138,7 @@ def test_new_data_from_another_process_stops_serving_the_old_set_while_it_builds
 
 
 @pytest.mark.parametrize("fails", ["store down", "bug"])
-def test_a_failed_rebuild_never_leaves_the_page_waiting(tmp_path, monkeypatch, run_app, fails):
+def test_a_failed_rebuild_never_leaves_the_page_waiting(tmp_path, monkeypatch, run_app, fails, built):
     """The builder raised: the page stops waiting and gets the failure's own
     answers (the cold path, the stores' error), as before this placeholder."""
     app, store = built(tmp_path, monkeypatch)
@@ -131,7 +161,7 @@ def test_a_failed_rebuild_never_leaves_the_page_waiting(tmp_path, monkeypatch, r
     assert srv.get(f"/api/char?name={CHAR}")[0] != 503
 
 
-def test_one_account_s_rebuild_never_holds_another_account_s_page(tmp_path, monkeypatch, run_app):
+def test_one_account_s_rebuild_never_holds_another_account_s_page(tmp_path, monkeypatch, run_app, built):
     first, store = built(tmp_path, monkeypatch)
     other = CountingStore()
     other.account_id = 7
@@ -142,21 +172,56 @@ def test_one_account_s_rebuild_never_holds_another_account_s_page(tmp_path, monk
     assert run_app(second).get(f"/api/char?name={CHAR}")[0] == 200
 
 
-def test_a_start_with_no_set_and_after_a_release_waits_with_the_last_build_s_time(tmp_path, monkeypatch):
+def test_a_start_with_no_set_and_after_a_release_works_the_answers_out_as_before(tmp_path, monkeypatch, built):
+    """No set to wait behind (a first start, another release): the page's
+    first screen comes sooner on the cold path than after a whole build
+    (the local demo's: 21.5 s against 109 s, PR #461). A set with no
+    character in it is the same."""
     fresh, _ = app_on(tmp_path / "fresh", monkeypatch)
     fresh.prebuilt.watched = True
-    r = fresh.prebuilt.rebuilding()
-    assert r["why"] == "first" and r["expected_s"] is None and r["line"] == "Building the page for the first time."
-    app, _ = built(tmp_path, monkeypatch)
+    assert fresh.prebuilt.rebuilding() is None
+    app, store = built(tmp_path, monkeypatch)
     doc = json.loads(app.prebuilt.path().read_text())
     doc["version"][0] = "0.0.0-old"
     app.prebuilt.path().write_text(json.dumps(doc))
     again, _ = app_on(tmp_path, monkeypatch)
     again.prebuilt.watched = True
-    r = again.prebuilt.rebuilding()
-    assert r["why"] == "version" and r["expected_s"] == round(doc["build_s"])
-    with pytest.raises(prebuilt.Rebuilding):
-        again.char(CHAR)
+    assert again.prebuilt.rebuilding() is None and again.char(CHAR)
+    # A set with no character yet (a fresh install's first upload): the same.
+    app.prebuilt.answers = {**app.prebuilt.answers, "chars": {"chars": []}}
+    upload(store)
+    assert app.prebuilt.rebuilding() is None
+
+
+@pytest.mark.parametrize("moves", ["day", "fingerprint", "count"])
+def test_only_new_events_put_the_page_on_hold(tmp_path, monkeypatch, moves, built):
+    """The data mark also carries the UTC day and vm-wow's Battle.net
+    fingerprint (rewritten at every profile refresh): those rebuild while
+    the set in hand is served; a count move (new events) holds the page."""
+    from datetime import UTC, datetime, timedelta
+
+    import time_machine
+
+    app, store = built(tmp_path, monkeypatch)
+    seen = []
+    page_answers = app.page_answers
+
+    def during(**k):
+        box = []
+        t = threading.Thread(target=lambda: box.append(app.prebuilt.rebuilding()))  # a request's thread
+        t.start()
+        t.join()
+        seen.append(box[0])
+        return page_answers(**k)
+
+    monkeypatch.setattr(app, "page_answers", during)
+    if moves == "fingerprint":
+        monkeypatch.setattr(store, "profile_fingerprint", lambda: "another-refresh", raising=False)
+    if moves == "count":
+        store.mark = (store.mark[0], "13")
+    with time_machine.travel(datetime.now(UTC) + timedelta(days=1 if moves == "day" else 0), tick=True):
+        assert app.prebuilt.check() == "new data"
+    assert (seen[0] is not None) == (moves == "count"), seen
 
 
 def test_an_app_no_builder_lists_never_waits(tmp_path, monkeypatch, run_app):

@@ -332,6 +332,7 @@ class App:
         # building them records into its own dict (page_answers).
         self.prebuilt = prebuilt.Prebuilt(self)
         self._building = threading.local()
+        self._unheld = threading.local()  # model3d_answer: its reads never wait for a rebuild
 
     def _mcp(self, env: dict):
         """The MCP endpoint's settings, checked now so a bad one stops the
@@ -364,7 +365,7 @@ class App:
         hit = self.prebuilt.get(key)
         if hit is not None:
             return prebuilt.on_top(key, hit)  # the clock's part, at this request's time
-        if not key.startswith(UNHELD):
+        if not key.startswith(UNHELD) and not getattr(self._unheld, "on", False):
             # The set is being built and the one in hand can't be served:
             # the page waits for it (Rebuilding: 503), no read beside the builder.
             self.prebuilt.wait()
@@ -825,8 +826,16 @@ class App:
         """/api/model3d: the 3D viewer's answer (wowstats.model3d)."""
         # The store's stamp in the key: files that arrive make a recipe
         # drawable without a new event (a prebuilt answer would wait for one).
-        return self.cached(f"model3d:{name}:{level or ''}:{sex}:{self.model3d.stamp()}",
-                           lambda: self.model3d.for_char(self, name, level, sex))
+        def build():
+            # The 3D viewer's answer is never in the set, nor what it reads
+            # (the character's look): worked out when asked, rebuild or not.
+            self._unheld.on = True
+            try:
+                return self.model3d.for_char(self, name, level, sex)
+            finally:
+                self._unheld.on = False
+
+        return self.cached(f"model3d:{name}:{level or ''}:{sex}:{self.model3d.stamp()}", build)
 
     # ------------------------------------------------------------ prebuilt
 

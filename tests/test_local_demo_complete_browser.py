@@ -102,9 +102,7 @@ def base(tmp_path_factory):
         r = subprocess.run([sys.executable, str(ROOT / "dev" / "seed.py"), "--ingest", url + "/ingest"],
                            capture_output=True, text=True, timeout=300, env={**os.environ, "INGEST_PASSWORD": PASSWORD})
         assert r.returncode == 0, r.stderr[-3000:]
-        # The page waits for the seed's set (nine characters: 100 s on a dev
-        # Mac with the item tables on) since the rebuilding placeholder.
-        end = time.monotonic() + 600
+        end = time.monotonic() + 120
         while time.monotonic() < end and b"Nibbet-Gearholt" not in roster(url):
             time.sleep(0.5)
         yield url

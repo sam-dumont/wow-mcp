@@ -110,8 +110,8 @@ def released() -> bool:
 
 class Rebuilding(Exception):  # noqa: N818 - a state, not a failure
     """Raised for a request while this App's set is being built and the one
-    it had can't be served (no set yet, new data, a release or a setting
-    changed): the answer is the set's, once it is in, never worked out
+    it has can't be served (new events, a choice changed while the process
+    was down): the answer is the set's, once it is in, never worked out
     beside the builder on the cold path. The HTTP side answers 503 with
     `body` and Retry-After `retry` (wowstats.ui)."""
 
@@ -122,11 +122,17 @@ class Rebuilding(Exception):  # noqa: N818 - a state, not a failure
 
 # What the page says while it waits (Prebuilt.rebuilding), per reason.
 REBUILDING_LINES = {
-    "first": "Building the page for the first time",
-    "version": "A new version is in. Building the page again",
     "new data": "New data arrived. Rebuilding the page",
     "changed": "A setting changed. Rebuilding the page",
 }
+
+
+def events_of(mark) -> tuple:
+    """The part of a data mark (ui.App.data_mark) that new events move: the
+    newest event, the count and the item facts; not the day, not Battle.net's
+    fingerprint."""
+    m = tuple(mark or ())
+    return (*m[:-3], m[-2]) if len(m) >= 3 else m
 
 
 def log(*a) -> None:
@@ -230,10 +236,6 @@ class Prebuilt:
                 doc = json.loads(p.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 return
-            if isinstance(doc, dict) and isinstance(doc.get("build_s"), (int, float)):
-                self.build_s = float(doc["build_s"])  # what the page is told to expect, whatever the release
-            if isinstance(doc, dict) and doc.get("version") != self.version():
-                self.replacing = "version"
             ok = (isinstance(doc, dict) and doc.get("version") == self.version()
                   and isinstance(doc.get("answers"), dict) and isinstance(doc.get("mark"), list)
                   and 0 <= time.time() - float(doc.get("built_at") or 0) < MAX_AGE_S)
@@ -254,6 +256,8 @@ class Prebuilt:
             # was down), a change this process had not built yet (dirty).
             self.dirty = bool(doc.get("dirty"))
             self._cold = True
+            if isinstance(doc.get("build_s"), (int, float)):
+                self.build_s = float(doc["build_s"])  # what the page is told to expect
             if self.dirty or self.inputs != self.inputs_now():
                 # A choice made while the process was down (inputs_now) or
                 # one this process hadn't built yet: none of it is served.
@@ -311,8 +315,12 @@ class Prebuilt:
         building = getattr(getattr(self.app, "_building", None), "answers", None) is not None
         if self.watched and not self.error and not building:  # the builder's own thread never waits
             self.load()
-            why = (self.replacing or ("first" if self.answers is None else None)
-                   or ("new data" if self.gen != self.app.generation() else None))
+            # No set yet (a first start, another release) or one with no
+            # character (a fresh install's first upload): worked out when
+            # asked until the build is in, as before: the page's first screen
+            # comes sooner that way than after a whole build (PR #461).
+            held = bool(((self.answers or {}).get("chars") or {}).get("chars"))
+            why = (self.replacing or ("new data" if self.gen != self.app.generation() else None)) if held else None
         if why is None:
             self._since = None
             return None
@@ -386,9 +394,12 @@ class Prebuilt:
                 return None
             t0 = time.monotonic()
             self.dirty = False
-            if why == "new data":
-                # The set no longer says what the store holds: the page waits
-                # for the next one (decision 2026-12-01), never the old one.
+            if why == "new data" and (gen != self.gen or events_of(mark) != events_of(self.mark)):
+                # New events: the set no longer says what the store holds, and
+                # the page waits for the next one (decision 2026-12-01). A move
+                # of the day or of Battle.net's fingerprint alone (vm-wow
+                # rewrites it every refresh) rebuilds while the set is served:
+                # the clock is applied on top, the talents are per request.
                 self.replacing = "new data"
             try:
                 if why == "market":
