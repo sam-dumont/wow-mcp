@@ -9,8 +9,10 @@ and limit, and counts requests and how many run at once."""
 from __future__ import annotations
 
 import concurrent.futures
+import functools
 import gzip
 import json
+import math
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -79,6 +81,13 @@ def fake_vl(monkeypatch):
 
 
 def test_one_full_page_load_reads_the_store_a_bounded_number_of_times(fake_vl, run_app, tmp_path, monkeypatch):
+    # One page load, whatever the runner's clock: the event cache counts the
+    # hours again once its rows are FRESH_S (30 s) old, and the prices are
+    # read again after as long (views.py). On CI's runner the load took
+    # 32.9 s and its last request recounted: 13 queries (job 143078969217,
+    # 1 Dec). That refresh is test_a_refresh_reads_only_the_hours_that_changed's.
+    monkeypatch.setattr(eventcache, "FRESH_S", math.inf)
+    monkeypatch.setattr(eventcache, "EventCache", functools.partial(eventcache.EventCache, fresh_s=math.inf))
     app = ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": "http://vl.invalid",
                   "MODEL3D": "off", "DEFAULT_CHAR": CHAR, "HOME": str(tmp_path)})
     srv = run_app(app)
