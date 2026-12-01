@@ -108,8 +108,9 @@ def main(argv: list[str]) -> int:
         from wowstats import prebuilt
 
         prebuilt.start(lambda: [app])
-        ready = time.monotonic() + 300  # a build that failed (prebuilt logs why): serve as a fresh process would
-        while app.prebuilt.answers is None and time.monotonic() < ready:
+        # Until the whole set is in (/healthz "answers"), or a build failed
+        # (prebuilt logs why; the page then says so, as a server would).
+        while not app.prebuilt.ready() and not app.prebuilt.error:
             time.sleep(0.2)
         base = f"http://127.0.0.1:{srv.server_address[1]}"
         info = {"page": f"{base}/?char={char}", "api": base, "mcp": mcp.url, "char": char, "now": now.isoformat(),

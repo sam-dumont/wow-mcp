@@ -21,10 +21,10 @@ def test_shot_writes_the_captures_in_the_run_folder(tmp_path):
     proc = subprocess.Popen([sys.executable, str(KIT / "stack.py"), str(run)], cwd=ROOT,
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     try:
-        deadline = time.monotonic() + 120
+        # Ready once its page's set is in (stack.py); a stack that died fails
+        # here, a hung one at the browser suite step's timeout-minutes (ci.yml).
         while not (run / "stack.json").exists():
             assert proc.poll() is None, proc.stderr.read()[-2000:]
-            assert time.monotonic() < deadline, "the stack did not start in 120 s"
             time.sleep(0.2)
         r = subprocess.run([sys.executable, str(KIT / "shot.py"), str(run), "S0"], capture_output=True, text=True,
                            timeout=120, cwd=tmp_path)

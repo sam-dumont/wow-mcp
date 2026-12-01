@@ -310,6 +310,7 @@ def test_a_gear_choice_waits_for_the_answers_it_changes(tmp_path, monkeypatch, r
     status, _, body = srv.get(f"/api/overview?name={CHAR}")
     assert status == 503 and json.loads(body)["why"] == "changed"
     assert srv.get(f"/api/char?name={CHAR}")[0] == 200  # what the choice doesn't touch
+    assert srv.get(f"/api/gear?name={CHAR}")[0] == 200  # both toggles' gear answers are in the set
     assert store.reads == []
     assert app.prebuilt.check() == "changed"
     assert srv.get(f"/api/overview?name={CHAR}")[0] == 200
@@ -319,3 +320,15 @@ def test_a_gear_choice_waits_for_the_answers_it_changes(tmp_path, monkeypatch, r
                                     (3600, "1h 00m"), (5460, "1h 31m")])
 def test_the_line_says_seconds_under_a_minute_else_the_nearest_minute(s, said):
     assert prebuilt.about(s) == said
+
+
+def test_health_says_when_the_page_s_set_is_ready(tmp_path, monkeypatch, built):
+    """/healthz `answers`: what a smoke or a test waits on, instead of a
+    slow first answer."""
+    app, store = built(tmp_path, monkeypatch)
+    app.prebuilt.watched = True
+    assert prebuilt.health([app])["answers"] == "ready"
+    upload(store)
+    assert prebuilt.health([app])["answers"] == "building"
+    assert app.prebuilt.check() == "new data"
+    assert prebuilt.health([app])["answers"] == "ready"

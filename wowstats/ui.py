@@ -880,14 +880,15 @@ class App:
     def save_gear_pvp(self, name: str, on: bool) -> bool:
         """The gear page's PvP rewards toggle (wowstats.gearmode). Every
         answer that ranks gear reads it (the Overview's moves, the
-        Dungeons panel, the plan, the meta), so the character's answers are
-        all worked out again."""
+        Dungeons panel, the plan, the meta), so those are built again; until
+        then they are the placeholder, never the other toggle's answer. The
+        gear page's own answers are in the set for both toggles."""
         self._full_only()
         kept = gearmode.save_pvp(self.env, name, on)
         with self._guard:
             for k in [k for k in self._cache if k.endswith(f":{name}") or f":{name}:" in k]:
                 self._cache.pop(k, None)
-        for prefix in ("overview:", "dungeons:", "plan:", "meta:", "gear:"):
+        for prefix in ("overview:", "dungeons:", "plan:", "meta:"):
             self.prebuilt.changed(f"{prefix}{name}")
         return kept
 

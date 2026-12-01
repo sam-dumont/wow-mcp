@@ -396,6 +396,14 @@ class Prebuilt:
                 "expected_s": expected,
                 "line": REBUILDING_LINES[why] + (f": about {about(expected)}." if expected else ".")}
 
+    def ready(self) -> bool:
+        """The whole set is in and served: no build due or under way, no
+        answer a choice dropped. An App no builder lists is always ready."""
+        if not self.watched:
+            return True
+        return (self.rebuilding() is None and self.answers is not None and self.partial is None
+                and self.drops == self.drops_built and not self.dirty)
+
     def wait(self) -> None:
         """Raises Rebuilding while rebuilding() says so; Retry-After from the
         last build's time left, 2 to 10 s (5 when unknown)."""
@@ -532,10 +540,14 @@ def health(apps) -> dict:
     the page serves its last answers marked stale), "ok" once one answered,
     "idle" before the first. A time, never the store's text or a name."""
     apps = list(apps)
+    # "ready" once every App's page is served whole from its set, "building"
+    # while one waits for a build (a first start, new data, a choice):
+    # what a smoke or a test waits on instead of a slow first answer.
+    out = {"answers": "ready" if all(a.prebuilt.ready() for a in apps) else "building"}
     failed = [a.prebuilt.failed_at for a in apps if a.prebuilt.error]
     if failed:
-        return {"store": "failing", "store_failed_at": iso(datetime.fromtimestamp(max(failed), UTC))}
-    return {"store": "ok" if any(a.prebuilt.checked_at for a in apps) else "idle"}
+        return {**out, "store": "failing", "store_failed_at": iso(datetime.fromtimestamp(max(failed), UTC))}
+    return {**out, "store": "ok" if any(a.prebuilt.checked_at for a in apps) else "idle"}
 
 
 def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
