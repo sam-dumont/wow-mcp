@@ -13,10 +13,18 @@ import time
 
 import pytest
 
+from tests.conftest import build_whole
 from tests.test_prebuilt import CHAR, CountingStore
 from tests.test_stored_answers import app_on
 from wowstats import eventstore, prebuilt
 from wowstats.stores import SourceError
+
+# A module fixture here builds a whole set (31.5 s on CI's runner for the
+# one-character demo, 1 Dec 2026): pytest-timeout's func_only keeps that
+# setup out of the per-test --timeout (ci.yml), so the bound on it is the
+# job's timeout-minutes.
+# It needs every answer: the tests read a whole set back, as after a restart, and rebuild it.
+pytestmark = pytest.mark.timeout(func_only=True)
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +45,7 @@ def kept(tmp_path_factory):
                 store = CountingStore()
                 store.account_id = account
                 app, _ = app_on(tmp_path_factory.mktemp("kept"), mp, store)
-                assert app.prebuilt.check() == "first build"
+                assert build_whole(app) == "first build"  # a failure names the stage and /healthz
                 sets[account] = app.prebuilt.path().read_bytes()
         return sets[account]
 
@@ -74,18 +82,15 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
     store.reads.clear()
     for path in (f"/api/char?name={CHAR}", f"/api/overview?name={CHAR}", f"/api/gear?name={CHAR}",
                  f"/api/fights?name={CHAR}", f"/api/dungeons?name={CHAR}"):
-        t0 = time.monotonic()
         status, headers, body = srv.get(path)
-        took = time.monotonic() - t0
         assert status == 503, (path, status)
         d = json.loads(body)
         assert d["rebuilding"] is True and d["why"] == "new data" and d["since"]
         assert d["expected_s"] == round(app.prebuilt.build_s)  # the last build's measured time, never a guess
         assert d["line"].startswith("New data arrived. Rebuilding the page")
         assert 2 <= int(dict(headers)["Retry-After"]) <= 10
-        assert took < 0.5, (path, took)
-    assert store.reads == []  # the builder has the store to itself
-    assert srv.get("/api/chars")[0] == 200  # the roster (one read) isn't held: who has a page
+    assert store.reads == []  # at once: no store read, no wait on the builder's lock
+    assert srv.get("/api/chars")[0] == 503  # the roster is the set's too
     # The build is in: the answers are the new set's.
     assert app.prebuilt.check() == "new data"
     assert any(k.startswith("fights:") for k in app.prebuilt.answers)  # the builder's own thread never waits
@@ -93,15 +98,17 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
 
 
 def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app, built):
-    """Health and the per-request answers of a character the set in hand
-    has (its talent history, the analysis' standing) are not held."""
+    """Health and the per-request reads of a character the set in hand has
+    (the analysis' run file, the nudge) are not held; its talent history is
+    one of the set's answers and waits with the page."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
     upload(store)
     assert srv.get("/healthz")[0] == 200
     assert app.known(CHAR)  # from the set in hand: no wait, no read
-    for path in ("/api/talents", "/api/analysis", "/api/nudge"):
+    for path in ("/api/analysis", "/api/nudge"):
         assert srv.get(f"{path}?name={CHAR}")[0] != 503, path
+    assert srv.get(f"/api/talents?name={CHAR}")[0] == 503
     assert srv.get("/api/config")[0] == 200
 
 
@@ -115,9 +122,12 @@ def test_a_first_upload_s_character_waits_for_its_set_then_has_its_page(tmp_path
     upload(store)
     status, _, body = srv.get("/api/char?name=Newcomer-Gearholt")
     assert status == 503 and json.loads(body)["rebuilding"]
-    assert srv.get("/api/char?name=Nobody-Nowhere")[0] == 404  # a name the store lacks stays "no events"
+    # A name the store lacks: the roster is being built too, so the
+    # placeholder, then "no events" once the build is in.
+    assert srv.get("/api/char?name=Nobody-Nowhere")[0] == 503
     assert app.prebuilt.check() == "new data"
     assert app.known("Newcomer-Gearholt")
+    assert srv.get("/api/char?name=Nobody-Nowhere")[0] == 404
 
 
 def test_new_data_from_another_process_stops_serving_the_old_set_while_it_builds(tmp_path, monkeypatch, built):
@@ -183,25 +193,27 @@ def test_one_account_s_rebuild_never_holds_another_account_s_page(tmp_path, monk
     assert run_app(second).get(f"/api/char?name={CHAR}")[0] == 200
 
 
-def test_a_start_with_no_set_and_after_a_release_works_the_answers_out_as_before(tmp_path, monkeypatch, built):
-    """No set to wait behind (a first start, another release): the page's
-    first screen comes sooner on the cold path than after a whole build
-    (the local demo's: 21.5 s against 109 s, PR #461). A set with no
-    character in it is the same."""
-    fresh, _ = app_on(tmp_path / "fresh", monkeypatch)
+def test_a_start_with_no_set_and_after_a_release_waits_for_the_set(tmp_path, monkeypatch, run_app, built):
+    """No set to serve (a first start, another release, a set with no
+    character): the placeholder until the builder's set is in, never an
+    answer worked out in the request (owner, 2026-12-01)."""
+    fresh, store = app_on(tmp_path / "fresh", monkeypatch)
     fresh.prebuilt.watched = True
-    assert fresh.prebuilt.rebuilding() is None
-    app, store = built(tmp_path, monkeypatch)
+    srv = run_app(fresh)
+    status, _, body = srv.get(f"/api/char?name={CHAR}")
+    assert status == 503 and json.loads(body)["line"].startswith("Building the page for the first time")
+    assert store.reads == []
+    assert fresh.prebuilt.check() == "first build"
+    assert srv.get(f"/api/char?name={CHAR}")[0] == 200
+    app, _ = built(tmp_path, monkeypatch)
     doc = json.loads(app.prebuilt.path().read_text())
     doc["version"][0] = "0.0.0-old"
     app.prebuilt.path().write_text(json.dumps(doc))
-    again, _ = app_on(tmp_path, monkeypatch)
+    again, store = app_on(tmp_path, monkeypatch)
     again.prebuilt.watched = True
-    assert again.prebuilt.rebuilding() is None and again.char(CHAR)
-    # A set with no character yet (a fresh install's first upload): the same.
-    app.prebuilt.answers = {**app.prebuilt.answers, "chars": {"chars": []}}
-    upload(store)
-    assert app.prebuilt.rebuilding() is None
+    status, _, body = run_app(again).get(f"/api/char?name={CHAR}")
+    assert status == 503 and json.loads(body)["line"].startswith("A new version is in")
+    assert store.reads == []
 
 
 @pytest.mark.parametrize("moves", ["day", "fingerprint", "count"])
@@ -244,21 +256,414 @@ def test_an_app_no_builder_lists_never_waits(tmp_path, monkeypatch, run_app):
     assert run_app(app).get(f"/api/char?name={CHAR}")[0] == 200
 
 
-def test_the_builder_holds_only_the_full_view_s_pages(monkeypatch):
-    """The live public view (VIEW=public) is never put on hold: it works its
-    answers out as before; each person's full view waits for its set."""
-    from types import SimpleNamespace
-
-    apps = [SimpleNamespace(view=v, prebuilt=SimpleNamespace(watched=False, until=float("inf"), check=lambda: None))
-            for v in ("full", "public")]
+def test_every_app_of_a_process_with_a_builder_reads_its_set(tmp_path, monkeypatch, run_app):
+    """From the builder's start, every App of the process reads its set, one
+    made later (a friend's first visit) and the live public view's too,
+    before the builder's first pass lists it: no request works an answer
+    out."""
+    monkeypatch.setattr(prebuilt, "BUILDER", False)
     done = threading.Event()
     monkeypatch.setattr(prebuilt.WAKE, "wait", lambda _t=None: done.set() or time.sleep(3600))
-    prebuilt.start(lambda: apps)
+    prebuilt.start(lambda: [])
     assert done.wait(10)
-    assert [a.prebuilt.watched for a in apps] == [True, False]
+    app, store = app_on(tmp_path, monkeypatch)
+    public, _ = app_on(tmp_path / "public", monkeypatch, store)
+    public.view = "public"
+    for a in (app, public):
+        assert a.prebuilt.watched
+        status, _, body = run_app(a).get(f"/api/char?name={CHAR}")
+        assert status == 503 and json.loads(body)["why"] == "first", (a.view, status)
+    assert store.reads == []
+
+
+def test_an_answer_is_served_as_soon_as_the_build_makes_it(tmp_path, monkeypatch, run_app):
+    """The first build (a first start, a release): each answer is read as
+    soon as it is in, in the reader's order (the page, then its Overview,
+    before the other tabs), while the ones not built yet wait."""
+    app, store = app_on(tmp_path, monkeypatch)
+    app.prebuilt.watched = True
+    srv = run_app(app)
+    seen = {}
+    timeline = app.timeline
+
+    def during(name):
+        if not seen:
+            seen.update({p: srv.get(f"{p}?name={CHAR}")[0] for p in ("/api/char", "/api/overview", "/api/loot")})
+            seen["/api/chars"] = srv.get("/api/chars")[0]
+        return timeline(name)
+
+    monkeypatch.setattr(app, "timeline", during)
+    store.reads.clear()
+    assert app.prebuilt.check() == "first build"
+    assert seen == {"/api/char": 200, "/api/overview": 200, "/api/loot": 503, "/api/chars": 200}, seen
+
+
+def test_a_finished_set_without_an_answer_says_which_and_works_nothing_out(tmp_path, monkeypatch, run_app, built):
+    app, store = built(tmp_path, monkeypatch)
+    app.prebuilt.answers = {k: v for k, v in app.prebuilt.answers.items() if k != f"loot:{CHAR}"}
+    store.reads.clear()
+    status, _, body = run_app(app).get(f"/api/loot?name={CHAR}")
+    assert status == 500 and f"loot:{CHAR}" in json.loads(body)["error"]
+    assert store.reads == []
+
+
+def test_a_gear_choice_waits_for_the_answers_it_changes(tmp_path, monkeypatch, run_app, built):
+    """The PvP toggle drops the answers that rank gear: the builder makes
+    them at once and the page waits for them, never works them out."""
+    app, store = built(tmp_path, monkeypatch)
+    srv = run_app(app)
+    app.save_gear_pvp(CHAR, True)
+    store.reads.clear()
+    status, _, body = srv.get(f"/api/overview?name={CHAR}")
+    assert status == 503 and json.loads(body)["why"] == "changed"
+    assert srv.get(f"/api/char?name={CHAR}")[0] == 200  # what the choice doesn't touch
+    assert srv.get(f"/api/gear?name={CHAR}")[0] == 200  # both toggles' gear answers are in the set
+    assert store.reads == []
+    assert app.prebuilt.check() == "changed"
+    assert srv.get(f"/api/overview?name={CHAR}")[0] == 200
 
 
 @pytest.mark.parametrize("s,said", [(42, "42s"), (59.4, "59s"), (60, "1m"), (89, "1m"), (98, "2m"), (168, "3m"),
                                     (3600, "1h 00m"), (5460, "1h 31m")])
 def test_the_line_says_seconds_under_a_minute_else_the_nearest_minute(s, said):
     assert prebuilt.about(s) == said
+
+
+def test_health_says_when_the_page_s_set_is_ready(tmp_path, monkeypatch, built):
+    """/healthz `answers`: what a smoke or a test waits on, instead of a
+    slow first answer."""
+    app, store = built(tmp_path, monkeypatch)
+    app.prebuilt.watched = True
+    assert prebuilt.health([app])["answers"] == "ready"
+    upload(store)
+    assert prebuilt.health([app])["answers"] == "building"
+    assert app.prebuilt.check() == "new data"
+    assert prebuilt.health([app])["answers"] == "ready"
+
+
+# An answer is served only while what it was built FROM still holds: the
+# data (the arrival counter), the choices that shape it, the hidden names.
+# For each kind of input, changed before a build, during one, and after
+# one: no 200 comes from a build that started before the change.
+
+
+def public_app(tmp_path, monkeypatch, hide):
+    from wowstats import ui
+    from wowstats.plan import facts
+
+    monkeypatch.setattr(facts, "store_for", lambda _env, like=None: like)
+    store = CountingStore()
+    app = ui.App({"VIEW": "public", "BIND": "127.0.0.1", "MODEL3D": "off",
+                  "ANALYSIS_STATE_DIR": str(tmp_path / "state")}, store=store)
+    monkeypatch.setattr(app, "hidden", lambda: hide["on"])
+    app.prebuilt.watched = True
+    return app, store
+
+
+@pytest.mark.parametrize("kind", ["data", "choice", "hidden"])
+def test_no_answer_is_served_from_a_build_older_than_its_inputs(kind, tmp_path, monkeypatch, run_app, built):
+    hide = {"on": frozenset()}
+    if kind == "hidden":
+        app, store = public_app(tmp_path, monkeypatch, hide)
+        assert app.prebuilt.check() == "first build"
+    else:
+        app, store = built(tmp_path, monkeypatch)
+    srv = run_app(app)
+    # The roster for the hidden names (a hidden name's own page is a 404 from
+    # the request's facts at once), the Overview for a choice.
+    path = {"data": f"/api/char?name={CHAR}", "choice": f"/api/overview?name={CHAR}", "hidden": "/api/chars"}[kind]
+    pvp = {"on": False}
+
+    def change():
+        if kind == "data":
+            upload(store)
+        elif kind == "choice":
+            pvp["on"] = not pvp["on"]
+            app.save_gear_pvp(CHAR, pvp["on"])
+        else:
+            hide["on"] = frozenset() if hide["on"] else frozenset({CHAR})
+
+    builds, at = [], {"change": 0.0}
+    page_answers = app.page_answers
+
+    def recorded(**k):
+        t0 = time.monotonic()
+        try:
+            return page_answers(**k)
+        finally:
+            builds.append((t0, time.monotonic()))
+
+    monkeypatch.setattr(app, "page_answers", recorded)
+
+    def ask() -> int:
+        t = time.monotonic()
+        status = srv.get(path)[0]
+        if status == 200:
+            assert any(t0 > at["change"] and t1 < t for t0, t1 in builds), "served from a build older than the change"
+        return status
+
+    def changed_now():
+        at["change"] = time.monotonic()
+        change()
+
+    # Before a build: the set in hand, then the change.
+    changed_now()
+    assert ask() == 503
+    assert app.prebuilt.check() in ("new data", "changed")
+    assert ask() in (200, 404)
+    # After a build: the one just made, then the change.
+    changed_now()
+    assert ask() == 503
+    app.prebuilt.check()
+    assert ask() in (200, 404)
+    # During a build: the change once its first answers are made.
+    timeline, seen = app.timeline, []
+
+    def during(name):
+        out = timeline(name)
+        if not seen:
+            changed_now()
+            seen.append(ask())
+        return out
+
+    monkeypatch.setattr(app, "timeline", during)
+    upload(store)  # a build to run (data: the change is a second upload)
+    app.prebuilt.check()
+    assert seen == [503]
+    assert ask() == 503  # the build that just ended started before the change
+    monkeypatch.setattr(app, "timeline", timeline)
+    app.prebuilt.check()
+    assert ask() in (200, 404)
+
+
+def test_a_choice_made_during_a_build_is_not_served_after_it(tmp_path, monkeypatch, run_app, built):
+    """Review of #474, probe 1: the PvP toggle after the build made the
+    Overview: that Overview is not served once the build ends."""
+    app, store = built(tmp_path, monkeypatch)
+    srv = run_app(app)
+    meta, done = app.meta, []
+
+    def during(name):
+        out = meta(name)
+        if not done:
+            done.append(app.save_gear_pvp(CHAR, True))
+        return out
+
+    monkeypatch.setattr(app, "meta", during)
+    upload(store)
+    assert app.prebuilt.check() == "new data"
+    status, _, body = srv.get(f"/api/overview?name={CHAR}")
+    assert status == 503 and json.loads(body)["why"] == "changed"
+    monkeypatch.setattr(app, "meta", meta)
+    assert app.prebuilt.check() == "changed"
+    assert srv.get(f"/api/overview?name={CHAR}")[0] == 200
+
+
+def test_a_second_upload_during_a_build_is_not_served_the_first_build_s_answer(tmp_path, monkeypatch, run_app,
+                                                                                   built):
+    """Review of #474, probe 2 (#239): after /ingest said 200 to an upload,
+    no answer from a build that started before it."""
+    app, store = built(tmp_path, monkeypatch)
+    srv = run_app(app)
+    meta, seen = app.meta, []
+
+    def during(name):
+        out = meta(name)
+        if not seen:
+            upload(store)
+            seen.append(srv.get(f"/api/char?name={CHAR}")[0])
+        return out
+
+    monkeypatch.setattr(app, "meta", during)
+    upload(store)
+    app.prebuilt.check()
+    assert seen == [503]
+    assert srv.get(f"/api/char?name={CHAR}")[0] == 503
+    monkeypatch.setattr(app, "meta", meta)
+    assert app.prebuilt.check() == "new data"
+    assert srv.get(f"/api/char?name={CHAR}")[0] == 200
+
+
+def test_unhiding_a_character_on_the_public_view_rebuilds_its_page(tmp_path, monkeypatch, run_app):
+    """Review of #474, probe 3: the hidden names are among what the set was
+    built from; un-hiding is the placeholder, then the character's page."""
+    hide = {"on": frozenset({CHAR})}
+    app, _ = public_app(tmp_path, monkeypatch, hide)
+    assert app.prebuilt.check() == "first build"
+    srv = run_app(app)
+    assert srv.get(f"/api/char?name={CHAR}")[0] == 404
+    hide["on"] = frozenset()
+    assert srv.get(f"/api/char?name={CHAR}")[0] == 503
+    assert app.prebuilt.check() == "changed"
+    assert srv.get(f"/api/char?name={CHAR}")[0] == 200
+
+
+def test_a_failed_answer_is_retried_and_said_while_the_others_serve(tmp_path, monkeypatch, run_app, built):
+    """One answer's build fails: that block is an error naming its key, the
+    rest of the page serves, /healthz says which kind fails, and the
+    builder's next pass makes it."""
+    app, store = built(tmp_path, monkeypatch)
+    srv = run_app(app)
+    real, broken = app.loot, {"on": True}
+
+    def loot(name):
+        if broken["on"]:
+            raise RuntimeError("a bug")
+        return real(name)
+
+    monkeypatch.setattr(app, "loot", loot)
+    upload(store)
+    assert app.prebuilt.check() == "new data"
+    status, _, body = srv.get(f"/api/loot?name={CHAR}")
+    assert status == 500 and f"loot:{CHAR}" in json.loads(body)["error"]
+    assert srv.get(f"/api/overview?name={CHAR}")[0] == 200
+    h = prebuilt.health([app])
+    assert h["answers"] == "incomplete" and h["answers_failing"] == ["loot"]
+    broken["on"] = False
+    assert app.prebuilt.check() == "retry"
+    assert srv.get(f"/api/loot?name={CHAR}")[0] == 200
+    assert prebuilt.health([app])["answers"] == "ready"
+
+
+def test_a_news_week_the_digest_does_not_offer_is_this_week_s_as_on_main(tmp_path, monkeypatch, run_app, built):
+    app, _ = built(tmp_path, monkeypatch)
+    srv = run_app(app)
+    now = srv.get(f"/api/news?name={CHAR}")
+    old = srv.get(f"/api/news?name={CHAR}&week=2001-01-01")
+    assert now[0] == old[0] == 200 and json.loads(now[2]) == json.loads(old[2])
+
+
+# At any moment a page reads from one generation (Prebuilt._source): the
+# set in hand whole while nothing a reader knows of made it wrong, else the
+# build under way. For every trigger the builder knows (Prebuilt.due), at
+# moments all through the rebuild, every answer served comes from one.
+
+TRIGGERS = {
+    "first build": lambda app, store: setattr(app.prebuilt, "answers", None),
+    "new data": lambda app, store: upload(store),
+    "changed": lambda app, store: app.save_gear_pvp(CHAR, True),
+    "daily rebuild": lambda app, store: setattr(app.prebuilt, "built_at", time.time() - prebuilt.MAX_AGE_S),
+    "window": lambda app, store: setattr(app.prebuilt, "until", 0.0),
+    "retry": lambda app, store: setattr(app.prebuilt, "failed", [("loot", [CHAR])]),
+    "market": lambda app, store: setattr(app.prebuilt, "market_at", 0.0),
+}
+# new data without an upload: the rest of data_mark (the day, Battle.net's
+# fingerprint, a talent read, item facts) moved; the events didn't.
+MARK_ONLY = lambda app, store: setattr(store, "mark", (store.mark[0], str(int(store.mark[1]) + 1)))  # noqa: E731
+
+
+def test_the_triggers_tested_are_the_builder_s():
+    app = type("A", (), {"view": "full"})()
+    p = prebuilt.Prebuilt.__new__(prebuilt.Prebuilt)
+    p.app, p.answers, p.mark, p.gen, p.dirty, p.inputs, p.hide = app, {}, None, 0, False, "", ""
+    p.built_at, p.until, p.failed, p.market_at = 0.0, 0.0, [], 0.0
+    assert list(p.due(0.0, None, 0, "", "")) == list(TRIGGERS)
+
+
+def generations(app, keys) -> set:
+    out = set()
+    for k in keys:
+        v = app.prebuilt.get(k)
+        if v is not None:
+            out.add(v.get("_gen", "new"))
+    return out
+
+
+@pytest.mark.parametrize("trigger", [*TRIGGERS, "new data: no new event"])
+def test_a_page_reads_one_generation_all_through_any_rebuild(trigger, tmp_path, monkeypatch, built):
+    app, store = built(tmp_path, monkeypatch)
+    app.prebuilt.market_at = time.time()  # only the trigger under test is due
+    app.prebuilt.check()  # nothing due: the set in hand stays
+    keys = list(app.prebuilt.answers)
+    for v in app.prebuilt.answers.values():
+        if isinstance(v, dict):
+            v["_gen"] = "old"
+    (MARK_ONLY if trigger.startswith("new data:") else TRIGGERS[trigger])(app, store)
+    seen, cached = [], app.cached
+
+    def sampled(key, fn):
+        out = cached(key, fn)  # stored in the build under way (App.cached), then a moment sampled
+        seen.append(generations(app, keys))
+        return out
+
+    monkeypatch.setattr(app, "cached", sampled)
+    assert app.prebuilt.check(now=time.time()) == trigger.split(":")[0]
+    assert seen, "no moment sampled"
+    assert all(len(g) <= 1 for g in seen), [g for g in seen if len(g) > 1][:3]
+
+
+def test_a_daily_rebuild_serves_the_old_set_whole_until_the_swap(tmp_path, monkeypatch, run_app, built):
+    """Review of #474 (re-review): during a daily rebuild the character's
+    page was the new build's while Dungeons was the old set's."""
+    app, _ = built(tmp_path, monkeypatch)
+    srv = run_app(app)
+    for v in app.prebuilt.answers.values():
+        if isinstance(v, dict):
+            v["_gen"] = "old"
+    app.prebuilt.built_at = time.time() - prebuilt.MAX_AGE_S
+    dungeons, seen = app.dungeons, {}
+
+    def during(name):
+        if not seen:
+            assert f"char:{CHAR}" in app.prebuilt.partial  # the new build has made the page already
+            for path in ("/api/char", "/api/overview", "/api/dungeons"):
+                status, _, body = srv.get(f"{path}?name={CHAR}")
+                seen[path] = (status, json.loads(body).get("_gen"))
+        return dungeons(name)
+
+    monkeypatch.setattr(app, "dungeons", during)
+    assert app.prebuilt.check() == "daily rebuild"
+    assert seen == {p: (200, "old") for p in ("/api/char", "/api/overview", "/api/dungeons")}, seen
+    assert "_gen" not in json.loads(srv.get(f"/api/dungeons?name={CHAR}")[2])  # swapped in whole at the end
+
+
+# /healthz answers_stage is the stage of the generation a reader is served
+# now: a new build's record starts with none of its own, and a build whose
+# inputs moved under it reports none.
+FIRST_TAB = {"char", "overview", "fights", "talents", "timeline", "journal", "plan"}
+DEFAULTS = FIRST_TAB | {"dungeons", "loot", "people", "meta"}
+
+
+def stage_now(app):
+    return prebuilt.health([app]).get("answers_stage")
+
+
+def test_a_new_build_s_stage_is_never_ahead_of_its_answers(tmp_path, monkeypatch, built):
+    app, store = built(tmp_path, monkeypatch)
+    keys = [k for k in app.prebuilt.answers if prebuilt.kind_of(k) in DEFAULTS]
+    upload(store)
+    seen, cached = [], app.cached
+
+    def sampled(key, fn):
+        out = cached(key, fn)
+        got, made = stage_now(app), app.prebuilt.partial or {}
+        need = {None: set(), "first tab": FIRST_TAB, "default choices": DEFAULTS}.get(got)
+        assert need is not None, got  # never "whole" for a build under way
+        missing = [k for k in keys if prebuilt.kind_of(k) in need and k not in made]
+        assert not missing, (got, missing[:3])
+        seen.append(got)
+        return out
+
+    monkeypatch.setattr(app, "cached", sampled)
+    assert app.prebuilt.check() == "new data"
+    assert seen[0] is None and "default choices" in seen  # the last build's stage was never this one's
+    assert stage_now(app) == "whole"
+
+
+def test_an_upload_during_a_build_leaves_it_no_stage(tmp_path, monkeypatch, built):
+    app, store = built(tmp_path, monkeypatch)
+    upload(store)
+    cached, seen = app.cached, []
+
+    def during(key, fn):
+        out = cached(key, fn)
+        if not seen and stage_now(app) == "first tab":
+            seen.append("first tab")
+            upload(store)
+            seen.append(stage_now(app))  # every answer of this build is the placeholder now
+        return out
+
+    monkeypatch.setattr(app, "cached", during)
+    assert app.prebuilt.check() == "new data"
+    assert seen == ["first tab", None]
+    assert stage_now(app) is None  # the set just made predates the upload too

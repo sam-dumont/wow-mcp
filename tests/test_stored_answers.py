@@ -109,21 +109,17 @@ def test_a_set_built_under_other_settings_is_never_served(tmp_path, monkeypatch)
 
 
 def test_a_change_before_a_restart_is_built_at_the_first_check(tmp_path, monkeypatch):
-    """A PvP toggle, a plan (changed()) and a restart before the builder ran:
-    what it dropped is not served from the file, and the first check after
-    the start builds everything again."""
+    """A choice (changed()) and a restart before the builder ran: the
+    answers it shapes are not served from the file, the others are, and the
+    first check after the start builds them again."""
     first, _ = app_on(tmp_path, monkeypatch)
     first.prebuilt.check()
-    gear = next(k for k in first.prebuilt.answers if k.startswith("gear:"))
-    first.prebuilt.changed("gear:")
+    first.prebuilt.changed()
     again, _ = app_on(tmp_path, monkeypatch)
-    assert again.prebuilt.get(gear) is None
-    # None of that set is served: the page waits for the build (rebuilding),
-    # which is the first check's.
-    assert again.prebuilt.get(f"char:{CHAR}") is None and again.prebuilt.replacing == "changed"
+    assert again.prebuilt.get(f"overview:{CHAR}") is None
+    assert again.prebuilt.get(f"char:{CHAR}") is not None
     assert again.prebuilt.check() == "changed"
-    assert again.prebuilt.replacing is None and again.prebuilt.get(f"char:{CHAR}") is not None
-    assert again.prebuilt.get(gear) is not None
+    assert again.prebuilt.get(f"overview:{CHAR}") is not None
 
 
 def test_a_source_checkout_never_reads_a_set_back(tmp_path, monkeypatch):
@@ -199,7 +195,7 @@ def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(t
     """The kept set's state-folder digest (Prebuilt.inputs_now): a PvP toggle,
     a gear mode or a plan written by another process (the stdio MCP) or by
     hand before a restart makes the first check build everything again;
-    the set in hand isn't served meanwhile."""
+    meanwhile the answers it shapes (prebuilt.CHOICE) aren't served."""
     from wowstats import gearmode
     from wowstats.plan import store as plans
 
@@ -213,9 +209,10 @@ def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(t
     else:
         plans.path(e).write_text(json.dumps({"schema": plans.SCHEMA, "plans": {}}))
     again, _ = app_on(tmp_path, monkeypatch)
-    assert again.prebuilt.get(f"char:{CHAR}") is None  # the page waits for the build (rebuilding)
+    assert again.prebuilt.get(f"overview:{CHAR}") is None  # waits for the build (rebuilding)
+    assert again.prebuilt.get(f"char:{CHAR}") is not None  # no choice shapes it
     assert again.prebuilt.check() == "changed"
-    assert again.prebuilt.get(f"char:{CHAR}") is not None
+    assert again.prebuilt.get(f"overview:{CHAR}") is not None
 
 
 @pytest.mark.parametrize("ref", ["off", "file"])

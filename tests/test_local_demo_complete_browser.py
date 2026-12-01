@@ -15,7 +15,6 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -24,6 +23,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
+from tests.conftest import answers_at  # noqa: E402
 from tests.test_browser import settled  # noqa: E402
 from tests.test_demo_complete_browser import ENGINES, FALLBACK, WIDTHS, gaps, icon_gaps  # noqa: E402
 
@@ -61,21 +61,29 @@ def free_port() -> int:
 
 
 def get(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=30) as r:  # noqa: S310 - the test's own ui
+    # No read timeout of its own: a request reads the set and answers at
+    # once (the placeholder while it is built). A hung server is stopped by
+    # the browser suite step's timeout-minutes (.github/workflows/ci.yml).
+    with urllib.request.urlopen(url) as r:  # noqa: S310 - the test's own ui
         return r.read()
 
 
-def roster(url: str) -> bytes:
-    """/api/chars once the demo character's page is in, or nothing while the
-    seed's set is being built (its answers are a 503 until then: the page
-    waits for it, wowstats.prebuilt.Rebuilding)."""
-    try:
-        get(url + "/api/char?name=Nibbet-Gearholt")
-        return get(url + "/api/chars")
-    except urllib.error.HTTPError as e:
-        if e.code in (503, 404):  # being built, or not searchable yet
-            return b""
-        raise
+def until(proc, ready, log: Path) -> None:
+    """Poll `ready()` until it holds; the server dying fails at once, with
+    its log."""
+    while True:
+        assert proc.poll() is None, log.read_text(errors="replace")[-3000:]
+        with contextlib.suppress(OSError):
+            if ready():
+                return
+        time.sleep(0.5)
+
+
+def set_ready(url: str) -> bool:
+    """The server serves every tab under the saved choices (/healthz
+    `answers_stage`: the test opens each tab, never another gear choice,
+    news week or level), and the demo character is in it."""
+    return answers_at(url, "default choices") and b"Nibbet-Gearholt" in get(url + "/api/chars")
 
 
 @pytest.fixture(scope="module")
@@ -93,18 +101,11 @@ def base(tmp_path_factory):
     log = (home / "ui.log").open("wb")
     proc = subprocess.Popen([sys.executable, "-m", "wowstats", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
     try:
-        end = time.monotonic() + 60
-        while time.monotonic() < end:
-            with contextlib.suppress(OSError):
-                get(url + "/healthz")
-                break
-            time.sleep(0.5)
+        until(proc, lambda: bool(get(url + "/healthz")), home / "ui.log")
         r = subprocess.run([sys.executable, str(ROOT / "dev" / "seed.py"), "--ingest", url + "/ingest"],
                            capture_output=True, text=True, timeout=300, env={**os.environ, "INGEST_PASSWORD": PASSWORD})
         assert r.returncode == 0, r.stderr[-3000:]
-        end = time.monotonic() + 120
-        while time.monotonic() < end and b"Nibbet-Gearholt" not in roster(url):
-            time.sleep(0.5)
+        until(proc, lambda: set_ready(url), home / "ui.log")
         yield url
     finally:
         proc.terminate()

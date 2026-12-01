@@ -38,12 +38,13 @@ def stack(tmp_path_factory):
     proc = subprocess.Popen([sys.executable, str(KIT / "stack.py"), str(run)], cwd=ROOT,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
-        deadline = time.monotonic() + 120
+        # stack.json is written once its server and MCP answer (stack.py; the
+        # page's set builds behind, and these tests read the MCP only). A
+        # stack that died fails here at once; a hung one at the suite's
+        # --timeout 300 (.github/workflows/ci.yml), which counts this setup.
         while not (run / "stack.json").exists():
             if proc.poll() is not None:
                 pytest.fail(f"the stack exited: {proc.stderr.read()[-2000:]}")
-            if time.monotonic() > deadline:
-                pytest.fail("the stack did not start in 120 s")
             time.sleep(0.2)
         info = json.loads((run / "stack.json").read_text())
         # Loopback only, throwaway state in the run folder.
