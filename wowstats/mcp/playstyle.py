@@ -342,7 +342,11 @@ SPEED_HOW = ("like_for_like compares a period with the one before on the same mi
              "with the creatures' health (mix.creature_hp); damage per second is the character's own output. "
              "The index is NULL with why under " + str(fightmix.MATCH_MIN_FIGHTS) + " fights or "
              + str(fightmix.CHANGE_MIN_KILLS) + " kills a side in shared cells; read it with fights_used and "
-             "dps_index beside it: a slower index with a steady dps_index is time without kills, not less output.")
+             "dps_index beside it: a slower index with a steady dps_index is time without kills, not less output. "
+             "The index doesn't control for a long cooldown used (mix.long_cooldown: the share of fights with one), "
+             "nor tell a 5-creature pull from a 3 (its cells stop at 3+; mix.pull_bands); fights played as a healer "
+             "stay out of it (left_out). A chain: fights at most " + str(fightmix.CHAIN_GAP_S) + " s apart "
+             "(mix.in_chain, chain_fights); ready_stops: chains that ended ready and stopped, with their seconds.")
 
 
 def _speed_side(fights: list[dict]) -> dict:
@@ -418,14 +422,21 @@ def kill_speed(m) -> dict:
 
 
 def _mix_line(mix: dict) -> str:
-    """A mix in one line: what a first answer needs to read a speed."""
-    power = ", ".join(f"{p['type']} {p['start_pct']}% at the pull" for p in mix.get("power") or []
+    """A mix in one line: what a first answer needs to read a speed. A
+    clause whose value is unknown is left out."""
+    g = mix.get
+    power = ", ".join(f"{p['type']} {p['start_pct']}% at the pull" for p in g("power") or []
                       if p.get("start_pct") is not None)
-    parts = [f"{mix.get('n')} fights", f"level gap {mix.get('level_gap')}", f"{mix.get('pull_creatures')} a pull",
-             f"multi-pull {mix.get('multi_pull')}", f"elite {mix.get('elite')}", f"grouped {mix.get('grouped')}",
-             f"pet {mix.get('pet')}", f"health {mix.get('hp_start_pct')}% at the pull", power,
-             f"creature hp {mix.get('creature_hp')}"]
-    return "; ".join(p for p in parts if p)
+    parts = [(g("n"), f"{g('n')} fights"), (g("level_gap"), f"level gap {g('level_gap')}"),
+             (g("pull_creatures"), f"{g('pull_creatures')} a pull"), (g("multi_pull"), f"multi-pull {g('multi_pull')}"),
+             (g("elite"), f"elite {g('elite')}"), (g("grouped"), f"grouped {g('grouped')}"),
+             (g("pet"), f"pet {g('pet')}"),
+             (g("hp_start_pct"), f"health {g('hp_start_pct')}% at the pull"), (power or None, power),
+             (g("creature_hp"), f"creature hp {g('creature_hp')}"), (g("in_chain"), f"in a chain {g('in_chain')}"),
+             (g("chain_fights"), f"{g('chain_fights')} fights a chain"),
+             (g("ready_stops"), f"ready stops {g('ready_stops')} ({g('ready_stop_s')} s)"),
+             (g("aoe_pull"), f"area pulls {g('aoe_pull')}"), (g("healer"), f"healer {g('healer')}")]
+    return "; ".join(text for value, text in parts if value is not None)
 
 
 def _lfl_brief(lfl: dict | None) -> dict | None:

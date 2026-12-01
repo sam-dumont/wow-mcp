@@ -2319,6 +2319,15 @@ fights:
     hp_start_band: {expr: _.hp_start_band, description: "The player's health at the pull: under 50, 50-79, 80-99 or full (percent). NULL: no line said (start_basis)."}
     power_type: {expr: _.power_type, description: "The player's power at the pull: mana, rage, energy, focus or other. Group by it before power_start_band."}
     power_start_band: {expr: _.power_start_band, description: "The power's share at the pull, banded as hp_start_band. Readiness for mana only: rage starts near 0, energy refills in seconds."}
+    chain_id: {expr: _.chain_id, description: "The chain the fight is in (its first fight's start): fights at most 20 s apart in one login span."}
+    chain_pos: {expr: _.chain_pos, description: "The fight's place in its chain, from 1."}
+    chain_len: {expr: _.chain_len, description: "Its chain's fights."}
+    chain_end_why: {expr: _.chain_end_why, description: "A chain's last fight: died, low health, low power (under what the level's chained pulls started with), ready, end of the login span; NULL elsewhere or unknown."}
+    ready_stop: {expr: _.ready_stop, description: "1 when the chain ended ready and stopped before the span's next fight (travel or a choice); 0 another chain end."}
+    pull_band: {expr: _.pull_band, description: "Creatures fought: 1, 2, 3-4, 5-9, 10+."}
+    aoe_pull: {expr: _.aoe_pull, description: "1 when half or more of the player's own damage hit 2 or more units at one instant; NULL: older reader or no own damage."}
+    role: {expr: _.role, description: "A grouped fight's role: healer when its healing on others is half or more of that plus its damage, else damage; NULL solo or older reader."}
+    long_cooldown: {expr: _.long_cooldown, description: "1 when the player cast an ability with a cooldown of a minute or more (the client's SpellCooldowns), 0 when none; NULL: a cast the bundled table lacks (long_cooldown_why)."}
     with_pet: {expr: _.pet_present, description: "1 when the player's own pet or guardian fought, 0 when none did; NULL: unknown (older reader)."}
     matched: {expr: _.matched, description: "1 when the fight passes the strict rule (wowstats.fightmix), the narrowest cell, a detail and never the fights that count: solo, one creature, no elite, level gap -1..+1, the player and the pet at 80%+ health at the pull."}
     fight_context: {expr: _.fight_context, description: "One fight's context as JSON (the columns wowstats.fightmix reads): group by it with fight_t to read the mix of any set of fights."}

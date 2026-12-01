@@ -135,7 +135,9 @@ FIGHT_KEYS = frozenset({"end_time", "duration_s", "active_s", "zone", "damage", 
                         "pet_npc", "pet_kind", "pet_units", "pet_damage_taken", "pet_hp_start",
                         "pet_hp_start_max", "pet_hp_low", "pet_hp_end", "pet_hp_max", "pet_power_type",
                         "pet_power_start", "pet_power_start_max", "pet_died", "power2_type", "power2_start",
-                        "power2_end", "power2_max", "finishers", "finisher_points"})
+                        "power2_end", "power2_max", "finishers", "finisher_points",
+                        "heal_self", "overheal_self", "heal_pet", "heal_spells", "absorb_own", "aoe_damage",
+                        "heal_before", "overheal_before", "heal_before_cost"})
 # The keys of a nested row, per list: /ingest keeps these only (fight_rows).
 FIGHT_ROWS = {
     "spells": frozenset({"id", "name", "by", "damage", "overkill", "hits", "crits", "casts", "points"}),

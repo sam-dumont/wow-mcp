@@ -14,6 +14,7 @@ pet_taken_share, dur_s, active_s, damage, kills. A key that is missing or None i
 
 from __future__ import annotations
 
+import json
 from statistics import median
 
 # The game's con colours against the character's level: yellow is within 2
@@ -59,6 +60,84 @@ POWER = {
 }
 NOT_READY = "health at the pull and the time since the last fight say whether the character was ready"
 ELITE_RANKS = ("elite", "rare elite", "boss")
+# A long cooldown: an ability the client gives a cooldown of a minute or more
+# (data/spell-cooldowns.json, its own or its category's). The class
+# abilities' cooldowns break there: 4 at 45 s, none between, 21 at 60 s, then
+# 2 to 60 minutes; 30 s and under are the rotation.
+LONG_COOLDOWN_S = 60
+# A chain: fights with at most this many seconds between one's end and the
+# next one's start. The owner's archive (302 gaps, 28-30 Nov 2026): up to 20 s
+# the character comes back with 2.6% health at the median (looting, walking
+# to the next creature); from 20 s on it comes back with 7.5% and more (it
+# sat down, healed or drank). No class differs in the data (one priest).
+CHAIN_GAP_S = 20
+# A fight played as a healer: its healing on others is at least half of its
+# healing on others plus its own damage (grouped fights only).
+HEALER_SHARE = 0.5
+# An area pull: at least half of the player's own damage came from casts
+# that hit 2 or more units at one instant (the reader's aoe_damage).
+AOE_PULL_SHARE = 0.5
+# Pull bands: creatures fought. The owner's 352 fights: 237 of 1, 77 of 2, 29
+# of 3-4, 7 of 5-9, 1 of 10 and more; a mage's area pull is 5 and more.
+PULL_BANDS = ((1, "1"), (2, "2"), (4, "3-4"), (9, "5-9"))
+
+
+def pull_band(creatures) -> str | None:
+    if creatures is None or creatures < 1:
+        return None
+    return next((name for top, name in PULL_BANDS if creatures <= top), "10+")
+
+
+def chain_end(f: dict, ready: tuple) -> str | None:
+    """Why a chain ended after `f`: died, low health, low power (a reserve
+    power, POWER ready), each under what the level's chained pulls started
+    with, else ready. `ready`: those medians (health, power). None when the
+    reader read no state at the end, or the level has no chained pull to
+    judge against (prep chain_why)."""
+    if f.get("deaths"):
+        return "died"
+    hp, pw = f.get("hp_end_pct"), f.get("power_end_pct")
+    if hp is None or ready[0] is None:
+        return None
+    if ready[0] is not None and hp < ready[0]:
+        return "low health"
+    kind = f.get("power_type_end") or f.get("power_type")
+    if POWER.get(kind, {}).get("ready") and pw is not None and ready[1] is not None and pw < ready[1]:
+        return "low power"
+    return "ready"
+_COOLDOWNS: dict | None = None
+
+
+def cooldowns() -> dict:
+    """data/spell-cooldowns.json, {spell id: seconds}: the longer of the
+    spell's own cooldown and its category's, 0 for one the client gives
+    none; a spell not in it (an item's, a toy's) is unknown."""
+    global _COOLDOWNS
+    if _COOLDOWNS is None:
+        from wowstats.classguide import _data_file
+
+        p = _data_file("spell-cooldowns.json")
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8")) if p else {}
+        except (OSError, ValueError):
+            doc = {}
+        _COOLDOWNS = {**{int(k): 0.0 for k in doc.get("none") or []},
+                      **{int(k): max(v) / 1000 for k, v in (doc.get("spells") or {}).items()}}
+    return _COOLDOWNS
+
+
+def long_cooldowns(casts: list[tuple[int, str]]) -> tuple[int | None, list[str], str | None]:
+    """A fight's own casts [(spell id, name)] -> (1 when one has a long
+    cooldown, 0 when every one is known and none has, None when one is not
+    in the table and none is long; the long ones' names; why None)."""
+    cd = cooldowns()
+    long = sorted({n for i, n in casts if cd.get(i, 0) >= LONG_COOLDOWN_S})
+    if long:
+        return 1, long, None
+    unknown = sorted({n for i, n in casts if i not in cd})
+    if unknown:
+        return None, [], f"no cooldown known for {', '.join(unknown[:3])}{' and more' if len(unknown) > 3 else ''}"
+    return 0, [], None
 
 
 def band(gap) -> str | None:
@@ -180,6 +259,27 @@ def mix(fights: list[dict]) -> dict:
         out["points_per_finisher"] = round(sum(f.get("finisher_points") or 0 for f in fin) / n, 2) if n else None
     else:
         out["finishers_per_fight"] = out["points_per_finisher"] = None
+    lc = [f["long_cooldown"] for f in fights if f.get("long_cooldown") is not None]
+    out["long_cooldown"] = _share(sum(lc), len(lc))
+    # Levelling pace: chains, area pulls, the pull bands, healing.
+    ch = [f for f in fights if f.get("chain_len") is not None]
+    lens = {f["chain_id"]: f["chain_len"] for f in ch}
+    out["in_chain"] = _share(sum(f["chain_len"] >= 2 for f in ch), len(ch))
+    out["chain_fights"] = _mean(list(lens.values()), 2)
+    judged = [f for f in fights if f.get("ready_stop") is not None]  # chain ends with a known answer
+    stops = [f for f in judged if f["ready_stop"]]
+    out["ready_stops"] = len(stops) if judged else None
+    out["ready_stop_s"] = round(sum(f.get("ready_stop_s") or 0 for f in stops)) if judged else None
+    aoe = [f["aoe_pull"] for f in fights if f.get("aoe_pull") is not None]
+    out["aoe_pull"] = _share(sum(aoe), len(aoe))
+    bands = [b for f in fights if (b := pull_band(f.get("creatures")))]
+    out["pull_bands"] = {name: _share(bands.count(name), len(bands)) for _, name in (*PULL_BANDS, (0, "10+"))
+                         if name in bands} or None
+    healed = [f for f in fights if f.get("heal_casts") is not None]
+    out["self_heal_cast"] = _share(sum(bool(f["heal_casts"]) for f in healed), len(healed))
+    out["healed_by_others"] = _share(sum(bool(f.get("heal_from_others")) for f in healed), len(healed))
+    roles = [f["role"] for f in fights if f.get("role")]
+    out["healer"] = _share(roles.count("healer"), len(roles))
     # The creatures' health per kill: at the same damage per second, a kill takes longer on a bigger creature.
     hp = [(f["creature_hp"], f.get("kills") or 0) for f in fights if f.get("creature_hp") is not None]
     out["creature_hp"] = (round(sum(h * k for h, k in hp) / sum(k for _, k in hp))
@@ -255,13 +355,17 @@ def like_for_like(before: list[dict], after: list[dict], seconds: str = "dur_s")
     has under LFL_FLOOR of its fights in shared cells, or under
     MATCH_MIN_FIGHTS fights or CHANGE_MIN_KILLS kills there. And the strict rule's
     numbers (unmatched_why), the narrowest cell, as a detail."""
+    healers = [sum(f.get("role") == "healer" for f in side) for side in (before, after)]
+    before, after = ([f for f in side if f.get("role") != "healer"] for side in (before, after))
     a, b = _cells(before, seconds), _cells(after, seconds)
     shared = [k for k in a if k in b and a[k]["kills"] and b[k]["kills"]]
     used = [sum(side[k]["n"] for k in shared) for side in (a, b)]
     out = {"index": None, "s_per_kill": [None, None], "dps_index": None, "dps": [None, None],
            "fights_used": used, "fights": [len(before), len(after)],
            "coverage": [round(u / n, 2) if n else None for u, n in zip(used, (len(before), len(after)), strict=True)],
-           "cells": len(shared), "why": None, "strict": _strict(before, after, seconds)}
+           "cells": len(shared), "why": None, "strict": _strict(before, after, seconds),
+           "left_out": (f"{healers[0]} and {healers[1]} fights played as a healer (HEALER_SHARE): no kill speed "
+                        "there; they stay in the mix and the all-fights numbers") if any(healers) else None}
     low = [c for c in out["coverage"] if c is None or c < LFL_FLOOR]
     if not shared or low:
         out["why"] = (f"under {round(LFL_FLOOR * 100)}% of a side's fights in cells both sides have kills in "

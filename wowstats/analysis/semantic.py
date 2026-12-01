@@ -156,7 +156,11 @@ VIEWS = {
                    "finishers, 'finisher_points', finisher_points, 'pet_present', pet_present, 'pet_kind', pet_kind, "
                    "'pet_hp_start_pct', "
                    "pet_hp_start_pct, 'pet_damage_share', pet_damage_share, 'pet_taken_share', "
-                   "pet_taken_share, 'creature_hp', creature_hp)::VARCHAR AS fight_context FROM fights"),
+                   "pet_taken_share, 'creature_hp', creature_hp, 'long_cooldown', long_cooldown, 'chain_id', chain_id, "
+                   "'chain_len', chain_len, 'ready_stop', ready_stop, 'ready_stop_s', ready_stop_s, 'aoe_pull', "
+                   "aoe_pull, 'role', role, 'heal_casts', heal_casts, 'heal_from_others', heal_from_others)"
+                   "::VARCHAR AS "
+                   "fight_context FROM fights"),
     # Kill speed per login span and level: the fights', else the Recorder's.
     "sem_kill_speed": "SELECT *, {ts:t} AS at_local, {who} FROM kill_speed",
     # A lockout's time: its reset (Altoholic), else the last raid boss kill

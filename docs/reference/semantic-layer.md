@@ -1139,7 +1139,7 @@ The player's own fights from the combat log (combat logging on), summed on the P
 | `matched_dps` | ratio | damage/second | Damage per active second over matched fights. | As matched_s_per_kill. | ratio_of_sums; time: event; observed. Rows: Matched fights whose damage read. Needs Matched fights. (else NULL; `matched_dps_evidence` counts them). One `with_pet`'s value: group by it or filter on one (refused otherwise). |
 | `opener_s_per_kill` | ratio | seconds | Fight seconds per kill for one opener. The fights that began with that spell. Unknown (NULL) under 5 fights. | The opener is chosen for the mob (a far one, a caster): a faster opener is no proof it is the better one. One opener's: group by opener. | ratio_of_sums; time: event; observed. Rows: Fights whose first cast read. Needs Fights that began with the opener. (else NULL; `opener_s_per_kill_evidence` counts them). One `opener`'s value: group by it or filter on one (refused otherwise). |
 
-Group or filter by: `attackers`, `character`, `class`, `elites`, `fight_context`, `fight_t`, `grouped`, `hp_start_band`, `level`, `level_gap_band`, `level_gap_whole`, `log_layout`, `matched`, `matched_why`, `opener`, `power_start_band`, `power_type`, `pull_creatures`, `session_id`, `target_level`, `target_level_vs_char`, `time`, `week`, `with_pet`, `zone`.
+Group or filter by: `aoe_pull`, `attackers`, `chain_end_why`, `chain_id`, `chain_len`, `chain_pos`, `character`, `class`, `elites`, `fight_context`, `fight_t`, `grouped`, `hp_start_band`, `level`, `level_gap_band`, `level_gap_whole`, `log_layout`, `long_cooldown`, `matched`, `matched_why`, `opener`, `power_start_band`, `power_type`, `pull_band`, `pull_creatures`, `ready_stop`, `role`, `session_id`, `target_level`, `target_level_vs_char`, `time`, `week`, `with_pet`, `zone`.
 
 ### kill_speed
 
@@ -1446,12 +1446,17 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | Dimension | Models | Definition |
 |---|---|---|
 | `achievement_id` | achievements | Achievement id (its Wowhead page: achievement=<id>). |
+| `aoe_pull` | fights | 1 when half or more of the player's own damage hit 2 or more units at one instant; NULL: older reader or no own damage. |
 | `attackers` | records, fights | The pull's size. On a logged fight: the most creatures and players attacking the player at once (combat log). On a death record: the hostile creatures the Recorder saw in the 15 s before it plus its likely killer (seen around, not measured attacking); NULL on every other record. |
 | `attunement` | attunements | What the chain unlocks. |
 | `band` | quest_kill_pace | floor(level / 5): 7 is levels 35-39, 8 is 40-44. |
 | `basis` | state, state_changes | How the change into the value is bounded: event (the change itself, to the second), reads (the previous stored read of the same source), first_seen (that previous read is the only one that showed the old value: wide), open_start (already held at the source's first read), approx (a read dated only by an archive commit). |
 | `bracket` | dungeon_trips | guides (lookup guide steps bracket it) or instance (enter and leave only). |
 | `built_for` | worn | Who the item's stats are made for, in words (healers, damage casters...). |
+| `chain_end_why` | fights | A chain's last fight: died, low health, low power (under what the level's chained pulls started with), ready, end of the login span; NULL elsewhere or unknown. |
+| `chain_id` | fights | The chain the fight is in (its first fight's start): fights at most 20 s apart in one login span. |
+| `chain_len` | fights | Its chain's fights. |
+| `chain_pos` | fights | The fight's place in its chain, from 1. |
 | `chain_step` | attunements | The quest's place in the chain, from 1 (each after the quests it needs). |
 | `change` | state_changes | 'old -> new' in words: '(absent)' for a value not held, '(unknown)' before an event source's first record. |
 | `change_id` | change_kills, change_fights | One change of a spell, the gear or the talents (state_changes), numbered in time order: group by it. |
@@ -1529,6 +1534,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `lockout_active` | lockouts | 1 when the lockout hadn't reset when the data was read, else 0. |
 | `lockouts_basis` | lockouts | altoholic: Altoholic's saved instances, exact. recorder: an estimate from the Recorder's raid boss kills (reset time and lockout id unknown). |
 | `log_layout` | fights | The combat log's own header on a fight whose damage lines didn't read (22,ADVANCED_LOG_ENABLED,0: advanced logging off); NULL on a fight that read. |
+| `long_cooldown` | fights | 1 when the player cast an ability with a cooldown of a minute or more (the client's SpellCooldowns), 0 when none; NULL: a cast the bundled table lacks (long_cooldown_why). |
 | `matched` | fights | 1 when the fight passes the strict rule (wowstats.fightmix), the narrowest cell, a detail and never the fights that count: solo, one creature, no elite, level gap -1..+1, the player and the pet at 80%+ health at the pull. |
 | `matched_why` | fights | Why a fight isn't matched: the rule's first failing condition. |
 | `needs_talent` | class_spells | The talent the spell's first rank comes from, NULL for a trainer spell. |
@@ -1548,6 +1554,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `power_start_band` | fights | The power's share at the pull, banded as hp_start_band. Readiness for mana only: rage starts near 0, energy refills in seconds. |
 | `power_type` | fights | The player's power at the pull: mana, rage, energy, focus or other. Group by it before power_start_band. |
 | `profession` | professions | The profession's name (Tailoring, Cooking...). |
+| `pull_band` | fights | Creatures fought: 1, 2, 3-4, 5-9, 10+. |
 | `pull_creatures` | fights | Creatures in the fight: the ones the player or a pet damaged or that attacked the player. 3 against 1 is another fight. |
 | `quest` | quests | Quest title (the records' own; "Quest <id>" when none names it). Two quests with one title group together: add quest_id. |
 | `quest_id` | quests, done_quests, offers, quest_rewards, quest_loot, attunements | Quest id. |
@@ -1555,10 +1562,12 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `rank_now` | upgrades | The item's place in its slot among the upgrades wearable now, by gain: 1 is the biggest. NULL for an item not wearable yet. Filter rank_now <= 3 for each slot's top three. |
 | `reaction` | reputation | The tier after the change: 1 hated .. 4 neutral, 5 friendly, 6 honored, 7 revered, 8 exalted. |
 | `reading` | progress | One reading of the series, numbered from 1 in time order within its source: group by it (with source) to list the series point by point. |
+| `ready_stop` | fights | 1 when the chain ended ready and stopped before the span's next fight (travel or a choice); 0 another chain end. |
 | `record_t` | records, xp_sources | One record, named by when it was written (unix seconds): group by it to list the records one by one. |
 | `rep_source` | reputation | recorder: a rep record (each change, as it happened). altoholic: Altoholic's snapshot at a logout (every faction, even of a character the Recorder never saw). |
 | `reward_kind` | quest_rewards | choice (one of several to pick) or reward (given with the quest). |
 | `ride_route` | timeline | During a boat, zeppelin or tram ride: the route, Polestar's TravelData id (boat-menethil-southshore, tram-stormwind-ironforge). NULL outside a ride: filter is not null with ride_s or rides to name each route. |
+| `role` | fights | A grouped fight's role: healer when its healing on others is half or more of that plus its damage, else damage; NULL solo or older reader. |
 | `run` | records, xp_sources, dungeon_runs | The dungeon run the record falls in, named by when it started (unix seconds, as dungeon_runs names it), NULL outside a run. |
 | `run_exit` | dungeon_runs | Exit time in unix seconds from Polestar's leave or completed run duration, NULL for an open run. |
 | `scan_day` | auction, ah_upgrades | The scan day, YYYY-MM-DD: group by it for the price day by day. |
