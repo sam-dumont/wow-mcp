@@ -38,11 +38,15 @@ candidate, with one reason per problem, when:
   releases themselves), or ForeverDB.net's licence files are no longer the
   committed ones.
 
-Otherwise it makes the branch from the base, one commit per manifest
+The checkout never leaves main's head: the base the manifest names is data
+only (a file main changed since then is refused, the next run rebuilds it).
+Otherwise it makes the branch on main's head, one commit per manifest
 commit, writing only those files, as plain files (mode 644), and checks the
-result once more with allowed.problems. On a refusal nothing is committed
+result once more with allowed.problems. Every text it hands on to GitHub
+(the reasons, the PR body, a sweep or budget issue) is made inert first
+(`public`): no mention, no HTML, no live link. On a refusal nothing is committed
 and `stopped.json` says why; tools/kb/land.py --stopped turns it into the
-one stop issue. Outputs (GITHUB_OUTPUT): base, title, kinds, committed,
+one stop issue. So does any exception in the checks themselves. Outputs (GITHUB_OUTPUT): base, title, kinds, committed,
 stopped.
 
 Stdlib, plus main's own tools for the licence checks.
@@ -74,7 +78,14 @@ FILE_CAP = 16 << 20  # the largest listed file is 2.7 MB (data/gear-reference.js
 TOTAL_CAP = 128 << 20
 SIDE = {"why": "side/kb-why.json", "body": "side/pr-body.md", "sources": "side/kb-sources.jsonl",
         "issues": "side/kb-issues.jsonl"}
-SIDE_CAP = {"why": 64 << 10, "body": 60_000, "sources": 32 << 20, "issues": 1 << 20}
+# GitHub's own limits, the only ones on these texts: its API refuses (422) an issue, comment or PR body
+# over 65,536 characters and a title over 256.
+GITHUB_BODY_MAX = 65_536
+GITHUB_TITLE_MAX = 256
+# What the build job wrote, made inert before the trusted job posts it under the App's name.
+MD_LINK = re.compile(r"!?\[([^\]\n]*)\]\(([^)\s]*)\)")
+URL = re.compile(r"(?<!`)\b(?:(?:https?|ftp)://|www\.)[^\s<>`]+", re.I)  # not one a Markdown link already quoted
+MENTION = re.compile(r"@(?=[A-Za-z0-9_-])")
 NAME = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 KIND = re.compile(r"[a-z][a-z-]{0,30}")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -98,6 +109,17 @@ def git(*args: str, check: bool = True) -> str:
     if check and r.returncode:
         raise RuntimeError(f"git {args[0]}: {r.stderr.strip()[:200]}")
     return r.stdout
+
+
+def public(s: object, cap: int = GITHUB_BODY_MAX) -> str:
+    """Text the build job wrote, safe to post: no notification (`@` gets a zero-width space after it),
+    no raw HTML or entity (`&` and `<` escaped), no live link (a Markdown link becomes `text (url)` and
+    every URL sits in backticks), bounded only by GitHub's limit."""
+    s = s if isinstance(s, str) else ""
+    s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    s = MD_LINK.sub(lambda m: f"{m.group(1)} (`{m.group(2).replace('`', '')}`)", s)
+    s = URL.sub(lambda m: "`" + m.group(0).replace("`", "") + "`", s)
+    return MENTION.sub("@\u200b", s)[:cap]
 
 
 def text(s: object, cap: int) -> str:
@@ -272,6 +294,7 @@ def _show(ref: str, path: str) -> bytes | None:
 
 
 def licence_problems(base: str, final: dict[str, bytes]) -> list[str]:
+    # `base`: main's head, what the candidate's tags move from.
     """tools/kb/bump.py's licence and notice checks, made again from the releases themselves (data reads:
     GitHub's API, the release zips against their SHA256SUMS, ForeverDB.net's files against its manifest)."""
     import bump  # noqa: PLC0415 - tools/kb/bump.py, main's copy
@@ -335,15 +358,16 @@ def _write(path: str, data: bytes | None) -> None:
     f.chmod(0o644)
 
 
-def side_files(blobs: dict[str, bytes], out: Path) -> dict[str, Path]:
-    """The reasons, the PR text, the texts the model read, the issues: checked shapes, capped sizes."""
+def side_files(blobs: dict[str, bytes], out: Path, mode: str = "watch") -> dict[str, Path]:
+    """The reasons, the PR text, the texts the model read, the issues: checked shapes, and every text that
+    reaches GitHub made inert (public)."""
     got = {}
     for key, name in SIDE.items():
         data = blobs.get(name)
         if data is None:
             continue
-        if len(data) > SIDE_CAP[key]:
-            raise Refused(f"`{name}` is over its cap")
+        if key == "issues" and mode == "watch":
+            raise Refused(f"`{name}`: the watch keeps no sweep or budget issue")
         try:
             s = data.decode("utf-8")
         except UnicodeDecodeError:
@@ -354,8 +378,12 @@ def side_files(blobs: dict[str, bytes], out: Path) -> dict[str, Path]:
                 if not isinstance(d, dict) or not all(isinstance(k, str) and KIND.fullmatch(k) and isinstance(v, str)
                                                       for k, v in d.items()):
                     raise Refused("the reasons aren't {kind: text}")
-                s = json.dumps({k: v[:4000] for k, v in d.items()}, indent=1) + "\n"
+                # One line each: a reason is echoed after `::error::` too, where a newline starts a command.
+                s = json.dumps({k: public(" ".join(v.split())) for k, v in d.items()}, indent=1) + "\n"
+            elif key == "body":
+                s = public(s)
             elif key in ("sources", "issues"):
+                lines = []
                 for line in s.splitlines():
                     if line.strip():
                         r = json.loads(line)
@@ -365,6 +393,12 @@ def side_files(blobs: dict[str, bytes], out: Path) -> dict[str, Path]:
                                                 or not all(isinstance(r.get(k), str | None) for k in
                                                            ("title", "body", "closing"))):
                             raise Refused(f"`{name}`: an issue the build job may not keep")
+                        if key == "issues":
+                            r = {**r, "title": public(" ".join((r.get("title") or "").split()), GITHUB_TITLE_MAX),
+                                 **{k: None if r.get(k) is None else public(r[k]) for k in ("body", "closing")}}
+                        lines.append(json.dumps(r))
+                if key == "issues":
+                    s = "".join(f"{x}\n" for x in lines)
         except ValueError:
             raise Refused(f"`{name}` isn't JSON") from None
         p = out / Path(name).name
@@ -375,35 +409,44 @@ def side_files(blobs: dict[str, bytes], out: Path) -> dict[str, Path]:
 
 def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origin/main",
           licences=licence_problems, tables=_guarded_tables) -> dict:
-    """{'base', 'title', 'kinds', 'committed', 'stopped': [reasons]}; the branch made in the checkout."""
+    """{'base', 'title', 'kinds', 'committed', 'stopped': [reasons]}; the branch made in the checkout.
+
+    The checkout stays at main's head for the whole job: the code that judges (this file, allowed.py, the
+    shrink guard, bump.py, and every later step: the gates, the rebase, land.py) is main's head, never a
+    tree the candidate names. The candidate's base is data only: a file main changed since the build
+    started can't be judged against what the build saw, so it is refused and the next watch run rebuilds
+    from main; every other file is whole and goes onto main's head as it is. `base` in the result is that
+    head. Any exception is a stop too, with its one-line message: a broken check is never silent."""
     out.mkdir(parents=True, exist_ok=True)
-    res = {"base": "", "title": "", "kinds": "", "committed": 0, "stopped": []}
+    head = git("rev-parse", "HEAD").strip()
+    res = {"base": head, "title": "", "kinds": "", "committed": 0, "stopped": []}
     written: list[str] = []
     if not candidate.exists():  # the build job handed nothing over (it failed early): nothing to apply
-        res["base"] = git("rev-parse", "HEAD").strip()
         return res
     try:
         blobs = members(candidate)
         man = manifest(blobs, mode, main)
-        base = man["base"]
-        res.update(base=base, kinds=" ".join(man["kinds"]), title=text(man.get("title"), 200))
-        side_files(blobs, out)
-        git("switch", "-q", "-C", branch, base)
-        before: dict[str, bytes | None] = {}
+        built_on = man["base"]
+        res.update(kinds=" ".join(man["kinds"]), title=text(man.get("title"), 200))
+        side_files(blobs, out, mode)
+        touched = sorted({p for c in man["commits"] for p in c["files"] + c["deleted"]})
+        moved = [p for p in touched if _show(built_on, p) != _show(head, p)]
+        if moved:
+            raise Refused(*(f"`{p}`: main changed it after the build started (built on {built_on[:12]}, main is "
+                            f"{head[:12]}); the next watch run rebuilds the update from main" for p in moved))
+        git("switch", "-q", "-C", branch)  # at main's head: the same tree, the same code
         final: dict[str, bytes] = {}
         problems = []
         for i, c in enumerate(man["commits"]):
             for p in c["files"]:
                 new = blobs[f"blobs/{i}/{p}"]
-                old = final[p] if p in final else _show(base, p)
-                before.setdefault(p, _show(base, p))
-                problems += content_problems(p, old, new)
+                problems += content_problems(p, final[p] if p in final else _show(head, p), new)
                 final[p] = new
         for p, new in final.items():
-            problems += shrink_problems(p, before[p], new, tables)
+            problems += shrink_problems(p, _show(head, p), new, tables)
         if problems:
             raise Refused(*dict.fromkeys(problems))
-        lic = licences(base, final)
+        lic = licences(head, final)
         if lic:
             raise Refused(*lic)
         for i, c in enumerate(man["commits"]):
@@ -417,18 +460,19 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
                 git("add", "-A", "--", *paths)
             if git("diff", "--cached", "--name-only").strip():
                 git("commit", "-q", "-m", text(c.get("subject"), 200) or f"kb-refresh {mode}")
-        left = allowed.problems(base, "HEAD")
+        left = allowed.problems(head, "HEAD")
         if left:
             raise Refused(*left)
-        res["committed"] = int(bool(git("rev-list", f"{base}..HEAD").strip()))
-    except Refused as e:
-        reasons = [f"candidate: {r}" for r in e.args]
-        if res["base"]:  # back to the base, nothing of the candidate left in the checkout
-            git("switch", "-q", "-f", "-C", branch, res["base"], check=False)
-            git("reset", "-q", "--hard", res["base"], check=False)
-            for p in written:
-                if not _show(res["base"], p):
-                    (ROOT / p).unlink(missing_ok=True)
+        res["committed"] = int(bool(git("rev-list", f"{head}..HEAD").strip()))
+    except Exception as e:  # noqa: BLE001 - a refusal, or the check itself broke: both stop, with the reason
+        reasons = ([f"candidate: {r}" for r in e.args] if isinstance(e, Refused) else
+                   [f"candidate: the check itself failed ({type(e).__name__}: "
+                    f"{allowed.SAFE.sub(' ', (str(e).strip().splitlines() or [''])[0])[:300].strip()})"])
+        git("switch", "-q", "-f", "-C", branch, head, check=False)  # main's head, nothing of the candidate left
+        git("reset", "-q", "--hard", head, check=False)
+        for p in written:
+            if _show(head, p) is None:
+                (ROOT / p).unlink(missing_ok=True)
         res.update(committed=0, stopped=reasons)
         (out / "stopped.json").write_text(json.dumps({"refused": reasons}, indent=1) + "\n", encoding="utf-8")
     return res
