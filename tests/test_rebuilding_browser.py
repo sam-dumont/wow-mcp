@@ -71,7 +71,7 @@ def test_the_page_waits_for_its_rebuild_then_draws_without_a_reload():
         pg.evaluate("window.notReloaded = true")
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")  # phone width: no sideways scroll
         assert app.prebuilt.check() == "new data"  # the held build, now
-        pg.locator("#home .ovtiles").first.wait_for(timeout=30000)
+        pg.locator("#home .ovcards > .ovcard").first.wait_for(timeout=30000)  # the Overview's cards (#467)
         assert pg.locator("#rebuilding").count() == 0
         assert pg.evaluate("window.notReloaded === true")
         b.close()

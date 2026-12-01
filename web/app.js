@@ -5782,14 +5782,7 @@ async function start() {
   if (!PUBLIC && feat('plan')) initPlan();
   initDebug();
   await openChars();
-  let rt;
-  window.addEventListener('resize', () => {
-    clearTimeout(rt);
-    rt = setTimeout(() => {
-      if (state.data) renderClimb($('#levels .climb') || h('div'), state.data);
-      if (paceRedraw && state.tab === 'home') paceRedraw();
-    }, 150);
-  });
+  // No resize handler: every chart redraws itself on its host's resize (chartHost's ResizeObserver).
 }
 
 // The roster, then the character the address names: at the start, and again
