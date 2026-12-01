@@ -1216,8 +1216,8 @@ def _bare_speed(finding) -> str | None:
         bare = ["time divided by kills"]
     if not bare:
         return None
-    return (f"{', '.join(sorted(set(bare)))} is a kill speed with no mix of fights and no like-for-like index beside it: cite "
-            "kill_speed.by_level or kill_speed.changes (fact), whose caveat says both")
+    return (f"{', '.join(sorted(set(bare)))} is a kill speed with no mix of fights and no like-for-like index "
+            "beside it: cite kill_speed.by_level or kill_speed.changes (fact), whose caveat says both")
 
 
 def _with_fact(run: dict, finding):
