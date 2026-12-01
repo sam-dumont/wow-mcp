@@ -3,7 +3,8 @@ answers kept on disk), and the acceptance test: every answer served from the
 set equals the one worked out when asked.
 
 Limits are about 3x what CI's runner measured on 30 Nov 2026 (the owner's
-Mac is about twice as fast): a slow runner holds them, a set that stopped
+Mac is about twice as fast), each scaled by how slow the machine is when the
+module starts (tests/runner_speed.py: 1 on a normal runner, at most 3): a slow runner holds them, a set that stopped
 serving does not (the computed == [] counts say that on any machine). A failure names the endpoint,
 its time and its limit. The demo here is one character, so SET_BUILD_S is
 one character's set: the kit's nine-character demo (dev/seed.py) took 144 s,
@@ -22,11 +23,12 @@ import pytest
 import time_machine
 
 from tests import degraded as D
+from tests.runner_speed import factor, limit, measured, said
 from wowstats import prebuilt, ui
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
-pytestmark = pytest.mark.usefixtures("demo_clock")
+pytestmark = pytest.mark.usefixtures("runner_speed", "demo_clock")
 
 SET_BUILD_S = 60.0  # one character's set: 18 s first build, 8.5 s again, on the owner's Mac
 FROM_SET_MS = 250.0  # each endpoint served from the set: up to 63 ms on the runner, 2 ms here
@@ -34,6 +36,13 @@ WALK_FROM_SET_S = 3.0  # 1.02 s on the runner
 COLD_CHAR_S = 30.0  # /api/char on a fresh process, before any set
 COLD_WALK_S = 60.0
 TOOL_S = {"next_moves": 8.0, "character_summary": 6.0, "gear": 3.0}  # warm, the runner: about 2.5, 1.5, 0.8 s
+
+
+@pytest.fixture(scope="module")
+def runner_speed():
+    """This machine's speed, timed before the module's fixtures load it, and
+    said in the run's warnings summary."""
+    warnings.warn(f"runner speed: reference workload {measured():.3f} s, limits x {factor():.2f}", stacklevel=1)
 
 
 @pytest.fixture(scope="module")
@@ -118,14 +127,14 @@ def run_app_module():
 def test_the_set_builds_under_its_budget(built):
     _, why, took = built
     assert why == "first build"
-    assert took < SET_BUILD_S, f"the page's set took {took:.1f} s to build (limit {SET_BUILD_S} s)"
+    assert took < limit(SET_BUILD_S), said("the page's set build", took, SET_BUILD_S)
 
 
 def test_the_cold_path_stays_under_its_budget(cold):
     char_ms = cold[f"/api/char?name={urllib.parse.quote(D.CHAR)}"][0]
-    assert char_ms / 1000 < COLD_CHAR_S, f"/api/char before any set: {char_ms / 1000:.1f} s (limit {COLD_CHAR_S} s)"
+    assert char_ms / 1000 < limit(COLD_CHAR_S), said("/api/char before any set", char_ms / 1000, COLD_CHAR_S)
     total = sum(ms for ms, _ in cold.values()) / 1000
-    assert total < COLD_WALK_S, f"the walk before any set: {total:.1f} s (limit {COLD_WALK_S} s)"
+    assert total < limit(COLD_WALK_S), said("the walk before any set", total, COLD_WALK_S)
 
 
 def test_every_answer_from_the_set_is_fast_and_the_one_worked_out_when_asked(built, cold, run_app_module):
@@ -138,9 +147,9 @@ def test_every_answer_from_the_set_is_fast_and_the_one_worked_out_when_asked(bui
     for path, (_, fresh) in cold.items():
         ms, got = timed(srv, path)
         total += ms
-        assert ms < FROM_SET_MS, f"{path} from the set: {ms:.0f} ms (limit {FROM_SET_MS:.0f} ms)"
+        assert ms < limit(FROM_SET_MS), said(f"{path} from the set", ms, FROM_SET_MS, "ms")
         assert same(got) == same(fresh), f"{path}: the set's answer differs from the one worked out when asked"
-    assert total / 1000 < WALK_FROM_SET_S, f"the walk from the set: {total:.0f} ms (limit {WALK_FROM_SET_S * 1000:.0f} ms)"
+    assert total / 1000 < limit(WALK_FROM_SET_S), said("the walk from the set", total / 1000, WALK_FROM_SET_S)
     assert computed == [], f"a request on an unchanged store worked out: {computed}"
 
 
@@ -154,7 +163,7 @@ def test_a_restart_serves_from_disk_without_building(demo, built, cold, run_app_
     for path, (_, fresh) in cold.items():
         ms, got = timed(srv, path)
         took[path.split("?")[0]] = max(round(ms), took.get(path.split("?")[0], 0))
-        assert ms < FROM_SET_MS, f"{path} after a restart: {ms:.0f} ms (limit {FROM_SET_MS:.0f} ms); so far: {took}"
+        assert ms < limit(FROM_SET_MS), said(f"{path} after a restart", ms, FROM_SET_MS, "ms") + f"; so far: {took}"
         assert same(got) == same(fresh), path
     # Each answer's time in the run's log, passed or not (the warnings summary).
     warnings.warn(f"after a restart, ms per answer: {took}", stacklevel=1)
@@ -174,7 +183,7 @@ def test_a_costly_tool_answer_is_under_its_budget(demo, built, name):
     t = time.perf_counter()
     again = T.call(ctx, name, {})
     took = time.perf_counter() - t
-    assert took < TOOL_S[name], f"{name} warm: {took:.2f} s (limit {TOOL_S[name]} s)"
+    assert took < limit(TOOL_S[name]), said(f"{name} warm", took, TOOL_S[name])
     assert again == first
 
 
@@ -232,7 +241,7 @@ def test_a_kept_answer_later_equals_the_one_worked_out_then(demo, built, cold, r
             if paths:
                 diffs[path] = paths[:8]
             if why in ("market", "not checked"):
-                assert ms < FROM_SET_MS, f"{path} from the set, moved on: {ms:.0f} ms (limit {FROM_SET_MS:.0f} ms)"
+                assert ms < limit(FROM_SET_MS), said(f"{path} from the set, moved on", ms, FROM_SET_MS, "ms")
         assert not diffs, f"kept answers at T + {later} s differ from fresh ones: {diffs}"
         assert computed == [], f"worked out instead of served: {computed}"
 
