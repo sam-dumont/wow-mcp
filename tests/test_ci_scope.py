@@ -312,3 +312,127 @@ def test_pages_pull_request_filter_is_the_demo_and_the_site():
     on = doc.get(True, doc.get("on"))
     filt = {p.replace("/**", "/*") for p in on["pull_request"]["paths"]}
     assert filt == set(tool.DEMO) | set(tool.SITE)
+
+
+# ------------------------------------------- files the product reads
+
+def test_a_page_file_reaches_the_tests_of_the_modules_that_serve_it():
+    """Review of 81d85e89: web/index.html's bar block broke three tests in
+    tests/test_bar.py (wowstats/bar.py fills it through the server), and the
+    scope didn't select them."""
+    found = run("web/index.html")
+    assert found["full"] or "tests/test_bar.py" in files(found)
+
+
+def grep_reach(path: str) -> set[str]:
+    """Independent of the rules: `git grep` for the file's name over the
+    product, then one hop to the tests that import a module it found (the
+    module's dotted name or `import <stem>` in the test's source)."""
+    import re
+    import subprocess
+
+    name = Path(path).name
+    mods = subprocess.run(["git", "grep", "-l", "-F", name, "--", "wowstats", "shipper", "tools"], cwd=ROOT,
+                          capture_output=True, text=True).stdout.split()
+    out = set()
+    for m in (m for m in mods if m.endswith(".py")):
+        dotted = Path(m).with_suffix("").as_posix().replace("/", ".")
+        stem = Path(m).stem
+        parent = dotted.rpartition(".")[0]
+        pat = re.compile(rf"{re.escape(dotted)}\b|^\s*(from|import)\s+{re.escape(stem)}\b|"
+                         rf"^\s*from\s+{re.escape(parent)}\s+import\b[^\n]*\b{re.escape(stem)}\b", re.M)
+        out |= {t for t in tool.all_tests() if pat.search(tool.text_of(t))}
+    return out
+
+
+def product_files() -> list[str]:
+    import subprocess
+
+    out = subprocess.run(["git", "ls-files", "web", "wowstats", "deploy"], cwd=ROOT, capture_output=True,
+                         text=True, check=True).stdout.split()
+    return [f for f in out if not f.endswith(".py")]
+
+
+def test_every_file_the_product_reads_reaches_the_tests_of_its_readers():
+    """Each non-Python file under web/, wowstats/ and deploy/: a full run, or
+    every test the grep finds (a different mechanism from the rules')."""
+    missed = []
+    for path in product_files():
+        found = run(path)
+        if found["full"]:
+            continue
+        got = files(found) | bfiles(found) | ({tool.EVAL} if found["mcp_eval"] else set())
+        want = grep_reach(path) - {tool.DEMO_TEST}
+        if not want <= got:
+            missed.append(f"{path}: {sorted(want - got)[:3]}")
+    assert not missed, missed[:20]
+
+
+# ------------------------------------------- outputs the base script may not write
+
+FULL_TERM = "needs.changes.outputs.full == 'true'"
+
+
+def scoped_conditions():
+    for wf in ("ci.yml", "pages.yml"):
+        for job_id, job in dict(pr_workflows())[wf].items():
+            yield wf, job_id, "job", job.get("if")
+            for step in job.get("steps") or []:
+                yield wf, job_id, step.get("name") or str(step.get("run", step.get("uses", "")))[:40], step.get("if")
+
+
+def test_every_scoped_condition_also_takes_full():
+    """A condition on a scope output also accepts `full`, which every
+    version of the script writes."""
+    wrong = [f"{wf}: {job}: {where}" for wf, job, where, cond in scoped_conditions()
+             if reads_scope(cond) and FULL_TERM not in cond]
+    assert not wrong, wrong
+
+
+def test_every_parsed_output_falls_back_on_a_full_run():
+    """fromJSON of an output the base script didn't write fails the job: on a
+    full run each parse takes this file's own value instead."""
+    import re
+
+    for wf in ("ci.yml", "pages.yml"):
+        text = (WORKFLOWS / wf).read_text()
+        for m in re.finditer(r"fromJSON\(([^)]*)", text):
+            if "needs.changes.outputs" in m.group(1):
+                assert m.group(1).startswith(f"{FULL_TERM} && "), f"{wf}: fromJSON({m.group(1)}"
+
+
+def evaluate(expr: str, outputs: dict[str, str], shard: object = None) -> object:
+    """GitHub's expression syntax for the shapes these workflows use, as a
+    pull request in this repository sees it."""
+    import re
+
+    e = expr.strip()
+    if e.startswith("${{") and e.endswith("}}"):
+        e = e[3:-2]
+    e = re.sub(r"needs\.changes\.outputs\.(\w+)", lambda m: repr(outputs.get(m.group(1), "")), e)
+    e = (e.replace("github.repository_id", "'1464458020'").replace("github.event_name", "'pull_request'")
+         .replace("github.event.pull_request.head.repo.full_name", "'r'").replace("github.repository", "'r'")
+         .replace("!cancelled()", "True").replace("matrix.shard", repr(shard)).replace("fromJSON(", "json.loads(")
+         .replace("format('{0}', ", "str(").replace("&&", " and ").replace("||", " or "))
+    e = re.sub(r"!(?!=)", " not ", e)
+    return eval(e, {"json": json})  # noqa: S307 - the workflows' own expressions
+
+
+@pytest.mark.parametrize("missing", [k for k in tool.outputs(tool.everything("x")) if k != "full"])
+def test_a_full_run_whose_base_lacks_an_output_still_runs_every_job(missing):
+    """The base commit's script may predate an output the pull request's
+    workflow reads: on a full run every scoped job and step still runs, and
+    every matrix still has all its parts."""
+    out = {k: v for k, v in tool.outputs(tool.everything("x")).items() if k != missing}
+    for wf in ("ci.yml", "pages.yml"):
+        for job_id, job in dict(pr_workflows())[wf].items():
+            if reads_scope(job.get("if")):
+                assert evaluate(job["if"], out), f"{wf}: {job_id} skipped without {missing}"
+            matrix = (job.get("strategy") or {}).get("matrix") or {}
+            shards = evaluate(matrix["shard"], out) if "shard" in matrix else [None]
+            assert shards in ([1, 2, 3, 4], ["1/3", "2/3", "3/3"], [None]), (job_id, shards)
+            for step in job.get("steps") or []:
+                cond = step.get("if")
+                # The icon cache's save also asks hashFiles: not a check.
+                if reads_scope(cond) and "MCP" not in str(step.get("name")) and "hashFiles" not in cond:
+                    assert all(evaluate(cond, out, s) for s in shards), f"{wf}: {job_id}: {cond}"

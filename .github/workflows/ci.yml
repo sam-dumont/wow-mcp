@@ -85,7 +85,7 @@ jobs:
   # four parts of the whole suite (--shard).
   pytest:
     needs: changes
-    if: github.repository_id == '1464458020' && (needs.changes.outputs.pytest == 'true' || needs.changes.outputs.mcp_eval == 'true')
+    if: github.repository_id == '1464458020' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.pytest == 'true' || needs.changes.outputs.mcp_eval == 'true')
     runs-on: ubuntu-24.04
     # A hang (2026-11-19: the apt step of the browser install, 30 min) stops
     # here, not at GitHub's 6-hour default; a stuck test stops at --timeout
@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.pytest_shards) }}
+        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1, 2, 3, 4]' || needs.changes.outputs.pytest_shards) }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
         with:
@@ -131,7 +131,7 @@ jobs:
       # One stdio session per scenario, shared by its questions. Running this file
       # alone keeps the other xdist workers from competing with its MCP servers.
       - name: MCP answers and probes
-        if: needs.changes.outputs.mcp_eval == 'true' && matrix.shard == fromJSON(needs.changes.outputs.eval_shard)
+        if: (needs.changes.outputs.full == 'true' && matrix.shard == 2) || (needs.changes.outputs.mcp_eval == 'true' && format('{0}', matrix.shard) == needs.changes.outputs.eval_shard)
         run: uv run pytest -q -rs --timeout 300 --durations 0 tests/test_eval_mcp.py
       # Everything but the browser suites, on every core; docker compose and
       # Polestar tests (ci_only) are in, they skip without their tool.
@@ -142,10 +142,10 @@ jobs:
       # tools/shard_times.py reads back from these logs to split the parts.
       # FILES: this part's test files on a scoped run. pytest's exit 5 (no
       # test collected from files it was given) fails the part.
-      - if: needs.changes.outputs.pytest == 'true' && (needs.changes.outputs.full == 'true' || fromJSON(needs.changes.outputs.pytest_part_files)[format('{0}', matrix.shard)] != '')
+      - if: needs.changes.outputs.full == 'true' || (needs.changes.outputs.pytest == 'true' && fromJSON(needs.changes.outputs.full == 'true' && '{}' || needs.changes.outputs.pytest_part_files)[format('{0}', matrix.shard)] != '')
         env:
           FULL: ${{ needs.changes.outputs.full }}
-          FILES: ${{ fromJSON(needs.changes.outputs.pytest_part_files)[format('{0}', matrix.shard)] }}
+          FILES: ${{ fromJSON(needs.changes.outputs.full == 'true' && '{}' || needs.changes.outputs.pytest_part_files)[format('{0}', matrix.shard)] }}
         run: |
           read -ra files <<< "$FILES"
           if [[ $FULL == true ]]; then
@@ -164,13 +164,13 @@ jobs:
   # becomes a required check once it has passed on a few pull requests.
   browser:
     needs: changes
-    if: github.repository_id == '1464458020' && github.event_name == 'pull_request' && needs.changes.outputs.browser == 'true'
+    if: github.repository_id == '1464458020' && github.event_name == 'pull_request' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.browser == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.browser_shards) }}
+        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '["1/3", "2/3", "3/3"]' || needs.changes.outputs.browser_shards) }}
     env:
       # A browser that can't start fails the test instead of skipping it
       # (tests/conftest.py): a gate that skips proves nothing.
@@ -213,7 +213,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           FULL: ${{ needs.changes.outputs.full }}
-          FILES: ${{ fromJSON(needs.changes.outputs.browser_part_files)[matrix.shard] }}
+          FILES: ${{ fromJSON(needs.changes.outputs.full == 'true' && '{}' || needs.changes.outputs.browser_part_files)[matrix.shard] }}
         # A cold dashboard builds its DuckDB copy while the browser loads:
         # one dashboard at a time on a runner, so no -n. FILES: this part's
         # browser files on a scoped run; a full run splits them with --shard.
@@ -228,7 +228,11 @@ jobs:
   # its own: #240 and #241 auto-merged with it red, and main served a cache
   # that never saw an upload on a real VictoriaLogs until #242 (2026-11-24).
   # A part or logsql skipped by the scope passes here only when the scope
-  # answered and said nothing in this change reaches it.
+  # answered and said nothing in this change reaches it. The scope comes
+  # from the base commit's script, which may not write an output this file
+  # reads (a job added by the pull request): every scoped condition also
+  # takes `full`, which every version writes, and a full run uses this
+  # file's own matrices.
   test:
     if: ${{ !cancelled() && github.repository_id == '1464458020' }}
     needs: [changes, pytest, logsql]
@@ -270,7 +274,7 @@ jobs:
   # VictoriaLogs' default 7-day retention would drop the test rows on arrival.
   logsql:
     needs: changes
-    if: github.repository_id == '1464458020' && needs.changes.outputs.logsql == 'true'
+    if: github.repository_id == '1464458020' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.logsql == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -350,7 +354,7 @@ jobs:
   # and a 0.6.1 install updating itself (tests/test_windows_e2e.py). No harden-runner: it supports Linux only.
   windows:
     needs: changes
-    if: github.repository_id == '1464458020' && needs.changes.outputs.windows == 'true'
+    if: github.repository_id == '1464458020' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.windows == 'true')
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -379,7 +383,7 @@ jobs:
 
   image:
     needs: changes
-    if: github.repository_id == '1464458020' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && needs.changes.outputs.image == 'true'
+    if: github.repository_id == '1464458020' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (needs.changes.outputs.full == 'true' || needs.changes.outputs.image == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -468,7 +472,7 @@ jobs:
           docker rm -f ui-public ui-full
       # The isolated demo from docs/self-host/demo.md, with this build in place of the release digest.
       - name: The compose kit serves all nine dressed client models
-        if: needs.changes.outputs.compose == 'true'
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.compose == 'true'
         working-directory: deploy/compose
         env:
           COMPOSE_FILE: compose.yaml,compose.demo.yaml

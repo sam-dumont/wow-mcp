@@ -110,6 +110,11 @@ A test file or a job is left out only when the change can be shown not to reach 
   the package's imports; a browser test when it imports the module itself), and every
   test that reads it: a test whose source names the file's path or name, walks a folder
   it is in (the folder named next to a glob or a walk), or lists every tracked file.
+- A file that isn't Python also selects the tests of every product module (`wowstats/`,
+  `shipper/`, `tools/`) that can read it: the module names its path or name, builds a
+  path into its folder from the folder's name (how `ui.py` serves `web/`), or walks a
+  folder it is in. A file under `web/`, `wowstats/`, `deploy/` or `shipper/` that no
+  module can be shown to read runs everything.
 - A module under `tests/` that isn't a test file (a helper, a fake, a fixture builder)
   selects every test that imports it, through other helpers; one that the top conftest
   imports, or that nothing imports, runs everything. A conftest below `tests/` selects
@@ -119,7 +124,11 @@ A test file or a job is left out only when the change can be shown not to reach 
   (`git diff --no-renames`). A deleted test file is never handed to pytest.
 - Each part gets its own files, and pytest's exit 5 (no test collected) fails it.
 - The scope and its rules run from the base commit's `tools/`, isolated (`python3 -I`);
-  the pull request's tree is only read. A base without them runs everything.
+  the pull request's tree is only read. A base without them runs everything. Since the
+  workflow is the pull request's and the script the base's, every scoped condition also
+  takes `needs.changes.outputs.full == 'true'` (every version writes `full`), and on a
+  full run the matrices and file lists are the workflow's own: an output the base's
+  script doesn't write yet never skips a job.
 
 - The demo, the compose kit's step and the image job run for their own code, not for
   everything they import: the demo for `site/`, `tools/fixtures/`, the publisher

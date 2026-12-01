@@ -89,8 +89,9 @@ def is_browser(test: str) -> bool:
     return "browser" in Path(test).name
 
 
-def all_tests() -> list[str]:
-    return sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("test_*.py"))
+@functools.cache
+def all_tests() -> tuple[str, ...]:
+    return tuple(sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("test_*.py")))
 
 
 @functools.lru_cache(maxsize=1)
@@ -155,6 +156,7 @@ def reach(module: str) -> frozenset[str]:
     return frozenset(seen)
 
 
+@functools.cache
 def importers(path: str) -> list[str]:
     """Test files that reach wowstats/<...>/<module>.py through their imports, however deep:
     a snapshot test imports `ui` and gets the analysis modules from it, never by name."""
@@ -167,8 +169,11 @@ def importers(path: str) -> list[str]:
     # A browser file counts only when it imports the module itself: through
     # the server it reaches everything, and runs for that only when a rule
     # names it.
+    # A test that names the dotted module (`wowstats.coverage` in a call
+    # path or a lazy import string) counts too.
+    named = re.compile(rf"{re.escape(target)}\b")
     return [t for t in all_tests() if target in direct_imports(t)
-            or (not is_browser(t) and target in _reached_by(t))]
+            or (not is_browser(t) and target in _reached_by(t)) or named.search(text_of(t))]
 
 
 @functools.cache
@@ -196,7 +201,8 @@ WALKS = ("glob(", "iterdir(", "os.walk", "listdir(", "scandir(")
 EVERY_FILE = "ls-files"
 
 
-def readers(path: str) -> set[str]:
+@functools.cache
+def readers(path: str) -> frozenset[str]:
     """Test files that can read this file: their source names its path or
     file name, or walks a folder it is in (the folder as a quoted string next
     to a glob or walk), or lists every tracked file. Read from the tests'
@@ -205,19 +211,120 @@ def readers(path: str) -> set[str]:
     name = Path(path).name
     dirs = [str(d) for d in Path(path).parents if str(d) != "."]
     quoted = {f"{q}{x}{end}" for d in dirs for x in (d, Path(d).name) for q in "\"'" for end in (q, "/")}
-    out = set()
+    out = set(_every_file_readers())
     for t in all_tests():
-        if t == path:
-            continue
         text = text_of(t)
-        if (name in text or path in text or EVERY_FILE in text
-                or (any(w in text for w in WALKS) and any(q in text for q in quoted))):
+        if name in text or path in text or (t in _walkers() and any(q in text for q in quoted)):
             out.add(t)
-    return out
+    out.discard(path)
+    return frozenset(out)
 
 
-def tests_dir_modules() -> list[str]:
-    return sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("*.py"))
+@functools.cache
+def _walkers() -> frozenset[str]:
+    return frozenset(t for t in all_tests() if any(w in text_of(t) for w in WALKS))
+
+
+@functools.cache
+def _every_file_readers() -> frozenset[str]:
+    return frozenset(t for t in all_tests() if EVERY_FILE in text_of(t))
+
+
+# Folders whose files the product serves or ships: a file there that no
+# module can be shown to read is unproven, so it runs everything.
+SERVED = ("web/", "wowstats/", "deploy/", "shipper/")
+PRODUCT = ("wowstats", "shipper", "tools")
+
+
+@functools.cache
+def product_modules() -> tuple[str, ...]:
+    return tuple(sorted(str(p.relative_to(ROOT)) for d in PRODUCT for p in (ROOT / d).rglob("*.py")))
+
+
+@functools.cache
+def product_readers(path: str) -> tuple[str, ...]:
+    """Modules of the product (wowstats/, shipper/, tools/) that can read a
+    non-Python file: their source names its path or file name; or builds a
+    path into its folder from the folder's name and then a name it doesn't
+    write out (`WEB = ROOT / "web"`, then `WEB / name`: how a server serves
+    a folder); or names a folder it is in and lists files (a glob, a walk)."""
+    name = Path(path).name
+    by_name = {m for m in product_modules() if name in text_of(m) or path in text_of(m)}
+    return tuple(sorted((by_name | _folder_readers(str(Path(path).parent))) - {path}))
+
+
+@functools.cache
+def _folder_readers(folder_s: str) -> frozenset[str]:
+    """The modules that read any file of a folder (product_readers)."""
+    folder = Path(folder_s)
+    if folder_s == ".":
+        return frozenset()
+    # The folder's full path as a string; a one-word folder ("docs") only as
+    # a path below, since the bare word is also a dict key.
+    exact = {f"{q}{folder}{q}" for q in "\"'"} if len(folder.parts) > 1 else set()
+    seg = re.compile(rf"""/\s*["']{re.escape(folder.name)}["'](?!\s*/\s*["'])""")
+    # A folder named as a path, not as a word (`"docs"` is also a dict key):
+    # a path segment (`/ "docs"`, `Path("docs")`) or a path string
+    # ("docs/..."), and not followed by a literal subfolder other than the
+    # one toward this folder (`/ "docs" / "videos"` walks docs/videos only).
+    parts = folder.parts
+    alts = []
+    for i in range(len(parts)):
+        here, below = "/".join(parts[:i + 1]), (parts[i + 1] if i + 1 < len(parts) else None)
+        nxt = rf"(?!\s*/\s*[\"'](?!{re.escape(below)}[\"']))" if below else r"(?!\s*/\s*[\"'])"
+        sub = rf"(?:{re.escape(below)}\b|[\"'])" if below else r"""[^/"']*["']"""
+        alts.append(rf"""(?:/\s*|Path\(\s*)["']{re.escape(parts[i])}["']{nxt}|["']{re.escape(here)}/{sub}""")
+    anc = re.compile("|".join(alts))
+    out = set()
+    for m in product_modules():
+        text = text_of(m)
+        if (any(e in text for e in exact) or (folder.name in text and seg.search(text))
+                or (any(w in text for w in WALKS) and anc.search(text))):
+            out.add(m)
+    return frozenset(out)
+
+
+def through_product(path: str) -> tuple[bool, set[str]]:
+    """(full?, test files) for a non-Python file: the tests of every module
+    that reads it, as for a change to that module. None found inside a
+    served or shipped folder is a full run."""
+    mods = product_readers(path)
+    if not mods:
+        return path.startswith(SERVED), set()
+    out: set[str] = set()
+    for m in mods:
+        if m.startswith("wowstats/"):
+            out |= set(globs(f"tests/test_{Path(m).stem}*.py")) | set(importers(m)) | readers(m)
+        else:
+            out |= _stem_users(m)
+    return False, out
+
+
+@functools.cache
+def _stem_users(module: str) -> frozenset[str]:
+    """Tests that import or run a tools/ or shipper/ module: their source
+    names its file, its dotted path, or imports its name."""
+    stem, name = Path(module).stem, Path(module).name
+    dotted = Path(module).with_suffix("").as_posix().replace("/", ".")
+    parent = dotted.rpartition(".")[0]
+    # `import generate` (its folder on sys.path) or `from tools.manual import
+    # generate`, never another folder's module of the same name.
+    imp = re.compile(rf"^\s*(?:from|import)\s+{re.escape(stem)}\b|"
+                     rf"^\s*from\s+{re.escape(parent)}\s+import\b[^\n]*\b{re.escape(stem)}\b", re.M)
+    # A file name several modules share (generate.py) counts with its folder's name next to it.
+    shared = sum(1 for m in product_modules() if Path(m).name == name) > 1
+    folder = Path(module).parent.name
+
+    def names(text: str) -> bool:
+        return name in text and (not shared or folder in text)
+
+    return frozenset(t for t in all_tests() if names(text_of(t)) or dotted in text_of(t)
+                     or (stem in text_of(t) and imp.search(text_of(t))))
+
+
+@functools.cache
+def tests_dir_modules() -> tuple[str, ...]:
+    return tuple(sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("*.py")))
 
 
 def helper_users(path: str) -> tuple[bool, set[str]]:
@@ -252,8 +359,9 @@ def is_test_file(path: str) -> bool:
     return bool(re.search(r"^tests/(.*/)?test_[^/]*\.py$", path))
 
 
-def globs(pattern: str) -> list[str]:
-    return sorted(str(p.relative_to(ROOT)) for p in ROOT.glob(pattern))
+@functools.cache
+def globs(pattern: str) -> tuple[str, ...]:
+    return tuple(sorted(str(p.relative_to(ROOT)) for p in ROOT.glob(pattern)))
 
 
 def select(paths: list[str], deleted: frozenset[str] | set[str] = frozenset()) -> tuple[bool, set[str], list[str]]:
@@ -301,6 +409,12 @@ def select(paths: list[str], deleted: frozenset[str] | set[str] = frozenset()) -
             elif a != NONE:
                 picked |= set(globs(a))
         picked |= readers(path)
+        if not path.endswith(".py") and not full:
+            product_full, through = through_product(path)
+            full |= product_full
+            picked |= through
+            if product_full:
+                why.append(f"{path} -> served or shipped, no module shown to read it: FULL non-browser suite")
         tests |= picked
         was_full = FULL in actions or (HELPER in actions and full)
         why.append(f"{path} -> " + ("FULL non-browser suite" if was_full else f"{len(picked)} test files"))
