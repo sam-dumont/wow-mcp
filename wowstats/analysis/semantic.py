@@ -717,8 +717,10 @@ def signature(con, models: dict | None = None) -> tuple:
 def view_sql(con) -> dict[str, str]:
     """Each view per grain as the SQL the compiler writes for its metrics at
     its entity (no limit, no parameters), for this copy's column types.
-    Kept on disk too (views_kept): the compile costs 1.6 to 5.3 s in every
-    new process."""
+    Read from the state folder when the builder stored them (store_views:
+    the compile costs 1.6 to 5.3 s in every new process), else compiled in
+    memory. A request never writes them: a tool annotated read-only stays
+    read-only (2026-12-01)."""
     return dict(_view_sql(signature(con)))
 
 
@@ -745,21 +747,40 @@ def views_kept(sig: tuple) -> Path | None:
     return Path(d) / "cache" / f"views-{h.hexdigest()[:32]}.json"
 
 
+# The signatures compiled or read in this process, for store_views.
+_SEEN: dict[tuple, None] = {}
+
+
 @functools.lru_cache(maxsize=8)
 def _view_sql(sig: tuple) -> tuple:
     import json
-    import os
-    import tempfile
-    import time
 
+    _SEEN[sig] = None
     kept = views_kept(sig)
     if kept is not None:
         try:
             return tuple((str(a), str(b)) for a, b in json.loads(kept.read_text(encoding="utf-8")))
         except (OSError, ValueError, TypeError):
             pass
-    out = _compile_views(sig)
-    if kept is not None:
+    return _compile_views(sig)
+
+
+def store_views() -> int:
+    """Store the views this process compiled that the state folder doesn't
+    hold yet (views_kept), for the next process to read. The builder calls
+    it after a build (wowstats.prebuilt), the one place that writes the
+    prepared answers; a request never does. Returns how many it wrote."""
+    import json
+    import os
+    import tempfile
+    import time
+
+    wrote = 0
+    for sig in list(_SEEN):
+        kept = views_kept(sig)
+        if kept is None or kept.is_file():
+            continue
+        out = _view_sql(sig)
         try:
             kept.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp = tempfile.mkstemp(dir=kept.parent, prefix=".views-", suffix=".tmp")
@@ -770,13 +791,14 @@ def _view_sql(sig: tuple) -> tuple:
             finally:
                 if os.path.exists(tmp):
                     os.unlink(tmp)
+            wrote += 1
             # Another release's views, not read for a week: gone.
             for old in kept.parent.glob("views-*.json"):
                 if old != kept and time.time() - old.stat().st_mtime > 7 * 86400:
                     old.unlink(missing_ok=True)
         except OSError:
             pass  # compiled again by the next process
-    return out
+    return wrote
 
 
 def _compile_views(sig: tuple) -> tuple:

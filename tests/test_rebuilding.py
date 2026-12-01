@@ -137,6 +137,17 @@ def test_new_data_from_another_process_stops_serving_the_old_set_while_it_builds
     assert seen[0]["why"] == "new data" and app.prebuilt.rebuilding() is None
 
 
+def test_a_build_stores_the_semantic_views(tmp_path, monkeypatch, built):
+    """The builder is the one place that stores the compiled semantic views
+    for the next process (semantic.store_views); a request never does."""
+    app, store = built(tmp_path, monkeypatch)
+    calls = []
+    monkeypatch.setattr(prebuilt, "store_views", lambda: calls.append(1))
+    store.mark = ("2026-11-17T16:00:00Z", "13")
+    assert app.prebuilt.check() == "new data"
+    assert calls == [1]
+
+
 @pytest.mark.parametrize("fails", ["store down", "bug"])
 def test_a_failed_rebuild_never_leaves_the_page_waiting(tmp_path, monkeypatch, run_app, fails, built):
     """The builder raised: the page stops waiting and gets the failure's own

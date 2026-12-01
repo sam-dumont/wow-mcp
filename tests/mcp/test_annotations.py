@@ -15,7 +15,7 @@ import pytest
 
 from tests.mcp import fakes
 from wowstats import plan
-from wowstats.analysis import drive, prep
+from wowstats.analysis import drive, prep, semantic
 from wowstats.mcp import server, tools
 from wowstats.mcp.store import Store
 
@@ -87,6 +87,10 @@ def lab(tmp_path, monkeypatch, derived):
     monkeypatch.setattr(plan, "inputs", lambda env, char=None, store=None, battlenet=None, gear_inputs=None, mode=None, pvp=None: {**priest, "who": {
         **priest["who"], "char": CHAR}})
     drive._WS.clear()
+    # A cold process: views compiled by an earlier test in this worker hid a
+    # tool's write of them (2026-12-01).
+    semantic._view_sql.cache_clear()
+    semantic._SEEN.clear()
     state = tmp_path / "state"
     for k, v in {"ANALYSIS_STATE_DIR": str(state), "KB_GAME_TABLES": "off"}.items():
         monkeypatch.setenv(k, v)
@@ -94,6 +98,18 @@ def lab(tmp_path, monkeypatch, derived):
     ctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url), default_char=CHAR, bnet=True)
     yield ctx, state
     fake.close()
+
+
+def test_analyse_first_in_a_cold_process_writes_nothing(lab):
+    """The first compile of the semantic views in a process: analyse used to
+    store them in the state folder (semantic._view_sql, #448), a write from
+    a tool annotated read-only. The builder stores them; a request reads."""
+    ctx, state = lab
+    state.mkdir(parents=True, exist_ok=True)
+    before = snapshot(state)
+    out = tools.call(ctx, "analyse", {"char": CHAR, "goals": "Gear for dungeons."}, tools.mcp_tools(ctx))
+    assert isinstance(out, dict) and out.get("answer", True) is not None, out
+    assert snapshot(state) == before
 
 
 # Every tool, in an order that gives the writers something to work on.

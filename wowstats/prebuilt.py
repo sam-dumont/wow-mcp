@@ -59,6 +59,7 @@ import hashlib
 import json
 import math
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -143,6 +144,18 @@ def events_of(mark) -> tuple:
     fingerprint."""
     m = tuple(mark or ())
     return (*m[:-3], m[-2]) if len(m) >= 3 else m
+
+
+def store_views() -> None:
+    """The semantic views this process compiled, stored for the next one
+    (semantic.store_views): the builder is the one place that writes them, a
+    request never does. Nothing when no build compiled them."""
+    sem = sys.modules.get("wowstats.analysis.semantic")
+    if sem is not None:
+        try:
+            sem.store_views()
+        except Exception as e:  # noqa: BLE001 - a cache the next process can rebuild never fails the build
+            log(f"the semantic views weren't stored: {e!r}")
 
 
 def log(*a) -> None:
@@ -438,6 +451,7 @@ class Prebuilt:
             if why != "market":
                 self.build_s, self.replacing = self.seconds, None
                 self.save()
+                store_views()
                 size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
                 log(f"{why}: {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s")
                 for hook in ON_BUILD:
