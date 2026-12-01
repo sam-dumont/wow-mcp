@@ -17,7 +17,11 @@ Two sources, both read as they ship:
   recipe is orange from ("is orange at 104"), what a trainer recipe needs and
   costs ("{spell:3866} (from 85, 2s 50c)"), a pattern's vendor price
   ("teaches ... for 15s") and the vendor goods' prices ("44 {item:2321}
-  (44s)": a unit price).
+  (44s)": a unit price). Since v0.4.4 the notes carry none of these: the
+  patterns and vendor goods a guide buys are priced from the release's
+  Codex (`--codex`, tools/polestar_codex.py: the release zip's
+  Polestar_Codex, the client's vendor price per stack), and what is left
+  from the pinned v0.4.3.1 notes (`--notes`, tools/polestar_notes.py).
 - Forever's client tables on wago.tools (`--build`, by default the build
   data/game-items.json was made from): every recipe of a crafting profession
   (SkillLineAbility: its skill line, yellow and grey; SpellReagents; the item
@@ -204,6 +208,29 @@ def notes_tables(compiled: list[dict]) -> tuple[dict, dict, dict]:
     return learn, patterns, vendor
 
 
+def codex_tables(compiled: list[dict], codex: dict[int, list[str]], stack: dict[int, int], patterns: dict,
+                 label: str) -> tuple[dict, dict]:
+    """The items the guides send the player to buy (their `buy` goals), priced from Polestar's Codex
+    (tools/polestar_codex.py): the patterns among them ({skill, copper}) and the vendor goods (copper per
+    unit: the Codex's stack price over ItemSparse's VendorStackCount, at a vendor with unlimited stock).
+    Only what a guide buys: the Codex lists Classic's limited-supply vendors (herbs, leather, engineering
+    parts) without their limit, so a reagent it merely lists a vendor for isn't a vendor good."""
+    import polestar_codex as PC  # noqa: PLC0415 - tools/polestar_codex.py
+
+    bought = {x["item"] for g in compiled for s in g.get("steps") or [] for x in s.get("goals") or []
+              if x.get("t") == "buy" and x.get("item")}
+    pats, goods = {}, {}
+    for item in sorted(bought):
+        rec = codex.get(item) or []
+        free, limited = PC.vendor(rec)
+        if str(item) in patterns and (free or limited):
+            pats[item] = {"skill": PC.skill(rec) or patterns[str(item)][1], "copper": min(free or limited),
+                          "source": label}
+        elif free:
+            goods[item] = round(min(free) / max(1, stack.get(item, 1)))
+    return pats, goods
+
+
 def client(build: str) -> dict:
     t = {name: wago(name, build) for name in TABLES}
     reagents = {}
@@ -238,8 +265,10 @@ def client(build: str) -> dict:
             teaches[x["ItemID"]] = [i(e["SpellID"]), i(s.get("RequiredSkillRank"))]
     made = {str(e["i"]) for e in recipes.values() if e.get("i")}
     bop = sorted(int(k) for k in made | teaches.keys() if i((sparse.get(k) or {}).get("Bonding")) == BIND_ON_PICKUP)
+    # VendorStackCount: how many one vendor price buys (Codex prices are per stack); popped by main.
+    stack = {i(k): i(r.get("VendorStackCount")) for k, r in sparse.items() if i(r.get("VendorStackCount")) > 1}
     return {"recipes": dict(sorted(recipes.items(), key=lambda kv: int(kv[0]))),
-            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))), "bop": bop}
+            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))), "bop": bop, "_stack": stack}
 
 
 def check(path: Path) -> list[str]:
@@ -286,6 +315,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--build", help="Forever's client build (default: data/game-items.json's)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--check", action="store_true", help="check the committed file, offline")
+    ap.add_argument("--codex", type=Path, help="tools/polestar_codex.py's release zip at the same tag: the "
+                                               "pattern and vendor prices the guides' notes no longer carry")
     ap.add_argument("--notes", type=Path, help="tools/polestar_notes.py's pinned guides: the note tables' "
                                                "fallback, where the release's guides carry none")
     a = ap.parse_args(argv)
@@ -302,7 +333,8 @@ def main(argv: list[str]) -> int:
     commit = subprocess.run(["git", "-C", str(a.polestar), "rev-parse", "HEAD"], capture_output=True, text=True,
                             check=False).stdout.strip() or None
     by_line, learn, patterns, vendor, teachers = {}, {}, {}, {}, {}
-    for g in guides(a.polestar, a.lua):
+    compiled = guides(a.polestar, a.lua)
+    for g in compiled:
         line, out, ln, pt, vd, tc = guide_out(g)
         keep_guide(by_line, line, g, out)
         learn.update(ln)
@@ -310,7 +342,25 @@ def main(argv: list[str]) -> int:
         vendor.update(vd)
         for k, v in tc.items():
             teachers[k] = sorted(set(teachers.get(k, [])) | set(v))
-    # The chain for the note tables: the release's own notes, then the pinned ones (tools/polestar_notes.py).
+    tables = client(build)
+    stack = tables.pop("_stack")
+    # The chain for the note tables: the release's own notes, then its Codex (patterns and vendor goods),
+    # then the pinned notes (tools/polestar_notes.py).
+    codex_src = None
+    if a.codex:
+        import polestar_codex as PC  # noqa: PLC0415 - tools/polestar_codex.py
+
+        c_pat, c_vend = codex_tables(compiled, PC.records(a.codex), stack, tables["patterns"],
+                                     f"Polestar {tag} Codex")
+        took = {"pattern_vendor": c_pat.keys() - patterns.keys(), "vendor": c_vend.keys() - vendor.keys()}
+        patterns = {**c_pat, **patterns}
+        vendor = {**c_vend, **vendor}
+        codex_src = {"tag": tag, "file": a.codex.name, "licence": "GPL-3.0",
+                     "notice": "Polestar_Codex/LICENSE-DATA.txt",
+                     "files": ["Polestar_Codex/Items*.lua", "Polestar_Codex/Recipes*.lua"],
+                     "note": "vendor prices (the client's ItemSparse BuyPrice per vendor stack) and patterns' skill, "
+                             "for the items the guides buy",
+                     "rows": {k: len(v) for k, v in took.items()}}
     notes_src = None
     if a.notes:
         import polestar_notes as PN  # noqa: PLC0415 - tools/polestar_notes.py
@@ -334,6 +384,7 @@ def main(argv: list[str]) -> int:
             "polestar": {"tag": tag, "commit": commit, "licence": "GPL-3.0",
                          "files": ["addon/Polestar_Guides/Guides.lua"],
                          "note": "profession guides: the route, trainer recipes and prices, vendor goods"},
+            **({"polestar_codex": codex_src} if codex_src else {}),
             **({"polestar_notes": notes_src} if notes_src else {}),
             "client_tables": {"via": "wago.tools", "product": "wowf", "build": build, "tables": list(TABLES),
                               "note": "Game data (c) Blizzard Entertainment, used as facts"},
@@ -343,7 +394,7 @@ def main(argv: list[str]) -> int:
         "pattern_vendor": {str(k): v for k, v in sorted(patterns.items())},
         "vendor": {str(k): v for k, v in sorted(vendor.items())},
         "trainer_npcs": {str(k): v for k, v in sorted(teachers.items())},
-        **client(build),
+        **tables,
     }
     lost = shrink_guard.shrunk(shrink_guard.committed(a.out), doc, list(GUARDED))
     if lost:

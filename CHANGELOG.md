@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Polestar 0.4.4.1: 0.4.4's data with a fix for a blocked-action warning in the older dungeons, and the shipper installs Recorder 0.4.4.1. The prices of the patterns and vendor goods the profession guides buy now come from the release's Codex, which had them all along, instead of 0.4.3.1's pinned guides; the trainer recipe and rank prices, and 8 rows the guides no longer buy, still come from the pin.
+
 ## 0.13.9 (2026-12-01)
 
 - Polestar 0.4.4. Routes, class, trainer, gear and dungeon data are rebuilt from it, and the shipper installs Recorder 0.4.4 (its code is the same as 0.4.3.1's). Its profession guides dropped the trainer recipe prices, pattern and vendor prices, and rank prices and levels from their notes, so those still come from 0.4.3.1's guides, pinned and named as such in the data.
