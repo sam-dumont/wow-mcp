@@ -157,6 +157,33 @@ def mob_level(by_mob: list[dict]) -> dict | None:
     return {"above": above, "at": at, "band": band, "said": said}
 
 
+# Pulls of PULL_TAIL creatures or more are one row: a handful of fights each
+# says nothing next to the hundreds of single pulls (owner, 1 Dec 2026).
+PULL_TAIL = 4
+
+
+def pull_label(n: int, tail: bool = False) -> str:
+    """A pull size in words. 0: no creature attacked you (attackers counts
+    the creatures that hit or missed you), a kill before it reached you."""
+    if tail:
+        return f"{n} or more mobs"
+    return "none attacked you" if n == 0 else f"{n} mob" if n == 1 else f"{n} mobs"
+
+
+def pull_rows(rows: list[dict], tail: list[dict]) -> list[dict]:
+    """The by-pull rows under PULL_TAIL attackers, then the tail as one row
+    (`tail`: the same metrics over attackers >= PULL_TAIL, one row)."""
+    def row(r, n, label):
+        return {"attackers": n, "label": label, "fights": _int(r["fights"]), "kills": _int(r["fight_kills"]),
+                "s_per_kill": _r(r["fight_seconds_per_kill"]), "lowest_health_pct": _r(r["lowest_health_pct"]),
+                "deaths": _int(r["fight_deaths"])}
+    out = [row(r, _int(r["attackers"]), pull_label(_int(r["attackers"]))) for r in rows
+           if r["attackers"] is not None and r["attackers"] < PULL_TAIL]
+    if tail and tail[0].get("fights"):
+        out.append(row(tail[0], PULL_TAIL, pull_label(PULL_TAIL, True)) | {"or_more": True})
+    return out
+
+
 def answer(run, builds: dict | None = None) -> dict:
     """The Fights block's answer for one character's copy (`run`: the copy's
     run(query) -> {columns, rows, more}; None: no events). `builds`:
@@ -209,10 +236,9 @@ def answer(run, builds: dict | None = None) -> dict:
             "do": pick(cov, pulls), "mob_level": mob_level(by_mob),
             "by_level": [{"level": _int(r["level"]), "fights": _int(r["fights"]), "kills": _int(r["fight_kills"]),
                           "s_per_kill": _r(r["fight_seconds_per_kill"]), "dps": _r(r["dps"])} for r in by_level],
-            "by_pull": [{"attackers": _int(r["attackers"]), "fights": _int(r["fights"]),
-                         "kills": _int(r["fight_kills"]), "s_per_kill": _r(r["fight_seconds_per_kill"]),
-                         "lowest_health_pct": _r(r["lowest_health_pct"]), "deaths": _int(r["fight_deaths"])}
-                        for r in by_pull],
+            "by_pull": pull_rows(by_pull, ask(metrics=[*base, "fight_seconds_per_kill", "fight_deaths",
+                                                       "lowest_health_pct"],
+                                              where=[{"dimension": "attackers", "op": ">=", "value": PULL_TAIL}])),
             "by_mob": [{"vs": _int(r["target_level_vs_char"]), "fights": _int(r["fights"]),
                         "kills": _int(r["fight_kills"]), "s_per_kill": _r(r["fight_seconds_per_kill"]),
                         "dps": _r(r["dps"])} for r in by_mob],

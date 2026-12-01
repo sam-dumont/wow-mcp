@@ -547,7 +547,17 @@ def on_track(ask: Ask, header: dict) -> dict:
     # The last 10 finished levels, played next to the route (the Overview's
     # chart); the pace is the last 5 of them (route_pace).
     recent = [lv for lv in done[-10:] if lv["route_s"]]
-    out: dict = {"claims": [], "per_level": [{k: r[k] for k in ("level", "seconds", "route_s")} for r in recent],
+    # Each level's played over planned (the layer's vs_route, route_pace's
+    # definition): the Overview's pace trend draws it, never divides.
+    ratio = {int(r["level"]): round(r["vs_route"], 2) for r in ask(
+        metrics=["vs_route"], group_by=["level"],
+        where=[{"dimension": "level", "op": "in", "values": [r["level"] for r in recent]}])
+        if r.get("vs_route") is not None} if recent else {}
+    out: dict = {"claims": [], "per_level": [{**{k: r[k] for k in ("level", "seconds", "route_s")},
+                                              "ratio": ratio.get(r["level"]),
+                                              "verdict": pace_verdict(ratio.get(r["level"]))["verdict"],
+                                              "tone": pace_verdict(ratio.get(r["level"]))["verdict_tone"]}
+                              for r in recent],
                  **pace_verdict(None, no_pace_why(levels, header))}
     out.update(route_pace(ask, levels))
     if out.get("route_ratio") is not None:
@@ -629,7 +639,7 @@ def guide_following(steps: dict, ref, rows: list[dict]) -> dict:
                    f"{dur(worst['secs'])} against {dur(worst['route_s'])}.",
             action=f"Once a step runs past {SLOW_STEP:.0f}× its plan, look at what holds it up: "
                    "skip it only if no later step needs it.",
-            zone=zone_ref(worst.get("zone"))))
+            zone=zone_ref(worst.get("zone")), over_s=over_s))
     # The last one written, whatever order the rows came in: picking a
     # guide writes the pick and its first step on one tick.
     last = max(rows, key=write_order) if rows else None
@@ -1265,6 +1275,7 @@ def deaths_zone_claim(zone: str, ds: list[dict], level: int | None, ask: Ask) ->
                                   "fight (counts only)", kind="deaths_zone", title=f"{n} deaths in {zone}",
                  detail=f"{'; '.join(why).capitalize()}.", action=" and ".join(todo).capitalize() + ".",
                  weight=1 + n / 3, zone=zone_ref(zone),
+                 last_level=max(lvls) if lvls else None,
                  deaths={"n": n, "levels": [min(lvls), max(lvls)] if lvls else None,
                          "above": c["above"], "crowd": crowd, "come_back_at": back})
 
@@ -1289,6 +1300,7 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
                                + (f": next time, {' and '.join(todo)}." if todo else "."),
                                "#deaths", "death records + the fight before each", kind="deaths_creature",
                                title=f"{c['n']} deaths to {c['name']}", weight=1.5 + c["n"] / 3,
+                               last_level=max((d["level"] for d in mine if d.get("level")), default=None),
                                detail=f"{'; '.join(why).capitalize()}." if why else None,
                                action=" and ".join(todo).capitalize() + "." if todo else None))
         else:
@@ -1301,6 +1313,7 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
                                "#deaths", "likely killer's level vs yours", kind="deaths_level_gap",
                                title=f"{deaths} to creatures {LEVEL_GAP}+ levels above you",
                                weight=1.5 + c["n"] / 3,
+                               last_level=max((d["level"] for d in high if d.get("level")), default=None),
                                action=f"Check a creature's level before you pull; {todo[0]}." if todo else None))
     for c in (follow.get("claims") or [])[1:]:
         found.append({**c, "weight": 2})
@@ -1326,6 +1339,10 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
     found += enchant_claims(gear_items, gear_profs)
     if (track.get("own_ratio") or 0) >= 1.5:
         found.append({**track["claims"][1 if track.get("route_ratio") is not None else 0], "weight": 1})
+    for c in found:
+        if c.get("kind") in DEATH_KINDS and level and c.get("last_level") is not None \
+                and c["last_level"] <= level - PAST_LEVELS:
+            c["past"] = f"About level {c['last_level']}, {level - c['last_level']} levels ago."
     found.sort(key=lambda c: -c.get("weight", 0))
     return {"findings": found, "checks": IMPLEMENTED_SANITY, "not_possible_yet": UNSUPPORTED_SANITY}
 
@@ -1337,6 +1354,101 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
 TILE_KINDS = frozenset({"eta", "rested", "guide_steps"})
 NO_ACTION = frozenset({"slow_level"})
 DEATH_KINDS = frozenset({"deaths_zone", "deaths_creature", "deaths_level_gap"})
+# Deaths whose newest is this many levels back are past (sanity_check sets
+# `past`): the MCP's sanity check keeps them, the moves leave them out, as
+# the analysis does with findings about levels already left.
+PAST_LEVELS = 5
+
+
+def merge_deaths(cs: list[dict]) -> list[dict]:
+    """Death moves of one kind giving the same advice, as one move: the
+    counts added, the places named in one title ("4 deaths in A and B")."""
+    out, by = [], {}
+    for c in cs:
+        k = (c.get("kind"), c.get("action"))
+        if c.get("kind") not in DEATH_KINDS or k not in by:
+            out.append(c)
+            if c.get("kind") in DEATH_KINDS:
+                by[k] = len(out) - 1
+            continue
+        first = out[by[k]]
+        n1 = (first.get("deaths") or {}).get("n") or _lead_n(first.get("title"))
+        n2 = (c.get("deaths") or {}).get("n") or _lead_n(c.get("title"))
+        if n1 is None or n2 is None:
+            out.append(c)
+            continue
+        tail = lambda t: re.sub(r"^\d+ deaths? ", "", t or "")  # noqa: E731
+        places = [*(first.get("merged") or [tail(first.get("title"))]), tail(c.get("title"))]
+        n = n1 + n2
+        head = {p.split(" ", 1)[0] for p in places}
+        names = [p.split(" ", 1)[1] for p in places] if len(head) == 1 and all(" " in p for p in places) else places
+        said = " and ".join(names) if len(names) < 3 else ", ".join(names[:-1]) + " and " + names[-1]
+        said = f"{head.pop()} {said}" if names is not places else said
+        out[by[k]] = {**first, "merged": places, "title": f"{n} deaths {said}", "zone": None,
+            "deaths": {**(first.get("deaths") or {}), "n": n}}
+    return out
+
+
+def _lead_n(title: str | None) -> int | None:
+    m = re.match(r"(\d+) deaths?", title or "")
+    return int(m.group(1)) if m else None
+
+
+def _coins_short(copper: int) -> str:
+    """26g 92s: gold and silver, the copper left out (a figure, not a price)."""
+    g, rest = divmod(int(copper), 10000)
+    sv = rest // 100
+    return f"{g}g {sv}s" if g and sv else f"{g}g" if g else f"{sv}s"
+
+
+def move_figure(c: dict) -> dict | None:
+    """The one number an Overview move leads with: {value, label}, both
+    words the page prints as they are (owner, 1 Dec 2026: each thing to do
+    backed by ONE number). None when the move has no number worth leading
+    with (the page shows its title alone)."""
+    k = c.get("kind")
+    if k == "upgrade" and c.get("item"):
+        it = c["item"]
+        slot = (it.get("slot_name") or "gear").lower()
+        if it.get("bis_pct") is not None:
+            worn = it.get("bis_pct_worn")
+            return {"value": f"{f'{worn}%' if worn is not None else 'empty'} → {it['bis_pct']}%",
+                    "label": f"of best in slot on your {slot}"}
+        if it.get("gain"):
+            return {"value": f"+{round(it['gain'], 1)}", "label": f"points on your {slot}"}
+    if k in ("riding", "profession"):
+        sk = c.get("skill") or {}
+        cost, have = sk.get("cost_copper"), sk.get("money_copper")
+        if cost and have is not None and have < cost:
+            return {"value": _coins_short(cost - have), "label": f"still to save of {_coins_short(cost)}"}
+        if cost:
+            return {"value": _coins_short(cost),
+                    "label": "to train" + (", in your bags" if have and have >= cost else "")}
+        if sk.get("need_level") and not sk.get("level_ok"):
+            return {"value": f"level {sk['need_level']}", "label": "to train it"}
+    if k in DEATH_KINDS:
+        n = (c.get("deaths") or {}).get("n")
+        m = re.match(r"(\d+) deaths?", c.get("title") or "")
+        n = n if n is not None else int(m.group(1)) if m else None
+        if n is not None:
+            return {"value": str(n), "label": "deaths" if n != 1 else "death"}
+    if k == "dungeon":
+        xp = (c.get("gain") or {}).get("xp")
+        if xp:
+            return {"value": f"{round(xp / 1000, 1):g}k XP", "label": "one run, quests in"}
+        if c.get("items"):
+            n = len(c["items"])
+            return {"value": str(n), "label": "upgrades drop there" if n != 1 else "upgrade drops there"}
+    if k == "talents":
+        m = re.match(r"(\d+) talent point", c.get("title") or "")
+        if m:
+            return {"value": m.group(1), "label": "points to spend"}
+    if k == "slow_steps" and c.get("over_s"):
+        return {"value": dur(c["over_s"]), "label": "over plan on slow guide steps"}
+    if k == "enchant" and c.get("items"):
+        n = len(c["items"])
+        return {"value": str(n), "label": "slots to enchant" if n != 1 else "slot to enchant"}
+    return None
 
 
 def overview_moves(nm: dict, sc: dict) -> list[dict]:
@@ -1359,16 +1471,18 @@ def overview_moves(nm: dict, sc: dict) -> list[dict]:
         key = (k, c.get("item_id"), c.get("skill_id"), (c.get("zone") or {}).get("name"))
         # A death line with nothing left to change (outgrown) stays in the
         # sanity check (the MCP) and out of the moves.
-        if not k or k in TILE_KINDS or k in NO_ACTION or key in seen or (k in DEATH_KINDS and not c.get("action")):
+        if not k or k in TILE_KINDS or k in NO_ACTION or key in seen \
+                or (k in DEATH_KINDS and (not c.get("action") or c.get("past"))):
             continue
         seen.add(key)
         ranked.append(c)
+    ranked = merge_deaths(ranked)
     kinds: set = set()
     first, rest = [], []
     for c in ranked:
         (rest if c["kind"] in kinds else first).append(c)
         kinds.add(c["kind"])
-    out = first + rest
+    out = [{**c, "figure": move_figure(c)} for c in first + rest]
     return [c for c in out if c["kind"] != "dungeon"] + [c for c in out if c["kind"] == "dungeon"]
 
 

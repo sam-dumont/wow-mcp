@@ -87,18 +87,19 @@ def test_unbound_numbers_say_to_revalidate_and_each_finding_says_when_checked(ur
     try:
         pg.goto(url)
         show(pg)
-        pg.wait_for_selector("#analysis:not([hidden]) .findings", timeout=30000)
-        items = pg.locator("#analysis .findings > li")
-        # The finding still judged comes first, whatever the scores; the one to revalidate after it (analysis.rank).
-        bound, typed = items.nth(0).inner_text(), items.nth(1).inner_text()
+        pg.wait_for_selector("#analysis:not([hidden]) ol.todos", timeout=30000)
+        # The finding still judged is a to-do; the held ones wait apart (analysis.rank).
+        bound = pg.locator("#analysis ol.todos:not(.held) > li").first.inner_text()
+        held = pg.locator("#analysis ol.held > li")
+        assert held.count() == 2
+        typed = held.filter(has_text="You died 3 times.")
         # A held finding says so in the player's words; the reasons are the marker's hover, its action waits.
-        assert analysis.HELD in typed and "You died 3 times." in typed and "Sit down" not in typed
+        assert analysis.HELD in typed.inner_text() and "Sit down" not in typed.inner_text()
         assert "Sit down after every fight" in bound and "You died 5 times." in bound
-        tags = pg.locator("#analysis ol.findings.held .ftitle .tag")
-        assert tags.nth(0).get_attribute("title") == f"{verify.UNBOUND_WHY} (3)"
+        assert typed.locator(".ftitle .tag").get_attribute("title") == f"{verify.UNBOUND_WHY} (3)"
         assert pg.locator("#analysis h3", has_text="On hold until the next analysis").count() == 1
         # The live finding of 2026-12-01: its title and the marker are two elements, a space between.
-        old = pg.locator("#analysis ol.findings.held .ftitle").nth(1)
+        old = held.filter(has_text="Level 28 ran furthest").locator(".ftitle")
         assert old.locator(".fname").inner_text() == "Level 28 ran furthest over plan, with little fighting"
         assert old.locator(".tag").inner_text() == analysis.HELD
         # A space between them in the text (copied, read aloud); WebKit's innerText drops it beside an inline-block.
@@ -106,7 +107,7 @@ def test_unbound_numbers_say_to_revalidate_and_each_finding_says_when_checked(ur
         shown = pg.locator("#analysis").inner_text()
         assert "prep version" not in shown and "->" not in shown and "forever_db" not in shown
         # Only the finding rechecked says it was: a held one isn't.
-        checked = pg.locator("#analysis .findings .checked").all_inner_texts()
+        checked = pg.locator("#analysis .todo .checked").all_inner_texts()
         assert checked == ["Numbers recomputed from your data 3 h ago."], checked
         refresh = pg.locator("#analysis .refresh").inner_text()
         assert refresh.startswith("Every night from 04:00") and "No nightly recheck yet." in refresh
@@ -134,7 +135,7 @@ def test_a_tab_clicked_while_the_page_loads_stays_open(url, pw, engine):
             pg.wait_for_timeout(50)
         pg.click("#tab-leveling")
         held[0].continue_()
-        pg.wait_for_selector("#analysis:not([hidden]) .findings", state="attached", timeout=15000)
+        pg.wait_for_selector("#analysis:not([hidden]) ol.todos", state="attached", timeout=15000)
         assert pg.locator("#tab-leveling").get_attribute("aria-selected") == "true"
         assert pg.locator("#home").is_hidden()
     finally:

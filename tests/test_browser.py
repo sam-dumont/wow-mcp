@@ -675,10 +675,12 @@ def test_overview_names_its_moves_and_leads_to_them(served, pw, engine, width):
     errors.clear()
     pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     pg.goto(f"{base}/zogzog/#{key}")
-    wait_count(pg, "#home .ovtiles > div", 3)  # Kill speed is the full view's: no bundle carries fights
-    assert pg.locator("#home .verdict").inner_text().strip()
-    wait_count(pg, "#home .move")
-    assert pg.locator("#home .moves:not(.more) > .move").count() <= 3
+    # The pace card only: Kill speed and Gold are the full view's (no bundle carries fights or the plan).
+    wait_count(pg, "#home .ovcards > .ovcard", 1)
+    # The pace verdict or, with no route, the server's reason: the Pace card says one.
+    assert pg.locator("#home .ovpace").locator(".kpis, .empty").first.inner_text().strip()
+    wait_count(pg, "#home .smoves > li")
+    assert pg.locator("#home .smoves > li").count() <= 3
     links = pg.locator("#home a.wh")
     assert links.count() > 0
     for i in range(links.count()):
@@ -689,7 +691,7 @@ def test_overview_names_its_moves_and_leads_to_them(served, pw, engine, width):
     text = pg.locator("#home").inner_text()
     assert "undefined" not in text and "null" not in text and "NaN" not in text
     assert pg.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
-    up = pg.locator("#home .move.k-upgrade .mgo")
+    up = pg.locator("#home .k-upgrade .mgo")
     if up.count():
         target = up.first.get_attribute("href")
         up.first.click()
@@ -744,7 +746,7 @@ def test_zogzog_section_links_keep_the_key(served, pw, engine):
         pytest.skip(f"no {engine}: {e}")
     pg = b.new_page(viewport={"width": 1280, "height": 900})
     pg.goto(f"{base}/zogzog/#{key}")
-    go = pg.locator("#home .move.k-upgrade .mgo").first
+    go = pg.locator("#home .k-upgrade .mgo").first
     go.wait_for()
     target = go.get_attribute("href")
     go.click()
@@ -779,7 +781,7 @@ def test_zogzog_section_link_lands_when_the_advice_comes_late(served, pw, engine
     pg = c.new_page()
     pg.route(f"**/zogzog/{gear}", lambda r: held.append(r))
     pg.goto(f"{base}/zogzog/#{key}")
-    go = pg.locator("#home .move.k-upgrade .mgo").first
+    go = pg.locator("#home .k-upgrade .mgo").first
     go.wait_for()
     target = go.get_attribute("href")
     go.click()  # Character opens and asks for the advice, held

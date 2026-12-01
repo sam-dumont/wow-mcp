@@ -420,28 +420,28 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
             # The card sits on Character; after the first one the test reads from Leveling.
             page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True,
                                               include_hidden=True).wait_for(state="attached")
-            # The climb's sentence sits behind its Details (and in the Leveling tab on the friends' page).
-            show(page)  # the climb sits on Leveling (the public page has no such tab: one page)
-            climb = page.locator("#levels .lede")
-            climb.filter(has_text=re.compile(r"played since tracking began at level \d+")).wait_for(state="attached")
+            # The climb's key figures (Leveling; the public page has no such tab: one page).
+            show(page)
+            climb = page.locator("#levels dl.kpis").first
+            climb.filter(has_text=re.compile(r"played since level \d+")).wait_for(state="attached")
             d = page.evaluate("name => window.wowGetJSON(window.wowApi('char', {name}))", name)
             hd = d["header"]
             text = climb.inner_text()
-            assert f"played since tracking began at level {hd['first_level']}" in text, name
-            if name == "Brakka-Ironvale":
-                assert "31h 30m played since tracking began at level 55, including 10h 22m at level 60" in text
-                # The pace is the server's (insights.route_pace, the Overview's figure), with its levels;
-                # a public answer carries no pace, and the climb says none.
-                rp = d.get("route_pace")
-                if rp:
-                    lv = rp["route_levels"]
-                    assert f"you played {hm(rp['played_s'])} where Polestar’s route plans {hm(rp['route_s'])}" in text
-                    assert f"took {rp['route_ratio']:.1f}× Polestar’s route time" in page.locator("#levels").inner_text()
-                    assert str(lv[0]) in text and str(lv[-1]) in text
-                else:
-                    assert "Polestar’s route plans" not in text
-                ticks = page.locator("#levels .climb svg text.axis").all_text_contents()
-                assert max(int(t) for t in ticks if t.isdecimal()) == 60
+            if hd.get("played_total_s"):
+                assert hm(hd["played_total_s"]) in text and "played since level 1" in text, (name, text)
+            else:
+                assert hm(hd["played_s"]) in text and f"played since level {hd['first_level']}" in text, (name, text)
+            # The pace is the server's (insights.route_pace, the Overview's figure), with its levels;
+            # a public answer carries no pace, and the climb says none.
+            rp = d.get("route_pace")
+            if rp:
+                lv = rp["route_levels"]
+                assert f"{rp['route_ratio']:.1f}×" in text and "Polestar’s route time" in text, text
+                assert str(lv[0]) in text and str(lv[-1]) in text
+            else:
+                assert "Polestar’s route time" not in text
+            ticks = page.locator("#levels .chart.climb svg text.axis").all_text_contents()
+            assert max(int(t) for t in ticks if t.isdecimal()) == 60
             assert hd["level"] == level and hd["played_s"] > 3600
             splits = d["levels"]
             assert len(splits) >= 5 and all(s["seconds"] > 0 for s in splits)
@@ -738,10 +738,11 @@ def test_items_carry_the_bis_badge(browser, base, width):
     ctx = browser.new_context(viewport={"width": width, "height": 844 if width < 600 else 900})
     page = ctx.new_page()
     page.goto(base + "friends/")
-    page.wait_for_selector("#home .move")
+    page.wait_for_selector("#home .k-upgrade")
     settled(page)
     for kind in ("upgrade", "dungeon"):
-        card = f"#home .move.k-{kind}"
+        # The next session's moves (.smove) and the ones after (.move).
+        card = f"#home .k-{kind}"
         got = badges(page, card)
         assert got, f"no badge on a {kind} card"
         for b in got:
@@ -752,7 +753,7 @@ def test_items_carry_the_bis_badge(browser, base, width):
         assert shown.count(), f"no {kind} card shows an item"
         for i in range(shown.count()):
             text = shown.nth(i).inner_text()
-            assert re.search(r"(empty|\d+%) → \d+% on your ", text) and "of your gear" not in text, text
+            assert re.search(r"(empty|\d+%) → \d+%\s+(of best in slot )?on your ", text) and "of your gear" not in text, text
             assert not re.search(r"[+−]\d+% on your ", text), text
     show(page)
     page.wait_for_selector(".dg .dgdrop")
