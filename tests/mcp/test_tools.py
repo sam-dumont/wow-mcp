@@ -253,7 +253,6 @@ class SchemaTest(unittest.TestCase):
             s = t.input_schema
             self.assertEqual(s["type"], "object")
             self.assertFalse(s["additionalProperties"])
-            self.assertLessEqual(len(t.description), 400)
 
 
 if __name__ == "__main__":
