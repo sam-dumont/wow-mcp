@@ -360,6 +360,10 @@ class App:
         hit = self.prebuilt.get(key)
         if hit is not None:
             return prebuilt.on_top(key, hit)  # the clock's part, at this request's time
+        if not key.startswith("model3d:"):  # the 3D model is never in the set
+            # The set is being built and the one in hand can't be served:
+            # the page waits for it (Rebuilding: 503), no read beside the builder.
+            self.prebuilt.wait()
         hit = self._cache.get(key)
         if hit and time.time() - hit[0] < self.cache_ttl and hit[2] == self.generation():
             return prebuilt.on_top(key, hit[1])
@@ -503,6 +507,14 @@ class App:
     def known(self, name: str) -> bool:
         if name in self.hidden():
             return False
+        if self.prebuilt.rebuilding() is not None:
+            # A name the set in hand has answers as now (the talent history,
+            # the analysis: per request); any other waits for the new set,
+            # which has it if the store does (a first upload: #240).
+            old = (self.prebuilt.answers or {}).get("chars") or {}
+            if name in {c.get("char") for c in old.get("chars") or []}:
+                return True
+            self.prebuilt.wait()
         if name in {c["char"] for c in self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]}:
             return True
         # A set built while the last uploads weren't searchable yet misses
@@ -632,6 +644,7 @@ class App:
         fight from the talent history (Battle.net's reads live, as
         /api/talents). Full view only: no bundle carries it."""
         self._full_only()
+        self.prebuilt.wait()  # before the talent history's read, which the set's answer waits for anyway
         # The talent history is read per request (Battle.net's reads come in
         # at any time, and a source down at the build comes back): the kept
         # answer serves only the history it was worked out from, by its
@@ -720,7 +733,14 @@ class App:
         2026-11-30: the published pages follow the private page's chain):
         the public one cut down to what its section draws (redact.PUBLIC),
         and both bundles are built with it (publish)."""
-        hd = (self.char(name) or {}).get("header") or {}
+        try:
+            hd = (self.char(name) or {}).get("header") or {}
+        except prebuilt.Rebuilding:
+            # Its class from the set in hand, which the rebuild doesn't change.
+            old = (self.prebuilt.answers or {}).get(f"char:{name}")
+            if old is None:
+                raise
+            hd = old.get("header") or {}
         h = self.views.talent_history(name, hd.get("class"), live=live)
         return h if self.view == "full" else redact.public("talents", h)
 
@@ -1440,6 +1460,11 @@ def make_handler(root: App, tenancy=None):
                 return self.not_found()
             except FullOnly:
                 return self.not_found()
+            except prebuilt.Rebuilding as r:
+                # Neither an error nor "no data": the page shows its
+                # placeholder and asks again after Retry-After.
+                return self.send(503, json.dumps(r.body, separators=(",", ":")).encode(), "application/json",
+                                 headers={"Retry-After": str(r.retry)})
             except SourceError as e:
                 return self.json(502, {"error": public_error(e, path)})
             except Exception as e:  # noqa: BLE001 - the page shows it; the log keeps it

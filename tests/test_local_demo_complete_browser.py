@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -64,6 +65,17 @@ def get(url: str) -> bytes:
         return r.read()
 
 
+def roster(url: str) -> bytes:
+    """/api/chars, or nothing while the seed's set is being built (a 503:
+    the page waits for it, wowstats.prebuilt.Rebuilding)."""
+    try:
+        return get(url + "/api/chars")
+    except urllib.error.HTTPError as e:
+        if e.code == 503:
+            return b""
+        raise
+
+
 @pytest.fixture(scope="module")
 def base(tmp_path_factory):
     """The ui in its own process, as the kit runs it: the suite turns the
@@ -88,8 +100,10 @@ def base(tmp_path_factory):
         r = subprocess.run([sys.executable, str(ROOT / "dev" / "seed.py"), "--ingest", url + "/ingest"],
                            capture_output=True, text=True, timeout=300, env={**os.environ, "INGEST_PASSWORD": PASSWORD})
         assert r.returncode == 0, r.stderr[-3000:]
-        end = time.monotonic() + 120
-        while time.monotonic() < end and b"Nibbet-Gearholt" not in get(url + "/api/chars"):
+        # The page waits for the seed's set (nine characters: 100 s on a dev
+        # Mac with the item tables on) since the rebuilding placeholder.
+        end = time.monotonic() + 600
+        while time.monotonic() < end and b"Nibbet-Gearholt" not in roster(url):
             time.sleep(0.5)
         yield url
     finally:
