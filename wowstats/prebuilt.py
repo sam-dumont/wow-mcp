@@ -47,6 +47,8 @@ would have.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
+import hashlib
 import json
 import os
 import tempfile
@@ -75,27 +77,6 @@ _soon: threading.Timer | None = None
 # at once: the run itself goes to its own thread.
 ON_BUILD: list = []
 _soon_lock = threading.Lock()
-# Which set each store's answers are at: a new number at every full build,
-# every changed() and every set read from disk. The MCP keeps its costly
-# answers under it (wowstats.mcp.tools.call), so they go with the set.
-_EPOCH: dict[tuple, int] = {}
-_EPOCHS = iter(range(1, 1 << 62))
-_epoch_lock = threading.Lock()
-
-
-def _store_key(store) -> tuple:
-    return getattr(store, "vl_url", None), getattr(store, "account_id", 0) or 0
-
-
-def epoch(store) -> int | None:
-    """The number of the set built over `store`; None: no builder here."""
-    return _EPOCH.get(_store_key(store))
-
-
-def bump(store) -> None:
-    """The answers over `store` may have changed: a new number."""
-    with _epoch_lock:
-        _EPOCH[_store_key(store)] = next(_EPOCHS)
 
 
 def soon(delay: float | None = None) -> None:
@@ -140,7 +121,6 @@ class Prebuilt:
         self.seconds = 0.0
         self._lock = threading.Lock()  # one build at a time per App
         self._read = False  # the set on disk was looked for (load)
-        self.cold = False  # the set came from disk: the builder opens the copies once (warm)
 
     def path(self) -> Path | None:
         """Where this App's set is kept: the person's state folder, the view
@@ -158,8 +138,13 @@ class Prebuilt:
         from wowstats.analysis.prep import PREP_VERSION
 
         st = self.app.store
+        # The App's settings (PRICE_DAYS, WEIGHTS, the shared AH store...) as
+        # a digest: a set built under others is never served.
+        settings = hashlib.sha256(json.dumps(dataclasses.asdict(self.app.settings), sort_keys=True,
+                                             default=str).encode()).hexdigest()[:16]
         return [__version__, PREP_VERSION, self.app.view, getattr(st, "vl_url", None),
-                getattr(st, "vl_archive_url", None), getattr(st, "account_id", 0) or 0]
+                getattr(st, "vl_archive_url", None), getattr(st, "account_id", 0) or 0,
+                getattr(st, "vm_url", None), getattr(st, "logs_filter", None), settings]
 
     def load(self) -> None:
         """The set the last build wrote, once per App, when it is still good
@@ -190,8 +175,10 @@ class Prebuilt:
             self.built_at = float(doc["built_at"])
             self.checked_at = doc.get("checked_at") or ""
             self.gen = self.app.generation()
-            self.cold = True
-            bump(self.app.store)
+            # Served now, built again at the first check: what changed while
+            # the process was down besides the data (a PvP toggle, a plan)
+            # isn't in the file's key.
+            self.dirty = True
 
     def save(self) -> None:
         """The set, for the next start (load); its market answers are built
@@ -215,21 +202,6 @@ class Prebuilt:
                     os.unlink(tmp)
         except OSError as e:
             log(f"the set wasn't written: {e!r}")
-
-    def warm(self) -> None:
-        """After a start that read the set from disk, open each character's
-        copy once (wowstats.analysis.copies, the one the MCP's tools read):
-        the first tool call doesn't pay for it."""
-        self.cold = False
-        from wowstats.analysis import copies
-
-        for c in (self.answers or {}).get("chars", {}).get("chars") or []:
-            name = c.get("char") if isinstance(c, dict) else None
-            if isinstance(name, str) and self.app.valid_char(name):
-                try:
-                    copies.of(self.app.store, name)
-                except Exception as e:  # noqa: BLE001 - the tool opens it when asked
-                    log(f"copy of a character: {e!r}")
 
     def get(self, key: str) -> dict | None:
         """The answer as a plain open gets it; "as of" the last check that
@@ -256,7 +228,8 @@ class Prebuilt:
         if answers is not None and prefix:
             self.answers = {k: v for k, v in answers.items() if not k.startswith(prefix)}
         self.dirty = True
-        bump(self.app.store)
+        if answers is not None and prefix:
+            self.save()  # a restart before the rebuild never serves what was dropped
         WAKE.set()
 
     def check(self, now: float | None = None) -> str | None:
@@ -276,8 +249,6 @@ class Prebuilt:
                    else "market" if self.app.view == "full" and now - self.market_at >= MARKET_S else None)
             if why is None:
                 self.checked_at, self.error = iso(datetime.now(UTC)), None
-                if self.cold:
-                    self.warm()
                 return None
             t0 = time.monotonic()
             self.dirty = False
@@ -298,8 +269,6 @@ class Prebuilt:
             self.checked_at, self.error = iso(datetime.now(UTC)), None
             self.seconds = round(time.monotonic() - t0, 1)
             if why != "market":
-                self.cold = False
-                bump(self.app.store)
                 self.save()
                 size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
                 log(f"{why}: {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s")

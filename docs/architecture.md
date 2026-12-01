@@ -324,17 +324,13 @@ Three layers, all in the UI process:
   behind the same login checks, and the owner's comes first. Each build
   also writes the set to the person's state folder
   (`answers-<view>-<account>.json`, 0600, one kept, never on the share
-  port); a restart of the same release serves it at once and builds again
-  only if the data moved, and opens each character's copy for the MCP's
-  tools. A set from another release, view, store or account, older than a
-  day, or a source checkout, is never read back: the answers are worked
-  out when asked, as below, until the first build. The full-view bundle of
-  the publisher takes its answers from that file when it is of the data as
-  it stands and of the gear settings it publishes (`publish.server_set`).
-  The MCP keeps `next_moves`, `gear` and `character_summary` per
-  arguments under the set's number and the character copy's own (event
-  snapshot, prepared-data version, catalog): a new build, a tool that
-  writes, or new events drop them. The compiled view SQL is kept in the
+  port); a restart of the same release serves it at once and builds it
+  again in the background (what changed while the process was down besides
+  the data, a PvP toggle say, isn't in the file's key). A set from another
+  release, view, store, account or settings (PRICE_DAYS, WEIGHTS...), older
+  than a day, or a source checkout, is never read back: the answers are
+  worked out when asked, as below, until the first build. The publisher
+  never reads it. The compiled view SQL is kept in the
   state folder too, under a hash of everything the compile reads.
 
 - **Events** (`wowstats/eventcache.py`): every query scoped to one character
