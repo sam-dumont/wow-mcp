@@ -72,6 +72,7 @@ def test_the_comparison_is_legible(site, pw, engine, scheme):  # noqa: F811
             wait_count(pg, ".cmp", 1)
             legible(pg, ".cmp", f"comparison of slot {sl['slot']} from the doll", least=12)
         # From a row of the list, and from the by-slot table.
+        pg.locator("#advice .order button", has_text="By where you get it").click()
         pg.locator("#advice .cand:visible .candmain .itm").first.click()
         wait_count(pg, ".cmp.inrow", 1)
         legible(pg, ".cmp", "comparison from the list", least=12)

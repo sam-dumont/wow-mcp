@@ -66,10 +66,11 @@ def open_moves(pg):
     """What a reader does: dungeons are an opt-in suggestion listed after the
     other moves (owner, 2026-11-28), so the card sits behind "N more"."""
     drawn(pg)
-    btn = pg.locator("#home .ovmoves > div > .morebtn").first
-    btn.wait_for(timeout=30000)
-    if btn.get_attribute("aria-expanded") == "false":
-        btn.click()
+    pg.wait_for_selector("#home .smoves", timeout=30000)
+    # "Also worth doing" shows two; the rest behind "N more" when there is a rest.
+    btn = pg.locator("#home .ovmore > div > .morebtn")
+    if btn.count() and btn.first.get_attribute("aria-expanded") == "false":
+        btn.first.click()
 
 
 def open_page(pw, engine, url, width):

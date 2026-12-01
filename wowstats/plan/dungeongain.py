@@ -181,7 +181,7 @@ def about_xp(n: float) -> str:
 
 
 def about_s(s: float) -> str:
-    """A duration to five minutes: 1h20, 35 min."""
+    """A duration to five minutes: 1h 20m, 35m."""
     return fdur(max(300, round(s / 300) * 300))
 
 

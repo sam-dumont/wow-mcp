@@ -32,6 +32,12 @@ level 46 priest rank 2g 60s, now 1g 70s), nothing else.
 Retaken once for the dungeon runs' parties (2026-12-01: each groupmate's facts from the best
 row that has it, so a combat log row no longer blanks ForeverDB_Helper's): each party row
 gains `guildmate` and `source`, the roster note says where the facts come from; no number moved.
+Retaken once for the dashboard redesign (#467, 2026-12-01): fields added (the character's
+`time_use`, `on_track.per_level[].ratio/verdict/tone`, the slow-steps claim's `over_s`, the
+death claims' `last_level` and `past`), and the server's durations written one way, the
+page's (wowstats.durations: rounded half up where insights.dur floored, "2h" for "2h 00m"):
+33 texts moved by a minute, no number changed; and time use's "Not recorded" only for a hole
+(coverage.a_gap): the demo's 1 s of rounding per level moved to the rest.
 This test builds the answers again and compares them number for number.
 
 The snapshot leaves out what isn't the layer's (NOT_LAYER): the gear advice

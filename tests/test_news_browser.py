@@ -107,9 +107,12 @@ def reader_settles(pg):
     pg.select_option("#gearspec", "holy")
     pg.locator("#gearspec").evaluate("(s) => s.blur()")
     wait_count(pg, "#gearspec option[value='holy'][selected]", 1)  # the redraw for the pick is in
+    # The longer lists sit in the section's closed "Details" fold: the reader opens it first.
+    outer = pg.locator("#advice details.more").first
+    outer.locator(":scope > summary").click()
     fold = pg.locator("#advice details.upmore").first
     fold.locator(":scope > summary").click()
-    assert fold.evaluate("(d) => d.open")
+    assert outer.evaluate("(d) => d.open") and fold.evaluate("(d) => d.open")
     pg.evaluate("() => window.scrollTo(0, 600)")
     return pg.evaluate("() => window.scrollY")
 
@@ -152,6 +155,7 @@ def test_new_data_waits_for_the_reader(live, pw, engine):
     pill = pg.locator(".newspill:not([hidden]) button")
     pill.wait_for(state="visible")
     assert pill.inner_text().replace("\n", " ").split() == ["New", "data", "·", "Show"]
+    assert pg.locator("#advice details.more").first.evaluate("(d) => d.open")
     assert pg.locator("#advice details.upmore").first.evaluate("(d) => d.open")
     assert pg.locator("#gearspec").input_value() == "holy"
     assert abs(pg.evaluate("() => window.scrollY") - y) <= 1
@@ -169,6 +173,7 @@ def test_new_data_waits_for_the_reader(live, pw, engine):
     until(lambda: level(pg) != before)
     until(lambda: pg.locator("#advice details.upmore").first.evaluate("(d) => d.open"))
     pg.wait_for_timeout(500)  # every section is in: nothing closes it again
+    assert pg.locator("#advice details.more").first.evaluate("(d) => d.open")
     assert pg.locator("#advice details.upmore").first.evaluate("(d) => d.open")
     assert pg.locator("#gearspec").input_value() == "holy"
     assert abs(pg.evaluate("() => window.scrollY") - y) <= 40

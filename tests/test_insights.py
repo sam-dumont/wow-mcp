@@ -429,7 +429,8 @@ def test_zogzog_moves_keep_the_trainers_and_the_death_counts():
     from wowstats import redact
 
     hd = {"faction": "Alliance", "race": "Gnome", "money_copper": 10000}
-    ds = [{"zone": "Wetlands", "level": 25, "level_gap": 4, "attackers": 2,
+    # Deaths two levels back: still a move (five or more back are past, insights.PAST_LEVELS).
+    ds = [{"zone": "Wetlands", "level": 30, "level_gap": 4, "attackers": 2,
            "killer": {"npc_id": 9, "name": "Raptor", "level": 29}}] * 3
     sc = insights.sanity_check(32, ds, {}, {}, None, [{"skill_id": 186, "rank": 75, "max_rank": 75}], {}, None,
                                None, hd, ask=layer(ds))
@@ -440,7 +441,7 @@ def test_zogzog_moves_keep_the_trainers_and_the_death_counts():
     assert len(by["profession"]["skill"]["trainers"]) > 1 and "side" not in by["profession"]["skill"]["trainers"][0]
     zones = [t["zone"]["name"] for t in by["profession"]["skill"]["trainers"]]
     assert zones == sorted(zones)  # by zone, never by distance from the character
-    assert by["deaths_zone"]["deaths"]["come_back_at"] == 29 and "Raptor" not in str(z)
+    assert by["deaths_zone"]["deaths"]["come_back_at"] == 34 and "Raptor" not in str(z)
 
 
 def test_one_item_one_move():

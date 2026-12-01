@@ -29,6 +29,7 @@ function setAttrs(el, attrs) {
     if (k === 'text') el.textContent = v;
     else if (k === 'class') el.setAttribute('class', v);
     else if (k === 'width%') el.style.width = v + '%';
+    else if (k === 'left%') el.style.left = v + '%';
     else el.setAttribute(k, v === true ? '' : v);
   }
 }
@@ -465,6 +466,109 @@ function more(...kids) {
 function sourcesLine(...kids) {
   const body = kids.flat().filter(Boolean).map((k) => (typeof k === 'string' ? h('p', { text: k }) : k));
   return body.length ? h('details', { class: 'srcs' }, h('summary', { text: 'Sources and method' }), h('div', { class: 'srcbody' }, body)) : null;
+}
+
+// ------------------------------------------------------------ charts
+
+// One kit for every chart on the page (owner, 1 Dec 2026: "a lot of text
+// without real meaning, and tables look ugly"). Inline SVG drawn at the
+// width the chart gets, from numbers the server computed: the page places
+// and formats them, it never decides one. Hairline grid, thin marks with a
+// 4px rounded data end, a tooltip on hover and keyboard focus, and a table
+// twin for screen readers. Colours are base.css's --c1 (yours), --c2 (the
+// cool side) and --c3 (the warm side), chosen by a category the server
+// named (a pace tone), never by a cut-off here; a number or a label always
+// sits beside a colour.
+const TONE = { good: 'c2', mid: 'c1', bad: 'c3' };
+// Draws `draw(width)` into `host` once it has a width, again when the width
+// moves by more than 8 px (a hidden tab is 0 wide: it draws when shown).
+function sized(host, draw) {
+  host._draw = draw;
+  host._w = 0;
+  const run = () => {
+    const w = Math.round(host.clientWidth);
+    if (!w || (host._w && Math.abs(host._w - w) <= 8)) return;
+    host._w = w;
+    fill(host, host._draw(w));
+  };
+  if (!host._ro && window.ResizeObserver) {
+    host._ro = new ResizeObserver(run);
+    host._ro.observe(host);
+  }
+  requestAnimationFrame(run);
+  return host;
+}
+function chartHost(cls, draw) { return sized(h('div', { class: 'chart ' + (cls || '') }), draw); }
+// A column with its 4 px rounded end away from the baseline (up or down).
+function colPath(x, w, base, top) {
+  const up = top <= base;
+  const r = Math.min(4, Math.abs(base - top) / 2, w / 2);
+  if (Math.abs(base - top) < 0.5) return '';
+  return up
+    ? `M${x} ${base}V${top + r}Q${x} ${top} ${x + r} ${top}H${x + w - r}Q${x + w} ${top} ${x + w} ${top + r}V${base}Z`
+    : `M${x} ${base}V${top - r}Q${x} ${top} ${x + r} ${top}H${x + w - r}Q${x + w} ${top} ${x + w} ${top - r}V${base}Z`;
+}
+// A bar from the left, its 4 px rounded end on the right.
+function barPath(x0, x1, y, hgt) {
+  const r = Math.min(4, (x1 - x0) / 2, hgt / 2);
+  if (x1 - x0 < 0.5) return '';
+  return `M${x0} ${y}H${x1 - r}Q${x1} ${y} ${x1} ${y + r}V${y + hgt - r}Q${x1} ${y + hgt} ${x1 - r} ${y + hgt}H${x0}Z`;
+}
+// The plot with its tooltip: bind(mark, lines, x) shows `lines` (the value
+// first, strong) above the mark on hover and focus.
+function plot(svg, W) {
+  const tip = h('div', { class: 'ctip', hidden: true, role: 'status' });
+  const wrap = h('div', { class: 'cplot' }, svg, tip);
+  const bind = (mark, lines, cx) => {
+    mark.setAttribute('tabindex', '0');
+    const show = () => {
+      tip.hidden = false;
+      fill(tip, lines.filter(Boolean).map((l, i) => h(i ? 'span' : 'b', { text: l })));
+      tip.style.left = `${(Math.min(Math.max(cx, 70), W - 70) / W) * 100}%`;
+      mark.classList.add('on');
+    };
+    const hide = () => { tip.hidden = true; mark.classList.remove('on'); };
+    for (const ev of ['pointerenter', 'focus']) mark.addEventListener(ev, show);
+    for (const ev of ['pointerleave', 'blur']) mark.addEventListener(ev, hide);
+  };
+  return { wrap, bind };
+}
+function svgOf(W, H, label) {
+  return s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': label });
+}
+// The table twin of a chart, for screen readers.
+function twin(caption, head, rows) {
+  // In a hidden box: a table lays out at its content's width whatever its own.
+  return h('div', { class: 'sr' }, h('table', {}, h('caption', { text: caption }),
+    h('thead', {}, h('tr', {}, head.map((t) => h('th', { text: t })))),
+    h('tbody', {}, rows.map((r) => h('tr', {}, r.map((v) => h('td', { text: v ?? '' })))))));
+}
+// Round ticks for 0..max: about `n` of them.
+function ticks(max, n, steps) {
+  const st = (steps || [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000, 5000, 10000]).find((x) => max / x <= n) || max;
+  const out = [];
+  for (let v = 0; v <= max + 1e-9; v += st) out.push(v);
+  if (out[out.length - 1] < max) out.push(out[out.length - 1] + st);
+  return out;
+}
+// The largest round value (1, 2 or 5 times a power of ten) not over v:
+// an axis tick that reads as a number a player would say.
+function roundBelow(v) {
+  if (!(v > 0)) return 0;
+  const p = 10 ** Math.floor(Math.log10(v));
+  return [5, 2, 1].map((x) => x * p).find((x) => x <= v);
+}
+const HOUR_STEPS = [600, 1200, 1800, 3600, 7200, 10800, 14400, 21600, 43200];
+const hoursTick = (v) => (v === 0 ? '0' : v < 3600 ? `${Math.round(v / 60)}m` : `${+(v / 3600).toFixed(1)}h`);
+// A legend: [[class of the swatch, label]], a line key for a line mark.
+function legend(items) {
+  return h('ul', { class: 'clegend' }, items.filter(Boolean).map(([k, t]) => h('li', {}, h('i', { class: 'sw ' + k }), t)));
+}
+// A meter: a share of a whole on a same-hue track, the figure beside it.
+function meter(share, cls, label) {
+  const pctv = share == null ? 0 : Math.max(0, Math.min(1, share)) * 100;
+  return h('span', { class: 'meter ' + (cls || ''), role: 'img', 'aria-label': label || `${Math.round(pctv)}%` },
+    h('i', { 'width%': pctv }));
 }
 
 // ------------------------------------------------------------ missing data
@@ -2097,6 +2201,21 @@ function scoringControls(a) {
     h('label', { class: 'specpick' }, h('span', { text: 'Weights' }), msel), pvpPick];
 }
 
+// One short line for where an upgrade comes from: the kind, the place, and
+// for a drop its chance with the kills it rests on (or that none is known),
+// a group or a key when the server says so.
+function srcShort(sr) {
+  const where = sr.zone || sr.dungeon_name || '';
+  if (sr.kind === 'drop') {
+    const odds = sr.chance_pct == null ? 'drop rate unknown' : `${Math.round(sr.chance_pct)}%${sr.kills ? ` over ${fmtNum(sr.kills)} kills` : ''}`;
+    return `drop in ${where || 'the world'}, ${odds}${sr.instance === 'dungeon' || sr.dungeon ? ', group needed' : ''}${sr.key ? `, needs ${sr.key}` : ''}`;
+  }
+  if (sr.kind === 'quest') return `quest${sr.zone ? ` in ${sr.zone}` : ''}${sr.level ? `, level ${sr.level}` : ''}`;
+  if (sr.kind === 'craft') return `craft${sr.profession ? `, ${sr.profession}` : ''}`;
+  if (sr.kind === 'ah') return 'auction house';
+  if (sr.kind === 'vendor') return `vendor${where ? ` in ${where}` : ''}`;
+  return sr.kind || '';
+}
 function renderAdvice(a) {
   const box = $('#advice');
   if (!box) return;
@@ -2131,9 +2250,9 @@ function renderAdvice(a) {
     }, true);
   }
   dollBadges(a.slots, a.source, a.mode && a.mode.label);
-  const view = state.adviceView || 'where';
+  const view = state.adviceView || 'slot';
   const toggle = h('div', { class: 'order', role: 'group', 'aria-label': 'Show upgrades' },
-    [['where', 'By where you get it'], ['slot', 'By slot']].map(([k, t]) => {
+    [['slot', 'By slot, weakest first'], ['where', 'By where you get it']].map(([k, t]) => {
       const b = h('button', { type: 'button', 'aria-pressed': String(view === k), text: t });
       b.addEventListener('click', () => { state.adviceView = k; if (state.advice) renderAdvice(state.advice); });
       return b;
@@ -2384,6 +2503,11 @@ function bisOnly(a, shown) {
 }
 
 // "By slot": one line a slot, your pick for it, and its BiS under it.
+// Nothing worn in a slot: "empty" only when the worn gear is known; with
+// the character sheet unread (a.estimated) it is unknown, never empty.
+function wornNone(a) {
+  return h('span', { class: 'sub', text: a.estimated ? 'unknown' : 'empty' });
+}
 function bySlot(a, picks) {
   const rows = [];
   const fixed = ['Head', 'Neck', 'Shoulder', 'Back', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet', 'Finger', 'Trinket', 'Weapons', 'Ranged'];
@@ -2396,14 +2520,29 @@ function bySlot(a, picks) {
     const u = p.best;
     const worn = wornFor(u, a).items;
     const s = primarySource(u);
+    // The worn item's share of the best in slot as a meter (the server's
+    // standing), then the pick, its gain, and where it comes from in a few
+    // words: the full source opens on click.
+    // The share of the item the pick replaces: the gain's left side (a pair
+    // slot's other ring or trinket is not this one), else that slot's standing.
+    const st = (a.slots || []).find((x) => x.slot === u.slot && x.standing && x.standing.pct != null);
+    const share = u.bis_pct != null ? (u.bis_pct_worn ?? 0) : st ? st.standing.pct : null;
     const tr = h('tr', { class: 'cand', 'data-slot': k, 'data-up': `${u.slot}-${u.item_id}` },
       h('th', { text: k }),
-      h('td', {}, worn.length ? worn.map((i) => itemChip(i, { label: false })) : h('span', { class: 'sub', text: 'empty' })),
+      h('td', { class: 'worncell' }, worn.length ? worn.map((i) => itemChip(i, { label: false })) : wornNone(a),
+        share != null && !a.estimated ? meter(share / 100, 'c1', `${share}% of best in slot`) : null),
       h('td', { class: 'best' }, itemChip(u)),
       h('td', { class: 'gain' }, upText(u)),
       h('td', {}, feasEl(u, a.level)),
-      h('td', { class: 'srccell' }, s ? sourceEl(s, a.level, ahOf(u)) : '', effortEl(u)));
-    const pair = pairEl(u, a, 'td');
+      h('td', { class: 'srccell' }, s ? h('details', { class: 'srcmore' }, h('summary', { text: srcShort(s) }), sourceEl(s, a.level, ahOf(u))) : '', effortEl(u)));
+    // The best in slot under the pick only when it is another item, folded:
+    // the pick's own badge already says BiS when it is the same.
+    let pair = pairEl(u, a, 'td');
+    if (pair && pair.classList.contains('same')) pair = null;
+    if (pair) {
+      const body = [...pair.childNodes];
+      fill(pair, h('details', { class: 'srcmore bismore' }, h('summary', { class: 'bismark', text: 'BiS elsewhere' }), ...body));
+    }
     const after = pair ? h('tr', { class: 'pairrow', 'data-slot': k }, h('th', { 'aria-hidden': 'true' }), pair) : null;
     if (pair) pair.setAttribute('colspan', '5');
     tr.querySelector('.best .itm').addEventListener('click', (e) => {
@@ -2420,10 +2559,15 @@ function bySlot(a, picks) {
   // Slots where you wear the best you can get, and the BiS is out of reach.
   for (const sl of bisOnly(a, new Set(order))) {
     const worn = sl.current ? [sl.current] : [];
+    // Same columns as the others: the worn share, "keep it", the BiS out of reach folded.
     rows.push(h('tr', { class: 'pairrow only', 'data-slot': slotKey(sl) }, h('th', { text: slotKey(sl) }),
-      h('td', {}, worn.length ? worn.map((i) => itemChip(i, { label: false })) : h('span', { class: 'sub', text: 'empty' })),
-      h('td', { class: 'pair', colspan: 4 }, h('span', { class: 'pairlabel', text: 'BiS' }), ...bisEl(sl.bis, a),
-        h('span', { class: 'pairwhy', text: 'Your pick: keep what you wear, nothing better is in reach.' }))));
+      h('td', { class: 'worncell' }, worn.length ? worn.map((i) => itemChip(i, { label: false })) : wornNone(a),
+        sl.standing && sl.standing.pct != null ? meter(sl.standing.pct / 100, 'c1', `${sl.standing.pct}% of best in slot`) : null),
+      h('td', { class: 'best' }, h('span', { class: 'sub', text: 'Keep what you wear' })),
+      h('td', { class: 'gain', text: 'nothing better in reach' }),
+      h('td'),
+      h('td', { class: 'srccell' }, h('details', { class: 'srcmore bismore' }, h('summary', { class: 'bismark', text: 'BiS out of reach' }),
+        ...bisEl(sl.bis, a)))));
   }
   return h('div', { class: 'tablewrap' }, h('table', { class: 'byslot' },
     h('thead', {}, h('tr', {}, ['Slot', 'Worn', 'Your pick', 'Gain', 'Opens', 'Source'].map((t) => h('th', { text: t })))),
@@ -2492,181 +2636,131 @@ function renderMarket(m, err) {
 
 // The climb's x axis: played time (the default; what pace and ETA use too)
 // or calendar time. Remembered per browser.
-function climbMode() {
-  if (PUBLIC) return 'played';  // no dates in the public climb
-  try { return localStorage.getItem('wow-climb') === 'calendar' ? 'calendar' : 'played'; } catch (e) { return 'played'; }
-}
-
-// Seconds played before the first tracked level, from Altoholic's /played
-// (header.played_total_s, total since level 1); 0 without it.
-function playedBefore(hd) {
-  if (!hd.played_total_s || hd.played_s === null || hd.played_s === undefined) return 0;
-  return Math.max(0, hd.played_total_s - hd.played_s);
-}
-
-// Level over played time: each finished level is as wide as its split (time
-// logged in at that level), the level in play as wide as the Recorder's
-// logged-in time since the ding. Offline time takes no room.
-function climbPlayed(d) {
-  const lv = d.levels.filter((l) => l.seconds > 0);
-  const hd = d.header;
-  if (!lv.length) return [];
-  const pts = [{ x: 0, level: lv[0].level }];
-  let x = 0;
-  for (const l of lv) {
-    x += l.seconds;
-    pts.push({ x, level: l.level + 1, ding: true, at: l.at });
-  }
-  const top = lv[lv.length - 1].level + 1;
-  const frac = hd.xp_max ? Math.min(0.999, (hd.xp || 0) / hd.xp_max) : 0;
-  if (hd.level === top && hd.time_in_level_s) pts.push({ x: x + hd.time_in_level_s, level: hd.level + frac, now: true, at: hd.seen });
-  return pts;
-}
-
-function climbCalendar(d) {
-  const lv = d.levels;
-  const hd = d.header;
-  const pts = [];
-  if (lv.length && lv[0].at) {
-    // Calendar start of the first tracked level: its ding minus its played
-    // time, a lower bound when there was time offline in between.
-    const t0 = toDate(lv[0].at);
-    if (t0) pts.push({ x: t0.getTime() - lv[0].seconds * 1000, level: lv[0].level });
-  }
-  for (const c of d.climb) pts.push({ x: toDate(c.t).getTime(), level: c.level, ding: true, at: c.t });
-  const seen = toDate(hd.seen);
-  const frac = hd.xp_max ? Math.min(0.999, (hd.xp || 0) / hd.xp_max) : 0;
-  if (seen && hd.level) pts.push({ x: seen.getTime(), level: hd.level + frac, now: true, at: hd.seen });
-  return pts.sort((p, q) => p.x - q.x);
-}
-
-function renderClimb(container, d) {
-  const hd = d.header;
-  if (!(d.climb || []).length && !d.levels.length) return;
-  // Drawn at its real width so the labels keep their size: on a hidden tab
-  // the width is 0, so wait until it shows (and redraw when it changes).
-  if (!container._ro && window.ResizeObserver) {
-    let w = 0;
-    container._ro = new ResizeObserver(() => {
-      const nw = Math.round(container.clientWidth);
-      if (nw && Math.abs(nw - w) > 8) { w = nw; renderClimb(container, container._d); }
+// The climb (owner, 1 Dec 2026: a trend is a chart): time per level as
+// columns, Polestar's route time for the level as a tick, each column in
+// the server's pace tone (wowstats.leveltime, insights.pace_verdict's
+// words); the level in play striped. Pick a column (pointer or keyboard):
+// where its time went, against your typical level, shows under the chart.
+// The slowest level against its plan is picked first (the server's).
+const PART_NAME = { dungeon_s: 'In a dungeon', fighting_s: 'Fighting', dead_s: 'Dead', flying_s: 'Flights and boats',
+  afk_s: 'AFK', rest_s: 'Questing, moving, town', unrecorded_s: 'Not recorded' };
+function climbColumns(d, pick) {
+  const tu = d.time_use || null;
+  const tl = (tu && tu.levels) || {};
+  const rows = d.levels.filter((l) => l.seconds > 0);
+  return (W) => {
+    if (!rows.length) return null;
+    const H = W < 520 ? 180 : 210;
+    const m = { l: 38, r: 6, t: 22, b: 24 };
+    const max = Math.max(...rows.map((r) => Math.max(r.seconds, r.route_s || 0)));
+    const tk = ticks(max, 4, HOUR_STEPS);
+    const top = tk[tk.length - 1];
+    const y = (v) => m.t + (H - m.t - m.b) * (1 - v / top);
+    const band = (W - m.l - m.r) / rows.length;
+    const bw = Math.max(3, Math.min(24, band - 2));
+    const svg = svgOf(W, H, `Time played per level against Polestar’s route, levels ${rows[0].level} to ${rows[rows.length - 1].level}`);
+    const { wrap, bind } = plot(svg, W);
+    for (const v of tk) {
+      svg.append(s('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }),
+        s('text', { class: 'axis', x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', text: hoursTick(v) }));
+    }
+    const every = Math.max(1, Math.ceil(26 / band));
+    const sel = tu && tu.slowest;
+    const last = rows[rows.length - 1].level;
+    rows.forEach((r, i) => {
+      const t = tl[r.level] || {};
+      const cx = m.l + band * (i + 0.5);
+      const tone = TONE[t.tone] || 'c1';
+      const g = s('g', { class: 'col lvlcol' + (r.partial ? ' partial' : ''), 'data-level': r.level },
+        s('rect', { class: 'hit', x: cx - band / 2, y: m.t - 16, width: band, height: H - m.t - m.b + 16 }),
+        s('path', { class: `mk ${tone}`, d: colPath(cx - bw / 2, bw, y(0), y(r.seconds)) }),
+        r.route_s ? s('line', { class: 'reftick', x1: cx - bw / 2 - 3, x2: cx + bw / 2 + 3, y1: y(r.route_s), y2: y(r.route_s) }) : null);
+      // The ratio printed on the slowest level and the newest finished one.
+      if (t.ratio != null && (r.level === sel || (r.level === last && !r.partial) || band >= 34)) {
+        g.append(s('text', { class: 'vlabel', x: cx, y: y(Math.max(r.seconds, r.route_s || 0)) - 5, 'text-anchor': 'middle', text: fmtX(t.ratio) }));
+      }
+      if ((rows.length - 1 - i) % every === 0) g.append(s('text', { class: 'axis', x: cx, y: H - 6, 'text-anchor': 'middle', text: r.level }));
+      bind(g, [`Level ${r.level}: ${dur(r.seconds)} played`, r.route_s ? `Polestar’s route: ${dur(r.route_s)}` : 'no route time',
+        t.ratio != null ? `${fmtX(t.ratio)}, ${t.verdict}` : null, r.partial ? 'partly recorded' : null], cx);
+      if (tl[r.level] && pick) {
+        g.classList.add('pickable');
+        g.addEventListener('click', () => pick(r.level));
+        g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(r.level); } });
+      }
+      svg.append(g);
     });
-    container._ro.observe(container);
-  }
-  container._d = d;
-  if (!container.clientWidth) return;
-  const mode = climbMode();
-  const played = mode === 'played';
-  const pts = played ? climbPlayed(d) : climbCalendar(d);
-  let routeShown = false;
-  if (pts.length < 2) return;
-
-  const W = Math.max(280, container.clientWidth || 600);
-  const H = W < 520 ? 190 : 230;
-  const m = { l: 34, r: 14, t: 12, b: 26 };
-  const x0 = pts[0].x;
-  const x1 = pts[pts.length - 1].x;
-  // Altoholic's /played: the hours played before tracking began, so the axis
-  // and the tooltips read total played since level 1.
-  const off = played ? playedBefore(hd) : 0;
-  const y0 = Math.floor(Math.min(...pts.map((p) => p.level)));
-  const y1 = Math.ceil(Math.max(...pts.map((p) => p.level)));
-  const x = (v) => m.l + ((v - x0) / Math.max(1, x1 - x0)) * (W - m.l - m.r);
-  const y = (v) => H - m.b - ((v - y0) / Math.max(1, y1 - y0)) * (H - m.t - m.b);
-
-  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img',
-    'aria-label': played
-      ? `Level over played time: level ${pts[0].level} to ${hd.level}, ${dur(off + x1 - x0)} played`
-      : `Level over calendar time, from ${pts[0].level} on ${day(new Date(x0))} to ${hd.level} on ${day(new Date(x1))}` });
-  // A label every level while they have 15px of room, else every 2, 5, 10.
-  const room = (H - m.t - m.b) / Math.max(1, y1 - y0);
-  const stepY = [1, 2, 5, 10].find((st) => room * st >= 15) || 10;
-  for (let v = Math.ceil(y0 / stepY) * stepY; v <= y1; v += stepY) {
-    svg.append(s('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }),
-      s('text', { class: 'axis', x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end', text: v }));
-  }
-  const fit = Math.max(1, Math.floor((W - m.l - m.r) / 64));
-  if (played) {
-    // One tick per round number of hours played, labels never touching.
-    const hours = (x1 - x0) / 3600;
-    const step = [1, 2, 5, 10, 20, 50, 100].find((h) => hours / h <= fit) || 200;
-    for (let hh = Math.floor(off / 3600 / step) * step + step; hh * 3600 <= off + x1 - x0; hh += step) {
-      const t = x0 + hh * 3600 - off;
-      svg.append(s('line', { class: 'grid-line', x1: x(t), x2: x(t), y1: m.t, y2: H - m.b, 'stroke-dasharray': '2 4' }),
-        s('text', { class: 'axis', x: x(t) + 4, y: H - 8, text: `${hh}h` }));
+    return wrap;
+  };
+}
+// Where one level's time went, part by part against the typical level (the
+// median of your finished levels the Recorder saw): bars with a tick.
+function timeUse(d, level) {
+  const tu = d.time_use;
+  const t = tu && tu.levels && tu.levels[level];
+  if (!t) return null;
+  const typ = tu.typical || {};
+  const keys = Object.keys(PART_NAME).filter((k) => (t.parts[k] || 0) > 0 || (typ[k] || 0) > 0);
+  const max = Math.max(...keys.map((k) => Math.max(t.parts[k] || 0, typ[k] || 0)), 1);
+  const lv = d.levels.find((l) => l.level === level) || {};
+  return h('div', { class: 'tuse', 'data-level': level },
+    h('p', { class: 'tuhead' }, 'Where the time went at ', h('b', { text: `level ${level}` }), ` (pick another level above): ${dur(t.played_s)} played`,
+      lv.route_s ? `, ${dur(lv.route_s)} on Polestar’s route` : '', t.ratio != null ? ` (${fmtX(t.ratio)}, ${t.verdict})` : '', '.'),
+    h('ul', { class: 'mlist tulist' }, keys.map((k) => h('li', { class: k === 'rest_s' ? 'rest' : k === 'unrecorded_s' ? 'unrec' : null,
+      title: k === 'rest_s' || k === 'unrecorded_s' ? (tu.why || {})[k] || null : null },
+      h('span', { class: 'mname', text: (tu.names || PART_NAME)[k] }),
+      h('span', { class: 'meter c1 withref', role: 'img', 'aria-label': `${dur(t.parts[k])}, typical ${dur(typ[k])}` },
+        h('i', { 'width%': ((t.parts[k] || 0) / max) * 100 }),
+        typ[k] != null ? h('b', { class: 'ref', 'left%': ((typ[k] || 0) / max) * 100 }) : null),
+      h('span', { class: 'mval' }, h('b', { text: dur(t.parts[k] || 0) })),
+      h('span', { class: 'mval sub', text: typ[k] != null ? `typical ${dur(typ[k])}` : '' })))),
+    legend([['mk c1', `level ${level}`], ['tick', `your typical level (median of ${plural(tu.typical_n || 0, 'level')})`]]));
+}
+// Gold per level (wowstats.analysis.pages.level_gold): what came in above
+// the line, what went out below, the net in the tooltip; a level without
+// a figure shows a dash and the server's why.
+function goldColumns(rows) {
+  return (W) => {
+    const got = rows.filter((r) => r.gold && r.gold.net_copper != null);
+    if (!got.length) return null;
+    const H = 170;
+    const m = { l: 44, r: 6, t: 10, b: 22 };
+    const up = Math.max(...got.map((r) => r.gold.income_copper || 0), 1);
+    const dn = Math.max(...got.map((r) => r.gold.spent_copper || 0), 1);
+    const span = up + dn;
+    const y0 = m.t + (H - m.t - m.b) * (up / span);
+    const k = (H - m.t - m.b) / span;
+    const band = (W - m.l - m.r) / rows.length;
+    const bw = Math.max(3, Math.min(20, band - 2));
+    const svg = svgOf(W, H, 'Gold in and out per level');
+    const { wrap, bind } = plot(svg, W);
+    const g1 = roundBelow(up / 10000);
+    const g2 = roundBelow(dn / 10000);
+    for (const [v, yy] of [[g1, y0 - g1 * 10000 * k], [0, y0], [g2, y0 + g2 * 10000 * k]]) {
+      if (v === 0 && yy !== y0) continue;
+      svg.append(s('line', { class: yy === y0 ? 'baseline' : 'grid-line', x1: m.l, x2: W - m.r, y1: yy, y2: yy }),
+        s('text', { class: 'axis', x: m.l - 6, y: yy + 4, 'text-anchor': 'end', text: yy === y0 ? '0' : `${yy < y0 ? '+' : '−'}${v}g` }));
     }
-  } else {
-    // One tick per local midnight; thinned so labels never touch.
-    const days = [];
-    const d0 = new Date(x0); d0.setHours(24, 0, 0, 0);
-    for (let t = d0.getTime(); t <= x1; t += 86400000) days.push(t);
-    const every = Math.max(1, Math.ceil(days.length / fit));
-    days.forEach((t, i) => {
-      svg.append(s('line', { class: 'grid-line', x1: x(t), x2: x(t), y1: m.t, y2: H - m.b, 'stroke-dasharray': '2 4' }));
-      if (i % every === 0) svg.append(s('text', { class: 'axis', x: x(t) + 4, y: H - 8, text: shortDay.format(new Date(t)) }));
+    const every = Math.max(1, Math.ceil(26 / band));
+    rows.forEach((r, i) => {
+      const gd = r.gold || {};
+      const cx = m.l + band * (i + 0.5);
+      const g = s('g', { class: 'col' }, s('rect', { class: 'hit', x: cx - band / 2, y: m.t, width: band, height: H - m.t - m.b }));
+      if (gd.net_copper != null) {
+        // Gold in the series colour, spending muted: blue and red mean ahead and behind (pace).
+        g.append(s('path', { class: 'mk c1', d: colPath(cx - bw / 2, bw, y0 - 1, y0 - 1 - (gd.income_copper || 0) * k) }),
+          s('path', { class: 'mk c0', d: colPath(cx - bw / 2, bw, y0 + 1, y0 + 1 + (gd.spent_copper || 0) * k) }));
+        bind(g, [`Level ${r.level}: ${gd.net_copper < 0 ? '−' : '+'}${coinText(Math.abs(gd.net_copper))} net`,
+          `in ${coinText(gd.income_copper || 0)}, out ${coinText(gd.spent_copper || 0)}`,
+          gd.to_level ? `counted to level ${gd.to_level}` : null], cx);
+      } else {
+        g.append(s('text', { class: 'axis', x: cx, y: y0 + 4, 'text-anchor': 'middle', text: '–' }));
+        bind(g, [`Level ${r.level}: no figure`, gd.why || 'no purse reading'], cx);
+      }
+      if ((rows.length - 1 - i) % every === 0) g.append(s('text', { class: 'axis', x: cx, y: H - 5, 'text-anchor': 'middle', text: r.level }));
+      svg.append(g);
     });
-  }
-  // Stairs: the level holds until the ding.
-  let dPath = `M${x(pts[0].x)},${y(pts[0].level)}`;
-  for (let i = 1; i < pts.length; i++) {
-    const p = pts[i];
-    const prev = pts[i - 1];
-    dPath += ` H${x(p.x)}`;
-    if (!p.now) dPath += ` V${y(p.level)}`;
-    else dPath += ` V${y(Math.max(prev.level, Math.floor(p.level)))}`;
-  }
-  // A wash of gold under the stairs, fading to nothing at the floor.
-  svg.prepend(s('defs', {}, s('linearGradient', { id: 'climbfill', x1: 0, y1: 0, x2: 0, y2: 1 },
-    s('stop', { offset: 0, class: 'stop-a' }), s('stop', { offset: 1, class: 'stop-b' }))));
-  svg.append(s('path', { class: 'area', d: `${dPath} V${H - m.b} H${x(pts[0].x)} Z` }));
-  svg.append(s('path', { class: 'line', d: dPath }));
-  // Polestar's route from the same start, level by level, where it has a time.
-  if (played) {
-    const lv = d.levels.filter((l) => l.seconds > 0);
-    let rx = x0;
-    let rPath = '';
-    for (const l of lv) {
-      if (!l.route_s) break;
-      if (!rPath) rPath = `M${x(rx)},${y(l.level)}`;
-      rx += l.route_s;
-      if (rx > x1) break;
-      rPath += ` H${x(rx)} V${y(l.level + 1)}`;
-    }
-    if (rPath) {
-      svg.append(s('path', { class: 'route', d: rPath }, s('title', { text: 'Polestar’s route' })));
-      routeShown = true;
-    }
-  }
-  // Tooltips carry the other axis: the date on the played chart, the played
-  // time on the calendar one.
-  const playedAt = {};
-  for (const p of climbPlayed(d)) playedAt[Math.floor(p.level)] = playedBefore(hd) + p.x;
-  for (const p of pts) {
-    const lvl = Math.floor(p.level);
-    const other = played ? (p.at ? `, ${when(p.at)}` : '') : (playedAt[lvl] !== undefined ? `, ${dur(playedAt[lvl])} played` : '');
-    if (p.ding) {
-      const cx = x(p.x);
-      const cy = y(p.level);
-      svg.append(s('path', { class: 'ding', d: `M${cx} ${cy - 6}L${cx + 5} ${cy}L${cx} ${cy + 6}L${cx - 5} ${cy}Z` },
-        s('title', { text: `Level ${p.level}` + (played ? ` after ${dur(off + p.x - x0)} played` : '') + other })));
-    } else if (p.now) {
-      const progress = hd.at_level_cap ? '' : `, ${Math.floor((p.level % 1) * 100)}% through`;
-      svg.append(s('circle', { class: 'now', cx: x(p.x), cy: y(p.level), r: 5 },
-        s('title', { text: `Now: level ${hd.level}${progress}` + (played ? `, ${dur(off + p.x - x0)} played` : '') + other })));
-    }
-  }
-  const since = off
-    ? `Played since level 1 (Altoholic’s /played; recorded from level ${hd.first_level})`
-    : hd.first_partial || (hd.first_level && hd.first_level > 1)
-      ? `Played since tracking began (level ${hd.first_level})` : 'Played time';
-  const toggle = PUBLIC ? null : h('button', { type: 'button', class: 'linkish', text: played ? 'Show dates' : 'Show played time' });
-  if (toggle) toggle.addEventListener('click', () => {
-    try { localStorage.setItem('wow-climb', played ? 'calendar' : 'played'); } catch (e) { /* private mode */ }
-    renderClimb(container, d);
-  });
-  fill(container, svg, h('p', { class: 'axis-cap' },
-    h('span', { text: played ? `${since}; offline time takes no room.` : 'Calendar days; the flat stretches include time offline.' }),
-    routeShown ? h('span', { class: 'routekey', text: ' Dashed: Polestar’s route from the same start.' }) : null, ' ', toggle));
+    return wrap;
+  };
 }
 
 function renderLevels(d) {
@@ -2678,58 +2772,54 @@ function renderLevels(d) {
     else emptyNote(body, 'No finished level yet.', 'Play to the next level with Polestar on, then /reload.');
     return;
   }
+  const tu = d.time_use;
   const done = lv.filter((l) => !l.partial);
-  const parts = [`${dur(hd.played_s)} played since tracking began at level ${hd.first_level}`];
-  if (hd.time_in_level_s > 0) parts.push(`including ${dur(hd.time_in_level_s)} at level ${hd.level}`);
-  const rt = routeTotals(d);
-  if (hd.played_total_s) parts.push(`${dur(hd.played_total_s)} since level 1 (Altoholic’s /played)`);
-  // The counts say their population (wowstats.analysis.pages.climb): the
-  // completed levels' totals, and the level in play's so far apart from them.
-  const cn = hd.counts || {};
-  const cl = cn.completed_levels;
-  if (cl && cl.kills !== null && cl.kills !== undefined) {
-    const span = cl.from_level === cl.to_level ? `level ${cl.from_level}` : `levels ${cl.from_level}–${cl.to_level}`;
-    parts.push(`${fmtNum(cl.kills)} kills and ${fmtNum(cl.quests || 0)} quests handed in over the completed levels (${span})`);
-  }
-  const fastest = done.length ? done.reduce((a, b) => (b.seconds < a.seconds ? b : a)) : null;
   const slowest = done.length ? done.reduce((a, b) => (b.seconds > a.seconds ? b : a)) : null;
-  let lede = parts.join(', ') + '.';
-  if (fastest && slowest && fastest !== slowest) lede += ` Fastest was ${fastest.level} (${dur(fastest.seconds)}), slowest ${slowest.level} (${dur(slowest.seconds)}).`;
-  const cur = cn.current_level;
-  if (cur && cur.kills !== null && cur.kills !== undefined) lede += ` Level ${cur.level} so far: ${fmtNum(cur.kills)} kills and ${fmtNum(cur.quests || 0)} quests, not in those totals.`;
-  // The pace against the route: the server's figure over its levels, the
-  // Overview's (insights.route_pace).
   const rp = d.route_pace;
   const span = rp && rp.route_levels && rp.route_levels.length
-    ? (rp.route_levels.length === 1 ? `level ${rp.route_levels[0]}` : `the last ${rp.route_levels.length} levels (${rp.route_levels[0]}-${rp.route_levels[rp.route_levels.length - 1]})`) : null;
-  if (span) lede += ` On ${span} you played ${dur(rp.played_s)} where Polestar’s route plans ${dur(rp.route_s)}.`;
-  // Closed: the chart, then one sentence (the pace against the route, the slowest level).
-  const slow = slowest && fastest !== slowest ? `level ${slowest.level} was the slowest at ${dur(slowest.seconds)}` : null;
-  const said = span
-    ? `${cap(span)} took ${fmtX(rp.route_ratio)} Polestar’s route time${slow ? `; ${slow}` : ''}.`
-    : slow ? `${cap(slow)}.` : `${dur(hd.played_s)} played since tracking began at level ${hd.first_level}.`;
-
-  const chart = h('div', { class: 'climb' });
-  const max = Math.max(...lv.map((l) => l.seconds), 1);
-  const rows = h('ul', { class: 'rows levels' }, [...lv].reverse().map((l) =>
-    h('li', { class: l.partial ? 'partial' : '' },
-      h('span', { class: 'lv', text: l.level }),
-      h('div', {},
-        h('div', { class: 'track' }, h('div', { class: 'fill', 'width%': (l.seconds / max) * 100 })),
-        l.route_s ? h('div', { class: 'track route', title: `Polestar’s route: ${dur(l.route_s)}` },
-          h('div', { class: 'fill', 'width%': Math.min(100, (l.route_s / max) * 100) })) : null,
-        h('div', { class: 'meta' },
-          'kills' in l ? h('span', { class: 'dot k' }, h('b', { text: l.kills ?? '?' }), ' kills') : null,
-          'quests' in l ? h('span', { class: 'dot q' }, h('b', { text: l.quests ?? '?' }), ' quests') : null,
-          l.route_s ? h('span', { class: 'dot r' }, 'route ', h('b', { text: dur(l.route_s) })) : null,
-          l.at ? h('span', { text: day(l.at) }) : null)),
-      h('span', { class: 'val' }, dur(l.seconds),
-        h('small', { text: l.partial ? 'partly recorded' : (l.xp_per_hour ? `${fmtK(l.xp_per_hour)} XP/h` : '') })))));
-  fill(body, chart, headline(said), obsLine(),
-    more(h('p', { class: 'lede', text: lede }), rows),
-    sourcesLine('Time played per level; a striped bar was only partly recorded (the tracking started during it), so it is not counted in the pace.'
-      + (rt.n ? ' The thin bar under it is Polestar’s route time for that level.' : '')));
-  renderClimb(chart, d);
+    ? (rp.route_levels.length === 1 ? `level ${rp.route_levels[0]}` : `levels ${rp.route_levels[0]}-${rp.route_levels[rp.route_levels.length - 1]}`) : null;
+  const sel = tu && tu.slowest != null ? tu.slowest : null;
+  const selRow = sel != null ? (tu.levels || {})[sel] : null;
+  const played = hd.played_total_s || hd.played_s;
+  const figs = h('dl', { class: 'kpis' },
+    span ? kpi(fmtX(rp.route_ratio), 'Polestar’s route time', `${cap(rp.verdict || '')}, ${span}`) : null,
+    selRow ? kpi(dur(selRow.played_s), `level ${sel}, furthest over plan`, selRow.ratio != null ? `${fmtX(selRow.ratio)} its route time` : null)
+      : slowest ? kpi(dur(slowest.seconds), `level ${slowest.level}, the slowest`) : null,
+    played ? kpi(dur(played), hd.played_total_s ? 'played since level 1' : `played since level ${hd.first_level}`) : null);
+  const tuHost = h('div', { class: 'tuhost' });
+  const pick = (level) => {
+    fill(tuHost, timeUse(d, level));
+    document.querySelectorAll('#levels .lvlcol').forEach((g) => g.classList.toggle('sel', +g.dataset.level === level));
+  };
+  const tones = [...new Map(Object.values((tu && tu.levels) || {}).filter((t) => t.tone).map((t) => [t.tone, t.verdict])).entries()];
+  const chart = chartHost('climb', climbColumns(d, tu ? pick : null));
+  // The level record: a list a player scans, numbers aligned.
+  const gold = lv.some((l) => l.gold);
+  const table = h('div', { class: 'tablewrap' }, h('table', { class: 'record' },
+    h('thead', {}, h('tr', {}, ['Level', 'Played', 'Route', '× route', 'Kills', 'Quests', 'XP an hour', ...(gold ? ['Gold'] : []), 'Reached'].map((t) => h('th', { text: t })))),
+    h('tbody', {}, [...lv].reverse().map((l) => {
+      const t = ((tu && tu.levels) || {})[l.level] || {};
+      const g = l.gold || {};
+      return h('tr', { class: l.partial ? 'partial' : '' },
+        h('td', { text: l.level }), h('td', { text: dur(l.seconds) }), h('td', { text: l.route_s ? dur(l.route_s) : '–' }),
+        h('td', {}, t.ratio != null ? h('span', { class: 'tone ' + (TONE[t.tone] || ''), text: fmtX(t.ratio) }) : '–'),
+        h('td', { text: l.kills ?? '–' }), h('td', { text: l.quests ?? '–' }),
+        h('td', { text: l.partial ? 'partly recorded' : l.xp_per_hour ? fmtNum(l.xp_per_hour) : '–' }),
+        ...(gold ? [h('td', { title: g.why || null, text: g.net_copper == null ? '–' : `${g.net_copper < 0 ? '−' : '+'}${coinText(Math.abs(g.net_copper))}` })] : []),
+        h('td', { text: l.at ? day(l.at) : '' }));
+    }))));
+  const goldOn = lv.some((l) => l.gold && l.gold.net_copper != null);
+  fill(body, figs, chart,
+    legend([...tones.map(([tone, words]) => [`mk ${TONE[tone]}`, cap(words)]), lv.some((l) => l.route_s) ? ['tick', 'Polestar’s route time'] : null,
+      lv.some((l) => l.partial) ? ['mk partial', 'partly recorded'] : null]),
+    tuHost,
+    goldOn ? [h('h3', { text: 'Gold per level' }), chartHost('gold', goldColumns(lv.filter((l) => l.seconds > 0 || l.gold))),
+      legend([['mk c1', 'came in'], ['mk c0', 'spent on training']])] : null,
+    more(h('h3', { text: 'Every level' }), table),
+    sourcesLine('Time played per level from Polestar’s splits; a striped column was only partly recorded (tracking started during it). The tick is Polestar’s route time for the level; the colour and its words are the pace against it, as on the Overview.',
+      tu ? `Where the time went: the Recorder’s online time at that level, split by what it records (in a dungeon; outside one: fighting, dead, flights and boats, AFK). Questing, moving, town: ${(tu.why || {}).rest_s || ''}.${Object.values(tu.levels || {}).some((t) => t.parts.unrecorded_s > 0) ? ` Not recorded: ${(tu.why || {}).unrecorded_s || ''}.` : ''} The parts add up to the level’s played time.` : null,
+      goldOn ? 'Gold per level: the purse between two readings counts in the level of the first, so a level can run to a later one.' : null));
+  if (sel != null) pick(sel);
 }
 
 // ------------------------------------------------------------ fights
@@ -2772,14 +2862,144 @@ function lfSaid(f) {
   if (bs.length < 2 || !lf) return { said: 'one talent build so far: nothing to compare yet', short: 'one talent build so far' };
   return { said: `no index against the build before: ${lf.why || 'too few like fights'}`, short: 'no build index: see Fights' };
 }
-// Chain pulls as the server counts them (wowstats.fightmix): no line when
-// the fights have no chain to read.
-function chainLine(mx) {
-  if (mx.in_chain == null) return null;
-  const n = mx.ready_stops;
-  const stops = n == null ? '' : n === 0 ? '; you never stopped while ready to pull'
-    : `; you stopped ${fmtNum(n)} time${n === 1 ? '' : 's'} while ready to pull, ${dur(mx.ready_stop_s)} in all`;
-  return h('p', { class: 'chains', text: `Chain pulls: ${pct(mx.in_chain)} of your fights came in a chain, ${Number(mx.chain_fights).toFixed(1)} fights a chain${stops}.` });
+// A talent change on like fights (wowstats.fightmix.like_for_like): one row
+// per change, two small panels on their own axes (damage a second, seconds
+// a kill), the build before as a ring, the build after as a dot, the
+// server's index and word beside them, and what it could use. No index:
+// the server's why, in place of the picture.
+function buildDumbbells(f) {
+  const all = f.builds || [];
+  const bs = all.filter((b) => b.like_for_like);
+  if (!bs.length) {
+    return all.length === 1 ? h('p', { class: 'cnote', text: 'One talent build so far: nothing to compare yet.' }) : null;
+  }
+  const name = (b) => `${b.spec || ''} ${b.build || ''}`.trim() || 'build';
+  const prev = (b) => name(all[all.indexOf(b) - 1] || {});
+  // One shared scale: seconds a kill on like fights, before and after (kill
+  // speed is the goal; damage is the text beside it).
+  // Set from the rows shown (below), so a folded old change can't widen
+  // it; its ends and ticks are round seconds.
+  let x0 = 0, x1 = 1, st = 1;
+  const grid = () => { const out = []; for (let v = x0; v <= x1 + 1e-9; v += st) out.push(v); return out; };
+  const m = { l: 8, r: 8 };
+  const xs = (W) => (v) => m.l + ((v - x0) / (x1 - x0)) * (W - m.l - m.r);
+  const row = (b) => (W) => {
+    const lf = b.like_for_like;
+    const pair = lf.s_per_kill;
+    const H = 28;
+    const x = xs(W);
+    const svg = svgOf(W, H, `${name(b)} against ${prev(b)}: seconds a kill on like fights`);
+    const { wrap, bind } = plot(svg, W);
+    for (const t of grid()) {
+      svg.append(s('line', { class: 'grid-line', x1: x(t), x2: x(t), y1: 0, y2: H }));
+    }
+    if (!pair || pair[0] == null || pair[1] == null) return wrap;
+    const [a, c] = pair.map(x);
+    const g = s('g', { class: 'dumb' }, s('rect', { class: 'hit', x: 0, y: 0, width: W, height: H }),
+      s('line', { class: 'stem', x1: a, x2: c, y1: H / 2, y2: H / 2 }),
+      s('circle', { class: 'before', cx: a, cy: H / 2, r: 5 }), s('circle', { class: 'after', cx: c, cy: H / 2, r: 5 }));
+    bind(g, [`${name(b)}: ${pair[1]} s a kill`, `${prev(b)}: ${pair[0]} s a kill`], c);
+    svg.append(g);
+    return wrap;
+  };
+  const axis = (W) => {
+    const x = xs(W);
+    const svg = svgOf(W, 18, 'Seconds a kill scale');
+    for (const t of grid()) {  // the end ticks anchored inward, never clipped
+      svg.append(s('text', { class: 'axis', x: x(t), y: 12, 'text-anchor': t === x0 ? 'start' : t >= x1 - 1e-9 ? 'end' : 'middle', text: `${t} s` }));
+    }
+    return svg;
+  };
+  const verdict = (lf) => (lf.dps_index != null || lf.index != null
+    ? h('span', { class: 'bidx' },
+      lf.index != null ? h('span', {}, h('b', { text: `${Number(lf.index).toFixed(2)}×` }), ` time a kill, ${lf.word}`) : null,
+      lf.dps_index != null ? h('span', {}, h('b', { text: `${Number(lf.dps_index).toFixed(2)}×` }), ` damage, ${lf.dps_word}`) : null)
+    : h('span', { class: 'bidx' }, h('b', { text: 'Can’t tell yet' }), h('span', { class: 'sub', text: lf.why || 'too few like fights' })));
+  const used = (lf) => (Array.isArray(lf.fights_used) && Array.isArray(lf.fights)
+    ? `${fmtNum(lf.fights_used[1])} of ${fmtNum(lf.fights[1])} like fights (before: ${fmtNum(lf.fights_used[0])} of ${fmtNum(lf.fights[0])})` : '');
+  // Rows: the changes with an index, newest first, at most four; the ones
+  // without fold into one line (a build changed every level compares nothing).
+  const has = (b) => b.like_for_like.dps_index != null || b.like_for_like.index != null;
+  const rated = bs.filter(has).reverse();
+  const unrated = bs.filter((b) => !has(b));
+  const newest = bs[bs.length - 1];
+  const shown = rated.slice(0, 4);
+  if (!has(newest)) shown.unshift(newest);
+  const left = bs.length - shown.length;
+  const vals = shown.flatMap((b) => b.like_for_like.s_per_kill || []).filter((x) => x != null);
+  if (vals.length) {
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    st = [1, 2, 5, 10, 20, 30, 60].find((x) => (hi - lo) / x <= 3) || 60;
+    x0 = Math.max(0, Math.floor(lo / st) * st - (lo % st === 0 ? st : 0));
+    x1 = Math.ceil(hi / st) * st + (hi % st === 0 ? st : 0);
+  }
+  const li = (b) => h('li', {},
+    h('span', { class: 'bname' }, h('b', { text: name(b) }), h('span', { class: 'sub', text: ` after ${prev(b)}` })),
+    has(b) ? chartHost('dbrow', row(b)) : h('span'),
+    verdict(b.like_for_like),
+    h('span', { class: 'bused sub', text: used(b.like_for_like) }));
+  return h('div', { class: 'builds' },
+    h('ol', { class: 'blist' }, shown.map(li),
+      rated.length ? h('li', { class: 'baxis', 'aria-hidden': 'true' }, h('span'), chartHost('dbrow', axis), h('span', { class: 'sub', text: 'seconds a kill, shorter is faster' })) : null),
+    left ? h('p', { class: 'cnote', text: `${plural(left, 'older talent change')}${unrated.length - (has(newest) ? 0 : 1) === left ? ': too few like fights to tell' : ''}.` }) : null,
+    rated.length ? legend([['ring', 'build before'], ['dot c1', 'build after']]) : null,
+    twin('Talent changes on like fights', ['Build', 'Against', 'Damage index', 'Time a kill index', 'Like fights used'],
+      bs.map((b) => [name(b), prev(b), lfText(b.like_for_like, 'dps'), lfText(b.like_for_like, 's'), lfCover(b.like_for_like)])));
+}
+// Mobs below / at / above your level as one thin segmented bar (the mix's
+// band, fightmix.band), each part named with its share.
+function mixStrip(mx) {
+  const parts = [['below', 'below you', mx.below], ['at', 'at your level', mx.at], ['above', 'above you', mx.above]];
+  if (parts.every(([, , v]) => v == null)) return null;
+  return h('div', { class: 'mixstrip' },
+    h('div', { class: 'seg', role: 'img', 'aria-label': parts.map(([, t, v]) => `${pct(v)} ${t}`).join(', ') },
+      parts.filter(([, , v]) => v).map(([k, , v]) => h('i', { class: 'p-' + k, 'width%': v * 100 }))),
+    h('ul', { class: 'clegend' }, parts.map(([k, t, v]) => h('li', {}, h('i', { class: 'sw p-' + k }), h('b', { text: pct(v) }), ` ${t}`))));
+}
+// A list a player scans, each row with a bar: pull sizes (fights per size,
+// with its seconds a kill and deaths beside).
+function pullList(rows) {
+  if (!rows.length) return null;
+  const max = Math.max(...rows.map((r) => r.fights || 0), 1);
+  return h('ul', { class: 'mlist' }, rows.map((r) => h('li', {},
+    h('span', { class: 'mname', text: r.label || String(r.attackers) }),
+    meter((r.fights || 0) / max, 'c1', `${fmtNum(r.fights)} fights`),
+    h('span', { class: 'mval' }, h('b', { text: fmtNum(r.fights) }), ' fights'),
+    h('span', { class: 'mval' }, h('b', { text: r.s_per_kill == null ? '–' : secs(r.s_per_kill) }), ' a kill'),
+    h('span', { class: 'mval' + (r.deaths ? ' warn' : '') }, h('b', { text: fmtNum(r.deaths) }), r.deaths === 1 ? ' death' : ' deaths'))));
+}
+// Columns of seconds a kill over a category (level, mob level), the fights
+// behind each in the tooltip and under the axis when there is room.
+function speedColumns(rows, label, caption) {
+  return (W) => {
+    const got = rows.filter((r) => r.s_per_kill != null);
+    if (!got.length) return null;
+    const H = 150;
+    const m = { l: 34, r: 4, t: 10, b: 34 };
+    const tk = ticks(Math.max(...got.map((r) => r.s_per_kill)), 3, [5, 10, 15, 20, 30, 60]);
+    const top = tk[tk.length - 1];
+    const y = (v) => m.t + (H - m.t - m.b) * (1 - v / top);
+    const band = (W - m.l - m.r) / rows.length;
+    const bw = Math.min(24, band * 0.62);
+    const svg = svgOf(W, H, caption);
+    const { wrap, bind } = plot(svg, W);
+    for (const v of tk) {
+      svg.append(s('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }),
+        s('text', { class: 'axis', x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', text: `${v}s` }));
+    }
+    const every = Math.max(1, Math.ceil(28 / band));
+    rows.forEach((r, i) => {
+      const cx = m.l + band * (i + 0.5);
+      const g = s('g', { class: 'col' }, s('rect', { class: 'hit', x: cx - band / 2, y: m.t, width: band, height: H - m.t - m.b }));
+      if (r.s_per_kill != null) g.append(s('path', { class: 'mk c1', d: colPath(cx - bw / 2, bw, y(0), y(r.s_per_kill)) }));
+      if (i % every === 0) g.append(s('text', { class: 'axis', x: cx, y: H - 19, 'text-anchor': 'middle', text: label(r) }));
+      if (i % every === 0 && band >= 26) g.append(s('text', { class: 'axis n', x: cx, y: H - 4, 'text-anchor': 'middle', text: fmtNum(r.fights) }));
+      bind(g, [r.s_per_kill == null ? 'too few kills' : `${secs(r.s_per_kill)} a kill`, label(r, true),
+        `${fmtNum(r.fights)} fights` + (r.dps != null ? `, ${r.dps.toFixed(1)} damage a second` : '')], cx);
+      svg.append(g);
+    });
+    return wrap;
+  };
 }
 function renderFights(f) {
   const box = $('#fights');
@@ -2789,95 +3009,87 @@ function renderFights(f) {
   if (!f) { fill(body, h('p', { class: 'empty', text: 'Kill speed can’t be read right now. Reload the page in a minute.' })); return; }
   const tip = fightDo(f);
   const kids = [];
-  let mixDetails = null;
   // A mix with neither a level gap nor a pull size (fights logged before
-  // the fight context) says nothing: the block reads as it did without one.
+  // the fight context) says nothing: the block reads without one.
   const mixed = f.mix && (f.mix.level_gap != null || f.mix.pull_creatures != null);
-  if (f.basis === 'combatlog' && mixed) {
-    // No kill speed without its level gap and pull mix (owner, 2026-11-30).
-    // The all-fights speed leads; the like-for-like index (wowstats.fightmix,
-    // B over A on the same mix of fights) says how the newest build moved.
-    const mx = f.mix;
-    // Did you get stronger: the damage-a-second index on like fights against
-    // the build before (your own output). The seconds-a-kill index moves with
-    // the mobs' health too: it sits in Details.
-    const moved = `; ${lfSaid(f).said}`;
-    kids.push(headline(`${secs(f.s_per_kill)} a kill over your ${fmtNum(f.fights)} logged fights since ${day(f.since)}${moved}.`),
-      figures([
-        [secs(f.s_per_kill), 'a kill'],
-        [mx.level_gap == null ? '?' : `${mx.level_gap > 0 ? '+' : ''}${Number(mx.level_gap).toFixed(1)}`, 'level gap, mobs against you',
-          mx.above == null ? null : `${pct(mx.above)} 3 or more levels above you`],
-        [mx.pull_creatures == null ? '?' : Number(mx.pull_creatures).toFixed(2), 'mobs a pull',
-          mx.multi_pull == null ? null : `${pct(mx.multi_pull)} of pulls 2 or more`]]),
-      chainLine(mx),
-      tip, mobLine(f), (tip || f.mob_level) ? null : obsLine());
-    const pw = (mx.power || []).map((p) => [cap(String(p.type).replace('_', ' ')), fmtNum(p.fights),
-      p.start_pct != null ? `${Math.round(p.start_pct)}% at the pull` : p.means || '?']);
-    mixDetails = [h('h3', { text: 'What the fights were' }), fightTable(['', 'All fights'], [
-      ['Fights', fmtNum(mx.n)],
-      ['Mobs below / at / above your level', [mx.below, mx.at, mx.above].map(pct).join(' / ')],
+  if (f.basis === 'combatlog') {
+    const mx = f.mix || {};
+    // No kill speed without its mix (owner, 2026-11-30): the level gap and
+    // the pull size stand beside it, and the build index under it.
+    kids.push(tip, h('dl', { class: 'kpis' },
+      kpi(secs(f.s_per_kill), 'a kill', `over ${fmtNum(f.fights)} fights since ${day(f.since)}`),
+      // At most three figures closed (owner, 2026-11-30): with the mix,
+      // damage a second shows in the talent-change panels instead.
+      mixed ? null : kpi(f.dps == null ? '–' : fmtNum(f.dps), 'damage a second', f.dps == null ? 'no damage in these fights' : 'while hitting, pets included'),
+      mixed ? kpi(mx.level_gap == null ? '–' : `${mx.level_gap > 0 ? '+' : ''}${Number(mx.level_gap).toFixed(1)}`, 'levels, mobs against you',
+        mx.level_gap == null ? 'no mob level in these fights' : null) : null,
+      mixed ? kpi(mx.pull_creatures == null ? '–' : Number(mx.pull_creatures).toFixed(1), 'mobs a pull',
+        mx.multi_pull == null ? 'no pull size in these fights' : `${pct(mx.multi_pull)} of pulls 2 or more`) : null),
+    mixed ? mixStrip(mx) : null,
+    h('h3', { text: 'Since each talent change, on like fights' }),
+    buildDumbbells(f),
+    mobLine(f));
+    const pl = f.by_pull || [];
+    const lv = f.by_level || [];
+    const mb = f.by_mob || [];
+    const chain = mixed && mx.in_chain != null ? h('dl', { class: 'kpis small' },
+      kpi(pct(mx.in_chain), 'of fights in a chain', `${Number(mx.chain_fights).toFixed(1)} fights a chain`),
+      mx.ready_stops == null ? null : kpi(fmtNum(mx.ready_stops), 'stops while ready to pull', mx.ready_stops ? `${dur(mx.ready_stop_s)} in all` : null),
+      mx.gap_before_s == null ? null : kpi(secs(mx.gap_before_s), 'between fights', 'the median')) : null;
+    const grid = h('div', { class: 'fgrid' },
+      pl.length ? h('section', {}, h('h3', { text: 'Pull size' }), pullList(pl)) : null,
+      chain ? h('section', {}, h('h3', { text: 'Chain pulls' }), chain) : null,
+      lv.length ? h('section', {}, h('h3', { text: 'Seconds a kill by your level' }),
+        chartHost('cols', speedColumns(lv, (r, long) => (long ? `Level ${r.level}` : String(r.level)), 'Seconds a kill by your level')),
+        twin('By level', ['Level', 'Fights', 'Kills', 'A kill', 'Damage a second'], lv.map((r) => [r.level, fmtNum(r.fights), fmtNum(r.kills), secs(r.s_per_kill), r.dps == null ? '' : r.dps.toFixed(1)]))) : null,
+      mb.length ? h('section', {}, h('h3', { text: 'Seconds a kill by mob level against yours' }),
+        chartHost('cols', speedColumns(mb, (r, long) => (long ? `Mobs ${r.vs > 0 ? '+' : ''}${r.vs} against you` : `${r.vs > 0 ? '+' : ''}${r.vs}`), 'Seconds a kill by mob level against yours')),
+        twin('By mob level', ['Mob level against yours', 'Fights', 'A kill', 'Damage a second'], mb.map((r) => [r.vs, fmtNum(r.fights), secs(r.s_per_kill), r.dps == null ? '' : r.dps.toFixed(1)]))) : null);
+    // The rest of the mix, and the openers: lists a player scans.
+    const op = (f.openers || []).map((r) => [r.opener, fmtNum(r.fights), r.s_per_kill == null ? 'under 5 fights' : secs(r.s_per_kill)]);
+    const rest = mixed ? [
+      ['Damage a second, all fights', f.dps == null ? 'no damage in these fights' : fmtNum(f.dps)],
       ['With an elite', pct(mx.elite)], ['Grouped', pct(mx.grouped)],
-      ['Health at the pull', mx.hp_start_pct == null ? '?' : `${Math.round(mx.hp_start_pct)}%`],
-      ...(mx.creature_hp != null ? [['A mob’s health (mean a kill)', fmtNum(mx.creature_hp)]] : []),
-      ['Between fights (median)', secs(mx.gap_before_s)],
-      ...(mx.aoe_pull != null ? [['Area pulls (half your damage or more on 2+ mobs at once)', pct(mx.aoe_pull)]] : []),
-      ...(mx.long_cooldown != null ? [['With a cooldown of a minute or more', pct(mx.long_cooldown)]] : []),
+      ['Your health at the pull', mx.hp_start_pct == null ? '–' : `${Math.round(mx.hp_start_pct)}%`],
+      ...(mx.creature_hp != null ? [['A mob’s health', fmtNum(mx.creature_hp)]] : []),
+      ...(mx.aoe_pull != null ? [['Area pulls', pct(mx.aoe_pull)]] : []),
+      ...(mx.long_cooldown != null ? [['With a long cooldown', pct(mx.long_cooldown)]] : []),
       ...(mx.self_heal_cast != null ? [['You healed yourself', pct(mx.self_heal_cast)]] : []),
       ...(mx.healed_by_others != null ? [['Healed by someone else', pct(mx.healed_by_others)]] : []),
-      ...(mx.healer != null ? [['Played as the healer (grouped fights)', pct(mx.healer)]] : []),
+      ...(mx.healer != null ? [['As the healer', pct(mx.healer)]] : []),
       ...(mx.pet != null ? [['With your pet', pct(mx.pet)]] : []),
-      ...(mx.pet_damage_share != null ? [['Your pet’s share of the damage', pct(mx.pet_damage_share)]] : []),
-      ...(mx.finishers_per_fight != null ? [['Finishers a fight', Number(mx.finishers_per_fight).toFixed(2)],
-        ['Points a finisher', mx.points_per_finisher == null ? '?' : Number(mx.points_per_finisher).toFixed(2)]] : [])]),
-    pw.length ? [h('h3', { text: 'Your resource at the pull' }), fightTable(['Resource', 'Fights', 'At the pull'], pw)] : null];
-  }
-  if (f.basis === 'combatlog' && !mixed) {
-    kids.push(headline(`Kill speed over your ${fmtNum(f.fights)} logged fights since ${day(f.since)}.`),
-      figures([[secs(f.s_per_kill), 'a kill'], [f.dps == null ? '?' : f.dps.toFixed(1), 'damage a second'],
-        // No pull size in these fights: no share, rather than a "?".
-        ...(f.multi_share != null ? [[pct(f.multi_share), 'fights with 2+ attackers']] : [])]),
-      tip, mobLine(f), (tip || f.mob_level) ? null : obsLine());
-  }
-  if (f.basis === 'combatlog') {
-    const lv = (f.by_level || []).map((r) => [r.level, fmtNum(r.fights), fmtNum(r.kills), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
-    // By build: fights, the all-fights speed, the like-for-like index against
-    // the build before (wowstats.fightmix) and how many fights it could use.
-    // Without the fights' context there is no like-for-like: the builds' own numbers only.
-    const bd = (f.builds || []).map((r) => [`${r.spec || ''} ${r.build || ''}`.trim(), `${day(r.from)} to ${r.until ? day(r.until) : 'now'}`,
-      fmtNum(r.fights), secs(r.s_per_kill), ...(mixed ? [lfText(r.like_for_like, 'dps'), lfText(r.like_for_like, 's'), lfCover(r.like_for_like)] : [])]);
-    const pl = (f.by_pull || []).map((r) => [r.attackers, fmtNum(r.fights), secs(r.s_per_kill),
-      r.lowest_health_pct == null ? '?' : `${Math.round(r.lowest_health_pct)}%`, fmtNum(r.deaths)]);
-    const mb = (f.by_mob || []).map((r) => [r.vs > 0 ? `+${r.vs}` : String(r.vs), fmtNum(r.fights), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
-    const op = (f.openers || []).map((r) => [r.opener, fmtNum(r.fights), r.s_per_kill == null ? 'under 5 fights' : secs(r.s_per_kill)]);
-    kids.push(more(mixDetails,
-      lv.length ? [h('h3', { text: 'By level' }), fightTable(['Level', 'Fights', 'Kills', 'A kill', 'Damage a second'], lv)] : null,
-      bd.length ? [h('h3', { text: 'By talent build' }), fightTable(['Build', 'In force', 'Fights', 'A kill',
-        ...(mixed ? ['Damage on like fights, against the build before', 'A kill on like fights, against the build before', 'Like fights used'] : [])], bd),
-        mixed ? h('p', { class: 'sub', text: 'On like fights: both builds read on the same mix of fights (level gap, mobs a pull, elites, alone or grouped, health at the pull). Damage a second is your own output; seconds a kill also moves with the mobs’ health.' }) : null,
-        h('p', { class: 'sub', text: 'Two builds are also two stretches of play, with other levels, mobs, zones and gear: no proof the build did it.' })] : null,
-      pl.length ? [h('h3', { text: 'By pull size' }), fightTable(['Attackers at once', 'Fights', 'A kill', 'Lowest health', 'Deaths'], pl)] : null,
-      mb.length ? [h('h3', { text: 'By mob level' }), fightTable(['Mob level against yours', 'Fights', 'A kill', 'Damage a second'], mb)] : null,
-      op.length ? [h('h3', { text: 'By opener' }), fightTable(['First spell', 'Fights', 'A kill'], op),
-        h('p', { class: 'sub', text: 'You pick the opener for the mob (a far one, a caster): a faster opener is no proof it is the better one.' })] : null));
+      ...(mx.pet_damage_share != null ? [['Your pet’s damage', pct(mx.pet_damage_share)]] : []),
+      ...(mx.finishers_per_fight != null ? [['Finishers a fight', Number(mx.finishers_per_fight).toFixed(1)]] : []),
+      ...(mx.power || []).map((p) => [`${cap(String(p.type).replace('_', ' '))} at the pull`, p.start_pct != null ? `${Math.round(p.start_pct)}%` : p.means || '–'])] : [];
+    kids.push(more(grid,
+      rest.length ? [h('h3', { text: 'The rest of the mix' }), h('dl', { class: 'kv' }, rest.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })]))] : null,
+      op.length ? [h('h3', { text: 'First spell of the fight' }), fightTable(['First spell', 'Fights', 'A kill'], op),
+        h('p', { class: 'sub', text: 'You pick the opener for the mob, so a faster one is no proof it is better.' })] : null));
     const cov = f.coverage || {};
     kids.push(sourcesLine(
-      'From the combat log, with Advanced Combat Logging. A fight runs from the first damage dealt or taken to the last; 6 s with neither ends it, so a chain pull is one fight with several kills.',
-      'A kill: the seconds in fights over the kills in them. Damage a second: your damage, pets included, over the seconds you were hitting, as a damage meter counts it.',
+      'From the combat log, with Advanced Combat Logging. A fight runs from the first damage dealt or taken to the last; 6 s with neither ends it.',
+      'A kill: the seconds in fights over the kills in them. Damage a second: your damage, pets included, over the seconds you were hitting.',
       cov.gaps ? `The combat log was off for part of your play (${cov.gaps} stretch${cov.gaps === 1 ? '' : 'es'} of kills outside every fight): those kills aren’t in these numbers.` : null,
       `A line to do comes only from a rule with its evidence: ${f.min_fights} fights on each side and ${Math.round(f.gap * 100)}% or more apart.`,
-      mixed ? 'Like fights: the same level gap, pull size, elite or not, grouped or not and pet or not on both sides of a talent change, each side weighted by both sides’ fights there; with under half of a side’s fights in such pairs there is no index. Level gap: the mobs’ level less yours, mobs within 2 levels count as at your level.' : null,
-      mixed && f.mix.in_chain != null ? 'A chain: fights 20 s or less apart. Ready: the chain ended with your health and power at least what your chained pulls at that level started with; a stop while ready can be travel or a choice.' : null));
+      mixed ? 'Like fights: the same level gap, pull size, elite or not, grouped or not and pet or not on both sides of a talent change, each side weighted by both sides’ fights there; with under half of a side’s fights in such pairs there is no index. Mobs within 2 levels count as at your level. Two builds are also two stretches of play, with other levels, zones and gear: no proof the build did it.' : null,
+      mixed && mx.in_chain != null ? 'A chain: fights 20 s or less apart. Ready: the chain ended with your health and power at least what your chained pulls started with; a stop while ready can be travel or a choice.' : null));
   } else if (f.basis === 'recorder') {
     const r = f.recorder || {};
-    kids.push(headline('Kill speed: ', h('b', { text: secs(f.s_per_kill) }), ' in combat a kill, counted by Polestar Recorder: the combat log has no fight yet.'),
-      figures([[secs(f.s_per_kill), 'in combat a kill'], [fmtNum(r.pulls), 'pulls'], [secs(r.pull_s_median), 'a typical pull']]),
-      tip || obsLine(),
-      sourcesLine('Polestar Recorder’s seconds in combat over the kills that paid XP, outside instances. Those seconds hold the runs between mobs while still in combat, so it reads slower than the combat log would, and a change in your damage barely shows in it.'));
+    kids.push(tip, h('dl', { class: 'kpis' },
+      kpi(secs(f.s_per_kill), 'in combat a kill', 'counted by Polestar Recorder'),
+      kpi(fmtNum(r.pulls), 'pulls'), kpi(secs(r.pull_s_median), 'a typical pull')),
+    h('p', { class: 'cnote', text: 'No fight in the combat log yet: turn on Advanced Combat Logging for damage, mob levels and pull sizes, and a comparison across talent changes.' }),
+    sourcesLine('Polestar Recorder’s seconds in combat over the kills that paid XP, outside instances. Those seconds hold the runs between mobs while still in combat, so it reads slower than the combat log would, and a change in your damage barely shows in it.'));
   } else {
-    kids.push(headline('Kill speed: unknown. No fight in the combat log and no combat record from Polestar Recorder yet.'), tip);
+    kids.push(h('p', { class: 'empty', text: 'Kill speed: unknown. No fight in the combat log and no combat record from Polestar Recorder yet.' }), tip);
   }
   fill(body, ...kids);
   overviewKill(f);
+}
+// A key figure: the value big, what it is under it, a note under that.
+function kpi(value, label, note) {
+  // dt before dd as the markup wants; the value shows first (app.css .kpis order).
+  return h('div', {}, h('dt', { text: label }), h('dd', {}, value), note ? h('dd', { class: 'knote', text: note }) : null);
 }
 // The like-for-like index (B over A on the same mix of fights) and what it
 // could use, as the server gives them; '–' where nothing came before. An
@@ -2888,7 +3100,7 @@ function idxSaid(lf, kind) { const [x, w] = idxOf(lf, kind); return `${Number(x)
 function lfText(lf, kind) {
   if (!lf) return '–';
   const [x, w] = idxOf(lf, kind);
-  return x != null ? `${Number(x).toFixed(2)}×, ${w}` : (lf.why || '?');
+  return x != null ? `${Number(x).toFixed(2)}×, ${w}` : (lf.why || 'too few like fights');
 }
 function lfCover(lf) {
   const u = lf && lf.fights_used;
@@ -3435,8 +3647,12 @@ function renderDungeonPanel(d) {
     headline(worth.length
       ? `${worth.length === 1 ? 'One dungeon is' : `${plural(worth.length, 'dungeon')} are`} worth a run now, for ${worth.length === 1 ? 'its' : 'their'} quests and gear.`
       : 'No dungeon is worth a trip of its own right now.'),
-    worth.length ? h('div', { class: 'dgs' }, worth.map((b) => dungeonBlock(b, d))) : obsLine(),
-    other.length ? h('div', { class: 'dglines' }, other.map((b) => dungeonBlock(b, d))) : null,
+    worth.length ? h('div', { class: 'dgs' }, worth.slice(0, 2).map((b) => dungeonBlock(b, d))) : obsLine(),
+    // The rest worth a run, then the others (a group needed, opens later): folds, not a page of rows.
+    worth.length > 2 ? h('details', { class: 'more dgworth' }, h('summary', { text: `${worth.length - 2} more worth a run` }),
+      h('div', { class: 'morebody dgs' }, worth.slice(2).map((b) => dungeonBlock(b, d)))) : null,
+    other.length ? h('details', { class: 'more dgothers' }, h('summary', { text: `${plural(other.length, 'other dungeon')}, not worth a trip now` }),
+      h('div', { class: 'morebody dglines' }, other.map((b) => dungeonBlock(b, d)))) : null,
     h('p', { class: 'sub dgcredit' }, creditEl()),
     sourcesLine(h('p', { class: 'sub dgnote', text: "Forever's dungeons are worth it for their quests and gear, not for running the same one over and over." }), notes));
 }
@@ -3630,88 +3846,76 @@ function renderAnalysis(a, name) {
     fill(body, st ? [statusLine(st), promptRow(st)] : []);
     return;
   }
-  // Owner, 2026-11-18: everything shown is actionable. Nudges and the
-  // findings' actions come first (what, where, what blocks it, the next
-  // step); findings with nothing to act on are observations, apart.
+  // Owner, 2026-11-18: everything shown is actionable. To-dos are cards
+  // (what, where, what blocks it, the next step); a finding with nothing to
+  // act on is an observation, smaller and apart.
   const steps = (x) => [x.where ? ['Where', x.where] : null, x.blocked_by ? ['Blocked by', x.blocked_by] : null,
     x.next_step ? ['Next step', x.next_step] : null].filter(Boolean);
   const stepList = (x) => {
     const sl = steps(x);
-    return sl.length ? h('dl', { class: 'steps' }, sl.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])) : null;
+    return sl.length ? h('dl', { class: 'steps' }, sl.map(([k, v]) => h('div', { class: 'step-' + k.split(' ')[0].toLowerCase() },
+      h('dt', { text: k }), h('dd', { text: v })))) : null;
   };
-  const nudgeList = (ns) => h('ul', { class: 'nudges' }, ns.map((n) => h('li', {},
-    n.verdict === 'at_level' && n.at_level ? h('span', { class: 'tag', text: `from level ${n.at_level}` }) : null, n.text,
-    stepList(n))));
+  // A marker: a small plain element beside the title, its reasons (version
+  // tags) in the hover only, never visible text.
+  // The title and its marks are separate elements, a space between them.
+  const tag = (text, title) => [' ', h('span', { class: 'tag', text, ...(title ? { title } : {}) })];
+  const heldText = (f) => f.held || (f.revalidate ? 'Not checked again since the data changed' : null);
+  const card = (o) => h('li', { class: 'todo' + (o.held ? ' held' : '') + (o.nudge ? ' nudge' : '') },
+    h('div', { class: 'ftitle' }, h('span', { class: 'fname', text: o.title }), o.marks),
+    o.advice ? h('p', { class: 'fdo', text: o.advice }) : null,
+    o.steps,
+    o.evidence ? h('p', { class: 'fwhy', text: o.evidence }) : null,
+    o.foot);
   if (!Array.isArray(a.findings)) {
     // /zogzog/: the nudges the analysis screened for it, whole (what,
     // where, what blocks it, the next step), and the time per level.
     // Descriptions (pattern lines) never reach it.
     const ns = a.nudges || [];
-    const kids = [];
-    if (ns.length) kids.push(headline(`${plural(ns.length, 'thing')} to do from the play analysis.`), doLine(ns[0].text),
-      more(h('h3', { text: 'What to do' }), nudgeList(ns), (a.time_budget || []).length ? [h('h3', { text: 'Time per level' }), budgetTable(a.time_budget)] : null));
-    else kids.push(h('p', { class: 'empty', text: 'Nothing to act on from the play analysis yet.' }));
-    fill(body, kids);
+    fill(body, ns.length ? h('ol', { class: 'todos' }, ns.map((n) => card({ title: n.text, steps: stepList(n) })))
+      : h('p', { class: 'empty', text: 'Nothing to act on from the play analysis yet.' }),
+    (a.time_budget || []).length ? more(h('h3', { text: 'Time per level' }), budgetTable(a.time_budget)) : null);
     return;
   }
   const run = a.last_analysis;
   const kids = [...head];
   if (!st) { const old = staleLine(a.age); if (old) kids.push(old); }
   const ns = a.nudges || [];
-  // A finding marked to revalidate is held (`held`, the server's words): its
-  // action waits for the next analysis, like the nudges on it, so it is
-  // listed apart and never under "Findings to act on".
-  const acts = (a.findings || []).filter((f) => f.action && !f.held);
-  const heldF = (a.findings || []).filter((f) => f.action && f.held);
-  const obs = (a.findings || []).filter((f) => !f.action);
-  // When and who (owner, 2026-11-21): the player's own model, or the
-  // server's (wowstats/analysis/auto.py, kind "server").
+  // A finding about a level already left (`past`) is an observation, whatever its action.
+  const heldF = (a.findings || []).filter((f) => f.action && !f.past && heldText(f));
+  const acts = (a.findings || []).filter((f) => f.action && !f.past && !heldText(f));
+  const obs = (a.findings || []).filter((f) => !f.action || f.past);
   const by = run && run.at ? `${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}` : null;
-  const count = [ns.length ? plural(ns.length, 'thing') + ' to do' : null,
-    acts.length ? `${plural(acts.length, 'finding')} to act on` : null].filter(Boolean).join(' and ');
   if (!run && !st) kids.push(h('p', { class: 'empty', text: 'No analysis yet: Ask Claude or ChatGPT above.' }));
-  else kids.push(headline(`${count ? cap(count) : 'Nothing to act on'} from the play analysis${by ? ` of ${by}` : ''}.`));
-  const first = ns[0] || (acts[0] && acts[0].action ? { text: acts[0].action.do } : null);
-  kids.push(first ? doLine(first.text) : obsLine());
-  // A nudge on a finding to revalidate is held out of "What to do" until an
-  // analysis judges the finding again (wowstats/analysis standing()): one line.
+  const marks = (f) => [f.confirmations && !heldText(f) ? tag(`seen ${f.confirmations + 1}×`) : null,
+    f.doubtful ? tag('doubtful: another finding disagrees') : null];
+  const todos = [
+    ...ns.map((n) => card({ nudge: true, title: n.text, marks: n.verdict === 'at_level' && n.at_level ? tag(`from level ${n.at_level}`) : null, steps: stepList(n) })),
+    ...acts.map((f) => card({ title: f.title, marks: marks(f), advice: f.action.do, steps: stepList(f.action), evidence: f.text,
+      foot: [f.carried_note ? h('p', { class: 'fcheck carried', text: f.carried_note }) : null,
+        f.last_checked ? h('p', { class: 'fcheck checked', text: `Numbers recomputed from your data ${ago(f.last_checked)}.` }) : null] }))];
+  kids.push(h('p', { class: 'cnote' }, todos.length ? `${plural(todos.length, 'thing')} to do` : 'Nothing to do',
+    by ? ` from the analysis of ${by}.` : '.'));
+  if (todos.length) kids.push(h('ol', { class: 'findings todos' }, todos));
+  // A finding marked to revalidate: its action waits for the next analysis.
   const held = (a.on_hold || []).filter((x) => x.kind === 'nudge').length;
-  // The title and its marks are separate elements, a space between them.
-  const tag = (text, title) => [' ', h('span', { class: 'tag', text, ...(title ? { title } : {}) })];
-  const finding = (f) => h('li', {},
-    h('div', { class: 'ftitle' }, h('span', { class: 'fname', text: f.title }),
-      // Judged under other definitions (wowstats/analysis/manifest.py): the
-      // next analysis judges it again, so no "seen" count. The reasons
-      // (version tags) are the hover's, never the visible text.
-      ...(f.held ? tag(f.held, ((f.revalidate || {}).why || []).join(', '))
-        : f.confirmations ? tag(`seen ${f.confirmations + 1}×`) : []),
-      ...(f.doubtful ? tag('doubtful: another finding disagrees') : [])),
-    f.action && !f.held ? h('p', { class: 'fdo', text: f.action.do }) : null,
-    f.action && !f.held ? stepList(f.action) : null,
-    h('p', { class: f.action ? 'sub' : '', text: f.text }),
-    // Kept before 0.7's run manifests and checked once on today's build
-    // (wowstats.analysis.recheck): say so, plainly.
-    f.carried_note ? h('p', { class: 'sub carried', text: f.carried_note }) : null,
-    // When its query last ran without a model (the judge or the nightly
-    // recheck): the text above shows that run's numbers. A held finding
-    // isn't rechecked, so the line would mislead: none.
-    f.last_checked && !f.held ? h('p', { class: 'sub checked', text: `Numbers recomputed from your data ${ago(f.last_checked)}.` }) : null);
-  // Descriptions, folded: the findings with nothing to act on and the
-  // analysis' pattern lines. Never on the shared page.
+  if (heldF.length || held) {
+    kids.push(h('h3', { text: 'On hold until the next analysis' }),
+      heldF.length ? h('ol', { class: 'findings held todos' }, heldF.map((f) => card({ held: true, title: f.title,
+        marks: tag(heldText(f), ((f.revalidate || {}).why || []).join(', ') || null), evidence: f.text }))) : null,
+      held ? h('p', { class: 'cnote onhold', text: held > 1 ? `${held} steps are on hold until the next analysis judges their findings again.`
+        : '1 step is on hold until the next analysis judges its finding again.' }) : null);
+  }
+  // Observations: what the data shows, nothing to do about it; smaller, apart.
   const pats = (a.patterns || []).map((p) => (typeof p === 'string' ? p : p.text)).filter(Boolean);
-  const nobs = obs.length + pats.length;
-  // The time per level the analysis kept is not drawn here: The climb has it, current.
-  kids.push(more(
-    ns.length ? [h('h3', { text: 'What to do' }), nudgeList(ns)] : null,
-    held ? h('p', { class: 'sub onhold', text: held > 1
-      ? `${held} steps are on hold until the next analysis judges their findings again.`
-      : '1 step is on hold until the next analysis judges its finding again.' }) : null,
-    acts.length ? [h('h3', { text: 'Findings to act on' }), h('ol', { class: 'findings' }, acts.map(finding))] : null,
-    heldF.length ? [h('h3', { text: 'On hold until the next analysis' }),
-      h('ol', { class: 'findings held' }, heldF.map(finding))] : null,
-    nobs ? [h('h3', { text: `${plural(nobs, 'observation')}: what the data shows, nothing to do about it (this view only)` }),
-      obs.length ? h('ol', { class: 'findings' }, obs.map(finding)) : null,
-      pats.length ? h('ul', { class: 'patterns' }, pats.map((t) => h('li', { text: t }))) : null] : null));
+  if (obs.length || pats.length) {
+    kids.push(h('details', { class: 'more obs' }, h('summary', { text: `What the data shows (${obs.length + pats.length})` }),
+      h('div', { class: 'morebody' },
+        obs.length ? h('ol', { class: 'findings obslist' }, obs.map((f) => h('li', {},
+          h('div', { class: 'ftitle' }, h('span', { class: 'fname', text: f.title }), marks(f)),
+          h('p', { text: f.text }), f.past ? h('p', { class: 'fcheck', text: f.past }) : null))) : null,
+        pats.length ? h('ul', { class: 'patterns' }, pats.map((t) => h('li', { text: t }))) : null)));
+  }
   // How the findings stay current (wowstats/analysis refresh_policy), and a current status.
   const rf = a.refresh;
   kids.push(sourcesLine(
@@ -4157,66 +4361,20 @@ async function loadOverview(quiet) {
 // The headline: the pace against Polestar's route and the next level, in
 // one sentence. The verdict's words and its dot are the server's
 // (insights.pace_verdict): they name the route and the band.
-function verdictLine(ov) {
+function verdictLine(ov, noEta) {
   const hd = ov.header || {};
   const tr = ov.on_track || {};
   const n = (tr.route_levels || []).length;
   if (tr.route_ratio && tr.verdict) {
     return [tr.verdict_tone || '',
       `${cap(tr.verdict)}: the last ${n === 1 ? 'level' : n + ' levels'} took ${fmtX(tr.route_ratio)} its time`
-      + (tr.eta_s && hd.level ? `, and level ${hd.level + 1} is about ${dur(tr.eta_s)} of play away.` : '.')];
+      + (!noEta && tr.eta_s && hd.level ? `, and level ${hd.level + 1} is about ${dur(tr.eta_s)} of play away.` : '.')];
   }
   // No pace: the server's reason (insights.no_pace_why), the one next_moves gives.
   if (hd.level && tr.verdict_why) return [hd.at_level_cap ? 'good' : '', `Level ${hd.level}. ${cap(tr.verdict_why)}.`];
   if (hd.at_level_cap) return ['good', `Level ${hd.level}. Level cap reached.`];
   if (hd.level) return ['', `Level ${hd.level}. Finish a level with Polestar on to see your pace against its route.`];
   return ['', 'Nothing recorded yet. ' + RECORDER_ON];
-}
-
-function overviewTiles(ov) {
-  const hd = ov.header || {};
-  const tr = ov.on_track || {};
-  const g = ov.guide || {};
-  const lv = tr.route_levels || [];
-  const restLv = hd.rested_xp && hd.xp_max ? hd.rested_xp / hd.xp_max : null;
-  const rt = restedTile(hd, restLv);
-  // Each tile says what moves it: a number with nothing to do about it
-  // isn't worth a tile.
-  const tile = (label, value, sub, hint, title) => h('div', { title: title || null },
-    h('dt', { text: label }), h('dd', {}, value, h('span', { class: 'sub', text: sub }),
-      hint ? h('span', { class: 'hint', text: hint }) : null));
-  const slow = g.over_plan_s > 0 ? `Guide steps past 3× their plan cost ${dur(g.over_plan_s)}: look at what held them up` : null;
-  return h('dl', { class: 'facts ovtiles' },
-    (tr.route_ratio || !hd.at_level_cap) ? tile('Pace', tr.route_ratio ? fmtX(tr.route_ratio) : 'not yet',
-      tr.route_ratio ? `Polestar’s route time, level${lv.length > 1 ? `s ${lv[0]}-${lv[lv.length - 1]}` : ` ${lv[0]}`}` : 'needs a finished level',
-      tr.route_ratio ? slow : 'Finish a level to start it',
-      tr.route_ratio ? `${dur(tr.played_s)} played against ${dur(tr.route_s)} planned` : null) : null,
-    !hd.at_level_cap && tile('Next level', tr.eta_s ? 'in ' + dur(tr.eta_s) : 'not yet',
-      hd.xp_per_hour ? `of play at ${fmtNum(hd.xp_per_hour)} XP an hour` : 'needs XP and a pace',
-      null),
-    STATIC ? null : h('div', { class: 'ovkill' }, killTile(state.fights && state.fights.char === state.char ? state.fights : undefined)),
-    !hd.at_level_cap && tile('Rested', rt.value, rt.sub,
-      hd.resting ? 'You are resting here: logging out here banks rested XP' : 'Grows while logged out in an inn or a city: log out there to bank it'));
-}
-
-// The Kill speed tile (the Fights block's answer, /api/fights): it replaced
-// the Guide tile, which had nothing to do about it. `f` undefined: not read yet.
-function killTile(f) {
-  const kids = (value, sub, hint) => [h('dt', { text: 'Kill speed' }), h('dd', {}, value, h('span', { class: 'sub', text: sub }),
-    hint ? h('a', { class: 'hint', href: '#fights', text: hint }) : null)];
-  if (f === undefined) return kids('…', 'reading your fights');
-  if (!f || !f.basis) return kids('unknown', 'no fight and no combat record yet', f && f.do ? 'Turn the combat log on: see Fights' : null);
-  const hint = f.do ? (f.do.rule === 'combatlog' ? 'Turn the combat log on: see Fights' : 'One thing to change: see Fights') : null;
-  if (f.basis === 'recorder') return kids(`${secs(f.s_per_kill)} a kill`, 'in combat, counted by Polestar Recorder', hint);
-  // With the fights' context, the build index or why there is none; without
-  // it (no mix), the plain numbers.
-  const mixed = f.mix && (f.mix.level_gap != null || f.mix.pull_creatures != null);
-  if (mixed) return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights; ${lfSaid(f).short}`, hint);
-  return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights, ${f.dps == null ? '?' : f.dps.toFixed(1)} damage a second`, hint);
-}
-function overviewKill(f) {
-  const el = document.querySelector('#home .ovkill');
-  if (el) fill(el, ...killTile(f));
 }
 
 // The Rested tile by what the Recorder read (wowstats/views.py rested_state):
@@ -4231,60 +4389,6 @@ function restedTile(hd, restLv) {
   }
   if (restLv) return { value: `${restLv.toFixed(2)} level${restLv.toFixed(2) === '1.00' ? '' : 's'}`, sub: `${fmtNum(hd.rested_xp)} XP banked, double XP from kills` };
   return { value: 'none', sub: 'nothing banked' };
-}
-
-// Time per level against the route's, the last finished levels: a bar for
-// the played time, a dashed tick for the route's. Hover or focus a level
-// for both numbers; the same rows are in a table for screen readers.
-// Drawn at the width it gets (an SVG scaled down to a phone shrank its
-// labels to 10 px), again when the window resizes.
-let paceRedraw = null;
-function drawPace(host, rows) {
-  const draw = () => fill(host, paceChart(rows, Math.max(260, Math.round(host.clientWidth || 420))));
-  paceRedraw = draw;
-  draw();
-}
-function paceChart(rows, W) {
-  const H = Math.round(Math.min(240, Math.max(190, W * 0.5)));
-  const m = { l: 40, r: 8, t: 12, b: 26 };
-  const max = Math.max(...rows.map((r) => Math.max(r.seconds, r.route_s || 0)));
-  const step = [1800, 3600, 7200, 10800, 14400, 21600].find((st) => max / st <= 5) || 21600;
-  const top = Math.ceil(max / step) * step;
-  const y = (v) => m.t + (H - m.t - m.b) * (1 - v / top);
-  const band = (W - m.l - m.r) / rows.length;
-  const bw = Math.min(30, band * 0.58);
-  const tip = h('div', { class: 'ctip', hidden: true, role: 'status' });
-  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Played time per level against Polestar’s route, levels ${rows[0].level} to ${rows[rows.length - 1].level}` });
-  for (let v = 0; v <= top; v += step) {
-    svg.append(s('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }),
-      s('text', { class: 'axis', x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, v ? `${v / 3600}h` : '0'));
-  }
-  const show = (r, cx) => {
-    tip.hidden = false;
-    fill(tip, h('b', { text: `Level ${r.level}` }), h('span', { text: `${dur(r.seconds)} played` }),
-      r.route_s ? h('span', { class: 'sub', text: `${dur(r.route_s)} on the route, ${fmtX(r.seconds / r.route_s)}` }) : null);
-    tip.style.left = `${(Math.min(Math.max(cx, 80), W - 80) / W) * 100}%`;  // kept inside the plot
-  };
-  rows.forEach((r, i) => {
-    const cx = m.l + band * (i + 0.5);
-    const yt = y(r.seconds);
-    const base = y(0);
-    const rr = Math.min(4, (base - yt) / 2);
-    const g = s('g', { class: 'lvl', tabindex: 0, 'aria-label': `Level ${r.level}: ${dur(r.seconds)} played` + (r.route_s ? `, route ${dur(r.route_s)}` : '') },
-      s('rect', { class: 'hit', x: cx - band / 2, y: m.t, width: band, height: base - m.t }),
-      s('path', { class: 'bar', d: `M${cx - bw / 2} ${base}V${yt + rr}Q${cx - bw / 2} ${yt} ${cx - bw / 2 + rr} ${yt}H${cx + bw / 2 - rr}Q${cx + bw / 2} ${yt} ${cx + bw / 2} ${yt + rr}V${base}Z` }),
-      r.route_s ? s('line', { class: 'route', x1: cx - bw / 2 - 5, x2: cx + bw / 2 + 5, y1: y(r.route_s), y2: y(r.route_s) }) : null,
-      s('text', { class: 'axis', x: cx, y: H - 6, 'text-anchor': 'middle' }, String(r.level)));
-    for (const ev of ['pointerenter', 'focus']) g.addEventListener(ev, () => show(r, cx));
-    for (const ev of ['pointerleave', 'blur']) g.addEventListener(ev, () => { tip.hidden = true; });
-    svg.append(g);
-  });
-  return h('figure', { class: 'pacechart' },
-    h('div', { class: 'ckey' }, h('span', { class: 'kplayed', text: 'Played' }), h('span', { class: 'kroute', text: 'Polestar’s route' })),
-    h('div', { class: 'cplot' }, svg, tip),
-    h('table', { class: 'sr' }, h('caption', { text: 'Time per level' }),
-      h('thead', {}, h('tr', {}, h('th', { text: 'Level' }), h('th', { text: 'Played' }), h('th', { text: 'Route' }))),
-      h('tbody', {}, rows.map((r) => h('tr', {}, h('td', { text: r.level }), h('td', { text: dur(r.seconds) }), h('td', { text: r.route_s ? dur(r.route_s) : '' }))))));
 }
 
 // A move: what kind, what (named and linked), why, and the section that
@@ -4395,7 +4499,7 @@ function moveEl(mv, nowZone) {
     what = h('span', { class: 'mtitle', text: mv.title });
     // The meta's enchant for each bare slot (wowstats/classmeta.py), when it names one.
     const ens = (mv.enchants || []).filter((e) => e.name);
-    why = [h('span', { class: 'mitems' }, (mv.items || []).map(itemWithLink)),
+    why = [h('span', { class: 'mitems' }, ...(mv.items || []).flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
       ens.length ? h('span', {}, ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name])) : null,
       mv.action ? h('span', { class: 'mact', text: mv.action }) : null];
   } else if (mv.kind === 'prep') {
@@ -4513,57 +4617,308 @@ function capped(items, shown, more, cls) {
   return h('div', {}, list, rest, b);
 }
 
+// The Overview (owner, 1 Dec 2026: "make it useful"): on the plate, the
+// level in play as an XP bar with its rested run and the time to the next
+// ding, then the next session, a few things to do, each led by the one
+// number the server gave it (insights.move_figure). Under the plate the
+// evidence, as pictures: the pace against the route per level, the kill
+// speed with its mix and the build index, the gold against the mount goal.
+// The rest of the moves follow in full; the planner and the news close it.
+function xpBar(hd) {
+  if (hd.at_level_cap) return h('p', { class: 'xpline', text: 'Level cap reached' });
+  const pctv = hd.xp_max ? Math.max(0, Math.min(1, (hd.xp || 0) / hd.xp_max)) : null;
+  const rested = hd.rested_xp && hd.xp_max ? Math.min(hd.rested_xp, hd.xp_max - (hd.xp || 0)) : 0;
+  const fillEl = h('i', { class: 'fill', 'width%': pctv === null ? 0 : pctv * 100 });
+  const rest = rested > 0 ? h('i', { class: 'rest', 'width%': Math.min(100, (pctv || 0) * 100 + (rested / hd.xp_max) * 100),
+    title: `${fmtNum(hd.rested_xp)} rested XP: kills give double until it runs out` }) : null;
+  const rt = restedTile(hd, hd.rested_xp && hd.xp_max ? hd.rested_xp / hd.xp_max : null);
+  return h('div', { class: 'xpwrap ovxp' },
+    h('div', { class: 'xpline' },
+      h('span', {}, pctv !== null ? h('strong', { text: `${Math.floor(pctv * 100)}%` }) : 'No XP reading yet',
+        pctv !== null ? ` of level ${hd.level}` : null),
+      hd.eta_s ? h('span', {}, 'level ', h('strong', { text: hd.level + 1 }), ` in ${dur(hd.eta_s)} of play`) : null),
+    h('div', { class: 'xpbar' + (rested > 0 ? ' rested' : ''), role: 'progressbar', 'aria-label': 'Experience this level',
+      'aria-valuemin': 0, 'aria-valuemax': hd.xp_max || 0, 'aria-valuenow': hd.xp || 0 }, rest, fillEl, h('i', { class: 'ticks' })),
+    h('div', { class: 'xpline sub' },
+      h('span', { text: rested > 0 ? `Rested: ${rt.value}, ${rt.sub}` : rt.value === 'none'
+        ? (hd.resting ? 'No rested XP yet: you are resting now' : 'No rested XP: log out in an inn or a city to bank some') : `Rested: ${rt.value}, ${rt.sub}` }),
+      hd.xp_per_hour ? h('span', { text: `${fmtNum(hd.xp_per_hour)} XP an hour` }) : null));
+}
+// One thing to do in the next session: its number, what, where, and the link.
+function sessionMove(mv, nowZone) {
+  const [label, go] = MOVE_KIND[mv.kind] || ['Note', 'See it'];
+  const fg = mv.figure;
+  const a = h('a', { class: 'mgo', href: mv.link, text: go });
+  a.addEventListener('click', (ev) => { ev.preventDefault(); goTo(mv.link); });
+  let where = null;
+  if (mv.kind === 'upgrade' && mv.source) where = sourceLine(mv.source);
+  else if ((mv.kind === 'riding' || mv.kind === 'profession') && (mv.skill?.trainers || []).length) {
+    const t = mv.skill.trainers[0];
+    where = h('span', {}, 'Trainer: ', whRef(t), t.zone ? [', ', whRef(t.zone)] : null,
+      t.x != null ? h('span', { class: 'sub', text: ` (${t.x.toFixed(1)}, ${t.y.toFixed(1)})` }) : null);
+  } else if (mv.kind === 'dungeon' && mv.zone) where = h('span', {}, whRef(mv.zone), levelRange(mv.zone.levels) ? ` levels ${levelRange(mv.zone.levels)}` : '');
+  else if (mv.kind === 'deaths_zone' && mv.zone) where = h('span', {}, 'In ', whRef(mv.zone));
+  else if ((mv.kind === 'analysis' || mv.kind === 'slow_steps') && mv.detail) where = h('span', { text: mv.detail });
+  else if (mv.kind === 'enchant' && (mv.items || []).length) {
+    // The bare slots' items, and the meta's enchant for each when it names one (as moveEl).
+    const ens = (mv.enchants || []).filter((e) => e.name);
+    where = h('span', {}, h('span', {}, ...mv.items.flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
+      ens.length ? h('span', { class: 'sub' }, '. ', ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name])) : null);
+  }
+  const title = mv.kind === 'upgrade' && mv.item ? itemWithLink(mv.item) : h('span', { class: 'mtitle', text: mv.title || mv.text });
+  return h('li', { class: 'smove k-' + mv.kind },
+    h('div', { class: 'sfig' }, fg ? [h('b', { text: fg.value }), h('span', { text: fg.label })] : h('span', { class: 'skind', text: label })),
+    h('div', { class: 'sbody' }, h('div', { class: 'swhat' }, title),
+      where ? h('div', { class: 'swhere' }, where) : null,
+      mv.action ? h('div', { class: 'sact', text: mv.action }) : null),
+    a);
+}
+// Pace against Polestar's route per level (insights.on_track per_level):
+// each level's played over planned time from the 1.0× line, in the
+// server's tone for that level, the ratio printed on the newest.
+function paceTrend(rows) {
+  return (W) => {
+    const got = rows.filter((r) => r.ratio != null);
+    if (!got.length) return null;
+    const H = 150;
+    const m = { l: 34, r: 6, t: 16, b: 22 };
+    // Round ends (half steps): the axis reads 0.5×, 1×, 2×, never 1.6×.
+    const hi = Math.ceil(Math.max(1.5, ...got.map((r) => r.ratio)) * 2) / 2;
+    const lo = Math.floor(Math.min(0.5, ...got.map((r) => r.ratio)) * 2) / 2;
+    const y = (v) => m.t + (H - m.t - m.b) * (1 - (v - lo) / (hi - lo));
+    const band = (W - m.l - m.r) / rows.length;
+    const bw = Math.max(4, Math.min(20, band - 4));
+    const svg = svgOf(W, H, `Played time over Polestar’s route time per level, levels ${rows[0].level} to ${rows[rows.length - 1].level}`);
+    const { wrap, bind } = plot(svg, W);
+    for (const v of [lo, 1, hi].filter((v, i, a) => a.indexOf(v) === i)) {
+      svg.append(s('line', { class: v === 1 ? 'baseline' : 'grid-line', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }),
+        s('text', { class: 'axis', x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', text: `${+v.toFixed(1)}×` }));
+    }
+    rows.forEach((r, i) => {
+      const cx = m.l + band * (i + 0.5);
+      const g = s('g', { class: 'col' }, s('rect', { class: 'hit', x: cx - band / 2, y: m.t, width: band, height: H - m.t - m.b }));
+      if (r.ratio != null) {
+        g.append(s('path', { class: `mk ${TONE[r.tone] || 'c1'}`, d: colPath(cx - bw / 2, bw, y(1), y(r.ratio)) }));
+        if (i === rows.length - 1) g.append(s('text', { class: 'vlabel', x: cx, y: r.ratio >= 1 ? y(r.ratio) - 5 : y(r.ratio) + 14, 'text-anchor': 'middle', text: fmtX(r.ratio) }));
+      }
+      g.append(s('text', { class: 'axis', x: cx, y: H - 5, 'text-anchor': 'middle', text: r.level }));
+      bind(g, [`Level ${r.level}: ${r.ratio != null ? fmtX(r.ratio) : 'no ratio'}`, `${dur(r.seconds)} played, ${dur(r.route_s)} on the route`], cx);
+      svg.append(g);
+    });
+    return wrap;
+  };
+}
+function paceCard(ov) {
+  const tr = ov.on_track || {};
+  const rows = tr.per_level || [];
+  const lv = tr.route_levels || [];
+  const kids = [h('h2', { text: 'Pace' })];
+  if (!tr.route_ratio) {
+    kids.push(h('p', { class: 'empty', text: cap(tr.verdict_why || 'Finish a level with Polestar on to see your pace against its route') + '.' }));
+    return h('section', { class: 'block ovcard ovpace', 'aria-label': 'Pace' }, kids);
+  }
+  const tones = [...new Map(rows.filter((r) => r.tone).map((r) => [r.tone, r.verdict || ''])).entries()];
+  kids.push(h('dl', { class: 'kpis small' }, kpi(fmtX(tr.route_ratio), 'Polestar’s route time',
+    `${cap(tr.verdict)}, level${lv.length > 1 ? `s ${lv[0]}-${lv[lv.length - 1]}` : ` ${lv[0]}`}`)),
+  rows.length ? chartHost('pace', paceTrend(rows)) : null,
+  rows.length ? legend([['tick', '1.0×: on the route'], ...tones.map(([t, words]) => [`mk ${TONE[t]}`, cap(words)])]) : null,
+  rows.length ? twin('Pace per level', ['Level', 'Played', 'Route', 'Ratio'], rows.map((r) => [r.level, dur(r.seconds), dur(r.route_s), r.ratio != null ? fmtX(r.ratio) : ''])) : null);
+  const a = h('a', { class: 'mgo', href: '#levels', text: 'See the climb' });
+  a.addEventListener('click', (ev) => { ev.preventDefault(); goTo('#levels'); });
+  kids.push(a);
+  return h('section', { class: 'block ovcard ovpace', 'aria-label': 'Pace' }, kids);
+}
+// The Kill speed card (/api/fights): the speed never alone, its level gap
+// and pull size beside it and the newest build's like-for-like index, or
+// why there is none. `f` undefined: not read yet.
+function killCard(f) {
+  const kids = [h('h2', { text: 'Kill speed' })];
+  const go = (text) => {
+    const a = h('a', { class: 'mgo', href: '#fights', text });
+    a.addEventListener('click', (ev) => { ev.preventDefault(); goTo('#fights'); });
+    return a;
+  };
+  if (f === undefined) return [...kids, h('p', { class: 'empty', text: 'Reading your fights…' })];
+  if (!f || !f.basis) return [...kids, h('p', { class: 'empty', text: 'Unknown: no fight in the combat log and no combat record yet.' }), f && f.do ? go('Turn the combat log on') : null];
+  if (f.do && f.do.rule !== 'combatlog') kids.push(fightDo(f));
+  if (f.basis === 'recorder') {
+    return [...kids, h('dl', { class: 'kpis small' }, kpi(secs(f.s_per_kill), 'in combat a kill', 'counted by Polestar Recorder')),
+      h('p', { class: 'cnote', text: 'No combat log yet: no level gap, pull size or build comparison.' }), go('See fights')];
+  }
+  const mx = f.mix || {};
+  const mixed = mx.level_gap != null || mx.pull_creatures != null;
+  kids.push(h('dl', { class: 'kpis small' },
+    kpi(secs(f.s_per_kill), 'a kill', `${fmtNum(f.fights)} fights`),
+    mixed && mx.level_gap != null ? kpi(`${mx.level_gap > 0 ? '+' : ''}${Number(mx.level_gap).toFixed(1)}`, 'levels, mobs against you') : null,
+    mixed && mx.pull_creatures != null ? kpi(Number(mx.pull_creatures).toFixed(1), 'mobs a pull') : null));
+  const bs = f.builds || [];
+  const lf = (bs[bs.length - 1] || {}).like_for_like;
+  const name = (b) => `${b.spec || ''} ${b.build || ''}`.trim();
+  if (lf && (lf.index != null || lf.dps_index != null)) {
+    const sk = Array.isArray(lf.s_per_kill) && lf.s_per_kill[0] != null && lf.s_per_kill[1] != null ? lf.s_per_kill : null;
+    kids.push(h('p', { class: 'kline' }, 'Since ', h('b', { text: name(bs[bs.length - 1]) }), ', on like fights'),
+      sk ? chartHost('idx', killPair(sk, lf.word)) : null,
+      h('p', { class: 'kline' },
+        lf.index != null ? [h('b', { text: `${Number(lf.index).toFixed(2)}×` }), ` time a kill, ${lf.word}`] : null,
+        lf.index != null && lf.dps_index != null ? '; ' : null,
+        lf.dps_index != null ? [h('b', { text: `${Number(lf.dps_index).toFixed(2)}×` }), ` damage, ${lf.dps_word}`] : null),
+      Array.isArray(lf.fights_used) ? h('p', { class: 'cnote', text: `${fmtNum(lf.fights_used[1])} like fights after the change, ${fmtNum(lf.fights_used[0])} before` }) : null);
+  } else if (bs.length >= 2 && lf) {
+    kids.push(h('p', { class: 'kline' }, h('b', { text: 'Since your last talent change: can’t tell yet. ' }), h('span', { class: 'sub', text: cap(lf.why || 'too few like fights') + '.' })));
+  } else {
+    kids.push(h('p', { class: 'kline sub', text: 'One talent build so far: nothing to compare yet.' }));
+  }
+  kids.push(go('See fights'));
+  return kids;
+}
+// The newest talent change on like fights: seconds a kill before (ring) and
+// after (dot) on one labelled line, the server's word beside it.
+function killPair(pair, word) {
+  return (W) => {
+    const [a, c] = pair.map(Number);
+    const lo = Math.min(a, c);
+    const hi = Math.max(a, c);
+    const pad = Math.max((hi - lo) * 0.6, hi * 0.05, 0.5);
+    const H = 40;
+    const m = { l: 30, r: 30 };
+    const sx = (v) => m.l + ((v - (lo - pad)) / (hi - lo + 2 * pad)) * (W - m.l - m.r);
+    const svg = svgOf(W, H, `Seconds a kill: ${a} before, ${c} after, ${word}`);
+    svg.append(s('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: 12, y2: 12 }),
+      s('g', { class: 'dumb' }, s('line', { class: 'stem', x1: sx(a), x2: sx(c), y1: 12, y2: 12 }),
+        s('circle', { class: 'before', cx: sx(a), cy: 12, r: 5 }), s('circle', { class: 'after', cx: sx(c), cy: 12, r: 6 })),
+      s('text', { class: 'axis', x: W / 2, y: 34, 'text-anchor': 'middle', text: `${a.toFixed(1)} s a kill before, ${c.toFixed(1)} s after` }));
+    return svg;
+  };
+}
+function overviewKill(f) {
+  const el = document.querySelector('#home .ovkill');
+  if (el) fill(el, ...killCard(f));
+}
+// Gold against the mount goal (/api/plan tiers, wowstats/plan): the purse
+// and the share saved, the time to it at the measured rate.
+function goldNet(rows) {
+  return (W) => {
+    const H = 80;
+    const m = { l: 34, r: 4, t: 8, b: 16 };
+    const got = rows.filter((r) => r.gold.net_copper != null);
+    const max = Math.max(...got.map((r) => Math.abs(r.gold.net_copper)), 1);
+    const y0 = m.t + (H - m.t - m.b) / 2;
+    const k = (H - m.t - m.b) / 2 / max;
+    const band = (W - m.l - m.r) / rows.length;
+    const bw = Math.max(4, Math.min(22, band - 6));
+    const svg = svgOf(W, H, `Net gold over the last ${rows.length} levels`);
+    const { wrap, bind } = plot(svg, W);
+    // The scale: 0 and a round amount of gold each way.
+    const tk = roundBelow(max / 10000);
+    svg.append(s('line', { class: 'baseline', x1: m.l, x2: W - m.r, y1: y0, y2: y0 }),
+      s('text', { class: 'axis', x: m.l - 5, y: y0 + 4, 'text-anchor': 'end', text: '0' }));
+    if (tk) {
+      for (const sg of [1, -1]) {
+        const yy = y0 - sg * tk * 10000 * k;
+        svg.append(s('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: yy, y2: yy }),
+          s('text', { class: 'axis', x: m.l - 5, y: yy + 4, 'text-anchor': 'end', text: `${sg > 0 ? '+' : '−'}${tk}g` }));
+      }
+    }
+    rows.forEach((r, i) => {
+      const g = r.gold;
+      const cx = m.l + band * (i + 0.5);
+      const el = s('g', { class: 'col' }, s('rect', { class: 'hit', x: cx - band / 2, y: 0, width: band, height: H }),
+        s('text', { class: 'axis', x: cx, y: H - 3, 'text-anchor': 'middle', text: r.level }));
+      if (g.net_copper == null) {
+        // No figure for that level: a visible gap, the server's why on hover.
+        el.append(s('text', { class: 'axis', x: cx, y: y0 + 4, 'text-anchor': 'middle', text: '–' }));
+        bind(el, [`Level ${r.level}: no figure`, g.why || null], cx);
+      } else {
+        const up = g.net_copper >= 0;
+        el.append(s('path', { class: `mk ${up ? 'c1' : 'c0'}`, d: colPath(cx - bw / 2, bw, y0, y0 - g.net_copper * k) }));
+        bind(el, [`Level ${r.level}: ${up ? '+' : '−'}${coinText(Math.abs(g.net_copper))} net`,
+          g.income_copper != null ? `${coinText(g.income_copper)} in, ${coinText(g.spent_copper || 0)} on training` : null], cx);
+      }
+      svg.append(el);
+    });
+    return wrap;
+  };
+}
+function goldCard(s, hd) {
+  const el = document.querySelector('#home .ovgold');
+  if (!el) return;
+  const kids = [h('h2', { text: 'Gold' })];
+  const purse = hd && 'money_copper' in hd ? coins(hd.money_copper) : s && s.gold ? s.gold : null;
+  kids.push(h('dl', { class: 'kpis small' }, h('div', {}, h('dt', { text: 'in your bags' }), h('dd', {}, purse || 'unknown')),
+    s && s.gold_rate ? kpi(s.gold_rate, 'net', s.gold_rate_window ? `over ${s.gold_rate_window}` : null) : null));
+  const t = s && s.available ? (s.tiers || []).find((x) => !x.bought) : null;
+  // Riding once on the Overview: when a move carries it (its
+  // gold to save, its trainer), the card leaves it out.
+  const onPlate = !!document.querySelector('#home .k-riding');
+  if (t && !t.quest && !onPlate) {
+    kids.push(h('div', { class: 'goal' },
+      h('p', { class: 'goalline' }, h('b', { text: `Riding at ${t.level}` }), `: ${t.need} needed, `, h('b', { text: t.left }), ' to go'),
+      t.pct != null ? meter(t.pct / 100, 'c1', `${t.pct}% saved`) : null,
+      h('p', { class: 'cnote', text: t.pct != null ? `${t.pct}% saved` + (t.eta ? `, about ${t.eta} of play at ${s.gold_rate}` : t.purse_fell ? `; the purse fell over ${s.gold_rate_window}` : '') : '' })));
+  } else if (s && !s.available) {
+    kids.push(h('p', { class: 'cnote', text: s.why ? `No mount goal yet: ${s.why}.` : 'No mount goal yet.' }));
+  }
+  // Gold per level (the char answer's levels[].gold, server-made): the net of
+  // the last levels as small bars, income and spending in the hover.
+  const lv = ((state.data && state.data.char === state.char && state.data.levels) || [])
+    .filter((l) => l.gold).slice(-8);
+  if (lv.filter((l) => l.gold.net_copper != null).length >= 2) {
+    kids.push(h('p', { class: 'kline', text: `Net gold, the last ${lv.length} levels` }),
+      chartHost('goldnet', goldNet(lv)));
+  }
+  fill(el, ...kids);
+}
+
 function renderOverview(ov, err, an) {
   // The Overview's own top (index.html #ovtop); the plan and the news sit under it.
   const el = $('#ovtop');
   if (err) { fill(el, h('p', { class: 'err', text: `Couldn’t read the overview: ${err}.` })); return; }
   const hd = ov.header || {};
   const tr = ov.on_track || {};
-  const [tone, verdict] = verdictLine(ov);
-  const played = hd.played_total_s ? `${dur(hd.played_total_s)} played since level 1`
-    : hd.played_s ? `${dur(hd.played_s)} played since level ${hd.first_level}` : null;
+  const [, verdict] = verdictLine(ov, true);
+  const played = hd.played_total_s ? `${dur(hd.played_total_s)} played` : hd.played_s ? `${dur(hd.played_s)} played since level ${hd.first_level}` : null;
   const nowZone = (ov.now || []).find((c) => c.zone);
   const colour = classColour(hd.class);
+  // No "observations" here (owner, 2026-11-18: everything shown is
+  // actionable): the analysis' to-dos join the moves, its descriptions stay
+  // in How you play.
+  const served = (ov.moves || []).filter((mv) =>
+    (mv.source?.kind !== 'ah' || ahAge(mv.source) <= 1) &&
+    (!mv.item?.with?.price_copper || ahAge(mv.item.with) <= 1));
+  const mine = analysisMoves(an);
+  const moves = [...served.slice(0, 2), ...mine.slice(0, 1), ...served.slice(2), ...mine.slice(1)];
+  const top = moves.slice(0, 3);
+  const rest = moves.slice(3);
   const banner = h('section', { class: 'plate banner ovbanner' },
     h('div', { class: 'ovident' },
       h('h1', { text: hd.name || state.char.replace(/-.*$/, '') }),
       h('p', { class: 'line' }, hd.level ? `Level ${hd.level}` : null, hd.race ? ` ${hd.race}` : null,
         hd.class ? [' ', h('b', { text: hd.class })] : null,
-        played ? h('span', { class: 'muted', text: `, ${played}` }) : null),
-      nowZone ? h('p', { class: 'muted nowline' }, 'Now in ', whRef(nowZone.zone), '.') : null),
-    h('p', { class: 'verdict ' + tone, text: verdict }),
-    overviewTiles(ov));
+        played ? h('span', { class: 'muted', text: `, ${played}` }) : null,
+        nowZone ? h('span', { class: 'muted' }, ', in ', whRef(nowZone.zone)) : null)),
+    xpBar(hd),
+    h('section', { class: 'session ovmoves', 'aria-label': 'Next session' },
+      h('h2', { class: 'shead', text: 'Next session' }),
+      top.length ? h('ol', { class: 'smoves' }, top.map((mv) => sessionMove(mv, nowZone && nowZone.zone && nowZone.zone.name)))
+        : h('p', { class: 'empty', text: (ov.levels_seen || 0) ? `Follow Polestar: nothing to add right now. ${verdict}`
+          : 'Nothing to suggest yet. Play with Polestar and Polestar Recorder on, then /reload.' })));
   // Through the CSSOM: the page's CSP refuses style attributes.
   if (colour) banner.style.setProperty('--class', colour);
-
-  const kids = [banner];
-  // No "observations" block here (owner, 2026-11-18: everything shown is
-  // actionable): the analysis' pattern lines describe, and stay folded in
-  // the full view's "How you play"; its actions are there and, screened,
-  // on /zogzog/.
-  const served = (ov.moves || []).filter((mv) =>
-    (mv.source?.kind !== 'ah' || ahAge(mv.source) <= 1) &&
-    (!mv.item?.with?.price_copper || ahAge(mv.item.with) <= 1));
-  // The analysis' first to-do shows among the first three; the rest follow the server's.
-  const mine = analysisMoves(an);
-  const moves = [...served.slice(0, 2), ...mine.slice(0, 1), ...served.slice(2), ...mine.slice(1)];
-  const recent = tr.per_level || [];
-  const paceHost = h('div', { class: 'pacehost' });
-  paceRedraw = null;
-  kids.push(h('div', { class: 'ovrow' },
-    h('section', { class: 'block ovmoves', 'aria-label': 'Next moves' },
-      h('h2', { text: 'Next moves' }),
-      moves.length ? capped(moves.map((mv) => moveEl(mv, nowZone && nowZone.zone && nowZone.zone.name)), 3, (n) => `${n} more`, 'moves')
-        : h('p', { class: 'empty', text: (ov.levels_seen || 0) ? 'Nothing to add to the guide right now: no upgrade in reach, no profession capped, nothing that keeps going wrong.'
-          : 'Nothing to suggest yet. Play with Polestar and Polestar Recorder on, then /reload.' }),
-    ),
-    h('section', { class: 'block ovpace', 'aria-label': 'Time per level' },
-      h('h2', { text: 'Time per level' }),
-      recent.length ? paceHost : h('p', { class: 'empty', text: 'Finish a level with Polestar on: its time shows here next to the route’s.' }))));
+  const evidence = h('div', { class: 'ovcards' },
+    paceCard(ov),
+    STATIC ? null : h('section', { class: 'block ovcard ovkill', 'aria-label': 'Kill speed' },
+      ...killCard(state.fights && state.fights.char === state.char ? state.fights : undefined)),
+    STATIC ? null : h('section', { class: 'block ovcard ovgold', 'aria-label': 'Gold' }, h('h2', { text: 'Gold' }),
+      h('p', { class: 'empty', text: 'Reading the purse…' })));
+  const kids = [banner, evidence];
+  if (rest.length) {
+    kids.push(h('section', { class: 'block ovmore', 'aria-label': 'More to do' }, h('h2', { text: 'Also worth doing' }),
+      capped(rest.map((mv) => moveEl(mv, nowZone && nowZone.zone && nowZone.zone.name)), 2, (n) => `${n} more`, 'moves')));
+  }
   const newsHost = h('section', { class: 'block ovnews', id: 'news', 'aria-label': 'This week on Forever', hidden: true });
   if (!PUBLIC && !STATIC) fill($('#ovnews'), newsHost);
   fill(el, ...kids);
-  if (recent.length) drawPace(paceHost, recent);
+  if (state.plan !== undefined) goldCard(state.plan, hd);
   if (!PUBLIC && !STATIC) loadNews(newsHost, null);
 }
 
@@ -4631,7 +4986,8 @@ function renderNews(host, n) {
   if (back) back.addEventListener('click', () => loadNews(host, null));
   fill(host, h('h2', {}, n.week === (latest || {}).week ? 'This week on Forever' : `Forever, week to ${metaDate(n.week)}`,
     n.week ? h('span', { class: 'metawhen', text: ` week to ${metaDate(n.week)}` }) : null),
-  (n.items || []).length ? capped(n.items.map(newsLine), 5, (k) => `${k} more`, 'moves') : null,
+  (n.items || []).length ? capped([...n.items.filter((x) => x.for_you), ...n.items.filter((x) => !x.for_you)].map(newsLine),
+    2, (k) => `${k} more this week`, 'moves') : null,
   renderCommunity(n.community), nav, back);
 }
 
@@ -4892,6 +5248,8 @@ async function loadPlan(name) {
   try { s = await getJSON(api('plan', { char: name })); } catch (e) { s = null; }
   if (!current()) return;
   box.hidden = false;
+  state.plan = s;
+  goldCard(s, (state.overview || {}).header);
   const out = $('#planstatus');
   if (!s || !s.available) {
     fill(out, h('p', { class: 'sub', text: s && s.why ? `No plan data yet: ${s.why}.` : 'No plan data yet.' }));
@@ -5308,6 +5666,7 @@ async function loadChar(name, quiet) {
     if (d.status === 'rejected') throw d.reason;
     state.data = d.value;
     renderAll(d.value);
+    if (state.plan !== undefined) goldCard(state.plan, (state.overview || {}).header);
     if (m) renderMarket(m.status === 'fulfilled' ? m.value : null, m.status === 'rejected' ? m.reason.message : null);
     renderFoot(d.value, null);
     news.shown = newsSig(d.value);
@@ -5423,14 +5782,7 @@ async function start() {
   if (!PUBLIC && feat('plan')) initPlan();
   initDebug();
   await openChars();
-  let rt;
-  window.addEventListener('resize', () => {
-    clearTimeout(rt);
-    rt = setTimeout(() => {
-      if (state.data) renderClimb($('#levels .climb') || h('div'), state.data);
-      if (paceRedraw && state.tab === 'home') paceRedraw();
-    }, 150);
-  });
+  // No resize handler: every chart redraws itself on its host's resize (chartHost's ResizeObserver).
 }
 
 // The roster, then the character the address names: at the start, and again

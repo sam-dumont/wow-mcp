@@ -100,11 +100,10 @@ def fmt(v, spec: str | None, unit: str | None = None) -> str:
     if isinstance(v, str):
         return v
     f = float(v)
-    if spec == "dur":
-        s = int(round(f))
-        h, m = divmod(abs(s) // 60, 60)
-        sign = "-" if s < 0 else ""
-        return f"{sign}{h}h{m:02d}" if h else f"{sign}{m} min" if m else f"{sign}{abs(s)} s"
+    if spec == "dur":  # as the page writes it (wowstats.durations)
+        from wowstats.durations import dur
+
+        return dur(f)
     if spec == "gold":  # copper as the game writes money: 16g 72s 10c
         from wowstats.mcp.tools import gold
 

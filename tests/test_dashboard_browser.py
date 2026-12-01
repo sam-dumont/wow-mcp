@@ -105,12 +105,9 @@ def open_char(page, dashboards, tier, name=D.CHAR):
 
 
 def splits(page):
-    return page.locator("#levels .rows li").evaluate_all("""rows => rows.map(row => [
-      row.querySelector('.lv').textContent,
-      row.querySelector('.val').firstChild.textContent,
-      row.querySelector('.track:not(.route) .fill').style.width,
-      row.querySelector('.track.route .fill')?.style.width,
-      row.querySelector('.dot.r')?.textContent])""")
+    """The level record (Leveling, behind Details): [level, played, route] a row."""
+    return page.locator("#levels table.record tbody tr").evaluate_all(
+        "rows => rows.map(row => [...row.cells].slice(0, 3).map(c => c.textContent))")
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -137,8 +134,8 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
             with page.expect_request(items, timeout=90000):
                 open_char(page, dashboards, tier)
             show(page)  # the climb sits on Leveling since the page rework
-            chart = page.locator("#levels .climb")
-            chart.locator("path.line").wait_for(state="attached")
+            chart = page.locator("#levels .chart.climb")
+            chart.locator("path.mk").first.wait_for(state="attached")
             character_sources = page.locator("#foot-status details")
             if tier == "public":
                 assert character_sources.count() == 0
@@ -149,10 +146,11 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
                 main_coverage = character_sources.locator("dl").inner_text()
                 character_sources.locator("summary").click()
             values = splits(page)
-            assert {v[0]: v[4] for v in values if v[4]} == {"22": "route 10m", "23": "route 15m"}
-            assert all(v[1] and v[2] and bool(v[3]) == bool(v[4]) for v in values)
-            assert chart.locator("path.route title").text_content() == "Polestar’s route"
-            assert "Dashed" in chart.locator(".routekey").inner_text()
+            assert {v[0]: v[2] for v in values if v[2] != "–"} == {"22": "10m", "23": "15m"}
+            assert all(v[1] for v in values)
+            # Polestar's route time: a tick on each level that has one, named in the legend.
+            assert chart.locator("line.reftick").count() == 2
+            assert "Polestar’s route time" in page.locator("#levels .clegend").first.inner_text()
             worn = page.locator("#gear li.slot:has(.slotitm) .iname").all_text_contents()
             assert "Whitemane's Chapeau" in worn
             assert {Catalog().card(i)["n"] for i in (2576, 5976)} <= set(worn)
@@ -202,10 +200,10 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
                 assert character_sources.locator("dl").inner_text() != main_coverage
             show(page)
             no_route = splits(page)
-            assert len(no_route) == 2 and all(v[2] and not v[3] and not v[4] for v in no_route)
-            assert not chart.locator("path.route, .routekey").count()
-            chart.locator("path.line").wait_for(state="attached")
-            assert chart.locator("path.line").count() == 1
+            assert len(no_route) == 2 and all(v[1] and v[2] == "–" for v in no_route)
+            assert not chart.locator("line.reftick").count()
+            chart.locator("path.mk").first.wait_for(state="attached")
+            assert chart.locator("path.mk").count() == 2
             assert "thin bar" not in page.locator("#levels details.srcs").inner_text()
             show(page, "overview")
             if tier != "public":
@@ -269,7 +267,7 @@ def test_published_footer_with_an_older_page_and_no_character_data(dashboards, b
         assert "offline" in page.locator("#foot-status .warn").inner_text()
         page.locator("#foot-sources summary").click()
         page.locator("#char").select_option(D.CHAR)
-        page.locator("#levels .climb path.line").wait_for(state="attached")
+        page.locator("#levels .chart.climb path.mk").first.wait_for(state="attached")
         settled(page, 60)
         assert "Character view as of" in page.locator("#foot-status").inner_text()
         assert not page.locator("#foot-status .warn").count()
@@ -325,6 +323,8 @@ def test_a_late_character_cannot_replace_the_selection(dashboards, browser, back
 
 
 def compare_sources(page, item_id):
+    # The list's rows are the "where" view's (the default is by slot).
+    page.locator("#advice .order button", has_text="By where you get it").click()
     candidate = page.locator(f'#advice [data-up$="-{item_id}"]').first
     candidate.evaluate("""el => {
       for (let p = el.parentNode; p; p = p.parentNode) if (p.tagName === 'DETAILS') p.open = true;

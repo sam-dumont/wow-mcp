@@ -42,9 +42,10 @@ STALE_S = 24 * 3600        # a quest from a zone he left a day of play ago or mo
 
 
 def fdur(s) -> str:
-    s = int(round(max(0, s or 0) / 60.0)) * 60
-    h, m = divmod(s // 60, 60)
-    return f"{h}h{m:02d}" if h else f"{m} min"
+    """A duration to the minute, as the page writes it (wowstats.durations)."""
+    from wowstats.durations import dur
+
+    return dur(int(round(max(0, s or 0) / 60.0)) * 60) or "0m"
 
 
 def fgold(c) -> str:

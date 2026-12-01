@@ -212,8 +212,11 @@ def test_fonts_are_served_from_the_page_itself(run_app):
     assert code == 200 and headers["Content-Type"] == "font/woff2" and body[:4] == b"wOF2"
     assert "font-src 'self'" in headers["Content-Security-Policy"]
     assert srv.get("/fonts/../ui.py")[0] == 404
-    css = srv.get("/app.css")[2].decode()
-    assert "url(" in css and "http" not in css.split("@font-face", 1)[-1].split("}")[0]
+    # The @font-face rules live in base.css (since 2026-11-20; app.css's only url( was a chart's
+    # gradient, gone with the climb's columns): each one a url( on this server, none on the web.
+    css = srv.get("/base.css")[2].decode()
+    faces = [b.split("}")[0] for b in css.split("@font-face")[1:]]
+    assert faces and all("url(" in f and "http" not in f for f in faces), faces
 
 
 def test_full_view_shows_everything(run_app, fake_extras):

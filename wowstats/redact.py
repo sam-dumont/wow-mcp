@@ -311,6 +311,8 @@ VS_GUIDE = {**_keys("agrees", "we_say", "reason", "under_floor", "text"), "guide
                              "vs_pace")}
 MOVE = {**_keys("text", "link", "cite", "kind", "title", "detail", "action", "blocker", "item_id", "skill_id",
                 "weight"),
+        # The one number a move leads with (insights.move_figure), from the move's own fields above.
+        "figure": _keys("value", "label"),
         "item": MOVE_ITEM, "items": [MOVE_ITEM], "zone": PLACE, "quest_rewards": [QUEST_REWARD],
         "source": {**_keys("kind", "boss", "profession", "blocker", "price_copper", "seen_day", "seen_days_ago"),
                    "quest": _keys("id", "name", "url"), "zone": PLACE},
@@ -497,7 +499,9 @@ ZOGZOG: dict[str, dict] = {
                              "own_ratio", "eta_s", "verdict", "verdict_tone", "verdict_why",
                              "level_played_s"),
                      "route_levels": [None], "claims": [CLAIM],
-                     "per_level": [_keys("level", "seconds", "route_s")]},
+                     # The ratio, its verdict and tone per level (the Pace card's chart): they
+                     # follow from seconds and route_s, already here.
+                     "per_level": [_keys("level", "seconds", "route_s", "ratio", "verdict", "tone")]},
         # No "current": the step the character is on now.
         "guide": {**_keys("total", "skipped", "jumped", "in_order", "over_plan_s"), "claims": [CLAIM],
                   "over_plan": [_keys("guide", "step", "secs", "route_s", "title", "guide_title", "zone")]},

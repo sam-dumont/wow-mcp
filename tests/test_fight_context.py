@@ -187,7 +187,8 @@ def test_a_side_too_small_gives_no_index_and_says_why():
     for after in ([matched_fight(dur_s=12.0)], [matched_fight(dur_s=12.0)] * 6):
         lfl = fightmix.like_for_like(before, after)
         assert lfl["index"] is None and lfl["coverage"] == [0.53, 1.0] and lfl["dps_index"] is None
-        assert lfl["why"].startswith(f"under {fightmix.MATCH_MIN_FIGHTS} fights or {fightmix.CHANGE_MIN_KILLS} kills")
+        assert lfl["why"].startswith(f"too few like fights: under {fightmix.MATCH_MIN_FIGHTS} fights or "
+                                     f"{fightmix.CHANGE_MIN_KILLS} kills")
     assert fightmix.like_for_like(before, [matched_fight(dur_s=12.0)] * 10)["index"] == 0.8
 
 
@@ -209,7 +210,8 @@ def test_too_little_coverage_gives_no_index_and_says_why():
     after = [matched_fight(dur_s=12.0)] * 6
     lfl = fightmix.like_for_like(before, after)
     assert lfl["index"] is None and lfl["coverage"] == [0.2, 1.0]
-    assert lfl["why"] == "under 50% of a side's fights in cells both sides have kills in (uses 2 of 10 and 6 of 6)"
+    assert lfl["why"] == ("too few like fights: under 50% of the fights before or after have one like it on the "
+                          "other side (same level gap, pull size, elites, group and pet; 2 of 10 before, 6 of 6 after)")
 
 
 def test_the_semantic_layer_slices_kill_speed_by_the_context():
