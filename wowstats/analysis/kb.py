@@ -632,7 +632,14 @@ def static_rule(name: str) -> dict | None:
     r = rules.get(name)
     if r is None:
         return None
-    others = [v for k, v in sorted(rules.items()) if k.startswith(name + "@")]
+    # Its other lanes, worked out once per name: the rules are loaded once
+    # per process, and a page build asks a few of them 400,000 times (the
+    # gear advice, per item); sorting every rule per ask was a fifth of the
+    # nine-character build (#474).
+    lanes = _RULES.setdefault("lanes", {})
+    if name not in lanes:
+        lanes[name] = [v for k, v in sorted(rules.items()) if k.startswith(name + "@")]
+    others = lanes[name]
     return {**r, "conflicts": others} if others else r
 
 

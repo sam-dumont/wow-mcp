@@ -1,19 +1,21 @@
-"""The page's and the MCP's time budget on the demo (wowstats.prebuilt, the
-answers kept on disk), and the acceptance test: every answer served from the
-set equals the one worked out when asked.
+"""The page's work on the demo (wowstats.prebuilt, the answers kept on
+disk), and the acceptance test: every answer served from the set equals the
+one worked out when asked.
 
-Limits are about 3x what CI's runner measured on 30 Nov 2026 (the owner's
-Mac is about twice as fast), each scaled by how slow the machine is when the
-module starts (tests/runner_speed.py: 1 on a normal runner, at most 3): a slow runner holds them, a set that stopped
-serving does not (the computed == [] counts say that on any machine). A failure names the endpoint,
-its time and its limit. The demo here is one character, so SET_BUILD_S is
-one character's set: the kit's nine-character demo (dev/seed.py) took 144 s,
-16 s a character. The module costs about 40 s: one set build, one cold walk,
-the MCP answers twice."""
+With a builder, a request reads the set and works nothing out (owner,
+2026-12-01: "every time data is sent: we recompute, AND ONLY SERVE STATIC
+DATA"): the tests count the work a request does, App builds, event-store
+reads, copies made, semantic-layer questions, and each must be 0. Times
+are measured and said in the run's warnings summary, never a limit
+("so we don't give a shit how long it takes"). The demo here is one
+character; the module costs about 40 s: one set build, one walk worked out
+when asked (an App with no builder, as a static build), the MCP answers
+twice."""
 
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.parse
 import warnings
@@ -23,26 +25,93 @@ import pytest
 import time_machine
 
 from tests import degraded as D
-from tests.runner_speed import factor, limit, measured, said
-from wowstats import prebuilt, ui
+from tests.conftest import build_whole
+from wowstats import eventcache, eventstore, prebuilt, stores, ui
+from wowstats.analysis import copies, semantic
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
-pytestmark = pytest.mark.usefixtures("runner_speed", "demo_clock")
+# A module fixture here builds a whole set (31.5 s on CI's runner for the
+# one-character demo, 1 Dec 2026): pytest-timeout's func_only keeps that
+# setup out of the per-test --timeout (ci.yml), so the bound on it is the
+# job's timeout-minutes.
+# It needs every answer: the walk compares each one from the set with the one worked out when asked.
+pytestmark = [pytest.mark.usefixtures("demo_clock"), pytest.mark.timeout(func_only=True)]
 
-SET_BUILD_S = 60.0  # one character's set: 18 s first build, 8.5 s again, on the owner's Mac
-FROM_SET_MS = 250.0  # each endpoint served from the set: up to 63 ms on the runner, 2 ms here
-WALK_FROM_SET_S = 3.0  # 1.02 s on the runner
-COLD_CHAR_S = 30.0  # /api/char on a fresh process, before any set
-COLD_WALK_S = 60.0
-TOOL_S = {"next_moves": 8.0, "character_summary": 6.0, "gear": 3.0}  # warm, the runner: about 2.5, 1.5, 0.8 s
+# A warm MCP call's store reads: the MCP works its answers out at every
+# call (not served from the set; its own cut is the owner's to decide). The
+# reads are the roster's and the character's realm and faction lookups.
+TOOLS = {"character_summary": 1, "gear": 1, "next_moves": 4}
 
 
-@pytest.fixture(scope="module")
-def runner_speed():
-    """This machine's speed, timed before the module's fixtures load it, and
-    said in the run's warnings summary."""
-    warnings.warn(f"runner speed: reference workload {measured():.3f} s, limits x {factor():.2f}", stacklevel=1)
+BUILDER = "prebuilt"  # the builder's thread (prebuilt.start; screenshots.full_view)
+
+
+class Work:
+    """What the requests did while it is open, in any thread (a route's own
+    pool included): App builds (the keys), event-store reads (the store
+    client: wowstats.eventstore's backends), vm-wow and other HTTP store
+    reads (stores.http_get), copies of the events made, semantic-layer
+    questions. The builder's own work is not counted: its thread, and what
+    it hands a pool (the submitter's thread passed on with the task), so a
+    test can count while the set is still being built."""
+
+    def __init__(self, monkeypatch):
+        import concurrent.futures as cf
+
+        self.built, self.reads, self.vm, self.copies, self.questions = [], [], [], 0, 0
+        self.origin = threading.local()
+        submit = cf.ThreadPoolExecutor.submit
+
+        def passed_on(pool, fn, *a, **k):
+            by = self.by()
+
+            def run(*a, **k):
+                was, self.origin.by = getattr(self.origin, "by", None), by
+                try:
+                    return fn(*a, **k)
+                finally:
+                    self.origin.by = was
+            return submit(pool, run, *a, **k)
+
+        monkeypatch.setattr(cf.ThreadPoolExecutor, "submit", passed_on)
+        build = ui.App._build
+        monkeypatch.setattr(ui.App, "_build", lambda app, key, fn, lock: self.mine() and self.built.append(key)
+                            or build(app, key, fn, lock))
+        for cls in (eventstore.SQLiteEvents, eventstore.VictoriaLogs):
+            query = cls.query
+            monkeypatch.setattr(cls, "query", lambda s, t, q, *a, f=query: self.mine() and self.reads.append(q)
+                                or f(s, t, q, *a))
+        get = stores.http_get
+        monkeypatch.setattr(stores, "http_get", lambda url, *a, f=get, **k: self.mine() and self.vm.append(url)
+                            or f(url, *a, **k))
+        for name in ("run", "rows"):
+            fn = getattr(semantic, name)
+            monkeypatch.setattr(semantic, name, lambda *a, f=fn, **k: self.note("questions") or f(*a, **k))
+        made = copies.build
+        monkeypatch.setattr(copies, "build", lambda *a, **k: self.note("copies") or made(*a, **k))
+
+    def by(self) -> str:
+        return getattr(self.origin, "by", None) or threading.current_thread().name
+
+    def mine(self) -> bool:
+        return self.by() != BUILDER
+
+    def note(self, what) -> None:
+        if self.mine():
+            setattr(self, what, getattr(self, what) + 1)
+
+    def done(self) -> dict:
+        return {"builds": self.built, "store reads": len(self.reads), "vm-wow reads": len(self.vm),
+                "copies made": self.copies, "semantic questions": self.questions}
+
+
+NONE = {"builds": [], "store reads": 0, "vm-wow reads": 0, "copies made": 0, "semantic questions": 0}
+
+
+def said(what: str, seconds: float) -> None:
+    """A time, in the run's warnings summary: measured, never a limit."""
+    warnings.warn(f"{what}: {seconds:.2f} s", stacklevel=2)
 
 
 @pytest.fixture(scope="module")
@@ -58,14 +127,15 @@ def demo(tmp_path_factory):
 
 
 def walk(name: str, levels) -> list[str]:
-    """What the page asks for on open and per tab (web/app.js), but the
-    talent history, read from vm-wow per request (ui.App.talent_history),
-    and the analysis, read from its run file per request."""
+    """What the page asks for on open and per tab (web/app.js), with the
+    gear page's other modes, but the analysis, read from its run file per
+    request."""
     q = urllib.parse.quote(name)
     return ["/api/config", "/api/chars", f"/api/char?name={q}", "/api/market", "/api/prices",
             f"/api/gear?name={q}", f"/api/loot?name={q}", f"/api/dungeons?name={q}", f"/api/meta?name={q}",
             f"/api/plan?char={q}", f"/api/people?name={q}", f"/api/overview?name={q}",
             f"/api/timeline?name={q}", f"/api/journal?name={q}", f"/api/news?name={q}", f"/api/fights?name={q}",
+            f"/api/talents?name={q}", f"/api/gear?name={q}&mode=pvp", f"/api/gear?name={q}&mode=pve&pvp=1",
             *[f"/api/snapshot?name={q}&level={lv}" for lv in levels]]
 
 
@@ -89,8 +159,9 @@ def same(d):
 @pytest.fixture(scope="module")
 def built(demo, cold):
     app = ui.App(demo)
+    app.prebuilt.watched = True  # the builder lists it (prebuilt.start): its requests read the set
     t = time.perf_counter()
-    why = app.prebuilt.check()
+    why = build_whole(app)  # a failure names the stage and /healthz, not a timeout
     took = time.perf_counter() - t
     return app, why, took
 
@@ -124,66 +195,86 @@ def run_app_module():
         r.close()
 
 
-def test_the_set_builds_under_its_budget(built):
+def test_the_set_builds(built):
     _, why, took = built
     assert why == "first build"
-    assert took < limit(SET_BUILD_S), said("the page's set build", took, SET_BUILD_S)
+    said("the page's set build", took)
 
 
-def test_the_cold_path_stays_under_its_budget(cold):
-    char_ms = cold[f"/api/char?name={urllib.parse.quote(D.CHAR)}"][0]
-    assert char_ms / 1000 < limit(COLD_CHAR_S), said("/api/char before any set", char_ms / 1000, COLD_CHAR_S)
-    total = sum(ms for ms, _ in cold.values()) / 1000
-    assert total < limit(COLD_WALK_S), said("the walk before any set", total, COLD_WALK_S)
+def test_with_a_builder_a_request_waits_for_the_set_and_never_works_it_out(demo, cold, run_app_module, monkeypatch):
+    """No set yet (a first start): every answer is the placeholder, with no
+    work; once the builder's build is in, every answer is the set's, with
+    none either. The walk worked out when asked (an App with no builder)
+    is said for comparison."""
+    said("the walk worked out when asked", sum(ms for ms, _ in cold.values()) / 1000)
+    app = ui.App({**demo, "ANALYSIS_STATE_DIR": demo["ANALYSIS_STATE_DIR"] + "-first"})
+    app.prebuilt.watched = True  # the builder lists it (prebuilt.start)
+    srv = run_app_module(app)
+    work = Work(monkeypatch)
+    for path in cold:
+        if path == "/api/config":  # the page's settings: no answer of the set
+            continue
+        code, _, body = srv.get(path)
+        assert code == 503 and json.loads(body)["why"] == "first", (path, code, body[:200])
+    assert work.done() == NONE, work.done()
+    assert app.prebuilt.check() == "first build"
+    work = Work(monkeypatch)
+    for path, (_, fresh) in cold.items():
+        assert same(timed(srv, path)[1]) == same(fresh), path
+    assert work.done() == NONE, work.done()
 
 
-def test_every_answer_from_the_set_is_fast_and_the_one_worked_out_when_asked(built, cold, run_app_module):
+def test_every_answer_from_the_set_is_the_one_worked_out_when_asked(built, cold, run_app_module, monkeypatch):
     app = built[0]
     srv = run_app_module(app)
-    computed = []
-    build = app._build
-    app._build = lambda key, fn, lock: computed.append(key) or build(key, fn, lock)
+    work = Work(monkeypatch)
     total = 0.0
     for path, (_, fresh) in cold.items():
         ms, got = timed(srv, path)
         total += ms
-        assert ms < limit(FROM_SET_MS), said(f"{path} from the set", ms, FROM_SET_MS, "ms")
         assert same(got) == same(fresh), f"{path}: the set's answer differs from the one worked out when asked"
-    assert total / 1000 < limit(WALK_FROM_SET_S), said("the walk from the set", total / 1000, WALK_FROM_SET_S)
-    assert computed == [], f"a request on an unchanged store worked out: {computed}"
+    said("the walk from the set", total / 1000)
+    assert work.done() == NONE, f"a request on an unchanged store worked: {work.done()}"
 
 
-def test_a_restart_serves_from_disk_without_building(demo, built, cold, run_app_module):
+def test_a_restart_serves_from_disk_without_building(demo, built, cold, run_app_module, monkeypatch):
+    """The set read back from disk, with the event cache past its FRESH_S
+    (CI's set build alone took 31.5 s): /api/fights then refreshed the
+    cache in the request, one count over the whole history (861 ms on CI,
+    1 Dec 2026). Now no request reads a store at all."""
     again = ui.App(demo)
-    computed = []
-    build = again._build
-    again._build = lambda key, fn, lock: computed.append(key) or build(key, fn, lock)
+    again.prebuilt.watched = True
+    eventcache.shared(again.store).expire()
+    work = Work(monkeypatch)
     srv = run_app_module(again)
     took = {}
     for path, (_, fresh) in cold.items():
         ms, got = timed(srv, path)
         took[path.split("?")[0]] = max(round(ms), took.get(path.split("?")[0], 0))
-        assert ms < limit(FROM_SET_MS), said(f"{path} after a restart", ms, FROM_SET_MS, "ms") + f"; so far: {took}"
         assert same(got) == same(fresh), path
-    # Each answer's time in the run's log, passed or not (the warnings summary).
+    # Each answer's time in the run's log (the warnings summary).
     warnings.warn(f"after a restart, ms per answer: {took}", stacklevel=1)
-    assert computed == [], f"worked out after a restart: {computed}"
+    assert work.done() == NONE, f"worked after a restart: {work.done()}"
     # Nothing moved while it was down: the first check builds nothing but
     # the market's two answers, on their own clock (a full rebuild then held
     # the first page's per-request answers 15 s on real data).
     assert again.prebuilt.check() == "market"
 
 
-@pytest.mark.parametrize("name", sorted(TOOL_S))
-def test_a_costly_tool_answer_is_under_its_budget(demo, built, name):
-    """Worked out at every call, as on main: each carries the clock
-    (rested XP, time to the next level, the price scans' days ago)."""
+@pytest.mark.parametrize("name", sorted(TOOLS))
+def test_a_costly_tool_answer_reads_no_events_again(demo, built, name, monkeypatch):
+    """Worked out at every call, as on main (the MCP is not served from the
+    set): each carries the clock (rested XP, time to the next level, the
+    price scans' days ago). A warm call reads the copy it made: no copy
+    made again, and only its lookups read the store."""
     ctx = T.Ctx(store=MStore.from_env(demo), default_char=D.CHAR, env=demo)
     first = T.call(ctx, name, {})  # the copy and the caches warm
+    work = Work(monkeypatch)
     t = time.perf_counter()
     again = T.call(ctx, name, {})
-    took = time.perf_counter() - t
-    assert took < limit(TOOL_S[name]), said(f"{name} warm", took, TOOL_S[name])
+    said(f"{name} warm", time.perf_counter() - t)
+    done = work.done()
+    assert (done["store reads"], done["copies made"]) == (TOOLS[name], 0), (done, work.reads)
     assert again == first
 
 
@@ -235,13 +326,11 @@ def test_a_kept_answer_later_equals_the_one_worked_out_then(demo, built, cold, r
         srv = run_app_module(again)
         diffs = {}
         for path in cold:
-            ms, got = timed(srv, path)
+            got = timed(srv, path)[1]
             want = timed(fsrv, path)[1]
             paths = [p for p in moved(same(got), same(want)) if check or p.rsplit("/", 1)[-1] not in WINDOWED]
             if paths:
                 diffs[path] = paths[:8]
-            if why in ("market", "not checked"):
-                assert ms < limit(FROM_SET_MS), said(f"{path} from the set, moved on", ms, FROM_SET_MS, "ms")
         assert not diffs, f"kept answers at T + {later} s differ from fresh ones: {diffs}"
         assert computed == [], f"worked out instead of served: {computed}"
 
@@ -256,3 +345,37 @@ def test_the_page_and_the_mcp_say_the_same_rested_xp_later(demo, built):
         ctx = T.Ctx(store=MStore.from_env(demo), default_char=D.CHAR, env=demo)
         said = T.call(ctx, "plan_session", {"hours": 2})["facts"]["start.rested"]
     assert page and int(str(said).replace(",", "")) == page, (page, said)
+
+
+def _route_work(kind, app):
+    """Work a route could be made to do again: each must show in Work."""
+    name_ok = {
+        "build": lambda n: app.cached("probe:" + n, lambda: app.views.loot(n)),  # an answer built in the request
+        "chars": lambda n: app.views.chars(),  # store reads in the Views' own pool threads (review of #474)
+        "timeline": lambda n: app.views.timeline(n),
+        "talents": lambda n: app.talent_history(n),  # the live talent history: event and vm-wow reads
+        "copy": lambda n: (copies.clear(), app.talent_history(n, live=False)),  # a copy of the events made
+    }[kind]
+
+    def run(n):
+        watched = app.prebuilt.watched
+        app.prebuilt.watched = False  # past the guard in App.cached: the route computes
+        try:
+            name_ok(n)
+        finally:
+            app.prebuilt.watched = watched
+    return run
+
+
+@pytest.mark.parametrize("kind", ["build", "chars", "timeline", "talents", "copy"])
+def test_the_count_sees_a_route_that_works_again(kind, built, run_app_module, monkeypatch):
+    """The counting tests above are only worth their zeros if a route that
+    works something out again turns them red: five such breakages."""
+    app = built[0]
+    srv = run_app_module(app)
+    loot, side = ui.Page.loot, _route_work(kind, app)
+    monkeypatch.setattr(ui.Page, "loot", lambda self, n: (side(n), loot(self, n))[1])
+    eventcache.shared(app.store).expire()  # nothing kept from the build answers it
+    work = Work(monkeypatch)
+    assert srv.get(f"/api/loot?name={urllib.parse.quote(D.CHAR)}")[0] == 200
+    assert work.done() != NONE, kind

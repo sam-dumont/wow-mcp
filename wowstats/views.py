@@ -451,6 +451,12 @@ def _whole(h: dict) -> dict:
     return h
 
 
+def no_level(char: str, level: int) -> dict:
+    """The snapshot of a level the character has no record of."""
+    return {"char": char, "level": level, "available": False,
+            "why": "no record of that level (the recording started later)"}
+
+
 def _utc(t: float) -> str:
     return datetime.fromtimestamp(float(t), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -1424,8 +1430,7 @@ class Views:
         """The character as it was at `level` (the level slider)."""
         data, wins, ds, gh, skills = self.snapshot_inputs(char)
         if level not in wins:
-            return {"char": char, "level": level, "available": False,
-                    "why": "no record of that level (the recording started later)"}
+            return no_level(char, level)
         cf = self.char_filter(char)
         snap = insights.snapshot(level, data, wins[level], gh, self.q, cf, self.route_ref(), self.who(data), ds)
         g = snap.pop("gear")

@@ -175,13 +175,6 @@ testpaths = ["tests"]
 # files alone: 384 s summed at -n 6, 150 s grouped by file, 2026-11-29).
 # Without -n it does nothing.
 addopts = "-m 'not browser and not ci_only' --dist loadfile"
-# A test still running after 4 minutes prints every thread's stack, at once
-# and from a C thread: also when the main thread sits in a C call no signal
-# reaches, where pytest-timeout (CI's --timeout 300) says nothing, and when
-# the job ends before pytest's own report (a CI part stood still for 15
-# minutes and left no name, 2026-11-29). The slowest test takes about 110 s
-# on CI.
-faulthandler_timeout = 240
 markers = [
     "browser: drives Chromium/WebKit through Playwright (files named *browser*; tests/conftest.py)",
     "ci_only: needs docker compose, a Polestar checkout or Windows; CI and releases run it (tests/conftest.py)",

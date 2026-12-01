@@ -1101,6 +1101,20 @@ class Store:
     # cap, less VictoriaMetrics' merge delay), so 3 weeks are always whole.
     TALENT_HISTORY_DAYS = 21
 
+    def talent_reads_mark(self) -> str:
+        """When the exporter last read each character's talents (the
+        specializations part's refreshed series, as talent_read_at), as one
+        digest: the page's set holds the talent history, built again when
+        a read comes in (ui.App.data_mark). "" without vm-wow; raises
+        SourceError when it doesn't answer."""
+        if not self.profile_vm_url:
+            return ""
+        sel = self.profile_sel()
+        rows = self.profile_query("last_over_time(wow_character_part_refreshed_timestamp_seconds"
+                                  + sel[:-1] + ',part="specializations"}[2d])')
+        out = sorted([(r.get("metric") or {}).get("character"), (r.get("value") or [None, None])[1]] for r in rows)
+        return hashlib.sha256(json.dumps(out).encode()).hexdigest()[:16]
+
     def talent_read_at(self, name: str) -> float | None:
         """When the exporter last read the character's talents from
         Battle.net, as vm-wow holds it (the specializations part's refreshed
