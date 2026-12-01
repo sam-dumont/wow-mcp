@@ -529,3 +529,87 @@ def test_a_news_week_the_digest_does_not_offer_is_this_week_s_as_on_main(tmp_pat
     now = srv.get(f"/api/news?name={CHAR}")
     old = srv.get(f"/api/news?name={CHAR}&week=2001-01-01")
     assert now[0] == old[0] == 200 and json.loads(now[2]) == json.loads(old[2])
+
+
+# At any moment a page reads from one generation (Prebuilt._source): the
+# set in hand whole while nothing a reader knows of made it wrong, else the
+# build under way. For every trigger the builder knows (Prebuilt.due), at
+# moments all through the rebuild, every answer served comes from one.
+
+TRIGGERS = {
+    "first build": lambda app, store: setattr(app.prebuilt, "answers", None),
+    "new data": lambda app, store: upload(store),
+    "changed": lambda app, store: app.save_gear_pvp(CHAR, True),
+    "daily rebuild": lambda app, store: setattr(app.prebuilt, "built_at", time.time() - prebuilt.MAX_AGE_S),
+    "window": lambda app, store: setattr(app.prebuilt, "until", 0.0),
+    "retry": lambda app, store: setattr(app.prebuilt, "failed", [("loot", [CHAR])]),
+    "market": lambda app, store: setattr(app.prebuilt, "market_at", 0.0),
+}
+# new data without an upload: the rest of data_mark (the day, Battle.net's
+# fingerprint, a talent read, item facts) moved; the events didn't.
+MARK_ONLY = lambda app, store: setattr(store, "mark", (store.mark[0], str(int(store.mark[1]) + 1)))  # noqa: E731
+
+
+def test_the_triggers_tested_are_the_builder_s():
+    app = type("A", (), {"view": "full"})()
+    p = prebuilt.Prebuilt.__new__(prebuilt.Prebuilt)
+    p.app, p.answers, p.mark, p.gen, p.dirty, p.inputs, p.hide = app, {}, None, 0, False, "", ""
+    p.built_at, p.until, p.failed, p.market_at = 0.0, 0.0, [], 0.0
+    assert list(p.due(0.0, None, 0, "", "")) == list(TRIGGERS)
+
+
+def generations(app, keys) -> set:
+    out = set()
+    for k in keys:
+        v = app.prebuilt.get(k)
+        if v is not None:
+            out.add(v.get("_gen", "new"))
+    return out
+
+
+@pytest.mark.parametrize("trigger", [*TRIGGERS, "new data: no new event"])
+def test_a_page_reads_one_generation_all_through_any_rebuild(trigger, tmp_path, monkeypatch, built):
+    app, store = built(tmp_path, monkeypatch)
+    app.prebuilt.market_at = time.time()  # only the trigger under test is due
+    app.prebuilt.check()  # nothing due: the set in hand stays
+    keys = list(app.prebuilt.answers)
+    for v in app.prebuilt.answers.values():
+        if isinstance(v, dict):
+            v["_gen"] = "old"
+    (MARK_ONLY if trigger.startswith("new data:") else TRIGGERS[trigger])(app, store)
+    seen, cached = [], app.cached
+
+    def sampled(key, fn):
+        out = cached(key, fn)  # stored in the build under way (App.cached), then a moment sampled
+        seen.append(generations(app, keys))
+        return out
+
+    monkeypatch.setattr(app, "cached", sampled)
+    assert app.prebuilt.check(now=time.time()) == trigger.split(":")[0]
+    assert seen, "no moment sampled"
+    assert all(len(g) <= 1 for g in seen), [g for g in seen if len(g) > 1][:3]
+
+
+def test_a_daily_rebuild_serves_the_old_set_whole_until_the_swap(tmp_path, monkeypatch, run_app, built):
+    """Review of #474 (re-review): during a daily rebuild the character's
+    page was the new build's while Dungeons was the old set's."""
+    app, _ = built(tmp_path, monkeypatch)
+    srv = run_app(app)
+    for v in app.prebuilt.answers.values():
+        if isinstance(v, dict):
+            v["_gen"] = "old"
+    app.prebuilt.built_at = time.time() - prebuilt.MAX_AGE_S
+    dungeons, seen = app.dungeons, {}
+
+    def during(name):
+        if not seen:
+            assert f"char:{CHAR}" in app.prebuilt.partial  # the new build has made the page already
+            for path in ("/api/char", "/api/overview", "/api/dungeons"):
+                status, _, body = srv.get(f"{path}?name={CHAR}")
+                seen[path] = (status, json.loads(body).get("_gen"))
+        return dungeons(name)
+
+    monkeypatch.setattr(app, "dungeons", during)
+    assert app.prebuilt.check() == "daily rebuild"
+    assert seen == {p: (200, "old") for p in ("/api/char", "/api/overview", "/api/dungeons")}, seen
+    assert "_gen" not in json.loads(srv.get(f"/api/dungeons?name={CHAR}")[2])  # swapped in whole at the end

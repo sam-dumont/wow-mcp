@@ -69,7 +69,7 @@ from pathlib import Path
 from wowstats import timebounds
 from wowstats.stores import SourceError, iso, public_error
 
-CHECK_S = 60
+CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
 MARKET_S = 300
 MAX_AGE_S = 86400
 
@@ -400,30 +400,45 @@ class Prebuilt:
         except OSError as e:
             log(f"the set wasn't written: {e!r}")
 
+    def _source(self, now: tuple) -> tuple[dict | None, tuple | None, bool]:
+        """Where a page reads from: one generation, never a mix of two.
+
+        The set in hand, WHOLE, while nothing a reader can know of has made
+        it wrong (the same arrival counter, choices and hidden names, no
+        upload it was replaced for): a build that no such change drove (the
+        day, a window edge, the daily rebuild, Battle.net's fingerprint, a
+        talent read, item facts, a retry, the market) is swapped in at its
+        end, as one (check). Otherwise the build under way, each answer as
+        soon as it is made, and what it hasn't made yet waits for it. With
+        neither (a choice changed, no build started yet): the set in hand,
+        less the answers the change shapes (_stale). The third value says
+        whether it is the build under way."""
+        if self.answers is not None and not self.replacing and self._stale(self.stamp, None, now) is None:
+            return self.answers, self.stamp, False
+        if self.partial is not None:
+            return self.partial, self.partial_stamp, True
+        return (None if self.replacing else self.answers), self.stamp, False
+
     def get(self, key: str) -> dict | None:
-        """The answer as a plain open gets it, from the build under way when
-        it has made it, else from the set in hand; only when what it was
-        built from still holds (_stale), and an answer that doesn't wakes
-        the builder. "As of" the last check that found nothing new, and
-        marked stale while the stores don't answer."""
+        """The answer as a plain open gets it, from the one generation the
+        page reads (_source), only when what it was built from still holds
+        (_stale); an answer that doesn't wakes the builder. "As of" the
+        last check that found nothing new, and marked stale while the
+        stores don't answer."""
         self.load()
-        now = None
-        old = False
-        for answers, stamp in ((self.partial, self.partial_stamp),
-                               (None if self.replacing else self.answers, self.stamp)):
-            hit = answers.get(key) if answers is not None else None
-            if hit is None:
-                continue
-            now = now or self.stamp_now()
-            if self._stale(stamp, key, now) is None:
-                out = {**hit, "generated_at": self.checked_at or hit.get("generated_at")}
-                if self.error:  # the detail stays in self.error, for the owner's overview (wowstats.admin)
-                    out.update(stale=True, error=self.public_error or "the data store didn't answer")
-                return out
-            old = True
-        if old and self.watched:
-            WAKE.set()  # built from inputs that moved: the builder catches up now
-        return None
+        now = self.stamp_now()
+        answers, stamp, _ = self._source(now)
+        hit = answers.get(key) if answers is not None else None
+        if hit is None:
+            return None
+        if self._stale(stamp, key, now) is not None:
+            if self.watched:
+                WAKE.set()  # built from inputs that moved: the builder catches up now
+            return None
+        out = {**hit, "generated_at": self.checked_at or hit.get("generated_at")}
+        if self.error:  # the detail stays in self.error, for the owner's overview (wowstats.admin)
+            out.update(stale=True, error=self.public_error or "the data store didn't answer")
+        return out
 
     def why_not(self, key: str | None = None) -> str | None:
         """Why `key` (None: the page as a whole) waits for a build, as a
@@ -437,21 +452,16 @@ class Prebuilt:
         self.load()
         if self.answers is None and self.partial is None:
             return None if self.error else (self.dropped or "first")
+        now = self.stamp_now()
+        answers, stamp, under_way = self._source(now)
+        if under_way:
+            why = self._stale(stamp, key, now)
+            if why is None and (key is None or key not in answers):
+                why = (self.dropped or "first") if self.answers is None else (self.building or "changed")
+            return why
         if self.replacing:
             return self.replacing
-        now = self.stamp_now()
-        if self.partial is not None and (key is None or key not in self.partial):
-            # A build is under way: what it hasn't made yet waits for it,
-            # unless the set in hand has it, still good.
-            if self.answers is None:
-                return self.dropped or "first"
-            if key is None or key not in self.answers or self._stale(self.stamp, key, now):
-                return self._stale(self.partial_stamp, key, now) or self.building or "changed"
-        if self.answers is not None:
-            why = self._stale(self.stamp, key, now)
-            if why is not None:
-                return why
-        return None
+        return self._stale(stamp, key, now)
 
     def rebuilding(self) -> dict | None:
         """While this App's page waits for a build: why, since when, and how
@@ -519,6 +529,19 @@ class Prebuilt:
             self.save()  # a restart before the rebuild never serves what it shapes
         WAKE.set()
 
+    def due(self, now: float, mark, gen: int, inputs: str, hide: str) -> dict[str, bool]:
+        """The builder's triggers, first match wins (check): every reason a
+        build runs, and whether it is due now. "new data" is the events
+        (gen) or anything else in data_mark (the day, Battle.net's
+        fingerprint and talent reads, item facts)."""
+        return {"first build": self.answers is None,
+                "new data": mark != self.mark or gen != self.gen,
+                "changed": self.dirty or inputs != self.inputs or hide != self.hide,
+                "daily rebuild": now - self.built_at >= MAX_AGE_S,
+                "window": now >= self.until,
+                "retry": bool(self.failed),
+                "market": self.app.view == "full" and now - self.market_at >= MARKET_S}
+
     def check(self, now: float | None = None) -> str | None:
         """Rebuild when the data moved; returns why it did, or None."""
         why = self._check(now)
@@ -546,12 +569,8 @@ class Prebuilt:
                 self.failed_at = now
                 return None
             inputs, hide = self.inputs_now(), self.hide_now()
-            why = ("first build" if self.answers is None else "new data" if mark != self.mark or gen != self.gen
-                   else "changed" if self.dirty or inputs != self.inputs or hide != self.hide
-                   else "daily rebuild" if now - self.built_at >= MAX_AGE_S
-                   else "window" if now >= self.until
-                   else "retry" if self.failed
-                   else "market" if self.app.view == "full" and now - self.market_at >= MARKET_S else None)
+            due = self.due(now, mark, gen, inputs, hide)
+            why = next((r for r, yes in due.items() if yes), None)
             if why is None:
                 self.checked_at, self.error = iso(datetime.now(UTC)), None
                 return None

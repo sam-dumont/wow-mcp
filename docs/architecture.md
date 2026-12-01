@@ -368,9 +368,14 @@ Three layers, all in the UI process:
   gear page's answers carry their mode and toggle in their key, all of
   them in the set) and the hidden names (every answer). An answer whose
   stamp moved is not served, and wakes the builder. A choice or an upload
-  made during a build is the same case as one made before it. Each answer
-  is served as soon as its build makes it, so a first start or a release
-  fills the page block by block, in the reader's order
+  made during a build is the same case as one made before it. At any
+  moment a page reads one generation, never a mix (`Prebuilt._source`):
+  the set in hand, whole, while nothing a reader knows of made it wrong (a
+  build the day, a window, the daily rebuild, Battle.net, item facts, a
+  retry or the market drove is swapped in at its end, as one); otherwise
+  the build under way, each answer as soon as it is made, so a first
+  start, a release, an upload or a changed choice fills the page block by
+  block, in the reader's order
   (`App.page_answers`: the default character's first tab, then the other
   characters', then the other tabs with the saved gear choice, then every
   other gear choice, the earlier news weeks and the level snapshots; the
