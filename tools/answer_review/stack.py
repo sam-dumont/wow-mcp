@@ -101,6 +101,16 @@ def main(argv: list[str]) -> int:
         if app.mcp is None:
             sys.exit("no MCP endpoint: the `mcp` extra is missing from this environment")
         mcp = app.mcp.start()
+        # The page's answers built as a server builds them (wowstats.prebuilt,
+        # ui.main) and the stack ready once they are in: a review opens the
+        # page a player gets, not the first seconds of a fresh process (every
+        # answer worked out on the cold path: 12 s here, past 26 s on CI's runner).
+        from wowstats import prebuilt
+
+        prebuilt.start(lambda: [app])
+        ready = time.monotonic() + 300  # a build that failed (prebuilt logs why): serve as a fresh process would
+        while app.prebuilt.answers is None and time.monotonic() < ready:
+            time.sleep(0.2)
         base = f"http://127.0.0.1:{srv.server_address[1]}"
         info = {"page": f"{base}/?char={char}", "api": base, "mcp": mcp.url, "char": char, "now": now.isoformat(),
                 "rows": len(rows), "scenario": a.scenario, "until": a.until, "pid": os.getpid()}
