@@ -1627,6 +1627,7 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
             # The Overview's verdict on that pace, its words naming the route
             # and the band (insights.pace_verdict): say this one, not another.
             "pace_verdict": ov["on_track"].get("verdict"),
+            **({"pace_verdict_why": ov["on_track"].get("verdict_why")} if not ov["on_track"].get("verdict") else {}),
             "checked": nm["checks"], "not_possible_yet": nm["not_possible_yet"],
             "note": "Each point says what it was computed from. Gains are gear points from ForeverDB.net's "
                     "stat weights."}

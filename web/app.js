@@ -4093,6 +4093,8 @@ function verdictLine(ov) {
       `${cap(tr.verdict)}: the last ${n === 1 ? 'level' : n + ' levels'} took ${fmtX(tr.route_ratio)} its time`
       + (tr.eta_s && hd.level ? `, and level ${hd.level + 1} is about ${dur(tr.eta_s)} of play away.` : '.')];
   }
+  // No pace: the server's reason (insights.no_pace_why), the one next_moves gives.
+  if (hd.level && tr.verdict_why) return [hd.at_level_cap ? 'good' : '', `Level ${hd.level}. ${cap(tr.verdict_why)}.`];
   if (hd.at_level_cap) return ['good', `Level ${hd.level}. Level cap reached.`];
   if (hd.level) return ['', `Level ${hd.level}. Finish a level with Polestar on to see your pace against its route.`];
   return ['', 'Nothing recorded yet. ' + RECORDER_ON];

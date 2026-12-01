@@ -481,22 +481,36 @@ def route_levels(ask: Ask) -> list[dict]:
 # route and the band, so the verdict can't read against the ratio beside it:
 # on the owner's data "On track" stood beside "the last 5 levels took 1.4×
 # Polestar's route time" (1 Dec 2026), the band up to 1.5× (since 0.5.0)
-# said nowhere on the page. The tone is the page's dot.
+# said nowhere on the page. Above 1.0× the words say slower and the dot is
+# not green (the reviewer of #450: a green dot beside 1.4× is the same
+# reassurance in colour). The cut-offs are the ones since 0.5.0. The tone is
+# the page's dot, which has three: good (green), mid (amber), bad (red).
 PACE_BANDS = ((1.0, "at or ahead of Polestar's route", "good"),
-              (1.5, "within 1.5× of Polestar's route time", "good"),
-              (3.0, "behind Polestar's route", "mid"),
+              (1.5, "slower than Polestar's route", "mid"),
+              (3.0, "behind Polestar's route", "bad"),
               (None, "well behind Polestar's route", "bad"))
 
 
-def pace_verdict(ratio: float | None) -> dict:
-    """{verdict, verdict_tone} for a ratio of played over route time, both
-    None without one. The one wording of the pace verdict: the Overview's
-    headline, its MCP twin (next_moves) and /api/char's route_pace read it."""
+def pace_verdict(ratio: float | None, why: str | None = None) -> dict:
+    """{verdict, verdict_tone, verdict_why} for a ratio of played over route
+    time; without one, verdict and tone None and `why` says why. The one
+    wording of the pace verdict: the Overview's headline, its MCP twin
+    (next_moves) and /api/char's route_pace read it."""
     if ratio is None:
-        return {"verdict": None, "verdict_tone": None}
+        return {"verdict": None, "verdict_tone": None, "verdict_why": why}
     shown = round(ratio, 1)
     _top, words, tone = next(b for b in PACE_BANDS if b[0] is None or shown <= b[0])
-    return {"verdict": words, "verdict_tone": tone}
+    return {"verdict": words, "verdict_tone": tone, "verdict_why": None}
+
+
+def no_pace_why(levels: list[dict], header: dict) -> str:
+    """Why there is no pace against the route (route_pace came back empty)."""
+    if header.get("at_level_cap"):
+        return "level cap reached: no level left to time against the route"
+    if not any(lv["partial"] == 0 for lv in levels):
+        return "no finished level yet: finish a level with Polestar on to see your pace against its route"
+    return ("none of the last 5 finished levels has a planned time on Polestar's route (the route reference "
+            "is off, or has no time for them)")
 
 
 def route_pace(ask: Ask, levels: list[dict] | None = None) -> dict:
@@ -526,7 +540,7 @@ def on_track(ask: Ask, header: dict) -> dict:
     # chart); the pace is the last 5 of them (route_pace).
     recent = [lv for lv in done[-10:] if lv["route_s"]]
     out: dict = {"claims": [], "per_level": [{k: r[k] for k in ("level", "seconds", "route_s")} for r in recent],
-                 **pace_verdict(None)}
+                 **pace_verdict(None, no_pace_why(levels, header))}
     out.update(route_pace(ask, levels))
     if out.get("route_ratio") is not None:
         vs_route = [r for r in recent if r["level"] in out["route_levels"]]

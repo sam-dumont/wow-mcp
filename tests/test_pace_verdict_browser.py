@@ -1,7 +1,7 @@
 """The Overview's headline on the owner's shape (tests/test_pace_verdict.py):
 the last 5 levels at 1.4× Polestar's route time. The page prints the
-server's verdict and dot, which name the route and its band, never "On
-track" beside 1.4×. About 15 s on one worker."""
+server's verdict and dot: slower than the route, amber, never "On track"
+beside 1.4×. About 15 s on one worker."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def test_the_headline_says_the_servers_verdict_and_its_band(site, browser):
         text = line.inner_text()
         assert text.startswith(f"{SAID[0].upper()}{SAID[1:]}: the last 5 levels took 1.4× its time"), text
         assert "track" not in text.lower()
-        assert "good" in line.get_attribute("class").split()
+        assert "mid" in line.get_attribute("class").split()
         assert not errors, errors
     finally:
         pg.close()

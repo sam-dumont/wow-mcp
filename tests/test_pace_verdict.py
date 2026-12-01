@@ -1,8 +1,9 @@
 """The pace verdict on the owner's shape (1 Dec 2026): the last 5 levels at
-1.4× Polestar's route time, inside the Overview's 1.5× band, read "On
+1.4× Polestar's route time, inside the Overview's old 1.5× band, read "On
 track" beside "1.4×". On the demo with its last 5 finished levels' splits
 doubled (0.7× to 1.4×), the Overview, /api/char and the MCP's next_moves
-say one verdict, the server's, and it names the route and its band.
+say one verdict, the server's: slower than the route, amber. Without a
+pace, next_moves says why, as the page does.
 About 10 s, most of it the demo's build (shared with the other demo tests
 of the process)."""
 
@@ -11,11 +12,11 @@ from __future__ import annotations
 import json
 
 from tests import degraded as D
-from wowstats import ui
+from wowstats import insights, ui
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
-SAID = "within 1.5× of Polestar's route time"
+SAID = "slower than Polestar's route"
 
 
 def slower_rows() -> list[dict]:
@@ -41,9 +42,17 @@ def test_the_slower_than_route_shape_says_its_band_everywhere(tmp_path, monkeypa
             nm = T.call(ctx, "next_moves", {"char": D.CHAR})
             tr = app.overview(D.CHAR)["on_track"]
             rp = app.char(D.CHAR)["route_pace"]
+            # No route pace (none of the finished levels with a planned
+            # time): a null verdict that says why, the page's reason.
+            monkeypatch.setattr(insights, "route_pace", lambda *a, **k: {})
+            bare = T.call(ctx, "next_moves", {"char": D.CHAR})
     finally:
         vl.close()
-    assert (round(tr["route_ratio"], 1), tr["verdict"], tr["verdict_tone"]) == (1.4, SAID, "good")
+    assert (round(tr["route_ratio"], 1), tr["verdict"], tr["verdict_tone"]) == (1.4, SAID, "mid")
     assert (rp["route_ratio"], rp["verdict"]) == (tr["route_ratio"], SAID)
     assert nm["pace_verdict"] == SAID and "(1.4×)" in nm["on_track"][0]["point"]
     assert "track" not in json.dumps(nm).lower().replace("on_track", "")
+    assert "pace_verdict_why" not in nm
+    assert bare["pace_verdict"] is None
+    assert bare["pace_verdict_why"].startswith("none of the last 5 finished levels has a planned time")
+
