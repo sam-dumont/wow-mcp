@@ -17,6 +17,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
+from tests.test_browser import show  # noqa: E402
 from wowstats import analysis, ui  # noqa: E402
 from wowstats import plan as planmod  # noqa: E402
 from wowstats.analysis import verify  # noqa: E402
@@ -79,7 +80,7 @@ def test_unbound_numbers_say_to_revalidate_and_each_finding_says_when_checked(ur
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     try:
         pg.goto(url)
-        pg.click("#tab-overview")
+        show(pg)
         pg.wait_for_selector("#analysis:not([hidden]) .findings", timeout=30000)
         items = pg.locator("#analysis .findings > li")
         # The finding still judged comes first, whatever the scores; the one to revalidate after it (analysis.rank).
@@ -112,10 +113,10 @@ def test_a_tab_clicked_while_the_page_loads_stays_open(url, pw, engine):
         pg.goto(url)
         while not held:
             pg.wait_for_timeout(50)
-        pg.click("#tab-overview")
+        pg.click("#tab-leveling")
         held[0].continue_()
-        pg.wait_for_selector("#analysis:not([hidden]) .findings", timeout=15000)
-        assert pg.locator("#tab-overview").get_attribute("aria-selected") == "true"
+        pg.wait_for_selector("#analysis:not([hidden]) .findings", state="attached", timeout=15000)
+        assert pg.locator("#tab-leveling").get_attribute("aria-selected") == "true"
         assert pg.locator("#home").is_hidden()
     finally:
         b.close()

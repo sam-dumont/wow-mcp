@@ -476,6 +476,21 @@ def route_levels(ask: Ask) -> list[dict]:
         if r["level"] is not None]
 
 
+def route_pace(ask: Ask, levels: list[dict] | None = None) -> dict:
+    """The pace against Polestar's route: the last 5 finished levels with a
+    planned time, played over planned (the layer's vs_route). {} without
+    one. The Overview's verdict and the Leveling climb say this one figure,
+    with its levels."""
+    done = [lv for lv in (route_levels(ask) if levels is None else levels) if lv["partial"] == 0]
+    vs_route = [lv for lv in done[-5:] if lv["route_s"]]
+    if not vs_route:
+        return {}
+    pace = ask(metrics=["vs_route", "played_s", "planned_s"],
+               where=[{"dimension": "level", "op": "in", "values": [r["level"] for r in vs_route]}])[0]
+    return {"route_ratio": round(pace["vs_route"], 2), "route_levels": [r["level"] for r in vs_route],
+            "played_s": int(pace["played_s"]), "route_s": round(pace["planned_s"])}
+
+
 def on_track(ask: Ask, header: dict) -> dict:
     """Pace against Polestar's route clock and against the player's own
     previous levels, plus the time to the next level. The split times, the
@@ -484,16 +499,13 @@ def on_track(ask: Ask, header: dict) -> dict:
     levels = route_levels(ask)
     done = [lv for lv in levels if lv["partial"] == 0]
     # The last 10 finished levels, played next to the route (the Overview's
-    # chart); the pace is the last 5 of them.
+    # chart); the pace is the last 5 of them (route_pace).
     recent = [lv for lv in done[-10:] if lv["route_s"]]
-    vs_route = [r for r in recent if r["level"] in {lv["level"] for lv in done[-5:]}]
     out: dict = {"claims": [], "per_level": [{k: r[k] for k in ("level", "seconds", "route_s")} for r in recent]}
-    if vs_route:
-        pace = ask(metrics=["vs_route", "played_s", "planned_s"],
-                   where=[{"dimension": "level", "op": "in", "values": [r["level"] for r in vs_route]}])[0]
-        played, planned, ratio = int(pace["played_s"]), round(pace["planned_s"]), pace["vs_route"]
-        out.update(route_ratio=round(ratio, 2), route_levels=[r["level"] for r in vs_route],
-                   played_s=played, route_s=planned)
+    out.update(route_pace(ask, levels))
+    if out.get("route_ratio") is not None:
+        vs_route = [r for r in recent if r["level"] in out["route_levels"]]
+        played, planned, ratio = out["played_s"], out["route_s"], out["route_ratio"]
         last = (f"The last {len(vs_route)} levels (levels {vs_route[0]['level']}-{vs_route[-1]['level']})"
                 if len(vs_route) > 1 else f"Level {vs_route[0]['level']}")
         out["claims"].append(claim(
@@ -722,7 +734,7 @@ IMPLEMENTED_SANITY = [
     "guide steps skipped or passed over",
     "upgrades you could wear now and haven't picked up",
     "profession capped at its trainer tier while the next tier is open",
-    "unspent talent points (only once Battle.net's API knows the character)",
+    "unspent talent points (from the newest whole build: ForeverDB, WoWSims Exporter, then Battle.net)",
     "enchantable slots with no enchant (from the item links, shipper 0.2.2 on)",
     "levels much slower than your own usual pace",
 ]
@@ -730,8 +742,8 @@ IMPLEMENTED_SANITY = [
 # sanity_check leaves it out when coverage says fights are stored.
 NO_COMBATLOG = "what killed you in a dungeon fight blow by blow: no combat log, only the recorder's likely killer"
 UNSUPPORTED_SANITY = [
-    "bags full and vendor trash not sold: the shipper sends which items the bags hold (Syndicator), not how "
-    "full they are or what each sells for",
+    "bags full and vendor trash not sold: the shipper sends which items the bags hold (Altoholic or "
+    "Syndicator), not how full they are or what each sells for",
     NO_COMBATLOG,
 ]
 IMPLEMENTED_NEXT = [
@@ -970,8 +982,8 @@ def enchant_claims(items: list[dict] | None, profs: list[dict] | None) -> list[d
         text += f": {', '.join(mine)} {'is' if len(mine) == 1 else 'are'} yours to do." if mine else "."
         if later:
             text += f" Not yet at your skill: {', '.join(later)} at the least."
-    return [claim(text, "#gear", "the item links Syndicator saves (enchant id), Enchanting's slots from Forever's "
-                  "DB2", kind="enchant", weight=2, item_id=bare[0]["item_id"],
+    return [claim(text, "#gear", "the worn items' enchant ids (Altoholic, ForeverDB or Syndicator), Enchanting's "
+                  "slots from Forever's DB2", kind="enchant", weight=2, item_id=bare[0]["item_id"],
                   title=f"No enchant on {len(bare)} slot{'s' if len(bare) > 1 else ''} that can take one",
                   items=[{**{k: i.get(k) for k in ("item_id", "name", "quality", "slot")},
                           "slot_name": ENCHANTABLE[i["slot"]], "url": wowhead_url("item", i["item_id"]),
@@ -1262,7 +1274,8 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
             n = level - 9 - spent
             found.append(claim(f"{n} talent point{'s' if n > 1 else ''} unspent: spend {'them' if n > 1 else 'it'} "
                                f"in the talent pane (N), anywhere.",
-                               "#talents", "Battle.net's talents (its profile read, every 2 hours)",
+                               "#talents",
+                               "the newest whole talent build (ForeverDB, WoWSims Exporter, then Battle.net)",
                                kind="talents", title=f"{n} talent point{'s' if n > 1 else ''} unspent", weight=4))
     found += enchant_claims(gear_items, gear_profs)
     if (track.get("own_ratio") or 0) >= 1.5:

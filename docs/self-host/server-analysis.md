@@ -5,7 +5,7 @@ server writes "How you play" itself, with the AI provider you pick, inside a mon
 
 Optional, and off until you give it a provider. Without it, "How you play" changes only when a
 player runs the analysis from their own AI client, as before. `ANALYSIS_AUTO=off` keeps the
-provider configured (/admin still shows it) but the server never starts a run.
+provider configured (/admin still shows it), but the server never starts a run.
 
 Experimental. Real runs so far went through the OpenAI-compatible path (OpenAI's gpt-6 models,
 z.ai's glm-5.3). Anthropic's path is covered by the test suite; its costs below are estimates. Ollama,
@@ -20,10 +20,9 @@ vLLM and LM Studio speak the same API but nobody has tried them yet.
 
 A player who refreshes from their own AI never costs you anything. The server's runs are there
 for the friends who never do: the timer only starts one once a character has {{analysis_hours}} hours of play
-since anyone last refreshed it. No MCP call starts a server run, `dashboard_refresh` included,
-and /admin has no "run now" button. Besides the timer there is one way in: the
-**Refresh on the server** button under "How you play" on the full page of whoever pays for the
-run (below).
+since anyone last refreshed it. Nothing else starts a server run: no MCP call (`dashboard_refresh` included), no button on
+the page or in /admin. The page shows the prompt to paste into one's own assistant, with a copy
+control: that is the other way to refresh, and it costs you nothing.
 
 ## What the server does
 
@@ -42,38 +41,27 @@ The section says where the analysis stands in every state, not only once it is o
 and never before half of it), **Out of date**, **Made on older analysis data** (the prepared
 data it was made on is not the version this server serves now, whatever its age) and
 **No analysis yet**. That last one shows only where there is something to do about it (the MCP
-is on, so an assistant can be asked, or the button below is offered); otherwise the section
+is on, so an assistant can be asked); otherwise the section
 stays hidden until the first analysis, as before. A read that failed is said in the same place,
 in the store's own words ("the data store didn't answer"), and never shown as current or as no
 analysis. `play_analysis` and `character_summary` carry the same object on every answer, as
 `analysis_status`, with one sentence (`said`) for the assistant to pass on.
 
-With a provider configured, the full page of whoever pays for the runs has a
-**Refresh on the server** button under that line: you on your own install, the owner's account
-on a shared one. A friend's account has no button, because its run would be on your credit: its
-line says when the server's own run comes and that asking their own assistant is free, and a
-request from it is refused with that reason. The button starts one run of that character on the
-same worker, caps and spend file as the timer, whatever the timer says. Before the click it says what a run costs (your install's average run,
-else the estimate below), on your own credit. It is refused, with the reason on the page, while
-a run of that person runs or waits, and when a run would cross the month's budget. The page
-follows the run and shows the new analysis when it ends, without a reload. One run at a time per
-person. Without a provider there is no button, and the line says to ask your own assistant, which
-stays the free way. The public page, a friend's view and a zogzog bundle never have the button.
+With the timer on, the line also says when the server's own run comes, and on whose credit.
 
 - **When:** once a character has been played {{analysis_hours}} hours (`ANALYSIS_STALE_PLAYED_HOURS`) since its
   analysis was last refreshed. Each character has its own timer. Play time is the journal's
   sessions. A character that was never refreshed counts all its play on record, so the alt you
   logged into once to reserve a name sits at 10 minutes and never costs a run; a main with 40
-  hours behind it is due on the first check. The check runs after a page rebuild, so a new
-  upload triggers it; the run itself goes on in the background, one player at a time, and never
+  hours behind it is due on the first check. The check runs after a page rebuild, at most
+  every 5 minutes per player (`REBUILD_CHECK_S`), so a new upload triggers it; the run itself goes on in the background, one player at a time, and never
   holds up the page.
 - **What:** that player's due characters, the most recently played first, three at most. When
   their last try stopped (a cap, an error, an incomplete run), their timer waits 6 hours before
   trying again.
 - **One driver per run.** A character has one run, whoever drives it. While the player's own AI
-  is driving it (its last call under an hour ago), neither the timer nor the button starts the
-  server's run for that character: the timer looks again at the next rebuild (no 6-hour wait), the
-  button says "Not now: your assistant is running ...". A person paces a client's run, and an
+  is driving it (its last call under an hour ago), the timer doesn't start the server's run for
+  that character: it looks again at the next rebuild (no 6-hour wait). A person paces a client's run, and an
   hour covers the pause before "continue" in a new chat; waiting costs an automatic refresh
   nothing. While the server's run goes, the player's AI is refused on every tool that drives the
   run (`analyse`, `dashboard_refresh`, `analysis_progress`, `analysis_brief`, `analysis_submit`,
@@ -82,6 +70,11 @@ stays the free way. The public page, a friend's view and a zogzog bundle never h
   don't count in the server's run. A run left half-way for an hour is nobody's: whoever goes on
   with it is told what it keeps (its questions, the lanes handed in, the verified findings) and
   the take-over is written on the run; one with nothing handed in is replaced by a new run.
+- **A finished run retires what it was handed and left.** The brief hands a run the kept
+  findings marked "to revalidate" (made under definitions the server no longer serves). One
+  the run didn't propose again is gone once its synthesis is accepted, by key on the run's
+  record. A run that never finishes, and the nightly recheck, retire nothing. Under the cap,
+  findings judged under today's definitions come first, the marked ones after.
 - **A character's timer resets** whenever its analysis is refreshed, by anyone: this server's
   run, or a full analysis from the player's own AI (its synthesis accepted by
   `analysis_submit`). It counts from that refresh, not from the character's first login.
@@ -179,15 +172,16 @@ start, and a run stops before a call that would cross it.
 - **`ANALYSIS_MONTHLY_TOKENS`** caps tokens instead, or as well: the cap for an endpoint with no
   prices, a local one included if you care about its GPU time.
 
-What one run costs, estimated without a billed call (`uv run --extra analysis python
+What the server counts one run at before your install has finished one (`RUN_GUESS_USD` in
+`wowstats/analysis/auto.py`, rounded up from `uv run --extra analysis python
 tools/analysis_cost.py`: the first request and the brief measured on the synthetic test
 character, the rest a model of a run's ~94 calls with prompt caching):
 
 | Model | One run | Runs for $50 |
 |---|---|---|
-| `claude-opus-5-5` (default) | about $3.10 | about 15 |
-| `claude-sonnet-5-5` | about $1.60 | about 30 |
-| `claude-haiku-5-5` | about $0.20 | about 270 |
+| `claude-opus-5-5` (default) | $3.50 | 14 |
+| `claude-sonnet-5-5` | $1.80 | 27 |
+| `claude-haiku-5-5` | $0.25 | 200 |
 
 A real character with months of play has a bigger database and more to ask about: count on the
 top of that range until /admin shows your own numbers. The server uses its own average per
@@ -286,5 +280,5 @@ Allow egress from the full view's pod to `api.anthropic.com` or `api.openai.com`
 What the analysis tools answer about a player's characters goes to the provider you configured
 when the server refreshes their analysis: their events and the names of other players their
 game showed them, never Battle.net data. The in-app Privacy page says so, with your threshold.
-When no provider is configured, or `ANALYSIS_AUTO=off`, it says the server sends nothing. Tell
-your friends before you turn it on.
+With no provider configured it says the server sends nothing. With `ANALYSIS_AUTO=off` it says
+nothing goes to it from here. Tell your friends before you turn it on.

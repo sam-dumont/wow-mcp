@@ -13,7 +13,7 @@ import pytest
 
 from tests import degraded as D
 from tests.conftest import Running
-from tests.test_browser import JPEG, Catalog, settled, sync_api
+from tests.test_browser import JPEG, Catalog, settled, show, sync_api
 from wowstats import gear, gearmode, itemcard, publish, static, talents, ui
 
 ESTIMATE = "Apprentice-Gearholt"
@@ -136,6 +136,7 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
             page.route(items, lambda route: route.abort("connectionreset"), times=1)
             with page.expect_request(items, timeout=90000):
                 open_char(page, dashboards, tier)
+            show(page)  # the climb sits on Leveling since the page rework
             chart = page.locator("#levels .climb")
             chart.locator("path.line").wait_for(state="attached")
             character_sources = page.locator("#foot-status details")
@@ -155,6 +156,7 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
             worn = page.locator("#gear li.slot:has(.slotitm) .iname").all_text_contents()
             assert "Whitemane's Chapeau" in worn
             assert {Catalog().card(i)["n"] for i in (2576, 5976)} <= set(worn)
+            show(page, "overview")
             gear = page.locator("#advice")
             if tier == "owner":
                 common.update(splits=values, worn=worn)
@@ -188,7 +190,7 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
                 for args in ((D.CHAR,), (D.CHAR, int(sn))):
                     rel = publish.data_path("model3d", *args)
                     assert "/zogzog/" + publish.sealed_name(key, rel) not in paths
-            page.locator("#tab-overview").click()
+            show(page, "overview")
             page.locator("#foot-sources summary").click()
             page.locator("#char").select_option(ESTIMATE)
             settled(page, 60)
@@ -198,11 +200,14 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
             else:
                 character_sources.locator("summary").click()
                 assert character_sources.locator("dl").inner_text() != main_coverage
+            show(page)
             no_route = splits(page)
             assert len(no_route) == 2 and all(v[2] and not v[3] and not v[4] for v in no_route)
             assert not chart.locator("path.route, .routekey").count()
+            chart.locator("path.line").wait_for(state="attached")
             assert chart.locator("path.line").count() == 1
-            assert "thin bar" not in page.locator("#levels .legend").inner_text()
+            assert "thin bar" not in page.locator("#levels details.srcs").inner_text()
+            show(page, "overview")
             if tier != "public":
                 assert gear.locator(".adv-h").inner_text() == "Gear for your level"
                 assert "equipped items are unknown" in gear.locator(".adv-head").inner_text()
@@ -376,14 +381,14 @@ def test_late_panel_answers_cannot_redraw_a_new_selection(dashboards, browser):
         }""")
         page.goto(dashboards["owner"] + "?tab=overview&char=" + D.CHAR, wait_until="domcontentloaded")
         page.locator("#gear .doll").wait_for()
-        for tab in ("home", "timeline", "journal"):
+        for tab in ("leveling", "home", "timeline", "journal"):
             page.locator("#tab-" + tab).click()
         page.locator(f'html[data-held="{len(panels)}"]').wait_for(state="attached", timeout=60000)
         assert set(page.evaluate("Array.from(held.keys())")) == panels
         page.locator("#char").select_option(ESTIMATE)
-        page.locator("#tab-overview").click()
+        page.locator("#tab-overview").click()  # the held answers keep the page busy
         page.locator("#advice .adv-h", has_text="Gear for your level").wait_for()
-        for tab in ("home", "timeline", "journal"):
+        for tab in ("leveling", "home", "timeline", "journal"):
             page.locator("#tab-" + tab).click()
         page.locator(".snapbody[data-level]").wait_for(state="attached")
         page.wait_for_load_state("networkidle")

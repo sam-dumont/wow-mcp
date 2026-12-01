@@ -36,9 +36,15 @@ with Take("tour") as t:
         t.scroll_y(page.evaluate("(e) => e.getBoundingClientRect().top + scrollY - 80", upgrades.element_handle()))
     t.mark("upgrades")
     t.pause(4.5)
+    t.scroll_y(0, 20)
+    page.click("#tab-leveling")  # the climb, Fights, How you play and Dungeons
+    page.wait_for_selector("#dungeons .dg")
     t.scroll_to("#dungeons", 60, 30)
     t.mark("dungeons")
     t.pause(5.5)
+    t.scroll_y(0, 20)
+    page.click("#tab-home")  # the plan box sits under the Overview's next moves
+    page.wait_for_selector("#planbox:not([hidden])")
     t.scroll_to("#planbox", 60, 30)
     t.mark("plan")
     t.pause(1.5)

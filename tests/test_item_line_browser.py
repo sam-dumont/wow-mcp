@@ -23,6 +23,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_bis_one_number import _talents  # noqa: E402
+from tests.test_browser import show  # noqa: E402
 from wowstats import plan as planmod  # noqa: E402
 from wowstats import ui  # noqa: E402
 
@@ -87,7 +88,7 @@ def test_doll_says_the_best_at_hand(site, pw, engine, width):
     url, gear = site
     b, pg, errors = open_page(pw, engine, url, width)
     try:
-        pg.click("#tab-overview")
+        show(pg, "overview")
         pg.wait_for_selector("#gear .slot .iup", state="attached", timeout=30000)
         got = pg.eval_on_selector_all("#gear .slot:has(.iup)", """els => els.map(e => ({
           slot: +e.dataset.slot, line: e.querySelector('.iup').textContent,
@@ -132,7 +133,7 @@ def test_upgrades_list_says_the_line(site, pw, engine, width):
     url, _gear = site
     b, pg, errors = open_page(pw, engine, url, width)
     try:
-        pg.click("#tab-overview")
+        show(pg, "overview")
         pg.wait_for_selector("#advice .cand .gain", timeout=30000)
         for view in ("By where you get it", "By slot"):
             pg.get_by_role("button", name=view).click()

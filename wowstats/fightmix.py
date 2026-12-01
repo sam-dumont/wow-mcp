@@ -319,6 +319,18 @@ def _speed(fights: list[dict], seconds: str) -> tuple[float | None, float | None
 # would split cells without telling them apart. A fight with a cell key
 # unknown sits in no cell and lowers its side's coverage.
 LFL_FLOOR = 0.5  # under this share of a side's fights in shared cells, no index
+FLAT = 0.03  # an index within this of 1.00 reads "flat"
+
+
+def index_word(x, kind: str) -> str | None:
+    """The plain word an index is said with: flat within FLAT of 1.00, else
+    for seconds a kill (kind "s") slower or faster, for damage a second
+    ("dps") more or less; None without an index."""
+    if x is None:
+        return None
+    if abs(x - 1) <= FLAT:
+        return "flat"
+    return ("more" if x > 1 else "less") if kind == "dps" else ("slower" if x > 1 else "faster")
 PULL_CELLS = (1, 2, 3)  # 3 stands for 3 or more
 
 
@@ -360,7 +372,8 @@ def like_for_like(before: list[dict], after: list[dict], seconds: str = "dur_s")
     a, b = _cells(before, seconds), _cells(after, seconds)
     shared = [k for k in a if k in b and a[k]["kills"] and b[k]["kills"]]
     used = [sum(side[k]["n"] for k in shared) for side in (a, b)]
-    out = {"index": None, "s_per_kill": [None, None], "dps_index": None, "dps": [None, None],
+    out = {"index": None, "word": None, "s_per_kill": [None, None], "dps_index": None, "dps_word": None,
+           "dps": [None, None],
            "fights_used": used, "fights": [len(before), len(after)],
            "coverage": [round(u / n, 2) if n else None for u, n in zip(used, (len(before), len(after)), strict=True)],
            "cells": len(shared), "why": None, "strict": _strict(before, after, seconds),
@@ -387,6 +400,7 @@ def like_for_like(before: list[dict], after: list[dict], seconds: str = "dur_s")
         dps = [sum(weight[k] * side[k]["damage"] / side[k]["active"] for k in hit) / w for side in (a, b)]
         out["dps"] = [round(x, 1) for x in dps]
         out["dps_index"] = round(dps[1] / dps[0], 2) if dps[0] else None
+    out["word"], out["dps_word"] = index_word(out["index"], "s"), index_word(out["dps_index"], "dps")
     return out
 
 

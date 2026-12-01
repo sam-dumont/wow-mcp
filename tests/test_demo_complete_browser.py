@@ -47,7 +47,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests.demo_models import LEVEL, MOUNT, PET, RANGED, ROSTER, check_answer, check_m2  # noqa: E402
-from tests.test_browser import settled  # noqa: E402
+from tests.test_browser import settled, show  # noqa: E402
 from tests.test_model3d_browser import COVERED  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -409,20 +409,29 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
         page.get_by_role("tab", name="Character", exact=True).click()
         for name, level in LEVEL.items():
             select.select_option(name)
-            page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True).wait_for()
+            # The card sits on Character; after the first one the test reads from Leveling.
+            page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True,
+                                              include_hidden=True).wait_for(state="attached")
+            # The climb's sentence sits behind its Details (and in the Leveling tab on the friends' page).
+            show(page)  # the climb sits on Leveling (the public page has no such tab: one page)
             climb = page.locator("#levels .lede")
-            climb.filter(has_text=re.compile(r"played since tracking began at level \d+")).wait_for()
+            climb.filter(has_text=re.compile(r"played since tracking began at level \d+")).wait_for(state="attached")
             d = page.evaluate("name => window.wowGetJSON(window.wowApi('char', {name}))", name)
             hd = d["header"]
             text = climb.inner_text()
             assert f"played since tracking began at level {hd['first_level']}" in text, name
             if name == "Brakka-Ironvale":
                 assert "31h 30m played since tracking began at level 55, including 10h 22m at level 60" in text
-                # The plan is Polestar's, so it moves with each route release: sum it like web/app.js routeTotals.
-                done = [s for s in d["levels"] if not s.get("partial") and s.get("route_s") and s["seconds"]]
-                assert len(done) == 5
-                plan = sum(s["route_s"] for s in done)
-                assert f"Polestar’s route plans {hm(plan)} for 5 finished levels. You played 21h 09m on those levels" in text
+                # The pace is the server's (insights.route_pace, the Overview's figure), with its levels;
+                # a public answer carries no pace, and the climb says none.
+                rp = d.get("route_pace")
+                if rp:
+                    lv = rp["route_levels"]
+                    assert f"you played {hm(rp['played_s'])} where Polestar’s route plans {hm(rp['route_s'])}" in text
+                    assert f"took {rp['route_ratio']:.1f}× Polestar’s route time" in page.locator("#levels").inner_text()
+                    assert str(lv[0]) in text and str(lv[-1]) in text
+                else:
+                    assert "Polestar’s route plans" not in text
                 ticks = page.locator("#levels .climb svg text.axis").all_text_contents()
                 assert max(int(t) for t in ticks if t.isdecimal()) == 60
             assert hd["level"] == level and hd["played_s"] > 3600
@@ -457,6 +466,7 @@ def test_the_talents_say_who_read_them(browser, base, which):
         end = r"\." if which == "public" else ", read "
         assert re.match(rf"^From ({'|'.join(map(re.escape, TALENT_READERS))}){end}", said), said
         page.locator("#talents .tchanges li").first.wait_for(timeout=30000)
+        settled(page)  # every fold open: the older changes sit behind Details
         when = page.locator("#talents .tchanges li .tchw").all_inner_texts()
         assert when and all(w.endswith(TALENT_READERS) or "(already so at its first save)" in w for w in when), when
         if which == "public":  # the day of each change, never a time of day
@@ -705,7 +715,7 @@ def test_items_carry_the_bis_badge(browser, base, width):
             text = shown.nth(i).inner_text()
             assert re.search(r"(empty|\d+%) → \d+% on your ", text) and "of your gear" not in text, text
             assert not re.search(r"[+−]\d+% on your ", text), text
-    page.click("#tab-overview")
+    show(page)
     page.wait_for_selector(".dg .dgdrop")
     settled(page)
     drops = badges(page, ".dg .dgdrop")
@@ -719,6 +729,7 @@ def test_items_carry_the_bis_badge(browser, base, width):
       e.querySelector('.dgmeta .gain').textContent, e.querySelector('.ifr .ibis').textContent])""")
     assert gains
     assert not page.locator(".dg .dgdrop:has(.dgmeta .gain) .pill").count()
+    show(page, "overview")  # the doll's badges: Character's gear answer, asked for when the tab opens
     doll = doll_badges(page)
     for text, badge in gains:
         m = re.match(r"^(empty|\d+%) → (\d+)% on your ([a-z ]+?)( at level \d+)?$", text)
@@ -739,7 +750,10 @@ def test_items_carry_the_bis_badge(browser, base, width):
 
 
 def doll_state(page) -> dict:
-    """The doll's badges by slot, from the page's own drawing."""
+    """The doll's badges by slot, from the page's own drawing: the Character
+    tab opened, since its gear answer is asked for when the tab opens."""
+    page.wait_for_selector(".tabs [role=tab]")
+    show(page, "overview")
     page.wait_for_selector("#gear .slot .ifr .ibis", state="attached", timeout=15000)
     return dict(page.eval_on_selector_all("#gear .slot[data-slot]", """els => els.map(e => [
       e.dataset.slot, (e.querySelector('.ifr .ibis') || {}).textContent || null])"""))

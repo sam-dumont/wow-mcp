@@ -16,6 +16,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 
+from tests.test_browser import show  # noqa: E402
 from tests.test_dungeon_lines_browser import open_moves, open_page, pw, site  # noqa: E402, F401
 
 # The upgrades (owner, 2026-11-23): the quests' first, then the drops with
@@ -42,7 +43,7 @@ def test_the_trip_line(site, pw, engine, width):  # noqa: F811
         shot = os.environ.get("TRIP_SHOTS")
         if shot:
             pg.locator("#home .move.k-dungeon").first.screenshot(path=f"{shot}/trip-after-move-{engine}-{width}.png")
-        pg.click("#tab-overview")
+        show(pg)
         pg.wait_for_selector(".dg .dggain", timeout=30000)
         panel = pg.eval_on_selector_all(".dg .dggain", """els => els.map(e => ({
             line: e.textContent,

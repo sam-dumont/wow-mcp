@@ -152,7 +152,7 @@ answer found through `play_sql` alone: that data has no typed path yet.
 `make eval-mcp EVAL_ARGS="--skills"` measures the server's skills (`wowstats/mcp/skills`): each question runs
 twice on the same tools, the wow server plus Claude Code's `Skill`, `WebSearch` and `WebFetch` (the web is
 offered but never allowed, so a reach for it shows up and gets refused), once with no skill and once with the
-six. Per question it reports the skills loaded, the tools called, any web search or fetch, and any `play_sql`
+seven. Per question it reports the skills loaded, the tools called, any web search or fetch, and any `play_sql`
 on a question whose route names a typed tool (`tailoring_cost` must go through `professions`).
 
 The skills reach the model through the filesystem, not MCP. Claude Code 2.1.332 loads skills from an MCP

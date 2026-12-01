@@ -121,8 +121,8 @@ def test_the_lines_where_they_change_the_meaning(gap, engine, width, scheme):
         assert pg.locator("#deaths p.covnote").inner_text().startswith("The Recorder missed about 1h 1")
         assert "(level 28)" in pg.locator("#deaths p.covnote").inner_text()
         # Per level over the levels the Recorder saw whole: 28 out of both sides (review 6).
-        per = pg.locator("#deaths dl.sum div:has(dt:text-is('Per level')) dd").inner_text()
-        assert per == "0.9 over 22 levels recorded whole", per
+        per = pg.locator("#deaths .perlevel").inner_text()  # in the block's Sources and method
+        assert per == "0.9 a level, over 22 levels recorded whole by Polestar Recorder.", per
         wait_count(pg, "#gear p.covnote", 1)
         assert pg.locator("#gear p.covnote").inner_text() == "Equipment last read 5 h ago: what you wear now may differ."
         over = pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")

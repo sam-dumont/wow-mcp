@@ -16,6 +16,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
+from tests.test_browser import show  # noqa: E402
 from wowstats import plan as planmod  # noqa: E402
 from wowstats import ui  # noqa: E402
 
@@ -96,7 +97,7 @@ def test_how_you_play_says_when_and_who(site, pw, engine, kind, who):
     state["v"] = kind
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
-        pg.click("#tab-overview")
+        show(pg)
         pg.wait_for_selector("#analysis:not([hidden]) .asof", timeout=30000)
         text = pg.locator("#analysis .asof").inner_text()
         day = {"server": "19 Nov", "client": "20 Nov"}[kind]
@@ -115,7 +116,7 @@ def test_a_finding_to_revalidate_says_so_and_has_no_seen_count(site, pw, engine)
     state["v"] = "client"
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
-        pg.click("#tab-overview")
+        show(pg)
         pg.wait_for_selector("#analysis:not([hidden]) .findings", timeout=30000)
         titles = pg.locator("#analysis .findings .ftitle")
         assert titles.nth(0).inner_text().endswith("seen 3×")
@@ -135,7 +136,7 @@ def test_a_carried_over_finding_says_so_in_one_line(site, pw, engine):
     state["v"] = "client"
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
-        pg.click("#tab-overview")
+        show(pg)
         pg.wait_for_selector("#analysis:not([hidden]) .findings", timeout=30000)
         notes = pg.locator("#analysis .findings .carried")
         assert notes.count() == 1
@@ -154,7 +155,7 @@ def test_a_nudge_on_a_finding_to_revalidate_waits_in_one_line(site, pw, engine):
     state["v"] = "client"
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
-        pg.click("#tab-overview")
+        show(pg)
         pg.wait_for_selector("#analysis:not([hidden]) .nudges", timeout=30000)
         assert pg.locator("#analysis .nudges li").all_inner_texts()[0].startswith("Train before the next zone.")
         assert "Keep the long sessions." not in pg.locator("#analysis .nudges").inner_text()

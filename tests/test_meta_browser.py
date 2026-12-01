@@ -19,7 +19,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from datetime import date  # noqa: E402
 
-from tests.test_browser import Catalog, wait_count  # noqa: E402
+from tests.test_browser import Catalog, settled, wait_count  # noqa: E402
 from tests.test_public_view import CHAR, PoisonStore  # noqa: E402
 from wowstats import classmeta, itemcard, news, publish, static, ui, views  # noqa: E402
 from wowstats.plan import facts  # noqa: E402
@@ -98,6 +98,7 @@ def open_page(pw, engine, url, width):
     pg.goto(url)
     pg.locator(".tabs button", has_text="Character").first.click()
     wait_count(pg, "#meta .metatext")
+    settled(pg, 60)  # every answer in, every fold open
     return b, pg, errors
 
 
@@ -186,8 +187,9 @@ def test_home_shows_what_players_are_saying_apart(site, pw, engine, width):
     try:
         pg.locator(".tabs button", has_text="Overview").first.click()
         wait_count(pg, "#news .nwsaid")
+        settled(pg, 60)
         block = pg.locator("#news .nwcommunity")
-        assert "What players are saying" in block.locator("h3").inner_text()
+        assert "What players are saying" in block.locator("summary").inner_text()  # folded since 30 Nov
         assert "opinions, not facts" in block.inner_text()
         rows = block.locator(".nwsaid")
         assert rows.count() == 2

@@ -15,6 +15,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 
+from tests.test_browser import show  # noqa: E402
 from tests.test_dungeon_lines_browser import open_moves, open_page, pw, site  # noqa: E402,F401
 
 SOURCES = re.compile(r"cMaNGOS|EG Link|Efficient Games|advocaite|TrinityCore|Everlake|spawn table", re.I)
@@ -28,7 +29,7 @@ def test_kill_xp_row_after_quests_and_gear(site, pw, engine, width):  # noqa: F8
         open_moves(pg)
         pg.wait_for_selector("#home .move.k-dungeon", timeout=30000)
         move_gain = pg.locator("#home .move.k-dungeon .mgain").first.text_content()
-        pg.click("#tab-overview")
+        show(pg)
         pg.wait_for_selector(".dg .dgfacts", timeout=30000)
         note = pg.locator("#dungeons .dgnote").text_content()
         assert note == "Forever's dungeons are worth it for their quests and gear, not for running the same one " \

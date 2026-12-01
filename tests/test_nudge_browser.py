@@ -21,7 +21,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
-from tests.test_browser import settled  # noqa: E402
+from tests.test_browser import settled, show  # noqa: E402
 from wowstats import plan as planmod  # noqa: E402
 from wowstats import ui  # noqa: E402
 
@@ -74,7 +74,7 @@ def open_page(pw, engine, url, width, scheme="light"):
     errors = []
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(url)
-    pg.click("#tab-overview")
+    show(pg)
     return b, pg, errors
 
 
@@ -119,8 +119,8 @@ def test_dismissed_for_the_session(site, pw, engine):
         pg.click("#nudgebox .nudgeclose")
         assert pg.locator("#nudgebox").is_hidden()
         pg.reload()
-        pg.click("#tab-overview")
-        pg.wait_for_selector("#askbox:not([hidden]), #planbox:not([hidden])", timeout=30000)
+        show(pg)
+        pg.wait_for_selector("#askbox:not([hidden]), #planbox:not([hidden])", state="attached", timeout=30000)
         settled(pg)  # the nudge's answer in too
         assert pg.locator("#nudgebox").is_hidden()
         assert not errors, errors
@@ -134,7 +134,7 @@ def test_no_card_below_the_threshold_and_the_first_one_said_apart(site, pw, engi
     state["n"] = None
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
-        pg.wait_for_selector("#planbox:not([hidden])", timeout=30000)
+        pg.wait_for_selector("#planbox:not([hidden])", state="attached", timeout=30000)
         settled(pg)  # the nudge's answer in too
         assert pg.locator("#nudgebox").is_hidden()
         # No analysis kept, and nothing this viewer can do about it here (no MCP to ask an assistant
@@ -142,7 +142,7 @@ def test_no_card_below_the_threshold_and_the_first_one_said_apart(site, pw, engi
         assert pg.locator("#analysis").is_hidden() and pg.locator("#analysis [data-state]").count() == 0
         state["n"] = nudge(never_refreshed=True, played_since_s=15 * H, server_in_s=0, you_pay=True)
         pg.reload()
-        pg.click("#tab-overview")
+        show(pg)
         pg.wait_for_selector("#nudgebox:not([hidden])", timeout=30000)
         text = pg.locator("#nudgebox").inner_text()
         assert "15h of play and no analysis yet." in text

@@ -50,7 +50,7 @@ Install Polestar with the CurseForge app (https://www.curseforge.com/download/ap
 <details>
 <summary>Check it worked</summary>
 
-**It worked when:** Character select, AddOns: Polestar and Polestar Recorder are ticked, and you typed `/psrec on` once in game (not needed with the Polestar Client). The others are optional: Altoholic sends your own gear and bags (without it, Battle.net's copy of your gear, no bags); your start page says what each adds.
+**It worked when:** Character select, AddOns: Polestar and Polestar Recorder are ticked, and you typed `/psrec on` once in game (not needed with the Polestar Client). The others are optional: Altoholic sends your own gear and bags (without it, ForeverDB's or Battle.net's copy of your gear, no bags); your start page says what each adds.
 
 **If not:** Missing from the AddOns list: the folder is one level too deep (`Interface/AddOns/Polestar/Polestar/...`). Move it up so `Interface/AddOns/Polestar/Polestar.toc` exists, then restart WoW.
 
@@ -103,7 +103,7 @@ Only under your user folder and WoW's AddOns folder: `~/.local/share/wow-stats`,
 <details>
 <summary>Check it worked</summary>
 
-**It worked when:** The output says "wow-stats is installed. WoW folder: ..." and that folder is your `_forever_` folder.
+**It worked when:** The output ends with "wow-stats is installed.", and the list above it says "WoW Forever folder:" with your `_forever_` folder.
 
 **If not:** "WoW folder not found" or the wrong folder: see "WoW folder not found" under troubleshooting. "This install code expired or was used already": get a new command and run it.
 
@@ -131,7 +131,7 @@ Open https://wow.example.org: your characters are in the list at the top.
 <details>
 <summary>Check it worked</summary>
 
-**It worked when:** Your character is in the list at the top of your page. Battle.net's copy (their look, and your gear without Altoholic) comes within minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings.
+**It worked when:** Your character is in the list at the top of your page. Battle.net's copy (their look, and your gear when no addon sent it) comes within about 10 minutes, then every 2 hours, when the owner set it up. Your public page stays off until you switch it on in Settings.
 
 **If not:** "It works" but no character: Polestar Recorder is off for that character. Tick it in AddOns at character select, `/reload`, wait 5 minutes.
 
@@ -160,7 +160,8 @@ What the program sends: [What's shared, and with whom](privacy.md).
 <!-- From docs/videos/steps.json: edit it there, then run tools/manual/generate.py. -->
 
 - Addons: Update all in CurseForge.
-- The program and Polestar Recorder update themselves.
+- The program updates itself: it checks every 2 hours. After an update it reads your archive and kept combat logs again by itself when the new version reads more from them.
+- Polestar Recorder: the update command below installs a newer release (a newer one you have stays).
 - New computer or leaked password: Reset my upload password, then run the new install command.
 
 <details>

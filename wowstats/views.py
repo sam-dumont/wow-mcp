@@ -376,6 +376,73 @@ def _talent_disagreements(ask) -> list[dict]:
     return out
 
 
+def talent_rows(changes: list[dict]) -> list[dict]:
+    """One row per talent change, whoever saw it (the page's Talents block
+    lists a change once, owner's call of 30 Nov 2026): each change gets
+    `row`, the same number for the changes that tell the same move, newest
+    row first. Two changes are the same when their windows meet (an instant
+    inside a window counts) and either their talents and ranks match, or one
+    only names spells learned and removed (the Recorder, Altoholic: no rank)
+    and every name it has is among the other's. Ranks keep a 1 -> 2 apart
+    from a 0 -> 1 of the same talent whose windows only touch."""
+    def span(c: dict) -> tuple[float, float]:
+        hi = parse_t(c["t"]).timestamp()
+        # No start (Battle.net's first read already showed it): placed at its read alone.
+        lo = parse_t(c["window_start"]).timestamp() if c.get("window_start") else hi
+        return lo, hi
+
+    def ranked(c: dict) -> tuple[frozenset, frozenset]:
+        return (frozenset((x["name"], x["from"], x["to"]) for x in c.get("gained") or []),
+                frozenset((x["name"], x["from"], x["to"]) for x in c.get("dropped") or []))
+
+    def names(c: dict) -> tuple[frozenset, frozenset]:
+        return (frozenset(x["name"] for x in c.get("gained") or []),
+                frozenset(x["name"] for x in c.get("dropped") or []))
+
+    def spells_only(c: dict) -> bool:
+        xs = [*(c.get("gained") or []), *(c.get("dropped") or [])]
+        return bool(xs) and all(x["from"] is None and x["to"] is None for x in xs) and not c.get("after")
+
+    def meet(a: dict, b: dict) -> bool:
+        (lo1, hi1), (lo2, hi2) = span(a), span(b)
+        lo, hi = max(lo1, lo2), min(hi1, hi2)
+        return lo < hi or (lo == hi and (lo1 == hi1 or lo2 == hi2))
+
+    def same(a: dict, b: dict) -> bool:
+        if not meet(a, b) or not (a.get("gained") or a.get("dropped")) or not (b.get("gained") or b.get("dropped")):
+            return False
+        if ranked(a) == ranked(b):
+            return True
+        for x, y in ((a, b), (b, a)):
+            if spells_only(x):
+                (g1, d1), (g2, d2) = names(x), names(y)
+                if g1 <= g2 and d1 <= d2:
+                    return True
+        return False
+
+    parent = list(range(len(changes)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(len(changes)):
+        for j in range(i + 1, len(changes)):
+            if same(changes[i], changes[j]):
+                parent[root(j)] = root(i)
+    newest: dict[int, str] = {}
+    for i, c in enumerate(changes):
+        r = root(i)
+        newest[r] = max(newest.get(r, ""), c["t"])
+    order = {r: n for n, r in enumerate(sorted(newest, key=lambda r: newest[r], reverse=True))}
+    # A row's changes together, the one that says the most first (points per tree, then the narrowest window).
+    out = [{**c, "row": order[root(i)]} for i, c in enumerate(changes)]
+    out.sort(key=lambda c: (c["row"], not c.get("after"), c.get("window_s") or 0))
+    return out
+
+
 def _utc(t: float) -> str:
     return datetime.fromtimestamp(float(t), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -599,10 +666,13 @@ class Views:
             if split.get("route_s") is None and ref and ref.available:
                 plan = ref.level(split["level"], header.get("faction"), header.get("class"))
                 split["route_s"] = plan.get("expected_s") if plan else None
+        # The pace against the route: the Overview's figure and span (insights.route_pace).
+        pace = insights.route_pace(pages.asker(char, res["layer"])) if res.get("layer") is not None else {}
         return {
             "char": char,
             "header": header,
             "levels": levels,
+            "route_pace": pace or None,
             "route_source": ref.source if ref and ref.available else None,
             "climb": climb,
             "zones": zone_totals(zone_time(res["zones"], split_sessions(res["minutes"]))),
@@ -875,7 +945,7 @@ class Views:
                 except Exception:  # noqa: BLE001 - the gap list is a footnote: without it, no list
                     res["not_recorded"] = []
         out.sort(key=lambda c: c["t"], reverse=True)
-        res["changes"] = out
+        res["changes"] = talent_rows(out)
         res["builds"] = sorted(builds, key=lambda b: (b["from_t"], b["source"]))
         res["since"] = min((x["last_read"] for x in sources if x["last_read"]), default=None)
         res["disagree"] = _with_battlenet(_talent_disagreements(ask), res["builds"])
@@ -964,6 +1034,23 @@ class Views:
         out = storemodels.fight_builds(fights, history.get("builds") or [], order, changed, earned, one)
         have = {b["source"] for b in history.get("builds") or []}
         return {**out, "sources": [s for s in order if s in have]}
+
+    def fights(self, char: str, history: dict | None = None) -> dict:
+        """The page's Fights block (wowstats.killspeed): kill speed from the
+        combat log, else the Recorder's combat seconds per paid kill with that
+        basis said, and the one line to do a rule has evidence for. `history`:
+        talent_history's answer, for the build in force at each fight
+        (fight_builds); None leaves the builds out."""
+        from wowstats import killspeed
+
+        cp = self.layer_copy(char)
+        builds = None
+        if history is not None and cp is not None:
+            try:
+                builds = self.fight_builds(char, history)
+            except Exception:  # noqa: BLE001 - the builds are a detail: without them, the rest
+                builds = None
+        return {"char": char, **killspeed.answer(cp.run if cp is not None else None, builds)}
 
     def bnet_profile(self, char: str) -> dict:
         """Battle.net's profile (stores.character_profile), {} when vm-wow

@@ -20,7 +20,7 @@ Each optional one fills one more part of the page; a missing one leaves that par
 <!-- generated:addon-list -->
 <!-- From docs/videos/steps.json: edit it there, then run tools/manual/generate.py. -->
 
-- **[Polestar](https://www.curseforge.com/wow/addons/polestar)** (required): level times, quests, deaths, dungeons, the gear advice. Install it, then tick it in AddOns at character select.
+- **[Polestar](https://www.curseforge.com/wow/addons/polestar)** (required): level times, guide steps, dungeon runs, the gear advice. Install it, then tick it in AddOns at character select.
 - **[Polestar Recorder](https://github.com/fitzforge/polestar/releases/latest)** (required): your play sessions, zone by zone. The install command adds it: type `/psrec on` once in game.
 - **[Auctionator](https://www.curseforge.com/wow/addons/auctionator)** (optional): prices from your own auction house scans. Install it, then scan the auction house once.
 - **[Altoholic](https://www.curseforge.com/wow/addons/altoholic)** (optional): your worn gear and your bags, your full /played from level 1, the quests you finished before Polestar, the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character. Install it, then log in once with each character.
@@ -46,7 +46,8 @@ itself, pick one of two, never both:
   default, and at its defaults it turns open-world logging off, even after a
   `/combatlog`). It doesn't set Advanced Combat Logging, so the console line
   above still applies.
- With it, the shipper sums your fights on
+
+With it, the shipper sums your fights on
 your computer: damage per second, seconds per kill, the mobs' levels.
 Without it, kill speed comes from the Recorder's time in combat, which moves
 less when your damage changes, and there is no damage per second. Every
@@ -57,6 +58,14 @@ arrived but no fights were summed from them (a shipper up to 0.13.5 sent
 the lines only; the next one sums the fights and sends no line),
 `complete` otherwise. `logged` says from when to when the log was read,
 and whether Advanced Combat Logging was on.
+
+### What counts as a fight?
+
+From the first damage you deal or take to the last, closed after 6 seconds with neither. A
+chain pull is one fight with several kills. Misses, dodges, absorbed hits, your casts on a mob
+and debuffs keep it open, without moving its end. The shipper keeps each combat log gzipped in
+`WoWArchive`, and a newer shipper reads them again by itself. More: [Fights and kill
+speed](players/fights.md).
 
 ### Does it work on retail or Classic Era?
 
@@ -104,8 +113,10 @@ Recorder for that one, log in, `/reload`, wait 5 minutes.
 
 ### Do I have to update or reinstall anything?
 
-Only your addons (Update all in the CurseForge app). The program on your computer updates itself
-within a few hours of a new version on the server, Polestar Recorder with it.
+Only your addons (Update all in the CurseForge app). The program on your computer checks for a
+new version every 2 hours and updates itself. After an update it reads your archive and kept
+combat logs again by itself when the new version reads more from them. Polestar Recorder
+updates when you run the update command from your start page.
 [Updates](players/getting-started.md#updates).
 
 ### What does "2.0×" mean on the Overview?
@@ -156,10 +167,13 @@ conversation, not yours: [What's shared](players/privacy.md).
 Only if the host turned it on. Then, once one of your characters has {{analysis_hours}} hours of play since its
 analysis was last refreshed (the host can change the number), the server has the host's AI
 provider rewrite that character's "How you play" section. Your own AI never starts one: asking
-it to refresh your analysis does the work in your account and resets the timer. You can start
-one yourself with the Refresh button under "How you play" on your own page; it shows the cost
-and who pays before you click. The Privacy page
-in the app says whether it's on.
+it to refresh your analysis does the work in your account and resets the timer: "How you
+play" shows the prompt to paste, with a copy control. Its line says when the server's own run
+comes. A character's analysis has one
+driver at a time: while your AI runs one (its last call under an hour old), the server waits,
+and while the server runs one, your AI's analysis calls are refused with who runs it and where
+it stands. The Privacy page in the app says whether it's on.
+[How you play](players/how-you-play.md).
 
 ### "Client Not Registered" in Claude
 

@@ -21,7 +21,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
-from tests.test_browser import settled  # noqa: E402
+from tests.test_browser import settled, show  # noqa: E402
 from wowstats import analysis, ui  # noqa: E402
 from wowstats import plan as planmod  # noqa: E402
 from wowstats.analysis import auto  # noqa: E402
@@ -86,7 +86,7 @@ def open_page(pw, engine, url, width):
     errors = []
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(url)
-    pg.click("#tab-overview")
+    show(pg)
     pg.wait_for_selector("#analysis:not([hidden]) .asof", timeout=30000)
     settled(pg)
     return b, pg, errors
@@ -111,8 +111,9 @@ def test_17_hours_of_play_later_it_says_out_of_date_and_keeps_the_findings(sites
                             r"15h\)\. You were level 38 then, 46 now\. What follows is from then\. "
                             r"Ask Claude or ChatGPT above to refresh it\.",
                             text), text
-        # Right under the date, the findings still there.
-        assert pg.locator("#analysis .asof + .stale").count() == 1
+        # The status line first in the block (a status line only when there is something to do),
+        # the findings still there.
+        assert pg.locator("#analysis .body > .stale:first-child").count() == 1
         assert "Stop levelling in Ashenvale" in pg.locator("#analysis .findings").inner_text()
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         shot(pg, f"due-{engine}-{width}")

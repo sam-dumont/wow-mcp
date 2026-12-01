@@ -610,6 +610,13 @@ class App:
         d = self.cached(f"snapshot:{name}:{level}", lambda: self.views.snapshot(name, level))
         return d if self.view == "full" else redact.public("snapshot", d)
 
+    def fights(self, name: str) -> dict:
+        """The Fights block (Views.fights), with the build in force at each
+        fight from the talent history (Battle.net's reads live, as
+        /api/talents). Full view only: no bundle carries it."""
+        self._full_only()
+        return self.cached(f"fights:{name}", lambda: self.views.fights(name, self.talent_history(name)))
+
     def loot(self, name: str) -> dict:
         self._full_only()
         return self.cached(f"loot:{name}", lambda: self.views.loot(name))
@@ -1248,27 +1255,6 @@ def make_handler(root: App, tenancy=None):
                     except gearmode.ModeError as e:
                         return self.json(409, {"error": str(e)})
                     return self.json(200, {"ok": True, "mode": gearmod.modes_out(kept)})
-                if full and path == "/api/analysis/refresh" and self.command == "POST":
-                    # The full view's Refresh button: the server's own run of one
-                    # character (auto.Service.refresh_now). JSON only, as /api/plan.
-                    from wowstats.analysis import auto
-
-                    if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
-                        return self.json(415, {"error": "send JSON (Content-Type: application/json)"})
-                    try:
-                        n = int(self.headers.get("Content-Length") or "0")
-                        body = json.loads(self.rfile.read(n) if 0 < n <= 1024 else b"{}")
-                    except ValueError:
-                        body = None
-                    name = str(body.get("name") or "").replace(" ", "-") if isinstance(body, dict) else ""
-                    if not CHAR_RE.match(name):
-                        return self.json(400, {"error": "expected {\"name\": \"Name-Realm\"}"})
-                    if not app.known(name):
-                        return self.json(404, {"error": f"no events for {name}"})
-                    r = auto.service().refresh_now(app.env, name)
-                    if not r["started"]:
-                        return self.json(409, {"error": r["why"], **r})
-                    return self.json(202, r)
                 if full and path == "/api/plan" and self.command == "POST":
                     from wowstats.plan import http as plan_http
 
@@ -1342,11 +1328,12 @@ def make_handler(root: App, tenancy=None):
                         return self.json(404, {"error": f"no events for {name}"})
                     return self.json(200, app.gear(name, spec, mode, pvp))
                 if path in ("/api/overview", "/api/timeline", "/api/snapshot", "/api/people", "/api/loot",
-                            "/api/dungeons", "/api/meta", "/api/talents"):
+                            "/api/dungeons", "/api/meta", "/api/talents", "/api/fights"):
                     name = qs.get("name", [""])[0]
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
-                    if path in ("/api/people", "/api/overview", "/api/loot", "/api/dungeons", "/api/meta") and not full:
+                    if path in ("/api/people", "/api/overview", "/api/loot", "/api/dungeons", "/api/meta",
+                                "/api/fights") and not full:
                         return self.not_found()  # full view only (redact.PUBLIC)
                     if not app.known(name):
                         return self.json(404, {"error": f"no events for {name}"})
@@ -1362,6 +1349,8 @@ def make_handler(root: App, tenancy=None):
                         return self.json(200, app.meta(name))
                     if path == "/api/talents":
                         return self.json(200, app.talent_history(name))
+                    if path == "/api/fights":
+                        return self.json(200, app.fights(name))
                     if path == "/api/people":
                         return self.json(200, app.people(name))
                     lv = qs.get("level", [""])[0]
@@ -1392,10 +1381,6 @@ def make_handler(root: App, tenancy=None):
                     if app.analysis_env.get("ANALYSIS_STATE_DIR") and app.known(name):
                         a["analysis_status"] = app.analysis_status(name)
                     return self.json(200, a)
-                if path == "/api/analysis/refresh":  # the page polls its own run (POST above starts it)
-                    from wowstats.analysis import auto
-
-                    return self.json(200, auto.service().progress(app.env))
                 if path == "/api/nudge":  # refresh from your own assistant before the server pays for it
                     name = (qs.get("name", [""])[0] or "").replace(" ", "-")
                     if not CHAR_RE.match(name):

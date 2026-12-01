@@ -9,7 +9,7 @@ The Character tab has a **State of the meta** box: what's strong right now for y
 (the talent tree with the most points), the build in a phrase, the stats that matter, and the
 newest change to the class.
 
-"as of Nov 20" is the last day that knowledge was checked. Past three weeks it adds "may be out
+"as of 20 Nov" is the last day that knowledge was checked. Past three weeks it adds "may be out
 of date": read it as a hint. Your zogzog link shows this box too: it's the same for everyone of
 that class and spec.
 
@@ -37,6 +37,25 @@ On your own page the box adds a score out of 100: 90 and up is on the meta, 70 t
 A part with nothing to measure is left out, never counted as zero.
 
 </details>
+
+## Train now
+
+The class guide on the Character tab lists **Train now**: the trainer ranks you haven't learned
+yet, newest level first, and what they cost together. What you know comes from Altoholic's
+spellbook, the Recorder's learn records and the ranks the combat log saw you cast; with the
+Recorder alone it's an estimate, and a rank learned while it was off reads as still to buy.
+
+Each price comes from the first of these that has it:
+
+1. what your trainer's window asked your character (ForeverDB or the Recorder saw it),
+   reputation discount included;
+2. Forever's list price, times the discount your window showed on other ranks;
+3. Forever's list price ([Method's class spell pages](https://www.method.gg/wow-forever), shipped in the
+   image);
+4. Classic's price, an upper bound, marked as such.
+
+Your AI gets the same list from `class_guide` (`train.now`), with `cost_from` per row and
+`cost_basis` counting the ranks on each price.
 
 ## This week on Forever
 

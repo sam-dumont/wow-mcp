@@ -1,15 +1,10 @@
 """The full view's "How you play" says where the analysis stands in every
-state, and the person can refresh it from the page, in a real browser
-(Chromium and WebKit, 390 and 1280 px, day and night): the status the MCP
-carries too (wowstats.analysis.auto, Service.freshness) and the server's own
-run started by a click (Service.refresh_now, the worker and run_job the
-timer uses). Owner, 2026-11-30: an answer told him the analysis was
-"11 h 14 of play old" and the page said nothing, and offered no way to
-refresh it.
-
-The model is faked at the runner (no provider, no key that works, no call):
-the fake waits for the test, then leaves a new analysis as a finished run
-does. Everything before and after it is the real path.
+state, and gives the words to paste in your own assistant with a copy
+control, in a real browser (Chromium and WebKit, 390 and 1280 px, day and
+night): the status the MCP carries too (wowstats.analysis.auto,
+Service.freshness). Owner, 2026-11-30: no Refresh button on the page (it
+went with its endpoint); the server's own timer still runs, and the line
+says when.
 
 Needs the `browser` group. WOW_SHOTS=<dir> keeps a screenshot per case."""
 
@@ -45,25 +40,6 @@ def state(at: str, by: str = "player", prep_version: int | None = None) -> dict:
     return out
 
 
-class FakeRunner:
-    """The model run, faked where the server would call a provider."""
-
-    go = threading.Event()
-
-    def __init__(self, cfg, client, spend, ctx, char, via="auto"):
-        self.env, self.char, self.via = ctx.environ(), char, via
-        self.calls, self.usd, self.tokens = 7, 0.42, 90_000
-
-    def at_pass(self) -> str:
-        return "the explore pass"
-
-    def run(self) -> dict:
-        assert FakeRunner.go.wait(60), "the test never let the run end"
-        analysis.save_state(self.env, self.char, state(FRESH, by="server"))
-        return {"char": self.char, "status": "done", "why": "", "usd": 1.23, "tokens": 500_000, "calls": 9,
-                "nudges": 0}
-
-
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
     mp = pytest.MonkeyPatch()
@@ -83,7 +59,6 @@ def site(tmp_path_factory):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield {"url": f"http://127.0.0.1:{srv.server_address[1]}/?char={D.CHAR}", "env": app.env, "key": str(key),
            "analysis_env": app.analysis_env, "tmp": tmp}
-    FakeRunner.go.set()  # a run still waiting ends with the module
     srv.shutdown()
     srv.server_close()
     vl.close()
@@ -94,21 +69,18 @@ def site(tmp_path_factory):
 @pytest.fixture
 def server(site, monkeypatch):
     """service(**settings): this process' analysis service, with a model
-    configured unless the settings take the key away, and the runner faked."""
+    configured unless the settings take the key away."""
 
     def make(**settings) -> auto.Service:
         monkeypatch.setattr(auto, "sdk_installed", lambda module: True)
-        monkeypatch.setattr(auto, "Runner", FakeRunner)
         monkeypatch.setattr(auto.Service, "client", lambda self: object())
         s = auto.Service({**site["env"], "ANALYSIS_API_KEY_FILE": site["key"], **settings})
         monkeypatch.setattr(auto, "_SERVICE", s)
-        FakeRunner.go.clear()
         for f in (auto.SPEND_FILE, auto.LAST_FILE):
             (site["tmp"] / "a" / f).unlink(missing_ok=True)
         return s
 
-    yield make
-    FakeRunner.go.set()
+    return make
 
 
 @pytest.fixture(scope="module")
@@ -126,9 +98,10 @@ def open_page(pw, engine, url, width, scheme="dark"):
     errors = []
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(url)
-    pg.click("#tab-overview")
-    pg.wait_for_selector("#analysis:not([hidden]) [data-state]", timeout=30000)
-    settled(pg)
+    pg.click("#tab-leveling")  # How you play sits in the Leveling tab
+    # "Current" sits in the closed Sources and method line: attached, not visible.
+    pg.wait_for_selector("#analysis:not([hidden]) [data-state]", state="attached", timeout=30000)
+    settled(pg, folds=True)
     return b, pg, errors
 
 
@@ -139,49 +112,54 @@ def shot(pg, name: str) -> None:
         pg.locator("#analysis").screenshot(path=str(Path(shots) / f"analysis-refresh-{name}.png"))
 
 
+def assistant_words(pg) -> str:
+    """The server's words for your own assistant (analysis_status.refresh.assistant)."""
+    a = pg.request.get(pg.url.split("?")[0] + f"api/analysis?name={D.CHAR}").json()
+    return a["analysis_status"]["refresh"]["assistant"]
+
+
 @pytest.mark.parametrize("engine,width,scheme", [("chromium", 1280, "light"), ("chromium", 390, "dark"),
                                                  ("webkit", 1280, "dark")])
-def test_an_old_analysis_is_refreshed_from_the_page_without_a_reload(site, server, pw, engine, width, scheme):
-    s = server()
+def test_the_prompt_for_your_own_assistant_sits_under_the_status_line_with_a_copy_control(
+        site, server, pw, engine, width, scheme):
+    """Owner, 2026-11-30: no Refresh button on the page; the words to paste
+    into your own assistant, from the server (never typed in web/), with a
+    copy control. Copied when the clipboard takes it, selected when not."""
+    server()
     analysis.save_state(site["analysis_env"], D.CHAR, state(OLD))
     b, pg, errors = open_page(pw, engine, site["url"], width, scheme)
     try:
         line = pg.locator("#analysis [data-state]")
-        assert line.get_attribute("data-state") == "out_of_date" and line.inner_text().startswith("Out of date: made ")
-        btn = pg.locator("#anarefresh")
-        # Before the click: what it costs and on whose credit; the free way beside it.
-        assert btn.inner_text() == "Refresh on the server" and btn.is_enabled()
-        assert pg.locator("#anarefreshcost").inner_text() == ("About $3.50 on your own credit. "
-                                                              "Free: ask your own assistant above.")
-        assert pg.locator("#askbox").is_visible()
+        assert line.get_attribute("data-state") == "out_of_date"
+        assert pg.locator("#anarefresh, .anarefresh, #anarefreshcost").count() == 0
+        # One copy control in the block: under the status line, or in the card that says the
+        # analysis is getting old (loadNudge) when that one shows.
+        box = pg.locator("#analysis .nudgecmd")
+        assert box.count() == 1
+        words = assistant_words(pg)
+        assert words and box.locator("code").inner_text() == words
+        # The clipboard refuses (no permission here): the words are selected instead.
+        pg.evaluate("() => { if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }")
+        box.get_by_role("button", name="Copy").click()
+        sync_api.expect(box.locator("button")).to_have_text(re.compile("^Selected"))
+        assert pg.evaluate("String(window.getSelection())") == words
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-        shot(pg, f"before-{engine}-{width}-{scheme}")
+        shot(pg, f"prompt-{engine}-{width}-{scheme}")
+        assert not errors, errors
+    finally:
+        b.close()
 
-        pg.evaluate("window.__same_page = true")
-        btn.click()
-        out = pg.locator("#anarefreshout")
-        sync_api.expect(out).to_have_text(re.compile(r"^Running: the explore pass, 7 model calls, \$0\.42 so far\. "
-                                                     r"It takes a few minutes; this page follows it\.$"), timeout=15000)
-        assert pg.locator("#anarefresh").is_disabled()
-        assert s.refresh_now(site["env"], D.CHAR)["refused"] == "in_progress"  # one run at a time
-        # While the server runs it, nothing here says to run it from your own assistant as well
-        # (2026-11-30: the owner did both at once, and paid for the one he was avoiding).
-        line = pg.locator("#analysis [data-state]")
-        sync_api.expect(line).to_contain_text("What follows is from then. The server is refreshing it now.")
-        assert "Ask Claude" not in line.inner_text()
-        assert pg.locator("#anarefreshcost").inner_text() == "About $3.50 on your own credit."
-        sync_api.expect(pg.locator("#nudgebox")).to_be_hidden()
-        shot(pg, f"running-{engine}-{width}-{scheme}")
 
-        FakeRunner.go.set()
-        sync_api.expect(out).to_have_text("Refreshed. It cost $1.23.", timeout=15000)
-        sync_api.expect(pg.locator("#analysis [data-state]")).to_have_attribute("data-state", "current")
-        assert pg.locator("#analysis .asof").inner_text().endswith("by the server.")
-        assert re.fullmatch(r"Current: \d+[smh][ \dm]* of play since it was made, out of date at 15h\.",
-                            pg.locator("#analysis [data-state]").inner_text())
-        assert pg.locator("#anarefresh").is_enabled() and pg.evaluate("window.__same_page === true")
-        assert analysis.last_refresh(analysis.load_state(site["analysis_env"], D.CHAR))["by"] == "server"
-        shot(pg, f"done-{engine}-{width}-{scheme}")
+def test_copy_puts_the_servers_words_on_the_clipboard(site, server, pw):
+    server()
+    analysis.save_state(site["analysis_env"], D.CHAR, state(OLD))
+    b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
+    try:
+        pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        box = pg.locator("#analysis .nudgecmd")
+        box.get_by_role("button", name="Copy").click()
+        sync_api.expect(box.locator("button")).to_have_text("Copied")
+        assert pg.evaluate("navigator.clipboard.readText()") == assistant_words(pg)
         assert not errors, errors
     finally:
         b.close()
@@ -218,9 +196,12 @@ def test_every_state_has_its_line(site, server, pw):
             b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
             line = pg.locator("#analysis [data-state]")
             assert line.get_attribute("data-state") == want
-            assert re.fullmatch(text, line.inner_text()), line.inner_text()
-            assert pg.locator("#anarefresh").inner_text() == ("Run it on the server" if want == "never_run"
-                                                              else "Refresh on the server")
+            # A status line under the title only when there is something to do:
+            # "Current" sits in the closed Sources and method line.
+            assert line.is_visible() == (want != "current")
+            # The one who pays reads when the server's own run comes, too (no button since 30 Nov).
+            timer = r"( The server (refreshes it|runs the first one) itself [^.]+\. Asking your own assistant is free\.)?"
+            assert re.fullmatch(text + timer, line.text_content()), line.text_content()
             shot(pg, f"state-{want}")
             assert not errors, errors
     finally:
@@ -242,6 +223,7 @@ def test_findings_judged_today_come_before_the_ones_to_revalidate(site, server, 
     analysis.save_state(site["analysis_env"], D.CHAR, kept)
     b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
     try:
+        pg.locator("#analysis details.more > summary").first.click()  # the findings sit behind Details
         titles = pg.locator("#analysis ol.findings").first.locator(".ftitle")
         assert pg.locator("#analysis h3", has_text="Findings to act on").count() == 1
         assert titles.nth(0).inner_text() == "Fights take longer in this zone"
@@ -251,50 +233,22 @@ def test_findings_judged_today_come_before_the_ones_to_revalidate(site, server, 
         b.close()
 
 
-def test_without_a_model_there_is_no_button_and_the_line_says_how(site, server, pw):
-    server(ANALYSIS_API_KEY_FILE="")
-    analysis.save_state(site["analysis_env"], D.CHAR, state(OLD))
-    b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
-    try:
-        assert pg.locator("#anarefresh").count() == 0 and pg.locator(".anarefresh").count() == 0
-        assert pg.locator("#analysis [data-state]").inner_text().endswith("Ask Claude or ChatGPT above to refresh it.")
-        assert not errors, errors
-    finally:
-        b.close()
-
-
-def test_at_the_spend_cap_the_button_says_why_it_cannot_run(site, server, pw):
-    server(ANALYSIS_MONTHLY_BUDGET="1")
-    analysis.save_state(site["analysis_env"], D.CHAR, state(OLD))
-    b, pg, errors = open_page(pw, "webkit", site["url"], 390)
-    try:
-        assert pg.locator("#anarefresh").is_disabled()
-        assert pg.locator("#anarefreshcost").inner_text() == (
-            "Not now: a run would likely cross the budget: about $3.50 a run, $1.00 of $1.00 left this month. "
-            "Free: ask your own assistant above.")
-        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-        shot(pg, "cap")
-        assert not errors, errors
-    finally:
-        b.close()
-
-
-def test_a_friends_account_has_no_button_and_its_line_says_when_the_server_runs(site, server, pw, monkeypatch):
-    """The button spends the clicker's own credit (ruling of 2026-11-30): on a
-    friend's account the run would be on the host's, so there is none."""
+def test_a_friends_account_line_says_when_the_server_runs(site, server, pw, monkeypatch):
+    """On a friend's account the server's run is on the host's credit: the
+    status line says when it comes by itself, and the prompt is there."""
     monkeypatch.setitem(site["env"], "WOW_STATE_DIR", site["env"]["ANALYSIS_STATE_DIR"])
     monkeypatch.setitem(site["env"], "OPERATOR_NAME", "Sam")
     server()
     analysis.save_state(site["analysis_env"], D.CHAR, state(MID))
     b, pg, errors = open_page(pw, "chromium", site["url"], 390)
     try:
-        assert pg.locator("#anarefresh").count() == 0 and pg.locator(".anarefresh").count() == 0
         line = pg.locator("#analysis [data-state]")
         assert line.get_attribute("data-state") == "getting_old"
         assert re.fullmatch(r"Getting old: 13h 2\dm of play since it was made, out of date at 15h\. "
                             r"Ask Claude or ChatGPT above to refresh it\. The server refreshes it itself in about "
                             r"1h [34]\dm of play, on Sam’s credit\. Asking your own assistant is free\.",
                             line.inner_text()), line.inner_text()
+        assert pg.locator("#analysis .nudgecmd code").is_visible()
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         shot(pg, "friend")
         assert not errors, errors

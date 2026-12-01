@@ -395,7 +395,8 @@ friends; log in, then `/reload` or log out. On a Mac run
 
 **Battle.net says 404 for a character.** The profile API doesn't know new
 or low-level characters yet. It shows up later by itself; until then the
-3D view uses the race's default look, and the card has no talents.
+3D view uses the race's default look, and the card shows the talents an
+addon read (ForeverDB, WoWSims Exporter), if any.
 
 **Nothing arrives.** Read the shipper's log, the last lines say what each
 step did:

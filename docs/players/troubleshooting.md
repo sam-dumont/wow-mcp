@@ -86,8 +86,19 @@ empty part; this table is the same list.
 
 <!-- /generated:player-missing -->
 
-Gear and look but no bags: that's Battle.net's copy, read every 2 hours. Altoholic gives
-the page your own gear and bags.
+Gear and look but no bags: that's ForeverDB's or Battle.net's copy of your gear (Battle.net
+reads every 2 hours). Altoholic gives the page your own gear and bags.
+
+The parts no "Missing:" line covers:
+
+| Part of the page | Comes from | To fill it |
+|---|---|---|
+| Talent changes | Polestar Recorder (each talent spell learned), ForeverDB (the build at each logout), Altoholic, Battle.net | Learn a talent with the Recorder on. ForeverDB adds points per tree. |
+| How you play | an analysis of your recorded play | Ask your AI to analyse how you play. [How you play](how-you-play.md). |
+| People | the combat log, ForeverDB_Helper, Polestar | Turn the combat log on. [People](people.md). |
+| Kill speed, Fights | the combat log; else Polestar Recorder's combat time | Type `/combatlog` in game. [Fights and kill speed](fights.md). |
+| Trainer prices | ForeverDB or the Recorder seeing your trainer's window; else Forever's list | Open your class trainer once. |
+| PvP rank | Altoholic, ForeverDB | Hold some "Renown - PvP Rank" and log in with either. |
 
 ## Check that the program sends your data
 
@@ -101,15 +112,15 @@ the page your own gear and bags.
 
 Read the end of its log: each run writes what it did. A good run ends in a line like "ship: ... sent (120 events)"; a run with nothing new to send writes almost nothing.
 
-To skip the 5-minute wait, run it now with the second line: it prints nothing and writes the log.
+To skip the 5-minute wait, run it now with the second line: it starts the background job, prints nothing and writes the log.
 
 <div class="os" data-os="windows">
 
-**Windows (PowerShell).** The log, then a run by hand. The third line shows the task's last and next run.
+**Windows (PowerShell).** The log, then a run now. The third line shows the task's last and next run.
 
 ```powershell
 Get-Content "$env:LOCALAPPDATA\wow-stats\wow-stats.log" -Tail 20
-uv run --script "$env:LOCALAPPDATA\wow-stats\wow_stats.py"
+Start-ScheduledTask -TaskName wow-stats
 Get-ScheduledTask -TaskName wow-stats | Get-ScheduledTaskInfo
 ```
 
@@ -117,11 +128,11 @@ Get-ScheduledTask -TaskName wow-stats | Get-ScheduledTaskInfo
 
 <div class="os" data-os="mac">
 
-**Mac (Terminal).** The log, then a run by hand. The third line says whether the background job is loaded ("state = running" or "not running" between runs are both fine).
+**Mac (Terminal).** The log, then a run now. The third line says whether the background job is loaded ("state = running" or "not running" between runs are both fine).
 
 ```sh
 tail -n 20 ~/Library/Logs/wow-stats.log
-uv run --script ~/.local/share/wow-stats/wow_stats.py
+launchctl kickstart gui/$(id -u)/local.wow-stats
 launchctl print gui/$(id -u)/local.wow-stats | grep -E 'state|last exit'
 ```
 

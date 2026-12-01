@@ -18,7 +18,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from tests.test_browser import Catalog, wait_count  # noqa: E402
+from tests.test_browser import Catalog, settled, unfold, wait_count  # noqa: E402
 from tests.test_public_view import CHAR, PoisonStore  # noqa: E402
 from wowstats import itemcard, links, publish, static, ui  # noqa: E402
 from wowstats.plan import facts  # noqa: E402
@@ -78,6 +78,7 @@ def open_page(pw, engine, url, width):
     pg.goto(url)
     pg.locator(".tabs button", has_text="Character").first.click()
     wait_count(pg, "#advice .cand")
+    settled(pg, 60)  # every answer in, every fold open
     return b, pg, seen
 
 
@@ -414,6 +415,7 @@ def test_published_and_owner_show_the_same_acquisition_at_phone_width(tmp_path, 
                 wait_count(pg, "#advice .cand")
                 pg.locator("#advice .order button", has_text="By where you get it").click()
                 pg.locator("#advice details.upmore").evaluate_all("els => els.forEach(el => el.open = true)")
+                unfold(pg)
                 band = pg.locator("#advice .cand", has_text="Underworld Band").first
                 assert "Auction House" in band.inner_text() and day in band.inner_text()
                 card = pg.locator('#advice .cand[data-up="18-249144"] .craftplan').first
