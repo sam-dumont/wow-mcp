@@ -250,8 +250,14 @@ def test_a_release_whose_licence_moved_is_refused(repo, tmp_path):
 def test_an_issue_the_build_job_may_not_keep_is_refused(repo, tmp_path):
     base = _git(repo, "rev-parse", "HEAD")
     bad = json.dumps({"kind": "refused-watch", "label": "kb-watch", "title": "t", "body": None, "closing": "x"})
-    cand = tarred(tmp_path / "c", [manifest(base, []), member(apply.SIDE["issues"], bad.encode() + b"\n")])
-    refused(repo, run(repo, tmp_path, cand), "an issue the build job may not keep")
+    side = member(apply.SIDE["issues"], bad.encode() + b"\n")
+    cand = tarred(tmp_path / "c", [manifest(base, [], mode="sweep"), side])
+    res = apply.apply(cand, "sweep", "kb-sweep", tmp_path / "handoff", licences=lambda b, f: [], tables=lambda e: [])
+    refused(repo, res, "an issue the build job may not keep")
+    # The watch never runs the sweep or the budget: an issue in its hand-over is one it made up.
+    sweep = json.dumps({"kind": "sweep", "label": "kb-watch", "title": "t", "body": "b", "closing": "x"})
+    cand = tarred(tmp_path / "w", [manifest(base, []), member(apply.SIDE["issues"], sweep.encode() + b"\n")])
+    refused(repo, run(repo, tmp_path, cand), "the watch keeps no sweep or budget issue")
 
 
 # ---------------------------------------------------------------- the stop: one issue, nothing pushed
@@ -295,3 +301,95 @@ def test_a_refusal_after_the_files_are_written_leaves_nothing_behind(repo, tmp_p
     monkeypatch.setattr(allowed, "problems", lambda base, head=None: ["paths: a last-net refusal"])
     refused(repo, run(repo, tmp_path, cand), "a last-net refusal")
     assert not (repo / "tests/data/new.json").exists()
+
+
+# ---------------------------------------------------------------- main's head judges, whatever base the candidate names
+
+
+def test_a_candidate_built_on_an_older_main_is_judged_and_landed_on_mains_head(repo, tmp_path):
+    """The review of #468: apply switched the checkout to the candidate's base before its checks, so an old
+    base picked which main's code judged it (one from before #464's path guard, say), and the gates and the
+    land step after it ran that old tree too. The checkout now never leaves main's head."""
+    cand = candidate(repo, tmp_path, [("x", {"data/route-reference.json": '{"steps": 1}\n'})])
+    # main moves on after the build started: newer checks, and a file the old tree doesn't have.
+    (repo / "tools/kb/allowed.py").write_text("LIST = ['newer']\n")
+    (repo / "tools/shrink_guard.py").write_text("NEWER = True\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "newer checks on main")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    head = _git(repo, "rev-parse", "HEAD")
+    res = run(repo, tmp_path, cand)
+    assert res["stopped"] == [] and res["committed"] == 1 and res["base"] == head
+    assert _git(repo, "rev-parse", "HEAD~1") == head  # one data commit on main's head
+    assert (repo / "tools/shrink_guard.py").read_text() == "NEWER = True\n"
+    assert (repo / "tools/kb/allowed.py").read_text() == "LIST = ['newer']\n"
+    assert (repo / "data/route-reference.json").read_text() == '{"steps": 1}\n'
+
+
+def test_a_file_main_changed_since_the_build_started_is_refused_never_overwritten(repo, tmp_path):
+    cand = candidate(repo, tmp_path, [("x", {"data/route-reference.json": '{"steps": 1}\n'})])
+    (repo / "data/route-reference.json").write_text('{"steps": 2}\n')
+    _git(repo, "commit", "-qam", "main moved the same file")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    res = run(repo, tmp_path, cand)
+    refused(repo, res, "`data/route-reference.json`: main changed it after the build started")
+    assert (repo / "data/route-reference.json").read_text() == '{"steps": 2}\n'
+
+
+# ---------------------------------------------------------------- the build job's texts, made inert
+
+
+HOSTILE = ("Ping @octocat and @org/team <img src=x onerror=alert(1)> &#64;someone "
+           "[click here](https://evil.example/a) and https://evil.example/b\n::error::fake")
+
+
+def test_the_build_jobs_texts_cannot_mention_link_or_carry_html(repo, tmp_path):
+    base = _git(repo, "rev-parse", "HEAD")
+    why = json.dumps({"addons": HOSTILE}).encode()
+    issue = json.dumps({"kind": "sweep", "label": "kb-watch", "title": HOSTILE, "body": HOSTILE, "closing": None})
+    cand = tarred(tmp_path / "c", [manifest(base, [], mode="sweep"), member(apply.SIDE["why"], why),
+                                   member(apply.SIDE["body"], HOSTILE.encode()),
+                                   member(apply.SIDE["issues"], issue.encode() + b"\n")])
+    res = apply.apply(cand, "sweep", "kb-sweep", tmp_path / "h", licences=lambda b, f: [], tables=lambda e: [])
+    assert res["stopped"] == []
+    reason = json.loads((tmp_path / "h/kb-why.json").read_text())["addons"]
+    body = (tmp_path / "h/pr-body.md").read_text()
+    kept = json.loads((tmp_path / "h/kb-issues.jsonl").read_text())
+    for out in (reason, body, kept["title"], kept["body"]):
+        assert "@octocat" not in out and "@org" not in out and "@\u200boctocat" in out
+        assert "<img" not in out and "&#64;" not in out
+        assert "](" not in out and "`https://evil.example/a`" in out and "`https://evil.example/b`" in out
+    assert "\n" not in reason and "\n" not in kept["title"]  # one line: no `::error::` command after an echo
+    assert apply.public("x" * 70_000) == "x" * apply.GITHUB_BODY_MAX
+
+
+# ---------------------------------------------------------------- a broken check is a stop, never silent
+
+
+def test_a_check_that_crashes_is_the_one_stop_issue_with_its_message(repo, tmp_path, monkeypatch):
+    cand = candidate(repo, tmp_path, [("x", {"tools/polestar-tag": "v0.4.5\n"})])
+
+    def boom(base, final):
+        raise RuntimeError("GitHub answered 502\nwith a page of HTML")
+
+    res = run(repo, tmp_path, cand, licences=boom)
+    refused(repo, res, "the check itself failed (RuntimeError: GitHub answered 502)")
+    calls = []
+    monkeypatch.setattr(land, "open_pr", lambda branch: None)
+    monkeypatch.setattr(land.web, "keep_issue", lambda gh, kind, label, title, body, closing="":
+                        calls.append((kind, title, body)) or "opened")
+    monkeypatch.setattr(land.web, "GitHub", lambda repo=None: None)
+    assert land.main(["--mode", "watch", "--branch", "kb-watch", "--base", res["base"], "--regen", "--last",
+                      "--stopped", str(tmp_path / "handoff/stopped.json")]) == 1
+    assert [c[:2] for c in calls] == [(land.STOP_KIND, land.STOP_TITLE)] and "GitHub answered 502" in calls[0][2]
+
+
+def test_a_land_step_that_crashes_keeps_the_one_stop_issue(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(land, "open_pr", lambda branch: (_ for _ in ()).throw(OSError("gh: not found")))
+    monkeypatch.setattr(land.web, "keep_issue", lambda gh, kind, label, title, body, closing="":
+                        calls.append((kind, title, body)) or "opened")
+    monkeypatch.setattr(land.web, "GitHub", lambda repo=None: None)
+    assert land.main(["--mode", "watch", "--branch", "kb-watch", "--base", "HEAD"]) == 1
+    assert [c[:2] for c in calls] == [(land.STOP_KIND, land.STOP_TITLE)]
+    assert "OSError: gh: not found" in calls[0][2] and "::error::" in capsys.readouterr().out

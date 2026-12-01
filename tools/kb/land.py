@@ -454,7 +454,36 @@ def close_superseded(n: int, main_sha: str) -> None:
        "holds everything this PR carried.", check=False)
 
 
+# GitHub's API refuses (422) a PR or issue body over 65,536 characters.
+GITHUB_BODY_MAX = 65_536
+
+
 def main(argv: list[str] | None = None) -> int:
+    """_main, and any exception it raises is the mode's one stop issue with its one-line message, then red:
+    a broken land step is never only a red run nobody reads."""
+    try:
+        return _main(argv)
+    except Exception as e:  # noqa: BLE001
+        line = SAFE.sub(" ", (str(e).strip().splitlines() or [""])[0])[:300].strip()
+        just_mode = argparse.ArgumentParser(add_help=False)
+        just_mode.add_argument("--mode", default="watch")
+        mode = just_mode.parse_known_args(sys.argv[1:] if argv is None else argv)[0].mode
+        why = (f"The land step failed ({type(e).__name__}: {line}). Nothing was merged. Read the run's log; "
+               "the next run tries again.")
+        try:
+            import watch
+
+            title, kind = (STOP_TITLE, STOP_KIND) if mode == "watch" else (f"KB {mode}: a change wasn't merged",
+                                                                         f"refused-{mode}")
+            print("issue:", web.keep_issue(web.GitHub(web.repo()), kind, LABEL, title,
+                                           f"{why}\n\n{watch.run_link()}"))
+        except Exception as issue_error:  # noqa: BLE001 - GitHub itself failing: the red run is all there is
+            print(f"the stop issue couldn't be kept either: {type(issue_error).__name__}")
+        print(f"::error::{why}")
+        return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--mode", default="watch")
     ap.add_argument("--branch", required=True)
@@ -599,6 +628,7 @@ def main(argv: list[str] | None = None) -> int:
         gates_md = Path(prep["gates_md"]).read_text(encoding="utf-8")
     git("push", "-f", "origin", f"HEAD:refs/heads/{a.branch}")
     body = (Path(a.body_file).read_text(encoding="utf-8") if a.body_file else "") + "\n\n" + gates_md
+    body = body[:GITHUB_BODY_MAX]
     n = earlier or open_pr(a.branch)
     if n:
         gh("pr", "edit", str(n), "--title", a.title, "--body-file", "-", stdin=body)
