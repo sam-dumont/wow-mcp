@@ -181,7 +181,7 @@ def main(argv: list[str]) -> int:
         pinned = professions(guides(a.notes, a.lua), zones)
         if took := with_notes(profs, pinned, PN.LABEL):
             notes_src = {"tag": PN.TAG, "commit": PN.COMMIT, "licence": "GPL-3.0", "files": sorted(PN.FILES),
-                         "why": PN.WHY, "ranks": took}
+                         "why": PN.WHY, "build": PN.BUILD, "upstream": PN.UPSTREAM, "ranks": took}
     doc = {
         "schema": 1,
         "source": {"polestar": {"tag": tag, "commit": commit, "licence": "GPL-3.0",

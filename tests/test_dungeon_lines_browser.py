@@ -162,7 +162,11 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         mask = page.locator("#advice .srcgroup .cand[data-up='1-9470']").first
         mask.locator("xpath=ancestor::details").evaluate_all("els => els.forEach(e => e.open = true)")
         line = mask.locator(".srcline").inner_text()
-        assert "Nekrum Gutchewer" in line and "25%" in line
+        # The measured chance is ForeverDB's, which moves with its data: read it, don't type it.
+        from wowstats import gear
+
+        nekrum = next(x for x in gear.sources_data()["items"]["9470"]["sources"] if x.get("boss") == "Nekrum Gutchewer")
+        assert "Nekrum Gutchewer" in line and f"{nekrum['pct']}% over {nekrum['kills']} kills" in line
         assert "Shadowpriest Sezz'ziz" in line and "drop rate unknown" in line
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         assert not errors

@@ -21,7 +21,9 @@ Two sources, both read as they ship:
   patterns and vendor goods a guide buys are priced from the release's
   Codex (`--codex`, tools/polestar_codex.py: the release zip's
   Polestar_Codex, the client's vendor price per stack), and what is left
-  from the pinned v0.4.3.1 notes (`--notes`, tools/polestar_notes.py).
+  from the pinned v0.4.3.1 notes (`--notes`, tools/polestar_notes.py),
+  except a trainer recipe's price: that is ForeverDB's (data/foreverdb/
+  item-sources.json `trainer_costs`), joined by wowstats.crafting.
 - Forever's client tables on wago.tools (`--build`, by default the build
   data/game-items.json was made from): every recipe of a crafting profession
   (SkillLineAbility: its skill line, yellow and grey; SpellReagents; the item
@@ -374,8 +376,10 @@ def main(argv: list[str]) -> int:
         if any(took.values()):
             notes_src = {"tag": PN.TAG, "commit": PN.COMMIT, "licence": "GPL-3.0", "files": sorted(PN.FILES),
                          "why": PN.WHY, "rows": {k: len(v) for k, v in took.items()}}
+            # The pin gives a trainer recipe's "from" skill only: its price is ForeverDB's, joined where it is
+            # read (wowstats.crafting._trainer_recipe, data/foreverdb/item-sources.json trainer_costs).
             for k in took["trainer"]:
-                learn[k] = {**learn[k], "source": PN.LABEL}
+                learn[k] = {**{f: v for f, v in learn[k].items() if f != "copper"}, "source": PN.LABEL}
             for k in took["pattern_vendor"]:
                 patterns[k] = {**patterns[k], "source": PN.LABEL}
     doc = {

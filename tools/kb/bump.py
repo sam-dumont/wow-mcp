@@ -21,7 +21,11 @@ from the repository at both tags (GitHub's API through `gh`):
   taken, which move with every data build: a line that changed only there
   (a `Revision:` line, or numbers and plurals on a line naming no licence
   term) is not a licence change. v0.4.2.1 (2026-11-21) was refused for
-  exactly that, and the watch never took it.
+  exactly that, and the watch never took it. The Codex's notice
+  (`Polestar_Codex/LICENSE-DATA.txt`) ships only in the release zip, not
+  the git tree: it is read from both releases' zips, each checked against
+  its SHA256SUMS (tools/polestar_codex.py), and compared the same way
+  (owner, 2026-12-01).
 
 Release notes are never read: a release's text is untrusted, and nothing in
 it is run or followed. The tag itself goes through watch.TAG (a plain
@@ -89,6 +93,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.parse
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -202,7 +207,24 @@ def terms_changed(old: str, new: str) -> bool:
     return False
 
 
-def check_polestar(repo_api, repo: str, old: str, new: str) -> list[str]:
+CODEX_NOTICE = "Polestar_Codex/LICENSE-DATA.txt"
+
+
+def codex_notice(release: str, work: Path) -> str | None:
+    """The release zip's Codex notice (tools/polestar_codex.py fetch: SHA256SUMS-checked), None when it has none."""
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import polestar_codex  # noqa: PLC0415
+
+    with zipfile.ZipFile(polestar_codex.fetch(work, release)) as z:
+        try:
+            return z.read(CODEX_NOTICE).decode("utf-8")
+        except KeyError:
+            return None
+
+
+def check_polestar(repo_api, repo: str, old: str, new: str, codex=None) -> list[str]:
+    """`codex`: release -> its zip's Codex notice (codex_notice), compared like the git tree's notices."""
     why = []
     w = toc_change(repo_api, repo, POLESTAR_TOC, old, new)
     why += [w] if w else []
@@ -218,6 +240,13 @@ def check_polestar(repo_api, repo: str, old: str, new: str) -> list[str]:
         ta, tb = (repo_api.file(repo, p, ref) if p in tree else None for ref, tree in ((old, la), (new, lb)))
         if ta is None or tb is None or terms_changed(ta, tb):
             changed.append(p)
+    if codex is not None:
+        try:
+            ta, tb = codex(old), codex(new)
+        except (SystemExit, OSError, ValueError, zipfile.BadZipFile) as e:
+            return why + [f"`{CODEX_NOTICE}` couldn't be read from the release zips ({SAFE.sub('', str(e))[:120]})"]
+        if ta is None or tb is None or terms_changed(ta, tb):
+            changed.append(CODEX_NOTICE)
     if changed:
         why.append("licence or notice files changed beyond source revisions and counts (THIRD_PARTY.md copies "
                    "them): "
@@ -563,7 +592,9 @@ def main(argv: list[str] | None = None) -> int:
         if not watch.TAG.match(new) or not watch.TAG.match(old):
             refuse(a.why, "polestar", [f"not a plain release tag: {SAFE.sub('', new)[:40]!r}"])
             return 3
-        reasons = check_polestar(api, state["polestar"]["repo"], old, new)
+        with tempfile.TemporaryDirectory(prefix="polestar-zips-") as zips:
+            reasons = check_polestar(api, state["polestar"]["repo"], old, new,
+                                     codex=lambda rel: codex_notice(rel, Path(zips)))
         if reasons:
             refuse(a.why, "polestar", reasons)
             return 3
