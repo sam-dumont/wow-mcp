@@ -82,7 +82,7 @@ def test_the_friend_gets_a_plan_by_level(served):
     four = planmod.plan(served["recorder-off"]["env"], D.CHAR, 4)["estimate"]
     dings = [c for c in four["checkpoints"] if c.get("ding")]
     assert dings and all(float(c["level"]).is_integer() for c in dings)
-    assert re.search(r"- Level \d+ at about \+\dh\d\d", write.fallback(four))
+    assert re.search(r"- Level \d+ at about \+\dh(?: \d\dm)?\b", write.fallback(four))  # the page's format (wowstats.durations)
     # The gold line: a rate from the splits, the riding goal with an ETA.
     gr = e["mount"]["gold_rate"]
     assert gr["estimated"] and gr["copper_per_hour"] and "no gold rate" not in md
