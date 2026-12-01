@@ -274,7 +274,7 @@ def unit_price(item_id: int, who: Who) -> dict | None:
     p = (who.prices or {}).get(item_id) or (who.prices or {}).get(str(item_id))
     if p and p.get("price_copper"):
         return {"copper": int(p["price_copper"]), "from": "ah", "seen_day": p.get("seen_day"),
-                "days_ago": p.get("days_ago")}
+                "days_ago": p.get("days_ago"), "seen_t": p.get("seen_t")}
     return None
 
 
@@ -333,7 +333,7 @@ class Ledger:
                "price_from": price["from"] if price else None,
                "cost_copper": cost if buy is not None else None, "budget_copper": cost}
         if price and price["from"] == "ah":
-            row.update(seen_day=price.get("seen_day"), days_ago=price.get("days_ago"))
+            row.update(seen_day=price.get("seen_day"), days_ago=price.get("days_ago"), seen_t=price.get("seen_t"))
         return row
 
     def rows(self) -> list[dict]:
@@ -674,9 +674,10 @@ def plan(source: dict, item_id: int | None, who: Who) -> dict | None:
         listing = who.listings.get(int(item_id))
         if listing and listing.get("price_copper"):
             buy = {"copper": listing["price_copper"], "seen_day": listing.get("seen_day"),
-                   "days_ago": listing.get("seen_days_ago")}
+                   "days_ago": listing.get("seen_days_ago"), "seen_t": listing.get("seen_t")}
         elif p := ah_price(int(item_id), who):
-            quote = {"copper": p["price_copper"], "seen_day": p.get("seen_day"), "days_ago": p.get("days_ago")}
+            quote = {"copper": p["price_copper"], "seen_day": p.get("seen_day"), "days_ago": p.get("days_ago"),
+                     "seen_t": p.get("seen_t")}
     can_make = rank is not None and known
     out = {"recipe": rs, "skill": {"profession": NAMES[line], "need": need, "have": rank,
                                    "cap": who.caps.get(line)},

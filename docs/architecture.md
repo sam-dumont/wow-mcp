@@ -331,8 +331,19 @@ Three layers, all in the UI process:
   also writes the set to the person's state folder
   (`answers-<view>-<account>.json`, 0600, one kept, never on the share
   port); a restart of the same release serves it at once and builds it
-  again in the background (what changed while the process was down besides
-  the data, a PvP toggle say, isn't in the file's key). A set from another
+  again only when something moved while the process was down: the data, or
+  what the answers read from the state folder (gear modes and the PvP
+  toggle, plans, kept analyses: a digest of those files is kept with the
+  set). The clock's part is never kept: rested XP, an auction's "days ago"
+  and the words made from them, a scan past its window, the days to a
+  coming event are applied per request from the timestamp the answer keeps
+  (`prebuilt.on_top`), with no store read. What a moving window counts (the
+  gold per level over 30 days, the price list's days, a listing leaving
+  the sale) changes the answer itself: the set notes the next instant one
+  drops a row and is built again then, served as it was until that build is
+  in. The Fights block is in the set; the talent history and the analysis
+  are read per request, from a copy of the events the first check makes
+  when it has nothing to build. A set from another
   release, view, store, account or settings (PRICE_DAYS, WEIGHTS...), older
   than a day, or a source checkout, is never read back: the answers are
   worked out when asked, as below, until the first build. The publisher

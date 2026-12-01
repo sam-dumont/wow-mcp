@@ -26,8 +26,12 @@ subtract the timestamps, never wall-clock fields.
 from __future__ import annotations
 
 import bisect
+import contextlib
+import math
 import os
 import sys
+import threading
+import time as _time
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -119,3 +123,31 @@ def range_edges(since: str | None, until: str | None) -> list[tuple[str, datetim
         end = datetime.fromisoformat(until)
         out.append(("<", end + timedelta(days=1)) if "T" not in until else ("<=", end))
     return out
+
+
+# The next instant an answer's moving window drops a row it counted (an
+# aggregate over the last N days: the gold per level, the price list's days,
+# the auction listings still on sale). The page's answer set is built inside
+# `windows()` and rebuilt at that instant (wowstats.prebuilt); what one
+# timestamp says against the clock (days ago, rested XP) is worked out per
+# request instead (prebuilt.on_top), so it never needs a rebuild.
+_window = threading.local()
+
+
+@contextlib.contextmanager
+def windows():
+    """Collects the earliest `window_edge` noted inside, as box[0] (inf: none)."""
+    before = getattr(_window, "box", None)
+    box = _window.box = [math.inf]
+    try:
+        yield box
+    finally:
+        _window.box = before
+
+
+def window_edge(t: float | None) -> None:
+    """A row at `t` (Unix seconds plus its window's length) leaves its window
+    then; only a future instant counts, and only inside windows()."""
+    box = getattr(_window, "box", None)
+    if box is not None and t is not None and t > _time.time():
+        box[0] = min(box[0], t)

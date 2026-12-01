@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import hashlib
 import hmac
 import importlib
 import ipaddress
@@ -96,6 +97,7 @@ SPEC_RE = re.compile(r"^[a-z]{1,20}$")
 FULL_BLOCK = re.compile(r"<!--full-->.*?<!--/full-->", re.S)
 MODEL3D_BLOCK = re.compile(r"<!--model3d-->.*?<!--/model3d-->", re.S)
 INGEST_MAX_BYTES = 8 * 1024 * 1024
+MISS_S = 10  # how long a name the store lacked is answered from memory (App.known)
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -291,6 +293,7 @@ class App:
         # state; the nightly recheck starts from main().
         self.analysis_env = {k: v for k, v in env.items() if k.startswith("ANALYSIS_")} if full else {}
         self._nudges: dict[str, tuple[float, dict | None]] = {}  # nudge(): name -> (when, answer)
+        self._misses: dict[str, tuple] = {}  # known(): a name the store lacked -> (data mark, upload generation)
         # Never in the public view: its routes don't exist there, its markup
         # is stripped and the page's CSP stays the strict one.
         on = env.get("MODEL3D", "on").strip().lower() not in ("off", "0", "false", "no")
@@ -356,10 +359,10 @@ class App:
             return building[key]
         hit = self.prebuilt.get(key)
         if hit is not None:
-            return hit
+            return prebuilt.on_top(key, hit)  # the clock's part, at this request's time
         hit = self._cache.get(key)
         if hit and time.time() - hit[0] < self.cache_ttl and hit[2] == self.generation():
-            return hit[1]
+            return prebuilt.on_top(key, hit[1])
         # One lock per key in flight, dropped with its last user: a fixed
         # array of locks would deadlock a build that asks for another key.
         with self._guard:
@@ -409,14 +412,14 @@ class App:
             gen = self.generation()  # before the read: an upload during it makes the next ask build again
             hit = self._cache.get(key)
             if hit and time.time() - hit[0] < self.cache_ttl and hit[2] == gen:
-                return hit[1]
+                return prebuilt.on_top(key, hit[1])
             try:
                 value = fn()
             except SourceError as e:
                 if hit:
                     # Nothing from the key in the log: it can hold the 3D
                     # view's sex (CodeQL py/clear-text-logging, PR #8).
-                    return {**hit[1], "stale": True, "error": public_error(e, "a cached answer")}
+                    return {**prebuilt.on_top(key, hit[1]), "stale": True, "error": public_error(e, "a cached answer")}
                 raise
             value = {**value, "generated_at": iso(datetime.now(UTC))}
             self._cache[key] = (time.time(), value, gen)
@@ -505,7 +508,21 @@ class App:
         # A set built while the last uploads weren't searchable yet misses
         # their characters until the next build (the image smoke's 7th demo
         # character, 404 for 120 s): a name it lacks is asked of the store.
-        return self.prebuilt.get("chars") is not None and name in {c["char"] for c in self.views.chars()}
+        # A name the store lacks too is remembered for MISS_S, or until an
+        # upload or a build moves (a read costs 2.6 s on SQLite): a
+        # character that lands meanwhile is found within MISS_S.
+        if self.prebuilt.get("chars") is None:
+            return False
+        at = (self.prebuilt.mark, self.generation())
+        miss = self._misses.get(name)
+        if miss and miss[0] == at and time.monotonic() - miss[1] < MISS_S:
+            return False
+        if name in {c["char"] for c in self.views.chars()}:
+            return True
+        if len(self._misses) > 256:
+            self._misses.clear()
+        self._misses[name] = (at, time.monotonic())
+        return False
 
     def render(self, name: str) -> bytes | None:
         """The picture of a known character (/render/<char>.webp): the
@@ -615,7 +632,13 @@ class App:
         fight from the talent history (Battle.net's reads live, as
         /api/talents). Full view only: no bundle carries it."""
         self._full_only()
-        return self.cached(f"fights:{name}", lambda: self.views.fights(name, self.talent_history(name)))
+        # The talent history is read per request (Battle.net's reads come in
+        # at any time, and a source down at the build comes back): the kept
+        # answer serves only the history it was worked out from, by its
+        # digest in the key, as views.fight_builds keys its own.
+        history = self.talent_history(name)
+        digest = hashlib.sha256(json.dumps(history, sort_keys=True, default=str).encode()).hexdigest()[:16]
+        return self.cached(f"fights:{name}:{digest}", lambda: self.views.fights(name, history))
 
     def loot(self, name: str) -> dict:
         self._full_only()
@@ -700,6 +723,15 @@ class App:
         hd = (self.char(name) or {}).get("header") or {}
         h = self.views.talent_history(name, hd.get("class"), live=live)
         return h if self.view == "full" else redact.public("talents", h)
+
+    def warm(self) -> None:
+        """This process' copy of the page's character's events (wowstats.
+        analysis.copies, the event cache), made by asking its talent history
+        once: what the per-request answers read after a restart that built
+        nothing."""
+        name = self.settings.default_char or next(iter(c["char"] for c in self.chars()["chars"]), "")
+        if name and self.valid_char(name) and self.known(name):
+            self.talent_history(name)
 
     def news(self, name: str | None, week: str | None = None) -> dict:
         """This week on Forever (wowstats.news): the weekly digest, what
@@ -842,6 +874,7 @@ class App:
                 tl = ask(self.timeline, name) or {}
                 if full:
                     ask(self.news, name)
+                    ask(self.fights, name)
                     for fn in (self.api_journal, self.overview, self.dungeons, self.loot, self.people, self.plan,
                                self.meta):
                         ask(fn, name)

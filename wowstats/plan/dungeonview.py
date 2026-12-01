@@ -313,7 +313,8 @@ def build(inp: dict) -> dict:
             "inventory_known": bool(owned.get("inventory_known")),
             # The planner's rested XP: the last bar reading plus what logging
             # out added since (the KB's accrual rule). An estimate, always.
-            "rested_estimate_xp": round(inp["rested_xp"]) if inp.get("rested_xp") else None, "dungeons": out}
+            "rested_estimate_xp": round(inp["rested_xp"]) if inp.get("rested_xp") else None,
+            "rested_basis": inp.get("rested_basis"), "dungeons": out}
 
 
 def trip_order(b: dict) -> tuple:
