@@ -133,7 +133,7 @@ def test_the_gear_lane_cites_them(demo, tmp_path, monkeypatch):
     run = drive._load_run(env, D.CHAR)
     drive._WS.clear()
     assert lanes.facts_of(run["pack"])["gear.auction_house"]["rows"] == ah["rows"]
-    assert len(json.dumps(b)) < 16000
+    assert len(json.dumps(b)) < 16000  # unsourced, as in test_analysis.py: 11,928 here (2026-12-02)
 
 
 def test_without_scans_the_tables_are_empty_and_the_line_says_so():

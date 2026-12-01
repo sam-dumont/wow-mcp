@@ -23,10 +23,12 @@ from wowstats.stores import HISTORY_START, VL_PAGE, paged_read, parse_t
 
 DATA = Path(__file__).resolve().parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
-# What one full page load may cost on a cold server: the character list (3),
-# the character's hourly count and its pages (1 + 2 for these 7k events),
-# the account roster (2), the auction scans (2), the archive check (1), with
-# room for one more. v0.3.1 made 130 for a 23k-event character.
+# What one full page load may cost on a cold server, in VictoriaLogs queries:
+# the character list (3), the character's hourly count and its pages (1 + 2
+# for these 7k events), the account roster (2), the auction scans (2), the
+# archive check (1). v0.3.1 made 130 for a 23k-event character, and the
+# events' VictoriaLogs was OOM-killed. The bound is unsourced (wow-mcp 0.5.0),
+# the owner's to set: 12 on 2026-12-02, so the "room for one more" is used.
 MAX_QUERIES = 12
 
 

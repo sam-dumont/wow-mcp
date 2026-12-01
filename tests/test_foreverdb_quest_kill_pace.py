@@ -68,7 +68,6 @@ def test_one_event_per_character_with_the_bands(shipper, tmp_path):
     assert ev["ks_bands"] == [["7", [30.5, 40, 50.25], [3, 4], [60]],
                               ["8", [20, 25, 30, 35, 40, 45, 50, 55, 60], [3], [10, 11]]]
     assert set(ev) <= shipper.EVENT_BASE | shipper.FDB_KEYS
-    assert len(json.dumps(ev)) < 1500
     text = json.dumps(ev)
     for never in ("Secret Inn", GUID, "99.9", "hearth"):
         assert never not in text

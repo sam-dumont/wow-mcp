@@ -23,8 +23,14 @@ from wowstats.analysis import auto, drive, lanes, passes, prep
 from wowstats.mcp import prompts, tools
 
 ROOT = Path(__file__).resolve().parents[2]
-LANE_MAX = 8000  # bytes of one lane's brief, as JSON (the acceptance bound)
-RUN_MAX = 150_000  # bytes of every tool result of a whole run
+# Bytes of one lane's brief, as JSON. Unsourced: #460 calls it "the acceptance
+# bound" without saying whose; 6,826 at most on the demo (2026-12-02). Kept
+# for the owner to rule on, a cap per lane beside RUN_MAX's total.
+LANE_MAX = 8000
+# Bytes of every tool result of a whole run: what one analysis sends a model
+# in all. Unsourced, the owner's to set; 117,205 in 41 calls on the demo
+# (2026-12-02), against 344 KB for three lanes of the old passes.
+RUN_MAX = 150_000
 
 
 class FakeStore:

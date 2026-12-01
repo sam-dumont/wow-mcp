@@ -21,11 +21,13 @@ from wowstats.analysis import semantic
 from wowstats.mcp import server, tools
 
 SKILLS = sorted(p.parent for p in server.SKILLS_DIR.glob("*/SKILL.md"))
-# A skill is loaded whole into the model's context: short and procedural.
-MAX_BYTES = 3_000
-# What a host shows the model to pick a skill from (the Agent Skills spec
-# allows 1024).
-MAX_DESCRIPTION = 400
+# A skill is loaded whole into the model's context when it is picked. The
+# Agent Skills spec (agentskills.io/specification, "Progressive disclosure"):
+# "Keep your main SKILL.md under 500 lines." The longest here is 46 (2026-12-02).
+MAX_LINES = 500
+# What a host shows the model to pick a skill from. The same spec, `description`:
+# "Must be 1-1024 characters." The longest here is 388 (2026-12-02).
+MAX_DESCRIPTION = 1024
 # Answer fields the skills name, besides tools, arguments, views and metrics.
 FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", "in_current_zone", "trip",
           "party", "next", "note", "constants", "pve", "pvp", "flb", "pawn", "level",
@@ -59,8 +61,8 @@ def test_there_are_skills_and_each_is_valid():
     for p in SKILLS:
         fm = frontmatter(p)
         assert fm["name"] == p.name and re.fullmatch(r"wow-[a-z0-9-]+", p.name)
-        assert 40 <= len(fm["description"]) <= MAX_DESCRIPTION, p.name
-        assert (p / "SKILL.md").stat().st_size <= MAX_BYTES, p.name
+        assert 1 <= len(fm["description"]) <= MAX_DESCRIPTION, p.name
+        assert (p / "SKILL.md").read_text(encoding="utf-8").count("\n") < MAX_LINES, p.name
         assert "—" not in (p / "SKILL.md").read_text(encoding="utf-8")
 
 
