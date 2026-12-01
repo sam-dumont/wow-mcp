@@ -97,6 +97,10 @@ SPEC_RE = re.compile(r"^[a-z]{1,20}$")
 FULL_BLOCK = re.compile(r"<!--full-->.*?<!--/full-->", re.S)
 MODEL3D_BLOCK = re.compile(r"<!--model3d-->.*?<!--/model3d-->", re.S)
 INGEST_MAX_BYTES = 8 * 1024 * 1024
+# Never held while a set is being built (App.cached, prebuilt.Rebuilding):
+# the 3D model is never in the set, and the roster (one read) says who has a
+# page while the pages wait (the install's smoke waits on it).
+UNHELD = ("model3d:", "chars", "api:chars")
 MISS_S = 10  # how long a name the store lacked is answered from memory (App.known)
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -360,7 +364,7 @@ class App:
         hit = self.prebuilt.get(key)
         if hit is not None:
             return prebuilt.on_top(key, hit)  # the clock's part, at this request's time
-        if not key.startswith("model3d:"):  # the 3D model is never in the set
+        if not key.startswith(UNHELD):
             # The set is being built and the one in hand can't be served:
             # the page waits for it (Rebuilding: 503), no read beside the builder.
             self.prebuilt.wait()
@@ -509,12 +513,13 @@ class App:
             return False
         if self.prebuilt.rebuilding() is not None:
             # A name the set in hand has answers as now (the talent history,
-            # the analysis: per request); any other waits for the new set,
-            # which has it if the store does (a first upload: #240).
+            # the analysis: per request); another is looked up in the roster,
+            # which isn't held: a first upload's character (#240) is known,
+            # and its page waits for the new set.
             old = (self.prebuilt.answers or {}).get("chars") or {}
             if name in {c.get("char") for c in old.get("chars") or []}:
                 return True
-            self.prebuilt.wait()
+            return name in {c["char"] for c in self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]}
         if name in {c["char"] for c in self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]}:
             return True
         # A set built while the last uploads weren't searchable yet misses

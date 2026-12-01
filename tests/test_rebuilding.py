@@ -42,7 +42,7 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
     assert srv.get(f"/api/char?name={CHAR}")[0] == 200
     upload(store)
     store.reads.clear()
-    for path in (f"/api/char?name={CHAR}", "/api/chars", f"/api/overview?name={CHAR}", f"/api/gear?name={CHAR}",
+    for path in (f"/api/char?name={CHAR}", f"/api/overview?name={CHAR}", f"/api/gear?name={CHAR}",
                  f"/api/fights?name={CHAR}", f"/api/dungeons?name={CHAR}"):
         t0 = time.monotonic()
         status, headers, body = srv.get(path)
@@ -55,6 +55,7 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
         assert 2 <= int(dict(headers)["Retry-After"]) <= 10
         assert took < 0.5, (path, took)
     assert store.reads == []  # the builder has the store to itself
+    assert srv.get("/api/chars")[0] == 200  # the roster (one read) isn't held: who has a page
     # The build is in: the answers are the new set's.
     assert app.prebuilt.check() == "new data"
     assert any(k.startswith("fights:") for k in app.prebuilt.answers)  # the builder's own thread never waits
@@ -79,11 +80,12 @@ def test_a_first_upload_s_character_waits_for_its_set_then_has_its_page(tmp_path
     never 404 "no events" while its first upload is being built."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
+    chars = app.views.chars
+    monkeypatch.setattr(app.views, "chars", lambda: [*chars(), {"char": "Newcomer-Gearholt"}])  # the store has it
     upload(store)
     status, _, body = srv.get("/api/char?name=Newcomer-Gearholt")
     assert status == 503 and json.loads(body)["rebuilding"]
-    chars = app.views.chars
-    monkeypatch.setattr(app.views, "chars", lambda: [*chars(), {"char": "Newcomer-Gearholt"}])
+    assert srv.get("/api/char?name=Nobody-Nowhere")[0] == 404  # a name the store lacks stays "no events"
     assert app.prebuilt.check() == "new data"
     assert app.known("Newcomer-Gearholt")
 

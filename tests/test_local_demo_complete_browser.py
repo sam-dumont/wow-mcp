@@ -66,12 +66,14 @@ def get(url: str) -> bytes:
 
 
 def roster(url: str) -> bytes:
-    """/api/chars, or nothing while the seed's set is being built (a 503:
-    the page waits for it, wowstats.prebuilt.Rebuilding)."""
+    """/api/chars once the demo character's page is in, or nothing while the
+    seed's set is being built (its answers are a 503 until then: the page
+    waits for it, wowstats.prebuilt.Rebuilding)."""
     try:
+        get(url + "/api/char?name=Nibbet-Gearholt")
         return get(url + "/api/chars")
     except urllib.error.HTTPError as e:
-        if e.code == 503:
+        if e.code in (503, 404):  # being built, or not searchable yet
             return b""
         raise
 

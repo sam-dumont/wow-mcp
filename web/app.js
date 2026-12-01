@@ -353,7 +353,9 @@ async function rebuildCheck() {
   let r = null;
   let body = null;
   try {
-    r = await fetch(api('chars'), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    // The character's own answer (the roster isn't held while the set builds).
+    const url = state.char ? api('char', { name: state.char }) : api('chars');
+    r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     try { body = await r.json(); } catch (e) { body = null; }
   } catch (e) { r = null; }
   if (r && r.status === 503 && body && body.rebuilding) return rebuilding(body, r);
