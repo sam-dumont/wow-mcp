@@ -42,6 +42,7 @@ import contextlib
 import contextvars
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -103,6 +104,24 @@ _WS: dict = {}
 _HELD: contextvars.ContextVar[list | None] = contextvars.ContextVar("analysis_held", default=None)
 _limits = [WORKSPACES_MAX, WORKSPACE_IDLE_S]
 _sweeper: list = []
+# The judge's verdicts since the process started, for /healthz (health).
+_FINDINGS = {"accepted": 0, "refused": 0}
+# A refusal's message in the log is cut here, a finding's key too: the log
+# names a finding, it never carries its sentences (the player's data).
+MESSAGE_CHARS = 200
+KEY_CHARS = 64
+
+
+def say(event: str, what: str, **kw) -> None:
+    """One line of a run's or a workspace's life (`analysis_run`,
+    `analysis_workspace`; docs/self-host/monitoring.md), said where the state
+    changes. Counts, ids, keys and lengths; never a finding's text, a
+    query or an answer. A keyword ending in _ (pass_) is written without it.
+    stderr, like `analysis_recheck`: under `mcp-stdio`,
+    stdout is the protocol's."""
+    line = {"ts": round(time.time(), 3), "level": "info", "event": event, "component": "wow",
+            "msg": f"analysis: {what}", "what": what, **{k.rstrip("_"): v for k, v in kw.items() if v is not None}}
+    print(json.dumps(line, ensure_ascii=False, separators=(",", ":"), default=str), file=sys.stderr, flush=True)
 
 
 class Workspace:
@@ -246,13 +265,16 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
         w = _WS.get(key)
         if w is None or time.time() - w.at > CACHE_S or (stale is not None and w is stale):
             old = w
+            t0 = time.monotonic()
             w = _WS[key] = Workspace(env, char, store)
+            say("analysis_workspace", "opened", char=w.char, seconds=round(time.monotonic() - t0, 1),
+                tables=len(w.tables), replaces="older build" if old is not None else None, open=len(_WS))
         w.used = time.monotonic()
         if held is not None and not any(x is w for x in held):
             held.append(w)
             w.users += 1
     if old is not None:
-        _close(old)
+        _close(old, "replaced")
     sweep(keep=key)
     _start_sweeper()
     from wowstats import eventcache
@@ -303,17 +325,19 @@ def holding():
             # One CACHE_S replaced while this request held it: nobody can ask for it again.
             orphans = [w for w in held if w.users <= 0 and not any(x is w for x in _WS.values())]
         for w in orphans:
-            _close(w)
+            _close(w, "replaced")
         if held:
             sweep()
 
 
-def _close(w: Workspace) -> None:
+def _close(w: Workspace, why: str = "closed") -> None:
     """Its child process (the DuckDB copy with the rows) ends now when no
     request holds it; the rest goes with the last reference. A holder keeps
     working: its next query starts a new child."""
     if w.users <= 0:
         w.worker.close()
+        say("analysis_workspace", "closed", char=w.char, why=why, open_s=round(time.time() - w.at),
+            open=len(_WS))
 
 
 def sweep(now: float | None = None, keep=None) -> int:
@@ -326,10 +350,11 @@ def sweep(now: float | None = None, keep=None) -> int:
         free = sorted(((w.used, k) for k, w in _WS.items() if w.users <= 0 and k != keep), key=lambda x: x[0])
         gone = [k for used, k in free if idle and now - used > idle]
         over = len(_WS) - len(gone) - cap
+        idled = set(gone)
         gone += [k for _, k in free if k not in gone][:max(0, over)]
-        closing = [_WS.pop(k) for k in gone]
-    for w in closing:  # outside the lock: a query running on it finishes first
-        _close(w)
+        closing = [(_WS.pop(k), "idle" if k in idled else "cap") for k in gone]
+    for w, why in closing:  # outside the lock: a query running on it finishes first
+        _close(w, why)
     return len(closing)
 
 
@@ -355,7 +380,8 @@ def health() -> dict:
     """For /healthz: counts only, no names."""
     with _LOCK:
         return {"analysis_workspaces": len(_WS), "analysis_workspaces_held": sum(w.users > 0 for w in _WS.values()),
-                "analysis_workspaces_max": _limits[0]}
+                "analysis_workspaces_max": _limits[0],
+                **{f"analysis_findings_{k}": n for k, n in _FINDINGS.items()}}
 
 
 # ---------------------------------------------------------------- the run's state
@@ -388,6 +414,9 @@ def _save_run(env: dict, char: str, run: dict) -> None:
     p = _run_path(env, char)
     if p is None:
         raise LookupError("the analysis is off here (ANALYSIS_STATE_DIR unset)")
+    if "updated" not in run:  # its first save: the run starts to exist
+        say("analysis_run", "run opened", run=run["id"], char=char, by=_me()["kind"], pass_=run["pass"],
+            lanes=len(run["lanes"]))
     run["updated"] = _now()
     with writing(p.parent):
         fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".drive-")
@@ -562,6 +591,8 @@ def _claim(run: dict) -> bool:
         if _kept(run):
             run.setdefault("resumed", []).append({"at": now, "by": me["kind"], "from": d.get("kind"),
                                                   "idle_s": round(_age_s(_last(run)) or 0), "kept": _kept(run)})
+            say("analysis_run", "run resumed", run=run["id"], by=me["kind"], from_=d.get("kind"),
+                idle_s=run["resumed"][-1]["idle_s"], pass_=run["pass"])
         run["driver"] = {**me, "since": now, "last": now}
         return True
     idle = _age_s(d.get("last"))
@@ -569,6 +600,28 @@ def _claim(run: dict) -> bool:
         d["last"] = now
         return True
     return False
+
+
+def _tally(run: dict) -> dict:
+    """A run's counts for the log: queries, findings proposed, accepted
+    (distinct keys the judge kept), refusals still standing, its age."""
+    return {"queries": run["queries"], "proposed": run["proposed"], "accepted": len(run["verified"]),
+            "refused": len(_refusals(run)), "seconds": round(_age_s(run.get("started")) or 0)}
+
+
+def _judged(run: dict, finding, got: dict | None, why: str) -> None:
+    """One verdict of the judge, counted and logged: the key, the pass and
+    lane it came in, the lengths of its words; a refusal's message as the
+    model got it, cut. Never the finding's sentences."""
+    outcome = "accepted" if got is not None else "refused"
+    with _LOCK:
+        _FINDINGS[outcome] += 1
+    f = finding if isinstance(finding, dict) else {}
+    lane = next((ln["id"] for ln in _open_lanes(run)), None) if run["pass"] == "lanes" else None
+    say("analysis_run", f"finding {outcome}", run=run["id"], pass_=run["pass"], lane=lane,
+        key=str((got or f).get("key") or "")[:KEY_CHARS] or None,
+        title_chars=len(str(f.get("title") or "")), claim_chars=len(str(f.get("claim") or "")),
+        message=why[:MESSAGE_CHARS] if got is None else None)
 
 
 def _new_run(goals: str) -> dict:
@@ -607,6 +660,9 @@ def current(env: dict, char: str, goals: str | None = None, restart: bool = Fals
             _keep_goals(env, char, goals.strip()[:600])
         changed = False
         if run is None or restart or run.get("pass") == "done" or (_stale(run) and not _kept(run)):
+            if run is not None and run.get("pass") != "done":
+                say("analysis_run", "run left", run=run["id"], char=char, pass_=run["pass"],
+                    why="restart" if restart else "sat idle", **_tally(run))
             run, changed = _new_run(_goals(env, char, goals)), True
         elif goals and goals.strip() and goals.strip()[:600] != run.get("goals"):
             run["goals"], changed = goals.strip()[:600], True
@@ -1248,6 +1304,7 @@ def propose(env: dict, char: str, finding: dict, store=None) -> dict:
         got, why, unknown = _judge(w, finding)
         run = current(env, w.char)
         run["proposed"] += 1
+        _judged(run, finding, got, why)
         if got is None:
             run["refused"] = (run["refused"] + [why])[-100:]
             _save_run(env, w.char, run)
@@ -1337,9 +1394,15 @@ def submit(env: dict, char: str, pass_: str, answer: dict, store=None) -> dict:
             return {"accepted": False, "why": f"the run is at {run['pass']}, not {pass_}", "next": next_step(run)}
         fn = {"survey": _submit_survey, "lane": _submit_lane, "pick": _submit_pick,
               "synthesis": _submit_synthesis}[pass_]
+        at, lane = run["pass"], str(answer.get("lane") or "")[:KEY_CHARS] if pass_ == "lane" else None
         out = fn(env, w, run, answer)
         if out.get("accepted"):
             run["submits"] += 1
+        say("analysis_run", "pass handed in", run=run["id"], pass_=pass_, lane=lane or None,
+            accepted=bool(out.get("accepted")), was=at, now=run["pass"], lanes=len(run["lanes"]),
+            lanes_left=len(_open_lanes(run)))
+        if run["pass"] == "done":
+            say("analysis_run", "run finished", run=run["id"], char=w.char, **_tally(run))
         _save_run(env, w.char, run)
         return {**out, "next": next_step(run)}
 
@@ -1427,6 +1490,7 @@ def _submit_synthesis(env, w, run, answer):
     for f in answer.get("findings") or []:
         got, why, _ = _judge(w, f)
         run["proposed"] += 1
+        _judged(run, f, got, why)
         if got is None:
             run["refused"] = (run["refused"] + [why])[-100:]
         else:

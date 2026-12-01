@@ -116,6 +116,14 @@ class Endpoint:
         auth = auth_from_env(self.settings, who) if self.settings is not None else None
         return build_server(who, auth=auth)
 
+    def health(self) -> dict:
+        """The calls' counters for /healthz (server.health); none before start()."""
+        if self.running is None:
+            return {}
+        from .server import health
+
+        return health()
+
     def start(self):
         from .server import serve
 
@@ -156,7 +164,9 @@ def stdio(env=os.environ) -> int:
         print("mcp-stdio: FastMCP isn't installed (the `mcp` extra)", file=sys.stderr)
         return 2
     os.environ.setdefault("FASTMCP_CHECK_FOR_UPDATES", "off")
+    from . import server
     from .server import Who, build_server
 
+    server.LOG_TO[0] = sys.stderr  # stdout is the protocol's: the call log goes beside it
     build_server(Who(base=context(env)), auth=None).run(transport="stdio", show_banner=False)
     return 0

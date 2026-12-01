@@ -71,6 +71,42 @@ docker compose logs --tail 50 publish
 leaves the previous sites in place. On a shared install, friends list changes are lines with
 `"event": "friends"`.
 
+## What the logs show
+
+`ui` also writes one JSON line per MCP call and per step of an analysis run, each with `ts`,
+`level`, `event` and `msg`:
+
+| `event` | When | Fields |
+|---|---|---|
+| `mcp_call` | every tool call, as it returns | `tool`, `result` (`ok`, `tool_error`, `error`), `seconds` (one decimal), `bytes` (the answer's size). An error adds `error` (the exception's class) and `message` (what the model got, cut at 200 characters). `level` is `error` for `error`, `info` otherwise |
+| `analysis_run` | a run changes state; `what` says how | `run opened`: `run` (its id), `char`, `by` (`client` or `server`), `pass`, `lanes`. `finding accepted` or `finding refused`: `run`, `pass`, `lane`, `key`, `title_chars`, `claim_chars`, and for a refusal `message`, the judge's reason as the model got it, cut at 200. `pass handed in`: `pass`, `lane`, `accepted`, `was`, `now`, `lanes`, `lanes_left`. `run finished`, or `run left` when a new run replaced one that never finished (`why`): `queries`, `proposed`, `accepted`, `refused`, `seconds`. `run resumed`: someone went on with a run that sat |
+| `analysis_workspace` | a character's analysis database is built or closed | `opened`: `char`, `seconds` to build, `tables`, `open`. `closed`: `char`, `why` (`idle`, `cap`, `replaced`), `open_s` |
+
+Never in a line: a tool's arguments, an answer, a query's SQL, a finding's sentences (its key and
+lengths only), a token, a cookie or a header. A call line doesn't say who called; a run's lines
+name the character, like `analysis_server` does. There is no switch: the call log is always on,
+and the start-up says so (`mcp: call log on`).
+
+```json
+{"ts":1796111134.1,"level":"info","event":"mcp_call","msg":"mcp: call tool=play_sql result=ok","tool":"play_sql","result":"ok","seconds":14.8,"bytes":4180}
+{"ts":1796111140.2,"level":"info","event":"analysis_run","component":"wow","msg":"analysis: finding refused","what":"finding refused","run":"20261201T081502Z","pass":"lanes","lane":"L3","key":"deaths-by-zone","title_chars":31,"claim_chars":88,"message":"deaths-by-zone: n is 12 on re-run, the proposal said 14"}
+```
+
+To follow a run:
+
+```sh
+docker compose logs ui | grep -E '"event":"(mcp_call|analysis_run|analysis_workspace)"'
+```
+
+`run opened` gives the run's id; every `finding` and `pass handed in` line after it carries it,
+and `run finished` closes it with its counts. A run that ends on neither `run finished` nor a
+later line stopped mid-way; the next run's start says `run left`. The `mcp_call` lines in
+between say which tools it called, how long each took and which ones failed.
+
+`/healthz` counts the same since the process started, without names: `mcp_calls` (per tool,
+per result), `mcp_call_seconds` (per tool: cumulative buckets `le` from 0.1 s to 60 s and
+`+Inf`, with `sum` and `count`), `analysis_findings_accepted` and `analysis_findings_refused`.
+
 ## Disk and memory
 
 ```sh
