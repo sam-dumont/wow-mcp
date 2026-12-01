@@ -2,8 +2,9 @@
 Overview's first content and its last answer, cold (a new server: the
 placeholder until its set is built, then the set's answers) and warm.
 Measured and said in the run's warnings summary, never a limit (owner,
-2026-12-01: a request reads the set and works nothing out; the request
-counts are tests/test_page_budget.py's). A tab not shown asks for
+2026-12-01: a request reads the set and works nothing out). The warm
+load is counted instead: no answer built, no store read, no copy made,
+no semantic question. A tab not shown asks for
 nothing: Leveling's dungeons and Character's gear advice wait for their
 tab. The first tab asks for each of its answers once."""
 
@@ -20,6 +21,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "site" / "scripts"))
 import screenshots  # noqa: E402
+
+from tests.test_page_budget import NONE, Work  # noqa: E402
 
 
 def load(b, url):
@@ -40,14 +43,16 @@ def load(b, url):
     return settled, last / 1000, paths
 
 
-def test_the_overview_asks_only_for_its_own():
+def test_the_overview_asks_only_for_its_own_and_a_warm_load_works_nothing_out(monkeypatch):
     with screenshots.full_view() as url, sync_api.sync_playwright() as p:
         try:
             b = p.chromium.launch()
         except Exception as e:  # browsers not installed
             pytest.skip(f"no chromium: {e}")
         cold, cold_last, _ = load(b, url)
+        work = Work(monkeypatch)
         warm, warm_last, paths = load(b, url)
+        assert work.done() == NONE, work.done()
         # In the run's warnings summary: measured, never a limit.
         warnings.warn(f"page speed: cold {cold:.2f} s (last answer {cold_last:.2f} s), "
                       f"warm {warm:.3f} s (last answer {warm_last:.3f} s)", stacklevel=1)

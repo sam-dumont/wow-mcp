@@ -15,6 +15,7 @@ twice."""
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.parse
 import warnings
@@ -38,31 +39,40 @@ TOOLS = {"character_summary": 1, "gear": 1, "next_moves": 4}
 
 
 class Work:
-    """What the requests made while it is open: App builds (the keys), event
-    store reads, copies of the events made, semantic-layer questions."""
+    """What the requests made while it is open, in any App of the process:
+    App builds (the keys), event-store reads, vm-wow reads, copies of the
+    events made, semantic-layer questions. Only in a request's thread (the
+    HTTP server's), so the builder working beside them isn't counted;
+    `requests=False`: in any thread (a tool called here)."""
 
-    def __init__(self, monkeypatch, *apps):
-        self.built, self.reads, self.vm, self.questions = [], [], [], 0
-        self.copies0 = copies.STATS["builds"]
-        for app in apps:
-            build = app._build
-            monkeypatch.setattr(app, "_build", lambda key, fn, lock, b=build: self.built.append(key) or b(key, fn, lock))
+    def __init__(self, monkeypatch, requests: bool = True):
+        self.built, self.reads, self.vm, self.copies, self.questions = [], [], [], 0, 0
+        self.requests = requests
+        build = ui.App._build
+        monkeypatch.setattr(ui.App, "_build", lambda app, key, fn, lock: self.note(self.built, key) or build(app, key, fn, lock))
         for cls in (eventstore.SQLiteEvents, eventstore.VictoriaLogs):
             query = cls.query
-            monkeypatch.setattr(cls, "query", lambda s, t, q, *a, f=query: self.reads.append(q) or f(s, t, q, *a))
+            monkeypatch.setattr(cls, "query", lambda s, t, q, *a, f=query: self.note(self.reads, q) or f(s, t, q, *a))
         # vm-wow's (the talent reads, the fingerprint): none in a request either.
         query = stores.Store.profile_query
-        monkeypatch.setattr(stores.Store, "profile_query", lambda s, q, f=query: self.vm.append(q) or f(s, q))
+        monkeypatch.setattr(stores.Store, "profile_query", lambda s, q, f=query: self.note(self.vm, q) or f(s, q))
         for name in ("run", "rows"):
             fn = getattr(semantic, name)
-            monkeypatch.setattr(semantic, name, lambda *a, f=fn, **k: self.count() or f(*a, **k))
+            monkeypatch.setattr(semantic, name, lambda *a, f=fn, **k: self.note("questions") or f(*a, **k))
+        made = copies.build
+        monkeypatch.setattr(copies, "build", lambda *a, **k: self.note("copies") or made(*a, **k))
 
-    def count(self):
-        self.questions += 1
+    def note(self, what, item=None) -> None:
+        if self.requests and "process_request_thread" not in threading.current_thread().name:
+            return
+        if isinstance(what, list):
+            what.append(item)
+        else:
+            setattr(self, what, getattr(self, what) + 1)
 
     def done(self) -> dict:
         return {"builds": self.built, "store reads": len(self.reads), "vm-wow reads": len(self.vm),
-                "copies made": copies.STATS["builds"] - self.copies0, "semantic questions": self.questions}
+                "copies made": self.copies, "semantic questions": self.questions}
 
 
 NONE = {"builds": [], "store reads": 0, "vm-wow reads": 0, "copies made": 0, "semantic questions": 0}
@@ -170,7 +180,7 @@ def test_with_a_builder_a_request_waits_for_the_set_and_never_works_it_out(demo,
     app = ui.App({**demo, "ANALYSIS_STATE_DIR": demo["ANALYSIS_STATE_DIR"] + "-first"})
     app.prebuilt.watched = True  # the builder lists it (prebuilt.start)
     srv = run_app_module(app)
-    work = Work(monkeypatch, app)
+    work = Work(monkeypatch)
     for path in cold:
         if path == "/api/config":  # the page's settings: no answer of the set
             continue
@@ -178,7 +188,7 @@ def test_with_a_builder_a_request_waits_for_the_set_and_never_works_it_out(demo,
         assert code == 503 and json.loads(body)["why"] == "first", (path, code, body[:200])
     assert work.done() == NONE, work.done()
     assert app.prebuilt.check() == "first build"
-    work = Work(monkeypatch, app)
+    work = Work(monkeypatch)
     for path, (_, fresh) in cold.items():
         assert same(timed(srv, path)[1]) == same(fresh), path
     assert work.done() == NONE, work.done()
@@ -187,7 +197,7 @@ def test_with_a_builder_a_request_waits_for_the_set_and_never_works_it_out(demo,
 def test_every_answer_from_the_set_is_the_one_worked_out_when_asked(built, cold, run_app_module, monkeypatch):
     app = built[0]
     srv = run_app_module(app)
-    work = Work(monkeypatch, app)
+    work = Work(monkeypatch)
     total = 0.0
     for path, (_, fresh) in cold.items():
         ms, got = timed(srv, path)
@@ -205,7 +215,7 @@ def test_a_restart_serves_from_disk_without_building(demo, built, cold, run_app_
     again = ui.App(demo)
     again.prebuilt.watched = True
     eventcache.shared(again.store).expire()
-    work = Work(monkeypatch, again)
+    work = Work(monkeypatch)
     srv = run_app_module(again)
     took = {}
     for path, (_, fresh) in cold.items():
@@ -229,7 +239,7 @@ def test_a_costly_tool_answer_reads_no_events_again(demo, built, name, monkeypat
     made again, and only its lookups read the store."""
     ctx = T.Ctx(store=MStore.from_env(demo), default_char=D.CHAR, env=demo)
     first = T.call(ctx, name, {})  # the copy and the caches warm
-    work = Work(monkeypatch)
+    work = Work(monkeypatch, requests=False)
     t = time.perf_counter()
     again = T.call(ctx, name, {})
     said(f"{name} warm", time.perf_counter() - t)
