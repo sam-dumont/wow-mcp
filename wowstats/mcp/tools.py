@@ -1485,7 +1485,8 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "pair: 'BiS is X; your pick is Y because ...'. "
                "auction_house on an upgrade: "
                "it was listed in the player's own newest Auctionator scan, today or yesterday (auctions last 24 h "
-               "at most), at that price; cheap means at most the gold the character nets in one level. buy_now: the "
+               "at most), at that price; cheap means at most the average net per level gained over the last 30 days. "
+               "buy_now: the "
                "upgrades on sale the character can wear now, the most gain per gold first.",
     }
 

@@ -188,23 +188,25 @@ def level_gold(ask) -> dict:
     gold_moved_copper, gold_income_copper, gold_spent_copper; never
     gold_delta_copper, which isn't additive). A move between two purse
     readings counts in the level of its first one, so a level's figure may
-    run to a later level (`to_level`, the move that crossed the most dings)
-    and the levels it ran through have none of their own. {"levels": {level:
-    {net_copper, income_copper, spent_copper, to_level}}, "first": the first
-    level with a reading, "last": the highest level a move reached}. The
-    levels' net sums to gold_moved_copper over every move."""
+    run to a later level (`to_level`, the second reading's level, which holds
+    when a ding record is lost) and the levels strictly inside it have none
+    of their own. {"levels": {level: {net_copper, income_copper,
+    spent_copper, to_level}}, "first": the first level with a reading,
+    "last": the level of the last reading}. The levels' net sums to
+    gold_moved_copper over every move."""
     rows = ask(metrics=["gold_moved_copper", "gold_income_copper", "gold_spent_copper"], group_by=["level"],
                where=[{"dimension": "level", "op": "is not null"}])
     reach: dict[int, int] = {}
-    for r in ask(metrics=["gold_moves"], group_by=["level", "dings"],
+    for r in ask(metrics=["gold_moves"], group_by=["level", "level_end"],
                  where=[{"dimension": "level", "op": "is not null"}]):
         lv = int(r["level"])
-        reach[lv] = max(reach.get(lv, lv), lv + int(r["dings"] or 0))
-    out = {int(r["level"]): {"net_copper": whole(r["gold_moved_copper"]),
-                             "income_copper": whole(r["gold_income_copper"]),
-                             "spent_copper": whole(r["gold_spent_copper"]),
-                             "to_level": reach[int(r["level"])] if reach.get(int(r["level"]), 0) > r["level"] else None}
-           for r in rows}
+        reach[lv] = max(reach.get(lv, lv), int(r["level_end"] if r["level_end"] is not None else lv))
+    out = {}
+    for r in rows:
+        lv = int(r["level"])
+        out[lv] = {"net_copper": whole(r["gold_moved_copper"]), "income_copper": whole(r["gold_income_copper"]),
+                   "spent_copper": whole(r["gold_spent_copper"]),
+                   "to_level": reach[lv] if reach.get(lv, lv) > lv else None}
     return {"levels": out, "first": min(out) if out else None, "last": max(reach.values()) if reach else None}
 
 
@@ -221,11 +223,14 @@ def gold_cell(level: int, g: dict) -> dict:
     elif level < g["first"]:
         why = f"before the first purse reading (level {g['first']})"
     else:
-        start = max((lv for lv, r in g["levels"].items() if lv < level and (r["to_level"] or lv) >= level),
-                    default=None)
-        why = (f"counted in level {start}: the purse was read at level {start} and next at level "
-               f"{g['levels'][start]['to_level']}" if start is not None
-               else f"no purse reading since level {g['last']}: the next logout or /reload reads it")
+        start = max((lv for lv, r in g["levels"].items() if lv < level < (r["to_level"] or lv)), default=None)
+        if start is not None:
+            why = (f"counted in level {start}: the purse was read at level {start} and next at level "
+                   f"{g['levels'][start]['to_level']}")
+        elif level == g["last"]:
+            why = "one purse reading in this level so far: the next logout or /reload gives its figure"
+        else:
+            why = f"no purse reading since level {g['last']}: the next logout or /reload reads it"
     return {**none, "why": why}
 
 

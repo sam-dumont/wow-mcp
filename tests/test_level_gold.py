@@ -71,3 +71,31 @@ def test_the_auction_threshold_reads_the_same_purse():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(ahsource, "GOLD_DAYS", whole_span)
         assert ahsource.gold_per_level(snaps, now) == round(net / gained)
+
+
+def test_where_a_move_ends_and_a_lost_ding_record():
+    """The shapes the real archive has and the demo doesn't, on a fake ask
+    (milliseconds): a move whose ding record is lost still runs to the second
+    reading's level (32 -> 33 with dings 0); a level whose only reading ends
+    the move before it is not "counted in" that move; a level strictly inside
+    a move is."""
+    moves = [(30, 30, 100), (30, 32, 50), (32, 33, 20), (33, 35, 70), (35, 36, -40)]
+
+    def ask(metrics, group_by, where):
+        if group_by == ["level"]:
+            by = {}
+            for lv, _end, net in moves:
+                by[lv] = by.get(lv, 0) + net
+            return [{"level": lv, "gold_moved_copper": n, "gold_income_copper": max(n, 0),
+                     "gold_spent_copper": max(-n, 0)} for lv, n in by.items()]
+        return [{"level": lv, "level_end": end, "gold_moves": 1} for lv, end, _ in moves]
+
+    g = pages.level_gold(ask)
+    cell = {lv: pages.gold_cell(lv, g) for lv in range(29, 38)}
+    assert cell[32]["to_level"] == 33 and cell[32]["net_copper"] == 20
+    assert cell[30]["to_level"] == 32 and cell[30]["net_copper"] == 150
+    assert cell[31]["why"] == "counted in level 30: the purse was read at level 30 and next at level 32"
+    assert cell[34]["why"].startswith("counted in level 33:")
+    assert cell[36]["why"] == "one purse reading in this level so far: the next logout or /reload gives its figure"
+    assert cell[37]["why"] == "no purse reading since level 36: the next logout or /reload reads it"
+    assert cell[29]["why"] == "before the first purse reading (level 30)"
