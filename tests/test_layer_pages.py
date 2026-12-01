@@ -29,6 +29,9 @@ hour moved from 20,991 to 20,992, nothing else.
 Retaken once for Forever's class training prices (2026-11-30, the owner: "we need to find
 that"): the class guide's `cost_copper` is Forever's list price where it was Classic's (a
 level 46 priest rank 2g 60s, now 1g 70s), nothing else.
+Retaken once for the dungeon runs' parties (2026-12-01: each groupmate's facts from the best
+row that has it, so a combat log row no longer blanks ForeverDB_Helper's): each party row
+gains `guildmate` and `source`, the roster note says where the facts come from; no number moved.
 This test builds the answers again and compares them number for number.
 
 The snapshot leaves out what isn't the layer's (NOT_LAYER): the gear advice
