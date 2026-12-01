@@ -108,6 +108,43 @@ def released() -> bool:
     return not (Path(__file__).resolve().parent.parent / ".git").exists()
 
 
+class Rebuilding(Exception):  # noqa: N818 - a state, not a failure
+    """Raised for a request while this App's set is being built and the one
+    it has can't be served (new events, a choice changed while the process
+    was down): the answer is the set's, once it is in, never worked out
+    beside the builder on the cold path. The HTTP side answers 503 with
+    `body` and Retry-After `retry` (wowstats.ui)."""
+
+    def __init__(self, body: dict, retry: int):
+        super().__init__(body.get("line"))
+        self.body, self.retry = body, retry
+
+
+# What the page says while it waits (Prebuilt.rebuilding), per reason.
+REBUILDING_LINES = {
+    "new data": "New data arrived. Rebuilding the page",
+    "changed": "A setting changed. Rebuilding the page",
+}
+
+
+def about(s: float) -> str:
+    """A build's length as the placeholder says it: seconds under a minute,
+    else the nearest minute (98 s is "2m", as the page's dur() rounds)."""
+    s = round(s)
+    if s < 60:
+        return f"{s}s"
+    h, m = divmod(round(s / 60), 60)
+    return f"{h}h {m:02d}m" if h else f"{m}m"
+
+
+def events_of(mark) -> tuple:
+    """The part of a data mark (ui.App.data_mark) that new events move: the
+    newest event, the count and the item facts; not the day, not Battle.net's
+    fingerprint."""
+    m = tuple(mark or ())
+    return (*m[:-3], m[-2]) if len(m) >= 3 else m
+
+
 def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "prebuilt:", *a, flush=True)
 
@@ -133,6 +170,14 @@ class Prebuilt:
         self.until = math.inf  # the next instant a moving window drops a row the set counted (timebounds)
         self.inputs: str | None = None  # inputs() when the set was built
         self._cold = False  # read back from disk, this process' copy of the events not made yet
+        # The builder lists this App (start): only then does a request wait
+        # for the set (rebuilding) instead of working its answer out.
+        self.watched = False
+        # Why the set in hand can't be served until the next build is in
+        # (REBUILDING_LINES' keys); None: it can, or there is none.
+        self.replacing: str | None = None
+        self.build_s: float | None = None  # how long the last full build took, kept with the set
+        self._since: float | None = None  # when the page started waiting
 
     def path(self) -> Path | None:
         """Where this App's set is kept: the person's state folder, the view
@@ -221,6 +266,12 @@ class Prebuilt:
             # was down), a change this process had not built yet (dirty).
             self.dirty = bool(doc.get("dirty"))
             self._cold = True
+            if isinstance(doc.get("build_s"), (int, float)):
+                self.build_s = float(doc["build_s"])  # what the page is told to expect
+            if self.dirty or self.inputs != self.inputs_now():
+                # A choice made while the process was down (inputs_now) or
+                # one this process hadn't built yet: none of it is served.
+                self.replacing = "changed"
 
     def save(self) -> None:
         """The set, for the next start (load); its market answers are built
@@ -231,7 +282,7 @@ class Prebuilt:
             return
         doc = {"version": self.version(), "mark": list(self.mark or ()), "built_at": self.built_at,
                "checked_at": self.checked_at, "until": None if self.until == math.inf else self.until,
-               "inputs": self.inputs, "dirty": self.dirty,
+               "inputs": self.inputs, "dirty": self.dirty, "build_s": self.build_s,
                "answers": self.answers}
         try:
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -251,17 +302,56 @@ class Prebuilt:
         found nothing new, and marked stale while the stores don't answer."""
         self.load()
         answers = self.answers
-        hit = answers.get(key) if answers is not None else None
+        hit = answers.get(key) if answers is not None and not self.replacing else None
         if hit is None or self.gen != self.app.generation():
-            # Built before an upload this process took: worked out when asked
-            # until the next set is in (a few seconds: the upload woke the
-            # builder), never an answer that misses what /ingest just said 200
-            # to (a new character was "no events for X", testing #239).
+            # Built before an upload this process took, or being replaced:
+            # never an answer that misses what /ingest just said 200 to (a
+            # new character was "no events for X", testing #239). The page
+            # waits for the next set (rebuilding, decision 2026-12-01).
             return None
         out = {**hit, "generated_at": self.checked_at or hit.get("generated_at")}
         if self.error:  # the detail stays in self.error, for the owner's overview (wowstats.admin)
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
         return out
+
+    def rebuilding(self) -> dict | None:
+        """While this App's set is being built and the one in hand can't be
+        served: why, since when, and how long the last full build took
+        (None when unknown, never a guess). None otherwise, and always when
+        no builder lists this App (a test's App, a static build: the cold
+        path as before) or its last build failed (the failure's own path).
+        No store read, no lock the builder holds."""
+        why = None
+        building = getattr(getattr(self.app, "_building", None), "answers", None) is not None
+        if self.watched and not self.error and not building:  # the builder's own thread never waits
+            self.load()
+            # No set yet (a first start, another release) or one with no
+            # character (a fresh install's first upload): worked out when
+            # asked until the build is in, as before: the page's first screen
+            # comes sooner that way than after a whole build (PR #461).
+            held = bool(((self.answers or {}).get("chars") or {}).get("chars"))
+            why = (self.replacing or ("new data" if self.gen != self.app.generation() else None)) if held else None
+        if why is None:
+            self._since = None
+            return None
+        now = time.time()
+        if self._since is None:
+            self._since = now
+        expected = round(self.build_s) if self.build_s else None
+        return {"rebuilding": True, "why": why, "since": iso(datetime.fromtimestamp(self._since, UTC)),
+                "expected_s": expected,
+                "line": REBUILDING_LINES[why] + (f": about {about(expected)}." if expected else ".")}
+
+    def wait(self) -> None:
+        """Raises Rebuilding while rebuilding() says so; Retry-After from the
+        last build's time left, 2 to 10 s (5 when unknown)."""
+        r = self.rebuilding()
+        if r is None:
+            return
+        left = None
+        if r["expected_s"]:
+            left = r["expected_s"] - (time.time() - (self._since or time.time()))
+        raise Rebuilding(r, 5 if left is None else int(min(10, max(2, left))))
 
     def changed(self, prefix: str = "") -> None:
         """Something the answers read besides the events changed (a plan was
@@ -312,6 +402,13 @@ class Prebuilt:
                 return None
             t0 = time.monotonic()
             self.dirty = False
+            if why == "new data" and (gen != self.gen or events_of(mark) != events_of(self.mark)):
+                # New events: the set no longer says what the store holds, and
+                # the page waits for the next one (decision 2026-12-01). A move
+                # of the day or of Battle.net's fingerprint alone (vm-wow
+                # rewrites it every refresh) rebuilds while the set is served:
+                # the clock is applied on top, the talents are per request.
+                self.replacing = "new data"
             try:
                 if why == "market":
                     self.answers = self.app.page_answers(only="market:", keep=self.answers)
@@ -322,17 +419,24 @@ class Prebuilt:
                     # The next UTC day too: news' coming-up days and the other
                     # dated parts (data_mark carries the day).
                     self.until = min(edge[0], (now // 86400 + 1) * 86400)
-            except SourceError as e:
-                # A store down mid-build: the last set stays, marked stale.
-                self.error, self.public_error = str(e), public_error(e, f"the answers' build ({why})")
+            except Exception as e:
+                # A store down mid-build (or a bug): the last set stays, marked
+                # stale, and the page stops waiting for this build (rebuilding).
+                self.error = str(e) if isinstance(e, SourceError) else repr(e)
+                self.public_error = (public_error(e, f"the answers' build ({why})") if isinstance(e, SourceError)
+                                     else "the answers' build failed; see the server's log")
                 self.failed_at = now
                 self.dirty = self.dirty or why == "changed"
-                log(f"{why}: kept the last answers: {e}")
+                self.replacing = None
+                log(f"{why}: kept the last answers: {e!r}")
+                if not isinstance(e, SourceError):
+                    raise
                 return None
             self.market_at = now
             self.checked_at, self.error = iso(datetime.now(UTC)), None
             self.seconds = round(time.monotonic() - t0, 1)
             if why != "market":
+                self.build_s, self.replacing = self.seconds, None
                 self.save()
                 size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
                 log(f"{why}: {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s")
@@ -369,6 +473,11 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
             except Exception as e:  # noqa: BLE001 - the list comes back at the next pass
                 log(f"no list of people: {e!r}")
                 todo = []
+            for app in todo:
+                # Each person's own page waits for its set from here
+                # (Prebuilt.rebuilding); the live public view (VIEW=public,
+                # strangers) works its answers out as before.
+                app.prebuilt.watched = app.view == "full"
             for app in todo:
                 try:
                     app.prebuilt.check()
