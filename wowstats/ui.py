@@ -1080,11 +1080,13 @@ class App:
         the owner's first (ui.prebuilt_apps). /healthz says which stage
         is in (prebuilt.STAGES): a test waits for the one it reads."""
         out = {k: v for k, v in (keep or {}).items() if not (only and k.startswith(only))}
+        # The build's record (prebuilt.Build), when the builder started one:
+        # its answers are filled here, each served as soon as it is in.
+        record = self.prebuilt.build if not only and retry is None else None
+        if record is not None:
+            out = record.answers
         self._building.answers = out
         failed: list = []
-        if not only and retry is None:
-            self.prebuilt.partial = out  # each answer served as soon as it is in (Prebuilt.get)
-            self.prebuilt.stage = None
 
         def ask(what, *a):
             from wowstats.analysis import copies
@@ -1138,7 +1140,8 @@ class App:
                     ask(self.talents, name)
             if full:
                 ask(self.prices)
-            self.prebuilt.stage = "first tab"  # every character's (/healthz answers_stage)
+            if record is not None:
+                record.stage = "first tab"  # every character's (/healthz answers_stage)
             specs: dict = {}
             for name in names:  # the other tabs, with the saved gear choice
                 if full:
@@ -1152,7 +1155,8 @@ class App:
                 else:
                     for pvp in (False, True):  # the public doll's badges, under either saved toggle
                         ask(self.standing_advice, name, pvp)
-            self.prebuilt.stage = "default choices"  # every tab as it opens, saved choices: the variants next
+            if record is not None:
+                record.stage = "default choices"  # every tab as it opens, saved choices: the variants next
             for name in names:  # every other choice the page offers
                 if full:
                     # Every spec, mode and PvP choice the gear page can pick.

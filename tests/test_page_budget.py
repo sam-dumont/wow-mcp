@@ -25,6 +25,7 @@ import pytest
 import time_machine
 
 from tests import degraded as D
+from tests.conftest import build_whole
 from wowstats import eventcache, eventstore, prebuilt, stores, ui
 from wowstats.analysis import copies, semantic
 from wowstats.mcp import tools as T
@@ -160,7 +161,7 @@ def built(demo, cold):
     app = ui.App(demo)
     app.prebuilt.watched = True  # the builder lists it (prebuilt.start): its requests read the set
     t = time.perf_counter()
-    why = app.prebuilt.check()
+    why = build_whole(app)  # a failure names the stage and /healthz, not a timeout
     took = time.perf_counter() - t
     return app, why, took
 

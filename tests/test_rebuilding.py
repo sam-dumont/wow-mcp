@@ -13,6 +13,7 @@ import time
 
 import pytest
 
+from tests.conftest import build_whole
 from tests.test_prebuilt import CHAR, CountingStore
 from tests.test_stored_answers import app_on
 from wowstats import eventstore, prebuilt
@@ -44,7 +45,7 @@ def kept(tmp_path_factory):
                 store = CountingStore()
                 store.account_id = account
                 app, _ = app_on(tmp_path_factory.mktemp("kept"), mp, store)
-                assert app.prebuilt.check() == "first build"
+                assert build_whole(app) == "first build"  # a failure names the stage and /healthz
                 sets[account] = app.prebuilt.path().read_bytes()
         return sets[account]
 
@@ -614,3 +615,55 @@ def test_a_daily_rebuild_serves_the_old_set_whole_until_the_swap(tmp_path, monke
     assert app.prebuilt.check() == "daily rebuild"
     assert seen == {p: (200, "old") for p in ("/api/char", "/api/overview", "/api/dungeons")}, seen
     assert "_gen" not in json.loads(srv.get(f"/api/dungeons?name={CHAR}")[2])  # swapped in whole at the end
+
+
+# /healthz answers_stage is the stage of the generation a reader is served
+# now: a new build's record starts with none of its own, and a build whose
+# inputs moved under it reports none.
+FIRST_TAB = {"char", "overview", "fights", "talents", "timeline", "journal", "plan"}
+DEFAULTS = FIRST_TAB | {"dungeons", "loot", "people", "meta"}
+
+
+def stage_now(app):
+    return prebuilt.health([app]).get("answers_stage")
+
+
+def test_a_new_build_s_stage_is_never_ahead_of_its_answers(tmp_path, monkeypatch, built):
+    app, store = built(tmp_path, monkeypatch)
+    keys = [k for k in app.prebuilt.answers if prebuilt.kind_of(k) in DEFAULTS]
+    upload(store)
+    seen, cached = [], app.cached
+
+    def sampled(key, fn):
+        out = cached(key, fn)
+        got, made = stage_now(app), app.prebuilt.partial or {}
+        need = {None: set(), "first tab": FIRST_TAB, "default choices": DEFAULTS}.get(got)
+        assert need is not None, got  # never "whole" for a build under way
+        missing = [k for k in keys if prebuilt.kind_of(k) in need and k not in made]
+        assert not missing, (got, missing[:3])
+        seen.append(got)
+        return out
+
+    monkeypatch.setattr(app, "cached", sampled)
+    assert app.prebuilt.check() == "new data"
+    assert seen[0] is None and "default choices" in seen  # the last build's stage was never this one's
+    assert stage_now(app) == "whole"
+
+
+def test_an_upload_during_a_build_leaves_it_no_stage(tmp_path, monkeypatch, built):
+    app, store = built(tmp_path, monkeypatch)
+    upload(store)
+    cached, seen = app.cached, []
+
+    def during(key, fn):
+        out = cached(key, fn)
+        if not seen and stage_now(app) == "first tab":
+            seen.append("first tab")
+            upload(store)
+            seen.append(stage_now(app))  # every answer of this build is the placeholder now
+        return out
+
+    monkeypatch.setattr(app, "cached", during)
+    assert app.prebuilt.check() == "new data"
+    assert seen == ["first tab", None]
+    assert stage_now(app) is None  # the set just made predates the upload too

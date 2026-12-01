@@ -392,3 +392,35 @@ def answers_at(base: str, stage: str) -> bool:
     with urllib.request.urlopen(base.rstrip("/") + "/healthz") as r:  # noqa: S310 - the test's own server
         got = json.loads(r.read()).get("answers_stage")
     return got is not None and STAGES.index(got) >= STAGES.index(stage)
+
+
+def build_whole(app, stage: str = "whole"):
+    """Builds `app`'s page set as the builder does (its own thread, named
+    as prebuilt.start names it) and returns the check's reason once
+    `stage` is served (wowstats.prebuilt.STAGES). Fails at once, naming
+    the stage and what /healthz said last, when the build reports an error
+    or its thread dies first; no bound in seconds: a build that goes on is
+    waited for, as the job's timeout-minutes allows."""
+    from wowstats import prebuilt
+    from wowstats.prebuilt import STAGES
+
+    out: dict = {}
+
+    def run():
+        try:
+            out["why"] = app.prebuilt.check()
+        except BaseException as e:  # noqa: BLE001 - said below, with the stage
+            out["error"] = repr(e)
+
+    t = threading.Thread(target=run, name="prebuilt", daemon=True)
+    t.start()
+    said = None
+    while t.is_alive():
+        said = prebuilt.health([app])
+        t.join(1)  # a poll, not a limit
+    said = prebuilt.health([app])
+    got = said.get("answers_stage")
+    error = out.get("error") or app.prebuilt.error
+    if error or got is None or STAGES.index(got) < STAGES.index(stage):
+        pytest.fail(f"the page set's build stopped before {stage!r}: {error or 'no error'}; /healthz said {said}")
+    return out.get("why")

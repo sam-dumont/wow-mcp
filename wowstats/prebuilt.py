@@ -201,6 +201,21 @@ def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "prebuilt:", *a, flush=True)
 
 
+class Build:
+    """One build under way, as one record swapped in one assignment: its
+    answers so far (each served as soon as it is in, ui.App.page_answers),
+    what it is built from (the stamp read at its start), why it runs (a
+    REBUILDING_LINES key) and its last whole stage (STAGES). Nothing of it
+    outlives it: the next build is a new record."""
+
+    __slots__ = ("answers", "stamp", "why", "stage")
+
+    def __init__(self, stamp: tuple, why: str):
+        self.answers: dict = {}
+        self.stamp, self.why = stamp, why
+        self.stage: str | None = None
+
+
 class Prebuilt:
     """One App's set of answers (None until the first build)."""
 
@@ -236,13 +251,10 @@ class Prebuilt:
         self.stamp: tuple | None = None
         # The build under way: its answers so far (ui.App.page_answers), each
         # served as soon as it is in when its stamp holds, and why it runs.
-        self.partial: dict | None = None
-        self.partial_stamp: tuple | None = None
-        self.building: str | None = None
+        self.build: Build | None = None
         # The answers the last build failed on, as (method, args): retried at
         # the builder's next pass ("retry"), said by /healthz.
         self.failed: list = []
-        self.stage: str | None = None  # the build under way's last whole stage (STAGES, ui.App.page_answers)
         self.expected: int | None = None  # how many answers the last full build made (/healthz progress)
         self._since: float | None = None  # when the page started waiting
 
@@ -406,6 +418,12 @@ class Prebuilt:
         except OSError as e:
             log(f"the set wasn't written: {e!r}")
 
+    @property
+    def partial(self) -> dict | None:
+        """The build under way's answers so far (Build), None between builds."""
+        b = self.build
+        return None if b is None else b.answers
+
     def _source(self, now: tuple) -> tuple[dict | None, tuple | None, bool]:
         """Where a page reads from: one generation, never a mix of two.
 
@@ -421,8 +439,9 @@ class Prebuilt:
         whether it is the build under way."""
         if self.answers is not None and not self.replacing and self._stale(self.stamp, None, now) is None:
             return self.answers, self.stamp, False
-        if self.partial is not None:
-            return self.partial, self.partial_stamp, True
+        b = self.build  # read once: the builder swaps the record whole
+        if b is not None:
+            return b.answers, b.stamp, True
         return (None if self.replacing else self.answers), self.stamp, False
 
     def get(self, key: str) -> dict | None:
@@ -463,7 +482,8 @@ class Prebuilt:
         if under_way:
             why = self._stale(stamp, key, now)
             if why is None and (key is None or key not in answers):
-                why = (self.dropped or "first") if self.answers is None else (self.building or "changed")
+                b = self.build
+                why = (self.dropped or "first") if self.answers is None else ((b and b.why) or "changed")
             return why
         if self.replacing:
             return self.replacing
@@ -478,9 +498,13 @@ class Prebuilt:
         self.load()
         if self.answers is None and self.partial is None:
             return None
-        _, _, under_way = self._source(self.stamp_now())
-        if under_way:
-            return self.stage
+        now = self.stamp_now()
+        b = self.build  # one record: its answers, stamp and stage together
+        _, _, under_way = self._source(now)
+        if under_way and b is not None:
+            # The build's own stage, only while what it is built from holds
+            # (an upload since: every answer of it is the placeholder).
+            return b.stage if self._stale(b.stamp, None, now) is None else None
         return "whole" if self.answers is not None and self.why_not() is None else None
 
     def rebuilding(self) -> dict | None:
@@ -610,12 +634,12 @@ class Prebuilt:
                 elif why == "retry":
                     self.answers = self.app.page_answers(retry=self.failed, keep=self.answers)
                 else:
-                    self.partial_stamp, self.building = stamp, BUILD_LINE.get(why, "changed")
+                    self.build = Build(stamp, BUILD_LINE.get(why, "changed"))  # one assignment: a new record
                     with timebounds.windows() as edge:
                         self.answers = self.app.page_answers()
                     self.mark, self.built_at, self.gen, self.inputs, self.hide = mark, now, gen, inputs, hide
                     self.stamp, self.expected = stamp, len(self.answers)
-                    self.partial = self.partial_stamp = None  # the set is in: served from here
+                    self.build = None  # the set is in: served from here
                     # The next UTC day too: news' coming-up days and the other
                     # dated parts (data_mark carries the day).
                     self.until = min(edge[0], (now // 86400 + 1) * 86400)
@@ -627,7 +651,7 @@ class Prebuilt:
                                      else "the answers' build failed; see the server's log")
                 self.failed_at = now
                 self.dirty = self.dirty or why == "changed"
-                self.replacing = self.building = self.partial = self.partial_stamp = None
+                self.replacing, self.build = None, None
                 log(f"{why}: kept the last answers: {e!r}")
                 if not isinstance(e, SourceError):
                     raise
@@ -635,7 +659,6 @@ class Prebuilt:
             self.market_at = now
             self.checked_at, self.error = iso(datetime.now(UTC)), None
             self.seconds = round(time.monotonic() - t0, 1)
-            self.building = None
             if why not in ("market", "retry"):
                 self.build_s, self.replacing = self.seconds, None
                 self.save()
