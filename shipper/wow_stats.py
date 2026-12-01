@@ -6490,8 +6490,8 @@ def load_client(state: dict) -> None:
 # with the version): set both from https://github.com/fitzforge/polestar/releases
 # (the Polestar_Recorder-<v>.zip line of SHA256SUMS), then run
 # tests/test_recorder_install.py.
-RECORDER_VERSION = "0.4.4"
-RECORDER_SHA256 = "d633029b5136f6b4c9b468ed319b42ca0984e66f912a6043a9c016e297a61f39"
+RECORDER_VERSION = "0.4.4.1"
+RECORDER_SHA256 = "789bf31b7666e7c93179143978187e67bd036ae7381cadb30057a58904d73e8a"
 RECORDER_URL = ("https://github.com/fitzforge/polestar/releases/download/"
                 f"v{RECORDER_VERSION}/Polestar_Recorder-{RECORDER_VERSION}.zip")
 RECORDER_DIR = "Polestar_Recorder"

@@ -85,3 +85,51 @@ def test_the_trainers_export_reads_a_train_goals_own_trainer():
     compiled = [{"steps": [step(4258, "Bengus Deepforge", "Alliance"), step(3355, "Saru Steelfury", "Horde")]}]
     rank = trainers.professions(compiled, {1453: "Stormwind City"})["164"]["ranks"]["3"]
     assert [(t["npc"], t["side"]) for t in rank["trainers"]] == [(4258, "A"), (3355, "H")]
+
+
+# Polestar_Codex records as the release zip ships them (Polestar/Lookup/Codex.lua decodes them): v0.4.4.1's
+# Pattern: Azure Silk Cloak (a recipe item: skill line 197 at 140, three vendors) and Fine Thread, Simple
+# Flour (5 to a vendor stack), Silverleaf (a Classic supply vendor's herb) as items.
+CODEX = {
+    "Polestar_Codex/Recipes1.lua": r'C.Register("recipe", "\n7089\t\tPattern", '
+                                   r'"\n7089\t1;;8786;;;197;140;v6574,1500,,lqp;v6576,1500,,lqp", 7089, 7089)',
+    "Polestar_Codex/Items1.lua": r'C.Register("item", "\n2321\t\tFine Thread", "\n2321\t1;;;;;;;v777,100,,lqp;'
+                                 r'v843,100,,lqp\n2678\t1;;;;;;;v66,10,,lqp\n765\t1;;;;;;;v1313,40,,lqp;'
+                                 r'd3725,99.97,,qp\n4536\t1;;;;;;;v1,30,1,l", 2321, 4536)',
+    "Polestar_Codex/Npcs1.lua": r'C.Register("npc", "\n2321\t\tNot an item", "\n2321\t1;;;;;;v9,5,,l", 1, 1)',
+}
+
+
+def _codex(tmp_path):
+    import zipfile
+
+    from tools import polestar_codex
+
+    z = tmp_path / "Polestar-0.4.4.1.zip"
+    with zipfile.ZipFile(z, "w") as w:
+        for name, text in CODEX.items():
+            w.writestr(name, text)
+    return polestar_codex.records(z)
+
+
+def _buying(*items):
+    return [{"id": "forever/professions/tailoring", "steps": [
+        {"goals": [{"t": "buy", "item": i, "count": 3} for i in items]
+         + [{"t": "craft", "spell": 2963, "reagents": [{"item": 765, "count": 1}]}]}]}]
+
+
+def test_pattern_vendor_comes_from_the_codex_for_a_pattern_a_guide_buys(tmp_path):
+    codex = _codex(tmp_path)
+    assert 2321 in codex and codex[2321][7] == "v777,100,,lqp"  # an NPC record of the same id is not read
+    pats, _ = craft.codex_tables(_buying(7089, 2321), codex, {}, {"7089": [8786, 140]}, "Polestar v0.4.4.1 Codex")
+    assert pats == {7089: {"skill": 140, "copper": 1500, "source": "Polestar v0.4.4.1 Codex"}}
+    # A pattern no guide buys isn't priced (the pinned notes keep the rows the guides dropped).
+    assert craft.codex_tables(_buying(2321), codex, {}, {"7089": [8786, 140]}, "x")[0] == {}
+
+
+def test_vendor_goods_from_the_codex_are_per_unit_and_only_what_a_guide_buys(tmp_path):
+    codex = _codex(tmp_path)
+    _, goods = craft.codex_tables(_buying(2321, 2678, 4536), codex, {2678: 5}, {}, "x")
+    # Fine Thread 1s; Simple Flour 10c a stack of 5 is 2c each; a limited-stock vendor's item isn't a vendor
+    # good; Silverleaf, a reagent with a supply vendor in the Codex but no `buy` goal, isn't either.
+    assert goods == {2321: 100, 2678: 2}

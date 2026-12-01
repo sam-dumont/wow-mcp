@@ -5,12 +5,17 @@ Polestar v0.4.4 (2026-11-30) regenerated its profession guides from route
 files, and their step notes lost the text the exports read: a trainer
 recipe's skill and price ("{spell:3866} (from 85, 2s 50c)"), a pattern's
 vendor price ("teaches ... for 15s"), vendor goods' prices ("44 {item:2321}
-(44s)"), a profession rank's price and character level. Nothing in v0.4.4
-has them. The craft and trainer exports read those from the compiled guide
-packs of TAG instead (owner, 2026-11-30), and say so in their files. The pin
-can go when a Polestar release carries them again, or when another source in
-the chain has them (parked: the client's ItemSparse BuyPrice for vendor and
-pattern prices, Polestar's route files for recipe vendors).
+(44s)"), a profession rank's price and character level. Re-checked on
+v0.4.4.1 (2026-12-01, a code-only point release: its data files are byte for
+byte v0.4.4's), every file of the release zip and of the source tree at the
+tag: the trainer prices and rank prices and levels are in neither (Polestar
+builds them from a local ForeverTDB it never ships). The patterns' and vendor
+goods' prices are in the release's Codex, which the craft export now reads
+first (tools/polestar_codex.py), for every item a guide buys. The craft and
+trainer exports read the rest from the compiled guide packs of TAG (owner,
+2026-11-30): the trainer recipes, the rank prices and levels, and the few
+patterns and goods v0.4.4's guides no longer buy. The pin can go when a
+Polestar release carries them again, or another first source does.
 
 Only the three compiled packs and the travel table dump.lua loads are fetched (raw.githubusercontent.com at the
 tag), each checked against its SHA-256 below; nothing in them runs outside
@@ -39,8 +44,9 @@ FILES = {
     "addon/Polestar/Nav/TravelData.lua": "e6f99b71a149eb36717240b31dbce247ac4d6095bb297f260f5dcf522eb2b08c",
 }
 URL = "https://raw.githubusercontent.com/fitzforge/polestar/{commit}/{path}"
-WHY = ("Polestar v0.4.4's regenerated profession guides no longer carry the trainer recipe prices and "
-       "\"from\" skills, the pattern and vendor prices, or the rank prices and levels: these come from "
+WHY = ("Polestar v0.4.4's regenerated profession guides (and v0.4.4.1's, re-checked 2026-12-01) no longer carry "
+       "the trainer recipe prices and \"from\" skills or the rank prices and levels, and its Codex prices only "
+       "the patterns and goods the guides still buy: these come from "
        f"{TAG}'s guide notes (tools/polestar_notes.py), until a Polestar release or another first source "
        "carries them again.")
 
