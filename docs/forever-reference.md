@@ -38,8 +38,11 @@ one of Forever's new dungeons, a valid source like any other.
 `publish.check_names` fails the publish when an answer shows a quest by id
 that forever-db names: a view skipped the lookup. A quest no source names is
 logged, not fatal. `publish.put_items` fails when an item's icon can't be
-fetched, with the list; an item with no icon in the client tables gets the
-game's question mark (`inv_misc_questionmark`), never an empty frame.
+fetched, with the list. An item with no icon in the client tables keeps its
+slot glyph or a drawn "?" on the page, titled "No icon in the game's data",
+never an empty frame and never the game's red question mark
+(`inv_misc_questionmark`), which read as a broken page. An icon that fails to
+load is tried twice more before the page gives up on it the same way.
 
 ## Sources
 

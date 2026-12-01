@@ -6,10 +6,10 @@
 // static bundle (sealed in /zogzog/ like every data file). Icons are the
 // game's own, as Wowhead renders them: /icons/<size>/<name>.jpg in the live
 // full view, data/icon/<size>/<name>.jpg in a bundle. No third-party request
-// either way. An item without an icon of its own (or without a card) shows
-// the game's question mark, as the client does; where no icon can be had at
-// all (the live public view), the caller's slot glyph or a drawn "?" stays.
-// Never an empty frame.
+// either way. An item the game's tables give no icon (or without a card),
+// an icon that won't load after two more tries, and the live public view
+// (no icons at all) keep the caller's slot glyph or a drawn "?": never the
+// game's red question mark, which read as a broken page. Never an empty frame.
 //
 // window.wowTip.bind(el, build): one tooltip for the whole page. Hover on a
 // mouse, tap (or Enter) toggles it, tapping elsewhere or Esc closes it, one
@@ -297,14 +297,20 @@
     if (!id) return b;
     if (!glyph) frame.classList.add('noicon');  // the drawn "?" until the icon comes
     const px = size === 'large' ? 56 : 36;
-    const show = (src, fallback) => {
+    const show = (src, tries = 0) => {
       if (!src) return;
       const img = el('img', { src, alt: '', width: px, height: px, decoding: 'async', loading: 'lazy',
         draggable: 'false' });
       img.addEventListener('load', () => { frame.classList.add('has-icon'); frame.classList.remove('noicon'); });
       img.addEventListener('error', () => {
         img.remove();
-        if (fallback) wowIcon(QUESTION, size).then((s2) => show(s2, false));
+        // A load that failed (a dropped connection, a host busy with a few
+        // hundred icons at once) says nothing about the item: try twice more,
+        // then the frame keeps its glyph or drawn "?". Never the game's red
+        // question mark, which says the item has no icon (it has one).
+        if (tries < 2 && !src.startsWith('data:')) {
+          setTimeout(() => show(`${src.split('?')[0]}?try=${tries + 1}`, tries + 1), 800 * (tries + 1));
+        }
       });
       frame.querySelectorAll('img').forEach((o) => o.remove());
       frame.prepend(img);
@@ -322,9 +328,14 @@
         // The doll's BiS label (app.js dollBadges) stays after the name.
         b.setAttribute('aria-label', b.dataset.also ? `${n}, ${b.dataset.also}` : n);
       }
-      // No card, or a card without an icon: the game's question mark.
-      const icon = (c && c.i) || QUESTION;
-      return wowIcon(icon, size).then((src) => show(src, icon !== QUESTION));
+      // No card, or a card whose item the game's tables give no icon
+      // (wowstats/itemcard.py QUESTION): the frame stays on its slot glyph or
+      // drawn "?", and says why, rather than the game's red question mark.
+      if (!c || !c.i || c.i === QUESTION) {
+        frame.title = c ? 'No icon in the game\u2019s data' : 'Not in the item data';
+        return null;
+      }
+      return wowIcon(c.i, size).then((src) => show(src));
     });
     bind(b, () => card(id).then((c) => itemTip(item, c)));
     return b;

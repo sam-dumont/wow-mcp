@@ -325,9 +325,12 @@ def test_every_slot_shows_its_icon(served, browser, bundle):
     wait_count(pg, ".slotitm")
     to_gear(pg)
     n = pg.locator(".slotitm").count()
-    wait_count(pg, ".slotitm .ifr.has-icon", n)
-    # Square, 56 px, never stretched.
-    box = pg.locator(".slotitm .ifr img").first.bounding_box()
+    # The fixture's item with no icon in the game's tables keeps its glyph, titled.
+    wait_count(pg, ".slotitm .ifr.has-icon, .slotitm .ifr[title]", n)
+    # Square, 56 px, never stretched: the icon, or the frame of the fixture's
+    # one slot item, which has no icon in the game's tables.
+    icon = pg.locator(".slotitm .ifr.has-icon img")
+    box = (icon.first if icon.count() else pg.locator(".slotitm .ifr").first).bounding_box()
     assert round(box["width"]) == round(box["height"]) == 56
     shot(pg, f"{bundle}-desktop")
     c.close()
@@ -342,7 +345,7 @@ def test_phone_tap_opens_the_tooltip_as_a_bottom_panel(served, browser):
     to_gear(pg)
     first = pg.locator(".slotitm").first
     first.scroll_into_view_if_needed()
-    first.locator(".ifr.has-icon").wait_for(state="visible")
+    first.locator(".ifr.has-icon, .ifr[title]").wait_for(state="visible")
     first.tap()
     tip = pg.locator("#wowtip")
     sync_api.expect(tip).to_be_visible()
@@ -421,18 +424,20 @@ def test_the_paperdoll_shows_our_still(served, browser, bundle):
 FRAMES = """(els) => els.map((f) => {
   const img = f.querySelector('img');
   return {name: (f.closest('.itm') || f).getAttribute('aria-label'), img: !!img,
-          w: img ? img.naturalWidth : 0, done: img ? img.complete : false, src: img ? img.src : ''};
+          w: img ? img.naturalWidth : 0, done: img ? img.complete : false, src: img ? img.src : '',
+          none: f.title || ''};
 })"""
 
 
 def frames_drawn(pg, where):
     """Every item frame shows a decoded image: no empty box (0.2.3: Forever's
-    new items in the upgrade list)."""
+    new items in the upgrade list). An item the game's tables give no icon
+    keeps its glyph or drawn "?" and says so in its title."""
     pg.evaluate("() => document.querySelectorAll('.ifr img').forEach((i) => { i.loading = 'eager'; })")
     n = wait_count(pg, ".itm .ifr")
-    wait_count(pg, ".itm .ifr.has-icon", n)
+    wait_count(pg, ".itm .ifr.has-icon, .itm .ifr[title]", n)
     got = pg.locator(".itm .ifr").evaluate_all(FRAMES)
-    bad = [f for f in got if not f["img"] or not f["done"] or f["w"] == 0]
+    bad = [f for f in got if not f["none"] and (not f["img"] or not f["done"] or f["w"] == 0)]
     assert not bad, f"{where}: {bad}"
     text = pg.locator("body").inner_text()
     assert not re.search(r"\b(quest|item) \d+\b", text), f"{where}: an id where a name belongs"
@@ -466,7 +471,8 @@ def test_no_item_shows_without_its_image(served, pw, engine, bundle, width):
         if bundle == "public":
             # The doll's label may carry its BiS standing after the name (owner, 2026-11-23).
             q = [f for f in got if (f["name"] or "").split(", ")[0] == "Faerie Mantle"]
-            assert q and all(f["src"].endswith("/inv_misc_questionmark.jpg") for f in q), q
+            # No icon in the game's tables: its glyph, not the game's red question mark.
+            assert q and all(not f["img"] and f["none"] == "No icon in the game\u2019s data" for f in q), q
         if bundle == "zogzog":
             wait_count(pg, "#advice .cand .itm")
             pg.locator(".tabs button", has_text="Journal").first.click()
