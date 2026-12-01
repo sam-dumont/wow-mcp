@@ -342,7 +342,8 @@ Three layers, all in the UI process:
   the sale) changes the answer itself: the set notes the next instant one
   drops a row and is built again then, served as it was until that build is
   in. The Fights block is in the set; the talent history and the analysis
-  are read per request. A set from another
+  are read per request, from a copy of the events the first check makes
+  when it has nothing to build. A set from another
   release, view, store, account or settings (PRICE_DAYS, WEIGHTS...), older
   than a day, or a source checkout, is never read back: the answers are
   worked out when asked, as below, until the first build. The publisher
