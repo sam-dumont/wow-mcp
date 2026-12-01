@@ -61,6 +61,7 @@ def test_a_run_says_what_it_does_and_never_a_findings_words(env, capsys):
     assert ws[0]["what"] == "opened" and ws[0]["tables"] > 0 and isinstance(ws[0]["seconds"], float)
     run = [x for x in got if x["event"] == "analysis_run"]
     assert [x["what"] for x in run] == ["run opened", "finding accepted", "finding refused", "pass handed in"]
+    assert all(x["char"] == CHAR for x in run)  # run ids are to the second: the character tells two apart
     opened, ok, no, handed = run
     assert opened["pass"] == "survey" and opened["by"] == "client" and opened["run"] == ok["run"] == no["run"]
     assert ok["key"] == "levels-count" and ok["claim_chars"] == len(good["claim"]) and "message" not in ok

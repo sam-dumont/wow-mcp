@@ -582,7 +582,7 @@ def _resume_said(run: dict) -> str | None:
             "analysis_brief(restart=true) starts a new run instead.")
 
 
-def _claim(run: dict) -> bool:
+def _claim(run: dict, char: str) -> bool:
     """The caller is the run's driver from here, and this is its last call.
     A take-over of a run with work in it is written on the run (`resumed`).
     True when the record changed. Call with _LOCK held, after _only_driver."""
@@ -591,7 +591,7 @@ def _claim(run: dict) -> bool:
         if _kept(run):
             run.setdefault("resumed", []).append({"at": now, "by": me["kind"], "from": d.get("kind"),
                                                   "idle_s": round(_age_s(_last(run)) or 0), "kept": _kept(run)})
-            say("analysis_run", "run resumed", run=run["id"], by=me["kind"], from_=d.get("kind"),
+            say("analysis_run", "run resumed", run=run["id"], char=char, by=me["kind"], from_=d.get("kind"),
                 idle_s=run["resumed"][-1]["idle_s"], pass_=run["pass"])
         run["driver"] = {**me, "since": now, "last": now}
         return True
@@ -609,7 +609,7 @@ def _tally(run: dict) -> dict:
             "refused": len(_refusals(run)), "seconds": round(_age_s(run.get("started")) or 0)}
 
 
-def _judged(run: dict, finding, got: dict | None, why: str) -> None:
+def _judged(run: dict, char: str, finding, got: dict | None, why: str) -> None:
     """One verdict of the judge, counted and logged: the key, the pass and
     lane it came in, the lengths of its words; a refusal's message as the
     model got it, cut. Never the finding's sentences."""
@@ -618,7 +618,7 @@ def _judged(run: dict, finding, got: dict | None, why: str) -> None:
         _FINDINGS[outcome] += 1
     f = finding if isinstance(finding, dict) else {}
     lane = next((ln["id"] for ln in _open_lanes(run)), None) if run["pass"] == "lanes" else None
-    say("analysis_run", f"finding {outcome}", run=run["id"], pass_=run["pass"], lane=lane,
+    say("analysis_run", f"finding {outcome}", run=run["id"], char=char, pass_=run["pass"], lane=lane,
         key=str((got or f).get("key") or "")[:KEY_CHARS] or None,
         title_chars=len(str(f.get("title") or "")), claim_chars=len(str(f.get("claim") or "")),
         message=why[:MESSAGE_CHARS] if got is None else None)
@@ -666,7 +666,7 @@ def current(env: dict, char: str, goals: str | None = None, restart: bool = Fals
             run, changed = _new_run(_goals(env, char, goals)), True
         elif goals and goals.strip() and goals.strip()[:600] != run.get("goals"):
             run["goals"], changed = goals.strip()[:600], True
-        if _claim(run) or changed:
+        if _claim(run, char) or changed:
             _save_run(env, char, run)
         return run
 
@@ -1304,7 +1304,7 @@ def propose(env: dict, char: str, finding: dict, store=None) -> dict:
         got, why, unknown = _judge(w, finding)
         run = current(env, w.char)
         run["proposed"] += 1
-        _judged(run, finding, got, why)
+        _judged(run, w.char, finding, got, why)
         if got is None:
             run["refused"] = (run["refused"] + [why])[-100:]
             _save_run(env, w.char, run)
@@ -1398,7 +1398,7 @@ def submit(env: dict, char: str, pass_: str, answer: dict, store=None) -> dict:
         out = fn(env, w, run, answer)
         if out.get("accepted"):
             run["submits"] += 1
-        say("analysis_run", "pass handed in", run=run["id"], pass_=pass_, lane=lane or None,
+        say("analysis_run", "pass handed in", run=run["id"], char=w.char, pass_=pass_, lane=lane or None,
             accepted=bool(out.get("accepted")), was=at, now=run["pass"], lanes=len(run["lanes"]),
             lanes_left=len(_open_lanes(run)))
         if run["pass"] == "done":
@@ -1490,7 +1490,7 @@ def _submit_synthesis(env, w, run, answer):
     for f in answer.get("findings") or []:
         got, why, _ = _judge(w, f)
         run["proposed"] += 1
-        _judged(run, f, got, why)
+        _judged(run, w.char, f, got, why)
         if got is None:
             run["refused"] = (run["refused"] + [why])[-100:]
         else:
