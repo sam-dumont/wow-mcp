@@ -1,9 +1,12 @@
 """The refresh job stays with its PR until it merges (tools/kb/land.py
-shepherd): auto-merge on, the branch rebased on main whenever main moves
-(main's ruleset wants it up to date, so a BEHIND PR would wait forever),
-and the run ends red when a required check fails or the PR doesn't merge,
-so the lab's scheduler reports it. 2026-11-22: #99 sat red for hours with
-nobody watching."""
+shepherd), and merges it itself: only once every check and workflow run on
+the PR's head commit has read completed and green on two polls in a row,
+pinned to that commit, never through GitHub's auto-merge (which waits for
+the required checks only: 2026-12-01 a merge with the non-required `build`
+pending broke main). The branch is rebased on main whenever main moves (main's
+ruleset wants it up to date), and the run ends red when any check fails or
+the PR doesn't merge, so the lab's scheduler reports it. 2026-11-22: #99 sat
+red for hours with nobody watching."""
 
 from __future__ import annotations
 
@@ -24,22 +27,38 @@ spec.loader.exec_module(land)
 REQUIRED = {"test", "windows", "image"}
 
 
-class PR:
-    """A PR whose views come from a script, one per poll."""
+def check(name, conclusion="success", status="completed"):
+    return {"name": name, "status": status, "conclusion": conclusion, "url": f"https://x/job/{len(name)}"}
 
-    def __init__(self, views: list[dict]):
-        self.views, self.calls, self.t = views, [], 0.0
+
+GREEN = [check("test"), check("windows"), check("image"), check("build"), check("deploy", "skipped")]
+RUNS = [check("ci"), check("pages")]
+
+
+class PR:
+    """A PR whose views come from a script, one per poll; the last repeats."""
+
+    def __init__(self, views: list[dict], merges=True, refuse=""):
+        self.views, self.calls, self.t, self.merges, self.refuse = views, [], 0.0, merges, refuse
+        self.merged = False
 
     def view(self, n):
+        if self.merged:
+            return {"state": "MERGED"}
         v = self.views.pop(0) if len(self.views) > 1 else self.views[0]
-        return {"state": "OPEN", "mergeStateStatus": "BLOCKED", "autoMergeRequest": {"m": 1},
-                "statusCheckRollup": [], **v}
+        return {"state": "OPEN", "mergeStateStatus": "CLEAN", "autoMergeRequest": None, "headRefOid": "abc",
+                "checks": GREEN, "runs": RUNS, **v}
 
     def update(self, n):
         self.calls.append("update")
 
-    def arm(self, n):
-        self.calls.append("arm")
+    def merge(self, n, sha):
+        self.calls.append(("merge", sha))
+        self.merged = self.merges and not self.refuse
+        return self.merged, self.refuse
+
+    def disarm(self, n):
+        self.calls.append("disarm")
 
     def sleep(self, s):
         self.t += s
@@ -47,35 +66,70 @@ class PR:
     def now(self):
         return self.t
 
-    def go(self, deadline=600):
+    def go(self, deadline=600, regen=False):
         return land.shepherd(7, REQUIRED, deadline_s=deadline, poll_s=60, view=self.view, update=self.update,
-                             arm=self.arm, sleep=self.sleep, now=self.now)
+                             merge=self.merge, sleep=self.sleep, now=self.now, regen=regen, disarm=self.disarm)
 
 
-def check(name, conclusion="", status="COMPLETED"):
-    return {"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion}
-
-
-def test_a_behind_pr_is_rebased_and_merges():
-    pr = PR([{"mergeStateStatus": "BEHIND"}, {"mergeStateStatus": "BLOCKED"}, {"state": "MERGED"}])
+def test_every_check_green_twice_on_one_head_merges_it_pinned_to_that_head():
+    pr = PR([{}])
     assert pr.go() == ("merged", "")
-    assert pr.calls == ["update", "arm"]
+    assert pr.calls == [("merge", "abc")]  # the second green poll, not the first
 
 
-def test_auto_merge_is_turned_back_on_when_it_is_off():
-    pr = PR([{"autoMergeRequest": None}, {"state": "MERGED"}])
-    assert pr.go()[0] == "merged" and pr.calls == ["arm"]
+def test_a_pending_check_main_doesnt_require_holds_the_merge():
+    """2026-12-01: `build` (the demo pages) isn't required; GitHub's auto-merge fired while it ran."""
+    pending = [c if c["name"] != "build" else check("build", "", "in_progress") for c in GREEN]
+    pr = PR([{"checks": pending}])
+    outcome, detail = pr.go(deadline=300)
+    assert outcome == "stuck" and "build" in detail and not any(c[0] == "merge" for c in pr.calls)
 
 
-def test_a_failed_required_check_is_red():
-    pr = PR([{"statusCheckRollup": [check("test", "FAILURE"), check("windows", status="IN_PROGRESS")]}])
+def test_a_failed_check_main_doesnt_require_is_red_too():
+    pr = PR([{"checks": [*GREEN[:3], check("build", "failure")]}])
     outcome, detail = pr.go()
-    assert outcome == "red" and "test" in detail
+    assert outcome == "red" and "build" in detail and "https://x/job/5" in detail
+    assert not any(c[0] == "merge" for c in pr.calls)
 
 
-def test_a_failed_check_main_doesnt_require_waits_for_the_merge():
-    pr = PR([{"statusCheckRollup": [check("scorecard", "FAILURE")]}, {"state": "MERGED"}])
+def test_a_skip_is_green_only_for_the_jobs_that_skip_on_a_pr_by_design():
+    assert PR([{"checks": [*GREEN, check("image-fork", "skipped"), check("live-check", "skipped")]}]).go()[0] == \
+        "merged"
+    outcome, detail = PR([{"checks": [*GREEN, check("browser (1/3)", "skipped")]}]).go()
+    assert outcome == "red" and "browser (1/3)" in detail
+
+
+def test_a_failed_or_pending_workflow_run_counts_like_a_check():
+    assert PR([{"runs": [check("ci"), check("pages", "cancelled")]}]).go()[0] == "red"
+    assert PR([{"runs": [check("ci"), check("pages", "", "queued")]}]).go(deadline=180)[0] == "stuck"
+
+
+def test_nothing_merges_without_its_required_checks_or_when_the_checks_cant_be_read():
+    assert PR([{"checks": [c for c in GREEN if c["name"] != "image"]}]).go(deadline=180)[0] == "stuck"
+    assert PR([{"checks": None}]).go(deadline=180)[0] == "stuck"
+    assert PR([{"checks": [], "runs": []}]).go(deadline=180)[0] == "stuck"
+
+
+def test_a_new_head_needs_two_green_polls_of_its_own():
+    pr = PR([{"headRefOid": "a1"}, {"headRefOid": "b2"}, {"headRefOid": "b2"}])
+    assert pr.go() == ("merged", "") and pr.calls == [("merge", "b2")]
+
+
+def test_a_behind_pr_is_rebased_then_merges():
+    pr = PR([{"mergeStateStatus": "BEHIND"}, {"headRefOid": "new"}])
     assert pr.go()[0] == "merged"
+    assert pr.calls == ["update", ("merge", "new")]
+
+
+def test_auto_merge_an_older_run_armed_is_turned_off():
+    pr = PR([{"autoMergeRequest": {"m": 1}}, {}])
+    assert pr.go()[0] == "merged" and pr.calls[0] == "disarm"
+
+
+def test_a_head_whose_files_leave_the_list_is_red_not_merged():
+    pr = PR([{}], refuse="paths: the change touches files the job may not merge alone: `wowstats/gear.py`")
+    outcome, detail = pr.go()
+    assert outcome == "red" and "wowstats/gear.py" in detail
 
 
 def test_a_conflict_or_a_close_is_red():
@@ -83,13 +137,14 @@ def test_a_conflict_or_a_close_is_red():
     assert PR([{"state": "CLOSED"}]).go()[0] == "red"
 
 
-def test_a_pr_that_never_merges_is_stuck_at_the_deadline():
-    outcome, detail = PR([{}]).go(deadline=300)
-    assert outcome == "stuck" and "5 minutes" in detail
+def test_a_pr_that_never_goes_green_is_stuck_at_the_deadline():
+    outcome, detail = PR([{"checks": [*GREEN, check("pytest (1)", "", "in_progress")]}]).go(deadline=300)
+    assert outcome == "stuck" and "5 minutes" in detail and "pytest (1)" in detail
 
 
 def test_the_run_is_red_unless_the_pr_merged():
-    assert [land.exit_code(o) for o in ("merged", "nothing", "refused", "red", "stuck", "failed")] == [0, 0, 1, 1, 1, 1]
+    assert [land.exit_code(o) for o in ("merged", "nothing", "refused", "red", "stuck", "failed", "held")] == \
+        [0, 0, 1, 1, 1, 1, 1]
 
 
 # ---------------------------------------------------------------- main moved under a watch PR (2026-11-22)
@@ -101,10 +156,7 @@ def test_the_run_is_red_unless_the_pr_merged():
 
 def test_a_conflict_is_moved_when_the_change_can_be_made_again():
     assert PR([{"mergeStateStatus": "DIRTY"}]).go()[0] == "red"
-    pr = PR([{"mergeStateStatus": "DIRTY"}])
-    outcome = land.shepherd(7, REQUIRED, deadline_s=600, poll_s=60, view=pr.view, update=pr.update, arm=pr.arm,
-                            sleep=pr.sleep, now=pr.now, regen=True)
-    assert outcome[0] == "moved"
+    assert PR([{"mergeStateStatus": "DIRTY"}]).go(regen=True)[0] == "moved"
 
 
 def test_moved_is_green_until_the_last_try():
@@ -162,6 +214,8 @@ def moved_main(tmp_path, monkeypatch):
 
     monkeypatch.setattr(land, "ROOT", work)
     monkeypatch.setattr(land, "gh", fake_gh)
+    monkeypatch.setattr(land.web, "keep_issue",
+                        lambda gh, kind, label, title, body, *a: calls.append(("issue", kind, title, body)) or "x")
     monkeypatch.setattr(land, "sh", fake_sh)
     out = tmp_path / "github-output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(out))
@@ -189,7 +243,10 @@ def test_a_watch_change_that_conflicts_with_a_moved_main_is_made_again_not_refus
 def test_the_last_try_is_red_and_says_why(moved_main):
     m = moved_main
     assert _land(m, "--regen", "--last") == 1
-    assert "main kept moving" in json.loads(m["why"].read_text())["polestar"]
+    # The kind points at the one stop issue, which says why (not a copy in the kind's own issue).
+    assert json.loads(m["why"].read_text())["polestar"].startswith(land.PR_STOP)
+    stop = [c for c in m["calls"] if c[0] == "issue"]
+    assert [c[1:3] for c in stop] == [(land.STOP_KIND, land.STOP_TITLE)] and "main kept moving" in stop[0][3]
     assert not any(c[:2] == ("pr", "create") for c in m["calls"])
 
 

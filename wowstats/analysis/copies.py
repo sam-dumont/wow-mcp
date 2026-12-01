@@ -83,16 +83,21 @@ class Copy:
         self._own = {t: con.execute(f'SELECT * FROM "{t}"').fetchall() for t in SCORED}
         self._kept: dict = {}
 
-    def kept(self, key, make):
+    def kept(self, key, make, keep=None):
         """What `make()` computes from this copy (and from what `key` names
         besides), once: kept in memory with the copy, gone when the copy is
         built again (the events changed) or closed. Never in the prepared
         tables: a key may name a Battle.net read (the owner, 30 Nov 2026).
-        Each caller gets its own copy of the result."""
+        Each caller gets its own copy of the result. `keep(result)` False:
+        handed out this once and not kept (a source that didn't answer)."""
         with self.lock:
-            if key not in self._kept:
-                self._kept[key] = make()
-            return copy.deepcopy(self._kept[key])  # an answer's own, to shape as it likes
+            if key in self._kept:
+                return copy.deepcopy(self._kept[key])  # an answer's own, to shape as it likes
+            got = make()
+            if keep is None or keep(got):
+                self._kept[key] = got
+                return copy.deepcopy(got)
+            return got
 
     @property
     def sem(self) -> tuple:
