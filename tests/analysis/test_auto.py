@@ -18,7 +18,7 @@ import pytest
 
 from tests.analysis.test_analysis import FINDINGS, SYNTH
 from wowstats import analysis
-from wowstats.analysis import auto, drive, load_state, prep, providers
+from wowstats.analysis import auto, drive, lanes, load_state, prep, providers
 from wowstats.mcp import tools
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
@@ -959,8 +959,9 @@ def test_a_model_that_never_finishes_is_incomplete_and_the_old_text_stays(lab, k
     q = Script(quits_after_a_lane())
     r = service(e, fake(kind, q)).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "incomplete" and r["nudges"] == auto.NUDGES, r
-    assert r["why"] == ('the model ended its turn without analysis_submit(pass="synthesis") after 2 nudges '
-                        "(at the lane pass route)")
+    head, _, at = r["why"].partition("(at the lane pass ")
+    assert head == 'the model ended its turn without analysis_submit(pass="synthesis") after 2 nudges '
+    assert at.rstrip(")") in {lane[0] for lane in lanes.LANES}, r["why"]  # which lane is second is the data's
     assert kept(e) == {} and set(files(e).values()) == {None}
     # A finished run publishes; the next run starts clean, not on gone findings.
     drive._WS.clear()

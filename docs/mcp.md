@@ -315,9 +315,14 @@ prompt, or the tool) gives the procedure, and each answer's `next` says what
 to do. `dashboard_refresh` is the same entry with the character picked for
 you (the one most out of date) and the server's automatic-refresh timers:
 
-1. **lanes**: ten questions a player asks, one at a time, the most hours
-   at stake for this character first (the seconds each lane's subject took;
-   gear, talents and gold have no time measure and keep their place): kill
+1. **lanes**: ten questions a player asks, one at a time, the biggest
+   share of played time first: each lane's seconds at stake over the played
+   time its own data covers (kill speed over the online time since the
+   combat log's first fight, route over the whole levels with a plan, the
+   rest over the Recorder's online time), so a lane with a short window is
+   not ranked down for it. The start brief shows each share with its
+   window; gear, talents and gold have no time measure and keep their
+   place: kill
    speed like for like, pulls and fights, deaths and risk, gear, talents
    and spec, route pace and guide steps, zones and travel, dungeons against
    questing, sessions, idle time and rested XP, gold, training and
@@ -327,13 +332,17 @@ you (the one most out of date) and the server's automatic-refresh timers:
    each with an id, its rows, units, sample, basis and what it can't see, or
    `unknown` with why. The model judges them, asks whatever else it wants
    with `query_metric`, `play_sql` and the KB, with no cap, proposes
-   findings that cite a fact by id (the server fills the numbers), and hands
+   findings that cite a fact by id (the server fills the numbers), or up to
+   four facts from any lanes (`fact: [id, id]`, columns named
+   `{route_levels__level_s}`: the id's dots become underscores), and hands
    the lane in with what it read in it. A lane whose facts fail to compute
    is one error line, and the run goes on. A lane brief is a few KB, so a
    whole run fits one chat.
 2. **synthesis**: the last lane's answer brings every lane distilled (its
    question, the hours at stake, what the model read in it and the findings
-   the judge kept from it), never the lanes' transcripts. A clash gets a
+   the judge kept from it), never the lanes' transcripts. The synthesis
+   hands in its own findings, mostly ones that connect facts of two or more
+   lanes, and they go through the same judge as a lane's. A clash gets a
    reconciling query (the server re-runs it) and either one merged finding
    (judged like any) or both marked doubtful. `keep` decides what stays;
    nudges carry a verdict (`now`, `at_level`, `not_relevant`) and the KB
@@ -345,7 +354,10 @@ A fact carries what must be said with it in a `caveat` column, and every
 finding on that row says it: a drop's chance with the kills it was measured
 over, the runs it takes on average and the chance of none after them, what
 blocks the source (a group, a key, the dungeon's level range); a kill speed's
-like-for-like index or why there is none, and the mix of fights behind it.
+like-for-like index or why there is none, in one short line (the full mix
+of fights stays in the fact's `mix` column). A finding citing several facts
+says each one's caveat once. Kill speed through `query_metric` or SQL is
+refused: cite `kill_speed.by_level` or `kill_speed.changes`.
 The first run on lanes retires every finding kept before it; after that, a
 finding marked to revalidate that a run didn't propose again is retired when
 the run ends.
