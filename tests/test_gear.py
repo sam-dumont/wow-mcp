@@ -484,20 +484,22 @@ def test_badge_words_name_the_rules_with_their_values():
     off, on, forced = gear.reach_words(False), gear.reach_words(True), gear.reach_words(True, True)
     hard, some = f"{gear.DROP_HARD:g}%", f"{gear.DROP_SOME:g}%"
     assert off["caption"] == (f"Best you can get at your level. Left out: drops under {hard} (under {some} when "
-                              "only Classic's rate is known), PvP rewards (switch them on above).")
-    assert "PvP rewards (switch" not in off["title"] and off["title"].endswith(", PvP rewards.")
+                              "only Classic's rate is known), PvP rewards (the PvP rewards switch adds them).")
+    assert "switch" not in off["title"] and off["title"].endswith(", PvP rewards.")
     assert on["title"].startswith("Best you can get at your level, PvP rewards included.")
     assert "Left out: PvP" not in on["caption"] and "PvP weights" in forced["title"]
     assert [x["tier"] for x in gear.BADGE_LEGEND] == ["bis", "epic", "rare"]
     assert gear.BADGE_LEGEND[0]["says"] == "the best you can get, or within 3% of it"
+    assert [x["label"] for x in gear.BADGE_LEGEND] == ["BiS 97%+", "85%+", "50%+"]
 
 
 @pytest.mark.parametrize("src, why", [
-    ({"kind": "drop", "chance_pct": 0.02}, "a 0.02% drop (drops under 1% are left out)"),
-    ({"kind": "drop", "chance_pct": 4.0, "label": "k"},
-     "a 4% drop known only from Classic (under 8% is left out when only Classic's rate is known)"),
+    ({"kind": "drop", "chance_pct": 0.02}, "a 0.02% drop"),
+    ({"kind": "drop", "chance_pct": 4.0, "label": "k"}, "a 4% drop, rate known only from Classic"),
+    ({"kind": "drop", "label": "c"}, "only in Classic's data"),
 ])
-def test_long_shot_says_its_rule(src, why):
+def test_long_shot_says_its_own_reason(src, why):
+    """The item's reason only: the rule is said once, in the caption (reach_words)."""
     assert gear.long_shot_why(src) == why
 
 
@@ -509,9 +511,10 @@ def test_left_out_names_the_better_item_and_its_rule(ref):
     for s in a["slots"]:
         lo = s.get("left_out")
         if lo:
-            assert lo["rule"] in ("long_shot", "pvp") and lo["says"].startswith(f"Left out: {lo['name']} (")
+            assert lo["rule"] in ("long_shot", "pvp") and lo["says"] == f"Left out: {lo['name']}, {lo['why']}"
+            assert lo["detail"] == f"Left out: {lo['name']} ({lo['score']} points), {lo['why']}."
     waist = next(s["left_out"] for s in a["slots"] if s["slot"] == 6)
-    assert waist["rule"] == "pvp" and waist["why"] == "a PvP reward (PvP rewards are off)"
+    assert waist["rule"] == "pvp" and waist["why"] == "a PvP reward"
     # PvP rewards on: nothing left out by that rule, and the words say so.
     on = gear.advise(ref, sheet(), level=32, pvp=True)
     assert all((s.get("left_out") or {}).get("rule") != "pvp" for s in on["slots"])

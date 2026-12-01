@@ -339,7 +339,9 @@
       }
       return wowIcon(c.i, size).then((src) => show(src));
     });
-    bind(b, () => card(id).then((c) => itemTip(item, c)));
+    // `data-note`: a line the page adds to this button's tooltip (app.js
+    // dollBadges: the better item a reach rule left out of the slot's badge).
+    bind(b, () => card(id).then((c) => itemTip(b.dataset.note ? { ...item, extra: [...(item.extra || []), b.dataset.note] } : item, c)));
     return b;
   }
   window.wowItem = chip;

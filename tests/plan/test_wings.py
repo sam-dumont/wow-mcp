@@ -196,6 +196,11 @@ def test_orb_of_lorica_is_a_handin_and_never_an_armory_drop(priest, complete, mo
     inp["quests_done"] = list((set(inp["quests_done"]) | {1052}) - {1053})
     orb = next(d for d in inp["dungeon_loot"]["796"] if d["item_id"] == 11262)
     assert orb["name"] == "Orb of Lorica" and not orb["drops"]
+    # An upgrade for this check: the priest's worn Spine of the Devourer
+    # carries the +36 spell power the game gives a caster two-hander, so the
+    # orb itself now scores below it (gain -12). Whether the orb is worth
+    # having is Gear's call; here it is its place, hand-in and never a drop.
+    orb = {**orb, "gain": 5.0, "value": 5.0, "gain_pct": 20.0}
     # Leave only the orb so an extra drop cannot hide behind a real boss roll.
     inp["dungeon_loot"]["796"] = [orb]
     block = next(b for b in D.build(inp)["dungeons"] if b.get("wing") == "Armory")

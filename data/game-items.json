@@ -23,7 +23,9 @@
    "ItemXItemEffect",
    "SpellEffect",
    "SpellEquippedItems",
-   "ItemLimitCategory"
+   "ItemLimitCategory",
+   "SpellCastingRequirements",
+   "SpellAuraRestrictions"
   ],
   "hotfix_cache": {
    "build": 71139,
@@ -43,13 +45,16 @@
     "ItemSparse",
     "Item",
     "ItemEffect",
-    "SpellEffect"
+    "SpellEffect",
+    "SpellCastingRequirements",
+    "SpellAuraRestrictions"
    ],
    "note": "items Forever has in neither its files nor the hotfix cache"
   },
   "equip_not_scored": {
    "effects": {
-    "attack power against a creature type": 6,
+    "only against a creature type": 6,
+    "only in some areas": 37,
     "skill, skill line 162": 2,
     "skill, skill line 3014": 3,
     "skill, skill line 633": 2
@@ -121409,13 +121414,9 @@
    "unique": true,
    "stats": {
     "heal": 22,
-    "mp5": 9,
     "sp": 7
    },
-   "from": "hotfix",
-   "spell_power": {
-    "mp5": 9
-   }
+   "from": "hotfix"
   },
   "18473": {
    "name": "Royal Seal of Eldre'Thalas",
@@ -277801,13 +277802,9 @@
     "armor": 37,
     "heal": 14,
     "int": 10,
-    "mp5": 4,
     "sp": 5
    },
-   "from": "hotfix",
-   "spell_power": {
-    "mp5": 4
-   }
+   "from": "hotfix"
   },
   "279893": {
    "name": "Nama's Cherished Necklace",

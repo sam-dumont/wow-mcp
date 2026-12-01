@@ -75,7 +75,7 @@ STAT_KEYS: dict[int, tuple[str, ...]] = {
 # the nearest, missed 4: Kris of Orgrimmar, budget 9, shows 33, not 34).
 CASTER_SPELL_POWER, CASTER_HEALING = 0x200, 0x400
 # Flags_4 0x100: a caster weapon, whose weapon damage the game lowers from
-# the ItemDamage tables' value (all 196 such weapons in the addon's list
+# the ItemDamage tables' value (all 195 such weapons in the addon's list
 # carry it, no other weapon does). No client table holds the factor (the
 # ItemDamage*Caster tables equal the plain ones in Forever 1.60 and Classic
 # Era 1.15): fitted on every caster weapon the Forever Leveling BiS addon

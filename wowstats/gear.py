@@ -163,7 +163,8 @@ DROP_EASY, DROP_SOME, DROP_HARD = 25.0, 8.0, 1.0
 # in the BiS colour, and so do we: "BiS" only for the best itself.
 TIER_BIS, TIER_EPIC, TIER_RARE = 97.0, 85.0, 50.0
 BADGE_LEGEND = (
-    {"tier": "bis", "label": "BiS", "says": f"the best you can get, or within {100 - TIER_BIS:g}% of it"},
+    {"tier": "bis", "label": f"BiS {TIER_BIS:g}%+",
+     "says": f"the best you can get, or within {100 - TIER_BIS:g}% of it"},
     {"tier": "epic", "label": f"{TIER_EPIC:g}%+", "says": f"over {TIER_EPIC:g}% of the best you can get"},
     {"tier": "rare", "label": f"{TIER_RARE:g}%+", "says": f"over {TIER_RARE:g}% of the best you can get"},
 )
@@ -2734,16 +2735,16 @@ EPS = 1e-6
 
 
 def long_shot_why(s: dict) -> str:
-    """Why a source is a long shot, in the rule's own words and values."""
+    """Why a source is a long shot: the item's own reason ("a 0.02% drop"),
+    never the rule, which the badges' caption says once (reach_words)."""
     pct, k = s.get("chance_pct"), s.get("kind")
     if k in ("drop", "container") and pct is not None:
         if pct < DROP_HARD:
-            return f"a {pct:g}% drop (drops under {DROP_HARD:g}% are left out)"
+            return f"a {pct:g}% drop"
         if s.get("label") == "k" and pct < DROP_SOME:
-            return (f"a {pct:g}% drop known only from Classic (under {DROP_SOME:g}% is left out "
-                    "when only Classic's rate is known)")
+            return f"a {pct:g}% drop, rate known only from Classic"
     if k in ("drop", "container") and s.get("label") in ("k", "c"):
-        return "a drop only Classic's data knows, never seen in Forever"
+        return "only in Classic's data"
     if k == "drop" and s.get("unplaced"):
         return "a drop from a creature nobody places yet"
     return f"a long shot: {source_text(s, short=True)}"
@@ -2765,13 +2766,14 @@ def left_out(ref: Reference, st: dict | None, bis: dict | None, pvp: list[tuple]
             best = (score, bis["item_id"], bis["name"], "long_shot", long_shot_why(bis["sources"][0]))
     for c, o in pvp:
         if o["new"] > target + EPS and (best is None or o["new"] > best[0] + EPS):
-            best = (o["new"], c["id"], _item_out(ref, c["id"], c["info"])["name"], "pvp",
-                    "a PvP reward (PvP rewards are off)")
+            best = (o["new"], c["id"], _item_out(ref, c["id"], c["info"])["name"], "pvp", "a PvP reward")
     if best is None:
         return None
     score, iid, name, rule, why = best
+    # `says`: the short line (the upgrade table); `detail`: with the points,
+    # for the slot's own detail (its tooltip or comparison).
     return {"item_id": iid, "name": name, "score": _r(score, 2), "rule": rule, "why": why,
-            "says": f"Left out: {name} ({_r(score, 2)} points), {why}."}
+            "says": f"Left out: {name}, {why}", "detail": f"Left out: {name} ({_r(score, 2)} points), {why}."}
 
 
 def _unknown_bis(ref: Reference, slot_pool: dict | None, slot: int, worn: Worn, now: tuple | None) -> dict | None:
@@ -2871,7 +2873,7 @@ def reach_words(pvp_on: bool, forced: bool = False) -> dict:
         return {"title": f"{head}. Left out: {drops}.", "caption": f"{head}. Left out: {drops}."}
     head = "Best you can get at your level"
     return {"title": f"{head}. Left out: {drops}, PvP rewards.",
-            "caption": f"{head}. Left out: {drops}, PvP rewards (switch them on above)."}
+            "caption": f"{head}. Left out: {drops}, PvP rewards (the PvP rewards switch adds them)."}
 
 
 def _paired_slots(a: int, b: int, scores: dict, groups: dict, worn: Worn) -> dict[int, int]:

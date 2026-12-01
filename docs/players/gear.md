@@ -13,6 +13,8 @@ The badge on each item's icon says how close it is to the best you can wear at y
 that slot: **BiS** (orange) is the best, then a share like **84%**: orange from 97%, purple over 85%,
 blue over 50%, dark below, as the Forever Leveling BiS addon colours it. The line under the
 paperdoll says what "best" leaves out: drops under 1% and, unless you switch them on, PvP rewards.
+When that leaves a better item out, tap the slot: its detail names the item and why, and so does
+the slot's row in the upgrades.
 Rings and trinkets count the best two: a new one replaces the
 weaker, so its line starts from the weaker one's %. Both weapons count as one setup. No badge:
 nothing to measure against.

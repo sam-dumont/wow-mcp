@@ -2099,6 +2099,8 @@ function openCompare(u, anchor, a) {
   const same = (x) => x.item_id === u.item_id && ((x.with && x.with.item_id) || 0) === ((u.with && u.with.item_id) || 0);
   const alts = pick ? [pick.best, ...pick.alts].filter((x) => !same(x)).slice(0, 2) : [];
   const box = compareEl(u, a, alts, (x) => openCompare(x, anchor, a));
+  const lo = leftOutOf(a, u.slot);
+  if (lo) box.append(h('p', { class: 'sub leftout', text: lo.detail }));
   if (anchor.tagName === 'LI') box.classList.add('inrow');
   anchor.after(box);
   box.focus({ preventScroll: true });
@@ -2135,11 +2137,14 @@ function dollBadges(slots, src, mode, badges) {
       btn.dataset.also = st.label;
       btn.setAttribute('aria-label', `${btn.getAttribute('aria-label').replace(/, (BiS|\d+% of BiS(, 2nd best)?)$/, '')}, ${st.label}`);
     }
-    if (badges && badges.title) li.title = badges.title;
-    const line = li.querySelector('.imeta');
-    line.after(h('span', { class: 'ibis ibisline' + (st.rank === 1 ? ' top' : ''), text: st.label }));
-    // The better item a reach rule left out of the badge (gear.py left_out).
-    if (sl.left_out) line.nextSibling.after(h('span', { class: 'ibis ibisline', text: sl.left_out.says }));
+    li.querySelector('.imeta').after(h('span', { class: 'ibis ibisline' + (st.rank === 1 ? ' top' : ''), text: st.label }));
+    // The better item a reach rule left out of the badge (gear.py left_out):
+    // in the slot's own detail, its tooltip (items.js) or comparison
+    // (openCompare), never on the doll; the rule is the caption's.
+    if (btn) {
+      if (sl.left_out) btn.dataset.note = sl.left_out.detail;
+      else delete btn.dataset.note;
+    }
     shown += 1;
   }
   const doll = document.querySelector('#gear .doll');
@@ -2491,6 +2496,17 @@ function pairEl(u, a, tag) {
   return h(tag || 'div', { class: 'pair' }, h('span', { class: 'pairlabel', text: 'BiS' }), ...bisEl(b, a),
     mine ? h('span', { class: 'pairwhy', text: `Your pick is ${p.says}` }) : null);
 }
+// The better item a reach rule left out of a slot's badge (gear.py left_out), or null.
+function leftOutOf(a, slot) {
+  const sl = (a.slots || []).find((x) => x.slot === slot);
+  return (sl && sl.left_out) || null;
+}
+// Its line in the upgrade table: the item and its own reason (the rule is the caption's).
+function leftOutEl(a, slot) {
+  const lo = leftOutOf(a, slot);
+  return lo ? h('div', { class: 'sub leftout', text: lo.says }) : null;
+}
+
 // A slot with a BiS out of reach and nothing better to get now.
 function bisOnly(a, shown) {
   return a.slots.filter((sl) => sl.bis && !sl.bis.worn && !sl.pick && !shown.has(slotKey(sl)));
@@ -2528,7 +2544,8 @@ function bySlot(a, picks) {
       h('td', { class: 'best' }, itemChip(u)),
       h('td', { class: 'gain' }, upText(u)),
       h('td', {}, feasEl(u, a.level)),
-      h('td', { class: 'srccell' }, s ? h('details', { class: 'srcmore' }, h('summary', { text: srcShort(s) }), sourceEl(s, a.level, ahOf(u))) : '', effortEl(u)));
+      h('td', { class: 'srccell' }, s ? h('details', { class: 'srcmore' }, h('summary', { text: srcShort(s) }), sourceEl(s, a.level, ahOf(u))) : '', effortEl(u),
+        leftOutEl(a, u.slot)));
     // The best in slot under the pick only when it is another item, folded:
     // the pick's own badge already says BiS when it is the same.
     let pair = pairEl(u, a, 'td');
@@ -2561,7 +2578,7 @@ function bySlot(a, picks) {
       h('td', { class: 'gain', text: 'nothing better in reach' }),
       h('td'),
       h('td', { class: 'srccell' }, h('details', { class: 'srcmore bismore' }, h('summary', { class: 'bismark', text: 'BiS out of reach' }),
-        ...bisEl(sl.bis, a)))));
+        ...bisEl(sl.bis, a)), leftOutEl(a, sl.slot))));
   }
   return h('div', { class: 'tablewrap' }, h('table', { class: 'byslot' },
     h('thead', {}, h('tr', {}, ['Slot', 'Worn', 'Your pick', 'Gain', 'Opens', 'Source'].map((t) => h('th', { text: t })))),

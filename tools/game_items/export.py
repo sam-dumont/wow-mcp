@@ -90,7 +90,8 @@ ERA_BUILD = "1.15.9.70576"  # Classic Era's build the fallback rows come from
 FILE_TABLES = ("ItemSparse", "Item", "RandPropPoints", "ItemDamageOneHand", "ItemDamageOneHandCaster",
                "ItemDamageTwoHand", "ItemDamageTwoHandCaster", "ItemDamageRanged", "ItemDamageThrown",
                "ItemDamageWand", "ItemArmorTotal", "ArmorLocation", "ItemArmorQuality", "ItemArmorShield",
-               "ItemEffect", "ItemXItemEffect", "SpellEffect", "SpellEquippedItems", "ItemLimitCategory")
+               "ItemEffect", "ItemXItemEffect", "SpellEffect", "SpellEquippedItems", "ItemLimitCategory",
+               "SpellCastingRequirements", "SpellAuraRestrictions")
 HOTFIX_LIMIT_CATEGORY = 0x7BBA1EB1
 # Equip spells changed by hotfix: WoWDBDefs' table hashes and Forever 1.60
 # layouts (ItemXItemEffect 96F083AD, ItemEffect 4CA77678, SpellEffect
@@ -121,7 +122,7 @@ AURA_DAMAGE, AURA_HEALING = 13, 135
 AURA_ATTACK_POWER, AURA_VERSUS_CREATURE, AURA_SKILL = 99, (102, 131), 30
 AURA_POWER_REGEN, AURA_TARGET_RESISTANCE = 85, 123
 ALL_MAGIC = 126
-ERA_TABLES = ("ItemSparse", "Item", "ItemEffect", "SpellEffect")
+ERA_TABLES = ("ItemSparse", "Item", "ItemEffect", "SpellEffect", "SpellCastingRequirements", "SpellAuraRestrictions")
 # Weapons and armour the gear advice can score: wearable slots, no shirts,
 # tabards, bags, ammo or quivers (wowstats.gear SLOTS_OF).
 GEAR_INV = {1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 25, 26, 28}
@@ -321,6 +322,7 @@ class Client:
         for v in self.equip.values():
             v.sort(key=lambda e: (i(e["LegacySlotIndex"]), i(e["ID"])))
         self.ranged_only = ranged_only(t["SpellEquippedItems"])
+        self.conditions = conditions(t)
         self.not_scored: collections.Counter = collections.Counter()
 
     def stats(self, r: dict) -> tuple[dict[int, int], int]:
@@ -380,6 +382,9 @@ class Client:
         ap_done = False
         spell_done: set[str] = set()
         for e in self.equip.get(item_id, []):
+            if e["SpellID"] in self.conditions:
+                self.not_scored[self.conditions[e["SpellID"]]] += 1
+                continue
             hit_key = "rangedHit" if e["SpellID"] in self.ranged_only else "hitRating"
             hit = crit = ap = 0.0
             power: dict[str, float] = {}
@@ -391,8 +396,8 @@ class Client:
                 elif a == AURA_ATTACK_POWER:
                     ap = max(ap, v)
                 elif a in AURA_VERSUS_CREATURE:
-                    # Attack power against one creature type (Seal of the Dawn: undead): not scored.
-                    self.not_scored["attack power against a creature type"] += 1
+                    # Attack power against one creature type (Seal of the Dawn: undead): conditional.
+                    self.not_scored[ONLY_VERSUS_CREATURE] += 1
                 elif a == AURA_SKILL:
                     self.not_scored[f"skill, skill line {m}"] += 1
                 elif a == AURA_POWER_REGEN and m == 0 and v > 0:
@@ -450,6 +455,26 @@ def spell_effects(rows: list[dict]) -> dict[str, list[tuple[int, int, float]]]:
         # points plus one die side.
         amount = f(e.get("EffectBasePointsF")) or f(e.get("EffectBasePoints")) + f(e.get("EffectDieSides"))
         out[e["SpellID"]].append((i(e["EffectAura"]), i(e["EffectMiscValue_0"]), amount))
+    return out
+
+
+# An equip effect that applies only under a condition is not scored (a
+# score is always on): counted in source.equip_not_scored by its condition.
+# The spell's own data says so: SpellCastingRequirements.RequiredAreasID
+# (Wisdom of Ursol: "in Forest and Grassland areas"), a SpellAuraRestrictions
+# row (an aura or state it needs), or an aura against one creature type
+# (102/131: Seal of the Dawn, undead). A spell the hotfix cache changed
+# keeps the file's requirements: the cache carries no such table.
+ONLY_IN_AREAS, ONLY_WITH_AURA = "only in some areas", "only under an aura condition"
+ONLY_VERSUS_CREATURE = "only against a creature type"
+
+
+def conditions(t: dict[str, list[dict]]) -> dict[str, str]:
+    """Spell id -> the condition its effect applies under, for spells with one."""
+    out = {r["SpellID"]: ONLY_WITH_AURA for r in t.get("SpellAuraRestrictions", [])
+           if any(i(v) for k, v in r.items() if k not in ("ID", "DifficultyID", "SpellID"))}
+    out.update({r["SpellID"]: ONLY_IN_AREAS for r in t.get("SpellCastingRequirements", [])
+                if i(r.get("RequiredAreasID"))})
     return out
 
 
@@ -513,8 +538,9 @@ def stat_keys(raw: dict[int, int]) -> dict[str, float]:
     return out
 
 
-def era_item(r: dict, effects: dict, equip: list[str], ranged: set[str]) -> dict[str, float]:
-    """A Classic Era row's stats: amounts in the row, the rest on equip spells."""
+def era_item(r: dict, effects: dict, equip: list[str], ranged: set[str], cond: dict[str, str]) -> dict[str, float]:
+    """A Classic Era row's stats: amounts in the row, the rest on equip
+    spells that always apply (`cond`: conditions())."""
     raw: dict[int, int] = {}
     for n in range(10):
         sid, amount = i(r.get(f"StatModifier_bonusStat_{n}")), i(r.get(f"StatModifier_bonusAmount_{n}"))
@@ -522,6 +548,8 @@ def era_item(r: dict, effects: dict, equip: list[str], ranged: set[str]) -> dict
             raw[sid] = raw.get(sid, 0) + amount
     st = stat_keys(raw)
     for sid in equip:
+        if sid in cond:
+            continue
         b = bonus_stats(effects.get(sid, []))
         if sid in ranged and b.get("hitRating"):
             b["rangedHit"] = b.pop("hitRating") * 10
@@ -626,6 +654,7 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
     era_n = 0
     if era:
         effects = spell_effects(era["SpellEffect"])
+        econd = conditions(era)
         equip: dict[str, list[str]] = collections.defaultdict(list)
         for e in era["ItemEffect"]:
             if e["TriggerType"] == "1":
@@ -638,8 +667,8 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
                     or i(r["InventoryType"]) not in GEAR_INV or not r["Display_lang"].strip():
                 continue
             dmg = (i(r["MinDamage_0"]), i(r["MaxDamage_0"])) if i(it["ClassID"]) == 2 and i(r["MaxDamage_0"]) else None
-            e = entry(r, it, era_item(r, effects, equip.get(k, []), cl.ranged_only), f(r.get("Resistances_0")), dmg,
-                      "era")
+            st = era_item(r, effects, equip.get(k, []), cl.ranged_only, econd)
+            e = entry(r, it, st, f(r.get("Resistances_0")), dmg, "era")
             out[k] = e
             era_n += 1
     return dict(sorted(out.items(), key=lambda kv: int(kv[0]))), era_n, dict(sorted(cl.not_scored.items()))

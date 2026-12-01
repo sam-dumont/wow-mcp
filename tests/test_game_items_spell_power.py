@@ -157,16 +157,22 @@ def test_caster_damage_rule():
 
 
 @pytest.mark.parametrize("iid, key, value", [
-    ("279892", "mp5", 4),        # Wisdom of Ursol: "Restores 4 mana per 5 sec."
-    ("271905", "mp5", 3),        # Enriched Seal: the first spell (the second is a conditional one)
+    ("271905", "mp5", 3),        # Enriched Seal: "Restores 3 mana per 5 sec." (its +6 in forests is conditional)
     ("21566", "spellPen", 2),    # Rune of Perfection: magical resistances lowered by 2
 ])
 def test_other_equip_lines(items, iid, key, value):
     assert items[iid]["stats"][key] == value
 
 
-def test_attack_power_against_a_creature_type_is_left_out_and_counted(items):
-    assert "ap" not in items["13209"]["stats"]  # Seal of the Dawn: +78 against undead only
+@pytest.mark.parametrize("iid, key, condition", [
+    ("279892", "mp5", "only in some areas"),          # Wisdom of Ursol: +4 "in Forest and Grassland areas"
+    ("18472", "mp5", "only in some areas"),           # Royal Seal of Eldre'Thalas: +9 "in Haunted areas"
+    ("13209", "ap", "only against a creature type"),  # Seal of the Dawn: +78 against undead
+])
+def test_a_conditional_equip_effect_is_left_out_and_counted(items, iid, key, condition):
+    """An effect that applies only under a condition the spell's own data
+    states (SpellCastingRequirements' areas, an aura against one creature
+    type) isn't scored, and the catalog counts it by its condition."""
+    assert key not in items[iid]["stats"], items[iid]["name"]
+    assert gear.game_items()["source"]["equip_not_scored"]["effects"][condition] >= 1
     assert items["18537"]["stats"]["ap"] == 30  # Counterattack Lodestone: its plain attack power stays
-    noted = gear.game_items()["source"]["equip_not_scored"]["effects"]
-    assert noted["attack power against a creature type"] >= 1

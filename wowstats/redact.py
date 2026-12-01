@@ -492,7 +492,7 @@ ZOGZOG: dict[str, dict] = {
         "badges": {**_keys("title", "caption"), "legend": [_keys("tier", "label", "says")]},
         "slots": [{**_keys("slot", "slot_name", "negligible"),
                    "standing": _keys("rank", "pct", "label", "badge", "tier", "negligible"),
-                   "left_out": _keys("item_id", "name", "score", "rule", "why", "says"),
+                   "left_out": _keys("item_id", "name", "score", "rule", "why", "says", "detail"),
                    "current": ADVICE_ITEM, "best": {**UPGRADE_PAIR, "cost": COST},
                    "next": UPGRADE_PAIR, "bis": BIS, "pick": PICK}],
         "upgrades": [UPGRADE_PAIR],
