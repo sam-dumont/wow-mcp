@@ -356,3 +356,28 @@ def test_summoned_loot_only_counts_when_the_character_can_start_the_encounter():
     loot = gear.instance_loot(only_band, sheet, level=60, held={"bags": [18746]})
     assert loot["2057"][0]["drops"][0]["npc_id"] == 14516
     assert "Divination Scryer" in loot["2057"][0]["drops"][0]["summon"]
+
+
+def test_a_boss_placed_nowhere_takes_the_dungeon_its_encounter_list_names():
+    """forever-db 2026.11.2 has Krol'dok Stronghold's bosses with no spawn
+    and no level, and ForeverDB.net names the boss "NPC 258972": the drops
+    read as a creature nobody places, a long shot (Shadecaster's Leggings,
+    which the owner looted there on 2026-12-01). The client's DungeonEncounter
+    list for the dungeon names the boss, so the drop is the dungeon's."""
+    ref = gear.reference()
+    who = gear.Who(cls="PRIEST", level=46, side=1, race_id=1, professions={}, done=set(), zone=None)
+    for item in (274999, 274998):  # Shadecaster's Leggings, Shadowlight Athame
+        raw = next(s for s in ref.data["sources"][str(item)] if s.get("npc") == 258972)
+        assert raw["zone_name"] == "Krol'dok Stronghold" and raw["npc_name"] == "Twilight Commander Zarmok"
+        out = gear._source(ref, raw, who, ref.item(item))
+        assert out["instance"] == "dungeon" and out["levels"] == [40, 47] and not out.get("unplaced")
+        assert gear.source_effort(out) != gear.LONG_SHOT
+        assert "Twilight Commander Zarmok in Krol'dok Stronghold" in gear.source_text(out)
+
+
+def test_encounter_area_is_one_instance_or_none():
+    krol = forever.encounter_area("Twilight Commander Zarmok")
+    assert forever.area(krol)["name"] == "Krol'dok Stronghold"
+    assert forever.encounter_area("Viktor the Vile") is not None  # Ruins of Lordaeron, Forever's own
+    assert forever.encounter_area("Hogger") is None  # an open-world creature
+    assert forever.encounter_area(None) is None

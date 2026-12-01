@@ -404,9 +404,19 @@ def foreverdb_sources(items: dict, quests: dict, gear_quests: dict, data: dict |
                             "raid": bool(x.get("raid"))})
             elif k in ("creature", "rare"):
                 aid, zname = (npc_zone or {}).get(x.get("npc")) or (None, None)
-                raw.append({**base, "kind": "drop", "npc": x.get("npc"), "npc_name": x.get("name"),
-                            "pct": x.get("pct"), "rare": k == "rare", "zone": aid,
-                            "zone_name": zname or (npcs.get(str(x.get("npc"))) or {}).get("zone")})
+                zname = zname or (npcs.get(str(x.get("npc"))) or {}).get("zone")
+                name = x.get("name")
+                if not aid and not zname and x.get("npc"):
+                    # Placed nowhere upstream (forever-db 2026.11.2 has
+                    # Krol'dok Stronghold's bosses with no spawn): a boss the
+                    # client's encounter list names is in that dungeon.
+                    known = name if name and not re.fullmatch(r"NPC \d+", str(name)) else \
+                        questwork.creature(x["npc"]).get("name")
+                    aid = forever.encounter_area(known)
+                    if aid:
+                        name, zname = known, (forever.area(aid) or {}).get("name")
+                raw.append({**base, "kind": "drop", "npc": x.get("npc"), "npc_name": name,
+                            "pct": x.get("pct"), "rare": k == "rare", "zone": aid, "zone_name": zname})
             elif k == "world":
                 raw.append({**base, "kind": "drop", "world": True, "level_min": x.get("level_min"),
                             "level_max": x.get("level_max")})
