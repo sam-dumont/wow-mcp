@@ -444,6 +444,12 @@ def talent_rows(changes: list[dict]) -> list[dict]:
     return out
 
 
+def _whole(h: dict) -> dict:
+    """A talent history as answered: without _talent_history's mark."""
+    h.pop("_partial", None)
+    return h
+
+
 def _utc(t: float) -> str:
     return datetime.fromtimestamp(float(t), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -748,6 +754,30 @@ class Views:
         return out
 
     def talent_history(self, char: str, cls, live: bool = True) -> dict:
+        """_talent_history, once per copy of the character's events and
+        Battle.net read: kept with the copy (copies.Copy.kept, as
+        fight_builds), outside the prepared tables, gone with it. A request
+        then costs one instant query to vm-wow (talent_read_at, what
+        stores.talent_readings keys its own reuse on, with the UTC day:
+        its window slides) instead of the semantic layer's questions:
+        /api/fights reads it per request to key its kept answer. vm-wow not
+        answering, or the talent catalog missing while it was needed, at
+        any of its reads: handed out that once and kept nowhere, never an
+        "unknown" kept as "none"."""
+        cp = self.layer_copy(char)
+        if cp is None or not hasattr(cp, "kept"):
+            return _whole(self._talent_history(char, cls, live))
+        read_at = None
+        if live and getattr(self.store, "profile_vm_url", ""):
+            try:
+                read_at = self.store.talent_read_at(char)
+            except Exception:  # noqa: BLE001 - vm-wow down: the answer says so, and is not kept
+                return _whole(self._talent_history(char, cls, live))
+        stamp = (live, read_at, datetime.now(UTC).strftime("%Y-%m-%d"))
+        return _whole(cp.kept(("talent_history", cls, stamp), lambda: self._talent_history(char, cls, live),
+                              keep=lambda h: not h.get("_partial")))
+
+    def _talent_history(self, char: str, cls, live: bool = True) -> dict:
         """How the talents changed, from the state history (wowstats.analysis.
         state, read through the semantic layer's state and state_changes
         models), every source it holds and none hidden: WoWSims Exporter's
@@ -875,7 +905,7 @@ class Views:
         a = missing.addons().get("foreverdb") or {}
         if not any(x["source"] in ("wowsims", "foreverdb") and x["status"] != "no_events" for x in sources) and a:
             res["addon"] = {"name": a.get("name"), "url": a.get("url"), "then": a.get("then")}
-        cat = None
+        cat, partial = None, False
         builds = addon_builds(ask, trees)
         if live:
             info = TALENT_SOURCES["battlenet"]
@@ -888,8 +918,10 @@ class Views:
                     readings = self.store.talent_readings(char, days)
                 except Exception:  # noqa: BLE001 - vm-wow didn't answer: said so on the source
                     bn["status"], bn["why"], readings = "unavailable", "unreachable", []
+                    partial = True
                 if readings:
                     cat = talents.shared().get()
+                    partial = partial or (cat is None and talents.shared().on)
                     # Each reading with the one before it: a change lies between the last read
                     # that showed the build before and the first that showed this one.
                     by_t = {x["t"]: (x, prev) for prev, x in zip(readings, readings[1:], strict=False)}
@@ -940,11 +972,13 @@ class Views:
             sources.append(bn)
             res["available"] = res["available"] or bn["status"] in ("current", "behind")
             if any(x["source"] == "wowsims" and x["status"] != "no_events" for x in sources):
+                cat = cat or talents.shared().get()
+                now = self.bnet_talents(char)
+                partial = partial or (cat is None and talents.shared().on) or bool((now or {}).get("error"))
                 try:
-                    res["not_recorded"] = wowsims.missing_from(cat or talents.shared().get(), cls,
-                                                               self.bnet_talents(char))
+                    res["not_recorded"] = wowsims.missing_from(cat, cls, now)
                 except Exception:  # noqa: BLE001 - the gap list is a footnote: without it, no list
-                    res["not_recorded"] = []
+                    res["not_recorded"], partial = [], True
         out.sort(key=lambda c: c["t"], reverse=True)
         res["changes"] = talent_rows(out)
         res["builds"] = sorted(builds, key=lambda b: (b["from_t"], b["source"]))
@@ -952,6 +986,8 @@ class Views:
         res["disagree"] = _with_battlenet(_talent_disagreements(ask), res["builds"])
         if not res["available"]:
             res["why"] = "no_source"
+        # A source that failed under this answer (talent_history keeps none such).
+        res["_partial"] = partial
         return res
 
     def fight_builds(self, char: str, history: dict) -> dict:

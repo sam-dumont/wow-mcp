@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import time
 import urllib.parse
+import warnings
 from datetime import timedelta
 
 import pytest
@@ -149,10 +150,14 @@ def test_a_restart_serves_from_disk_without_building(demo, built, cold, run_app_
     build = again._build
     again._build = lambda key, fn, lock: computed.append(key) or build(key, fn, lock)
     srv = run_app_module(again)
+    took = {}
     for path, (_, fresh) in cold.items():
         ms, got = timed(srv, path)
-        assert ms < FROM_SET_MS, f"{path} after a restart: {ms:.0f} ms (limit {FROM_SET_MS:.0f} ms)"
+        took[path.split("?")[0]] = max(round(ms), took.get(path.split("?")[0], 0))
+        assert ms < FROM_SET_MS, f"{path} after a restart: {ms:.0f} ms (limit {FROM_SET_MS:.0f} ms); so far: {took}"
         assert same(got) == same(fresh), path
+    # Each answer's time in the run's log, passed or not (the warnings summary).
+    warnings.warn(f"after a restart, ms per answer: {took}", stacklevel=1)
     assert computed == [], f"worked out after a restart: {computed}"
     # Nothing moved while it was down: the first check builds nothing but
     # the market's two answers, on their own clock (a full rebuild then held
