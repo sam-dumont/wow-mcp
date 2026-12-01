@@ -43,16 +43,20 @@ import json
 import math
 import os
 import re
+import statistics
 import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE / "kb"))
+# Appended, not first: a file in tools/ named like a standard module can't
+# stand in for it. CI runs this file from the base commit's tools/ with
+# `python3 -I` (ci.yml's changes job), and the pull request's tree is only read.
+sys.path.append(str(HERE))
+sys.path.append(str(HERE / "kb"))
 
 import allowed  # noqa: E402  tools/kb/allowed.py: what the KB job may merge by itself
-from change_rules import ROOT, is_browser, select  # noqa: E402
+from change_rules import ROOT, all_tests, direct_imports, is_browser, select, text_of  # noqa: E402, F401
 
 EVAL = "tests/test_eval_mcp.py"  # ci.yml runs it on its own ("MCP answers and probes")
 WINDOWS = "tests/test_windows_e2e.py"
@@ -108,6 +112,16 @@ DEMO = (
     "tests/test_browser.py",
     "tests/test_model3d_browser.py",
 )
+# What pages.yml's pull request filter names beyond DEMO: the site itself
+# (built and link-checked without the demo when DEMO isn't reached).
+SITE = (
+    "README.md",
+    "docs/*",
+    "tools/docs_values.py",
+    "tools/polestar-tag",
+    "data/route-reference.json",
+    ".github/workflows/pages.yml",
+)
 # The compose kit's nine-model step: its compose files, the seed it runs
 # (deploy/compose/compose.demo.yaml mounts it), the roster pin, the check,
 # and the model code.
@@ -160,27 +174,46 @@ def _kb_merges(path: str) -> bool:
 
 
 def everything(why: str) -> dict:
-    return {"full": True, **dict.fromkeys(JOBS, True), "pytest_files": [], "browser_files": [],
-            "pytest_parts": PARTS, "browser_parts": BROWSER_PARTS, "why": [why]}
+    return {"full": True, **dict.fromkeys(JOBS, True), "pytest_parts": [], "browser_parts": [], "why": [why]}
 
 
-def pytest_parts(files: list[str], with_eval: bool) -> int:
-    """As many parts as the selection's measured seconds need for each to
-    stay within a part of the whole suite (tests/shard_times.json; a file it
-    doesn't know weighs its median, as tests/conftest.py does), PARTS at most.
-    The MCP file counts once per runner core, as conftest's split counts it."""
-    import statistics
-
+def split(files: list[str], k: int, first_load: float = 0.0) -> list[list[str]]:
+    """tests/conftest.py's split, on the scope's files: the slowest first,
+    each to the part with the fewest measured seconds so far (a file the
+    table doesn't know weighs its median). `first_load`: the MCP file, run
+    alone before part 1's run."""
     times = json.loads(SHARD_TIMES.read_text())
     default = statistics.median(times.values())
+    load, parts = [0.0] * k, [[] for _ in range(k)]
+    load[0] += first_load
+    for f in sorted(files, key=lambda f: (-float(times.get(f, default)), f)):
+        i = min(range(k), key=lambda i: load[i])
+        load[i] += float(times.get(f, default))
+        parts[i].append(f)
+    return [sorted(p) for p in parts]
+
+
+def pytest_parts(files: list[str], with_eval: bool) -> list[list[str]]:
+    """The scope's files in as many parts as their measured seconds need for
+    each to stay within a part of the whole suite (tests/shard_times.json),
+    PARTS at most. The MCP file runs alone in part 1 and counts once per
+    runner core, as conftest's split counts it. A part left with no file is
+    dropped, except part 1 when it runs the MCP file."""
+    times = json.loads(SHARD_TIMES.read_text())
+    default = statistics.median(times.values())
+    eval_load = times.get(EVAL, 0) * 4 if with_eval else 0
     whole = sum(times.values()) + times.get(EVAL, 0) * 3
-    need = sum(times.get(f, default) for f in files) + (times.get(EVAL, 0) * 4 if with_eval else 0)
-    return max(1, min(PARTS, math.ceil(need / (whole / PARTS)), max(1, len(files))))
+    need = sum(times.get(f, default) for f in files) + eval_load
+    k = max(1, min(PARTS, math.ceil(need / (whole / PARTS)), max(1, len(files))))
+    parts = split(files, k, eval_load)
+    return [p for i, p in enumerate(parts) if p or (i == 0 and with_eval)]
 
 
-def scope(paths: list[str], event: str) -> dict:
-    """{full, one bool per job in JOBS, pytest_files, browser_files, why}.
-    Empty file lists with the job on mean the whole suite."""
+def scope(paths: list[str], event: str, deleted: frozenset[str] = frozenset()) -> dict:
+    """{full, one bool per job in JOBS, pytest_parts, browser_parts, why}:
+    the parts' test files, empty lists on a full run (each part then takes
+    its share of the whole suite with --shard). A test file or a job is left
+    out only when the rules show the change can't reach it."""
     if event not in ("pull_request", "push"):
         return everything(f"{event}: everything runs")
     if not paths:
@@ -190,59 +223,72 @@ def scope(paths: list[str], event: str) -> dict:
             return everything(f"{p}: every job reads it, everything runs")
         if _kb_merges(p):
             return everything(f"{p}: on the knowledge base's self-merge list, everything runs")
-    full, tests, why = select(paths)
+    full, tests, why = select(paths, deleted)
     if full:
         return everything("; ".join(w for w in why if "FULL" in w) or "the rules ask for the whole suite")
-    bad = sorted(t for t in tests if not SAFE.match(t))
+    bad = sorted(t for t in {*tests, *paths} if not SAFE.match(t))
     if bad:
-        return everything(f"test file names that are not plain paths: {bad[:3]}")
+        return everything(f"file names that are not plain paths: {bad[:3]}")
     fast = sorted(t for t in tests if not is_browser(t))
     browser = sorted(t for t in tests if is_browser(t) and t != DEMO_TEST)
-    demo = any(_matches(p, DEMO) for p in paths)
-    compose = any(_matches(p, COMPOSE) for p in paths)
-    image = any(_matches(p, IMAGE) for p in paths)
     files = [t for t in fast if t != EVAL]
     return {
-        "pytest_parts": pytest_parts(files, EVAL in fast),
-        # More parts than files would leave a part with nothing to run.
-        "browser_parts": max(1, min(BROWSER_PARTS, len(browser))),
         "full": False,
         "pytest": bool(files),
-        "pytest_files": files,
+        "pytest_parts": pytest_parts(files, EVAL in fast),
         "mcp_eval": EVAL in fast,
         "browser": bool(browser),
-        "browser_files": browser,
+        # As many parts as files, BROWSER_PARTS at most.
+        "browser_parts": [p for p in split(browser, max(1, min(BROWSER_PARTS, len(browser)))) if p],
         "logsql": any(t in fast for t in LOGSQL) or "deploy/compose/compose.yaml" in paths,
         "windows": WINDOWS in fast,
-        "image": image,
-        "compose": compose,
-        "demo": demo,
+        "image": any(_matches(p, IMAGE) for p in paths),
+        "compose": any(_matches(p, COMPOSE) for p in paths),
+        "demo": any(_matches(p, DEMO) for p in paths),
         "why": why,
     }
 
 
 def outputs(found: dict) -> dict[str, str]:
+    """What the workflows read. On a full run the parts are 1 to 4 and 1/3
+    to 3/3 with no files (--shard splits the whole suite) and the MCP file
+    runs in part 2 (tests/conftest.py's RUN_ALONE); a scoped run names each
+    part's files and runs the MCP file in part 1."""
     out = {k: str(found[k]).lower() for k in ("full", *JOBS)}
-    out["pytest_files"] = " ".join(found["pytest_files"])
-    out["pytest_shards"] = json.dumps(list(range(1, found["pytest_parts"] + 1)))
-    # tests/conftest.py puts the MCP file's load on part 2 when there is one.
-    out["eval_shard"] = "2" if found["pytest_parts"] >= 2 else "1"
-    out["browser_shards"] = json.dumps([f"{k}/{found['browser_parts']}" for k in range(1, found["browser_parts"] + 1)])
-    out["browser_files"] = " ".join(found["browser_files"])
+    if found["full"]:
+        shards, files = list(range(1, PARTS + 1)), {}
+        bshards, bfiles = [f"{k}/{BROWSER_PARTS}" for k in range(1, BROWSER_PARTS + 1)], {}
+        out["eval_shard"] = "2"
+    else:
+        parts, bparts = found["pytest_parts"] or [[]], found["browser_parts"] or [[]]
+        shards = list(range(1, len(parts) + 1))
+        files = {str(i): " ".join(p) for i, p in zip(shards, parts, strict=True) if p}
+        bshards = [f"{k}/{len(bparts)}" for k in range(1, len(bparts) + 1)]
+        bfiles = {k: " ".join(p) for k, p in zip(bshards, bparts, strict=True) if p}
+        out["eval_shard"] = "1"
+    out["pytest_shards"] = json.dumps(shards)
+    out["pytest_part_files"] = json.dumps(files, separators=(",", ":"))
+    out["browser_shards"] = json.dumps(bshards)
+    out["browser_part_files"] = json.dumps(bfiles, separators=(",", ":"))
     return out
 
 
-def changed(base: str, head: str, event: str) -> list[str]:
+def changed(base: str, head: str, event: str) -> tuple[list[str], frozenset[str]]:
+    """(changed paths, those deleted at the head). --no-renames: a rename is
+    its old name deleted and its new one added, so what used the old name is
+    reached."""
     if not base or set(base) == {"0"}:
-        return []
+        return [], frozenset()
     # A pull request: what its branch changed since it left the base. A push:
     # what the pushed commits changed.
     rng = f"{base}...{head}" if event == "pull_request" else f"{base}..{head}"
-    r = subprocess.run(["git", "diff", "--name-only", rng], cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run(["git", "diff", "--name-status", "--no-renames", rng], cwd=ROOT, capture_output=True,
+                       text=True)
     if r.returncode:
         print(f"ci_scope: git diff {rng} failed, everything runs: {r.stderr.strip()}", file=sys.stderr)
-        return []
-    return sorted({p for p in r.stdout.splitlines() if p})
+        return [], frozenset()
+    rows = [line.split("\t", 1) for line in r.stdout.splitlines() if "\t" in line]
+    return sorted({p for _, p in rows}), frozenset(p for st, p in rows if st.startswith("D"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -252,9 +298,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--head", default="HEAD")
     ap.add_argument("--paths", nargs="*", help="pretend these are the changed paths")
     args = ap.parse_args(argv)
-    paths = args.paths if args.paths is not None else (
-        changed(args.base, args.head, args.event) if args.event in ("pull_request", "push") else [])
-    found = scope(paths, args.event)
+    if args.paths is not None:
+        # A path not in the tree counts as deleted.
+        paths, deleted = args.paths, frozenset(p for p in args.paths if not (ROOT / p).exists())
+    elif args.event in ("pull_request", "push"):
+        paths, deleted = changed(args.base, args.head, args.event)
+    else:
+        paths, deleted = [], frozenset()
+    found = scope(paths, args.event, deleted)
     print("\n".join(found["why"]))
     lines = [f"{k}={v}" for k, v in outputs(found).items()]
     print("\n".join(lines))
@@ -263,8 +314,8 @@ def main(argv: list[str] | None = None) -> int:
             f.write("\n".join(lines) + "\n")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as f:
-            f.write("### What this change runs\n\n" + "\n".join(f"- `{k}`: {v}" for k, v in outputs(found).items()
-                                                               if not k.endswith("_files")) + "\n")
+            lines_md = "\n".join(f"- `{k}`: {v}" for k, v in outputs(found).items())
+            f.write(f"### What this change runs\n\n{lines_md}\n")
     return 0
 
 

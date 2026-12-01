@@ -23,16 +23,24 @@ on:
       - README.md
       - docs/**
       - site/**
+      # The demo's own code: tools/ci_scope.py's DEMO, which
+      # tests/test_ci_scope.py keeps equal to this list.
       - tools/fixtures/**
       - tests/demo_models.py
+      - tests/degraded.py
+      - tests/test_browser.py
+      - tests/test_model3d_browser.py
       - tests/test_demo_complete_browser.py
+      - tests/test_local_demo_complete_browser.py
       - web/model3d/**
-      - web/app.js
-      - web/items.js
       - wowstats/publish.py
-      - wowstats/itemcard.py
-      - wowstats/talents.py
-      - wowstats/upstream.py
+      - wowstats/pictures.py
+      - wowstats/static.py
+      - wowstats/renderer.py
+      - wowstats/model3d.py
+      - wowstats/character3d.py
+      - wowstats/assets.py
+      - deploy/compose/compose.yaml
       - tools/docs_values.py
       - tools/polestar-tag
       - data/route-reference.json
@@ -113,7 +121,20 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 tools/ci_scope.py --event "$EVENT" --base "$BASE" --head "$HEAD"
+        # The scope and its rules come from the base commit, run isolated
+        # (-I); the pull request's tree is only read (WOW_SCOPE_ROOT). A base
+        # without them (the pull request that adds them) runs everything.
+        run: |
+          set -euo pipefail
+          tools=$GITHUB_WORKSPACE/tools
+          if [[ -n $BASE && -n ${BASE//0/} ]] && git cat-file -e "$BASE:tools/ci_scope.py" 2>/dev/null; then
+            mkdir -p "$RUNNER_TEMP/scope"
+            git archive "$BASE" tools | tar -x -C "$RUNNER_TEMP/scope"
+            tools=$RUNNER_TEMP/scope/tools
+          elif [[ $EVENT == pull_request || $EVENT == push ]]; then
+            EVENT=no-scope-at-base
+          fi
+          WOW_SCOPE_ROOT=$GITHUB_WORKSPACE python3 -I "$tools/ci_scope.py" --event "$EVENT" --base "$BASE" --head "$HEAD"
 
   build:
     needs: [visibility, changes]

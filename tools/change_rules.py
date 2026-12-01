@@ -11,30 +11,41 @@ from __future__ import annotations
 
 import ast
 import functools
+import os
 import re
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+# WOW_SCOPE_ROOT: the checkout whose tests are read, when CI runs the base
+# commit's copy of this file against a pull request's head.
+ROOT = Path(os.environ.get("WOW_SCOPE_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 
 FULL = "FULL"  # the whole non-browser suite
 OWN = "OWN"  # tests/test_<module>*.py plus every test that reaches the module through imports
 BROWSER = "BROWSER"  # every browser test
 NONE = "NONE"  # nothing to run
 NAMED = "NAMED"  # every test whose source names the file (a script it runs, a file it reads)
+HELPER = "HELPER"  # a tests/ module that is not a test file: every test that imports it
+CONFTEST = "CONFTEST"  # a conftest below tests/: every test file under its folder
 
 # First match wins. (regex on the repo-relative path, what it selects): globs
 # are relative to the repo root; FULL, OWN, BROWSER and NONE are above.
 RULES: list[tuple[str, list[str]]] = [
     # Can change every test: the safe fallback.
     (r"^(tests/conftest\.py|tests/__init__\.py|pyproject\.toml|uv\.lock|Dockerfile|Makefile)$", [FULL]),
-    # A test file: itself.
-    (r"^tests/.*\.py$", ["SELF"]),
+    # The package itself: every module and test imports it.
+    (r"^wowstats/__init__\.py$", [FULL]),
+    # A test file: itself. A sub-conftest: the tests under it. Any other
+    # module under tests/ (a helper, a fake, a fixture builder): the tests
+    # that import it, however deep.
+    (r"^tests/(.*/)?test_[^/]*\.py$", ["SELF"]),
+    (r"^tests/(.*/)?conftest\.py$", [CONFTEST]),
+    (r"^tests/.*\.py$", [HELPER]),
     # Browser-facing code: the pages, their styles and scripts, what renders them.
     (r"^web/model3d/", ["tests/test_*model3d*.py", "tests/test_m3d*.py", "tests/test_3dcases.py"]),
     (r"^web/", [BROWSER]),
     (r"^wowstats/(ui|views|static|pictures)\.py$", [BROWSER, OWN]),
-    (r"^wowstats/mcp/helppage\.(css|js|py)$", ["tests/test_help_full_browser.py", "tests/mcp/test_helppage.py"]),
+    (r"^wowstats/mcp/helppage\.(css|js|py)$", ["tests/test_help_full_browser.py", "tests/mcp/test_helppage.py", OWN]),
     (r"^site/", ["tests/test_browser.py", "tests/test_links.py"]),
     # The knowledge base: its tests only.
     (r"^(data/kb/|data/kb-reference|tools/kb/)",
@@ -153,25 +164,119 @@ def importers(path: str) -> list[str]:
     if len(parts) < 2:
         return []
     target = ".".join(parts)
-    # Browser files are left out: they reach everything through the server, and run only when a rule names them.
-    return [t for t in all_tests() if not is_browser(t)
-            and target in set().union(*(reach(m) for m in direct_imports(t))) | direct_imports(t)]
+    # A browser file counts only when it imports the module itself: through
+    # the server it reaches everything, and runs for that only when a rule
+    # names it.
+    return [t for t in all_tests() if target in direct_imports(t)
+            or (not is_browser(t) and target in _reached_by(t))]
+
+
+@functools.cache
+def _reached_by(test: str) -> frozenset[str]:
+    return frozenset().union(*(reach(m) for m in direct_imports(test)))
+
+
+@functools.cache
+def text_of(rel: str) -> str:
+    try:
+        return (ROOT / rel).read_text(errors="replace")
+    except OSError:
+        return ""
 
 
 def naming(path: str) -> list[str]:
     """Test files whose source mentions this file's name (a script a test runs)."""
     name = Path(path).name
-    return [t for t in all_tests() if name in (ROOT / t).read_text(errors="replace")]
+    return [t for t in all_tests() if name in text_of(t)]
+
+
+# A test that lists files (a glob, a walk, git ls-files) reads every file
+# under a folder it names; `git ls-files` reads every tracked file.
+WALKS = ("glob(", "iterdir(", "os.walk", "listdir(", "scandir(")
+EVERY_FILE = "ls-files"
+
+
+def readers(path: str) -> set[str]:
+    """Test files that can read this file: their source names its path or
+    file name, or walks a folder it is in (the folder as a quoted string next
+    to a glob or walk), or lists every tracked file. Read from the tests'
+    source, as written: a test that builds the name some other way isn't
+    seen, so the rules' FULL entries stay for those folders."""
+    name = Path(path).name
+    dirs = [str(d) for d in Path(path).parents if str(d) != "."]
+    quoted = {f"{q}{x}{end}" for d in dirs for x in (d, Path(d).name) for q in "\"'" for end in (q, "/")}
+    out = set()
+    for t in all_tests():
+        if t == path:
+            continue
+        text = text_of(t)
+        if (name in text or path in text or EVERY_FILE in text
+                or (any(w in text for w in WALKS) and any(q in text for q in quoted))):
+            out.add(t)
+    return out
+
+
+def tests_dir_modules() -> list[str]:
+    return sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("*.py"))
+
+
+def helper_users(path: str) -> tuple[bool, set[str]]:
+    """(full?, test files) for a module under tests/ that is not a test file:
+    every test that imports it, through other helpers and conftests too. Any
+    file under tests/ whose source has the module's name as a word counts as
+    an importer; the top conftest, or no importer found, is a full run."""
+    seen, todo, out = {path}, [path], set()
+    while todo:
+        stem = Path(todo.pop()).stem
+        word = re.compile(rf"\b{re.escape(stem)}\b")
+        users = [m for m in tests_dir_modules() if m not in seen and word.search(text_of(m))]
+        for m in users:
+            seen.add(m)
+            if m == "tests/conftest.py":
+                return True, set()
+            if Path(m).name == "conftest.py":
+                out |= under(m)
+            elif re.search(r"(^|/)test_[^/]*\.py$", m):
+                out.add(m)
+            else:
+                todo.append(m)
+    return (not out), out
+
+
+def under(conftest: str) -> set[str]:
+    folder = str(Path(conftest).parent) + "/"
+    return {t for t in all_tests() if t.startswith(folder)}
+
+
+def is_test_file(path: str) -> bool:
+    return bool(re.search(r"^tests/(.*/)?test_[^/]*\.py$", path))
 
 
 def globs(pattern: str) -> list[str]:
     return sorted(str(p.relative_to(ROOT)) for p in ROOT.glob(pattern))
 
 
-def select(paths: list[str]) -> tuple[bool, set[str], list[str]]:
-    """(full non-browser run?, test files, why per path)."""
+def select(paths: list[str], deleted: frozenset[str] | set[str] = frozenset()) -> tuple[bool, set[str], list[str]]:
+    """(full non-browser run?, test files, why per path). A file is left out
+    only when nothing shows it can reach it: the rules' tests, every test
+    that imports or reads the path, and a full run when that can't be told.
+    `deleted`: paths gone at the head (a rename is its old name deleted and
+    its new one added). A deleted test file runs nothing unless another file
+    under tests/ names it; any other deleted file is a full run, since what
+    imported or read it is no longer in the tree to ask."""
     full, tests, why = False, set(), []
     for path in paths:
+        if path in deleted:
+            if is_test_file(path):
+                if _named_anywhere(path):
+                    full = True
+                    why.append(f"{path} -> deleted, still named under tests/: FULL non-browser suite")
+                else:
+                    why.append(f"{path} -> deleted, named by no other test: 0 test files")
+            else:
+                full = True
+                why.append(f"{path} -> deleted: FULL non-browser suite")
+            continue
         # An unknown path runs the full suite.
         actions = next((acts for rx, acts in RULES if re.search(rx, path)), [FULL])
         picked: set[str] = set()
@@ -187,10 +292,23 @@ def select(paths: list[str]) -> tuple[bool, set[str], list[str]]:
                 picked |= set(globs(f"tests/test_{mod}*.py")) | set(importers(path))
             elif a == NAMED:
                 picked |= set(naming(path))
+            elif a == HELPER:
+                helper_full, users = helper_users(path)
+                full |= helper_full
+                picked |= users
+            elif a == CONFTEST:
+                picked |= under(path)
             elif a != NONE:
                 picked |= set(globs(a))
+        picked |= readers(path)
         tests |= picked
-        why.append(f"{path} -> " + ("FULL non-browser suite" if FULL in actions else f"{len(picked)} test files"))
+        was_full = FULL in actions or (HELPER in actions and full)
+        why.append(f"{path} -> " + ("FULL non-browser suite" if was_full else f"{len(picked)} test files"))
+    # Only files there at the head: a deleted test is never handed to pytest.
+    tests = {t for t in tests if (ROOT / t).is_file()}
     return full, tests, why
 
 
+def _named_anywhere(path: str) -> bool:
+    stem = re.compile(rf"\b{re.escape(Path(path).stem)}\b")
+    return any(stem.search(text_of(m)) for m in tests_dir_modules() if m != path)

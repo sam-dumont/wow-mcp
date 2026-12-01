@@ -48,14 +48,3 @@ def test_a_file_run_alone_before_a_part_starts_its_load(tmp_path, monkeypatch):
     # Collected (a run without the --ignore), it's a file like the others.
     assert conftest._shards({"tests/test_eval_mcp.py", "tests/a.py"}, 2)["tests/test_eval_mcp.py"] == 2
 
-
-def test_a_scoped_run_without_the_run_alone_file_balances_all_parts(tmp_path, monkeypatch):
-    """ci.yml's scope (WOW_SHARD_RUN_ALONE=false) runs no MCP file: part 2
-    starts empty like the others."""
-    table = tmp_path / "shard_times.json"
-    table.write_text(json.dumps({"tests/test_eval_mcp.py": 100, "tests/a.py": 10, "tests/b.py": 10}))
-    monkeypatch.setattr(conftest, "SHARD_TIMES", table)
-    monkeypatch.setenv("WOW_SHARD_RUN_ALONE", "false")
-    assert conftest._shards({"tests/a.py", "tests/b.py"}, 2) == {"tests/a.py": 1, "tests/b.py": 2}
-    monkeypatch.delenv("WOW_SHARD_RUN_ALONE")
-    assert conftest._shards({"tests/a.py", "tests/b.py"}, 2) == {"tests/a.py": 1, "tests/b.py": 1}

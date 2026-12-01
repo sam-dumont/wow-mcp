@@ -102,7 +102,24 @@ step, the browser parts (with their files), `logsql`, `windows`, `image`, the co
 kit's nine client models (a step of `image`) and the demo (`site/scripts/build-demo.sh`
 and its browser check in `pages.yml`). Each job reads its output in its `if:`.
 `python3 tools/ci_scope.py --event pull_request --paths <path>...` shows what a change
-would run.
+would run (a path not in the tree counts as deleted).
+
+A test file or a job is left out only when the change can be shown not to reach it:
+
+- A changed file selects the rules' tests, every test that imports it (followed through
+  the package's imports; a browser test when it imports the module itself), and every
+  test that reads it: a test whose source names the file's path or name, walks a folder
+  it is in (the folder named next to a glob or a walk), or lists every tracked file.
+- A module under `tests/` that isn't a test file (a helper, a fake, a fixture builder)
+  selects every test that imports it, through other helpers; one that the top conftest
+  imports, or that nothing imports, runs everything. A conftest below `tests/` selects
+  the tests under its folder.
+- A deleted file runs everything, except a deleted test file no other file under `tests/`
+  names, which runs nothing. A rename is its old name deleted and its new one added
+  (`git diff --no-renames`). A deleted test file is never handed to pytest.
+- Each part gets its own files, and pytest's exit 5 (no test collected) fails it.
+- The scope and its rules run from the base commit's `tools/`, isolated (`python3 -I`);
+  the pull request's tree is only read. A base without them runs everything.
 
 - The demo, the compose kit's step and the image job run for their own code, not for
   everything they import: the demo for `site/`, `tools/fixtures/`, the publisher
@@ -110,8 +127,11 @@ would run.
   (`wowstats/renderer.py`, `model3d.py`, `character3d.py`, `assets.py`, `web/model3d/`) and
   its check's test files; the kit and the image for the compose files, the seed, the roster
   pin and that model code (the image also for `deploy/` and its own check scripts). A change
-  elsewhere in `wowstats/` or `web/` runs its tests and the browser parts the rules map to
-  it; the demo's own check and the image then run at release.
+  elsewhere in `wowstats/` or `web/` runs its tests and the browser tests the rules map to
+  it, or that import or name it, never the whole browser suite; the demo's own check, the
+  image and the compose kit then run at release or on a manual run. `pages.yml`'s pull
+  request filter names the same files (`DEMO` and `SITE` in `tools/ci_scope.py`, kept
+  equal by `tests/test_ci_scope.py`).
 - A pull request and a push to `main` run what their diff can break. A release
   (`release.yml` calls `ci.yml` from its own run, before anything is published), a
   manual run of either workflow on any branch, and the daily pages build run everything.
@@ -124,6 +144,8 @@ would run.
   behaviour for a job skipped by `if:`), so the required `windows` and `image` don't
   wait. `test` fails when the `changes` job did not answer, and passes a skipped part or
   `logsql` only when the scope said nothing in the change reaches it.
+- A docs-only merge reaches the live site with the next daily build or release: a push
+  that doesn't reach the demo isn't published.
 - The browsers' caches a pull request reads are the ones main's runs write. On `main`,
   `ci.yml` runs no browser parts, so the system packages' cache (`browser-debs-...`,
   `tools/ci/browser_packages.sh`) is written by `pages.yml`'s build: the daily build runs

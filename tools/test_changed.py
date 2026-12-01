@@ -58,7 +58,7 @@ def main() -> int:
     if not paths:
         print("no changes against", args.base)
         return 0
-    full, tests, why = select(paths)
+    full, tests, why = select(paths, {p for p in paths if not (ROOT / p).exists()})
     print("\n".join(why))
     fast = sorted(t for t in tests if not is_browser(t))
     browser = sorted(t for t in tests if is_browser(t))
