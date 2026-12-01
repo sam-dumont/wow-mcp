@@ -287,3 +287,11 @@ def test_the_guarded_tables_are_the_exporters_own():
 def test_no_release_moved_means_no_licence_read():
     """Only a moved tag or ForeverDB.net's data asks the network again."""
     assert apply.licence_problems("HEAD", {"data/route-reference.json": b"{}"}) == []
+
+
+def test_a_refusal_after_the_files_are_written_leaves_nothing_behind(repo, tmp_path, monkeypatch):
+    """The last net (allowed.problems on the commits) refuses: the checkout is main again, new files gone."""
+    cand = candidate(repo, tmp_path, [("x", {"data/route-reference.json": "{}\n", "tests/data/new.json": "{}\n"})])
+    monkeypatch.setattr(allowed, "problems", lambda base, head=None: ["paths: a last-net refusal"])
+    refused(repo, run(repo, tmp_path, cand), "a last-net refusal")
+    assert not (repo / "tests/data/new.json").exists()

@@ -378,6 +378,7 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
     """{'base', 'title', 'kinds', 'committed', 'stopped': [reasons]}; the branch made in the checkout."""
     out.mkdir(parents=True, exist_ok=True)
     res = {"base": "", "title": "", "kinds": "", "committed": 0, "stopped": []}
+    written: list[str] = []
     if not candidate.exists():  # the build job handed nothing over (it failed early): nothing to apply
         res["base"] = git("rev-parse", "HEAD").strip()
         return res
@@ -408,6 +409,7 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
         for i, c in enumerate(man["commits"]):
             paths = c["files"] + c["deleted"]
             for p in c["files"]:
+                written.append(p)
                 _write(p, blobs[f"blobs/{i}/{p}"])
             for p in c["deleted"]:
                 _write(p, None)
@@ -421,8 +423,12 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
         res["committed"] = int(bool(git("rev-list", f"{base}..HEAD").strip()))
     except Refused as e:
         reasons = [f"candidate: {r}" for r in e.args]
-        if res["base"]:
-            git("switch", "-q", "-C", branch, res["base"], check=False)
+        if res["base"]:  # back to the base, nothing of the candidate left in the checkout
+            git("switch", "-q", "-f", "-C", branch, res["base"], check=False)
+            git("reset", "-q", "--hard", res["base"], check=False)
+            for p in written:
+                if not _show(res["base"], p):
+                    (ROOT / p).unlink(missing_ok=True)
         res.update(committed=0, stopped=reasons)
         (out / "stopped.json").write_text(json.dumps({"refused": reasons}, indent=1) + "\n", encoding="utf-8")
     return res
