@@ -258,21 +258,46 @@ def test_without_regen_a_conflict_still_refuses(moved_main):
     assert any(c[:3] == ("pr", "edit", "9") and "kb-refused" in c for c in m["calls"])
 
 
-def test_the_lane_made_again_on_main_never_holds_the_apps_token():
-    """The versions lane runs Polestar's code: where it runs again (`land`
-    when main moves under its PR, `reconcile` for an earlier run's PR), its
-    step gets the mirror's read-only token, never the App's write token."""
+def test_upstream_code_runs_only_where_there_is_nothing_to_take():
+    """2026-12-01, the review of #464: a hostile release whose code runs in a
+    job with the App's key can rewrite land.py and allowed.py before they run,
+    or read the key from the runner. Now the build jobs (upstream code, web
+    pages) have no environment, no secret, no App token and no cache; `build`
+    has no OIDC either. `land` and `reconcile` run no lane, no export, no
+    node, nothing from the artifact, and read no cache."""
     yaml = pytest.importorskip("yaml")
-    jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]
-    for job, n in (("land", 2), ("reconcile", 1)):
-        lane = [s for s in jobs[job]["steps"] if "tools/kb/reconcile.py --remake" in s.get("run", "")]
-        assert len(lane) == n, job
-        for s in lane:
-            assert "steps.token" not in json.dumps(s), s["name"]
+    text = (ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text()
+    jobs = yaml.safe_load(text)["jobs"]
+    for name in ("build", "run"):
+        job = jobs[name]
+        blob = json.dumps(job)
+        assert "environment" not in job and "secrets." not in blob and "create-github-app-token" not in blob, name
+        assert set(job["permissions"]) <= {"contents", "id-token"} and job["permissions"]["contents"] == "read"
+    assert jobs["build"]["permissions"] == {"contents": "read"}  # no OIDC where Polestar's code runs
+    assert "versions.sh" in json.dumps(jobs["build"]) and "versions.sh" not in json.dumps(jobs["run"])
+    for name in ("reconcile", "land"):
+        blob = json.dumps(jobs[name])
+        for upstream in ("versions.sh", "--remake", "setup-node", "rebuild.py", "bump.py", "checkout.py"):
+            assert upstream not in blob, (name, upstream)
+    for name, job in jobs.items():
+        for s in job["steps"]:
+            if "setup-uv" in s.get("uses", ""):
+                assert (s.get("with") or {}).get("enable-cache") is False, name
     steps = jobs["land"]["steps"]
+    checkout = next(s for s in steps if "actions/checkout" in s.get("uses", ""))
+    assert checkout["with"]["ref"] == "main"
+    download = next(s for s in steps if "download-artifact" in s.get("uses", ""))
+    assert download["with"]["path"] == "${{ runner.temp }}/candidate"
+    for s in steps:
+        run = s.get("run", "")
+        # Nothing the build job wrote reaches shell text: its values come in through env only.
+        assert "${{" not in run, s.get("name")
+        if "/candidate" in run:
+            assert run.count("/candidate") == 1 and "tools/kb/apply.py apply --candidate" in run, s.get("name")
+    order = [s.get("id") or s.get("name") for s in steps]
+    assert order.index("apply") < order.index("token")  # checked before any token is minted
     lands = [s for s in steps if "tools/kb/land.py --mode" in s.get("run", "")]
-    assert len(lands) == 3 and "--last" in lands[-1]["run"]
-    assert all("--last" not in s["run"] for s in lands[:-1])
+    assert len(lands) == 1 and "--stopped" in lands[0]["run"] and "--last" in lands[0]["run"]
 
 
 def test_a_rebase_done_in_its_own_step_lands_without_fetching_or_gating_again(moved_main, tmp_path):
@@ -297,7 +322,7 @@ def test_every_app_token_is_minted_right_before_the_steps_that_use_it():
     issues failed on a token minted before an hour or more of gates."""
     yaml = pytest.importorskip("yaml")
     jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]
-    long = ("tools/kb/gates.py", "reconcile.py --remake", "--rebase-out")
+    long = ("tools/kb/gates.py", "tools/kb/apply.py apply", "--rebase-out")
     for job in ("reconcile", "land"):
         steps = jobs[job]["steps"]
         minted = {}

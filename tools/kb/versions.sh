@@ -17,13 +17,10 @@
 #
 #   WHY=why.json GH_TOKEN=... tools/kb/versions.sh
 #   KINDS="polestar" TAG=v0.4.2.2 FDB_TAG=data-v2026.11.2 ...   # the run job's Watch step already read them
-#   GATES_BASE=<sha> GATES_OUT=gates.json ...   # then the gates, on what it made
 #
-# Used twice: by the run job, and by the land job when main moved under the
-# PR and the change conflicts with it. Everything here is deterministic, so
-# the land job makes it again on the current main rather than refusing
-# (2026-11-22: #140, Polestar v0.4.2.2, conflicted with semantic wave 1's
-# regenerated plan inputs and was refused).
+# Run only by the build job, which holds no write token and no key: its
+# output is checked as data by the apply job (tools/kb/apply.py). A watch PR
+# that conflicts with a main that moved is made again by the next watch run.
 #
 # Two phases. `check` reads GitHub with GH_TOKEN (a read-only token): which
 # versions moved, Polestar's licence terms and saved tables, the addons'
@@ -189,10 +186,4 @@ else
   why '.rebuild //= $w' "An export failed in the daily rebuild (tools/kb/rebuild.py, the run's \"Versions\" step log says which)."
 fi
 
-# The land job's second try: the gates on what was made again, still with no token.
-if [ -n "${GATES_OUT:-}" ] && [ "$(git rev-parse HEAD)" != "${GATES_BASE:?GATES_BASE: the commit the lane started from}" ]; then
-  export POLESTAR_CHECKOUT="$ps" LUA="$lua"
-  # --no-tests: the PR's own CI runs the suite; tools/kb/land.py merges only when every check is green.
-  uvp tools/kb/gates.py --base "$GATES_BASE" --no-tests --out "$GATES_OUT" --markdown "${GATES_OUT%.json}.md" || true
-fi
 exit 0

@@ -163,16 +163,15 @@ refused, and it says why.
 
 **Every run starts by reconciling what earlier runs left open**, whatever
 its mode, before its own work (the `reconcile` job, `tools/kb/reconcile.py`,
-with the App's token and no model):
+with the App's token, no model and no upstream code):
 
 - every open PR of the job (label `kb-watch`, a `kb-*` branch) is rebased on
   main when BEHIND, and GitHub's auto-merge is turned off where an older run
-  armed it: only the job merges, once every check is green (below). The
-  watch PR, when it conflicts with main, is made again on the current main
-  with the kinds its branch carries (its `watch.json` against where it left
-  main, never what this run saw): `tools/kb/versions.sh` with those kinds,
-  the gates, then `land.py`. A refused or red watch PR is never left to a
-  person: the next watch run rebuilds it from main (below). A model's PR
+  armed it: only the job merges, once every check is green (below). A
+  refused, red or conflicting watch PR is never left to a person: the next
+  watch run rebuilds it from main (below). Nothing here makes it again
+  itself: that runs Polestar's code, which never runs in a job with the
+  App's key (below, "Two jobs, two trust levels"). A model's PR
   (review, refresh, sweep) that conflicts, is labelled `kb-refused` or has a
   failed check waits for a person, and so does a watch PR a person pushed a
   commit to (the job leaves that branch alone). The job then stays with the
@@ -426,17 +425,54 @@ for real new coverage, and both are a person's call on text the players'
 assistants read. The 2026-11-30 review was brought back under budget by
 merging 41 repeated statements by hand.
 
-What the path guard bounds: a data-only upstream (ForeverDB.net,
-forever-db's data release) and honest mistakes from any upstream. A listed
-path must also stay a plain file (no symlink, no executable bit). What it
-does not bound: a hostile Polestar release. Polestar's planner runs with the
-whole checkout in reach, so it can rewrite `tools/kb/land.py` and
-`allowed.py` in the run job. The land job then runs that tree's code with
-the write token. `reconcile --remake` and the land job's regen tries also
-run Polestar's code in jobs that hold the App's key, and on a hosted runner
-a step can read the runner's memory. Closing that means token steps that
-run only main's code against the branch, and the rebase, regen and gates
-in a job with no key. That is not built yet.
+### Two jobs, two trust levels
+
+Since 2026-12-01 (the review of #464), what an upstream controls and what
+holds the App's key never share a job:
+
+- **The build jobs** run what an upstream controls. `build` (watch) runs
+  Polestar's planner and Lua at the new tag, the exporters on its files and
+  on forever-db's and ForeverDB.net's downloads, and the test data
+  generators. `run` (review, refresh, sweep) hands web pages to the model.
+  Neither has an environment, a secret, the App's token, or an Actions cache
+  it reads or writes; `build` has no OIDC token either (only `run` may
+  exchange one, for the model). The mirror's `GITHUB_TOKEN` there only
+  reads, and `versions.sh` drops it before any upstream code runs. Each
+  hands over one artifact (`tools/kb/apply.py pack`): a tar with a manifest
+  (the base commit, the change kinds, each commit's subject and files), the
+  files' bytes, the reasons and the PR text. Everything in it is assumed
+  written by an attacker.
+- **`land`** holds the App's key and runs only main's code, from its own
+  fresh checkout of main. `tools/kb/apply.py apply` reads the tar into
+  memory, never onto disk, and refuses the whole candidate when anything is
+  off: a member that isn't a plain file (a link, a folder, a device, an
+  executable bit), a name with `..`, a leading `/`, a backslash or anything
+  outside `[A-Za-z0-9._/-]`, a file over 16 MB (128 MB in all), a path off
+  `tools/kb/allowed.py`'s list, a pinned line changed beyond its version, a
+  `.json` that isn't JSON, a base that isn't a commit of main, an issue
+  other than the sweep's or the budget's. Then the shrink guard on the data
+  against main's committed file, and the licence checks made again from the
+  releases themselves (`bump.py`'s Polestar and forever-db checks, and
+  ForeverDB.net's licence files against the committed ones). Only then does
+  it commit the files itself, mode 644, one commit per manifest commit, and
+  check the result with `allowed.problems` once more. The gates run next,
+  with main's code on that data, and only then is a token minted. A refused
+  candidate pushes nothing; `land.py --stopped` keeps the one stop issue
+  with the reasons. Nothing from the artifact is run, imported or sourced,
+  and none of its strings reaches a `run:` line: they come in through `env:`.
+- **`reconcile`** runs only main's code too. A watch PR that conflicts with
+  a main that moved is made again by the next watch run's `build`, never in
+  `reconcile` or `land` (both did until 2026-12-01).
+
+What an attacker who controls one upstream release can now reach: the data
+files on `tools/kb/allowed.py`'s list, with any values the checks above and
+the gates let through, which the PR's own CI then tests (with its read-only
+token, as for any PR). Every exported string still reaches the pages and the
+players' assistants, so wrong answers stay possible; code, workflows, the
+Recorder's pin and the key do not. Two limits remain: a release that gets
+root on the `build` runner could write the mirror's Actions cache (no job of
+this workflow reads one; other workflows of the mirror might), and the
+build job's log is the attacker's to write, so read it as such.
 
 ### The gates
 
@@ -474,16 +510,11 @@ opens or edits its PR with the gates' verdict, and:
   main, so a PR goes BEHIND each time something else merges first: the job
   then rebases it (`gh pr update-branch --rebase`, with the App's token, so
   main's checks run again on it) and waits for the new head's checks.
-- **main moved and the change conflicts with it:** in watch mode the change
-  is deterministic, so it is made again instead of refused: the land job
-  resets the branch to the current main, reruns `tools/kb/versions.sh` with
-  the kinds its commits carry (`reconcile.py --remake HEAD`: checks, tag,
-  exports, regenerated test data), gates that, force-pushes the branch and
-  lands it again, twice at most (`land.py --regen`; the third conflict is
-  red, and the next run's `reconcile` makes it again, whatever its mode). The lane runs with the mirror's read-only token for its
-  checks and never the App's. A Polestar bump (#140, 2026-11-22) was
-  refused because another PR had regenerated the same plan inputs during the
-  run. In the model's modes a conflict is still a refusal.
+- **main moved and the change conflicts with it:** in watch mode the run is
+  red and the next watch run makes the change again from the current main
+  (`land.py --regen --last`). Until 2026-12-01 the land job made it again
+  itself, twice, which ran Polestar's code next to the App's key. In the
+  model's modes a conflict is still a refusal.
 - **refused, or a check failed:** the PR stays open (label `kb-refused` for
   a gate's refusal) with the reasons. In watch mode that is one issue, `KB
   watch: the update is stopped`: the gate's reasons or the failed check's
@@ -513,9 +544,9 @@ known tag, so the other kinds in the PR are gated against what main has. The own
 scheduler waits for each run it starts and fails when the run does, which
 raises the lab's usual alert (two red runs in a row: `CronJobNotSucceeding`
 on Slack and the phone). A PR left open by a red run is picked up by the
-next run's `reconcile`, whatever its mode: rebased when BEHIND, made again
-when the watch PR conflicts, merged when green, rebuilt from main by the
-next watch run when refused or red; a model's PR labelled `kb-refused`
+next run's `reconcile`, whatever its mode: rebased when BEHIND, merged
+when green, rebuilt from main by the next watch run when refused, red or
+conflicting; a model's PR labelled `kb-refused`
 keeps every run red until a person merges or closes it.
 
 Once merged, a refresh goes out as a stable patch release (X.Y.Z+1) by
