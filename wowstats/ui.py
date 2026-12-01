@@ -821,7 +821,9 @@ class App:
         built by the builder, again when Battle.net's talent reads move:
         data_mark; outside the prepared tables, gone with the set). An App no
         builder lists works it out when asked."""
-        return self.cached(f"talents:{name}", lambda: self.talent_history(name))
+        if self.prebuilt.watched or getattr(self._building, "answers", None) is not None:
+            return self.cached(f"talents:{name}", lambda: self.talent_history(name))
+        return self.talent_history(name)
 
     def fights(self, name: str) -> dict:
         """The Fights block (Views.fights), with the build in force at each
