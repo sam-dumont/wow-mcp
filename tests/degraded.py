@@ -440,6 +440,10 @@ class VL:
         srv = type("S", (ThreadingHTTPServer,), {"request_queue_size": 64, "daemon_threads": True})
         self.httpd = srv(("127.0.0.1", 0), H)
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
+        # No earlier stand-in's rows here: another test's server on this port
+        # (not every stand-in is this class, nor drops its cache on close)
+        # would answer for this one's (close() below does it for this class).
+        self._forget()
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
     def between(self, lo: datetime | None, hi: datetime | None) -> list[dict]:
@@ -461,6 +465,10 @@ class VL:
         # kernel hands the port out again, and a later test's stand-in there
         # was answered from this one's rows for FRESH_S (test_incomplete's
         # "a second over a page" did not raise, CI shard 1, 30 Nov 2026).
+        self._forget()
+
+    def _forget(self) -> None:
+        """The process's event cache for this URL, dropped."""
         from wowstats import eventcache
 
         with eventcache._SHARED_LOCK:

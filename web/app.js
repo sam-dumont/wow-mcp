@@ -3998,9 +3998,9 @@ function setTab(tab, first) {
   const u = new URL(location.href);
   if (tab !== HOME) u.searchParams.set('tab', tab); else u.searchParams.delete('tab');
   history.replaceState(null, '', u);
-  const due = state.tabLoads && Object.hasOwn(state.tabLoads, tab) ? state.tabLoads[tab] : null;
+  const due = state.tabLoads ? state.tabLoads.get(tab) : null;
   if (due) {
-    delete state.tabLoads[tab];
+    state.tabLoads.delete(tab);
     state.drawn = Promise.allSettled([state.drawn, ...due.map((job) => job())]);
   }
   if (first) return;  // the first load (loadChar) asks for the tab's answers itself, once
@@ -5245,10 +5245,11 @@ async function loadChar(name, quiet) {
     const more = [];
     const sheet = 'overview';
     const lv = SPLIT ? 'leveling' : sheet;
-    state.tabLoads = {};
+    state.tabLoads = new Map();
     const on = (tab, job) => {
       if (tab === state.tab) more.push(job());
-      else (state.tabLoads[tab] ||= []).push(job);
+      else if (state.tabLoads.has(tab)) state.tabLoads.get(tab).push(job);
+      else state.tabLoads.set(tab, [job]);
     };
     if (!PUBLIC) on(sheet, () => loadAdvice(name));
     if (feat('loot')) on(lv, () => loadLoot(name));
