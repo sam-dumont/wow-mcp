@@ -1591,7 +1591,7 @@
    "route_ratio": 0.71,
    "route_s": 49859
   },
-  "route_source": "Polestar 0.4.4 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.4.4.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "sources": {
    "archive": "off",
    "archive_after_days": 89
@@ -6470,7 +6470,7 @@
    "verdict": "on track"
   },
   "roster_note": "Who was in the group comes from ForeverDB_Helper (optional, from ForeverDB.net), whose journal names each groupmate once a day, and from the combat log when it was on. Without either, no addon the kit reads saves names: Polestar_Recorder keeps the party size, Polestar's instance runs the dungeon and the time. \"N of M names known\": the Recorder counted more players than were named.",
-  "route_source": "Polestar 0.4.4 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.4.4.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "runs": [
    {
     "bosses": 7,
@@ -10236,7 +10236,7 @@
     "seconds": 12385
    }
   ],
-  "route_source": "Polestar 0.4.4 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.4.4.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "spec": {
    "name": "Shadow",
    "points": [
