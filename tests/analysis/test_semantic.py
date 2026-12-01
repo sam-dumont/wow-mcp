@@ -727,21 +727,27 @@ def test_records_fall_in_their_dungeon_run(fights):
 
 
 def test_the_compiled_views_are_kept_on_disk(demo, tmp_path, monkeypatch):
-    """A new process reads the views per grain it compiled before (1.6 to
+    """A new process reads the views per grain the builder stored (1.6 to
     5.3 s each start, 2026-11-30), under a key of everything the compile
-    reads: other column types or other code are compiled again."""
+    reads: other column types or other code are compiled again. A request
+    alone compiles in memory and writes nothing (2026-12-01)."""
+    from wowstats import prebuilt
+
     monkeypatch.setenv("WOW_STATE_DIR", str(tmp_path))
     compiled = []
     real = semantic._compile_views
     monkeypatch.setattr(semantic, "_compile_views", lambda sig: compiled.append(sig) or real(sig))
     semantic._view_sql.cache_clear()
+    semantic._SEEN.clear()
     try:
         first = semantic.view_sql(demo["con"])
+        sig = semantic.signature(demo["con"])
+        assert not semantic.views_kept(sig).exists()  # a request writes nothing
+        prebuilt.store_views()  # the builder, after its build
+        assert semantic.views_kept(sig).is_file()
         semantic._view_sql.cache_clear()  # a new process
         again = semantic.view_sql(demo["con"])
         assert again == first and len(compiled) == 1
-        sig = semantic.signature(demo["con"])
-        assert semantic.views_kept(sig).is_file()
         assert semantic.views_kept(sig[:-1]) != semantic.views_kept(sig)
     finally:
         semantic._view_sql.cache_clear()
