@@ -93,15 +93,17 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
 
 
 def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app, built):
-    """Health and the per-request answers of a character the set in hand
-    has (its talent history, the analysis' standing) are not held."""
+    """Health and the per-request reads of a character the set in hand has
+    (the analysis' run file, the nudge) are not held; its talent history is
+    one of the set's answers and waits with the page."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
     upload(store)
     assert srv.get("/healthz")[0] == 200
     assert app.known(CHAR)  # from the set in hand: no wait, no read
-    for path in ("/api/talents", "/api/analysis", "/api/nudge"):
+    for path in ("/api/analysis", "/api/nudge"):
         assert srv.get(f"{path}?name={CHAR}")[0] != 503, path
+    assert srv.get(f"/api/talents?name={CHAR}")[0] == 503
     assert srv.get("/api/config")[0] == 200
 
 

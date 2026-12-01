@@ -321,6 +321,9 @@ class Page:
             d = self._shelf.read(f"snapshot:{name}:{level}")
         return d if self._view == "full" else redact.public("snapshot", d)
 
+    def talents(self, name: str) -> dict:
+        return self._shelf.read(f"talents:{name}")
+
     def fights(self, name: str) -> dict:
         """Read with the talent history the set was built with (App.fights)."""
         self._full_only()
@@ -813,6 +816,13 @@ class App:
         d = self.cached(f"snapshot:{name}:{level}", lambda: self.views.snapshot(name, level))
         return d if self.view == "full" else redact.public("snapshot", d)
 
+    def talents(self, name: str) -> dict:
+        """/api/talents: the talent history as the set keeps it (talents:<name>,
+        built by the builder, again when Battle.net's talent reads move:
+        data_mark; outside the prepared tables, gone with the set). An App no
+        builder lists works it out when asked."""
+        return self.cached(f"talents:{name}", lambda: self.talent_history(name))
+
     def fights(self, name: str) -> dict:
         """The Fights block (Views.fights), with the build in force at each
         fight from the talent history. Built by the builder: the history is
@@ -822,11 +832,7 @@ class App:
         no builder lists reads the history when asked, as /api/talents.
         Full view only: no bundle carries it."""
         self._full_only()
-        if getattr(self._building, "answers", None) is not None:
-            history = self.cached(f"talents:{name}", lambda: self.talent_history(name))
-        else:
-            history = self.talent_history(name)
-        history = as_built(history)
+        history = as_built(self.talents(name))
         return self.cached(fights_key(name, history), lambda: self.views.fights(name, history))
 
     def loot(self, name: str) -> dict:
@@ -1092,6 +1098,7 @@ class App:
                     continue
                 ask(self.api_char, name)
                 tl = ask(self.timeline, name) or {}
+                ask(self.talents, name)
                 if full:
                     news_weeks(name)
                     ask(self.fights, name)
@@ -1609,7 +1616,7 @@ def make_handler(root: App, tenancy=None):
                     if path == "/api/meta":
                         return self.json(200, app.page().meta(name))
                     if path == "/api/talents":
-                        return self.json(200, app.talent_history(name))
+                        return self.json(200, app.page().talents(name))
                     if path == "/api/fights":
                         return self.json(200, app.page().fights(name))
                     if path == "/api/people":

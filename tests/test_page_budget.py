@@ -97,15 +97,14 @@ def demo(tmp_path_factory):
 
 def walk(name: str, levels) -> list[str]:
     """What the page asks for on open and per tab (web/app.js), with the
-    gear page's other modes, but what is per request by design: the talent
-    history (one vm-wow read, ui.App.talent_history) and the analysis (its
-    run file)."""
+    gear page's other modes, but the analysis, read from its run file per
+    request."""
     q = urllib.parse.quote(name)
     return ["/api/config", "/api/chars", f"/api/char?name={q}", "/api/market", "/api/prices",
             f"/api/gear?name={q}", f"/api/loot?name={q}", f"/api/dungeons?name={q}", f"/api/meta?name={q}",
             f"/api/plan?char={q}", f"/api/people?name={q}", f"/api/overview?name={q}",
             f"/api/timeline?name={q}", f"/api/journal?name={q}", f"/api/news?name={q}", f"/api/fights?name={q}",
-            f"/api/gear?name={q}&mode=pvp", f"/api/gear?name={q}&mode=pve&pvp=1",
+            f"/api/talents?name={q}", f"/api/gear?name={q}&mode=pvp", f"/api/gear?name={q}&mode=pve&pvp=1",
             *[f"/api/snapshot?name={q}&level={lv}" for lv in levels]]
 
 

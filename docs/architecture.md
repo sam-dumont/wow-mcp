@@ -341,8 +341,8 @@ Three layers, all in the UI process:
   gold per level over 30 days, the price list's days, a listing leaving
   the sale) changes the answer itself: the set notes the next instant one
   drops a row and is built again then, served as it was until that build is
-  in. The Fights block is in the set with the talent history it was
-  worked out from: that history (Battle.net's reads of the last 3 weeks
+  in. The Talents and Fights blocks are in the set, Fights with the talent
+  history it was worked out from: that history (Battle.net's reads of the last 3 weeks
   among its sources) is a derived answer kept with the set, outside the prepared tables, gone with
   it and rebuilt each day, so never kept past the store's 23 days; the set
   is built again when vm-wow's read times of the characters' talents move
@@ -374,9 +374,9 @@ Three layers, all in the UI process:
   smoke or a test waits on. When only the day or Battle.net's
   profile moved, the set in hand is served until the build is in. A failed
   build stops the wait: the last set is served marked stale (none yet: the
-  store's error). Per request, by design: the Talents block's history
-  (`/api/talents`, one vm-wow read and the copy's kept history), a plan the
-  player asks for (POST /api/plan), `/api/logsql`, the analysis' run file and the nudge, the 3D
+  store's error). The Talents block (`/api/talents`) reads that same stored
+  history. Per request, by design: a plan the player asks for (POST
+  /api/plan), `/api/logsql`, the analysis' run file and the nudge, the 3D
   viewer's answer, and the clock applied on top. The MCP tools never read
   the set. An App no builder lists (a static build, a test's) works its
   answers out when asked, as below; the live public view (`VIEW=public`)
