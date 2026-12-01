@@ -476,6 +476,21 @@ def route_levels(ask: Ask) -> list[dict]:
         if r["level"] is not None]
 
 
+def route_pace(ask: Ask, levels: list[dict] | None = None) -> dict:
+    """The pace against Polestar's route: the last 5 finished levels with a
+    planned time, played over planned (the layer's vs_route). {} without
+    one. The Overview's verdict and the Leveling climb say this one figure,
+    with its levels."""
+    done = [lv for lv in (route_levels(ask) if levels is None else levels) if lv["partial"] == 0]
+    vs_route = [lv for lv in done[-5:] if lv["route_s"]]
+    if not vs_route:
+        return {}
+    pace = ask(metrics=["vs_route", "played_s", "planned_s"],
+               where=[{"dimension": "level", "op": "in", "values": [r["level"] for r in vs_route]}])[0]
+    return {"route_ratio": round(pace["vs_route"], 2), "route_levels": [r["level"] for r in vs_route],
+            "played_s": int(pace["played_s"]), "route_s": round(pace["planned_s"])}
+
+
 def on_track(ask: Ask, header: dict) -> dict:
     """Pace against Polestar's route clock and against the player's own
     previous levels, plus the time to the next level. The split times, the
@@ -484,16 +499,13 @@ def on_track(ask: Ask, header: dict) -> dict:
     levels = route_levels(ask)
     done = [lv for lv in levels if lv["partial"] == 0]
     # The last 10 finished levels, played next to the route (the Overview's
-    # chart); the pace is the last 5 of them.
+    # chart); the pace is the last 5 of them (route_pace).
     recent = [lv for lv in done[-10:] if lv["route_s"]]
-    vs_route = [r for r in recent if r["level"] in {lv["level"] for lv in done[-5:]}]
     out: dict = {"claims": [], "per_level": [{k: r[k] for k in ("level", "seconds", "route_s")} for r in recent]}
-    if vs_route:
-        pace = ask(metrics=["vs_route", "played_s", "planned_s"],
-                   where=[{"dimension": "level", "op": "in", "values": [r["level"] for r in vs_route]}])[0]
-        played, planned, ratio = int(pace["played_s"]), round(pace["planned_s"]), pace["vs_route"]
-        out.update(route_ratio=round(ratio, 2), route_levels=[r["level"] for r in vs_route],
-                   played_s=played, route_s=planned)
+    out.update(route_pace(ask, levels))
+    if out.get("route_ratio") is not None:
+        vs_route = [r for r in recent if r["level"] in out["route_levels"]]
+        played, planned, ratio = out["played_s"], out["route_s"], out["route_ratio"]
         last = (f"The last {len(vs_route)} levels (levels {vs_route[0]['level']}-{vs_route[-1]['level']})"
                 if len(vs_route) > 1 else f"Level {vs_route[0]['level']}")
         out["claims"].append(claim(

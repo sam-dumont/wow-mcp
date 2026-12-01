@@ -12,8 +12,8 @@ Your next upgrade and where it drops, the dungeon worth running, your pace per l
 
 The tabs at a glance:
 
-- **Overview**: your pace, hours to the next level, your next 3 moves, a session plan.
-- **Character**: your gear and its upgrades, talents, training, your class's meta.
+- **Overview**: your pace, hours to next level, next 3 moves, a session plan.
+- **Character**: gear and upgrades, talents, training, your class's meta.
 - **Leveling**: your climb, kill speed, how you play, dungeons, the records.
 - **Timeline and Journal**: every level, death and session, and your look at each level.
 - **Settings**: top right: hide a character, share your zogzog link, turn on your public page.

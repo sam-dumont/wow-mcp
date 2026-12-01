@@ -746,7 +746,7 @@ def test_zogzog_section_links_keep_the_key(served, pw, engine):
     assert pg.locator("main.locked").count() == 0
     assert pg.evaluate("() => location.hash.slice(1)") == key
     box = pg.locator(target).evaluate("(e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]")
-    assert 0 <= box[0] and box[1] <= 900, box  # an upgrade's card lands in view (centred)
+    assert box[0] >= 0 and box[1] <= 900, box  # an upgrade's card lands in view (centred)
     b.close()
 
 
@@ -787,6 +787,6 @@ def test_zogzog_section_link_lands_when_the_advice_comes_late(served, pw, engine
     settled(pg)
     assert pg.locator("#advice .adv-h").count() >= 1
     box = pg.locator(target).evaluate("(e) => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]")
-    assert 0 <= box[0] and box[1] <= 900, box  # an upgrade's card lands in view (centred)
+    assert box[0] >= 0 and box[1] <= 900, box  # an upgrade's card lands in view (centred)
     c.close()
     b.close()

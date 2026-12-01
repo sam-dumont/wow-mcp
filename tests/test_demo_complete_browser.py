@@ -422,11 +422,16 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
             assert f"played since tracking began at level {hd['first_level']}" in text, name
             if name == "Brakka-Ironvale":
                 assert "31h 30m played since tracking began at level 55, including 10h 22m at level 60" in text
-                # The plan is Polestar's, so it moves with each route release: sum it like web/app.js routeTotals.
-                done = [s for s in d["levels"] if not s.get("partial") and s.get("route_s") and s["seconds"]]
-                assert len(done) == 5
-                plan = sum(s["route_s"] for s in done)
-                assert f"Polestar’s route plans {hm(plan)} for 5 finished levels. You played 21h 09m on those levels" in text
+                # The pace is the server's (insights.route_pace, the Overview's figure), with its levels;
+                # a public answer carries no pace, and the climb says none.
+                rp = d.get("route_pace")
+                if rp:
+                    lv = rp["route_levels"]
+                    assert f"you played {hm(rp['played_s'])} where Polestar’s route plans {hm(rp['route_s'])}" in text
+                    assert f"took {rp['route_ratio']:.1f}× Polestar’s route time" in page.locator("#levels").inner_text()
+                    assert str(lv[0]) in text and str(lv[-1]) in text
+                else:
+                    assert "Polestar’s route plans" not in text
                 ticks = page.locator("#levels .climb svg text.axis").all_text_contents()
                 assert max(int(t) for t in ticks if t.isdecimal()) == 60
             assert hd["level"] == level and hd["played_s"] > 3600

@@ -666,10 +666,13 @@ class Views:
             if split.get("route_s") is None and ref and ref.available:
                 plan = ref.level(split["level"], header.get("faction"), header.get("class"))
                 split["route_s"] = plan.get("expected_s") if plan else None
+        # The pace against the route: the Overview's figure and span (insights.route_pace).
+        pace = insights.route_pace(pages.asker(char, res["layer"])) if res.get("layer") is not None else {}
         return {
             "char": char,
             "header": header,
             "levels": levels,
+            "route_pace": pace or None,
             "route_source": ref.source if ref and ref.available else None,
             "climb": climb,
             "zones": zone_totals(zone_time(res["zones"], split_sessions(res["minutes"]))),

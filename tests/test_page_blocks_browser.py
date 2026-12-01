@@ -45,14 +45,25 @@ def _serve(tmp, rows):
     return Running(ui.App(env)), vl, mp
 
 
-@pytest.fixture(scope="module", params=["full", "no-combatlog"])
-def site(request, tmp_path_factory):
-    r, vl, mp = _serve(tmp_path_factory.mktemp(request.param), D.rows_for(request.param))
-    r.scenario = request.param
+def _site(tmp_path_factory, scenario):
+    r, vl, mp = _serve(tmp_path_factory.mktemp(scenario), D.rows_for(scenario))
+    r.scenario = scenario
     yield r
     r.close()
     vl.close()
     mp.undo()
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    """The full demo: every test reads it."""
+    yield from _site(tmp_path_factory, "full")
+
+
+@pytest.fixture(scope="module")
+def site_no_log(tmp_path_factory):
+    """The demo without a combat log: only the Fights test that needs it."""
+    yield from _site(tmp_path_factory, "no-combatlog")
 
 
 @pytest.fixture(scope="module")
@@ -103,8 +114,6 @@ RULES = """() => {
 @pytest.mark.parametrize("tab", ["overview", "leveling"])
 @pytest.mark.parametrize("width", [1280, 390])
 def test_every_block_follows_the_three_rules(site, browser, tab, width):
-    if site.scenario != "full":
-        pytest.skip("the rules are checked on the full demo")
     pg, errors = _open(browser, site, tab, width)
     try:
         assert pg.evaluate(RULES) == []
@@ -118,30 +127,22 @@ def test_every_block_follows_the_three_rules(site, browser, tab, width):
         pg.close()
 
 
-def test_fights_say_the_servers_numbers_with_their_basis(site, browser):
+def _fights_page(site, browser):
     status, _, body = site.get(f"/api/fights?name={D.CHAR}")
     assert status == 200
-    f = json.loads(body)
     pg, errors = _open(browser, site, "leveling", 1280)
+    box = pg.locator("#fights")
+    return json.loads(body), pg, errors, box, box.locator(".headline").inner_text(), box.locator(".figures dd").all_inner_texts()
+
+
+def test_fights_say_the_servers_numbers_with_their_basis(site, browser):
+    f, pg, errors, box, head, figs = _fights_page(site, browser)
     try:
-        box = pg.locator("#fights")
-        head = box.locator(".headline").inner_text()
-        figs = box.locator(".figures dd").all_inner_texts()
         assert len(figs) <= 3
-        if site.scenario == "full":
-            assert f["basis"] == "combatlog"
-            assert head.startswith(f"Kill speed over your {f['fights']:,} logged fights since ")
-            assert figs[0] == f"{f['s_per_kill']:.1f} s" and figs[1] == f"{f['dps']:.1f}"
-            assert box.locator(".figures dt").all_inner_texts() == ["a kill", "damage a second",
-                                                                   "fights with 2+ attackers"]
-        else:
-            # No fight: the Recorder's seconds in combat, that basis said, and the do-line
-            # turns the combat log on.
-            assert f["basis"] == "recorder"
-            assert "counted by Polestar Recorder" in head and "the combat log has no fight yet" in head
-            assert figs[0] == f"{f['s_per_kill']:.1f} s"
-            assert f["do"]["rule"] == "combatlog"
-            assert box.locator(".doline").count() == 1
+        assert f["basis"] == "combatlog"
+        assert head.startswith(f"Kill speed over your {f['fights']:,} logged fights since ")
+        assert figs[0] == f"{f['s_per_kill']:.1f} s" and figs[1] == f"{f['dps']:.1f}"
+        assert box.locator(".figures dt").all_inner_texts()[:2] == ["a kill", "damage a second"]
         # Every number above is the server's: nothing is worked out on the page.
         assert pg.locator("#fights details.srcs").count() == 1
         assert not errors, errors
@@ -149,9 +150,24 @@ def test_fights_say_the_servers_numbers_with_their_basis(site, browser):
         pg.close()
 
 
+def test_fights_without_a_combat_log_say_the_recorders_basis(site_no_log, browser):
+    """No fight: the Recorder's seconds in combat, that basis said, and the
+    do-line turns the combat log on."""
+    f, pg, errors, box, head, figs = _fights_page(site_no_log, browser)
+    try:
+        assert len(figs) <= 3
+        assert f["basis"] == "recorder"
+        assert "counted by Polestar Recorder" in head and "the combat log has no fight yet" in head
+        assert figs[0] == f"{f['s_per_kill']:.1f} s"
+        assert f["do"]["rule"] == "combatlog"
+        assert box.locator(".doline").count() == 1
+        assert pg.locator("#fights details.srcs").count() == 1
+        assert not errors, errors
+    finally:
+        pg.close()
+
+
 def test_the_kill_speed_tile_takes_the_guide_tiles_place(site, browser):
-    if site.scenario != "full":
-        pytest.skip("one look is enough")
     pg, errors = _open(browser, site, "home", 1280)
     try:
         pg.wait_for_selector(".ovkill", timeout=60000)
@@ -173,9 +189,12 @@ def fights_answer(lf: dict | None) -> dict:
     """The server's Fights answer with the fights' mix (wowstats.fightmix)
     and the newest build's like-for-like comparison, as killspeed.answer
     passes them through."""
-    builds = [{"build": "4/0/31", "spec": "Shadow", "from": "2026-11-29T10:00:00Z", "until": None, "fights": 99,
-               "kills": 110, "s_per_kill": 18.5, "dps": 130.0, "sources": ["foreverdb"],
-               **({"like_for_like": lf} if lf else {})}]
+    newest = {"build": "4/0/31", "spec": "Shadow", "from": "2026-11-29T10:00:00Z", "until": None, "fights": 99,
+              "kills": 110, "s_per_kill": 18.5, "dps": 130.0, "sources": ["foreverdb"]}
+    # With a comparison, a build before it; without, the one build alone.
+    before = {"build": "3/0/31", "spec": "Shadow", "from": "2026-11-28T10:00:00Z", "until": "2026-11-29T10:00:00Z",
+              "fights": 106, "kills": 120, "s_per_kill": 16.5, "dps": 131.0, "sources": ["foreverdb"]}
+    builds = [before, {**newest, "like_for_like": lf}] if lf else [newest]
     return {"char": D.CHAR, "basis": "combatlog", "since": "2026-11-28T10:00:00Z", "until": "2026-11-30T10:00:00Z",
             "fights": 120, "kills": 140, "s_per_kill": 17.4, "dps": 133.2, "multi_share": 0.21, "do": None,
             "by_level": [], "by_pull": [], "by_mob": [], "openers": [], "builds": builds, "min_fights": 10,
@@ -185,17 +204,16 @@ def fights_answer(lf: dict | None) -> dict:
 @pytest.mark.parametrize("lf", [
     # The owner's third build against his second (fight agent, 2026-11-30).
     {"index": 1.04, "s_per_kill": [16.1, 16.8], "dps_index": 0.99, "dps": [131.0, 129.7], "fights_used": [89, 89],
-     "fights": [106, 99], "coverage": [0.84, 0.9], "cells": 12, "why": None,
+     "fights": [106, 99], "coverage": [0.84, 0.9], "cells": 12, "why": None, "word": "slower", "dps_word": "flat",
      "strict": {"n": [20, 18], "pet": False, "s_per_kill": [15.0, 15.4]}},
-    {"index": None, "dps_index": None, "fights_used": [3, 2], "fights": [10, 9], "why": "too few like fights before"},
+    {"index": None, "dps_index": None, "word": None, "dps_word": None, "fights_used": [3, 2], "fights": [10, 9],
+     "why": "too few like fights before"},
     None], ids=["index", "no-index", "no-comparison"])
 def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
     """Owner, 2026-11-30: no kill speed without its level gap and pull mix;
     "keep also all the fights": the all-fights speed leads, the
     like-for-like index beside it where a build before compares. The same
     on the Overview's tile."""
-    if site.scenario != "full":
-        pytest.skip("one store is enough: the answer is the test's")
     pg = browser.new_page(viewport={"width": 1280, "height": 900})
     errors = []
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
@@ -221,8 +239,13 @@ def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
             # The damage index in the sentence (your own output), with its plain word.
             assert head.endswith("; your damage on like fights is 0.99× the build before: flat.")
             assert "damage on like fights 0.99× the build before: flat" in tile
+        elif lf:
+            # No index: the sentence gives the server's why, the tile sends to Fights.
+            assert head.endswith("; no index against the build before: too few like fights before.")
+            assert "no build index: see Fights" in tile
         else:
-            assert "like fights" not in head and "like fights" not in tile
+            assert head.endswith("; one talent build so far: nothing to compare yet.")
+            assert "one talent build so far" in tile
         # Behind Details: the mix in full, the resource by its own name, the build's index and coverage.
         details = box.locator("details.more").first
         assert not details.evaluate("d => d.open")
@@ -234,12 +257,6 @@ def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
         assert not errors, errors
     finally:
         pg.close()
-
-
-def _word(x, kind):
-    if abs(x - 1) <= 0.03:
-        return "flat"
-    return ("more" if x > 1 else "less") if kind == "dps" else ("slower" if x > 1 else "faster")
 
 
 @pytest.mark.parametrize("third", [True, False], ids=["newest-under-the-minimum", "newest-with-an-index"])
@@ -254,8 +271,6 @@ def test_fights_with_their_context_say_what_the_server_answered(site, browser, w
     The same on the Overview's tile."""
     from tests import fightpage
 
-    if site.scenario != "full":
-        pytest.skip("one store is enough: the answer is the test's")
     a = {**fightpage.answer(third), "char": D.CHAR}  # the page's character
     mx, builds = a["mix"], a["builds"]
     newest = builds[-1]["like_for_like"]
@@ -286,12 +301,17 @@ def test_fights_with_their_context_say_what_the_server_answered(site, browser, w
         assert chains.startswith(f"Chain pulls: {round(mx['in_chain'] * 100)}% of your fights came in a chain, "
                                  f"{mx['chain_fights']:.1f} fights a chain"), chains
         assert n and f"you stopped {n} time{'' if n == 1 else 's'} while ready to pull, {mx['ready_stop_s']}s in all" in chains
+        # Mob level: the server's observation, whole, never a line to do.
+        assert a["mob_level"], "the fixture has mobs 3 levels above on both builds"
+        assert box.locator(".obsline").filter(has_text=a["mob_level"]["said"]).count() == 1
+        assert box.locator(".doline").count() == 0
         if newest["dps_index"] is not None:
-            said = f"{newest['dps_index']:.2f}× the build before: {_word(newest['dps_index'], 'dps')}"
+            said = f"{newest['dps_index']:.2f}× the build before: {newest['dps_word']}"
             assert head.endswith(f"; your damage on like fights is {said}."), head
             assert f"damage on like fights {said}" in tile
         else:
-            assert "like fights" not in head and "like fights" not in tile
+            assert head.endswith(f"; no index against the build before: {newest['why']}."), head
+            assert "no build index: see Fights" in tile
         details = box.locator("details.more").first
         assert not details.evaluate("d => d.open")
         text = details.text_content()
@@ -302,8 +322,8 @@ def test_fights_with_their_context_say_what_the_server_answered(site, browser, w
             if lf["index"] is None:
                 assert lf["why"] in text  # a null index says why
             else:
-                assert f"{lf['index']:.2f}×, {_word(lf['index'], 's')}" in text
-                assert f"{lf['dps_index']:.2f}×, {_word(lf['dps_index'], 'dps')}" in text
+                assert f"{lf['index']:.2f}×, {lf['word']}" in text  # the server's word
+                assert f"{lf['dps_index']:.2f}×, {lf['dps_word']}" in text
                 used, n = lf["fights_used"], lf["fights"]
                 assert f"{used[1]} of {n[1]} (before: {used[0]} of {n[0]})" in text
         assert not errors, errors

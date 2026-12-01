@@ -21,10 +21,10 @@ else none (an observation):
   rule and sentence the MCP's coverage gives);
 - pulls of two or more against single pulls, each side with MIN_FIGHTS fights
   and seconds per kill apart by GAP or more (pull more, only with no death in
-  the bigger pulls; or pull one at a time);
-- mobs above the character's level against mobs at or below it, the same
-  evidence (mobs above slower: fight mobs at or below your level).
-When two rules speak, the one with the wider gap wins.
+  the bigger pulls; or pull one at a time).
+Mob level is an observation (mob_level), never a line to do: seconds a kill
+against mobs above the character's level don't see the XP those kills pay
+(2026-12-01; whether a to-do comes back is the owner's call).
 
 Every kill speed is read beside its mix (owner, 2026-11-30: no kill speed
 without its level gap and pull mix): wowstats.fightmix, when this build has
@@ -122,28 +122,39 @@ def _apart(a: dict | None, b: dict | None) -> float | None:
     return abs(a["s_per_kill"] - b["s_per_kill"]) / min(a["s_per_kill"], b["s_per_kill"])
 
 
-def pick(cov: dict, pulls: dict, mobs: dict) -> dict | None:
-    """The one line to do: the combat log off first, else the pull-size or
-    mob-level rule with the wider gap, each only with its evidence; None
-    when no rule has it. `pulls` {"one", "more"} and `mobs` {"above",
-    "at"}: _side's answers."""
+def pick(cov: dict, pulls: dict) -> dict | None:
+    """The one line to do: the combat log off first, else the pull-size
+    rule, only with its evidence; None when no rule has it. `pulls` {"one",
+    "more"}: _side's answers. Mob level is no rule: higher mobs pay more XP
+    a kill, which seconds a kill don't see (mob_level says it apart)."""
     if cov.get("fix"):
         return {"rule": "combatlog", "fix": cov["fix"]}
-    tips = []
     gap = _apart(pulls.get("one"), pulls.get("more"))
-    if gap is not None and gap >= GAP:
-        faster_more = pulls["more"]["s_per_kill"] < pulls["one"]["s_per_kill"]
-        if not faster_more:
-            tips.append((gap, {"rule": "pull_one", **pulls}))
-        elif not pulls["more"]["deaths"]:
-            tips.append((gap, {"rule": "pull_more", **pulls}))
-    gap = _apart(mobs.get("above"), mobs.get("at"))
-    if gap is not None and gap >= GAP and mobs["above"]["s_per_kill"] > mobs["at"]["s_per_kill"]:
-        tips.append((gap, {"rule": "mobs_at_level", **mobs}))
-    if not tips:
+    if gap is None or gap < GAP:
         return None
-    gap, tip = max(tips, key=lambda x: x[0])
-    return {**tip, "gap": round(gap, 2)}
+    if pulls["more"]["s_per_kill"] >= pulls["one"]["s_per_kill"]:
+        return {"rule": "pull_one", **pulls, "gap": round(gap, 2)}
+    if not pulls["more"]["deaths"]:
+        return {"rule": "pull_more", **pulls, "gap": round(gap, 2)}
+    return None
+
+
+def mob_level(by_mob: list[dict]) -> dict | None:
+    """An observation, never a line to do: seconds a kill against mobs above
+    the character's level and at it or below, on fightmix's band (more than
+    CON_AT levels above, the mix's "above"), with each side's fights. None
+    when a side has under fightmix.MATCH_MIN_FIGHTS fights or
+    CHANGE_MIN_KILLS kills, the like-for-like index's floor."""
+    above = _side([r for r in by_mob if (r["target_level_vs_char"] or 0) > fightmix.CON_AT])
+    at = _side([r for r in by_mob if (r["target_level_vs_char"] or 0) <= fightmix.CON_AT])
+    if any(not x or x["fights"] < fightmix.MATCH_MIN_FIGHTS or x["kills"] < fightmix.CHANGE_MIN_KILLS
+           or not x["s_per_kill"] for x in (above, at)):
+        return None
+    band = fightmix.CON_AT + 1
+    said = (f"{above['fights']:,} fights against mobs {band} or more levels above you took "
+            f"{above['s_per_kill']:.1f} s a kill; {at['fights']:,} against mobs at your level or below took "
+            f"{at['s_per_kill']:.1f} s. Higher mobs also pay more XP a kill.")
+    return {"above": above, "at": at, "band": band, "said": said}
 
 
 def answer(run, builds: dict | None = None) -> dict:
@@ -190,14 +201,12 @@ def answer(run, builds: dict | None = None) -> dict:
         multi = sum(int(r["fights"] or 0) for r in by_pull if (r["attackers"] or 0) >= 2)
         pulls = {"one": _side([r for r in by_pull if r["attackers"] == 1]),
                  "more": _side([r for r in by_pull if (r["attackers"] or 0) >= 2])}
-        mobs = {"above": _side([r for r in by_mob if (r["target_level_vs_char"] or 0) >= 1]),
-                "at": _side([r for r in by_mob if (r["target_level_vs_char"] or 0) <= 0])}
         out.update({
             "basis": "combatlog", "fights": _int(tot["fights"]), "kills": _int(tot["fight_kills"]),
             "since": _iso(span[0]["fight_t"]) if span else None, "until": _iso(span[-1]["fight_t"]) if span else None,
             "s_per_kill": _r(tot.get("fight_seconds_per_kill")), "dps": _r(tot.get("dps")),
             "multi_share": round(multi / known, 2) if known else None,
-            "do": pick(cov, pulls, mobs),
+            "do": pick(cov, pulls), "mob_level": mob_level(by_mob),
             "by_level": [{"level": _int(r["level"]), "fights": _int(r["fights"]), "kills": _int(r["fight_kills"]),
                           "s_per_kill": _r(r["fight_seconds_per_kill"]), "dps": _r(r["dps"])} for r in by_level],
             "by_pull": [{"attackers": _int(r["attackers"]), "fights": _int(r["fights"]),
@@ -222,7 +231,7 @@ def answer(run, builds: dict | None = None) -> dict:
     # No fight: the Recorder's combat seconds per paid kill and its pulls, that basis said.
     ks = (ask(metrics=["kill_speed_combat_s", "kill_speed_paid_kills", "kill_speed_combat_seconds"]) or [{}])[0]
     pl = (ask(metrics=["pulls", "pull_s_median"]) or [{}])[0]
-    out["do"] = pick(cov, {}, {})
+    out["do"] = pick(cov, {})
     if ks.get("kill_speed_paid_kills") or pl.get("pulls"):
         out.update({"basis": "recorder", "s_per_kill": _r(ks.get("kill_speed_combat_s")),
                     "kills": _int(ks.get("kill_speed_paid_kills")),

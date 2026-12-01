@@ -410,13 +410,9 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
   border: 1px solid var(--gold-lo); border-left-width: 4px; border-radius: 6px; background: var(--panel);
 }
 #analysis .stale strong { color: var(--gold-hi); font-weight: 600; }
-/* Where it stands when nothing is wrong (current, getting old, never run), and the server's own refresh. */
+/* Where it stands when nothing is wrong (current, getting old, never run). */
 #analysis .anastate { margin: 4px 0 10px; max-width: 75ch; }
 #analysis .anastate strong { color: var(--ink); font-weight: 600; }
-.anarefresh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; max-width: 75ch; }
-.anarefresh .sub { margin: 0; }
-.anarefresh .anarun { flex: 1 1 100%; }
-.anarefresh .anarun:empty { display: none; }
 .nudge .nudgehead { font: 600 16px/1.3 var(--display); color: var(--gold-hi); }
 .nudgecmd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .nudgecmd code {

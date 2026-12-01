@@ -2644,11 +2644,16 @@ function renderLevels(d) {
   if (fastest && slowest && fastest !== slowest) lede += ` Fastest was ${fastest.level} (${dur(fastest.seconds)}), slowest ${slowest.level} (${dur(slowest.seconds)}).`;
   const cur = cn.current_level;
   if (cur && cur.kills !== null && cur.kills !== undefined) lede += ` Level ${cur.level} so far: ${fmtNum(cur.kills)} kills and ${fmtNum(cur.quests || 0)} quests, not in those totals.`;
-  if (rt.n) lede += ` Polestar’s route plans ${dur(rt.route)} for ${rt.n} finished level${rt.n === 1 ? '' : 's'}. You played ${dur(rt.played)} on ${rt.n === 1 ? 'that level' : 'those levels'} (${(rt.played / rt.route).toFixed(1)}× the plan).`;
+  // The pace against the route: the server's figure over its levels, the
+  // Overview's (insights.route_pace).
+  const rp = d.route_pace;
+  const span = rp && rp.route_levels && rp.route_levels.length
+    ? (rp.route_levels.length === 1 ? `level ${rp.route_levels[0]}` : `the last ${rp.route_levels.length} levels (${rp.route_levels[0]}-${rp.route_levels[rp.route_levels.length - 1]})`) : null;
+  if (span) lede += ` On ${span} you played ${dur(rp.played_s)} where Polestar’s route plans ${dur(rp.route_s)}.`;
   // Closed: the chart, then one sentence (the pace against the route, the slowest level).
   const slow = slowest && fastest !== slowest ? `level ${slowest.level} was the slowest at ${dur(slowest.seconds)}` : null;
-  const said = rt.n
-    ? `You play at ${(rt.played / rt.route).toFixed(1)}× Polestar’s route time${slow ? `; ${slow}` : ''}.`
+  const said = span
+    ? `${cap(span)} took ${fmtX(rp.route_ratio)} Polestar’s route time${slow ? `; ${slow}` : ''}.`
     : slow ? `${cap(slow)}.` : `${dur(hd.played_s)} played since tracking began at level ${hd.first_level}.`;
 
   const chart = h('div', { class: 'climb' });
@@ -2697,10 +2702,22 @@ function fightDo(f) {
   if (t.rule === 'pull_more') {
     return doLine(`Pull two when the spot allows it: pulls of 2 or more took ${secs(t.more.s_per_kill)} a kill against ${secs(t.one.s_per_kill)} alone, with no death in them.`);
   }
-  if (t.rule === 'mobs_at_level') {
-    return doLine(`Pick mobs at or below your level when you can: mobs above it took ${secs(t.above.s_per_kill)} a kill, ${secs(t.at.s_per_kill)} at or below.`);
-  }
   return null;
+}
+// Mob level against the kill speed: the server's observation, said whole,
+// never a line to do (higher mobs pay more XP a kill).
+function mobLine(f) {
+  return f.mob_level && f.mob_level.said ? obsLine(`Observation: ${f.mob_level.said}`) : null;
+}
+// What the sentence says of the newest build's like-for-like damage index:
+// the index with the server's word, else why there is none, else that a
+// single build has nothing to compare with yet.
+function lfSaid(f) {
+  const bs = f.builds || [];
+  const lf = (bs.slice(-1)[0] || {}).like_for_like;
+  if (lf && lf.dps_index != null) return { said: `your damage on like fights is ${idxSaid(lf, 'dps')}`, short: `damage on like fights ${idxSaid(lf, 'dps')}` };
+  if (bs.length < 2 || !lf) return { said: 'one talent build so far: nothing to compare yet', short: 'one talent build so far' };
+  return { said: `no index against the build before: ${lf.why || 'too few like fights'}`, short: 'no build index: see Fights' };
 }
 // Chain pulls as the server counts them (wowstats.fightmix): no line when
 // the fights have no chain to read.
@@ -2731,9 +2748,7 @@ function renderFights(f) {
     // Did you get stronger: the damage-a-second index on like fights against
     // the build before (your own output). The seconds-a-kill index moves with
     // the mobs' health too: it sits in Details.
-    const last = (f.builds || []).slice(-1)[0];
-    const lf = last && last.like_for_like;
-    const moved = lf && lf.dps_index != null ? `; your damage on like fights is ${idxSaid(lf.dps_index, 'dps')}` : '';
+    const moved = `; ${lfSaid(f).said}`;
     kids.push(headline(`${secs(f.s_per_kill)} a kill over your ${fmtNum(f.fights)} logged fights since ${day(f.since)}${moved}.`),
       figures([
         [secs(f.s_per_kill), 'a kill'],
@@ -2742,7 +2757,7 @@ function renderFights(f) {
         [mx.pull_creatures == null ? '?' : Number(mx.pull_creatures).toFixed(2), 'mobs a pull',
           mx.multi_pull == null ? null : `${pct(mx.multi_pull)} of pulls 2 or more`]]),
       chainLine(mx),
-      tip || obsLine());
+      tip, mobLine(f), (tip || f.mob_level) ? null : obsLine());
     const pw = (mx.power || []).map((p) => [cap(String(p.type).replace('_', ' ')), fmtNum(p.fights),
       p.start_pct != null ? `${Math.round(p.start_pct)}% at the pull` : p.means || '?']);
     mixDetails = [h('h3', { text: 'What the fights were' }), fightTable(['', 'All fights'], [
@@ -2766,8 +2781,9 @@ function renderFights(f) {
   if (f.basis === 'combatlog' && !mixed) {
     kids.push(headline(`Kill speed over your ${fmtNum(f.fights)} logged fights since ${day(f.since)}.`),
       figures([[secs(f.s_per_kill), 'a kill'], [f.dps == null ? '?' : f.dps.toFixed(1), 'damage a second'],
-        [pct(f.multi_share), 'fights with 2+ attackers']]),
-      tip || obsLine());
+        // No pull size in these fights: no share, rather than a "?".
+        ...(f.multi_share != null ? [[pct(f.multi_share), 'fights with 2+ attackers']] : [])]),
+      tip, mobLine(f), (tip || f.mob_level) ? null : obsLine());
   }
   if (f.basis === 'combatlog') {
     const lv = (f.by_level || []).map((r) => [r.level, fmtNum(r.fights), fmtNum(r.kills), secs(r.s_per_kill), r.dps == null ? '?' : r.dps.toFixed(1)]);
@@ -2811,20 +2827,15 @@ function renderFights(f) {
   overviewKill(f);
 }
 // The like-for-like index (B over A on the same mix of fights) and what it
-// could use, as the server gives them; '–' where nothing came before.
-// An index always with its plain word (flat within 0.03): seconds a kill
-// up is slower, damage a second up is more.
-function idxWord(x, kind) {
-  const v = Number(x);
-  return Math.abs(v - 1) <= 0.03 ? 'flat' : kind === 'dps' ? (v > 1 ? 'more' : 'less') : (v > 1 ? 'slower' : 'faster');
-}
+// could use, as the server gives them; '–' where nothing came before. An
+// index always with the server's plain word (wowstats.fightmix.index_word).
+const idxOf = (lf, kind) => (kind === 'dps' ? [lf.dps_index, lf.dps_word] : [lf.index, lf.word]);
 // "0.99× the build before: flat"
-function idxSaid(x, kind) { return `${Number(x).toFixed(2)}× the build before: ${idxWord(x, kind)}`; }
-function idxText(x, kind) { return `${Number(x).toFixed(2)}×, ${idxWord(x, kind)}`; }
+function idxSaid(lf, kind) { const [x, w] = idxOf(lf, kind); return `${Number(x).toFixed(2)}× the build before: ${w}`; }
 function lfText(lf, kind) {
   if (!lf) return '–';
-  const x = kind === 'dps' ? lf.dps_index : lf.index;
-  return x != null ? idxText(x, kind) : (lf.why || '?');
+  const [x, w] = idxOf(lf, kind);
+  return x != null ? `${Number(x).toFixed(2)}×, ${w}` : (lf.why || '?');
 }
 function lfCover(lf) {
   const u = lf && lf.fights_used;
@@ -3976,10 +3987,10 @@ async function loadJournal(quiet) {
 // Leveling tab: its <main> shows its four blocks on one page.
 const TABS = Object.fromEntries(Object.entries({ home: '#home', overview: '#main', leveling: '#main', timeline: '#timeline', journal: '#journal' })
   .filter(([k]) => document.getElementById('tab-' + k)));
-const HOME = 'home' in TABS ? 'home' : 'overview';
-const SPLIT = 'leveling' in TABS;
+const HOME = Object.hasOwn(TABS, 'home') ? 'home' : 'overview';
+const SPLIT = Object.hasOwn(TABS, 'leveling');
 function setTab(tab, first) {
-  if (!(tab in TABS)) tab = HOME;
+  if (!Object.hasOwn(TABS, tab)) tab = HOME;
   state.tab = tab;
   for (const sel of new Set(Object.values(TABS))) $(sel).hidden = sel !== TABS[tab];
   for (const k of Object.keys(TABS)) $('#tab-' + k).setAttribute('aria-selected', String(k === tab));
@@ -3987,7 +3998,7 @@ function setTab(tab, first) {
   const u = new URL(location.href);
   if (tab !== HOME) u.searchParams.set('tab', tab); else u.searchParams.delete('tab');
   history.replaceState(null, '', u);
-  const due = (state.tabLoads || {})[tab];
+  const due = state.tabLoads && Object.hasOwn(state.tabLoads, tab) ? state.tabLoads[tab] : null;
   if (due) {
     delete state.tabLoads[tab];
     state.drawn = Promise.allSettled([state.drawn, ...due.map((job) => job())]);
@@ -4122,10 +4133,10 @@ function killTile(f) {
   if (!f || !f.basis) return kids('unknown', 'no fight and no combat record yet', f && f.do ? 'Turn the combat log on: see Fights' : null);
   const hint = f.do ? (f.do.rule === 'combatlog' ? 'Turn the combat log on: see Fights' : 'One thing to change: see Fights') : null;
   if (f.basis === 'recorder') return kids(`${secs(f.s_per_kill)} a kill`, 'in combat, counted by Polestar Recorder', hint);
-  const lf = ((f.builds || []).slice(-1)[0] || {}).like_for_like;
-  if (lf && lf.dps_index != null) {
-    return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights; damage on like fights ${idxSaid(lf.dps_index, 'dps')}`, hint);
-  }
+  // With the fights' context, the build index or why there is none; without
+  // it (no mix), the plain numbers.
+  const mixed = f.mix && (f.mix.level_gap != null || f.mix.pull_creatures != null);
+  if (mixed) return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights; ${lfSaid(f).short}`, hint);
   return kids(`${secs(f.s_per_kill)} a kill`, `over ${fmtNum(f.fights)} logged fights, ${f.dps == null ? '?' : f.dps.toFixed(1)} damage a second`, hint);
 }
 function overviewKill(f) {

@@ -15,33 +15,42 @@ def side(fights, s_per_kill, deaths=0):
 
 
 def test_the_combat_log_off_wins_over_every_other_rule():
-    tip = killspeed.pick({"fix": coverage.COMBATLOG_FIX}, {"one": side(N, 10), "more": side(N, 20)}, {})
+    tip = killspeed.pick({"fix": coverage.COMBATLOG_FIX}, {"one": side(N, 10), "more": side(N, 20)})
     assert tip == {"rule": "combatlog", "fix": coverage.COMBATLOG_FIX}
 
 
 def test_a_rule_speaks_only_with_its_evidence():
     # Too few fights on one side, or a gap under GAP: no line, an observation.
-    assert killspeed.pick({}, {"one": side(N - 1, 10), "more": side(N, 20)}, {}) is None
-    assert killspeed.pick({}, {"one": side(N, 10), "more": side(N, 10.5)}, {}) is None
-    assert killspeed.pick({}, {}, {}) is None
+    assert killspeed.pick({}, {"one": side(N - 1, 10), "more": side(N, 20)}) is None
+    assert killspeed.pick({}, {"one": side(N, 10), "more": side(N, 10.5)}) is None
+    assert killspeed.pick({}, {}) is None
 
 
 def test_bigger_pulls_slower_per_kill_say_pull_one():
-    tip = killspeed.pick({}, {"one": side(N, 10), "more": side(N, 14)}, {})
+    tip = killspeed.pick({}, {"one": side(N, 10), "more": side(N, 14)})
     assert tip["rule"] == "pull_one" and tip["gap"] == 0.4
 
 
 def test_bigger_pulls_faster_say_pull_more_only_without_a_death_in_them():
-    assert killspeed.pick({}, {"one": side(N, 14), "more": side(N, 10)}, {})["rule"] == "pull_more"
-    assert killspeed.pick({}, {"one": side(N, 14), "more": side(N, 10, deaths=1)}, {}) is None
+    assert killspeed.pick({}, {"one": side(N, 14), "more": side(N, 10)})["rule"] == "pull_more"
+    assert killspeed.pick({}, {"one": side(N, 14), "more": side(N, 10, deaths=1)}) is None
 
 
-def test_the_wider_gap_wins_between_pull_size_and_mob_level():
-    tip = killspeed.pick({}, {"one": side(N, 10), "more": side(N, 12)},
-                         {"above": side(N, 15), "at": side(N, 10)})
-    assert tip["rule"] == "mobs_at_level" and tip["gap"] == 0.5
-    # Mobs above the level that die faster are no reason to move.
-    assert killspeed.pick({}, {}, {"above": side(N, 8), "at": side(N, 10)}) is None
+def mob(vs, fights, secs):
+    return {"target_level_vs_char": vs, "fights": fights, "fight_kills": fights, "fight_s": secs}
+
+
+def test_mob_level_is_an_observation_on_the_mixs_band_never_a_line_to_do():
+    # +1 and +2 count as at your level (fightmix.CON_AT), as the mix's figure does.
+    obs = killspeed.mob_level([mob(3, 14, 14 * 26.2), mob(1, 100, 1700), mob(0, 238, 238 * 17.4)])
+    assert obs["band"] == 3 and obs["above"]["fights"] == 14 and obs["at"]["fights"] == 338
+    assert obs["said"].startswith("14 fights against mobs 3 or more levels above you took 26.2 s a kill; "
+                                  "338 against mobs at your level or below took ")
+    assert "pick" not in obs["said"].lower()
+    # Under the like-for-like floor on a side: nothing said.
+    assert killspeed.mob_level([mob(3, 4, 100), mob(0, 300, 5000)]) is None
+    # Mobs above never make a line to do.
+    assert killspeed.pick({}, {"one": side(N, 10), "more": side(N, 10)}) is None
 
 
 def test_no_copy_is_unknown_with_the_combat_logs_fix():

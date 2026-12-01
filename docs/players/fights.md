@@ -42,7 +42,10 @@ numbers.
 Closed, it says your kill speed over all your logged fights, and three numbers about those
 fights: seconds a kill, the level gap (how far above or below your level the mobs were, with
 the share above it) and mobs a pull (with the share of pulls of 2 or more). The to-do line
-under them names one change your own fights back, like picking mobs at or below your level.
+under them names one change your own fights back, like pulling one mob at a time. When both
+sides have enough fights, an observation says how fast mobs 3 or more levels above you died
+against mobs at your level or below, with each side's fights. It is no advice: higher mobs
+also pay more XP a kill.
 A line under the numbers counts your chain pulls: the share of fights that came 20 s or less
 after the one before, how long a chain runs, and how often you stopped with your health and
 power already back, with the time those stops took. A stop can be travel or a choice: the line
@@ -51,8 +54,9 @@ says what happened, not that you should have pulled.
 A faster kill can mean a better build or easier mobs. So when your talents change, the page
 also compares like with like: fights of the same kind (level gap, pull size, elite or not) on
 both sides of the change. The sentence then adds your damage on like fights against the build
-before, always with a word: "0.99× the build before: flat" (within 0.03 is flat), "more" or
-"less". Details has the full mix and a row per build: its fights, its kill speed, the damage
+before, always with a word: "0.99× the build before: flat" (the server's word: within 0.03 is flat), "more" or
+"less". With no index, the sentence says why (too few like fights on a side, with the counts);
+with one build so far, that there is nothing to compare yet. Details has the full mix and a row per build: its fights, its kill speed, the damage
 and seconds on like fights against the build before ("1.04×, slower"), and how many fights
 the comparison used. Your AI gets the same from the semantic layer (`kill_speed`, `fight_seconds_per_kill`,
 `dps`), per level, per talent build, per pull size and per opener.

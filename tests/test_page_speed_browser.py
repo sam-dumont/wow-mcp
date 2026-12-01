@@ -12,6 +12,7 @@ each of its answers once."""
 
 import sys
 import time
+import warnings
 from pathlib import Path
 
 import pytest
@@ -53,6 +54,9 @@ def test_the_overview_comes_in_time_and_asks_only_for_its_own():
         cold, cold_last, _ = load(b, url)
         assert cold < COLD_S and cold_last < COLD_S, (cold, cold_last)
         warm, warm_last, paths = load(b, url)
+        # In the run's warnings summary: what the limits are set from on CI.
+        warnings.warn(f"page speed: cold {cold:.2f} s (last answer {cold_last:.2f} s), "
+                      f"warm {warm:.3f} s (last answer {warm_last:.3f} s)", stacklevel=1)
         assert warm < WARM_S and warm_last < WARM_S, (warm, warm_last)
         assert paths.count("/api/overview") == 1 and "/api/fights" in paths, paths  # each answer asked once
         assert not set(paths) & {"/api/dungeons", "/api/gear", "/api/meta", "/api/people", "/api/loot", "/api/talents"}, paths
