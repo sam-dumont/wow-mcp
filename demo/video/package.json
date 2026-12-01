@@ -18,5 +18,9 @@
   "devDependencies": {
     "@types/react": "19.3.0",
     "typescript": "7.0.2"
+  },
+  "//": "overrides.ws: @remotion/renderer pins ws to exactly 8.21.0 (still so in 4.0.548), which has GHSA-37g9-w4hg-h9qr (fixed in 8.23.0), so Dependabot cannot move it. Drop this override once Remotion's own pin is 8.23.0 or later.",
+  "overrides": {
+    "ws": "8.23.1"
   }
 }
