@@ -39,7 +39,7 @@ def test_the_tools_drive_a_run(env):
     a = call("analyse", {"goals": "Gear for dungeons."})
     assert "analysis_brief" in a["instructions"] and "Gear for dungeons." in a["instructions"]
     b = call("analysis_brief", {"goals": "Gear for dungeons."})
-    assert b["goals"] == "Gear for dungeons." and b["next"]["pass"] == "survey"
+    assert b["goals"] == "Gear for dungeons." and b["next"]["pass"] == "lane" and b["lane"]["facts"]
     schema = call("analysis_brief", {"section": "schema"})
     assert schema["text"].startswith("# Views per grain") and "## per_level" in schema["text"]  # the views first
     pages = [call("analysis_brief", {"section": "schema", "page": p})["text"] for p in range(1, schema["pages"] + 1)]
@@ -69,8 +69,8 @@ def test_the_tools_drive_a_run(env):
     # A run's tools name the character every time: no silent default.
     with pytest.raises(tools.ToolError, match="char is required"):
         call("play_sql", {"query": "SELECT 1"}, char=None)
-    few = call("analysis_submit", {"pass": "survey", "answer": {"questions": ["Only one?"]}})
-    assert not few["accepted"] and "at least" in few["why"]
+    old = call("analysis_submit", {"pass": "survey", "answer": {"questions": ["Only one?"]}})
+    assert not old["accepted"] and old["why"] == "the run is at lanes, not survey"
     # The kept analysis is the character's own.
     assert {f["key"] for f in call("play_analysis", {})["findings"]} == {"levels-count", "levels-wrong"}
     assert {f["key"] for f in call("whats_new", {})["new"]} == {"levels-count", "levels-wrong"}
@@ -97,7 +97,7 @@ def test_query_metric_counts_like_play_sql(env):
 
 def test_the_prompt_and_the_ask_links_carry_no_data():
     text = prompts.analyse_text(CHAR, "")
-    assert CHAR in text and "analysis_progress" in text
+    assert CHAR in text and "analysis_brief" in text
     msg = prompts.analyse_messages(CHAR, "be quick")[0]["content"]["text"]
     assert "be quick" in msg
     assert "analyse" in {p["name"] for p in prompts.PROMPTS}
@@ -240,8 +240,11 @@ def as_server(fn, *a):
         drive.DRIVER.reset(mark)
 
 
-QUESTIONS = [{"question": f"Question {i} about sessions and levels?", "tables": ["agg_session", "levels"]}
-             for i in range(12)]
+def hand_in_first_lane(submit, *args) -> dict:
+    """Hand in the open lane, empty: the run moves to the next one."""
+    lane = drive.next_for(*args[:2])["lane"]
+    return submit(*args, "lane", {"lane": lane, "read": "r", "findings": []})
+
 DRIVING = [("analysis_progress", {}), ("analysis_brief", {}), ("analysis_brief", {"restart": True}), ("analyse", {}),
            ("analysis_submit", {"pass": "lane", "answer": {"lane": "L1", "answers": []}}),
            ("propose_finding", {"finding": {"key": "k", "title": "{n}", "claim": "{n} levels.", "relevance": 1,
@@ -252,7 +255,7 @@ def test_while_the_server_runs_a_run_a_client_is_refused_and_told(env):
     with drive.serving(env, CHAR, "auto"):
         # The server's own calls go through, and open its run.
         as_server(drive.brief, env, CHAR)
-        assert as_server(drive.submit, env, CHAR, "survey", {"questions": QUESTIONS})["accepted"]
+        assert as_server(hand_in_first_lane, drive.submit, env, CHAR)["accepted"]
         before = run_file(env).read_bytes()
         assert json.loads(before)["driver"]["kind"] == "server"
         for name, args in DRIVING:
@@ -261,26 +264,26 @@ def test_while_the_server_runs_a_run_a_client_is_refused_and_told(env):
             # Who runs it, since when, where it is, and what to do.
             assert got["why"].startswith(f"The server is running {CHAR}'s analysis itself (its automatic refresh, "
                                          "started 20"), got["why"]
-            assert "UTC, now at lane 1 of " in got["why"] and "this call was refused and changed nothing" in got["why"]
+            assert "UTC, now at lane 2 of " in got["why"] and "this call was refused and changed nothing" in got["why"]
             assert "wait for the server's (a few minutes), then read play_analysis" in got["why"]
             assert got["driver"]["by"] == "server" and got["next"]["pass"] == "wait"
         # A question of the player's own still gets its answer; it isn't the run's query.
         assert call("play_sql", {"query": "SELECT COUNT(*) AS n FROM levels"})["result"].startswith("n\n")
         call("kb_lookup", {"ids": ["quest:0"]})
         assert run_file(env).read_bytes() == before  # nothing a client did reached the run
-        assert drive.holder(env, CHAR)["at"].startswith("lane 1 of ")
+        assert drive.holder(env, CHAR)["at"].startswith("lane 2 of ")
     # The server's run over: the same call is the client's again.
     assert drive.holder(env, CHAR) is None
     assert call("analysis_progress", {})["run"]["pass"] == "lanes"
 
 
 def test_the_servers_run_waits_for_a_client_that_called_within_the_hour(env):
-    assert call("analysis_brief", {})["next"]["pass"] == "survey"
+    assert call("analysis_brief", {})["next"]["pass"] == "lane"
     h = drive.holder(env, CHAR)
-    assert (h["by"], h["at"]) == ("client", "the survey")
+    assert (h["by"], h["at"]) == ("client", "lane 1 of 10")
     with pytest.raises(drive.SecondDriver) as e, drive.serving(env, CHAR):
         raise AssertionError("the server's run started beside the client's")
-    assert str(e.value).startswith(f"your assistant is running {CHAR}'s analysis (at the survey, last call 20")
+    assert str(e.value).startswith(f"your assistant is running {CHAR}'s analysis (at lane 1 of 10, last call 20")
     assert str(e.value).endswith("the server's own run waits until 60 min after its last call")
     # The lane's queries are calls of the run too: 59 minutes of them keep it held.
     aged(env, 59 / 60)
@@ -298,7 +301,8 @@ def test_the_servers_run_waits_for_a_client_that_called_within_the_hour(env):
 
 def test_an_abandoned_run_is_resumed_in_words_never_as_if_fresh(env):
     call("analysis_brief", {})
-    assert call("analysis_submit", {"pass": "survey", "answer": {"questions": QUESTIONS}})["accepted"]
+    assert hand_in_first_lane(lambda e, c, *a: call("analysis_submit", {"pass": a[0], "answer": a[1]}), env,
+                              CHAR)["accepted"]
     fresh = call("analysis_progress", {})
     assert "resumes" not in fresh and fresh["run"]["driver"]["kind"] == "client"
     # It sat for two days (the 28 Nov run did), then someone says "continue".
@@ -306,14 +310,13 @@ def test_an_abandoned_run_is_resumed_in_words_never_as_if_fresh(env):
     p = call("analysis_progress", {})
     lanes = len(old["lanes"])
     assert p["resumes"].startswith("This run was opened on 20") and " by an assistant, last call 20" in p["resumes"]
-    assert (f"Going on resumes it: it keeps its {len(old['questions'])} questions, the 0 of {lanes} lanes handed in "
-            "and its 0 verified findings, judged on the data of then. analysis_brief(restart=true) starts a new run "
-            "instead.") in p["resumes"]
+    assert (f"Going on resumes it: it keeps the 1 of {lanes} lanes handed in and its 0 verified findings, judged "
+            "on the data of then. analysis_brief(restart=true) starts a new run instead.") in p["resumes"]
     assert json.loads(run_file(env).read_text())["id"] == "then"  # reading where it stands resumed nothing
     b = call("analysis_brief", {})
     (r,) = b["run"]["resumed"]
     assert b["run"]["id"] == "then" and (r["by"], r["from"]) == ("client", "client") and r["idle_s"] >= 49 * 3600
-    assert r["kept"] == {"questions": len(old["questions"]), "lanes": lanes, "lanes_done": 0, "findings": 0}
+    assert r["kept"] == {"lanes": lanes, "lanes_done": 1, "findings": 0}
     assert "resumes" not in call("analysis_progress", {})  # going on now is its driver continuing
     # The server taking over a run its player left: the same words, the same record.
     aged(env, 3)

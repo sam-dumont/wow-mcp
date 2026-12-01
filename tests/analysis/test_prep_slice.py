@@ -62,7 +62,7 @@ def fixture_db():
 
 
 def test_the_prep_version_says_the_tables_moved():
-    assert prep.PREP_VERSION == 33
+    assert prep.PREP_VERSION == 34
 
 
 def test_every_new_table_is_allowed_and_every_column_described(fixture_db):
@@ -154,7 +154,7 @@ def test_offers_one_row_per_quest_and_state_without_the_log():
                    ("c", 3139, 788, "done"), ("c", 3139, 842, "not_offered")]
 
 
-def test_quest_text_keeps_the_first_text_and_the_profile_never_quotes_it():
+def test_quest_text_keeps_the_first_text():
     r = Rec()
     r.session()
     r("text", quest_id=840, title="Synthetic Title", objective="Do the synthetic thing.",
@@ -164,9 +164,6 @@ def test_quest_text_keeps_the_first_text_and_the_profile_never_quotes_it():
     db = build(r.out)
     assert rows_of(db, "SELECT quest_id, title, objective, text FROM quest_text") == [
         (840, "Synthetic Title", "Do the synthetic thing.", "A synthetic story for $N.")]
-    prof = prep.profile(db)
-    assert "quest_text: 1 rows" in prof
-    assert "Synthetic" not in prof and "story" not in prof
 
 
 def test_quest_rewards_offered_and_picked():

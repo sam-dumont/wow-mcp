@@ -79,8 +79,8 @@ data, and a model that doesn't act on it is accepted. A scenario below two third
 than half, three clients at least) is still worth a look: it points at the brief or at what the MCP tools return,
 not at one model, and `release.md` flags it in bold.
 
-A scenario is a whole analysis: about 25 to 40 questions, a dozen lanes, a few hundred tool calls, 7 to 13
-minutes with Claude Code. Side by side, the batch takes about as long as its slowest scenario. `--timeout-min`
+A scenario is a whole analysis: ten lanes and the synthesis, about 50 tool calls on the demo when the model asks a
+few queries a lane. Side by side, the batch takes about as long as its slowest scenario. `--timeout-min`
 (20 by default, per scenario) stops a stuck one; a 10-minute cap cut two normal runs.
 
 ## What it does
@@ -214,7 +214,7 @@ CI, in a few seconds; `tests/test_answer_review_browser.py` covers `shot.py` (br
 ### A smoke run and a full run
 
 A **smoke run** is three agents and about 20 minutes: one answerer on a1, b1, c1 (full data), a second on b1 with
-required addons only (`required-only`), the analyst on a short run (10 survey questions, two lanes, an early synthesis), one judge
+required addons only (`required-only`), the analyst on a whole run (ten lanes and the synthesis, in one chat), one judge
 with one plant. A **full run** is up to 8 agents and about an hour: every question in `questions.yaml`, answerers
 split by scenario and question group, the analyst, two or three judges with the items and plants spread between
 them.

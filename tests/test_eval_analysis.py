@@ -150,21 +150,21 @@ def test_the_wrong_spec_item_is_worn_and_the_truth_names_the_spec_s_best(facts):
 
 
 def test_the_brief_names_the_break_and_the_off_spec_head_only_where_injected(facts):
-    """What analysis_brief's start hands every client (drive.facts): the
-    break shows in offline_gap alone, the circlet against Holy in
-    wrong_spec_gear alone."""
+    """What the lanes hand every client (lanes.pack): the break shows in
+    offline_gap alone (the route lane's route.breaks), the circlet against
+    Holy in wrong_spec_gear alone (gear_fit, the gear lane's source)."""
     for n in ALL:
-        cal = facts[n]["brief_facts"]["level_calendar"]["levels"]
+        cal = facts[n]["lane_facts"]["route.breaks"]
         if n == "offline_gap":
-            assert [x["level"] for x in cal] == [33]
-            lv = cal[0]
+            assert [x["level"] for x in cal["rows"]] == [33]
+            lv = cal["rows"][0]
             # On the guide's pace, as test_the_offline_gap_is_calendar_time_only
             # reads it: the plan is Polestar's and moves with its releases.
-            assert lv["longest_gap_days"] > 20 and 0.9 <= lv["played_h"] / lv["planned_h"] <= 1.1
-            assert lv["recorder_missed_h"] == 0
+            assert lv["longest_gap_s"] > 20 * 86400 and 0.9 <= lv["played_s"] / lv["planned_s"] <= 1.1
+            assert lv["recorder_missed_s"] == 0
         else:
-            assert cal == "none", n
-        gear = facts[n]["brief_facts"]["gear_fit"]
+            assert "unknown" in cal, n
+        gear = facts[n]["gear_fit"]
         head = [x for x in gear["worn"] if x["slot"] == "Head"]
         if n == "wrong_spec_gear":
             assert gear["scored_for"].startswith("Holy")
@@ -182,7 +182,7 @@ def test_the_brief_hands_the_spec_s_best_head_upgrades(facts):
     words, with where to get each and the Wowhead pages; the same three the
     prep's own table ranks first (facts' top_upgrades, plain SQL)."""
     f = facts["wrong_spec_gear"]
-    head = next(x for x in f["brief_facts"]["gear_fit"]["worn"] if x["slot"] == "Head")
+    head = next(x for x in f["gear_fit"]["worn"] if x["slot"] == "Head")
     rule = next(r for r in scenarios.load("wrong_spec_gear")["truth"]["must_find"]
                 if r["id"] == "head-upgrade-for-the-spec")
     ups = head["upgrades"]
