@@ -126,7 +126,7 @@ def test_a_changed_layout_sends_nothing(shipper):
                                                                                       "one this shipper reads")
 
 
-def test_fuzz_truncated_damaged_and_garbage_never_crash_or_crawl(shipper):
+def test_fuzz_truncated_damaged_and_garbage_never_crash_and_garbage_reads_nothing(shipper):
     good = dbcache(shipper)
     rnd = random.Random(1604)
     cases = [good[:n] for n in rnd.sample(range(len(good)), 150)] + [b"", b"XFTH", good[:44]]

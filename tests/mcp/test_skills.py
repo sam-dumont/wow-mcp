@@ -22,8 +22,10 @@ from wowstats.mcp import server, tools
 
 SKILLS = sorted(p.parent for p in server.SKILLS_DIR.glob("*/SKILL.md"))
 # A skill is loaded whole into the model's context when it is picked. The
-# Agent Skills spec (agentskills.io/specification, "Progressive disclosure"):
-# "Keep your main SKILL.md under 500 lines." The longest here is 46 (2026-12-02).
+# Agent Skills spec (agentskills.io/specification, "Progressive disclosure")
+# recommends, without requiring it: "Keep your main SKILL.md under 500 lines."
+# Kept as the guard on a skill's size because it is the only outside number
+# there is; the owner's to change. The longest here is 46 (2026-12-02).
 MAX_LINES = 500
 # What a host shows the model to pick a skill from. The same spec, `description`:
 # "Must be 1-1024 characters." The longest here is 388 (2026-12-02).
