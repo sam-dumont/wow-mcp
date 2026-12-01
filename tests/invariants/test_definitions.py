@@ -73,8 +73,10 @@ def change(tmp_path, monkeypatch):
             else:
                 ref[c.split(":")[1]] = "v9.9.9"
         if ref:
-            real = manifest.reference_versions
+            real, real_data = manifest.reference_versions, manifest.reference_data
             monkeypatch.setattr(manifest, "reference_versions", lambda *a: {**real(*a), **ref})
+            # ...with its data moved too: a version alone marks nothing (tests/test_analysis_manifest_data.py).
+            monkeypatch.setattr(manifest, "reference_data", lambda: {**real_data(), "polestar": "moved"})
             # The reference part of `why` is checked by prefix (the old value is the build's own).
             why += [f"{k} " for k in sorted(ref)]
         return why
