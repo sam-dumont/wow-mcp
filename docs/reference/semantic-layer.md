@@ -670,7 +670,7 @@ The purse between two consecutive snapshots (logout or /reload): net, the spendi
 | `gold_income_per_online_hour` | ratio | copper/hour | Income per online hour, copper: gold_income_copper over gold_move_online_s. | What the play brings in before the spending the records price (training): the rate to read a trend on, next to gold_per_online_hour. NULL when no move has online time (no Recorder). | ratio_of_sums; time: snapshot_observation; inferred. Rows: A move the Recorder saw time for: one without it is in neither side. |
 | `gold_per_online_hour` | ratio | copper/hour | Net gold per online hour: gold_moved_copper over gold_move_online_s, copper an hour. | Everything earned less everything spent. NULL when no move has online time (no Recorder): the plan then estimates the time from the level splits. | ratio_of_sums; time: snapshot_observation; reconstructed. Rows: Moves with online time the Recorder saw: the money and the hours come from the same moves. A move it missed would add money with no time. |
 
-Group or filter by: `character`, `class`, `dings`, `level`, `level_end`, `session_id`, `time`, `week`.
+Group or filter by: `character`, `class`, `dings`, `level`, `move_end_level`, `session_id`, `time`, `week`.
 
 ### gold_spend
 
@@ -1527,7 +1527,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `known_now` | flight_nodes | 1 when the newest flight map of the node's continent lists it, else 0 (a flight map lists its own continent's nodes only). |
 | `level` | levels, timeline, records, xp_sources, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, rested, loot, xp, progress, sheets, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, char_stats, quest_kill_pace, fights, kill_speed, change_kills, fight_kills, pulls, damage_sources, fight_spells, fight_players, state, state_changes | Character level. |
 | `level_accepted` | quests | Level at the accept (NULL for untimed). |
-| `level_end` | sessions, gold_moves | Level at the end of the span (its last record with one). |
+| `level_end` | sessions | Level at the end of the span (its last record with one). |
 | `level_gap_band` | fights | The creatures' level against the character's, the con colours: below (3+ under), at (within 2), above (3+ over). |
 | `level_gap_whole` | fights | Creature level less the character's, rounded: the mean over the creatures that died, else all. |
 | `level_start` | sessions | Level at the start of the span. |
@@ -1537,6 +1537,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `long_cooldown` | fights | 1 when the player cast an ability with a cooldown of a minute or more (the client's SpellCooldowns), 0 when none; NULL: a cast the bundled table lacks (long_cooldown_why). |
 | `matched` | fights | 1 when the fight passes the strict rule (wowstats.fightmix), the narrowest cell, a detail and never the fights that count: solo, one creature, no elite, level gap -1..+1, the player and the pet at 80%+ health at the pull. |
 | `matched_why` | fights | Why a fight isn't matched: the rule's first failing condition. |
+| `move_end_level` | gold_moves | Level at the second of the two snapshots: where the move ended, even when a ding record is missing. |
 | `needs_talent` | class_spells | The talent the spell's first rank comes from, NULL for a trainer spell. |
 | `node_id` | flight_nodes | The game's taxi node id. Its name and place: the KB's TaxiNodes table is a follow-up, so look the id up for now. |
 | `now` | upgrades, ah_upgrades | 1 when the character can wear it at its level now, 0 within 3 levels. |

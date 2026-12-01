@@ -88,7 +88,7 @@ def test_where_a_move_ends_and_a_lost_ding_record():
                 by[lv] = by.get(lv, 0) + net
             return [{"level": lv, "gold_moved_copper": n, "gold_income_copper": max(n, 0),
                      "gold_spent_copper": max(-n, 0)} for lv, n in by.items()]
-        return [{"level": lv, "level_end": end, "gold_moves": 1} for lv, end, _ in moves]
+        return [{"level": lv, "move_end_level": end, "gold_moves": 1} for lv, end, _ in moves]
 
     g = pages.level_gold(ask)
     cell = {lv: pages.gold_cell(lv, g) for lv in range(29, 38)}

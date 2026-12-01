@@ -197,10 +197,10 @@ def level_gold(ask) -> dict:
     rows = ask(metrics=["gold_moved_copper", "gold_income_copper", "gold_spent_copper"], group_by=["level"],
                where=[{"dimension": "level", "op": "is not null"}])
     reach: dict[int, int] = {}
-    for r in ask(metrics=["gold_moves"], group_by=["level", "level_end"],
+    for r in ask(metrics=["gold_moves"], group_by=["level", "move_end_level"],
                  where=[{"dimension": "level", "op": "is not null"}]):
         lv = int(r["level"])
-        reach[lv] = max(reach.get(lv, lv), int(r["level_end"] if r["level_end"] is not None else lv))
+        reach[lv] = max(reach.get(lv, lv), int(r["move_end_level"] if r["move_end_level"] is not None else lv))
     out = {}
     for r in rows:
         lv = int(r["level"])
