@@ -30,13 +30,13 @@ def bundled():
 
 
 def _digest(files: dict) -> str:
-    return M.polestar_digest({n: M.content_digest(d) for n, d in files.items()})
+    return M.polestar_digest({n: M.content_digest(d, n) for n, d in files.items()})
 
 
-def _version_only(d: dict) -> dict:
+def _version_only(d: dict, name: str) -> dict:
     """A file as a version-only bump writes it: Polestar's tag and commit, and every source line, moved."""
     d = copy.deepcopy(d)
-    for k in ("polestar", "sources"):
+    for k in ("polestar", "sources") if name == "dungeons/wings.json" else ("polestar",):
         if isinstance(d.get(k), dict):
             d[k] = {**d[k], "tag": "v9.9.9", "commit": "0" * 40}
     if isinstance(d.get("source"), str):
@@ -57,7 +57,7 @@ def _build(tag: str, digest: str | None) -> dict:
 
 def test_a_version_only_bump_of_every_file_marks_nothing(bundled):
     old = _digest(bundled)
-    new = _digest({n: _version_only(d) for n, d in bundled.items()})
+    new = _digest({n: _version_only(d, n) for n, d in bundled.items()})
     assert old == new
     assert M.changed(_build("v1.0", old), _build("v9.9.9", new)) == []
 
@@ -65,7 +65,7 @@ def test_a_version_only_bump_of_every_file_marks_nothing(bundled):
 @pytest.mark.parametrize("name", M.POLESTAR_FILES)
 def test_one_value_moved_in_any_regenerated_file_marks_the_polestar_kinds(name, bundled):
     moved = copy.deepcopy(bundled)
-    key = next(k for k in moved[name] if k not in M.PROVENANCE and k != "schema")
+    key = next(k for k in moved[name] if k not in (*M.PROVENANCE, *M.FILE_PROVENANCE.get(name, ())) and k != "schema")
     moved[name][key] = {"moved": True}
     assert M.changed(_build("v1.0", _digest(bundled)), _build("v9.9.9", _digest(moved))) == [
         f"{k} v1.0 -> v9.9.9" for k in KINDS]
@@ -77,6 +77,16 @@ def test_a_craft_price_moved_marks_a_gold_spend_finding(bundled):
     row = next(iter(moved["craft-reference.json"]["vendor"]))
     moved["craft-reference.json"]["vendor"][row] = moved["craft-reference.json"]["vendor"][row] + 1
     assert M.changed(_build("v1.0", _digest(bundled)), _build("v1.1", _digest(moved))) != []
+
+
+def test_one_gear_item_source_moved_marks_the_polestar_kinds(bundled):
+    """gear-reference.json's `sources` is where each item comes from, content the gear advice reads."""
+    moved = copy.deepcopy(bundled)
+    srcs = moved["gear-reference.json"]["sources"]
+    item = next(iter(srcs))
+    srcs[item] = [*srcs[item], {"moved": True}] if isinstance(srcs[item], list) else {"moved": True}
+    assert M.changed(_build("v1.0", _digest(bundled)), _build("v1.1", _digest(moved))) == [
+        f"{k} v1.0 -> v1.1" for k in KINDS]
 
 
 def test_a_build_without_a_digest_compares_its_version_as_before():

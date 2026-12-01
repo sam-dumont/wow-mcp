@@ -64,10 +64,12 @@ def semantic_hash() -> str:
 
 
 # What a reference file says about where it comes from, not what it holds: the release's version, tag and
-# commit (`polestar`, `forever_db`, `_notice`, dungeons/wings.json's `sources`), the export's `source` line,
-# and each KB doc's `source`, which names the Polestar release. A bump that changes only these changes
-# nothing a finding read.
-PROVENANCE = ("source", "sources", "polestar", "forever_db", "_notice")
+# commit (`polestar`, `forever_db`, `_notice`), the export's `source` line, and each KB doc's `source`,
+# which names the Polestar release. A bump that changes only these changes nothing a finding read.
+PROVENANCE = ("source", "polestar", "forever_db", "_notice")
+# A file's own provenance keys besides those: dungeons/wings.json's `sources` names the repositories and
+# commits it was built from (gear-reference.json's `sources` is content: where each item comes from).
+FILE_PROVENANCE = {"dungeons/wings.json": ("sources",)}
 # The reference kinds a Polestar release moves (reference_versions: its tag for each).
 DATA_KINDS = ("kb_polestar", "route", "gear")
 # Every bundled file a Polestar release regenerates (tools/kb/rebuild.py, the exports that read `polestar`):
@@ -81,12 +83,13 @@ POLESTAR_FILES = ("kb-reference.json.gz", "route-reference.json", "gear-referenc
 # a finding judged under one of them compares on content too. content digests of POLESTAR_FILES at c668cd5d~1
 # (v0.4.4) and c668cd5d (v0.4.4.1): they differ, the craft reference's pattern and vendor prices moved
 # (tests/test_analysis_manifest_data.py checks them against git when it has the history).
-KNOWN = {"v0.4.4": "8643b9a51a5c5d7f", "v0.4.4.1": "166d2acfcc004e08"}
+KNOWN = {"v0.4.4": "816dc24baaf813ee", "v0.4.4.1": "02aa74979c14afdd"}
 
 
-def content_digest(d: dict) -> str:
-    """A reference file's digest with its provenance (PROVENANCE) left out."""
-    body = {k: v for k, v in d.items() if k not in PROVENANCE}
+def content_digest(d: dict, name: str = "") -> str:
+    """A reference file's digest with its provenance (PROVENANCE, and FILE_PROVENANCE for `name`) left out."""
+    drop = (*PROVENANCE, *FILE_PROVENANCE.get(name, ()))
+    body = {k: v for k, v in d.items() if k not in drop}
     if isinstance(body.get("docs"), list):
         body["docs"] = [{k: v for k, v in x.items() if k != "source"} if isinstance(x, dict) else x
                         for x in body["docs"]]
@@ -101,7 +104,7 @@ def polestar_digest(files: dict[str, str | None]) -> str | None:
 
 
 @functools.cache
-def _file_digest(path: str, mtime_ns: int) -> str | None:
+def _file_digest(path: str, mtime_ns: int, name: str = "") -> str | None:
     import gzip
 
     try:
@@ -109,12 +112,12 @@ def _file_digest(path: str, mtime_ns: int) -> str | None:
         d = json.loads(gzip.decompress(raw) if path.endswith(".gz") else raw)
     except (OSError, ValueError):
         return None
-    return content_digest(d) if isinstance(d, dict) else None
+    return content_digest(d, name) if isinstance(d, dict) else None
 
 
-def _digest_of(p: Path | None) -> str | None:
+def _digest_of(p: Path | None, name: str = "") -> str | None:
     try:
-        return _file_digest(str(p), p.stat().st_mtime_ns) if p else None
+        return _file_digest(str(p), p.stat().st_mtime_ns, name) if p else None
     except OSError:
         return None
 
@@ -131,7 +134,7 @@ def reference_data() -> dict:
     where = {n: data_file(n) for n in POLESTAR_FILES}
     where["route-reference.json"] = chosen[0] if chosen else None
     where["gear-reference.json"] = next((p for p in gear.reference_files() if p.is_file()), None)
-    d = polestar_digest({n: _digest_of(p) for n, p in where.items()})
+    d = polestar_digest({n: _digest_of(p, n) for n, p in where.items()})
     return {"polestar": d} if d else {}
 
 
