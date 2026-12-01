@@ -245,3 +245,9 @@ def test_the_builder_holds_only_the_full_view_s_pages(monkeypatch):
     prebuilt.start(lambda: apps)
     assert done.wait(10)
     assert [a.prebuilt.watched for a in apps] == [True, False]
+
+
+@pytest.mark.parametrize("s,said", [(42, "42s"), (59.4, "59s"), (60, "1m"), (89, "1m"), (98, "2m"), (168, "3m"),
+                                    (3600, "1h 00m"), (5460, "1h 31m")])
+def test_the_line_says_seconds_under_a_minute_else_the_nearest_minute(s, said):
+    assert prebuilt.about(s) == said

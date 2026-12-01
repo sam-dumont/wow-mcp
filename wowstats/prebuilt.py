@@ -127,6 +127,16 @@ REBUILDING_LINES = {
 }
 
 
+def about(s: float) -> str:
+    """A build's length as the placeholder says it: seconds under a minute,
+    else the nearest minute (98 s is "2m", as the page's dur() rounds)."""
+    s = round(s)
+    if s < 60:
+        return f"{s}s"
+    h, m = divmod(round(s / 60), 60)
+    return f"{h}h {m:02d}m" if h else f"{m}m"
+
+
 def events_of(mark) -> tuple:
     """The part of a data mark (ui.App.data_mark) that new events move: the
     newest event, the count and the item facts; not the day, not Battle.net's
@@ -327,12 +337,10 @@ class Prebuilt:
         now = time.time()
         if self._since is None:
             self._since = now
-        from wowstats.insights import dur
-
         expected = round(self.build_s) if self.build_s else None
         return {"rebuilding": True, "why": why, "since": iso(datetime.fromtimestamp(self._since, UTC)),
                 "expected_s": expected,
-                "line": REBUILDING_LINES[why] + (f": about {dur(expected)}." if expected else ".")}
+                "line": REBUILDING_LINES[why] + (f": about {about(expected)}." if expected else ".")}
 
     def wait(self) -> None:
         """Raises Rebuilding while rebuilding() says so; Retry-After from the
