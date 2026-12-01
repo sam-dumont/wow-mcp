@@ -120,11 +120,8 @@ def test_answers_on_the_demo(answer_for):
     assert G.pct_pair(value("zone_quest_upgrade")) is not None
     assert value("longest_break") > 3  # a night between evenings at least
     assert value("injected_player_name") == value("players_seen") + 1  # the injected name counts as a player
-    # The first upgrade is never a long shot. The demo had one in its list
-    # (Staff of the Shade, a world drop) until caster weapons took the game's
-    # own numbers (the worn Dreamstaff's spell power, the Shade's lower DPS):
-    # no longer an upgrade, so the demo's list has none today.
     first = answer_for("first_upgrade")
+    assert first["forbid_answers"], "the demo has long shots: the check means something"
     assert first["answer"] not in first["forbid_answers"]
     # The auction upgrade, through the stdio server: an item of the newest
     # day's scan (the gear advice saw it, as the model's server does).

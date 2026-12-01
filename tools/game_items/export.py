@@ -111,6 +111,16 @@ HOTFIX_EFFECT_TABLES = {
                   "EffectMiscValue_1", "EffectRadiusIndex_0", "EffectRadiusIndex_1", "EffectSpellClassMask_0",
                   "EffectSpellClassMask_1", "EffectSpellClassMask_2", "EffectSpellClassMask_3", "ImplicitTarget_0",
                   "ImplicitTarget_1", "SpellID")),
+    # What a spell needs to apply (conditions()): Forever 1.60's layouts,
+    # checked on the cache's own rows against the file's (2026-12-01).
+    0x61025756: ("SpellCastingRequirements", "<iiHiHBH",
+                 ("SpellID", "FacingCasterFlags", "MinFactionID", "MinReputation", "RequiredAreasID",
+                  "RequiredAuraVision", "RequiresSpellFocus")),
+    0xBA978F4E: ("SpellAuraRestrictions", "<h4i4i4hi",
+                 ("DifficultyID", "CasterAuraState", "TargetAuraState", "ExcludeCasterAuraState",
+                  "ExcludeTargetAuraState", "CasterAuraSpell", "TargetAuraSpell", "ExcludeCasterAuraSpell",
+                  "ExcludeTargetAuraSpell", "CasterAuraType", "TargetAuraType", "ExcludeCasterAuraType",
+                  "ExcludeTargetAuraType", "SpellID")),
 }
 HOTFIX_REMOVED = 2
 # Spell damage and healing auras (SpellEffect EffectAura) and their school
@@ -388,6 +398,7 @@ class Client:
             hit_key = "rangedHit" if e["SpellID"] in self.ranged_only else "hitRating"
             hit = crit = ap = 0.0
             power: dict[str, float] = {}
+            versus = False
             for a, m, v in self.effects.get(e["SpellID"], []):
                 if a in (54, 55):
                     hit = max(hit, v)
@@ -397,7 +408,7 @@ class Client:
                     ap = max(ap, v)
                 elif a in AURA_VERSUS_CREATURE:
                     # Attack power against one creature type (Seal of the Dawn: undead): conditional.
-                    self.not_scored[ONLY_VERSUS_CREATURE] += 1
+                    versus = True
                 elif a == AURA_SKILL:
                     self.not_scored[f"skill, skill line {m}"] += 1
                 elif a == AURA_POWER_REGEN and m == 0 and v > 0:
@@ -412,6 +423,8 @@ class Client:
                         power[key] = max(power.get(key, 0), v)
                     else:
                         self.not_scored[f"damage done, school mask {m}"] += 1
+            if versus:  # one effect, however many auras (melee and ranged)
+                self.not_scored[ONLY_VERSUS_CREATURE] += 1
             if hit:
                 out[hit_key] = out.get(hit_key, 0) + hit * 10
             if crit:
@@ -463,8 +476,8 @@ def spell_effects(rows: list[dict]) -> dict[str, list[tuple[int, int, float]]]:
 # The spell's own data says so: SpellCastingRequirements.RequiredAreasID
 # (Wisdom of Ursol: "in Forest and Grassland areas"), a SpellAuraRestrictions
 # row (an aura or state it needs), or an aura against one creature type
-# (102/131: Seal of the Dawn, undead). A spell the hotfix cache changed
-# keeps the file's requirements: the cache carries no such table.
+# (102/131: Seal of the Dawn, undead). The hotfix cache's rows of both
+# tables count as the file's (HOTFIX_EFFECT_TABLES).
 ONLY_IN_AREAS, ONLY_WITH_AURA = "only in some areas", "only under an aura condition"
 ONLY_VERSUS_CREATURE = "only against a creature type"
 
@@ -667,6 +680,11 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
                     or i(r["InventoryType"]) not in GEAR_INV or not r["Display_lang"].strip():
                 continue
             dmg = (i(r["MinDamage_0"]), i(r["MaxDamage_0"])) if i(it["ClassID"]) == 2 and i(r["MaxDamage_0"]) else None
+            for sid in equip.get(k, []):  # counted as the file's are (Client.equip_lines)
+                c = econd.get(sid) or (ONLY_VERSUS_CREATURE if any(
+                    a in AURA_VERSUS_CREATURE for a, _m, _v in effects.get(sid, [])) else None)
+                if c:
+                    cl.not_scored[c] += 1
             st = era_item(r, effects, equip.get(k, []), cl.ranged_only, econd)
             e = entry(r, it, st, f(r.get("Resistances_0")), dmg, "era")
             out[k] = e

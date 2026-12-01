@@ -33,7 +33,9 @@
    "effect_rows": {
     "ItemXItemEffect": 44,
     "ItemEffect": 71,
-    "SpellEffect": 1234
+    "SpellEffect": 1234,
+    "SpellCastingRequirements": 79,
+    "SpellAuraRestrictions": 15
    },
    "note": "ItemSparse, Item, ItemLimitCategory and the equip spells (ItemXItemEffect, ItemEffect, SpellEffect) from a same-build Forever DBCache.bin"
   },
@@ -53,8 +55,8 @@
   },
   "equip_not_scored": {
    "effects": {
-    "only against a creature type": 6,
-    "only in some areas": 37,
+    "only against a creature type": 46,
+    "only in some areas": 53,
     "skill, skill line 162": 2,
     "skill, skill line 3014": 3,
     "skill, skill line 633": 2

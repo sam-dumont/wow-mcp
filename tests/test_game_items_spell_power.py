@@ -133,6 +133,34 @@ def test_hotfix_cache_equip_rows(tmp_path):
     assert sorted(r["ID"] for r in merged) == ["3", "5"]
 
 
+def test_a_condition_only_the_hotfix_cache_adds_is_left_out(tmp_path):
+    """The conditional-effect rule reads the hotfix cache's casting
+    requirements too: an equip spell whose area limit arrives by hotfix
+    (Wisdom of Ursol's kind: mana per 5 "in Forest and Grassland areas")
+    isn't scored, and is counted by its condition."""
+    def rec(table: int, rid: int, payload: bytes) -> bytes:
+        return b"XFTH" + struct.pack("<iiIIIiB", 0, 5, 0, table, rid, len(payload), 1) + b"\0" * 3 + payload
+
+    body = rec(0x61025756, 50, struct.pack("<iiHiHBH", 777, 0, 0, 0, 9161, 0, 0))
+    path = tmp_path / "DBCache.bin"
+    path.write_bytes(b"XFTH" + struct.pack("<II", 9, 71139) + b"\0" * 32 + body)
+    hot = ex.hotfix_effects(path)
+    assert hot["SpellCastingRequirements"]["50"]["RequiredAreasID"] == "9161"
+    plain = _client({"777": [(85, 0, 4)]}, [(0, "777")])
+    assert plain.equip_lines("1") == {"mp5": 4}  # the file alone: no condition known
+    t = {name: [] for name in ex.FILE_TABLES}
+    t["ItemEffect"] = [{"ID": "0", "LegacySlotIndex": "0", "TriggerType": "1", "SpellID": "777"}]
+    t["ItemXItemEffect"] = [{"ID": "0", "ItemEffectID": "0", "ItemID": "1"}]
+    t["SpellEffect"] = [{"ID": "1", "SpellID": "777", "Effect": "6", "EffectAura": "85", "EffectMiscValue_0": "0",
+                         "EffectBasePointsF": "4"}]
+    t["RandPropPoints"] = []
+    for name, rows in hot.items():
+        t[name] = ex.with_hotfixes(t[name], rows)
+    cl = ex.Client(t)
+    assert cl.equip_lines("1") == {}
+    assert cl.not_scored == {ex.ONLY_IN_AREAS: 1}
+
+
 # ---------------------------------------------------------------- a caster weapon's damage, other equip lines
 
 @pytest.mark.parametrize("iid, dmg, speed", [
