@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from wowstats import analysis
-from wowstats.analysis import kb, prep, verify
+from wowstats.analysis import kb, lanes, prep, verify
 from wowstats.analysis.sql import QueryError, ReadOnly
 from wowstats.mcp import route
 
@@ -135,8 +135,6 @@ def test_kb_saved_index_opens_read_only(knowledge, tmp_path):
     k = kb.KB.open(str(tmp_path / "kb.db"))
     assert len(k) == len(knowledge) and k.meta == json.loads(json.dumps(knowledge.meta, default=list))
     assert k.search("Bashal'Aran", "quest")
-    toc = k.contents()
-    assert "quest:" in toc and "documents (source:" in toc
 
 
 # ------------------------------------------------------------------ findings
@@ -254,14 +252,6 @@ def test_banned_names_come_from_the_records(db, knowledge):
 # ------------------------------------------------------------------ a client-driven run, scripted
 
 
-def test_profile_counts_every_table(db):
-    p = prep.profile(db)
-    tables, _ = analysis.tables_of(db)
-    for t in tables:
-        assert f"## {t}:" in p
-    assert "distinct" in p and not re.search(r"standing|unexplain|detour|wander|idle|wast", p, re.I)
-
-
 # The four sessions end at 26. A completed level's XP bar stays the same when guide steps move.
 XP_BY_LEVEL = {
     "key": "xp-by-level", "title": "XP gained at level {level}",
@@ -291,10 +281,6 @@ SYNTH = {
                  {"text": "Levelling ran through Duskwood.", "findings": ["xp-by-level"]},
                  {"text": "Pattern on a refused finding.", "findings": ["misread"]}],
 }
-QUESTIONS = [{"question": f"Question {i} about sessions and levels?", "tables": ["agg_session", "levels"]}
-             for i in range(12)]
-
-
 def env_for(tmp_path):
     return {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "DEFAULT_CHAR": CHAR, "VL_URL": "http://vl.invalid",
             "KB_GAME_TABLES": "off"}
@@ -312,70 +298,45 @@ def driven(rows, tmp_path, monkeypatch):
 
 
 def walk(env, drive, findings=FINDINGS, synth=SYNTH, extra_lane_sql=()):
-    """A whole client-driven run, the way a model drives it: survey, every
-    lane (one query each, findings in the first), the picks, the coverage
-    lanes, the synthesis. Returns the synthesis' answer."""
-    b = drive.brief(env, CHAR)
-    assert b["next"]["pass"] == "survey"
-    out = drive.submit(env, CHAR, "survey", {"questions": QUESTIONS})
-    assert out["accepted"], out
+    """A whole client-driven run, the way a model drives it: the brief, every
+    lane (one query each, the findings in the first), the synthesis. Returns
+    the synthesis' answer."""
+    out = drive.brief(env, CHAR)
+    assert out["next"]["pass"] == "lane" and out["lane"]["facts"]
     first = True
-    while out["next"]["pass"] in ("lane", "pick"):
-        nx = out["next"]
-        if nx["pass"] == "pick":
-            out = drive.submit(env, CHAR, "pick", {"picks": [0, 0, 99]})
-            continue
-        assert drive.sql(env, CHAR, f"SELECT COUNT(*) AS n FROM {nx['questions'][0]['tables'][0]}")["rows"] == 1 \
-            if nx["questions"][0]["tables"] else True
+    while out["next"]["pass"] == "lane":
+        lane = out["lane"]
+        assert drive.sql(env, CHAR, "SELECT COUNT(*) AS n FROM sessions")["rows"] == 1
+        keys = []
         if first:
             for q in extra_lane_sql:
                 drive.sql(env, CHAR, q)
-            for f in findings:
-                drive.propose(env, CHAR, f)
-        cited = [f["key"] for f in findings] if first else []
-        ans = {"lane": nx["lane"], "answers": [{"question_id": q["id"], "answered": first, "note": "n",
-                                                "findings": cited} for q in nx["questions"]],
-               "ask_next": [{"question": "Which levels took longest?", "why": "pace", "tables": ["levels"]}]
-               if first else []}
+            keys = [f["key"] for f in findings if drive.propose(env, CHAR, f)["stored"]]
         first = False
-        out = drive.submit(env, CHAR, "lane", ans)
+        out = drive.submit(env, CHAR, "lane", {"lane": lane["lane"], "read": "r", "findings": keys})
         assert out["accepted"], out
-    assert out["next"]["pass"] == "synthesis"
+    assert out["next"]["pass"] == "synthesis" and out["synthesis"]["lanes"]
     return drive.submit(env, CHAR, "synthesis", synth)
 
 
-def test_an_answer_with_no_finding_behind_it_goes_back_once(driven):
-    """gpt-6.1-sol, death_spike r1 and r2 (2026-11-22): a lane answered "where
-    are deaths concentrated?" with "Wetlands has eight deaths" in its note and
-    proposed nothing; the note never reaches the synthesis, so the kept
-    analysis said nothing about deaths. An answered question has to rest on a
-    finding of this run (an observation when there is nothing to act on): the
-    lane goes back once, naming the question and its note; the next hand-in
-    is taken as it is."""
+def test_a_lane_hands_in_only_what_the_judge_stored(driven):
+    """A lane's findings are the ones the judge stored while it was open,
+    and the keys its hand-in names: a key the judge never stored backs
+    nothing, and the answer says so. The aggregate shows each lane with its
+    own findings, rendered, never the lane's transcript."""
     env, drive = driven
-    drive.brief(env, CHAR)
-    out = drive.submit(env, CHAR, "survey", {"questions": QUESTIONS})
-    nx = out["next"]
-    q1, *rest = nx["questions"]
-    note = "Wetlands has eight deaths; no cause established"
-    ans = {"lane": nx["lane"], "ask_next": [],
-           "answers": [{"question_id": q1["id"], "answered": True, "note": note, "findings": []},
-                       *({"question_id": q["id"], "answered": False, "note": "no data", "findings": []}
-                         for q in rest)]}
-    back = drive.submit(env, CHAR, "lane", ans)
-    assert not back["accepted"] and back["next"]["lane"] == nx["lane"], back
-    assert q1["id"] in back["why"] and note in back["why"] and "action null" in back["why"]
-    assert back["unbacked"] == [q1["id"]]
-    # A key the judge never stored backs nothing.
-    ans["answers"][0]["findings"] = ["made-up"]
-    assert drive.submit(env, CHAR, "lane", ans)["accepted"]  # once only: then taken as it is
-    nx = drive.next_for(env, CHAR)
-    # The next lane cites a stored finding: taken the first time.
+    b = drive.brief(env, CHAR)
+    lane = b["lane"]["lane"]
     assert drive.propose(env, CHAR, finding())["stored"]
-    ok = {"lane": nx["lane"], "ask_next": [],
-          "answers": [{"question_id": x["id"], "answered": True, "note": "n", "findings": ["sessions-online"]}
-                      for x in nx["questions"]]}
-    assert drive.submit(env, CHAR, "lane", ok)["accepted"]
+    out = drive.submit(env, CHAR, "lane", {"lane": lane, "read": "r", "findings": ["sessions-online", "made-up"]})
+    assert out["accepted"] and out["findings"] == ["sessions-online"]
+    assert out["not_stored"]["keys"] == ["made-up"] and out["lane"]["lane"] != lane
+    assert not drive.submit(env, CHAR, "lane", {"lane": lane, "read": "r", "findings": []})["accepted"]
+    while out["next"]["pass"] == "lane":
+        out = drive.submit(env, CHAR, "lane", {"lane": out["lane"]["lane"], "read": "r", "findings": []})
+    got = {x["lane"]: x for x in out["synthesis"]["lanes"]}
+    assert [f["key"] for f in got[lane]["findings"]] == ["sessions-online"]
+    assert got[lane]["findings"][0]["text"] and "sql" not in got[lane]["findings"][0]
 
 
 def test_a_finding_leaves_only_when_the_synthesis_says_why(driven):
@@ -412,11 +373,9 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     assert run["feasibility"] == {"now": 3, "at_level": 0, "not_relevant": 0, "unchecked": 0}
     w = drive.workspace(env, CHAR)
     tables, ncols = w.tables, w.ncols
-    q = run["questions"]
-    # Every table no survey question named got its own question; one follow-up was picked (0 twice, 99 ignored).
-    assert q["added_for_coverage"] == len(tables) - 2 and q["followups"] == 1
+    assert run["lanes"] == {"total": len(lanes.LANES), "failed": [], "with_findings": 1}
     cov = run["coverage"]
-    assert cov["tables_total"] == len(tables) and cov["columns_total"] == ncols and cov["untouched"] == []
+    assert cov["tables_total"] == len(tables) and cov["columns_total"] == ncols
     assert [n["text"] for n in out["nudges"]] == ["Keep the long sessions."]
     assert out["nudges"][0]["next_step"] == "Plan the next session's length now"
     assert any("Play more." in d and "no next_step" in d for d in res["dropped"])
@@ -496,23 +455,23 @@ def test_a_recheck_on_the_same_data_adds_no_support(driven, rows, knowledge):
 
 
 def test_a_run_survives_a_new_chat(driven):
-    """Progress says where it stands; the brief comes in pages that fit a
-    small context; play_sql pages and truncates."""
+    """Progress says where it stands; the brief and a lane fit a small
+    context; the schema comes in pages; play_sql pages and truncates."""
     env, drive = driven
     b = drive.brief(env, CHAR, goals="Level fast, gear up.")
     assert b["goals"] == "Level fast, gear up." and len(json.dumps(b)) < 16000
-    for sec in ("schema", "profile", "kb"):
-        n = b["sections"][sec]["pages"]
-        pages = [drive.brief(env, CHAR, sec, p) for p in range(1, n + 1)]
-        assert all(len(p["text"]) <= drive.PAGE_CHARS for p in pages)
-        assert (n == 1) or "next_page" in pages[0]
-    drive.submit(env, CHAR, "survey", {"questions": QUESTIONS})
+    assert len(json.dumps(b["lane"])) <= 8000
+    s1 = drive.brief(env, CHAR, "schema")
+    pages = [drive.brief(env, CHAR, "schema", p) for p in range(1, s1["pages"] + 1)]
+    assert all(len(p["text"]) <= drive.PAGE_CHARS for p in pages) and (s1["pages"] == 1 or "next_page" in s1)
     pr = drive.progress(env, CHAR)
     assert pr["run"]["pass"] == "lanes" and pr["run"]["goals"] == "Level fast, gear up."
-    assert pr["next"]["lane"] == pr["run"]["lanes"]["open"][0] and pr["next"]["questions"]
-    # Out of order: refused with the open lanes.
-    bad = drive.submit(env, CHAR, "pick", {"picks": []})
-    assert not bad["accepted"] and "lanes" in bad["why"]
+    assert pr["next"]["lane"] == pr["run"]["lanes"]["open"][0] == b["lane"]["lane"]
+    # A new chat: the brief brings the same lane again.
+    assert drive.brief(env, CHAR)["lane"]["lane"] == b["lane"]["lane"]
+    # Out of order: refused with what is next.
+    bad = drive.submit(env, CHAR, "synthesis", {"keep": []})
+    assert not bad["accepted"] and "lanes" in bad["why"] and bad["next"]["pass"] == "lane"
     page1 = drive.sql(env, CHAR, "SELECT t FROM records ORDER BY t", page_size=10)
     page2 = drive.sql(env, CHAR, "SELECT t FROM records ORDER BY t", page=2, page_size=10)
     assert page1["more"] and page1["rows"] == 10 and page1["result"] != page2["result"]
@@ -580,18 +539,13 @@ def test_the_allowlist_names_every_source(db):
 
 
 def test_the_brief_holds_no_hint(driven):
-    """Neutral prep: every section is the schema, the profile, the tools,
-    the player's words and the pass' task. No hypothesis, no category."""
-    env, drive = driven
-    texts = []
-    for sec in drive.SECTIONS:
-        b = drive.brief(env, CHAR, sec)
-        texts.append(json.dumps(b, ensure_ascii=False))
-        for p in range(2, (b.get("pages") or 1) + 1):
-            texts.append(json.dumps(drive.brief(env, CHAR, sec, p), ensure_ascii=False))
-    rest = "\n".join(texts)
-    # Whole words: game data in the profile (an item called "Treaty of Understanding") isn't a lead.
-    m = re.search(r"\b(standing|unexplain\w*|detour|wander(ing)?|idle|wast(e|ed|ing))\b", rest, re.I)
+    """The lanes are the player's questions (owner, 2026-12-01); the words
+    around them stay neutral: the intro, the procedure, the rules and the
+    tasks hold no hypothesis and no loaded word."""
+    from wowstats.analysis import passes
+
+    rest = "\n".join([passes.INTRO, passes.PROCEDURE, passes.FINDING_RULES, passes.LANE_TASK, passes.SYNTH_TASK])
+    m = re.search(r"\b(standing|unexplain\w*|detour|wander(ing)?|wast(e|ed|ing))\b", rest, re.I)
     assert not m, rest[max(0, m.start() - 80):m.end() + 40] if m else ""
 
 
@@ -965,10 +919,9 @@ def test_a_semantic_change_means_to_revalidate_never_a_silent_pass(driven, rows,
     a = analysis.answer(env, CHAR)
     assert a["to_revalidate"] == 1 and a["checked"] == 0 and a["findings"][0]["revalidate"]["why"]
     assert drive.progress(env, CHAR)["to_revalidate"] == 1
-    # The next analysis is told which ones, then re-judges under today's model.
+    # The next analysis re-judges under today's model.
     drive._WS.clear()
-    b = drive.brief(env, CHAR, restart=True)
-    assert [x["key"] for x in b["to_revalidate"]["findings"]] == ["sessions-online"]
+    drive.brief(env, CHAR, restart=True)
     assert drive.propose(env, CHAR, finding(sql=PER_SESSION_SQL))["stored"]
     assert "revalidate" not in analysis.load_state(env, CHAR)["findings"]["sessions-online"]
     out = analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
@@ -1021,9 +974,7 @@ def test_a_finished_run_shows_its_own_findings_and_retires_what_it_did_not_judge
     night = recheck_night(env, rows, knowledge)
     assert night["runs"][-1]["revalidate"] == analysis.MAX_KEPT and set(night["findings"]) == old
     # A run that stops half-way retires nothing; its finding is shown before the marked ones all the same.
-    b = drive.brief(env, CHAR, restart=True)
-    assert len(b["to_revalidate"]["findings"]) == analysis.MAX_KEPT
-    assert b["to_revalidate"]["do"].endswith("one you don't propose again is retired when the run ends.")
+    drive.brief(env, CHAR, restart=True)
     assert drive.propose(env, CHAR, XP_BY_LEVEL)["stored"]
     a = analysis.answer(env, CHAR)
     assert a["findings"][0]["key"] == "xp-by-level" and a["findings"][0]["score"] < a["findings"][1]["score"]
@@ -1050,33 +1001,23 @@ def test_a_finished_run_shows_its_own_findings_and_retires_what_it_did_not_judge
     assert a["last_run"]["retired"] == gone and a["last_run"]["cut"] == []
 
 
-def test_a_finding_marked_while_a_run_goes_is_not_retired_by_that_run(driven, rows, knowledge, monkeypatch):
-    """A finished run retires what it did not judge again: the marked
-    findings its brief listed. One the nightly recheck marks after the
-    brief was read was never handed to the run, so the run's end leaves it,
-    marked, for the next run's brief."""
+def test_after_the_first_lanes_run_only_a_marked_finding_left_out_is_retired(driven, rows, knowledge,
+                                                                            monkeypatch):
+    """The first run on lanes retired every finding kept before it (owner,
+    2026-12-01). After it, a run's end retires a kept finding only when it
+    is marked to revalidate and the run didn't propose it again: one still
+    judged under today's definitions stays."""
     env, drive = driven
     assert walk(env, drive, findings=[*FINDINGS, {**finding(), "key": "elder"}])["accepted"]
-    assert "elder" in analysis.load_state(env, CHAR)["findings"]
-    submit, landed = drive.submit, []
-
-    def then_the_recheck(env, char, kind, answer):
-        if kind == "survey" and not landed:  # the brief is read, nothing was to revalidate; then the night
-            landed.append(monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1))
-            drive._WS.clear()
-            night = recheck_night(env, rows, knowledge)
-            assert night["findings"]["elder"]["revalidate"]
-        return submit(env, char, kind, answer)
-
-    monkeypatch.setattr(drive, "submit", then_the_recheck)
+    assert analysis.load_state(env, CHAR)["lanes_run"]
     out = walk(env, drive)
-    assert landed and out["accepted"] and out["retired"] == []
-    a = analysis.answer(env, CHAR)
-    assert next(f for f in a["findings"] if f["key"] == "elder")["revalidate"]
-    # The next run's brief lists it: that run is handed it, and retires it when it doesn't propose it again.
-    b = drive.brief(env, CHAR)
-    assert [f["key"] for f in b["to_revalidate"]["findings"]] == ["elder"]
-    assert drive._load_run(env, CHAR)["handed"] == ["elder"]
+    assert out["accepted"] and out["retired"] == [] and "elder" in analysis.load_state(env, CHAR)["findings"]
+    monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1)
+    drive._WS.clear()
+    assert recheck_night(env, rows, knowledge)["findings"]["elder"]["revalidate"]
+    out = walk(env, drive)
+    assert out["accepted"] and out["retired"] == ["elder"]
+    assert "elder" not in analysis.load_state(env, CHAR)["findings"]
 
 
 def test_the_cap_cuts_marked_findings_before_current_ones():

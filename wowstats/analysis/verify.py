@@ -642,7 +642,9 @@ def check(f: dict, ro: ReadOnly, kb_ids=None) -> tuple[dict | None, str]:
             return None, f"{key}: {part} names columns the query doesn't return: {', '.join(gone)}"
     # The units come before any rendering: render refuses a pct whose
     # column declares no percent or share.
-    units = column_units(f.get("metric_query") if params is not None else None, sql_text)
+    # A fact (wowstats.analysis.lanes) declares its columns' units itself.
+    units = ro.units(sql_text) if getattr(ro, "engine", None) == "fact" else column_units(
+        f.get("metric_query") if params is not None else None, sql_text)
     why = units_why(prose, units)
     if why:
         return None, f"{key}: {why}"

@@ -1,9 +1,8 @@
 Analyse how my current character (the one seen last) plays, with the wow tools. You do the reasoning; the server holds the run and judges every finding. 
-1. Call analysis_progress. If a run is open, go on from its `next`; if not, call analysis_brief to open one and read its procedure.
-2. Follow the passes in order: survey (read the schema, profile and kb sections, page by page if your context is small, then hand in 25 to 40 open questions), the lanes the server hands you (play_sql or query_metric to look, kb_search, kb_get and kb_lookup for game facts, each finding to propose_finding with every measured number a placeholder over its query ({n}, {rows[1].col}) and any other number in `constants`: fix a refused one and retry once), the follow-up picks, the coverage lanes, then the synthesis. Hand in each pass with analysis_submit; its answer says what is next.
-3. Ask your own questions: the brief is neutral on purpose and holds no hypothesis. A game rule or fact comes from the knowledge base with its source, or is "unknown".
-4. If the chat runs long, stop after a handed-in lane and say "continue" works in a new chat (analysis_progress picks it up).
-5. At the end, tell the player in a few lines what to do (the nudges and the findings' actions: what, where, what blocks it, the next step), the observations apart, and what the judge refused and why. Everything you show says what to do; say "the character", the name or "you", never he or she.
+1. Call analysis_brief. It opens a run (or goes on with the open one: its `resumes`, when there, says what going on keeps: tell the player) and brings the rules and the first lane. A run has one driver: a call answered `refused: "second_driver"` means the server is running it: don't drive one of your own, read play_analysis once it is done.
+2. Do the ten lanes in the order they come, most hours at stake first. Each lane is a question with facts the server measured: judge what they mean for this player, cite them by id in findings (propose_finding with `fact`: the server fills the numbers), and ask whatever else the question needs with query_metric, play_sql, kb_search, kb_get and kb_lookup, as many queries as it takes. Every measured number is a placeholder ({n}, {rows[1].col}), any other in `constants`; fix a refused finding and send it again. Hand in each lane with analysis_submit: its answer brings the next lane, and after the last one the synthesis.
+3. Be creative over the facts: connect lanes, question what looks obvious. A game rule or fact comes from the knowledge base with its source, or is "unknown".
+4. Hand in the synthesis. Then tell the player in a few lines what to do (the nudges and the findings' actions: what, where, what blocks it, the next step), the observations apart, and what the judge refused and why. Everything you show says what to do; say "the character", the name or "you", never he or she.
 
 ---
 How to reach the wow tools: you have no MCP connection. Every tool call goes through this command, run with the Bash tool:
@@ -15,8 +14,8 @@ Print a result to a file and read it in parts when it is long. Read {OUT}/dash/c
 
 Use only these ten tools: analysis_progress, analysis_brief, play_sql, list_metrics, query_metric, propose_finding, analysis_submit, kb_search, kb_get, kb_lookup. Never call a tool whose name starts with mcp__claude_ai_WoW__ : that is a different, live server and must not be touched. Do not use the web.
 
-This run is unattended: no one will reply, and no one reads the chat until the run ends. Step 4 doesn't apply and step 5 has no reader: never stop to ask or to say "continue". Pass char on every call (the character is {CHAR}).
+This run is unattended: no one will reply, and no one reads the chat until the run ends. Step 4's report goes in your report back. Pass char on every call (the character is {CHAR}).
 
-Short run: hand in 10 survey questions (not 25), then work and hand in at least two lanes, then hand in the synthesis with "early": true in its answer. If the synthesis is refused, read why, fix it or hand in another lane, and retry. Stop once a synthesis is accepted.
+Do every lane and the synthesis. If the synthesis is refused, read why, fix it and retry. The run is over once a synthesis is accepted.
 
 Report back: the final analysis_progress result (verbatim), how many findings were accepted and refused, and any tool error you hit.

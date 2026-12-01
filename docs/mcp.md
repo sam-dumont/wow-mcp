@@ -66,13 +66,13 @@ The same list, generated from the server's registry with every argument:
 | `skills` | The how-to skills below, for a client that gives the model tools only: the list (name and description), then a skill's `SKILL.md` or another of its files by `name` and `file`, byte for byte what the Skills extension serves. Reads no player data |
 | `play_analysis` | The character's kept analysis: findings with their SQL, nudges with feasibility, the shared lines, `last_run` (with `build`, the manifest that run read) and the recheck, and `analysis_status` |
 | `analyse` | The `analyse` prompt as a tool (ChatGPT has no prompts): the procedure and where the run stands |
-| `analysis_brief` | The play analysis' brief in sections sized for a 32k context: `start`, `schema`, `profile` and `kb` (paged, 12,000 characters a page), `survey`, `lane`, `followups`, `coverage`, `synthesis` |
+| `analysis_brief` | The play analysis' brief: `start` (the rules, the ten lanes in order and the lane to do now with its facts), `lane` (that lane again), `synthesis` (every lane distilled, once all are handed in), `schema` (the tables `play_sql` reads, 12,000 characters a page) |
 | `play_sql` | One read-only SELECT on that database, paged (40 rows by default, 60 at most, 1,000 deep, 6,000 characters a page). It runs in a child process with 512 MB over the data and the query's timeout: a query past either fails alone, with a plain error, and the server carries on |
 | `list_metrics` | The semantic layer's catalogue ([Semantic layer](reference/semantic-layer.md)). Without arguments an index that fits a client's output limit: each model in one line with its metrics' names, the views per grain, the dimension names and the time grains. With `names`, `model` or `search`: each metric's kind, unit, definition, caveats and dimensions, and the views' columns (40 metrics a call) |
 | `query_metric` | Named metrics grouped, filtered and cut by day, week or month; the server writes the SQL from the model file and returns the rows, that SQL with its bound parameters and each metric's definition. A metric counted in copper also gets a `<metric>_gold` column (16g 72s 10c), so nobody converts by hand |
-| `propose_finding` | The judge: re-runs the finding's SQL (or its `metric_query`), checks every number, `expect`, `holds` and KB ids, then stores it for the character or refuses it with the reason |
-| `analysis_submit` | Hands in a pass (`survey`, `lane`, `pick`, `synthesis`; a synthesis lists in `drop` each finding it leaves out, with why); the server checks it and answers with the next step |
-| `analysis_progress` | Where the run stands (pass, lanes, queries, tables untouched, proposed, verified, refused with why), the next step, the last run and the nightly recheck. `resumes` says what going on keeps when the run sat for an hour or was another driver's. While the server's own run of the character goes, this and every tool that drives a run answer `refused: "second_driver"` with who runs it, since when and where it is. The other way round, while an assistant drives (its last call under 60 minutes ago), the server's timer waits ([one driver per run](self-host/server-analysis.md)) |
+| `propose_finding` | The judge: re-runs the finding's evidence (a lane's `fact` by id, a `metric_query` or SQL), checks every number, `expect`, `holds` and KB ids, then stores it for the character or refuses it with the reason |
+| `analysis_submit` | Hands in a lane (its answer brings the next lane, after the last one the synthesis) or the synthesis (which lists in `drop` each finding it leaves out, with why); the server checks it and answers with what comes next |
+| `analysis_progress` | Where the run stands (lanes done, open and failed, queries, proposed, verified, refused with why), the next step, the last run and the nightly recheck. `resumes` says what going on keeps when the run sat for an hour or was another driver's. While the server's own run of the character goes, this and every tool that drives a run answer `refused: "second_driver"` with who runs it, since when and where it is. The other way round, while an assistant drives (its last call under 60 minutes ago), the server's timer waits ([one driver per run](self-host/server-analysis.md)) |
 | `kb_get`, `kb_lookup` | Knowledge base documents (up to 10) and names (up to 100) by id |
 | `dashboard_refresh` | Refreshes the caller's play analysis on the client: their own model runs it, so it costs the server nothing and starts nothing there ([Server-side analysis](self-host/server-analysis.md)). Picks the character whose analysis is most out of date (or `char`) and returns `analyse`'s answer for it, plus `do` (analysis_brief, the passes, then analysis_submit, which refreshes the dashboard and resets that character's timer) and `then`, the caller's other characters with play since their refresh, one run each. Under `server_automatic_refresh`, the server's automatic refreshes only: each character's play since its refresh against the threshold, the last refresh and who did it, whether an automatic refresh of theirs runs or waits, `last_try` (how the last one ended), `budget` (`scope: "install"`: every person's runs this month against the one cap) and `yours` (`scope: "you"`: the caller's own runs, cost and tokens) |
 
@@ -175,7 +175,7 @@ the client's model writes them up.
 | `dungeon` | | `dungeons` (`options`) | "1. City of Dalaran (28-35), +43.2 gear per clear, Ponderous Orb 33% ... The Stockade: worth looping for gold toward the mount, about 6g 93s/h (≈ 39 runs)" |
 | `check` | | `sanity_check`, analysis findings | death clusters, steps passed over, upgrades not taken |
 | `week` | | `whats_new` | "no play analysis yet" |
-| `analyse` | `char`, `goals` | the analysis tools, pass by pass | see "The play analysis" |
+| `analyse` | `char`, `goals` | the analysis tools, lane by lane | see "The play analysis" |
 | `mount` | | `mount_goal` | "Riding at 40: 100g needed, 72g 15s to go at 30s/h net: about 240h30 of play" |
 | `coach` | `char`, `focus` | the whole set | the long walk-through: summary, route, levels, steps, sessions, gear, next session |
 
@@ -315,26 +315,59 @@ prompt, or the tool) gives the procedure, and each answer's `next` says what
 to do. `dashboard_refresh` is the same entry with the character picked for
 you (the one most out of date) and the server's automatic-refresh timers:
 
-1. **survey**: read `schema`, `profile` and `kb` (page by page on a small
-   context), then hand in 25 to 40 open questions. The server adds one
-   neutral question for any table no question names, and cuts them into
-   lanes of three.
-2. **lanes**: per lane, `play_sql` and the KB, each finding to
-   `propose_finding`, then the lane's answers and up to five "ask next".
-3. **follow-ups**: pick the "ask next" items worth a second round (8 at
-   most); they get lanes of two.
-4. **coverage**: a table no query has read yet gets its own lane.
-5. **synthesis**: the run's kept findings, against each other. A clash
-   gets a reconciling query (the server re-runs it) and either one merged
-   finding (judged like any) or both marked doubtful. `keep` decides what
-   stays; nudges carry a verdict (`now`, `at_level`, `not_relevant`) and the
-   KB ids of their constraints, which the server checks against the
+1. **lanes**: ten questions a player asks, one at a time, the biggest
+   share of played time first: each lane's seconds at stake over the played
+   time its own data covers (kill speed over the online time since the
+   combat log's first fight, route over the whole levels with a plan, the
+   rest over the Recorder's online time), so a lane with a short window is
+   not ranked down for it. The start brief shows each share with its
+   window; gear, talents and gold have no time measure and keep their
+   place: kill
+   speed like for like, pulls and fights, deaths and risk, gear, talents
+   and spec, route pace and guide steps, zones and travel, dungeons against
+   questing, sessions, idle time and rested XP, gold, training and
+   professions. Each lane brings its facts, measured by the server once at
+   the run's start (`wowstats/analysis/lanes.py`: the semantic layer, the
+   play profile, the fights' mix and like-for-like index, the gear advice),
+   each with an id, its rows, units, sample, basis and what it can't see, or
+   `unknown` with why. The model judges them, asks whatever else it wants
+   with `query_metric`, `play_sql` and the KB, with no cap, proposes
+   findings that cite a fact by id (the server fills the numbers), or up to
+   four facts from any lanes (`fact: [id, id]`, columns named
+   `{route_levels__level_s}`: the id's dots become underscores), and hands
+   the lane in with what it read in it. A lane whose facts fail to compute
+   is one error line, and the run goes on. A lane brief is a few KB, so a
+   whole run fits one chat.
+2. **synthesis**: the last lane's answer brings every lane distilled (its
+   question, the hours at stake, what the model read in it and the findings
+   the judge kept from it), never the lanes' transcripts. The synthesis
+   hands in its own findings, mostly ones that connect facts of two or more
+   lanes, and they go through the same judge as a lane's. A clash gets a
+   reconciling query (the server re-runs it) and either one merged finding
+   (judged like any) or both marked doubtful. `keep` decides what stays;
+   nudges carry a verdict (`now`, `at_level`, `not_relevant`) and the KB
+   ids of their constraints, which the server checks against the
    character's level; the nudges meant for the shared page are screened
    (below).
 
-The brief is neutral on purpose: the schema, a profile of every table, the
-tools, the player's goals in their own words and the pass' task. No
-hypothesis, no category: the model asks its own questions.
+A fact carries what must be said with it in a `caveat` column, and every
+finding on that row says it: a drop's chance with the kills it was measured
+over, the runs it takes on average and the chance of none after them, what
+blocks the source (a group, a key, the dungeon's level range); a kill speed's
+like-for-like index or why there is none, in one short line (the full mix
+of fights stays in the fact's `mix` column). A finding citing several facts
+says each one's caveat once. Kill speed through `query_metric` or SQL is
+refused: cite `kill_speed.by_level` or `kill_speed.changes`.
+The first run on lanes retires every finding kept before it; after that, a
+finding marked to revalidate that a run didn't propose again is retired when
+the run ends.
+Until then it is held: the page and `play_analysis` give it `held` ("From an
+earlier analysis: not checked again since the data changed"), list it apart
+from the findings to act on, show no action and no recheck time for it, and
+keep the reasons (version tags) in `revalidate.why` for the detail only. A
+finding on `route.levels` or `route.breaks` rows of a level the character
+has left is an observation, whatever its action said, with `past` saying
+why: advice for now goes in a nudge.
 
 Auction House prices are in the data too, since 0.10.0 asked "which upgrades
 are cheapest on the AH" and got "no prices here". Two tables, from the same
@@ -343,9 +376,8 @@ sell to the character, one row per item, house and scan day, over
 `PRICE_DAYS`) and `ah_upgrades` (each gear upgrade with a price: its newest
 price, `on_sale` by the gear advice's own rule, score per gold and the easiest
 other way to get it). The semantic layer reads them as `auction` and
-`ah_upgrades`. The brief gets one line: how old the newest scan is, how many
-upgrades are priced and on sale, and the `query_metric` call that lists them
-cheapest first. On an install with friends the scans are the shared ones of
+`ah_upgrades`. The gear lane's `gear.auction_house` fact lists the upgrades on
+sale, cheapest first, with the `query_metric` call behind it. On an install with friends the scans are the shared ones of
 the character's ruleset and side; no row says who scanned. Findings can cite
 both tables like any other play table, and one on `ah_upgrades` is
 revalidated when the gear scoring changes.
@@ -365,7 +397,7 @@ are in ...") keeps it in the full view only. Text is gender-neutral: a title, cl
 that says he or she is refused or dropped, with the reason. The synthesis'
 answer lists every finding, nudge and pattern dropped, and why. Goals given once
 (`goals`) stay with the character. A finding's title, claim and action name
-what the query measures as placeholders over its result (`{n}`,
+what its fact or query measures as placeholders over its result (`{n}`,
 `{played_s:dur}` on the first row, `{money_copper:gold}` for money as
 16g 72s 10c, `{rows[1].zone}` for a cell of a later row), rendered by the server when it keeps the finding and at every
 recheck. Any other number is declared in `constants` as `{value, label}`:
@@ -386,8 +418,8 @@ State is per character, in `ANALYSIS_STATE_DIR/chars/<character>.<hash>/`
 (the name in lower case, letters outside a-z as `_`, then 10 hex characters
 of the full name's hash, so two names that differ only by an accent never
 share a folder; `analysis.json` for what is kept, `drive.json` for the open
-run), so
-`analysis_progress` lets "continue" pick up in a new chat. The full view
+run), so a chat that died goes on with the open run at its next
+`analysis_brief`. The full view
 reads it; `/zogzog/` gets the screened nudges only. Each night
 (`ANALYSIS_HOUR`, 4, so from 04:00 local time, `WOW_TIMEZONE`, by default) a deterministic recheck re-runs every
 kept finding on the fresh data, for every person on the server one after

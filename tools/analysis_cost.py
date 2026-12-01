@@ -2,14 +2,14 @@
 
 Measures the run's fixed part on the synthetic priest
 (tests/data/analysis-events.jsonl.gz): the first request (system, the
-allowed tools, the `analyse` prompt) and the brief's pages a run reads
-before its first lane. With Anthropic credentials configured
+allowed tools, the `analyse` prompt) and the brief's start, which brings
+the first lane. With Anthropic credentials configured
 (wowstats.analysis.auto: ANALYSIS_WIF_* or ANALYSIS_API_KEY_FILE) it counts
 the first request with `messages.count_tokens`, which is free; else it
 estimates from characters (CHARS_PER_TOKEN) and says so. The rest of the
-run is a model of its turns (TURNS below, from the procedure: the survey's
-12 questions, 4 to 6 lanes, follow-ups, coverage, the synthesis), priced
-with auto.PRICES and prompt caching.
+run is a model of its turns (TURNS below, from the procedure: ten lanes of
+a few KB each with about three queries a lane, the findings, the
+synthesis), priced with auto.PRICES and prompt caching.
 
     uv run --extra analysis python tools/analysis_cost.py
 """
@@ -29,9 +29,9 @@ sys.path.insert(0, str(ROOT))
 CHAR = "Testpriest-Fixture"
 CHARS_PER_TOKEN = 3.3  # Claude 4.7 and later count about 30% more tokens than the old ~4.2 chars a token
 # A run's turns past the brief, by pass: (calls, tool result characters per call, output tokens per call).
-TURNS = {"survey": (2, 2000, 1500), "lanes": (45, 2500, 500), "followups": (12, 2500, 500),
-         "coverage": (12, 2500, 500), "findings": (8, 1500, 900), "synthesis": (3, 3000, 4000)}
-SEGMENT = 120_000  # auto.SEGMENT_TOKENS: a new conversation after a handed-in pass past it
+TURNS = {"lane_briefs": (10, 3500, 600), "queries": (30, 1500, 400), "findings": (15, 900, 700),
+         "synthesis": (2, 12000, 4000)}
+SEGMENT = 120_000  # auto.SEGMENT_TOKENS: a new conversation after a handed-in lane past it
 USD_EUR = 0.86  # approximate, for the report only
 
 
@@ -56,12 +56,8 @@ def fixed_part() -> tuple[dict, list[int]]:
                                                "input_schema": t.input_schema} for t in reg],
              "messages": [{"role": "user", "content": prompts.analyse_text(CHAR, "")}]}
     pages = []
-    for sec in ("start", "schema", "profile", "kb", "survey"):
-        out = T.call(ctx, "analysis_brief", {"char": CHAR, "section": sec}, reg)
-        pages.append(len(json.dumps(out, ensure_ascii=False)))
-        for page in range(2, int(out.get("pages") or 1) + 1):
-            more = T.call(ctx, "analysis_brief", {"char": CHAR, "section": sec, "page": page}, reg)
-            pages.append(len(json.dumps(more, ensure_ascii=False)))
+    out = T.call(ctx, "analysis_brief", {"char": CHAR}, reg)
+    pages.append(len(json.dumps(out, ensure_ascii=False)))
     return first, pages
 
 
@@ -118,7 +114,7 @@ def main() -> int:
     n, how = count_first(first)
     t = model_run(n, pages)
     print(f"first request: {n:,} tokens ({how})")
-    print(f"brief pages read before the lanes: {len(pages)}, {sum(pages):,} characters")
+    print(f"brief start (with the first lane): {sum(pages):,} characters")
     print(f"modelled run: {t['calls']} calls, {t['conversations']} conversations, "
           f"{t['cache_read']:,} cache reads, {t['cache_write']:,} cache writes, {t['output']:,} output tokens")
     for model in ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"):

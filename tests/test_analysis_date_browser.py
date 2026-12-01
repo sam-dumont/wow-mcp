@@ -31,7 +31,8 @@ def _analysis(kind: str) -> dict:
          "confirmations": 2},
         {"key": "f2", "title": "Long sessions level faster", "text": "Sessions over two hours gain more XP an hour.",
          "action": {"do": "Keep the long sessions", "where": "anywhere", "next_step": "Plan the next one"},
-         "confirmations": 3, "revalidate": {"since": RUNS[kind], "why": ["the semantic model changed"]}},
+         "confirmations": 3, "revalidate": {"since": RUNS[kind], "why": ["the semantic model changed"]},
+         "held": "From an earlier analysis: not checked again since the data changed"},
         {"key": "f3", "title": "Short breaks keep the pace", "text": "Breaks under ten minutes cost no XP an hour.",
          "action": {"do": "Keep breaks short", "where": "anywhere", "next_step": "Set a timer"},
          "confirmations": 1, "carried_over": {"from": "0.6", "to": "0.7.0", "at": RUNS[kind], "held": True},
@@ -120,8 +121,9 @@ def test_a_finding_to_revalidate_says_so_and_has_no_seen_count(site, pw, engine)
         pg.wait_for_selector("#analysis:not([hidden]) .findings", timeout=30000)
         titles = pg.locator("#analysis .findings .ftitle")
         assert titles.nth(0).inner_text().endswith("seen 3×")
-        second = titles.nth(1).inner_text()
-        assert "to revalidate: the semantic model changed" in second and "seen" not in second
+        second = pg.locator("#analysis .findings.held .ftitle").first
+        assert "not checked again since the data changed" in second.inner_text() and "seen" not in second.inner_text()
+        assert second.locator(".tag").get_attribute("title") == "the semantic model changed"
         assert not errors, errors
     finally:
         b.close()
@@ -141,7 +143,7 @@ def test_a_carried_over_finding_says_so_in_one_line(site, pw, engine):
         notes = pg.locator("#analysis .findings .carried")
         assert notes.count() == 1
         assert notes.inner_text() == "Numbers recomputed under 0.7.0, first judged under 0.6."
-        assert "first judged" in pg.locator("#analysis .findings > li").nth(2).inner_text()
+        assert "first judged" in pg.locator("#analysis .findings > li", has_text="Short breaks").inner_text()
         assert not errors, errors
     finally:
         b.close()

@@ -431,8 +431,8 @@ def test_the_server_analysis_keeps_rendered_placeholders_and_refuses_typed_numbe
     refused = []
     judge = drive._judge
 
-    def judged(w, f):
-        got, why, unknown = judge(w, f)
+    def judged(w, f, runner=None):
+        got, why, unknown = judge(w, f, runner)
         refused.extend([why] if got is None else [])
         return got, why, unknown
 

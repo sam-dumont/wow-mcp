@@ -62,18 +62,18 @@ With the timer on, the line also says when the server's own run comes, and on wh
 - **One driver per run.** A character has one run, whoever drives it. While the player's own AI
   is driving it (its last call under an hour ago), the timer doesn't start the server's run for
   that character: it looks again at the next rebuild (no 6-hour wait). A person paces a client's run, and an
-  hour covers the pause before "continue" in a new chat; waiting costs an automatic refresh
+  hour covers a chat that died and is picked up again; waiting costs an automatic refresh
   nothing. While the server's run goes, the player's AI is refused on every tool that drives the
   run (`analyse`, `dashboard_refresh`, `analysis_progress`, `analysis_brief`, `analysis_submit`,
-  `propose_finding`): the answer says who runs it, since when and where it is ("lane 21 of 27"),
+  `propose_finding`): the answer says who runs it, since when and where it is ("lane 3 of 10"),
   and to read `play_analysis` when it is done. `play_sql` and `query_metric` still answer, and
   don't count in the server's run. A run left half-way for an hour is nobody's: whoever goes on
-  with it is told what it keeps (its questions, the lanes handed in, the verified findings) and
+  with it is told what it keeps (the lanes handed in, the verified findings) and
   the take-over is written on the run; one with nothing handed in is replaced by a new run.
-- **A finished run retires what it was handed and left.** The brief hands a run the kept
-  findings marked "to revalidate" (made under definitions the server no longer serves). One
-  the run didn't propose again is gone once its synthesis is accepted, by key on the run's
-  record. A run that never finishes, and the nightly recheck, retire nothing. Under the cap,
+- **A finished run retires what it left.** The first run on lanes retires every finding kept
+  before it. After that, a kept finding marked "to revalidate" (made under definitions the
+  server no longer serves) that the run didn't propose again is gone once its synthesis is
+  accepted. A run that never finishes, and the nightly recheck, retire nothing. Under the cap,
   findings judged under today's definitions come first, the marked ones after.
 - **A character's timer resets** whenever its analysis is refreshed, by anyone: this server's
   run, or a full analysis from the player's own AI (its synthesis accepted by
@@ -90,8 +90,7 @@ With the timer on, the line also says when the server's own run comes, and on wh
 - **Only the analysis tools run** (no plans, no Battle.net data), on the player's own data, with
   `char` forced to the character being analysed. Tool results go back as data.
 - **It runs unattended** and finishes in one go: the run is done when its synthesis is accepted,
-  not when the model stops talking. A model that stops to ask something (the `analyse` prompt
-  tells a person's AI to offer "continue" in a new chat) is told nobody will reply and to finish,
+  not when the model stops talking. A model that stops to ask something is told nobody will reply and to finish,
   twice in a row at most; then the run is **incomplete**. A run that doesn't finish, for that or
   any other reason (budget, a provider error), changes nothing the player sees: their last
   finished analysis stays. One exception: when the nightly recheck (its own process) or a
