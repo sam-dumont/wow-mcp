@@ -24,21 +24,30 @@ and reads no page. In order:
    plan inputs meanwhile; Polestar's numbers are never a reason to refuse.
 3. Push the branch (one per mode, force-pushed), open or edit its PR, the
    gates' verdict in the body.
-4. Gates passed: `gh pr merge --auto --squash --match-head-commit <sha>`,
-   then the job stays with the PR until it merges (`shepherd`): main's
-   ruleset wants the branch up to date with main, so each time main moves
-   the PR goes BEHIND and is rebased on it (`gh pr update-branch --rebase`,
-   with the App's token, so its checks run again), and auto-merge is turned
-   back on if it went off. Refused: the PR keeps label `kb-refused` and stays
-   open for a person. With `--regen`, a PR that went DIRTY (main moved and
-   conflicts) is `moved` too: made again and force-pushed.
+4. Gates passed: the job stays with the PR (`shepherd`) and merges it
+   itself, `gh pr merge --squash --match-head-commit <sha>`, once every
+   check run, commit status and workflow run on that head has read
+   completed and green on two polls in a row (a skip only for SKIPS) and
+   the head's files are still on tools/kb/allowed.py's list. Never GitHub's
+   auto-merge, which waits for the required checks only: `build` (the demo
+   pages) isn't one, and on 2026-12-01 a merge with it pending broke main.
+   Main's ruleset wants the branch up to date with main, so each time main
+   moves the PR goes BEHIND and is rebased on it (`gh pr update-branch
+   --rebase`, with the App's token, so its checks run again). Refused or
+   red: in watch mode one issue (STOP_TITLE) says why and what a person
+   decides; the kinds point at it (PR_STOP) instead of carrying a copy, and
+   the next watch run rebuilds the PR from main (`--check-open` never holds
+   it back), so a cause fixed on main heals it. With `--regen`, a PR that
+   went DIRTY (main moved and conflicts) is `moved` too: made again and
+   force-pushed. A watch PR a person pushed to is left alone (`held`).
+   An empty rebuild with an open PR means main already holds the update:
+   the PR and its issue are closed.
    The rebase and its gates run as their own step before the token is
-   minted (`--rebase-out`, then `--prepared` on the landing step): the gates
-   take about an hour on the mirror's runner and the App's token lasts one.
-   2026-11-24 and 11-25: the push and the issues after a rebase failed on an
-   expired token.
+   minted (`--rebase-out`, then `--prepared` on the landing step).
+   2026-11-24 and 11-25: the push and the issues after a rebase failed on
+   an expired token.
 5. The step ends red unless the PR merged (or there was nothing to land): a
-   refusal, a failed required check, a conflict, or no merge within
+   refusal, a failed check, a conflict, or no merge within
    SHEPHERD_S. The lab's scheduler waits for the run and reports a red one
    (its CronJob fails: CronJobNotSucceeding). Before 2026-11-22 a red PR
    left the run green and nobody saw it (#99).

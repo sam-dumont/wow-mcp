@@ -166,14 +166,17 @@ its mode, before its own work (the `reconcile` job, `tools/kb/reconcile.py`,
 with the App's token and no model):
 
 - every open PR of the job (label `kb-watch`, a `kb-*` branch) is rebased on
-  main when BEHIND and gets auto-merge back if it went off. The watch PR,
-  when it conflicts with main, is made again on the current main with the
-  kinds its branch carries (its `watch.json` against where it left main,
-  never what this run saw): `tools/kb/versions.sh` with those kinds, the
-  gates, then `land.py`. A model's PR (review, refresh, sweep) that conflicts,
-  one labelled `kb-refused`, or one with a failed required check waits for a
-  person. The job then stays with the PRs until they merge (45 minutes for
-  all of them);
+  main when BEHIND, and GitHub's auto-merge is turned off where an older run
+  armed it: only the job merges, once every check is green (below). The
+  watch PR, when it conflicts with main, is made again on the current main
+  with the kinds its branch carries (its `watch.json` against where it left
+  main, never what this run saw): `tools/kb/versions.sh` with those kinds,
+  the gates, then `land.py`. A refused or red watch PR is never left to a
+  person: the next watch run rebuilds it from main (below). A model's PR
+  (review, refresh, sweep) that conflicts, is labelled `kb-refused` or has a
+  failed check waits for a person, and so does a watch PR a person pushed a
+  commit to (the job leaves that branch alone). The job then stays with the
+  PRs until they merge (45 minutes for all of them);
 - every open `kb-watch` issue whose condition holds on main is closed, with
   a one-line why: a change kind's issue when main's `watch.json` knows each
   value in its table or moved past it, a `KB <mode>: a change wasn't merged`
@@ -391,6 +394,38 @@ The rest folds and goes on to the gates. Why: on 2026-11-22 (#99) the pass
 replaced two shaman class-guide records with flat ones (no class, no level
 range), the PR opened red and sat there for hours.
 
+### What merges by itself, and what stops
+
+A watch update (a Polestar or forever-db release, ForeverDB.net's data, an
+addon release, a client build, the daily rebuild) merges without a person
+when the gates pass and every check on its PR is green. It stops, in one
+issue that says what to decide, only for:
+
+- a licence or notice file that changed at the new release (`bump.py`): a
+  person reads the new terms;
+- a saved table an addon dropped or renamed (`bump.py`): the shipper may
+  need a change;
+- the shrink guard: an exported table emptied or lost rows
+  (`tools/shrink_guard.py`, the ForeverDB gate): upstream dropped data, or
+  an exporter misreads a new format;
+- an exporter or a download that fails on the new release (a format it
+  can't read);
+- a file outside `tools/kb/allowed.py`'s list;
+- a failing check on the PR. A test that pins a value the update moved for a
+  good reason (a drop rate, a kill count) is a bug in that test: it reads
+  the value from the data or asserts an invariant instead.
+
+Every one of these is retried from main on the next watch run, so fixing the
+cause on main (or upstream fixing it) is all a person does; nobody closes or
+merges the job's PR by hand.
+
+The weekly review (the model's pass) still stops for the size budget
+(`data/kb/budget.json`): getting under it means choosing which
+model-written statements to merge or drop, or deciding a cap should grow
+for real new coverage, and both are a person's call on text the players'
+assistants read. The 2026-11-30 review was brought back under budget by
+merging 41 repeated statements by hand.
+
 ### The gates
 
 `tools/kb/gates.py`, against the main the run started from, on the
@@ -406,19 +441,27 @@ committed branch, in a step that holds no token:
 | foreverdb | only when `data/foreverdb/item-sources.json` changed: its notice, schema and licence files (`export.problems`), its size cap (`budget.json` `foreverdb`), more than 5% of its items losing every source, a source kind or label dropping out, 10% fewer sources, ForeverDB's picks with a source (`tests/data/foreverdb-picks.json`) under the 85% floor or 2 points down, and an instruction-shaped name |
 | churn | more than 30 statements (`KB_CHURN_MAX`) leaving what the loader serves in one run, more than 10% of a lane (5 always allowed), or a whole lane: a broken fetch or a bad answer can't wipe a lane |
 | behaviour | a move, a raid prep, a class effect, a coming event or a spec's standing that the golden characters had (`tests/slices/golden.json`) and no longer get, served from the branch through the same path as a player's data (`tests/slices/golden.py`): a change that drops one on purpose updates the snapshot in the same PR (`uv run python -m tests.slices.golden --write`). The 2026-11-23 digest took the Onyxia attunement from every level 60 and passed every other gate. A recommendation that moves with the data is not lost behaviour (`golden.py` `moved`): an upgrade, or a dungeon pick that swapped to another dungeon while the one it left is still in the character's dungeon list (the snapshot's `dungeons` part: every dungeon the dungeons tool ranks for it). The refresh's `bump.py golden` writes those into the snapshot on its own, at most 40, so the gate sees none. A dungeon gone from that list is a dungeon gone from the data and still refuses, as does any other key. ForeverDB.net's 2026-11-25 data moved the bare golden character's pick from Maraudon: Orange to Uldaman and was refused; it is taken now (owner, 2026-11-25). |
-| tests | ruff, the whole pytest suite (the MCP's 24,000-character cap, `tests/mcp/test_kb_caps.py`, among them) and the fixtures check, with CI's extras. MCP scenarios run alone, then the remaining non-browser tests run across the available cores without the refresh job's variables (its `KB_ISSUES_OUT` once made every issue test fail here and refuse every watch PR) |
+| paths | a file outside `tools/kb/allowed.py`'s list: data files (read as data), and a few pins and docs where only a version line may move (`tools/polestar-tag`, `tools/forever-db-tag`, the Polestar clone lines in three exporters' docstrings and two docs, the version mentions in `THIRD_PARTY.md`), and `data/kb/watch.json`, where only the accepted values (`known`, `taken`, `checked`) may move, never a repository, URL or contract it fetches by. Anything else (a workflow, the server's code, the Recorder's version and checksum in `shipper/`, a `.py` or `.lua` under `tests/data`) is a person's call. `land.py` checks the list again on the PR's head right before it merges. |
+| tests | not here since 2026-12-01 (`--no-tests`): the PR's own CI runs the same suite in about ten minutes, and `land.py` merges only when every check on the PR is green. Here it took one to two hours per run (the suite in one job, then again after a rebase), during which main moved under the PR: #430 and #455 opened already conflicting and got no CI at all. `gates.py` without `--no-tests` still runs ruff, the whole suite and the fixtures check for a run by hand. |
 
 Then `tools/kb/land.py` pushes the branch (`kb-<mode>`, one per mode),
 opens or edits its PR with the gates' verdict, and:
 
-- **passed:** `gh pr merge --auto --squash --match-head-commit <sha>`, and
-  the job stays with the PR until it merges (`land.py shepherd`, up to 45
-  minutes). If main moved during the run, the branch is rebased on it and
-  the gates run again first, so what merges is what was tested. Main's
-  ruleset requires a branch up to date with main, so a PR goes BEHIND each
-  time something else merges first: the job then rebases it (`gh pr
-  update-branch --rebase`, with the App's token, so main's checks run again
-  on it) and turns auto-merge back on if it went off.
+- **passed:** the job stays with the PR (`land.py shepherd`, up to 45
+  minutes) and merges it itself: when every check run, commit status and
+  workflow run on the PR's head commit has read completed and successful on
+  two polls in a row (a skip only for `deploy`, `live-check` and
+  `image-fork`, which skip on every PR), every required check among them,
+  and the head's files are still on `tools/kb/allowed.py`'s list, it runs
+  `gh pr merge --squash --match-head-commit <sha>`. Never GitHub's
+  auto-merge: that waits for the required checks only, and `build` (the
+  demo pages) is not one; on 2026-12-01 a merge with `build` pending broke
+  main. A missing, pending or failed check, or an unexpected skip, merges
+  nothing. If main moved during the run, the branch is rebased on it and the
+  gates run again first. Main's ruleset requires a branch up to date with
+  main, so a PR goes BEHIND each time something else merges first: the job
+  then rebases it (`gh pr update-branch --rebase`, with the App's token, so
+  main's checks run again on it) and waits for the new head's checks.
 - **main moved and the change conflicts with it:** in watch mode the change
   is deterministic, so it is made again instead of refused: the land job
   resets the branch to the current main, reruns `tools/kb/versions.sh` with
@@ -429,11 +472,24 @@ opens or edits its PR with the gates' verdict, and:
   checks and never the App's. A Polestar bump (#140, 2026-11-22) was
   refused because another PR had regenerated the same plan inputs during the
   run. In the model's modes a conflict is still a refusal.
-- **refused:** the PR stays open with label `kb-refused` and the reasons;
-  in watch mode each kind it carries keeps its issue with the same reasons,
-  in the other modes one issue per mode (`KB <mode>: a change wasn't
-  merged`). While it is open, a run of that mode adds nothing (the
-  issue says so) and every run's `reconcile` is red: merge it or close it.
+- **refused, or a check failed:** the PR stays open (label `kb-refused` for
+  a gate's refusal) with the reasons. In watch mode that is one issue, `KB
+  watch: the update is stopped`: the gate's reasons or the failed check's
+  name, its log link and the failing tests' names (read from the log when
+  the App's token may read it), and what a person decides or fixes. The
+  kinds the PR carries keep no copy of it (on 2026-11-26 and 12-01 one
+  failing test sat in two to four kind issues, each with a wrong "Next").
+  The next watch run edits that issue rather than opening another, and
+  rebuilds the PR from main whatever it holds (`land.py --check-open` never
+  holds a watch run back): once main fixes the cause (a test made to read
+  the data, an exporter that reads a new format), the PR merges itself and
+  the issue closes. When the rebuilt update is empty, main already holds it
+  (someone merged the same update by hand, #452 and #457 on 2026-12-01): the
+  job closes the PR and the issue with one line saying so, unless a kind was
+  refused or a step failed in that run. In the other modes, one issue per
+  mode (`KB <mode>: a change wasn't merged`); while it is open, a run of
+  that mode adds nothing and every run's `reconcile` is red: merge it or
+  close it.
 
 **The run is red unless its PR merged:** a refusal, a failed required
 check, a conflict with main, or no merge within 45 minutes. A watch run is
@@ -446,7 +502,8 @@ scheduler waits for each run it starts and fails when the run does, which
 raises the lab's usual alert (two red runs in a row: `CronJobNotSucceeding`
 on Slack and the phone). A PR left open by a red run is picked up by the
 next run's `reconcile`, whatever its mode: rebased when BEHIND, made again
-when the watch PR conflicts, merged when green; one labelled `kb-refused`
+when the watch PR conflicts, merged when green, rebuilt from main by the
+next watch run when refused or red; a model's PR labelled `kb-refused`
 keeps every run red until a person merges or closes it.
 
 Once merged, a refresh goes out as a stable patch release (X.Y.Z+1) by
@@ -699,10 +756,9 @@ it in the fork itself:
    repository, its client id in the variable `CI_APP_CLIENT_ID` and its
    private key in the secret `CI_APP_PRIVATE_KEY` of an environment
    `main-only` limited to main (the job that lands declares it; the model's
-   job doesn't, so its OIDC subject stays the plain ref). Turn on "Allow
-   auto-merge" (Settings > General): the job merges with
-   `gh pr merge --auto` once the checks pass, and rebases the PR itself
-   when main moves. Its run ends red when the PR doesn't merge: have your
+   job doesn't, so its OIDC subject stays the plain ref). The job merges the
+   PR itself once every check on it is green, and rebases the PR itself
+   when main moves; it needs no "Allow auto-merge". Its run ends red when the PR doesn't merge: have your
    scheduler wait for the run (or watch the Actions tab) so a red one
    reaches you.
 3. **The model pass (optional).** It has no API key: GitHub's OIDC token is

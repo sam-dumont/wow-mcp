@@ -87,6 +87,24 @@ def test_third_party_may_move_its_version_mentions_only():
     assert allowed.line_problems("THIRD_PARTY.md", old, old.replace("v0.4.4,", "v0.4.5;"))
 
 
+def test_watch_json_may_move_what_it_accepted_never_where_it_fetches_from():
+    old = (ROOT / "data/kb/watch.json").read_text()
+    d = json.loads(old)
+    moved = json.loads(old)
+    moved["polestar"]["known"], moved["checked"] = "v9.9.9", "2026-12-02"
+    moved["foreverdb"]["known"], moved["addons"][0]["known"] = "0d0c1bb878495dbc", "bundle/v99"
+    assert allowed.json_problems("data/kb/watch.json", old, json.dumps(moved)) == []
+    for change in (lambda x: x["polestar"].update(repo="someone/polestar"),
+                   lambda x: x["foreverdb"].update(manifest="https://example.org/m.json"),
+                   lambda x: x["addons"].append({"name": "x", "repo": "a/b", "known": "v1"}),
+                   lambda x: x["addons"][0]["contract"].update(toc="Other.toc"),
+                   lambda x: x["polestar"].update(extra=1)):
+        bad = json.loads(json.dumps(d))
+        change(bad)
+        assert allowed.json_problems("data/kb/watch.json", old, json.dumps(bad)), bad
+    assert allowed.json_problems("data/kb/watch.json", old, "not json")
+
+
 @pytest.mark.parametrize("path", [
     "shipper/wow_stats.py",  # the Recorder's version and checksum, downloaded by players' machines
     ".github/workflows/ci.yml", "wowstats/gear.py", "web/app.js", "site/package.json", "uv.lock",

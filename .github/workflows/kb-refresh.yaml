@@ -83,15 +83,17 @@
 # citation on every record), the multi-source rule for lists and builds, the
 # size budget, a cap on how many statements one run removes, the golden
 # characters' behaviour (no move, raid prep or class effect of
-# tests/slices/golden.json may go away unless the PR updates it), and ruff plus
-# the whole test suite (the MCP's 24,000-character cap among them), here,
-# before the PR; the public repository's required checks run again on it.
+# tests/slices/golden.json may go away unless the PR updates it), and the
+# paths (tools/kb/allowed.py: only listed files merge alone). The test suite
+# runs as the PR's own CI (--no-tests here since 2026-12-01: an hour or two
+# of gates let main move under the PR).
 # tools/kb/land.py rebases on a main that moved (and gates again), opens the
-# PR, turns auto-merge on (`gh pr merge --auto --squash`) and stays with it
-# until it merges: main's ruleset wants a branch up to date, so whenever the
+# PR and stays with it, and merges it itself once every check on its head is
+# green, `build` too (GitHub's auto-merge waits for the required ones only):
+# main's ruleset wants a branch up to date, so whenever the
 # PR goes BEHIND it is rebased on main (`gh pr update-branch --rebase`, the
-# App's token, so the checks run again). Gates refused: label kb-refused, left
-# for a person. A watch change is deterministic, so a conflict with a main
+# App's token, so the checks run again). Refused or red: one issue says what
+# a person decides, and the next watch run rebuilds the PR from main. A watch change is deterministic, so a conflict with a main
 # that moved never refuses it: `land` makes it again on the current main with
 # the kinds its commits carry (tools/kb/reconcile.py --remake: versions.sh,
 # the gates on it) and lands that, twice at most
@@ -99,8 +101,9 @@
 # The run ends red unless its PR merged: a refusal, a failed required check,
 # a conflict that outlived the tries, or no merge within 45 minutes. The lab's
 # scheduler waits for the run and fails its CronJob on red
-# (CronJobNotSucceeding), so a stuck PR reaches the owner. While a PR is
-# still open after `reconcile`, the run of its mode adds nothing.
+# (CronJobNotSucceeding), so a stuck PR reaches the owner. While a model's PR
+# is still open after `reconcile`, the run of its mode adds nothing; a watch
+# run rebuilds the watch PR from main whatever it holds.
 #
 # Manual only: no `schedule:`, since GitHub's cron runs hours late or not at
 # all. The owner's scheduler dispatches it on time (watch daily, review

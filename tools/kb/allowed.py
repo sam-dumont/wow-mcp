@@ -12,6 +12,8 @@ job runs writes only into it. Two kinds of entry:
   Any content change is allowed; the other gates (schema, licence, churn,
   the ForeverDB shrink guard, the golden characters, instruction-shaped
   text) judge the content, and the PR's CI runs the whole suite on it.
+- JSON_KEYS: data/kb/watch.json, where only the values the job accepted
+  (`known`, `taken`, `checked`) may move, never where it fetches from.
 - LINES: files that are code, docs or pins, where the job only moves a
   version. Each changed line must match the file's pattern before and
   after, and differ only in the pattern's version group(s); a line added,
@@ -31,6 +33,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import fnmatch
+import json
 import re
 import subprocess
 import sys
@@ -53,8 +56,7 @@ DATA = (
     "data/wowsims-talents.json",
     "data/foreverdb/item-sources.json",
     "data/foreverdb-weights.json",
-    # What the watch accepted, and the weekly review's and the sweep's files.
-    "data/kb/watch.json",
+    # The weekly review's and the sweep's files (data/kb/watch.json: JSON_KEYS).
     "data/kb/news.json",
     "data/kb/community.json",
     "data/kb/endgame.json",
@@ -91,6 +93,11 @@ LINES = {
 }
 # Files where a changed line may differ only in its version mentions (VERSION).
 VERSION_LINES = ("THIRD_PARTY.md",)
+# JSON files whose shape is fixed: only the values of these keys may change.
+# data/kb/watch.json also says what the watch fetches (each addon's repo and
+# contract, the manifest and page URLs): only the job's accept writes it, and
+# it writes the values it took, never where they come from.
+JSON_KEYS = {"data/kb/watch.json": frozenset({"known", "taken", "checked"})}
 SAFE = re.compile(r"[^\w./+-]")  # a path in an issue: no markup
 
 
@@ -140,6 +147,30 @@ def line_problems(path: str, old: str | None, new: str | None) -> list[str]:
     return out
 
 
+def json_problems(path: str, old: str | None, new: str | None) -> list[str]:
+    """Why a change to a JSON_KEYS file moves more than its values at the allowed keys, or []."""
+    keys = JSON_KEYS[path]
+    try:
+        a, b = json.loads(old or ""), json.loads(new or "")
+    except ValueError:
+        return [f"`{path}` was added, deleted or isn't JSON"]
+
+    def walk(x, y, at: str) -> str | None:
+        if isinstance(x, dict) and isinstance(y, dict):
+            if set(x) != set(y):
+                return f"{at or '/'} gained or lost keys"
+            return next((w for k in x if k not in keys for w in [walk(x[k], y[k], f"{at}/{k}")] if w), None)
+        if isinstance(x, list) and isinstance(y, list):
+            if len(x) != len(y):
+                return f"{at} gained or lost entries"
+            return next((w for i, (u, v) in enumerate(zip(x, y, strict=True)) for w in [walk(u, v, f"{at}/{i}")]
+                         if w), None)
+        return None if x == y else f"{at} changed"
+
+    where = walk(a, b, "")
+    return [f"`{path}`: {SAFE.sub('', where)[:120]} (only {', '.join(sorted(keys))} may move)"] if where else []
+
+
 def _git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
 
@@ -167,6 +198,9 @@ def problems(base: str, head: str | None = None) -> list[str]:
     out, outside = [], []
     for p in changed(base, head):
         if is_data(p):
+            continue
+        if p in JSON_KEYS:
+            out += json_problems(p, _text(base, p), _text(head, p))
             continue
         if p in LINES or p in VERSION_LINES:
             out += line_problems(p, _text(base, p), _text(head, p))
