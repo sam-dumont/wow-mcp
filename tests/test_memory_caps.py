@@ -53,6 +53,23 @@ def test_the_lock_maps_stay_bounded(monkeypatch):
     plan._CACHE.clear()
 
 
+def test_two_stores_never_share_a_character_s_inputs(monkeypatch):
+    """Each store's inputs are its own, whoever asked first: the write
+    generation counts per location, so two stores of one process can both be
+    at 1. Keyed without the location, a degraded copy's inputs (no rested
+    XP) answered the full demo's page for two minutes (#461, CI shard 1)."""
+    from types import SimpleNamespace
+
+    from wowstats.plan import facts
+
+    monkeypatch.setattr(facts, "gather", lambda env, char, store=None, **k: {"from": store.vl_url})
+    monkeypatch.setattr(plan, "_CACHE", {})
+    a, b = (SimpleNamespace(vl_url=f"sqlite:/{w}", account_id=0) for w in ("full", "degraded"))
+    env = {"DEFAULT_CHAR": "Nibbet-Gearholt"}
+    assert plan.inputs(env, "Nibbet-Gearholt", store=a, pvp=False)["from"] == "sqlite:/full"
+    assert plan.inputs(env, "Nibbet-Gearholt", store=b, pvp=False)["from"] == "sqlite:/degraded"
+
+
 # ---------------------------------------------------------------- S4
 
 PROXY_HEADERS = guard.PROXY_HEADERS
