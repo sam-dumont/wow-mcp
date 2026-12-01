@@ -447,3 +447,17 @@ def test_a_finding_handed_in_with_the_synthesis_can_cite_one_fact(demo):
                       "claim": "Quests paid {gold_quest_copper:gold} of it.", "fact": "gold.purse",
                       "relevance": 2, "action": None}]}})
     assert done["accepted"] and "purse-rate" in done["kept"], done["refused"]
+
+
+def test_a_pulls_fact_without_its_reading_says_so_not_that_no_fight_was_logged():
+    """Demo run, 2026-12-01: fights were logged but none had a pull size, and
+    pulls.by_size said "no fight logged". An unknown says the true why."""
+    db = prep.build(D.rows_for("full", short=True), D.CHAR, prep_reference())
+    by = lanes.facts_of(lanes.pack(db))
+    from wowstats.analysis import semantic
+
+    logged = lanes._Ask(*semantic.local(db))(metrics=["fights"])[0]["fights"]
+    assert logged
+    for fid in ("pulls.chain_ends", "pulls.by_size", "pulls.area"):
+        f = by[fid]
+        assert "unknown" not in f or f["unknown"].startswith(f"the {logged} logged fights carry no "), f

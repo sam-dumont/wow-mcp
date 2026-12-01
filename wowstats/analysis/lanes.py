@@ -222,6 +222,10 @@ def _pulls(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
         basis="combat spans: the gaps of 300 s or less between pulls", cannot_see="what a gap was spent on "
         "(drinking, looting, walking)", empty="no combat span recorded")
     facts.append(gap)
+    logged = (ask(metrics=["fights"]) or [{}])[0].get("fights")
+
+    def none_with(what: str) -> str:  # an unknown says the true why: no fight, or fights without that reading
+        return f"the {logged} logged fights carry no {what}" if logged else playstyle.NO_FIGHTS
     # Every speed here has the level gap beside it: a kill speed is never said bare (the mix and the
     # like-for-like index are the kill_speed lane's).
     q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "fight_level_gap", "fight_deaths"],
@@ -229,16 +233,16 @@ def _pulls(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
          "order_by": ["-fights"]}
     facts.append(ask.fact("pulls.chain_ends", "how chains of pulls ended (fights at most 20 s apart): died, low "
                           "health, low power, ready, end of the session", q, source="combat log",
-                          empty=playstyle.NO_FIGHTS))
+                          empty=none_with("chain end")))
     q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "fight_level_gap", "damage_taken_per_fight",
                      "lowest_health_pct", "fight_deaths"], "group_by": ["pull_band"], "order_by": ["pull_band"]}
     facts.append(ask.fact("pulls.by_size", "fights by creatures in the pull: kills, speed, damage taken, lowest "
                           "health, deaths", q, keep=lambda r: r.get("pull_band") is not None, source="combat log",
-                          empty=playstyle.NO_FIGHTS))
+                          empty=none_with("pull size")))
     q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "fight_level_gap"], "group_by": ["aoe_pull"]}
     facts.append(ask.fact("pulls.area", "area pulls (half or more of the damage hit 2+ creatures at once) against "
                           "the others", q, keep=lambda r: r.get("aoe_pull") is not None, source="combat log",
-                          empty=playstyle.NO_FIGHTS + "; or the fights predate the area-pull reader"))
+                          empty=none_with("area-pull reading")))
     stake = (gap.get("rows") or [{}])[0].get("pull_gap_s")
     return facts, stake, "seconds between pulls"
 
