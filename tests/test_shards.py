@@ -47,3 +47,4 @@ def test_a_file_run_alone_before_a_part_starts_its_load(tmp_path, monkeypatch):
     assert part == {"tests/a.py": 1, "tests/b.py": 1, "tests/c.py": 2, "tests/d.py": 2}  # 800 s, 400 + 600 s
     # Collected (a run without the --ignore), it's a file like the others.
     assert conftest._shards({"tests/test_eval_mcp.py", "tests/a.py"}, 2)["tests/test_eval_mcp.py"] == 2
+
