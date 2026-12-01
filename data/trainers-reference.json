@@ -20,7 +20,9 @@
     "addon/Polestar_Guides_Alliance/Guides.lua",
     "addon/Polestar_Guides_Horde/Guides.lua"
    ],
-   "why": "Polestar v0.4.4's regenerated profession guides (and v0.4.4.1's, re-checked 2026-12-01) no longer carry the trainer recipe prices and \"from\" skills, the rank prices, or the levels the release's steps lack, and its Codex prices only the patterns and goods the guides still buy: these come from v0.4.3.1's guide notes (tools/polestar_notes.py), until a Polestar release or another first source carries them again.",
+   "why": "Polestar v0.4.4's regenerated profession guides (and v0.4.4.1's, re-checked 2026-12-01) no longer carry the trainer recipes' \"from\" skills, the rank prices, or the levels the release's steps lack, and its Codex prices only the patterns and goods the guides still buy (the trainer recipes' prices are ForeverDB's): these come from v0.4.3.1's guide notes (tools/polestar_notes.py), until a Polestar release or another first source carries them again.",
+   "build": "1.60.1.71139",
+   "upstream": "ForeverTDB forever-tdb-2026-10-14",
    "ranks": 31
   },
   "note": "trainer lists: Forever's, as Polestar's guides ship them; prices as each note scopes them"

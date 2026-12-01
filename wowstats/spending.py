@@ -25,9 +25,11 @@ never in a category.
 - class training: a learned spell the class's trainer table sells
   (data/class-reference.json; its price is Forever's list price where
   data/class-prices-forever.json has the spell, else Classic's).
-- recipe: a learned profession recipe; priced when Polestar's guide gives
-  its trainer price (data/craft-reference.json `trainer`), else unpriced: a
-  trainer recipe the guides don't list, or a pattern bought, looted or mailed.
+- recipe: a learned profession recipe a Polestar guide teaches at a trainer
+  (data/craft-reference.json `trainer`); priced at ForeverDB's trainer cost
+  (data/foreverdb/item-sources.json `trainer_costs`: Forever's when seen at a
+  Forever trainer, else Classic data and said so), else unpriced: a trainer
+  recipe the guides don't list, or a pattern bought, looted or mailed.
 - profession rank: a profession's cap seen higher than on its skill record
   before (data/trainers-reference.json: Classic's price, Forever's is not
   in the data).
@@ -49,7 +51,7 @@ CLASS, RECIPE, RANK, RIDE, FLIGHT, OTHER = ("class training", "recipe", "profess
 # spell the list lacks, the profession ranks) never does on its own (settle).
 BASIS = {
     CLASS: "the class trainer table's price",
-    RECIPE: "Forever's price: the trainer price in Polestar's profession guide, before a reputation discount",
+    RECIPE: "Forever's price: what ForeverDB saw a Forever trainer charge for it, before a reputation discount",
     RANK: "the trainer price of the rank, Classic's",
     RIDE: "Forever's price: the riding trainer's, before a discount; a class quest route pays less",
 }
@@ -113,8 +115,10 @@ def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list
                 out[-1].update(table=prices[spell][2], classic_copper=prices[spell][3] or prices[spell][0],
                                shown=_shown((shown or {}).get(spell), t))
         elif str(spell) in recipes:
-            row(rec_id, t, RECIPE, spell, recipes[str(spell)].get("name"),
-                crafting._trainer_recipe(spell).get("copper"))
+            tr = crafting._trainer_recipe(spell)
+            row(rec_id, t, RECIPE, spell, recipes[str(spell)].get("name"), tr.get("copper"))
+            if (tr.get("copper_source") or {}).get("label") == "k":
+                out[-1]["basis"] = "Classic's trainer price (ForeverDB), may differ in Forever"
             out[-1]["shown"] = _shown((shown or {}).get(spell), t)
         else:
             row(rec_id, t, OTHER, spell, None, None)
@@ -132,7 +136,10 @@ def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list
                 row(rec_id, t, RIDE, skill, "Riding", (tier or {}).get("price_copper"))
         elif skill in lines and before is not None and top > before:
             # The first record of a line is a skill-up, not its training.
-            row(rec_id, t, RANK, skill, f"{lines[skill]} to {top}", crafting.trainer_rank_price(skill, top))
+            rank_row = crafting.trainer_rank_row(skill, top)
+            row(rec_id, t, RANK, skill, f"{lines[skill]} to {top}", (rank_row or {}).get("price_copper"))
+            if note := trainers.unchecked(rank_row):
+                out[-1]["basis"] += f"; {note}"
     for rec_id, t in taxis:
         row(rec_id, t, FLIGHT, None, None, None)
     return sorted(out, key=lambda r: r["t"])
@@ -149,8 +156,8 @@ def facts(cls: str | None, learns: list[tuple], skills: list[tuple], taxis: list
 # 2. game price: what the trainer's window asked this character for that
 #    spell, its reputation discount included (ForeverDB's trainerPrices,
 #    the Recorder's trainer record when it carries the list).
-# 3. forever price: Forever's list price (Method's class lists, Polestar's
-#    profession guide for a recipe, the KB's riding rule), times what this
+# 3. forever price: Forever's list price (Method's class lists, ForeverDB's
+#    trainer cost for a recipe, the KB's riding rule), times what this
 #    character's trainer asked of the list where a window showed it (its
 #    discount), else as listed, before a discount.
 # 4. estimated: for a thing only Classic's table prices (a class spell the

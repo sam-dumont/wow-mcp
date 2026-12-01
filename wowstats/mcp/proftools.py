@@ -83,10 +83,12 @@ def _route_out(rt: dict) -> dict:
                                        for a in s["also"]]} for s in rt["steps"]],
             "learn": [{"recipe": e.get("name"), "spell_id": e["spell"], "polestar_step": e["step"],
                        "from": ("pattern " + e["pattern"]) if e.get("pattern") else "a trainer",
-                       "pattern_held": e.get("held"), "needs_skill": e.get("skill"), "copper": e.get("copper")}
+                       "pattern_held": e.get("held"), "needs_skill": e.get("skill"), "copper": e.get("copper"),
+                       **({"copper_source": e["copper_source"]} if e.get("copper_source") else {})}
                       for e in rt["learn"]],
             "train": [{"rank": t["rank"], "cap": t["max"], "from_skill": t["from"], "polestar_step": t["step"],
-                       "copper": t["copper"]} for t in rt["train"]]}
+                       "copper": t["copper"], **({"price_note": t["price_note"]} if t.get("price_note") else {})}
+                      for t in rt["train"]]}
 
 
 def _trainers(line: int, side: str | None) -> list[dict]:
@@ -96,7 +98,9 @@ def _trainers(line: int, side: str | None) -> list[dict]:
     for n in range(1, 5):
         r = trainers.rank(line, n)
         if r:
+            note = trainers.unchecked(r)
             out.append({"rank": n, "name": r.get("name"), "cap": r.get("max"), "copper": r.get("price_copper"),
+                        **({"price_note": note} if note else {}),
                         "trainers": [{"name": t["name"], "npc_id": t["npc"], "wowhead": t["url"]}
                                      for t in trainers.for_side(r.get("trainers") or [], side)][:4]})
     return out

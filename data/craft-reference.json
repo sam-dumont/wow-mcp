@@ -35,7 +35,7 @@
     "addon/Polestar_Guides_Alliance/Guides.lua",
     "addon/Polestar_Guides_Horde/Guides.lua"
    ],
-   "why": "Polestar v0.4.4's regenerated profession guides (and v0.4.4.1's, re-checked 2026-12-01) no longer carry the trainer recipe prices and \"from\" skills, the rank prices, or the levels the release's steps lack, and its Codex prices only the patterns and goods the guides still buy: these come from v0.4.3.1's guide notes (tools/polestar_notes.py), until a Polestar release or another first source carries them again.",
+   "why": "Polestar v0.4.4's regenerated profession guides (and v0.4.4.1's, re-checked 2026-12-01) no longer carry the trainer recipes' \"from\" skills, the rank prices, or the levels the release's steps lack, and its Codex prices only the patterns and goods the guides still buy (the trainer recipes' prices are ForeverDB's): these come from v0.4.3.1's guide notes (tools/polestar_notes.py), until a Polestar release or another first source carries them again.",
    "rows": {
     "trainer": 67,
     "pattern_vendor": 3,
@@ -20079,337 +20079,270 @@
  "trainer": {
   "2331": {
    "from": 25,
-   "copper": 100,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "2402": {
    "from": 55,
-   "copper": 250,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "2666": {
    "from": 45,
-   "copper": 200,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "2672": {
    "from": 95,
-   "copper": 500,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "2674": {
    "from": 100,
-   "copper": 1000,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "2964": {
    "from": 55,
-   "copper": 100,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3171": {
    "from": 90,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3176": {
    "from": 125,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3320": {
    "from": 25,
-   "copper": 100,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3326": {
    "from": 50,
-   "copper": 250,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3337": {
    "from": 100,
-   "copper": 1000,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3452": {
    "from": 160,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3501": {
    "from": 140,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3756": {
    "from": 40,
-   "copper": 150,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3763": {
    "from": 55,
-   "copper": 300,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3780": {
    "from": 125,
-   "copper": 750,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3818": {
    "from": 125,
-   "copper": 500,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3839": {
    "from": 100,
-   "copper": 500,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3865": {
    "from": 140,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3866": {
    "from": 85,
-   "copper": 250,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3871": {
    "from": 135,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3922": {
    "from": 30,
-   "copper": 115,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3924": {
    "from": 50,
-   "copper": 150,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3929": {
    "from": 75,
-   "copper": 250,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3930": {
    "from": 75,
-   "copper": 250,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3945": {
    "from": 125,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3950": {
    "from": 140,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3953": {
    "from": 145,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3967": {
    "from": 190,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "3973": {
    "from": 90,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "7151": {
    "from": 150,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "7156": {
    "from": 165,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "7223": {
    "from": 160,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "7420": {
    "from": 15,
-   "copper": 50,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "7430": {
    "from": 50,
-   "copper": 150,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "7771": {
    "from": 70,
-   "copper": 200,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "7795": {
    "from": 100,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "8334": {
    "from": 100,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "8776": {
    "from": 15,
-   "copper": 50,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "9074": {
    "from": 95,
-   "copper": 500,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "9271": {
    "from": 150,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "9918": {
    "from": 175,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "9920": {
    "from": 175,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "9959": {
    "from": 205,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "9968": {
    "from": 210,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "10001": {
    "from": 205,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "10507": {
    "from": 180,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "10548": {
    "from": 210,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "11450": {
    "from": 195,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "11460": {
    "from": 230,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "12048": {
    "from": 170,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "12072": {
    "from": 200,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "12585": {
    "from": 175,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "12596": {
    "from": 210,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "12621": {
    "from": 245,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "13501": {
    "from": 130,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "13628": {
    "from": 150,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "13637": {
    "from": 160,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "13702": {
    "from": 200,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "13746": {
    "from": 205,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "13815": {
    "from": 210,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "16639": {
    "from": 225,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "16640": {
    "from": 225,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "17551": {
    "from": 250,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "18401": {
    "from": 205,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "18402": {
    "from": 210,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   },
   "19058": {
    "from": 225,
-   "copper": null,
    "source": "Polestar v0.4.3.1 guide notes"
   }
  },

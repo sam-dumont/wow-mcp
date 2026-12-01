@@ -13,11 +13,14 @@ neither (Polestar builds them from a local ForeverTDB it never ships); each
 rank's character level is in the release's Train steps (their `level` goal),
 which tools/trainers/export.py reads first. The patterns' and vendor
 goods' prices are in the release's Codex, which the craft export now reads
-first (tools/polestar_codex.py), for every item a guide buys. The craft and
-trainer exports read the rest from the compiled guide packs of TAG (owner,
-2026-11-30): the trainer recipes, the rank prices, the levels the release's
-steps lack, and the few patterns and goods v0.4.4's guides no longer buy. The pin can go when a
-Polestar release carries them again, or another first source does.
+first (tools/polestar_codex.py), for every item a guide buys. A trainer
+recipe's price is ForeverDB's (data/foreverdb/item-sources.json
+`trainer_costs`, owner 2026-12-01): the pin's prices for them are dropped.
+The craft and trainer exports read the rest from the compiled guide packs of
+TAG (owner, 2026-11-30): the trainer recipes' "from" skills, the rank prices,
+the levels the release's steps lack, and the few patterns and goods v0.4.4's
+guides no longer buy. The pin can go when a Polestar release carries them
+again, or another first source does.
 
 Only the three compiled packs and the travel table dump.lua loads are fetched (raw.githubusercontent.com at the
 tag), each checked against its SHA-256 below; nothing in them runs outside
@@ -38,6 +41,11 @@ from pathlib import Path
 TAG = "v0.4.3.1"
 COMMIT = "efccd3c027327537746819a6e60ec689ca2e6a71"
 LABEL = f"Polestar {TAG} guide notes"
+# What the pinned rank prices were made from: Polestar built them from ForeverTDB's release of 2026-10-14
+# (trainer_spell), at this client build. A client build past it marks them "not re-checked since build N"
+# (wowstats.trainers.unchecked), and tests/test_craft_export.py fails until whoever bumps the build decides.
+BUILD = "1.60.1.71139"
+UPSTREAM = "ForeverTDB forever-tdb-2026-10-14"
 FILES = {
     "addon/Polestar_Guides/Guides.lua": "e2de421e9f11c334f085e615c1b73b5e89831266fe38656f912bd9525ee922d4",
     "addon/Polestar_Guides_Alliance/Guides.lua": "da1a849d5b87790c9d4f56ad9f86cf13cc6cde03bebfad0602c631c7626f65ed",
@@ -47,9 +55,9 @@ FILES = {
 }
 URL = "https://raw.githubusercontent.com/fitzforge/polestar/{commit}/{path}"
 WHY = ("Polestar v0.4.4's regenerated profession guides (and v0.4.4.1's, re-checked 2026-12-01) no longer carry "
-       "the trainer recipe prices and \"from\" skills, the rank prices, or the levels the release's steps lack, "
+       "the trainer recipes' \"from\" skills, the rank prices, or the levels the release's steps lack, "
        "and its Codex prices only "
-       "the patterns and goods the guides still buy: these come from "
+       "the patterns and goods the guides still buy (the trainer recipes' prices are ForeverDB's): these come from "
        f"{TAG}'s guide notes (tools/polestar_notes.py), until a Polestar release or another first source "
        "carries them again.")
 

@@ -386,14 +386,18 @@ def guide(line: int) -> dict | None:
     return (reference().get("guides") or {}).get(str(line))
 
 
-def trainer_rank_price(line: int, max_rank: int) -> int | None:
+def trainer_rank_row(line: int, max_rank: int) -> dict | None:
     from wowstats import trainers
 
     for n in range(1, 5):
         r = trainers.rank(line, n)
         if r and r.get("max") == max_rank:
-            return r.get("price_copper")
+            return r
     return None
+
+
+def trainer_rank_price(line: int, max_rank: int) -> int | None:
+    return (trainer_rank_row(line, max_rank) or {}).get("price_copper")
 
 
 def _bracket_from(g: dict, st: dict) -> int | None:
@@ -416,6 +420,22 @@ def _rank_from(g: dict, mx, st: dict) -> int | None:
     return max(below) if below else _bracket_from(g, st)
 
 
+def trainer_cost(spell: int) -> dict | None:
+    """{copper, source} of a trainer recipe from ForeverDB (data/foreverdb/item-sources.json trainer_costs,
+    owner 2026-12-01). The source names ForeverDB's data version and build and how sure the price is: "seen
+    in Forever" at a Forever trainer, or "Classic data, may differ in Forever"."""
+    from wowstats import gear
+
+    d = gear.sources_data() or {}
+    c = (d.get("trainer_costs") or {}).get(str(spell))
+    if not c:
+        return None
+    src = d.get("source") or {}
+    return {"copper": c["copper"],
+            "source": {"via": "foreverdb", "label": c["label"], "basis": gear.BASIS.get(c["label"], ""),
+                       "data_version": src.get("data_version"), "build": src.get("build")}}
+
+
 def _trainer_recipe(spell: int) -> dict:
     ref = reference()
     guide_row = (ref.get("trainer") or {}).get(str(spell)) or {}
@@ -425,8 +445,10 @@ def _trainer_recipe(spell: int) -> dict:
     if not guide_row and not observed and not npcs:
         return {}
     out = {"kind": "trainer", "skill": guide_row.get("from"), "copper": guide_row.get("copper")}
-    if guide_row.get("source"):  # a row from the pinned guide notes (tools/polestar_notes.py) says so
+    if guide_row.get("source"):  # the skill from the pinned guide notes (tools/polestar_notes.py) says so
         out["source"] = guide_row["source"]
+    if out["copper"] is None and (cost := trainer_cost(spell)):
+        out.update(copper=cost["copper"], copper_source=cost["source"])
     if npcs:
         out["npcs"] = npcs
     return {**out, **observed}
@@ -488,8 +510,13 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
             if not mx or frm is None or target <= frm or any(t["max"] == mx for t in out["train"]):
                 continue
             if (cap is not None and cap < mx) or (cap is None and s <= frm):
+                from wowstats import trainers
+
+                row = trainer_rank_row(line, mx) or {}
+                note = trainers.unchecked(row)
                 out["train"].append({"rank": tr.get("rank"), "max": mx, "from": frm, "step": st["n"],
-                                     "copper": trainer_rank_price(line, mx), "known_cap": cap})
+                                     "copper": row.get("price_copper"), "known_cap": cap,
+                                     **({"price_note": note} if note else {})})
         for le in (x for x in goals if x["t"] == "learn"):
             only = (le.get("only") or {}).get("factions")
             if not (only and who.side and who.side not in only):
@@ -531,7 +558,8 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
                          skill=pv.get("skill"))
         else:
             tr = _trainer_recipe(sp)
-            entry.update(trainer=True, copper=tr.get("copper"), skill=tr.get("skill"))
+            entry.update(trainer=True, copper=tr.get("copper"), skill=tr.get("skill"),
+                         **({"copper_source": tr["copper_source"]} if tr.get("copper_source") else {}))
         out["learn"].append(entry)
     if s < target:
         out.update(complete=False, reached=s, why=f"Polestar's guide stops at {s}")
@@ -747,7 +775,9 @@ def _recipe_words(rs: dict) -> str:
         elif k == "ah":
             out.append(f"{name(w['pattern_item_id'])} was listed{price} on {w['seen_day']}.")
         elif k == "trainer":
-            out.append(f"A trainer teaches it{' from ' + str(w['skill']) if w.get('skill') else ''}{price}.")
+            classic = (w.get("copper_source") or {}).get("label") == "k" and price
+            out.append(f"A trainer teaches it{' from ' + str(w['skill']) if w.get('skill') else ''}{price}"
+                       f"{' (Classic data, may differ in Forever)' if classic else ''}.")
         elif k == "drop":
             out.append(f"Recorded drop {_drop_place(w)}. Availability on this build is unverified.")
         elif k == "currency_vendor":

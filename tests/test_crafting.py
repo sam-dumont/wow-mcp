@@ -70,10 +70,12 @@ def test_four_points_on_polestars_route_with_the_bolts_first():
     assert rows[4306]["need"] == 32 and 4305 not in rows
     assert rows[6260]["need"] == 8 and rows[6260]["price_from"] == "vendor"
     assert rows[2321]["need"] == 4 and rows[2321]["bags"] == 3 and rows[2321]["price_from"] == "vendor"
-    # The hood is a trainer recipe the character doesn't know: learnt on the way, no price in any source.
+    # The hood is a trainer recipe the character doesn't know: learnt on the way, at ForeverDB's price (6s, seen
+    # at a Forever trainer; the pinned v0.4.3.1 notes never priced it).
     assert not rt["train"]
     (learn,) = rt["learn"]
-    assert (learn["spell"], learn["trainer"], learn["copper"]) == (8760, True, None)
+    assert (learn["spell"], learn["trainer"], learn["copper"]) == (8760, True, 600)
+    assert learn["copper_source"]["label"] == "s"
 
 
 def test_the_circlet_says_which_pattern_is_held_and_that_it_cant_be_bought():

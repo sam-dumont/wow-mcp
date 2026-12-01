@@ -17,6 +17,11 @@ Only the files read here are downloaded:
   over, and the boss's creature ID.
 - Data/GearFinder.lua: the stat weights (tools/foreverdb_weights reads it;
   downloaded here so both exports read the same build).
+- Data/Recipes.lua: `recipeInfo`'s trainer cost of a recipe (`tc`, copper)
+  and whether it was seen at a Forever trainer (`tf`), for the profession
+  routes' recipe prices (wowstats.crafting; owner, 2026-12-01). A cost seen
+  at a Forever trainer is labelled s, one that wasn't k (Classic data), as
+  the gear sources are.
 - Data/Meta.lua: the data version and build, checked against the manifest.
 
 And the addon itself (the manifest's `addon`, SHA-256 checked) for its
@@ -63,7 +68,7 @@ ZONES = ROOT / "data" / "trainers-reference.json"  # uiMap -> zone name, from th
 SITE = "https://foreverdb.net"
 MANIFEST = SITE + "/downloads/addon-manifest.json"
 UA = "wow-mcp foreverdb export (+https://github.com/sam-dumont/wow-mcp)"
-READ = ("Data/GearSources.lua", "Data/Loot.lua", "Data/GearFinder.lua", "Data/Meta.lua")
+READ = ("Data/GearSources.lua", "Data/Loot.lua", "Data/GearFinder.lua", "Data/Recipes.lua", "Data/Meta.lua")
 LICENCE_FILES = ("LICENSE.txt", "NOTICE.txt", "COPYING.txt")
 ADDON_DIR = "ForeverDB/"  # the addon's folder in its zip
 NOTICE = re.compile(r"^-- Data: ForeverDB\.net \(https://foreverdb\.net\), build (\d+(?:\.\d+){3})\. .*$")
@@ -268,6 +273,21 @@ def source_of(p: list[str], item: int, loot: dict) -> dict:
     raise Refused(f"item {item}: an unknown source kind {k!r}")
 
 
+def trainer_costs(info: dict) -> dict:
+    """{spell: {"copper", "label"}} from Recipes.lua's recipeInfo: a recipe's trainer cost, s when it was seen
+    at a Forever trainer, k (Classic data) when not."""
+    out = {}
+    for spell, e in info.items():
+        if not isinstance(e, dict) or "tc" not in e:
+            continue
+        tc, tf = e["tc"], e.get("tf")
+        if not isinstance(spell, int) or isinstance(tc, bool) or not isinstance(tc, int) or tc < 0 \
+                or tf not in (None, 1):
+            raise Refused(f"Recipes.lua: recipe {spell!r}: a trainer cost {tc!r}, seen {tf!r}")
+        out[str(spell)] = {"copper": tc, "label": "s" if tf else "k"}
+    return dict(sorted(out.items(), key=lambda kv: int(kv[0])))
+
+
 def build(src: Path, zones: dict | None = None) -> tuple[dict, dict]:
     """(item-sources.json, {licence file: bytes}) from a verified download."""
     man, parsed, lic = read_files(src)
@@ -336,11 +356,14 @@ def build(src: Path, zones: dict | None = None) -> tuple[dict, dict]:
         "items": dict(sorted(items.items(), key=lambda kv: int(kv[0]))),
         "npcs": npcs,
         "instances": instances,
+        "trainer_costs": trainer_costs(parsed["Data/Recipes.lua"][0].get("recipeInfo") or {}),
     }
+    if not out["trainer_costs"]:
+        raise Refused("Recipes.lua: no recipe with a trainer cost")
     return out, lic
 
 
-ONE_LINE = ("items", "npcs", "instances")
+ONE_LINE = ("items", "npcs", "instances", "trainer_costs")
 
 
 def dump(out: dict) -> str:
@@ -400,6 +423,13 @@ def problems(d: dict, root: Path = OUT_DIR) -> list[str]:
             if s.get("kind") not in KINDS or s.get("label") not in LABELS:
                 bad.append(f"items.{iid}: a source of kind {s.get('kind')!r}, label {s.get('label')!r}")
         if len(bad) > 20:
+            break
+    costs = d.get("trainer_costs") or {}
+    if not costs:
+        bad.append("trainer_costs: empty")
+    for spell, c in list(costs.items())[:5000]:
+        if not spell.isdigit() or not isinstance(c.get("copper"), int) or c.get("label") not in ("s", "k"):
+            bad.append(f"trainer_costs.{spell}: not a copper and an s or k label")
             break
     return bad
 

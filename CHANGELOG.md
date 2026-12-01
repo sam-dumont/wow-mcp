@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Polestar 0.4.4.1: 0.4.4's data with a fix for a blocked-action warning in the older dungeons, and the shipper installs Recorder 0.4.4.1. The prices of the patterns and vendor goods the profession guides buy now come from the release's Codex, which had them all along, instead of 0.4.3.1's pinned guides; the trainer recipe and rank prices, and 8 rows the guides no longer buy, still come from the pin.
+- Trainer recipes are priced at ForeverDB's prices, seen at a Forever trainer, with ForeverDB's data version and client build named. Before, 24 of the 67 recipes Polestar's guides teach at a trainer had a price (from 0.4.3.1's guides) and 43 had none; now all 67 do (the 24 unchanged), and so do 80 more the guides name a trainer for. A price ForeverDB only has from Classic says so. The skill a recipe is learned at still comes from 0.4.3.1's guides. The 31 profession rank prices, still from those guides, now say "not re-checked since build 1.60.1.71139" once the client build moves past it, and a test fails at that bump so the bumper decides. ForeverDB's data is taken at 2026-12-01.ea223a3a for this.
 
 ## 0.13.9 (2026-12-01)
 

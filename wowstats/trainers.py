@@ -63,6 +63,19 @@ def rank(skill_id: int, rank_no: int) -> dict | None:
     return ((data().get("professions") or {}).get(str(skill_id)) or {}).get("ranks", {}).get(str(rank_no))
 
 
+def unchecked(row: dict | None) -> str | None:
+    """"not re-checked since build N" for a rank price taken from the pinned guide notes
+    (tools/polestar_notes.py) once the client build the repo's data is built at (data/game-items.json) is no
+    longer the pin's: the price may have moved since. None otherwise."""
+    pin = (data().get("source") or {}).get("polestar_notes") or {}
+    if not row or not pin.get("build") or not pin.get("tag") or pin["tag"] not in (row.get("price_scope") or ""):
+        return None
+    from wowstats import gear
+
+    now = ((gear.game_items() or {}).get("source") or {}).get("build")
+    return f"not re-checked since build {pin['build']}" if now and now != pin["build"] else None
+
+
 def for_side(trainers: list[dict], faction: str | None) -> list[dict]:
     """The trainers the character can use: its side's and the neutral ones
     (all of them when the side isn't known). In the data's order, by zone:
