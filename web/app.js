@@ -3605,7 +3605,11 @@ function renderAnalysis(a, name) {
   const kids = [...head];
   if (!st) { const old = staleLine(a.age); if (old) kids.push(old); }
   const ns = a.nudges || [];
-  const acts = (a.findings || []).filter((f) => f.action);
+  // A finding marked to revalidate is held (`held`, the server's words): its
+  // action waits for the next analysis, like the nudges on it, so it is
+  // listed apart and never under "Findings to act on".
+  const acts = (a.findings || []).filter((f) => f.action && !f.held);
+  const heldF = (a.findings || []).filter((f) => f.action && f.held);
   const obs = (a.findings || []).filter((f) => !f.action);
   // When and who (owner, 2026-11-21): the player's own model, or the
   // server's (wowstats/analysis/auto.py, kind "server").
@@ -3619,22 +3623,26 @@ function renderAnalysis(a, name) {
   // A nudge on a finding to revalidate is held out of "What to do" until an
   // analysis judges the finding again (wowstats/analysis standing()): one line.
   const held = (a.on_hold || []).filter((x) => x.kind === 'nudge').length;
+  // The title and its marks are separate elements, a space between them.
+  const tag = (text, title) => [' ', h('span', { class: 'tag', text, ...(title ? { title } : {}) })];
   const finding = (f) => h('li', {},
-    h('div', { class: 'ftitle' }, f.title,
+    h('div', { class: 'ftitle' }, h('span', { class: 'fname', text: f.title }),
       // Judged under other definitions (wowstats/analysis/manifest.py): the
-      // next analysis judges it again, so no "seen" count.
-      f.revalidate ? h('span', { class: 'tag', text: `to revalidate: ${(f.revalidate.why || []).join(', ')}` })
-        : f.confirmations ? h('span', { class: 'tag', text: `seen ${f.confirmations + 1}×` }) : null,
-      f.doubtful ? h('span', { class: 'tag', text: 'doubtful: another finding disagrees' }) : null),
-    f.action ? h('p', { class: 'fdo', text: f.action.do }) : null,
-    f.action ? stepList(f.action) : null,
+      // next analysis judges it again, so no "seen" count. The reasons
+      // (version tags) are the hover's, never the visible text.
+      ...(f.held ? tag(f.held, ((f.revalidate || {}).why || []).join(', '))
+        : f.confirmations ? tag(`seen ${f.confirmations + 1}×`) : []),
+      ...(f.doubtful ? tag('doubtful: another finding disagrees') : [])),
+    f.action && !f.held ? h('p', { class: 'fdo', text: f.action.do }) : null,
+    f.action && !f.held ? stepList(f.action) : null,
     h('p', { class: f.action ? 'sub' : '', text: f.text }),
     // Kept before 0.7's run manifests and checked once on today's build
     // (wowstats.analysis.recheck): say so, plainly.
     f.carried_note ? h('p', { class: 'sub carried', text: f.carried_note }) : null,
     // When its query last ran without a model (the judge or the nightly
-    // recheck): the text above shows that run's numbers.
-    f.last_checked ? h('p', { class: 'sub checked', text: `Numbers recomputed from your data ${ago(f.last_checked)}.` }) : null);
+    // recheck): the text above shows that run's numbers. A held finding
+    // isn't rechecked, so the line would mislead: none.
+    f.last_checked && !f.held ? h('p', { class: 'sub checked', text: `Numbers recomputed from your data ${ago(f.last_checked)}.` }) : null);
   // Descriptions, folded: the findings with nothing to act on and the
   // analysis' pattern lines. Never on the shared page.
   const pats = (a.patterns || []).map((p) => (typeof p === 'string' ? p : p.text)).filter(Boolean);
@@ -3646,6 +3654,8 @@ function renderAnalysis(a, name) {
       ? `${held} steps are on hold until the next analysis judges their findings again.`
       : '1 step is on hold until the next analysis judges its finding again.' }) : null,
     acts.length ? [h('h3', { text: 'Findings to act on' }), h('ol', { class: 'findings' }, acts.map(finding))] : null,
+    heldF.length ? [h('h3', { text: 'On hold until the next analysis' }),
+      h('ol', { class: 'findings held' }, heldF.map(finding))] : null,
     nobs ? [h('h3', { text: `${plural(nobs, 'observation')}: what the data shows, nothing to do about it (this view only)` }),
       obs.length ? h('ol', { class: 'findings' }, obs.map(finding)) : null,
       pats.length ? h('ul', { class: 'patterns' }, pats.map((t) => h('li', { text: t }))) : null] : null));

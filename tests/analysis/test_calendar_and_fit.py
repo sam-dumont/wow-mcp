@@ -98,16 +98,30 @@ def test_the_semantic_layer_reads_the_prep_s_calendar():
     assert rows[10]["offline_share"] is None  # partial split: not measured
 
 
-def test_the_brief_lists_long_silences_and_nothing_else():
-    f = drive.facts(build())["level_calendar"]
-    assert [x["level"] for x in f["levels"]] == [11, 12]  # the longest silence first
-    lv11 = f["levels"][0]
-    assert lv11["played_h"] == 3.0 and lv11["calendar_days"] == 10.0 and lv11["longest_gap_days"] == 9.9
-    assert lv11["recorder_missed_h"] == 0.9
+def breaks(db) -> dict:
+    from wowstats.analysis import lanes
+
+    return lanes.facts_of(lanes.pack(db))["route.breaks"]
+
+
+def gear_fit(db) -> dict:
+    """The gear lane's source (drive.gear_fit), as the old brief said it."""
+    from wowstats.analysis import semantic
+
+    spec, worn, query = drive.gear_fit(*semantic.local(db))
+    return {"scored_for": spec or "no gear sheet: unknown", "worn": worn or "none", "query": query}
+
+
+def test_the_route_lane_lists_long_silences_and_nothing_else():
+    f = breaks(build())
+    assert [x["level"] for x in f["rows"]] == [11, 12]  # the longest silence first
+    lv11 = f["rows"][0]
+    assert lv11["played_s"] == 3 * 3600 and round(lv11["calendar_s"] / DAY, 1) == 10.0
+    assert round(lv11["longest_gap_s"] / DAY, 1) == 9.9 and round(lv11["recorder_missed_s"] / 3600, 1) == 0.9
     # Evenings a day apart are no break.
     short = [r for r in history() if r["_time"] < _t(10 * DAY)]
     short += _evening(DAY, 11, 1, 5)
-    assert drive.facts(build(short))["level_calendar"]["levels"] == "none"
+    assert "unknown" in breaks(build(short))
 
 
 ADVICE = {
@@ -137,12 +151,12 @@ def test_the_worn_gear_carries_its_score_and_fit_for_the_scored_spec():
     got = {r[0]: r[1:] for r in db.execute("SELECT slot_name, scored_for, score, bis_pct, fit, built_for FROM gear")}
     assert got["Head"] == ("Holy (healer)", 5.59, 17.0, "spec", "damage casters")
     assert got["Chest"] == ("Holy (healer)", 25.0, 100.0, "yes", "healers")
-    g = drive.facts(db)["gear_fit"]
+    g = gear_fit(db)
     assert g["scored_for"] == "Holy (healer)"
     assert [(x["slot"], x["item"], x["bis_pct"], x["fit"]) for x in g["worn"]] == [
         ("Head", "Filigreed Shadow Circlet", 17.0, "spec")]
     # Without the advice (no sheet the advice can read) nothing is invented.
-    bare = drive.facts(build(_with_gear(history())))["gear_fit"]
+    bare = gear_fit(build(_with_gear(history())))
     assert bare["worn"] == "none" and bare["scored_for"].startswith("no gear sheet")
 
 
@@ -197,7 +211,7 @@ def test_the_brief_hands_the_best_upgrades_for_a_weak_slot():
     upgrade_candidates, reachable through play_sql only. Now each listed worn
     item carries its slot's best wearable upgrades from the semantic layer."""
     db = build(_with_gear(history()), {**ADVICE, "upgrades_all": UPGRADES})
-    g = drive.facts(db)["gear_fit"]
+    g = gear_fit(db)
     head = g["worn"][0]
     assert head["slot"] == "Head" and head["wowhead"] == "https://www.wowhead.com/forever/item=253981"
     ups = head["upgrades"]
@@ -224,7 +238,7 @@ def test_the_brief_hands_the_best_upgrades_for_a_weak_slot():
 
 def test_a_weak_slot_with_no_upgrade_says_so():
     db = build(_with_gear(history()), ADVICE)
-    head = drive.facts(db)["gear_fit"]["worn"][0]
+    head = gear_fit(db)["worn"][0]
     assert head["upgrades"] == "none wearable now in the gear advice" and head["more"] is False
 
 

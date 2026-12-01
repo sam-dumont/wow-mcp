@@ -45,7 +45,7 @@ def lines(err: str) -> list[dict]:
 
 def test_a_run_says_what_it_does_and_never_a_findings_words(env, capsys):
     before = drive.health()
-    call("analysis_brief", {})
+    first = call("analysis_brief", {})["next"]["lane"]
     sql = "SELECT COUNT(*) AS n FROM levels"
     n = drive.workspace(env, CHAR).judge.first_row(sql)["n"]
     good = {"key": "levels-count", "title": "Marmalade otters: {n}", "claim": "The marmalade otters counted {n}.",
@@ -54,19 +54,25 @@ def test_a_run_says_what_it_does_and_never_a_findings_words(env, capsys):
     bad = call("propose_finding", {"finding": {**good, "key": "levels-wrong", "expect": {"n": n + 5}}})
     assert not bad["stored"]
     assert not call("analysis_submit", {"pass": "survey", "answer": {"questions": ["Only one?"]}})["accepted"]
+    assert call("analysis_submit", {"pass": "lane", "answer": {"lane": first, "read": "r",
+                                                               "findings": ["levels-count"]}})["accepted"]
     err = capsys.readouterr().err
     assert "marmalade" not in err.lower()
     got = lines(err)
     ws = [x for x in got if x["event"] == "analysis_workspace"]
     assert ws[0]["what"] == "opened" and ws[0]["tables"] > 0 and isinstance(ws[0]["seconds"], float)
     run = [x for x in got if x["event"] == "analysis_run"]
-    assert [x["what"] for x in run] == ["run opened", "finding accepted", "finding refused", "pass handed in"]
+    assert [x["what"] for x in run] == ["run opened", "lanes computed", "lane opened", "finding accepted",
+                                        "finding refused", "pass handed in", "pass handed in", "lane opened"]
     assert all(x["char"] == CHAR for x in run)  # run ids are to the second: the character tells two apart
-    opened, ok, no, handed = run
-    assert opened["pass"] == "survey" and opened["by"] == "client" and opened["run"] == ok["run"] == no["run"]
+    opened, computed, lane1, ok, no, handed, lane_in, lane2 = run
+    assert opened["pass"] == "lanes" and opened["by"] == "client" and opened["run"] == ok["run"] == no["run"]
+    assert computed["lanes"] == 10 and "failed" not in computed and lane1["lane"] == first and lane1["facts"] > 0
+    assert ok["lane"] == first and lane_in["lane"] == first and lane_in["accepted"] is True
+    assert lane2["lanes_left"] == 9 and lane2["lane"] != first
     assert ok["key"] == "levels-count" and ok["claim_chars"] == len(good["claim"]) and "message" not in ok
     assert no["key"] == "levels-wrong" and no["message"] == bad["why"][:drive.MESSAGE_CHARS]
-    assert handed["pass"] == "survey" and handed["accepted"] is False and handed["now"] == "survey"
+    assert handed["pass"] == "survey" and handed["accepted"] is False and handed["now"] == "lanes"
     after = drive.health()
     assert after["analysis_findings_accepted"] == before["analysis_findings_accepted"] + 1
     assert after["analysis_findings_refused"] == before["analysis_findings_refused"] + 1

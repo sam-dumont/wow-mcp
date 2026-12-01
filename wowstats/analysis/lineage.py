@@ -21,7 +21,10 @@ import json
 import threading
 
 CONST = "number"  # a literal: scales a unit, has none of its own
+HUNDRED = "number 100"  # the literal 100: a share times it is a percent
 RATIO = "ratio"
+PERCENT = "percent"
+SCALED = "*100"  # suffix: a unit times 100, a percent once over the same unit
 TIME = "unix seconds"
 
 # Functions whose value is in the unit of their (first) value argument.
@@ -130,10 +133,17 @@ def _args(e: dict) -> list[dict]:
 def _one(units: list[str | None]) -> str | None:
     """The unit every non-literal shares (a literal when there are only
     literals), else None."""
-    real = {u for u in units if u != CONST}
+    real = {u for u in units if u not in (CONST, HUNDRED)}
     if not real:
         return CONST if units else None
     return real.pop() if len(real) == 1 else None
+
+
+def _hundred(text) -> bool:
+    try:
+        return float(text) == 100
+    except (TypeError, ValueError):
+        return False
 
 
 def _expr(e: dict | None, scope: dict[str, _Rel], ctes: dict) -> str | None:
@@ -143,8 +153,10 @@ def _expr(e: dict | None, scope: dict[str, _Rel], ctes: dict) -> str | None:
     if cls == "COLUMN_REF":
         return _column(e.get("column_names") or [], scope)
     if cls == "CONSTANT":
-        return CONST if (e.get("literal") or {}).get("kind") == "NUMERIC" or isinstance(
-            e.get("value"), int | float) else None
+        lit = e.get("literal") or {}
+        if lit.get("kind") in ("NUMERIC", "INTEGER") and _hundred(lit.get("text")):
+            return HUNDRED
+        return CONST if lit.get("kind") == "NUMERIC" or isinstance(e.get("value"), int | float) else None
     if cls == "CAST":
         return _expr(e.get("child"), scope, ctes)
     if cls == "CASE":
@@ -173,15 +185,30 @@ def _expr(e: dict | None, scope: dict[str, _Rel], ctes: dict) -> str | None:
             return TIME
         return _one(units)
     if fn == "*":
-        real = [u for u in units if u != CONST]
-        return (real[0] if len(real) == 1 else None) if real else CONST
+        real = [u for u in units if u not in (CONST, HUNDRED)]
+        if not real:
+            return CONST
+        if len(real) != 1:
+            return None
+        if HUNDRED not in units:
+            return real[0]
+        # Times 100 (#46x, a stored "3510%"): a share or a ratio becomes a
+        # percent; any other unit is marked, a percent once over the same
+        # unit, else unknown (refused by {:pct} and {:dur}).
+        if real[0] in (RATIO, "share"):
+            return PERCENT
+        return None if real[0].endswith(SCALED) or real[0] == PERCENT else real[0] + SCALED
     if fn in ("/", "//", "divide"):
         if len(units) != 2 or None in units:
             return None
         a, b = units
-        if b == CONST:
-            return a
-        if a == CONST:
+        if b in (CONST, HUNDRED):
+            return None if a in (RATIO, "share") and b == HUNDRED else a
+        if a in (CONST, HUNDRED):
+            return None
+        if a == b + SCALED:
+            return PERCENT
+        if a.endswith(SCALED) or b.endswith(SCALED):
             return None
         return RATIO if a == b else f"{a}/{b}"
     if fn in SAME:
@@ -229,7 +256,7 @@ def _query(node: dict, ctes: dict) -> dict[str, str | None]:
         # An unnamed expression keeps its place for a scalar subquery or a
         # UNION's first branch; units() leaves it out.
         put(name or f"\0{i}", _expr(e, scope, ctes))
-    return {k: (None if v == CONST else v) for k, v in out.items()}
+    return {k: (None if v in (CONST, HUNDRED) or (v or "").endswith(SCALED) else v) for k, v in out.items()}
 
 
 def units(sql: str) -> dict[str, str | None]:
