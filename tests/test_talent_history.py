@@ -831,7 +831,8 @@ def test_the_history_is_worked_out_once_per_copy_and_battle_net_read():
 
         def _talent_history(self, char, cls, live=True):
             made.append(live)
-            return {"sources": [{"source": "battlenet", "why": "unreachable" if len(made) == 2 else None}]}
+            return {"sources": [{"source": "battlenet", "why": "unreachable" if len(made) == 2 else None}],
+                    "_partial": len(made) == 2}
 
     v = V()
     assert v.talent_history("X", "PRIEST") == v.talent_history("X", "PRIEST")
@@ -846,3 +847,35 @@ def test_the_history_is_worked_out_once_per_copy_and_battle_net_read():
     v.talent_history("X", "PRIEST")
     v.talent_history("X", "PRIEST")
     assert len(made) == 5
+
+
+def test_a_history_read_while_a_source_failed_is_not_kept(cat):
+    """Battle.net's readings answered but its current talents didn't: the
+    gap list is unknown, never kept as "nothing missing" until the next
+    read. The next request works it out again."""
+    import threading
+
+    class Cp:
+        lock, _kept, kept = threading.RLock(), {}, copies.Copy.kept
+
+    class St(Plain):
+        def talent_read_at(self, name):
+            return 1.0
+
+    one = [{"t": "2026-11-18T23:00:00Z", "trees": [{"tree": "Holy", "points": 3}], "ranks": {}}]
+    asked = []
+
+    class V(AddonViews):
+        def layer_copy(self, char):
+            return Cp()
+
+        def bnet_talents(self, char):
+            asked.append(1)
+            return {"error": True} if len(asked) == 1 else {"ranks": []}
+
+    v = V(ROWS, store=St(readings=one * 2))
+    first = v.talent_history("Testpriest-Fixture", "PRIEST")
+    assert "_partial" not in first
+    v.talent_history("Testpriest-Fixture", "PRIEST")
+    v.talent_history("Testpriest-Fixture", "PRIEST")
+    assert len(asked) == 2  # worked out again after the failure, then kept
