@@ -158,7 +158,7 @@ larger audience, and can build without QuestieDB (`--no-questie`) should that be
 
 ## Polestar's node data notice
 
-Polestar v0.4.4 added `addon/Polestar/LICENSE-NODES.txt`: the MIT License (Copyright (c) 2026 Lvcid,
+Polestar's 0.4.4 release added `addon/Polestar/LICENSE-NODES.txt`: the MIT License (Copyright (c) 2026 Lvcid,
 Copyright (c) 2019 Wuild) for the herb, ore and fishing pool coordinates in its `Core/NodeData.lua`,
 taken from Forever Nodes, which took them from GatherLite. wow-stats bundles nothing from that file:
 no export reads `NodeData.lua`. The owner read the new notice and accepted the release on 2026-11-30;
