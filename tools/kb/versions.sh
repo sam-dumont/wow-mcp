@@ -52,7 +52,17 @@ commit() {
 # when the Polestar tag didn't move; forever-db is laid over it again.
 checkout() { uvp tools/kb/checkout.py "$ps" --keep; }
 exports() {  # exports <kind>...: the exports of tools/kb/rebuild.py that read them
-  uvp tools/kb/rebuild.py run --polestar "$ps" --lua "$lua" --work "$tmp/rebuild" --inputs "$@"
+  local rc=0
+  uvp tools/kb/rebuild.py run --polestar "$ps" --lua "$lua" --work "$tmp/rebuild" --inputs "$@" \
+    2>"$tmp/exports.err" || rc=$?
+  cat "$tmp/exports.err" >&2
+  return "$rc"
+}
+# What the last exports said when they failed (a shrink guard's "tables lost rows", a format an exporter
+# refused), for the kind's issue: plain text, three lines at most.
+said() {
+  grep -E -m3 'lost rows|refused|empty|Error|error' "$tmp/exports.err" 2>/dev/null \
+    | tr -cd '[:alnum:] ._:/,;()=-\n' | cut -c1-200 | paste -sd ';' -
 }
 
 if [ "${1:-check}" = check ]; then
@@ -108,7 +118,7 @@ if [ "$ok" = 1 ]; then
     fi
   else
     back
-    why '.polestar = $w' "The exports failed at $tag (the versions lane, tools/kb/versions.sh): nothing of the release is in the PR."
+    why '.polestar = $w' "The exports failed at $tag (the versions lane, tools/kb/versions.sh): nothing of the release is in the PR. $(said)"
   fi
 fi
 
@@ -124,7 +134,7 @@ if has forever-db && [ -n "$fdb_tag" ]; then
     commit "forever-db ${fdb_tag#data-v}: the quest data and the exports that read it"
   else
     back
-    why '."forever-db" //= $w' "The exports failed on forever-db $fdb_tag (tools/kb/versions.sh)."
+    why '."forever-db" //= $w' "The exports failed on forever-db $fdb_tag (tools/kb/versions.sh). $(said)"
   fi
 fi
 
@@ -182,6 +192,7 @@ fi
 # The land job's second try: the gates on what was made again, still with no token.
 if [ -n "${GATES_OUT:-}" ] && [ "$(git rev-parse HEAD)" != "${GATES_BASE:?GATES_BASE: the commit the lane started from}" ]; then
   export POLESTAR_CHECKOUT="$ps" LUA="$lua"
-  uvp tools/kb/gates.py --base "$GATES_BASE" --out "$GATES_OUT" --markdown "${GATES_OUT%.json}.md" || true
+  # --no-tests: the PR's own CI runs the suite; tools/kb/land.py merges only when every check is green.
+  uvp tools/kb/gates.py --base "$GATES_BASE" --no-tests --out "$GATES_OUT" --markdown "${GATES_OUT%.json}.md" || true
 fi
 exit 0

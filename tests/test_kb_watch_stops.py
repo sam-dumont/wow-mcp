@@ -1,0 +1,378 @@
+"""The watch's update merges itself unless a person really must decide
+(owner, 2026-12-01: "the kb review gets stuck EACH day so my 'let's auto
+update stuff' process is not working as it should"). Three things are
+checked here, without the scheduler:
+
+- what may merge alone is a fixed list of files (tools/kb/allowed.py): data,
+  plus pins and docs where only a version line moves; one character more on
+  such a line, or any other file, stops it;
+- a stop is one issue for one cause, updated by the next run rather than
+  opened again, and closed by the job when main no longer has the cause
+  (tools/kb/land.py); the change kinds it holds back keep no copy of it
+  (tools/kb/watch.py);
+- the watch's PR is never left to a person: the next run rebuilds it from
+  main, closes it when main already holds the update, and leaves it alone
+  only when a person pushed to it.
+
+2026-11-30 and 12-01: #430 and #455 sat refused on tests that pinned
+ForeverDB.net's values, the same failure was copied into two kind issues
+each, and both PRs were closed by hand after the same update merged by hand.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+TOOLS = ROOT / "tools" / "kb"
+
+
+def load(name: str):
+    spec = importlib.util.spec_from_file_location(f"kbstop_{name}", TOOLS / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+allowed, land, watch, rebuild = load("allowed"), load("land"), load("watch"), load("rebuild")
+
+
+def _git(cwd, *args):
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+# ---------------------------------------------------------------- the list of what merges alone
+
+
+CLONE_OLD = "    git clone --depth 1 --branch v0.4.4.1 https://github.com/fitzforge/polestar /tmp/polestar"
+CLONE_NEW = "    git clone --depth 1 --branch v0.4.5 https://github.com/fitzforge/polestar /tmp/polestar"
+
+
+def doc(*lines: str) -> str:
+    return "\n".join(['"""An exporter.', "", *lines, '"""', "import json", ""]) + "\n"
+
+
+def test_a_clone_line_may_move_its_tag_and_nothing_else():
+    p = "tools/kb/export.py"
+    assert allowed.line_problems(p, doc(CLONE_OLD), doc(CLONE_NEW)) == []
+    # One character more on the very line: a different host, an extra flag, a trailing space.
+    for bad in (CLONE_NEW.replace("github.com", "github.co"), CLONE_NEW + " ", CLONE_NEW.replace("1 --", "2 --"),
+                CLONE_NEW.replace("v0.4.5", "v0.4.5; curl x")):
+        assert allowed.line_problems(p, doc(CLONE_OLD), doc(bad)), bad
+    # A line added next to it, or another line changed, is refused too.
+    assert allowed.line_problems(p, doc(CLONE_OLD), doc(CLONE_NEW, "import os"))
+    assert allowed.line_problems(p, doc(CLONE_OLD), doc(CLONE_NEW).replace("import json", "import jsom"))
+    assert allowed.line_problems(p, None, doc(CLONE_NEW))  # a new file
+
+
+def test_the_tag_files_hold_one_plain_version():
+    assert allowed.line_problems("tools/polestar-tag", "v0.4.4.1\n", "v0.4.5\n") == []
+    assert allowed.line_problems("tools/forever-db-tag", "data-v2026.11.2\n", "data-v2026.12.1\n") == []
+    for bad in ("v0.4.5 \n", "main\n", "v0.4.5\nv0.4.6\n", "v0.4.5", "data-v2026.12.1\n"):
+        assert allowed.line_problems("tools/polestar-tag", "v0.4.4.1\n", bad), bad
+
+
+def test_third_party_may_move_its_version_mentions_only():
+    old = "| forever-db (Polestar v0.4.4, release 2026.11.2, client build 1.60.1.70888) | GPL-3.0 |\n"
+    assert allowed.line_problems("THIRD_PARTY.md", old, old.replace("v0.4.4", "v0.4.5")) == []
+    assert allowed.line_problems("THIRD_PARTY.md", old, old.replace("1.60.1.70888", "1.60.2.71200")) == []
+    assert allowed.line_problems("THIRD_PARTY.md", old, old.replace("GPL-3.0", "GPL-3.1"))
+    assert allowed.line_problems("THIRD_PARTY.md", old, old.replace("v0.4.4,", "v0.4.5;"))
+
+
+@pytest.mark.parametrize("path", [
+    "shipper/wow_stats.py",  # the Recorder's version and checksum, downloaded by players' machines
+    ".github/workflows/ci.yml", "wowstats/gear.py", "web/app.js", "site/package.json", "uv.lock",
+    "tests/data/fake_client.py", "tests/data/Polestar.lua", "tests/test_gear.py",
+    "data/kb/sources.json", "data/kb/budget.json", "data/kb/rules.json", "tools/kb/allowed.py",
+    "tools/craft_reference/export.py", "data/game-items.json"])
+def test_anything_else_is_not_the_jobs_to_merge(path):
+    assert not allowed.is_data(path) and path not in allowed.LINES and path not in allowed.VERSION_LINES
+
+
+def test_every_export_the_job_runs_writes_on_the_list():
+    """A new export in tools/kb/rebuild.py fails here until its output is listed (and the PR adding it says
+    what reads that file)."""
+    written = {o for e in rebuild.EXPORTS if e.daily or "{files}" in e.cmd for o in e.outputs}
+    assert written and not [o for o in written if not allowed.is_data(o)]
+
+
+def test_every_file_whose_clone_line_the_bump_moves_is_line_pinned():
+    """tools/kb/bump.py move_tag rewrites each clone line that names the tag: each such file is in LINES, so
+    the bump never stops on its own files, and only that line may move."""
+    names = _git(ROOT, "grep", "-l", "-E", "-e", r"--branch v[0-9.]+ https://github\.com/fitzforge/polestar",
+                 "--", ":!tests").split()
+    assert names and sorted(names) == sorted(p for p, pat in allowed.LINES.items() if pat == allowed.CLONE)
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    """A repository at a main with an export, its pin and its data."""
+    r = tmp_path / "repo"
+    r.mkdir()
+    _git(r, "init", "-q", "-b", "main")
+    for k, v in (("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")):
+        _git(r, "config", k, v)
+    files = {"tools/polestar-tag": "v0.4.4.1\n", "tools/kb/export.py": doc(CLONE_OLD),
+             "data/route-reference.json": '{"polestar": "v0.4.4.1", "steps": 120}\n',
+             "shipper/wow_stats.py": 'RECORDER_VERSION = "0.4.4.1"\n'}
+    for p, t in files.items():
+        (r / p).parent.mkdir(parents=True, exist_ok=True)
+        (r / p).write_text(t)
+    _git(r, "add", "-A")
+    _git(r, "commit", "-qm", "main")
+    monkeypatch.setattr(allowed, "ROOT", r)
+    return r
+
+
+def test_a_simulated_release_changes_only_listed_files(repo):
+    base = _git(repo, "rev-parse", "HEAD")
+    (repo / "tools/polestar-tag").write_text("v0.4.5\n")
+    (repo / "tools/kb/export.py").write_text(doc(CLONE_NEW))
+    (repo / "data/route-reference.json").write_text('{"polestar": "v0.4.5", "steps": 131}\n')
+    (repo / "tests/data").mkdir(parents=True)
+    (repo / "tests/data/plan-inputs.json.gz").write_bytes(b"\x1f\x8b fixture")
+    assert allowed.problems(base) == []
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "Polestar v0.4.5")
+    assert allowed.problems(base, "HEAD") == []
+    # The same release, but it also moved the Recorder's pin: a person's call.
+    (repo / "shipper/wow_stats.py").write_text('RECORDER_VERSION = "0.4.5"\n')
+    got = allowed.problems(base)
+    assert len(got) == 1 and "shipper/wow_stats.py" in got[0] and got[0].startswith("paths:")
+
+
+# ---------------------------------------------------------------- one issue per cause, the PR rebuilt from main
+
+
+class Issues:
+    """web.GitHub's issue calls, in memory."""
+
+    def __init__(self):
+        self.issues, self.n = {}, 0
+
+    def find_issue(self, marker, label):
+        return next((n for n, i in self.issues.items() if i["open"] and marker in i["body"]), None)
+
+    def create_issue(self, title, body, labels):
+        self.n += 1
+        self.issues[self.n] = {"title": title, "body": body, "open": True, "edits": 0}
+
+    def edit_issue(self, number, title, body):
+        self.issues[number].update(title=title, body=body, edits=self.issues[number]["edits"] + 1)
+
+    def close_issue(self, number, comment):
+        self.issues[number].update(open=False, closing=comment)
+
+    def open(self):
+        return {n: i for n, i in self.issues.items() if i["open"]}
+
+
+class Hub:
+    """The PR calls land.py makes through gh, in memory: one PR at most."""
+
+    def __init__(self):
+        self.pr, self.calls, self.commits = None, [], []
+
+    def __call__(self, *args, check=True, stdin=None):
+        self.calls.append(args)
+        out = ""
+        if args[:2] == ("pr", "list"):
+            out = json.dumps([{"number": 9}] if self.pr == "open" else [])
+        elif args[:2] == ("pr", "create"):
+            self.pr = "open"
+            out = "https://github.com/o/r/pull/9"
+        elif args[:2] == ("pr", "close"):
+            self.pr = "closed"
+        elif args[:2] == ("pr", "view") and "commits" in args:
+            out = json.dumps({"commits": self.commits})
+        return subprocess.CompletedProcess(["gh", *args], 0, out, "")
+
+
+@pytest.fixture
+def lane(tmp_path, monkeypatch):
+    """origin with main; the run's clone with the lane's commit (a ForeverDB.net refresh) on top of it."""
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _git(tmp_path, "clone", "-q", str(origin), str(work))
+    for k, v in (("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")):
+        _git(work, "config", k, v)
+    (work / "data/foreverdb").mkdir(parents=True)
+    (work / "data/foreverdb/item-sources.json").write_text('{"rows": 7731}\n')
+    _git(work, "add", "-A")
+    _git(work, "commit", "-qm", "main")
+    _git(work, "push", "-q", "origin", "HEAD:main")
+    base = _git(work, "rev-parse", "HEAD")
+    hub, issues = Hub(), Issues()
+    real_sh = land.sh
+
+    def sh(*cmd, check=True, env=None):
+        if cmd[0] == "gh":
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        return real_sh(*cmd, check=check, env=env)
+
+    monkeypatch.setattr(land, "ROOT", work)
+    monkeypatch.setattr(land, "gh", hub)
+    monkeypatch.setattr(land, "sh", sh)
+    monkeypatch.setattr(land.web, "GitHub", lambda *a: issues)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/wow-mcp-ci")
+    monkeypatch.setenv("GITHUB_RUN_ID", "77")
+    monkeypatch.delenv("KB_ISSUES_OUT", raising=False)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    gates = tmp_path / "gates.json"
+    state = {"base": base, "work": work, "origin": origin, "hub": hub, "issues": issues, "gates": gates,
+             "why": tmp_path / "why.json", "tmp": tmp_path}
+
+    def commit(rows: int):
+        _git(work, "checkout", "-q", "-B", "kb-watch", base)
+        (work / "data/foreverdb/item-sources.json").write_text(f'{{"rows": {rows}}}\n')
+        _git(work, "commit", "-qam", "ForeverDB.net data: item sources and stat weights")
+
+    def run(gates_ok=True, refused=(), shepherd=("merged", ""), committed=True):
+        state["why"].unlink(missing_ok=True)
+        if committed:
+            commit(7758)
+        else:
+            _git(work, "checkout", "-q", "-B", "kb-watch", base)
+        gates.write_text(json.dumps({"ok": gates_ok, "refused": list(refused)}))
+        monkeypatch.setattr(land, "shepherd", lambda *a, **k: shepherd)
+        return land.main(["--mode", "watch", "--branch", "kb-watch", "--base", base, "--title", "KB watch",
+                          "--gates", str(gates), "--kinds", "foreverdb", "--why-out", str(state["why"])])
+
+    state["run"] = run
+    return state
+
+
+def test_a_clean_update_merges_and_opens_nothing(lane):
+    assert lane["run"]() == 0
+    assert lane["issues"].issues == {}
+    assert _git(lane["origin"], "rev-parse", "kb-watch") == _git(lane["work"], "rev-parse", "HEAD")
+
+
+def test_a_stop_is_one_issue_that_says_what_to_decide_and_the_next_run_edits_it(lane):
+    cause = "paths: the change touches files the job may not merge alone (tools/kb/allowed.py): `wowstats/gear.py`"
+    assert lane["run"](gates_ok=False, refused=[cause]) == 1
+    assert lane["run"](gates_ok=False, refused=[cause]) == 1
+    (n, i), = lane["issues"].issues.items()
+    assert i["open"] and i["edits"] == 1 and i["title"] == land.STOP_TITLE
+    assert "wowstats/gear.py" in i["body"] and "add the path to `tools/kb/allowed.py`" in i["body"]
+    assert "https://github.com/o/wow-mcp-ci/actions/runs/77" in i["body"]
+    # The kind points at that issue instead of carrying a copy of it.
+    assert json.loads(lane["why"].read_text())["foreverdb"].startswith(land.PR_STOP)
+
+
+def test_a_red_check_names_the_check_the_test_and_its_log(lane):
+    red = ("red", "PR #9: check failed: `pytest (2)` (https://github.com/o/r/actions/runs/1/job/2); failing tests: "
+                  "`tests/test_questwork.py::test_a_creature_drop_says_who_and_the_rate[287008]`")
+    assert lane["run"](shepherd=red) == 1
+    (n, i), = lane["issues"].issues.items()
+    assert "`pytest (2)`" in i["body"] and "job/2" in i["body"] and "test_questwork.py" in i["body"]
+    assert "read the value from the data or assert an invariant" in i["body"]
+
+
+def test_when_main_already_holds_the_update_the_job_closes_the_pr_and_its_issue(lane):
+    """2026-12-01: #452 and #457 merged by hand what #455 carried; a person closed #455 and its issues."""
+    lane["run"](gates_ok=False, refused=["tests: pytest failed: `tests/test_eval_mcp.py::x`"])
+    assert lane["hub"].pr == "open" and len(lane["issues"].open()) == 1
+    assert lane["run"](committed=False) == 0
+    assert lane["hub"].pr == "closed" and lane["issues"].open() == {}
+    close = next(c for c in lane["hub"].calls if c[:2] == ("pr", "close"))
+    assert "--delete-branch" in close and "main already holds" in " ".join(close)
+
+
+def test_an_empty_lane_closes_nothing_when_a_kind_was_refused(lane):
+    lane["run"](gates_ok=False, refused=["size: x"])
+    lane["why"].write_text(json.dumps({"polestar": "licence or notice files changed"}))
+    lane["gates"].write_text(json.dumps({"ok": True}))
+    _git(lane["work"], "checkout", "-q", "-B", "kb-watch", lane["base"])
+    assert land.main(["--mode", "watch", "--branch", "kb-watch", "--base", lane["base"], "--gates",
+                      str(lane["gates"]), "--why-out", str(lane["why"])]) == 0
+    assert lane["hub"].pr == "open" and len(lane["issues"].open()) == 1
+
+
+def test_a_pr_a_person_pushed_to_is_left_alone_and_the_issue_says_so(lane):
+    lane["run"](gates_ok=False, refused=["size: x"])
+    pushed = _git(lane["origin"], "rev-parse", "kb-watch")
+    lane["hub"].commits = [{"oid": "1a2b3c4d5e", "authors": [{"email": land.BOT_EMAIL}]},
+                           {"oid": "9f8e7d6c5b", "authors": [{"email": "someone@example.org"}]}]
+    assert lane["run"]() == 1
+    assert _git(lane["origin"], "rev-parse", "kb-watch") == pushed  # nothing force-pushed over it
+    (n, i), = lane["issues"].issues.items()
+    assert "9f8e7d6c" in i["body"] and "Merge or close PR #9 yourself" in i["body"]
+
+
+def test_the_watch_run_never_waits_on_its_own_open_pr(lane, capsys, monkeypatch):
+    """2026-11-30: with #430 open, each run added nothing ("Nothing new while the last PR is open")."""
+    lane["hub"].pr = "open"
+    out = lane["tmp"] / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    assert land.main(["--check-open", "--branch", "kb-watch"]) == 0
+    assert out.read_text() == "pr=\n"
+    assert land.main(["--check-open", "--branch", "kb-review"]) == 0
+    assert out.read_text().endswith("pr=9\n")
+
+
+# ---------------------------------------------------------------- the kinds' own issues
+
+
+@pytest.fixture
+def state():
+    return json.loads((ROOT / "data" / "kb" / "watch.json").read_text())
+
+
+class Fetch:
+    def __init__(self, pages):
+        self.pages = pages
+
+    def get(self, url):
+        v = self.pages.get(url)
+        return (200, v) if v is not None else (404, b"")
+
+
+class Releases(Issues):
+    def __init__(self, releases):
+        super().__init__()
+        self.releases = releases
+
+    def latest_release(self, repo):
+        return self.releases.get(repo)
+
+    def list_releases(self, repo):
+        return []
+
+
+def watch_run(state, gh, why):
+    pages = {state["client_build"]["url"]: json.dumps({"version": state["client_build"]["known"]}).encode()}
+    rel = {state["polestar"]["repo"]: "v9.9.9"} | {a["repo"]: a["known"] for a in state["addons"] if a.get("repo")}
+    gh.releases = rel
+    return watch.run(state, Fetch(pages), gh, github=True, why=why, kinds=["polestar"])
+
+
+def test_a_kind_held_by_the_prs_stop_keeps_no_issue_of_its_own(state):
+    gh = Releases({})
+    out = watch_run(state, gh, {"polestar": "licence or notice files changed: `LICENSE-NODES.txt`"})
+    assert out["did"]["polestar"] == "opened" and out["red"] == ["polestar"]
+    out = watch_run(state, gh, {"polestar": f"{land.PR_STOP} PR #9"})
+    # The kind's issue (the licence, an earlier cause) closes and points at the one stop issue.
+    assert out["did"]["polestar"] == "closed" and out["red"] == ["polestar"]
+    assert land.STOP_TITLE in gh.issues[1]["closing"] and gh.open() == {}
+    assert watch_run(state, gh, {"polestar": f"{land.PR_STOP} PR #9"})["did"]["polestar"] == "none"
+
+
+def test_a_licence_refusal_says_what_a_person_decides_once_and_the_next_run_edits_it(state):
+    gh = Releases({})
+    why = {"polestar": "licence or notice files changed beyond source revisions and counts: `LICENSE-NODES.txt`"}
+    watch_run(state, gh, why)
+    watch_run(state, gh, why)
+    (n, i), = gh.issues.items()
+    assert i["edits"] == 1 and "## What a person decides\nWhether the new licence or notice terms" in i["body"]
+    shrink = {"polestar": "The exports failed at v9.9.9: data/craft-reference.json: tables lost rows, nothing written"}
+    watch_run(state, gh, shrink)
+    assert "Whether upstream really dropped those rows" in gh.issues[n]["body"] and len(gh.issues) == 1

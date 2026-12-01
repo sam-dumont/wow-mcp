@@ -557,14 +557,15 @@ jobs:
           # The model's records tools/kb/vet.py kept out of the PR, and why.
           cat "$RUNNER_TEMP/kb-dropped.md" >> "$body" 2>/dev/null || true
           echo "title=$title" >> "$GITHUB_OUTPUT"
-      # No token here: the gates run the test suite. A refusal is the
-      # verdict in gates.json, not a red step.
+      # No token here. The test suite runs as the PR's own CI, which
+      # tools/kb/land.py waits for (every check green) before it merges. A
+      # refusal is the verdict in gates.json, not a red step.
       - name: Gates
         if: steps.pr.outputs.committed == '1'
         env:
           BASE: ${{ steps.base.outputs.sha }}
         run: >-
-          uv run --frozen python tools/kb/gates.py --base "$BASE"
+          uv run --frozen python tools/kb/gates.py --base "$BASE" --no-tests
           --out "$RUNNER_TEMP/gates.json" --markdown "$RUNNER_TEMP/gates.md" || true
       # Everything `land` needs, whatever happened: the commits since the
       # base (a bundle), the reasons, the PR text, the gates' verdict, the

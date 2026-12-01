@@ -1,0 +1,194 @@
+"""What the refresh job may merge without a person: a fixed list of files
+(docs/kb.md, "What merges by itself"). tools/kb/gates.py refuses a change
+that touches anything else, or that changes an allowed line-pinned file
+beyond its one allowed line shape.
+
+Automatic merging of third-party data is a supply-chain path: a release
+we watch is written by someone else. So the list is written out here, by
+hand, and a test (tests/test_kb_allowed.py) checks that every export the
+job runs writes only into it. Two kinds of entry:
+
+- DATA: files read as data (JSON) by the server, the pages or the tests.
+  Any content change is allowed; the other gates (schema, licence, churn,
+  the ForeverDB shrink guard, the golden characters, instruction-shaped
+  text) judge the content, and the PR's CI runs the whole suite on it.
+- LINES: files that are code, docs or pins, where the job only moves a
+  version. Each changed line must match the file's pattern before and
+  after, and differ only in the pattern's version group(s); a line added,
+  removed, or changed by one character outside a version is refused.
+
+Nothing under shipper/ (the Recorder's version and checksum, which
+players' machines download), .github/, wowstats/, web/, site/ or any
+other code is on the list.
+
+    uv run python tools/kb/allowed.py --base origin/main     # print what the tree changes outside the list
+
+Stdlib only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import fnmatch
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# Read as data. Exact paths, then globs whose suffix is a data format.
+DATA = (
+    # tools/kb/rebuild.py EXPORTS, the daily ones and ForeverDB's two.
+    "data/forever-reference.json",
+    "data/dungeons/quests.json",
+    "data/route-reference.json",
+    "data/gear-reference.json",
+    "data/kb-reference.json.gz",
+    "data/class-reference.json",
+    "data/trainers-reference.json",
+    "data/craft-reference.json",
+    "data/dungeons/wings.json",
+    "data/wowsims-talents.json",
+    "data/foreverdb/item-sources.json",
+    "data/foreverdb-weights.json",
+    # What the watch accepted, and the weekly review's and the sweep's files.
+    "data/kb/watch.json",
+    "data/kb/news.json",
+    "data/kb/community.json",
+    "data/kb/endgame.json",
+    "data/kb/sweep.json",
+    "data/kb/digest-history.json",
+    # The golden characters' snapshot (tools/kb/bump.py golden).
+    "tests/slices/golden.json",
+)
+DATA_GLOBS = (
+    "data/kb/research/*.json",
+    # Test data the generators rewrite (tools/kb/bump.py regen): JSON only.
+    # tests/data also holds .py and .lua files, which are not on the list.
+    "tests/data/*.json",
+    "tests/data/*.json.gz",
+    "tests/data/*.jsonl.gz",
+    "tests/analysis/*.json",
+)
+
+POLESTAR_TAG = r"v\d+(?:\.\d+){1,4}"
+CLONE = rf" *git clone --depth 1 --branch ({POLESTAR_TAG}) https://github\.com/fitzforge/polestar /tmp/polestar"
+# THIRD_PARTY.md's version mentions: a Polestar tag, forever-db's release, a client build.
+VERSION = re.compile(rf"\b{POLESTAR_TAG}\b|\b\d{{4}}\.\d{{1,2}}\.\d{{1,3}}\b|\b\d+\.\d+\.\d+\.\d+\b")
+
+# {path: the full-line pattern a changed line must match, before and after}.
+# The pattern's groups are the only parts allowed to differ.
+LINES = {
+    "tools/polestar-tag": rf"({POLESTAR_TAG})",
+    "tools/forever-db-tag": r"(data-v\d{4}\.\d{1,2}\.\d{1,3})",
+    "docs/route-reference.md": CLONE,
+    "docs/gear-reference.md": CLONE,
+    "tools/class_reference/export.py": CLONE,
+    "tools/kb/export.py": CLONE,
+    "tools/trainers/export.py": CLONE,
+}
+# Files where a changed line may differ only in its version mentions (VERSION).
+VERSION_LINES = ("THIRD_PARTY.md",)
+SAFE = re.compile(r"[^\w./+-]")  # a path in an issue: no markup
+
+
+def is_data(path: str) -> bool:
+    return path in DATA or any(fnmatch.fnmatchcase(path, g) for g in DATA_GLOBS)
+
+
+def _same_but(pattern: str, a: str, b: str) -> bool:
+    """Whether lines `a` and `b` both match `pattern` whole and agree outside its groups."""
+    rx = re.compile(pattern)
+    ma, mb = rx.fullmatch(a), rx.fullmatch(b)
+    if not ma or not mb:
+        return False
+
+    def outside(m: re.Match) -> list[str]:
+        s, parts, at = m.string, [], 0
+        for i in range(1, (m.re.groups or 0) + 1):
+            parts.append(s[at:m.start(i)])
+            at = m.end(i)
+        return parts + [s[at:]]
+
+    return outside(ma) == outside(mb)
+
+
+def _versions_only(a: str, b: str) -> bool:
+    return a != b and VERSION.sub("#", a) == VERSION.sub("#", b)
+
+
+def line_problems(path: str, old: str | None, new: str | None) -> list[str]:
+    """Why a change to a line-pinned file isn't a version move, or []."""
+    if old is None or new is None:
+        return [f"`{path}` was {'added' if old is None else 'deleted'}: only its version line may change"]
+    a, b = old.splitlines(), new.splitlines()
+    same = (lambda x, y: _same_but(LINES[path], x, y)) if path in LINES else _versions_only
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        if op != "replace" or i2 - i1 != j2 - j1:
+            out.append(f"`{path}`: lines added or removed (only a version may change, line for line)")
+            continue
+        bad = [i1 + k + 1 for k, (x, y) in enumerate(zip(a[i1:i2], b[j1:j2], strict=True)) if not same(x, y)]
+        if bad:
+            out.append(f"`{path}` line {bad[0]}: changed beyond its version")
+    if old.endswith("\n") != new.endswith("\n"):
+        out.append(f"`{path}`: its last line's ending changed")
+    return out
+
+
+def _git(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+
+
+def changed(base: str, head: str | None = None) -> list[str]:
+    """Every path `head` (default: the work tree, commits, uncommitted and untracked) changes against `base`."""
+    if head:
+        return sorted(set(_git("diff", "--name-only", "--no-renames", base, head).stdout.split()))
+    paths = set(_git("diff", "--name-only", "--no-renames", base).stdout.split())
+    paths |= set(_git("ls-files", "--others", "--exclude-standard").stdout.split())
+    return sorted(paths)
+
+
+def _text(ref: str | None, p: str) -> str | None:
+    if ref is None:
+        f = ROOT / p
+        return f.read_text(encoding="utf-8") if f.is_file() else None
+    r = _git("show", f"{ref}:{p}")
+    return r.stdout if r.returncode == 0 else None
+
+
+def problems(base: str, head: str | None = None) -> list[str]:
+    """Why the change from `base` to `head` (default: the work tree) isn't the job's to merge alone: [] when
+    every path is allowed."""
+    out, outside = [], []
+    for p in changed(base, head):
+        if is_data(p):
+            continue
+        if p in LINES or p in VERSION_LINES:
+            out += line_problems(p, _text(base, p), _text(head, p))
+            continue
+        outside.append(p)
+    if outside:
+        safe = [SAFE.sub("", p) for p in outside[:20]]
+        out.insert(0, "paths: the change touches files the job may not merge alone (tools/kb/allowed.py): "
+                    + ", ".join(f"`{p}`" for p in safe)
+                    + (f" and {len(outside) - 20} more" if len(outside) > 20 else ""))
+    return [x if x.startswith("paths:") else f"paths: {x}" for x in out]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--base", required=True)
+    ap.add_argument("--head", help="a commit to check instead of the work tree")
+    a = ap.parse_args(argv)
+    got = problems(a.base, a.head)
+    print("\n".join(got) or "every changed path is on the list")
+    return 1 if got else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

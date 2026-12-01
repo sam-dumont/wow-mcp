@@ -16,12 +16,14 @@ person rebased it: the next watch run was a day away. #212 (addons) and #171
 next run of that mode that merges".
 
 1. `--prs`: every open PR of the job (label kb-watch, a `kb-*` branch of this
-   repository):
-   - labelled kb-refused, or a required check failed: it waits for a person;
-   - BEHIND: rebased on main (`gh pr update-branch --rebase`), auto-merge on;
+   repository); GitHub's auto-merge is turned off where an older run armed it
+   (only land.shepherd merges, once every check on the head is green):
+   - the watch PR with a commit a person pushed: left alone, for that person;
+   - labelled kb-refused, or a check failed: a model's PR waits for a person;
+     the watch PR is rebuilt from main by the next watch run;
+   - BEHIND: rebased on main (`gh pr update-branch --rebase`);
    - DIRTY: the watch PR is made again (output `remake`); a model's PR can't
-     be made again for free, so it waits for a person;
-   - else: auto-merge back on if it went off.
+     be made again for free, so it waits for a person.
 2. `--remake REF`: the change kinds REF carries (its watch.json against its
    merge base with main: what the PR changed, never what this run saw), then
    the tree reset to main and tools/kb/versions.sh run with those kinds and
@@ -92,8 +94,14 @@ class Live:
     def update(self, n: int) -> None:
         land.update_branch(n)
 
-    def arm(self, n: int) -> None:
-        land.arm(n)
+    def merge(self, n: int, sha: str) -> tuple[bool, str]:
+        return land.merge_now(n, sha)
+
+    def disarm(self, n: int) -> None:
+        land.disarm(n)
+
+    def foreign(self, n: int) -> list[str]:
+        return land.foreign_commits(n)
 
     def pr_state(self, n: int) -> str:
         return json.loads(land.gh("pr", "view", str(n), "--json", "state").stdout)["state"]
@@ -115,31 +123,49 @@ def refused(p: dict) -> bool:
     return any(lb.get("name") == land.REFUSED for lb in p.get("labels") or [])
 
 
+REBUILT = ("the next watch run makes it again from the current main (its issue \"KB watch: the update is stopped\" "
+           "says why it stopped)")
+
+
 def triage(gh, required: set[str]) -> dict:
-    """{'remake': the watch PR to make again or None, 'waiting': [why, one per PR a person must see]}."""
+    """{'remake': the watch PR to make again or None, 'waiting': [why, one per PR a person must see]}.
+
+    The watch's PR is deterministic: refused, red or conflicting, it is never
+    left to a person, the next watch run rebuilds it from the current main
+    (land.py --check-open) and a conflicting one is made again here, unless a
+    person pushed to its branch (2026-11-30: #430 waited all day labelled
+    kb-refused, "a person merges or closes it", after main had fixed the
+    cause)."""
     remake, waiting = None, []
     for p in gh.prs():
         n, branch = p["number"], p["headRefName"]
+        if branch == REMAKE and (mine := gh.foreign(n)):
+            waiting.append(f"PR #{n} ({branch}) has commits a person pushed ({', '.join(mine[:5])}): the job leaves "
+                           "it alone, a person merges or closes it")
+            continue
         if refused(p):
-            waiting.append(f"PR #{n} ({branch}) is labelled {land.REFUSED}: a person merges or closes it")
+            waiting.append(f"PR #{n} ({branch}) is labelled {land.REFUSED}: "
+                           + (REBUILT if branch == REMAKE else "a person merges or closes it"))
             continue
         v = gh.view(n)
         if v.get("state") != "OPEN":
             continue
-        if failed := land.failed_checks(v, required):
-            waiting.append(f"PR #{n} ({branch}): required checks failed: {', '.join(failed)}")
+        if v.get("autoMergeRequest"):
+            gh.disarm(n)  # only land.shepherd merges, once every check is green
+        got, which = land.verdict(v, required)
+        if got == "red":
+            names = ", ".join(c.get("name") or "?" for c in which[:6])
+            waiting.append(f"PR #{n} ({branch}): checks failed: {names}; "
+                           + (REBUILT if branch == REMAKE else "a person fixes it"))
             continue
         state = v.get("mergeStateStatus")
         if state == "BEHIND":
             gh.update(n)
-            gh.arm(n)
         elif state == "DIRTY" and branch == REMAKE:
             remake = p
         elif state == "DIRTY":
             waiting.append(f"PR #{n} ({branch}) conflicts with main: a model's change can't be made again for free, "
                            "a person rebases it")
-        elif not v.get("autoMergeRequest"):
-            gh.arm(n)
     return {"remake": remake, "waiting": waiting}
 
 
@@ -244,10 +270,12 @@ def settle(gh, required: set[str], main_state, over, deadline_s: int = land.SHEP
     for p in gh.prs():
         n, branch = p["number"], p["headRefName"]
         if refused(p):
-            outcome, detail = "refused", f"PR #{n} is labelled {land.REFUSED}: a person merges or closes it"
+            outcome, detail = "refused", f"PR #{n} is labelled {land.REFUSED}: " + (
+                REBUILT if branch == REMAKE else "a person merges or closes it")
         else:
             outcome, detail = land.shepherd(n, required, deadline_s=max(0, int(end - now())), view=gh.view,
-                                            update=gh.update, arm=gh.arm, sleep=sleep, now=now)
+                                            update=gh.update, merge=gh.merge, disarm=gh.disarm, sleep=sleep,
+                                            now=now)
         if outcome != "merged":
             open_branches.add(branch)
             waiting.append(f"{branch}: {detail}")
