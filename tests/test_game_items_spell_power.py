@@ -131,3 +131,42 @@ def test_hotfix_cache_equip_rows(tmp_path):
     assert hot["SpellEffect"]["4"] is None
     merged = ex.with_hotfixes([{"ID": "4", "SpellID": "1"}, {"ID": "5", "SpellID": "2"}], hot["SpellEffect"])
     assert sorted(r["ID"] for r in merged) == ["3", "5"]
+
+
+# ---------------------------------------------------------------- a caster weapon's damage, other equip lines
+
+@pytest.mark.parametrize("iid, dmg, speed", [
+    ("873", [88, 133], 3700),      # Staff of Jordan, two-hand caster (Flags_4 0x100): 0.7436 of the table's
+    ("274998", [25, 48], 1800),    # Shadowlight Athame, one-hand caster: 2/3
+    ("17705", [66, 124], 2700),    # Thrash Blade, a melee one-hander: the table's, untouched
+    ("12784", [153, 256], 3800),   # Arcanite Reaper, a melee two-hander
+    ("2099", [66, 124], 2900),     # Dwarven Hand Cannon, ranged
+    ("9381", [42, 79], 1700),      # Earthen Rod, a wand
+])
+def test_weapon_damage_as_the_game_shows_it(items, iid, dmg, speed):
+    """Wowhead Forever's tooltips, 2026-12-01 (and the addon's list)."""
+    assert (items[iid]["dmg"], items[iid]["speed"]) == (dmg, speed), items[iid]["name"]
+
+
+def test_caster_damage_rule():
+    from wowstats import itemfacts
+
+    assert itemfacts.caster_damage(0x100, 17) == itemfacts.CASTER_DAMAGE_TWO_HAND
+    assert itemfacts.caster_damage(0x100 | 0x200, 21) == pytest.approx(2 / 3)
+    assert itemfacts.caster_damage(0x200, 21) == itemfacts.caster_damage(0x100, 26) == 1.0
+
+
+@pytest.mark.parametrize("iid, key, value", [
+    ("279892", "mp5", 4),        # Wisdom of Ursol: "Restores 4 mana per 5 sec."
+    ("271905", "mp5", 3),        # Enriched Seal: the first spell (the second is a conditional one)
+    ("21566", "spellPen", 2),    # Rune of Perfection: magical resistances lowered by 2
+])
+def test_other_equip_lines(items, iid, key, value):
+    assert items[iid]["stats"][key] == value
+
+
+def test_attack_power_against_a_creature_type_is_left_out_and_counted(items):
+    assert "ap" not in items["13209"]["stats"]  # Seal of the Dawn: +78 against undead only
+    assert items["18537"]["stats"]["ap"] == 30  # Counterattack Lodestone: its plain attack power stays
+    noted = gear.game_items()["source"]["equip_not_scored"]["effects"]
+    assert noted["attack power against a creature type"] >= 1

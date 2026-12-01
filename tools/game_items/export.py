@@ -53,8 +53,9 @@ ladder items equal):
   (wowstats.itemfacts.caster_power, shared with the hotfix facts). Measured
   on the item lists that show it (Wowhead Forever tooltips, the Forever
   Leveling BiS addon's list, 2026-12-01): 134 of 134 spell power weapons
-  and 41 of 41 healing weapons exact. The weapon damage the game lowers on those weapons is not
-  read here (it counts for melee scores only). Each such entry names the
+  and 41 of 41 healing weapons exact. A caster weapon (Flags_4 0x100) keeps
+  2/3 of the ItemDamage table's damage one-handed, 0.7436 two-handed
+  (wowstats.itemfacts.caster_damage). Each such entry names the
   added stats in `spell_power`, so a test can take them off again.
 
 Set bonuses stay ForeverDB's (data/foreverdb-weights.json `sets`): its
@@ -114,6 +115,11 @@ HOTFIX_REMOVED = 2
 # Spell damage and healing auras (SpellEffect EffectAura) and their school
 # mask (EffectMiscValue_0): 126 is the six magic schools, 127 with physical.
 AURA_DAMAGE, AURA_HEALING = 13, 135
+# Other equip auras: attack power (99), against a creature type (102 melee,
+# 131 ranged: left out, counted), a skill (30: counted), mana per 5 seconds
+# (85, misc 0) and spell penetration (123 on the magic schools, negative).
+AURA_ATTACK_POWER, AURA_VERSUS_CREATURE, AURA_SKILL = 99, (102, 131), 30
+AURA_POWER_REGEN, AURA_TARGET_RESISTANCE = 85, 123
 ALL_MAGIC = 126
 ERA_TABLES = ("ItemSparse", "Item", "ItemEffect", "SpellEffect")
 # Weapons and armour the gear advice can score: wearable slots, no shirts,
@@ -136,12 +142,14 @@ ALL_CLASSES = 1 | 2 | 4 | 8 | 16 | 64 | 128 | 256 | 1024
 SCHOOLS = {2: "spHoly", 4: "spFire", 8: "spNature", 16: "spFrost", 32: "spShadow", 64: "spArcane"}
 PRIMARY = {0: "str", 1: "agi", 2: "sta", 3: "int", 4: "spi"}
 # The five items the owner named (2026-11-24), as ForeverDB.net shows them:
-# --check holds the file to them.
+# --check holds the file to them. A caster weapon's DPS is the game's
+# (Wowhead Forever, 2026-12-01): ForeverDB.net shows the ItemDamage table's
+# before the caster cut (Staff of the Shade 22.3077, Spine 27.7778).
 CHECKS = {
-    "2549": {"name": "Staff of the Shade", "stats": {"sta": 15, "spShadow": 37, "dps": 22.3077}},
+    "2549": {"name": "Staff of the Shade", "stats": {"sta": 15, "spShadow": 37, "dps": 16.5385}},
     "9381": {"name": "Earthen Rod", "stats": {"heal": 9, "sp": 3, "dps": 35.5882}},
     "286989": {"name": "Violet Sorcerer's Wraps", "stats": {"int": 9, "hitRating": 10, "armor": 31}},
-    "273040": {"name": "Spine of the Devourer", "stats": {"sta": 14, "spellPen": 3, "sp": 36, "dps": 27.7778}},
+    "273040": {"name": "Spine of the Devourer", "stats": {"sta": 14, "spellPen": 3, "sp": 36, "dps": 20.6944}},
     "7001": {"name": "Gravestone Scepter", "stats": {"spi": 3, "spShadow": 6, "dps": 29.0}},
     # Spell power the item table leaves out, as the game's tooltip shows it
     # (Wowhead Forever, 2026-12-01): a caster weapon's, an equip spell's.
@@ -331,7 +339,7 @@ class Client:
                 out[sid] = out.get(sid, 0) + half_up(alloc * points / 10000)
         return out, out.pop(BONUS_ARMOR, 0)
 
-    def weapon(self, r: dict, subclass: int) -> tuple[int, int] | None:
+    def weapon(self, r: dict, subclass: int, cut: bool = True) -> tuple[int, int] | None:
         inv, q = i(r["InventoryType"]), i(r["OverallQualityID"])
         caster = "Caster" if i(r.get("Flags_1")) & CASTER_WEAPON else ""
         name = ("ItemDamageWand" if subclass == 19 else "ItemDamageThrown" if inv == 25 else
@@ -341,7 +349,10 @@ class Client:
         speed = i(r["ItemDelay"])
         if not row or not speed:
             return None
-        avg = f(row[f"Quality_{q}"]) * speed / 1000
+        from wowstats.itemfacts import caster_damage
+
+        # A caster weapon keeps less of it (wowstats.itemfacts.caster_damage).
+        avg = f(row[f"Quality_{q}"]) * speed / 1000 * (caster_damage(i(r.get("Flags_4")), inv) if cut else 1.0)
         var = f(r["DmgVariance"])
         return math.floor(avg * (1 - var / 2)), math.floor(avg * (1 + var / 2) + 0.5)
 
@@ -363,7 +374,8 @@ class Client:
 
     def equip_lines(self, item_id: str) -> dict[str, float]:
         """ForeverDB's percent lines from equip spells: hit and crit as
-        rating, the first spell's attack power."""
+        rating, the first spell's attack power, spell power, mana per 5
+        seconds and spell penetration."""
         out: dict[str, float] = {}
         ap_done = False
         spell_done: set[str] = set()
@@ -376,8 +388,17 @@ class Client:
                     hit = max(hit, v)
                 elif a in (52, 57, 290):
                     crit = max(crit, v)
-                elif a in (99, 102):
+                elif a == AURA_ATTACK_POWER:
                     ap = max(ap, v)
+                elif a in AURA_VERSUS_CREATURE:
+                    # Attack power against one creature type (Seal of the Dawn: undead): not scored.
+                    self.not_scored["attack power against a creature type"] += 1
+                elif a == AURA_SKILL:
+                    self.not_scored[f"skill, skill line {m}"] += 1
+                elif a == AURA_POWER_REGEN and m == 0 and v > 0:
+                    power["mp5"] = max(power.get("mp5", 0), v)  # "Restores X mana per 5 sec."
+                elif a == AURA_TARGET_RESISTANCE and m & ALL_MAGIC == ALL_MAGIC and v < 0:
+                    power["spellPen"] = max(power.get("spellPen", 0), -v)  # "Decreases the magical resistances..."
                 elif a == AURA_HEALING and v > 0:
                     power["heal"] = max(power.get("heal", 0), v)
                 elif a == AURA_DAMAGE and v > 0:
@@ -572,7 +593,8 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
         lines = cl.equip_lines(k)
         added: dict[str, float] = {}
         for part in (
-                {key: lines.pop(key) for key in ("sp", "heal", *SCHOOLS.values()) if key in lines},
+                {key: lines.pop(key) for key in ("sp", "heal", "mp5", "spellPen", *SCHOOLS.values())
+                 if key in lines},
                 cl.caster_power(r) if i(it["ClassID"]) == 2 else {}):
             for key, v in part.items():
                 added[key] = added.get(key, 0) + v
@@ -592,6 +614,11 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
         spell = {key: v for key, v in (("sp", sp), ("heal", heal), *added.items()) if v}
         if spell:
             e["spell_power"] = {key: int(v) if float(v).is_integer() else v for key, v in sorted(spell.items())}
+        table = cl.weapon(r, sub, cut=False) if dmg else None
+        if table and table != dmg:
+            # A caster weapon's DPS before the game's cut: ForeverDB.net's
+            # numbers use it, so a test can compare with them.
+            e["table_dps"] = (table[0] + table[1]) / 2 / (e["speed"] / 1000)
         group = i(r.get("LimitCategory"))
         if e["inv"] in (11, 12) and group in unique_groups:
             e["unique_group"] = group

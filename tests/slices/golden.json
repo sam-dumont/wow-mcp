@@ -55,13 +55,11 @@
    "dungeon|Dire Maul: North",
    "dungeon|Scholomance",
    "riding|Riding at level # if not trained yet",
-   "upgrade|13209",
    "upgrade|22659"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
-   "#up-14",
    "#up-2"
   ],
   "prep": [

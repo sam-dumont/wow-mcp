@@ -124,7 +124,8 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     ForeverDB's ladder leaves out the spell power the game adds to a caster
     weapon and an equip spell's (the item's `spell_power`, 2026-12-01: Staff
     of Jordan's +60 shows in the game's tooltip, not on the ladder). Taken
-    off again, the rest of each item still lands on their score."""
+    off again, with a caster weapon's DPS before the game's cut (`table_dps`),
+    the rest of each item still lands on their score."""
     game = gear.game_items()["items"]
     same = off = missing = added = 0
     off_from = set()
@@ -138,16 +139,23 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                     if info is None:
                         missing += 1
                         continue
+                    if iid == 13209:
+                        # Seal of the Dawn: ForeverDB counts its +78 attack power against
+                        # undead as attack power, we leave it out (2026-12-01).
+                        continue
                     extra = game[str(iid)].get("spell_power")
                     if extra:
                         added += 1
                         info = {**info, "stats": {k: v - (extra.get(k) or 0) for k, v in info["stats"].items()}}
+                    if game[str(iid)].get("table_dps"):
+                        # Nor the weapon damage the game cuts on a caster weapon (itemfacts.caster_damage).
+                        info = {**info, "stats": {**info["stats"], "dps": game[str(iid)]["table_dps"]}}
                     if abs(gear.score_with(info, w) - sc) <= 0.05 + 1e-6:
                         same += 1
                     else:
                         off += 1
                         off_from.add(game[str(iid)].get("from", "file"))
-    assert same >= 36_674, (same, off, missing)  # of 36,746 on 2026-11-24
+    assert same >= 36_667, (same, off, missing)  # of 36,746 on 2026-11-24, less Seal of the Dawn's 7
     assert missing <= 54 and off <= 18, (missing, off)
     assert off_from <= {"era"}, off_from  # Forever's own rows are all exact
     assert added, "no ladder item carries the game's added spell power"
@@ -157,13 +165,16 @@ def test_the_five_items_from_the_game(ref):
     """The owner's examples (2026-11-24), as ForeverDB.net shows them, plus
     the +36 damage and healing the game gives Spine of the Devourer as a
     caster weapon (its Wowhead Forever tooltip, 2026-12-01), which
-    ForeverDB.net leaves out."""
+    ForeverDB.net leaves out. Two of them are caster weapons whose damage
+    the game cuts (itemfacts.caster_damage): their DPS is the game's
+    (Staff of the Shade 34-52, Spine 59-90), ForeverDB.net shows the
+    table's before the cut."""
     staff, rod, wraps, spine, scepter = (ref.item(i) for i in (2549, 9381, 286989, 273040, 7001))
-    assert staff["stats"] == pytest.approx({"sta": 15, "spShadow": 37, "dps": (46 + 70) / 2 / 2.6})
+    assert staff["stats"] == pytest.approx({"sta": 15, "spShadow": 37, "dps": (34 + 52) / 2 / 2.6})
     assert rod["stats"] == pytest.approx({"heal": 9, "sp": 3, "dps": (42 + 79) / 2 / 1.7})
     assert wraps["stats"] == {"armor": 31, "hitRating": 10, "int": 9} and wraps["set"] == {"spi": 2.0}
     assert spine["stats"] == pytest.approx({"sta": 14, "spellPen": 3, "sp": 36, "heal": 36,
-                                            "dps": (80 + 120) / 2 / 3.6})
+                                            "dps": (59 + 90) / 2 / 3.6})
     assert scepter["stats"] == pytest.approx({"spi": 3, "spShadow": 6, "dps": (30 + 57) / 2 / 1.5})
     assert ref.data["names"]["286989"] == "Violet Sorcerer's Wraps"
 

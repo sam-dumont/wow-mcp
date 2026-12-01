@@ -844,3 +844,24 @@ def test_words_weapon_setup():
 
 def test_words_without_a_badge_are_the_points():
     assert gear.gain_words({**gear.NO_BADGE, "gain": 4.3, "slot_name": "Chest"}) == "+4.3 points"
+
+
+def test_a_level_25_arms_warrior_end_to_end(ref):
+    """The whole answer for a class that isn't a caster (owner, 2026-12-01:
+    "when I roll a warrior alt it has to work too"), on the bundled data:
+    nothing worn, level 25. Each slot's BiS and its best item now, pinned,
+    every score checked against the Forever Leveling BiS addon's own item
+    list with the same weights (2026-12-01: the same top item in every
+    slot both lists carry)."""
+    sh = {"items": [], "class": "WARRIOR", "race": "Orc", "faction": "Horde", "spec": "Arms", "professions": []}
+    a = gear.advise(ref, sh, level=25, spec="arms")
+    bis = {s["slot"]: (s.get("bis") or {}).get("item_id") for s in a["slots"]}
+    best = {s["slot"]: (s.get("best") or {}).get("item_id") for s in a["slots"]}
+    assert bis == {1: 250498, 2: 20442, 3: 13131, 5: 250518, 6: 6468, 7: 250523, 8: 250503, 9: 4438, 10: 16978,
+                   11: 6414, 12: 13097, 13: 3456, 14: 274152, 15: 6314, 16: 1976, 17: None, 18: 2098}
+    assert best == {1: 250498, 2: 20442, 3: 4835, 5: 2870, 6: 16659, 7: 250523, 8: 271211, 9: 4438, 10: 6906,
+                    11: 6414, 12: 13097, 13: None, 14: None, 15: 6314, 16: 273817, 17: None, 18: 285292}
+    # The weapons as setups, an off hand at half its DPS weight.
+    setups = {x["setup"]: x for x in a["weapon_setups"]}
+    off = setups["main hand + off hand"]["parts"][1]
+    assert off["name"] == "Meteor Shard" and off["score"] == pytest.approx(gear.OFFHAND_DPS * 9.0 * 17.7778, abs=0.01)

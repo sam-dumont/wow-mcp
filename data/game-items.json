@@ -48,7 +48,12 @@
    "note": "items Forever has in neither its files nor the hotfix cache"
   },
   "equip_not_scored": {
-   "effects": {},
+   "effects": {
+    "attack power against a creature type": 6,
+    "skill, skill line 162": 2,
+    "skill, skill line 3014": 3,
+    "skill, skill line 633": 2
+   },
    "note": "equip spell lines no stat key names (left out, never guessed)"
   },
   "note": "Game data (c) Blizzard Entertainment, used as facts"
@@ -1623,11 +1628,11 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    127,
-    191
+    94,
+    142
    ],
    "stats": {
-    "dps": 51.29032258064516,
+    "dps": 38.064516129032256,
     "heal": 150,
     "int": 29,
     "sp": 50,
@@ -1638,7 +1643,8 @@
    "spell_power": {
     "heal": 150,
     "sp": 50
-   }
+   },
+   "table_dps": 51.29032258064516
   },
   "816": {
    "name": "Small Hand Blade",
@@ -2189,11 +2195,11 @@
    "subclass": 10,
    "speed": 3700,
    "dmg": [
-    119,
-    180
+    88,
+    133
    ],
    "stats": {
-    "dps": 40.4054054054054,
+    "dps": 29.864864864864863,
     "heal": 60,
     "hitRating": 15,
     "int": 20,
@@ -2204,7 +2210,8 @@
    "spell_power": {
     "heal": 60,
     "sp": 60
-   }
+   },
+   "table_dps": 40.4054054054054
   },
   "876": {
    "name": "Worn Wooden Buckler",
@@ -2754,17 +2761,18 @@
    "subclass": 10,
    "speed": 3200,
    "dmg": [
-    147,
-    221
+    109,
+    164
    ],
    "stats": {
-    "dps": 57.5,
+    "dps": 42.65625,
     "int": 26,
     "spFire": 100,
     "spFrost": 100,
     "spellPen": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 57.5
   },
   "945": {
    "name": "Shadow Sword",
@@ -3205,11 +3213,11 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    53,
-    80
+    39,
+    60
    ],
    "stats": {
-    "dps": 23.75,
+    "dps": 17.67857142857143,
     "heal": 32,
     "sp": 32,
     "spi": 11
@@ -3218,7 +3226,8 @@
    "spell_power": {
     "heal": 32,
     "sp": 32
-   }
+   },
+   "table_dps": 23.75
   },
   "1156": {
    "name": "Lavishly Jeweled Ring",
@@ -4329,11 +4338,11 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    48,
-    73
+    36,
+    54
    ],
    "stats": {
-    "dps": 18.333333333333336,
+    "dps": 13.636363636363637,
     "heal": 20,
     "sp": 20,
     "spi": 9,
@@ -4343,7 +4352,8 @@
    "spell_power": {
     "heal": 20,
     "sp": 20
-   }
+   },
+   "table_dps": 18.333333333333336
   },
   "1318": {
    "name": "Night Reaver",
@@ -5684,16 +5694,17 @@
    "subclass": 10,
    "speed": 3600,
    "dmg": [
-    55,
-    83
+    40,
+    61
    ],
    "stats": {
-    "dps": 19.166666666666668,
+    "dps": 14.027777777777777,
     "int": 5,
     "spShadow": 27,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 19.166666666666668
   },
   "1485": {
    "name": "Pitchfork",
@@ -8626,11 +8637,11 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    24,
-    36
+    17,
+    27
    ],
    "stats": {
-    "dps": 10.714285714285715,
+    "dps": 7.857142857142858,
     "heal": 8,
     "int": 4,
     "sp": 8
@@ -8639,7 +8650,8 @@
    "spell_power": {
     "heal": 8,
     "sp": 8
-   }
+   },
+   "table_dps": 10.714285714285715
   },
   "1929": {
    "name": "Silk-threaded Trousers",
@@ -8681,11 +8693,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    24,
-    37
+    18,
+    27
    ],
    "stats": {
-    "dps": 10.166666666666666,
+    "dps": 7.5,
     "heal": 8,
     "sp": 8
    },
@@ -8693,7 +8705,8 @@
    "spell_power": {
     "heal": 8,
     "sp": 8
-   }
+   },
+   "table_dps": 10.166666666666666
   },
   "1934": {
    "name": "Stonemason Trousers",
@@ -9833,11 +9846,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    49,
-    74
+    36,
+    55
    ],
    "stats": {
-    "dps": 20.5,
+    "dps": 15.166666666666666,
     "heal": 48,
     "int": 5,
     "sp": 16,
@@ -9847,7 +9860,8 @@
    "spell_power": {
     "heal": 48,
     "sp": 16
-   }
+   },
+   "table_dps": 20.5
   },
   "2043": {
    "name": "Ring of Forlorn Spirits",
@@ -11176,11 +11190,11 @@
    "subclass": 15,
    "speed": 1500,
    "dmg": [
-    14,
-    28
+    9,
+    18
    ],
    "stats": {
-    "dps": 14.0,
+    "dps": 9.0,
     "heal": 22,
     "sp": 22
    },
@@ -11188,7 +11202,8 @@
    "spell_power": {
     "heal": 22,
     "sp": 22
-   }
+   },
+   "table_dps": 14.0
   },
   "2170": {
    "name": "Deprecated Shield of the Spider Princess",
@@ -12114,12 +12129,12 @@
    "subclass": 4,
    "speed": 1600,
    "dmg": [
-    50,
-    94
+    33,
+    62
    ],
    "unique": true,
    "stats": {
-    "dps": 45.0,
+    "dps": 29.6875,
     "heal": 90,
     "int": 13,
     "sp": 90,
@@ -12129,7 +12144,8 @@
    "spell_power": {
     "heal": 90,
     "sp": 90
-   }
+   },
+   "table_dps": 45.0
   },
   "2244": {
    "name": "Krol Blade",
@@ -12446,11 +12462,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    50,
-    76
+    37,
+    57
    ],
    "stats": {
-    "dps": 21.0,
+    "dps": 15.666666666666666,
     "heal": 28,
     "sp": 28,
     "spi": 10,
@@ -12460,7 +12476,8 @@
    "spell_power": {
     "heal": 28,
     "sp": 28
-   }
+   },
+   "table_dps": 21.0
   },
   "2273": {
    "name": "Guerrilla Armor",
@@ -12559,12 +12576,12 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    53,
-    80
+    39,
+    60
    ],
    "stats": {
     "agi": 10,
-    "dps": 23.75,
+    "dps": 17.67857142857143,
     "heal": 32,
     "int": 3,
     "sp": 32
@@ -12573,7 +12590,8 @@
    "spell_power": {
     "heal": 32,
     "sp": 32
-   }
+   },
+   "table_dps": 23.75
   },
   "2281": {
    "name": "Rodentia Flint Axe",
@@ -14763,15 +14781,16 @@
    "subclass": 10,
    "speed": 2600,
    "dmg": [
-    46,
-    70
+    34,
+    52
    ],
    "stats": {
-    "dps": 22.307692307692307,
+    "dps": 16.538461538461537,
     "spShadow": 37,
     "sta": 15
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 22.307692307692307
   },
   "2550": {
    "name": "Monster - Bow, Short",
@@ -14939,11 +14958,11 @@
    "subclass": 15,
    "speed": 1600,
    "dmg": [
-    18,
-    34
+    12,
+    23
    ],
    "stats": {
-    "dps": 16.25,
+    "dps": 10.9375,
     "heal": 28,
     "int": 2,
     "sp": 28,
@@ -14953,7 +14972,8 @@
    "spell_power": {
     "heal": 28,
     "sp": 28
-   }
+   },
+   "table_dps": 16.25
   },
   "2568": {
    "name": "Brown Linen Vest",
@@ -16414,16 +16434,17 @@
    "subclass": 4,
    "speed": 2800,
    "dmg": [
-    42,
-    78
+    28,
+    52
    ],
    "stats": {
-    "dps": 21.42857142857143,
+    "dps": 14.285714285714286,
     "heal": 68,
     "hp5": 12,
     "spShadow": 28
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 21.42857142857143
   },
   "2817": {
    "name": "Soft Leather Tunic",
@@ -17475,11 +17496,11 @@
    "subclass": 10,
    "speed": 3800,
    "dmg": [
-    51,
-    77
+    38,
+    57
    ],
    "stats": {
-    "dps": 16.842105263157894,
+    "dps": 12.5,
     "heal": 18,
     "int": 4,
     "sp": 18,
@@ -17488,7 +17509,8 @@
    "spell_power": {
     "heal": 18,
     "sp": 18
-   }
+   },
+   "table_dps": 16.842105263157894
   },
   "2951": {
    "name": "Ring of the Underwood",
@@ -20035,11 +20057,11 @@
    "subclass": 10,
    "speed": 2700,
    "dmg": [
-    36,
-    54
+    27,
+    41
    ],
    "stats": {
-    "dps": 16.666666666666664,
+    "dps": 12.592592592592592,
     "heal": 18,
     "sp": 18
    },
@@ -20047,7 +20069,8 @@
    "spell_power": {
     "heal": 18,
     "sp": 18
-   }
+   },
+   "table_dps": 16.666666666666664
   },
   "3228": {
    "name": "Jimmied Handcuffs",
@@ -21536,11 +21559,11 @@
    "subclass": 4,
    "speed": 2600,
    "dmg": [
-    33,
-    62
+    22,
+    41
    ],
    "stats": {
-    "dps": 18.26923076923077,
+    "dps": 12.115384615384615,
     "heal": 32,
     "int": 2,
     "sp": 32,
@@ -21550,7 +21573,8 @@
    "spell_power": {
     "heal": 32,
     "sp": 32
-   }
+   },
+   "table_dps": 18.26923076923077
   },
   "3415": {
    "name": "Staff of the Friar",
@@ -21562,11 +21586,11 @@
    "subclass": 10,
    "speed": 2600,
    "dmg": [
-    45,
-    68
+    33,
+    50
    ],
    "stats": {
-    "dps": 21.73076923076923,
+    "dps": 15.961538461538462,
     "heal": 52,
     "int": 3,
     "sp": 17,
@@ -21577,7 +21601,8 @@
    "spell_power": {
     "heal": 52,
     "sp": 17
-   }
+   },
+   "table_dps": 21.73076923076923
   },
   "3416": {
    "name": "Martyr's Chain",
@@ -21891,11 +21916,11 @@
    "subclass": 10,
    "speed": 3200,
    "dmg": [
-    23,
-    35
+    17,
+    26
    ],
    "stats": {
-    "dps": 9.0625,
+    "dps": 6.71875,
     "heal": 6,
     "sp": 6,
     "sta": 3
@@ -21903,7 +21928,8 @@
    "spell_power": {
     "heal": 6,
     "sp": 6
-   }
+   },
+   "table_dps": 9.0625
   },
   "3447": {
    "name": "Cryptwalker Boots",
@@ -21966,11 +21992,11 @@
    "subclass": 10,
    "speed": 2700,
    "dmg": [
-    31,
-    47
+    23,
+    35
    ],
    "stats": {
-    "dps": 14.444444444444443,
+    "dps": 10.74074074074074,
     "heal": 14,
     "sp": 14,
     "sta": 7
@@ -21978,7 +22004,8 @@
    "spell_power": {
     "heal": 14,
     "sp": 14
-   }
+   },
+   "table_dps": 14.444444444444443
   },
   "3453": {
    "name": "Quilted Bracers",
@@ -24816,11 +24843,11 @@
    "subclass": 5,
    "speed": 3500,
    "dmg": [
-    59,
-    89
+    43,
+    66
    ],
    "stats": {
-    "dps": 21.142857142857142,
+    "dps": 15.571428571428571,
     "heal": 24,
     "sp": 24,
     "sta": 12
@@ -24828,7 +24855,8 @@
    "spell_power": {
     "heal": 24,
     "sp": 24
-   }
+   },
+   "table_dps": 21.142857142857142
   },
   "3852": {
    "name": "Golden Iron Destroyer",
@@ -25115,11 +25143,11 @@
    "subclass": 10,
    "speed": 3200,
    "dmg": [
-    33,
-    51
+    25,
+    38
    ],
    "stats": {
-    "dps": 13.125,
+    "dps": 9.84375,
     "heal": 22,
     "sp": 7,
     "spi": 5,
@@ -25129,7 +25157,8 @@
    "spell_power": {
     "heal": 22,
     "sp": 7
-   }
+   },
+   "table_dps": 13.125
   },
   "3933": {
    "name": "Deprecated Moon Glaive",
@@ -27412,11 +27441,11 @@
    "subclass": 4,
    "speed": 2300,
    "dmg": [
-    31,
-    59
+    21,
+    39
    ],
    "stats": {
-    "dps": 19.565217391304348,
+    "dps": 13.043478260869566,
     "heal": 30,
     "int": 6,
     "sp": 30
@@ -27424,7 +27453,8 @@
    "spell_power": {
     "heal": 30,
     "sp": 30
-   }
+   },
+   "table_dps": 19.565217391304348
   },
   "4123": {
    "name": "Frost Metal Pauldrons",
@@ -27603,11 +27633,11 @@
    "subclass": 10,
    "speed": 2300,
    "dmg": [
-    65,
-    99
+    48,
+    73
    ],
    "stats": {
-    "dps": 35.652173913043484,
+    "dps": 26.304347826086957,
     "heal": 38,
     "int": 8,
     "sp": 38,
@@ -27616,7 +27646,8 @@
    "spell_power": {
     "heal": 38,
     "sp": 38
-   }
+   },
+   "table_dps": 35.652173913043484
   },
   "4135": {
    "name": "Bloodbone Band",
@@ -28167,11 +28198,11 @@
    "subclass": 15,
    "speed": 1500,
    "dmg": [
-    6,
-    13
+    4,
+    8
    ],
    "stats": {
-    "dps": 6.333333333333333,
+    "dps": 4.0,
     "heal": 4,
     "sp": 4,
     "sta": 1
@@ -28179,7 +28210,8 @@
    "spell_power": {
     "heal": 4,
     "sp": 4
-   }
+   },
+   "table_dps": 6.333333333333333
   },
   "4303": {
    "name": "Cranial Thumper",
@@ -33484,11 +33516,11 @@
    "subclass": 1,
    "speed": 2700,
    "dmg": [
-    42,
-    64
+    31,
+    48
    ],
    "stats": {
-    "dps": 19.62962962962963,
+    "dps": 14.629629629629628,
     "heal": 45,
     "sp": 15,
     "spi": 8,
@@ -33498,7 +33530,8 @@
    "spell_power": {
     "heal": 45,
     "sp": 15
-   }
+   },
+   "table_dps": 19.62962962962963
   },
   "5195": {
    "name": "Gold-flecked Gloves",
@@ -33616,11 +33649,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    45,
-    69
+    34,
+    51
    ],
    "stats": {
-    "dps": 19.0,
+    "dps": 14.166666666666666,
     "heal": 24,
     "sp": 24,
     "sta": 8
@@ -33629,7 +33662,8 @@
    "spell_power": {
     "heal": 24,
     "sp": 24
-   }
+   },
+   "table_dps": 19.0
   },
   "5202": {
    "name": "Corsair's Overshirt",
@@ -34895,11 +34929,11 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    29,
-    44
+    21,
+    33
    ],
    "stats": {
-    "dps": 13.035714285714286,
+    "dps": 9.642857142857144,
     "heal": 12,
     "sp": 12,
     "spi": 6
@@ -34907,7 +34941,8 @@
    "spell_power": {
     "heal": 12,
     "sp": 12
-   }
+   },
+   "table_dps": 13.035714285714286
   },
   "5307": {
    "name": "Deprecated Skipper's Hat",
@@ -35259,11 +35294,11 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    25,
-    38
+    18,
+    28
    ],
    "stats": {
-    "dps": 10.161290322580644,
+    "dps": 7.419354838709677,
     "heal": 8,
     "sp": 8,
     "sta": 4
@@ -35271,7 +35306,8 @@
    "spell_power": {
     "heal": 8,
     "sp": 8
-   }
+   },
+   "table_dps": 10.161290322580644
   },
   "5341": {
    "name": "Spore-covered Tunic",
@@ -36242,11 +36278,11 @@
    "subclass": 4,
    "speed": 2100,
    "dmg": [
-    10,
-    19
+    6,
+    13
    ],
    "stats": {
-    "dps": 6.904761904761904,
+    "dps": 4.523809523809524,
     "heal": 6,
     "sp": 6,
     "sta": 1
@@ -36254,7 +36290,8 @@
    "spell_power": {
     "heal": 6,
     "sp": 6
-   }
+   },
+   "table_dps": 6.904761904761904
   },
   "5589": {
    "name": "Moss-covered Gauntlets",
@@ -36556,11 +36593,11 @@
    "subclass": 10,
    "speed": 3700,
    "dmg": [
-    45,
-    68
+    33,
+    50
    ],
    "stats": {
-    "dps": 15.27027027027027,
+    "dps": 11.216216216216216,
     "heal": 16,
     "sp": 16,
     "spi": 8
@@ -36568,7 +36605,8 @@
    "spell_power": {
     "heal": 16,
     "sp": 16
-   }
+   },
+   "table_dps": 15.27027027027027
   },
   "5614": {
    "name": "Seraph's Strike",
@@ -39273,11 +39311,11 @@
    "subclass": 10,
    "speed": 2900,
    "dmg": [
-    50,
-    76
+    37,
+    56
    ],
    "stats": {
-    "dps": 21.724137931034484,
+    "dps": 16.03448275862069,
     "heal": 52,
     "sp": 17,
     "spi": 12,
@@ -39287,7 +39325,8 @@
    "spell_power": {
     "heal": 52,
     "sp": 17
-   }
+   },
+   "table_dps": 21.724137931034484
   },
   "6319": {
    "name": "Girdle of the Blindwatcher",
@@ -40795,12 +40834,12 @@
    "subclass": 10,
    "speed": 2900,
    "dmg": [
-    47,
-    71
+    35,
+    53
    ],
    "stats": {
     "agi": 7,
-    "dps": 20.344827586206897,
+    "dps": 15.172413793103448,
     "heal": 26,
     "int": 7,
     "sp": 26,
@@ -40810,7 +40849,8 @@
    "spell_power": {
     "heal": 26,
     "sp": 26
-   }
+   },
+   "table_dps": 20.344827586206897
   },
   "6506": {
    "name": "Infantry Boots",
@@ -42228,11 +42268,11 @@
    "subclass": 10,
    "speed": 2900,
    "dmg": [
-    45,
-    69
+    34,
+    51
    ],
    "stats": {
-    "dps": 19.655172413793103,
+    "dps": 14.655172413793103,
     "heal": 45,
     "sp": 15,
     "spi": 5,
@@ -42242,7 +42282,8 @@
    "spell_power": {
     "heal": 45,
     "sp": 15
-   }
+   },
+   "table_dps": 19.655172413793103
   },
   "6632": {
    "name": "Feyscale Cloak",
@@ -42710,11 +42751,11 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    76,
-    115
+    56,
+    85
    ],
    "stats": {
-    "dps": 28.93939393939394,
+    "dps": 21.363636363636363,
     "heal": 71,
     "sp": 23,
     "spi": 16,
@@ -42724,7 +42765,8 @@
    "spell_power": {
     "heal": 71,
     "sp": 23
-   }
+   },
+   "table_dps": 28.93939393939394
   },
   "6690": {
    "name": "Ferine Leggings",
@@ -42751,11 +42793,11 @@
    "subclass": 15,
    "speed": 1500,
    "dmg": [
-    24,
-    45
+    16,
+    30
    ],
    "stats": {
-    "dps": 23.0,
+    "dps": 15.333333333333334,
     "heal": 40,
     "sp": 40,
     "spi": 4,
@@ -42765,7 +42807,8 @@
    "spell_power": {
     "heal": 40,
     "sp": 40
-   }
+   },
+   "table_dps": 23.0
   },
   "6692": {
    "name": "Pronged Reaver",
@@ -48300,12 +48343,12 @@
    "subclass": 10,
    "speed": 3400,
    "dmg": [
-    94,
-    142
+    70,
+    105
    ],
    "stats": {
     "critRating": 14,
-    "dps": 34.705882352941174,
+    "dps": 25.735294117647058,
     "heal": 44,
     "int": 6,
     "sp": 44,
@@ -48316,7 +48359,8 @@
    "spell_power": {
     "heal": 44,
     "sp": 44
-   }
+   },
+   "table_dps": 34.705882352941174
   },
   "7714": {
    "name": "Hypnotic Blade",
@@ -48328,11 +48372,11 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    26,
-    49
+    17,
+    32
    ],
    "stats": {
-    "dps": 26.78571428571429,
+    "dps": 17.5,
     "heal": 44,
     "int": 8,
     "sp": 44,
@@ -48342,7 +48386,8 @@
    "spell_power": {
     "heal": 44,
     "sp": 44
-   }
+   },
+   "table_dps": 26.78571428571429
   },
   "7717": {
    "name": "Ravager",
@@ -48421,11 +48466,11 @@
    "subclass": 4,
    "speed": 2700,
    "dmg": [
-    56,
-    105
+    37,
+    70
    ],
    "stats": {
-    "dps": 29.814814814814813,
+    "dps": 19.814814814814813,
     "heal": 94,
     "sp": 31,
     "spi": 8,
@@ -48435,7 +48480,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 31
-   }
+   },
+   "table_dps": 29.814814814814813
   },
   "7722": {
    "name": "Triune Amulet",
@@ -48829,16 +48875,17 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    80,
-    121
+    60,
+    90
    ],
    "stats": {
-    "dps": 32.41935483870968,
+    "dps": 24.193548387096772,
     "spArcane": 51,
     "spellPen": 3,
     "sta": 17
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 32.41935483870968
   },
   "7758": {
    "name": "Ruthless Shiv",
@@ -53759,11 +53806,11 @@
    "subclass": 4,
    "speed": 2200,
    "dmg": [
-    48,
-    91
+    32,
+    60
    ],
    "stats": {
-    "dps": 31.59090909090909,
+    "dps": 20.909090909090907,
     "heal": 54,
     "sp": 54
    },
@@ -53771,7 +53818,8 @@
    "spell_power": {
     "heal": 54,
     "sp": 54
-   }
+   },
+   "table_dps": 31.59090909090909
   },
   "9420": {
    "name": "Adventurer's Pith Helmet",
@@ -54155,11 +54203,11 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    59,
-    90
+    44,
+    67
    ],
    "stats": {
-    "dps": 26.607142857142858,
+    "dps": 19.821428571428573,
     "heal": 36,
     "sp": 36
    },
@@ -54167,7 +54215,8 @@
    "spell_power": {
     "heal": 36,
     "sp": 36
-   }
+   },
+   "table_dps": 26.607142857142858
   },
   "9453": {
    "name": "Toxic Revenger",
@@ -54246,11 +54295,11 @@
    "subclass": 4,
    "speed": 2300,
    "dmg": [
-    37,
-    69
+    24,
+    46
    ],
    "stats": {
-    "dps": 23.043478260869566,
+    "dps": 15.217391304347828,
     "heal": 75,
     "sp": 25,
     "spi": 7,
@@ -54260,7 +54309,8 @@
    "spell_power": {
     "heal": 75,
     "sp": 25
-   }
+   },
+   "table_dps": 23.043478260869566
   },
   "9458": {
    "name": "Thermaplugg's Central Core",
@@ -54551,15 +54601,16 @@
    "subclass": 10,
    "speed": 2300,
    "dmg": [
-    75,
-    114
+    56,
+    85
    ],
    "stats": {
-    "dps": 41.08695652173913,
+    "dps": 30.65217391304348,
     "spNature": 66,
     "spi": 18
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 41.08695652173913
   },
   "9483": {
    "name": "Flaming Incinerator",
@@ -54835,12 +54886,12 @@
    "subclass": 10,
    "speed": 2900,
    "dmg": [
-    16,
-    25
+    12,
+    19
    ],
    "allow": 128,
    "stats": {
-    "dps": 7.06896551724138,
+    "dps": 5.344827586206897,
     "heal": 2,
     "int": 1,
     "sp": 2,
@@ -54849,7 +54900,8 @@
    "spell_power": {
     "heal": 2,
     "sp": 2
-   }
+   },
+   "table_dps": 7.06896551724138
   },
   "9514": {
    "name": "Arcane Staff",
@@ -54861,12 +54913,12 @@
    "subclass": 10,
    "speed": 2900,
    "dmg": [
-    16,
-    25
+    12,
+    19
    ],
    "allow": 128,
    "stats": {
-    "dps": 7.06896551724138,
+    "dps": 5.344827586206897,
     "heal": 2,
     "int": 1,
     "sp": 2,
@@ -54875,7 +54927,8 @@
    "spell_power": {
     "heal": 2,
     "sp": 2
-   }
+   },
+   "table_dps": 7.06896551724138
   },
   "9515": {
    "name": "Nether-lace Tunic",
@@ -54917,12 +54970,12 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    85,
-    129
+    63,
+    96
    ],
    "allow": 128,
    "stats": {
-    "dps": 35.666666666666664,
+    "dps": 26.5,
     "heal": 46,
     "int": 8,
     "sp": 46
@@ -54930,7 +54983,8 @@
    "spell_power": {
     "heal": 46,
     "sp": 46
-   }
+   },
+   "table_dps": 35.666666666666664
   },
   "9518": {
    "name": "Mud's Crushers",
@@ -55022,11 +55076,11 @@
    "subclass": 10,
    "speed": 2700,
    "dmg": [
-    80,
-    121
+    59,
+    90
    ],
    "stats": {
-    "dps": 37.22222222222222,
+    "dps": 27.59259259259259,
     "heal": 40,
     "int": 17,
     "sp": 40,
@@ -55036,7 +55090,8 @@
    "spell_power": {
     "heal": 40,
     "sp": 40
-   }
+   },
+   "table_dps": 37.22222222222222
   },
   "9531": {
    "name": "Gemshale Pauldrons",
@@ -55223,11 +55278,11 @@
    "subclass": 10,
    "speed": 2600,
    "dmg": [
-    14,
-    22
+    11,
+    17
    ],
    "stats": {
-    "dps": 6.9230769230769225,
+    "dps": 5.384615384615384,
     "heal": 2,
     "sp": 2,
     "sta": 1
@@ -55235,7 +55290,8 @@
    "spell_power": {
     "heal": 2,
     "sp": 2
-   }
+   },
+   "table_dps": 6.9230769230769225
   },
   "9604": {
    "name": "Mechanic's Pipehammer",
@@ -56040,11 +56096,11 @@
    "subclass": 10,
    "speed": 3700,
    "dmg": [
-    115,
-    173
+    85,
+    128
    ],
    "stats": {
-    "dps": 38.91891891891892,
+    "dps": 28.783783783783782,
     "heal": 42,
     "int": 18,
     "sp": 42,
@@ -56053,7 +56109,8 @@
    "spell_power": {
     "heal": 42,
     "sp": 42
-   }
+   },
+   "table_dps": 38.91891891891892
   },
   "9684": {
    "name": "Force of the Hippogryph",
@@ -66149,11 +66206,11 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    92,
-    139
+    68,
+    103
    ],
    "stats": {
-    "dps": 37.25806451612903,
+    "dps": 27.58064516129032,
     "heal": 40,
     "int": 5,
     "sp": 40,
@@ -66162,7 +66219,8 @@
    "spell_power": {
     "heal": 40,
     "sp": 40
-   }
+   },
+   "table_dps": 37.25806451612903
   },
   "10827": {
    "name": "Surveyor's Tunic",
@@ -66350,11 +66408,11 @@
    "subclass": 10,
    "speed": 3400,
    "dmg": [
-    126,
-    190
+    94,
+    142
    ],
    "stats": {
-    "dps": 46.470588235294116,
+    "dps": 34.705882352941174,
     "heal": 62,
     "sp": 62,
     "spi": 16,
@@ -66364,7 +66422,8 @@
    "spell_power": {
     "heal": 62,
     "sp": 62
-   }
+   },
+   "table_dps": 46.470588235294116
   },
   "10845": {
    "name": "Warrior's Embrace",
@@ -68313,12 +68372,12 @@
    "subclass": 10,
    "speed": 2900,
    "dmg": [
-    106,
-    160
+    79,
+    119
    ],
    "stats": {
     "critRating": 14,
-    "dps": 45.862068965517246,
+    "dps": 34.13793103448276,
     "heal": 60,
     "int": 12,
     "sp": 60,
@@ -68328,7 +68387,8 @@
    "spell_power": {
     "heal": 60,
     "sp": 60
-   }
+   },
+   "table_dps": 45.862068965517246
   },
   "11755": {
    "name": "Verek's Collar",
@@ -68488,11 +68548,11 @@
    "subclass": 7,
    "speed": 2400,
    "dmg": [
-    59,
-    110
+    39,
+    73
    ],
    "stats": {
-    "dps": 35.208333333333336,
+    "dps": 23.333333333333336,
     "heal": 60,
     "hitRating": 7,
     "int": 5,
@@ -68503,7 +68563,8 @@
    "spell_power": {
     "heal": 60,
     "sp": 60
-   }
+   },
+   "table_dps": 35.208333333333336
   },
   "11785": {
    "name": "Rock Golem Bulwark",
@@ -69098,11 +69159,11 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    88,
-    133
+    65,
+    99
    ],
    "stats": {
-    "dps": 35.64516129032258,
+    "dps": 26.451612903225804,
     "heal": 38,
     "sp": 38,
     "spi": 17,
@@ -69111,7 +69172,8 @@
    "spell_power": {
     "heal": 38,
     "sp": 38
-   }
+   },
+   "table_dps": 35.64516129032258
   },
   "11858": {
    "name": "Battlehard Cape",
@@ -69734,11 +69796,11 @@
    "subclass": 15,
    "speed": 1500,
    "dmg": [
-    39,
-    74
+    26,
+    49
    ],
    "stats": {
-    "dps": 37.666666666666664,
+    "dps": 25.0,
     "heal": 66,
     "hp5": 8,
     "sp": 66,
@@ -69748,7 +69810,8 @@
    "spell_power": {
     "heal": 66,
     "sp": 66
-   }
+   },
+   "table_dps": 37.666666666666664
   },
   "11923": {
    "name": "The Hammer of Grace",
@@ -69760,11 +69823,11 @@
    "subclass": 4,
    "speed": 2700,
    "dmg": [
-    71,
-    132
+    47,
+    88
    ],
    "stats": {
-    "dps": 37.59259259259259,
+    "dps": 25.0,
     "heal": 124,
     "sp": 41
    },
@@ -69772,7 +69835,8 @@
    "spell_power": {
     "heal": 124,
     "sp": 41
-   }
+   },
+   "table_dps": 37.59259259259259
   },
   "11924": {
    "name": "Robes of the Royal Crown",
@@ -69920,11 +69984,11 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    133,
-    200
+    99,
+    149
    ],
    "stats": {
-    "dps": 50.45454545454546,
+    "dps": 37.57575757575758,
     "heal": 127,
     "mp5": 6,
     "sp": 42,
@@ -69935,7 +69999,8 @@
    "spell_power": {
     "heal": 127,
     "sp": 42
-   }
+   },
+   "table_dps": 50.45454545454546
   },
   "11933": {
    "name": "Imperial Jewel",
@@ -71857,14 +71922,15 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    21,
-    39
+    14,
+    26
    ],
    "stats": {
-    "dps": 21.42857142857143,
+    "dps": 14.285714285714286,
     "int": 7,
     "spFire": 39
-   }
+   },
+   "table_dps": 21.42857142857143
   },
   "12282": {
    "name": "Worn Battleaxe",
@@ -72887,11 +72953,11 @@
    "subclass": 10,
    "speed": 3400,
    "dmg": [
-    131,
-    197
+    97,
+    146
    ],
    "stats": {
-    "dps": 48.23529411764706,
+    "dps": 35.73529411764706,
     "heal": 64,
     "int": 17,
     "sp": 64,
@@ -72901,7 +72967,8 @@
    "spell_power": {
     "heal": 64,
     "sp": 64
-   }
+   },
+   "table_dps": 48.23529411764706
   },
   "12535": {
    "name": "Doomforged Straightedge",
@@ -78681,11 +78748,11 @@
    "subclass": 10,
    "speed": 2100,
    "dmg": [
-    87,
-    132
+    65,
+    98
    ],
    "stats": {
-    "dps": 52.14285714285714,
+    "dps": 38.80952380952381,
     "heal": 70,
     "int": 25,
     "mp5": 6,
@@ -78696,7 +78763,8 @@
    "spell_power": {
     "heal": 70,
     "sp": 70
-   }
+   },
+   "table_dps": 52.14285714285714
   },
   "13162": {
    "name": "Reiver Claws",
@@ -79169,9 +79237,7 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
-   "stats": {
-    "ap": 78
-   },
+   "stats": {},
    "from": "hotfix",
    "unique_group": 498
   },
@@ -79458,11 +79524,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    127,
-    191
+    94,
+    142
    ],
    "stats": {
-    "dps": 53.0,
+    "dps": 39.333333333333336,
     "heal": 135,
     "int": 30,
     "sp": 45,
@@ -79473,7 +79539,8 @@
    "spell_power": {
     "heal": 135,
     "sp": 45
-   }
+   },
+   "table_dps": 53.0
   },
   "13252": {
    "name": "Cloudrunner Girdle",
@@ -80044,15 +80111,16 @@
    "subclass": 4,
    "speed": 2400,
    "dmg": [
-    69,
-    129
+    46,
+    86
    ],
    "stats": {
-    "dps": 41.25,
+    "dps": 27.5,
     "spShadow": 88,
     "sta": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 41.25
   },
   "13353": {
    "name": "Book of the Dead",
@@ -80112,11 +80180,11 @@
    "subclass": 15,
    "speed": 1500,
    "dmg": [
-    43,
-    81
+    29,
+    54
    ],
    "stats": {
-    "dps": 41.333333333333336,
+    "dps": 27.666666666666668,
     "heal": 135,
     "int": 10,
     "sp": 45,
@@ -80127,7 +80195,8 @@
    "spell_power": {
     "heal": 135,
     "sp": 45
-   }
+   },
+   "table_dps": 41.333333333333336
   },
   "13361": {
    "name": "Skullforge Reaver",
@@ -83269,11 +83338,11 @@
    "subclass": 10,
    "speed": 2900,
    "dmg": [
-    135,
-    204
+    100,
+    151
    ],
    "stats": {
-    "dps": 58.44827586206897,
+    "dps": 43.275862068965516,
     "heal": 90,
     "sp": 90,
     "spi": 20,
@@ -83283,7 +83352,8 @@
    "spell_power": {
     "heal": 90,
     "sp": 90
-   }
+   },
+   "table_dps": 58.44827586206897
   },
   "13938": {
    "name": "Bonecreeper Stylus",
@@ -83559,11 +83629,11 @@
    "subclass": 15,
    "speed": 1600,
    "dmg": [
-    45,
-    85
+    30,
+    57
    ],
    "stats": {
-    "dps": 40.625,
+    "dps": 27.1875,
     "heal": 72,
     "int": 8,
     "sp": 72,
@@ -83573,7 +83643,8 @@
    "spell_power": {
     "heal": 72,
     "sp": 72
-   }
+   },
+   "table_dps": 40.625
   },
   "13965": {
    "name": "Blackhand's Breadth",
@@ -95647,17 +95718,18 @@
    "subclass": 10,
    "speed": 2700,
    "dmg": [
-    62,
-    94
+    46,
+    70
    ],
    "allow": 256,
    "stats": {
     "critRating": 14,
-    "dps": 28.888888888888886,
+    "dps": 21.48148148148148,
     "int": 4,
     "spFire": 39,
     "sta": 3
-   }
+   },
+   "table_dps": 28.888888888888886
   },
   "15106": {
    "name": "Staff of Dar'Orahil",
@@ -95669,17 +95741,18 @@
    "subclass": 10,
    "speed": 2700,
    "dmg": [
-    62,
-    94
+    46,
+    70
    ],
    "allow": 256,
    "stats": {
-    "dps": 28.888888888888886,
+    "dps": 21.48148148148148,
     "hitRating": 10,
     "int": 11,
     "spShadow": 39,
     "sta": 3
-   }
+   },
+   "table_dps": 28.888888888888886
   },
   "15107": {
    "name": "Orb of Noh'Orahil",
@@ -95719,16 +95792,17 @@
    "subclass": 10,
    "speed": 2900,
    "dmg": [
-    49,
-    74
+    36,
+    55
    ],
    "allow": 256,
    "stats": {
-    "dps": 21.20689655172414,
+    "dps": 15.689655172413794,
     "spFire": 34,
     "spShadow": 34,
     "sta": 14
-   }
+   },
+   "table_dps": 21.20689655172414
   },
   "15110": {
    "name": "Rigid Belt",
@@ -99687,11 +99761,11 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    21,
-    32
+    16,
+    24
    ],
    "stats": {
-    "dps": 9.464285714285715,
+    "dps": 7.142857142857143,
     "heal": 6,
     "int": 2,
     "sp": 6,
@@ -99700,7 +99774,8 @@
    "spell_power": {
     "heal": 6,
     "sp": 6
-   }
+   },
+   "table_dps": 9.464285714285715
   },
   "15398": {
    "name": "Sandcomber Boots",
@@ -100150,11 +100225,11 @@
    "subclass": 15,
    "speed": 1500,
    "dmg": [
-    12,
-    24
+    8,
+    16
    ],
    "stats": {
-    "dps": 12.0,
+    "dps": 8.0,
     "heal": 33,
     "sp": 11,
     "sta": 4
@@ -100163,7 +100238,8 @@
    "spell_power": {
     "heal": 33,
     "sp": 11
-   }
+   },
+   "table_dps": 12.0
   },
   "15444": {
    "name": "Staff of Orgrimmar",
@@ -100175,12 +100251,12 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    42,
-    64
+    31,
+    47
    ],
    "stats": {
     "agi": 6,
-    "dps": 16.060606060606062,
+    "dps": 11.818181818181818,
     "heal": 18,
     "int": 6,
     "sp": 18
@@ -100189,7 +100265,8 @@
    "spell_power": {
     "heal": 18,
     "sp": 18
-   }
+   },
+   "table_dps": 16.060606060606062
   },
   "15445": {
    "name": "Hammer of Orgrimmar",
@@ -103804,11 +103881,11 @@
    "subclass": 7,
    "speed": 2100,
    "dmg": [
-    50,
-    95
+    33,
+    63
    ],
    "stats": {
-    "dps": 34.523809523809526,
+    "dps": 22.857142857142858,
     "heal": 50,
     "int": 11,
     "sp": 50
@@ -103816,7 +103893,8 @@
    "spell_power": {
     "heal": 50,
     "sp": 50
-   }
+   },
+   "table_dps": 34.523809523809526
   },
   "15802": {
    "name": "Mooncloth Boots",
@@ -104139,11 +104217,11 @@
    "subclass": 10,
    "speed": 2400,
    "dmg": [
-    98,
-    148
+    73,
+    110
    ],
    "stats": {
-    "dps": 51.25,
+    "dps": 38.125,
     "heal": 68,
     "int": 12,
     "sp": 68,
@@ -104153,7 +104231,8 @@
    "spell_power": {
     "heal": 68,
     "sp": 68
-   }
+   },
+   "table_dps": 51.25
   },
   "15855": {
    "name": "Ring of Protection",
@@ -104287,11 +104366,11 @@
    "subclass": 4,
    "speed": 1600,
    "dmg": [
-    36,
-    67
+    24,
+    45
    ],
    "stats": {
-    "dps": 32.1875,
+    "dps": 21.5625,
     "heal": 46,
     "int": 8,
     "sp": 46,
@@ -104300,7 +104379,8 @@
    "spell_power": {
     "heal": 46,
     "sp": 46
-   }
+   },
+   "table_dps": 32.1875
   },
   "15864": {
    "name": "Condor Bracers",
@@ -113026,11 +113106,11 @@
    "subclass": 10,
    "speed": 2600,
    "dmg": [
-    33,
-    50
+    24,
+    37
    ],
    "stats": {
-    "dps": 15.961538461538462,
+    "dps": 11.73076923076923,
     "heal": 16,
     "int": 7,
     "sp": 16,
@@ -113039,7 +113119,8 @@
    "spell_power": {
     "heal": 16,
     "sp": 16
-   }
+   },
+   "table_dps": 15.961538461538462
   },
   "16890": {
    "name": "Slatemetal Cutlass",
@@ -113088,11 +113169,11 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    34,
-    51
+    25,
+    38
    ],
    "stats": {
-    "dps": 13.709677419354838,
+    "dps": 10.161290322580644,
     "heal": 14,
     "int": 5,
     "sp": 14,
@@ -113101,7 +113182,8 @@
    "spell_power": {
     "heal": 14,
     "sp": 14
-   }
+   },
+   "table_dps": 13.709677419354838
   },
   "16897": {
    "name": "Stormrage Chestguard",
@@ -114831,11 +114913,11 @@
    "subclass": 10,
    "speed": 2500,
    "dmg": [
-    94,
-    142
+    70,
+    106
    ],
    "stats": {
-    "dps": 47.2,
+    "dps": 35.2,
     "heal": 54,
     "int": 15,
     "sp": 54,
@@ -114844,7 +114926,8 @@
    "spell_power": {
     "heal": 54,
     "sp": 54
-   }
+   },
+   "table_dps": 47.2
   },
   "17005": {
    "name": "Boorguard Tunic",
@@ -114966,11 +115049,11 @@
    "subclass": 4,
    "speed": 2400,
    "dmg": [
-    34,
-    64
+    23,
+    43
    ],
    "stats": {
-    "dps": 20.416666666666668,
+    "dps": 13.75,
     "heal": 30,
     "int": 5,
     "sp": 30,
@@ -114980,7 +115063,8 @@
    "spell_power": {
     "heal": 30,
     "sp": 30
-   }
+   },
+   "table_dps": 20.416666666666668
   },
   "17040": {
    "name": "Monster - Mace, Frying Pan",
@@ -117422,11 +117506,11 @@
    "subclass": 15,
    "speed": 1600,
    "dmg": [
-    40,
-    75
+    26,
+    50
    ],
    "stats": {
-    "dps": 35.9375,
+    "dps": 23.75,
     "heal": 116,
     "int": 11,
     "mp5": 2,
@@ -117436,7 +117520,8 @@
    "spell_power": {
     "heal": 116,
     "sp": 38
-   }
+   },
+   "table_dps": 35.9375
   },
   "17711": {
    "name": "Elemental Rockridge Leggings",
@@ -117547,12 +117632,12 @@
    "subclass": 7,
    "speed": 2200,
    "dmg": [
-    54,
-    101
+    36,
+    67
    ],
    "stats": {
     "critRating": 14,
-    "dps": 35.22727272727273,
+    "dps": 23.409090909090907,
     "heal": 60,
     "sp": 60
    },
@@ -117560,7 +117645,8 @@
    "spell_power": {
     "heal": 60,
     "sp": 60
-   }
+   },
+   "table_dps": 35.22727272727273
   },
   "17721": {
    "name": "Gloves of the Greatfather",
@@ -117781,11 +117867,11 @@
    "subclass": 10,
    "speed": 3800,
    "dmg": [
-    139,
-    209
+    103,
+    156
    ],
    "stats": {
-    "dps": 45.78947368421053,
+    "dps": 34.078947368421055,
     "heal": 112,
     "hp5": 11,
     "mp5": 11,
@@ -117795,7 +117881,8 @@
    "spell_power": {
     "heal": 112,
     "sp": 37
-   }
+   },
+   "table_dps": 45.78947368421053
   },
   "17744": {
    "name": "Heart of Noxxion",
@@ -118559,11 +118646,11 @@
    "subclass": 4,
    "speed": 2400,
    "dmg": [
-    66,
-    123
+    44,
+    82
    ],
    "stats": {
-    "dps": 39.375,
+    "dps": 26.25,
     "heal": 68,
     "hitRating": 10,
     "sp": 68,
@@ -118573,7 +118660,8 @@
    "spell_power": {
     "heal": 68,
     "sp": 68
-   }
+   },
+   "table_dps": 39.375
   },
   "18062": {
    "name": "Monster - Mace2H, Horde Hammer A03/C01Black",
@@ -118602,11 +118690,11 @@
    "subclass": 10,
    "speed": 2700,
    "dmg": [
-    90,
-    136
+    67,
+    101
    ],
    "stats": {
-    "dps": 41.85185185185185,
+    "dps": 31.11111111111111,
     "heal": 54,
     "int": 10,
     "sp": 54,
@@ -118616,7 +118704,8 @@
    "spell_power": {
     "heal": 54,
     "sp": 54
-   }
+   },
+   "table_dps": 41.85185185185185
   },
   "18083": {
    "name": "Jumanza Grips",
@@ -119205,11 +119294,11 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    111,
-    167
+    82,
+    124
    ],
    "stats": {
-    "dps": 49.642857142857146,
+    "dps": 36.785714285714285,
     "heal": 124,
     "int": 18,
     "mp5": 8,
@@ -119221,7 +119310,8 @@
    "spell_power": {
     "heal": 124,
     "sp": 41
-   }
+   },
+   "table_dps": 49.642857142857146
   },
   "18312": {
    "name": "Energized Chestplate",
@@ -119378,11 +119468,11 @@
    "subclass": 4,
    "speed": 2300,
    "dmg": [
-    62,
-    116
+    41,
+    78
    ],
    "stats": {
-    "dps": 38.69565217391305,
+    "dps": 25.869565217391305,
     "heal": 68,
     "int": 5,
     "sp": 68
@@ -119391,7 +119481,8 @@
    "spell_power": {
     "heal": 68,
     "sp": 68
-   }
+   },
+   "table_dps": 38.69565217391305
   },
   "18322": {
    "name": "Waterspout Boots",
@@ -119767,13 +119858,13 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    125,
-    188
+    93,
+    140
    ],
    "stats": {
     "armor": 110,
     "critRating": 14,
-    "dps": 52.166666666666664,
+    "dps": 38.833333333333336,
     "heal": 70,
     "hp5": 18,
     "int": 24,
@@ -119783,7 +119874,8 @@
    "spell_power": {
     "heal": 70,
     "sp": 70
-   }
+   },
+   "table_dps": 52.166666666666664
   },
   "18354": {
    "name": "Pimgib's Collar",
@@ -119916,15 +120008,16 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    40,
-    74
+    26,
+    50
    ],
    "stats": {
-    "dps": 40.714285714285715,
+    "dps": 27.142857142857146,
     "spShadow": 88,
     "sta": 15
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 40.714285714285715
   },
   "18373": {
    "name": "Chestplate of Tranquility",
@@ -120330,11 +120423,11 @@
    "subclass": 7,
    "speed": 2000,
    "dmg": [
-    57,
-    106
+    38,
+    71
    ],
    "stats": {
-    "dps": 40.75,
+    "dps": 27.25,
     "heal": 72,
     "sp": 72
    },
@@ -120342,7 +120435,8 @@
    "spell_power": {
     "heal": 72,
     "sp": 72
-   }
+   },
+   "table_dps": 40.75
   },
   "18397": {
    "name": "Elder Magus Pendant",
@@ -121315,9 +121409,13 @@
    "unique": true,
    "stats": {
     "heal": 22,
+    "mp5": 9,
     "sp": 7
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "mp5": 9
+   }
   },
   "18473": {
    "name": "Royal Seal of Eldre'Thalas",
@@ -121572,11 +121670,11 @@
    "subclass": 15,
    "speed": 1500,
    "dmg": [
-    39,
-    74
+    26,
+    49
    ],
    "stats": {
-    "dps": 37.666666666666664,
+    "dps": 25.0,
     "heal": 124,
     "int": 6,
     "mp5": 3,
@@ -121588,7 +121686,8 @@
    "spell_power": {
     "heal": 124,
     "sp": 41
-   }
+   },
+   "table_dps": 37.666666666666664
   },
   "18493": {
    "name": "Bulky Iron Spaulders",
@@ -122135,12 +122234,12 @@
    "subclass": 10,
    "speed": 2700,
    "dmg": [
-    116,
-    175
+    86,
+    130
    ],
    "stats": {
     "critRating": 14,
-    "dps": 53.888888888888886,
+    "dps": 40.0,
     "heal": 72,
     "int": 20,
     "sp": 72,
@@ -122151,7 +122250,8 @@
    "spell_power": {
     "heal": 72,
     "sp": 72
-   }
+   },
+   "table_dps": 53.888888888888886
   },
   "18535": {
    "name": "Milli's Shield",
@@ -122487,13 +122587,13 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    176,
-    264
+    131,
+    197
    ],
    "allow": 16,
    "unique": true,
    "stats": {
-    "dps": 73.33333333333333,
+    "dps": 54.666666666666664,
     "heal": 195,
     "int": 31,
     "sp": 65,
@@ -122503,7 +122603,8 @@
    "spell_power": {
     "heal": 195,
     "sp": 65
-   }
+   },
+   "table_dps": 73.33333333333333
   },
   "18609": {
    "name": "Anathema",
@@ -123253,11 +123354,11 @@
    "subclass": 5,
    "speed": 2700,
    "dmg": [
-    116,
-    175
+    86,
+    130
    ],
    "stats": {
-    "dps": 53.888888888888886,
+    "dps": 40.0,
     "heal": 135,
     "int": 26,
     "sp": 45,
@@ -123268,7 +123369,8 @@
    "spell_power": {
     "heal": 135,
     "sp": 45
-   }
+   },
+   "table_dps": 53.888888888888886
   },
   "18718": {
    "name": "Grand Crusader's Helm",
@@ -125048,11 +125150,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    185,
-    279
+    138,
+    207
    ],
    "stats": {
-    "dps": 77.33333333333333,
+    "dps": 57.5,
     "heal": 106,
     "int": 23,
     "sp": 106,
@@ -125062,7 +125164,8 @@
    "spell_power": {
     "heal": 106,
     "sp": 106
-   }
+   },
+   "table_dps": 77.33333333333333
   },
   "18875": {
    "name": "Salamander Scale Pants",
@@ -126000,12 +126103,12 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    138,
-    207
+    102,
+    154
    ],
    "unique": true,
    "stats": {
-    "dps": 55.64516129032258,
+    "dps": 41.29032258064516,
     "heal": 74,
     "int": 25,
     "sp": 74,
@@ -126015,7 +126118,8 @@
    "spell_power": {
     "heal": 74,
     "sp": 74
-   }
+   },
+   "table_dps": 55.64516129032258
   },
   "19102": {
    "name": "Crackling Staff",
@@ -126027,12 +126131,12 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    138,
-    207
+    102,
+    154
    ],
    "unique": true,
    "stats": {
-    "dps": 55.64516129032258,
+    "dps": 41.29032258064516,
     "heal": 74,
     "int": 25,
     "sp": 74,
@@ -126042,7 +126146,8 @@
    "spell_power": {
     "heal": 74,
     "sp": 74
-   }
+   },
+   "table_dps": 55.64516129032258
   },
   "19103": {
    "name": "Frostbite",
@@ -132611,11 +132716,11 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    165,
-    248
+    122,
+    184
    ],
    "stats": {
-    "dps": 62.57575757575758,
+    "dps": 46.36363636363637,
     "heal": 94,
     "hitRating": 20,
     "int": 10,
@@ -132626,7 +132731,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 94
-   }
+   },
+   "table_dps": 62.57575757575758
   },
   "19885": {
    "name": "Jin'do's Evil Eye",
@@ -134157,11 +134263,11 @@
    "subclass": 15,
    "speed": 1300,
    "dmg": [
-    31,
-    59
+    21,
+    39
    ],
    "stats": {
-    "dps": 34.61538461538461,
+    "dps": 23.076923076923077,
     "heal": 60,
     "int": 4,
     "sp": 60
@@ -134170,7 +134276,8 @@
    "spell_power": {
     "heal": 60,
     "sp": 60
-   }
+   },
+   "table_dps": 34.61538461538461
   },
   "20036": {
    "name": "Fire Ruby",
@@ -134609,13 +134716,13 @@
    "subclass": 10,
    "speed": 3400,
    "dmg": [
-    153,
-    231
+    114,
+    172
    ],
    "stats": {
     "armor": 120,
     "critRating": 28,
-    "dps": 56.470588235294116,
+    "dps": 42.05882352941177,
     "heal": 88,
     "int": 15,
     "sp": 88,
@@ -134624,7 +134731,8 @@
    "spell_power": {
     "heal": 88,
     "sp": 88
-   }
+   },
+   "table_dps": 56.470588235294116
   },
   "20070": {
    "name": "Sageclaw",
@@ -134636,13 +134744,13 @@
    "subclass": 15,
    "speed": 1700,
    "dmg": [
-    51,
-    96
+    34,
+    64
    ],
    "stats": {
     "armor": 30,
     "critRating": 14,
-    "dps": 43.23529411764706,
+    "dps": 28.823529411764707,
     "heal": 88,
     "sp": 88,
     "sta": 8
@@ -134650,7 +134758,8 @@
    "spell_power": {
     "heal": 88,
     "sp": 88
-   }
+   },
+   "table_dps": 43.23529411764706
   },
   "20071": {
    "name": "Talisman of Arathor",
@@ -136738,13 +136847,13 @@
    "subclass": 15,
    "speed": 1700,
    "dmg": [
-    51,
-    96
+    34,
+    64
    ],
    "stats": {
     "armor": 30,
     "critRating": 14,
-    "dps": 43.23529411764706,
+    "dps": 28.823529411764707,
     "heal": 88,
     "sp": 88,
     "sta": 8
@@ -136752,7 +136861,8 @@
    "spell_power": {
     "heal": 88,
     "sp": 88
-   }
+   },
+   "table_dps": 43.23529411764706
   },
   "20215": {
    "name": "Belt of Shriveled Heads",
@@ -136841,13 +136951,13 @@
    "subclass": 10,
    "speed": 3400,
    "dmg": [
-    153,
-    231
+    114,
+    172
    ],
    "stats": {
     "armor": 120,
     "critRating": 28,
-    "dps": 56.470588235294116,
+    "dps": 42.05882352941177,
     "heal": 88,
     "int": 15,
     "sp": 88,
@@ -136856,7 +136966,8 @@
    "spell_power": {
     "heal": 88,
     "sp": 88
-   }
+   },
+   "table_dps": 56.470588235294116
   },
   "20238": {
    "name": "90 Green Warrior Axe",
@@ -139541,17 +139652,18 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    118,
-    178
+    88,
+    133
    ],
    "stats": {
-    "dps": 44.84848484848485,
+    "dps": 33.484848484848484,
     "hitRating": 10,
     "int": 16,
     "spShadow": 73,
     "sta": 19
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 44.84848484848485
   },
   "20537": {
    "name": "Runed Stygian Boots",
@@ -139649,12 +139761,12 @@
    "subclass": 10,
    "speed": 2500,
    "dmg": [
-    90,
-    135
+    67,
+    101
    ],
    "stats": {
     "critRating": 14,
-    "dps": 45.0,
+    "dps": 33.6,
     "heal": 60,
     "hitRating": 10,
     "int": 10,
@@ -139666,7 +139778,8 @@
    "spell_power": {
     "heal": 60,
     "sp": 60
-   }
+   },
+   "table_dps": 45.0
   },
   "20561": {
    "name": "Flimsy Male Dwarf Mask",
@@ -140635,12 +140748,12 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    44,
-    83
+    29,
+    55
    ],
    "unique": true,
    "stats": {
-    "dps": 35.27777777777778,
+    "dps": 23.333333333333332,
     "heal": 52,
     "int": 3,
     "mp5": 4,
@@ -140649,7 +140762,8 @@
    "spell_power": {
     "heal": 52,
     "sp": 52
-   }
+   },
+   "table_dps": 35.27777777777778
   },
   "20648": {
    "name": "Cold Forged Hammer",
@@ -141742,11 +141856,11 @@
    "subclass": 10,
    "speed": 3400,
    "dmg": [
-    131,
-    197
+    97,
+    146
    ],
    "stats": {
-    "dps": 48.23529411764706,
+    "dps": 35.73529411764706,
     "heal": 54,
     "int": 22,
     "sp": 54,
@@ -141755,7 +141869,8 @@
    "spell_power": {
     "heal": 54,
     "sp": 54
-   }
+   },
+   "table_dps": 48.23529411764706
   },
   "20738": {
    "name": "Monster - Mace, Scepter of the Shifting Sands",
@@ -142688,13 +142803,13 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    189,
-    284
+    140,
+    211
    ],
    "unique": true,
    "stats": {
     "critRating": 14,
-    "dps": 78.83333333333333,
+    "dps": 58.5,
     "heal": 108,
     "hitRating": 20,
     "int": 33,
@@ -142704,7 +142819,8 @@
    "spell_power": {
     "heal": 108,
     "sp": 108
-   }
+   },
+   "table_dps": 78.83333333333333
   },
   "21275": {
    "name": "Blessed Qiraji Augur Staff",
@@ -142716,12 +142832,12 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    189,
-    284
+    140,
+    211
    ],
    "unique": true,
    "stats": {
-    "dps": 78.83333333333333,
+    "dps": 58.5,
     "heal": 203,
     "int": 24,
     "mp5": 15,
@@ -142731,7 +142847,8 @@
    "spell_power": {
     "heal": 203,
     "sp": 67
-   }
+   },
+   "table_dps": 78.83333333333333
   },
   "21276": {
    "name": "Blessed Qiraji Naturalist Staff UNUSED",
@@ -143927,12 +144044,12 @@
    "subclass": 4,
    "speed": 2400,
    "dmg": [
-    86,
-    161
+    57,
+    107
    ],
    "allow": 64,
    "stats": {
-    "dps": 51.458333333333336,
+    "dps": 34.16666666666667,
     "heal": 98,
     "int": 9,
     "sp": 98,
@@ -143942,7 +144059,8 @@
    "spell_power": {
     "heal": 98,
     "sp": 98
-   }
+   },
+   "table_dps": 51.458333333333336
   },
   "21399": {
    "name": "Ring of the Gathering Storm",
@@ -144097,14 +144215,14 @@
    "subclass": 4,
    "speed": 2600,
    "dmg": [
-    93,
-    175
+    62,
+    116
    ],
    "allow": 1024,
    "stats": {
     "agi": 7,
     "ap": 140,
-    "dps": 51.53846153846154,
+    "dps": 34.230769230769226,
     "heal": 98,
     "int": 11,
     "sp": 98,
@@ -144114,7 +144232,8 @@
    "spell_power": {
     "heal": 98,
     "sp": 98
-   }
+   },
+   "table_dps": 51.53846153846154
   },
   "21408": {
    "name": "Band of Unending Life",
@@ -144165,12 +144284,12 @@
    "subclass": 4,
    "speed": 2700,
    "dmg": [
-    97,
-    181
+    65,
+    121
    ],
    "allow": 16,
    "stats": {
-    "dps": 51.48148148148148,
+    "dps": 34.44444444444444,
     "heal": 184,
     "int": 11,
     "mp5": 4,
@@ -144180,7 +144299,8 @@
    "spell_power": {
     "heal": 184,
     "sp": 61
-   }
+   },
+   "table_dps": 51.48148148148148
   },
   "21411": {
    "name": "Ring of Infinite Wisdom",
@@ -144226,12 +144346,12 @@
    "subclass": 7,
    "speed": 2300,
    "dmg": [
-    83,
-    154
+    55,
+    103
    ],
    "allow": 128,
    "stats": {
-    "dps": 51.52173913043479,
+    "dps": 34.34782608695652,
     "heal": 98,
     "hitRating": 10,
     "int": 16,
@@ -144241,7 +144361,8 @@
    "spell_power": {
     "heal": 98,
     "sp": 98
-   }
+   },
+   "table_dps": 51.52173913043479
   },
   "21414": {
    "name": "Band of Vaulted Secrets",
@@ -145667,12 +145788,12 @@
    "subclass": 7,
    "speed": 2200,
    "dmg": [
-    88,
-    164
+    59,
+    110
    ],
    "unique": true,
    "stats": {
-    "dps": 57.272727272727266,
+    "dps": 38.40909090909091,
     "heal": 104,
     "int": 9,
     "sp": 104,
@@ -145682,7 +145803,8 @@
    "spell_power": {
     "heal": 104,
     "sp": 104
-   }
+   },
+   "table_dps": 57.272727272727266
   },
   "21522": {
    "name": "Shadowsong's Sorrow",
@@ -145715,12 +145837,12 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    72,
-    135
+    48,
+    90
    ],
    "unique": true,
    "stats": {
-    "dps": 57.5,
+    "dps": 38.333333333333336,
     "heal": 195,
     "int": 14,
     "sp": 65,
@@ -145730,7 +145852,8 @@
    "spell_power": {
     "heal": 195,
     "sp": 65
-   }
+   },
+   "table_dps": 57.5
   },
   "21524": {
    "name": "Red Winter Hat",
@@ -146042,7 +146165,11 @@
    "class": 4,
    "subclass": 0,
    "stats": {
+    "spellPen": 3,
     "sta": 8
+   },
+   "spell_power": {
+    "spellPen": 3
    },
    "unique_group": 714
   },
@@ -146055,7 +146182,11 @@
    "class": 4,
    "subclass": 0,
    "stats": {
+    "spellPen": 2,
     "sta": 4
+   },
+   "spell_power": {
+    "spellPen": 2
    },
    "unique_group": 714
   },
@@ -146728,13 +146859,13 @@
    "subclass": 7,
    "speed": 2300,
    "dmg": [
-    95,
-    178
+    63,
+    119
    ],
    "unique": true,
    "stats": {
     "critRating": 14,
-    "dps": 59.34782608695652,
+    "dps": 39.56521739130435,
     "heal": 106,
     "int": 7,
     "sp": 106,
@@ -146743,7 +146874,8 @@
    "spell_power": {
     "heal": 106,
     "sp": 106
-   }
+   },
+   "table_dps": 59.34782608695652
   },
   "21623": {
    "name": "Gauntlets of the Righteous Champion",
@@ -148088,11 +148220,11 @@
    "subclass": 4,
    "speed": 1800,
    "dmg": [
-    83,
-    156
+    55,
+    104
    ],
    "stats": {
-    "dps": 66.38888888888889,
+    "dps": 44.166666666666664,
     "heal": 210,
     "int": 19,
     "mp5": 3,
@@ -148102,7 +148234,8 @@
    "spell_power": {
     "heal": 210,
     "sp": 70
-   }
+   },
+   "table_dps": 66.38888888888889
   },
   "21856": {
    "name": "Neretzek, The Blood Drinker",
@@ -150016,15 +150149,16 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    47,
-    88
+    31,
+    59
    ],
    "stats": {
-    "dps": 37.5,
+    "dps": 25.0,
     "int": 5,
     "spFire": 81
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 37.5
   },
   "22267": {
    "name": "Spellweaver's Turban",
@@ -150410,11 +150544,11 @@
    "subclass": 4,
    "speed": 2700,
    "dmg": [
-    75,
-    141
+    50,
+    94
    ],
    "stats": {
-    "dps": 40.0,
+    "dps": 26.666666666666664,
     "heal": 131,
     "mp5": 5,
     "sp": 43,
@@ -150424,7 +150558,8 @@
    "spell_power": {
     "heal": 131,
     "sp": 43
-   }
+   },
+   "table_dps": 40.0
   },
   "22316": {
    "name": "Test Relic",
@@ -150647,11 +150782,11 @@
    "subclass": 7,
    "speed": 1500,
    "dmg": [
-    42,
-    80
+    28,
+    53
    ],
    "stats": {
-    "dps": 40.666666666666664,
+    "dps": 27.0,
     "heal": 72,
     "sp": 72
    },
@@ -150659,7 +150794,8 @@
    "spell_power": {
     "heal": 72,
     "sp": 72
-   }
+   },
+   "table_dps": 40.666666666666664
   },
   "22333": {
    "name": "Hammer of Divine Might",
@@ -150671,11 +150807,11 @@
    "subclass": 5,
    "speed": 2100,
    "dmg": [
-    89,
-    134
+    66,
+    99
    ],
    "stats": {
-    "dps": 53.095238095238095,
+    "dps": 39.285714285714285,
     "heal": 135,
     "int": 26,
     "sp": 45,
@@ -150685,7 +150821,8 @@
    "spell_power": {
     "heal": 135,
     "sp": 45
-   }
+   },
+   "table_dps": 53.095238095238095
   },
   "22334": {
    "name": "Band of Mending",
@@ -150714,11 +150851,11 @@
    "subclass": 10,
    "speed": 2100,
    "dmg": [
-    90,
-    136
+    67,
+    101
    ],
    "stats": {
-    "dps": 53.80952380952381,
+    "dps": 40.0,
     "heal": 72,
     "hitRating": 10,
     "int": 21,
@@ -150729,7 +150866,8 @@
    "spell_power": {
     "heal": 72,
     "sp": 72
-   }
+   },
+   "table_dps": 53.80952380952381
   },
   "22336": {
    "name": "Draconian Aegis of the Legion",
@@ -150957,11 +151095,11 @@
    "subclass": 15,
    "speed": 1500,
    "dmg": [
-    44,
-    84
+    29,
+    56
    ],
    "stats": {
-    "dps": 42.666666666666664,
+    "dps": 28.333333333333332,
     "heal": 74,
     "sp": 74,
     "sta": 13
@@ -150969,7 +151107,8 @@
    "spell_power": {
     "heal": 74,
     "sp": 74
-   }
+   },
+   "table_dps": 42.666666666666664
   },
   "22380": {
    "name": "Simone's Cultivating Hammer",
@@ -150981,11 +151120,11 @@
    "subclass": 4,
    "speed": 1800,
    "dmg": [
-    53,
-    100
+    35,
+    67
    ],
    "stats": {
-    "dps": 42.5,
+    "dps": 28.333333333333332,
     "heal": 139,
     "int": 6,
     "sp": 46
@@ -150993,7 +151132,8 @@
    "spell_power": {
     "heal": 139,
     "sp": 46
-   }
+   },
+   "table_dps": 42.5
   },
   "22383": {
    "name": "Sageblade",
@@ -151005,11 +151145,11 @@
    "subclass": 7,
    "speed": 1800,
    "dmg": [
-    58,
-    109
+    39,
+    73
    ],
    "stats": {
-    "dps": 46.388888888888886,
+    "dps": 31.11111111111111,
     "heal": 94,
     "hitRating": 10,
     "int": 6,
@@ -151019,7 +151159,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 94
-   }
+   },
+   "table_dps": 46.388888888888886
   },
   "22384": {
    "name": "Persuader",
@@ -151065,19 +151206,20 @@
    "subclass": 10,
    "speed": 2100,
    "dmg": [
-    90,
-    136
+    67,
+    101
    ],
    "stats": {
     "critRating": 14,
-    "dps": 53.80952380952381,
+    "dps": 40.0,
     "heal": 72,
     "sp": 72
    },
    "spell_power": {
     "heal": 72,
     "sp": 72
-   }
+   },
+   "table_dps": 53.80952380952381
   },
   "22394": {
    "name": "Staff of Metanoia",
@@ -151089,11 +151231,11 @@
    "subclass": 10,
    "speed": 2100,
    "dmg": [
-    89,
-    134
+    66,
+    99
    ],
    "stats": {
-    "dps": 53.095238095238095,
+    "dps": 39.285714285714285,
     "heal": 135,
     "int": 15,
     "sp": 45,
@@ -151104,7 +151246,8 @@
    "spell_power": {
     "heal": 135,
     "sp": 45
-   }
+   },
+   "table_dps": 53.095238095238095
   },
   "22395": {
    "name": "Totem of Rage",
@@ -151259,11 +151402,11 @@
    "subclass": 10,
    "speed": 2100,
    "dmg": [
-    87,
-    132
+    65,
+    98
    ],
    "stats": {
-    "dps": 52.14285714285714,
+    "dps": 38.80952380952381,
     "heal": 131,
     "mp5": 12,
     "sp": 43,
@@ -151273,7 +151416,8 @@
    "spell_power": {
     "heal": 131,
     "sp": 43
-   }
+   },
+   "table_dps": 52.14285714285714
   },
   "22407": {
    "name": "Helm of the New Moon",
@@ -151807,12 +151951,12 @@
    "subclass": 10,
    "speed": 3700,
    "dmg": [
-    133,
-    200
+    99,
+    149
    ],
    "stats": {
     "critRating": 14,
-    "dps": 45.0,
+    "dps": 33.51351351351351,
     "heal": 60,
     "mp5": 8,
     "sp": 60
@@ -151821,7 +151965,8 @@
    "spell_power": {
     "heal": 60,
     "sp": 60
-   }
+   },
+   "table_dps": 45.0
   },
   "22464": {
    "name": "Earthshatter Tunic",
@@ -153146,12 +153291,12 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    42,
-    79
+    28,
+    53
    ],
    "unique": true,
    "stats": {
-    "dps": 43.214285714285715,
+    "dps": 28.92857142857143,
     "heal": 74,
     "int": 8,
     "sp": 74,
@@ -153160,7 +153305,8 @@
    "spell_power": {
     "heal": 74,
     "sp": 74
-   }
+   },
+   "table_dps": 43.214285714285715
   },
   "22689": {
    "name": "Sanctified Leather Helm",
@@ -158205,12 +158351,12 @@
    "subclass": 15,
    "speed": 2000,
    "dmg": [
-    83,
-    155
+    55,
+    103
    ],
    "stats": {
     "critRating": 14,
-    "dps": 59.5,
+    "dps": 39.5,
     "heal": 106,
     "int": 8,
     "sp": 106,
@@ -158219,7 +158365,8 @@
    "spell_power": {
     "heal": 106,
     "sp": 106
-   }
+   },
+   "table_dps": 59.5
   },
   "23452": {
    "name": "Grand Marshal's Tome of Power",
@@ -158263,11 +158410,11 @@
    "subclass": 4,
    "speed": 2900,
    "dmg": [
-    138,
-    207
+    92,
+    138
    ],
    "stats": {
-    "dps": 59.48275862068966,
+    "dps": 39.6551724137931,
     "heal": 199,
     "int": 8,
     "mp5": 6,
@@ -158277,7 +158424,8 @@
    "spell_power": {
     "heal": 199,
     "sp": 66
-   }
+   },
+   "table_dps": 59.48275862068966
   },
   "23455": {
    "name": "Grand Marshal's Demolisher",
@@ -158331,11 +158479,11 @@
    "subclass": 4,
    "speed": 2900,
    "dmg": [
-    138,
-    207
+    92,
+    138
    ],
    "stats": {
-    "dps": 59.48275862068966,
+    "dps": 39.6551724137931,
     "heal": 199,
     "int": 8,
     "mp5": 6,
@@ -158345,7 +158493,8 @@
    "spell_power": {
     "heal": 199,
     "sp": 66
-   }
+   },
+   "table_dps": 59.48275862068966
   },
   "23465": {
    "name": "High Warlord's Destroyer",
@@ -158379,12 +158528,12 @@
    "subclass": 15,
    "speed": 2000,
    "dmg": [
-    83,
-    155
+    55,
+    103
    ],
    "stats": {
     "critRating": 14,
-    "dps": 59.5,
+    "dps": 39.5,
     "heal": 106,
     "int": 8,
     "sp": 106,
@@ -158393,7 +158542,8 @@
    "spell_power": {
     "heal": 106,
     "sp": 106
-   }
+   },
+   "table_dps": 59.5
   },
   "23467": {
    "name": "High Warlord's Quickblade",
@@ -166070,12 +166220,12 @@
    "subclass": 7,
    "speed": 2000,
    "dmg": [
-    40,
-    75
+    26,
+    50
    ],
    "allow": 128,
    "stats": {
-    "dps": 28.75,
+    "dps": 19.0,
     "heal": 48,
     "hitRating": 10,
     "sp": 48
@@ -166084,7 +166234,8 @@
    "spell_power": {
     "heal": 48,
     "sp": 48
-   }
+   },
+   "table_dps": 28.75
   },
   "217704": {
    "name": "Ironshod Bludgeon",
@@ -188477,11 +188628,11 @@
    "subclass": 4,
    "speed": 2200,
    "dmg": [
-    59,
-    111
+    39,
+    74
    ],
    "stats": {
-    "dps": 38.63636363636363,
+    "dps": 25.68181818181818,
     "heal": 68,
     "int": 10,
     "mp5": 2,
@@ -188492,7 +188643,8 @@
    "spell_power": {
     "heal": 68,
     "sp": 68
-   }
+   },
+   "table_dps": 38.63636363636363
   },
   "227936": {
    "name": "Diplomat Ring",
@@ -238993,11 +239145,11 @@
    "subclass": 10,
    "speed": 2200,
    "dmg": [
-    14,
-    22
+    11,
+    17
    ],
    "stats": {
-    "dps": 8.181818181818182,
+    "dps": 6.363636363636363,
     "heal": 4,
     "int": 2,
     "sp": 4
@@ -239005,7 +239157,8 @@
    "spell_power": {
     "heal": 4,
     "sp": 4
-   }
+   },
+   "table_dps": 8.181818181818182
   },
   "248584": {
    "name": "Monster - Sword, 2h - Kirin Tor",
@@ -239130,11 +239283,11 @@
    "subclass": 10,
    "speed": 2200,
    "dmg": [
-    43,
-    65
+    32,
+    49
    ],
    "stats": {
-    "dps": 24.545454545454543,
+    "dps": 18.409090909090907,
     "heal": 34,
     "int": 11,
     "sp": 34,
@@ -239143,7 +239296,8 @@
    "spell_power": {
     "heal": 34,
     "sp": 34
-   }
+   },
+   "table_dps": 24.545454545454543
   },
   "249393": {
    "name": "Soulstaff",
@@ -239155,11 +239309,11 @@
    "subclass": 10,
    "speed": 1800,
    "dmg": [
-    35,
-    53
+    26,
+    40
    ],
    "stats": {
-    "dps": 24.444444444444443,
+    "dps": 18.333333333333332,
     "heal": 34,
     "sp": 34,
     "spi": 11,
@@ -239168,7 +239322,8 @@
    "spell_power": {
     "heal": 34,
     "sp": 34
-   }
+   },
+   "table_dps": 24.444444444444443
   },
   "249394": {
    "name": "Orb of Mystic Insight",
@@ -239272,11 +239427,11 @@
    "subclass": 10,
    "speed": 2400,
    "dmg": [
-    83,
-    125
+    62,
+    93
    ],
    "stats": {
-    "dps": 43.333333333333336,
+    "dps": 32.29166666666667,
     "heal": 56,
     "int": 19,
     "sp": 56,
@@ -239285,7 +239440,8 @@
    "spell_power": {
     "heal": 56,
     "sp": 56
-   }
+   },
+   "table_dps": 43.333333333333336
   },
   "249454": {
    "name": "Dreamstaff",
@@ -239297,11 +239453,11 @@
    "subclass": 10,
    "speed": 2400,
    "dmg": [
-    83,
-    125
+    62,
+    93
    ],
    "stats": {
-    "dps": 43.333333333333336,
+    "dps": 32.29166666666667,
     "heal": 105,
     "sp": 35,
     "spi": 19,
@@ -239310,7 +239466,8 @@
    "spell_power": {
     "heal": 105,
     "sp": 35
-   }
+   },
+   "table_dps": 43.333333333333336
   },
   "249455": {
    "name": "Truesilver Conduit",
@@ -241738,11 +241895,11 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    45,
-    69
+    34,
+    51
    ],
    "stats": {
-    "dps": 20.357142857142858,
+    "dps": 15.178571428571429,
     "heal": 26,
     "sp": 26,
     "spi": 10
@@ -241751,7 +241908,8 @@
    "spell_power": {
     "heal": 26,
     "sp": 26
-   }
+   },
+   "table_dps": 20.357142857142858
   },
   "251932": {
    "name": "Sharpened Cirrusfly Stinger",
@@ -247572,11 +247730,11 @@
    "subclass": 10,
    "speed": 2500,
    "dmg": [
-    85,
-    128
+    63,
+    95
    ],
    "stats": {
-    "dps": 42.6,
+    "dps": 31.6,
     "heal": 48,
     "int": 16,
     "sp": 48,
@@ -247585,7 +247743,8 @@
    "spell_power": {
     "heal": 48,
     "sp": 48
-   }
+   },
+   "table_dps": 42.6
   },
   "260208": {
    "name": "Prelate's Orb",
@@ -247695,12 +247854,12 @@
    "subclass": 10,
    "speed": 2500,
    "dmg": [
-    93,
-    140
+    69,
+    104
    ],
    "stats": {
     "critRating": 14,
-    "dps": 46.6,
+    "dps": 34.6,
     "heal": 52,
     "sp": 52,
     "spi": 19
@@ -247709,7 +247868,8 @@
    "spell_power": {
     "heal": 52,
     "sp": 52
-   }
+   },
+   "table_dps": 46.6
   },
   "260215": {
    "name": "Wild Malleus",
@@ -248729,11 +248889,11 @@
    "subclass": 10,
    "speed": 2000,
    "dmg": [
-    16,
-    24
+    12,
+    18
    ],
    "stats": {
-    "dps": 10.0,
+    "dps": 7.5,
     "heal": 15,
     "int": 3,
     "sp": 5,
@@ -248743,7 +248903,8 @@
    "spell_power": {
     "heal": 15,
     "sp": 5
-   }
+   },
+   "table_dps": 10.0
   },
   "264501": {
    "name": "Ancient Skyborne Blade",
@@ -248980,11 +249141,11 @@
    "subclass": 15,
    "speed": 1500,
    "dmg": [
-    9,
-    18
+    6,
+    12
    ],
    "stats": {
-    "dps": 9.0,
+    "dps": 6.0,
     "heal": 10,
     "int": 2,
     "sp": 10
@@ -248993,7 +249154,8 @@
    "spell_power": {
     "heal": 10,
     "sp": 10
-   }
+   },
+   "table_dps": 9.0
   },
   "269717": {
    "name": "Wildgore Greatsword",
@@ -249132,11 +249294,11 @@
    "subclass": 4,
    "speed": 2100,
    "dmg": [
-    14,
-    26
+    9,
+    18
    ],
    "stats": {
-    "dps": 9.523809523809524,
+    "dps": 6.428571428571428,
     "heal": 12,
     "int": 2,
     "sp": 12
@@ -249145,7 +249307,8 @@
    "spell_power": {
     "heal": 12,
     "sp": 12
-   }
+   },
+   "table_dps": 9.523809523809524
   },
   "270006": {
    "name": "Boots of the People's Militia",
@@ -249988,11 +250151,11 @@
    "subclass": 15,
    "speed": 1900,
    "dmg": [
-    30,
-    57
+    20,
+    38
    ],
    "stats": {
-    "dps": 22.894736842105264,
+    "dps": 15.263157894736842,
     "heal": 34,
     "int": 7,
     "sp": 34
@@ -250000,7 +250163,8 @@
    "spell_power": {
     "heal": 34,
     "sp": 34
-   }
+   },
+   "table_dps": 22.894736842105264
   },
   "270070": {
    "name": "Madman's Blade",
@@ -250012,11 +250176,11 @@
    "subclass": 15,
    "speed": 1900,
    "dmg": [
-    29,
-    55
+    19,
+    37
    ],
    "stats": {
-    "dps": 22.105263157894736,
+    "dps": 14.73684210526316,
     "heal": 32,
     "sp": 32,
     "spi": 7
@@ -250024,7 +250188,8 @@
    "spell_power": {
     "heal": 32,
     "sp": 32
-   }
+   },
+   "table_dps": 22.105263157894736
   },
   "270071": {
    "name": "Dark Hearted Hammer",
@@ -250304,11 +250469,11 @@
    "subclass": 4,
    "speed": 2200,
    "dmg": [
-    41,
-    76
+    27,
+    51
    ],
    "stats": {
-    "dps": 26.59090909090909,
+    "dps": 17.727272727272727,
     "heal": 38,
     "int": 8,
     "sp": 38
@@ -250316,7 +250481,8 @@
    "spell_power": {
     "heal": 38,
     "sp": 38
-   }
+   },
+   "table_dps": 26.59090909090909
   },
   "270089": {
    "name": "Ironforge Agent's Gloves",
@@ -250956,11 +251122,11 @@
    "subclass": 10,
    "speed": 3200,
    "dmg": [
-    41,
-    62
+    30,
+    46
    ],
    "stats": {
-    "dps": 16.09375,
+    "dps": 11.875,
     "heal": 18,
     "sp": 18
    },
@@ -250968,7 +251134,8 @@
    "spell_power": {
     "heal": 18,
     "sp": 18
-   }
+   },
+   "table_dps": 16.09375
   },
   "270229": {
    "name": "Treads of the Protector Golem",
@@ -251201,11 +251368,11 @@
    "subclass": 15,
    "speed": 1700,
    "dmg": [
-    14,
-    27
+    9,
+    18
    ],
    "stats": {
-    "dps": 12.058823529411764,
+    "dps": 7.9411764705882355,
     "heal": 18,
     "int": 4,
     "sp": 18
@@ -251214,7 +251381,8 @@
    "spell_power": {
     "heal": 18,
     "sp": 18
-   }
+   },
+   "table_dps": 12.058823529411764
   },
   "271096": {
    "name": "Aetherwisp Bracers",
@@ -251491,14 +251659,15 @@
    "subclass": 10,
    "speed": 3600,
    "dmg": [
-    58,
-    88
+    43,
+    66
    ],
    "stats": {
-    "dps": 20.27777777777778,
+    "dps": 15.13888888888889,
     "spFrost": 32
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 20.27777777777778
   },
   "271216": {
    "name": "Scepter of the Abandoned",
@@ -251510,11 +251679,11 @@
    "subclass": 4,
    "speed": 2600,
    "dmg": [
-    26,
-    50
+    17,
+    33
    ],
    "stats": {
-    "dps": 14.615384615384615,
+    "dps": 9.615384615384615,
     "heal": 24,
     "sp": 24
    },
@@ -251522,7 +251691,8 @@
    "spell_power": {
     "heal": 24,
     "sp": 24
-   }
+   },
+   "table_dps": 14.615384615384615
   },
   "271217": {
    "name": "Corpse Chopper",
@@ -251629,11 +251799,11 @@
    "subclass": 0,
    "speed": 2400,
    "dmg": [
-    28,
-    54
+    19,
+    36
    ],
    "stats": {
-    "dps": 17.083333333333336,
+    "dps": 11.458333333333334,
     "heal": 26,
     "sp": 26,
     "str": 6
@@ -251641,7 +251811,8 @@
    "spell_power": {
     "heal": 26,
     "sp": 26
-   }
+   },
+   "table_dps": 17.083333333333336
   },
   "271665": {
    "name": "Thendal Survivalist's Boots",
@@ -252270,11 +252441,11 @@
    "subclass": 10,
    "speed": 2600,
    "dmg": [
-    57,
-    87
+    43,
+    65
    ],
    "stats": {
-    "dps": 27.69230769230769,
+    "dps": 20.76923076923077,
     "heal": 67,
     "mp5": 5,
     "sp": 22,
@@ -252283,7 +252454,8 @@
    "spell_power": {
     "heal": 67,
     "sp": 22
-   }
+   },
+   "table_dps": 27.69230769230769
   },
   "271768": {
    "name": "Songblade Stabilizer",
@@ -252382,11 +252554,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    64,
-    96
+    47,
+    72
    ],
    "stats": {
-    "dps": 26.666666666666668,
+    "dps": 19.833333333333332,
     "heal": 30,
     "int": 8,
     "sp": 30,
@@ -252395,7 +252567,8 @@
    "spell_power": {
     "heal": 30,
     "sp": 30
-   }
+   },
+   "table_dps": 26.666666666666668
   },
   "271798": {
    "name": "Desperate Barrier",
@@ -252421,11 +252594,11 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    25,
-    48
+    17,
+    32
    ],
    "stats": {
-    "dps": 20.27777777777778,
+    "dps": 13.61111111111111,
     "heal": 30,
     "int": 5,
     "sp": 30,
@@ -252434,7 +252607,8 @@
    "spell_power": {
     "heal": 30,
     "sp": 30
-   }
+   },
+   "table_dps": 20.27777777777778
   },
   "271800": {
    "name": "Scavenged Magram Armament",
@@ -252506,11 +252680,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    89,
-    134
+    66,
+    100
    ],
    "stats": {
-    "dps": 37.166666666666664,
+    "dps": 27.666666666666668,
     "heal": 48,
     "int": 12,
     "sp": 48,
@@ -252520,7 +252694,8 @@
    "spell_power": {
     "heal": 48,
     "sp": 48
-   }
+   },
+   "table_dps": 37.166666666666664
   },
   "271804": {
    "name": "Soulsplatter Mace",
@@ -252532,11 +252707,11 @@
    "subclass": 4,
    "speed": 1800,
    "dmg": [
-    41,
-    62
+    27,
+    41
    ],
    "stats": {
-    "dps": 28.61111111111111,
+    "dps": 18.88888888888889,
     "heal": 48,
     "int": 6,
     "sp": 48,
@@ -252546,7 +252721,8 @@
    "spell_power": {
     "heal": 48,
     "sp": 48
-   }
+   },
+   "table_dps": 28.61111111111111
   },
   "271805": {
    "name": "Thrice-Damned Effigy",
@@ -252668,7 +252844,11 @@
    "class": 4,
    "subclass": 0,
    "stats": {
+    "mp5": 5,
     "sta": 10
+   },
+   "spell_power": {
+    "mp5": 5
    },
    "unique_group": 715
   },
@@ -252694,7 +252874,11 @@
    "class": 4,
    "subclass": 0,
    "stats": {
+    "mp5": 3,
     "sta": 7
+   },
+   "spell_power": {
+    "mp5": 3
    },
    "unique_group": 715
   },
@@ -252995,11 +253179,11 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    40,
-    76
+    27,
+    50
    ],
    "stats": {
-    "dps": 41.42857142857143,
+    "dps": 27.5,
     "heal": 72,
     "int": 11,
     "sp": 72,
@@ -253010,7 +253194,8 @@
    "spell_power": {
     "heal": 72,
     "sp": 72
-   }
+   },
+   "table_dps": 41.42857142857143
   },
   "271929": {
    "name": "Clever Expeditionary's Spellblade",
@@ -253022,11 +253207,11 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    34,
-    64
+    23,
+    43
    ],
    "stats": {
-    "dps": 35.0,
+    "dps": 23.571428571428573,
     "heal": 60,
     "int": 10,
     "sp": 60,
@@ -253037,7 +253222,8 @@
    "spell_power": {
     "heal": 60,
     "sp": 60
-   }
+   },
+   "table_dps": 35.0
   },
   "271930": {
    "name": "Clever Expeditionary's Spellblade",
@@ -253049,11 +253235,11 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    28,
-    53
+    19,
+    36
    ],
    "stats": {
-    "dps": 28.92857142857143,
+    "dps": 19.642857142857142,
     "heal": 48,
     "int": 8,
     "sp": 48,
@@ -253064,7 +253250,8 @@
    "spell_power": {
     "heal": 48,
     "sp": 48
-   }
+   },
+   "table_dps": 28.92857142857143
   },
   "271932": {
    "name": "Insurgent's Manifesto",
@@ -253443,7 +253630,11 @@
    "class": 4,
    "subclass": 0,
    "stats": {
+    "mp5": 3,
     "sta": 7
+   },
+   "spell_power": {
+    "mp5": 3
    },
    "unique_group": 715
   },
@@ -253469,7 +253660,11 @@
    "class": 4,
    "subclass": 0,
    "stats": {
+    "mp5": 5,
     "sta": 10
+   },
+   "spell_power": {
+    "mp5": 5
    },
    "unique_group": 715
   },
@@ -253772,11 +253967,11 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    40,
-    76
+    27,
+    50
    ],
    "stats": {
-    "dps": 41.42857142857143,
+    "dps": 27.5,
     "heal": 72,
     "int": 11,
     "sp": 72,
@@ -253787,7 +253982,8 @@
    "spell_power": {
     "heal": 72,
     "sp": 72
-   }
+   },
+   "table_dps": 41.42857142857143
   },
   "272084": {
    "name": "Darkspear Insurgent's Spellblade",
@@ -253799,11 +253995,11 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    34,
-    64
+    23,
+    43
    ],
    "stats": {
-    "dps": 35.0,
+    "dps": 23.571428571428573,
     "heal": 60,
     "int": 10,
     "sp": 60,
@@ -253814,7 +254010,8 @@
    "spell_power": {
     "heal": 60,
     "sp": 60
-   }
+   },
+   "table_dps": 35.0
   },
   "272085": {
    "name": "Darkspear Insurgent's Spellblade",
@@ -253826,11 +254023,11 @@
    "subclass": 15,
    "speed": 1400,
    "dmg": [
-    28,
-    53
+    19,
+    36
    ],
    "stats": {
-    "dps": 28.92857142857143,
+    "dps": 19.642857142857142,
     "heal": 48,
     "int": 8,
     "sp": 48,
@@ -253841,7 +254038,8 @@
    "spell_power": {
     "heal": 48,
     "sp": 48
-   }
+   },
+   "table_dps": 28.92857142857143
   },
   "272087": {
    "name": "Tome of the Darkspear Prophecy",
@@ -254514,11 +254712,11 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    31,
-    59
+    21,
+    39
    ],
    "stats": {
-    "dps": 25.0,
+    "dps": 16.666666666666668,
     "heal": 36,
     "int": 4,
     "sp": 36,
@@ -254527,7 +254725,8 @@
    "spell_power": {
     "heal": 36,
     "sp": 36
-   }
+   },
+   "table_dps": 25.0
   },
   "272184": {
    "name": "Amulet of Vengeance",
@@ -257508,11 +257707,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    147,
-    222
+    109,
+    165
    ],
    "stats": {
-    "dps": 61.5,
+    "dps": 45.666666666666664,
     "heal": 94,
     "int": 20,
     "sp": 94,
@@ -257522,7 +257721,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 94
-   }
+   },
+   "table_dps": 61.5
   },
   "272604": {
    "name": "Premier High Warlord's Greatsword",
@@ -258111,11 +258311,11 @@
    "subclass": 4,
    "speed": 2900,
    "dmg": [
-    96,
-    178
+    64,
+    119
    ],
    "stats": {
-    "dps": 47.241379310344826,
+    "dps": 31.551724137931036,
     "heal": 176,
     "int": 7,
     "mp5": 5,
@@ -258125,7 +258325,8 @@
    "spell_power": {
     "heal": 176,
     "sp": 58
-   }
+   },
+   "table_dps": 47.241379310344826
   },
   "272682": {
    "name": "Premier High Warlord's Destroyer",
@@ -258159,12 +258360,12 @@
    "subclass": 15,
    "speed": 2000,
    "dmg": [
-    66,
-    123
+    44,
+    82
    ],
    "stats": {
     "critRating": 14,
-    "dps": 47.25,
+    "dps": 31.5,
     "heal": 94,
     "int": 7,
     "sp": 94,
@@ -258173,7 +258374,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 94
-   }
+   },
+   "table_dps": 47.25
   },
   "272684": {
    "name": "Premier High Warlord's Quickblade",
@@ -260702,11 +260904,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    147,
-    222
+    109,
+    165
    ],
    "stats": {
-    "dps": 61.5,
+    "dps": 45.666666666666664,
     "heal": 94,
     "int": 20,
     "sp": 94,
@@ -260716,7 +260918,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 94
-   }
+   },
+   "table_dps": 61.5
   },
   "272851": {
    "name": "Premier Grand Marshal's Claymore",
@@ -260821,12 +261024,12 @@
    "subclass": 15,
    "speed": 2000,
    "dmg": [
-    66,
-    123
+    44,
+    82
    ],
    "stats": {
     "critRating": 14,
-    "dps": 47.25,
+    "dps": 31.5,
     "heal": 94,
     "int": 7,
     "sp": 94,
@@ -260835,7 +261038,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 94
-   }
+   },
+   "table_dps": 47.25
   },
   "272857": {
    "name": "Premier Grand Marshal's Warhammer",
@@ -260847,11 +261051,11 @@
    "subclass": 4,
    "speed": 2900,
    "dmg": [
-    96,
-    178
+    64,
+    119
    ],
    "stats": {
-    "dps": 47.241379310344826,
+    "dps": 31.551724137931036,
     "heal": 176,
     "int": 7,
     "mp5": 5,
@@ -260861,7 +261065,8 @@
    "spell_power": {
     "heal": 176,
     "sp": 58
-   }
+   },
+   "table_dps": 47.241379310344826
   },
   "272858": {
    "name": "Premier Grand Marshal's Demolisher",
@@ -260949,11 +261154,11 @@
    "subclass": 4,
    "speed": 2400,
    "dmg": [
-    20,
-    39
+    13,
+    26
    ],
    "stats": {
-    "dps": 12.291666666666668,
+    "dps": 8.125,
     "heal": 33,
     "sp": 11,
     "spi": 4
@@ -260962,7 +261167,8 @@
    "spell_power": {
     "heal": 33,
     "sp": 11
-   }
+   },
+   "table_dps": 12.291666666666668
   },
   "272998": {
    "name": "Bone Knuckles",
@@ -261011,14 +261217,15 @@
    "subclass": 15,
    "speed": 1600,
    "dmg": [
-    13,
-    26
+    9,
+    17
    ],
    "stats": {
-    "dps": 12.1875,
+    "dps": 8.125,
     "spi": 4
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 12.1875
   },
   "273005": {
    "name": "Satyrskin Cloak",
@@ -261355,11 +261562,11 @@
    "subclass": 10,
    "speed": 3600,
    "dmg": [
-    80,
-    120
+    59,
+    90
    ],
    "stats": {
-    "dps": 27.77777777777778,
+    "dps": 20.694444444444443,
     "heal": 36,
     "sp": 36,
     "spellPen": 3,
@@ -261369,7 +261576,8 @@
    "spell_power": {
     "heal": 36,
     "sp": 36
-   }
+   },
+   "table_dps": 27.77777777777778
   },
   "273041": {
    "name": "Slitherwrap Girdle",
@@ -261556,11 +261764,11 @@
    "subclass": 15,
    "speed": 1600,
    "dmg": [
-    24,
-    45
+    16,
+    30
    ],
    "stats": {
-    "dps": 21.5625,
+    "dps": 14.375,
     "heal": 36,
     "hp5": 8,
     "sp": 36,
@@ -261570,7 +261778,8 @@
    "spell_power": {
     "heal": 36,
     "sp": 36
-   }
+   },
+   "table_dps": 21.5625
   },
   "273054": {
    "name": "Cartilage Shapers",
@@ -263884,11 +264093,11 @@
    "subclass": 7,
    "speed": 2300,
    "dmg": [
-    26,
-    50
+    17,
+    33
    ],
    "stats": {
-    "dps": 16.521739130434785,
+    "dps": 10.869565217391305,
     "heal": 28,
     "sp": 28
    },
@@ -263896,7 +264105,8 @@
    "spell_power": {
     "heal": 28,
     "sp": 28
-   }
+   },
+   "table_dps": 16.521739130434785
   },
   "273643": {
    "name": "Worgenbane Talisman",
@@ -264227,11 +264437,11 @@
    "subclass": 7,
    "speed": 2300,
    "dmg": [
-    31,
-    59
+    21,
+    39
    ],
    "stats": {
-    "dps": 19.565217391304348,
+    "dps": 13.043478260869566,
     "heal": 34,
     "sp": 34
    },
@@ -264239,7 +264449,8 @@
    "spell_power": {
     "heal": 34,
     "sp": 34
-   }
+   },
+   "table_dps": 19.565217391304348
   },
   "273828": {
    "name": "Recoiling Gnarlybark Staff",
@@ -265988,11 +266199,11 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    57,
-    86
+    42,
+    64
    ],
    "stats": {
-    "dps": 25.53571428571429,
+    "dps": 18.92857142857143,
     "heal": 34,
     "mp5": 5,
     "sp": 34,
@@ -266002,7 +266213,8 @@
    "spell_power": {
     "heal": 34,
     "sp": 34
-   }
+   },
+   "table_dps": 25.53571428571429
   },
   "274159": {
    "name": "Thorncursed Grips",
@@ -267673,16 +267885,17 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    85,
-    128
+    63,
+    95
    ],
    "stats": {
-    "dps": 38.035714285714285,
+    "dps": 28.214285714285715,
     "hitRating": 10,
     "spFrost": 59,
     "spi": 20
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 38.035714285714285
   },
   "274383": {
    "name": "Kanai's Knife",
@@ -267804,11 +268017,11 @@
    "subclass": 10,
    "speed": 3200,
    "dmg": [
-    127,
-    191
+    94,
+    142
    ],
    "stats": {
-    "dps": 49.6875,
+    "dps": 36.875,
     "heal": 66,
     "int": 23,
     "sp": 66,
@@ -267817,7 +268030,8 @@
    "spell_power": {
     "heal": 66,
     "sp": 66
-   }
+   },
+   "table_dps": 49.6875
   },
   "274425": {
    "name": "White Obsidian Wand",
@@ -267882,11 +268096,11 @@
    "subclass": 1,
    "speed": 2800,
    "dmg": [
-    87,
-    131
+    64,
+    97
    ],
    "stats": {
-    "dps": 38.92857142857143,
+    "dps": 28.750000000000004,
     "heal": 94,
     "int": 12,
     "sp": 31
@@ -267895,7 +268109,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 31
-   }
+   },
+   "table_dps": 38.92857142857143
   },
   "274431": {
    "name": "Sandstorm Staff",
@@ -267907,16 +268122,17 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    97,
-    146
+    72,
+    108
    ],
    "stats": {
-    "dps": 40.5,
+    "dps": 30.0,
     "mp5": 8,
     "spNature": 64,
     "sta": 13
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 40.5
   },
   "274432": {
    "name": "Stone Keeper Spire",
@@ -267928,12 +268144,12 @@
    "subclass": 10,
    "speed": 3200,
    "dmg": [
-    109,
-    164
+    81,
+    122
    ],
    "stats": {
     "armor": 180,
-    "dps": 42.65625,
+    "dps": 31.71875,
     "heal": 105,
     "sp": 35,
     "sta": 19
@@ -267942,7 +268158,8 @@
    "spell_power": {
     "heal": 105,
     "sp": 35
-   }
+   },
+   "table_dps": 42.65625
   },
   "274444": {
    "name": "Greater Insignia of the Horde",
@@ -268288,11 +268505,11 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    96,
-    145
+    71,
+    108
    ],
    "stats": {
-    "dps": 36.515151515151516,
+    "dps": 27.12121212121212,
     "heal": 46,
     "int": 11,
     "sp": 46,
@@ -268303,7 +268520,8 @@
    "spell_power": {
     "heal": 46,
     "sp": 46
-   }
+   },
+   "table_dps": 36.515151515151516
   },
   "274607": {
    "name": "Viscera Spaulders",
@@ -268578,11 +268796,11 @@
    "subclass": 15,
    "speed": 1600,
    "dmg": [
-    35,
-    66
+    23,
+    44
    ],
    "stats": {
-    "dps": 31.5625,
+    "dps": 20.9375,
     "heal": 54,
     "sp": 54,
     "spellPen": 2
@@ -268591,7 +268809,8 @@
    "spell_power": {
     "heal": 54,
     "sp": 54
-   }
+   },
+   "table_dps": 31.5625
   },
   "274648": {
    "name": "The Desert Rose",
@@ -268720,11 +268939,11 @@
    "subclass": 0,
    "speed": 2300,
    "dmg": [
-    51,
-    95
+    34,
+    63
    ],
    "stats": {
-    "dps": 31.739130434782613,
+    "dps": 21.086956521739133,
     "heal": 54,
     "sp": 54,
     "sta": 10
@@ -268733,7 +268952,8 @@
    "spell_power": {
     "heal": 54,
     "sp": 54
-   }
+   },
+   "table_dps": 31.739130434782613
   },
   "274659": {
    "name": "Bloodsand Belt",
@@ -269411,11 +269631,11 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    30,
-    56
+    20,
+    38
    ],
    "stats": {
-    "dps": 23.88888888888889,
+    "dps": 16.11111111111111,
     "heal": 63,
     "int": 7,
     "sp": 21
@@ -269423,7 +269643,8 @@
    "spell_power": {
     "heal": 63,
     "sp": 21
-   }
+   },
+   "table_dps": 23.88888888888889
   },
   "274952": {
    "name": "Jom-jom's Gabbar",
@@ -269617,11 +269838,11 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    38,
-    71
+    25,
+    48
    ],
    "stats": {
-    "dps": 30.27777777777778,
+    "dps": 20.27777777777778,
     "heal": 52,
     "int": 5,
     "sp": 52,
@@ -269631,7 +269852,8 @@
    "spell_power": {
     "heal": 52,
     "sp": 52
-   }
+   },
+   "table_dps": 30.27777777777778
   },
   "274999": {
    "name": "Shadecaster's Leggings",
@@ -270117,11 +270339,11 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    118,
-    178
+    88,
+    133
    ],
    "stats": {
-    "dps": 44.84848484848485,
+    "dps": 33.484848484848484,
     "heal": 94,
     "int": 12,
     "sp": 31,
@@ -270131,7 +270353,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 31
-   }
+   },
+   "table_dps": 44.84848484848485
   },
   "275293": {
    "name": "Barkskin Scepter",
@@ -270143,11 +270366,11 @@
    "subclass": 4,
    "speed": 2000,
    "dmg": [
-    48,
-    90
+    32,
+    60
    ],
    "stats": {
-    "dps": 34.5,
+    "dps": 23.0,
     "heal": 50,
     "int": 13,
     "sp": 50
@@ -270155,7 +270378,8 @@
    "spell_power": {
     "heal": 50,
     "sp": 50
-   }
+   },
+   "table_dps": 34.5
   },
   "275296": {
    "name": "Deadwood Boomstick",
@@ -270687,11 +270911,11 @@
    "subclass": 15,
    "speed": 1600,
    "dmg": [
-    39,
-    73
+    26,
+    49
    ],
    "stats": {
-    "dps": 35.0,
+    "dps": 23.4375,
     "heal": 97,
     "sp": 32,
     "spi": 4
@@ -270699,7 +270923,8 @@
    "spell_power": {
     "heal": 97,
     "sp": 32
-   }
+   },
+   "table_dps": 35.0
   },
   "275648": {
    "name": "Purified Gnarlybark Staff",
@@ -270711,12 +270936,12 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    113,
-    171
+    84,
+    127
    ],
    "stats": {
     "critRating": 14,
-    "dps": 45.806451612903224,
+    "dps": 34.03225806451613,
     "heal": 52,
     "sp": 52,
     "spi": 19
@@ -270724,7 +270949,8 @@
    "spell_power": {
     "heal": 52,
     "sp": 52
-   }
+   },
+   "table_dps": 45.806451612903224
   },
   "275649": {
    "name": "Bramblebark Barrier",
@@ -270819,11 +271045,11 @@
    "subclass": 4,
    "speed": 2500,
    "dmg": [
-    60,
-    113
+    40,
+    75
    ],
    "stats": {
-    "dps": 34.6,
+    "dps": 23.0,
     "heal": 94,
     "int": 11,
     "sp": 31
@@ -270831,7 +271057,8 @@
    "spell_power": {
     "heal": 94,
     "sp": 31
-   }
+   },
+   "table_dps": 34.6
   },
   "275700": {
    "name": "Glaive Thrower Muffler",
@@ -271145,11 +271372,11 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    42,
-    80
+    28,
+    53
    ],
    "stats": {
-    "dps": 33.888888888888886,
+    "dps": 22.5,
     "heal": 50,
     "sp": 50,
     "spi": 8,
@@ -271158,7 +271385,8 @@
    "spell_power": {
     "heal": 50,
     "sp": 50
-   }
+   },
+   "table_dps": 33.888888888888886
   },
   "275837": {
    "name": "Felflick's Fire Flicker",
@@ -271499,11 +271727,11 @@
    "subclass": 5,
    "speed": 3300,
    "dmg": [
-    133,
-    200
+    99,
+    149
    ],
    "stats": {
-    "dps": 50.45454545454546,
+    "dps": 37.57575757575758,
     "heal": 127,
     "int": 21,
     "sp": 42,
@@ -271514,7 +271742,8 @@
    "spell_power": {
     "heal": 127,
     "sp": 42
-   }
+   },
+   "table_dps": 50.45454545454546
   },
   "276071": {
    "name": "The Black Helm",
@@ -271967,12 +272196,12 @@
    "subclass": 5,
    "speed": 3700,
    "dmg": [
-    152,
-    228
+    113,
+    170
    ],
    "stats": {
     "critRating": 14,
-    "dps": 51.35135135135135,
+    "dps": 38.24324324324324,
     "heal": 68,
     "int": 16,
     "sp": 68,
@@ -271982,7 +272211,8 @@
    "spell_power": {
     "heal": 68,
     "sp": 68
-   }
+   },
+   "table_dps": 51.35135135135135
   },
   "276398": {
    "name": "Scarlet Malice",
@@ -272052,11 +272282,11 @@
    "subclass": 4,
    "speed": 2400,
    "dmg": [
-    66,
-    123
+    44,
+    82
    ],
    "stats": {
-    "dps": 39.375,
+    "dps": 26.25,
     "heal": 127,
     "sp": 42,
     "spi": 10,
@@ -272066,7 +272296,8 @@
    "spell_power": {
     "heal": 127,
     "sp": 42
-   }
+   },
+   "table_dps": 39.375
   },
   "276419": {
    "name": "Lightcrest Hammer",
@@ -272236,12 +272467,12 @@
    "subclass": 7,
    "speed": 2000,
    "dmg": [
-    25,
-    48
+    17,
+    32
    ],
    "allow": 128,
    "stats": {
-    "dps": 18.25,
+    "dps": 12.25,
     "heal": 32,
     "int": 7,
     "sp": 32
@@ -272250,7 +272481,8 @@
    "spell_power": {
     "heal": 32,
     "sp": 32
-   }
+   },
+   "table_dps": 18.25
   },
   "276632": {
    "name": "Wit's Edge",
@@ -272262,12 +272494,12 @@
    "subclass": 7,
    "speed": 2000,
    "dmg": [
-    59,
-    111
+    39,
+    74
    ],
    "allow": 128,
    "stats": {
-    "dps": 42.5,
+    "dps": 28.25,
     "heal": 74,
     "int": 4,
     "sp": 74,
@@ -272277,7 +272509,8 @@
    "spell_power": {
     "heal": 74,
     "sp": 74
-   }
+   },
+   "table_dps": 42.5
   },
   "276685": {
    "name": "Militia Bow",
@@ -272829,11 +273062,11 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    15,
-    29
+    10,
+    19
    ],
    "stats": {
-    "dps": 12.222222222222221,
+    "dps": 8.055555555555555,
     "heal": 16,
     "int": 2,
     "sp": 16,
@@ -272842,7 +273075,8 @@
    "spell_power": {
     "heal": 16,
     "sp": 16
-   }
+   },
+   "table_dps": 12.222222222222221
   },
   "276889": {
    "name": "Thornwoven Shield",
@@ -275283,11 +275517,11 @@
    "subclass": 4,
    "speed": 2800,
    "dmg": [
-    12,
-    24
+    8,
+    16
    ],
    "stats": {
-    "dps": 6.428571428571429,
+    "dps": 4.285714285714286,
     "heal": 4,
     "int": 1,
     "sp": 4,
@@ -275296,7 +275530,8 @@
    "spell_power": {
     "heal": 4,
     "sp": 4
-   }
+   },
+   "table_dps": 6.428571428571429
   },
   "277248": {
    "name": "Notched Ritual Rib",
@@ -275308,11 +275543,11 @@
    "subclass": 15,
    "speed": 1700,
    "dmg": [
-    36,
-    67
+    24,
+    45
    ],
    "stats": {
-    "dps": 30.294117647058826,
+    "dps": 20.294117647058822,
     "heal": 52,
     "int": 9,
     "sp": 52,
@@ -275321,7 +275556,8 @@
    "spell_power": {
     "heal": 52,
     "sp": 52
-   }
+   },
+   "table_dps": 30.294117647058826
   },
   "277250": {
    "name": "The Skullcracker",
@@ -275502,11 +275738,11 @@
    "subclass": 0,
    "speed": 2300,
    "dmg": [
-    18,
-    35
+    12,
+    23
    ],
    "stats": {
-    "dps": 11.521739130434783,
+    "dps": 7.608695652173914,
     "heal": 16,
     "int": 2,
     "sp": 16,
@@ -275516,7 +275752,8 @@
    "spell_power": {
     "heal": 16,
     "sp": 16
-   }
+   },
+   "table_dps": 11.521739130434783
   },
   "277289": {
    "name": "Traveler's Shawl",
@@ -277038,11 +277275,11 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    108,
-    163
+    80,
+    121
    ],
    "stats": {
-    "dps": 41.06060606060606,
+    "dps": 30.454545454545457,
     "heal": 101,
     "hp5": 22,
     "sp": 33,
@@ -277053,7 +277290,8 @@
    "spell_power": {
     "heal": 101,
     "sp": 33
-   }
+   },
+   "table_dps": 41.06060606060606
   },
   "279854": {
    "name": "Twilight Initiate's Belt",
@@ -277261,11 +277499,11 @@
    "subclass": 4,
    "speed": 2400,
    "dmg": [
-    20,
-    39
+    13,
+    26
    ],
    "stats": {
-    "dps": 12.291666666666668,
+    "dps": 8.125,
     "heal": 30,
     "sp": 10,
     "sta": 3
@@ -277274,7 +277512,8 @@
    "spell_power": {
     "heal": 30,
     "sp": 10
-   }
+   },
+   "table_dps": 12.291666666666668
   },
   "279875": {
    "name": "Spare Part Bindings",
@@ -277464,11 +277703,11 @@
    "subclass": 7,
    "speed": 1900,
    "dmg": [
-    38,
-    71
+    25,
+    47
    ],
    "stats": {
-    "dps": 28.68421052631579,
+    "dps": 18.947368421052634,
     "heal": 48,
     "sp": 48,
     "spi": 5,
@@ -277478,7 +277717,8 @@
    "spell_power": {
     "heal": 48,
     "sp": 48
-   }
+   },
+   "table_dps": 28.68421052631579
   },
   "279887": {
    "name": "I'lalai Flayer",
@@ -277561,9 +277801,13 @@
     "armor": 37,
     "heal": 14,
     "int": 10,
+    "mp5": 4,
     "sp": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "mp5": 4
+   }
   },
   "279893": {
    "name": "Nama's Cherished Necklace",
@@ -278156,11 +278400,11 @@
    "subclass": 10,
    "speed": 3200,
    "dmg": [
-    138,
-    207
+    102,
+    154
    ],
    "stats": {
-    "dps": 53.90625,
+    "dps": 40.0,
     "heal": 72,
     "int": 19,
     "mp5": 7,
@@ -278171,7 +278415,8 @@
    "spell_power": {
     "heal": 72,
     "sp": 72
-   }
+   },
+   "table_dps": 53.90625
   },
   "280024": {
    "name": "Legplates of Reinforced Crystal",
@@ -278682,11 +278927,11 @@
    "subclass": 13,
    "speed": 2200,
    "dmg": [
-    58,
-    108
+    38,
+    72
    ],
    "stats": {
-    "dps": 37.72727272727273,
+    "dps": 24.999999999999996,
     "heal": 124,
     "hitRating": 6,
     "sp": 41,
@@ -278697,7 +278942,8 @@
    "spell_power": {
     "heal": 124,
     "sp": 41
-   }
+   },
+   "table_dps": 37.72727272727273
   },
   "280078": {
    "name": "Apprentice's Protective Treads",
@@ -278775,11 +279021,11 @@
    "subclass": 10,
    "speed": 3600,
    "dmg": [
-    141,
-    212
+    104,
+    157
    ],
    "stats": {
-    "dps": 49.02777777777778,
+    "dps": 36.25,
     "heal": 66,
     "hitRating": 15,
     "int": 15,
@@ -278790,7 +279036,8 @@
    "spell_power": {
     "heal": 66,
     "sp": 66
-   }
+   },
+   "table_dps": 49.02777777777778
   },
   "280083": {
    "name": "Truesight Rifle",
@@ -279139,11 +279386,11 @@
    "subclass": 13,
    "speed": 2400,
    "dmg": [
-    46,
-    86
+    30,
+    57
    ],
    "stats": {
-    "dps": 27.5,
+    "dps": 18.125,
     "heal": 86,
     "sp": 28,
     "sta": 5
@@ -279151,7 +279398,8 @@
    "spell_power": {
     "heal": 86,
     "sp": 28
-   }
+   },
+   "table_dps": 27.5
   },
   "280607": {
    "name": "Lightning's Grasp",
@@ -279163,11 +279411,11 @@
    "subclass": 13,
    "speed": 2200,
    "dmg": [
-    42,
-    79
+    28,
+    52
    ],
    "stats": {
-    "dps": 27.499999999999996,
+    "dps": 18.18181818181818,
     "heal": 46,
     "int": 6,
     "sp": 46
@@ -279175,7 +279423,8 @@
    "spell_power": {
     "heal": 46,
     "sp": 46
-   }
+   },
+   "table_dps": 27.499999999999996
   },
   "280623": {
    "name": "Veteran Adventurer's Rucksack",
@@ -279602,11 +279851,11 @@
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    20,
-    31
+    15,
+    23
    ],
    "stats": {
-    "dps": 7.7272727272727275,
+    "dps": 5.757575757575758,
     "heal": 4,
     "int": 2,
     "sp": 4
@@ -279614,7 +279863,8 @@
    "spell_power": {
     "heal": 4,
     "sp": 4
-   }
+   },
+   "table_dps": 7.7272727272727275
   },
   "281275": {
    "name": "Mantle of Scaleslaying",
@@ -279921,11 +280171,11 @@
    "subclass": 15,
    "speed": 1700,
    "dmg": [
-    15,
-    29
+    10,
+    19
    ],
    "stats": {
-    "dps": 12.941176470588236,
+    "dps": 8.529411764705882,
     "heal": 18,
     "int": 4,
     "sp": 18
@@ -279933,7 +280183,8 @@
    "spell_power": {
     "heal": 18,
     "sp": 18
-   }
+   },
+   "table_dps": 12.941176470588236
   },
   "281298": {
    "name": "Ti'ik's Tattered Trousers",
@@ -280115,11 +280366,11 @@
    "subclass": 10,
    "speed": 3400,
    "dmg": [
-    72,
-    109
+    54,
+    81
    ],
    "stats": {
-    "dps": 26.61764705882353,
+    "dps": 19.852941176470587,
     "heal": 36,
     "int": 11,
     "sp": 36,
@@ -280129,7 +280380,8 @@
    "spell_power": {
     "heal": 36,
     "sp": 36
-   }
+   },
+   "table_dps": 26.61764705882353
   },
   "281313": {
    "name": "Trusty Sword",
@@ -280338,11 +280590,11 @@
    "subclass": 4,
    "speed": 2400,
    "dmg": [
-    66,
-    123
+    44,
+    82
    ],
    "stats": {
-    "dps": 39.375,
+    "dps": 26.25,
     "heal": 68,
     "int": 10,
     "sp": 68,
@@ -280352,7 +280604,8 @@
    "spell_power": {
     "heal": 68,
     "sp": 68
-   }
+   },
+   "table_dps": 39.375
   },
   "281587": {
    "name": "Greatflank Flayer",
@@ -281330,11 +281583,11 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    24,
-    46
+    16,
+    31
    ],
    "stats": {
-    "dps": 19.444444444444443,
+    "dps": 13.055555555555555,
     "heal": 56,
     "sp": 18,
     "spi": 5,
@@ -281344,7 +281597,8 @@
    "spell_power": {
     "heal": 56,
     "sp": 18
-   }
+   },
+   "table_dps": 19.444444444444443
   },
   "281891": {
    "name": "Fishscale Hauberk",
@@ -281499,11 +281753,11 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    102,
-    154
+    76,
+    114
    ],
    "stats": {
-    "dps": 42.666666666666664,
+    "dps": 31.666666666666668,
     "heal": 56,
     "int": 19,
     "sp": 56,
@@ -281513,7 +281767,8 @@
    "spell_power": {
     "heal": 56,
     "sp": 56
-   }
+   },
+   "table_dps": 42.666666666666664
   },
   "282008": {
    "name": "Wyrmak's Cuirass",
@@ -281594,15 +281849,16 @@
    "subclass": 10,
    "speed": 2000,
    "dmg": [
-    62,
-    93
+    46,
+    69
    ],
    "stats": {
-    "dps": 38.75,
+    "dps": 28.75,
     "spShadow": 52,
     "sta": 21
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 38.75
   },
   "282019": {
    "name": "Braided Seer Stones",
@@ -283150,11 +283406,11 @@
    "subclass": 10,
    "speed": 2500,
    "dmg": [
-    21,
-    32
+    16,
+    24
    ],
    "stats": {
-    "dps": 10.6,
+    "dps": 8.0,
     "heal": 8,
     "sp": 8,
     "spi": 4
@@ -283163,7 +283419,8 @@
    "spell_power": {
     "heal": 8,
     "sp": 8
-   }
+   },
+   "table_dps": 10.6
   },
   "284174": {
    "name": "Serrated Shadowclaw",
@@ -283522,11 +283779,11 @@
    "subclass": 15,
    "speed": 2600,
    "dmg": [
-    56,
-    105
+    37,
+    70
    ],
    "stats": {
-    "dps": 30.96153846153846,
+    "dps": 20.576923076923077,
     "heal": 44,
     "int": 6,
     "sp": 44,
@@ -283536,7 +283793,8 @@
    "spell_power": {
     "heal": 44,
     "sp": 44
-   }
+   },
+   "table_dps": 30.96153846153846
   },
   "284285": {
    "name": "Feardred's Gauntlets",
@@ -283583,11 +283841,11 @@
    "subclass": 10,
    "speed": 2600,
    "dmg": [
-    18,
-    28
+    13,
+    21
    ],
    "stats": {
-    "dps": 8.846153846153847,
+    "dps": 6.538461538461538,
     "heal": 6,
     "int": 3,
     "sp": 6
@@ -283596,7 +283854,8 @@
    "spell_power": {
     "heal": 6,
     "sp": 6
-   }
+   },
+   "table_dps": 8.846153846153847
   },
   "284320": {
    "name": "Flayed Scorpid Bands",
@@ -284181,11 +284440,11 @@
    "subclass": 10,
    "speed": 3100,
    "dmg": [
-    92,
-    139
+    68,
+    103
    ],
    "stats": {
-    "dps": 37.25806451612903,
+    "dps": 27.58064516129032,
     "heal": 40,
     "int": 10,
     "sp": 40,
@@ -284195,7 +284454,8 @@
    "spell_power": {
     "heal": 40,
     "sp": 40
-   }
+   },
+   "table_dps": 37.25806451612903
   },
   "284859": {
    "name": "Silithid Sinew Crossbow",
@@ -284569,11 +284829,11 @@
    "subclass": 10,
    "speed": 2800,
    "dmg": [
-    12,
-    19
+    9,
+    14
    ],
    "stats": {
-    "dps": 5.5357142857142865,
+    "dps": 4.107142857142858,
     "heal": 2,
     "sp": 2,
     "sta": 1
@@ -284582,7 +284842,8 @@
    "spell_power": {
     "heal": 2,
     "sp": 2
-   }
+   },
+   "table_dps": 5.5357142857142865
   },
   "285239": {
    "name": "Explorer's Shortsword",
@@ -285170,11 +285431,11 @@
    "subclass": 10,
    "speed": 2500,
    "dmg": [
-    43,
-    65
+    32,
+    49
    ],
    "stats": {
-    "dps": 21.6,
+    "dps": 16.2,
     "heal": 28,
     "sp": 28,
     "spi": 9,
@@ -285184,7 +285445,8 @@
    "spell_power": {
     "heal": 28,
     "sp": 28
-   }
+   },
+   "table_dps": 21.6
   },
   "285351": {
    "name": "Foreman's Enforcers",
@@ -285858,16 +286120,17 @@
    "subclass": 15,
    "speed": 1700,
    "dmg": [
-    32,
-    61
+    21,
+    40
    ],
    "stats": {
-    "dps": 27.35294117647059,
+    "dps": 17.941176470588236,
     "int": 7,
     "spFrost": 56,
     "spi": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "table_dps": 27.35294117647059
   },
   "286650": {
    "name": "Pyromancer's Baton",
@@ -287090,11 +287353,11 @@
    "subclass": 10,
    "speed": 2400,
    "dmg": [
-    89,
-    134
+    66,
+    100
    ],
    "stats": {
-    "dps": 46.458333333333336,
+    "dps": 34.583333333333336,
     "heal": 62,
     "int": 21,
     "sp": 62,
@@ -287104,7 +287367,8 @@
    "spell_power": {
     "heal": 62,
     "sp": 62
-   }
+   },
+   "table_dps": 46.458333333333336
   },
   "287026": {
    "name": "Escape Plan",
@@ -287234,12 +287498,12 @@
    "subclass": 15,
    "speed": 1800,
    "dmg": [
-    49,
-    93
+    33,
+    62
    ],
    "stats": {
     "critRating": 14,
-    "dps": 39.44444444444444,
+    "dps": 26.38888888888889,
     "heal": 68,
     "sp": 68,
     "spi": -10,
@@ -287249,7 +287513,8 @@
    "spell_power": {
     "heal": 68,
     "sp": 68
-   }
+   },
+   "table_dps": 39.44444444444444
   },
   "287035": {
    "name": "Demon Worshipper's Necklace",
@@ -288116,13 +288381,13 @@
    "subclass": 10,
    "speed": 3000,
    "dmg": [
-    97,
-    146
+    72,
+    108
    ],
    "allow": 16,
    "unique": true,
    "stats": {
-    "dps": 40.5,
+    "dps": 30.0,
     "heal": 112,
     "int": 18,
     "sp": 37,
@@ -288133,7 +288398,8 @@
    "spell_power": {
     "heal": 112,
     "sp": 37
-   }
+   },
+   "table_dps": 40.5
   },
   "289297": {
    "name": "Anathema",
