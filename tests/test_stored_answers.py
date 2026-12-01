@@ -8,8 +8,10 @@ from __future__ import annotations
 import json
 import os
 import stat
+import time
 
 import pytest
+import time_machine
 
 from tests.test_prebuilt import CHAR, CountingStore, body_of, page_open, without_clock
 from tests.test_tenancy import FRIEND, OWNER, env, friend_ready, server, vl  # noqa: F401
@@ -142,6 +144,14 @@ def test_one_account_never_reads_another_s_set(tmp_path, monkeypatch):
     second.prebuilt.path().write_bytes(first.prebuilt.path().read_bytes())
     third, _ = app_on(tmp_path, monkeypatch, other)
     assert third.prebuilt.get(f"char:{CHAR}") is None and not third.prebuilt.path().exists()
+    # The clock's part and the unknown-name memo are per process and account:
+    # an hour on, the second still has no set to move on, and a name the
+    # first account's store lacks costs the second its own read.
+    with time_machine.travel(time.time() + 3600, tick=False):
+        assert third.prebuilt.check() == "first build"
+        key = next(k for k in third.prebuilt.answers if k.startswith("dungeons:"))  # its rested XP moves on
+        assert third.cached(key, lambda: None) == prebuilt.on_top(key, third.prebuilt.get(key))
+    assert not first.known("Nobody") and first._misses and not third._misses
 
 
 def test_a_friend_s_set_is_in_their_folder_and_goes_with_them(server):  # noqa: F811
