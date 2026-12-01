@@ -356,6 +356,7 @@ def main(argv: list[str]) -> int:
         patterns = {**c_pat, **patterns}
         vendor = {**c_vend, **vendor}
         codex_src = {"tag": tag, "file": a.codex.name, "licence": "GPL-3.0",
+                     "notice": "Polestar_Codex/LICENSE-DATA.txt",
                      "files": ["Polestar_Codex/Items*.lua", "Polestar_Codex/Recipes*.lua"],
                      "note": "vendor prices (the client's ItemSparse BuyPrice per vendor stack) and patterns' skill, "
                              "for the items the guides buy",

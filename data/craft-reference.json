@@ -14,6 +14,7 @@
    "tag": "v0.4.4.1",
    "file": "Polestar-0.4.4.1.zip",
    "licence": "GPL-3.0",
+   "notice": "Polestar_Codex/LICENSE-DATA.txt",
    "files": [
     "Polestar_Codex/Items*.lua",
     "Polestar_Codex/Recipes*.lua"
@@ -34,7 +35,7 @@
     "addon/Polestar_Guides_Alliance/Guides.lua",
     "addon/Polestar_Guides_Horde/Guides.lua"
    ],
-   "why": "Polestar v0.4.4's regenerated profession guides (and v0.4.4.1's, re-checked 2026-12-01) no longer carry the trainer recipe prices and \"from\" skills or the rank prices and levels, and its Codex prices only the patterns and goods the guides still buy: these come from v0.4.3.1's guide notes (tools/polestar_notes.py), until a Polestar release or another first source carries them again.",
+   "why": "Polestar v0.4.4's regenerated profession guides (and v0.4.4.1's, re-checked 2026-12-01) no longer carry the trainer recipe prices and \"from\" skills, the rank prices, or the levels the release's steps lack, and its Codex prices only the patterns and goods the guides still buy: these come from v0.4.3.1's guide notes (tools/polestar_notes.py), until a Polestar release or another first source carries them again.",
    "rows": {
     "trainer": 67,
     "pattern_vendor": 3,

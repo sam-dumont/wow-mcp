@@ -30,6 +30,7 @@ URL = "https://github.com/fitzforge/polestar/releases/download/{tag}/{name}"
 GROUPS = ("item", "recipe")  # Codex.lua ITEM_GROUPS that hold vendor goods and patterns
 REGISTER = re.compile(r'C\.Register\("(\w+)", "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"')
 FILES = re.compile(r"Polestar_Codex/(?:Items\d+|Recipes\d+)\.lua")
+MAX_MEMBER = 32 << 20  # the largest Codex file is 1.7 MB (v0.4.4.1)
 
 
 def tag() -> str:
@@ -75,11 +76,23 @@ def parse(text: str) -> dict[int, list[str]]:
 
 
 def records(zip_path: Path) -> dict[int, list[str]]:
+    """Every item and recipe record of the zip's Codex files. A Codex file that is too big, isn't UTF-8 or
+    holds no record stops the export, named: a format change upstream must not thin a table quietly."""
     out: dict[int, list[str]] = {}
     with zipfile.ZipFile(zip_path) as z:
-        for n in sorted(z.namelist()):
-            if FILES.fullmatch(n):
-                out.update(parse(z.read(n).decode("utf-8")))
+        for info in sorted(z.infolist(), key=lambda i: i.filename):
+            n = info.filename
+            if not FILES.fullmatch(n):
+                continue
+            if info.file_size > MAX_MEMBER:
+                raise SystemExit(f"{zip_path}: {n} is {info.file_size} bytes, over {MAX_MEMBER}")
+            try:
+                got = parse(z.read(n).decode("utf-8"))
+            except UnicodeDecodeError as e:
+                raise SystemExit(f"{zip_path}: {n} isn't UTF-8 ({e})") from e
+            if not got:
+                raise SystemExit(f"{zip_path}: {n} holds no Codex item or recipe record")
+            out.update(got)
     if not out:
         raise SystemExit(f"{zip_path}: no Codex item records")
     return out

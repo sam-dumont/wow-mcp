@@ -8,13 +8,15 @@ vendor price ("teaches ... for 15s"), vendor goods' prices ("44 {item:2321}
 (44s)"), a profession rank's price and character level. Re-checked on
 v0.4.4.1 (2026-12-01, a code-only point release: its data files are byte for
 byte v0.4.4's), every file of the release zip and of the source tree at the
-tag: the trainer prices and rank prices and levels are in neither (Polestar
-builds them from a local ForeverTDB it never ships). The patterns' and vendor
+tag: the trainer recipe prices and "from" skills and the rank prices are in
+neither (Polestar builds them from a local ForeverTDB it never ships); each
+rank's character level is in the release's Train steps (their `level` goal),
+which tools/trainers/export.py reads first. The patterns' and vendor
 goods' prices are in the release's Codex, which the craft export now reads
 first (tools/polestar_codex.py), for every item a guide buys. The craft and
 trainer exports read the rest from the compiled guide packs of TAG (owner,
-2026-11-30): the trainer recipes, the rank prices and levels, and the few
-patterns and goods v0.4.4's guides no longer buy. The pin can go when a
+2026-11-30): the trainer recipes, the rank prices, the levels the release's
+steps lack, and the few patterns and goods v0.4.4's guides no longer buy. The pin can go when a
 Polestar release carries them again, or another first source does.
 
 Only the three compiled packs and the travel table dump.lua loads are fetched (raw.githubusercontent.com at the
@@ -45,7 +47,8 @@ FILES = {
 }
 URL = "https://raw.githubusercontent.com/fitzforge/polestar/{commit}/{path}"
 WHY = ("Polestar v0.4.4's regenerated profession guides (and v0.4.4.1's, re-checked 2026-12-01) no longer carry "
-       "the trainer recipe prices and \"from\" skills or the rank prices and levels, and its Codex prices only "
+       "the trainer recipe prices and \"from\" skills, the rank prices, or the levels the release's steps lack, "
+       "and its Codex prices only "
        "the patterns and goods the guides still buy: these come from "
        f"{TAG}'s guide notes (tools/polestar_notes.py), until a Polestar release or another first source "
        "carries them again.")
