@@ -1108,7 +1108,8 @@ def make_handler(root: App, tenancy=None):
                     except Exception:  # noqa: BLE001 - the friends list unreadable: the owner's alone
                         apps = [root]
                     body = json.dumps({"status": "ok", **pages.health(), **prebuilt.health(apps), **drive.health(),
-                                       **copies.stats(), **root.uploads.health()}).encode() + b"\n"
+                                       **copies.stats(), **root.uploads.health(),
+                                       **(root.mcp.health() if root.mcp is not None else {})}).encode() + b"\n"
                     return self.send(200, body, "application/json")
                 if not full and app.public_off():  # what the static server says for a site built with it off
                     return self.not_found()
@@ -1619,6 +1620,7 @@ def main() -> int:
             print(e.code, file=sys.stderr)
             return 2
         print(f"mcp: on {app.bind}:{run.port}, path {app.mcp.path}", flush=True)
+        print("mcp: call log on, one mcp_call line per tool call (docs/self-host/monitoring.md)", flush=True)
     if app.view == "full":
         from wowstats import analysis
 

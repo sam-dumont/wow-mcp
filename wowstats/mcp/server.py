@@ -205,6 +205,11 @@ CLIENTS_COLLECTION = "mcp-oauth-proxy-clients"
 UNUSED_CLIENT_TTL = 24 * 3600
 
 
+# Where emit writes: stdout, except under `mcp-stdio`, whose stdout carries
+# the protocol (wowstats.mcp.stdio sets stderr).
+LOG_TO: list = [None]
+
+
 def emit(event: str, level: int = logging.INFO, **fields: object) -> None:
     """One audit line, JSON (without OpenTelemetry:
     the line is the record)."""
@@ -212,7 +217,73 @@ def emit(event: str, level: int = logging.INFO, **fields: object) -> None:
     line = {"ts": round(time.time(), 3), "level": logging.getLevelName(level).lower(), "event": f"mcp_{event}",
             "msg": f"mcp: {event}" + "".join(f" {k}={v}" for k, v in body.items() if k in ("result", "tool")),
             **body}
-    print(json.dumps(line, separators=(",", ":"), default=str), flush=True)
+    print(json.dumps(line, separators=(",", ":"), default=str), file=LOG_TO[0] or sys.stdout, flush=True)
+
+
+# ---------------------------------------------------------------- the call log
+
+# One `mcp_call` line per tool call (docs/self-host/monitoring.md, "What the
+# logs show"): the tool, how long, the result, the answer's size. An error's
+# class and the message the model got, cut at MESSAGE_CHARS. Never the
+# arguments, the answer or who asked: the run's own events
+# (wowstats.analysis.drive, `analysis_run`) say what a run did. A run on the
+# live server (2026-12-01) left 48 proxy lines in 4 minutes and nothing here.
+MESSAGE_CHARS = 200
+# The call-time histogram's upper bounds, in seconds: past a minute, since
+# the proxy's stopped at 5 s and hid two calls of about 15 s.
+CALL_BUCKETS = (0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 15.0, 30.0, 60.0)
+RESULTS = ("ok", "tool_error", "error")
+# `caller` on each line: who called, as a value only this process can
+# compute. A keyed BLAKE2b of the token's `sub|client_id` under a key made at
+# start and never written anywhere: two sessions that interleave tell apart,
+# a restart gives new values, and nothing leads back to a person. A call
+# without a token (MCP_AUTH=none, mcp-stdio) is CALLER_LOCAL.
+_CALLER_KEY = secrets.token_bytes(16)
+CALLER_LOCAL = "local"
+_STATS_LOCK = threading.Lock()
+_CALLS: dict[str, dict[str, int]] = {}
+_SECONDS: dict[str, dict] = {}
+
+
+def caller_of(client: str, key: bytes | None = None) -> str:
+    """The opaque `caller` for a `sub|client_id` string (10 hex), or CALLER_LOCAL."""
+    if client == CALLER_LOCAL:
+        return CALLER_LOCAL
+    return hashlib.blake2b(client.encode(), key=key or _CALLER_KEY, digest_size=5).hexdigest()
+
+
+def note_call(tool: str, result: str, seconds: float, size: int, error: str | None = None,
+              message: str | None = None, caller: str | None = None) -> None:
+    """Count one call (health) and log it. `tool` is a registry name: the
+    counters' labels stay the registry's and the three results."""
+    with _STATS_LOCK:
+        by = _CALLS.setdefault(tool, dict.fromkeys(RESULTS, 0))
+        by[result] += 1
+        h = _SECONDS.setdefault(tool, {"le": [0] * len(CALL_BUCKETS), "count": 0, "sum": 0.0})
+        for i, b in enumerate(CALL_BUCKETS):
+            if seconds <= b:
+                h["le"][i] += 1
+        h["count"] += 1
+        h["sum"] += seconds
+    emit("call", logging.ERROR if result == "error" else logging.INFO, tool=tool, result=result, caller=caller,
+         seconds=round(seconds, 1), bytes=size, error=error,
+         message=message[:MESSAGE_CHARS] if message is not None else None)
+
+
+def health() -> dict:
+    """For /healthz: calls by tool and result, and each tool's call time as
+    cumulative buckets (`le`, upper bounds in seconds, then "+Inf"), the
+    sum and the count, since the process started. No names, no arguments."""
+    with _STATS_LOCK:
+        return {"mcp_calls": {t: dict(by) for t, by in sorted(_CALLS.items())},
+                "mcp_call_seconds": {t: {"le": {**{str(b): n for b, n in zip(CALL_BUCKETS, h["le"], strict=True)},
+                                                "+Inf": h["count"]},
+                                         "sum": round(h["sum"], 3), "count": h["count"]}
+                                     for t, h in sorted(_SECONDS.items())}}
+
+
+def _size(r: ToolResult) -> int:
+    return sum(len(c.text.encode("utf-8")) for c in r.content if isinstance(c, TextContent))
 
 
 def _csv(v: str | None) -> list[str]:
@@ -299,26 +370,39 @@ class WowTool(Tool):
     _live: Any = PrivateAttr(default=None)
 
     async def run(self, arguments: dict[str, Any]) -> ToolResult:
+        t0 = time.monotonic()
         try:
-            return await self._run(arguments)
+            tok = get_access_token()
+            caller = caller_of(f"{_sub()}|{getattr(tok, 'client_id', '')}" if tok is not None else CALLER_LOCAL)
+            r, result, error = await self._call(arguments, caller)
+            note_call(self.name, result, time.monotonic() - t0, _size(r), error,
+                      r.content[0].text if r.is_error and r.content else None, caller)
+            return r
         finally:
             if self._live is not None:  # a task's run ends: its caller may start another
                 self._live.done()
 
-    async def _run(self, arguments: dict[str, Any]) -> ToolResult:
+    async def _call(self, arguments: dict[str, Any], caller: str) -> tuple[ToolResult, str, str | None]:
+        """The result, its outcome for the call log (RESULTS) and, for an
+        error, the exception's class name."""
         sub = _sub()
         try:
             ctx = self._who.ctx(sub)
         except PermissionError as e:
-            return ToolResult(content=[TextContent(type="text", text=str(e))], is_error=True)
+            return (ToolResult(content=[TextContent(type="text", text=str(e))], is_error=True), "tool_error",
+                    type(e).__name__)
         reg = tools.mcp_tools(ctx)
         if self.name not in {t.name for t in reg}:
-            return ToolResult(content=[TextContent(type="text", text=f"unknown tool: {self.name}")], is_error=True)
+            return (ToolResult(content=[TextContent(type="text", text=f"unknown tool: {self.name}")], is_error=True),
+                    "tool_error", None)
         registry = tools.TOOLS if reg == tools.TOOLS else reg
         tok = get_access_token()
         client = f"{sub}|{getattr(tok, 'client_id', '')}" if tok is not None else "local"
 
         def go():
+            from wowstats.analysis import drive
+
+            drive.CALLER.set(caller)  # the run's "run opened" line names it (wowstats.analysis.drive)
             out = tools.call(ctx, self.name, dict(arguments or {}), registry)
             return out, reminder.REMINDER.notice(ctx, client, self.name)
 
@@ -328,17 +412,18 @@ class WowTool(Tool):
             # its answer is dropped. Inline, the call waits for it as before.
             out, notice = await anyio.to_thread.run_sync(go, abandon_on_cancel=tasks.in_task())
         except tools.ToolError as e:
-            return ToolResult(content=[TextContent(type="text", text=str(e))], is_error=True)
-        except Exception:  # a bug in a tool: say so to the model, keep the details in the log
+            return (ToolResult(content=[TextContent(type="text", text=str(e))], is_error=True), "tool_error",
+                    type(e).__name__)
+        except Exception as e:  # a bug in a tool: say so to the model, keep the details in the log
             log.exception("tool %s failed", self.name)
-            emit("call", logging.ERROR, tool=self.name, result="error")
-            return ToolResult(content=[TextContent(type="text", text=f"{self.name} failed inside the server; see "
-                                                                     "its log")], is_error=True)
+            return (ToolResult(content=[TextContent(type="text", text=f"{self.name} failed inside the server; see "
+                                                                      "its log")], is_error=True), "error",
+                    type(e).__name__)
         out = wowhead.annotate(out)
         if notice and isinstance(out, dict):  # once in a while: the refresh nudge (reminder.py)
             out = {**out, "notice": notice}
         text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
-        return ToolResult(content=[TextContent(type="text", text=text)], structured_content=out)
+        return ToolResult(content=[TextContent(type="text", text=text)], structured_content=out), "ok", None
 
 
 def annotations(spec: tools.Tool) -> ToolAnnotations:
