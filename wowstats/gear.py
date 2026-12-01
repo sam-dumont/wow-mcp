@@ -3131,10 +3131,21 @@ def gain_words(u: dict) -> str:
         return f"+{u.get('gain') or 0:.1f} points, {why[0].lower()}{why[1:]}"
     if u.get("bis_pct") is None:
         return f"+{u.get('gain') or 0:.1f} points"
-    name = u.get("slot_name") or "gear"
-    slot = "weapons" if name in ("Main hand", "Off hand") else name.lower()
+    return f"{share_words(u)} on your {slot_words(u)}"
+
+
+def share_words(u: dict) -> str:
+    """The BiS share from what's worn to the item, "70% → 91%" or "empty →
+    91%": the figure an Overview move leads with (insights.move_figure),
+    the start of gain_words' line. Only for an item with a share (bis_pct)."""
     worn = u.get("bis_pct_worn")
-    return f"{'empty' if worn is None else f'{worn}%'} → {u['bis_pct']}% on your {slot}"
+    return f"{'empty' if worn is None else f'{worn}%'} → {u['bis_pct']}%"
+
+
+def slot_words(u: dict) -> str:
+    """The slot as the lines say it: "chest", and "weapons" for a hand (one setup)."""
+    name = u.get("slot_name") or "gear"
+    return "weapons" if name in ("Main hand", "Off hand") else name.lower()
 
 
 # What marks an answer as carrying a gear score (scored): a badge or BiS

@@ -37,7 +37,7 @@ def load(b, url):
     pg = ctx.new_page()
     t0 = time.monotonic()
     pg.goto(url, wait_until="commit")
-    pg.locator("#home .ovtiles").first.wait_for(state="attached", timeout=limit(COLD_S) * 2000)
+    pg.locator("#home .ovcards").first.wait_for(state="attached", timeout=limit(COLD_S) * 2000)
     pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=limit(COLD_S) * 2000)
     settled = time.monotonic() - t0
     last, paths = pg.evaluate("""() => {

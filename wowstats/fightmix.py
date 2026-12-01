@@ -381,13 +381,17 @@ def like_for_like(before: list[dict], after: list[dict], seconds: str = "dur_s")
                         "there; they stay in the mix and the all-fights numbers") if any(healers) else None}
     low = [c for c in out["coverage"] if c is None or c < LFL_FLOOR]
     if not shared or low:
-        out["why"] = (f"under {round(LFL_FLOOR * 100)}% of a side's fights in cells both sides have kills in "
-                      f"(uses {used[0]} of {len(before)} and {used[1]} of {len(after)})")
+        # In a player's words (review of #467: "cells" is ours): a like fight is the same level gap,
+        # pull size, elites, group and pet.
+        out["why"] = (f"too few like fights: under {round(LFL_FLOOR * 100)}% of the fights before or after have "
+                      f"one like it on the other side (same level gap, pull size, elites, group and pet; "
+                      f"{used[0]} of {len(before)} before, {used[1]} of {len(after)} after)")
         return out
     kills = [sum(side[k]["kills"] for k in shared) for side in (a, b)]
     if min(used) < MATCH_MIN_FIGHTS or min(kills) < CHANGE_MIN_KILLS:
-        out["why"] = (f"under {MATCH_MIN_FIGHTS} fights or {CHANGE_MIN_KILLS} kills on a side in cells both "
-                      f"sides have kills in (fights {used[0]} and {used[1]}, kills {kills[0]} and {kills[1]})")
+        out["why"] = (f"too few like fights: under {MATCH_MIN_FIGHTS} fights or {CHANGE_MIN_KILLS} kills on a "
+                      f"side among the fights like the other side's ({used[0]} and {used[1]} fights, "
+                      f"{kills[0]} and {kills[1]} kills)")
         return out
     weight = {k: a[k]["n"] + b[k]["n"] for k in shared}
     total = sum(weight.values())

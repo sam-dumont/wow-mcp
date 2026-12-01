@@ -118,12 +118,15 @@ def test_a_finding_to_revalidate_says_so_and_has_no_seen_count(site, pw, engine)
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
         show(pg)
-        pg.wait_for_selector("#analysis:not([hidden]) .findings", timeout=30000)
-        titles = pg.locator("#analysis .findings .ftitle")
-        assert titles.nth(0).inner_text().endswith("seen 3×")
-        second = pg.locator("#analysis .findings.held .ftitle").first
-        assert "not checked again since the data changed" in second.inner_text() and "seen" not in second.inner_text()
-        assert second.locator(".tag").get_attribute("title") == "the semantic model changed"
+        pg.wait_for_selector("#analysis:not([hidden]) ol.todos", timeout=30000)
+        assert pg.locator("#analysis li.todo:not(.nudge) .ftitle").first.inner_text().endswith("seen 3×")
+        # Held apart: the server's marker in the player's words, its reason (the version tags) in the hover only.
+        held = pg.locator("#analysis ol.held .ftitle")
+        assert held.count() == 1
+        second = held.inner_text()
+        assert second.startswith("Long sessions level faster") and "seen" not in second
+        assert "not checked again since the data changed" in second and "semantic model" not in second
+        assert held.locator(".tag").get_attribute("title") == "the semantic model changed"
         assert not errors, errors
     finally:
         b.close()
@@ -139,11 +142,11 @@ def test_a_carried_over_finding_says_so_in_one_line(site, pw, engine):
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
         show(pg)
-        pg.wait_for_selector("#analysis:not([hidden]) .findings", timeout=30000)
-        notes = pg.locator("#analysis .findings .carried")
+        pg.wait_for_selector("#analysis:not([hidden]) ol.todos", timeout=30000)
+        notes = pg.locator("#analysis li.todo .carried")
         assert notes.count() == 1
         assert notes.inner_text() == "Numbers recomputed under 0.7.0, first judged under 0.6."
-        assert "first judged" in pg.locator("#analysis .findings > li", has_text="Short breaks").inner_text()
+        assert "first judged" in pg.locator("#analysis li.todo", has_text="Short breaks keep the pace").inner_text()
         assert not errors, errors
     finally:
         b.close()
@@ -158,9 +161,9 @@ def test_a_nudge_on_a_finding_to_revalidate_waits_in_one_line(site, pw, engine):
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
         show(pg)
-        pg.wait_for_selector("#analysis:not([hidden]) .nudges", timeout=30000)
-        assert pg.locator("#analysis .nudges li").all_inner_texts()[0].startswith("Train before the next zone.")
-        assert "Keep the long sessions." not in pg.locator("#analysis .nudges").inner_text()
+        pg.wait_for_selector("#analysis:not([hidden]) li.todo.nudge", timeout=30000)
+        assert pg.locator("#analysis li.todo.nudge").all_inner_texts()[0].startswith("Train before the next zone.")
+        assert "Keep the long sessions." not in pg.locator("#analysis ol.todos:not(.held)").inner_text()
         assert pg.locator("#analysis .onhold").inner_text() == (
             "1 step is on hold until the next analysis judges its finding again.")
         assert not errors, errors

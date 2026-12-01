@@ -67,8 +67,8 @@ def test_with_own_runs_at_the_same_level():
     assert g["level_pct"] == 33
     assert g["xp_per_hour"] == round(10000 / (4800 + G.LFG_WAIT_S) * 3600)
     assert g["vs_pace"] == pytest.approx(6000 / 12000, abs=0.001)
-    assert g["summary"] == "~1h40 trip for ~10k XP, 0.5× your recent XP rate (15 min pickups · 40 min inside · 10 min hand-ins · 20 min to find a group (assumed))"
-    assert g["lead"] == "~1h40 trip"
+    assert g["summary"] == "~1h 40m trip for ~10k XP, 0.5× your recent XP rate (15m pickups · 40m inside · 10m hand-ins · 20m to find a group (assumed))"
+    assert g["lead"] == "~1h 40m trip"
     assert [q["quest_id"] for q in g["quests"]] == [1]
     # His own runs: every part measured.
     assert {k: g["trip"][k]["label"] for k in ("pickup_s", "inside_s", "handin_s", "travel_s", "xp_kills")} == \
@@ -88,8 +88,8 @@ def test_runs_at_another_level_are_carried_by_the_creatures_killed():
     g = est(level=22, runs=[trip(18, 5000)], quests=[quest(1, 3000)])
     assert g["kills_unknown"] and g["xp"] is None and g["xp_quests"] == 3000
     # Kills unknown: the quests alone can't say faster or slower than questing.
-    assert g["summary"] == "~1h40 + quests worth ~3k XP (10% of a level)"
-    assert g["vs_pace"] is None and g["lead"] == "~1h40 + quests worth ~3k XP"
+    assert g["summary"] == "~1h 40m + quests worth ~3k XP (10% of a level)"
+    assert g["vs_pace"] is None and g["lead"] == "~1h 40m + quests worth ~3k XP"
 
 
 def test_without_runs_the_kill_estimates_time_and_his_own_travel():
@@ -146,7 +146,7 @@ def test_without_runs_or_a_kill_estimate_the_kb_clear_time():
     # XP, no time and no rate (28,200 XP over the clear time alone was the bug).
     g = est(level=30, xp_max=54500, name="Excavation Site: Wetlands", quests=qs, pace_xph=15107)
     assert g["run_s"] is None and g["xp_per_hour"] is None and g["xp_quests"] == 28200
-    assert g["summary"] == "Its quests pay ~28k XP (52% of a level), what 1h50 at your recent XP rate pays"
+    assert g["summary"] == "Its quests pay ~28k XP (52% of a level), what 1h 50m at your recent XP rate pays"
 
 
 def per_hour(x, s):
@@ -160,7 +160,7 @@ def test_a_dungeon_above_his_level_counts_only_the_quests_he_can_take():
     g = est(level=25, name="Alcaz Prison", quests=qs)
     assert [q["quest_id"] for q in g["quests"]] == [1]
     assert g["xp_quests"] == 5000 and g["run_s"] is None  # no clear time in the KB, no kill estimate, no run
-    assert g["summary"] == "Its quests pay ~5k XP (17% of a level), what 25 min at your recent XP rate pays"
+    assert g["summary"] == "Its quests pay ~5k XP (17% of a level), what 25m at your recent XP rate pays"
 
 
 def test_a_dungeon_below_his_level_pays_nothing_for_grey_creatures():
@@ -168,7 +168,7 @@ def test_a_dungeon_below_his_level_pays_nothing_for_grey_creatures():
     g = est(level=34, runs=[trip(22, 7000, kills)])
     assert G.grey(34, RULE) == 26
     assert g["xp_kills"] == 0 and g["xp"] == 0
-    assert g["summary"] == "~1h15 trip, no XP at your level (40 min inside · 20 min to find a group (assumed))"
+    assert g["summary"] == "~1h 15m trip, no XP at your level (40m inside · 20m to find a group (assumed))"
 
 
 def test_no_quest_data():
@@ -177,12 +177,12 @@ def test_no_quest_data():
     assert g["summary"] is None and g["xp"] is None and g["run_s"] is None and g["quests"] == []
     # His runs alone still give the kills.
     g = est(runs=[trip(20, 6000)])
-    assert g["xp"] == 6000 and g["summary"] == "~1h15 trip for ~6k XP, 0.4× your recent XP rate (40 min inside · 20 min to find a group (assumed))"
+    assert g["xp"] == 6000 and g["summary"] == "~1h 15m trip for ~6k XP, 0.4× your recent XP rate (40m inside · 20m to find a group (assumed))"
 
 
 def test_rounding():
     assert [G.about_xp(x) for x in (18420, 5430, 999, 815, 0)] == ["18k", "5.4k", "1,000", "820", "0"]
-    assert [G.about_s(s) for s in (4790, 2100, 60)] == ["1h20", "35 min", "5 min"]
+    assert [G.about_s(s) for s in (4790, 2100, 60)] == ["1h 20m", "35m", "5m"]
     assert G.ratio(1.449) == "1.4×" and G.ratio(0.02) == "under 0.1×"
 
 
@@ -288,23 +288,23 @@ def test_the_line_says_the_trip_and_its_parts():
     t = {"pickup_s": {"value": 1200}, "inside_s": {"value": 4500}, "handin_s": {"value": 900}}
     g = dict(xp=58000, xp_quests=40000, run_s=6900, level_pct=99, upgrades=4, drop_upgrades=9, drop_chance_pct=88,
              vs_pace=2.1, trip=t)
-    assert G.summary(g) == "~1h55 trip for ~58k XP + 4 quest upgrades, at least one of 9 drop upgrades drops: " \
-                           "88% a run, 2.1× your recent XP rate (20 min pickups · 1h15 inside · 15 min hand-ins)"
-    assert g["lead"] == "~1h55 trip"
+    assert G.summary(g) == "~1h 55m trip for ~58k XP + 4 quest upgrades, at least one of 9 drop upgrades drops: " \
+                           "88% a run, 2.1× your recent XP rate (20m pickups · 1h 15m inside · 15m hand-ins)"
+    assert g["lead"] == "~1h 55m trip"
     # One quest upgrade and no drop left, no pickups left: a part with none is left out.
     g = {**g, "upgrades": 1, "drop_upgrades": 0, "drop_chance_pct": None, "trip": {**t, "pickup_s": {"value": None}}}
-    assert G.summary(g) == "~1h55 trip for ~58k XP + 1 quest upgrade, 2.1× your recent XP rate (1h15 inside · 15 min hand-ins)"
+    assert G.summary(g) == "~1h 55m trip for ~58k XP + 1 quest upgrade, 2.1× your recent XP rate (1h 15m inside · 15m hand-ins)"
     # Drops only, chance unknown.
     g = {**g, "upgrades": 0, "drop_upgrades": 1}
-    assert G.summary(g) == ("~1h55 trip for ~58k XP + 1 drop upgrade (drop chance unknown), "
-                            "2.1× your recent XP rate (1h15 inside · 15 min hand-ins)")
+    assert G.summary(g) == ("~1h 55m trip for ~58k XP + 1 drop upgrade (drop chance unknown), "
+                            "2.1× your recent XP rate (1h 15m inside · 15m hand-ins)")
     # Without a kill estimate the time and quests lead and no verdict follows:
     # the unknown kill XP could flip it.
     nk = dict(xp=None, xp_quests=10000, run_s=2100, level_pct=29, time="clear")
     for vs in (None, 0.5, 1.0, 1.5):
         g = {**nk, "vs_pace": vs}
-        assert G.summary(g) == "~35 min + quests worth ~10k XP (29% of a level)"
-        assert g["lead"] == "~35 min + quests worth ~10k XP"
+        assert G.summary(g) == "~35m + quests worth ~10k XP (29% of a level)"
+        assert g["lead"] == "~35m + quests worth ~10k XP"
 
 
 def test_a_kill_estimate_ranks_a_dungeon():
@@ -382,7 +382,7 @@ def test_his_pace_scales_the_routes_legs_and_not_the_time_inside():
     assert g["run_s"] == straight["run_s"] + 1500 + 240 + 120 + 1200
     assert t["pace"] == p and s["pace"] == {"factor": 1.0, "trips": 0, "label": "straight run"}
     # The line's split says the scaled minutes, nothing more.
-    assert "(50 min pickups · " in g["summary"] and " · 40 min hand-ins · 20 min to find a group (assumed))" in g["summary"]
+    assert "(50m pickups · " in g["summary"] and " · 40m hand-ins · 20m to find a group (assumed))" in g["summary"]
     assert "pace" not in g["summary"]
     # Before his first trip: the straight run, labelled the rules'.
     one = est(level=32, xp_max=54500, name="City of Dalaran", pace_xph=15107, route=ROUTE,
@@ -652,7 +652,7 @@ def test_finding_a_group_is_in_the_trip_and_the_ratio_and_said_so():
     assert g["run_s"] == 600 + 2400 + 300 + 1200
     assert g["xp_per_hour"] == round(6000 / g["run_s"] * 3600)
     assert g["vs_pace"] == pytest.approx(g["xp_per_hour"] / 12000, abs=0.001)
-    assert "20 min to find a group (assumed)" in g["summary"]
+    assert "20m to find a group (assumed)" in g["summary"]
 
 
 def test_the_ratio_is_against_the_measured_pace_not_the_planners(priest):

@@ -180,7 +180,7 @@ def test_a_finding_carries_an_action_or_is_an_observation(db):
 
 def test_a_finding_that_reproduces_is_kept_with_rerun_text(db):
     got, why = verify.check(finding(), ReadOnly(db))
-    assert why == "" and got["text"] == "You played 4 sessions, 8h51 in all."
+    assert why == "" and got["text"] == "You played 4 sessions, 8h 51m in all."
     assert got["row"]["n"] == 4 and got["effect"] == pytest.approx(31880.0)
 
 
@@ -201,8 +201,8 @@ def test_a_finding_that_doesnt_reproduce_is_dropped(db, change, reason):
 def test_formats():
     assert verify.render("{a:dur} {b:pct} {c:int} {d:1f} {e}", {"a": 5400, "b": 0.256, "c": 12345.6, "d": 2.345,
                                                               "e": "Duskwood"},
-                         None, {"b": "share"}) == "1h30 26% 12 346 2.3 Duskwood"
-    assert verify.fmt(None, None) == "n/a" and verify.fmt(90, "dur") == "1 min"
+                         None, {"b": "share"}) == "1h 30m 26% 12 346 2.3 Duskwood"
+    assert verify.fmt(None, None) == "n/a" and verify.fmt(90, "dur") == "2m"  # rounded half up, as the page (wowstats.durations)
 
 
 @pytest.mark.parametrize("line,ok", [
@@ -382,7 +382,7 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     assert any("Let him rest." in d and "he or she" in d for d in res["dropped"])
     # Actions and observations: the one without an action is shown apart.
     act = out["findings"]["sessions-online"]["action"]
-    assert act["do"] == "Keep sessions near 8h51 over 4 evenings" and not out["findings"]["sessions-online"]["observation"]
+    assert act["do"] == "Keep sessions near 8h 51m over 4 evenings" and not out["findings"]["sessions-online"]["observation"]
     assert out["findings"]["xp-by-level"]["observation"] and out["findings"]["xp-by-level"]["action"] is None
     # Pattern lines describe: kept for the full view, never shared (owner,
     # 2026-11-18: everything shown is actionable).

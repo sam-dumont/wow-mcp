@@ -57,6 +57,13 @@
   /* WoW's quality colours are made for a dark tooltip: by day they go
      darker, keeping their hue (the share of the colour mixed with black). */
   --qmix: 100%;
+  /* charts (app.js "charts"): three hues validated with the dataviz
+     validator against the night panel (#251B13) and the plate (#221911):
+     c1 the player's own (played, damage), c2 the cool side (faster than
+     the route, income, after a change), c3 the warm side (slower, spent).
+     Text never wears them; --c-ref is the route's tick and the 1.0x line. */
+  --c1: #C8913A; --c2: #5B94F0; --c3: #E0664C;
+  --c-ref: #EFE4CA; --c-grid: #3A2B1D; --c-track: #33261A;
 
   /* the character plate: the same in both themes */
   --plate: #221911;
@@ -115,6 +122,8 @@
     --focus: #8A5F12;
     --grain-a: .35;
     --qmix: 35%;
+    --c1: #94650F; --c2: #2B6CC4; --c3: #B4442C;
+    --c-ref: #2C1F12; --c-grid: #D5BF8F; --c-track: #E2D0A6;
     --parch: #EFE0BC;
     color-scheme: light;
   }
@@ -139,6 +148,8 @@
   --focus: #8A5F12;
   --grain-a: .35;
   --qmix: 35%;
+  --c1: #94650F; --c2: #2B6CC4; --c3: #B4442C;
+  --c-ref: #2C1F12; --c-grid: #D5BF8F; --c-track: #E2D0A6;
   --parch: #EFE0BC;
   color-scheme: light;
 }

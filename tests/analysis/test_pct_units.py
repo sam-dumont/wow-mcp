@@ -42,7 +42,7 @@ def test_pct_without_a_percent_or_share_unit_is_refused(unit):
 
 def test_render_reads_each_columns_unit():
     row = {"p": 1.5, "s": 0.015, "t": 5400}
-    assert verify.render("{p:pct} {s:pct} {t:dur}", row, None, {"p": "percent", "s": "share"}) == "1.5% 1.5% 1h30"
+    assert verify.render("{p:pct} {s:pct} {t:dur}", row, None, {"p": "percent", "s": "share"}) == "1.5% 1.5% 1h 30m"
     rows = [{"p": 1.5}, {"p": 150}]
     assert verify.render("{p:pct} then {rows[1].p:pct}", rows[0], rows, {"p": "percent"}) == "1.5% then 150%"
     with pytest.raises(verify.UnitError):

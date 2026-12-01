@@ -26,6 +26,7 @@ from wowstats import (
     gearmode,
     insights,
     journal,
+    leveltime,
     names,
     profcaps,
     quests,
@@ -684,6 +685,9 @@ class Views:
             "header": header,
             "levels": levels,
             "route_pace": pace or None,
+            # Where each level's time went (wowstats.leveltime): the climb's slow levels explained.
+            "time_use": leveltime.time_use(pages.asker(char, res["layer"]), levels) if res.get("layer") is not None
+            else None,
             "route_source": ref.source if ref and ref.available else None,
             "climb": climb,
             "zones": zone_totals(zone_time(res["zones"], split_sessions(res["minutes"]))),

@@ -223,13 +223,12 @@ def test_findings_judged_today_come_before_the_ones_to_revalidate(site, server, 
     analysis.save_state(site["analysis_env"], D.CHAR, kept)
     b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
     try:
-        pg.locator("#analysis details.more > summary").first.click()  # the findings sit behind Details
-        titles = pg.locator("#analysis ol.findings").first.locator(".ftitle")
-        assert pg.locator("#analysis h3", has_text="Findings to act on").count() == 1
-        assert titles.nth(0).inner_text() == "Fights take longer in this zone"
-        # The marked one is held apart, after it, in the player's words (2026-12-01).
-        held = pg.locator("#analysis ol.findings.held .ftitle").first.inner_text()
-        assert held.startswith("Farm at level 28") and analysis.HELD in held
+        # The one judged today is a to-do; the marked one waits apart, under its own heading, in the player's words.
+        pg.wait_for_selector("#analysis ol.todos .ftitle", timeout=30000)
+        assert pg.locator("#analysis ol.todos:not(.held) .fname").first.inner_text() == "Fights take longer in this zone"
+        assert pg.locator("#analysis h3", has_text="On hold until the next analysis").count() == 1
+        held = pg.locator("#analysis ol.held .ftitle").first
+        assert held.locator(".fname").inner_text().startswith("Farm at level 28") and analysis.HELD in held.inner_text()
         assert not errors, errors
     finally:
         b.close()

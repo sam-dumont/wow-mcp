@@ -228,6 +228,9 @@ def test_each_upgrade_says_who_it_is_built_for(site, pw, engine, scheme):
         pg.goto(url)
         pg.locator(".tabs button", has_text="Character").first.click()
         wait_count(pg, "#advice .cand")
+        # The fit lines are the list's ("By where you get it"); the default view is by slot.
+        pg.locator("#advice .order button", has_text="By where you get it").click()
+        wait_count(pg, "#advice li.cand")
         pg.locator("#advice details.upmore").evaluate_all("els => els.forEach(e => e.open = true)")
         rows = pg.locator("#advice li.cand")
         assert rows.count() and rows.count() == pg.locator("#advice li.cand .fit").count()
@@ -408,7 +411,7 @@ def test_published_and_owner_show_the_same_acquisition_at_phone_width(tmp_path, 
                         f"http://wow.localhost:{friends.server_address[1]}/zogzog/?char={CHAR}#{key}"):
                 pg = browser.new_page(viewport={"width": 390, "height": 844})
                 pg.goto(url)
-                move = pg.locator(".ovmoves .move", has_text="Underworld Band")
+                move = pg.locator("#home .k-upgrade", has_text="Underworld Band").first
                 move.wait_for()
                 assert "24g 55s" in move.inner_text() and day in move.inner_text()
                 pg.locator(".tabs button", has_text="Character").first.click()

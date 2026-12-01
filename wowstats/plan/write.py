@@ -71,9 +71,10 @@ _PROFS = (r"(?:tailoring|enchanting|cooking|first aid|fishing|alchemy|blacksmith
 PROFESSION_WORDS = re.compile(r"\b(professions?|crafting|craft\s+\w+|" + _PROFS + r"\s+(?:trainer|skill(?:-ups?)?)|"
                               r"(?:level|train|skill(?:\s+up)?|work on|push|grind)\s+(?:up\s+)?(?:your\s+|my\s+)?"
                               + _PROFS + r")\b", re.I)
-# A duration as the plans and people write it: 2h00, +1h51, 3 hours, 4h, 1.5 hrs, 45 min.
-DUR = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(h(?:ours?|rs?)?\b|h(?=\d)|min(?:ute)?s?\b)(\d{1,2}(?!\d))?",
-                 re.I)
+# A duration as the plans and people write it: 2h 47m (the page's, wowstats.durations), 45m,
+# 2h00, +1h51, 3 hours, 4h, 1.5 hrs, 45 min.
+DUR = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(h(?:ours?|rs?)?\b|h(?=\d)|min(?:ute)?s?\b|m\b)"
+                 r"(?:(\d{1,2})(?!\d)|\s+(\d{1,2})m\b)?", re.I)
 SLACK_S = 60  # the plan's own rounding
 
 
@@ -85,7 +86,8 @@ def durations(s: str) -> list[tuple[str, int]]:
     out = []
     for m in DUR.finditer(s or ""):
         v = float(m.group(1).replace(",", "."))
-        secs = v * 3600 + int(m.group(3) or 0) * 60 if m.group(2).lower().startswith("h") else v * 60
+        mins = int(m.group(3) or m.group(4) or 0)
+        secs = v * 3600 + mins * 60 if m.group(2).lower().startswith("h") else v * 60
         out.append((m.group(0).strip(), round(secs)))
     return out
 
