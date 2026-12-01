@@ -402,9 +402,9 @@
       ]
     },
     "tabs": [
-      ["Overview", "your pace, hours to the next level, your next 3 moves, what your analysis says to do, a session plan."],
-      ["Character", "your gear, each slot's best upgrade and where it drops, talents and how they changed, what to train, your class's meta."],
-      ["Leveling", "your climb, your fights and kill speed, how you play, dungeons worth running, and the records: zones, guide steps, deaths, loot, people, flights."],
+      ["Overview", "your pace, hours to the next level, your next 3 moves, a session plan."],
+      ["Character", "your gear and its upgrades, talents, training, your class's meta."],
+      ["Leveling", "your climb, kill speed, how you play, dungeons, the records."],
       ["Timeline and Journal", "every level, death and session, and your look at each level."],
       ["Settings", "top right: hide a character, share your zogzog link, turn on your public page."]
     ],
