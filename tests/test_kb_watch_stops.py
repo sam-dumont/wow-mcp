@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -203,7 +204,7 @@ class Hub:
         self.calls.append(args)
         out = ""
         if args[:2] == ("pr", "list"):
-            out = json.dumps([{"number": 9}] if self.pr == "open" else [])
+            out = json.dumps([{"number": 9, "isCrossRepository": False}] if self.pr == "open" else [])
         elif args[:2] == ("pr", "create"):
             self.pr = "open"
             out = "https://github.com/o/r/pull/9"
@@ -394,3 +395,67 @@ def test_a_licence_refusal_says_what_a_person_decides_once_and_the_next_run_edit
     shrink = {"polestar": "The exports failed at v9.9.9: data/craft-reference.json: tables lost rows, nothing written"}
     watch_run(state, gh, shrink)
     assert "Whether upstream really dropped those rows" in gh.issues[n]["body"] and len(gh.issues) == 1
+
+
+# ---------------------------------------------------------------- what the review of #464 found
+
+
+def test_a_symlink_or_an_executable_at_a_data_path_is_not_the_jobs(repo):
+    base = _git(repo, "rev-parse", "HEAD")
+    (repo / "data/kb").mkdir(parents=True)
+    (repo / "data/kb/news.json").symlink_to("../../shipper/wow_stats.py")
+    (repo / "data/route-reference.json").chmod(0o755)
+    got = allowed.problems(base)
+    assert len(got) == 1 and "news.json" in got[0] and "route-reference.json" in got[0], got
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "a link and an executable")
+    got = allowed.problems(base, "HEAD")
+    assert len(got) == 1 and "news.json" in got[0] and "route-reference.json" in got[0], got
+
+
+def test_a_data_glob_stays_inside_its_folder(repo):
+    base = _git(repo, "rev-parse", "HEAD")
+    (repo / "tests/data/deep").mkdir(parents=True)
+    (repo / "tests/data/deep/x.json").write_text("{}\n")
+    (repo / "tests/data/x.json").write_text("{}\n")
+    got = allowed.problems(base)
+    assert len(got) == 1 and "tests/data/deep/x.json" in got[0] and "`tests/data/x.json`" not in got[0]
+
+
+def test_a_fork_pr_on_a_branch_named_kb_watch_is_never_the_jobs(monkeypatch):
+    """--head matches a fork's branch of the same name, and a commit's author email is anyone's to set."""
+    listed = [{"number": 66, "isCrossRepository": True}, {"number": 12, "isCrossRepository": False}]
+    monkeypatch.setattr(land, "gh", lambda *a, **k: subprocess.CompletedProcess(a, 0, json.dumps(listed), ""))
+    assert land.open_pr("kb-watch") == 12
+    listed[:] = listed[:1]
+    assert land.open_pr("kb-watch") is None
+
+
+def test_the_shepherd_polls_slowly_once_its_reads_go_anonymous(monkeypatch):
+    slept = []
+    view = {"state": "OPEN", "mergeStateStatus": "BLOCKED", "headRefOid": "h", "runs": [],
+            "checks": [{"name": "test", "status": "in_progress", "conclusion": ""}]}
+    t = [0.0]
+
+    def sleep(s):
+        slept.append(s)
+        t[0] += s
+
+    monkeypatch.setitem(land.ANON, "used", True)
+    out, _ = land.shepherd(5, {"test"}, deadline_s=600, view=lambda n: view, sleep=sleep, now=lambda: t[0],
+                           disarm=lambda n: None)
+    assert out == "stuck" and set(slept) == {land.ANON_POLL_S}
+    # About three calls a poll: under the 60 an hour GitHub allows an address without a token.
+    assert 3 * 3600 / land.ANON_POLL_S < 60
+
+
+def test_the_exporters_words_reach_the_stop_on_any_tr(tmp_path):
+    """GNU tr read the old set's `=-\\n` as a reversed range and failed, so the reason was lost."""
+    sh = (TOOLS / "versions.sh").read_text()
+    body = re.search(r"^said\(\) \{\n.*?^\}\n", sh, re.M | re.S).group(0)
+    assert re.search(r"tr -cd '[^']*-'", body), "a '-' inside a tr set reads as a range unless it comes last"
+    (tmp_path / "exports.err").write_text("craft-reference: tables lost rows: recipes 1203 -> 640 <x>\n")
+    got = subprocess.run(["bash", "-c", body + 'said'], capture_output=True, text=True,
+                         env={"tmp": str(tmp_path), "PATH": "/usr/bin:/bin"}, check=True).stdout
+    assert "tables lost rows" in got and "1203 -" in got and "640" in got
+    assert "<" not in got and ">" not in got

@@ -87,6 +87,11 @@ TOKEN_VARS = ("GH_TOKEN", "GITHUB_TOKEN")
 # minutes, plus a rebase or two when main moves meanwhile.
 SHEPHERD_S = 45 * 60
 POLL_S = 60
+# GitHub allows 60 anonymous calls an hour per address. When the token can't read the checks (the App
+# has no checks or actions permission) each poll makes about 3 anonymous calls, so poll every 5
+# minutes: about 40 an hour, and the run can still read its checks to the end.
+ANON_POLL_S = 5 * 60
+ANON = {"used": False}
 SAFE = re.compile(r"[^\w ()/.:-]")  # a check name in an issue: no markup
 
 
@@ -103,8 +108,11 @@ def gh(*args: str, check: bool = True, stdin: str | None = None) -> subprocess.C
 
 
 def open_pr(branch: str) -> int | None:
-    out = json.loads(gh("pr", "list", "--head", branch, "--state", "open", "--json", "number").stdout or "[]")
-    return out[0]["number"] if out else None
+    # --head matches a branch name in any fork too: only a PR from this repository's own branch,
+    # which only someone with write access can push, is the job's.
+    out = json.loads(gh("pr", "list", "--head", branch, "--state", "open", "--json",
+                        "number,isCrossRepository").stdout or "[]")
+    return next((p["number"] for p in out if p.get("isCrossRepository") is False), None)
 
 
 def regate(base: str, out: str, md: str) -> dict:
@@ -168,6 +176,7 @@ def _get(path: str) -> dict | None:
             return json.loads(r.stdout)
         except ValueError:
             pass
+    ANON["used"] = True
     try:
         with urllib.request.urlopen(urllib.request.Request(  # noqa: S310 (a fixed https host)
                 f"https://api.github.com/{path}", headers={"Accept": "application/vnd.github+json",
@@ -343,7 +352,7 @@ def shepherd(n: int, required: set[str], deadline_s: int = SHEPHERD_S, poll_s: i
         if now() >= end:
             left = ", ".join(SAFE.sub("", c.get("name") or "?") for c in which[:6]) or f"merge state {state}"
             return "stuck", f"PR #{n} didn't merge in {deadline_s // 60} minutes (waiting on: {left})"
-        sleep(poll_s)
+        sleep(max(poll_s, ANON_POLL_S) if ANON["used"] else poll_s)
 
 
 def exit_code(outcome: str, last: bool = True) -> int:

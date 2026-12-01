@@ -62,7 +62,7 @@ exports() {  # exports <kind>...: the exports of tools/kb/rebuild.py that read t
 # refused), for the kind's issue: plain text, three lines at most.
 said() {
   grep -E -m3 'lost rows|refused|empty|Error|error' "$tmp/exports.err" 2>/dev/null \
-    | tr -cd '[:alnum:] ._:/,;()=-\n' | cut -c1-200 | paste -sd ';' -
+    | tr -cd '[:alnum:] ._:/,;()=\n-' | cut -c1-200 | paste -sd ';' -
 }
 
 if [ "${1:-check}" = check ]; then

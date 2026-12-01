@@ -102,7 +102,9 @@ SAFE = re.compile(r"[^\w./+-]")  # a path in an issue: no markup
 
 
 def is_data(path: str) -> bool:
-    return path in DATA or any(fnmatch.fnmatchcase(path, g) for g in DATA_GLOBS)
+    # A glob's * stays inside its folder: tests/data/deep/x.json is not on the list.
+    return path in DATA or any(fnmatch.fnmatchcase(path, g) and path.count("/") == g.count("/")
+                               for g in DATA_GLOBS)
 
 
 def _same_but(pattern: str, a: str, b: str) -> bool:
@@ -184,6 +186,28 @@ def changed(base: str, head: str | None = None) -> list[str]:
     return sorted(paths)
 
 
+# A plain file, or none on that side (added or removed). Never a symlink (120000), an executable
+# (100755) or a submodule (160000): a symlink at a data path could point at code or at secrets.
+PLAIN = {"100644", "000000"}
+
+
+def bad_modes(base: str, head: str | None = None) -> list[str]:
+    """The changed paths whose file mode, on either side, isn't a plain file."""
+    args = ["diff", "--raw", "--no-renames", "--no-abbrev", base] + ([head] if head else [])
+    bad = set()
+    for line in _git(*args).stdout.splitlines():
+        meta, _, path = line.partition("\t")
+        modes = meta.lstrip(":").split()[:2]
+        if path and any(m not in PLAIN for m in modes):
+            bad.add(path)
+    if not head:
+        for path in _git("ls-files", "--others", "--exclude-standard").stdout.split():
+            f = ROOT / path
+            if f.is_symlink() or not f.is_file() or f.stat().st_mode & 0o111:
+                bad.add(path)
+    return sorted(bad)
+
+
 def _text(ref: str | None, p: str) -> str | None:
     if ref is None:
         f = ROOT / p
@@ -196,7 +220,13 @@ def problems(base: str, head: str | None = None) -> list[str]:
     """Why the change from `base` to `head` (default: the work tree) isn't the job's to merge alone: [] when
     every path is allowed."""
     out, outside = [], []
+    modes = bad_modes(base, head)
+    if modes:
+        out.append("not plain files (a symlink, an executable or a submodule): "
+                   + ", ".join(f"`{SAFE.sub('', p)}`" for p in modes[:20]))
     for p in changed(base, head):
+        if p in modes:
+            continue
         if is_data(p):
             continue
         if p in JSON_KEYS:

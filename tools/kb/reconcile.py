@@ -108,8 +108,9 @@ class Live:
 
     def merged_since(self, branch: str, since: str) -> int | None:
         out = json.loads(land.gh("pr", "list", "--head", branch, "--state", "merged", "--limit", "20", "--json",
-                                 "number,mergedAt").stdout or "[]")
-        return next((p["number"] for p in out if (p.get("mergedAt") or "") > since), None)
+                                 "number,mergedAt,isCrossRepository").stdout or "[]")
+        return next((p["number"] for p in out if p.get("isCrossRepository") is False
+                     and (p.get("mergedAt") or "") > since), None)
 
     def issues(self) -> list[dict]:
         return json.loads(land.gh("issue", "list", "--state", "open", "--label", LABEL, "--limit", "100", "--json",
@@ -272,6 +273,8 @@ def settle(gh, required: set[str], main_state, over, deadline_s: int = land.SHEP
         if refused(p):
             outcome, detail = "refused", f"PR #{n} is labelled {land.REFUSED}: " + (
                 REBUILT if branch == REMAKE else "a person merges or closes it")
+        elif branch == REMAKE and (who := gh.foreign(n)):
+            outcome, detail = "held", f"PR #{n} has commits a person pushed ({', '.join(who[:5])}): left to them"
         else:
             outcome, detail = land.shepherd(n, required, deadline_s=max(0, int(end - now())), view=gh.view,
                                             update=gh.update, merge=gh.merge, disarm=gh.disarm, sleep=sleep,

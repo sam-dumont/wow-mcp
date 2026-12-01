@@ -426,6 +426,18 @@ for real new coverage, and both are a person's call on text the players'
 assistants read. The 2026-11-30 review was brought back under budget by
 merging 41 repeated statements by hand.
 
+What the path guard bounds: a data-only upstream (ForeverDB.net,
+forever-db's data release) and honest mistakes from any upstream. A listed
+path must also stay a plain file (no symlink, no executable bit). What it
+does not bound: a hostile Polestar release. Polestar's planner runs with the
+whole checkout in reach, so it can rewrite `tools/kb/land.py` and
+`allowed.py` in the run job. The land job then runs that tree's code with
+the write token. `reconcile --remake` and the land job's regen tries also
+run Polestar's code in jobs that hold the App's key, and on a hosted runner
+a step can read the runner's memory. Closing that means token steps that
+run only main's code against the branch, and the rebase, regen and gates
+in a job with no key. That is not built yet.
+
 ### The gates
 
 `tools/kb/gates.py`, against the main the run started from, on the

@@ -294,3 +294,17 @@ def test_settle_stays_with_the_prs_then_closes_what_merged(state):
     sleep, now = clock()
     assert reconcile.settle(gh, REQUIRED, lambda: state, lambda: [], sleep=sleep, now=now) == []
     assert [c[:2] for c in gh.calls] == [("close", 8)]
+
+
+def test_settle_never_merges_a_watch_pr_a_person_pushed_to(state):
+    green = {"mergeStateStatus": "CLEAN", "headRefOid": "h",
+             "checks": [{"name": c, "status": "completed", "conclusion": "success"} for c in REQUIRED],
+             "runs": [{"name": "ci", "status": "completed", "conclusion": "success"}]}
+    gh = GH(prs=[pr(9, "kb-watch")], views={9: green}, foreign={9: ["abc12345"]})
+    sleep, now = clock()
+    waiting = reconcile.settle(gh, REQUIRED, lambda: state, lambda: [], deadline_s=600, sleep=sleep, now=now)
+    assert gh.calls == [] and "abc12345" in waiting[0]
+    # The same PR without a person's commit: the job merges it.
+    gh = GH(prs=[pr(9, "kb-watch")], views={9: green})
+    reconcile.settle(gh, REQUIRED, lambda: state, lambda: [], deadline_s=600, sleep=sleep, now=now)
+    assert ("merge", 9) in gh.calls
