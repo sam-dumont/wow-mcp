@@ -3820,8 +3820,15 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 # - spells: the player's damage per spell and unit (the player's own, or the player's pets': `by`):
 #   damage less overkill, overkill, hits, crits (the line's critical column),
 #   casts (the player's SPELL_CAST_SUCCESS from CAST_LEAD_S before the first damage,
-#   when no other fight was open, to the last). Melee is spell 0. `opener`:
-#   the first spell the player cast onto a unit not friendly, or landed.
+#   when no other fight was open, to the last). Melee is spell 0. A damage
+#   shield's hits (DAMAGE_SHIELD: Thorns, Retribution Aura, on the player
+#   whoever cast it) are a row of their own, `by` shield, with no casts.
+#   `opener`: the first thing the player did, a spell cast onto a unit not
+#   friendly, or a swing, a shot, a spell the player cast in the fight, or
+#   the first hit after a cast with no target (a trap, Consecration) that
+#   landed first (fight_act); never a damage shield, a hit that answers a
+#   strike on the player (Lightning Shield, an on-hit proc), a proc of the
+#   player's swing or a pet's hit.
 # - taken: the damage the player took per source (a creature's npc id and name, a
 #   player, a player's pet with no owner known) and spell; its damage sums to
 #   damage_taken. absorbed: the SPELL_ABSORBED lines onto the player. heal_taken and
@@ -3873,7 +3880,10 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 # shields' absorbs, its heals on itself between the fights and their power)
 # and the damage of casts that hit 2 or more units at one instant
 # (aoe_damage, AOE_INSTANT_S; a DoT tick only when the client tags it AOE).
-FIGHT_READER = 6
+# 7: the opener is something the player did (fight_act, fight_struck): a
+# priest buffed with a druid's Thorns, hit before casting, opened with Thorns
+# under 6. A damage shield's hits are their own spell row (`by` shield).
+FIGHT_READER = 7
 # One cast's hits on several units: Cleave's and Swipe's share a timestamp,
 # a Multi-Shot volley's two hits were 52 ms and 222 ms apart on the owner's
 # log (projectile travel): one cast within 0.25 s. A periodic tick counts only
@@ -3882,6 +3892,11 @@ FIGHT_READER = 6
 # one-target DoT, so a Shadow Word: Pain on 3 creatures is no area damage).
 # A damage shield (Thorns hitting each attacker) is no cast: not counted.
 AOE_INSTANT_S = 0.25
+# A damage shield's or an on-hit proc's line comes with the strike it
+# answers, or up to half a second later: on the owner's logs, of 1,802
+# damage shield and Lightning Shield lines, 1,382 at the strike's instant
+# and 1,800 within 0.5 s of it.
+ANSWER_S = 0.5
 FIGHT_REV = 1_000_000
 CAST_LEAD_S = FIGHT_GAP_S
 NEAR_S = 30.0
@@ -4179,7 +4194,7 @@ def fight_casts(f: dict, x: dict, upto: float) -> None:
     CAST_LEAD_S before its first damage on."""
     keep = []
     for c in x.get("casts") or []:
-        t, spell, name, hostile, points = c
+        t, spell, name, hostile, points = c[:5]
         if t > upto:
             keep.append(c)
         elif t >= f["start"] - CAST_LEAD_S:
@@ -4191,6 +4206,8 @@ def fight_casts(f: dict, x: dict, upto: float) -> None:
                 fin[0], fin[1] = fin[0] + 1, fin[1] + points
             if hostile and f["op"] is None:
                 f["op"] = [spell, name]
+            if len(c) > 5 and c[5]:
+                f["aim"] = 1  # a cast with no target (a trap, Consecration, Volley): its damage has other ids
             fight_grew(f)
     x["casts"] = keep
 
@@ -4320,6 +4337,7 @@ def fight_line(fs: dict, char: str | None, event: str, cols: list[str], t: float
     x = fs.setdefault("x", {})
     src, dst = _flags(cols[2]), _flags(cols[6])
     fight_seen(x, cols, src, dst, t)
+    fight_struck(x, event, cols, src, dst, t)
     if event == "UNIT_DIED":
         if f is None and dst & OWN == OWN and char:  # no fight open: the gap ran out, or nothing but a fall
             lone = fight_open({"zone": fs.get("zone")}, {}, char, t)
@@ -4488,16 +4506,52 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
         u["kb"] = "me" if own else "pet"
     if cols[4].startswith("Player-"):
         fight_player(f, x, cols[4])
-    s = f["sp"].setdefault(f"{'m' if own else 'p'}{spell}", [name, 0, 0, 0, 0, 0, 0])
+    # A damage shield's hit (Thorns, Retribution Aura, Spiked Shell: an aura
+    # on the player or a pet that hits whoever strikes it) is its own row,
+    # apart from what the player cast or swung: `by` shield.
+    key = "s" if event == "DAMAGE_SHIELD" else "m" if own else "p"
+    s = f["sp"].setdefault(f"{key}{spell}", [name, 0, 0, 0, 0, 0, 0])
     s[1] += amount - overkill
     s[2] += overkill
     s[3] += 1
     s[4] += cols[base + advanced + 7] == "1"
     if own and (event in ("SPELL_DAMAGE", "RANGE_DAMAGE") or event == "SPELL_PERIODIC_DAMAGE" and cols[-1] == "AOE"):
         fight_aoe(f, spell, cols[4], amount - overkill, t)
-    if own and f["op"] is None:
+    if own and f["op"] is None and fight_act(f, x, event, spell, cols[4], t):
         f["op"] = [spell, name]
     fight_block(f, x, block, cols, src, dst, t, amount - overkill)
+
+
+def fight_act(f: dict, x: dict, event: str, spell: str, unit: str, t: float) -> bool:
+    """An own damage line that is something the player did: a swing, a
+    shot, a spell the player cast in this fight (a SPELL_CAST_SUCCESS read
+    into it, fight_casts), or, after a cast with no target in the fight's
+    cast window (a trap, Consecration, Volley: their hits carry other spell
+    ids), a spell hit that answers no strike. An answer is a hit on a unit
+    that struck the player in the ANSWER_S before (fight_struck): a damage
+    shield, Lightning Shield, an on-hit proc. Never a DAMAGE_SHIELD line,
+    nor a proc of the player's own swing (the swing's line comes first),
+    nor a spell cast before the window."""
+    if event in ("SWING_DAMAGE", "RANGE_DAMAGE"):
+        return True
+    if event not in ("SPELL_DAMAGE", "SPELL_PERIODIC_DAMAGE"):
+        return False
+    if (f["sp"].get(f"m{spell}") or [0] * 6)[5] > 0:
+        return True
+    struck = (x.get("struck") or {}).get(unit)
+    return bool(f.get("aim")) and not (struck is not None and 0 <= t - struck <= ANSWER_S)
+
+
+def fight_struck(x: dict, event: str, cols: list[str], src: int, dst: int, t: float) -> None:
+    """A unit's attack on the player (a hit or a miss), kept ANSWER_S: what
+    a damage shield or an on-hit proc answers (fight_act)."""
+    if dst & OWN == OWN and not src & AFFIL_MINE and not event.startswith("DAMAGE_SHIELD") and (
+            event in CL_DAMAGE or event == "SWING_DAMAGE_LANDED" or event.endswith("_MISSED")):
+        struck = x.setdefault("struck", {})
+        struck.pop(cols[0], None)
+        struck[cols[0]] = t
+        for k in [k for k, v in struck.items() if t - v > ANSWER_S]:
+            del struck[k]
 
 
 def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
@@ -4517,7 +4571,7 @@ def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, 
                 hostile = cols[4] != ZERO_GUID and not dst & AFFIL_MINE and bool(dst & 0x60)
                 # a finisher: a cast whose cost spends combo points (the block's own cost column, cl_finisher)
                 points = cl_finisher(cl_power(cols, at[0]))
-                x.setdefault("casts", []).append([t, cols[8], cols[9], hostile, points])
+                x.setdefault("casts", []).append([t, cols[8], cols[9], hostile, points, cols[4] == ZERO_GUID])
                 if f:
                     fight_on(f, cols[4], t)
                 else:  # between fights: what each spell cost, for the heals on the player (fight_gap)
@@ -4793,7 +4847,7 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
         return [lean(w) for w in v] if isinstance(v, list) else v
 
     return {
-        "spells": lean([{"id": int(k[1:]), "name": s[0], "by": "pet" if k[0] == "p" else None, "damage": s[1],
+        "spells": lean([{"id": int(k[1:]), "name": s[0], "by": {"p": "pet", "s": "shield"}.get(k[0]), "damage": s[1],
                          "overkill": s[2], "hits": s[3], "crits": s[4], "casts": s[5],
                          "points": s[6] or None}
                         for k, s in sorted(f["sp"].items(), key=lambda kv: (-kv[1][1], kv[0]))]),

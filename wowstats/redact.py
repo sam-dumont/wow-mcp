@@ -494,7 +494,8 @@ ZOGZOG: dict[str, dict] = {
         **_keys("char", "generated_at", "route_source", "levels_seen"),
         "header": HEADER_Z,
         "on_track": {**_keys("route_ratio", "played_s", "route_s", "last_level", "last_s", "own_median_s",
-                             "own_ratio", "eta_s", "verdict", "level_played_s"),
+                             "own_ratio", "eta_s", "verdict", "verdict_tone", "verdict_why",
+                             "level_played_s"),
                      "route_levels": [None], "claims": [CLAIM],
                      "per_level": [_keys("level", "seconds", "route_s")]},
         # No "current": the step the character is on now.

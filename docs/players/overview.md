@@ -3,10 +3,11 @@
 **For:** players with a wow-stats page. **At the end:** you can read the four numbers at the
 top of your page and you know which move to do first.
 
-The Overview is the first tab: open it before you log in. The line at the top says whether
-you're on Polestar's route (up to 1.5× its time), behind it, or well behind it, and how much play the next level takes.
+The Overview is the first tab: open it before you log in. The line at the top says how your last
+levels compare with Polestar's route: at or ahead of it (green), slower than it (up to 1.5× its
+time, amber), behind it (up to 3×) or well behind it (red). Then how much play the next level takes.
 
-![Nibbet at level 46. The last five levels took 0.7× Polestar’s route time. Level 47 is 1h 45m away, with 83% of guide steps in order and 0.04 levels of rested XP.](../images/overview.webp)
+![Nibbet at level 46, at or ahead of Polestar's route: the last five levels took 0.7× its time. Level 47 is 1h 45m away, with 0.04 levels of rested XP.](../images/overview.webp)
 
 *Nibbet, the made-up priest of the [live demo](../../site/pages/demo.md).*
 

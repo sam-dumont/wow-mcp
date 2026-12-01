@@ -551,3 +551,24 @@ def test_a_quest_blocks_by_the_level_that_takes_it_not_its_own_level():
     assert insights.blocker({**unknown, "work": {"chain": {"before": 1, "done": 0}}}, 39) \
         == "1 quest of its chain to do first"
     assert insights.blocker({**unknown, "work": {"chain": {"before": 2, "done": 2}}}, 39) is None
+
+
+def test_the_pace_verdict_names_the_route_and_its_band():
+    """Owner's data, 1 Dec 2026: "On track" beside "the last 5 levels took
+    1.4× Polestar's route time". One verdict, on the ratio as shown (one
+    decimal), whose words name what it compares with; the page's dot is its
+    tone. The bands are the ones the Overview has used since 0.5.0."""
+    said = {r: insights.pace_verdict(r) for r in (0.7, 1.04, 1.05, 1.4, 1.54, 1.55, 3.04, 3.06)}
+    assert {r: (v["verdict"], v["verdict_tone"]) for r, v in said.items()} == {
+        0.7: ("at or ahead of Polestar's route", "good"), 1.04: ("at or ahead of Polestar's route", "good"),
+        1.05: ("slower than Polestar's route", "mid"), 1.4: ("slower than Polestar's route", "mid"),
+        1.54: ("slower than Polestar's route", "mid"), 1.55: ("behind Polestar's route", "bad"),
+        3.04: ("behind Polestar's route", "bad"), 3.06: ("well behind Polestar's route", "bad")}
+    assert not any("track" in v["verdict"] for v in said.values())
+    # Without a pace the verdict is null and says why.
+    none = insights.pace_verdict(None, "no finished level yet")
+    assert none == {"verdict": None, "verdict_tone": None, "verdict_why": "no finished level yet"}
+    assert insights.no_pace_why([{"level": 5, "partial": 1}], {}).startswith("no finished level yet")
+    assert insights.no_pace_why([], {"at_level_cap": True}).startswith("level cap reached")
+    assert insights.no_pace_why([{"level": 5, "partial": 0, "route_s": None}], {}).startswith(
+        "none of the last 5 finished levels has a planned time")
