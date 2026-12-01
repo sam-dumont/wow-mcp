@@ -43,6 +43,10 @@ Closed, it says your kill speed over all your logged fights, and three numbers a
 fights: seconds a kill, the level gap (how far above or below your level the mobs were, with
 the share above it) and mobs a pull (with the share of pulls of 2 or more). The to-do line
 under them names one change your own fights back, like picking mobs at or below your level.
+A line under the numbers counts your chain pulls: the share of fights that came 20 s or less
+after the one before, how long a chain runs, and how often you stopped with your health and
+power already back, with the time those stops took. A stop can be travel or a choice: the line
+says what happened, not that you should have pulled.
 
 A faster kill can mean a better build or easier mobs. So when your talents change, the page
 also compares like with like: fights of the same kind (level gap, pull size, elite or not) on

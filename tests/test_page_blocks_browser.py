@@ -249,7 +249,8 @@ def test_fights_with_their_context_say_what_the_server_answered(site, browser, w
     the server's own answer over fights that carry it (tests/fightpage.py),
     and the page says its numbers: the all-fights speed and the mix closed,
     the newest build's damage index in the sentence with its word, each
-    build's indexes and coverage behind Details, a null index as its reason.
+    build's indexes and coverage behind Details, a null index as its reason;
+    the chain pulls' line.
     The same on the Overview's tile."""
     from tests import fightpage
 
@@ -279,6 +280,12 @@ def test_fights_with_their_context_say_what_the_server_answered(site, browser, w
         assert figs[1].startswith(f"{'+' if gap > 0 else ''}{gap:.1f}\n") and f"{round(mx['above'] * 100)}% 3 or more levels above you" in figs[1]
         assert figs[2].startswith(f"{mx['pull_creatures']:.2f}")
         assert f"{round(mx['multi_pull'] * 100)}% of pulls 2 or more" in figs[2]
+        # Chain pulls: one line of the server's values, outside Details.
+        chains = box.locator("p.chains").inner_text()
+        n = mx["ready_stops"]
+        assert chains.startswith(f"Chain pulls: {round(mx['in_chain'] * 100)}% of your fights came in a chain, "
+                                 f"{mx['chain_fights']:.1f} fights a chain"), chains
+        assert n and f"you stopped {n} time{'' if n == 1 else 's'} while ready to pull, {mx['ready_stop_s']}s in all" in chains
         if newest["dps_index"] is not None:
             said = f"{newest['dps_index']:.2f}× the build before: {_word(newest['dps_index'], 'dps')}"
             assert head.endswith(f"; your damage on like fights is {said}."), head
@@ -289,6 +296,7 @@ def test_fights_with_their_context_say_what_the_server_answered(site, browser, w
         assert not details.evaluate("d => d.open")
         text = details.text_content()
         assert "Mana" in text and f"{round(mx['hp_start_pct'])}%" in text
+        assert f"With a cooldown of a minute or more{round(mx['long_cooldown'] * 100)}%" in text
         for b in builds[1:]:
             lf = b["like_for_like"]
             if lf["index"] is None:

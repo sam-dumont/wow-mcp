@@ -8,7 +8,7 @@ this one (tests/test_page_blocks_browser.py).
 
 Made up: three talent builds. The second against the first has an index
 (30 fights each, the same mix: level gaps -3..+3, single and double pulls,
-a pet on every fight); the third has 3 fights, under the minimum, so its
+a pet on every fight, chains of two); the third has 3 fights, under the minimum, so its
 index is null with the server's reason (without it, the newest build is
 the second and its index is the sentence's)."""
 
@@ -29,15 +29,19 @@ GAPS = (-3, -1, 0, 1, 3)  # the mobs' level against the character's 32
 
 
 def _fights(start: int, n: int, dur: float, damage: int) -> list[dict]:
-    out = []
+    """Chains of two: 10 s after an even fight (CHAIN_GAP_S is 20), 40 s
+    after an odd one; every other chain ends near full health, so ready."""
+    out, t = [], start
     for i in range(n):
         two = i % 3 == 0  # a third of the pulls are doubles
         level = 32 + GAPS[i % len(GAPS)]
-        mobs = [creature(5000 + start + i * 2 + k, 1000, level=level) for k in range(2 if two else 1)]
-        out.append(fight(start + i * 60, mobs, **STATE, **PET, duration_s=dur * (2 if two else 1),
+        mobs = [creature(900000 + start + i * 2 + k, 1000, level=level) for k in range(2 if two else 1)]
+        state = {**STATE, "hp_end": 2300} if i % 4 == 1 else STATE
+        out.append(fight(t, mobs, **state, **PET, duration_s=dur * (2 if two else 1),
                          active_s=dur * (2 if two else 1), damage=damage * (2 if two else 1),
                          damage_pet=damage // 4, damage_taken=150, damage_others=0,
                          kills=2 if two else 1))
+        t += round(dur * (2 if two else 1)) + (10 if i % 2 == 0 else 40)
     return out
 
 

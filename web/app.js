@@ -2702,6 +2702,15 @@ function fightDo(f) {
   }
   return null;
 }
+// Chain pulls as the server counts them (wowstats.fightmix): no line when
+// the fights have no chain to read.
+function chainLine(mx) {
+  if (mx.in_chain == null) return null;
+  const n = mx.ready_stops;
+  const stops = n == null ? '' : n === 0 ? '; you never stopped while ready to pull'
+    : `; you stopped ${fmtNum(n)} time${n === 1 ? '' : 's'} while ready to pull, ${dur(mx.ready_stop_s)} in all`;
+  return h('p', { class: 'chains', text: `Chain pulls: ${pct(mx.in_chain)} of your fights came in a chain, ${Number(mx.chain_fights).toFixed(1)} fights a chain${stops}.` });
+}
 function renderFights(f) {
   const box = $('#fights');
   if (!box) return;
@@ -2732,6 +2741,7 @@ function renderFights(f) {
           mx.above == null ? null : `${pct(mx.above)} 3 or more levels above you`],
         [mx.pull_creatures == null ? '?' : Number(mx.pull_creatures).toFixed(2), 'mobs a pull',
           mx.multi_pull == null ? null : `${pct(mx.multi_pull)} of pulls 2 or more`]]),
+      chainLine(mx),
       tip || obsLine());
     const pw = (mx.power || []).map((p) => [cap(String(p.type).replace('_', ' ')), fmtNum(p.fights),
       p.start_pct != null ? `${Math.round(p.start_pct)}% at the pull` : p.means || '?']);
@@ -2742,6 +2752,11 @@ function renderFights(f) {
       ['Health at the pull', mx.hp_start_pct == null ? '?' : `${Math.round(mx.hp_start_pct)}%`],
       ...(mx.creature_hp != null ? [['A mob’s health (mean a kill)', fmtNum(mx.creature_hp)]] : []),
       ['Between fights (median)', secs(mx.gap_before_s)],
+      ...(mx.aoe_pull != null ? [['Area pulls (half your damage or more on 2+ mobs at once)', pct(mx.aoe_pull)]] : []),
+      ...(mx.long_cooldown != null ? [['With a cooldown of a minute or more', pct(mx.long_cooldown)]] : []),
+      ...(mx.self_heal_cast != null ? [['You healed yourself', pct(mx.self_heal_cast)]] : []),
+      ...(mx.healed_by_others != null ? [['Healed by someone else', pct(mx.healed_by_others)]] : []),
+      ...(mx.healer != null ? [['Played as the healer (grouped fights)', pct(mx.healer)]] : []),
       ...(mx.pet != null ? [['With your pet', pct(mx.pet)]] : []),
       ...(mx.pet_damage_share != null ? [['Your pet’s share of the damage', pct(mx.pet_damage_share)]] : []),
       ...(mx.finishers_per_fight != null ? [['Finishers a fight', Number(mx.finishers_per_fight).toFixed(2)],
@@ -2781,7 +2796,8 @@ function renderFights(f) {
       'A kill: the seconds in fights over the kills in them. Damage a second: your damage, pets included, over the seconds you were hitting, as a damage meter counts it.',
       cov.gaps ? `The combat log was off for part of your play (${cov.gaps} stretch${cov.gaps === 1 ? '' : 'es'} of kills outside every fight): those kills aren’t in these numbers.` : null,
       `A line to do comes only from a rule with its evidence: ${f.min_fights} fights on each side and ${Math.round(f.gap * 100)}% or more apart.`,
-      mixed ? 'Like fights: the same level gap, pull size, elite or not, grouped or not and pet or not on both sides of a talent change, each side weighted by both sides’ fights there; with under half of a side’s fights in such pairs there is no index. Level gap: the mobs’ level less yours, mobs within 2 levels count as at your level.' : null));
+      mixed ? 'Like fights: the same level gap, pull size, elite or not, grouped or not and pet or not on both sides of a talent change, each side weighted by both sides’ fights there; with under half of a side’s fights in such pairs there is no index. Level gap: the mobs’ level less yours, mobs within 2 levels count as at your level.' : null,
+      mixed && f.mix.in_chain != null ? 'A chain: fights 20 s or less apart. Ready: the chain ended with your health and power at least what your chained pulls at that level started with; a stop while ready can be travel or a choice.' : null));
   } else if (f.basis === 'recorder') {
     const r = f.recorder || {};
     kids.push(headline('Kill speed: ', h('b', { text: secs(f.s_per_kill) }), ' in combat a kill, counted by Polestar Recorder: the combat log has no fight yet.'),
