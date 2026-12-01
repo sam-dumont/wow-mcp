@@ -150,6 +150,11 @@ def kind_of(key: str) -> str:
     return key.split(":", 2)[1] if key.startswith("api:") else key.split(":", 1)[0]
 
 
+# The stages a build makes whole, in order (ui.App.page_answers): every
+# character's first tab; every tab under the saved choices; then every
+# other gear spec, mode and PvP toggle, news week and level snapshot.
+STAGES = ("first tab", "default choices", "whole")
+
 # A build's reason, as the page says it (REBUILDING_LINES).
 BUILD_LINE = {"first build": "first", "new data": "new data", "changed": "changed"}
 
@@ -237,6 +242,7 @@ class Prebuilt:
         # The answers the last build failed on, as (method, args): retried at
         # the builder's next pass ("retry"), said by /healthz.
         self.failed: list = []
+        self.stage: str | None = None  # the build under way's last whole stage (STAGES, ui.App.page_answers)
         self.expected: int | None = None  # how many answers the last full build made (/healthz progress)
         self._since: float | None = None  # when the page started waiting
 
@@ -463,6 +469,20 @@ class Prebuilt:
             return self.replacing
         return self._stale(stamp, key, now)
 
+    def done(self) -> str | None:
+        """How much of the page a reader is served now (STAGES): "whole"
+        when the set in hand serves it, else the build under way's last
+        whole stage; None before its first."""
+        if not self.watched:
+            return "whole"
+        self.load()
+        if self.answers is None and self.partial is None:
+            return None
+        _, _, under_way = self._source(self.stamp_now())
+        if under_way:
+            return self.stage
+        return "whole" if self.answers is not None and self.why_not() is None else None
+
     def rebuilding(self) -> dict | None:
         """While this App's page waits for a build: why, since when, and how
         long the last full build took (None when unknown, never a guess)."""
@@ -649,6 +669,9 @@ def health(apps) -> dict:
            # (None before the first: unknown, never a guess).
            "answers_built": sum(len(p.partial if p.partial is not None else p.answers or {}) for p in sets),
            "answers_expected": sum(p.expected for p in sets) if all(p.expected for p in sets) else None,
+           # The stage every set serves whole (STAGES): what a test waits for.
+           "answers_stage": min((p.done() for p in sets), key=lambda d: STAGES.index(d) if d else -1,
+                                default="whole"),
            **({"answers_failing": failing} if failing else {})}
     failed = [a.prebuilt.failed_at for a in apps if a.prebuilt.error]
     if failed:

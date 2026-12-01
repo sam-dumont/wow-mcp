@@ -378,3 +378,17 @@ def pytest_runtest_makereport(item, call):
 def pytest_make_collect_report(collector):
     outcome = yield
     _gate(outcome.get_result(), str(collector.nodeid))
+
+
+def answers_at(base: str, stage: str) -> bool:
+    """A server's /healthz says its page serves `stage` whole
+    (wowstats.prebuilt.STAGES: "first tab", "default choices", "whole"): a
+    test waits for the answers it reads, never for the whole set. One
+    poll; the caller loops, bounded by its job's timeout-minutes."""
+    import json
+
+    from wowstats.prebuilt import STAGES
+
+    with urllib.request.urlopen(base.rstrip("/") + "/healthz") as r:  # noqa: S310 - the test's own server
+        got = json.loads(r.read()).get("answers_stage")
+    return got is not None and STAGES.index(got) >= STAGES.index(stage)

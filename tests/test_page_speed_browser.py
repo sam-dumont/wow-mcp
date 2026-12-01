@@ -25,17 +25,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "site" / "scripts"))
 import screenshots  # noqa: E402
 
+from tests.conftest import answers_at  # noqa: E402
 from tests.test_page_budget import NONE, Work  # noqa: E402
 
 
-def set_ready(url: str) -> None:
-    """Until the server's /healthz says its set is whole. No bound of its
-    own: the browser step's timeout-minutes (.github/workflows/ci.yml)."""
+def first_tab(url: str) -> None:
+    """Until every character's first tab is in the server's set (the
+    Overview's answers, built first): what the warm load reads. No bound
+    of its own: the browser step's timeout-minutes (.github/workflows/ci.yml)."""
     base = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(url))
-    while True:
-        with urllib.request.urlopen(base + "/healthz") as r:  # noqa: S310 - the test's own server
-            if json.loads(r.read()).get("answers") == "ready":
-                return
+    while not answers_at(base, "first tab"):
         time.sleep(0.2)
 
 
@@ -79,7 +78,7 @@ def test_the_overview_asks_only_for_its_own_and_a_warm_load_works_nothing_out(mo
         except Exception as e:  # browsers not installed
             pytest.skip(f"no chromium: {e}")
         cold, cold_last, _ = load(b, url)
-        set_ready(url)  # the builder idle: whatever is counted below is the requests'
+        first_tab(url)  # the builder goes on with the rest: Work counts the requests' work only
         base = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(url))
         name = json.loads(urllib.request.urlopen(base + "/api/chars").read())["chars"][0]["char"]  # noqa: S310
         kept = {path: urllib.request.urlopen(f"{base}{path}?name={name}").read()  # noqa: S310

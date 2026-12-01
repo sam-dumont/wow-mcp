@@ -15,6 +15,7 @@ twice."""
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.parse
 import warnings
@@ -33,6 +34,7 @@ from wowstats.mcp.store import Store as MStore
 # one-character demo, 1 Dec 2026): pytest-timeout's func_only keeps that
 # setup out of the per-test --timeout (ci.yml), so the bound on it is the
 # job's timeout-minutes.
+# It needs every answer: the walk compares each one from the set with the one worked out when asked.
 pytestmark = [pytest.mark.usefixtures("demo_clock"), pytest.mark.timeout(func_only=True)]
 
 # A warm MCP call's store reads: the MCP works its answers out at every
@@ -41,31 +43,62 @@ pytestmark = [pytest.mark.usefixtures("demo_clock"), pytest.mark.timeout(func_on
 TOOLS = {"character_summary": 1, "gear": 1, "next_moves": 4}
 
 
+BUILDER = "prebuilt"  # the builder's thread (prebuilt.start; screenshots.full_view)
+
+
 class Work:
-    """What the process did while it is open, in any thread (a route's own
+    """What the requests did while it is open, in any thread (a route's own
     pool included): App builds (the keys), event-store reads (the store
     client: wowstats.eventstore's backends), vm-wow and other HTTP store
     reads (stores.http_get), copies of the events made, semantic-layer
-    questions. The builder must be idle meanwhile (a test builds first),
-    so whatever is counted is the requests'."""
+    questions. The builder's own work is not counted: its thread, and what
+    it hands a pool (the submitter's thread passed on with the task), so a
+    test can count while the set is still being built."""
 
     def __init__(self, monkeypatch):
+        import concurrent.futures as cf
+
         self.built, self.reads, self.vm, self.copies, self.questions = [], [], [], 0, 0
+        self.origin = threading.local()
+        submit = cf.ThreadPoolExecutor.submit
+
+        def passed_on(pool, fn, *a, **k):
+            by = self.by()
+
+            def run(*a, **k):
+                was, self.origin.by = getattr(self.origin, "by", None), by
+                try:
+                    return fn(*a, **k)
+                finally:
+                    self.origin.by = was
+            return submit(pool, run, *a, **k)
+
+        monkeypatch.setattr(cf.ThreadPoolExecutor, "submit", passed_on)
         build = ui.App._build
-        monkeypatch.setattr(ui.App, "_build", lambda app, key, fn, lock: self.built.append(key) or build(app, key, fn, lock))
+        monkeypatch.setattr(ui.App, "_build", lambda app, key, fn, lock: self.mine() and self.built.append(key)
+                            or build(app, key, fn, lock))
         for cls in (eventstore.SQLiteEvents, eventstore.VictoriaLogs):
             query = cls.query
-            monkeypatch.setattr(cls, "query", lambda s, t, q, *a, f=query: self.reads.append(q) or f(s, t, q, *a))
+            monkeypatch.setattr(cls, "query", lambda s, t, q, *a, f=query: self.mine() and self.reads.append(q)
+                                or f(s, t, q, *a))
         get = stores.http_get
-        monkeypatch.setattr(stores, "http_get", lambda url, *a, f=get, **k: self.vm.append(url) or f(url, *a, **k))
+        monkeypatch.setattr(stores, "http_get", lambda url, *a, f=get, **k: self.mine() and self.vm.append(url)
+                            or f(url, *a, **k))
         for name in ("run", "rows"):
             fn = getattr(semantic, name)
             monkeypatch.setattr(semantic, name, lambda *a, f=fn, **k: self.note("questions") or f(*a, **k))
         made = copies.build
         monkeypatch.setattr(copies, "build", lambda *a, **k: self.note("copies") or made(*a, **k))
 
+    def by(self) -> str:
+        return getattr(self.origin, "by", None) or threading.current_thread().name
+
+    def mine(self) -> bool:
+        return self.by() != BUILDER
+
     def note(self, what) -> None:
-        setattr(self, what, getattr(self, what) + 1)
+        if self.mine():
+            setattr(self, what, getattr(self, what) + 1)
 
     def done(self) -> dict:
         return {"builds": self.built, "store reads": len(self.reads), "vm-wow reads": len(self.vm),

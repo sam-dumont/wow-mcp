@@ -387,8 +387,11 @@ Three layers, all in the UI process:
   builder retries it at its next pass. `/healthz` says `answers`:
   `ready` once every set is whole and current, `building` before,
   `incomplete` with `answers_failing` (the kinds) when a build failed on
-  some, and the progress (`answers_built` of `answers_expected`, the last
-  full build's count). When only the day or Battle.net's profile moved, the
+  some, the progress (`answers_built` of `answers_expected`, the last
+  full build's count), and `answers_stage`, how much of the page is
+  served whole (`prebuilt.STAGES`: every character's first tab, every tab
+  under the saved choices, the whole set): a test waits for the stage it
+  reads (`tests/conftest.py answers_at`), never for every gear variant. When only the day or Battle.net's profile moved, the
   set in hand is served until the new one is in. A build that failed on
   the store stops the wait: the last set is served marked stale (none yet:
   the store's error). The Talents block (`/api/talents`) reads the stored

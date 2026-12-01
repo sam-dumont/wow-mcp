@@ -32,9 +32,9 @@ def main(argv: list[str]) -> int:
         b = p.chromium.launch()
         ctx = b.new_context(viewport={"width": 390, "height": 844})
         ctx.clock.install(time=datetime.fromisoformat(info["now"]))
-        # The page a player gets: once the stack's set is whole (/healthz),
+        # The page a player gets: once its tabs under the saved choices are in (/healthz),
         # never its placeholder. No bound of its own: the caller's.
-        while ctx.request.get(info["api"] + "/healthz").json().get("answers") != "ready":
+        while ctx.request.get(info["api"] + "/healthz").json().get("answers_stage") not in ("default choices", "whole"):
             time.sleep(0.5)
         pg = ctx.new_page()
         pg.on("console", lambda m: console.append(f"{m.type}: {m.text}"))

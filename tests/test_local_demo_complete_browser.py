@@ -10,7 +10,6 @@ browser suite checks both published pages with models and portraits.
 from __future__ import annotations
 
 import contextlib
-import json
 import os
 import socket
 import subprocess
@@ -24,6 +23,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
+from tests.conftest import answers_at  # noqa: E402
 from tests.test_browser import settled  # noqa: E402
 from tests.test_demo_complete_browser import ENGINES, FALLBACK, WIDTHS, gaps, icon_gaps  # noqa: E402
 
@@ -80,10 +80,10 @@ def until(proc, ready, log: Path) -> None:
 
 
 def set_ready(url: str) -> bool:
-    """The server says its page's set is in (/healthz `answers`), and the
-    demo character is in it."""
-    return (json.loads(get(url + "/healthz")).get("answers") == "ready"
-            and b"Nibbet-Gearholt" in get(url + "/api/chars"))
+    """The server serves every tab under the saved choices (/healthz
+    `answers_stage`: the test opens each tab, never another gear choice,
+    news week or level), and the demo character is in it."""
+    return answers_at(url, "default choices") and b"Nibbet-Gearholt" in get(url + "/api/chars")
 
 
 @pytest.fixture(scope="module")

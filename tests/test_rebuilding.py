@@ -22,6 +22,7 @@ from wowstats.stores import SourceError
 # one-character demo, 1 Dec 2026): pytest-timeout's func_only keeps that
 # setup out of the per-test --timeout (ci.yml), so the bound on it is the
 # job's timeout-minutes.
+# It needs every answer: the tests read a whole set back, as after a restart, and rebuild it.
 pytestmark = pytest.mark.timeout(func_only=True)
 
 
