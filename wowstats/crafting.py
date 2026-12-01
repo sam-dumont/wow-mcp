@@ -579,6 +579,22 @@ def gold_words(copper: int, who: Who) -> str:
     return t
 
 
+def price_caveats(learn: list[dict], train: list[dict], extra: list[dict] = ()) -> list[str]:
+    """What a total that sums these prices must say about them: trainer recipe prices ForeverDB has only from
+    Classic (copper_source label k), and pinned rank prices the client build moved past (price_note)."""
+    k = [e for e in [*learn, *extra] if not e.get("held") and e.get("copper") is not None
+         and (e.get("copper_source") or {}).get("label") == "k"]
+    out = [f"includes {len(k)} trainer price{'s' if len(k) > 1 else ''} from Classic data, may differ in Forever"] \
+        if k else []
+    out += [f"rank prices {n}" for n in sorted({t["price_note"] for t in train
+                                                 if t.get("copper") is not None and t.get("price_note")})]
+    return out
+
+
+def caveat_words(caveats: list[str]) -> str:
+    return f" ({'; '.join(caveats)})" if caveats else ""
+
+
 def _learn_cost(entries: list[dict]) -> tuple[int, list[str]]:
     cost, unknown = 0, []
     for e in entries:
@@ -720,6 +736,8 @@ def plan(source: dict, item_id: int | None, who: Who) -> dict | None:
     if not r.get("r"):
         unpriced.append("recipe materials")
     out["unpriced"] = list(dict.fromkeys(unpriced))
+    out["price_caveats"] = price_caveats((rt or {}).get("learn") or [], (rt or {}).get("train") or [],
+                                         [selected] if pattern_cost else [])
     out["complete_cost"] = (not unpriced and item_mats["counts_known"] and route_mats["counts_known"]
                             and (not rt or rt["complete"]) and (known or selected.get("kind") != "currency_vendor"))
     out["craft_effort"] = effort(out, who)
@@ -817,7 +835,8 @@ def line_text(p: dict, who: Who) -> str:
         parts.append(f"Your {sk['profession']} skill isn't on the sheet: it needs {sk['need']}.")
     rm, im = p["route_mats_summary"], p["item_mats_summary"]
     if p["craft_copper"] or rm["items"] or im["items"]:
-        total = gold_words(p["craft_copper"], who) + ("." if p["complete_cost"] else " (incomplete estimate).")
+        total = (gold_words(p["craft_copper"], who) + caveat_words(p.get("price_caveats") or [])
+                 + ("." if p["complete_cost"] else " (incomplete estimate)."))
         if rm["counts_known"] and im["counts_known"]:
             parts.append(f"Bags and bank cover {rm['covered'] + im['covered']} of {rm['items'] + im['items']} "
                          f"mats. Estimated cost {total}")

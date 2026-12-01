@@ -217,6 +217,7 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
              "gold": {"mats_copper": mats["cost_copper"], "recipes_copper": learn_c, "training_copper": train_c,
                       "total_copper": total, "unpriced": unpriced or None, "quantities_known": mats["counts_known"],
                       "line": f"{crafting.NAMES[line]} {rank} → {target}: {crafting.gold_words(total, who)}"
+                              + crafting.caveat_words(crafting.price_caveats(rt["learn"], rt["train"]))
                               + (f" (without {', '.join(unpriced[:5])}: no price in our data)" if unpriced else "")
                               + (" (upper estimate for priced supplies; saved quantities incomplete)"
                                  if not mats["counts_known"] else ""),

@@ -299,6 +299,14 @@ def test_the_codex_notice_from_the_release_zips_is_checked_like_the_trees():
     why = bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1", codex=broken)
     assert "couldn't be read from the release zips" in why[0]
 
+    def not_a_zip(rel):  # its SHA matched, the bytes still aren't a zip
+        import zipfile
+
+        raise zipfile.BadZipFile("File is not a zip file")
+
+    why = bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1", codex=not_a_zip)
+    assert len(why) == 1 and "Polestar_Codex/LICENSE-DATA.txt" in why[0] and "not a zip" in why[0]
+
 
 NOTICE_OLD = ("Polestar recordings\n-------------------\nRevision: 737cdd4a253f21d6\nLicense: Polestar original work\n\n"
               "Names taken: 309 quests, 542 NPCs, 69 objects, 486 items, 1 quest objective.\n"

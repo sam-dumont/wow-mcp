@@ -43,7 +43,7 @@ COMMIT = "efccd3c027327537746819a6e60ec689ca2e6a71"
 LABEL = f"Polestar {TAG} guide notes"
 # What the pinned rank prices were made from: Polestar built them from ForeverTDB's release of 2026-10-14
 # (trainer_spell), at this client build. A client build past it marks them "not re-checked since build N"
-# (wowstats.trainers.unchecked), and tests/test_craft_export.py fails until whoever bumps the build decides.
+# (wowstats.trainers.unchecked), and tests/test_trainer_prices.py fails until whoever bumps the build decides.
 BUILD = "1.60.1.71139"
 UPSTREAM = "ForeverTDB forever-tdb-2026-10-14"
 FILES = {

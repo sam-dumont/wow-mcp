@@ -60,7 +60,9 @@ def test_the_pinned_rank_prices_are_at_the_repos_client_build():
     build = json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["source"]["build"]
     assert build == PN.BUILD, (
         f"the client build moved to {build}; the rank prices pinned from Polestar {PN.TAG} were made at "
-        f"{PN.BUILD} ({PN.UPSTREAM}). Every one now reads 'not re-checked since build {PN.BUILD}'.")
+        f"{PN.BUILD} ({PN.UPSTREAM}). Every one now reads 'not re-checked since build {PN.BUILD}'. Decide: "
+        f"re-check the 31 rank prices against a newer source, or move tools/polestar_notes.py BUILD and UPSTREAM "
+        f"to {build} and accept the flag.")
     pin = trainers.data()["source"]["polestar_notes"]
     assert (pin["build"], pin["upstream"], pin["ranks"]) == (PN.BUILD, PN.UPSTREAM, 31)
 
@@ -73,3 +75,20 @@ def test_a_pinned_rank_price_is_flagged_once_the_build_moves(monkeypatch):
     monkeypatch.setattr(gear, "game_items", lambda: {**game, "source": {**game["source"], "build": "1.60.2.1"}})
     assert trainers.unchecked(pinned) == f"not re-checked since build {PN.BUILD}"
     assert trainers.unchecked({"price_copper": 500, "price_scope": "the release's own"}) is None
+
+
+def test_a_total_that_sums_classic_trainer_prices_says_so(monkeypatch):
+    # First Aid 225 -> 300: Heavy Mageweave, Runecloth and Heavy Runecloth Bandages, 37g 50s of trainer prices
+    # ForeverDB has only from Classic (k).
+    who = crafting.Who(ranks={129: 225}, caps={129: 300}, known={129: set()}, side="Alliance",
+                       held={"bags": {}, "bank": {}}, ids=set(), prices={}, money=0, goal=None)
+    rt = crafting.route(129, 225, 300, who, crafting.Ledger(who))
+    k = [e for e in rt["learn"] if (e.get("copper_source") or {}).get("label") == "k"]
+    assert sorted(e["spell"] for e in k) == [10841, 18629, 18630] and sum(e["copper"] for e in k) == 375000
+    assert crafting.price_caveats(rt["learn"], rt["train"]) == [
+        "includes 3 trainer prices from Classic data, may differ in Forever"]
+    # A pinned rank price past its build says that too.
+    train = [{"rank": 4, "copper": 50000, "price_note": f"not re-checked since build {PN.BUILD}"}]
+    assert crafting.caveat_words(crafting.price_caveats([], train)) == (
+        f" (rank prices not re-checked since build {PN.BUILD})")
+    assert crafting.price_caveats([], [{"rank": 4, "copper": None, "price_note": "x"}]) == []

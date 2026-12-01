@@ -93,6 +93,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.parse
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -211,7 +212,6 @@ CODEX_NOTICE = "Polestar_Codex/LICENSE-DATA.txt"
 
 def codex_notice(release: str, work: Path) -> str | None:
     """The release zip's Codex notice (tools/polestar_codex.py fetch: SHA256SUMS-checked), None when it has none."""
-    import zipfile
 
     sys.path.insert(0, str(ROOT / "tools"))
     import polestar_codex  # noqa: PLC0415
@@ -243,7 +243,7 @@ def check_polestar(repo_api, repo: str, old: str, new: str, codex=None) -> list[
     if codex is not None:
         try:
             ta, tb = codex(old), codex(new)
-        except (SystemExit, OSError, ValueError) as e:
+        except (SystemExit, OSError, ValueError, zipfile.BadZipFile) as e:
             return why + [f"`{CODEX_NOTICE}` couldn't be read from the release zips ({SAFE.sub('', str(e))[:120]})"]
         if ta is None or tb is None or terms_changed(ta, tb):
             changed.append(CODEX_NOTICE)
