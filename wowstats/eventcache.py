@@ -128,12 +128,22 @@ class EventCache:
             q = logsql.parse(query[len(stream) + 1:])
         except logsql.Unsupported:
             return None
-        char = scope(q.where)
-        if char is None:
+        names = scope_names(q.where)
+        if names is None:
             return None
+        char, *alias = names
         rows, index, _ = self._whole(char)
+        got = candidates(q.where, rows, index)
+        for a in alias:
+            # The first-name rows (names.first_name_aliases) are their own
+            # entry: rows(char), which the prepared tables read, stays the
+            # character's own spellings. Both entries are in write order, so
+            # the union is too once sorted by it.
+            more = candidates(q.where, *self._whole(a)[:2])
+            if more:
+                got = in_write_order([*got, *more])
         try:
-            return q.run(candidates(q.where, rows, index))
+            return q.run(got)
         except logsql.Unsupported:  # the rows themselves are outside the subset (logsql._one_kind)
             return None
 
@@ -452,13 +462,28 @@ def _dt(s: int) -> datetime:
 def scope(where) -> str | None:
     """The one character a filter is limited to, when it also keeps out the
     feeds the cache doesn't hold; else None."""
+    names = scope_names(where)
+    return names[0] if names is not None and len(names) == 1 else None
+
+
+def scope_names(where) -> tuple[str, ...] | None:
+    """scope(), and the character's first-name aliases the filter also
+    names (wowstats.names.first_name_aliases: "First" beside
+    "First-Realm", rows a shipper up to 0.13.5 filed under the first name):
+    (character, *aliases). Until 2026-11-30 such a filter, which the views
+    write for every character with such rows once the character list is
+    read, went past the cache to the store on every query: 8 s each on the
+    owner's SQLite store, the slow real-data pages and next_moves."""
     terms = logsql.top_terms(where)
     names = None
     for t in terms:
         if isinstance(t, logsql.Term) and t.field == "char" and t.op in ("eq", "in"):
             names = {norm_char(v) for v in t.values}
             break
-    if not names or len(names) != 1:
+    if not names:
+        return None
+    full = [n for n in names if "-" in n]
+    if len(names) > 1 and not (len(full) == 1 and all(n == full[0] or full[0].startswith(n + "-") for n in names)):
         return None
     ok = False
     negated = set()
@@ -470,7 +495,8 @@ def scope(where) -> str | None:
                 and t.x.op in ("eq", "word"):
             negated.add(t.x.values[0])
     if ok or set(EXCLUDED) <= negated:
-        return names.pop()
+        char = full[0] if full else next(iter(names))
+        return (char, *sorted(names - {char}))
     return None
 
 

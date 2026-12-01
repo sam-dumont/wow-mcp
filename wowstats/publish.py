@@ -758,6 +758,9 @@ def publish(env: dict | None = None, force: bool = False, *, zz_key: bytes | Non
             "INGEST_PASSWORD": "", "INGEST_PASSWORD_FILE": ""}
     full_app = ui.App({**base, "VIEW": "full"})
     pub_app = ui.App({**base, "VIEW": "public"})
+    # The bundles work every answer out: a server's set kept on disk was built
+    # under that process's settings, not the ones published (wowstats.prebuilt).
+    full_app.prebuilt._read = pub_app.prebuilt._read = True
     stats = analytics(env)
     pics = pictures.Pictures(env, out, log)
     # The page itself changes with a new version or analytics setting: rebuild

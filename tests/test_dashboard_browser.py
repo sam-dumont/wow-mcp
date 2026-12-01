@@ -65,7 +65,10 @@ def dashboards(tmp_path_factory, demo_clock):
         gearmode.save_pvp(env, D.CHAR, True)
         gearmode.save_pvp(env, UNRANKED, True)
         app = ui.App({**env, "VIEW": "full"})
-        app.prebuilt.on = False
+        # The page's set, built once for the module: what a player gets once
+        # the server is up (wowstats.prebuilt). The cold path, before any set,
+        # has its own tests (test_page_budget, test_page_speed_browser).
+        assert app.prebuilt.check() == "first build"
         owner = Running(app)
         stack.callback(owner.close)
         assert publish.publish(env)["built"]

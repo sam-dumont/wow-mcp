@@ -309,22 +309,29 @@ Three layers, all in the UI process:
 
 - **The page's answers** (`wowstats/prebuilt.py`): everything a plain open
   of the page asks for (the character, gear for each spec, overview,
-  dungeons, loot, people, plan, journal, the timeline and each level's
-  snapshot, the market and prices) is built by one background thread, with
+  dungeons, loot, people, plan, journal, talents, news, the timeline and
+  each level's snapshot, the market and prices) is built by one background thread, with
   the routes' own code, and served as it is. Opening the page reads no
   store. The thread checks each minute, and 3 seconds after an upload to
   `/ingest` ends, whether anything moved: one stats
   query (the newest event's time and the number of events, so a session
-  sent late counts too) and vm-wow's Battle.net fingerprint. Only then does
+  sent late counts too), vm-wow's Battle.net fingerprint and the day. Only then does
   it build the set again, and the routes answer the old set until the new
   one is complete. The market comes from VictoriaMetrics on its own clock,
   so its answer alone is rebuilt every 5 minutes. Everything is rebuilt at
   least daily. A store that is down keeps the last set, marked stale. With
   several people each person has their own set, from their own stores,
-  behind the same login checks. Sets live only in memory, never on disk or
-  on the share port, and the owner's comes first. After a restart, the
-  first build takes a few seconds per character; until then the answers
-  are worked out when asked, as below.
+  behind the same login checks, and the owner's comes first. Each build
+  also writes the set to the person's state folder
+  (`answers-<view>-<account>.json`, 0600, one kept, never on the share
+  port); a restart of the same release serves it at once and builds it
+  again in the background (what changed while the process was down besides
+  the data, a PvP toggle say, isn't in the file's key). A set from another
+  release, view, store, account or settings (PRICE_DAYS, WEIGHTS...), older
+  than a day, or a source checkout, is never read back: the answers are
+  worked out when asked, as below, until the first build. The publisher
+  never reads it. The compiled view SQL is kept in the
+  state folder too, under a hash of everything the compile reads.
 
 - **Events** (`wowstats/eventcache.py`): every query scoped to one character
   is answered in Python (`wowstats/logsql.py`, the part of LogsQL the views

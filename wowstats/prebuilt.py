@@ -26,15 +26,36 @@ API terms' 30 days).
 
 Per person: with several people (wowstats.tenancy) each App holds its own
 set, built from its own stores, and the routes answer it only after their
-usual login checks; nothing of it is on disk or on the share port.
+usual login checks; never on the share port.
+
+On disk (2026-11-30): each full build writes the set to the person's state
+folder (ANALYSIS_STATE_DIR, else WOW_STATE_DIR: answers-<view>-<account>.json,
+0600, written to a temp file then renamed, one set kept), so a restart serves
+it at once instead of working every answer out again (119 s on the owner's
+data). It is read back only by a released build (released: a source checkout
+keeps its number across code changes), from the same release and
+prepared-data version, view, stores and account, and only while younger than
+MAX_AGE_S: Battle.net's part stays far inside the store's 23 days. It goes
+with the person's state folder (tenancy.delete_tenant). Read back, it is
+served like a set of this process' own until the builder's first check,
+which rebuilds only when the data moved since it was built; its time-of-day
+parts (rested XP, lockouts, the price windows) are as old as in a set kept
+in memory, never older: built_at is kept, so the daily rebuild comes when it
+would have.
 """
 
 from __future__ import annotations
 
+import contextlib
+import dataclasses
+import hashlib
 import json
+import os
+import tempfile
 import threading
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 
 from wowstats.stores import SourceError, iso, public_error
 
@@ -71,6 +92,13 @@ def soon(delay: float | None = None) -> None:
         _soon.start()
 
 
+def released() -> bool:
+    """Running a released build, not a source checkout: a checkout keeps its
+    release number across code changes, so a set it wrote may have another
+    shape than its code makes now (the image has no .git)."""
+    return not (Path(__file__).resolve().parent.parent / ".git").exists()
+
+
 def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "prebuilt:", *a, flush=True)
 
@@ -92,10 +120,93 @@ class Prebuilt:
         self.dirty = False
         self.seconds = 0.0
         self._lock = threading.Lock()  # one build at a time per App
+        self._read = False  # the set on disk was looked for (load)
+
+    def path(self) -> Path | None:
+        """Where this App's set is kept: the person's state folder, the view
+        and the account in the name; None: the install keeps no state."""
+        env = self.app.env
+        d = (env.get("ANALYSIS_STATE_DIR") or env.get("WOW_STATE_DIR") or "").strip()
+        account = getattr(self.app.store, "account_id", 0) or 0
+        return Path(d) / f"answers-{self.app.view}-{account}.json" if d else None
+
+    def version(self) -> list:
+        """What a set read back must have been built with: the release, the
+        prepared-data version, this App's view and its stores (the account
+        too: a file never answers for another person)."""
+        from wowstats import __version__
+        from wowstats.analysis.prep import PREP_VERSION
+
+        st = self.app.store
+        # The App's settings (PRICE_DAYS, WEIGHTS, the shared AH store...) as
+        # a digest: a set built under others is never served.
+        settings = hashlib.sha256(json.dumps(dataclasses.asdict(self.app.settings), sort_keys=True,
+                                             default=str).encode()).hexdigest()[:16]
+        return [__version__, PREP_VERSION, self.app.view, getattr(st, "vl_url", None),
+                getattr(st, "vl_archive_url", None), getattr(st, "account_id", 0) or 0,
+                getattr(st, "vm_url", None), getattr(st, "logs_filter", None), settings]
+
+    def load(self) -> None:
+        """The set the last build wrote, once per App, when it is still good
+        (same release and prepared-data version, younger than MAX_AGE_S);
+        else the file goes."""
+        if self._read:
+            return
+        with self._lock:
+            if self._read:
+                return
+            self._read = True
+            p = self.path()
+            if p is None or self.answers is not None or not released():
+                return
+            try:
+                doc = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return
+            ok = (isinstance(doc, dict) and doc.get("version") == self.version()
+                  and isinstance(doc.get("answers"), dict) and isinstance(doc.get("mark"), list)
+                  and 0 <= time.time() - float(doc.get("built_at") or 0) < MAX_AGE_S)
+            if not ok:
+                with contextlib.suppress(OSError):
+                    p.unlink()
+                return
+            self.answers = doc["answers"]
+            self.mark = tuple(doc["mark"])
+            self.built_at = float(doc["built_at"])
+            self.checked_at = doc.get("checked_at") or ""
+            self.gen = self.app.generation()
+            # Served now, built again at the first check: what changed while
+            # the process was down besides the data (a PvP toggle, a plan)
+            # isn't in the file's key.
+            self.dirty = True
+
+    def save(self) -> None:
+        """The set, for the next start (load); its market answers are built
+        again at the first check (market_at is 0 then). A write that fails
+        leaves the old file or none, never half of one."""
+        p = self.path()
+        if p is None or self.answers is None:
+            return
+        doc = {"version": self.version(), "mark": list(self.mark or ()), "built_at": self.built_at,
+               "checked_at": self.checked_at,
+               "answers": self.answers}
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".answers-", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(doc, f, separators=(",", ":"))
+                os.replace(tmp, p)
+            finally:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp)
+        except OSError as e:
+            log(f"the set wasn't written: {e!r}")
 
     def get(self, key: str) -> dict | None:
         """The answer as a plain open gets it; "as of" the last check that
         found nothing new, and marked stale while the stores don't answer."""
+        self.load()
         answers = self.answers
         hit = answers.get(key) if answers is not None else None
         if hit is None or self.gen != self.app.generation():
@@ -117,11 +228,14 @@ class Prebuilt:
         if answers is not None and prefix:
             self.answers = {k: v for k, v in answers.items() if not k.startswith(prefix)}
         self.dirty = True
+        if answers is not None and prefix:
+            self.save()  # a restart before the rebuild never serves what was dropped
         WAKE.set()
 
     def check(self, now: float | None = None) -> str | None:
         """Rebuild when the data moved; returns why it did, or None."""
         now = time.time() if now is None else now
+        self.load()
         with self._lock:
             gen = self.app.generation()  # before the build's reads, like the cache's (ui.App._build)
             try:
@@ -155,6 +269,7 @@ class Prebuilt:
             self.checked_at, self.error = iso(datetime.now(UTC)), None
             self.seconds = round(time.monotonic() - t0, 1)
             if why != "market":
+                self.save()
                 size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
                 log(f"{why}: {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s")
                 for hook in ON_BUILD:

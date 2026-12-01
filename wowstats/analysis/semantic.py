@@ -716,12 +716,70 @@ def signature(con, models: dict | None = None) -> tuple:
 
 def view_sql(con) -> dict[str, str]:
     """Each view per grain as the SQL the compiler writes for its metrics at
-    its entity (no limit, no parameters), for this copy's column types."""
+    its entity (no limit, no parameters), for this copy's column types.
+    Kept on disk too (views_kept): the compile costs 1.6 to 5.3 s in every
+    new process."""
     return dict(_view_sql(signature(con)))
+
+
+def views_kept(sig: tuple) -> Path | None:
+    """Where the compiled views for `sig` are kept: the state folder of the
+    process (WOW_STATE_DIR, else ANALYSIS_STATE_DIR), named by a hash of
+    everything the compile reads: the column types, the package's own code
+    and data files (semantic.yaml among them) and the libraries' versions.
+    None: no state folder."""
+    import hashlib
+    import importlib.metadata
+    import os
+
+    d = (os.environ.get("WOW_STATE_DIR") or os.environ.get("ANALYSIS_STATE_DIR") or "").strip()
+    if not d:
+        return None
+    h = hashlib.sha256(repr(sig).encode())
+    for lib in ("duckdb", "ibis-framework", "sqlglot", "boring-semantic-layer"):
+        h.update(f"{lib}={importlib.metadata.version(lib)}".encode())
+    root = Path(__file__).resolve().parents[1]
+    for f in sorted(p for p in root.rglob("*") if p.suffix in (".py", ".yaml") and p.is_file()):
+        h.update(str(f.relative_to(root)).encode())
+        h.update(f.read_bytes())
+    return Path(d) / "cache" / f"views-{h.hexdigest()[:32]}.json"
 
 
 @functools.lru_cache(maxsize=8)
 def _view_sql(sig: tuple) -> tuple:
+    import json
+    import os
+    import tempfile
+    import time
+
+    kept = views_kept(sig)
+    if kept is not None:
+        try:
+            return tuple((str(a), str(b)) for a, b in json.loads(kept.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            pass
+    out = _compile_views(sig)
+    if kept is not None:
+        try:
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=kept.parent, prefix=".views-", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(out, f)
+                os.replace(tmp, kept)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+            # Another release's views, not read for a week: gone.
+            for old in kept.parent.glob("views-*.json"):
+                if old != kept and time.time() - old.stat().st_mtime > 7 * 86400:
+                    old.unlink(missing_ok=True)
+        except OSError:
+            pass  # compiled again by the next process
+    return out
+
+
+def _compile_views(sig: tuple) -> tuple:
     import warnings
 
     with warnings.catch_warnings():

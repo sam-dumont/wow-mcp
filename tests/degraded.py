@@ -457,6 +457,15 @@ class VL:
     def close(self) -> None:
         self.httpd.shutdown()
         self.httpd.server_close()
+        # The process's event cache for this URL goes with the stand-in: the
+        # kernel hands the port out again, and a later test's stand-in there
+        # was answered from this one's rows for FRESH_S (test_incomplete's
+        # "a second over a page" did not raise, CI shard 1, 30 Nov 2026).
+        from wowstats import eventcache
+
+        with eventcache._SHARED_LOCK:
+            for k in [k for k in eventcache._SHARED if self.url in (k[0], k[1])]:
+                del eventcache._SHARED[k]
 
 
 # The event stores every app test runs on (wowstats.eventstore): this

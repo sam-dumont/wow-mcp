@@ -500,7 +500,12 @@ class App:
     def known(self, name: str) -> bool:
         if name in self.hidden():
             return False
-        return name in {c["char"] for c in self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]}
+        if name in {c["char"] for c in self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]}:
+            return True
+        # A set built while the last uploads weren't searchable yet misses
+        # their characters until the next build (the image smoke's 7th demo
+        # character, 404 for 120 s): a name it lacks is asked of the store.
+        return self.prebuilt.get("chars") is not None and name in {c["char"] for c in self.views.chars()}
 
     def render(self, name: str) -> bytes | None:
         """The picture of a known character (/render/<char>.webp): the
@@ -680,7 +685,8 @@ class App:
     def talent_history(self, name: str, live: bool = True) -> dict:
         """The talent history (wowstats.views): every stored source, and with
         `live` Battle.net's last 3 weeks, read from vm-wow per request.
-        Never through the answer cache. Every view has it (owner,
+        Never through the answer cache (a change the player just made shows
+        at once, and vm-wow down says so). Every view has it (owner,
         2026-11-30: the published pages follow the private page's chain):
         the public one cut down to what its section draws (redact.PUBLIC),
         and both bundles are built with it (publish)."""
@@ -771,8 +777,8 @@ class App:
         """What says the answers may have changed (wowstats.prebuilt): the
         newest event and the number of events (an old session sent late
         moves only the count), vm-wow's Battle.net fingerprint (when vm-wow
-        doesn't answer, the last one seen, as the publisher does), and the
-        person's item facts: their shipper sends those after its events, so
+        doesn't answer, the last one seen, as the publisher does), the day, and
+        the person's item facts: their shipper sends those after its events, so
         a build the events started missed them (rc.2 on the lab: the Drowned
         City kept its bare names for a day)."""
         events = self.event_mark()
@@ -782,7 +788,9 @@ class App:
             fp = before[2] if before else ""
         f = self.item_facts.facts()
         facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
-        return *events, fp, facts
+        # The day too: what is coming up (news) and the other dated parts
+        # are worked out again each day, whatever the data does.
+        return *events, fp, facts, datetime.now(UTC).date().isoformat()
 
     def page_answers(self, only: str = "", keep: dict | None = None) -> dict:
         """Every answer a plain open of the page asks for (web/app.js loadChar
@@ -826,6 +834,7 @@ class App:
                 ask(self.api_char, name)
                 tl = ask(self.timeline, name) or {}
                 if full:
+                    ask(self.news, name)
                     for fn in (self.api_journal, self.overview, self.dungeons, self.loot, self.people, self.plan,
                                self.meta):
                         ask(fn, name)
@@ -864,13 +873,23 @@ class App:
         html = bar.fill(html, "./", nav).replace('rel="icon" href="favicon.svg"', f'rel="icon" href="{bar.ICON}"', 1)
         return og_tags(html, self.default_header()).encode()
 
+    def worked_out(self, key: str) -> bool:
+        """An answer already worked out: in the set, or fresh in memory."""
+        hit = self._cache.get(key)
+        return self.prebuilt.get(key) is not None or bool(
+            hit and time.time() - hit[0] < self.cache_ttl and hit[2] == self.generation())
+
     def default_header(self) -> dict | None:
         """The page's own character's header (as this view may show it), for
-        the og tags; None when the store can't answer."""
+        the og tags; None when the store can't answer, or when the answer
+        isn't worked out yet: the page's HTML never waits on the cold path
+        (a fresh process took 16 to 25 s on the demo before sending it)."""
         try:
+            if not self.worked_out("chars"):
+                return None
             name = self.settings.default_char if self.settings.default_char not in self.hidden() else ""
             name = name or next(iter(c["char"] for c in self.chars()["chars"]), "")
-            return self.char(name)["header"] if name else None
+            return self.char(name)["header"] if name and self.worked_out(f"char:{name}") else None
         except Exception:  # noqa: BLE001 - a link preview is never worth a failed page
             return None
 

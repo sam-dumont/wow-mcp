@@ -12,6 +12,7 @@ import pytest
 
 from tests.test_row_order import CF, CHAR, AnyOrderStore
 from wowstats import eventcache, logsql
+from wowstats.stores import in_write_order
 
 T0 = datetime(2026, 11, 12, 10, tzinfo=UTC)
 
@@ -78,3 +79,77 @@ def test_the_index_follows_the_rows_when_they_change():
     assert [r["source_id"] for r in cache.answer(q)] == ["wow-recorder:2", "wow-recorder:72"]
     rows.append(ev(30, "wow-recorder", "death", zone="Elwynn Forest"))  # a late event, in an hour already read
     assert [r["source_id"] for r in cache.answer(q)] == ["wow-recorder:2", "wow-recorder:30", "wow-recorder:72"]
+
+
+def test_a_first_name_alias_is_answered_from_the_cache():
+    """A shipper up to 0.13.5 filed some rows under the first name alone
+    (names.first_name_aliases), and the views then name both. Such a query
+    was sent to the store, every time: 8 s each on the owner's SQLite store
+    (2026-11-30). Now it is the cache's, with the alias's rows in the order
+    one walk of both names gives."""
+    first = CHAR.split("-")[0]
+    alias = [{**ev(m, feed, kind, npc_id="9"), "char": first, "source_id": f"alias:{m}"}
+             for m, feed, kind in ((2, "wow-player", None), (71, "wow-recorder", "kill"))]
+    store = AnyOrderStore((ROWS + alias)[::-1])
+    cache = eventcache.EventCache(store)
+    both = f'char:in("{first}", "{CHAR}")'
+    for q in (f'feed:="wow-recorder" {both} kind:=kill | fields _time, npc_id, source_id',
+              f'feed:in("wow-player", "wow-recorder") {both} | fields _time, source_id',
+              f'feed:="wow-recorder" {both} kind:=death | fields source_id'):
+        got = cache.answer(f"feed:wow-* {q}")
+        assert got is not None, q
+        walk = logsql.parse(f"feed:wow-* {q}").run(in_write_order([*cache.rows(CHAR), *cache.rows(first)]))
+        assert got == walk, q
+    # Two full names are two characters: never one answer.
+    assert cache.answer(f'feed:wow-* feed:="wow-recorder" char:in("{CHAR}", "Other-Realm") | fields _time') is None
+
+
+def test_a_demo_character_with_first_name_rows_reads_the_store_s_rows(tmp_path):
+    """The demo never had rows under the first name alone; the owner's data
+    has (the combat log's players up to shipper 0.13.5). On the demo with
+    such rows added: every aliased query the views write gives the store's
+    own rows, in write order, from the cache."""
+    import time_machine
+
+    from tests import degraded as D
+    from wowstats import names
+    from wowstats.mcp.store import Store as MStore
+
+    rows = D.rows_for("full")
+    first = D.CHAR.split("-")[0]
+    picked = [r for r in rows if r.get("char") == D.CHAR and r["feed"] in ("wow-player", "wow-recorder")][::40]
+    alias = [{**r, "char": first, "source_id": f"alias:{i}"} for i, r in enumerate(picked)]
+    assert names.first_name_aliases([D.CHAR, first]) == {first: D.CHAR}
+    env, vl = D.store_env("sqlite", rows + alias, tmp_path)
+    try:
+        with time_machine.travel(D.now(), tick=False):
+            store = MStore.from_env(env).events
+            both = f'char:in("{first}", "{D.CHAR}")'
+            asked = 0
+            for q in (f'feed:="wow-player" {both} | fields _time, source_id, rev, player',
+                      f'feed:="wow-recorder" {both} kind:in(kill, death) | fields _time, source_id, rev, kind',
+                      f'feed:in("wow-player", "wow-recorder") {both} | fields _time, source_id, rev'):
+                q = f"{store.stream} {q}"
+                got = store.cache.answer(q)
+                assert got is not None, q
+                direct = store.vl_direct(q)
+                assert got == in_write_order(direct), q
+                asked += len(got)
+            assert asked and any(r["source_id"].startswith("alias:") for r in got)
+    finally:
+        vl.close()
+
+
+def test_a_closed_stand_in_leaves_no_cache_for_its_port(tmp_path):
+    """The kernel hands a closed stand-in's port to a later test's: the
+    process's event cache under that URL goes with it, else the later store
+    is answered from the earlier one's rows (tests.degraded.VL.close)."""
+    from tests import degraded as D
+    from wowstats import eventcache, ui
+
+    vl = D.VL(D.rows_for("full", short=True))
+    ui.App({"VIEW": "full", "VL_URL": vl.url, "MODEL3D": "off", "HOME": str(tmp_path),
+            "WOW_ITEMS": "off"}).api_char(D.CHAR)
+    assert any(k[0] == vl.url for k in eventcache._SHARED)
+    vl.close()
+    assert not any(vl.url in (k[0], k[1]) for k in eventcache._SHARED)
