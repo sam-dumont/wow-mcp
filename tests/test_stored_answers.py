@@ -118,8 +118,11 @@ def test_a_change_before_a_restart_is_built_at_the_first_check(tmp_path, monkeyp
     first.prebuilt.changed("gear:")
     again, _ = app_on(tmp_path, monkeypatch)
     assert again.prebuilt.get(gear) is None
-    assert again.prebuilt.get(f"char:{CHAR}") is not None  # the rest serves at once
+    # None of that set is served: the page waits for the build (rebuilding),
+    # which is the first check's.
+    assert again.prebuilt.get(f"char:{CHAR}") is None and again.prebuilt.replacing == "changed"
     assert again.prebuilt.check() == "changed"
+    assert again.prebuilt.replacing is None and again.prebuilt.get(f"char:{CHAR}") is not None
     assert again.prebuilt.get(gear) is not None
 
 
@@ -195,8 +198,8 @@ def test_a_character_the_set_missed_is_still_known(tmp_path, monkeypatch):
 def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(tmp_path, monkeypatch, what):
     """The kept set's state-folder digest (Prebuilt.inputs_now): a PvP toggle,
     a gear mode or a plan written by another process (the stdio MCP) or by
-    hand before a restart makes the first check build everything again,
-    with the set served meanwhile."""
+    hand before a restart makes the first check build everything again;
+    the set in hand isn't served meanwhile."""
     from wowstats import gearmode
     from wowstats.plan import store as plans
 
@@ -210,8 +213,9 @@ def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(t
     else:
         plans.path(e).write_text(json.dumps({"schema": plans.SCHEMA, "plans": {}}))
     again, _ = app_on(tmp_path, monkeypatch)
-    assert again.prebuilt.get(f"char:{CHAR}") is not None  # served at once
+    assert again.prebuilt.get(f"char:{CHAR}") is None  # the page waits for the build (rebuilding)
     assert again.prebuilt.check() == "changed"
+    assert again.prebuilt.get(f"char:{CHAR}") is not None
 
 
 @pytest.mark.parametrize("ref", ["off", "file"])

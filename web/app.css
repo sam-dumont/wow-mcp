@@ -1413,3 +1413,9 @@ details.srcs > summary { font: 400 13px var(--sans); letter-spacing: 0; color: v
   .figures dd { font-size: 21px; }
   .figures dt { font-size: 13px; }
 }
+
+/* The server is building the page (app.js rebuilding): its line in place of
+   the tabs' content, the header and the tabs stay. */
+body.rebuilding #home, body.rebuilding #main, body.rebuilding #timeline, body.rebuilding #journal { display: none !important; }
+.rebuildbox h1 { margin: 0 0 6px; }
+.rebuildbox p { margin: 0; color: var(--muted); }

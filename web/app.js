@@ -320,6 +320,7 @@ async function getJSON(url) {
       // A login in front (reverse proxy, OIDC) answers a lapsed session with a
       // redirect fetch can't follow across origins: reload so the browser logs in.
       if (r.type === 'opaqueredirect' || r.status === 0) location.reload();
+      if (r.status === 503 && body && body.rebuilding) rebuilding(body, r);
       throw httpError(r, body);
     }
     return body;
@@ -328,6 +329,51 @@ async function getJSON(url) {
   }
 }
 window.wowGetJSON = getJSON;
+
+// The server is building this person's page (wowstats.prebuilt.Rebuilding,
+// a 503 with Retry-After): one placeholder in place of the tabs' content,
+// the server's own line, asked again after Retry-After, and the page drawn
+// again once the answers are in. The header and the tabs stay.
+const rebuild = { el: null, timer: null, release: null };
+function rebuilding(body, r) {
+  if (!rebuild.el) {
+    rebuild.el = h('section', { id: 'rebuilding', class: 'plate banner rebuildbox', role: 'status', 'aria-live': 'polite' });
+    const first = $('#home') || $('#main');
+    first.parentNode.insertBefore(rebuild.el, first);
+    rebuild.release = hold();  // the page isn't settled while it waits
+  }
+  document.body.classList.add('rebuilding');
+  const since = body.since ? ` Started at ${timeFmt.format(new Date(body.since))}.` : '';
+  fill(rebuild.el, h('h1', { text: 'Rebuilding' }), h('p', { text: body.line + since }));
+  clearTimeout(rebuild.timer);
+  const wait = Math.max(1, Number(r.headers.get('Retry-After')) || 5);
+  rebuild.timer = setTimeout(rebuildCheck, wait * 1000);
+}
+async function rebuildCheck() {
+  let r = null;
+  let body = null;
+  try {
+    // The character's own answer (the roster isn't held while the set builds).
+    const url = state.char ? api('char', { name: state.char }) : api('chars');
+    r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    try { body = await r.json(); } catch (e) { body = null; }
+  } catch (e) { r = null; }
+  if (r && r.status === 503 && body && body.rebuilding) return rebuilding(body, r);
+  if (!r || !r.ok) {  // offline, or the server's own failure: asked again, the page says the rest
+    rebuild.timer = setTimeout(rebuildCheck, 5000);
+    return;
+  }
+  rebuild.el.remove();
+  rebuild.el = null;
+  document.body.classList.remove('rebuilding');
+  const release = rebuild.release;
+  rebuild.release = null;
+  try {
+    await openChars();  // the roster again (a first upload's character is new), then the page
+  } finally {
+    release();
+  }
+}
 
 // replaceChildren, minus the nulls left by conditional pieces.
 function fill(el, ...kids) {
@@ -5118,8 +5164,9 @@ async function newsCheck() {
   try {
     // Its own fetch, not getJSON: a lapsed login must not reload the page.
     const r = await fetch(api('char', { name }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-    const d = r.ok ? await r.json() : null;
-    if (d && current() && news.shown && newsSig(d) !== news.shown) newsShow();
+    const d = r.ok || r.status === 503 ? await r.json() : null;
+    if (r.status === 503 && d && d.rebuilding) rebuilding(d, r);  // new data: the page waits for its rebuild
+    else if (r.ok && d && current() && news.shown && newsSig(d) !== news.shown) newsShow();
   } catch (e) { /* offline or logged out: the next check asks again */ }
   release();
   newsSchedule();
@@ -5368,6 +5415,21 @@ async function start() {
   renderSourceVersions(state.config);
   if (!PUBLIC && feat('plan')) initPlan();
   initDebug();
+  await openChars();
+  let rt;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      if (state.data) renderClimb($('#levels .climb') || h('div'), state.data);
+      if (paceRedraw && state.tab === 'home') paceRedraw();
+    }, 150);
+  });
+}
+
+// The roster, then the character the address names: at the start, and again
+// once a rebuild the page waited for is in (rebuildCheck).
+let charsOpened = false;
+async function openChars() {
   let chars;
   try {
     chars = (await getJSON(api('chars'))).chars;
@@ -5387,6 +5449,12 @@ async function start() {
   const wanted = params.get('char');
   state.char = chars.some((c) => c.char === wanted) ? wanted : chars[0].char;
   sel.value = state.char;
+  if (charsOpened) {
+    selectChar(state.char);
+    await loadChar(state.char);
+    return;
+  }
+  charsOpened = true;
   sel.addEventListener('change', () => {
     selectChar(sel.value);
     const u = new URL(location.href);
@@ -5400,14 +5468,6 @@ async function start() {
   setTab(params.get('tab') || HOME, true);
   await loadChar(state.char);
   if (!STATIC) newsWatch();
-  let rt;
-  window.addEventListener('resize', () => {
-    clearTimeout(rt);
-    rt = setTimeout(() => {
-      if (state.data) renderClimb($('#levels .climb') || h('div'), state.data);
-      if (paceRedraw && state.tab === 'home') paceRedraw();
-    }, 150);
-  });
 }
 
 // The first draw holds the page busy from its first line (index.html's
