@@ -116,14 +116,23 @@ jobs:
         id: pw
         run: echo "version=$(uv run --frozen python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
       # The browsers, keyed on the Playwright version (release.yml's key, so
-      # the two share them). The system packages come from apt on every run.
+      # the two share them).
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}
+      # The browsers' system packages (181 of them, 138 MB), kept per runner
+      # image and Playwright version: tools/ci/browser_packages.sh says why.
+      - name: Runner image
+        id: image
+        run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/browser-debs
+          key: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}
       - name: Browsers' system packages
         timeout-minutes: 10
-        run: uv run --frozen playwright install-deps chromium webkit
+        run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen playwright install-deps chromium webkit
       - name: Browsers
         timeout-minutes: 10
         run: uv run --frozen playwright install chromium webkit
