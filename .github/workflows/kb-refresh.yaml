@@ -286,9 +286,9 @@ jobs:
           TAG: ${{ steps.watch.outputs.polestar_tag }}
           FDB_TAG: ${{ steps.watch.outputs.forever_db_tag }}
         run: tools/kb/versions.sh
+      # Not after a failed step: a half-built tree is never committed.
       - name: Commit and describe
         id: pr
-        if: always() && steps.base.outcome == 'success'
         env:
           BASE: ${{ steps.base.outputs.sha }}
         run: |
