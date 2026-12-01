@@ -1007,6 +1007,7 @@ gold_moves:
     level: {expr: _.level, is_entity: true, description: "Level at the first of the two snapshots."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}
     dings: {expr: _.dings, description: "Level-ups between the two snapshots: 0 for a move inside one level."}
+    move_end_level: {expr: _.level_end, description: "Level at the second of the two snapshots: where the move ended, even when a ding record is missing."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
     class: {expr: _.char_class, description: "The character's class, from its latest session record."}
     week: {expr: _.at_local.truncate('W').date(), description: "The week of the move's first snapshot, local time, named by its Monday (YYYY-MM-DD)."}
