@@ -500,7 +500,12 @@ class App:
     def known(self, name: str) -> bool:
         if name in self.hidden():
             return False
-        return name in {c["char"] for c in self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]}
+        if name in {c["char"] for c in self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]}:
+            return True
+        # A set built while the last uploads weren't searchable yet misses
+        # their characters until the next build (the image smoke's 7th demo
+        # character, 404 for 120 s): a name it lacks is asked of the store.
+        return self.prebuilt.get("chars") is not None and name in {c["char"] for c in self.views.chars()}
 
     def render(self, name: str) -> bytes | None:
         """The picture of a known character (/render/<char>.webp): the
@@ -679,17 +684,14 @@ class App:
 
     def talent_history(self, name: str, live: bool = True) -> dict:
         """The talent history (wowstats.views): every stored source, and with
-        `live` Battle.net's last 3 weeks, read from vm-wow. Every view has it (owner,
+        `live` Battle.net's last 3 weeks, read from vm-wow per request.
+        Never through the answer cache (a change the player just made shows
+        at once, and vm-wow down says so). Every view has it (owner,
         2026-11-30: the published pages follow the private page's chain):
         the public one cut down to what its section draws (redact.PUBLIC),
         and both bundles are built with it (publish)."""
         hd = (self.char(name) or {}).get("header") or {}
-        if live:
-            # In the page's set (wowstats.prebuilt): vm-wow's Battle.net
-            # fingerprint is in data_mark, so a new read builds it again.
-            h = self.cached(f"talents:{name}", lambda: self.views.talent_history(name, hd.get("class"), live=True))
-        else:
-            h = self.views.talent_history(name, hd.get("class"), live=False)
+        h = self.views.talent_history(name, hd.get("class"), live=live)
         return h if self.view == "full" else redact.public("talents", h)
 
     def news(self, name: str | None, week: str | None = None) -> dict:
@@ -831,7 +833,6 @@ class App:
                     continue
                 ask(self.api_char, name)
                 tl = ask(self.timeline, name) or {}
-                ask(self.talent_history, name)
                 if full:
                     ask(self.news, name)
                     for fn in (self.api_journal, self.overview, self.dungeons, self.loot, self.people, self.plan,
