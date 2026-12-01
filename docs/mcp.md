@@ -35,7 +35,7 @@ The same list, generated from the server's registry with every argument:
 | --- | --- |
 | `data_status` | Running wow-stats version, bundled data releases and builds, last accepted source change, weights fetch date and KB digest weeks. Takes no arguments and works without any characters. |
 | `character_summary` | Level, XP, gold, time in this level, pace over the last 3 levels, ETA to the next, the talents now (`talents`, with its source and read time, or `talents_why`), `analysis_status` (where the play analysis stands and how to refresh it), and `play`: how the player plays in one read (group share, XP by source, time on foot, downtime between pulls, deaths, gold (net, spent, income, unexplained, recent against earlier), professions, pull size, damage make-up), each field with the source that answered, its n, basis, what that source cannot see and its metrics, or `unknown` when no source has it |
-| `levels` | Time per level, slowest and median, from Polestar's splits |
+| `levels` | Time per level, slowest and median, from Polestar's splits, and the purse per level (`gold`: net, income, spent, or why none) |
 | `sessions` | Play sessions (330 s without a Recorder record ends one), with XP, deaths, quests, dungeons, who you grouped with |
 | `zones` | Time, XP and deaths per zone, XP per hour |
 | `guide_steps` | Time per guide step, steps you jumped or skipped, and the guide's expected time on Polestar's route |

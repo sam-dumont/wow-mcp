@@ -978,7 +978,14 @@ function talentNode(n) {
   talentIcon(n.icon).then((src) => {
     if (!src) return;
     const img = h('img', { src, alt: '', loading: 'lazy', decoding: 'async' });
-    img.addEventListener('error', () => img.remove());
+    // A failed load says nothing about the talent: twice more, as items.js
+    // does for an item, then the letter stays.
+    let tries = 0;
+    img.addEventListener('error', () => {
+      if (tries >= 2 || src.startsWith('data:')) { img.remove(); return; }
+      tries += 1;
+      setTimeout(() => { img.src = `${src}?try=${tries}`; }, 800 * tries);
+    });
     face.replaceChildren(img);
   });
   return el;
