@@ -78,17 +78,20 @@ leaves the previous sites in place. On a shared install, friends list changes ar
 
 | `event` | When | Fields |
 |---|---|---|
-| `mcp_call` | every tool call, as it returns | `tool`, `result` (`ok`, `tool_error`, `error`), `seconds` (one decimal), `bytes` (the answer's size). An error adds `error` (the exception's class) and `message` (what the model got, cut at 200 characters). `level` is `error` for `error`, `info` otherwise |
-| `analysis_run` | a run changes state; `what` says how | `run opened`: `run` (its id), `char`, `by` (`client` or `server`), `pass`, `lanes`. `finding accepted` or `finding refused`: `run`, `char`, `pass`, `lane`, `key`, `title_chars`, `claim_chars`, and for a refusal `message`, the judge's reason as the model got it, cut at 200. `pass handed in`: `char`, `pass`, `lane`, `accepted`, `was`, `now`, `lanes`, `lanes_left`. `run finished`, or `run left` when a new run replaced one that never finished (`why`): `queries`, `proposed`, `accepted`, `refused`, `seconds`. `run resumed`: someone went on with a run that sat (`char`) |
+| `mcp_call` | every tool call, as it returns | `tool`, `result` (`ok`, `tool_error`, `error`), `caller`, `seconds` (one decimal), `bytes` (the answer's size). An error adds `error` (the exception's class) and `message` (what the model got, cut at 200 characters). `level` is `error` for `error`, `info` otherwise |
+| `analysis_run` | a run changes state; `what` says how | `run opened`: `run` (its id), `char`, `by` (`client` or `server`), `pass`, `lanes`, and `caller` when it came through the MCP. `finding accepted` or `finding refused`: `run`, `char`, `pass`, `lane`, `key`, `title_chars`, `claim_chars`, and for a refusal `message`, the judge's reason as the model got it, cut at 200. `pass handed in`: `char`, `pass`, `lane`, `accepted`, `was`, `now`, `lanes`, `lanes_left`. `run finished`, or `run left` when a new run replaced one that never finished (`why`): `queries`, `proposed`, `accepted`, `refused`, `seconds`. `run resumed`: someone went on with a run that sat (`char`) |
 | `analysis_workspace` | a character's analysis database is built or closed | `opened`: `char`, `seconds` to build, `tables`, `open`. `closed`: `char`, `why` (`idle`, `cap`, `replaced`), `open_s` |
 
 Never in a line: a tool's arguments, an answer, a query's SQL, a finding's sentences (its key and
-lengths only), a token, a cookie or a header. A call line doesn't say who called; every run line
-names the character, like `analysis_server` does. There is no switch: the call log is always on,
+lengths only), a token, a cookie or a header. Every run line names the character, like
+`analysis_server` does. `caller` tells one MCP client from another: 10 hex characters of a hash of
+the login and the client, under a key made at each start and never written down. It is the same
+for one client until the server restarts, then changes, and nothing leads from it back to a
+person; a call without a login says `local`. It is on no counter. There is no switch: the call log is always on,
 and the start-up says so (`mcp: call log on`).
 
 ```json
-{"ts":1796111134.1,"level":"info","event":"mcp_call","msg":"mcp: call tool=play_sql result=ok","tool":"play_sql","result":"ok","seconds":14.8,"bytes":4180}
+{"ts":1796111134.1,"level":"info","event":"mcp_call","msg":"mcp: call tool=play_sql result=ok","tool":"play_sql","result":"ok","caller":"3f9a07c21e","seconds":14.8,"bytes":4180}
 {"ts":1796111140.2,"level":"info","event":"analysis_run","component":"wow","msg":"analysis: finding refused","what":"finding refused","run":"20261201T081502Z","char":"Examplechar","pass":"lanes","lane":"L3","key":"deaths-by-zone","title_chars":31,"claim_chars":88,"message":"deaths-by-zone: n is 12 on re-run, the proposal said 14"}
 ```
 
@@ -98,7 +101,7 @@ To follow a run:
 docker compose logs ui | grep -E '"event":"(mcp_call|analysis_run|analysis_workspace)"'
 ```
 
-`run opened` gives the run's id; every `finding` and `pass handed in` line after it carries it,
+`run opened` gives the run's id and its `caller`, which picks out that client's `mcp_call` lines; every `finding` and `pass handed in` line after it carries it,
 and `run finished` closes it with its counts. A run that ends on neither `run finished` nor a
 later line stopped mid-way; the next run's start says `run left`. The `mcp_call` lines in
 between say which tools it called, how long each took and which ones failed.

@@ -233,13 +233,27 @@ MESSAGE_CHARS = 200
 # the proxy's stopped at 5 s and hid two calls of about 15 s.
 CALL_BUCKETS = (0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 15.0, 30.0, 60.0)
 RESULTS = ("ok", "tool_error", "error")
+# `caller` on each line: who called, as a value only this process can
+# compute. A keyed BLAKE2b of the token's `sub|client_id` under a key made at
+# start and never written anywhere: two sessions that interleave tell apart,
+# a restart gives new values, and nothing leads back to a person. A call
+# without a token (MCP_AUTH=none, mcp-stdio) is CALLER_LOCAL.
+_CALLER_KEY = secrets.token_bytes(16)
+CALLER_LOCAL = "local"
 _STATS_LOCK = threading.Lock()
 _CALLS: dict[str, dict[str, int]] = {}
 _SECONDS: dict[str, dict] = {}
 
 
+def caller_of(client: str, key: bytes | None = None) -> str:
+    """The opaque `caller` for a `sub|client_id` string (10 hex), or CALLER_LOCAL."""
+    if client == CALLER_LOCAL:
+        return CALLER_LOCAL
+    return hashlib.blake2b(client.encode(), key=key or _CALLER_KEY, digest_size=5).hexdigest()
+
+
 def note_call(tool: str, result: str, seconds: float, size: int, error: str | None = None,
-              message: str | None = None) -> None:
+              message: str | None = None, caller: str | None = None) -> None:
     """Count one call (health) and log it. `tool` is a registry name: the
     counters' labels stay the registry's and the three results."""
     with _STATS_LOCK:
@@ -251,7 +265,7 @@ def note_call(tool: str, result: str, seconds: float, size: int, error: str | No
                 h["le"][i] += 1
         h["count"] += 1
         h["sum"] += seconds
-    emit("call", logging.ERROR if result == "error" else logging.INFO, tool=tool, result=result,
+    emit("call", logging.ERROR if result == "error" else logging.INFO, tool=tool, result=result, caller=caller,
          seconds=round(seconds, 1), bytes=size, error=error,
          message=message[:MESSAGE_CHARS] if message is not None else None)
 
@@ -358,15 +372,17 @@ class WowTool(Tool):
     async def run(self, arguments: dict[str, Any]) -> ToolResult:
         t0 = time.monotonic()
         try:
-            r, result, error = await self._call(arguments)
+            tok = get_access_token()
+            caller = caller_of(f"{_sub()}|{getattr(tok, 'client_id', '')}" if tok is not None else CALLER_LOCAL)
+            r, result, error = await self._call(arguments, caller)
             note_call(self.name, result, time.monotonic() - t0, _size(r), error,
-                      r.content[0].text if r.is_error and r.content else None)
+                      r.content[0].text if r.is_error and r.content else None, caller)
             return r
         finally:
             if self._live is not None:  # a task's run ends: its caller may start another
                 self._live.done()
 
-    async def _call(self, arguments: dict[str, Any]) -> tuple[ToolResult, str, str | None]:
+    async def _call(self, arguments: dict[str, Any], caller: str) -> tuple[ToolResult, str, str | None]:
         """The result, its outcome for the call log (RESULTS) and, for an
         error, the exception's class name."""
         sub = _sub()
@@ -384,6 +400,9 @@ class WowTool(Tool):
         client = f"{sub}|{getattr(tok, 'client_id', '')}" if tok is not None else "local"
 
         def go():
+            from wowstats.analysis import drive
+
+            drive.CALLER.set(caller)  # the run's "run opened" line names it (wowstats.analysis.drive)
             out = tools.call(ctx, self.name, dict(arguments or {}), registry)
             return out, reminder.REMINDER.notice(ctx, client, self.name)
 

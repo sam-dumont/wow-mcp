@@ -39,7 +39,7 @@ def test_a_call_logs_one_line_with_time_and_size_and_no_argument(ctx, capsys):
     [line] = calls(out.out)
     assert line["level"] == "info" and line["tool"] == "levels" and line["result"] == "ok"
     assert isinstance(line["seconds"], float) and line["bytes"] == len(r.content[0].text.encode())
-    assert set(line) == {"ts", "level", "event", "msg", "tool", "result", "seconds", "bytes"}
+    assert set(line) == {"ts", "level", "event", "msg", "tool", "result", "caller", "seconds", "bytes"}
     assert SECRET not in out.out + out.err
     h = server.health()
     assert h["mcp_calls"]["levels"]["ok"] == before + 1
@@ -70,3 +70,27 @@ def test_a_crash_still_logs_an_error_line(ctx, capsys, monkeypatch):
     assert line["level"] == "error" and line["result"] == "error" and line["tool"] == "kb_search"
     assert line["error"] == "RuntimeError" and line["message"] == r.content[0].text
     assert SECRET not in json.dumps(line)  # the exception's own words stay in the traceback
+
+
+class Token:
+    def __init__(self, sub: str, client_id: str):
+        self.claims, self.client_id = {"sub": sub}, client_id
+
+
+def test_caller_tells_interleaved_clients_apart_and_says_nobody(ctx, capsys, monkeypatch):
+    a, b = Token("person-alpha-7731", "client-one"), Token("person-bravo-4410", "client-two")
+    for tok in (a, b, a, b):
+        monkeypatch.setattr(server, "get_access_token", lambda tok=tok: tok)
+        inmem.call(ctx, "data_status", {})
+    out = capsys.readouterr()
+    got = [x["caller"] for x in calls(out.out)]
+    assert got[0] == got[2] and got[1] == got[3] and got[0] != got[1]  # stable per caller, distinct between
+    assert all(len(c) == 10 and int(c, 16) >= 0 for c in got)
+    for tok in (a, b):
+        for part in (tok.claims["sub"], tok.client_id, *tok.claims["sub"].split("-"), *tok.client_id.split("-")):
+            assert part not in out.out + out.err
+    # A restart is a new key: the same caller gets another value.
+    assert server.caller_of("person-alpha-7731|client-one", key=b"k" * 16) != got[0]
+    monkeypatch.setattr(server, "get_access_token", lambda: None)
+    inmem.call(ctx, "data_status", {})
+    assert calls(capsys.readouterr().out)[0]["caller"] == server.CALLER_LOCAL

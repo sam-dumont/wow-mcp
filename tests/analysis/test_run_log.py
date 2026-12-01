@@ -70,3 +70,21 @@ def test_a_run_says_what_it_does_and_never_a_findings_words(env, capsys):
     after = drive.health()
     assert after["analysis_findings_accepted"] == before["analysis_findings_accepted"] + 1
     assert after["analysis_findings_refused"] == before["analysis_findings_refused"] + 1
+
+
+def test_run_opened_names_the_mcp_caller_of_its_calls(env, capsys, monkeypatch):
+    """A run's mcp_call lines join to its "run opened" line by `caller`."""
+    from tests.mcp import inmem
+    from wowstats.mcp import server
+
+    class Token:
+        claims, client_id = {"sub": "person-alpha-7731"}, "client-one"
+
+    monkeypatch.setattr(server, "get_access_token", lambda: Token())
+    r = inmem.call(tools.Ctx(store=FakeStore(), default_char=CHAR), "analysis_brief", {"char": CHAR})
+    assert not r.is_error
+    cap = capsys.readouterr()
+    [call_line] = [x for x in lines(cap.out) if x["event"] == "mcp_call"]
+    [opened] = [x for x in lines(cap.err) if x.get("what") == "run opened"]
+    assert opened["caller"] == call_line["caller"] != server.CALLER_LOCAL
+    assert "person-alpha" not in cap.out + cap.err

@@ -55,6 +55,9 @@ from . import budget, passes
 # record as `kind` ("client" or "server") and `driver`.
 DRIVER: contextvars.ContextVar[dict | None] = contextvars.ContextVar("analysis_driver", default=None)
 CLIENT_KINDS = ("client", "server")
+# The MCP caller of this call, opaque (wowstats.mcp.server.caller_of), for the
+# "run opened" line: a run's mcp_call lines join to it. None off the MCP.
+CALLER: contextvars.ContextVar[str | None] = contextvars.ContextVar("analysis_caller", default=None)
 
 # One database for a whole run, and few reads of the store. The upper bound:
 # a build is replaced sooner when the character's events change (`mark`).
@@ -416,7 +419,7 @@ def _save_run(env: dict, char: str, run: dict) -> None:
         raise LookupError("the analysis is off here (ANALYSIS_STATE_DIR unset)")
     if "updated" not in run:  # its first save: the run starts to exist
         say("analysis_run", "run opened", run=run["id"], char=char, by=_me()["kind"], pass_=run["pass"],
-            lanes=len(run["lanes"]))
+            lanes=len(run["lanes"]), caller=CALLER.get())
     run["updated"] = _now()
     with writing(p.parent):
         fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".drive-")
