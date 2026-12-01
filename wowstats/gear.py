@@ -732,6 +732,19 @@ def available_level(info: dict) -> int:
     return max(1, int(info.get("ilvl") or 0) - NO_REQ_BELOW) if info.get("ilvl") else 1
 
 
+def share_pct(target: float, cur: float) -> int:
+    """The badge's number: the share of the best, floored, as the Forever
+    Leveling BiS addon prints it (v1.9.0 UI.lua "%d%% of the best",
+    math.floor(ratio * 100)), so it always agrees with its colour
+    (bis_tier): 96.6% is "96%", never a purple "97%". 100 only for the
+    best itself."""
+    if target <= 0:
+        return 0
+    if cur >= target - EPS:
+        return 100
+    return min(99, math.floor(round(cur / target * 100, 6)))
+
+
 def behind_pct(best: float, alt: float) -> int:
     """ForeverDB's "-N% vs best": 0 when as good, else at least 1."""
     if best <= 0 or alt >= best - EPS:
@@ -2828,8 +2841,8 @@ def _single(pool: dict[int, float], cur: float | None) -> dict | None:
 def _rank(above: int, cur: float, target: float) -> dict:
     if above == 0 or cur >= target - EPS:
         return {"rank": 1, "pct": 100, "target": target, "share": 100.0}
-    # ForeverDB's "-N% vs best": never "100%" for something that isn't BiS.
-    pct = 100 - behind_pct(target, cur) if target > 0 else 0
+    # The addon's floor (share_pct): never "100%" for something that isn't BiS.
+    pct = share_pct(target, cur)
     # `share`, unrounded, decides the badge's colour (bis_tier).
     return {"rank": 2 if above == 1 else None, "pct": pct, "target": target,
             "share": cur / target * 100 if target > 0 else 0.0}
@@ -3056,8 +3069,8 @@ def _bis_new(r: dict) -> float | None:
 
 
 def _share(new: float, target: float) -> int:
-    # Never "100%" for something that isn't BiS (as _rank).
-    return 100 - behind_pct(target, new)
+    # The addon's floor, as _rank (share_pct).
+    return share_pct(target, new)
 
 
 def bis_gain(st: dict | None, r: dict) -> dict | None:

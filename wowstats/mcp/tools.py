@@ -1859,7 +1859,8 @@ TOOLS: tuple[Tool, ...] = (
                  "limit": lim(50)}), t_inventory),
     Tool("gear", "Gear upgrades",
          "Gear advice on ForeverDB.net's weights (credit `source`): per slot the worn item and its standing "
-         "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; then the upgrades, "
+         "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; "
+         "then the upgrades, "
          "held or in this zone first. Say each `line` as is. `spec`: another spec; `mode`: lvl, pvp or pve. "
          "`options`: all ways to upgrade. `export`: the weights as text for the Forever Leveling BiS addon.",
          schema({"char": CHAR, "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},

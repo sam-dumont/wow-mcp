@@ -456,6 +456,17 @@ def test_bis_tier_is_the_addons(share, tier):
 def test_bis_tier_at_97_from_scores():
     # 97 of 100 in floating point is 96.99999999999999: still BiS.
     assert gear.bis_tier(9.7 / 10 * 100) == "bis" and gear.bis_tier(0.0, top=True) == "bis"
+    assert gear.share_pct(10, 9.7) == 97
+
+
+@pytest.mark.parametrize("cur, pct, tier", [
+    (96.6, 96, "epic"),    # never a purple "97%": the addon floors (UI.lua math.floor(ratio * 100))
+    (96.99, 96, "epic"), (97.0, 97, "bis"), (99.9, 99, "bis"), (100, 100, "bis"),
+    (85.5, 85, "epic"),    # the addon too: "85%" in epic, its colour is strictly over 85
+    (50.0, 50, None), (50.1, 50, "rare"),
+])
+def test_badge_number_and_colour_come_from_one_share(cur, pct, tier):
+    assert (gear.share_pct(100.0, cur), gear.bis_tier(cur / 100.0 * 100, cur >= 100)) == (pct, tier)
 
 
 @pytest.mark.parametrize("worn_score, label, tier", [
@@ -627,7 +638,8 @@ def test_weapon_bis_counts_only_what_is_wearable_now():
     assert best["total"] == pytest.approx(35) and best["main"]["c"] is MAIN_NOW and best["off"]["c"] is OFF_NOW
     st = gear.standings({}, worn, s, 33)
     # The staff (30) against MAIN_NOW + OFF_NOW (35), the only pair wearable now.
-    assert st[16] == {"rank": 2, "pct": 86, "target": pytest.approx(35), "share": pytest.approx(30 / 35 * 100)}
+    # 85.7%: "85%", floored as the addon prints it (share_pct), and epic.
+    assert st[16] == {"rank": 2, "pct": 85, "target": pytest.approx(35), "share": pytest.approx(30 / 35 * 100)}
     kinds = s.by_kind(33)
     assert kinds["pair"][0] == pytest.approx(35) and kinds["two"][0] == pytest.approx(30)
 
@@ -691,7 +703,7 @@ def test_badge_rings_and_trinkets_against_the_weaker_worn(pair):
     # A new piece replaces the weaker worn one (Gear.lua compare) and is
     # measured in that slot, from its 33%.
     assert gear.compare(_item(inv, 8), 2, worn, SP, False)["slot"] == b
-    assert _badge(worn, st, 2, _item(inv, 8)) == {"bis_pct": 67, "bis_pct_worn": 33, "delta_pct": 34,
+    assert _badge(worn, st, 2, _item(inv, 8)) == {"bis_pct": 66, "bis_pct_worn": 33, "delta_pct": 33,
         "bis_tier": "rare", "bis_tier_worn": None}
     assert _badge(worn, st, 1, _item(inv, 12)) == {"bis_pct": 100, "bis_pct_worn": 33, "delta_pct": 67,
         "bis_tier": "bis", "bis_tier_worn": None}
@@ -770,7 +782,7 @@ def test_words_ring_pair_from_the_weaker_worn():
     st = _standings(worn, {11: _now((1, 12.0), (2, 8.0)), 12: _now((1, 12.0), (2, 8.0))})
     r = gear.compare(_item(11, 8), 2, worn, SP, False)
     assert r["slot"] == 12  # the weaker of the two
-    assert gear.gain_words({**gear.bis_badge(st[12], r), "slot_name": "Finger"}) == "33% → 67% on your finger"
+    assert gear.gain_words({**gear.bis_badge(st[12], r), "slot_name": "Finger"}) == "33% → 66% on your finger"
     # A free ring slot is the one it fills.
     one = _worn({11: 10.0})
     st1 = _standings(one, {11: _now((1, 12.0), (2, 8.0)), 12: _now((1, 12.0), (2, 8.0))})
