@@ -1,0 +1,554 @@
+"""The play analysis' lanes: ten questions a player asks about their play,
+each answered with facts measured here, in code, before a model reads them.
+
+Owner, 2026-12-01: "what i did in the past was to have one smaller prompt
+for each lane and then aggregate them". A lane is one question (kill speed,
+pulls, deaths, gear...), its facts (measured, with their sample, basis and
+what they can't see) and nothing else; the model reads one lane at a time,
+judges what it means and cites the facts by id, so it never types a number
+and never computes one. The last step (the synthesis) reads every lane's
+kept findings, distilled, and connects them.
+
+A fact is {id, about, columns, rows, units, n, source, basis, cannot_see,
+query} or {id, about, unknown: why}. Its rows are what a finding's
+placeholders read ({col}, {rows[1].col}); `query` is the query_metric call
+behind it when there is one, for the model to cut further. A fact that
+carries a caveat (a drop's sample and the chance of nothing, what blocks a
+source) has it in a `caveat` column: every finding on that row says it
+(verify.fact_check adds it), so a model can't leave it out.
+
+`pack` computes every lane once per run, from the character's prepared data
+only (the semantic layer, the play profile, the gear advice the prep holds):
+nothing from Battle.net. A lane whose computation fails is one error line
+with its reason; the others stand. The lanes go in order of the time at stake
+for this player (`stake_s`: the seconds the lane's subject took), the lanes
+with no time measure keeping their place in LANES.
+"""
+
+from __future__ import annotations
+
+import json
+
+ROWS = 10  # rows a fact shows; its query has the rest
+
+LANES = (
+    ("kill_speed", "Kill speed",
+     "How fast does the character kill, like for like: by level and around each dated change (gear, spells, "
+     "talents), with the mix of fights beside every speed?"),
+    ("pulls", "Pulls and fights",
+     "How do fights follow each other: chains of pulls and why they end, area pulls, pull size, the time between "
+     "pulls?"),
+    ("deaths", "Deaths and risk",
+     "Where and how does the character die, against which pulls and mob levels, and what do deaths cost?"),
+    ("gear", "Gear",
+     "Which worn items do least for the spec, and which upgrades are in reach, at what cost and odds?"),
+    ("talents", "Talents and spec",
+     "What spec is the character playing, what changed (talents, spells) and when?"),
+    ("route", "Route pace and guide steps",
+     "Which levels took longest against the route's plan, and where did the guide's steps go over or get skipped?"),
+    ("zones", "Zones and travel",
+     "Which zones pay, where does the time go, and how much of it is flight paths and rides?"),
+    ("dungeons", "Dungeons against questing",
+     "Do dungeon trips pay more XP an hour than questing at the same level, travel included?"),
+    ("sessions", "Sessions, idle time and rested XP",
+     "How long are sessions, at what hours, how much is away from the keyboard, and is rested XP used?"),
+    ("gold", "Gold, training and professions",
+     "Where does gold come from and go, what training is due, how far is riding, where do professions stand?"),
+)
+LANE_IDS = tuple(lane[0] for lane in LANES)
+
+
+def _r(v):
+    if isinstance(v, float):
+        return int(v) if v.is_integer() else round(v, 2)
+    return v
+
+
+def fact(fid: str, about: str, rows: list[dict], units: dict | None = None, *, n=None, n_of: str | None = None,
+         source: str | None = None, basis: str | None = None, cannot_see: str | None = None,
+         query: dict | None = None, empty: str = "nothing on record", reads=()) -> dict:
+    """A fact from rows (dicts, one shape). No row: unknown with `empty`.
+    `reads`: the tables or views its rows came from (the judge's
+    history_read): a finding citing it reads play history."""
+    if not rows:
+        return unknown(fid, about, empty)
+    cols = list(dict.fromkeys(k for r in rows for k in r))  # one shape: a key a row lacks is None there
+    rows = [{c: _r(r.get(c)) for c in cols} for r in rows]
+    out = {"id": fid, "about": about, "columns": cols, "rows": rows[:ROWS],
+           "units": {c: u for c, u in (units or {}).items() if c in cols and u}, "reads": sorted(reads)}
+    if len(rows) > ROWS:
+        out["more_rows"] = len(rows) - ROWS
+    for k, v in (("n", n), ("n_of", n_of), ("source", source), ("basis", basis), ("cannot_see", cannot_see),
+                 ("query", query)):
+        if v is not None:
+            out[k] = v
+    return out
+
+
+def unknown(fid: str, about: str, why: str) -> dict:
+    return {"id": fid, "about": about, "unknown": why}
+
+
+def _units(names, catalogue: dict) -> dict:
+    return {n: catalogue.get(n) for n in names}
+
+
+class _Ask:
+    """query_metric's compiler and runner over the character's copy, the
+    rows as dicts, and each metric's unit."""
+
+    def read(self) -> set:
+        return set(getattr(self.ro, "last_read", ()) or ())
+
+    def __init__(self, layer, ro):
+        from wowstats.analysis import semantic
+
+        self.layer, self.ro = layer, ro
+        self.unit = {m["name"]: m.get("unit") for m in semantic.catalogue()["metrics"]}
+
+    def __call__(self, **q) -> list[dict]:
+        from wowstats.analysis import semantic
+
+        got = semantic.run(self.layer, self.ro, {"limit": semantic.MAX_LIMIT, **q})
+        return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
+
+    def fact(self, fid: str, about: str, q: dict, *, keep=None, sort=None, extra_units: dict | None = None,
+             **kw) -> dict:
+        rows = self(**q)
+        kw.setdefault("reads", self.read())
+        if keep:
+            rows = [r for r in rows if keep(r)]
+        if sort:
+            rows.sort(key=sort)
+        units = {**_units(q.get("metrics") or [], self.unit), **(extra_units or {})}
+        return fact(fid, about, rows, units, query=q, **kw)
+
+
+# ---------------------------------------------------------------- the lanes
+
+
+def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    from wowstats import fightmix
+    from wowstats.mcp import playstyle
+
+    k = playstyle._kill_speed(ctx["metrics"])
+    reads = ask.read()
+    facts = []
+    if "unknown" in k:
+        facts.append(unknown("kill_speed.by_level", "kill speed from the combat log's fights", k["unknown"]))
+        rec = ask.fact("kill_speed.recorder", "the Recorder's seconds in combat per paid kill, by level: no mix of "
+                       "pulls, so a change between levels may be the mix", {
+                           "metrics": ["kill_speed_combat_s", "kill_speed_paid_kills", "kill_speed_combat_seconds"],
+                           "group_by": ["level"], "order_by": ["-level"]},
+                       keep=lambda r: r.get("kill_speed_paid_kills"), source="Recorder",
+                       basis="combat spans over paid kill records", cannot_see="the mix of pulls (level gap, "
+                       "creatures a pull, elites, grouped)", empty="no paid kill recorded")
+        facts.append(rec)
+        stake = sum(r.get("kill_speed_combat_seconds") or 0 for r in rec.get("rows") or []) or None
+        return facts, stake, "seconds in combat"
+
+    def lfl(x: dict | None, mix: dict) -> dict:
+        x = x or {}
+        used = x.get("fights_used") or [None, None]
+        why = x.get("why") if x else "no level before it to compare with"
+        said = (f"like for like: index {x['index']} ({x['word']}) over {used[0]} and {used[1]} matched fights"
+                if x.get("index") is not None else f"no like-for-like index: {why}")
+        return {"index": x.get("index"), "index_says": x.get("word"), "dps_index": x.get("dps_index"),
+                "fights_used_before": used[0], "fights_used_after": used[1],
+                # Said with every finding on the row: a kill speed is never read bare.
+                "caveat": f"{said}; mix: {playstyle._mix_line(mix)}"}
+
+    lv_rows = [{"level": lv["level"], "against_level": lv["against"], "fights": lv["fights"], "kills": lv["kills"],
+                "s_per_kill": lv["s_per_kill"], "dps": lv["dps"],
+                "level_gap": lv["mix"].get("level_gap"), **lfl(lv["like_for_like"], lv["mix"])}
+               for lv in reversed(k["by_level"])]
+    units = {"s_per_kill": "seconds", "dps": "damage/second", "level_gap": "levels", "creature_hp": "health",
+             "fights": "fights", "kills": "kills", "index": "index", "dps_index": "index",
+             "fights_used_before": "fights", "fights_used_after": "fights"}
+    how = ("all fights kept; index: seconds a kill after over before on the same mix of fights (under 1 is "
+           "faster), NULL when the sides share too few fights (the caveat says why); caveat: the index or why "
+           "there is none, and the mix (" + fightmix.__name__ + ")")
+    facts.append(fact("kill_speed.by_level", "seconds a kill and damage a second at each level, the mix of its "
+                      "fights, and the like-for-like index against the level before", lv_rows, units, n=k["n"],
+                      n_of=k["n_of"], source=k["source"], basis=k["basis"] + "; " + how, cannot_see=k["cannot_see"],
+                      reads=reads))
+    ch_rows = []
+    for c in k["changes"]:
+        b, a = c["before"], c["after"]
+        ch_rows.append({"change": c["change"], "kind": c["kind"], "what": c["what"], "level": c["level"],
+                        "fights_before": b["fights"], "fights_after": a["fights"],
+                        "s_per_kill_before": b["s_per_kill"], "s_per_kill_after": a["s_per_kill"],
+                        "dps_before": b["dps"], "dps_after": a["dps"],
+                        "level_gap_before": b["mix"].get("level_gap"), "level_gap_after": a["mix"].get("level_gap"),
+                        **lfl(c["like_for_like"], a["mix"])})
+    cu = {"s_per_kill_before": "seconds", "s_per_kill_after": "seconds", "dps_before": "damage/second",
+          "dps_after": "damage/second", "level_gap_before": "levels", "level_gap_after": "levels",
+          "fights_before": "fights", "fights_after": "fights", "index": "index", "dps_index": "index",
+          "fights_used_before": "fights", "fights_used_after": "fights"}
+    facts.append(fact("kill_speed.changes", "the newest dated changes with fights on both sides at their level: "
+                      "each side's speed and the like-for-like index", ch_rows, cu, n=k["changes_with_fights"],
+                      n_of="changes with fights on both sides", source=k["source"],
+                      basis="the fights at the change's level before its window and after it", reads=reads,
+                      empty="no dated change has logged fights on both sides at its level"))
+    stake = sum(lv["s_per_kill"] * lv["kills"] for lv in k["by_level"] if lv["s_per_kill"] and lv["kills"]) or None
+    return facts, stake, "seconds in logged fights"
+
+
+def _pulls(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    from wowstats.mcp import playstyle
+
+    facts = []
+    gap = ask.fact("pulls.downtime", "the time between pulls against the time in them (Recorder combat spans)", {
+        "metrics": ["pulls", "pull_gap_s_median", "pull_s_median", "pull_down_share", "pull_gap_s"]},
+        keep=lambda r: r.get("pulls"), source="Recorder",
+        basis="combat spans: the gaps of 300 s or less between pulls", cannot_see="what a gap was spent on "
+        "(drinking, looting, walking)", empty="no combat span recorded")
+    facts.append(gap)
+    q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "fight_deaths"],
+         "group_by": ["chain_end_why"], "where": [{"dimension": "chain_end_why", "op": "is not null"}],
+         "order_by": ["-fights"]}
+    facts.append(ask.fact("pulls.chain_ends", "how chains of pulls ended (fights at most 20 s apart): died, low "
+                          "health, low power, ready, end of the session", q, source="combat log",
+                          empty=playstyle.NO_FIGHTS))
+    q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "damage_taken_per_fight",
+                     "lowest_health_pct", "fight_deaths"], "group_by": ["pull_band"], "order_by": ["pull_band"]}
+    facts.append(ask.fact("pulls.by_size", "fights by creatures in the pull: kills, speed, damage taken, lowest "
+                          "health, deaths", q, keep=lambda r: r.get("pull_band") is not None, source="combat log",
+                          empty=playstyle.NO_FIGHTS))
+    q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill"], "group_by": ["aoe_pull"]}
+    facts.append(ask.fact("pulls.area", "area pulls (half or more of the damage hit 2+ creatures at once) against "
+                          "the others", q, keep=lambda r: r.get("aoe_pull") is not None, source="combat log",
+                          empty=playstyle.NO_FIGHTS + "; or the fights predate the area-pull reader"))
+    stake = (gap.get("rows") or [{}])[0].get("pull_gap_s")
+    return facts, stake, "seconds between pulls"
+
+
+def _deaths(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    facts = []
+    q = {"metrics": ["deaths", "deaths_per_online_hour", "deaths_per_100_kills", "dead_s", "corpse_runs",
+                     "avg_corpse_run_s"]}
+    s = ask.fact("deaths.summary", "deaths, their rate and the time dead (death to revive)", q,
+                 keep=lambda r: r.get("deaths") is not None, source="Recorder", basis="death and revive records",
+                 cannot_see="a death with the Recorder off", empty="no Recorder record: deaths unknown")
+    facts.append(s)
+    q = {"metrics": ["deaths", "level_gap_max"], "group_by": ["zone"], "order_by": ["-deaths"]}
+    facts.append(ask.fact("deaths.by_zone", "deaths by zone, with the highest mob level above the character's", q,
+                          keep=lambda r: r.get("deaths"), source="Recorder", empty="no death recorded"))
+    q = {"metrics": ["fights", "fight_deaths", "lowest_health_pct", "damage_taken_per_fight"],
+         "group_by": ["attackers"], "order_by": ["attackers"]}
+    facts.append(ask.fact("deaths.by_attackers", "logged fights by attackers at once: deaths and lowest health", q,
+                          keep=lambda r: r.get("attackers") is not None, source="combat log",
+                          empty="no fight logged: the combat log isn't shipped or Advanced Combat Logging is off"))
+    stake = (s.get("rows") or [{}])[0].get("dead_s")
+    return facts, stake, "seconds dead"
+
+
+GEAR_ROWS = 6
+
+
+def _odds(chance_pct, kills) -> dict:
+    """A drop's chance in the words a player plans with: about how many runs
+    on average (1 / p), and the chance of none after that many."""
+    from wowstats import gear
+
+    runs = gear.runs_for(chance_pct) if chance_pct else None
+    none = round(100 * (1 - chance_pct / 100) ** runs, 1) if runs and chance_pct < 100 else None
+    return {"drop_chance_pct": chance_pct, "drop_kills_seen": kills, "runs_on_average": runs,
+            "none_after_those_runs_pct": none}
+
+
+def _gear(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    from wowstats.plan import wings
+
+    from . import drive
+
+    spec, worn, _ = drive.gear_fit(ask.layer, ask.ro)
+    reads = ask.read() | {"upgrade_candidates", "gear"}
+    ah = ask.fact("gear.auction_house", "upgrades on sale at the auction house now, cheapest first",
+                  drive.AH_QUERY, source="Auctionator scans",
+                  empty="no Auctionator scan of the character's auction houses in the price window")
+    if not spec:
+        return [unknown("gear.weak_slots", "worn items against the spec", "no gear sheet: the worn gear is unknown"),
+                ah], None, "an upgrade's worth isn't measured in time"
+    level = ctx.get("level")
+    rank = {"easy": 0, "some effort": 1, "hard": 2}
+    # Each item's easiest source, from the upgrades model: two reads (six names a query), joined on the source.
+    odds = {(r["item_id"], r["source"]): r for r in ask(metrics=["upgrade_sources"], group_by=[
+        "item_id", "source", "instance_min_level", "instance_max_level", "drop_chance_pct", "drop_kills"])}
+    easiest = {}
+    srcs = [{**odds.get((r["item_id"], r["source"]), {}), **r} for r in ask(metrics=["upgrade_sources"], group_by=[
+        "item_id", "source", "source_kind", "effort", "instance", "npc_id"])]
+    # The easiest effort first; on a tie the likeliest drop, then the source's words (never the rows' order).
+    for r in sorted(srcs, key=lambda r: (rank.get(r["effort"], 3), -(r.get("drop_chance_pct") or 0),
+                                         r["source"] or "")):
+        easiest.setdefault(r["item_id"], r)
+    reads |= ask.read()
+    rows = []
+    for w in worn:
+        ups = w["upgrades"] if isinstance(w["upgrades"], list) else []
+        if not ups:
+            rows.append({"slot": w["slot"], "worn": w["item"], "worn_bis_pct": w["bis_pct"],
+                         "worn_built_for": w["built_for"], "upgrade": None, "gain": None, "line": None,
+                         "source": "none wearable now in the gear advice", "effort": None, "caveat": None})
+            continue
+        for u in ups[:2]:
+            src = easiest.get(u["item_id"]) or {}
+            kind, inst, lo, hi, npc, chance, kills, text = (src.get(k) for k in (
+                "source_kind", "instance", "instance_min_level", "instance_max_level", "npc_id", "drop_chance_pct",
+                "drop_kills", "source"))
+            caveat = []
+            odds = _odds(chance, kills) if kind in ("drop", "container") else {}
+            if odds.get("drop_chance_pct"):
+                caveat.append(f"{odds['drop_chance_pct']}% a kill" + (
+                    f", seen over {kills} kills" if kills else ", sample size unknown")
+                    + (f": about {odds['runs_on_average']} runs on average, {odds['none_after_those_runs_pct']}% "
+                       f"chance of none after {odds['runs_on_average']}" if odds.get("runs_on_average") else ""))
+            elif kind in ("drop", "container"):
+                caveat.append("no drop rate known: a lucky find, not a plan")
+            if inst:
+                caveat.append("a dungeon: a group needed")
+                for wing in wings.npc(inst, npc) if npc else []:
+                    d = wings.dungeon(inst) or {}
+                    key = wings.key_rule({"name": (d.get("wings") or {}).get(wing, {}).get("name") or "",
+                                          "wing": wing})
+                    if key:
+                        caveat.append(f"needs {key}")
+                if lo and hi and level:
+                    caveat.append(f"dungeon levels {lo}-{hi}, the character is {level}"
+                                  + (": past its range" if level > hi else ""))
+            rows.append({"slot": w["slot"], "worn": w["item"], "worn_bis_pct": w["bis_pct"],
+                         "worn_built_for": w["built_for"], "upgrade": u["item"], "gain": u["gain_points"],
+                         "line": u["line"], "source": text or (u["where"] or [None])[0], "effort": u.get("effort"),
+                         **odds, "caveat": "; ".join(caveat) or None})
+    units = {"worn_bis_pct": "percent", "gain": "points", "drop_chance_pct": "percent", "drop_kills_seen": "kills",
+             "runs_on_average": "runs", "none_after_those_runs_pct": "percent"}
+    facts = [fact("gear.weak_slots", f"worn items built for another spec or under {drive.WEAK_PCT}% of the slot's "
+                  f"best for {spec}, each with its best upgrades wearable now, the easiest source, and its odds and "
+                  "blockers (caveat: said with every finding on that row)", rows[:GEAR_ROWS * 2], units,
+                  source="gear advice", basis=f"scored for {spec}", reads=reads,
+                  empty="no worn item is under the weak mark or built for another spec")]
+    facts.append(ah)
+    return facts, None, "an upgrade's worth isn't measured in time"
+
+
+def _talents(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    q = {"metrics": ["spec_fights_read", "spec_talent_spells_since"], "group_by": ["spec_source", "spec", "spec_read"]}
+    facts = [ask.fact("talents.spec_now", "the spec each source of the prepared data reads now", q,
+                      keep=lambda r: r.get("spec"), source="Recorder and combat log",
+                      empty="no source of the prepared data reads a spec")]
+    q = {"metrics": ["change_kills_before", "change_kills_after", "change_s_per_kill_before",
+                     "change_s_per_kill_after", "change_level_gap_before", "change_level_gap_after"],
+         "group_by": ["change_id", "change_t", "change_kind", "change_what", "change_text", "comparable"],
+         "where": [{"dimension": "change_kind", "op": "in", "values": ["talents", "spell"]}],
+         "order_by": ["-change_t"]}
+    facts.append(ask.fact("talents.changes", "dated talent and spell changes, newest first, with the Recorder's "
+                          "paid kills and seconds a kill each side at that level (comparable: enough kills both "
+                          "sides); the like-for-like index is the kill_speed lane's", q, source="Recorder",
+                          basis="kills that paid XP and combat seconds at the change's level, outside instances",
+                          extra_units={"change_t": "unix seconds"},
+                          empty="no talent or spell change dated in the prepared data"))
+    return facts, None, "a spec's worth is read in the kill_speed lane"
+
+
+def _route(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    q = {"metrics": ["played_s", "planned_s", "vs_route", "over_route_s", "offline_s"], "group_by": ["level"],
+         "where": [{"dimension": "partial", "op": "=", "value": 0}], "order_by": ["-vs_route"]}
+    lv = ask.fact("route.levels", "whole levels against the route's plan (Polestar), slowest first; played time, "
+                  "not calendar", q, keep=lambda r: r.get("vs_route") is not None, source="Polestar",
+                  basis="Polestar's level splits against its route planner",
+                  empty="no whole level with a route plan")
+    q = {"metrics": ["steps_done", "steps_skipped", "steps_jumped", "step_active_s"], "group_by": ["guide"],
+         "order_by": ["-step_active_s"]}
+    gd = ask.fact("route.guides", "Polestar guides: steps done, skipped and jumped, and their active time", q,
+                  keep=lambda r: r.get("guide"), source="Recorder", empty="no guide step recorded")
+    from .drive import BREAK_S
+
+    q = {"metrics": ["played_s", "planned_s", "calendar_s", "offline_s", "longest_gap_s", "longest_gap_from",
+                     "longest_gap_to", "recorder_missed_s"], "group_by": ["level"], "order_by": ["-longest_gap_s"]}
+    br = ask.fact("route.breaks", f"levels with a silence of {BREAK_S // 86400} days or more between two "
+                  "sessions: calendar time that isn't play, unless recorder_missed_s says the Recorder missed some; "
+                  "a slow level's calendar is read beside it", q,
+                  keep=lambda r: (r.get("longest_gap_s") or 0) >= BREAK_S, source="Polestar and Recorder",
+                  empty="no break of that length inside a level")
+    over = sum(max(0, r.get("over_route_s") or 0) for r in lv.get("rows") or []) or None
+    return [lv, br, gd], over, "seconds over the route's plan"
+
+
+def _zones(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    q = {"metrics": ["zone_s", "xp_per_zone_hour", "zone_visits", "quests_done", "deaths"], "group_by": ["zone"],
+         "order_by": ["-zone_s"]}
+    z = ask.fact("zones.by_zone", "time and XP an hour by zone, most time first", q,
+                 keep=lambda r: r.get("zone") and r.get("zone_s"), source="Recorder", empty="no zone record")
+    q = {"metrics": ["online_s", "unmounted_move_s", "mounted_move_s", "taxi_s", "ride_s", "flights"]}
+    t = ask.fact("zones.travel", "time moving on foot and mounted, on flight paths and rides, against online time",
+                 q, keep=lambda r: r.get("online_s"), source="Recorder",
+                 basis="positions with a speed, flight and ride records",
+                 cannot_see="a stop under 20 s (it counts as moving)", empty="no Recorder time")
+    row = (t.get("rows") or [{}])[0]
+    stake = ((row.get("taxi_s") or 0) + (row.get("ride_s") or 0)) or None
+    return [z, t], stake, "seconds on flight paths and rides"
+
+
+def _dungeons(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    q = {"metrics": ["trip_count", "trip_s", "trip_travel_s", "trip_xp_per_hour", "trip_inside_share"],
+         "group_by": ["dungeon"], "order_by": ["-trip_s"]}
+    d = ask.fact("dungeons.trips", "dungeon trips by dungeon: whole-trip time with travel, XP an hour", q,
+                 keep=lambda r: r.get("dungeon") and r.get("trip_count"), source="Polestar and Recorder",
+                 basis="from the dungeon's quests picked up to the first hand-in after",
+                 empty="no dungeon trip on record")
+    q = {"metrics": ["trip_xp_per_hour", "dungeon_vs_quest_xp_ratio"], "group_by": ["level"],
+         "order_by": ["-level"]}
+    v = ask.fact("dungeons.vs_questing", "at each level with a trip: the trips' XP an hour over questing's (kills "
+                 "and hand-ins outside the trips, over the level's played time outside them)", q,
+                 keep=lambda r: r.get("dungeon_vs_quest_xp_ratio") is not None, source="Polestar and Recorder",
+                 empty="no level with both a trip and a whole split")
+    stake = sum(r.get("trip_s") or 0 for r in d.get("rows") or []) or None
+    return [d, v], stake, "seconds on dungeon trips"
+
+
+def _sessions(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    q = {"metrics": ["session_count", "avg_session_s", "online_s", "afk_s", "afk_share", "xp_per_session_hour"]}
+    s = ask.fact("sessions.summary", "sessions: how many, their average length, online and away time", q,
+                 keep=lambda r: r.get("session_count"), source="Recorder", empty="no login span recorded")
+    q = {"metrics": ["session_count", "xp_per_session_hour", "avg_session_s"], "group_by": ["start_hour"],
+         "order_by": ["start_hour"]}
+    h = ask.fact("sessions.by_hour", "sessions by the hour they started (local time): their XP an hour", q,
+                 keep=lambda r: r.get("start_hour") is not None, source="Recorder", empty="no login span recorded")
+    q = {"metrics": ["rested_used_xp", "rested_kill_xp", "rested_intervals"]}
+    r = ask.fact("sessions.rested", "rested XP the kills used", q, keep=lambda x: x.get("rested_intervals"),
+                 source="Recorder and Polestar", empty="no rested reading on record")
+    stake = (s.get("rows") or [{}])[0].get("afk_s")
+    return [s, h, r], stake, "seconds away from the keyboard"
+
+
+def _gold(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
+    q = {"metrics": ["gold_income_copper", "gold_spent_copper", "gold_quest_copper", "unexplained_gold_delta",
+                     "gold_income_per_online_hour", "gold_per_online_hour"]}
+    p = ask.fact("gold.purse", "gold in and out between purse readings, and the rates an online hour", q,
+                 keep=lambda r: r.get("gold_income_copper") is not None, source="character sheets and Recorder",
+                 cannot_see="a repair, a purchase, a sale or a fare (in unexplained)",
+                 empty="no two purse readings")
+    q = {"metrics": ["spells_trainable_now", "training_cost_copper"]}
+    t = ask.fact("gold.training", "class ranks trainable now and their cost", q,
+                 keep=lambda r: r.get("spells_trainable_now") is not None, source="class reference",
+                 empty="no class spell list for the character")
+    q = {"metrics": ["riding_cost_copper", "riding_gold_gap_copper"], "group_by": ["tier", "tier_level"],
+         "order_by": ["tier_level"]}
+    rd = ask.fact("gold.riding", "riding tiers: cost and the gold still missing", q,
+                  keep=lambda r: r.get("tier"), source="knowledge base and sheets", empty="no riding tier known")
+    q = {"metrics": ["profession_rank", "profession_max_rank"], "group_by": ["profession"]}
+    pr = ask.fact("gold.professions", "professions: rank against the current cap", q,
+                  keep=lambda r: r.get("profession"), source="character sheet", empty="no profession on the sheet")
+    return [p, t, rd, pr], None, "gold isn't time"
+
+
+COMPUTE = {"kill_speed": _kill_speed, "pulls": _pulls, "deaths": _deaths, "gear": _gear, "talents": _talents,
+           "route": _route, "zones": _zones, "dungeons": _dungeons, "sessions": _sessions, "gold": _gold}
+
+
+def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
+    """Every lane's facts for the character, once: {lanes: [...] in order}.
+    Each lane: id, title, question, facts, stake_s and stake (what it
+    counts) or stake_unknown (why), or error (why its facts failed)."""
+    from wowstats.mcp.tools import Metrics
+
+    from . import current_level, semantic
+
+    if layer is None:
+        layer, ro = semantic.local(db)
+    if level is None:
+        level = current_level(db, layer, ro)
+    ask = _Ask(layer, ro)
+    ctx = {"metrics": Metrics(layer, ro), "level": level}
+    lanes = []
+    for lid, title, question in LANES:
+        lane = {"id": lid, "title": title, "question": question}
+        try:
+            facts, stake, what = COMPUTE[lid](ask, ctx)
+        except Exception as e:  # noqa: BLE001 - one lane's failure is that lane's line; the run goes on
+            lane["error"] = f"its facts couldn't be computed: {type(e).__name__}: {str(e)[:200]}"
+            lanes.append(lane)
+            continue
+        lane["facts"] = facts
+        if stake:
+            lane["stake_s"], lane["stake"] = round(float(stake)), what
+        else:
+            lane["stake_unknown"] = what or "no time on record for it"
+        lanes.append(lane)
+    return {"level": level, "lanes": order(lanes)}
+
+
+def order(lanes: list[dict]) -> list[dict]:
+    """By time at stake, most first, in the places of the lanes that have
+    one; a lane without (gear, gold, a failed one) keeps its place."""
+    timed = sorted((ln for ln in lanes if ln.get("stake_s")), key=lambda ln: -ln["stake_s"])
+    it = iter(timed)
+    return [next(it) if ln.get("stake_s") else ln for ln in lanes]
+
+
+def facts_of(p: dict) -> dict[str, dict]:
+    return {f["id"]: f for ln in p.get("lanes") or [] for f in ln.get("facts") or []}
+
+
+def compact(f: dict) -> dict:
+    """A fact as a lane's brief shows it: rows as lists under `columns`."""
+    if "unknown" in f:
+        return f
+    out = {k: v for k, v in f.items() if k not in ("rows", "query", "reads")}
+    out["rows"] = [[r.get(c) for c in f["columns"]] for r in f["rows"]]
+    if f.get("query"):
+        out["query"] = json.dumps(f["query"], separators=(",", ":"))
+    return out
+
+
+PREFIX = "fact:"
+
+# Facts whose rows are finished levels, each row's subject its `level`: a
+# finding on rows of levels the character has left is about the past, so it
+# is kept as an observation, never a to-do (coordinator, 2026-12-01: a level
+# 28 finding told a level 45 character "when a level drags...").
+SUBJECT_LEVEL = {"route.levels", "route.breaks"}
+
+
+def past(fid: str, rows: list[dict], level: int | None) -> str | None:
+    """Why a finding on `rows` of fact `fid` is about the past, or None:
+    every cited row is a level under the character's current one."""
+    lv = [r.get("level") for r in rows if isinstance(r, dict)]
+    if fid not in SUBJECT_LEVEL or not level or not lv or any(not isinstance(x, int) or x >= level for x in lv):
+        return None
+    return (f"about level {', '.join(str(x) for x in sorted(set(lv)))}, which the character has left (level "
+            f"{level} now): kept as what the data showed, not as a to-do")
+
+
+class Runner:
+    """The judge's runner for a finding that cites a fact: its evidence is
+    `fact:<id>`, its rows the fact's rows, its columns' units the fact's.
+    The nightly recheck builds one over the pack of that night's data."""
+
+    engine = "fact"
+
+    def __init__(self, facts: dict[str, dict]):
+        self.facts = facts
+        self.last_read: set[str] = set()
+
+    def fact(self, sql: str) -> dict:
+        from .sql import QueryError
+
+        fid = (sql or "").removeprefix(PREFIX)
+        f = self.facts.get(fid)
+        if f is None:
+            raise QueryError(f"no fact {fid!r} in this run")
+        if "unknown" in f:
+            raise QueryError(f"fact {fid!r} is unknown: {f['unknown']}")
+        self.last_read = set(f.get("reads") or ())
+        return f
+
+    def units(self, sql: str) -> dict:
+        return dict(self.fact(sql).get("units") or {})
+
+    def first_row(self, sql: str, params: dict | None = None) -> dict:
+        return dict(self.fact(sql)["rows"][0])
+
+    def run(self, sql: str, max_rows: int = ROWS, params: dict | None = None) -> tuple[list, list, bool]:
+        f = self.fact(sql)
+        return f["columns"], [tuple(r.get(c) for c in f["columns"]) for r in f["rows"][:max_rows]], False

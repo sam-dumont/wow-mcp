@@ -15,7 +15,7 @@ import pytest
 from tests import degraded as D
 from tests.analysis.test_analysis import env_for
 from wowstats import ahsource, analysis
-from wowstats.analysis import drive, manifest, prep, semantic
+from wowstats.analysis import drive, lanes, manifest, prep, semantic
 from wowstats.mcp import route
 from wowstats.plan.facts import store_for
 
@@ -38,7 +38,7 @@ def demo(tmp_path_factory):
         db = prep.build(mine, D.CHAR, route.reference(), advice=analysis.advice_for(mine, D.CHAR, {}), prices=prices)
         layer, ro = semantic.local(db)
         yield {"rows": rows, "prices": prices, "db": db, "layer": layer, "ro": ro,
-               "line": drive.ah_line(layer, ro)}
+               "ah": lanes.facts_of(lanes.pack(db, layer, ro))["gear.auction_house"]}
 
 
 def test_the_prices_are_the_price_lists_read(demo):
@@ -115,18 +115,24 @@ def test_the_judge_can_cite_them():
     assert not manifest.reads_scoring({"sql": "SELECT MIN(price_copper) FROM ah_prices"})
 
 
-def test_the_brief_says_it_in_one_line(demo, tmp_path, monkeypatch):
-    assert demo["line"].startswith("newest scan 0 days old, ")
-    assert "3 upgrades priced, 3 on sale now" in demo["line"] and "\n" not in demo["line"]
-    rows, prices = _mine(demo["rows"]), demo["prices"]
+def test_the_gear_lane_cites_them(demo, tmp_path, monkeypatch):
+    """The gear lane's gear.auction_house fact: the upgrades on sale now,
+    cheapest first, from the same query a model would send."""
+    ah = demo["ah"]
+    assert len(ah["rows"]) == 3 and ah["source"] == "Auctionator scans"
+    prices = [r["ah_upgrade_price_copper"] for r in ah["rows"]]
+    assert prices == sorted(prices)
+    rows, got = _mine(demo["rows"]), demo["prices"]
     monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
     monkeypatch.setattr(analysis, "other_players", lambda store, stream, char: set())
-    monkeypatch.setattr(analysis, "prices_for", lambda store, env, char: prices)
+    monkeypatch.setattr(analysis, "prices_for", lambda store, env, char: got)
     drive._WS.clear()
+    env = {**env_for(tmp_path), "DEFAULT_CHAR": D.CHAR}
     with D.clock():
-        b = drive.brief({**env_for(tmp_path), "DEFAULT_CHAR": D.CHAR}, D.CHAR)
+        b = drive.brief(env, D.CHAR)
+    run = drive._load_run(env, D.CHAR)
     drive._WS.clear()
-    assert b["facts"]["auction_house"] == demo["line"]
+    assert lanes.facts_of(run["pack"])["gear.auction_house"]["rows"] == ah["rows"]
     assert len(json.dumps(b)) < 16000
 
 
@@ -138,4 +144,5 @@ def test_without_scans_the_tables_are_empty_and_the_line_says_so():
     assert analysis.prices_for(None, {}) == [] and analysis.prices_for(Down(), {}) == []
     db = prep.build([], "Nobody", None)
     assert db.execute("SELECT (SELECT COUNT(*) FROM ah_prices) + (SELECT COUNT(*) FROM ah_upgrades)").fetchone() == (0,)
-    assert drive.ah_line(*semantic.local(db)).startswith("no Auctionator scan")
+    ah = lanes.facts_of(lanes.pack(db, *semantic.local(db)))["gear.auction_house"]
+    assert ah["unknown"].startswith("no Auctionator scan")

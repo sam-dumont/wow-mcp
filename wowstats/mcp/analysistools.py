@@ -6,15 +6,15 @@ No model runs on the server.
                      prompt support (ChatGPT): the procedure and the next step
   dashboard_refresh  `analyse` for the character whose analysis is most out of
                      date, plus the server's automatic-refresh timers
-  analysis_brief     the instructions, the schema, the profile and the KB's
-                     contents, in sections and pages for small contexts
+  analysis_brief     the rules and the lane to do now (its question and the
+                     facts the server measured), or the synthesis
   play_sql           read-only SQL on the character's prep database, paged
   list_metrics       the semantic layer's catalogue: metrics, definitions, dimensions, grains,
                      the views per grain
   query_metric       a metric question compiled to SQL and run: rows, the SQL, the definitions
-  propose_finding    the judge: re-runs the SQL (or the query_metric call), stores or refuses with why
-  analysis_submit    a pass's answer; the server answers with the next step
-  analysis_progress  where the run stands, to go on in a new chat
+  propose_finding    the judge: re-runs the fact, the query_metric call or the SQL, stores or refuses with why
+  analysis_submit    a lane or the synthesis; the answer brings the next lane, then the synthesis
+  analysis_progress  where the run stands
   kb_get, kb_lookup  knowledge base documents and names by id
 """
 
@@ -215,7 +215,7 @@ def t_propose_finding(ctx: T.Ctx, args: dict) -> dict:
 
     f = _obj(args.get("finding"))
     if not isinstance(f, dict):
-        raise T.ToolError("finding must be an object (analysis_brief section `lane` has its shape)")
+        raise T.ToolError("finding must be an object (analysis_brief's finding_shape)")
     if args.get("sql"):
         f = {**f, "sql": args["sql"]}
     if args.get("metric_query"):
@@ -255,9 +255,9 @@ def t_dashboard_refresh(ctx: T.Ctx, args: dict) -> dict:
     # refused here as every driving tool is (drive.SecondDriver): the answer
     # is that refusal, never a second run to start beside it.
     out = t_analyse(ctx, {"char": char, "goals": args.get("goals")})
-    do = (f"Run the analysis now for {char}: follow `instructions` (analysis_brief section start first), pass by "
-          f"pass, and hand each pass in with analysis_submit. The accepted synthesis refreshes the dashboard (How "
-          f"you play) and resets {char}'s timer.")
+    do = (f"Run the analysis now for {char}: follow `instructions` (analysis_brief first), lane by lane, and hand "
+          f"each lane and then the synthesis in with analysis_submit. The accepted synthesis refreshes the "
+          f"dashboard (How you play) and resets {char}'s timer.")
     rest = [c for c in order if c != char]
     return {"runs_on": "client",
             "server_cost": "none: your own model does the analysis; this call starts nothing on the server",
@@ -331,23 +331,20 @@ GOALS = {"type": "string", "maxLength": 600,
          "description": "The player's own words for what they want from the game; kept for the next runs."}
 ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("analyse", "Analyse my play",
-           "Start or continue the play analysis of a character: you (the model) run it pass by pass with the tools "
-           "below, the server judges every finding. Returns the procedure and where the run stands. The same as "
-           "the `analyse` prompt, for clients without prompts; dashboard_refresh returns it for the character whose "
-           "analysis is most out of date.",
+           "Start the play analysis of a character, or go on with the open run: you (the model) run it lane by "
+           "lane with the tools below, the server judges every finding. Returns the procedure and where the run "
+           "stands. The same as the `analyse` prompt, for clients without prompts; dashboard_refresh returns it "
+           "for the character whose analysis is most out of date.",
            S({"char": CHAR, "goals": GOALS}), _guard(t_analyse)),
     T.Tool("analysis_brief", "Analysis brief",
-           "The play analysis' brief, in sections sized for small contexts: start (procedure, goals, finding rules, "
-           "facts: long breaks in levels, worn gear against the scored spec with each weak slot's best "
-           "upgrades, where the run stands), "
-           "schema, profile and kb (paged), survey, lane, followups, coverage, synthesis. "
-           "The first call opens a run; `restart` starts a new one.",
-           S({"char": CHAR, "section": {"type": "string", "enum": ["start", "schema", "profile", "kb", "survey",
-                                                                    "lane", "followups", "coverage", "synthesis"],
-                                    "description": "Which part of the brief: start, then the schema, profile and "
-                                                   "kb pages, then the instructions for the pass the run is on."},
+           "The play analysis' brief: start (the rules, the ten lanes in order, and the lane to do now: its "
+           "question, the time at stake and the facts the server measured, each with an id to cite), lane (that "
+           "lane again), synthesis (every lane distilled, after the last), schema (the tables play_sql reads, "
+           "paged). The first call opens a run; `restart` starts a new one.",
+           S({"char": CHAR, "section": {"type": "string", "enum": ["start", "lane", "synthesis", "schema"],
+                                    "description": "Which part of the brief: start, then whatever `next` says."},
               "page": {"type": "integer", "minimum": 1, "maximum": 50,
-                       "description": "Which page of that section (12,000 characters a page)."}, "goals": GOALS,
+                       "description": "schema only: which page (12,000 characters a page)."}, "goals": GOALS,
               "restart": {"type": "boolean", "description": "Drop the open run and start a new one."}}),
            _guard(t_analysis_brief), writes="replaces", task=True),
     T.Tool("play_sql", "Query the play database",
@@ -397,15 +394,15 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
                         "description": "Rows at most (default 50)."}}, ("char", "metrics")),
            _guard(t_query_metric), writes="counts", task=True),
     T.Tool("propose_finding", "Propose a finding",
-           "Hand one finding to the judge: it re-runs the SQL (or metric_query), checks expect, holds, the action "
-           "and the KB ids, then stores it or says why not. Every number the query measures is a placeholder "
-           "({n}, {rows[1].gain:.1f}) the server renders; any other goes in `constants`. \"You died 3 times.\" "
-           "is refused. The SQL must read the play history. `action: null` keeps an observation.",
-           S({"char": CHAR, "finding": {"type": "object", "description": "key, title, claim, sql, expect, "
-                                        "relevance, action ({do, where, blocked_by, next_step} or null), and "
-                                        "optionally constants ([{value, label}]: label is level, top-n, "
-                                        "threshold, game-rule, patch, group-size or ordinal), holds, effect, "
-                                        "sample, kb"},
+           "Hand one finding to the judge: its evidence is a lane's fact (`fact`: its id; the server fills the "
+           "numbers and adds the row's caveat), a query_metric call or one SQL. The judge re-runs it, checks the "
+           "values, the action and the KB ids, then stores it or says why not. Every measured number is a "
+           "placeholder ({n}, {rows[1].gain:.1f}); any other goes in `constants`. `action: null`: an observation.",
+           S({"char": CHAR, "finding": {"type": "object", "description": "key, title, claim, relevance, action "
+                                        "({do, where, blocked_by, next_step} or null), one of fact (a lane "
+                                        "fact's id), metric_query or sql (with expect), and optionally "
+                                        "constants ([{value, label}]: label is level, top-n, threshold, "
+                                        "game-rule, patch, group-size or ordinal), holds, effect, sample, kb"},
               "sql": {"type": "string", "maxLength": 8000,
                       "description": "The SQL behind the finding, re-run by the judge."},
               "metric_query": {"type": "object",
@@ -414,20 +411,19 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
                                               "it, and the finding's placeholders name its output columns."}},
              ("char", "finding")),
            _guard(t_propose_finding), writes="replaces", task=True),
-    T.Tool("analysis_submit", "Hand in a pass",
-           "Hand in what a pass produced: pass survey ({questions}), lane ({lane, answers, ask_next}), pick "
-           "({picks}) or synthesis ({keep, drop, findings, nudges, patterns, clashes, driver}; drop: each finding "
-           "left out, with why; early: true finishes before the lanes are done). The server checks it and "
-           "answers with the next step.",
-           S({"char": CHAR, "pass": {"type": "string", "enum": ["survey", "lane", "pick", "synthesis"],
-                                "description": "The pass this answer is for (analysis_progress says which is next)."},
-              "answer": {"type": "object", "description": "The pass's answer, in the shape analysis_brief gives."}},
+    T.Tool("analysis_submit", "Hand in a lane or the synthesis",
+           "Hand in a lane ({lane, read, findings}: the answer brings the next lane, after the last one the "
+           "synthesis) or the synthesis ({keep, drop, findings, nudges, patterns, clashes, driver}; drop: each "
+           "finding left out, with why). The server checks it and answers with what comes next.",
+           S({"char": CHAR, "pass": {"type": "string", "enum": ["lane", "synthesis"],
+                                "description": "lane, or synthesis once every lane is handed in."},
+              "answer": {"type": "object", "description": "The answer, in the shape analysis_brief gives."}},
              ("char", "pass", "answer")), _guard(t_analysis_submit), writes="replaces"),
     T.Tool("analysis_progress", "Analysis progress",
-           "Where the analysis run stands (pass, lanes, queries, tables touched and untouched, findings proposed, "
-           "verified, refused with why), the next step, the last run and nightly recheck. Call it first to "
-           "continue in a new chat. `resumes`: what going on keeps when the run sat an hour or was another "
-           "driver's. While the server runs it, driving calls answer refused: second_driver, with who and where.",
+           "Where the analysis run stands (lanes done and open, failed lanes with why, queries, findings "
+           "proposed, verified, refused with why), the next step, the last run and nightly recheck. `resumes`: "
+           "what going on keeps when the run sat an hour or was another driver's. While the server runs it, "
+           "driving calls answer refused: second_driver, with who and where.",
            S({"char": CHAR}), _guard(t_analysis_progress)),
     T.Tool("dashboard_refresh", "Refresh my dashboard",
            "Refresh your dashboard (How you play) on the client: you, the calling model, run the analysis; it "

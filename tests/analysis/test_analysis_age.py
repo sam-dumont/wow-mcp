@@ -182,7 +182,7 @@ def test_every_place_that_names_the_version_the_server_serves_names_the_same_one
     (play_analysis, the page's chips, analysis_brief's list) compares with
     the running server's, and the last run's build is said as the last
     run's."""
-    from wowstats.analysis import drive, manifest
+    from wowstats.analysis import manifest
 
     now = prep.PREP_VERSION
     judged, made_on, rechecked = now - 17, now - 13, now - 5
@@ -213,7 +213,6 @@ def test_every_place_that_names_the_version_the_server_serves_names_the_same_one
     back = why.pop("back")
     assert why == {"old": [f"prep version {judged} -> {now}", "forever_db 2026.11.1 -> 2026.11.2"],
                    "newer": [f"prep version {made_on} -> {now}"]}
-    assert {f["key"]: f["why"] for f in drive.to_revalidate(env, D.CHAR)} == why
     # "back" is the next recheck's: said so, shown as not checked yet, handed to no run and retired by none.
     assert back == [analysis.HOLDS_AGAIN] and not analysis.awaits_analysis({"revalidate": {"why": back}})
     assert analysis.awaits_analysis({"revalidate": {"why": why["old"]}}) and not analysis.awaits_analysis({})

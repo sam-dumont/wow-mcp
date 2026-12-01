@@ -116,3 +116,27 @@ def _nightly(e: dict) -> dict:
     """The kept findings after the nightly recheck, as the server runs it."""
     analysis.run(e, CHAR, rows=prep.query(None, None, CHAR), players=set())
     return load_state(e, CHAR)["findings"]
+
+
+@pytest.mark.parametrize("sql,unit", [
+    ("SELECT afk_s * 100.0 / online_s AS p FROM per_session", "percent"),
+    ("SELECT afk_s * 100 / online_s AS p FROM per_session", "percent"),
+    ("SELECT 100.0 * afk_s / online_s AS p FROM per_session", "percent"),
+    ("SELECT afk_s / online_s * 100 AS p FROM per_session", "percent"),
+    ("SELECT ROUND(afk_s * 100.0 / online_s, 1) AS p FROM per_session", "percent"),
+    ("SELECT afk_s / online_s AS p FROM per_session", "ratio"),
+    ("SELECT afk_s * 100 AS p FROM per_session", None),  # seconds times 100: no unit to render
+    ("SELECT afk_s * 100.0 / deaths AS p FROM per_session", None),
+    ("SELECT afk_s * 2.0 AS p FROM per_session", "seconds"),
+])
+def test_a_share_times_100_is_a_percent(sql, unit):
+    """Live, 2026-11-29: `x * 100.0 / y` with {p:pct} was kept as "3510%":
+    the literal was dropped, x over y read as a ratio (a 0..1 share), and
+    35.1 rendered times 100 again. A literal 100 now makes a share a
+    percent; any other unit times 100 has none, so {:pct} and {:dur} on it
+    are refused."""
+    from wowstats.analysis import lineage
+
+    assert lineage.units(sql)["p"] == unit
+    if unit == "percent":
+        assert verify.fmt(35.1, "pct", unit) == "35%"  # never "3510%"

@@ -132,18 +132,29 @@ def test_xp_per_active_hour_is_the_bar_over_active_time(demo):
 
 
 def test_dungeon_trips_against_questing_by_level(demo):
-    """trip_xp_per_hour over quest_xp_per_played_hour at each level: NULL at
-    a level without a trip, never 0."""
+    """trip_xp_per_hour over questing's XP an hour at each level: kills and
+    hand-ins outside the trips over the played time outside them. Before
+    2026-12-01 questing was the hand-ins alone, over all played time: the
+    demo's level 45 read 13.56, the trips "thirteen times" questing, when
+    kills are three quarters of its XP. NULL at a level without a trip,
+    never 0."""
     ask = demo["ask"]
     trip = {r["level"]: r["trip_xp_per_hour"] for r in ask(metrics=["trip_xp_per_hour"], group_by=["level"])}
-    quest = {r["level"]: r["quest_xp_per_played_hour"] for r in ask(metrics=["quest_xp_per_played_hour"],
-                                                                       group_by=["level"])}
+    side = {r["level"]: r for r in ask(metrics=["played_s", "trip_s"], group_by=["level"])}
+    # Questing by hand, from the XP records: kills and hand-ins in no trip, a
+    # dungeon quest's hand-in left out wherever it was made.
+    quest = {r["level"]: r["xp"] for r in demo["view"](
+        "(SELECT level, SUM(xp_reward) AS xp FROM sem_xp_sources WHERE kind IN ('kill', 'turnin') "
+        "AND level_whole = 1 AND dungeon_trip_id IS NULL AND trip_quest_id IS NULL GROUP BY level)")}
     got = {r["level"]: r["dungeon_vs_quest_xp_ratio"] for r in ask(metrics=["dungeon_vs_quest_xp_ratio"],
                                                                     group_by=["level"])}
     measured = 0
     for level, v in got.items():
-        if trip.get(level) and quest.get(level):
-            assert v == pytest.approx(trip[level] / quest[level], rel=1e-3, abs=0.0051), level
+        s = side.get(level) or {}
+        if trip.get(level) and quest.get(level) and s.get("played_s") and s.get("trip_s"):
+            rate = quest[level] / ((s["played_s"] - s["trip_s"]) / 3600)
+            assert v == pytest.approx(trip[level] / rate, rel=1e-3, abs=0.0051), level
+            assert v < 5, level  # the old denominator read 13.56 at level 45
             measured += 1
         else:
             assert v is None, level

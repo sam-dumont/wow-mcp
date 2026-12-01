@@ -1,7 +1,7 @@
 """The full view's "How you play" on a real kept state, in a real browser
 (Chromium and WebKit): a finding kept before the placeholder rule whose text
-types a number nothing binds shows "to revalidate" with why, every finding
-says when it was last checked, and the section says how the nightly recheck
+types a number nothing binds is held (its marker in the player's words, the
+reasons on hover, its action waiting), a finding rechecked says when it was, and the section says how the nightly recheck
 works (external review, 2026-11-22). The state goes through the real
 wowstats.analysis.answer, migration included.
 
@@ -37,7 +37,13 @@ def _state() -> dict:
                 "typed": {**base, "key": "typed", "text": "You died 3 times.", "claim_template": "You died 3 times.",
                           "action": act, "action_template": act},
                 "bound": {**base, "key": "bound", "text": "You died 5 times.", "score": 0.9,
-                          "claim_template": "You died {n} times.", "action": act, "action_template": act}}}
+                          "claim_template": "You died {n} times.", "action": act, "action_template": act},
+                # As the live page showed it (2026-12-01): the reasons glued to the title, version tags and all.
+                "old": {**base, "key": "old", "title": "Level 28 ran furthest over plan, with little fighting",
+                        "text": "You died 5 times.", "claim_template": "You died {n} times.", "score": 0.5,
+                        "action": act, "action_template": act,
+                        "revalidate": {"since": checked, "why": ["prep version 13 -> 33",
+                                                                 "forever_db 2026.11.1 -> 2026.11.2"]}}}}
 
 
 @pytest.fixture(scope="module")
@@ -85,10 +91,23 @@ def test_unbound_numbers_say_to_revalidate_and_each_finding_says_when_checked(ur
         items = pg.locator("#analysis .findings > li")
         # The finding still judged comes first, whatever the scores; the one to revalidate after it (analysis.rank).
         bound, typed = items.nth(0).inner_text(), items.nth(1).inner_text()
-        assert f"to revalidate: {verify.UNBOUND_WHY} (3)" in typed and "You died 3 times." in typed
-        assert "to revalidate" not in bound and "You died 5 times." in bound
+        # A held finding says so in the player's words; the reasons are the marker's hover, its action waits.
+        assert analysis.HELD in typed and "You died 3 times." in typed and "Sit down" not in typed
+        assert "Sit down after every fight" in bound and "You died 5 times." in bound
+        tags = pg.locator("#analysis ol.findings.held .ftitle .tag")
+        assert tags.nth(0).get_attribute("title") == f"{verify.UNBOUND_WHY} (3)"
+        assert pg.locator("#analysis h3", has_text="On hold until the next analysis").count() == 1
+        # The live finding of 2026-12-01: its title and the marker are two elements, a space between.
+        old = pg.locator("#analysis ol.findings.held .ftitle").nth(1)
+        assert old.locator(".fname").inner_text() == "Level 28 ran furthest over plan, with little fighting"
+        assert old.locator(".tag").inner_text() == analysis.HELD
+        # A space between them in the text (copied, read aloud); WebKit's innerText drops it beside an inline-block.
+        assert old.text_content().startswith("Level 28 ran furthest over plan, with little fighting " + analysis.HELD)
+        shown = pg.locator("#analysis").inner_text()
+        assert "prep version" not in shown and "->" not in shown and "forever_db" not in shown
+        # Only the finding rechecked says it was: a held one isn't.
         checked = pg.locator("#analysis .findings .checked").all_inner_texts()
-        assert checked == ["Numbers recomputed from your data 3 h ago."] * 2, checked
+        assert checked == ["Numbers recomputed from your data 3 h ago."], checked
         refresh = pg.locator("#analysis .refresh").inner_text()
         assert refresh.startswith("Every night from 04:00") and "No nightly recheck yet." in refresh
         assert not errors, errors

@@ -604,6 +604,11 @@ xp_sources:
       description: "XP from discovering places (explore records' xp_reward): the third source beside kill_xp and quest_xp."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: xp,
                  caveats: "Discoveries the Recorder saw; a place found with it off pays XP nobody counted. 0 without an explore record."}
+    questing_xp:
+      expr: _.xp_reward.sum(where=_.kind.isin(['kill', 'turnin']) & _.dungeon_trip_id.isnull() & _.trip_quest_id.isnull()).fill_null(0)
+      description: "Questing's XP: kills and hand-ins outside every dungeon trip, a dungeon quest's hand-in (trip_quest) left out wherever it was made."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: reconstructed, unit: xp,
+                 caveats: "The other side of a dungeon trip: dungeon_vs_quest_xp_ratio reads it. Discovery XP is apart. Undercounts kills in a group outside a trip (kill_xp's caveat). 0 without a kill or hand-in outside a trip."}
 
 sessions:
   table: sem_sessions
@@ -1295,6 +1300,11 @@ upgrades:
     source_wowhead: {expr: _.source_wowhead, description: "The source's Wowhead page (the quest, the boss, the craft's spell); NULL when it has none."}
     effort: {expr: _.effort, description: "How hard this source is: easy (a quest, a vendor, the auction house, a craft you make, a drop of 25% or more), some effort (a drop of 8-25%, a reputation within reach), hard (a rarer drop, a world drop, a raid), long shot (a drop under 1%, a PvP rank you don't hold). Long shots are upgrades at level 60 only."}
     instance: {expr: _.instance, description: "Dungeon or raid of an instance drop or quest, else NULL."}
+    instance_min_level: {expr: _.instance_min_level, description: "The instance's lowest level (the dungeon's range), NULL outside one."}
+    instance_max_level: {expr: _.instance_max_level, description: "The instance's highest level (the dungeon's range), NULL outside one."}
+    npc_id: {expr: _.npc_id, description: "The creature that drops it (its Wowhead page: npc=<id>), NULL for another source."}
+    drop_chance_pct: {expr: _.drop_chance_pct, description: "The drop's chance a kill, in percent (ForeverDB.net), NULL when unknown or not a drop."}
+    drop_kills: {expr: _.drop_kills, description: "The kills that drop chance was measured over (its sample size), NULL when the source doesn't say."}
     zone: {expr: _.zone, description: "Zone of the drop or the quest."}
     character: {expr: _.character, description: "The character (one per query: the char argument)."}
     class: {expr: _.char_class, description: "The character's class, from its latest session record."}
@@ -3422,11 +3432,11 @@ cross_model_metrics:
                eligibility: {where: {xp: "_.session_id.notnull() & _.xp_gained.notnull()", timeline: "_.session_id.notnull()"},
                  means: "XP readings with a change and online intervals, both inside a login span the Recorder saw."}}
   dungeon_vs_quest_xp_ratio:
-    expr: (trip_xp / trip_s) / (quest_xp / played_s)
-    description: "A dungeon trip's XP per hour over questing's at the same level: trip_xp per trip_s (dungeon_trips) over quest_xp per played_s (records, levels). 2.0: the trips paid twice the hand-ins' rate."
+    expr: (trip_xp / trip_s) / (questing_xp / (played_s - trip_s))
+    description: "A dungeon trip's XP per hour over questing's at the same level: trip_xp per trip_s (dungeon_trips) over questing_xp (kills and hand-ins outside the trips) per the level's played_s less its trips' trip_s. 2.0: the trips paid twice questing's rate."
     dimensions: [level, character, class]
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [interval_start, event, level_completion], evidence_basis: reconstructed, unit: ratio,
-               caveats: "Group by level: trips by their start level, quests by the level split. The quest side is every hand-in of the level (the trips' own included) over its whole played time (the trips' too), as quest_xp_per_played_hour reads it. NULL at a level without a trip or without a whole split: then Polestar's dungeon floor is the guide, not this.",
+               caveats: "Group by level: trips by their start level, questing by the level its XP filled. Questing is every kill and hand-in outside the trips (a dungeon quest's hand-in counts for its trip) over the played time outside them; it read hand-ins only before 2026-12-01, which put the ratio 3 to 13 times too high. Online trip time against /played: a trip with offline time inside shrinks the questing hours. NULL at a level without a trip or without a whole split: then Polestar's dungeon floor is the guide, not this.",
                eligibility: {where: {dungeon_trips: "_.online_s > 0", xp_sources: "_.level_whole == 1", levels: "(_.played_s > 0) & (_.partial == 0)"},
                  means: "Trips with online time, against the levels with a whole split: their quest XP over their played time."}}
   runs_per_online_hour:

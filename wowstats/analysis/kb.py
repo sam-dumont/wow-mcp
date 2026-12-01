@@ -338,35 +338,6 @@ class KB:
         meta = json.loads(db.execute("SELECT value FROM meta").fetchone()[0])
         return cls([], meta, db)
 
-    def contents(self) -> str:
-        """A table of contents: the kinds with their counts, and the titles of
-        every document that isn't one game record (guides, notes, models)."""
-        with self.lock:
-            kinds = self.db.execute("SELECT kind, COUNT(*), MIN(source), MIN(label) FROM docs GROUP BY kind "
-                                    "ORDER BY kind").fetchall()
-            rows = self.db.execute("SELECT kind, id, title FROM docs WHERE kind NOT IN "
-                                   "('spell', 'item', 'quest', 'npc', 'zone', 'talent', 'kb-statement', "
-                                   "'kb-contradiction', 'kb-open-question', 'static-rule') ORDER BY kind, id"
-                                   ).fetchall()
-        lines = [f"- {k}: {n} documents (source: {s}; {lab})" for k, n, s, lab in kinds]
-        lines += ["", "Documents other than single game records, by kind:"]
-        for kind in sorted({r[0] for r in rows}):
-            lines.append(f"{kind}: " + "; ".join(f"{i} {t}" for k, i, t in rows if k == kind))
-        rules = self.rules()
-        if rules:
-            groups: dict[str, list[str]] = {}
-            for n in sorted(rules):
-                head, _, rest = n.partition(".")
-                groups.setdefault(head, []).append(rest or head)
-            lines += ["", "Static rules (kb_rule <name> gives the value, its source, scope, confidence and the day it "
-                          "was last checked; a name@lane is another lane's differing version, a contradiction), by "
-                          "prefix:"] + [f"{h}.: {', '.join(ns)}" for h, ns in sorted(groups.items())]
-        for lane, x in sorted((self.meta.get("research") or {}).items()):
-            lines += ["", f"Research lane {lane} (as of {x.get('last_verified')}): {x.get('statements')} statements "
-                          f"(kb-statement), {x.get('contradictions')} contradictions (kb-contradiction), "
-                          f"{x.get('open_questions')} open questions (kb-open-question). Documents: "
-                      + "; ".join(f"{d} {t}" for d, t in (x.get("documents") or {}).items())]
-        return "\n".join(lines)
     def __len__(self) -> int:
         return self.db.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
 

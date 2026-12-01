@@ -22,14 +22,12 @@ First check whether a typed tool already answers it: `levels`, `zones`, `session
 
 ## The full analysis
 
-1. `analysis_progress`: is a run open? Go on from its `next` (`resumes` says what going on keeps). If not,
-   `analysis_brief` opens one (the player's goals in `goals`) with the procedure. `refused: "second_driver"`:
-   the server runs it now; stop, and read `play_analysis` once it is done.
-2. Follow the passes in order and hand each in with `analysis_submit`; its answer says what is next.
-3. Each finding goes to `propose_finding`: every number the query measures is a placeholder over its query
-   (`{n}`, `{rows[1].col:dur}`), any other number is declared in `constants`. A number typed by hand is
-   refused. Fix a refused finding and retry once.
-4. The chat runs long: stop after a handed-in pass; "continue" works in a new chat.
+1. `analysis_brief` (goals in `goals`) opens a run or goes on with the open one, and brings the first of
+   ten lanes. `refused: "second_driver"`: the server runs it; read `play_analysis` once it is done.
+2. A lane is a question with facts the server measured. Judge them, ask what else you need, no limit.
+3. `propose_finding` cites a fact by its id (the server fills the numbers and adds its caveat), or a
+   `metric_query` or SQL. Every measured number is a placeholder (`{n}`), any other is in `constants`.
+4. `analysis_submit` hands in a lane and brings the next; after the last, the synthesis.
 
 With MCP tasks, a first call for a character can come back as a task while its database builds: poll it.
 

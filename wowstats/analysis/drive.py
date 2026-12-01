@@ -1,26 +1,24 @@
 """The play analysis for any driver: the server holds the run and judges.
 
-No model runs on the server. The user's own MCP client drives a run pass
-by pass (wowstats.analysis.passes) through the tools in
-wowstats.mcp.analysistools:
+No model runs on the server. The user's own MCP client drives a run lane
+by lane (wowstats.analysis.passes, wowstats.analysis.lanes) through the
+tools in wowstats.mcp.analysistools:
 
-  brief()     the instructions, the neutral table profile, the schema and
-              the knowledge base's contents, in sections and pages sized for
-              small contexts (a local model with about 32k tokens);
+  brief()     the rules and the lane to do now: its question and the facts
+              measured for it, computed once at the run's start (lanes.pack),
+              a few KB a lane; then the synthesis (every lane distilled);
   sql()       one read-only SELECT on the character's prep database, paged;
-  propose()   the judge: verify.check re-runs the finding's SQL, checks every
-              number (placeholders bound to the result, declared constants,
-              `expect`, `holds`) and the KB ids, then
-              stores it in the character's analysis or refuses it with why;
-  submit()    a pass's answer (survey questions, a lane's answers and "ask
-              next", the follow-up picks, the synthesis). The server cuts
-              questions into lanes, adds the coverage round for tables no
-              query read, and checks the synthesis in code: each clash's
-              reconciling query runs, a merge stands only on a verified
-              finding, nudges' verdicts go through analysis.feasible, the
-              shared lines through verify.shareable;
-  progress()  where the run stands and what to do next, so "continue" in a
-              new chat picks it up.
+  propose()   the judge: verify.check re-runs the finding's evidence (a lane's
+              fact, a query_metric call or SQL), checks every number
+              (placeholders bound to the result, declared constants,
+              `expect`, `holds`) and the KB ids, then stores it in the
+              character's analysis or refuses it with why;
+  submit()    a lane (what the driver read in it, its findings), answered
+              with the next lane, then the synthesis, checked in code: each
+              clash's reconciling query runs, a merge stands only on a
+              verified finding, nudges' verdicts go through
+              analysis.feasible, the shared lines through verify.shareable;
+  progress()  where the run stands and what to do next.
 
 The run lives in ANALYSIS_STATE_DIR/chars/<char>/drive.json, the kept
 analysis next to it (analysis.json). Game data only: the prep database,
@@ -79,16 +77,10 @@ PAGE_CHARS = 12000
 SQL_PAGE = 40
 SQL_MAX_ROWS = 1000
 SQL_CHARS = 6000
-PER_LANE = 3
-PER_FOLLOWUP_LANE = 2
-FOLLOWUPS = 8
-MIN_QUESTIONS = 10
-MAX_QUESTIONS = 40
 RUN_FILE = "drive.json"
 # How long after its last call a client still holds its run. A client's run is
-# paced by a person: its calls come seconds to minutes apart, and a long chat
-# stops after a handed-in lane until they say "continue" in a new one (the
-# `analyse` prompt, step 4). An hour covers that pause. Erring long costs
+# paced by a person: its calls come seconds to minutes apart, and a chat that
+# died is picked up by the next call. An hour covers that pause. Erring long costs
 # nothing: the server's refresh of an analysis already hours of play old comes
 # an hour later. Erring short costs the player the server's run on top of
 # their own (2026-11-30: both drove one run, and the owner paid for the
@@ -190,11 +182,9 @@ class Workspace:
         self._text: dict[str, str] = {}
 
     def text(self, name: str) -> str:
-        from . import prep
 
         if name not in self._text:
-            self._text[name] = {"schema": self._schema, "profile": lambda: prep.profile(self.db),
-                                "kb": self.kb.contents}[name]()
+            self._text[name] = {"schema": self._schema}[name]()
         return self._text[name]
 
     def _schema(self) -> str:
@@ -458,12 +448,12 @@ def _when(at) -> str:
 
 
 def _where(run: dict | None) -> str:
-    """Where a run is, in words: "lane 21 of 27"."""
+    """Where a run is, in words: "lane 3 of 10"."""
     p = (run or {}).get("pass")
-    if p == "lanes":
+    if p == "lanes" and run.get("lanes"):
         done = sum(1 for x in run["lanes"] if x.get("done"))
         return f"lane {min(done + 1, len(run['lanes']))} of {len(run['lanes'])}"
-    return {"survey": "the survey", "pick": "the follow-up picks", "synthesis": "the synthesis"}.get(p, "its start")
+    return {"synthesis": "the synthesis"}.get(p, "its start")
 
 
 def _last(run: dict) -> str | None:
@@ -556,8 +546,8 @@ def _kept(run: dict) -> dict | None:
     """What going on with an open run keeps, None when nothing was handed in."""
     if not (run.get("submits") or run.get("verified")):
         return None
-    return {"questions": len(run["questions"]), "lanes": len(run["lanes"]),
-            "lanes_done": sum(1 for x in run["lanes"] if x.get("done")), "findings": len(run["verified"])}
+    return {"lanes": len(run["lanes"]), "lanes_done": sum(1 for x in run["lanes"] if x.get("done")),
+            "findings": len(run["verified"])}
 
 
 def _taken_over(run: dict) -> bool:
@@ -580,9 +570,9 @@ def _resume_said(run: dict) -> str | None:
     if k is None:  # `current` drops it for a new one once it sat; before that there is nothing to say
         return f"{head}, and nothing was handed in: analysis_brief opens a new run in its place." if _stale(run) \
             else None
-    return (f"{head}. Going on resumes it: it keeps its {k['questions']} questions, the {k['lanes_done']} of "
-            f"{k['lanes']} lanes handed in and its {k['findings']} verified findings, judged on the data of then. "
-            "analysis_brief(restart=true) starts a new run instead.")
+    return (f"{head}. Going on resumes it: it keeps the {k['lanes_done']} of {k['lanes']} lanes handed in and "
+            f"its {k['findings']} verified findings, judged on the data of then. analysis_brief(restart=true) "
+            "starts a new run instead.")
 
 
 def _claim(run: dict, char: str) -> bool:
@@ -629,9 +619,8 @@ def _judged(run: dict, char: str, finding, got: dict | None, why: str) -> None:
 
 def _new_run(goals: str) -> dict:
     return {"id": datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ"), "started": _now(), "goals": goals,
-            "pass": "survey", "questions": [], "lanes": [], "ask_next": [], "picks": [], "submits": 0,
-            "queries": 0, "lane_queries": 0, "kb_calls": 0, "touched": [], "columns": [], "proposed": 0,
-            "verified": {}, "new_keys": [], "refused": [], "coverage_done": False}
+            "pass": "lanes", "lanes": [], "submits": 0, "queries": 0, "lane_queries": 0, "kb_calls": 0,
+            "touched": [], "columns": [], "proposed": 0, "verified": {}, "new_keys": [], "refused": []}
 
 
 def _goals(env: dict, char: str, given: str | None) -> str:
@@ -701,35 +690,95 @@ def _open_lanes(run: dict) -> list[dict]:
     return [ln for ln in run["lanes"] if not ln.get("done")]
 
 
-def _q(run: dict, qid: str) -> dict | None:
-    return next((q for q in run["questions"] if q["id"] == qid), None)
+def _with_lanes(w: Workspace, run: dict) -> bool:
+    """The run's lanes, from its facts computed once at its start
+    (lanes.pack: what depends only on the prepared data). A lane whose facts
+    failed is handed in already, with its error: one line in the
+    synthesis, and the run goes on. True when the run changed."""
+    from . import lanes
+
+    if run.get("pack") is not None:
+        return False
+    t0 = time.monotonic()
+    run["pack"] = lanes.pack(w.db, w.layer(), w.metrics)
+    run["lanes"] = [{"id": ln["id"], "title": ln["title"], "done": "error" in ln,
+                     **({"error": ln["error"]} if "error" in ln else {})} for ln in run["pack"]["lanes"]]
+    # The log names a failed lane and its error's kind, never the error's words (they may quote data).
+    say("analysis_run", "lanes computed", run=run["id"], char=w.char, seconds=round(time.monotonic() - t0, 1),
+        lanes=len(run["lanes"]), failed=[x["id"] for x in run["lanes"] if x.get("error")] or None)
+    if not _open_lanes(run):
+        run["pass"] = "synthesis"
+    else:
+        _lane_opened(run, w.char)
+    return True
 
 
-def _lane_view(run: dict, ln: dict) -> dict:
-    return {"lane": ln["id"], "round": ln["round"],
-            "questions": [{k: q[k] for k in ("id", "question", "tables")} for qid in ln["questions"]
-                          if (q := _q(run, qid))]}
+def _lane_opened(run: dict, char: str) -> None:
+    lid = _open_lanes(run)[0]["id"]
+    say("analysis_run", "lane opened", run=run["id"], char=char, lane=lid,
+        facts=len(_pack_lane(run, lid).get("facts") or []), lanes_left=len(_open_lanes(run)))
+
+
+def _pack_lane(run: dict, lid: str) -> dict:
+    return next(ln for ln in run["pack"]["lanes"] if ln["id"] == lid)
+
+
+def lane_brief(run: dict, lid: str) -> dict:
+    """One lane as the driver reads it: its question, the time at stake,
+    its facts, and the task."""
+    from . import lanes
+
+    ln = _pack_lane(run, lid)
+    order = [x["id"] for x in run["lanes"]]
+    stake = ({"stake": {"seconds": ln["stake_s"], "of": ln["stake"]}} if ln.get("stake_s")
+             else {"stake": {"unknown": ln.get("stake_unknown")}})
+    return {"lane": lid, "title": ln["title"], "position": f"{order.index(lid) + 1} of {len(order)}",
+            "question": ln["question"], **stake, "facts": [lanes.compact(f) for f in ln.get("facts") or []],
+            "task": passes.LANE_TASK}
+
+
+def aggregate(run: dict) -> dict:
+    """Every lane distilled for the synthesis: its question, the time at
+    stake, the driver's read and the findings the judge kept from it
+    (rendered), or the lane's error; never a lane's transcript."""
+    from . import names_mark
+
+    out = []
+    for x in run["lanes"]:
+        ln = _pack_lane(run, x["id"])
+        if x.get("error"):
+            out.append({"lane": x["id"], "title": x["title"], "error": x["error"]})
+            continue
+        keys = list(dict.fromkeys([*(x.get("findings") or []),
+                                   *(k for k, f in run["verified"].items() if f.get("lane") == x["id"])]))
+        out.append({"lane": x["id"], "title": x["title"], "question": ln["question"],
+                    **({"stake_s": ln["stake_s"], "stake": ln["stake"]} if ln.get("stake_s") else {}),
+                    "read": x.get("read"),
+                    "findings": [{k: v for k, v in run["verified"][key].items() if k in DISTILLED and v is not None}
+                                 for key in keys if key in run["verified"]]})
+    note = next((m for m in map(names_mark, run["verified"].values()) if m), {})
+    return {**note, "goals": run.get("goals") or None, "lanes": out, "task": passes.SYNTH_TASK,
+            "answer_shape": passes.SYNTH_SCHEMA}
+
+
+DISTILLED = ("key", "title", "text", "fact", "action", "observation")
 
 
 def next_step(run: dict) -> dict:
     """What the driver does now, in words and with what it needs."""
     p = run["pass"]
-    if p == "survey":
-        return {"pass": "survey", "do": "Read the brief sections schema, profile and kb, then survey; hand in "
-                "25 to 40 questions with analysis_submit(pass=\"survey\")."}
     if p == "lanes":
         ln = _open_lanes(run)
+        if not ln:
+            return {"pass": "lane", "do": "Call analysis_brief: it brings the first lane."}
         first = ln[0]
-        return {"pass": "lane", "lanes_left": len(ln),
-                "do": f"Investigate lane {first['id']} (brief section `lane` has the rules), propose each finding, "
-                      f"then analysis_submit(pass=\"lane\", answer={{\"lane\": \"{first['id']}\", ...}}).",
-                **_lane_view(run, first)}
-    if p == "pick":
-        return {"pass": "pick", "do": f"Read the brief section `followups` and pick at most {FOLLOWUPS} with "
-                "analysis_submit(pass=\"pick\")."}
+        return {"pass": "lane", "lane": first["id"], "lanes_left": len(ln),
+                "do": f"Judge lane {first['id']} ({first['title']}): propose its findings, then "
+                      f"analysis_submit(pass=\"lane\", answer={{\"lane\": \"{first['id']}\", \"read\": ..., "
+                      "\"findings\": [...]}) brings the next lane."}
     if p == "synthesis":
-        return {"pass": "synthesis", "do": "Read the brief section `synthesis` (every page), reconcile, then "
-                "analysis_submit(pass=\"synthesis\")."}
+        return {"pass": "synthesis", "do": "Compare every lane's findings (the aggregate: analysis_brief section "
+                "`synthesis`), reconcile, rank, write the nudges, then analysis_submit(pass=\"synthesis\")."}
     return {"pass": "done", "do": "The run is finished. Report to the player what was kept, the nudges and the "
             "refusals; a new run starts with analysis_brief(restart=true)."}
 
@@ -791,70 +840,53 @@ def _paged(name: str, text: str, page: int) -> dict:
 
 
 SECTIONS = {
-    "start": "the procedure, the goals, the finding rules and where the run stands",
-    "schema": "the views per grain (read first), then every table and column, with their descriptions (paged)",
-    "profile": "a neutral profile of every table: counts, spans, distinct and most frequent values (paged)",
-    "kb": "the knowledge base's contents: kinds and the documents that aren't single game records (paged)",
-    "survey": "the survey pass: task and answer shape",
-    "lane": "the lane pass: task, finding shape and answer shape",
-    "followups": "the questions lanes proposed to ask next, numbered, and the pick task (paged)",
-    "coverage": "the tables no query has read yet",
-    "synthesis": "this run's kept findings, the questions asked, the synthesis task and answer shape (paged)",
+    "start": "the procedure, the goals, the finding rules and the lane to do now (or the synthesis)",
+    "lane": "the lane to do now: its question, the time at stake and its facts",
+    "synthesis": "every lane distilled, the synthesis task and its answer shape",
+    "schema": "every table and column play_sql reads, with their descriptions (paged; query_metric needs none)",
 }
 
 
 def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: str | None = None,
           restart: bool = False, store=None) -> dict:
-    from . import semantic
-
     _gate(env, char)
     w = workspace(env, char, store)
     run = current(env, w.char, goals, restart)
     section = (section or "start").strip().lower()
     if section not in SECTIONS:
         raise ValueError(f"unknown section {section!r}: {', '.join(SECTIONS)}")
+    if section == "schema":
+        return {"char": w.char, **_paged(section, w.text(section), page)}
+    with _LOCK:
+        run = current(env, w.char)
+        if _with_lanes(w, run):
+            _save_run(env, w.char, run)
+    now = _now_part(run)
     if section == "start":
-        out = {"char": w.char, "run": {k: run[k] for k in ("id", "started", "pass", "resumed") if k in run},
-               "intro": passes.INTRO, "goals": run.get("goals") or passes.GOALS_UNKNOWN,
-               "procedure": passes.PROCEDURE, "finding_rules": passes.FINDING_RULES,
-               "sections": {k: {"about": v, **({"pages": len(_pages(w.text(k)))} if k in ("schema", "profile", "kb")
-                                               else {})} for k, v in SECTIONS.items() if k != "start"},
-               "views": list(semantic.views()), "tables": w.tables, "facts": facts(w.db, w.layer(), w.metrics),
-               "next": next_step(run)}
-        stale = to_revalidate(env, w.char)
-        if stale:
-            out["to_revalidate"] = {"findings": stale, "do": REVALIDATE_DO}
-            _hand(env, w.char, [f["key"] for f in stale])
-        return out
-    if section in ("schema", "profile", "kb"):
-        from . import prep
-
-        note = {"untrusted": prep.NAMES_NOTE} if section == "profile" and _names_held(w) else {}
-        return {**note, "char": w.char, **_paged(section, w.text(section), page)}
-    if section == "survey":
-        return {"char": w.char, "task": passes.SURVEY_TASK, "answer_shape": passes.SURVEY_SCHEMA,
-                "tables": w.tables, "next": next_step(run)}
-    if section == "lane":
-        return {"char": w.char, "task": passes.LANE_TASK, "finding_shape": passes.FINDING,
-                "answer_shape": passes.LANE_SCHEMA, "next": next_step(run)}
-    if section == "followups":
-        listing = "\n".join(f"{i}. {a['question']} (why: {a.get('why', '')}; tables: "
-                            f"{', '.join(a.get('tables') or []) or 'any'})" for i, a in enumerate(run["ask_next"]))
-        return {"char": w.char, "task": passes.PICK_TASK.format(n=FOLLOWUPS), "answer_shape": passes.PICK_SCHEMA,
-                **_paged("followups", listing or "(no question was proposed to ask next)", page)}
-    if section == "coverage":
-        return {"char": w.char, "task": passes.COVERAGE_TASK, "untouched": _untouched(w, run),
+        failed = [f"{x['id']}: {x['error']}" for x in run["lanes"] if x.get("error")]
+        return {"char": w.char, "run": {k: run[k] for k in ("id", "started", "pass", "resumed") if k in run},
+                "intro": passes.INTRO, "goals": run.get("goals") or passes.GOALS_UNKNOWN,
+                "procedure": passes.PROCEDURE, "finding_rules": passes.FINDING_RULES,
+                "finding_shape": passes.FINDING, "lane_answer_shape": passes.LANE_SCHEMA,
+                "lanes": [f"{x['id']}: {x['title']}" + (" (handed in)" if x.get("done") else "")
+                          for x in run["lanes"]],
+                **({"failed_lanes": failed} if failed else {}),
+                "sections": {k: v for k, v in SECTIONS.items() if k != "start"}, **now, "next": next_step(run)}
+    if section == "lane" and run["pass"] != "lanes":
+        return {"char": w.char, "why": f"the run is at {run['pass']}: no lane is open", "next": next_step(run)}
+    if section == "synthesis" and run["pass"] != "synthesis":
+        return {"char": w.char, "why": f"the run is at {run['pass']}: the synthesis comes after the last lane",
                 "next": next_step(run)}
-    from . import names_mark
+    return {"char": w.char, **now, "next": next_step(run)}
 
-    listing = "## Findings the judge kept this run\n\n" + "\n\n".join(
-        json.dumps(f, ensure_ascii=False) for f in run["verified"].values())
-    listing += "\n\n## Questions asked\n\n" + "\n".join(
-        f"- [{q['id']}] {q['question']} (answered: {q.get('answered')})" for q in run["questions"])
-    # A kept finding's text may hold a name its row gave it: the listing says so, first.
-    note = next((m for m in map(names_mark, run["verified"].values()) if m), {})
-    return {**note, "char": w.char, "task": passes.SYNTH_TASK, "answer_shape": passes.SYNTH_SCHEMA,
-            **_paged("synthesis", listing, page)}
+
+def _now_part(run: dict) -> dict:
+    """What the run is at, whole: the open lane's brief, or the aggregate."""
+    if run["pass"] == "lanes" and _open_lanes(run):
+        return {"lane": lane_brief(run, _open_lanes(run)[0]["id"])}
+    if run["pass"] == "synthesis":
+        return {"synthesis": aggregate(run)}
+    return {}
 
 
 # A silence this long inside a level is a break worth naming beside its pace:
@@ -877,82 +909,12 @@ FACTS_ROWS = 4
 UPGRADES_PER_SLOT = 3
 
 
-def facts(db, layer=None, ro=None) -> dict:
-    """Measurements every run gets in the start section, the same whatever
-    the client: the levels whose calendar holds a long silence (played
-    against calendar time), and the worn items that do least for the spec
-    the gear is scored for, each with the best upgrades for its slot under
-    that spec, where to get them and their Wowhead pages. Facts, not
-    findings: the client still checks them (query_metric, play_sql) and
-    decides what they mean.
-
-    Both read the semantic layer (the levels model's calendar metrics, the
-    models `worn` and `upgrades`) through `layer` and `ro`, the same compiled
-    queries query_metric runs:
-    a client gets the decision data without knowing a table (owner,
-    2026-11-22: the wrong_spec_gear scenario's three Holy head upgrades were
-    reachable through play_sql only). Without them, a copy of `db` of its own
-    (semantic.local)."""
-    from . import semantic
-
-    if layer is None:
-        layer, ro = semantic.local(db)
-
-    def h(v, unit):
-        return None if v is None else round(v / unit, 1)
-
-    lv = semantic.rows(layer, ro, {"metrics": ["played_s", "planned_s", "calendar_s", "offline_s", "longest_gap_s",
-                                               "longest_gap_from", "longest_gap_to", "recorder_missed_s"],
-                                   "group_by": ["level"]})
-    long = sorted((r for r in lv if (r["longest_gap_s"] or 0) >= BREAK_S),
-                  key=lambda r: (-r["longest_gap_s"], r["level"]))[:FACTS_ROWS]
-    breaks = [{"level": r["level"], "played_h": h(r["played_s"], 3600), "planned_h": h(r["planned_s"], 3600),
-               "calendar_days": h(r["calendar_s"], 86400), "offline_days": h(r["offline_s"], 86400),
-               "longest_gap_days": h(r["longest_gap_s"], 86400), "gap_from": r["longest_gap_from"],
-               "gap_to": r["longest_gap_to"], "recorder_missed_h": h(r["recorder_missed_s"], 3600)} for r in long]
-    spec, worn, query = gear_fit(layer, ro)
-    return {
-        "auction_house": ah_line(layer, ro),
-        "level_calendar": {
-            "about": f"levels with a silence of {BREAK_S // 86400} days or more between two sessions (levels: "
-                     "calendar_s, offline_s, longest_gap_s, recorder_missed_s): calendar time that isn't play "
-                     "unless recorder_missed_h says the Recorder missed some",
-            "levels": breaks or "none"},
-        "gear_fit": {
-            "scored_for": spec or "no gear sheet: unknown",
-            "about": f"worn items built for another spec or class (fit), or under {WEAK_PCT}% of the best the "
-                     "slot can hold now for that spec (bis_pct). Each has `upgrades`: the best items for that "
-                     f"slot wearable now under the scored spec (up to {UPGRADES_PER_SLOT}, `more` when the gear "
-                     "advice has others), with `line` in the page's words (say it as is), where to get each "
-                     "(`where`, what blocks it included) and the Wowhead pages. `query` is the query_metric "
-                     "call that lists them: re-run it, or give it as a finding's metric_query",
-            "worn": worn or "none",
-            **({"query": query} if query else {})},
-    }
-
-
 # The upgrades on sale now, cheapest first: the brief's one line on the
 # auction house points at it, the rest is a query away (owner, 2026-11-24:
 # "which upgrades are cheapest on the AH" went unanswered).
 AH_QUERY = {"metrics": ["ah_upgrade_price_copper", "ah_upgrade_gain", "ah_upgrade_gain_per_gold"],
             "group_by": ["item", "item_id", "slot", "effort_elsewhere"],
             "where": [{"dimension": "on_sale", "op": "=", "value": 1}], "order_by": ["ah_upgrade_price_copper"]}
-
-
-def ah_line(layer, ro) -> str:
-    """One line on the auction house: how old the newest scan is and how
-    many upgrades it prices, with the query that lists them."""
-    from . import semantic
-
-    a = semantic.rows(layer, ro, {"metrics": ["ah_scan_age_days", "ah_items_priced"]})
-    if not a or not a[0].get("ah_items_priced"):
-        return "no Auctionator scan of the character's auction houses in the price window"
-    u = semantic.rows(layer, ro, {"metrics": ["ah_upgrades_priced", "ah_upgrades_on_sale"]})[0]
-    age = a[0]["ah_scan_age_days"]
-    return (f"newest scan {age} day{'' if age == 1 else 's'} old, {a[0]['ah_items_priced']} items priced; "
-            f"{u['ah_upgrades_priced'] or 0} upgrades priced, {u['ah_upgrades_on_sale'] or 0} on sale now "
-            f"(models auction, ah_upgrades). Cheapest on sale: query_metric "
-            f"{json.dumps(AH_QUERY, separators=(',', ':'))}")
 
 
 def _num(v):
@@ -1042,35 +1004,6 @@ def gear_fit(layer, ro) -> tuple[str | None, list[dict], dict | None]:
     return spec, worn, query
 
 
-REVALIDATE_DO = ("Kept findings judged under other definitions (prep version, semantic model or reference data): "
-                 "the nightly recheck no longer runs them and the page shows them as to revalidate. In a lane, "
-                 "check each with play_sql or query_metric under today's tables and propose it again with the "
-                 "same key if it still holds; one you don't propose again is retired when the run ends.")
-
-
-def _hand(env: dict, char: str, keys: list[str]) -> None:
-    """Write on the open run the findings to revalidate its brief listed
-    (`handed`): what the run was asked to judge again, so what its end may
-    retire. One a recheck marks while the run goes was never handed."""
-    with _LOCK:
-        run = _load_run(env, char)
-        if run and run.get("pass") != "done" and set(keys) - set(run.get("handed") or []):
-            run["handed"] = sorted({*(run.get("handed") or []), *keys})
-            _save_run(env, char, run)
-
-
-def to_revalidate(env: dict, char: str) -> list[dict]:
-    """The kept findings that wait for an analysis (awaits_analysis: marked to
-    revalidate, less the ones the next recheck runs): key, title, why, and
-    the evidence they were judged on."""
-    from . import awaits_analysis, load_state
-
-    found = (load_state(env, char).get("findings") or {}).values()
-    return [{"key": f.get("key"), "title": f.get("title"), "why": (f.get("revalidate") or {}).get("why"),
-             **({"metric_query": f["metric_query"]} if f.get("metric_query") else {"sql": f.get("sql")})}
-            for f in found if awaits_analysis(f)]
-
-
 def _untouched(w: Workspace, run: dict) -> list[str]:
     return sorted(set(w.tables) - set(run["touched"]))
 
@@ -1133,14 +1066,6 @@ def _read_by(runner, touched: set[tuple[str, str]]) -> set[str]:
     return set(getattr(runner, "last_read", ()) or ()) | {t for t, _ in touched}
 
 
-def _names_held(w: Workspace) -> bool:
-    """The profile reads every table, and quotes values: it carries the note
-    whenever a table with a name column is there, as a query reading it does."""
-    from . import prep
-
-    return any(t in w.tables for t in prep.NAME_COLUMNS)
-
-
 def _count_query(env: dict, w: Workspace, touched: set[tuple[str, str]], query: str, err: str | None) -> dict:
     """One query of the run, play_sql's or query_metric's: the counters and
     the tables and columns it read, for the coverage. A metric reads the
@@ -1201,23 +1126,81 @@ def _store_finding(env: dict, w: Workspace, run: dict, got: dict) -> bool:
     save_state(env, w.char, {**state, "schema": SCHEMA, "char": w.char, "findings": kept, "updated": now,
                              "manifests": manifest.kept(state.get("manifests"), kept, w.manifest),
                              "goals": run.get("goals") or state.get("goals") or ""})
-    run["verified"][got["key"]] = {k: got.get(k) for k in ("key", "title", "text", "sql", "row", "kb", "metric_query")}
+    lane = next((x["id"] for x in _open_lanes(run)), None)
+    run["verified"][got["key"]] = {**{k: got.get(k) for k in ("key", "title", "text", "sql", "row", "kb",
+                                                              "metric_query", "observation")},
+                                   "fact": _fact_id(got), "action": (got.get("action") or {}).get("do"),
+                                   "lane": lane}
     if new and got["key"] not in run["new_keys"]:
         run["new_keys"].append(got["key"])
     return new
 
 
-def _judge(w: Workspace, finding) -> tuple[dict | None, str, list[str]]:
+def _judge(w: Workspace, finding, runner=None) -> tuple[dict | None, str, list[str]]:
     from . import verify
 
     if not isinstance(finding, dict):
-        return None, "a finding is an object (analysis_brief section `lane` has its shape)", []
+        return None, "a finding is an object (analysis_brief's finding_shape)", []
     cited = [str(c) for c in finding.get("kb") or [] if isinstance(c, str)]
     # A metric query reads the layer's views (sem_*), which play_sql can't.
-    runner = w.metrics if finding.get("metric_query") else w.judge
+    runner = runner or (w.metrics if finding.get("metric_query") else w.judge)
     got, why = verify.check(finding, runner, kb_ids=w.kb_has)
     unknown = [c for c in cited if got is not None and c not in got["kb"]]
     return got, why, unknown
+
+
+def _fact_id(got: dict) -> str | None:
+    from .lanes import PREFIX
+
+    sql_text = str(got.get("sql") or "")
+    return sql_text.removeprefix(PREFIX) if got.get("engine") == "fact" and sql_text.startswith(PREFIX) else None
+
+
+def _with_fact(run: dict, finding):
+    """A finding that cites a lane's fact: its evidence is the fact
+    (lanes.Runner), `expect` is the cited rows' values (the model types no
+    number), and the claim says each cited row's caveat (a drop's odds and
+    sample, what blocks a source, the mix behind a kill speed) unless it
+    already names it. (finding, runner, None) or (None, None, why with the fix)."""
+    from . import lanes, verify
+
+    if not isinstance(finding, dict) or not finding.get("fact"):
+        return finding, None, None
+    if str(finding.get("sql") or "").strip() or finding.get("metric_query"):
+        return None, None, "give one piece of evidence: fact, metric_query or sql"
+    facts = lanes.facts_of(run.get("pack") or {})
+    fid = str(finding["fact"]).strip()
+    if fid not in facts:
+        lane = next((x["id"] for x in _open_lanes(run)), None)
+        ids = [f["id"] for f in (_pack_lane(run, lane).get("facts") or [])] if lane else list(facts)
+        return None, None, (f"no fact {fid!r} in this run: cite one of {', '.join(ids) or 'none'} (the ids in "
+                            "the lane's facts), or give metric_query or sql for what no fact holds")
+    f = facts[fid]
+    if "unknown" in f:
+        return None, None, (f"fact {fid} is unknown ({f['unknown']}): there is nothing to cite. Say so in the "
+                            "lane's read, or measure it another way with metric_query or sql")
+    parts = {k: str(finding.get(k) or "") for k in ("title", "claim")}
+    parts.update({f"action.{k}": str(v) for k, v in (finding.get("action") or {}).items()
+                  if isinstance(v, str)} if isinstance(finding.get("action"), dict) else {})
+    cited: dict[int, set] = {}
+    for text in parts.values():
+        for m in verify.PLACEHOLDER.finditer(text):
+            c = verify.CELL.fullmatch(m.group(1))
+            i, col = (int(c.group(1)), c.group(2)) if c else (0, m.group(1))
+            cited.setdefault(i, set()).add(col)
+    rows = f["rows"]
+    expect = {c: rows[0][c] for c in sorted(cited.get(0, ())) if c in rows[0]} or {f["columns"][0]: rows[0][
+        f["columns"][0]]}
+    claim = parts["claim"]
+    for i in sorted(cited):
+        ref = "caveat" if i == 0 else f"rows[{i}].caveat"
+        if i < len(rows) and rows[i].get("caveat") and "{" + ref + "}" not in claim:
+            claim = f"{claim.rstrip()} ({{{ref}}})"
+    out = {**finding, "sql": lanes.PREFIX + fid, "expect": expect, "claim": claim}
+    gone = lanes.past(fid, [rows[i] for i in cited if i < len(rows)] or rows[:1], (run.get("pack") or {}).get("level"))
+    if gone and finding.get("action"):
+        out["action"], out["past"] = None, gone
+    return out, lanes.Runner(facts), None
 
 
 def _with_metric_query(w: Workspace, finding):
@@ -1302,16 +1285,24 @@ def propose(env: dict, char: str, finding: dict, store=None) -> dict:
     w = workspace(env, char, store)
     finding, why_mq = _with_metric_query(w, finding)
     if why_mq:
-        return {"stored": False, "why": why_mq, "do": "fix it and propose it once more, or move on"}
+        return {"stored": False, "why": why_mq, "do": "fix it and propose it once more"}
     with _LOCK:
-        got, why, unknown = _judge(w, finding)
         run = current(env, w.char)
+        _with_lanes(w, run)
+        asked = finding
+        finding, runner, why = _with_fact(run, finding)
+        gone = finding.pop("past", None) if isinstance(finding, dict) else None
+        if why:
+            _judged(run, w.char, asked, None, why)
+            _save_run(env, w.char, run)
+            return {"stored": False, "why": why, "do": "fix it and propose it once more"}
+        got, why, unknown = _judge(w, finding, runner)
         run["proposed"] += 1
         _judged(run, w.char, finding, got, why)
         if got is None:
             run["refused"] = (run["refused"] + [why])[-100:]
             _save_run(env, w.char, run)
-            return {"stored": False, "why": why, "do": "fix it and propose it once more, or move on"}
+            return {"stored": False, "why": why, "do": "fix it and propose it once more"}
         new = _store_finding(env, w, run, got)
         _save_run(env, w.char, run)
     from . import names_mark
@@ -1319,7 +1310,9 @@ def propose(env: dict, char: str, finding: dict, store=None) -> dict:
     out = {**names_mark(got), "stored": True, "new": new,
            "finding": {k: got.get(k) for k in ("key", "title", "text", "action", "row", "constants")},
            "checked_at": _now()}
-    if got["observation"]:
+    if gone:
+        out["kept_as"] = (f"an observation: {gone}. Put what it teaches for now in a nudge at the synthesis")
+    elif got["observation"]:
         out["kept_as"] = ("an observation: no action, so it is shown apart from the findings to act on. Propose it "
                           "again with an action (do, where, blocked_by, next_step) if there is one")
     if unknown:
@@ -1331,100 +1324,34 @@ def propose(env: dict, char: str, finding: dict, store=None) -> dict:
 # ---------------------------------------------------------------- the passes
 
 
-def _clean_questions(raw, tables: list[str]) -> list[dict]:
-    out = []
-    for q in raw or []:
-        if isinstance(q, str):
-            q = {"question": q, "tables": []}
-        if not isinstance(q, dict) or not str(q.get("question") or "").strip():
-            continue
-        ts = [str(t) for t in q.get("tables") or [] if isinstance(t, str)]
-        out.append({"question": str(q["question"]).strip()[:400], "tables": [t for t in ts if t in tables][:6]})
-    return out
-
-
-def _add_lanes(run: dict, qs: list[dict], tables: list[str], per: int, round_: str) -> None:
-    n = len(run["lanes"])
-    for i, group in enumerate(passes.lanes_of(qs, tables, per)):
-        run["lanes"].append({"id": f"L{n + i + 1}", "round": round_, "questions": [q["id"] for q in group],
-                             "done": False})
-    run["pass"] = "lanes"
-
-
-def _add_questions(run: dict, qs: list[dict], round_: str, prefix: str) -> list[dict]:
-    base = sum(1 for q in run["questions"] if q["id"].startswith(prefix))
-    out = []
-    for i, q in enumerate(qs):
-        q = {"id": f"{prefix}{base + i + 1}", "question": q["question"], "tables": q["tables"], "round": round_,
-             **({"added": True} if q.get("added") else {})}
-        run["questions"].append(q)
-        out.append(q)
-    return out
-
-
-def _after_round(w: Workspace, run: dict) -> None:
-    """All lanes handed in: follow-ups after the survey's round, then a
-    coverage round for unread tables, then the synthesis."""
-    if _open_lanes(run):
-        return
-    if not run.get("picked") and run["ask_next"]:
-        run["pass"] = "pick"
-        return
-    untouched = _untouched(w, run)
-    if untouched and not run["coverage_done"]:
-        run["coverage_done"] = True
-        cq = []
-        for t in untouched:
-            q = next((q for q in run["questions"] if t in q["tables"] and q["round"] == "survey"), None)
-            cq.append({"question": (q or {}).get("question") or
-                       f"What does the {t} table show that bears on the goals?", "tables": [t]})
-        _add_lanes(run, _add_questions(run, cq, "coverage", "c"), w.tables, 1, "coverage")
-        return
-    run["pass"] = "synthesis"
-
-
 def submit(env: dict, char: str, pass_: str, answer: dict, store=None) -> dict:
     _gate(env, char)
     w = workspace(env, char, store)
     pass_ = (pass_ or "").strip().lower()
     if not isinstance(answer, dict):
-        return {"accepted": False, "why": "answer must be an object (analysis_brief has each pass's answer_shape)"}
+        return {"accepted": False, "why": "answer must be an object (analysis_brief has each pass's answer shape)"}
     with _LOCK:
         run = current(env, w.char)
-        want = {"survey": "survey", "lanes": "lane", "pick": "pick", "synthesis": "synthesis"}.get(run["pass"])
-        early = pass_ == "synthesis" and run["pass"] in ("lanes", "pick") and answer.get("early") is True
-        if pass_ != want and not early:
+        _with_lanes(w, run)
+        want = {"lanes": "lane", "synthesis": "synthesis"}.get(run["pass"])
+        if pass_ != want:
+            say("analysis_run", "pass handed in", run=run["id"], char=w.char, pass_=pass_ or None, accepted=False,
+                was=run["pass"], now=run["pass"], why="not this pass")
+            _save_run(env, w.char, run)
             return {"accepted": False, "why": f"the run is at {run['pass']}, not {pass_}", "next": next_step(run)}
-        fn = {"survey": _submit_survey, "lane": _submit_lane, "pick": _submit_pick,
-              "synthesis": _submit_synthesis}[pass_]
         at, lane = run["pass"], str(answer.get("lane") or "")[:KEY_CHARS] if pass_ == "lane" else None
-        out = fn(env, w, run, answer)
+        out = (_submit_lane if pass_ == "lane" else _submit_synthesis)(env, w, run, answer)
         if out.get("accepted"):
             run["submits"] += 1
         say("analysis_run", "pass handed in", run=run["id"], char=w.char, pass_=pass_, lane=lane or None,
             accepted=bool(out.get("accepted")), was=at, now=run["pass"], lanes=len(run["lanes"]),
             lanes_left=len(_open_lanes(run)))
+        if pass_ == "lane" and out.get("accepted") and run["pass"] == "lanes":
+            _lane_opened(run, w.char)
         if run["pass"] == "done":
             say("analysis_run", "run finished", run=run["id"], char=w.char, **_tally(run))
         _save_run(env, w.char, run)
-        return {**out, "next": next_step(run)}
-
-
-def _submit_survey(env, w, run, answer):
-    qs = _clean_questions(answer.get("questions"), w.tables)
-    if len(qs) < MIN_QUESTIONS:
-        return {"accepted": False, "why": f"{len(qs)} questions: write at least {MIN_QUESTIONS} (25 to 40 is the aim)"}
-    qs = qs[:MAX_QUESTIONS]
-    covered = {t for q in qs for t in q["tables"]}
-    for t in w.tables:  # a table no question names gets one, in the same neutral words
-        if t not in covered:
-            qs.append({"question": f"What does the {t} table show that bears on the goals?", "tables": [t],
-                       "added": True})
-    added = _add_questions(run, qs, "survey", "q")
-    _add_lanes(run, added, w.tables, PER_LANE, "survey")
-    run["lane_queries"] = 0
-    return {"accepted": True, "questions": len(added), "added_for_coverage": sum(1 for q in added if q.get("added")),
-            "lanes": len(run["lanes"])}
+        return {**out, **_now_part(run), "next": next_step(run)}
 
 
 def _submit_lane(env, w, run, answer):
@@ -1433,53 +1360,18 @@ def _submit_lane(env, w, run, answer):
     if ln is None or ln.get("done"):
         open_ = [x["id"] for x in _open_lanes(run)]
         return {"accepted": False, "why": f"no open lane {lid!r}; open lanes: {', '.join(open_) or 'none'}"}
-    answers = [a for a in answer.get("answers") or []
-               if isinstance(a, dict) and a.get("question_id") in ln["questions"]]
-    # An answer's note never reaches the synthesis, only findings do: a
-    # question answered with nothing verified behind it goes back once
-    # (gpt-6.1-sol noted "Wetlands has eight deaths" and proposed nothing,
-    # 2026-11-22). The second hand-in is taken as it is.
-    unbacked = [a for a in answers if a.get("answered") and not
-                [k for k in a.get("findings") or [] if isinstance(k, str) and k in run["verified"]]]
-    if unbacked and not ln.get("sent_back"):
-        ln["sent_back"] = True
-        listed = "; ".join(f"{a['question_id']} (your note: {str(a.get('note') or '')[:200]!r})" for a in unbacked)
-        return {"accepted": False, "unbacked": [a["question_id"] for a in unbacked],
-                "why": f"answered without a finding behind it: {listed}. Only findings reach the player; a note "
-                       "is dropped. For each, propose_finding what the data showed (with action null when there "
-                       "is nothing to act on: it is kept as an observation), then hand the lane in again with "
-                       "the finding keys in that answer's `findings`; or set answered false if the data didn't "
-                       "answer it."}
-    answered = 0
-    for a in answers:
-        q = _q(run, a["question_id"])
-        q["answered"] = bool(a.get("answered"))
-        q["note"] = str(a.get("note") or "")[:300]
-        q["findings"] = [k for k in a.get("findings") or [] if isinstance(k, str) and k in run["verified"]][:10]
-        answered += q["answered"]
-    if ln["round"] == "survey":  # only the first round's "ask next" feeds the follow-ups
-        for a in (answer.get("ask_next") or [])[:5]:
-            if isinstance(a, dict) and str(a.get("question") or "").strip():
-                run["ask_next"].append({"question": str(a["question"]).strip()[:400],
-                                        "why": str(a.get("why") or "")[:200],
-                                        "tables": [t for t in a.get("tables") or [] if t in w.tables][:6]})
-    ln["done"] = True
-    ln["queries"] = run["lane_queries"]
+    named = [k for k in answer.get("findings") or [] if isinstance(k, str)]
+    ln.update(done=True, read=str(answer.get("read") or "")[:600],
+              findings=[k for k in named if k in run["verified"]][:20], queries=run["lane_queries"])
     run["lane_queries"] = 0
-    _after_round(w, run)
-    return {"accepted": True, "lane": lid, "answered": answered, "lanes_left": len(_open_lanes(run))}
-
-
-def _submit_pick(env, w, run, answer):
-    picks = [i for i in answer.get("picks") or [] if isinstance(i, int) and 0 <= i < len(run["ask_next"])]
-    picks = list(dict.fromkeys(picks))[:FOLLOWUPS]
-    run["picks"], run["picked"] = picks, True
-    fq = [{"question": run["ask_next"][i]["question"], "tables": run["ask_next"][i]["tables"]} for i in picks]
-    if fq:
-        _add_lanes(run, _add_questions(run, fq, "followup", "f"), w.tables, PER_FOLLOWUP_LANE, "followup")
-    else:
-        _after_round(w, run)
-    return {"accepted": True, "followups": len(fq)}
+    if not _open_lanes(run):
+        run["pass"] = "synthesis"
+    out = {"accepted": True, "handed_in": lid, "findings": ln["findings"], "lanes_left": len(_open_lanes(run))}
+    missing = [k for k in named if k not in run["verified"]]
+    if missing:
+        out["not_stored"] = {"keys": missing, "why": "no finding of this run has these keys: the judge never "
+                             "stored them (propose_finding says why), so the synthesis won't see them"}
+    return out
 
 
 def _submit_synthesis(env, w, run, answer):
@@ -1544,17 +1436,17 @@ def _submit_synthesis(env, w, run, answer):
         gone = k in replaced or (k not in keep_keys and k in run["new_keys"])
         if gone and kept.pop(k, None) is not None:
             dropped.append(f"{k}: " + ("merged after a clash" if k in replaced else f"dropped ({drops[k]})"))
-    # A finished run is what the player sees. A kept finding the brief
-    # handed to this run (its to_revalidate, on the run as `handed`), still
-    # marked `revalidate` here and so not proposed again, is retired, by key
-    # on the run's record. Not one a recheck marked while the run went: no
-    # brief listed it. Nor one whose definitions are the server's again:
-    # the recheck runs it.
+    # A finished run is what the player sees. The first run on lanes
+    # retires every finding kept before (owner, 2026-12-01: "The first
+    # finished new run retires the old findings"); after it, a kept finding
+    # marked `revalidate` that this run didn't propose again is retired: the
+    # run measured its lanes on today's definitions. Not one whose
+    # definitions are the server's again: the recheck runs it.
     # Only here: a run that never reaches its synthesis, and the nightly
     # recheck, retire nothing. Then the cap, on what is left, before the
     # record is written: its counts are of the list as it is kept.
-    handed = set(run.get("handed") or [])
-    retired = sorted(k for k, f in kept.items() if k in handed and awaits_analysis(f))
+    first = not state.get("lanes_run")
+    retired = sorted(k for k, f in kept.items() if k not in verified and (first or awaits_analysis(f)))
     for k in retired:
         kept.pop(k)
     kept, cut = capped(kept)
@@ -1576,7 +1468,6 @@ def _submit_synthesis(env, w, run, answer):
                 for p in (answer.get("patterns") or [])[:6] if isinstance(p, dict)]
     nudges = bind(nudges, kept, lvl, dropped, "nudge")
     patterns = bind(patterns, kept, lvl, dropped, "pattern")
-    asked = run["questions"]
     drv = DRIVER.get() or {}
     # Who refreshed it and through what: the server's timer for this
     # character starts over from here (wowstats.analysis.auto, last_refresh).
@@ -1584,10 +1475,8 @@ def _submit_synthesis(env, w, run, answer):
             "via": drv.get("via") or "client",
             "driver": str(drv.get("driver") or answer.get("driver") or "")[:80] or None,
             "run": run["id"], "manifest": w.manifest["id"], "passes": run["submits"] + 1,
-            "questions": {"asked": len(asked), "answered": sum(1 for q in asked if q.get("answered")),
-                          "added_for_coverage": sum(1 for q in asked if q.get("added")),
-                          "followups": sum(1 for q in asked if q["round"] == "followup"),
-                          "coverage_round": sum(1 for q in asked if q["round"] == "coverage")},
+            "lanes": {"total": len(run["lanes"]), "failed": [x["id"] for x in run["lanes"] if x.get("error")],
+                      "with_findings": sum(1 for x in run["lanes"] if x.get("findings"))},
             "coverage": {"tables": len(set(run["touched"])), "tables_total": len(w.tables),
                          "untouched": _untouched(w, run), "columns": len(run["columns"]), "columns_total": w.ncols,
                          "sql_calls": run["queries"], "kb_calls": run["kb_calls"]},
@@ -1599,7 +1488,8 @@ def _submit_synthesis(env, w, run, answer):
             "seconds_total": round((datetime.now(UTC) - datetime.fromisoformat(run["started"])).total_seconds())}
     if run.get("resumed"):  # a run someone went on with after it sat: on its record, with what it kept from then
         info["resumed"] = run["resumed"]
-    out = finish(env, w.char, {**state, "goals": run.get("goals") or state.get("goals") or ""}, kept, nudges,
+    out = finish(env, w.char, {**state, "goals": run.get("goals") or state.get("goals") or "",
+                               "lanes_run": run["id"]}, kept, nudges,
                  patterns, w.db, w.kb, other_players(w.store, w.store.stream, w.char), info, info["at"],
                  w.manifest, (w.layer(), w.metrics), w.as_of)
     run["pass"] = "done"
@@ -1638,13 +1528,12 @@ def progress(env: dict, char: str, store=None) -> dict:
            if recheck else None,
            "last_analysis": last}
     if run is None:
-        return {**out, "run": None, "next": {"pass": "survey", "do": "No run yet: call analysis_brief to start one."}}
-    asked = run["questions"]
+        return {**out, "run": None, "next": {"pass": "lane", "do": "No run yet: call analysis_brief to start one."}}
     return {**out, "run": {
         "id": run["id"], "started": run["started"], "pass": run["pass"], "goals": run.get("goals") or None,
-        "questions": {"asked": len(asked), "answered": sum(1 for q in asked if q.get("answered"))},
         "lanes": {"total": len(run["lanes"]), "done": sum(1 for x in run["lanes"] if x.get("done")),
-                  "open": [x["id"] for x in _open_lanes(run)]},
+                  "open": [x["id"] for x in _open_lanes(run)],
+                  "failed": [f"{x['id']}: {x['error']}" for x in run["lanes"] if x.get("error")]},
         "queries": run["queries"], "kb_calls": run["kb_calls"],
         "tables_touched": len(run["touched"]), "tables_total": len(w.tables), "untouched": _untouched(w, run),
         "proposed": run["proposed"], "verified": len(run["verified"]), "refused": _refusals(run)[-20:],

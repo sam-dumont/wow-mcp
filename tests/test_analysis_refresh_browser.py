@@ -227,7 +227,9 @@ def test_findings_judged_today_come_before_the_ones_to_revalidate(site, server, 
         titles = pg.locator("#analysis ol.findings").first.locator(".ftitle")
         assert pg.locator("#analysis h3", has_text="Findings to act on").count() == 1
         assert titles.nth(0).inner_text() == "Fights take longer in this zone"
-        assert titles.nth(1).inner_text().startswith("Farm at level 28") and "to revalidate" in titles.nth(1).inner_text()
+        # The marked one is held apart, after it, in the player's words (2026-12-01).
+        held = pg.locator("#analysis ol.findings.held .ftitle").first.inner_text()
+        assert held.startswith("Farm at level 28") and analysis.HELD in held
         assert not errors, errors
     finally:
         b.close()

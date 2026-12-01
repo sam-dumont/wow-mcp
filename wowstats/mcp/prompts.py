@@ -122,24 +122,21 @@ COMMANDS = {
 ANALYSE = """\
 Analyse how {who} plays, with the wow tools. You do the reasoning; the server holds the run and judges every \
 finding. {goals}
-1. Call analysis_progress{char_arg}. If a run is open, go on from its `next` (its `resumes`, when there, says what \
-going on keeps: tell the player); if not, call analysis_brief{char_arg}{goals_arg} to open one and read its \
-procedure. A run has one driver: a call answered `refused: "second_driver"` means the server is running it, so \
-stop and read play_analysis once it is done.
-2. Follow the passes in order: survey (read the schema, profile and kb sections, page by page if your context is \
-small, then hand in 25 to 40 open questions), the lanes the server hands you (play_sql or query_metric to look, \
-kb_search, kb_get and kb_lookup for game facts, each finding to propose_finding with every measured number a \
-placeholder over its query ({{n}}, {{rows[1].col}}) and any other number in `constants`: fix a refused one and retry \
-once), \
-the follow-up picks, the coverage lanes, then the synthesis. Hand in each pass with analysis_submit; its answer says \
-what is next.
-3. Ask your own questions: the brief is neutral on purpose and holds no hypothesis. A game rule or fact \
-comes from the knowledge base with its source, or is "unknown".
-4. If the chat runs long, stop after a handed-in lane and say "continue" works in a new chat (analysis_progress \
-picks it up).
-5. At the end, tell the player in a few lines what to do (the nudges and the findings' actions: what, where, \
-what blocks it, the next step), the observations apart, and what the judge refused and why. Everything you show \
-says what to do; say "the character", the name or "you", never he or she."""
+1. Call analysis_brief{char_arg}{goals_arg}. It opens a run (or goes on with the open one: its `resumes`, when \
+there, says what going on keeps: tell the player) and brings the rules and the first lane. A run has one \
+driver: a call answered `refused: "second_driver"` means the server is running it: don't drive one of your own, \
+read play_analysis once it is done.
+2. Do the ten lanes in the order they come, most hours at stake first. Each lane is a question with facts the \
+server measured: judge what they mean for this player, cite them by id in findings (propose_finding with \
+`fact`: the server fills the numbers), and ask whatever else the question needs with query_metric, play_sql, \
+kb_search, kb_get and kb_lookup, as many queries as it takes. Every measured number is a placeholder ({{n}}, \
+{{rows[1].col}}), any other in `constants`; fix a refused finding and send it again. Hand in each lane with \
+analysis_submit: its answer brings the next lane, and after the last one the synthesis.
+3. Be creative over the facts: connect lanes, question what looks obvious. A game rule or fact comes from the \
+knowledge base with its source, or is "unknown".
+4. Hand in the synthesis. Then tell the player in a few lines what to do (the nudges and the findings' actions: \
+what, where, what blocks it, the next step), the observations apart, and what the judge refused and why. \
+Everything you show says what to do; say "the character", the name or "you", never he or she."""
 
 
 def analyse_text(char: str = "", goals: str = "") -> str:
