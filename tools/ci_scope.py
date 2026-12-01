@@ -52,7 +52,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "kb"))
 
 import allowed  # noqa: E402  tools/kb/allowed.py: what the KB job may merge by itself
-from change_rules import ROOT, is_browser, reach, select  # noqa: E402
+from change_rules import ROOT, is_browser, select  # noqa: E402
 
 EVAL = "tests/test_eval_mcp.py"  # ci.yml runs it on its own ("MCP answers and probes")
 WINDOWS = "tests/test_windows_e2e.py"
@@ -76,17 +76,31 @@ EVERY_JOB = (
     "tools/kb/allowed.py",
     "tools/ci/*",
 )
-# The demo (site/scripts/build-demo.sh and its browser check) beyond the
-# package code it imports (demo_modules): its scripts, the roster pin, the
-# stores' images in the compose file, the pages, the generator, and the
-# check's own files and what they import.
+# The renderer and the 3D model code: the demo's pictures and 3D view, the
+# compose kit's nine dressed models, the renderer image.
+MODELS = (
+    "wowstats/renderer.py",
+    "wowstats/model3d.py",
+    "wowstats/character3d.py",
+    "wowstats/assets.py",
+    "web/model3d/*",
+)
+# The code that is the demo, not everything it imports (the publisher's
+# imports reach 125 of the package's 133 modules): the site and its scripts
+# (build-demo.sh, demo.py, the roster pins), the generator, the publisher and
+# the one module only it uses (wowstats/pictures.py), the static build
+# (wowstats/static.py), the stores' images build-demo.sh reads from the
+# compose file, and the demo check's own test files. A change elsewhere in
+# wowstats/ or web/ runs its tests and the browser tests the rules map to it;
+# the demo's own check runs at release.
 DEMO = (
-    "site/scripts/*",
-    "site/demo3d-roster.sha256",
-    "deploy/compose/compose.yaml",
-    "web/*",
-    "dev/*",
+    *MODELS,
+    "site/*",
     "tools/fixtures/*",
+    "wowstats/publish.py",
+    "wowstats/pictures.py",
+    "wowstats/static.py",
+    "deploy/compose/compose.yaml",
     DEMO_TEST,
     LOCAL_DEMO_TEST,
     "tests/demo_models.py",
@@ -94,23 +108,28 @@ DEMO = (
     "tests/test_browser.py",
     "tests/test_model3d_browser.py",
 )
-# The image job's own inputs beyond what .dockerignore lets into the build.
-IMAGE = (
+# The compose kit's nine-model step: its compose files, the seed it runs
+# (deploy/compose/compose.demo.yaml mounts it), the roster pin, the check,
+# and the model code.
+COMPOSE = (
+    *MODELS,
     "Dockerfile",
     ".dockerignore",
-    "deploy/*",
-    "tools/image_layout_check.py",
-    "tests/mcp/oidc_standin.py",
-    "tests/demo_models.py",
-)
-# The compose kit's demo (deploy/compose/compose.demo.yaml mounts these into
-# the seed) beyond the image it runs.
-COMPOSE = (
     "deploy/compose/*",
     "dev/seed.py",
     "tools/fixtures/*",
     "site/demo3d-roster.sha256",
     "tests/demo_models.py",
+)
+# The image job: the image's own build files and the checks it runs, and
+# the compose step inside it. A change to the package's code runs its tests;
+# the image is built in full at release (and for the lock, pyproject.toml
+# and data/, which run everything).
+IMAGE = (
+    *COMPOSE,
+    "deploy/*",
+    "tools/image_layout_check.py",
+    "tests/mcp/oidc_standin.py",
 )
 SAFE = re.compile(r"^[A-Za-z0-9_./-]+$")
 SHARD_TIMES = ROOT / "tests" / "shard_times.json"
@@ -134,32 +153,6 @@ ALWAYS_ON = {
 
 def _matches(path: str, patterns: tuple[str, ...]) -> bool:
     return any(fnmatch.fnmatchcase(path, p) for p in patterns)
-
-
-def image_inputs() -> tuple[str, ...]:
-    """What .dockerignore lets into the build (its `!` lines), as patterns."""
-    out = []
-    for line in (ROOT / ".dockerignore").read_text().splitlines():
-        if line.startswith("!"):
-            p = line[1:].strip().rstrip("/")
-            out += [p, f"{p}/*"]
-    return tuple(out)
-
-
-def demo_modules() -> frozenset[str]:
-    """The package modules the demo runs: the publisher, the UI the local
-    demo and the compose kit serve, the renderer."""
-    mods: set[str] = set()
-    for m in ("wowstats.publish", "wowstats.ui", "wowstats.renderer"):
-        mods |= reach(m)
-    return frozenset(mods)
-
-
-def _module(path: str) -> str | None:
-    if not (path.startswith("wowstats/") and path.endswith(".py")):
-        return None
-    parts = Path(path).with_suffix("").parts
-    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
 
 
 def _kb_merges(path: str) -> bool:
@@ -205,12 +198,9 @@ def scope(paths: list[str], event: str) -> dict:
         return everything(f"test file names that are not plain paths: {bad[:3]}")
     fast = sorted(t for t in tests if not is_browser(t))
     browser = sorted(t for t in tests if is_browser(t) and t != DEMO_TEST)
-    mods = demo_modules()
-    app = image_inputs()
-    demo = any(_matches(p, DEMO) or _module(p) in mods for p in paths)
-    image = any(_matches(p, app) or _matches(p, IMAGE) for p in paths)
-    compose = image and any(_matches(p, COMPOSE) or _module(p) in mods or p.startswith(("web/", "data/"))
-                            for p in paths)
+    demo = any(_matches(p, DEMO) for p in paths)
+    compose = any(_matches(p, COMPOSE) for p in paths)
+    image = any(_matches(p, IMAGE) for p in paths)
     files = [t for t in fast if t != EVAL]
     return {
         "pytest_parts": pytest_parts(files, EVAL in fast),

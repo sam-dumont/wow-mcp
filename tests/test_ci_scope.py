@@ -80,23 +80,42 @@ def test_docs_run_the_tests_that_read_them_and_nothing_heavy():
     assert "tests/test_links.py" in found["pytest_files"]
 
 
-def test_a_page_script_runs_the_browser_tests_the_image_and_the_demo():
+def test_a_page_script_runs_the_browser_tests_not_the_demo():
+    """The browser parts open the page; the demo's own check runs at release."""
     found = run("web/app.js")
-    assert {"browser", "image", "compose", "demo"} <= ran(found)
+    assert ran(found) == {"browser"}
     assert "tests/test_dashboard_browser.py" in found["browser_files"]
     assert tool.DEMO_TEST not in found["browser_files"]  # it needs the built demo: pages.yml
 
 
-def test_package_code_runs_its_tests_and_what_ships_it():
+def test_package_code_runs_its_tests_not_the_demo_or_the_image():
     found = run("wowstats/gear.py")
-    assert not found["full"] and {"pytest", "image", "demo"} <= ran(found)
-    assert "tests/test_gear.py" in found["pytest_files"] and not found["browser"]
+    assert not found["full"] and "pytest" in ran(found)
+    assert not ({"image", "compose", "demo", "browser"} & ran(found))
+    assert "tests/test_gear.py" in found["pytest_files"]
 
 
-def test_the_shipper_runs_its_tests_windows_and_the_image_not_the_demo():
+@pytest.mark.parametrize("path", ["wowstats/publish.py", "wowstats/pictures.py", "wowstats/static.py",
+                                  "site/pages/demo.md", "tests/test_demo_complete_browser.py"])
+def test_the_code_that_is_the_demo_runs_it(path):
+    assert run(path)["demo"]
+
+
+@pytest.mark.parametrize("path", ["wowstats/model3d.py", "wowstats/renderer.py", "web/model3d/view.js"])
+def test_the_model_code_runs_the_demo_the_kit_and_the_image(path):
+    assert {"demo", "compose", "image"} <= ran(run(path))
+
+
+def test_the_kits_demo_file_runs_the_image_and_the_kit_not_the_demo():
+    found = run("deploy/compose/compose.demo.yaml")
+    assert {"image", "compose"} <= ran(found) and not found["demo"]
+    assert run("Dockerfile")["full"]  # the rules send it to the whole suite
+
+
+def test_the_shipper_runs_its_tests_and_windows_only():
     found = run("shipper/wow_stats.py")
-    assert {"pytest", "windows", "image"} <= ran(found)
-    assert not found["demo"] and not found["compose"] and not found["browser"]
+    assert {"pytest", "windows"} <= ran(found)
+    assert not ({"image", "compose", "demo", "browser"} & ran(found))
 
 
 def test_the_demo_script_runs_the_demo_not_the_image():
@@ -123,12 +142,6 @@ def test_outputs_are_strings_the_workflow_reads():
     full = tool.outputs(run("uv.lock"))
     assert json.loads(full["pytest_shards"]) == [1, 2, 3, 4] and full["eval_shard"] == "2"
     assert full["pytest_files"] == full["browser_files"] == ""
-
-
-def test_image_inputs_follow_dockerignore():
-    pats = tool.image_inputs()
-    assert run("wowstats/gear.py")["image"] and run("data/dbd/x.json")["image"]
-    assert any(p.startswith("shipper") for p in pats) and not any(p.startswith("site") for p in pats)
 
 
 # ---------------------------------------------------------------- the guard

@@ -104,6 +104,14 @@ and its browser check in `pages.yml`). Each job reads its output in its `if:`.
 `python3 tools/ci_scope.py --event pull_request --paths <path>...` shows what a change
 would run.
 
+- The demo, the compose kit's step and the image job run for their own code, not for
+  everything they import: the demo for `site/`, `tools/fixtures/`, the publisher
+  (`wowstats/publish.py`, `pictures.py`, `static.py`), the renderer and 3D model code
+  (`wowstats/renderer.py`, `model3d.py`, `character3d.py`, `assets.py`, `web/model3d/`) and
+  its check's test files; the kit and the image for the compose files, the seed, the roster
+  pin and that model code (the image also for `deploy/` and its own check scripts). A change
+  elsewhere in `wowstats/` or `web/` runs its tests and the browser parts the rules map to
+  it; the demo's own check and the image then run at release.
 - A pull request and a push to `main` run what their diff can break. A release
   (`release.yml` calls `ci.yml` from its own run, before anything is published), a
   manual run of either workflow on any branch, and the daily pages build run everything.
