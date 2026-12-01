@@ -9838,14 +9838,14 @@
    ],
    "stats": {
     "dps": 20.5,
-    "heal": 49,
+    "heal": 48,
     "int": 5,
     "sp": 16,
     "spi": 6
    },
    "from": "hotfix",
    "spell_power": {
-    "heal": 49,
+    "heal": 48,
     "sp": 16
    }
   },
@@ -100155,13 +100155,13 @@
    ],
    "stats": {
     "dps": 12.0,
-    "heal": 34,
+    "heal": 33,
     "sp": 11,
     "sta": 4
    },
    "from": "hotfix",
    "spell_power": {
-    "heal": 34,
+    "heal": 33,
     "sp": 11
    }
   },
@@ -142722,14 +142722,14 @@
    "unique": true,
    "stats": {
     "dps": 78.83333333333333,
-    "heal": 202,
+    "heal": 203,
     "int": 24,
     "mp5": 15,
     "sp": 67,
     "sta": 23
    },
    "spell_power": {
-    "heal": 202,
+    "heal": 203,
     "sp": 67
    }
   },
@@ -260954,13 +260954,13 @@
    ],
    "stats": {
     "dps": 12.291666666666668,
-    "heal": 34,
+    "heal": 33,
     "sp": 11,
     "spi": 4
    },
    "from": "hotfix",
    "spell_power": {
-    "heal": 34,
+    "heal": 33,
     "sp": 11
    }
   },
@@ -269416,12 +269416,12 @@
    ],
    "stats": {
     "dps": 23.88888888888889,
-    "heal": 64,
+    "heal": 63,
     "int": 7,
     "sp": 21
    },
    "spell_power": {
-    "heal": 64,
+    "heal": 63,
     "sp": 21
    }
   },

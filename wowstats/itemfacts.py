@@ -64,6 +64,36 @@ STAT_KEYS: dict[int, tuple[str, ...]] = {
     41: ("heal",), 42: ("sp",), 43: ("mp5",), 45: ("sp", "heal"), 46: ("hp5",), 48: ("blockValue",),
     84: ("spHoly",), 85: ("spFire",), 86: ("spNature",), 87: ("spFrost",), 88: ("spShadow",), 89: ("spArcane",),
 }
+# A caster weapon's flags (ItemSparse Flags_4): Forever adds its spell power
+# in the game, as a multiple of the stat budget's first column
+# (RandPropPoints {Good,Superior,Epic}F_0), never as a stat line. 0x200:
+# "+X damage and healing", twice the budget. 0x400, a healing weapon:
+# damage 1.25 times it, healing 3.76 times it (1.88 x 2: Classic's healing
+# per point of spell damage), both rounded down. Measured on the Wowhead
+# Forever tooltips and the Forever Leveling BiS addon's list, 2026-12-01:
+# 134 of 134 spell power weapons and 41 of 41 healing weapons (3.75, to
+# the nearest, missed 4: Kris of Orgrimmar, budget 9, shows 33, not 34).
+CASTER_SPELL_POWER, CASTER_HEALING = 0x200, 0x400
+SPELL_POWER_PER_BUDGET, HEALER_DAMAGE_PER_BUDGET, HEALER_HEALING_PER_BUDGET = 2.0, 1.25, 3.76
+
+
+def caster_power(flags: int, points: float) -> dict[str, int]:
+    """A caster weapon's spell power from its Flags_4 and its budget
+    (the first column for its quality and item level): {"sp", "heal"}, or
+    {} when it isn't one. tools/game_items/export.py and the hotfix facts
+    (Facts.stats) both use this."""
+    if not flags & (CASTER_SPELL_POWER | CASTER_HEALING) or not points:
+        return {}
+
+    def down(x: float) -> int:
+        return math.floor(round(x, 6))  # 3.76 x 25 is 94, not 93.99999999999999
+
+    if flags & CASTER_HEALING:
+        return {"sp": down(points * HEALER_DAMAGE_PER_BUDGET), "heal": down(points * HEALER_HEALING_PER_BUDGET)}
+    v = down(points * SPELL_POWER_PER_BUDGET)
+    return {"sp": v, "heal": v}
+
+
 # The budget column of an inventory type (the game's own grouping): 0 head,
 # chest, legs, two-hand; 1 shoulder, waist, feet, hands, trinket; 2 neck,
 # wrist, finger, shield, back, held in off-hand; 3 one-hand weapons; 4 ranged.
@@ -74,6 +104,9 @@ SLOT_GROUP = {1: 0, 4: 0, 5: 0, 7: 0, 17: 0, 20: 0, 3: 1, 6: 1, 8: 1, 10: 1, 12:
 RANGES = {"id": (1, 9_999_999), "inv": (0, 30), "class": (2, 4), "sub": (0, 31), "q": (0, 8), "ilvl": (1, 1000),
           "req": (0, 100), "speed": (0, 10_000), "bond": (0, 10), "icon": (0, 100_000_000), "sell": (0, 10**9),
           "unique": (0, 1), "allow": (-1, 65_535), "h": (0, 2**32 - 1)}
+# Optional: what an older shipper doesn't send. `caster`: the caster weapon
+# bits of ItemSparse Flags_4 (caster_power).
+OPTIONAL = {"caster": (0, CASTER_SPELL_POWER | CASTER_HEALING)}
 
 
 class Refused(Exception):
@@ -93,9 +126,10 @@ def _int(v, lo: int, hi: int, what: str) -> int:
 def valid(raw) -> dict:
     """One item's facts as a shipper sent them, checked; Refused when any
     field is missing, of the wrong type or out of range."""
-    if not isinstance(raw, dict) or set(raw) - set(RANGES) - {"name", "stats"}:
+    if not isinstance(raw, dict) or set(raw) - set(RANGES) - set(OPTIONAL) - {"name", "stats"}:
         raise Refused(400, "an item is an object with only the documented fields")
     out = {k: _int(raw.get(k), lo, hi, k) for k, (lo, hi) in RANGES.items()}
+    out.update({k: _int(raw[k], lo, hi, k) for k, (lo, hi) in OPTIONAL.items() if k in raw})
     if out["class"] == 3:
         raise Refused(400, "class: weapons (2) and armour (4) only")
     name = raw.get("name")
@@ -181,6 +215,9 @@ class Facts:
             v = math.floor(alloc * points / 10000 + 0.5)
             for key in STAT_KEYS.get(sid, ()):
                 out[key] = out.get(key, 0) + v
+        # A caster weapon's spell power, on top (tools/game_items/export.py does the same).
+        for key, v in caster_power(f.get("caster") or 0, row[col * 5]).items():
+            out[key] = out.get(key, 0) + v
         return {k: v for k, v in out.items() if v}
 
     def info(self, item_id) -> dict | None:

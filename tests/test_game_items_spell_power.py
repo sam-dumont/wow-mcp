@@ -30,6 +30,8 @@ def items() -> dict:
     ("274998", 52, 52),   # Shadowlight Athame: caster main hand
     ("273040", 36, 36),   # Spine of the Devourer
     ("7721", 31, 94),     # Hand of Righteousness: healing weapon, "healing 94 and damage 31"
+    ("15443", 11, 33),    # Kris of Orgrimmar: "healing 33 and damage 11"
+    ("2042", 16, 48),     # Staff of Westfall: "healing 48 and damage 16"
     ("270276", 8, 8),     # Cleansed Vilebranch Icon: equip spell; "tripled in Forest" is a second spell, not counted
     ("12930", 15, 15),    # Briarwood Reed: equip spell, "doubled in Marsh" left out likewise
     ("279863", 4, 11),    # Black Horn Necklace: equip spell, healing 11 and damage 4
@@ -101,7 +103,7 @@ def test_a_line_with_no_key_is_left_out_and_counted():
 
 @pytest.mark.parametrize("flags, quality, want", [
     (0x300, 4, {"sp": 60, "heal": 60}),   # spell power: twice the budget (30)
-    (0x500, 3, {"sp": 11, "heal": 34}),   # healing: 1.25 x 9 down, 3.75 x 9 = 33.75 to 34 (the game shows 33)
+    (0x500, 3, {"sp": 11, "heal": 33}),   # healing: 1.25 x 9 and 3.76 x 9, down (Kris of Orgrimmar: 33 and 11)
     (0x100, 4, {}),
 ])
 def test_caster_weapon_rule(flags, quality, want):

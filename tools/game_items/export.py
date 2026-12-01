@@ -49,12 +49,11 @@ ladder items equal):
   item's own flags (ItemSparse Flags_4): 0x200 gives "+X damage and
   healing" of twice the item's stat budget (RandPropPoints, first column),
   0x400 a healing weapon's "healing by up to H and damage by up to D", D
-  1.25 times that budget rounded down, H 3.75 times it to the nearest, a
-  half down. Measured on
-  the item lists that show it (Wowhead Forever tooltips, the Forever
+  1.25 times that budget and H 3.76 times it, both rounded down
+  (wowstats.itemfacts.caster_power, shared with the hotfix facts). Measured
+  on the item lists that show it (Wowhead Forever tooltips, the Forever
   Leveling BiS addon's list, 2026-12-01): 134 of 134 spell power weapons
-  exact; healing weapons 37 of 41, the other 4 one point of healing off
-  the game's. The weapon damage the game lowers on those weapons is not
+  and 41 of 41 healing weapons exact. The weapon damage the game lowers on those weapons is not
   read here (it counts for melee scores only). Each such entry names the
   added stats in `spell_power`, so a test can take them off again.
 
@@ -116,11 +115,6 @@ HOTFIX_REMOVED = 2
 # mask (EffectMiscValue_0): 126 is the six magic schools, 127 with physical.
 AURA_DAMAGE, AURA_HEALING = 13, 135
 ALL_MAGIC = 126
-# A caster weapon's flags (ItemSparse Flags_4) and its spell power as a
-# multiple of the stat budget's first column (measured: see the docstring).
-CASTER_SPELL_POWER, CASTER_HEALING = 0x200, 0x400
-SPELL_POWER_PER_BUDGET = 2.0
-HEALER_DAMAGE_PER_BUDGET, HEALER_HEALING_PER_BUDGET = 1.25, 3.75
 ERA_TABLES = ("ItemSparse", "Item", "ItemEffect", "SpellEffect")
 # Weapons and armour the gear advice can score: wearable slots, no shirts,
 # tabards, bags, ammo or quivers (wowstats.gear SLOTS_OF).
@@ -175,11 +169,6 @@ def f(v) -> float:
 def half_up(x: float) -> int:
     """Rounded half away from zero (a -3.5 Spirit shows -4)."""
     return int(math.copysign(math.floor(abs(x) + 0.5), x))
-
-
-def half_down(x: float) -> int:
-    """Rounded to nearest, a half down (a caster weapon's 22.5 healing shows 22)."""
-    return math.ceil(x - 0.5)
 
 
 def wago(table: str, build: str) -> list[dict]:
@@ -411,21 +400,16 @@ class Client:
         return out
 
     def caster_power(self, r: dict) -> dict[str, int]:
-        """The spell power Forever gives a caster weapon from its flags."""
-        flags = i(r.get("Flags_4"))
-        if not flags & (CASTER_SPELL_POWER | CASTER_HEALING):
-            return {}
+        """The spell power Forever gives a caster weapon from its flags
+        (wowstats.itemfacts.caster_power, the hotfix facts' rule too)."""
+        from wowstats.itemfacts import caster_power
+
         p = self.budget.get(str(i(r["ItemLevel"])))
         if not p:
             return {}
         q = i(r["OverallQualityID"])
         col = "Epic" if q >= 4 else "Superior" if q == 3 else "Good"
-        points = f(p.get(f"{col}F_0")) or f(p.get(f"{col}_0"))
-        if flags & CASTER_HEALING:
-            return {"sp": math.floor(points * HEALER_DAMAGE_PER_BUDGET),
-                    "heal": half_down(points * HEALER_HEALING_PER_BUDGET)}
-        v = half_down(points * SPELL_POWER_PER_BUDGET)
-        return {"sp": v, "heal": v}
+        return caster_power(i(r.get("Flags_4")), f(p.get(f"{col}F_0")) or f(p.get(f"{col}_0")))
 
 
 def ranged_only(rows: list[dict]) -> set[str]:
