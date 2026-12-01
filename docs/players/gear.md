@@ -10,8 +10,10 @@ Everything here is in the Character tab: your gear at the top, the upgrades unde
 ![Nibbet’s equipped items surround the character portrait. Scored items show how they compare with the best for that slot. The average item level is 39.8.](../images/gear.webp)
 
 The badge on each item's icon says how close it is to the best you can wear at your level for
-that slot: **BiS** (orange) is the best, then **2nd** or a share like **84%** (purple from 85%,
-blue from 50%, dark below). Rings and trinkets count the best two: a new one replaces the
+that slot: **BiS** (orange) is the best, then a share like **84%**: orange from 97%, purple over 85%,
+blue over 50%, dark below, as the Forever Leveling BiS addon colours it. The line under the
+paperdoll says what "best" leaves out: drops under 1% and, unless you switch them on, PvP rewards.
+Rings and trinkets count the best two: a new one replaces the
 weaker, so its line starts from the weaker one's %. Both weapons count as one setup. No badge:
 nothing to measure against.
 

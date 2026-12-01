@@ -53,8 +53,8 @@ the mode you pick on the gear page: Leveling (the default), PvP or PvE. The same
 slot, so a ring and a helmet compare. Every score links to ForeverDB.net. [Gear and upgrades](players/gear.md#the-upgrades-list).
 
 **BiS, the badge.** Best in slot: the best item you can get and wear at your level for that slot
-(while you level, long shots aside). The badge on an item's icon says how close it is: BiS (orange), 2nd, or a share like 84% (purple
-from 85%, blue from 50%). "70% → 91% on your chest" is that slot's share with what you wear
+(while you level, long shots aside). The badge on an item's icon says how close it is: BiS (orange), or a share like 84% (orange from 97%, purple
+over 85%, blue over 50%, as the Forever Leveling BiS addon). "70% → 91% on your chest" is that slot's share with what you wear
 now, then with the item. [Gear and upgrades](players/gear.md#your-gear).
 
 **Rested.** The rested XP you have banked. It grows while you're logged out in an inn or a

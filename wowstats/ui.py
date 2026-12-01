@@ -568,19 +568,20 @@ class App:
             # The doll's BiS badges (owner, 2026-11-23): the worn slots'
             # standing from the gear advice, cut to rank, percent and label
             # (redact.worn_standing). The advice itself stays full-view only.
-            d = {**d, "gear": {**d["gear"], "standing": self.worn_standing(name)}}
+            advice = self.worn_advice(name)
+            d = {**d, "gear": {**d["gear"], "standing": redact.worn_standing(advice),
+                               "badges": redact.worn_badges(advice)}}
         return redact.char(d)
 
-    def worn_standing(self, name: str) -> list[dict]:
-        """The worn slots' standing for the public doll; none when the gear
-        advice can't be read (a store down): the card shows without badges."""
+    def worn_advice(self, name: str) -> dict | None:
+        """The gear advice behind the public doll's badges; None when it
+        can't be read (a store down): the card shows without badges."""
         try:
             mode = gearmod.DEFAULT_MODE
             pvp = gearmode.pvp(self.env, name)
-            advice = self.cached(f"gear:{name}::{mode}:{pvp}", lambda: self.views.gear(name, None, mode))
+            return self.cached(f"gear:{name}::{mode}:{pvp}", lambda: self.views.gear(name, None, mode))
         except SourceError:
-            return []
-        return redact.worn_standing(advice)
+            return None
 
     def missing(self, name: str) -> list[dict]:
         """What name's pages can't show yet and the fix (wowstats.missing);

@@ -143,7 +143,7 @@ def test_zogzog_says_it_and_the_public_doll_shows_no_badge(ref):
     assert worn["negligible"] == LINE and worn["standing"]["negligible"] == LINE and worn["standing"]["label"] is None
     assert empty["best"]["negligible"] == LINE
     pub = {x["slot"]: x for x in redact.worn_standing(a)}
-    assert pub[13] == {"slot": 13, "rank": 1, "pct": 100, "label": None}
+    assert pub[13] == {"slot": 13, "rank": 1, "pct": 100, "label": None, "badge": None, "tier": None}
 
 
 def test_the_page_says_the_same_item_line():

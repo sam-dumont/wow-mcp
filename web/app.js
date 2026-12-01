@@ -1025,7 +1025,7 @@ function twoHanded(box, main, off) {
 // slot's standing (gear.standing: rank, percent, label; wowstats/redact.py)
 // and no advice, so there is no comparison to open.
 function publicBadges(g) {
-  dollBadges((g.standing || []).map((st) => ({ slot: st.slot, standing: st })));
+  dollBadges((g.standing || []).map((st) => ({ slot: st.slot, standing: st })), null, null, g.badges);
 }
 
 // ------------------------------------------------------------ talents and Legacy points
@@ -1860,19 +1860,10 @@ function bisCmp(x, y) {
   if (!a || !b) return (!a) - (!b);
   return a.from_pct - b.from_pct;
 }
-const STANDING_TITLE = { 1: 'Best in slot at your level', 2: 'Second best for this slot at your level' };
-// The doll badge's colour by closeness to BiS, the Forever Leveling BiS
-// addon's legend (owner, 2026-11-21): legendary for BiS, epic from 85%, rare
-// from 50%, the plain dark band below. The text keeps the number, so the
-// colour is never the only signal. Colours: --bis-* in base.css.
-function bisTier(st) {
-  if (!st) return null;
-  if (st.rank === 1 || st.pct >= 100) return 'bis';
-  if (st.pct >= 85) return 'epic';
-  if (st.pct >= 50) return 'rare';
-  return null;
-}
-const BIS_LEGEND = [['bis', 'BiS'], ['epic', '85%+'], ['rare', '50%+']];
+// The badge's colour (`tier`: bis, epic, rare or none), its words and its
+// legend come from the server (wowstats/gear.py bis_tier, reach_words,
+// BADGE_LEGEND: the Forever Leveling BiS addon's tiers). The text keeps the
+// number, so the colour is never the only signal. Colours: --bis-* in base.css.
 // Whose weights every score and badge uses (wowstats/gear.py CREDIT): shown
 // wherever a score is, with the link.
 const WEIGHTS_CREDIT = { text: 'Weights: ForeverDB.net', url: 'https://foreverdb.net' };
@@ -1893,8 +1884,7 @@ function creditEl(src, mode) {
 function badgeFor(i) {
   if (!i || i.bis_pct === null || i.bis_pct === undefined) return null;
   const top = i.bis_pct >= 100;
-  return { short: top ? 'BiS' : `${i.bis_pct}%`, label: top ? 'BiS' : `${i.bis_pct}% of BiS`,
-    tier: bisTier({ rank: top ? 1 : null, pct: i.bis_pct }) };
+  return { short: top ? 'BiS' : `${i.bis_pct}%`, label: top ? 'BiS' : `${i.bis_pct}% of BiS`, tier: i.bis_tier || null };
 }
 // The item line, one helper for every place an item shows (owner,
 // 2026-11-21): the worn slot's doll % and the % with this item. "Gear",
@@ -2117,15 +2107,15 @@ function openCompare(u, anchor, a) {
 
 
 
-// The doll's BiS badges: where each worn item stands (BiS, 2nd, or its
-// share of BiS), on the icon so a phone shows it too, the label beside it
+// The doll's BiS badges: where each worn item stands (BiS or its share
+// of BiS, coloured by the server's tier), on the icon so a phone shows it too, the label beside it
 // where there's room, and the legend under the doll when a badge shows.
 // slots: [{slot, standing}], the advice's slots or, in the public view, the
 // character answer's gear.standing (owner, 2026-11-23: the badges only,
 // never the advice). Nothing on a slot with no BiS to measure against.
-function dollBadges(slots, src, mode) {
-  document.querySelectorAll('#gear .slot .ibis, #gear .bislegend').forEach((el) => el.remove());
-  let badges = 0;
+function dollBadges(slots, src, mode, badges) {
+  document.querySelectorAll('#gear .slot .ibis, #gear .bislegend, #gear .biscaption').forEach((el) => el.remove());
+  let shown = 0;
   for (const sl of slots || []) {
     const li = document.querySelector(`#gear .slot[data-slot="${sl.slot}"]`);
     const st = sl.standing;
@@ -2136,24 +2126,28 @@ function dollBadges(slots, src, mode) {
       li.querySelector('.imeta').after(h('span', { class: 'ibis ibisline', text: st.negligible }));
     }
     if (!st || !st.label || !frame || li.classList.contains('empty')) continue;
-    const short = st.rank === 1 ? 'BiS' : st.rank === 2 ? '2nd' : `${st.pct}%`;
-    const tier = bisTier(st);
+    const short = st.badge || st.label;
+    const tier = st.tier;
     frame.append(h('span', { class: 'ibis' + (tier ? ' t-' + tier : ''), text: short, 'aria-hidden': 'true' }));
-    badges += 1;
     const btn = li.querySelector('.itm');
     if (btn) {
       // Said, not only shown; kept when the item's card names it later (items.js).
       btn.dataset.also = st.label;
-      btn.setAttribute('aria-label', `${btn.getAttribute('aria-label').replace(/, (BiS|2nd|\d+% of BiS)$/, '')}, ${st.label}`);
+      btn.setAttribute('aria-label', `${btn.getAttribute('aria-label').replace(/, (BiS|\d+% of BiS(, 2nd best)?)$/, '')}, ${st.label}`);
     }
-    li.title = STANDING_TITLE[st.rank] || `${st.pct}% of the best item for this slot at your level`;
-    li.querySelector('.imeta').after(h('span', { class: 'ibis ibisline' + (st.rank === 1 ? ' top' : ''), text: st.label }));
+    if (badges && badges.title) li.title = badges.title;
+    const line = li.querySelector('.imeta');
+    line.after(h('span', { class: 'ibis ibisline' + (st.rank === 1 ? ' top' : ''), text: st.label }));
+    // The better item a reach rule left out of the badge (gear.py left_out).
+    if (sl.left_out) line.nextSibling.after(h('span', { class: 'ibis ibisline', text: sl.left_out.says }));
+    shown += 1;
   }
   const doll = document.querySelector('#gear .doll');
-  if (badges && doll) {
-    doll.after(h('p', { class: 'bislegend', title: 'Each badge: how close the item is to the best for its slot at your level' },
-      h('span', { text: 'Badges:' }), BIS_LEGEND.map(([k, t]) => h('span', { class: 'bischip t-' + k, text: t })),
-      creditEl(src, mode || 'Leveling')));
+  if (shown && doll && badges) {
+    doll.after(h('p', { class: 'bislegend' }, h('span', { text: 'Badges:' }),
+      (badges.legend || []).map((t) => h('span', { class: 'bischip t-' + t.tier, text: t.label, title: t.says })),
+      creditEl(src, mode || 'Leveling')),
+    h('p', { class: 'sub biscaption', text: badges.caption || badges.title || '' }));
   }
 }
 
@@ -2249,7 +2243,7 @@ function renderAdvice(a) {
       openCompare(cur.best, document.querySelector('#gear .doll'), state.advice);
     }, true);
   }
-  dollBadges(a.slots, a.source, a.mode && a.mode.label);
+  dollBadges(a.slots, a.source, a.mode && a.mode.label, a.badges);
   const view = state.adviceView || 'slot';
   const toggle = h('div', { class: 'order', role: 'group', 'aria-label': 'Show upgrades' },
     [['slot', 'By slot, weakest first'], ['where', 'By where you get it']].map(([k, t]) => {

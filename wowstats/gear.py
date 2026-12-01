@@ -155,6 +155,18 @@ PVP_RULE = "pvp_rewards.sources"
 # A drop's chance in percent: at least the first for easy, the second for
 # some effort, the third for hard; under it a long shot.
 DROP_EASY, DROP_SOME, DROP_HARD = 25.0, 8.0, 1.0
+# The badge's colour, as the Forever Leveling BiS addon colours a worn item
+# against the best one it could swap it for (v1.9.0: UI.lua Tiers.ForWorn and
+# Tooltip.lua TierColor; owner, 2026-12-01: "97+ is considered bis"): the BiS
+# colour from 97% of the best ("the best, or within 3% of it"), epic over
+# 85%, rare over 50%, none below. The addon writes the percent at 97 to 99%
+# in the BiS colour, and so do we: "BiS" only for the best itself.
+TIER_BIS, TIER_EPIC, TIER_RARE = 97.0, 85.0, 50.0
+BADGE_LEGEND = (
+    {"tier": "bis", "label": "BiS", "says": f"the best you can get, or within {100 - TIER_BIS:g}% of it"},
+    {"tier": "epic", "label": f"{TIER_EPIC:g}%+", "says": f"over {TIER_EPIC:g}% of the best you can get"},
+    {"tier": "rare", "label": f"{TIER_RARE:g}%+", "says": f"over {TIER_RARE:g}% of the best you can get"},
+)
 STANDING_IDS = {"Neutral": 4, "Friendly": 5, "Honored": 6, "Revered": 7, "Exalted": 8}
 STANDING_NAMES = {v: k for k, v in STANDING_IDS.items()} | {1: "Hated", 2: "Hostile", 3: "Unfriendly"}
 # Reputation points from the start of Neutral where each tier starts (the
@@ -2125,6 +2137,9 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         ref = replace(ref, data={**ref.data, "sources": sources | personal}, nowhere=None)
     bind_on_pickup = crafting.reference().get("_bop", set())
     plans: dict[tuple, dict | None] = {}
+    pvp_off = not (who.pvp or who.pvp_mode)
+    who_pvp = replace(who, pvp=True)
+    pvp_left: list[dict] = []
     for item_id, where in holding.items():
         info = item_for(ref, item_id, w)
         if not info:  # not gear, or gear the advice doesn't score
@@ -2148,6 +2163,15 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # reputation, so Talisman of Arathor isn't an "easy" 72s buy for a
         # character who never queued).
         here_srcs = _dedupe([x for x in (_source(ref, s, who, info, item_id) for s in srcs) if x])
+        if not here_srcs and pvp_off and info["inv"] not in WEAPON_INV and any(is_pvp(s) for s in srcs):
+            # Left out by the PvP rewards switch alone: kept aside so a slot
+            # can say which better item that rule left out (left_out).
+            got = _dedupe([x for x in (_source(ref, s, who_pvp, info, item_id) for s in srcs) if x])
+            # Only what the switch alone keeps out: wearable now, and no long
+            # shot with it on (a PvP rank far off stays one).
+            if got and max(min_level, min(_source_level(x) for x in got)) <= level \
+                    and item_effort(by_effort(got)) != LONG_SHOT:
+                pvp_left.append({"id": item_id, "info": info, "sources": got})
         for x in here_srcs:
             if x["kind"] == "craft":
                 k = (x.get("spell_id"), item_id)
@@ -2455,6 +2479,11 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             # takes) and the pick against it (pair_why); weapons on the main
             # hand, as one setup.
             "bis": bis, "pick": pair_why(bis, pick_row, level) if bis else None,
+            # The better item one of the two reach rules left out of the badge.
+            "left_out": None if negligible or slot == OFF else left_out(
+                ref, stand.get(slot), bis, [(c, o) for c in pvp_left
+                                            for o in options(c["info"], c["id"], worn, w, dual, every_slot=True)
+                                            if o["slot"] == slot]),
             # The slot's BiS when it is gear nobody says where to get: shown
             # with "where": "unknown", never as an upgrade (unsourced).
             "bis_unknown": (None if negligible else hands_unknown if slot == MAIN
@@ -2574,6 +2603,9 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # Whether PvP rewards count (the gear page's toggle, the MCP's `pvp`):
         # `forced` in the PvP mode, where they always do.
         "pvp_rewards": {"on": who.pvp or who.pvp_mode, "forced": who.pvp_mode},
+        # What the badges measure against, and their colours (reach_words,
+        # BADGE_LEGEND): the page and the MCP say these, nothing decided there.
+        "badges": {**reach_words(who.pvp or who.pvp_mode, who.pvp_mode), "legend": [dict(x) for x in BADGE_LEGEND]},
         "min_upgrade_pct": min_upgrade, "soon_levels": SOON_LEVELS,
         # Each setup's best on its own, wearable now: what a BiS list per
         # setup shows next to the one best setup the upgrades rank.
@@ -2688,6 +2720,47 @@ def pair_why(bis: dict | None, pick: dict | None, level: int) -> dict | None:
 EPS = 1e-6
 
 
+def long_shot_why(s: dict) -> str:
+    """Why a source is a long shot, in the rule's own words and values."""
+    pct, k = s.get("chance_pct"), s.get("kind")
+    if k in ("drop", "container") and pct is not None:
+        if pct < DROP_HARD:
+            return f"a {pct:g}% drop (drops under {DROP_HARD:g}% are left out)"
+        if s.get("label") == "k" and pct < DROP_SOME:
+            return (f"a {pct:g}% drop known only from Classic (under {DROP_SOME:g}% is left out "
+                    "when only Classic's rate is known)")
+    if k in ("drop", "container") and s.get("label") in ("k", "c"):
+        return "a drop only Classic's data knows, never seen in Forever"
+    if k == "drop" and s.get("unplaced"):
+        return "a drop from a creature nobody places yet"
+    return f"a long shot: {source_text(s, short=True)}"
+
+
+def left_out(ref: Reference, st: dict | None, bis: dict | None, pvp: list[tuple]) -> dict | None:
+    """The better item a reach rule kept out of the slot's badge (owner,
+    2026-12-01: say the rule where the addons disagree): the slot's BiS line
+    when it is a long shot, or the best PvP reward while those are off,
+    whichever scores more, when it beats the best you can get (the
+    standing's target). None when nothing better was left out."""
+    target = (st or {}).get("target")
+    if not target:
+        return None
+    best = None
+    if bis and not bis.get("worn") and bis.get("effort") == EFFORT[LONG_SHOT] and bis.get("sources"):
+        score = _setup_score(bis)
+        if score > target + EPS:
+            best = (score, bis["item_id"], bis["name"], "long_shot", long_shot_why(bis["sources"][0]))
+    for c, o in pvp:
+        if o["new"] > target + EPS and (best is None or o["new"] > best[0] + EPS):
+            best = (o["new"], c["id"], _item_out(ref, c["id"], c["info"])["name"], "pvp",
+                    "a PvP reward (PvP rewards are off)")
+    if best is None:
+        return None
+    score, iid, name, rule, why = best
+    return {"item_id": iid, "name": name, "score": _r(score, 2), "rule": rule, "why": why,
+            "says": f"Left out: {name} ({_r(score, 2)} points), {why}."}
+
+
 def _unknown_bis(ref: Reference, slot_pool: dict | None, slot: int, worn: Worn, now: tuple | None) -> dict | None:
     """The best unsourced item for the slot (or one only a reputation or a
     PvP rank gives out of reach: a long shot, item_effort), when it beats both what is worn and the best item
@@ -2754,10 +2827,38 @@ def _single(pool: dict[int, float], cur: float | None) -> dict | None:
 
 def _rank(above: int, cur: float, target: float) -> dict:
     if above == 0 or cur >= target - EPS:
-        return {"rank": 1, "pct": 100, "target": target}
+        return {"rank": 1, "pct": 100, "target": target, "share": 100.0}
     # ForeverDB's "-N% vs best": never "100%" for something that isn't BiS.
     pct = 100 - behind_pct(target, cur) if target > 0 else 0
-    return {"rank": 2 if above == 1 else None, "pct": pct, "target": target}
+    # `share`, unrounded, decides the badge's colour (bis_tier).
+    return {"rank": 2 if above == 1 else None, "pct": pct, "target": target,
+            "share": cur / target * 100 if target > 0 else 0.0}
+
+
+def bis_tier(share: float | None, top: bool = False) -> str | None:
+    """The badge's colour for a share of the best (TIER_*, the addon's own
+    comparisons: at least 97, over 85, over 50): "bis", "epic", "rare" or
+    None. `top`: the best itself."""
+    if top:
+        return "bis"
+    if share is None:
+        return None
+    share = round(share, 6)  # 97% of the best is 97, not 96.99999999999999
+    return "bis" if share >= TIER_BIS else "epic" if share > TIER_EPIC else "rare" if share > TIER_RARE else None
+
+
+def reach_words(pvp_on: bool, forced: bool = False) -> dict:
+    """What the badges measure against, in a player's words, with the rules'
+    own values (owner, 2026-12-01: the addons rank everything; we measure
+    against what you can get). `title`: the badge's; `caption`: the gear
+    block's, with where to switch PvP rewards on."""
+    drops = f"drops under {DROP_HARD:g}% (under {DROP_SOME:g}% when only Classic's rate is known)"
+    if pvp_on:
+        head = "Best you can get at your level, PvP rewards included" + (" (PvP weights)" if forced else "")
+        return {"title": f"{head}. Left out: {drops}.", "caption": f"{head}. Left out: {drops}."}
+    head = "Best you can get at your level"
+    return {"title": f"{head}. Left out: {drops}, PvP rewards.",
+            "caption": f"{head}. Left out: {drops}, PvP rewards (switch them on above)."}
 
 
 def _paired_slots(a: int, b: int, scores: dict, groups: dict, worn: Worn) -> dict[int, int]:
@@ -2936,8 +3037,13 @@ def standing_out(st: dict | None) -> dict | None:
     if st.get("negligible"):
         # No label (no doll badge, no "BiS"): the line says why; the numbers stay.
         return {"rank": st["rank"], "pct": st["pct"], "label": None, "negligible": st["negligible"]}
-    label = "BiS" if st["rank"] == 1 else "2nd" if st["rank"] == 2 else f"{st['pct']}% of BiS"
-    return {"rank": st["rank"], "pct": st["pct"], "label": label}
+    # The colour follows the share (bis_tier), never the rank: a 99% item
+    # is BiS-coloured, a 72% one rare, "2nd" or not. "2nd" stays beside
+    # the percent, where it still says something.
+    top = st["rank"] == 1
+    label = "BiS" if top else f"{st['pct']}% of BiS" + (", 2nd best" if st["rank"] == 2 else "")
+    return {"rank": st["rank"], "pct": st["pct"], "label": label, "badge": "BiS" if top else f"{st['pct']}%",
+            "tier": bis_tier(st.get("share"), top)}
 
 
 def _bis_new(r: dict) -> float | None:
@@ -2966,8 +3072,9 @@ def bis_gain(st: dict | None, r: dict) -> dict | None:
 # `negligible`: the slot's plain line when nothing for it matters much at
 # this level (mark_negligible), shown in place of the percents; only on the
 # rows of such a slot.
-BADGE = ("bis_pct", "bis_pct_worn", "delta_pct", "negligible")
-NO_BADGE = {"bis_pct": None, "bis_pct_worn": None, "delta_pct": None}
+# `bis_tier` and `bis_tier_worn`: the colours of the two (bis_tier).
+BADGE = ("bis_pct", "bis_pct_worn", "delta_pct", "bis_tier", "bis_tier_worn", "negligible")
+NO_BADGE = {"bis_pct": None, "bis_pct_worn": None, "delta_pct": None, "bis_tier": None, "bis_tier_worn": None}
 
 
 def bis_badge(st: dict | None, r: dict) -> dict:
@@ -2992,7 +3099,10 @@ def bis_badge(st: dict | None, r: dict) -> dict:
         return dict(NO_BADGE)
     pct = _share(new, st["target"])
     worn = None if r.get("empty") else st["pct"]
-    return {"bis_pct": pct, "bis_pct_worn": worn, "delta_pct": pct - (worn or 0)}
+    worn_share = st.get("share", st["pct"])
+    return {"bis_pct": pct, "bis_pct_worn": worn, "delta_pct": pct - (worn or 0),
+            "bis_tier": bis_tier(new / st["target"] * 100, pct >= 100),
+            "bis_tier_worn": None if worn is None else bis_tier(worn_share, st.get("rank") == 1 or worn >= 100)}
 
 
 def badge_of(u: dict | None) -> dict:
@@ -3189,6 +3299,7 @@ def bis_by_slot(stand: dict[int, dict | None]) -> dict[str, dict]:
     """The standings as an answer carries them (string keys, JSON), for the
     rows scored outside advise(): instance_loot() reads them back."""
     return {str(k): {"pct": v["pct"], "target": v["target"],
+                     **({"share": _r(v["share"], 4)} if v.get("share") is not None else {}),
                      **({"negligible": v["negligible"]} if v.get("negligible") else {})}
             for k, v in stand.items() if v}
 

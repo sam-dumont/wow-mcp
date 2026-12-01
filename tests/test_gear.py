@@ -9,6 +9,7 @@ item). The character is a level 32 Gnome Priest, Shadow, Leveling weights,
 wearing a two-handed staff and one trinket."""
 
 import json
+import re
 import time
 from dataclasses import replace
 
@@ -431,11 +432,79 @@ def test_standing_bis_second_percent():
     worn = _worn({1: 20.0, 3: 15.0, 5: 15.0, 6: 4.0})
     st = _standings(worn, {1: _now((1, 18.0), (2, 12.0)), 3: _now((3, 20.0)), 5: _now((4, 20.0), (5, 18.0)),
                            6: _now((6, 12.0))})
-    assert gear.standing_out(st[1]) == {"rank": 1, "pct": 100, "label": "BiS"}
-    assert gear.standing_out(st[3]) == {"rank": 2, "pct": 75, "label": "2nd"}
-    assert gear.standing_out(st[5]) == {"rank": None, "pct": 75, "label": "75% of BiS"}
+    assert gear.standing_out(st[1]) == {"rank": 1, "pct": 100, "label": "BiS", "badge": "BiS", "tier": "bis"}
+    # "2nd" only beside the percent; the colour goes by the share.
+    assert gear.standing_out(st[3]) == {"rank": 2, "pct": 75, "label": "75% of BiS, 2nd best", "badge": "75%",
+                                        "tier": "rare"}
+    assert gear.standing_out(st[5]) == {"rank": None, "pct": 75, "label": "75% of BiS", "badge": "75%",
+                                        "tier": "rare"}
     # Never 100% for something that isn't BiS.
-    assert gear.standing_out(st[6])["pct"] == 33
+    assert gear.standing_out(st[6])["pct"] == 33 and gear.standing_out(st[6])["tier"] is None
+
+
+@pytest.mark.parametrize("share, tier", [
+    (100, "bis"), (99, "bis"), (97, "bis"), (96.9, "epic"),   # at least 97: the addon's BiS colour
+    (85.1, "epic"), (85, "rare"),                             # over 85
+    (50.1, "rare"), (50, None), (0, None), (None, None),      # over 50
+])
+def test_bis_tier_is_the_addons(share, tier):
+    """Forever Leveling BiS v1.9.0 (Tooltip.lua TierColor, UI.lua Tiers):
+    >= 0.97, > 0.85, > 0.5 (owner, 2026-12-01: "97+ is considered bis")."""
+    assert gear.bis_tier(share) == tier
+
+
+def test_bis_tier_at_97_from_scores():
+    # 97 of 100 in floating point is 96.99999999999999: still BiS.
+    assert gear.bis_tier(9.7 / 10 * 100) == "bis" and gear.bis_tier(0.0, top=True) == "bis"
+
+
+@pytest.mark.parametrize("worn_score, label, tier", [
+    (19.8, "99% of BiS, 2nd best", "bis"),   # back slot: a 99% runner-up is BiS-coloured, not purple
+    (14.4, "72% of BiS, 2nd best", "rare"),  # neck: a 72% runner-up is rare (blue), not purple
+])
+def test_second_best_takes_the_colour_of_its_share(worn_score, label, tier):
+    worn = _worn({2: worn_score})
+    st = _standings(worn, {2: _now((7, 20.0), (8, worn_score))})
+    out = gear.standing_out(st[2])
+    assert (out["rank"], out["label"], out["tier"]) == (2, label, tier)
+
+
+def test_badge_words_name_the_rules_with_their_values():
+    off, on, forced = gear.reach_words(False), gear.reach_words(True), gear.reach_words(True, True)
+    hard, some = f"{gear.DROP_HARD:g}%", f"{gear.DROP_SOME:g}%"
+    assert off["caption"] == (f"Best you can get at your level. Left out: drops under {hard} (under {some} when "
+                              "only Classic's rate is known), PvP rewards (switch them on above).")
+    assert "PvP rewards (switch" not in off["title"] and off["title"].endswith(", PvP rewards.")
+    assert on["title"].startswith("Best you can get at your level, PvP rewards included.")
+    assert "Left out: PvP" not in on["caption"] and "PvP weights" in forced["title"]
+    assert [x["tier"] for x in gear.BADGE_LEGEND] == ["bis", "epic", "rare"]
+    assert gear.BADGE_LEGEND[0]["says"] == "the best you can get, or within 3% of it"
+
+
+@pytest.mark.parametrize("src, why", [
+    ({"kind": "drop", "chance_pct": 0.02}, "a 0.02% drop (drops under 1% are left out)"),
+    ({"kind": "drop", "chance_pct": 4.0, "label": "k"},
+     "a 4% drop known only from Classic (under 8% is left out when only Classic's rate is known)"),
+])
+def test_long_shot_says_its_rule(src, why):
+    assert gear.long_shot_why(src) == why
+
+
+def test_left_out_names_the_better_item_and_its_rule(ref):
+    """The slot whose pick isn't the absolute best says which rule left the
+    better one out; the badges' words come with the answer."""
+    a = gear.advise(ref, sheet(), level=32)
+    assert a["badges"]["title"] == gear.reach_words(False)["title"]
+    for s in a["slots"]:
+        lo = s.get("left_out")
+        if lo:
+            assert lo["rule"] in ("long_shot", "pvp") and lo["says"].startswith(f"Left out: {lo['name']} (")
+    waist = next(s["left_out"] for s in a["slots"] if s["slot"] == 6)
+    assert waist["rule"] == "pvp" and waist["why"] == "a PvP reward (PvP rewards are off)"
+    # PvP rewards on: nothing left out by that rule, and the words say so.
+    on = gear.advise(ref, sheet(), level=32, pvp=True)
+    assert all((s.get("left_out") or {}).get("rule") != "pvp" for s in on["slots"])
+    assert on["badges"]["title"] == gear.reach_words(True)["title"]
 
 
 def test_standing_nothing_rather_than_a_made_up_number():
@@ -478,10 +547,11 @@ def test_upgrades_ranked_by_share_of_bis(ref):
         assert 0 <= b["from_pct"] <= b["to_pct"] <= 100
         if stand.get(u["slot"]):
             assert b["from_pct"] == stand[u["slot"]]["pct"]
-    # Each slot's standing, where there is one, says BiS, 2nd or a percent.
-    # A negligible slot (its line instead, tests/test_gear_negligible.py) has none.
+    # Each slot's standing, where there is one, says BiS or a percent ("2nd
+    # best" beside it). A negligible slot (its line instead,
+    # tests/test_gear_negligible.py) has none.
     labels = [s["standing"]["label"] for s in a["slots"] if s["standing"] and not s["negligible"]]
-    assert labels and all(x in ("BiS", "2nd") or x.endswith("% of BiS") for x in labels)
+    assert labels and all(x == "BiS" or re.fullmatch(r"\d+% of BiS(, 2nd best)?", x) for x in labels)
 
 
 def test_no_sheet_no_standing(ref):
@@ -557,7 +627,7 @@ def test_weapon_bis_counts_only_what_is_wearable_now():
     assert best["total"] == pytest.approx(35) and best["main"]["c"] is MAIN_NOW and best["off"]["c"] is OFF_NOW
     st = gear.standings({}, worn, s, 33)
     # The staff (30) against MAIN_NOW + OFF_NOW (35), the only pair wearable now.
-    assert st[16] == {"rank": 2, "pct": 86, "target": pytest.approx(35)}
+    assert st[16] == {"rank": 2, "pct": 86, "target": pytest.approx(35), "share": pytest.approx(30 / 35 * 100)}
     kinds = s.by_kind(33)
     assert kinds["pair"][0] == pytest.approx(35) and kinds["two"][0] == pytest.approx(30)
 
@@ -582,23 +652,31 @@ def test_badge_bis_item_is_100_and_the_delta_is_against_the_worn_one():
     worn = _worn({1: 10.0})
     st = _standings(worn, {1: _now((1, 20.0), (2, 15.0))})  # BiS 20: the worn 10 is 50%
     assert st[1]["pct"] == 50
-    assert _badge(worn, st, 1, _item(1, 20)) == {"bis_pct": 100, "bis_pct_worn": 50, "delta_pct": 50}
-    assert _badge(worn, st, 2, _item(1, 15)) == {"bis_pct": 75, "bis_pct_worn": 50, "delta_pct": 25}
+    assert _badge(worn, st, 1, _item(1, 20)) == {"bis_pct": 100, "bis_pct_worn": 50, "delta_pct": 50,
+        "bis_tier": "bis", "bis_tier_worn": None}
+    assert _badge(worn, st, 2, _item(1, 15)) == {"bis_pct": 75, "bis_pct_worn": 50, "delta_pct": 25,
+        "bis_tier": "rare", "bis_tier_worn": None}
     # Above BiS (one that opens in a few levels): still BiS, never over 100.
-    assert _badge(worn, st, 3, _item(1, 30)) == {"bis_pct": 100, "bis_pct_worn": 50, "delta_pct": 50}
+    assert _badge(worn, st, 3, _item(1, 30)) == {"bis_pct": 100, "bis_pct_worn": 50, "delta_pct": 50,
+        "bis_tier": "bis", "bis_tier_worn": None}
     # Weaker than the worn one: its own share, a negative change.
-    assert _badge(worn, st, 4, _item(1, 6)) == {"bis_pct": 30, "bis_pct_worn": 50, "delta_pct": -20}
+    assert _badge(worn, st, 4, _item(1, 6)) == {"bis_pct": 30, "bis_pct_worn": 50, "delta_pct": -20,
+        "bis_tier": None, "bis_tier_worn": None}
     # Never "100%" for something just short of BiS.
     assert _badge(worn, st, 5, _item(1, 19.95))["bis_pct"] == 99
+    # ... and still the BiS colour: within 3% of the best (bis_tier).
+    assert _badge(worn, st, 5, _item(1, 19.95))["bis_tier"] == "bis"
     # The worn item itself: its standing, no change.
-    assert _badge(worn, st, 101, _item(1, 10)) == {"bis_pct": 50, "bis_pct_worn": 50, "delta_pct": 0}
+    assert _badge(worn, st, 101, _item(1, 10)) == {"bis_pct": 50, "bis_pct_worn": 50, "delta_pct": 0,
+        "bis_tier": None, "bis_tier_worn": None}
 
 
 def test_badge_empty_slot_starts_from_zero():
     worn = _worn({1: 10.0})
     st = _standings(worn, {3: _now((1, 8.0))})
     # Nothing worn: no worn share ("empty → 100%"), the change from zero.
-    assert _badge(worn, st, 1, _item(3, 8)) == {"bis_pct": 100, "bis_pct_worn": None, "delta_pct": 100}
+    assert _badge(worn, st, 1, _item(3, 8)) == {"bis_pct": 100, "bis_pct_worn": None, "delta_pct": 100,
+        "bis_tier": "bis", "bis_tier_worn": None}
 
 
 @pytest.mark.parametrize("pair", [(11, 12), (13, 14)])
@@ -613,8 +691,10 @@ def test_badge_rings_and_trinkets_against_the_weaker_worn(pair):
     # A new piece replaces the weaker worn one (Gear.lua compare) and is
     # measured in that slot, from its 33%.
     assert gear.compare(_item(inv, 8), 2, worn, SP, False)["slot"] == b
-    assert _badge(worn, st, 2, _item(inv, 8)) == {"bis_pct": 67, "bis_pct_worn": 33, "delta_pct": 34}
-    assert _badge(worn, st, 1, _item(inv, 12)) == {"bis_pct": 100, "bis_pct_worn": 33, "delta_pct": 67}
+    assert _badge(worn, st, 2, _item(inv, 8)) == {"bis_pct": 67, "bis_pct_worn": 33, "delta_pct": 34,
+        "bis_tier": "rare", "bis_tier_worn": None}
+    assert _badge(worn, st, 1, _item(inv, 12)) == {"bis_pct": 100, "bis_pct_worn": 33, "delta_pct": 67,
+        "bis_tier": "bis", "bis_tier_worn": None}
 
 
 def test_badge_none_rather_than_a_guess():
@@ -626,7 +706,8 @@ def test_badge_none_rather_than_a_guess():
     # A one-hander alone isn't a weapon setup: nothing to set against the hands' BiS.
     hands = {"pct": 50, "target": 20.0}
     assert gear.bis_badge(hands, {"slot": 16, "new": 9.0}) == gear.NO_BADGE
-    assert gear.bis_badge(hands, {"slot": 16, "new": 9.0, "setup_score": 15.0}) == {"bis_pct": 75, "bis_pct_worn": 50, "delta_pct": 25}
+    assert gear.bis_badge(hands, {"slot": 16, "new": 9.0, "setup_score": 15.0}) == {"bis_pct": 75, "bis_pct_worn": 50, "delta_pct": 25,
+        "bis_tier": "rare", "bis_tier_worn": None}
     assert gear.gain_words({**gear.NO_BADGE, "gain": 4.3, "slot_name": "Chest"}) == "+4.3 points"
 
 

@@ -472,9 +472,9 @@ something (another source, available now, another gate), a group at most 3,
 and the rest folds under "N more". An upgrade under 2% of your gear is
 "small". **BiS** (`standing` on each slot, `bis` on each upgrade): the best
 score the slot can hold now, among what is worn and every item wearable at
-this level; a worn item is BiS, 2nd (one item above it) or its percent of
-BiS's score. On the paperdoll that badge takes ForeverLevelingBiS's colours:
-orange for BiS, purple from 85%, blue from 50%, the plain dark band below,
+this level; a worn item is BiS or its percent of BiS's score ("2nd best" beside
+it when one item is above). On the paperdoll that badge takes ForeverLevelingBiS's colours
+(gear.bis_tier): orange from 97%, purple over 85%, blue over 50%, the plain dark band below,
 with a legend under the paperdoll. Rings and trinkets count the best two different items, and the
 hands count whole setups. None for a random-suffix item scored on a guess, a
 slot with nothing to compare, or no sheet at all. Every item the page and the MCP show carries the same measure (`bis_pct`,

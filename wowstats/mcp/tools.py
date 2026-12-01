@@ -1412,9 +1412,13 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "worn_stats": g["worn_stats"],
         "slots": [{"slot": x["slot_name"],
                    "worn": (x["current"] or {}).get("name") if x["current"] else None,
-                   # BiS, 2nd or "N% of BiS"; null when nothing to measure against
-                   # or when the slot is negligible.
+                   # "BiS" or "N% of BiS" (", 2nd best" beside it when so); null when
+                   # nothing to measure against or when the slot is negligible.
                    "worn_standing": (x.get("standing") or {}).get("label"),
+                   # The badge's colour on the page: bis (97%+ of the best), epic, rare or null.
+                   "worn_tier": (x.get("standing") or {}).get("tier"),
+                   # The better item a reach rule left out of the standing, and which rule.
+                   **({"left_out": x["left_out"]["says"]} if x.get("left_out") else {}),
                    # Nothing for this slot matters much at this level (gear.mark_negligible):
                    # no BiS, no pick, no percents; say negligible_why instead.
                    **({"negligible": True, "negligible_why": x["negligible"]} if x.get("negligible") else {}),
@@ -1431,6 +1435,8 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                                       "have": p["have"], "level": p.get("level"),
                                       "where": [_src_text(s) for s in p.get("sources") or []] or None}
                                      for p in x["parts"]]} for x in a.get("weapon_setups") or []],
+        # What every standing measures against: say it with any standing.
+        "standing_against": a["badges"]["title"],
         "mode": a["mode"]["label"], "mode_from": mode_from,
         # Whether PvP rewards were sources, and why: always in the PvP mode.
         "pvp_rewards": {"counted": a["pvp_rewards"]["on"],
@@ -1853,7 +1859,7 @@ TOOLS: tuple[Tool, ...] = (
                  "limit": lim(50)}), t_inventory),
     Tool("gear", "Gear upgrades",
          "Gear advice on ForeverDB.net's weights (credit `source`): per slot the worn item and its standing "
-         "(BiS, 2nd, % of BiS), the best item now and within 3 levels, gain and source; then the upgrades, "
+         "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; then the upgrades, "
          "held or in this zone first. Say each `line` as is. `spec`: another spec; `mode`: lvl, pvp or pve. "
          "`options`: all ways to upgrade. `export`: the weights as text for the Forever Leveling BiS addon.",
          schema({"char": CHAR, "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},

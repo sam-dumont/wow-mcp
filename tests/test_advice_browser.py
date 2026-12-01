@@ -291,7 +291,7 @@ def test_every_upgrade_row_says_how_hard_it_is(site, pw, engine, width):
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 @pytest.mark.parametrize("width", [1920, 390])
 def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
-    """Each worn item with a BiS to measure against says BiS, 2nd or its
+    """Each worn item with a BiS to measure against says BiS or its
     percent of BiS on its icon, at 390 px too; the upgrades say theirs in BiS
     terms, and By slot puts the slot furthest from BiS first (owner,
     2026-11-21)."""
@@ -301,8 +301,8 @@ def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
         want = {}
         for s in gear["slots"]:
             st = s.get("standing")
-            if st and s.get("current"):
-                want[str(s["slot"])] = "BiS" if st["rank"] == 1 else "2nd" if st["rank"] == 2 else f"{st['pct']}%"
+            if st and st.get("label") and s.get("current"):  # a negligible slot has no badge
+                want[str(s["slot"])] = st["badge"]
         # The doll is the page's own sheet, the advice a separate answer: the
         # slots both fill.
         filled = set(pg.locator("#gear .slot:not(.empty)").evaluate_all("els => els.map(e => e.dataset.slot)"))
@@ -311,16 +311,16 @@ def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
         got = pg.locator("#gear .slot .ifr .ibis").evaluate_all(
             "els => els.filter(e => e.checkVisibility()).map(e => [e.closest('.slot').dataset.slot, e.textContent])")
         assert dict(got) == want
-        # The badge's colour by closeness to BiS (bisTier: 100 BiS, 85+
-        # epic, 50+ rare, none below), with its legend under the doll.
-        tier = {k: next((t for t, lo in (("bis", 100), ("epic", 85), ("rare", 50)) if st["pct"] >= lo), "")
-                for k, st in ((str(s["slot"]), s["standing"]) for s in gear["slots"]) if k in want}
+        # The badge's colour is the server's (gear.bis_tier: the addon's 97,
+        # 85, 50), with its legend and words under the doll.
+        tier = {k: st["tier"] or "" for k, st in ((str(s["slot"]), s["standing"]) for s in gear["slots"]) if k in want}
         got = pg.locator("#gear .slot .ifr .ibis").evaluate_all(
             "els => els.filter(e => e.checkVisibility()).map(e => [e.closest('.slot').dataset.slot,"
             " ([...e.classList].find(c => c.startsWith('t-')) || '').slice(2)])")
         assert dict(got) == tier
-        assert pg.locator("#gear .bislegend .bischip").all_text_contents() == ["BiS", "85%+", "50%+"]
+        assert pg.locator("#gear .bislegend .bischip").all_text_contents() == [x["label"] for x in gear["badges"]["legend"]]
         assert pg.locator("#gear .bislegend").is_visible()
+        assert pg.locator("#gear .biscaption").inner_text() == gear["badges"]["caption"]
         # The upgrades carry the same badge on their icons, and their gain
         # as the slot's BiS share from what's worn to the item ("70% → 91%",
         # owner 2026-11-21), never "+21%" or "% of your gear".
