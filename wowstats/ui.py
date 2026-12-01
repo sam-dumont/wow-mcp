@@ -291,6 +291,7 @@ class App:
         # state; the nightly recheck starts from main().
         self.analysis_env = {k: v for k, v in env.items() if k.startswith("ANALYSIS_")} if full else {}
         self._nudges: dict[str, tuple[float, dict | None]] = {}  # nudge(): name -> (when, answer)
+        self._misses: dict[str, tuple] = {}  # known(): a name the store lacked -> (data mark, upload generation)
         # Never in the public view: its routes don't exist there, its markup
         # is stripped and the page's CSP stays the strict one.
         on = env.get("MODEL3D", "on").strip().lower() not in ("off", "0", "false", "no")
@@ -356,10 +357,10 @@ class App:
             return building[key]
         hit = self.prebuilt.get(key)
         if hit is not None:
-            return hit
+            return prebuilt.on_top(key, hit)  # the clock's part, at this request's time
         hit = self._cache.get(key)
         if hit and time.time() - hit[0] < self.cache_ttl and hit[2] == self.generation():
-            return hit[1]
+            return prebuilt.on_top(key, hit[1])
         # One lock per key in flight, dropped with its last user: a fixed
         # array of locks would deadlock a build that asks for another key.
         with self._guard:
@@ -409,14 +410,14 @@ class App:
             gen = self.generation()  # before the read: an upload during it makes the next ask build again
             hit = self._cache.get(key)
             if hit and time.time() - hit[0] < self.cache_ttl and hit[2] == gen:
-                return hit[1]
+                return prebuilt.on_top(key, hit[1])
             try:
                 value = fn()
             except SourceError as e:
                 if hit:
                     # Nothing from the key in the log: it can hold the 3D
                     # view's sex (CodeQL py/clear-text-logging, PR #8).
-                    return {**hit[1], "stale": True, "error": public_error(e, "a cached answer")}
+                    return {**prebuilt.on_top(key, hit[1]), "stale": True, "error": public_error(e, "a cached answer")}
                 raise
             value = {**value, "generated_at": iso(datetime.now(UTC))}
             self._cache[key] = (time.time(), value, gen)
@@ -504,8 +505,20 @@ class App:
             return True
         # A set built while the last uploads weren't searchable yet misses
         # their characters until the next build (the image smoke's 7th demo
-        # character, 404 for 120 s): a name it lacks is asked of the store.
-        return self.prebuilt.get("chars") is not None and name in {c["char"] for c in self.views.chars()}
+        # character, 404 for 120 s): a name it lacks is asked of the store,
+        # once per data mark and upload: a name the store lacks too is
+        # remembered until either moves (a read costs 2.6 s on SQLite).
+        if self.prebuilt.get("chars") is None:
+            return False
+        at = (self.prebuilt.mark, self.generation())
+        if self._misses.get(name) == at:
+            return False
+        if name in {c["char"] for c in self.views.chars()}:
+            return True
+        if len(self._misses) > 256:
+            self._misses.clear()
+        self._misses[name] = at
+        return False
 
     def render(self, name: str) -> bytes | None:
         """The picture of a known character (/render/<char>.webp): the
@@ -842,6 +855,7 @@ class App:
                 tl = ask(self.timeline, name) or {}
                 if full:
                     ask(self.news, name)
+                    ask(self.fights, name)
                     for fn in (self.api_journal, self.overview, self.dungeons, self.loot, self.people, self.plan,
                                self.meta):
                         ask(fn, name)

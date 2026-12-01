@@ -22,7 +22,7 @@ import statistics
 import time
 from datetime import UTC, datetime, timedelta
 
-from wowstats import ahshared, quests, trainers
+from wowstats import ahshared, quests, timebounds, trainers
 from wowstats.analysis.prep import TRAVEL  # the route position's rule, one copy
 from wowstats.gear import BADGE
 from wowstats.stores import parse_t
@@ -97,6 +97,8 @@ def prices(store, days: int = 30, shared: str = "", *, char: str | None = None) 
                           {"price_copper": "min", "item_name": "max", "item_id": "max", "t": "maxtime"},
                           start=datetime.now(UTC) - timedelta(days=days))
     _, rows = ahshared.for_character(store, char, rows) if char else ahshared.one_house(rows, None)
+    for r in rows:  # an item whose newest scan is `days` old drops out then
+        timebounds.window_edge(parse_t(r.get("t")).timestamp() + days * 86400)
     got = storemodels.prices([{**r, "_time": r.get("t")} for r in rows if _i(r.get("item_id")) is not None])
     return {_i(d["item_id"]): {"t": d["price_latest_t"], "copper": _i(d["price_latest_copper"]),
                                "name": d["price_item"]} for d in got.values()}
@@ -1216,6 +1218,10 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
         "who": {k: meta.get(k) for k in ("char", "class", "race", "faction")},
         "level": level, "xp": xp_now or 0, "xp_max": xp_max, "rested_xp_then": rested_then,
         "rested_xp": round(rested_now), "resting": resting, "offline_s": round(away),
+        # What rested_xp is worked out from, so an answer kept past `now_t`
+        # works it out again at its own time (wowstats.prebuilt.on_top).
+        "rested_basis": {"then": rested_then, "xp_max": xp_max, "at": last_t, "resting": resting,
+                         "rule": acc["value"] if acc else None},
         "zone": (pos or {}).get("zone") or (snap[5] if snap else None), "subzone": (pos or {}).get("subzone"),
         "bind": snap[6] if snap else None, "gold_copper": snap[4] if snap else None,
         "professions": profs, "profession_rate": prof_rate,

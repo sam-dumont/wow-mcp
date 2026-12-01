@@ -37,11 +37,18 @@ keeps its number across code changes), from the same release and
 prepared-data version, view, stores and account, and only while younger than
 MAX_AGE_S: Battle.net's part stays far inside the store's 23 days. It goes
 with the person's state folder (tenancy.delete_tenant). Read back, it is
-served like a set of this process' own until the builder's first check,
-which rebuilds only when the data moved since it was built; its time-of-day
-parts (rested XP, lockouts, the price windows) are as old as in a set kept
-in memory, never older: built_at is kept, so the daily rebuild comes when it
-would have.
+served like a set of this process' own; the builder's first check rebuilds
+only when the data or the state folder's inputs (inputs_now) moved since it
+was built: built_at is kept, so the daily rebuild comes when it would have.
+
+The clock (2026-12-01): an answer kept is served as worked out at the
+request's time. What one stored timestamp says against now (rested XP, an
+auction's days ago, a scan past its window, the days to an event) is
+applied on top per request (on_top, one function per answer, no store read).
+What a moving window counts (the gold per level, the price list's days, a
+listing leaving the sale) is built again at `until`, the next instant one
+drops a row (wowstats.timebounds.window_edge), and served as built until
+that build is in.
 """
 
 from __future__ import annotations
@@ -50,6 +57,7 @@ import contextlib
 import dataclasses
 import hashlib
 import json
+import math
 import os
 import tempfile
 import threading
@@ -57,6 +65,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from wowstats import timebounds
 from wowstats.stores import SourceError, iso, public_error
 
 CHECK_S = 60
@@ -121,6 +130,8 @@ class Prebuilt:
         self.seconds = 0.0
         self._lock = threading.Lock()  # one build at a time per App
         self._read = False  # the set on disk was looked for (load)
+        self.until = math.inf  # the next instant a moving window drops a row the set counted (timebounds)
+        self.inputs: str | None = None  # inputs() when the set was built
 
     def path(self) -> Path | None:
         """Where this App's set is kept: the person's state folder, the view
@@ -145,6 +156,24 @@ class Prebuilt:
         return [__version__, PREP_VERSION, self.app.view, getattr(st, "vl_url", None),
                 getattr(st, "vl_archive_url", None), getattr(st, "account_id", 0) or 0,
                 getattr(st, "vm_url", None), getattr(st, "logs_filter", None), settings]
+
+    def inputs_now(self) -> str:
+        """A digest of what the answers read from the person's state folder
+        besides the stores: the gear modes and PvP toggles, the plans, the
+        kept analyses (the plan's inputs). A change while the process was
+        down (another process, a hand edit) shows here at the next start."""
+        d = (self.app.env.get("ANALYSIS_STATE_DIR") or self.app.env.get("WOW_STATE_DIR") or "").strip()
+        if not d:
+            return ""
+        root = Path(d)
+        files = [root / "gear-modes.json", root / "plans.json", root / "analysis.json",
+                 *sorted(root.glob("chars/*/analysis.json"))]
+        h = hashlib.sha256()
+        for f in files:
+            with contextlib.suppress(OSError):
+                st = f.stat()
+                h.update(f"{f.relative_to(root)}:{st.st_size}:{st.st_mtime_ns}\n".encode())
+        return h.hexdigest()[:16]
 
     def load(self) -> None:
         """The set the last build wrote, once per App, when it is still good
@@ -174,11 +203,14 @@ class Prebuilt:
             self.mark = tuple(doc["mark"])
             self.built_at = float(doc["built_at"])
             self.checked_at = doc.get("checked_at") or ""
+            self.until = float(doc.get("until") or math.inf)
+            self.inputs = doc.get("inputs")
             self.gen = self.app.generation()
-            # Served now, built again at the first check: what changed while
-            # the process was down besides the data (a PvP toggle, a plan)
-            # isn't in the file's key.
-            self.dirty = True
+            # Served now. The first check builds it again only when something
+            # moved: the data (data_mark), what the answers read from the state
+            # folder (inputs_now: a PvP toggle, a plan made while the process
+            # was down), a change this process had not built yet (dirty).
+            self.dirty = bool(doc.get("dirty"))
 
     def save(self) -> None:
         """The set, for the next start (load); its market answers are built
@@ -188,7 +220,8 @@ class Prebuilt:
         if p is None or self.answers is None:
             return
         doc = {"version": self.version(), "mark": list(self.mark or ()), "built_at": self.built_at,
-               "checked_at": self.checked_at,
+               "checked_at": self.checked_at, "until": None if self.until == math.inf else self.until,
+               "inputs": self.inputs, "dirty": self.dirty,
                "answers": self.answers}
         try:
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -244,8 +277,11 @@ class Prebuilt:
                 self.error, self.public_error = str(e), public_error(e, "the answers' check")
                 self.failed_at = now
                 return None
+            inputs = self.inputs_now()
             why = ("first build" if self.answers is None else "new data" if mark != self.mark or gen != self.gen
-                   else "changed" if self.dirty else "daily rebuild" if now - self.built_at >= MAX_AGE_S
+                   else "changed" if self.dirty or inputs != self.inputs
+                   else "daily rebuild" if now - self.built_at >= MAX_AGE_S
+                   else "window" if now >= self.until
                    else "market" if self.app.view == "full" and now - self.market_at >= MARKET_S else None)
             if why is None:
                 self.checked_at, self.error = iso(datetime.now(UTC)), None
@@ -256,8 +292,12 @@ class Prebuilt:
                 if why == "market":
                     self.answers = self.app.page_answers(only="market:", keep=self.answers)
                 else:
-                    self.answers = self.app.page_answers()
-                    self.mark, self.built_at, self.gen = mark, now, gen
+                    with timebounds.windows() as edge:
+                        self.answers = self.app.page_answers()
+                    self.mark, self.built_at, self.gen, self.inputs = mark, now, gen, inputs
+                    # The next UTC day too: news' coming-up days and the other
+                    # dated parts (data_mark carries the day).
+                    self.until = min(edge[0], (now // 86400 + 1) * 86400)
             except SourceError as e:
                 # A store down mid-build: the last set stays, marked stale.
                 self.error, self.public_error = str(e), public_error(e, f"the answers' build ({why})")
@@ -315,8 +355,142 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
                     chore()
                 except Exception as e:  # noqa: BLE001 - housekeeping never stops the builds
                     log(f"chore failed: {e!r}")
-            WAKE.wait(every)
+            # Woken at the next window edge too, not up to CHECK_S after it.
+            due = min((a.prebuilt.until for a in todo), default=math.inf) - time.time()
+            WAKE.wait(max(1.0, min(every, due)))
 
     t = threading.Thread(target=loop, name="prebuilt", daemon=True)
     t.start()
     return t
+
+
+# ------------------------------------------------------------ the clock, on top
+
+def on_top(key: str, answer: dict, now: float | None = None) -> dict:
+    """`answer` as worked out at `now`, when it was worked out earlier (the
+    set, the answer cache): what one stored timestamp says against the clock
+    is applied again, from that timestamp, with no store read. A kept answer
+    otherwise shows its build's clock until the next build (rested XP 10
+    hours old). What a moving window counts is the set's rebuild at `until`."""
+    kind = key.split(":", 2)[1] if key.startswith("api:") else key.split(":", 1)[0]
+    fn = CLOCKED.get(kind)
+    if fn is None or not isinstance(answer, dict):
+        return answer
+    return fn(answer, time.time() if now is None else now)
+
+
+def _rested(d: dict, now: float) -> dict:
+    """rested_estimate_xp from its basis (plan.facts.extract): the last
+    reading plus what the time logged out since added."""
+    b = d.get("rested_basis")
+    if not isinstance(b, dict) or "rested_estimate_xp" not in d:
+        return d
+    from wowstats.plan.facts import rested_after
+
+    r = round(rested_after(b.get("then") or 0, b.get("xp_max"), max(0.0, now - float(b.get("at") or now)),
+                           b.get("resting"), b.get("rule")))
+    est = r if r else None
+    return d if est == d["rested_estimate_xp"] else {**d, "rested_estimate_xp": est}
+
+
+def _ages(x, now: float):
+    """Every auction house "days ago" in `x` from its scan time (`seen_t`),
+    and the words made from it: "on sale today", "(yesterday)". A new object
+    where something moved, `x` itself where nothing did."""
+    from wowstats import ahsource, crafting
+
+    if isinstance(x, list):
+        new = [_ages(v, now) for v in x]
+        return new if any(a is not b for a, b in zip(new, x, strict=True)) else x
+    if not isinstance(x, dict):
+        return x
+    out = x
+    for k, v in x.items():
+        nv = _ages(v, now)
+        if nv is not v:
+            out = dict(out) if out is x else out
+            out[k] = nv
+    if out.get("seen_t"):
+        age = ahsource._age_days(out["seen_t"], now)
+        for k, words in (("seen_days_ago", ahsource.seen_text), ("days_ago", None)):
+            if k in out and out[k] != age:
+                old = out[k]
+                out = dict(out) if out is x else out
+                out[k] = age
+                if words is not None:  # the sentences made with it (gear.source_text, the Overview's moves)
+                    for f, v in out.items():
+                        if isinstance(v, str) and words(old) in v:
+                            out[f] = v.replace(words(old), words(age))
+    # A craft's plan (crafting.gear_plan): its "buy it" quote and its line.
+    for q in ("buy", "estimate"):
+        was, now_q = x.get(q), out.get(q)
+        if out is not x and isinstance(was, dict) and isinstance(now_q, dict) and was is not now_q:
+            old, new = was.get("days_ago"), now_q.get("days_ago")
+            if isinstance(out.get("line"), str) and (q == "buy" or not now_q.get("seen_day")):
+                out["line"] = out["line"].replace(f"({crafting.days_words(old)})", f"({crafting.days_words(new)})")
+            if q == "buy" and "buy_days_ago" in out:
+                out["buy_days_ago"] = new
+    return out
+
+
+def _gear(d: dict, now: float) -> dict:
+    from wowstats import ahsource
+
+    d = _ages(d, now)
+    if isinstance(d.get("ah"), dict):
+        ah = ahsource.summary_now(d["ah"], now)
+        if ah is not d["ah"]:
+            d = {**d, "ah": ah}
+    return d
+
+
+def _panel(d: dict, now: float) -> dict:
+    return _rested(_ages(d, now), now)
+
+
+def _overview(d: dict, now: float) -> dict:
+    d = _ages(d, now)
+    if isinstance(d.get("header"), dict):
+        hd = _rested(d["header"], now)
+        if hd is not d["header"]:
+            d = {**d, "header": hd}
+    return d
+
+
+def _days_to(d: dict, now: float, *where: str) -> dict:
+    """News' coming-up `in_days` (wowstats.news.events) from its start day,
+    counted in UTC days as news counts them. Which events are listed moves at
+    the UTC day change only: the set is built again then (data_mark)."""
+    from datetime import date
+
+    today = datetime.fromtimestamp(now, UTC).date()
+
+    def one(e):
+        if not isinstance(e, dict) or not e.get("starts") or e.get("in_days") is None:
+            return e
+        n = (date.fromisoformat(e["starts"]) - today).days
+        return e if n == e["in_days"] else {**e, "in_days": n}
+
+    def at(x, keys):  # x with x[keys...] moved on; x itself when nothing moved
+        if not isinstance(x, dict) or not isinstance(x.get(keys[0]), list if len(keys) == 1 else dict):
+            return x
+        if len(keys) > 1:
+            inner = at(x[keys[0]], keys[1:])
+            return x if inner is x[keys[0]] else {**x, keys[0]: inner}
+        new = [one(e) for e in x[keys[0]]]
+        return x if all(a is b for a, b in zip(new, x[keys[0]], strict=True)) else {**x, keys[0]: new}
+
+    return at(d, where)
+
+
+def _meta(d: dict, now: float) -> dict:
+    return _days_to(_ages(d, now), now, "meta", "coming_up")
+
+
+def _news(d: dict, now: float) -> dict:
+    return _days_to(d, now, "upcoming")
+
+
+# The answers with a clock part (the T, T+1 h, T+1 day check of
+# tests/test_page_budget.py lists them), each with its one function.
+CLOCKED = {"dungeons": _panel, "overview": _overview, "gear": _gear, "meta": _meta, "news": _news}

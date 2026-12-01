@@ -110,7 +110,7 @@ def item_ref(u: dict) -> dict:
     its badge (gear.bis_badge)."""
     w = u.get("with") or {}
     ws = next(iter(w.get("sources") or []), {})
-    sale_keys = ("price_copper", "seen_day", "seen_days_ago")
+    sale_keys = ("price_copper", "seen_day", "seen_days_ago", "seen_t")
     partner_sale = {k: ws.get(k) for k in sale_keys} if ws.get("kind") == "ah" else {}
     return {**{k: u.get(k) for k in ("item_id", "name", "quality", "slot", "slot_name", "gain", "gain_share_pct",
                                      *gearmod.BADGE)},
@@ -138,7 +138,8 @@ def source_ref(s: dict, level: int | None = None) -> dict:
            "quest": {"id": qid, "name": s.get("name"), "url": wowhead_url("quest", qid)} if qid else None,
            "zone": zone_ref(s.get("zone"), s.get("levels")), "blocker": blocker(s, level)}
     if s.get("kind") == "ah":
-        out.update(price_copper=s["price_copper"], seen_day=s.get("seen_day"), seen_days_ago=s.get("seen_days_ago"))
+        out.update(price_copper=s["price_copper"], seen_day=s.get("seen_day"), seen_days_ago=s.get("seen_days_ago"),
+                   seen_t=s.get("seen_t"))
     if s.get("via"):  # ForeverDB's data: how sure, and the words for the kinds the page has none for
         out.update(via=s["via"], basis=s.get("basis"))
         if s.get("kind") not in ("quest", "drop", "craft"):
@@ -680,7 +681,9 @@ def overview(data: dict, advice: dict | None, ds: list[dict], ref, who: dict, st
         now_claims.append(claim(f"Last session: {dur(s['seconds'])}, {s['when']}.", "#timeline",
                                 "recorder session and activity records"))
     up_claims = [claim(f"{u['name']}: {gearmod.gain_words(u)}, {_where(s)}.", f"#up-{u.get('slot')}",
-                       "gear advice (ForeverDB.net's weights) on your worn gear")
+                       "gear advice (ForeverDB.net's weights) on your worn gear",
+                       # A listing's scan time: its "on sale today" moves on per request (prebuilt.on_top).
+                       **({k: s.get(k) for k in ("seen_t", "seen_days_ago")} if s.get("kind") == "ah" else {}))
                  for u, s in in_reach(advice, hd.get("level"), dungeon_panel=dungeon_panel)[:3]]
     death_claims = []
     if ds:

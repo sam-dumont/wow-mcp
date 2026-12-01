@@ -3847,6 +3847,16 @@ function renderFlights(d) {
 
 // ------------------------------------------------------------ prices (full view)
 
+async function loadPrices() {
+  const current = latestRequest('prices');
+  try {
+    const p = await getJSON(api('prices'));
+    if (current()) renderPrices(p, null);
+  } catch (e) {
+    if (current()) renderPrices(null, e.message);
+  }
+}
+
 function renderPrices(p, err) {
   const el = $('#prices');
   if (!el) return;
@@ -5229,15 +5239,12 @@ async function loadChar(name, quiet) {
   try {
     const jobs = [getJSON(api('char', { name }))];
     if (feat('market')) jobs.push(getJSON(api('market')));
-    if (feat('prices')) jobs.push(getJSON(api('prices')));
-    const [d, m, p] = await Promise.allSettled(jobs);
+    const [d, m] = await Promise.allSettled(jobs);
     if (!current()) return;
     if (d.status === 'rejected') throw d.reason;
     state.data = d.value;
     renderAll(d.value);
     if (m) renderMarket(m.status === 'fulfilled' ? m.value : null, m.status === 'rejected' ? m.reason.message : null);
-    if (p) renderPrices(p.status === 'fulfilled' ? p.value : null, p.status === 'rejected' ? p.reason.message : null);
-    state.prices = p && p.status === 'fulfilled' ? p.value : null;
     renderFoot(d.value, null);
     news.shown = newsSig(d.value);
     // The sections drawn after this answer: "Show" puts the reader back
@@ -5254,6 +5261,9 @@ async function loadChar(name, quiet) {
       else state.tabLoads.set(tab, [job]);
     };
     if (!PUBLIC) on(sheet, () => loadAdvice(name));
+    // The whole price list (900 KB on a real account) only for its own
+    // section, on the Character tab: no other screen reads it.
+    if (feat('prices')) on(sheet, () => loadPrices());
     if (feat('loot')) on(lv, () => loadLoot(name));
     if (!PUBLIC) more.push(loadAnalysis(name));  // the Overview's moves read it too
     if (!PUBLIC) on(lv, () => loadDungeons(name));

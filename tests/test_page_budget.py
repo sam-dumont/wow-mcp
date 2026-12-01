@@ -15,8 +15,10 @@ from __future__ import annotations
 import json
 import time
 import urllib.parse
+from datetime import timedelta
 
 import pytest
+import time_machine
 
 from tests import degraded as D
 from wowstats import prebuilt, ui
@@ -47,12 +49,13 @@ def demo(tmp_path_factory):
 
 def walk(name: str, levels) -> list[str]:
     """What the page asks for on open and per tab (web/app.js), but the
-    talent history, read from vm-wow per request (ui.App.talent_history)."""
+    talent history, read from vm-wow per request (ui.App.talent_history),
+    and the analysis, read from its run file per request."""
     q = urllib.parse.quote(name)
     return ["/api/config", "/api/chars", f"/api/char?name={q}", "/api/market", "/api/prices",
             f"/api/gear?name={q}", f"/api/loot?name={q}", f"/api/dungeons?name={q}", f"/api/meta?name={q}",
             f"/api/plan?char={q}", f"/api/people?name={q}", f"/api/overview?name={q}",
-            f"/api/timeline?name={q}", f"/api/journal?name={q}", f"/api/news?name={q}",
+            f"/api/timeline?name={q}", f"/api/journal?name={q}", f"/api/news?name={q}", f"/api/fights?name={q}",
             *[f"/api/snapshot?name={q}&level={lv}" for lv in levels]]
 
 
@@ -151,9 +154,10 @@ def test_a_restart_serves_from_disk_without_building(demo, built, cold, run_app_
         assert ms < FROM_SET_MS, f"{path} after a restart: {ms:.0f} ms (limit {FROM_SET_MS:.0f} ms)"
         assert same(got) == same(fresh), path
     assert computed == [], f"worked out after a restart: {computed}"
-    # Built again in the background at the first check (what changed while
-    # the process was down besides the data isn't in the file's key).
-    assert again.prebuilt.check() == "changed"
+    # Nothing moved while it was down: the first check builds nothing but
+    # the market's two answers, on their own clock (a full rebuild then held
+    # the first page's per-request answers 15 s on real data).
+    assert again.prebuilt.check() == "market"
 
 
 @pytest.mark.parametrize("name", sorted(TOOL_S))
@@ -167,3 +171,74 @@ def test_a_costly_tool_answer_is_under_its_budget(demo, built, name):
     took = time.perf_counter() - t
     assert took < TOOL_S[name], f"{name} warm: {took:.2f} s (limit {TOOL_S[name]} s)"
     assert again == first
+
+
+def moved(a, b, path=""):
+    """Every leaf path where two answers differ."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return [p for k in sorted(set(a) | set(b)) for p in moved(a.get(k), b.get(k), f"{path}/{k}")]
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        return [p for i, (x, y) in enumerate(zip(a, b, strict=True)) for p in moved(x, y, f"{path}/{i}")]
+    return [] if a == b else [path]
+
+
+# What a moving window counts, in the answers of the set: served as built
+# from `until` (the next instant one drops a row) to the end of the rebuild
+# then. Nothing else may differ from a fresh answer at any time.
+WINDOWED = {"cheap_under_copper"}
+
+
+@pytest.mark.parametrize("later,check", [(3600, True), (86400, False), (86400, True)],
+                         ids=["an hour later", "a day later, before its rebuild", "a day later"])
+def test_a_kept_answer_later_equals_the_one_worked_out_then(demo, built, cold, run_app_module, later, check):
+    """The set built at T, read back by a restart and served at T + `later`
+    on the same store, against every answer worked out fresh at T + `later`.
+    The clock's part (rested XP, auction "days ago" and the words made from
+    them, a scan past its window) is applied per request (prebuilt.on_top).
+    What a moving window counts (the gold per level over 30 days, the price
+    list's days, a listing leaving the sale) is rebuilt at the set's `until`:
+    equal at any time except between `until` and the end of that rebuild,
+    which is why the builder's check runs first, as it does every minute.
+    A failure lists every field that moved."""
+    t = D.now() + timedelta(seconds=later)
+    with time_machine.travel(t, tick=False):
+        fresh = ui.App({**demo, "ANALYSIS_STATE_DIR": demo["ANALYSIS_STATE_DIR"] + f"-fresh-{later}"})
+        fsrv = run_app_module(fresh)
+        again = ui.App(demo)  # the set built at T, from disk
+        assert again.prebuilt.get(f"char:{D.CHAR}") is not None
+        why = again.prebuilt.check() if check else "not checked"
+        if not check:
+            assert again.prebuilt.until <= t.timestamp()  # inside the named window
+        elif later < 86400:
+            # Nothing but the clock moved, and no window dropped a row yet:
+            # the market's two answers alone, on their own clock.
+            assert again.prebuilt.until > t.timestamp() and why == "market", (why, again.prebuilt.until)
+        else:  # the UTC day moved (data_mark): built again, as every day
+            assert why == "new data", why
+        computed = []
+        build = again._build
+        again._build = lambda key, fn, lock: computed.append(key) or build(key, fn, lock)
+        srv = run_app_module(again)
+        diffs = {}
+        for path in cold:
+            ms, got = timed(srv, path)
+            want = timed(fsrv, path)[1]
+            paths = [p for p in moved(same(got), same(want)) if check or p.rsplit("/", 1)[-1] not in WINDOWED]
+            if paths:
+                diffs[path] = paths[:8]
+            if why in ("market", "not checked"):
+                assert ms < FROM_SET_MS, f"{path} from the set, moved on: {ms:.0f} ms (limit {FROM_SET_MS:.0f} ms)"
+        assert not diffs, f"kept answers at T + {later} s differ from fresh ones: {diffs}"
+        assert computed == [], f"worked out instead of served: {computed}"
+
+
+def test_the_page_and_the_mcp_say_the_same_rested_xp_later(demo, built):
+    """At T + 1 h, the Dungeons panel's rested XP from the set (moved on by
+    the clock) is the planner's, as plan_session says it at that instant."""
+    with time_machine.travel(D.now() + timedelta(hours=1), tick=False):
+        app = built[0]  # its set built at T, in memory
+        assert app.prebuilt.get(f"dungeons:{D.CHAR}") is not None
+        page = app.dungeons(D.CHAR)["rested_estimate_xp"]
+        ctx = T.Ctx(store=MStore.from_env(demo), default_char=D.CHAR, env=demo)
+        said = T.call(ctx, "plan_session", {"hours": 2})["facts"]["start.rested"]
+    assert page and int(str(said).replace(",", "")) == page, (page, said)

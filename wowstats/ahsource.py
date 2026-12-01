@@ -46,7 +46,7 @@ from __future__ import annotations
 import re
 import time
 
-from wowstats import missing, riding
+from wowstats import missing, riding, timebounds
 from wowstats.stores import num, parse_t
 
 FRESH_DAYS = 1
@@ -122,7 +122,7 @@ def on_sale(items: list[dict], faction: str | None, now: float | None = None, ru
     full = [d for d, (n, _) in ds.items() if n >= max(FULL_SCAN_MIN, biggest * FULL_SCAN_SHARE)]
     last_day = max(ds)
     last_full = max(full) if full else None
-    scan = {"day": last_day, "days_ago": _age_days(ds[last_day][1], now), "full_day": last_full,
+    scan = {"day": last_day, "days_ago": _age_days(ds[last_day][1], now), "t": ds[last_day][1], "full_day": last_full,
             "full_days_ago": _age_days(ds[last_full][1], now) if last_full else None,
             "ruleset": house[0] or None, "faction": house[1] or None}
     floor = last_full or ""
@@ -136,11 +136,14 @@ def on_sale(items: list[dict], faction: str | None, now: float | None = None, ru
         age = _age_days(r.get("t"), now)
         if age is None or age > FRESH_DAYS:
             continue
+        # On sale until it is FRESH_DAYS + 1 days old: then it leaves the
+        # advice (its sources, the "buy now" action), so the set is built again.
+        timebounds.window_edge(parse_t(r.get("t")).timestamp() + (FRESH_DAYS + 1) * 86400)
         iid = int(key)
         cur = newest.get(iid)
         if cur is None or day > cur["seen_day"] or (day == cur["seen_day"] and num(lo) < cur["price_copper"]):
             av = r.get("av")
-            newest[iid] = {"price_copper": int(num(lo)), "seen_day": day, "seen_days_ago": age,
+            newest[iid] = {"price_copper": int(num(lo)), "seen_day": day, "seen_days_ago": age, "seen_t": r.get("t"),
                            "listed": int(num(av)) if av not in (None, "") else None}
     return {"scan": scan, "items": newest}
 
@@ -163,7 +166,8 @@ def latest(items: list[dict], faction: str | None, now: float | None = None,
             continue
         iid, cur = int(k), out.get(int(k))
         if cur is None or day > cur["seen_day"] or (day == cur["seen_day"] and num(lo) < cur["price_copper"]):
-            out[iid] = {"price_copper": int(num(lo)), "seen_day": day, "days_ago": _age_days(r.get("t"), now)}
+            out[iid] = {"price_copper": int(num(lo)), "seen_day": day, "days_ago": _age_days(r.get("t"), now),
+                        "seen_t": r.get("t")}
     return out
 
 
@@ -178,6 +182,7 @@ def gold_per_level(snaps: list[dict], now: float | None = None) -> int | None:
         if lv in (None, "") or m in (None, "") or t < now - GOLD_DAYS * 86400:
             continue
         rows.append((t, num(lv), num(m)))
+        timebounds.window_edge(t + GOLD_DAYS * 86400)
     if len(rows) < 2:
         return None
     rows.sort()
@@ -262,16 +267,38 @@ def summary(market: dict | None, upgrades: list[dict]) -> dict:
         return {"available": False}
     scan = market.get("scan")
     out = {"available": True, "scan_day": (scan or {}).get("day"), "scan_days_ago": (scan or {}).get("days_ago"),
+           "scan_t": (scan or {}).get("t"),
            "on_sale": len(market.get("items") or {}),
            "upgrades_on_sale": sum(1 for u in upgrades if any(s["kind"] == "ah" for s in u.get("sources") or [])),
            "money_copper": market.get("money_copper"), "cheap_under_copper": market.get("gold_per_level_copper"),
            "mount": market.get("mount")}
+    return with_scan_notice(out, scan)
+
+
+def with_scan_notice(out: dict, scan: dict | None) -> dict:
+    """`out` with the line to scan again: no scan in the window, or one over
+    FRESH_DAYS old."""
+    out = {k: v for k, v in out.items() if k != "notice"}
     if scan is None:
         out["notice"] = notice_none()
     elif (scan.get("days_ago") or 0) > FRESH_DAYS:
         out["notice"] = (f"Scan the Auction House with Auctionator again to see what's for sale: your last scan "
                          f"is {scan['days_ago']} days old.")
     return out
+
+
+def summary_now(ah: dict, now: float) -> dict:
+    """The gear answer's `ah` at `now`, from the scan's time it was built
+    with: how old the scan is, and gone once past WINDOW_DAYS (market reads
+    the scans of that window only)."""
+    if not ah.get("scan_t"):
+        return ah
+    age = _age_days(ah["scan_t"], now)
+    if age is not None and age >= WINDOW_DAYS:
+        return with_scan_notice({**ah, "scan_day": None, "scan_days_ago": None, "scan_t": None}, None)
+    if age == ah.get("scan_days_ago"):
+        return ah
+    return with_scan_notice({**ah, "scan_days_ago": age}, {"days_ago": age})
 
 
 def source(sale: dict, gain: float | None, market: dict) -> dict:

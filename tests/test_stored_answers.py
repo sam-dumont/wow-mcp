@@ -51,7 +51,9 @@ def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeyp
         assert without_clock(body_of(srv, path)) == without_clock(body_of(built, path)), path
     assert computed == [], f"worked out after a restart: {computed[:5]}"
     assert store.reads == [], f"read the stores after a restart: {store.reads[:5]}"
-    assert again.prebuilt.check() == "changed"  # built again in the background
+    # Nothing moved while it was down (data, settings, gear modes, plans):
+    # nothing is built again but the market's answers, on their own clock.
+    assert again.prebuilt.check() == "market"
     assert again.prebuilt.check() is None
 
 
@@ -174,3 +176,74 @@ def test_a_character_the_set_missed_is_still_known(tmp_path, monkeypatch):
     app.prebuilt.check()
     app.prebuilt.answers["chars"] = {"chars": []}
     assert app.known(CHAR)
+
+
+@pytest.mark.parametrize("what", ["pvp", "gear mode", "plan"])
+def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(tmp_path, monkeypatch, what):
+    """The kept set's state-folder digest (Prebuilt.inputs_now): a PvP toggle,
+    a gear mode or a plan written by another process (the stdio MCP) or by
+    hand before a restart makes the first check build everything again,
+    with the set served meanwhile."""
+    from wowstats import gearmode
+    from wowstats.plan import store as plans
+
+    first, _ = app_on(tmp_path, monkeypatch)
+    first.prebuilt.check()
+    e = first.env
+    if what == "pvp":
+        gearmode.save_pvp(e, CHAR, True)
+    elif what == "gear mode":
+        gearmode.save(e, CHAR, "pve")
+    else:
+        plans.path(e).write_text(json.dumps({"schema": plans.SCHEMA, "plans": {}}))
+    again, _ = app_on(tmp_path, monkeypatch)
+    assert again.prebuilt.get(f"char:{CHAR}") is not None  # served at once
+    assert again.prebuilt.check() == "changed"
+
+
+def test_a_name_the_store_lacks_costs_one_read_per_data_mark(tmp_path, monkeypatch):
+    """An unknown name asks the store once; asked again before the data
+    moved it is answered from memory. A character uploaded after the set was
+    built is found at once: the upload moves the generation, new data the mark."""
+    from wowstats import eventstore
+
+    app, store = app_on(tmp_path, monkeypatch)
+    app.prebuilt.check()
+    asked = []
+    chars = app.views.chars
+    monkeypatch.setattr(app.views, "chars", lambda: asked.append(1) or chars())
+    assert not app.known("Nobody-Nowhere") and not app.known("Nobody-Nowhere")
+    assert len(asked) == 1
+    # It arrives: the store has it now, uploaded through this process.
+    monkeypatch.setattr(app.views, "chars", lambda: asked.append(1) or [*chars(), {"char": "Nobody-Nowhere"}])
+    eventstore.changed(store.vl_url, store.account_id)
+    assert app.known("Nobody-Nowhere")
+    # Or it lands without this process (another shipper path): the builder's
+    # next check sees the new data and the name is asked again.
+    app._misses["Late-Comer"] = (app.prebuilt.mark, app.generation())
+    store.mark = ("2026-11-17T16:00:00Z", "13")
+    assert app.prebuilt.check() == "new data"
+    monkeypatch.setattr(app.views, "chars", lambda: [*chars(), {"char": "Late-Comer"}])
+    app.prebuilt.answers["chars"] = {"chars": []}  # the new set missed it too
+    assert app.known("Late-Comer")
+
+
+def test_a_moving_window_dropping_a_row_builds_the_set_again(tmp_path, monkeypatch):
+    """The gold per level counts the last GOLD_DAYS of snapshots: the set
+    notes when its oldest one leaves (timebounds.window_edge), and the check
+    at that instant builds everything again."""
+    import time
+    from datetime import UTC, datetime
+
+    from wowstats import ahsource, timebounds
+
+    now = time.time()
+    rows = [{"_time": datetime.fromtimestamp(now - d * 86400, UTC).isoformat(), "level": lv, "money_copper": m}
+            for d, lv, m in ((10, 30, 100), (1, 31, 900))]
+    with timebounds.windows() as edge:
+        assert ahsource.gold_per_level(rows, now=now) == 800
+    assert abs(edge[0] - (now - 10 * 86400 + ahsource.GOLD_DAYS * 86400)) < 1
+    app, _ = app_on(tmp_path, monkeypatch)
+    app.prebuilt.check()
+    app.prebuilt.until = time.time() - 1
+    assert app.prebuilt.check() == "window"

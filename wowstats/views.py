@@ -32,6 +32,7 @@ from wowstats import (
     riding,
     storemodels,
     talents,
+    timebounds,
 )
 from wowstats import gear as gearmod
 from wowstats.analysis import pages, prep
@@ -1603,6 +1604,9 @@ class Views:
         if self.settings.price_days < ahsource.WINDOW_DAYS:  # the shared read went further back
             since = (datetime.now(UTC) - timedelta(days=self.settings.price_days)).timestamp()
             rows = [r for r in rows if parse_t(r.get("t")).timestamp() >= since]
+        # Daily lows over the last price_days: a scan day drops out then.
+        for r in rows:
+            timebounds.window_edge(parse_t(r.get("t")).timestamp() + self.settings.price_days * 86400)
         return build_prices(rows)
 
     # ------------------------------------------------------------ market (Battle.net API)
@@ -1668,7 +1672,7 @@ def with_rested_estimate(header: dict, panel: dict | None) -> dict:
     says what is banked now; the reading itself is never replaced."""
     est = (panel or {}).get("rested_estimate_xp")
     if header.get("rested_state") == "unread" and est:
-        return {**header, "rested_estimate_xp": est}
+        return {**header, "rested_estimate_xp": est, "rested_basis": (panel or {}).get("rested_basis")}
     return header
 
 
