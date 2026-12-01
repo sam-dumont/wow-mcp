@@ -488,7 +488,10 @@ def _mcp(url: str, base: str, st: dict, links: str) -> str:
             f"\"Battle.net data to my AI\" in {settings}.</p>"
             "<p>claude.ai has ready-made prompts in its <code>+</code> menu, Claude Code as slash commands: "
             f"{prompts}. "
-            f"Your AI lists its {len(served_tools)} tools by itself: ask it what wow-stats can do.</p>")
+            f"Your AI lists its {len(served_tools)} tools by itself: ask it what wow-stats can do.</p>"
+            "<p>It also gets short how-tos (skills) for plans, gear, dungeons, professions, gold and the analysis. "
+            "An app that supports skills loads them by itself; the others read them through the "
+            "<code>skills</code> tool.</p>")
     sub = lambda s: str(s or "").replace("{base}", base)  # noqa: E731
     trouble = "".join(_qa(t, sub) for t in st.get("troubleshooting") or [] if _part_of(t) == "mcp")
     return f"""<section class='hsec' id='ai' tabindex='-1'><h2 class='hh2'>Your AI</h2>
