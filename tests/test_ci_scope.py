@@ -436,3 +436,38 @@ def test_a_full_run_whose_base_lacks_an_output_still_runs_every_job(missing):
                 # The icon cache's save also asks hashFiles: not a check.
                 if reads_scope(cond) and "MCP" not in str(step.get("name")) and "hashFiles" not in cond:
                     assert all(evaluate(cond, out, s) for s in shards), f"{wf}: {job_id}: {cond}"
+
+
+# ------------------------------------------- a new file no module reads
+
+import change_rules  # noqa: E402  on the path through tools/ci_scope.py
+
+
+def test_the_scopes_own_files_are_not_readers():
+    """The rules name every folder; as readers they would read everything."""
+    assert not set(change_rules.product_modules()) & {"tools/change_rules.py", "tools/ci_scope.py", "tools/test_changed.py"}
+
+
+def test_a_new_file_in_deploy_no_module_reads_runs_everything():
+    assert run("deploy/zz-unread.conf")["full"]
+
+
+@pytest.mark.parametrize("path, server", [
+    # These folders have a module that serves or ships any file in them, so
+    # a new file there is read by it, never unread.
+    ("web/zz-unread.css", "wowstats/ui.py"),             # serves web/<name>
+    ("shipper/zz-unread.txt", "wowstats/account.py"),    # serves shipper/<name> to installers
+    ("wowstats/zz-unread.json", "tools/manual/generate.py"),  # walks wowstats/
+])
+def test_a_new_file_in_a_served_folder_reaches_the_module_that_serves_it(path, server):
+    assert server in change_rules.product_readers(path)
+    found = run(path)
+    assert found["full"] or found["pytest"]
+
+
+def test_a_served_folder_with_no_reader_would_run_everything(monkeypatch):
+    """The fallback itself: with no module reading the file, a path in each
+    served folder runs everything."""
+    monkeypatch.setattr(change_rules, "product_readers", lambda path: ())
+    for folder in ("web", "shipper", "deploy", "wowstats"):
+        assert run(f"{folder}/zz-unread.conf")["full"], folder

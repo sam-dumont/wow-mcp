@@ -236,9 +236,15 @@ SERVED = ("web/", "wowstats/", "deploy/", "shipper/")
 PRODUCT = ("wowstats", "shipper", "tools")
 
 
+# The scope's own files name every folder in their rules: as readers they
+# would read everything, and a file no module reads would never run all.
+SCOPE_FILES = frozenset({"tools/change_rules.py", "tools/ci_scope.py", "tools/test_changed.py"})
+
+
 @functools.cache
 def product_modules() -> tuple[str, ...]:
-    return tuple(sorted(str(p.relative_to(ROOT)) for d in PRODUCT for p in (ROOT / d).rglob("*.py")))
+    return tuple(sorted(m for m in (str(p.relative_to(ROOT)) for d in PRODUCT for p in (ROOT / d).rglob("*.py"))
+                        if m not in SCOPE_FILES))
 
 
 @functools.cache
@@ -272,7 +278,9 @@ def _folder_readers(folder_s: str) -> frozenset[str]:
     for i in range(len(parts)):
         here, below = "/".join(parts[:i + 1]), (parts[i + 1] if i + 1 < len(parts) else None)
         nxt = rf"(?!\s*/\s*[\"'](?!{re.escape(below)}[\"']))" if below else r"(?!\s*/\s*[\"'])"
-        sub = rf"(?:{re.escape(below)}\b|[\"'])" if below else r"""[^/"']*["']"""
+        # The folder itself as a string: only bare ("web/") or built on
+        # (f"web/{name}"); "web/app.js" names one file, which the name check sees.
+        sub = rf"(?:{re.escape(below)}\b|[\"'])" if below else r"""(?:["']|\{)"""
         alts.append(rf"""(?:/\s*|Path\(\s*)["']{re.escape(parts[i])}["']{nxt}|["']{re.escape(here)}/{sub}""")
     anc = re.compile("|".join(alts))
     out = set()
