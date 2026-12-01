@@ -278,6 +278,28 @@ def test_a_polestar_licence_change_is_refused():
     assert "couldn't be listed" in bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1")[0]
 
 
+def test_the_codex_notice_from_the_release_zips_is_checked_like_the_trees():
+    toc = "## SavedVariables: PolestarDB\n"
+    repo = FakeRepo({(bump.POLESTAR_TOC, "v1.0"): toc, (bump.POLESTAR_TOC, "v1.1"): toc},
+                    {"v1.0": {"LICENSE": "a"}, "v1.1": {"LICENSE": "a"}})
+    zips = {"v1.0": NOTICE_OLD}
+
+    def check(new):
+        return bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1", codex={**zips, "v1.1": new}.get)
+
+    # Revisions and counts moved with the data: no licence change.
+    assert check(NOTICE_OLD.replace("737cdd4a253f21d6", "6d7e0731b046937b").replace("542 NPCs", "543 NPCs")) == []
+    for new in (NOTICE_OLD.replace("License: MIT", "License: GPL-3.0"), None):  # terms moved, or the file is gone
+        why = check(new)
+        assert len(why) == 1 and "Polestar_Codex/LICENSE-DATA.txt" in why[0]
+
+    def broken(rel):
+        raise SystemExit("Polestar-1.1.zip doesn't match v1.1's SHA256SUMS: nothing written")
+
+    why = bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1", codex=broken)
+    assert "couldn't be read from the release zips" in why[0]
+
+
 NOTICE_OLD = ("Polestar recordings\n-------------------\nRevision: 737cdd4a253f21d6\nLicense: Polestar original work\n\n"
               "Names taken: 309 quests, 542 NPCs, 69 objects, 486 items, 1 quest objective.\n"
               "pfQuest\nLicense: MIT\nCopyright (c) 2017-2021 Eric Mauser (Shagu)\n")
