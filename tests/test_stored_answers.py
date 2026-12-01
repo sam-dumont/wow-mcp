@@ -53,8 +53,11 @@ def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeyp
     assert store.reads == [], f"read the stores after a restart: {store.reads[:5]}"
     # Nothing moved while it was down (data, settings, gear modes, plans):
     # nothing is built again but the market's answers, on their own clock.
+    warmed = []
+    monkeypatch.setattr(again, "warm", lambda: warmed.append(1))
     assert again.prebuilt.check() == "market"
     assert again.prebuilt.check() is None
+    assert warmed == [1]  # the copy the per-request answers read, made once at the start
 
 
 def test_an_old_release_set_is_never_served(tmp_path, monkeypatch):

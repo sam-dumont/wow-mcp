@@ -714,6 +714,15 @@ class App:
         h = self.views.talent_history(name, hd.get("class"), live=live)
         return h if self.view == "full" else redact.public("talents", h)
 
+    def warm(self) -> None:
+        """This process' copy of the page's character's events (wowstats.
+        analysis.copies, the event cache), made by asking its talent history
+        once: what the per-request answers read after a restart that built
+        nothing."""
+        name = self.settings.default_char or next(iter(c["char"] for c in self.chars()["chars"]), "")
+        if name and self.valid_char(name) and self.known(name):
+            self.talent_history(name)
+
     def news(self, name: str | None, week: str | None = None) -> dict:
         """This week on Forever (wowstats.news): the weekly digest, what
         concerns the viewer's characters first (the open one by class,

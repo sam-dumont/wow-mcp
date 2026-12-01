@@ -132,6 +132,7 @@ class Prebuilt:
         self._read = False  # the set on disk was looked for (load)
         self.until = math.inf  # the next instant a moving window drops a row the set counted (timebounds)
         self.inputs: str | None = None  # inputs() when the set was built
+        self._cold = False  # read back from disk, this process' copy of the events not made yet
 
     def path(self) -> Path | None:
         """Where this App's set is kept: the person's state folder, the view
@@ -211,6 +212,7 @@ class Prebuilt:
             # folder (inputs_now: a PvP toggle, a plan made while the process
             # was down), a change this process had not built yet (dirty).
             self.dirty = bool(doc.get("dirty"))
+            self._cold = True
 
     def save(self) -> None:
         """The set, for the next start (load); its market answers are built
@@ -267,6 +269,20 @@ class Prebuilt:
 
     def check(self, now: float | None = None) -> str | None:
         """Rebuild when the data moved; returns why it did, or None."""
+        why = self._check(now)
+        if self._cold and why in (None, "market"):
+            # A set read back and nothing to build: the answers read per
+            # request (the talent history, the analysis) still need this
+            # process's copy of the events, 8 s on real data. Made now,
+            # once, instead of by the page's first open.
+            self._cold = False
+            try:
+                self.app.warm()
+            except Exception as e:  # noqa: BLE001 - the first request makes it then
+                log(f"warm-up: {e!r}")
+        return why
+
+    def _check(self, now: float | None = None) -> str | None:
         now = time.time() if now is None else now
         self.load()
         with self._lock:

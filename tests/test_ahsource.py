@@ -53,7 +53,9 @@ def test_on_sale_is_the_newest_full_scan_today_or_yesterday():
     got = ahsource.on_sale(items, "Alliance", NOW)
     assert got["scan"]["day"] == day(0) and got["scan"]["full_day"] == day(0)
     assert set(got["items"]) - set(range(900000, 901000)) == {1, 3}
-    assert got["items"][3] == {"price_copper": 900, "seen_day": day(0), "seen_days_ago": 0, "listed": 3}
+    assert {k: v for k, v in got["items"][3].items() if k != "seen_t"} == {"price_copper": 900, "seen_day": day(0),
+                                                                           "seen_days_ago": 0, "listed": 3}
+    assert got["items"][3]["seen_t"]  # the scan's time: "days ago" moves on from it (prebuilt.on_top)
 
 
 def test_a_search_after_the_full_scan_also_says_listed():
@@ -248,3 +250,22 @@ def test_the_client_realm_name_and_auctionators_ruleset_are_one_house():
     got = ahsource.on_sale(items, "Alliance", NOW, ruleset="CAMWOW EU5 Realm 3 PvE")
     assert got["scan"]["ruleset"] == "PvE" and 1 in got["items"]
     assert ahsource.on_sale(items, "Alliance", NOW, ruleset="CAMWOW EU5 Realm 3 PvP")["scan"] is None
+
+
+@pytest.mark.parametrize("later_days", [0.5, 1, 2, 3])
+def test_the_gear_answer_s_scan_line_moved_on_equals_the_one_worked_out_then(later_days):
+    """The `ah` summary kept in the page's set and moved on by the clock
+    (summary_now) is the one worked out at that time: its age, its line to
+    scan again, and no scan once it is past the market's window."""
+    items = [*scans((0, 300))]
+    res = {"items": items, "money": [], "skills": []}
+    kept = ahsource.summary(ahsource.market(res, faction=None, money=None, now=NOW), [])
+    later = NOW + later_days * 86400
+    fresh = ahsource.summary(ahsource.market(res, faction=None, money=None, now=later), [])
+    got = ahsource.summary_now(kept, later)
+    if later_days >= ahsource.FRESH_DAYS + 1:
+        # The listings left the sale: the advice itself changes (its sources,
+        # its order), so the page's set is built again then (window_edge);
+        # the count goes with it.
+        assert got.pop("on_sale") == 300 and fresh.pop("on_sale") == 0
+    assert got == fresh
