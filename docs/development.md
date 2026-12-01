@@ -27,7 +27,8 @@ make test-changed           # only the tests your diff can break
 ```
 
 `tools/test_changed.py` diffs against the merge-base with `origin/main` and maps
-each changed path to test files (the `RULES` table at its top): the knowledge
+each changed path to test files (the `RULES` table in `tools/change_rules.py`, which
+CI's scope reads too, below): the knowledge
 base runs the KB tests, `shipper/` the shipper tests, `wowstats/<module>.py` the
 module's tests and every test that reaches it through its imports (followed
 transitively, lazy imports inside a function included: a page test imports `views`,
@@ -90,6 +91,81 @@ last two when installed).
 A pull request is ready when ruff and the tests that cover the change pass,
 plus both image builds when it touches `data/`, `pyproject.toml` or the
 Dockerfile. The whole list above runs once before a release.
+
+### What CI runs for a change
+
+`ci.yml` and `pages.yml` start with a `changes` job, `tools/ci_scope.py`, which reads the
+same rules table as `make test-changed` and answers one output per heavy job: the pytest
+parts (with the test files, in as many parts as their measured time in
+`tests/shard_times.json` needs, four for the whole suite), the "MCP answers and probes"
+step, the browser parts (with their files), `logsql`, `windows`, `image`, the compose
+kit's nine client models (a step of `image`) and the demo (`site/scripts/build-demo.sh`
+and its browser check in `pages.yml`). Each job reads its output in its `if:`.
+`python3 tools/ci_scope.py --event pull_request --paths <path>...` shows what a change
+would run (a path not in the tree counts as deleted).
+
+A test file or a job is left out only when the change can be shown not to reach it:
+
+- A changed file selects the rules' tests, every test that imports it (followed through
+  the package's imports; a browser test when it imports the module itself), and every
+  test that reads it: a test whose source names the file's path or name, walks a folder
+  it is in (the folder named next to a glob or a walk), or lists every tracked file.
+- A file that isn't Python also selects the tests of every product module (`wowstats/`,
+  `shipper/`, `tools/`) that can read it: the module names its path or name, builds a
+  path into its folder from the folder's name (how `ui.py` serves `web/`), or walks a
+  folder it is in. A file under `web/`, `wowstats/`, `deploy/` or `shipper/` that no
+  module can be shown to read runs everything.
+- A module under `tests/` that isn't a test file (a helper, a fake, a fixture builder)
+  selects every test that imports it, through other helpers; one that the top conftest
+  imports, or that nothing imports, runs everything. A conftest below `tests/` selects
+  the tests under its folder.
+- A deleted file runs everything, except a deleted test file no other file under `tests/`
+  names, which runs nothing. A rename is its old name deleted and its new one added
+  (`git diff --no-renames`). A deleted test file is never handed to pytest.
+- Each part gets its own files, and pytest's exit 5 (no test collected) fails it.
+- The scope and its rules run from the base commit's `tools/`, isolated (`python3 -I`);
+  the pull request's tree is only read. A base without them runs everything. Since the
+  workflow is the pull request's and the script the base's, every scoped condition also
+  takes `needs.changes.outputs.full == 'true'` (every version writes `full`), and on a
+  full run the matrices and file lists are the workflow's own: an output the base's
+  script doesn't write yet never skips a job.
+
+- The demo, the compose kit's step and the image job run for their own code, not for
+  everything they import: the demo for `site/`, `tools/fixtures/`, the publisher
+  (`wowstats/publish.py`, `pictures.py`, `static.py`), the renderer and 3D model code
+  (`wowstats/renderer.py`, `model3d.py`, `character3d.py`, `assets.py`, `web/model3d/`) and
+  its check's test files; the kit and the image for the compose files, the seed, the roster
+  pin and that model code (the image also for `deploy/` and its own check scripts). A change
+  elsewhere in `wowstats/` or `web/` runs its tests and the browser tests the rules map to
+  it, or that import or name it, never the whole browser suite; the demo's own check, the
+  image and the compose kit then run at release or on a manual run. `pages.yml`'s pull
+  request filter names the same files (`DEMO` and `SITE` in `tools/ci_scope.py`, kept
+  equal by `tests/test_ci_scope.py`).
+- A pull request and a push to `main` run what their diff can break. A release
+  (`release.yml` calls `ci.yml` from its own run, before anything is published), a
+  manual run of either workflow on any branch, and the daily pages build run everything.
+- Everything also runs for a path no rule knows, a path the rules send to the whole
+  suite (`data/`, `tools/fixtures/`), the lock, `pyproject.toml`, `conftest.py`, the
+  Makefile, anything under `.github/`, the scope and its rules (so a pull request can't
+  narrow its own checks), and a file the knowledge base's job may merge by itself
+  (`tools/kb/allowed.py`: `tools/kb/land.py` merges only once every check has passed).
+- A job the scope skips reports "Success" under its name (GitHub's documented
+  behaviour for a job skipped by `if:`), so the required `windows` and `image` don't
+  wait. `test` fails when the `changes` job did not answer, and passes a skipped part or
+  `logsql` only when the scope said nothing in the change reaches it.
+- A docs-only merge reaches the live site with the next daily build or release: a push
+  that doesn't reach the demo isn't published.
+- The browsers' caches a pull request reads are the ones main's runs write. On `main`,
+  `ci.yml` runs no browser parts, so the system packages' cache (`browser-debs-...`,
+  `tools/ci/browser_packages.sh`) is written by `pages.yml`'s build: the daily build runs
+  everything, so a new runner image has a warm cache on `main` within a day, and a push
+  that reaches the demo refreshes it sooner. The Playwright browsers' cache
+  (`playwright-<os>-<arch>-<version>`) is written on `main` only by `release.yml`'s browser
+  job, as before this scope.
+- To check the demo on a branch whose diff doesn't reach it: Actions > pages > Run
+  workflow on that branch.
+- `tests/test_ci_scope.py` fails when a job of a pull request's workflows neither reads
+  the scope nor is listed in `ALWAYS_ON` in `tools/ci_scope.py`.
 
 ## Evaluating the analysis
 
@@ -255,7 +331,9 @@ Write the pages as plain GitHub Markdown; the site adds four things on top:
   diagram asks for it). `src/components/Footer.astro` holds these three scripts.
 
 `.github/workflows/pages.yml` builds the site on every push to `main` and deploys it to GitHub
-Pages once the repository is public; before that, and on pull requests, the build is a
+Pages once the repository is public, when the push reaches the demo (above: a push that
+doesn't is built without the demo and not deployed, so the live site keeps its demo until
+the release's or the daily build); before that, and on pull requests, the build is a
 `site-preview` artifact.
 
 ## Made-up data only

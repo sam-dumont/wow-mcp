@@ -105,7 +105,26 @@ def friends_page(key: str) -> bytes:
 """.encode()
 
 
+class Clock:
+    """Each stage's seconds, printed as it ends: the build says where its
+    time went (CI's log, a laptop's terminal)."""
+
+    def __init__(self) -> None:
+        self.t0 = self.t = time.monotonic()
+
+    def lap(self, stage: str) -> None:
+        now = time.monotonic()
+        print(f"demo: {stage}: {now - self.t:.1f} s (total {now - self.t0:.1f} s)", flush=True)
+        self.t = now
+
+
 def main(argv: list[str]) -> int:
+    # Line by line into CI's log: through a pipe Python held these lines
+    # back until the publisher's own log flushed them, and the log read as
+    # if 370 s went before the events were sent (pages run of 2026-12-01).
+    # They took 8 s on a laptop; the publisher took 197 of the 206.
+    sys.stdout.reconfigure(line_buffering=True)
+    clock = Clock()
     vl, out = argv[0], Path(argv[1])
     end = argv[2] if len(argv) > 2 else (datetime.now(UTC) - timedelta(days=1)).date().isoformat()
     vm = os.environ.get("VM_URL", "").rstrip("/")
@@ -120,12 +139,18 @@ def main(argv: list[str]) -> int:
                 raise SystemExit("demo: provide a prepared DEMO_3D_STORE or run site/scripts/build-demo.sh")
             store = Path(os.environ["DEMO_3D_STORE"]).resolve()
             looks = demo3d.read_looks(store, with_icons=True)
+        clock.lap("the roster's looks checked against the client store")
         rows = generate.demo_roster(end)
+        clock.lap("the nine characters' events generated")
         n = send(vl, rows)
         print(f"demo: {n} events for nine characters, last session {end}")
+        clock.lap("the events in VictoriaLogs")
         if vm:
-            n = send_metrics(vm, generate.demo_series(rows, time.time(), looks))
+            series = generate.demo_series(rows, time.time(), looks)
+            clock.lap("the armory series generated")
+            n = send_metrics(vm, series)
             print(f"demo: {n} simulated armory samples")
+            clock.lap("the armory series in VictoriaMetrics")
         else:
             print("demo: no VM_URL, so no armory profiles, talents or looks")
         key_file = Path(tmp) / "zogzog.key"
@@ -144,12 +169,14 @@ def main(argv: list[str]) -> int:
         res = publish.publish(env, force=True)
         if not res.get("built"):
             raise SystemExit(f"demo: the publisher built nothing: {res}")
+        clock.lap("the publisher's build")
         cur = Path(tmp) / "site" / "current"
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(cur / "public", out)
         shutil.copytree(cur / "zogzog", out / "zogzog")
     (out / "friends").mkdir()
     (out / "friends" / "index.html").write_bytes(friends_page(DEMO_KEY))
+    clock.lap("the bundles copied out")
     print(f"demo: {sum(1 for _ in out.rglob('*'))} files in {out}")
     return 0
 

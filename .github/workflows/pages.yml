@@ -23,16 +23,24 @@ on:
       - README.md
       - docs/**
       - site/**
+      # The demo's own code: tools/ci_scope.py's DEMO, which
+      # tests/test_ci_scope.py keeps equal to this list.
       - tools/fixtures/**
       - tests/demo_models.py
+      - tests/degraded.py
+      - tests/test_browser.py
+      - tests/test_model3d_browser.py
       - tests/test_demo_complete_browser.py
+      - tests/test_local_demo_complete_browser.py
       - web/model3d/**
-      - web/app.js
-      - web/items.js
       - wowstats/publish.py
-      - wowstats/itemcard.py
-      - wowstats/talents.py
-      - wowstats/upstream.py
+      - wowstats/pictures.py
+      - wowstats/static.py
+      - wowstats/renderer.py
+      - wowstats/model3d.py
+      - wowstats/character3d.py
+      - wowstats/assets.py
+      - deploy/compose/compose.yaml
       - tools/docs_values.py
       - tools/polestar-tag
       - data/route-reference.json
@@ -88,8 +96,49 @@ jobs:
           private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
           echo "public=$([[ $private == false ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
+  # Whether this change reaches the demo (tools/ci_scope.py, as in ci.yml):
+  # the demo's build (about 9 minutes on a runner) and its browser check
+  # (about 15) run when it does, and on every other event (the release's
+  # call, a manual run, the daily build). Without the demo the site is
+  # built for its own checks and not published: the live site keeps the
+  # demo it has.
+  changes:
+    if: github.repository_id == '1464458020'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      demo: ${{ steps.scope.outputs.demo }}
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        # The scope and its rules come from the base commit, run isolated
+        # (-I); the pull request's tree is only read (WOW_SCOPE_ROOT). A base
+        # without them (the pull request that adds them) runs everything.
+        run: |
+          set -euo pipefail
+          tools=$GITHUB_WORKSPACE/tools
+          if [[ -n $BASE && -n ${BASE//0/} ]] && git cat-file -e "$BASE:tools/ci_scope.py" 2>/dev/null; then
+            mkdir -p "$RUNNER_TEMP/scope"
+            git archive "$BASE" tools | tar -x -C "$RUNNER_TEMP/scope"
+            tools=$RUNNER_TEMP/scope/tools
+          elif [[ $EVENT == pull_request || $EVENT == push ]]; then
+            EVENT=no-scope-at-base
+          fi
+          WOW_SCOPE_ROOT=$GITHUB_WORKSPACE python3 -I "$tools/ci_scope.py" --event "$EVENT" --base "$BASE" --head "$HEAD"
+
   build:
-    needs: visibility
+    needs: [visibility, changes]
     # A private repository builds on pushes and pull requests (the preview),
     # not every day.
     if: github.repository_id == '1464458020' && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true')
@@ -121,10 +170,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUBLIC: ${{ needs.visibility.outputs.public }}
           CALLED_REF: ${{ inputs.ref }}
+          DEMO: ${{ needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true' }}
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
           publish=false
-          if [[ $PUBLIC == true && $GITHUB_REF == refs/heads/main && $GITHUB_EVENT_NAME != pull_request ]]; then
+          if [[ $DEMO != true ]]; then
+            echo "::notice::nothing in this change reaches the demo: built for the checks, not published"
+          elif [[ $PUBLIC == true && $GITHUB_REF == refs/heads/main && $GITHUB_EVENT_NAME != pull_request ]]; then
             if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" --jq .tag_name >/dev/null; then
               publish=true
             elif [[ -n $CALLED_REF ]]; then
@@ -149,18 +201,22 @@ jobs:
       # then refuses every install. The browsers need nothing from it.
       - run: sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f
       - name: Playwright version
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
         id: pw
         run: echo "version=$(uv run --frozen --extra render python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
       # The browsers' system packages (181 of them, 138 MB), kept per runner
       # image and Playwright version: tools/ci/browser_packages.sh says why.
       - name: Runner image
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
         id: image
         run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/browser-debs
           key: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}
-      - run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
+      - if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
+        run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
       # The project site's address: https://<owner>.github.io/<repo>/.
       - name: Site address
         run: |
@@ -173,6 +229,7 @@ jobs:
       # The item and talent catalogs share icons/<size>/<name>.jpg. Keep
       # fetched JPEGs across builds, including those from a partial download.
       - name: Restore demo icons
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
         id: icons
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -182,12 +239,13 @@ jobs:
       # VictoriaLogs and VictoriaMetrics in Docker, the item tables from
       # wago.tools, and the nine characters' client files for the 3D view
       # and pictures. The archive must match site/demo3d-roster.sha256.
-      - run: site/scripts/build-demo.sh
+      - if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
+        run: site/scripts/build-demo.sh
         env:
           MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d
       - name: Save new demo icons
         if: >-
-          !cancelled() && hashFiles('.cache/pages-model3d/icons/*/*.jpg') != '' &&
+          !cancelled() && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true') && hashFiles('.cache/pages-model3d/icons/*/*.jpg') != '' &&
           steps.icons.outputs.cache-matched-key != format('demo-icon-jpegs-v1-{0}', hashFiles('.cache/pages-model3d/icons/*/*.jpg'))
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -196,6 +254,7 @@ jobs:
       # Check the two published pages with the verified roster, then the live
       # dashboard with event data alone. The image job exercises the full Compose kit.
       - name: Check the nine client models, class actions and demo pages
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
         run: >-
           uv run --frozen --extra render --group browser pytest -q -rA -m browser
           tests/test_demo_complete_browser.py tests/test_local_demo_complete_browser.py
@@ -209,8 +268,11 @@ jobs:
       # values; unset, the pages load no tracker.
       # GH_TOKEN: tools/docs_values.py reads the release's image line with it
       # (anonymous calls from a shared runner address get refused).
+      # DEMO=skip: no demo was built, so the link check leaves /demo/ out
+      # (site/scripts/check-links.mjs).
       - run: npm run build --prefix site
         env:
+          DEMO: ${{ !(needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true') && 'skip' || '' }}
           GH_TOKEN: ${{ github.token }}
           DOCS_ANALYTICS_DOMAIN: ${{ vars.DOCS_ANALYTICS_DOMAIN }}
           DOCS_ANALYTICS_ENDPOINT: ${{ vars.DOCS_ANALYTICS_ENDPOINT }}
