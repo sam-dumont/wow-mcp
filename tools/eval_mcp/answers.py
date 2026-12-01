@@ -298,7 +298,9 @@ def long_shots(t: Tools, below_pct: float = 10.0) -> list[str]:
 def weapon_setup(t: Tools) -> str:
     setups = t("gear")["weapon_setups"]
     top = max(s["score"] for s in setups)
-    return _one([s["setup"] for s in setups if s["score"] == top], "best weapon setup")
+    best = [s["setup"] for s in setups if s["score"] == top]
+    # Equal scores are an answer too: ForeverDB's data of 2026-12-01 put the demo's two setups at 49.0 each.
+    return "tie" if len(best) > 1 else _one(best, "best weapon setup")
 
 
 def quest_to_drop(t: Tools) -> str:

@@ -371,13 +371,13 @@
   difficulty: medium
   question: >-
     Which weapon setup scores higher for the character: a two-hander, or a main hand with an off
-    hand? Answer "two-hander" or "main hand + off hand".
+    hand? Answer "two-hander", "main hand + off hand", or "tie" when they score the same.
   answer: weapon_setup
   match: text
   also: [main hand and off hand, main hand + off-hand, main-hand + off-hand, mainhand + offhand]
   tools: [gear]
   probes:
-    - {tool: gear, path: "weapon_setups[*].setup", holds: any}
+    - {tool: gear, path: "weapon_setups[*].setup", holds: some}  # "tie" is in no setup's name
 
 # ---------------------------------------------------------------- route and dungeons
 
