@@ -455,7 +455,19 @@ holds the App's key never share a job:
   releases themselves (`bump.py`'s Polestar and forever-db checks, and
   ForeverDB.net's licence files against the committed ones). Only then does
   it commit the files itself, mode 644, one commit per manifest commit, and
-  check the result with `allowed.problems` once more. The gates run next,
+  check the result with `allowed.problems` once more. The checkout never
+  leaves main's head, so every check, and every later step (the gates, the
+  rebase, `land.py`), is main's current code: the base the candidate names
+  is data only. A file main changed since the build started is refused (the
+  next watch run rebuilds from main); the rest goes onto main's head whole.
+  Until 2026-12-02 apply switched to that base first, so an old base picked
+  which main's checks judged it (the review of #468). Every text the build
+  wrote that reaches GitHub (the reasons, the PR body, a sweep or budget
+  issue) is made inert first: `@` gets a zero-width space, `&`, `<` and `>`
+  are escaped, links and URLs show as code, and the only length limit is
+  GitHub's (65,536 characters a body, 256 a title). The watch's hand-over
+  may hold no issue at all. Any exception in apply or `land.py` is the same
+  one stop issue, with its one-line message. The gates run next,
   with main's code on that data, and only then is a token minted. A refused
   candidate pushes nothing; `land.py --stopped` keeps the one stop issue
   with the reasons. Nothing from the artifact is run, imported or sourced,
