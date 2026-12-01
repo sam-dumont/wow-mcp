@@ -341,9 +341,9 @@ Three layers, all in the UI process:
   gold per level over 30 days, the price list's days, a listing leaving
   the sale) changes the answer itself: the set notes the next instant one
   drops a row and is built again then, served as it was until that build is
-  in. The Fights block and the talent history are in the set: the talent
-  history (Battle.net's reads of the last 3 weeks among its sources) is a
-  derived answer kept with the set, outside the prepared tables, gone with
+  in. The Fights block is in the set with the talent history it was
+  worked out from: that history (Battle.net's reads of the last 3 weeks
+  among its sources) is a derived answer kept with the set, outside the prepared tables, gone with
   it and rebuilt each day, so never kept past the store's 23 days; the set
   is built again when vm-wow's read times of the characters' talents move
   (`App.data_mark`), and once when vm-wow stops answering and once when it
@@ -359,14 +359,24 @@ Three layers, all in the UI process:
   (`prebuilt.Rebuilding`), with no store read: an upload shows when its
   rebuild is done (decision 2026-12-01). With a builder, a request only
   reads the set (owner, 2026-12-01: "every time data is sent: we
-  recompute, AND ONLY SERVE STATIC DATA", `Prebuilt.miss`): an answer a
+  recompute, AND ONLY SERVE STATIC DATA"): the handler's page routes get a
+  `ui.Page`, which holds a `prebuilt.Shelf` (read a key, or the
+  placeholder, or `NotBuilt`) and the request's facts (the view, the saved
+  gear choice, the hidden names), and no App, Views or store. Every App of
+  a process that started the builder is read this way from its creation
+  (`prebuilt.BUILDER`), a friend's made later included. An answer a
   finished set lacks is an error naming its key, never worked out. A plan
-  or gear choice drops the answers it changes, and the builder makes them
-  at once while the page waits for them. When only the day or Battle.net's
+  or gear choice drops the answers it changes (the PvP toggle: the
+  Overview, Dungeons, plan and meta; the gear page has both toggles' in
+  the set), and the builder makes them at once while those show the
+  placeholder, never the other choice's answer. `/healthz` says
+  `answers: ready` once every set is in whole, `building` before: what a
+  smoke or a test waits on. When only the day or Battle.net's
   profile moved, the set in hand is served until the build is in. A failed
   build stops the wait: the last set is served marked stale (none yet: the
-  store's error). Per request, by design: a plan the player asks for (POST
-  /api/plan), `/api/logsql`, the analysis' run file and the nudge, the 3D
+  store's error). Per request, by design: the Talents block's history
+  (`/api/talents`, one vm-wow read and the copy's kept history), a plan the
+  player asks for (POST /api/plan), `/api/logsql`, the analysis' run file and the nudge, the 3D
   viewer's answer, and the clock applied on top. The MCP tools never read
   the set. An App no builder lists (a static build, a test's) works its
   answers out when asked, as below; the live public view (`VIEW=public`)
