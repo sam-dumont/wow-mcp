@@ -511,6 +511,21 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
     sel = [lv for lv in levels if (lo is None or lv["level"] >= lo) and (hi is None or lv["level"] <= hi)]
     done = [lv for lv in sel if not lv["partial"]]
     out = {"char": char, "levels": public_levels(sel)}
+    if sel:
+        # The purse per level: the page's own numbers (pages.numbers, one
+        # computation per copy), each with why when it has none.
+        from wowstats.analysis import pages
+
+        gold = pages.numbers(char, copy_of(ctx, char))["gold"]
+        for row in out["levels"]:
+            row["gold"] = pages.gold_cell(row["level"], gold)
+        # The level in play without a split (no row above): its purse so far.
+        play = [r["level"] for r in metrics(ctx, char).ask(metrics=["played_s"], group_by=["level", "in_play"])
+                if r["in_play"] and r["level"] is not None]
+        if play and play[0] not in {r["level"] for r in out["levels"]} and (hi is None or play[0] <= hi) and (
+                lo is None or play[0] >= lo):
+            out["gold_in_level"] = {"level": play[0], **pages.gold_cell(play[0], gold)}
+        out["gold_note"] = GOLD_NOTE
     if route.reference().available and sel:
         # Each level beside Polestar's planned time for it: the layer's
         # planned_s (`route`, `route_s`) and vs_route, whole splits only.
@@ -534,6 +549,12 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
     if not sel:
         out["note"] = "no level splits in that range (Polestar's XP splits feed wow-level)"
     return out
+
+
+GOLD_NOTE = ("gold: the purse per level in copper, from the Recorder's purse readings (logout or /reload): net, "
+             "income (net plus the training the records price) and spent. A move between two readings counts in the "
+             "level of its first one; to_level says how far it ran, and the levels it ran through say why they have "
+             "none. Repairs, vendor and auction buys have no price: they sit inside the net.")
 
 
 EARLY_NOTE = ("Entries with `estimated` are logouts without the Recorder: the time played estimated from the "
@@ -1771,9 +1792,9 @@ TOOLS: tuple[Tool, ...] = (
          "and knowledge-base digest weeks. checked is the date of the last accepted watch change. No character needed.",
          schema({}), t_data_status),
     Tool("levels", "Time per level",
-         "Time, XP, quests and kills per level from Polestar's XP splits, with median, fastest and slowest. A level "
-         "whose split is missing or partial is timed from the game's /played (`from`: altoholic). The current "
-         "level is marked partial.",
+         "Time, XP, quests and kills per level from Polestar's XP splits, with median, fastest and slowest, and the "
+         "purse per level (gold: net, income, spent in copper, or why none). A level whose split is missing or "
+         "partial is timed from the game's /played (`from`: altoholic). The current level is marked partial.",
          schema({"char": CHAR, "from_level": {"type": "integer", "minimum": 1, "maximum": 80,
                                        "description": "First level to include."},
                  "to_level": {"type": "integer", "minimum": 1, "maximum": 80,
