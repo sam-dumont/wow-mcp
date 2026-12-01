@@ -228,6 +228,9 @@ def links(state: dict, kind: str, key: str) -> str:
 
 
 RUN_URL = "{server}/{repo}/actions/runs/{run}"
+# tools/kb/land.py PR_STOP and STOP_TITLE (watch.py is imported by land.py, not the other way).
+PR_STOP = "@pr-stop"
+STOP_TITLE = "KB watch: the update is stopped"
 
 # What a person does when the job couldn't land a kind itself.
 NEXT = {
@@ -248,6 +251,29 @@ NEXT = {
                  "or a gate): check the new files against tools/foreverdb_sources/export.py and the licence, rerun "
                  "the bump by hand, then `watch.py --accept foreverdb --handoff seen.json`.",
 }
+
+
+# What a person decides, by what the reason names (the kind's own refusal).
+DECIDE = (
+    (re.compile(r"licen[cs]e|notice", re.I),
+     "Whether the new licence or notice terms still allow what THIRD_PARTY.md says we bundle. Read the files "
+     "named above at the new release. Yes: commit the new text where we keep it (THIRD_PARTY.md, or "
+     "data/foreverdb/ for ForeverDB.net) and do the bump as in Next. No: leave it; this issue stays open."),
+    (re.compile(r"saves other tables|no longer has|SavedVariables", re.I),
+     "Whether the shipper still reads what the addon saves: compare the saved tables named above with "
+     "shipper/wow_stats.py. Still fine: accept the release as in Next. Not fine: the shipper needs a change "
+     "first."),
+    (re.compile(r"lost rows|empty|shrink|emptied", re.I),
+     "Whether upstream really dropped those rows (then what we stop answering is your call) or our exporter "
+     "misreads a new format (then fix the exporter on main: the watch takes the release itself on its next run)."),
+    (re.compile(r"failed|refused the new data|wasn't usable|couldn't", re.I),
+     "Nothing to decide unless it repeats: an exporter or a download failed on the new release. If the log shows "
+     "a new format, fix the exporter on main; the watch takes the release itself on its next run."),
+)
+
+
+def decision(reason: str) -> str:
+    return next((text for rx, text in DECIDE if rx.search(reason or "")), "")
 
 
 def run_link() -> str:
@@ -296,7 +322,9 @@ def report(state: dict, now: dict, was: dict, why: dict | None = None,
         body = (f"Checked {day} by `tools/kb/watch.py` (workflow kb-refresh). What the KB was last checked "
                 f"against (`data/kb/watch.json`) changed:\n\n| What | Known | Now | Link |\n|---|---|---|---|\n{rows}\n"
                 + (f"\nCouldn't read: {', '.join(unread)} (not counted as a change).\n" if unread else "")
-                + f"\n## Why it isn't merged\n{reason}\n\n## Next\n- [ ] {NEXT[kind]}\n"
+                + f"\n## Why it isn't merged\n{reason}\n"
+                + (f"\n## What a person decides\n{decision(reason)}\n" if decision(reason) else "")
+                + f"\n## Next\n- [ ] {NEXT[kind]}\n"
                   "\nThe refresh job lands a change itself when its gates pass (docs/kb.md, \"The refresh job\"). "
                   "This issue closes itself once `data/kb/watch.json` on main matches again.\n")
         out[kind] = body
@@ -370,12 +398,18 @@ def run(state: dict, fetch, gh, github: bool, why: dict | None = None, kinds: li
     kinds = list(TITLES) if kinds is None else kinds
     now = current(state, fetch, gh, kinds)
     bodies = report(state, now, known(state), why, kinds, landed)
-    did = {}
+    did, held = {}, []
     for kind, body in bodies.items():
-        did[kind] = web.keep_issue(gh, kind, LABEL, TITLES[kind], body,
-                                   "Landed: `data/kb/watch.json` on main matches again.") if github else (
+        closing = "Landed: `data/kb/watch.json` on main matches again."
+        if body and (why or {}).get(kind, "").startswith(PR_STOP):
+            # Held back by the PR's own stop: one issue for that cause
+            # (tools/kb/land.py STOP_TITLE), none copied into this kind's.
+            body, closing = None, (f"This change is in the watch's PR; what stops it is in the issue \"{STOP_TITLE}\" "
+                                   "(one issue for one cause), which closes when the PR merges.")
+            held.append(kind)
+        did[kind] = web.keep_issue(gh, kind, LABEL, TITLES[kind], body, closing) if github else (
             "changed" if body else "none")
-    return {"now": now, "did": did, "red": red_kinds(did, why, landed), **changes(state, now)}
+    return {"now": now, "did": did, "red": red_kinds(did, why, landed) + held, **changes(state, now)}
 
 
 def main(argv: list[str] | None = None) -> int:

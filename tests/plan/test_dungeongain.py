@@ -687,8 +687,12 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     ref = gearmod.reference()
     # Any one-kill drop of the shipped data: which items have one moves with
     # every ForeverDB.net refresh (the wand reached 8 kills on 2026-11-30, #430).
-    iid, raw = next((int(k), s) for k, ss in sorted(ref.data["sources"].items(), key=lambda kv: int(kv[0]))
-                    for s in ss if s.get("kind") == "drop" and s.get("kills") == 1 and ref.item(int(k)))
+    # A refresh may leave none at all: then a real drop, taken back to one kill
+    # with no rate, as the export writes such a row.
+    drops = [(int(k), s) for k, ss in sorted(ref.data["sources"].items(), key=lambda kv: int(kv[0]))
+             for s in ss if s.get("kind") == "drop" and s.get("kills") and s.get("npc") and ref.item(int(k))]
+    iid, raw = next(((i, s) for i, s in drops if s["kills"] == 1), None) or (
+        drops[0][0], {**drops[0][1], "kills": 1, "pct": None})
     assert raw["kills"] < R.MIN_DROP_KILLS and raw["pct"] is None
     who = gearmod.Who(cls="PRIEST", level=42, side=1, race_id=1, professions={}, done=set(), zone=None)
     src = gearmod._source(ref, raw, who, ref.item(iid), iid)

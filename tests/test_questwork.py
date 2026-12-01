@@ -112,19 +112,31 @@ def _who(level=37):
                     today="2026-11-25", pos=pos(level))
 
 
-@pytest.mark.parametrize(("item_id", "npc_id", "effort", "words"), [
-    # Ogre Magi's Mantle's observed sources lack a level, zone and measured rate (which NPCs ForeverDB.net
-    # lists moves with its data: 268423 left on 2026-11-30, #430).
-    (287008, 258687, "long shot", "Krol'dok Brute, not placed yet, no drop rate known"),
-    (1716, 4329, "hard", "Firemane Scout (level 41-42), no drop rate known"),
+@pytest.mark.parametrize("item_id", [
+    287008,  # Ogre Magi's Mantle: observed sources without a level, a zone or a measured rate
+    1716,  # Robe of the Magi: a placed creature with its level
 ])
-def test_a_creature_drop_says_who_and_the_rate(ref, item_id, npc_id, effort, words):
+def test_a_creature_drop_says_who_and_the_rate(ref, item_id):
+    """Every creature drop names its creature (never `NPC <id>`), its level when the data has one, and the
+    rate the data gives, or says none is known. Which creatures ForeverDB.net lists, and their kill counts,
+    move with every refresh (NPC 268423 left Ogre Magi's Mantle on 2026-11-30, #430), so the expected text
+    is read from each source, not pinned."""
     srcs = _sources(ref, item_id, _who())
-    src = next(s for s in srcs if s["npc_id"] == npc_id)
-    assert src["effort"] == effort
-    assert f"NPC {src['npc_id']}" not in gear.source_text(src)
-    assert words in gear.source_text(src)
-    assert gear.EFFORT[gear.item_effort(srcs)] == effort
+    drops = [s for s in srcs if s["kind"] == "drop" and s.get("npc_id")]
+    assert drops, f"item {item_id}: no creature drop in the bundled data"
+    for src in drops:
+        text = gear.source_text(src)
+        assert f"NPC {src['npc_id']}" not in text
+        assert (src.get("boss") or "an unnamed creature") in text
+        lv = (src.get("foe") or {}).get("levels") or []
+        if lv and lv[-1]:
+            assert f"(level {lv[0]}" in text
+        if src.get("chance_pct") is None:
+            assert "no drop rate known" in text
+        else:
+            assert gear.chance_words(src) in text and "no drop rate known" not in text
+        assert src["effort"] == gear.EFFORT[gear.source_effort(src)]
+    assert gear.item_effort(srcs) == min(gear.source_effort(s) for s in srcs)
 
 
 def test_library_ring_names_the_guide_and_checks_the_documented_side(ref):

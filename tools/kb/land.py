@@ -24,21 +24,30 @@ and reads no page. In order:
    plan inputs meanwhile; Polestar's numbers are never a reason to refuse.
 3. Push the branch (one per mode, force-pushed), open or edit its PR, the
    gates' verdict in the body.
-4. Gates passed: `gh pr merge --auto --squash --match-head-commit <sha>`,
-   then the job stays with the PR until it merges (`shepherd`): main's
-   ruleset wants the branch up to date with main, so each time main moves
-   the PR goes BEHIND and is rebased on it (`gh pr update-branch --rebase`,
-   with the App's token, so its checks run again), and auto-merge is turned
-   back on if it went off. Refused: the PR keeps label `kb-refused` and stays
-   open for a person. With `--regen`, a PR that went DIRTY (main moved and
-   conflicts) is `moved` too: made again and force-pushed.
+4. Gates passed: the job stays with the PR (`shepherd`) and merges it
+   itself, `gh pr merge --squash --match-head-commit <sha>`, once every
+   check run, commit status and workflow run on that head has read
+   completed and green on two polls in a row (a skip only for SKIPS) and
+   the head's files are still on tools/kb/allowed.py's list. Never GitHub's
+   auto-merge, which waits for the required checks only: `build` (the demo
+   pages) isn't one, and on 2026-12-01 a merge with it pending broke main.
+   Main's ruleset wants the branch up to date with main, so each time main
+   moves the PR goes BEHIND and is rebased on it (`gh pr update-branch
+   --rebase`, with the App's token, so its checks run again). Refused or
+   red: in watch mode one issue (STOP_TITLE) says why and what a person
+   decides; the kinds point at it (PR_STOP) instead of carrying a copy, and
+   the next watch run rebuilds the PR from main (`--check-open` never holds
+   it back), so a cause fixed on main heals it. With `--regen`, a PR that
+   went DIRTY (main moved and conflicts) is `moved` too: made again and
+   force-pushed. A watch PR a person pushed to is left alone (`held`).
+   An empty rebuild with an open PR means main already holds the update:
+   the PR and its issue are closed.
    The rebase and its gates run as their own step before the token is
-   minted (`--rebase-out`, then `--prepared` on the landing step): the gates
-   take about an hour on the mirror's runner and the App's token lasts one.
-   2026-11-24 and 11-25: the push and the issues after a rebase failed on an
-   expired token.
+   minted (`--rebase-out`, then `--prepared` on the landing step).
+   2026-11-24 and 11-25: the push and the issues after a rebase failed on
+   an expired token.
 5. The step ends red unless the PR merged (or there was nothing to land): a
-   refusal, a failed required check, a conflict, or no merge within
+   refusal, a failed check, a conflict, or no merge within
    SHEPHERD_S. The lab's scheduler waits for the run and reports a red one
    (its CronJob fails: CronJobNotSucceeding). Before 2026-11-22 a red PR
    left the run green and nobody saw it (#99).
@@ -57,9 +66,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -69,12 +80,19 @@ import web  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "kb-watch"
 REFUSED = "kb-refused"
+WATCH_BRANCH = "kb-watch"  # the only branch whose change is deterministic (tools/kb/versions.sh)
+BOT_EMAIL = "41898+github-actions[bot]@users.noreply.github.com"  # the job's commits (kb-refresh.yaml)
 TOKEN_VARS = ("GH_TOKEN", "GITHUB_TOKEN")
 # How long the job waits for its PR to merge: main's checks take about 6
 # minutes, plus a rebase or two when main moves meanwhile.
 SHEPHERD_S = 45 * 60
 POLL_S = 60
-FAILED = {"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"}
+# GitHub allows 60 anonymous calls an hour per address. When the token can't read the checks (the App
+# has no checks or actions permission) each poll makes about 3 anonymous calls, so poll every 5
+# minutes: about 40 an hour, and the run can still read its checks to the end.
+ANON_POLL_S = 5 * 60
+ANON = {"used": False}
+SAFE = re.compile(r"[^\w ()/.:-]")  # a check name in an issue: no markup
 
 
 def sh(*cmd: str, check: bool = True, env: dict | None = None) -> subprocess.CompletedProcess:
@@ -90,15 +108,19 @@ def gh(*args: str, check: bool = True, stdin: str | None = None) -> subprocess.C
 
 
 def open_pr(branch: str) -> int | None:
-    out = json.loads(gh("pr", "list", "--head", branch, "--state", "open", "--json", "number").stdout or "[]")
-    return out[0]["number"] if out else None
+    # --head matches a branch name in any fork too: only a PR from this repository's own branch,
+    # which only someone with write access can push, is the job's.
+    out = json.loads(gh("pr", "list", "--head", branch, "--state", "open", "--json",
+                        "number,isCrossRepository").stdout or "[]")
+    return next((p["number"] for p in out if p.get("isCrossRepository") is False), None)
 
 
 def regate(base: str, out: str, md: str) -> dict:
     """The gates again, after a rebase, without the token in reach."""
     env = {k: v for k, v in os.environ.items() if k not in TOKEN_VARS}
-    sh("uv", "run", "--frozen", "python", "tools/kb/gates.py", "--base", base, "--out", out, "--markdown", md,
-       check=False, env=env)
+    # --no-tests: the PR's own CI runs the suite, and shepherd merges only when it is green.
+    sh("uv", "run", "--frozen", "python", "tools/kb/gates.py", "--base", base, "--no-tests", "--out", out,
+       "--markdown", md, check=False, env=env)
     return json.loads(Path(out).read_text(encoding="utf-8"))
 
 
@@ -133,22 +155,8 @@ def merge_state(n: int, tries: int = 12) -> str:
     return state
 
 
-def merge(n: int, sha: str) -> tuple[str, str]:
-    """('merged' | 'auto' | 'failed', detail)."""
-    state = merge_state(n)
-    r = gh("pr", "merge", str(n), "--auto", "--squash", "--match-head-commit", sha, check=False)
-    view = json.loads(gh("pr", "view", str(n), "--json", "state,autoMergeRequest").stdout)
-    if view["state"] == "MERGED":
-        return "merged", ""
-    if view.get("autoMergeRequest"):
-        return "auto", f"auto-merge is on (merge state {state}), waiting for main's required checks"
-    detail = " ".join((r.stderr or r.stdout).split())[:300]
-    return "failed", f"GitHub didn't merge it (merge state {state}): {detail}"
-
-
 def required_checks() -> set[str]:
-    """The checks main's rules require (empty when they can't be read: then
-    any failed check counts)."""
+    """The checks main's rules require (empty when they can't be read)."""
     r = gh("api", f"repos/{web.repo()}/rules/branches/main", check=False)
     try:
         rules = json.loads(r.stdout or "[]")
@@ -158,58 +166,193 @@ def required_checks() -> set[str]:
             for c in (x.get("parameters") or {}).get("required_status_checks") or []}
 
 
+def _get(path: str) -> dict | None:
+    """A GET on GitHub's REST API: with GH_TOKEN, else anonymously (the
+    repository is public, and the App's token may lack the checks or
+    actions permission). None when neither answers."""
+    r = gh("api", path, check=False)
+    if r.returncode == 0:
+        try:
+            return json.loads(r.stdout)
+        except ValueError:
+            pass
+    ANON["used"] = True
+    try:
+        with urllib.request.urlopen(urllib.request.Request(  # noqa: S310 (a fixed https host)
+                f"https://api.github.com/{path}", headers={"Accept": "application/vnd.github+json",
+                                                          "User-Agent": "kb-refresh"}), timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def head_checks(sha: str) -> tuple[list[dict] | None, list[dict] | None]:
+    """Every check run and commit status on `sha`, and every workflow run
+    for it: ([{name, status, conclusion, url}], [{name, status, conclusion,
+    url}]); None for a list that couldn't be read."""
+    repo = web.repo()
+    checks: list[dict] | None = []
+    page = 1
+    while checks is not None:
+        got = _get(f"repos/{repo}/commits/{sha}/check-runs?per_page=100&page={page}")
+        if got is None:
+            checks = None
+            break
+        checks += [{"name": c.get("name") or "?", "status": c.get("status") or "", "conclusion": c.get("conclusion")
+                    or "", "url": c.get("html_url") or ""} for c in got.get("check_runs") or []]
+        if len(checks) >= (got.get("total_count") or 0) or not got.get("check_runs"):
+            break
+        page += 1
+    status = _get(f"repos/{repo}/commits/{sha}/status")
+    if checks is not None and status is not None:
+        for s in status.get("statuses") or []:
+            done = s.get("state") != "pending"
+            checks.append({"name": s.get("context") or "?", "status": "completed" if done else "in_progress",
+                           "conclusion": s.get("state") if done else "", "url": s.get("target_url") or ""})
+    elif status is None:
+        checks = None
+    got = _get(f"repos/{repo}/actions/runs?head_sha={sha}&per_page=100")
+    runs = None if got is None else [
+        {"name": r.get("name") or "?", "status": r.get("status") or "", "conclusion": r.get("conclusion") or "",
+         "url": r.get("html_url") or ""} for r in got.get("workflow_runs") or []]
+    return checks, runs
+
+
 def pr_view(n: int) -> dict:
-    """The PR's state, merge state, auto-merge and checks. Reading the checks
-    needs the App's checks permission: without it, the state alone (a failed
-    check then shows as a PR that doesn't merge by the deadline)."""
-    r = gh("pr", "view", str(n), "--json", "state,mergeStateStatus,autoMergeRequest,statusCheckRollup", check=False)
-    if r.returncode:
-        r = gh("pr", "view", str(n), "--json", "state,mergeStateStatus,autoMergeRequest")
-    return json.loads(r.stdout)
+    """The PR's state, merge state, auto-merge, head commit, and every check
+    and workflow run on that commit (head_checks)."""
+    v = json.loads(gh("pr", "view", str(n), "--json", "state,mergeStateStatus,autoMergeRequest,headRefOid").stdout)
+    v["checks"], v["runs"] = head_checks(v["headRefOid"]) if v.get("headRefOid") else (None, None)
+    return v
 
 
 def update_branch(n: int) -> None:
     gh("pr", "update-branch", str(n), "--rebase", check=False)
 
 
-def arm(n: int) -> None:
-    gh("pr", "merge", str(n), "--auto", "--squash", check=False)
+def head_paths(sha: str) -> list[str]:
+    """tools/kb/allowed.py on what the PR's head `sha` changes against main:
+    the last look before a merge, at the very commit that merges (GitHub's
+    rebase of the branch made it, not the run)."""
+    import allowed
+
+    fetched = sh("git", "fetch", "-q", "origin", "main", sha, check=False).returncode == 0
+    base = git("merge-base", "origin/main", sha, check=False) if fetched else ""
+    if not base:
+        return ["paths: the PR's head couldn't be fetched to check its files"]
+    return allowed.problems(base, sha)
 
 
-def failed_checks(v: dict, required: set[str]) -> list[str]:
-    """The PR view's failed checks that main requires (any, when unknown)."""
-    failed = sorted({c.get("name") or c.get("context") or "?" for c in v.get("statusCheckRollup") or []
-                     if (c.get("conclusion") or c.get("state") or "").upper() in FAILED})
-    return [c for c in failed if not required or c in required]
+def merge_now(n: int, sha: str) -> tuple[bool, str]:
+    """Squash-merge PR `n` if its head is still `sha` and every file it
+    changes is on tools/kb/allowed.py's list: (merged, why it must not).
+    No auto-merge: GitHub's waits for the required checks only, and `build`,
+    the demo pages, isn't one (2026-12-01 a merge with it pending broke main)."""
+    if bad := head_paths(sha):
+        return False, "; ".join(bad)
+    return gh("pr", "merge", str(n), "--squash", "--match-head-commit", sha, check=False).returncode == 0, ""
+
+
+def disarm(n: int) -> None:
+    """Turn GitHub's auto-merge off: only merge_now merges (an older run armed it)."""
+    gh("pr", "merge", str(n), "--disable-auto", check=False)
+
+
+# Checks that skip on a pull request by design (the deploy and image jobs
+# for main and forks). Any other skipped check stops the merge.
+SKIPS = {"deploy", "live-check", "image-fork"}
+DONE_OK = {"success", "neutral"}
+RUN_OK = {"success", "skipped", "neutral"}
+
+
+def verdict(v: dict, required: set[str]) -> tuple[str, list[dict]]:
+    """('green' | 'pending' | 'red', the checks that make it so) for a PR
+    view: green only when every check and workflow run on the head is
+    completed and successful (a skip only for SKIPS), every required check
+    is among them, and at least one of each was read."""
+    checks, runs = v.get("checks"), v.get("runs")
+    if checks is None or runs is None:
+        return "pending", [{"name": "the head's checks couldn't be read", "url": ""}]
+    red = [c for c in checks if (c.get("status") or "").lower() == "completed"
+           and (c.get("conclusion") or "").lower() not in DONE_OK
+           and not ((c.get("conclusion") or "").lower() == "skipped" and c.get("name") in SKIPS)]
+    red += [{**r, "name": f"workflow {r.get('name')}"} for r in runs
+            if (r.get("status") or "").lower() == "completed" and (r.get("conclusion") or "").lower() not in RUN_OK]
+    if red:
+        return "red", red
+    waiting = [c for c in [*checks, *runs] if (c.get("status") or "").lower() != "completed"]
+    names = {c.get("name") for c in checks}
+    waiting += [{"name": f"{r} (not started)", "url": ""} for r in sorted(required - names)]
+    if waiting or not checks or not runs:
+        return "pending", waiting
+    return "green", []
+
+
+def failed_tests(checks: list[dict]) -> list[str]:
+    """The tests a red check's log names (`FAILED tests/...`), when the log
+    can be read with GH_TOKEN; [] otherwise (the check's link says where)."""
+    out = []
+    for c in checks:
+        m = re.search(r"/job/(\d+)", c.get("url") or "")
+        if not m:
+            continue
+        r = gh("api", f"repos/{web.repo()}/actions/jobs/{m.group(1)}/logs", check=False)
+        for line in (r.stdout or "").splitlines() if r.returncode == 0 else []:
+            if t := re.search(r"\b(?:FAILED|ERROR) (tests/\S+)", line):
+                name = re.sub(r"[^\w./:\[\]=-]", "", t.group(1))[:200]
+                if name not in out:
+                    out.append(name)
+    return out[:15]
+
+
+def red_detail(n: int, red: list[dict]) -> str:
+    names = ", ".join(f"`{SAFE.sub('', c.get('name') or '?')}`" + (f" ({c['url']})" if c.get("url") else "")
+                      for c in red[:8])
+    tests = failed_tests(red)
+    return (f"PR #{n}: check failed: {names}"
+            + (f"; failing tests: {', '.join(f'`{t}`' for t in tests)}" if tests else ""))
 
 
 def shepherd(n: int, required: set[str], deadline_s: int = SHEPHERD_S, poll_s: int = POLL_S, view=pr_view,
-             update=update_branch, arm=arm, sleep=time.sleep, now=time.monotonic,
-             regen: bool = False) -> tuple[str, str]:
+             update=update_branch, merge=merge_now, sleep=time.sleep, now=time.monotonic,
+             regen: bool = False, disarm=disarm) -> tuple[str, str]:
     """Stay with PR `n` until it merges: ('merged' | 'red' | 'stuck' | 'moved', why).
-    `regen`: a conflict with main is `moved` (the change is made again), not red."""
+    It merges the PR itself, pinned to the head commit, once every check on
+    that commit has read green on two polls in a row (a workflow that
+    starts late shows up in between). `regen`: a conflict with main is
+    `moved` (the change is made again), not red."""
     end = now() + deadline_s
-    state = "UNKNOWN"
+    state, green_at = "UNKNOWN", None
     while True:
         v = view(n)
         if v["state"] == "MERGED":
             return "merged", ""
         if v["state"] == "CLOSED":
             return "red", f"PR #{n} was closed without merging"
-        failed = failed_checks(v, required)
-        if failed:
-            return "red", f"PR #{n}'s required checks failed: {', '.join(failed)}"
+        if v.get("autoMergeRequest"):
+            disarm(n)
         state = v.get("mergeStateStatus") or "UNKNOWN"
         if state == "DIRTY":
             return ("moved" if regen else "red"), f"PR #{n} conflicts with main"
+        sha = v.get("headRefOid") or ""
+        got, which = verdict(v, required)
+        if got == "red":
+            return "red", red_detail(n, which)
         if state == "BEHIND":
             update(n)
-            arm(n)
-        elif not v.get("autoMergeRequest"):
-            arm(n)
+            green_at = None
+        elif got == "green" and green_at == sha:
+            done, refused = merge(n, sha)
+            if refused:
+                return "red", f"PR #{n}: {refused}"
+            if done and view(n)["state"] == "MERGED":
+                return "merged", ""
+        else:
+            green_at = sha if got == "green" else None
         if now() >= end:
-            return "stuck", f"PR #{n} didn't merge in {deadline_s // 60} minutes (merge state {state})"
-        sleep(poll_s)
+            left = ", ".join(SAFE.sub("", c.get("name") or "?") for c in which[:6]) or f"merge state {state}"
+            return "stuck", f"PR #{n} didn't merge in {deadline_s // 60} minutes (waiting on: {left})"
+        sleep(max(poll_s, ANON_POLL_S) if ANON["used"] else poll_s)
 
 
 def exit_code(outcome: str, last: bool = True) -> int:
@@ -222,12 +365,81 @@ def why_text(outcome: str, n: int | None, detail: str, gates_md: str) -> str:
     pr = f"PR #{n}" if n else "The PR"
     if outcome == "refused":
         return f"{pr} is open, not merged: the gates refused it.\n\n{gates_md}"
-    if outcome == "auto":
-        return f"{pr} passed the gates; {detail}."
     if outcome == "moved":
         return (f"{pr} wasn't merged: main kept moving and the change still conflicted after it was made again "
                 f"on it; the next watch run makes it again on the current main.")
+    if outcome == "held":
+        return f"{pr} wasn't touched: {detail}"
     return f"{pr} passed the gates but wasn't merged: {detail}"
+
+
+# The watch's one issue for a stop of its PR (tools/kb/watch.py leaves the
+# kinds' own issues to their own refusals: a licence, a contract, a format).
+STOP_KIND = "refused-watch"
+STOP_TITLE = "KB watch: the update is stopped"
+# Written to --why-out for the kinds a PR-level stop holds back: watch.py
+# then keeps no issue of their own for it (2026-11-26 and 12-01: one failing
+# test was copied into two to four kind issues, each with a wrong "Next").
+PR_STOP = "@pr-stop"
+
+REBUILT = ("The watch rebuilds PR #{n} from main on every run, so once main (or the upstream release) no longer has "
+           "the cause, the PR merges itself and this issue closes.")
+
+
+def decide(outcome: str, n: int | None, refused: list[str]) -> str:
+    """What a person decides or fixes, for a stop of the watch's PR."""
+    if outcome == "held":
+        return (f"A person pushed commits to the bot's branch `kb-watch` (PR #{n}), so the job no longer rewrites "
+                f"it. Merge or close PR #{n} yourself; the next run then rebuilds the update from main.")
+    if outcome in ("red",):
+        return ("Read the failing test above. If it pins a value this update moved for a good reason (a drop rate, "
+                "a kill count, a price, a pick), make it read the value from the data or assert an invariant, in a "
+                "PR to main. If the update broke an answer, fix the exporter or the code that reads the data on "
+                "main. Nothing to do on the PR itself.")
+    if outcome in ("stuck", "moved"):
+        return ("Nothing to decide yet: the checks or main kept moving. The next run tries again; read the PR if "
+                "it repeats.")
+    lines = []
+    if any(r.startswith("paths:") for r in refused):
+        lines.append("Paths: the update writes outside the list the job may merge alone. Read those files in the "
+                     "PR. If an exporter now writes there on purpose, add the path to `tools/kb/allowed.py` in a "
+                     "PR to main and say there whether anything (a player's machine, CI) runs, imports or "
+                     "downloads it; if not, fix the exporter on main.")
+    if any(r.startswith(("foreverdb", "ForeverDB")) or "emptied" in r or "lost" in r for r in refused):
+        lines.append("Shrink guard: a table emptied or lost more than its share. Check the upstream data: if the "
+                     "source really dropped it, that is a decision about what we still answer (say it in a PR "
+                     "to main that changes the floor in `data/kb/budget.json` or the export); if our exporter "
+                     "misread a new format, fix it on main.")
+    if any(r.startswith("size:") for r in refused):
+        lines.append("Size budget: consolidate the over-budget file (merge repeated statements, drop superseded "
+                     "ones) or raise its cap in `data/kb/budget.json` with the reason.")
+    if not lines:
+        lines.append("Read the gates' reasons above and fix the cause on main (a data check that is wrong) or "
+                     "accept that upstream is wrong and wait for its next release.")
+    return "\n".join(f"- {x}" for x in lines)
+
+
+def stop_body(outcome: str, n: int | None, reason: str, refused: list[str], run: str) -> str:
+    return (f"The watch's update did not merge ({run}).\n\n## Why\n{reason}\n\n## What a person decides\n"
+            f"{decide(outcome, n, refused)}\n\n{REBUILT.format(n=n or '?')}\n")
+
+
+def foreign_commits(n: int) -> list[str]:
+    """The PR's commits a person wrote (any author but the job's bot)."""
+    r = gh("pr", "view", str(n), "--json", "commits", check=False)
+    if r.returncode:
+        return ["(its commits couldn't be read)"]
+    commits = json.loads(r.stdout or "{}").get("commits") or []
+    return [c.get("oid", "?")[:8] for c in commits
+            if any((a.get("email") or "") != BOT_EMAIL for a in c.get("authors") or [{}])]
+
+
+def close_superseded(n: int, main_sha: str) -> None:
+    """Close the watch's PR whose content main already holds (a person
+    merged the same update by hand), and its stop issue."""
+    gh("pr", "close", str(n), "--delete-branch", "--comment",
+       f"Closed by the refresh job: rebuilt on main {main_sha[:12]}, the update changes nothing, so main already "
+       "holds everything this PR carried.", check=False)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -254,6 +466,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prepared", help="a --rebase-out file: the rebase is done, don't fetch or gate again")
     a = ap.parse_args(argv)
     gh_out = os.environ.get("GITHUB_OUTPUT")
+    watching = a.branch == WATCH_BRANCH
 
     def output(**kv):
         print(json.dumps(kv))
@@ -267,7 +480,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(prep))
         return 0
     if a.check_open:
-        n = open_pr(a.branch)
+        # The watch's change is deterministic: every watch run makes it again
+        # from the current main and replaces the open PR's branch, so an open
+        # PR (refused, red or conflicting) never holds the run back.
+        # 2026-11-30: #430 sat refused all day, and each run added nothing.
+        n = None if watching else open_pr(a.branch)
         output(pr=n or "")
         return 0
     if a.failed:
@@ -283,7 +500,8 @@ def main(argv: list[str] | None = None) -> int:
     state_rel = "data/kb/watch.json"
     seen = {"main": a.base}  # main as last fetched: what an issue compares with when nothing merged
 
-    def finish(outcome: str, n: int | None = None, detail: str = "", gates_md: str = "") -> int:
+    def finish(outcome: str, n: int | None = None, detail: str = "", gates_md: str = "",
+               refused: list[str] | None = None) -> int:
         landed = outcome == "merged"
         code = exit_code(outcome, a.last or not a.regen)
         if landed:  # main now holds the PR, rebased or not
@@ -297,13 +515,22 @@ def main(argv: list[str] | None = None) -> int:
         if a.why_out and reason:
             p = Path(a.why_out)
             why = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-            why.update({k: reason for k in kinds if k not in why})
+            # The watch's PR-level stop has one issue (below); the kinds point there.
+            mark = f"{PR_STOP} PR #{n}" if a.mode == "watch" else reason
+            why.update({k: mark for k in kinds if k not in why})
             p.write_text(json.dumps(why, indent=1) + "\n", encoding="utf-8")
-        if a.mode != "watch" and outcome != "nothing" and code == exit_code(outcome):
-            did = web.keep_issue(web.GitHub(web.repo()), f"refused-{a.mode}", LABEL,
-                                 f"KB {a.mode}: a change wasn't merged",
-                                 None if landed else f"{reason}\n\nThe next {a.mode} run that merges closes this.",
-                                 "The next run merged.")
+        if outcome != "nothing" and code == exit_code(outcome):
+            if a.mode == "watch":
+                import watch
+
+                body = None if landed else stop_body(outcome, n, reason, refused or [], watch.run_link())
+                did = web.keep_issue(web.GitHub(web.repo()), STOP_KIND, LABEL, STOP_TITLE, body,
+                                     f"PR #{n} merged.")
+            else:
+                did = web.keep_issue(web.GitHub(web.repo()), f"refused-{a.mode}", LABEL,
+                                     f"KB {a.mode}: a change wasn't merged",
+                                     None if landed else f"{reason}\n\nThe next {a.mode} run that merges closes this.",
+                                     "The next run merged.")
             print(f"issue: {did}")
         if a.landed_out and landed:
             p = Path(a.landed_out)
@@ -316,8 +543,25 @@ def main(argv: list[str] | None = None) -> int:
             print(f"main moved and the change conflicts with it ({detail}): the workflow makes it again on main")
         return code
 
+    earlier = open_pr(a.branch)
+    mine = foreign_commits(earlier) if earlier and watching else []
+    if mine:
+        return finish("held", earlier, f"a person pushed {len(mine)} commit(s) to `kb-watch` ({', '.join(mine[:5])}): "
+                      "the job leaves the branch alone.")
     if not git("rev-list", f"{a.base}..HEAD"):
-        earlier = open_pr(a.branch)
+        why_now = json.loads(Path(a.why_out).read_text(encoding="utf-8") or "{}") \
+            if a.why_out and Path(a.why_out).exists() else {}
+        if watching and a.mode == "watch" and not why_now:
+            # Rebuilt on main, the update is empty: main already has it (a person
+            # merged the same update by hand: #452 and #457 on 2026-12-01), so
+            # nothing is stopped any more. Not when a kind was refused or a step
+            # failed (a reason in --why-out): an empty lane then proves nothing.
+            if earlier:
+                close_superseded(earlier, a.base)
+            print("issue:", web.keep_issue(web.GitHub(web.repo()), STOP_KIND, LABEL, STOP_TITLE, None,
+                                           "Rebuilt on main, the update changes nothing: main already holds it."))
+            print(f"nothing committed{f': PR #{earlier} closed, main already holds it' if earlier else ''}")
+            return finish("nothing")
         print(f"nothing committed; PR #{earlier} from an earlier run is open: the run's reconcile job keeps it "
               "(tools/kb/reconcile.py, red while it waits)" if earlier else "nothing committed: nothing to land")
         return finish("nothing")
@@ -328,16 +572,15 @@ def main(argv: list[str] | None = None) -> int:
     seen["main"] = prep["main"]
     if prep["state"] == "conflict":
         if a.regen:
-            return finish("moved", open_pr(a.branch), "the rebase on main conflicts")
+            return finish("moved", earlier, "the rebase on main conflicts")
         result = {"ok": False, "refused": ["main moved during the run and the change conflicts with it"]}
         gates_md = "**Gates: refused.**\n\n- main moved during the run and the change conflicts with it\n"
     elif prep["state"] == "rebased":
         result = json.loads(Path(prep["gates"]).read_text(encoding="utf-8"))
         gates_md = Path(prep["gates_md"]).read_text(encoding="utf-8")
-    sha = git("rev-parse", "HEAD")
     git("push", "-f", "origin", f"HEAD:refs/heads/{a.branch}")
     body = (Path(a.body_file).read_text(encoding="utf-8") if a.body_file else "") + "\n\n" + gates_md
-    n = open_pr(a.branch)
+    n = earlier or open_pr(a.branch)
     if n:
         gh("pr", "edit", str(n), "--title", a.title, "--body-file", "-", stdin=body)
     else:
@@ -348,11 +591,11 @@ def main(argv: list[str] | None = None) -> int:
         gh("label", "create", REFUSED, "--color", "b60205", "--force",
            "--description", "KB refresh job: the gates refused it, a person decides", check=False)
         gh("pr", "edit", str(n), "--add-label", REFUSED, check=False)
-        return finish("refused", n, gates_md=gates_md)
+        refused = result.get("refused") or []
+        return finish("refused", n, refused=refused,
+                      gates_md=gates_md or "**Gates: refused.**\n\n" + "".join(f"- {r}\n" for r in refused))
     gh("pr", "edit", str(n), "--remove-label", REFUSED, check=False)
-    outcome, detail = merge(n, sha)
-    if outcome == "auto":
-        outcome, detail = shepherd(n, required_checks(), regen=a.regen)
+    outcome, detail = shepherd(n, required_checks(), regen=a.regen)
     if outcome == "merged":
         gh("api", "-X", "DELETE", f"repos/{web.repo() or ''}/git/refs/heads/{a.branch}",
            check=False)
