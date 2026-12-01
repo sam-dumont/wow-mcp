@@ -309,7 +309,9 @@ def _shards(paths: set[str], n: int) -> dict[str, int]:
     for browser in (True, False):
         pool = sorted(p for p in paths if ("browser" in Path(p).name) == browser)
         load = [0.0] * n
-        for path, k in ({} if browser else RUN_ALONE).items():
+        # WOW_SHARD_RUN_ALONE=false: ci.yml's scope runs none of them here.
+        alone = {} if browser or os.environ.get("WOW_SHARD_RUN_ALONE") == "false" else RUN_ALONE
+        for path, k in alone.items():
             if path not in paths and k <= n:
                 load[k - 1] += float(times.get(path, 0)) * RUNNER_WORKERS
         for path in sorted(pool, key=lambda p: -float(times.get(p, default))):

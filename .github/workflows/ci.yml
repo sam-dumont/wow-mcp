@@ -17,14 +17,61 @@ permissions:
   contents: read
 
 jobs:
+  # What this change can break (tools/ci_scope.py, the rules
+  # `make test-changed` reads): one output per heavy job below, which reads
+  # it in its `if:`, and the test files for the pytest and browser parts. A
+  # pull request and a push to main run what their diff can break; a release
+  # (release.yml calls this from its workflow_dispatch) and a manual run run
+  # everything. An unknown path, the lock, pyproject.toml, conftest, any
+  # .github file or the rules themselves run everything. A job the scope
+  # skips reports "Success" under its name (GitHub: "A job that is skipped
+  # will report its status as Success"), so `windows` and `image` stay
+  # required; `test` fails if this job did not answer.
+  changes:
+    if: github.repository_id == '1464458020'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      pytest: ${{ steps.scope.outputs.pytest }}
+      pytest_files: ${{ steps.scope.outputs.pytest_files }}
+      pytest_shards: ${{ steps.scope.outputs.pytest_shards }}
+      mcp_eval: ${{ steps.scope.outputs.mcp_eval }}
+      eval_shard: ${{ steps.scope.outputs.eval_shard }}
+      browser: ${{ steps.scope.outputs.browser }}
+      browser_files: ${{ steps.scope.outputs.browser_files }}
+      browser_shards: ${{ steps.scope.outputs.browser_shards }}
+      logsql: ${{ steps.scope.outputs.logsql }}
+      windows: ${{ steps.scope.outputs.windows }}
+      image: ${{ steps.scope.outputs.image }}
+      compose: ${{ steps.scope.outputs.compose }}
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's base and the push's `before` must be here.
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 tools/ci_scope.py --event "$EVENT" --base "$BASE" --head "$HEAD"
+
   # The suite in four parts side by side, whole test files each, split by
   # their measured time (tests/conftest.py --shard, tests/shard_times.json):
   # one job on a runner's 4 cores took 12 to 20 minutes and hit its limit on
   # main (2026-11-22). Three parts split by the hash of the path were 5, 12
   # and 17 minutes, and a slow runner cancelled the 17 at 20 (#235).
   # Rerun tools/shard_times.py when one part's time pulls away from the others.
+  # A scoped run gets only its test files, in as many parts as their
+  # measured time needs (tools/ci_scope.py), four for the whole suite.
   pytest:
-    if: github.repository_id == '1464458020'
+    needs: changes
+    if: github.repository_id == '1464458020' && (needs.changes.outputs.pytest == 'true' || needs.changes.outputs.mcp_eval == 'true')
     runs-on: ubuntu-24.04
     # A hang (2026-11-19: the apt step of the browser install, 30 min) stops
     # here, not at GitHub's 6-hour default; a stuck test stops at --timeout
@@ -34,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.changes.outputs.pytest_shards) }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
         with:
@@ -70,7 +117,7 @@ jobs:
       # One stdio session per scenario, shared by its questions. Running this file
       # alone keeps the other xdist workers from competing with its MCP servers.
       - name: MCP answers and probes
-        if: matrix.shard == 2
+        if: needs.changes.outputs.mcp_eval == 'true' && matrix.shard == fromJSON(needs.changes.outputs.eval_shard)
         run: uv run pytest -q -rs --timeout 300 --durations 0 tests/test_eval_mcp.py
       # Everything but the browser suites, on every core; docker compose and
       # Polestar tests (ci_only) are in, they skip without their tool.
@@ -79,9 +126,19 @@ jobs:
       # minutes and say nothing (part 2 on 4a1cacc, 2026-11-23). The slowest
       # takes about 20 s on a laptop. --durations 0: every test's time, which
       # tools/shard_times.py reads back from these logs to split the parts.
-      - run: >-
-          uv run pytest -q -rs -n auto -m "not browser" --timeout 300 --durations 0
-          --ignore=tests/test_eval_mcp.py --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+      # FILES: the scope's test files, empty for the whole suite. Exit 5:
+      # this part was given none of them (tests/conftest.py's split).
+      - if: needs.changes.outputs.pytest == 'true'
+        env:
+          FILES: ${{ needs.changes.outputs.pytest_files }}
+          WOW_SHARD_RUN_ALONE: ${{ needs.changes.outputs.mcp_eval }}
+        run: |
+          read -ra files <<< "$FILES"
+          rc=0
+          uv run pytest -q -rs -n auto -m "not browser" --timeout 300 --durations 0 \
+            --ignore=tests/test_eval_mcp.py --shard ${{ matrix.shard }}/${{ strategy.job-total }} "${files[@]}" || rc=$?
+          if [ "$rc" = 5 ]; then echo "no test file of this change in this part"; rc=0; fi
+          exit "$rc"
 
   # The browser suites, Chromium and WebKit, on every pull request (owner,
   # 2026-11-29: "yeah after the cull"). Until then only release.yml ran
@@ -92,13 +149,14 @@ jobs:
   # step that can hang has its own timeout. Not in `test`'s needs yet: it
   # becomes a required check once it has passed on a few pull requests.
   browser:
-    if: github.repository_id == '1464458020' && github.event_name == 'pull_request'
+    needs: changes
+    if: github.repository_id == '1464458020' && github.event_name == 'pull_request' && needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/3", "2/3", "3/3"]
+        shard: ${{ fromJSON(needs.changes.outputs.browser_shards) }}
     env:
       # A browser that can't start fails the test instead of skipping it
       # (tests/conftest.py): a gate that skips proves nothing.
@@ -140,25 +198,39 @@ jobs:
         timeout-minutes: 20
         env:
           SHARD: ${{ matrix.shard }}
+          FILES: ${{ needs.changes.outputs.browser_files }}
         # A cold dashboard builds its DuckDB copy while the browser loads:
-        # one dashboard at a time on a runner, so no -n.
-        run: uv run --frozen pytest -q -rs -m browser --durations=5 --ignore=tests/test_demo_complete_browser.py --shard "$SHARD"
+        # one dashboard at a time on a runner, so no -n. FILES: the scope's
+        # browser files, empty for all of them.
+        run: |
+          read -ra files <<< "$FILES"
+          uv run --frozen pytest -q -rs -m browser --durations=5 --ignore=tests/test_demo_complete_browser.py --shard "$SHARD" "${files[@]}"
 
   # The required check: the parts' result and logsql's, then what needs the
   # whole tree once. It runs when a part failed too (a skipped required check
   # would count as passed). logsql is in it because it was not required on
   # its own: #240 and #241 auto-merged with it red, and main served a cache
   # that never saw an upload on a real VictoriaLogs until #242 (2026-11-24).
+  # A part or logsql skipped by the scope passes here only when the scope
+  # answered and said nothing in this change reaches it.
   test:
     if: ${{ !cancelled() && github.repository_id == '1464458020' }}
-    needs: [pytest, logsql]
+    needs: [changes, pytest, logsql]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: the change's scope was read
+        run: test "${{ needs.changes.result }}" = success
       - name: every part of the suite passed
-        run: test "${{ needs.pytest.result }}" = success
+        run: >-
+          test "${{ needs.pytest.result }}" = success ||
+          { test "${{ needs.pytest.result }}" = skipped && test "${{ needs.changes.outputs.pytest }}" = false &&
+          test "${{ needs.changes.outputs.mcp_eval }}" = false && echo "nothing in this change reaches the suite"; }
       - name: the queries passed against a real VictoriaLogs
-        run: test "${{ needs.logsql.result }}" = success
+        run: >-
+          test "${{ needs.logsql.result }}" = success ||
+          { test "${{ needs.logsql.result }}" = skipped && test "${{ needs.changes.outputs.logsql }}" = false &&
+          echo "nothing in this change reaches the LogsQL engine"; }
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
         with:
           egress-policy: audit
@@ -181,7 +253,8 @@ jobs:
   # is tested here). A step rather than `services:`, which can't pass flags:
   # VictoriaLogs' default 7-day retention would drop the test rows on arrival.
   logsql:
-    if: github.repository_id == '1464458020'
+    needs: changes
+    if: github.repository_id == '1464458020' && needs.changes.outputs.logsql == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -260,7 +333,8 @@ jobs:
   # with a fresh Windows's execution policy and an accented profile folder,
   # and a 0.6.1 install updating itself (tests/test_windows_e2e.py). No harden-runner: it supports Linux only.
   windows:
-    if: github.repository_id == '1464458020'
+    needs: changes
+    if: github.repository_id == '1464458020' && needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -288,7 +362,8 @@ jobs:
         run: 'echo "::notice title=image::image build skipped: no dhi.io credentials, forks can''t read secrets"'
 
   image:
-    if: github.repository_id == '1464458020' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    needs: changes
+    if: github.repository_id == '1464458020' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -377,6 +452,7 @@ jobs:
           docker rm -f ui-public ui-full
       # The isolated demo from docs/self-host/demo.md, with this build in place of the release digest.
       - name: The compose kit serves all nine dressed client models
+        if: needs.changes.outputs.compose == 'true'
         working-directory: deploy/compose
         env:
           COMPOSE_FILE: compose.yaml,compose.demo.yaml

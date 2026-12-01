@@ -27,7 +27,8 @@ make test-changed           # only the tests your diff can break
 ```
 
 `tools/test_changed.py` diffs against the merge-base with `origin/main` and maps
-each changed path to test files (the `RULES` table at its top): the knowledge
+each changed path to test files (the `RULES` table in `tools/change_rules.py`, which
+CI's scope reads too, below): the knowledge
 base runs the KB tests, `shipper/` the shipper tests, `wowstats/<module>.py` the
 module's tests and every test that reaches it through its imports (followed
 transitively, lazy imports inside a function included: a page test imports `views`,
@@ -90,6 +91,35 @@ last two when installed).
 A pull request is ready when ruff and the tests that cover the change pass,
 plus both image builds when it touches `data/`, `pyproject.toml` or the
 Dockerfile. The whole list above runs once before a release.
+
+### What CI runs for a change
+
+`ci.yml` and `pages.yml` start with a `changes` job, `tools/ci_scope.py`, which reads the
+same rules table as `make test-changed` and answers one output per heavy job: the pytest
+parts (with the test files, in as many parts as their measured time in
+`tests/shard_times.json` needs, four for the whole suite), the "MCP answers and probes"
+step, the browser parts (with their files), `logsql`, `windows`, `image`, the compose
+kit's nine client models (a step of `image`) and the demo (`site/scripts/build-demo.sh`
+and its browser check in `pages.yml`). Each job reads its output in its `if:`.
+`python3 tools/ci_scope.py --event pull_request --paths <path>...` shows what a change
+would run.
+
+- A pull request and a push to `main` run what their diff can break. A release
+  (`release.yml` calls `ci.yml` from its own run, before anything is published), a
+  manual run of either workflow on any branch, and the daily pages build run everything.
+- Everything also runs for a path no rule knows, a path the rules send to the whole
+  suite (`data/`, `tools/fixtures/`), the lock, `pyproject.toml`, `conftest.py`, the
+  Makefile, anything under `.github/`, the scope and its rules (so a pull request can't
+  narrow its own checks), and a file the knowledge base's job may merge by itself
+  (`tools/kb/allowed.py`: `tools/kb/land.py` merges only once every check has passed).
+- A job the scope skips reports "Success" under its name (GitHub's documented
+  behaviour for a job skipped by `if:`), so the required `windows` and `image` don't
+  wait. `test` fails when the `changes` job did not answer, and passes a skipped part or
+  `logsql` only when the scope said nothing in the change reaches it.
+- To check the demo on a branch whose diff doesn't reach it: Actions > pages > Run
+  workflow on that branch.
+- `tests/test_ci_scope.py` fails when a job of a pull request's workflows neither reads
+  the scope nor is listed in `ALWAYS_ON` in `tools/ci_scope.py`.
 
 ## Evaluating the analysis
 
@@ -255,7 +285,9 @@ Write the pages as plain GitHub Markdown; the site adds four things on top:
   diagram asks for it). `src/components/Footer.astro` holds these three scripts.
 
 `.github/workflows/pages.yml` builds the site on every push to `main` and deploys it to GitHub
-Pages once the repository is public; before that, and on pull requests, the build is a
+Pages once the repository is public, when the push reaches the demo (above: a push that
+doesn't is built without the demo and not deployed, so the live site keeps its demo until
+the release's or the daily build); before that, and on pull requests, the build is a
 `site-preview` artifact.
 
 ## Made-up data only
