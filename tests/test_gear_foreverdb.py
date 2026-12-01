@@ -119,9 +119,14 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     What's left (2026-11-24): 5 items no client data has (Forever hotfixes
     the maintainer's client never received: Expeditionary's Cape...) and 3
     items only Classic Era describes (Grand Marshal's Warhammer, Marshal's
-    Satin Grips and Handwraps), which Forever re-itemised."""
+    Satin Grips and Handwraps), which Forever re-itemised.
+
+    ForeverDB's ladder leaves out the spell power the game adds to a caster
+    weapon and an equip spell's (the item's `spell_power`, 2026-12-01: Staff
+    of Jordan's +60 shows in the game's tooltip, not on the ladder). Taken
+    off again, the rest of each item still lands on their score."""
     game = gear.game_items()["items"]
-    same = off = missing = 0
+    same = off = missing = added = 0
     off_from = set()
     for slug, (cls, key) in SPECS.items():
         d = ladders[slug]
@@ -132,7 +137,12 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                     info = ref.item(iid)
                     if info is None:
                         missing += 1
-                    elif abs(gear.score_with(info, w) - sc) <= 0.05 + 1e-6:
+                        continue
+                    extra = game[str(iid)].get("spell_power")
+                    if extra:
+                        added += 1
+                        info = {**info, "stats": {k: v - (extra.get(k) or 0) for k, v in info["stats"].items()}}
+                    if abs(gear.score_with(info, w) - sc) <= 0.05 + 1e-6:
                         same += 1
                     else:
                         off += 1
@@ -140,15 +150,20 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     assert same >= 36_674, (same, off, missing)  # of 36,746 on 2026-11-24
     assert missing <= 54 and off <= 18, (missing, off)
     assert off_from <= {"era"}, off_from  # Forever's own rows are all exact
+    assert added, "no ladder item carries the game's added spell power"
 
 
 def test_the_five_items_from_the_game(ref):
-    """The owner's examples (2026-11-24), as ForeverDB.net shows them."""
+    """The owner's examples (2026-11-24), as ForeverDB.net shows them, plus
+    the +36 damage and healing the game gives Spine of the Devourer as a
+    caster weapon (its Wowhead Forever tooltip, 2026-12-01), which
+    ForeverDB.net leaves out."""
     staff, rod, wraps, spine, scepter = (ref.item(i) for i in (2549, 9381, 286989, 273040, 7001))
     assert staff["stats"] == pytest.approx({"sta": 15, "spShadow": 37, "dps": (46 + 70) / 2 / 2.6})
     assert rod["stats"] == pytest.approx({"heal": 9, "sp": 3, "dps": (42 + 79) / 2 / 1.7})
     assert wraps["stats"] == {"armor": 31, "hitRating": 10, "int": 9} and wraps["set"] == {"spi": 2.0}
-    assert spine["stats"] == pytest.approx({"sta": 14, "spellPen": 3, "dps": (80 + 120) / 2 / 3.6})
+    assert spine["stats"] == pytest.approx({"sta": 14, "spellPen": 3, "sp": 36, "heal": 36,
+                                            "dps": (80 + 120) / 2 / 3.6})
     assert scepter["stats"] == pytest.approx({"spi": 3, "spShadow": 6, "dps": (30 + 57) / 2 / 1.5})
     assert ref.data["names"]["286989"] == "Violet Sorcerer's Wraps"
 

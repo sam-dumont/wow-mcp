@@ -36,7 +36,27 @@ ladder items equal):
   SpellEffect) as ForeverDB scores them: hit 10 and crit 14 rating a
   percent, the first spell's attack power (a creature-type one too); a hit
   that only works with a bow, gun or crossbow (SpellEquippedItems) is
-  `rangedHit`, which only a hunter's score counts.
+  `rangedHit`, which only a hunter's score counts;
+- spell damage and healing on an equip spell (an aura raising spell damage,
+  13, or healing, 135): all magic schools at once is `sp` (and `heal`, the
+  same number, when the spell raises both: "+X damage and healing"), one
+  school is `spShadow`, `spFire`... Like attack power, the first equip
+  spell that carries a line counts: Forever's "doubled in Marsh and Swamp
+  areas" is a second spell of the same kind (Briarwood Reed, Cleansed
+  Vilebranch Icon). An equip aura of that kind with no stat key (a few
+  schools but not all) is left out and counted in `source.equip_not_scored`;
+- a caster weapon's spell power, which Forever adds in the game from the
+  item's own flags (ItemSparse Flags_4): 0x200 gives "+X damage and
+  healing" of twice the item's stat budget (RandPropPoints, first column),
+  0x400 a healing weapon's "healing by up to H and damage by up to D", D
+  1.25 times that budget rounded down, H 3.75 times it to the nearest, a
+  half down. Measured on
+  the item lists that show it (Wowhead Forever tooltips, the Forever
+  Leveling BiS addon's list, 2026-12-01): 134 of 134 spell power weapons
+  exact; healing weapons 37 of 41, the other 4 one point of healing off
+  the game's. The weapon damage the game lowers on those weapons is not
+  read here (it counts for melee scores only). Each such entry names the
+  added stats in `spell_power`, so a test can take them off again.
 
 Set bonuses stay ForeverDB's (data/foreverdb-weights.json `sets`): its
 shares equal the client's ItemSet and ItemSetSpell bonuses on all 416 pieces
@@ -72,6 +92,35 @@ FILE_TABLES = ("ItemSparse", "Item", "RandPropPoints", "ItemDamageOneHand", "Ite
                "ItemDamageWand", "ItemArmorTotal", "ArmorLocation", "ItemArmorQuality", "ItemArmorShield",
                "ItemEffect", "ItemXItemEffect", "SpellEffect", "SpellEquippedItems", "ItemLimitCategory")
 HOTFIX_LIMIT_CATEGORY = 0x7BBA1EB1
+# Equip spells changed by hotfix: WoWDBDefs' table hashes and Forever 1.60
+# layouts (ItemXItemEffect 96F083AD, ItemEffect 4CA77678, SpellEffect
+# 5362E3D4; the record id is the row's id, the relation comes last).
+HOTFIX_EFFECT_TABLES = {
+    0x00CB674F: ("ItemXItemEffect", "<ii", ("ItemEffectID", "ItemID")),
+    0x4002A5B1: ("ItemEffect", "<BBhiiHiHi", ("LegacySlotIndex", "TriggerType", "Charges", "CoolDownMSec",
+                                             "CategoryCoolDownMSec", "SpellCategoryID", "SpellID",
+                                             "ChrSpecializationID", "PlayerConditionID")),
+    0xF04238A5: ("SpellEffect", "<hhiIfiiffiiifffifffffffii2i2I4i2hi",
+                 ("EffectAura", "DifficultyID", "EffectIndex", "Effect", "EffectAmplitude", "EffectAttributes",
+                  "EffectAuraPeriod", "EffectBonusCoefficient", "EffectChainAmplitude", "EffectChainTargets",
+                  "EffectItemType", "EffectMechanic", "EffectPointsPerResource", "EffectPos_facing",
+                  "EffectRealPointsPerLevel", "EffectTriggerSpell", "BonusCoefficientFromAP", "PvpMultiplier",
+                  "Coefficient", "Variance", "ResourceCoefficient", "GroupSizeBasePointsCoefficient",
+                  "EffectBasePointsF", "ScalingClass", "Node__Field_12_0_0_63534_001", "EffectMiscValue_0",
+                  "EffectMiscValue_1", "EffectRadiusIndex_0", "EffectRadiusIndex_1", "EffectSpellClassMask_0",
+                  "EffectSpellClassMask_1", "EffectSpellClassMask_2", "EffectSpellClassMask_3", "ImplicitTarget_0",
+                  "ImplicitTarget_1", "SpellID")),
+}
+HOTFIX_REMOVED = 2
+# Spell damage and healing auras (SpellEffect EffectAura) and their school
+# mask (EffectMiscValue_0): 126 is the six magic schools, 127 with physical.
+AURA_DAMAGE, AURA_HEALING = 13, 135
+ALL_MAGIC = 126
+# A caster weapon's flags (ItemSparse Flags_4) and its spell power as a
+# multiple of the stat budget's first column (measured: see the docstring).
+CASTER_SPELL_POWER, CASTER_HEALING = 0x200, 0x400
+SPELL_POWER_PER_BUDGET = 2.0
+HEALER_DAMAGE_PER_BUDGET, HEALER_HEALING_PER_BUDGET = 1.25, 3.75
 ERA_TABLES = ("ItemSparse", "Item", "ItemEffect", "SpellEffect")
 # Weapons and armour the gear advice can score: wearable slots, no shirts,
 # tabards, bags, ammo or quivers (wowstats.gear SLOTS_OF).
@@ -98,8 +147,14 @@ CHECKS = {
     "2549": {"name": "Staff of the Shade", "stats": {"sta": 15, "spShadow": 37, "dps": 22.3077}},
     "9381": {"name": "Earthen Rod", "stats": {"heal": 9, "sp": 3, "dps": 35.5882}},
     "286989": {"name": "Violet Sorcerer's Wraps", "stats": {"int": 9, "hitRating": 10, "armor": 31}},
-    "273040": {"name": "Spine of the Devourer", "stats": {"sta": 14, "spellPen": 3, "dps": 27.7778}},
+    "273040": {"name": "Spine of the Devourer", "stats": {"sta": 14, "spellPen": 3, "sp": 36, "dps": 27.7778}},
     "7001": {"name": "Gravestone Scepter", "stats": {"spi": 3, "spShadow": 6, "dps": 29.0}},
+    # Spell power the item table leaves out, as the game's tooltip shows it
+    # (Wowhead Forever, 2026-12-01): a caster weapon's, an equip spell's.
+    "873": {"name": "Staff of Jordan", "stats": {"sp": 60, "heal": 60, "int": 20, "spi": 10, "hitRating": 15}},
+    "274998": {"name": "Shadowlight Athame", "stats": {"sp": 52, "heal": 52, "int": 5, "sta": 9}},
+    "7721": {"name": "Hand of Righteousness", "stats": {"sp": 31, "heal": 94, "sta": 7, "spi": 8}},
+    "270276": {"name": "Cleansed Vilebranch Icon", "stats": {"sp": 8, "heal": 8, "critRating": 7}},
 }
 
 
@@ -120,6 +175,11 @@ def f(v) -> float:
 def half_up(x: float) -> int:
     """Rounded half away from zero (a -3.5 Spirit shows -4)."""
     return int(math.copysign(math.floor(abs(x) + 0.5), x))
+
+
+def half_down(x: float) -> int:
+    """Rounded to nearest, a half down (a caster weapon's 22.5 healing shows 22)."""
+    return math.ceil(x - 0.5)
 
 
 def wago(table: str, build: str) -> list[dict]:
@@ -195,6 +255,54 @@ def hotfix_rows(path: Path) -> tuple[int, dict, dict, dict]:
     return build, sparse, item, categories
 
 
+def hotfix_effects(path: Path) -> dict[str, dict[str, dict | None]]:
+    """ItemXItemEffect, ItemEffect and SpellEffect rows of a DBCache.bin, in
+    the CSV's shape (strings), each record's newest row: None when the
+    hotfix removed it. Forever adds equip spells to items by hotfix too."""
+    sys.path.insert(0, str(ROOT / "shipper"))
+    import wow_stats as ws
+
+    data = path.read_bytes()
+    pos = ws.HOTFIX_HEADER.get(struct.unpack_from("<I", data, 4)[0])
+    if data[:4] != b"XFTH" or pos is None:
+        raise SystemExit(f"{path}: not a hotfix cache this reads")
+    newest: dict = {}
+    n = 0
+    while pos + 32 <= len(data) and data[pos:pos + 4] == b"XFTH":
+        _region, push, _uniq, table, rid, size, status = struct.unpack_from("<iiIIIiB", data, pos + 4)
+        if size < 0 or pos + 32 + size > len(data):
+            break
+        n += 1
+        if table in HOTFIX_EFFECT_TABLES:
+            rank = (push < ws.HOTFIX_QUERIED, push, n)
+            old = newest.get((table, rid))
+            if old is None or rank > old[0]:
+                newest[(table, rid)] = (rank, status, pos + 32, size)
+        pos += 32 + size
+    out: dict[str, dict[str, dict | None]] = {name: {} for name, _f, _n in HOTFIX_EFFECT_TABLES.values()}
+    for (table, rid), (_rank, status, start, size) in newest.items():
+        name, fmt, names = HOTFIX_EFFECT_TABLES[table]
+        if status == HOTFIX_REMOVED:
+            out[name][str(rid)] = None
+        elif status == ws.HOTFIX_VALID and size == struct.calcsize(fmt):
+            values = struct.unpack_from(fmt, data, start)
+            row = {"ID": str(rid)} | {k: repr(v) if isinstance(v, float) else str(v)
+                                      for k, v in zip(names, values, strict=True)}
+            out[name][str(rid)] = row
+    return out
+
+
+def with_hotfixes(rows: list[dict], hot: dict[str, dict | None]) -> list[dict]:
+    """A file table with the hotfix cache's rows over it (by id)."""
+    by_id = {r["ID"]: r for r in rows}
+    for rid, r in hot.items():
+        if r is None:
+            by_id.pop(rid, None)
+        else:
+            by_id[rid] = r
+    return list(by_id.values())
+
+
 class Client:
     """The budget, damage, armour and effect tables of one build."""
 
@@ -216,6 +324,7 @@ class Client:
         for v in self.equip.values():
             v.sort(key=lambda e: (i(e["LegacySlotIndex"]), i(e["ID"])))
         self.ranged_only = ranged_only(t["SpellEquippedItems"])
+        self.not_scored: collections.Counter = collections.Counter()
 
     def stats(self, r: dict) -> tuple[dict[int, int], int]:
         """Stat id -> amount, and bonus armour."""
@@ -268,16 +377,26 @@ class Client:
         rating, the first spell's attack power."""
         out: dict[str, float] = {}
         ap_done = False
+        spell_done: set[str] = set()
         for e in self.equip.get(item_id, []):
             hit_key = "rangedHit" if e["SpellID"] in self.ranged_only else "hitRating"
             hit = crit = ap = 0.0
-            for a, _m, v in self.effects.get(e["SpellID"], []):
+            power: dict[str, float] = {}
+            for a, m, v in self.effects.get(e["SpellID"], []):
                 if a in (54, 55):
                     hit = max(hit, v)
                 elif a in (52, 57, 290):
                     crit = max(crit, v)
                 elif a in (99, 102):
                     ap = max(ap, v)
+                elif a == AURA_HEALING and v > 0:
+                    power["heal"] = max(power.get("heal", 0), v)
+                elif a == AURA_DAMAGE and v > 0:
+                    key = "sp" if m & ALL_MAGIC == ALL_MAGIC else SCHOOLS.get(m)
+                    if key:
+                        power[key] = max(power.get(key, 0), v)
+                    else:
+                        self.not_scored[f"damage done, school mask {m}"] += 1
             if hit:
                 out[hit_key] = out.get(hit_key, 0) + hit * 10
             if crit:
@@ -285,7 +404,28 @@ class Client:
             if ap and not ap_done:
                 out["ap"] = out.get("ap", 0) + ap
                 ap_done = True
+            for key, v in power.items():
+                if key not in spell_done:
+                    out[key] = out.get(key, 0) + v
+                    spell_done.add(key)
         return out
+
+    def caster_power(self, r: dict) -> dict[str, int]:
+        """The spell power Forever gives a caster weapon from its flags."""
+        flags = i(r.get("Flags_4"))
+        if not flags & (CASTER_SPELL_POWER | CASTER_HEALING):
+            return {}
+        p = self.budget.get(str(i(r["ItemLevel"])))
+        if not p:
+            return {}
+        q = i(r["OverallQualityID"])
+        col = "Epic" if q >= 4 else "Superior" if q == 3 else "Good"
+        points = f(p.get(f"{col}F_0")) or f(p.get(f"{col}_0"))
+        if flags & CASTER_HEALING:
+            return {"sp": math.floor(points * HEALER_DAMAGE_PER_BUDGET),
+                    "heal": half_down(points * HEALER_HEALING_PER_BUDGET)}
+        v = half_down(points * SPELL_POWER_PER_BUDGET)
+        return {"sp": v, "heal": v}
 
 
 def ranged_only(rows: list[dict]) -> set[str]:
@@ -445,13 +585,29 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
         if not r["Display_lang"].strip():
             continue
         raw, bonus = cl.stats(r)
+        lines = cl.equip_lines(k)
+        added: dict[str, float] = {}
+        for part in (
+                {key: lines.pop(key) for key in ("sp", "heal", *SCHOOLS.values()) if key in lines},
+                cl.caster_power(r) if i(it["ClassID"]) == 2 else {}):
+            for key, v in part.items():
+                added[key] = added.get(key, 0) + v
+        sp, heal = added.pop("sp", 0), added.pop("heal", 0)
+        # As the item table writes them: equal damage and healing is "+X
+        # damage and healing" (45), else a damage (42) and a healing line (41).
+        for sid, v in (((45, sp),) if sp and sp == heal else ((42, sp), (41, heal))):
+            if v:
+                raw[sid] = raw.get(sid, 0) + v
         stats = stat_keys(raw)
-        for key, v in cl.equip_lines(k).items():
+        for key, v in (*lines.items(), *added.items()):
             stats[key] = stats.get(key, 0) + v
         sub = i(it["SubclassID"])
         dmg = cl.weapon(r, sub) if i(it["ClassID"]) == 2 else None
         armor = (cl.armor(r, sub) if i(it["ClassID"]) == 4 else 0.0) + bonus
         e = entry(r, it, stats, armor, dmg, origin[k])
+        spell = {key: v for key, v in (("sp", sp), ("heal", heal), *added.items()) if v}
+        if spell:
+            e["spell_power"] = {key: int(v) if float(v).is_integer() else v for key, v in sorted(spell.items())}
         group = i(r.get("LimitCategory"))
         if e["inv"] in (11, 12) and group in unique_groups:
             e["unique_group"] = group
@@ -475,7 +631,7 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
                       "era")
             out[k] = e
             era_n += 1
-    return dict(sorted(out.items(), key=lambda kv: int(kv[0]))), era_n
+    return dict(sorted(out.items(), key=lambda kv: int(kv[0]))), era_n, dict(sorted(cl.not_scored.items()))
 
 
 def check(path: Path) -> list[str]:
@@ -540,17 +696,24 @@ def main(argv: list[str]) -> int:
     if str(hot_build) != build.rsplit(".", 1)[-1]:
         raise SystemExit(f"{a.dbcache} is build {hot_build}, the files are {build}: log in with that client first")
     t = {name: wago(name, build) for name in FILE_TABLES}
+    hot_effects = hotfix_effects(a.dbcache)
+    for name, rows in hot_effects.items():
+        t[name] = with_hotfixes(t[name], rows)
     era = {name: wago(name, a.era) for name in ERA_TABLES} if a.era else None
-    items, era_n = build_items(t, hot_sparse, hot_item, hot_categories, era)
+    items, era_n, not_scored = build_items(t, hot_sparse, hot_item, hot_categories, era)
     n_hot = sum(1 for e in items.values() if e.get("from") == "hotfix")
     doc = {
         "schema": 1,
         "source": {
             "via": "wago.tools", "product": PRODUCT, "build": build, "tables": list(FILE_TABLES),
             "hotfix_cache": {"build": hot_build, "items": n_hot,
-                             "note": "ItemSparse, Item and ItemLimitCategory from a same-build Forever DBCache.bin"},
+                             "effect_rows": {name: len(rows) for name, rows in hot_effects.items()},
+                             "note": "ItemSparse, Item, ItemLimitCategory and the equip spells (ItemXItemEffect, "
+                                     "ItemEffect, SpellEffect) from a same-build Forever DBCache.bin"},
             "era": {"product": "wow_classic_era", "build": a.era, "items": era_n, "tables": list(ERA_TABLES),
                     "note": "items Forever has in neither its files nor the hotfix cache"} if a.era else None,
+            "equip_not_scored": {"effects": not_scored,
+                                 "note": "equip spell lines no stat key names (left out, never guessed)"},
             "note": "Game data (c) Blizzard Entertainment, used as facts",
         },
         "items": items,

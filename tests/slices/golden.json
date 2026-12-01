@@ -100,14 +100,14 @@
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
    "upgrade|10771",
-   "upgrade|279835",
-   "upgrade|279883"
+   "upgrade|279883",
+   "upgrade|7713"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
-   "#up-15",
+   "#up-16",
    "#up-6",
    "#up-9"
   ],
@@ -140,13 +140,14 @@
    "dungeon|Scarlet Monastery: Cathedral",
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
+   "upgrade|279835",
    "upgrade|7709"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
-   "#up-16",
+   "#up-15",
    "#up-18",
    "#up-7"
   ],
@@ -181,6 +182,7 @@
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
    "upgrade|10028",
+   "upgrade|279835",
    "upgrade|279883"
   ],
   "next_moves": [

@@ -28,7 +28,12 @@
   "hotfix_cache": {
    "build": 71139,
    "items": 6420,
-   "note": "ItemSparse, Item and ItemLimitCategory from a same-build Forever DBCache.bin"
+   "effect_rows": {
+    "ItemXItemEffect": 44,
+    "ItemEffect": 71,
+    "SpellEffect": 1234
+   },
+   "note": "ItemSparse, Item, ItemLimitCategory and the equip spells (ItemXItemEffect, ItemEffect, SpellEffect) from a same-build Forever DBCache.bin"
   },
   "era": {
    "product": "wow_classic_era",
@@ -41,6 +46,10 @@
     "SpellEffect"
    ],
    "note": "items Forever has in neither its files nor the hotfix cache"
+  },
+  "equip_not_scored": {
+   "effects": {},
+   "note": "equip spell lines no stat key names (left out, never guessed)"
   },
   "note": "Game data (c) Blizzard Entertainment, used as facts"
  },
@@ -1619,11 +1628,17 @@
    ],
    "stats": {
     "dps": 51.29032258064516,
+    "heal": 150,
     "int": 29,
+    "sp": 50,
     "spi": 9,
     "sta": 15
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 150,
+    "sp": 50
+   }
   },
   "816": {
    "name": "Small Hand Blade",
@@ -2179,11 +2194,17 @@
    ],
    "stats": {
     "dps": 40.4054054054054,
+    "heal": 60,
     "hitRating": 15,
     "int": 20,
+    "sp": 60,
     "spi": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 60,
+    "sp": 60
+   }
   },
   "876": {
    "name": "Worn Wooden Buckler",
@@ -3189,9 +3210,15 @@
    ],
    "stats": {
     "dps": 23.75,
+    "heal": 32,
+    "sp": 32,
     "spi": 11
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 32,
+    "sp": 32
+   }
   },
   "1156": {
    "name": "Lavishly Jeweled Ring",
@@ -4307,10 +4334,16 @@
    ],
    "stats": {
     "dps": 18.333333333333336,
+    "heal": 20,
+    "sp": 20,
     "spi": 9,
     "str": 1
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 20,
+    "sp": 20
+   }
   },
   "1318": {
    "name": "Night Reaver",
@@ -8598,9 +8631,15 @@
    ],
    "stats": {
     "dps": 10.714285714285715,
-    "int": 4
+    "heal": 8,
+    "int": 4,
+    "sp": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 8,
+    "sp": 8
+   }
   },
   "1929": {
    "name": "Silk-threaded Trousers",
@@ -8646,9 +8685,15 @@
     37
    ],
    "stats": {
-    "dps": 10.166666666666666
+    "dps": 10.166666666666666,
+    "heal": 8,
+    "sp": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 8,
+    "sp": 8
+   }
   },
   "1934": {
    "name": "Stonemason Trousers",
@@ -9793,10 +9838,16 @@
    ],
    "stats": {
     "dps": 20.5,
+    "heal": 49,
     "int": 5,
+    "sp": 16,
     "spi": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 49,
+    "sp": 16
+   }
   },
   "2043": {
    "name": "Ring of Forlorn Spirits",
@@ -11129,9 +11180,15 @@
     28
    ],
    "stats": {
-    "dps": 14.0
+    "dps": 14.0,
+    "heal": 22,
+    "sp": 22
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 22,
+    "sp": 22
+   }
   },
   "2170": {
    "name": "Deprecated Shield of the Spider Princess",
@@ -12063,10 +12120,16 @@
    "unique": true,
    "stats": {
     "dps": 45.0,
+    "heal": 90,
     "int": 13,
+    "sp": 90,
     "spi": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 90,
+    "sp": 90
+   }
   },
   "2244": {
    "name": "Krol Blade",
@@ -12388,10 +12451,16 @@
    ],
    "stats": {
     "dps": 21.0,
+    "heal": 28,
+    "sp": 28,
     "spi": 10,
     "sta": 9
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 28,
+    "sp": 28
+   }
   },
   "2273": {
    "name": "Guerrilla Armor",
@@ -12496,9 +12565,15 @@
    "stats": {
     "agi": 10,
     "dps": 23.75,
-    "int": 3
+    "heal": 32,
+    "int": 3,
+    "sp": 32
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 32,
+    "sp": 32
+   }
   },
   "2281": {
    "name": "Rodentia Flint Axe",
@@ -14869,10 +14944,16 @@
    ],
    "stats": {
     "dps": 16.25,
+    "heal": 28,
     "int": 2,
+    "sp": 28,
     "spi": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 28,
+    "sp": 28
+   }
   },
   "2568": {
    "name": "Brown Linen Vest",
@@ -17399,8 +17480,14 @@
    ],
    "stats": {
     "dps": 16.842105263157894,
+    "heal": 18,
     "int": 4,
+    "sp": 18,
     "spFrost": 10
+   },
+   "spell_power": {
+    "heal": 18,
+    "sp": 18
    }
   },
   "2951": {
@@ -19952,9 +20039,15 @@
     54
    ],
    "stats": {
-    "dps": 16.666666666666664
+    "dps": 16.666666666666664,
+    "heal": 18,
+    "sp": 18
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 18,
+    "sp": 18
+   }
   },
   "3228": {
    "name": "Jimmied Handcuffs",
@@ -21448,10 +21541,16 @@
    ],
    "stats": {
     "dps": 18.26923076923077,
+    "heal": 32,
     "int": 2,
+    "sp": 32,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 32,
+    "sp": 32
+   }
   },
   "3415": {
    "name": "Staff of the Friar",
@@ -21468,11 +21567,17 @@
    ],
    "stats": {
     "dps": 21.73076923076923,
+    "heal": 52,
     "int": 3,
+    "sp": 17,
     "spi": 12,
     "sta": 4
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 52,
+    "sp": 17
+   }
   },
   "3416": {
    "name": "Martyr's Chain",
@@ -21791,7 +21896,13 @@
    ],
    "stats": {
     "dps": 9.0625,
+    "heal": 6,
+    "sp": 6,
     "sta": 3
+   },
+   "spell_power": {
+    "heal": 6,
+    "sp": 6
    }
   },
   "3447": {
@@ -21860,7 +21971,13 @@
    ],
    "stats": {
     "dps": 14.444444444444443,
+    "heal": 14,
+    "sp": 14,
     "sta": 7
+   },
+   "spell_power": {
+    "heal": 14,
+    "sp": 14
    }
   },
   "3453": {
@@ -24704,7 +24821,13 @@
    ],
    "stats": {
     "dps": 21.142857142857142,
+    "heal": 24,
+    "sp": 24,
     "sta": 12
+   },
+   "spell_power": {
+    "heal": 24,
+    "sp": 24
    }
   },
   "3852": {
@@ -24997,10 +25120,16 @@
    ],
    "stats": {
     "dps": 13.125,
+    "heal": 22,
+    "sp": 7,
     "spi": 5,
     "sta": 2
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 22,
+    "sp": 7
+   }
   },
   "3933": {
    "name": "Deprecated Moon Glaive",
@@ -27288,7 +27417,13 @@
    ],
    "stats": {
     "dps": 19.565217391304348,
-    "int": 6
+    "heal": 30,
+    "int": 6,
+    "sp": 30
+   },
+   "spell_power": {
+    "heal": 30,
+    "sp": 30
    }
   },
   "4123": {
@@ -27473,8 +27608,14 @@
    ],
    "stats": {
     "dps": 35.652173913043484,
+    "heal": 38,
     "int": 8,
+    "sp": 38,
     "spi": 15
+   },
+   "spell_power": {
+    "heal": 38,
+    "sp": 38
    }
   },
   "4135": {
@@ -28031,7 +28172,13 @@
    ],
    "stats": {
     "dps": 6.333333333333333,
+    "heal": 4,
+    "sp": 4,
     "sta": 1
+   },
+   "spell_power": {
+    "heal": 4,
+    "sp": 4
    }
   },
   "4303": {
@@ -33342,10 +33489,16 @@
    ],
    "stats": {
     "dps": 19.62962962962963,
+    "heal": 45,
+    "sp": 15,
     "spi": 8,
     "sta": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 45,
+    "sp": 15
+   }
   },
   "5195": {
    "name": "Gold-flecked Gloves",
@@ -33468,9 +33621,15 @@
    ],
    "stats": {
     "dps": 19.0,
+    "heal": 24,
+    "sp": 24,
     "sta": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 24,
+    "sp": 24
+   }
   },
   "5202": {
    "name": "Corsair's Overshirt",
@@ -34741,7 +34900,13 @@
    ],
    "stats": {
     "dps": 13.035714285714286,
+    "heal": 12,
+    "sp": 12,
     "spi": 6
+   },
+   "spell_power": {
+    "heal": 12,
+    "sp": 12
    }
   },
   "5307": {
@@ -35099,7 +35264,13 @@
    ],
    "stats": {
     "dps": 10.161290322580644,
+    "heal": 8,
+    "sp": 8,
     "sta": 4
+   },
+   "spell_power": {
+    "heal": 8,
+    "sp": 8
    }
   },
   "5341": {
@@ -36076,7 +36247,13 @@
    ],
    "stats": {
     "dps": 6.904761904761904,
+    "heal": 6,
+    "sp": 6,
     "sta": 1
+   },
+   "spell_power": {
+    "heal": 6,
+    "sp": 6
    }
   },
   "5589": {
@@ -36384,7 +36561,13 @@
    ],
    "stats": {
     "dps": 15.27027027027027,
+    "heal": 16,
+    "sp": 16,
     "spi": 8
+   },
+   "spell_power": {
+    "heal": 16,
+    "sp": 16
    }
   },
   "5614": {
@@ -39095,10 +39278,16 @@
    ],
    "stats": {
     "dps": 21.724137931034484,
+    "heal": 52,
+    "sp": 17,
     "spi": 12,
     "sta": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 52,
+    "sp": 17
+   }
   },
   "6319": {
    "name": "Girdle of the Blindwatcher",
@@ -40612,10 +40801,16 @@
    "stats": {
     "agi": 7,
     "dps": 20.344827586206897,
+    "heal": 26,
     "int": 7,
+    "sp": 26,
     "sta": 7
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 26,
+    "sp": 26
+   }
   },
   "6506": {
    "name": "Infantry Boots",
@@ -42038,10 +42233,16 @@
    ],
    "stats": {
     "dps": 19.655172413793103,
+    "heal": 45,
+    "sp": 15,
     "spi": 5,
     "sta": 2
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 45,
+    "sp": 15
+   }
   },
   "6632": {
    "name": "Feyscale Cloak",
@@ -42514,10 +42715,16 @@
    ],
    "stats": {
     "dps": 28.93939393939394,
+    "heal": 71,
+    "sp": 23,
     "spi": 16,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 71,
+    "sp": 23
+   }
   },
   "6690": {
    "name": "Ferine Leggings",
@@ -42549,10 +42756,16 @@
    ],
    "stats": {
     "dps": 23.0,
+    "heal": 40,
+    "sp": 40,
     "spi": 4,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 40,
+    "sp": 40
+   }
   },
   "6692": {
    "name": "Pronged Reaver",
@@ -48093,11 +48306,17 @@
    "stats": {
     "critRating": 14,
     "dps": 34.705882352941174,
+    "heal": 44,
     "int": 6,
+    "sp": 44,
     "spi": 7,
     "sta": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 44,
+    "sp": 44
+   }
   },
   "7714": {
    "name": "Hypnotic Blade",
@@ -48114,10 +48333,16 @@
    ],
    "stats": {
     "dps": 26.78571428571429,
+    "heal": 44,
     "int": 8,
+    "sp": 44,
     "spi": 3
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 44,
+    "sp": 44
+   }
   },
   "7717": {
    "name": "Ravager",
@@ -48201,10 +48426,16 @@
    ],
    "stats": {
     "dps": 29.814814814814813,
+    "heal": 94,
+    "sp": 31,
     "spi": 8,
     "sta": 7
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 94,
+    "sp": 31
+   }
   },
   "7722": {
    "name": "Triune Amulet",
@@ -53532,9 +53763,15 @@
     91
    ],
    "stats": {
-    "dps": 31.59090909090909
+    "dps": 31.59090909090909,
+    "heal": 54,
+    "sp": 54
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 54,
+    "sp": 54
+   }
   },
   "9420": {
    "name": "Adventurer's Pith Helmet",
@@ -53922,9 +54159,15 @@
     90
    ],
    "stats": {
-    "dps": 26.607142857142858
+    "dps": 26.607142857142858,
+    "heal": 36,
+    "sp": 36
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 36,
+    "sp": 36
+   }
   },
   "9453": {
    "name": "Toxic Revenger",
@@ -54008,10 +54251,16 @@
    ],
    "stats": {
     "dps": 23.043478260869566,
+    "heal": 75,
+    "sp": 25,
     "spi": 7,
     "sta": 3
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 75,
+    "sp": 25
+   }
   },
   "9458": {
    "name": "Thermaplugg's Central Core",
@@ -54592,8 +54841,14 @@
    "allow": 128,
    "stats": {
     "dps": 7.06896551724138,
+    "heal": 2,
     "int": 1,
+    "sp": 2,
     "spi": 1
+   },
+   "spell_power": {
+    "heal": 2,
+    "sp": 2
    }
   },
   "9514": {
@@ -54612,8 +54867,14 @@
    "allow": 128,
    "stats": {
     "dps": 7.06896551724138,
+    "heal": 2,
     "int": 1,
+    "sp": 2,
     "spi": 1
+   },
+   "spell_power": {
+    "heal": 2,
+    "sp": 2
    }
   },
   "9515": {
@@ -54662,7 +54923,13 @@
    "allow": 128,
    "stats": {
     "dps": 35.666666666666664,
-    "int": 8
+    "heal": 46,
+    "int": 8,
+    "sp": 46
+   },
+   "spell_power": {
+    "heal": 46,
+    "sp": 46
    }
   },
   "9518": {
@@ -54760,10 +55027,16 @@
    ],
    "stats": {
     "dps": 37.22222222222222,
+    "heal": 40,
     "int": 17,
+    "sp": 40,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 40,
+    "sp": 40
+   }
   },
   "9531": {
    "name": "Gemshale Pauldrons",
@@ -54955,7 +55228,13 @@
    ],
    "stats": {
     "dps": 6.9230769230769225,
+    "heal": 2,
+    "sp": 2,
     "sta": 1
+   },
+   "spell_power": {
+    "heal": 2,
+    "sp": 2
    }
   },
   "9604": {
@@ -55766,8 +56045,14 @@
    ],
    "stats": {
     "dps": 38.91891891891892,
+    "heal": 42,
     "int": 18,
+    "sp": 42,
     "sta": 7
+   },
+   "spell_power": {
+    "heal": 42,
+    "sp": 42
    }
   },
   "9684": {
@@ -65869,8 +66154,14 @@
    ],
    "stats": {
     "dps": 37.25806451612903,
+    "heal": 40,
     "int": 5,
+    "sp": 40,
     "spi": 18
+   },
+   "spell_power": {
+    "heal": 40,
+    "sp": 40
    }
   },
   "10827": {
@@ -66064,10 +66355,16 @@
    ],
    "stats": {
     "dps": 46.470588235294116,
+    "heal": 62,
+    "sp": 62,
     "spi": 16,
     "sta": 16
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 62,
+    "sp": 62
+   }
   },
   "10845": {
    "name": "Warrior's Embrace",
@@ -68022,10 +68319,16 @@
    "stats": {
     "critRating": 14,
     "dps": 45.862068965517246,
+    "heal": 60,
     "int": 12,
+    "sp": 60,
     "sta": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 60,
+    "sp": 60
+   }
   },
   "11755": {
    "name": "Verek's Collar",
@@ -68190,11 +68493,17 @@
    ],
    "stats": {
     "dps": 35.208333333333336,
+    "heal": 60,
     "hitRating": 7,
     "int": 5,
+    "sp": 60,
     "sta": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 60,
+    "sp": 60
+   }
   },
   "11785": {
    "name": "Rock Golem Bulwark",
@@ -68794,8 +69103,14 @@
    ],
    "stats": {
     "dps": 35.64516129032258,
+    "heal": 38,
+    "sp": 38,
     "spi": 17,
     "sta": 4
+   },
+   "spell_power": {
+    "heal": 38,
+    "sp": 38
    }
   },
   "11858": {
@@ -69424,10 +69739,16 @@
    ],
    "stats": {
     "dps": 37.666666666666664,
+    "heal": 66,
     "hp5": 8,
+    "sp": 66,
     "sta": 12
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 66,
+    "sp": 66
+   }
   },
   "11923": {
    "name": "The Hammer of Grace",
@@ -69443,9 +69764,15 @@
     132
    ],
    "stats": {
-    "dps": 37.59259259259259
+    "dps": 37.59259259259259,
+    "heal": 124,
+    "sp": 41
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 124,
+    "sp": 41
+   }
   },
   "11924": {
    "name": "Robes of the Royal Crown",
@@ -69598,11 +69925,17 @@
    ],
    "stats": {
     "dps": 50.45454545454546,
+    "heal": 127,
     "mp5": 6,
+    "sp": 42,
     "spi": 10,
     "sta": 11
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 127,
+    "sp": 42
+   }
   },
   "11933": {
    "name": "Imperial Jewel",
@@ -72559,10 +72892,16 @@
    ],
    "stats": {
     "dps": 48.23529411764706,
+    "heal": 64,
     "int": 17,
+    "sp": 64,
     "sta": 20
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 64,
+    "sp": 64
+   }
   },
   "12535": {
    "name": "Doomforged Straightedge",
@@ -74817,8 +75156,15 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
-   "stats": {},
-   "from": "hotfix"
+   "stats": {
+    "heal": 15,
+    "sp": 15
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 15,
+    "sp": 15
+   }
   },
   "12931": {
    "name": "Monster - Shield, Scarlet Crusade A01/A02 Model",
@@ -78340,11 +78686,17 @@
    ],
    "stats": {
     "dps": 52.14285714285714,
+    "heal": 70,
     "int": 25,
     "mp5": 6,
+    "sp": 70,
     "sta": 12
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 70,
+    "sp": 70
+   }
   },
   "13162": {
    "name": "Reiver Claws",
@@ -79111,11 +79463,17 @@
    ],
    "stats": {
     "dps": 53.0,
+    "heal": 135,
     "int": 30,
+    "sp": 45,
     "spi": 10,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 135,
+    "sp": 45
+   }
   },
   "13252": {
    "name": "Cloudrunner Girdle",
@@ -79759,11 +80117,17 @@
    ],
    "stats": {
     "dps": 41.333333333333336,
+    "heal": 135,
     "int": 10,
+    "sp": 45,
     "spi": 7,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 135,
+    "sp": 45
+   }
   },
   "13361": {
    "name": "Skullforge Reaver",
@@ -82910,10 +83274,16 @@
    ],
    "stats": {
     "dps": 58.44827586206897,
+    "heal": 90,
+    "sp": 90,
     "spi": 20,
     "sta": 30
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 90,
+    "sp": 90
+   }
   },
   "13938": {
    "name": "Bonecreeper Stylus",
@@ -83194,10 +83564,16 @@
    ],
    "stats": {
     "dps": 40.625,
+    "heal": 72,
     "int": 8,
+    "sp": 72,
     "spellPen": 4
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 72,
+    "sp": 72
+   }
   },
   "13965": {
    "name": "Blackhand's Breadth",
@@ -99316,8 +99692,14 @@
    ],
    "stats": {
     "dps": 9.464285714285715,
+    "heal": 6,
     "int": 2,
+    "sp": 6,
     "sta": 2
+   },
+   "spell_power": {
+    "heal": 6,
+    "sp": 6
    }
   },
   "15398": {
@@ -99773,9 +100155,15 @@
    ],
    "stats": {
     "dps": 12.0,
+    "heal": 34,
+    "sp": 11,
     "sta": 4
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 34,
+    "sp": 11
+   }
   },
   "15444": {
    "name": "Staff of Orgrimmar",
@@ -99793,9 +100181,15 @@
    "stats": {
     "agi": 6,
     "dps": 16.060606060606062,
-    "int": 6
+    "heal": 18,
+    "int": 6,
+    "sp": 18
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 18,
+    "sp": 18
+   }
   },
   "15445": {
    "name": "Hammer of Orgrimmar",
@@ -103415,7 +103809,13 @@
    ],
    "stats": {
     "dps": 34.523809523809526,
-    "int": 11
+    "heal": 50,
+    "int": 11,
+    "sp": 50
+   },
+   "spell_power": {
+    "heal": 50,
+    "sp": 50
    }
   },
   "15802": {
@@ -103744,10 +104144,16 @@
    ],
    "stats": {
     "dps": 51.25,
+    "heal": 68,
     "int": 12,
+    "sp": 68,
     "spi": 29
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 68,
+    "sp": 68
+   }
   },
   "15855": {
    "name": "Ring of Protection",
@@ -103886,8 +104292,14 @@
    ],
    "stats": {
     "dps": 32.1875,
+    "heal": 46,
     "int": 8,
+    "sp": 46,
     "spi": 5
+   },
+   "spell_power": {
+    "heal": 46,
+    "sp": 46
    }
   },
   "15864": {
@@ -112619,8 +113031,14 @@
    ],
    "stats": {
     "dps": 15.961538461538462,
+    "heal": 16,
     "int": 7,
+    "sp": 16,
     "sta": 3
+   },
+   "spell_power": {
+    "heal": 16,
+    "sp": 16
    }
   },
   "16890": {
@@ -112675,8 +113093,14 @@
    ],
    "stats": {
     "dps": 13.709677419354838,
+    "heal": 14,
     "int": 5,
+    "sp": 14,
     "sta": 4
+   },
+   "spell_power": {
+    "heal": 14,
+    "sp": 14
    }
   },
   "16897": {
@@ -114412,8 +114836,14 @@
    ],
    "stats": {
     "dps": 47.2,
+    "heal": 54,
     "int": 15,
+    "sp": 54,
     "sta": 20
+   },
+   "spell_power": {
+    "heal": 54,
+    "sp": 54
    }
   },
   "17005": {
@@ -114541,10 +114971,16 @@
    ],
    "stats": {
     "dps": 20.416666666666668,
+    "heal": 30,
     "int": 5,
+    "sp": 30,
     "sta": 3
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 30,
+    "sp": 30
+   }
   },
   "17040": {
    "name": "Monster - Mace, Frying Pan",
@@ -116991,10 +117427,16 @@
    ],
    "stats": {
     "dps": 35.9375,
+    "heal": 116,
     "int": 11,
-    "mp5": 2
+    "mp5": 2,
+    "sp": 38
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 116,
+    "sp": 38
+   }
   },
   "17711": {
    "name": "Elemental Rockridge Leggings",
@@ -117110,9 +117552,15 @@
    ],
    "stats": {
     "critRating": 14,
-    "dps": 35.22727272727273
+    "dps": 35.22727272727273,
+    "heal": 60,
+    "sp": 60
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 60,
+    "sp": 60
+   }
   },
   "17721": {
    "name": "Gloves of the Greatfather",
@@ -117338,10 +117786,16 @@
    ],
    "stats": {
     "dps": 45.78947368421053,
+    "heal": 112,
     "hp5": 11,
-    "mp5": 11
+    "mp5": 11,
+    "sp": 37
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 112,
+    "sp": 37
+   }
   },
   "17744": {
    "name": "Heart of Noxxion",
@@ -118110,10 +118564,16 @@
    ],
    "stats": {
     "dps": 39.375,
+    "heal": 68,
     "hitRating": 10,
+    "sp": 68,
     "sta": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 68,
+    "sp": 68
+   }
   },
   "18062": {
    "name": "Monster - Mace2H, Horde Hammer A03/C01Black",
@@ -118147,10 +118607,16 @@
    ],
    "stats": {
     "dps": 41.85185185185185,
+    "heal": 54,
     "int": 10,
+    "sp": 54,
     "sta": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 54,
+    "sp": 54
+   }
   },
   "18083": {
    "name": "Jumanza Grips",
@@ -118744,12 +119210,18 @@
    ],
    "stats": {
     "dps": 49.642857142857146,
+    "heal": 124,
     "int": 18,
     "mp5": 8,
+    "sp": 41,
     "spi": 8,
     "sta": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 124,
+    "sp": 41
+   }
   },
   "18312": {
    "name": "Energized Chestplate",
@@ -118911,9 +119383,15 @@
    ],
    "stats": {
     "dps": 38.69565217391305,
-    "int": 5
+    "heal": 68,
+    "int": 5,
+    "sp": 68
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 68,
+    "sp": 68
+   }
   },
   "18322": {
    "name": "Waterspout Boots",
@@ -119296,10 +119774,16 @@
     "armor": 110,
     "critRating": 14,
     "dps": 52.166666666666664,
+    "heal": 70,
     "hp5": 18,
-    "int": 24
+    "int": 24,
+    "sp": 70
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 70,
+    "sp": 70
+   }
   },
   "18354": {
    "name": "Pimgib's Collar",
@@ -119850,9 +120334,15 @@
     106
    ],
    "stats": {
-    "dps": 40.75
+    "dps": 40.75,
+    "heal": 72,
+    "sp": 72
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 72,
+    "sp": 72
+   }
   },
   "18397": {
    "name": "Elder Magus Pendant",
@@ -120735,8 +121225,15 @@
    "subclass": 0,
    "allow": 256,
    "unique": true,
-   "stats": {},
-   "from": "hotfix"
+   "stats": {
+    "heal": 18,
+    "sp": 18
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 18,
+    "sp": 18
+   }
   },
   "18468": {
    "name": "Royal Seal of Eldre'Thalas",
@@ -120796,8 +121293,15 @@
    "subclass": 0,
    "allow": 64,
    "unique": true,
-   "stats": {},
-   "from": "hotfix"
+   "stats": {
+    "heal": 18,
+    "sp": 18
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 18,
+    "sp": 18
+   }
   },
   "18472": {
    "name": "Royal Seal of Eldre'Thalas",
@@ -121073,12 +121577,18 @@
    ],
    "stats": {
     "dps": 37.666666666666664,
+    "heal": 124,
     "int": 6,
     "mp5": 3,
+    "sp": 41,
     "spi": 5,
     "sta": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 124,
+    "sp": 41
+   }
   },
   "18493": {
    "name": "Bulky Iron Spaulders",
@@ -121631,11 +122141,17 @@
    "stats": {
     "critRating": 14,
     "dps": 53.888888888888886,
+    "heal": 72,
     "int": 20,
+    "sp": 72,
     "spi": 11,
     "sta": 14
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 72,
+    "sp": 72
+   }
   },
   "18535": {
    "name": "Milli's Shield",
@@ -121978,9 +122494,15 @@
    "unique": true,
    "stats": {
     "dps": 73.33333333333333,
+    "heal": 195,
     "int": 31,
+    "sp": 65,
     "spi": 12,
     "sta": 10
+   },
+   "spell_power": {
+    "heal": 195,
+    "sp": 65
    }
   },
   "18609": {
@@ -122736,11 +123258,17 @@
    ],
    "stats": {
     "dps": 53.888888888888886,
+    "heal": 135,
     "int": 26,
+    "sp": 45,
     "spi": 17,
     "sta": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 135,
+    "sp": 45
+   }
   },
   "18718": {
    "name": "Grand Crusader's Helm",
@@ -124525,9 +125053,15 @@
    ],
    "stats": {
     "dps": 77.33333333333333,
+    "heal": 106,
     "int": 23,
+    "sp": 106,
     "spi": 17,
     "sta": 41
+   },
+   "spell_power": {
+    "heal": 106,
+    "sp": 106
    }
   },
   "18875": {
@@ -125472,10 +126006,16 @@
    "unique": true,
    "stats": {
     "dps": 55.64516129032258,
+    "heal": 74,
     "int": 25,
+    "sp": 74,
     "sta": 25
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 74,
+    "sp": 74
+   }
   },
   "19102": {
    "name": "Crackling Staff",
@@ -125493,10 +126033,16 @@
    "unique": true,
    "stats": {
     "dps": 55.64516129032258,
+    "heal": 74,
     "int": 25,
+    "sp": 74,
     "sta": 25
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 74,
+    "sp": 74
+   }
   },
   "19103": {
    "name": "Frostbite",
@@ -132070,10 +132616,16 @@
    ],
    "stats": {
     "dps": 62.57575757575758,
+    "heal": 94,
     "hitRating": 20,
     "int": 10,
     "mp5": 14,
+    "sp": 94,
     "sta": 10
+   },
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
    }
   },
   "19885": {
@@ -133610,9 +134162,15 @@
    ],
    "stats": {
     "dps": 34.61538461538461,
-    "int": 4
+    "heal": 60,
+    "int": 4,
+    "sp": 60
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 60,
+    "sp": 60
+   }
   },
   "20036": {
    "name": "Fire Ruby",
@@ -134058,8 +134616,14 @@
     "armor": 120,
     "critRating": 28,
     "dps": 56.470588235294116,
+    "heal": 88,
     "int": 15,
+    "sp": 88,
     "sta": 18
+   },
+   "spell_power": {
+    "heal": 88,
+    "sp": 88
    }
   },
   "20070": {
@@ -134079,7 +134643,13 @@
     "armor": 30,
     "critRating": 14,
     "dps": 43.23529411764706,
+    "heal": 88,
+    "sp": 88,
     "sta": 8
+   },
+   "spell_power": {
+    "heal": 88,
+    "sp": 88
    }
   },
   "20071": {
@@ -136175,7 +136745,13 @@
     "armor": 30,
     "critRating": 14,
     "dps": 43.23529411764706,
+    "heal": 88,
+    "sp": 88,
     "sta": 8
+   },
+   "spell_power": {
+    "heal": 88,
+    "sp": 88
    }
   },
   "20215": {
@@ -136272,8 +136848,14 @@
     "armor": 120,
     "critRating": 28,
     "dps": 56.470588235294116,
+    "heal": 88,
     "int": 15,
+    "sp": 88,
     "sta": 18
+   },
+   "spell_power": {
+    "heal": 88,
+    "sp": 88
    }
   },
   "20238": {
@@ -139073,12 +139655,18 @@
    "stats": {
     "critRating": 14,
     "dps": 45.0,
+    "heal": 60,
     "hitRating": 10,
     "int": 10,
+    "sp": 60,
     "sta": 10,
     "str": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 60,
+    "sp": 60
+   }
   },
   "20561": {
    "name": "Flimsy Male Dwarf Mask",
@@ -140053,8 +140641,14 @@
    "unique": true,
    "stats": {
     "dps": 35.27777777777778,
+    "heal": 52,
     "int": 3,
-    "mp5": 4
+    "mp5": 4,
+    "sp": 52
+   },
+   "spell_power": {
+    "heal": 52,
+    "sp": 52
    }
   },
   "20648": {
@@ -141153,8 +141747,14 @@
    ],
    "stats": {
     "dps": 48.23529411764706,
+    "heal": 54,
     "int": 22,
+    "sp": 54,
     "sta": 11
+   },
+   "spell_power": {
+    "heal": 54,
+    "sp": 54
    }
   },
   "20738": {
@@ -142095,9 +142695,15 @@
    "stats": {
     "critRating": 14,
     "dps": 78.83333333333333,
+    "heal": 108,
     "hitRating": 20,
     "int": 33,
+    "sp": 108,
     "sta": 32
+   },
+   "spell_power": {
+    "heal": 108,
+    "sp": 108
    }
   },
   "21275": {
@@ -142116,9 +142722,15 @@
    "unique": true,
    "stats": {
     "dps": 78.83333333333333,
+    "heal": 202,
     "int": 24,
     "mp5": 15,
+    "sp": 67,
     "sta": 23
+   },
+   "spell_power": {
+    "heal": 202,
+    "sp": 67
    }
   },
   "21276": {
@@ -143321,9 +143933,15 @@
    "allow": 64,
    "stats": {
     "dps": 51.458333333333336,
+    "heal": 98,
     "int": 9,
+    "sp": 98,
     "sta": 10,
     "str": 7
+   },
+   "spell_power": {
+    "heal": 98,
+    "sp": 98
    }
   },
   "21399": {
@@ -143487,9 +144105,15 @@
     "agi": 7,
     "ap": 140,
     "dps": 51.53846153846154,
+    "heal": 98,
     "int": 11,
+    "sp": 98,
     "sta": 10,
     "str": 9
+   },
+   "spell_power": {
+    "heal": 98,
+    "sp": 98
    }
   },
   "21408": {
@@ -143547,9 +144171,15 @@
    "allow": 16,
    "stats": {
     "dps": 51.48148148148148,
+    "heal": 184,
     "int": 11,
     "mp5": 4,
+    "sp": 61,
     "sta": 10
+   },
+   "spell_power": {
+    "heal": 184,
+    "sp": 61
    }
   },
   "21411": {
@@ -143602,9 +144232,15 @@
    "allow": 128,
    "stats": {
     "dps": 51.52173913043479,
+    "heal": 98,
     "hitRating": 10,
     "int": 16,
+    "sp": 98,
     "sta": 8
+   },
+   "spell_power": {
+    "heal": 98,
+    "sp": 98
    }
   },
   "21414": {
@@ -145037,9 +145673,15 @@
    "unique": true,
    "stats": {
     "dps": 57.272727272727266,
+    "heal": 104,
     "int": 9,
+    "sp": 104,
     "spi": 7,
     "sta": 17
+   },
+   "spell_power": {
+    "heal": 104,
+    "sp": 104
    }
   },
   "21522": {
@@ -145079,9 +145721,15 @@
    "unique": true,
    "stats": {
     "dps": 57.5,
+    "heal": 195,
     "int": 14,
+    "sp": 65,
     "spi": 13,
     "sta": 9
+   },
+   "spell_power": {
+    "heal": 195,
+    "sp": 65
    }
   },
   "21524": {
@@ -146087,8 +146735,14 @@
    "stats": {
     "critRating": 14,
     "dps": 59.34782608695652,
+    "heal": 106,
     "int": 7,
+    "sp": 106,
     "sta": 14
+   },
+   "spell_power": {
+    "heal": 106,
+    "sp": 106
    }
   },
   "21623": {
@@ -147439,9 +148093,15 @@
    ],
    "stats": {
     "dps": 66.38888888888889,
+    "heal": 210,
     "int": 19,
     "mp5": 3,
+    "sp": 70,
     "sta": 10
+   },
+   "spell_power": {
+    "heal": 210,
+    "sp": 70
    }
   },
   "21856": {
@@ -149755,10 +150415,16 @@
    ],
    "stats": {
     "dps": 40.0,
+    "heal": 131,
     "mp5": 5,
+    "sp": 43,
     "sta": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 131,
+    "sp": 43
+   }
   },
   "22316": {
    "name": "Test Relic",
@@ -149985,9 +150651,15 @@
     80
    ],
    "stats": {
-    "dps": 40.666666666666664
+    "dps": 40.666666666666664,
+    "heal": 72,
+    "sp": 72
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 72,
+    "sp": 72
+   }
   },
   "22333": {
    "name": "Hammer of Divine Might",
@@ -150004,10 +150676,16 @@
    ],
    "stats": {
     "dps": 53.095238095238095,
+    "heal": 135,
     "int": 26,
+    "sp": 45,
     "sta": 21
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 135,
+    "sp": 45
+   }
   },
   "22334": {
    "name": "Band of Mending",
@@ -150041,11 +150719,17 @@
    ],
    "stats": {
     "dps": 53.80952380952381,
+    "heal": 72,
     "hitRating": 10,
     "int": 21,
+    "sp": 72,
     "sta": 21
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 72,
+    "sp": 72
+   }
   },
   "22336": {
    "name": "Draconian Aegis of the Legion",
@@ -150278,7 +150962,13 @@
    ],
    "stats": {
     "dps": 42.666666666666664,
+    "heal": 74,
+    "sp": 74,
     "sta": 13
+   },
+   "spell_power": {
+    "heal": 74,
+    "sp": 74
    }
   },
   "22380": {
@@ -150296,7 +150986,13 @@
    ],
    "stats": {
     "dps": 42.5,
-    "int": 6
+    "heal": 139,
+    "int": 6,
+    "sp": 46
+   },
+   "spell_power": {
+    "heal": 139,
+    "sp": 46
    }
   },
   "22383": {
@@ -150314,9 +151010,15 @@
    ],
    "stats": {
     "dps": 46.388888888888886,
+    "heal": 94,
     "hitRating": 10,
     "int": 6,
+    "sp": 94,
     "sta": 14
+   },
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
    }
   },
   "22384": {
@@ -150368,7 +151070,13 @@
    ],
    "stats": {
     "critRating": 14,
-    "dps": 53.80952380952381
+    "dps": 53.80952380952381,
+    "heal": 72,
+    "sp": 72
+   },
+   "spell_power": {
+    "heal": 72,
+    "sp": 72
    }
   },
   "22394": {
@@ -150386,11 +151094,17 @@
    ],
    "stats": {
     "dps": 53.095238095238095,
+    "heal": 135,
     "int": 15,
+    "sp": 45,
     "spi": 22,
     "sta": 15
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 135,
+    "sp": 45
+   }
   },
   "22395": {
    "name": "Totem of Rage",
@@ -150550,10 +151264,16 @@
    ],
    "stats": {
     "dps": 52.14285714285714,
+    "heal": 131,
     "mp5": 12,
+    "sp": 43,
     "spi": 12
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 131,
+    "sp": 43
+   }
   },
   "22407": {
    "name": "Helm of the New Moon",
@@ -151093,9 +151813,15 @@
    "stats": {
     "critRating": 14,
     "dps": 45.0,
-    "mp5": 8
+    "heal": 60,
+    "mp5": 8,
+    "sp": 60
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 60,
+    "sp": 60
+   }
   },
   "22464": {
    "name": "Earthshatter Tunic",
@@ -152426,8 +153152,14 @@
    "unique": true,
    "stats": {
     "dps": 43.214285714285715,
+    "heal": 74,
     "int": 8,
+    "sp": 74,
     "sta": 7
+   },
+   "spell_power": {
+    "heal": 74,
+    "sp": 74
    }
   },
   "22689": {
@@ -157479,8 +158211,14 @@
    "stats": {
     "critRating": 14,
     "dps": 59.5,
+    "heal": 106,
     "int": 8,
+    "sp": 106,
     "sta": 14
+   },
+   "spell_power": {
+    "heal": 106,
+    "sp": 106
    }
   },
   "23452": {
@@ -157530,9 +158268,15 @@
    ],
    "stats": {
     "dps": 59.48275862068966,
+    "heal": 199,
     "int": 8,
     "mp5": 6,
+    "sp": 66,
     "sta": 14
+   },
+   "spell_power": {
+    "heal": 199,
+    "sp": 66
    }
   },
   "23455": {
@@ -157592,9 +158336,15 @@
    ],
    "stats": {
     "dps": 59.48275862068966,
+    "heal": 199,
     "int": 8,
     "mp5": 6,
+    "sp": 66,
     "sta": 14
+   },
+   "spell_power": {
+    "heal": 199,
+    "sp": 66
    }
   },
   "23465": {
@@ -157635,8 +158385,14 @@
    "stats": {
     "critRating": 14,
     "dps": 59.5,
+    "heal": 106,
     "int": 8,
+    "sp": 106,
     "sta": 14
+   },
+   "spell_power": {
+    "heal": 106,
+    "sp": 106
    }
   },
   "23467": {
@@ -165320,9 +166076,15 @@
    "allow": 128,
    "stats": {
     "dps": 28.75,
-    "hitRating": 10
+    "heal": 48,
+    "hitRating": 10,
+    "sp": 48
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 48,
+    "sp": 48
+   }
   },
   "217704": {
    "name": "Ironshod Bludgeon",
@@ -187720,11 +188482,17 @@
    ],
    "stats": {
     "dps": 38.63636363636363,
+    "heal": 68,
     "int": 10,
     "mp5": 2,
+    "sp": 68,
     "sta": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 68,
+    "sp": 68
+   }
   },
   "227936": {
    "name": "Diplomat Ring",
@@ -238230,7 +238998,13 @@
    ],
    "stats": {
     "dps": 8.181818181818182,
-    "int": 2
+    "heal": 4,
+    "int": 2,
+    "sp": 4
+   },
+   "spell_power": {
+    "heal": 4,
+    "sp": 4
    }
   },
   "248584": {
@@ -238361,8 +239135,14 @@
    ],
    "stats": {
     "dps": 24.545454545454543,
+    "heal": 34,
     "int": 11,
+    "sp": 34,
     "sta": 11
+   },
+   "spell_power": {
+    "heal": 34,
+    "sp": 34
    }
   },
   "249393": {
@@ -238380,8 +239160,14 @@
    ],
    "stats": {
     "dps": 24.444444444444443,
+    "heal": 34,
+    "sp": 34,
     "spi": 11,
     "sta": 11
+   },
+   "spell_power": {
+    "heal": 34,
+    "sp": 34
    }
   },
   "249394": {
@@ -238491,8 +239277,14 @@
    ],
    "stats": {
     "dps": 43.333333333333336,
+    "heal": 56,
     "int": 19,
+    "sp": 56,
     "sta": 19
+   },
+   "spell_power": {
+    "heal": 56,
+    "sp": 56
    }
   },
   "249454": {
@@ -238510,8 +239302,14 @@
    ],
    "stats": {
     "dps": 43.333333333333336,
+    "heal": 105,
+    "sp": 35,
     "spi": 19,
     "sta": 19
+   },
+   "spell_power": {
+    "heal": 105,
+    "sp": 35
    }
   },
   "249455": {
@@ -240945,9 +241743,15 @@
    ],
    "stats": {
     "dps": 20.357142857142858,
+    "heal": 26,
+    "sp": 26,
     "spi": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 26,
+    "sp": 26
+   }
   },
   "251932": {
    "name": "Sharpened Cirrusfly Stinger",
@@ -246773,8 +247577,14 @@
    ],
    "stats": {
     "dps": 42.6,
+    "heal": 48,
     "int": 16,
+    "sp": 48,
     "sta": 16
+   },
+   "spell_power": {
+    "heal": 48,
+    "sp": 48
    }
   },
   "260208": {
@@ -246891,9 +247701,15 @@
    "stats": {
     "critRating": 14,
     "dps": 46.6,
+    "heal": 52,
+    "sp": 52,
     "spi": 19
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 52,
+    "sp": 52
+   }
   },
   "260215": {
    "name": "Wild Malleus",
@@ -247918,10 +248734,16 @@
    ],
    "stats": {
     "dps": 10.0,
+    "heal": 15,
     "int": 3,
+    "sp": 5,
     "spi": 3
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 15,
+    "sp": 5
+   }
   },
   "264501": {
    "name": "Ancient Skyborne Blade",
@@ -248163,9 +248985,15 @@
    ],
    "stats": {
     "dps": 9.0,
-    "int": 2
+    "heal": 10,
+    "int": 2,
+    "sp": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 10,
+    "sp": 10
+   }
   },
   "269717": {
    "name": "Wildgore Greatsword",
@@ -248309,9 +249137,15 @@
    ],
    "stats": {
     "dps": 9.523809523809524,
-    "int": 2
+    "heal": 12,
+    "int": 2,
+    "sp": 12
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 12,
+    "sp": 12
+   }
   },
   "270006": {
    "name": "Boots of the People's Militia",
@@ -249159,7 +249993,13 @@
    ],
    "stats": {
     "dps": 22.894736842105264,
-    "int": 7
+    "heal": 34,
+    "int": 7,
+    "sp": 34
+   },
+   "spell_power": {
+    "heal": 34,
+    "sp": 34
    }
   },
   "270070": {
@@ -249177,7 +250017,13 @@
    ],
    "stats": {
     "dps": 22.105263157894736,
+    "heal": 32,
+    "sp": 32,
     "spi": 7
+   },
+   "spell_power": {
+    "heal": 32,
+    "sp": 32
    }
   },
   "270071": {
@@ -249463,7 +250309,13 @@
    ],
    "stats": {
     "dps": 26.59090909090909,
-    "int": 8
+    "heal": 38,
+    "int": 8,
+    "sp": 38
+   },
+   "spell_power": {
+    "heal": 38,
+    "sp": 38
    }
   },
   "270089": {
@@ -250062,7 +250914,13 @@
    "class": 4,
    "subclass": 0,
    "stats": {
-    "critRating": 7
+    "critRating": 7,
+    "heal": 8,
+    "sp": 8
+   },
+   "spell_power": {
+    "heal": 8,
+    "sp": 8
    }
   },
   "270226": {
@@ -250102,9 +250960,15 @@
     62
    ],
    "stats": {
-    "dps": 16.09375
+    "dps": 16.09375,
+    "heal": 18,
+    "sp": 18
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 18,
+    "sp": 18
+   }
   },
   "270229": {
    "name": "Treads of the Protector Golem",
@@ -250233,7 +251097,13 @@
    "class": 4,
    "subclass": 0,
    "stats": {
-    "critRating": 7
+    "critRating": 7,
+    "heal": 8,
+    "sp": 8
+   },
+   "spell_power": {
+    "heal": 8,
+    "sp": 8
    }
   },
   "270303": {
@@ -250336,9 +251206,15 @@
    ],
    "stats": {
     "dps": 12.058823529411764,
-    "int": 4
+    "heal": 18,
+    "int": 4,
+    "sp": 18
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 18,
+    "sp": 18
+   }
   },
   "271096": {
    "name": "Aetherwisp Bracers",
@@ -250638,9 +251514,15 @@
     50
    ],
    "stats": {
-    "dps": 14.615384615384615
+    "dps": 14.615384615384615,
+    "heal": 24,
+    "sp": 24
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 24,
+    "sp": 24
+   }
   },
   "271217": {
    "name": "Corpse Chopper",
@@ -250752,7 +251634,13 @@
    ],
    "stats": {
     "dps": 17.083333333333336,
+    "heal": 26,
+    "sp": 26,
     "str": 6
+   },
+   "spell_power": {
+    "heal": 26,
+    "sp": 26
    }
   },
   "271665": {
@@ -251387,8 +252275,14 @@
    ],
    "stats": {
     "dps": 27.69230769230769,
+    "heal": 67,
     "mp5": 5,
+    "sp": 22,
     "sta": 12
+   },
+   "spell_power": {
+    "heal": 67,
+    "sp": 22
    }
   },
   "271768": {
@@ -251493,8 +252387,14 @@
    ],
    "stats": {
     "dps": 26.666666666666668,
+    "heal": 30,
     "int": 8,
+    "sp": 30,
     "spi": 11
+   },
+   "spell_power": {
+    "heal": 30,
+    "sp": 30
    }
   },
   "271798": {
@@ -251526,8 +252426,14 @@
    ],
    "stats": {
     "dps": 20.27777777777778,
+    "heal": 30,
     "int": 5,
+    "sp": 30,
     "sta": 2
+   },
+   "spell_power": {
+    "heal": 30,
+    "sp": 30
    }
   },
   "271800": {
@@ -251605,9 +252511,15 @@
    ],
    "stats": {
     "dps": 37.166666666666664,
+    "heal": 48,
     "int": 12,
+    "sp": 48,
     "spi": 6,
     "sta": 16
+   },
+   "spell_power": {
+    "heal": 48,
+    "sp": 48
    }
   },
   "271804": {
@@ -251625,9 +252537,15 @@
    ],
    "stats": {
     "dps": 28.61111111111111,
+    "heal": 48,
     "int": 6,
+    "sp": 48,
     "spi": 1,
     "sta": 3
+   },
+   "spell_power": {
+    "heal": 48,
+    "sp": 48
    }
   },
   "271805": {
@@ -252082,11 +253000,17 @@
    ],
    "stats": {
     "dps": 41.42857142857143,
+    "heal": 72,
     "int": 11,
+    "sp": 72,
     "spi": 5,
     "sta": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 72,
+    "sp": 72
+   }
   },
   "271929": {
    "name": "Clever Expeditionary's Spellblade",
@@ -252103,11 +253027,17 @@
    ],
    "stats": {
     "dps": 35.0,
+    "heal": 60,
     "int": 10,
+    "sp": 60,
     "spi": 4,
     "sta": 7
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 60,
+    "sp": 60
+   }
   },
   "271930": {
    "name": "Clever Expeditionary's Spellblade",
@@ -252124,11 +253054,17 @@
    ],
    "stats": {
     "dps": 28.92857142857143,
+    "heal": 48,
     "int": 8,
+    "sp": 48,
     "spi": 3,
     "sta": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 48,
+    "sp": 48
+   }
   },
   "271932": {
    "name": "Insurgent's Manifesto",
@@ -252841,11 +253777,17 @@
    ],
    "stats": {
     "dps": 41.42857142857143,
+    "heal": 72,
     "int": 11,
+    "sp": 72,
     "spi": 5,
     "sta": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 72,
+    "sp": 72
+   }
   },
   "272084": {
    "name": "Darkspear Insurgent's Spellblade",
@@ -252862,11 +253804,17 @@
    ],
    "stats": {
     "dps": 35.0,
+    "heal": 60,
     "int": 10,
+    "sp": 60,
     "spi": 4,
     "sta": 7
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 60,
+    "sp": 60
+   }
   },
   "272085": {
    "name": "Darkspear Insurgent's Spellblade",
@@ -252883,11 +253831,17 @@
    ],
    "stats": {
     "dps": 28.92857142857143,
+    "heal": 48,
     "int": 8,
+    "sp": 48,
     "spi": 3,
     "sta": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 48,
+    "sp": 48
+   }
   },
   "272087": {
    "name": "Tome of the Darkspear Prophecy",
@@ -253565,8 +254519,14 @@
    ],
    "stats": {
     "dps": 25.0,
+    "heal": 36,
     "int": 4,
+    "sp": 36,
     "sta": 5
+   },
+   "spell_power": {
+    "heal": 36,
+    "sp": 36
    }
   },
   "272184": {
@@ -256553,9 +257513,15 @@
    ],
    "stats": {
     "dps": 61.5,
+    "heal": 94,
     "int": 20,
+    "sp": 94,
     "spellPen": 5,
     "sta": 36
+   },
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
    }
   },
   "272604": {
@@ -257150,9 +258116,15 @@
    ],
    "stats": {
     "dps": 47.241379310344826,
+    "heal": 176,
     "int": 7,
     "mp5": 5,
+    "sp": 58,
     "sta": 12
+   },
+   "spell_power": {
+    "heal": 176,
+    "sp": 58
    }
   },
   "272682": {
@@ -257193,8 +258165,14 @@
    "stats": {
     "critRating": 14,
     "dps": 47.25,
+    "heal": 94,
     "int": 7,
+    "sp": 94,
     "sta": 8
+   },
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
    }
   },
   "272684": {
@@ -259729,9 +260707,15 @@
    ],
    "stats": {
     "dps": 61.5,
+    "heal": 94,
     "int": 20,
+    "sp": 94,
     "spellPen": 5,
     "sta": 36
+   },
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
    }
   },
   "272851": {
@@ -259843,8 +260827,14 @@
    "stats": {
     "critRating": 14,
     "dps": 47.25,
+    "heal": 94,
     "int": 7,
+    "sp": 94,
     "sta": 8
+   },
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
    }
   },
   "272857": {
@@ -259862,9 +260852,15 @@
    ],
    "stats": {
     "dps": 47.241379310344826,
+    "heal": 176,
     "int": 7,
     "mp5": 5,
+    "sp": 58,
     "sta": 12
+   },
+   "spell_power": {
+    "heal": 176,
+    "sp": 58
    }
   },
   "272858": {
@@ -259958,9 +260954,15 @@
    ],
    "stats": {
     "dps": 12.291666666666668,
+    "heal": 34,
+    "sp": 11,
     "spi": 4
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 34,
+    "sp": 11
+   }
   },
   "272998": {
    "name": "Bone Knuckles",
@@ -260358,10 +261360,16 @@
    ],
    "stats": {
     "dps": 27.77777777777778,
+    "heal": 36,
+    "sp": 36,
     "spellPen": 3,
     "sta": 14
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 36,
+    "sp": 36
+   }
   },
   "273041": {
    "name": "Slitherwrap Girdle",
@@ -260553,10 +261561,16 @@
    ],
    "stats": {
     "dps": 21.5625,
+    "heal": 36,
     "hp5": 8,
+    "sp": 36,
     "sta": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 36,
+    "sp": 36
+   }
   },
   "273054": {
    "name": "Cartilage Shapers",
@@ -262874,9 +263888,15 @@
     50
    ],
    "stats": {
-    "dps": 16.521739130434785
+    "dps": 16.521739130434785,
+    "heal": 28,
+    "sp": 28
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 28,
+    "sp": 28
+   }
   },
   "273643": {
    "name": "Worgenbane Talisman",
@@ -263211,9 +264231,15 @@
     59
    ],
    "stats": {
-    "dps": 19.565217391304348
+    "dps": 19.565217391304348,
+    "heal": 34,
+    "sp": 34
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 34,
+    "sp": 34
+   }
   },
   "273828": {
    "name": "Recoiling Gnarlybark Staff",
@@ -264967,10 +265993,16 @@
    ],
    "stats": {
     "dps": 25.53571428571429,
+    "heal": 34,
     "mp5": 5,
+    "sp": 34,
     "sta": 11
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 34,
+    "sp": 34
+   }
   },
   "274159": {
    "name": "Thorncursed Grips",
@@ -266777,8 +267809,14 @@
    ],
    "stats": {
     "dps": 49.6875,
+    "heal": 66,
     "int": 23,
+    "sp": 66,
     "sta": 19
+   },
+   "spell_power": {
+    "heal": 66,
+    "sp": 66
    }
   },
   "274425": {
@@ -266849,9 +267887,15 @@
    ],
    "stats": {
     "dps": 38.92857142857143,
-    "int": 12
+    "heal": 94,
+    "int": 12,
+    "sp": 31
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 94,
+    "sp": 31
+   }
   },
   "274431": {
    "name": "Sandstorm Staff",
@@ -266890,9 +267934,15 @@
    "stats": {
     "armor": 180,
     "dps": 42.65625,
+    "heal": 105,
+    "sp": 35,
     "sta": 19
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 105,
+    "sp": 35
+   }
   },
   "274444": {
    "name": "Greater Insignia of the Horde",
@@ -267243,11 +268293,17 @@
    ],
    "stats": {
     "dps": 36.515151515151516,
+    "heal": 46,
     "int": 11,
+    "sp": 46,
     "spi": 12,
     "sta": 12
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 46,
+    "sp": 46
+   }
   },
   "274607": {
    "name": "Viscera Spaulders",
@@ -267527,9 +268583,15 @@
    ],
    "stats": {
     "dps": 31.5625,
+    "heal": 54,
+    "sp": 54,
     "spellPen": 2
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 54,
+    "sp": 54
+   }
   },
   "274648": {
    "name": "The Desert Rose",
@@ -267663,9 +268725,15 @@
    ],
    "stats": {
     "dps": 31.739130434782613,
+    "heal": 54,
+    "sp": 54,
     "sta": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 54,
+    "sp": 54
+   }
   },
   "274659": {
    "name": "Bloodsand Belt",
@@ -268348,7 +269416,13 @@
    ],
    "stats": {
     "dps": 23.88888888888889,
-    "int": 7
+    "heal": 64,
+    "int": 7,
+    "sp": 21
+   },
+   "spell_power": {
+    "heal": 64,
+    "sp": 21
    }
   },
   "274952": {
@@ -268548,10 +269622,16 @@
    ],
    "stats": {
     "dps": 30.27777777777778,
+    "heal": 52,
     "int": 5,
+    "sp": 52,
     "sta": 9
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 52,
+    "sp": 52
+   }
   },
   "274999": {
    "name": "Shadecaster's Leggings",
@@ -269042,9 +270122,15 @@
    ],
    "stats": {
     "dps": 44.84848484848485,
+    "heal": 94,
     "int": 12,
+    "sp": 31,
     "spi": 14,
     "sta": 13
+   },
+   "spell_power": {
+    "heal": 94,
+    "sp": 31
    }
   },
   "275293": {
@@ -269062,7 +270148,13 @@
    ],
    "stats": {
     "dps": 34.5,
-    "int": 13
+    "heal": 50,
+    "int": 13,
+    "sp": 50
+   },
+   "spell_power": {
+    "heal": 50,
+    "sp": 50
    }
   },
   "275296": {
@@ -269600,7 +270692,13 @@
    ],
    "stats": {
     "dps": 35.0,
+    "heal": 97,
+    "sp": 32,
     "spi": 4
+   },
+   "spell_power": {
+    "heal": 97,
+    "sp": 32
    }
   },
   "275648": {
@@ -269619,7 +270717,13 @@
    "stats": {
     "critRating": 14,
     "dps": 45.806451612903224,
+    "heal": 52,
+    "sp": 52,
     "spi": 19
+   },
+   "spell_power": {
+    "heal": 52,
+    "sp": 52
    }
   },
   "275649": {
@@ -269720,7 +270824,13 @@
    ],
    "stats": {
     "dps": 34.6,
-    "int": 11
+    "heal": 94,
+    "int": 11,
+    "sp": 31
+   },
+   "spell_power": {
+    "heal": 94,
+    "sp": 31
    }
   },
   "275700": {
@@ -270040,8 +271150,14 @@
    ],
    "stats": {
     "dps": 33.888888888888886,
+    "heal": 50,
+    "sp": 50,
     "spi": 8,
     "sta": 5
+   },
+   "spell_power": {
+    "heal": 50,
+    "sp": 50
    }
   },
   "275837": {
@@ -270388,11 +271504,17 @@
    ],
    "stats": {
     "dps": 50.45454545454546,
+    "heal": 127,
     "int": 21,
+    "sp": 42,
     "spi": 13,
     "sta": 16
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 127,
+    "sp": 42
+   }
   },
   "276071": {
    "name": "The Black Helm",
@@ -270851,10 +271973,16 @@
    "stats": {
     "critRating": 14,
     "dps": 51.35135135135135,
+    "heal": 68,
     "int": 16,
+    "sp": 68,
     "sta": 22
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 68,
+    "sp": 68
+   }
   },
   "276398": {
    "name": "Scarlet Malice",
@@ -270929,10 +272057,16 @@
    ],
    "stats": {
     "dps": 39.375,
+    "heal": 127,
+    "sp": 42,
     "spi": 10,
     "sta": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 127,
+    "sp": 42
+   }
   },
   "276419": {
    "name": "Lightcrest Hammer",
@@ -271108,9 +272242,15 @@
    "allow": 128,
    "stats": {
     "dps": 18.25,
-    "int": 7
+    "heal": 32,
+    "int": 7,
+    "sp": 32
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 32,
+    "sp": 32
+   }
   },
   "276632": {
    "name": "Wit's Edge",
@@ -271128,10 +272268,16 @@
    "allow": 128,
    "stats": {
     "dps": 42.5,
+    "heal": 74,
     "int": 4,
+    "sp": 74,
     "spellPen": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 74,
+    "sp": 74
+   }
   },
   "276685": {
    "name": "Militia Bow",
@@ -271688,8 +272834,14 @@
    ],
    "stats": {
     "dps": 12.222222222222221,
+    "heal": 16,
     "int": 2,
+    "sp": 16,
     "spi": 2
+   },
+   "spell_power": {
+    "heal": 16,
+    "sp": 16
    }
   },
   "276889": {
@@ -274136,8 +275288,14 @@
    ],
    "stats": {
     "dps": 6.428571428571429,
+    "heal": 4,
     "int": 1,
+    "sp": 4,
     "spi": 1
+   },
+   "spell_power": {
+    "heal": 4,
+    "sp": 4
    }
   },
   "277248": {
@@ -274155,8 +275313,14 @@
    ],
    "stats": {
     "dps": 30.294117647058826,
+    "heal": 52,
     "int": 9,
+    "sp": 52,
     "sta": 4
+   },
+   "spell_power": {
+    "heal": 52,
+    "sp": 52
    }
   },
   "277250": {
@@ -274343,10 +275507,16 @@
    ],
    "stats": {
     "dps": 11.521739130434783,
+    "heal": 16,
     "int": 2,
+    "sp": 16,
     "sta": 2
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 16,
+    "sp": 16
+   }
   },
   "277289": {
    "name": "Traveler's Shawl",
@@ -275873,11 +277043,17 @@
    ],
    "stats": {
     "dps": 41.06060606060606,
+    "heal": 101,
     "hp5": 22,
+    "sp": 33,
     "spi": 18,
     "str": 10
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 101,
+    "sp": 33
+   }
   },
   "279854": {
    "name": "Twilight Initiate's Belt",
@@ -275970,10 +277146,16 @@
    "class": 4,
    "subclass": 0,
    "stats": {
+    "heal": 11,
+    "sp": 4,
     "sta": 8,
     "str": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 11,
+    "sp": 4
+   }
   },
   "279864": {
    "name": "Monstrous Cleaver",
@@ -276084,9 +277266,15 @@
    ],
    "stats": {
     "dps": 12.291666666666668,
+    "heal": 30,
+    "sp": 10,
     "sta": 3
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 30,
+    "sp": 10
+   }
   },
   "279875": {
    "name": "Spare Part Bindings",
@@ -276281,10 +277469,16 @@
    ],
    "stats": {
     "dps": 28.68421052631579,
+    "heal": 48,
+    "sp": 48,
     "spi": 5,
     "sta": 8
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 48,
+    "sp": 48
+   }
   },
   "279887": {
    "name": "I'lalai Flayer",
@@ -276967,11 +278161,17 @@
    ],
    "stats": {
     "dps": 53.90625,
+    "heal": 72,
     "int": 19,
     "mp5": 7,
+    "sp": 72,
     "spellPen": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 72,
+    "sp": 72
+   }
   },
   "280024": {
    "name": "Legplates of Reinforced Crystal",
@@ -277487,11 +278687,17 @@
    ],
    "stats": {
     "dps": 37.72727272727273,
+    "heal": 124,
     "hitRating": 6,
+    "sp": 41,
     "spi": 9,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 124,
+    "sp": 41
+   }
   },
   "280078": {
    "name": "Apprentice's Protective Treads",
@@ -277574,11 +278780,17 @@
    ],
    "stats": {
     "dps": 49.02777777777778,
+    "heal": 66,
     "hitRating": 15,
     "int": 15,
+    "sp": 66,
     "spi": 21
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 66,
+    "sp": 66
+   }
   },
   "280083": {
    "name": "Truesight Rifle",
@@ -277932,7 +279144,13 @@
    ],
    "stats": {
     "dps": 27.5,
+    "heal": 86,
+    "sp": 28,
     "sta": 5
+   },
+   "spell_power": {
+    "heal": 86,
+    "sp": 28
    }
   },
   "280607": {
@@ -277950,7 +279168,13 @@
    ],
    "stats": {
     "dps": 27.499999999999996,
-    "int": 6
+    "heal": 46,
+    "int": 6,
+    "sp": 46
+   },
+   "spell_power": {
+    "heal": 46,
+    "sp": 46
    }
   },
   "280623": {
@@ -278383,7 +279607,13 @@
    ],
    "stats": {
     "dps": 7.7272727272727275,
-    "int": 2
+    "heal": 4,
+    "int": 2,
+    "sp": 4
+   },
+   "spell_power": {
+    "heal": 4,
+    "sp": 4
    }
   },
   "281275": {
@@ -278696,7 +279926,13 @@
    ],
    "stats": {
     "dps": 12.941176470588236,
-    "int": 4
+    "heal": 18,
+    "int": 4,
+    "sp": 18
+   },
+   "spell_power": {
+    "heal": 18,
+    "sp": 18
    }
   },
   "281298": {
@@ -278884,10 +280120,16 @@
    ],
    "stats": {
     "dps": 26.61764705882353,
+    "heal": 36,
     "int": 11,
+    "sp": 36,
     "spi": 13
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 36,
+    "sp": 36
+   }
   },
   "281313": {
    "name": "Trusty Sword",
@@ -279101,9 +280343,15 @@
    ],
    "stats": {
     "dps": 39.375,
+    "heal": 68,
     "int": 10,
+    "sp": 68,
     "spi": 4,
     "sta": 8
+   },
+   "spell_power": {
+    "heal": 68,
+    "sp": 68
    }
   },
   "281587": {
@@ -280087,10 +281335,16 @@
    ],
    "stats": {
     "dps": 19.444444444444443,
+    "heal": 56,
+    "sp": 18,
     "spi": 5,
     "sta": 3
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 56,
+    "sp": 18
+   }
   },
   "281891": {
    "name": "Fishscale Hauberk",
@@ -280250,10 +281504,16 @@
    ],
    "stats": {
     "dps": 42.666666666666664,
+    "heal": 56,
     "int": 19,
+    "sp": 56,
     "spi": 19
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 56,
+    "sp": 56
+   }
   },
   "282008": {
    "name": "Wyrmak's Cuirass",
@@ -281895,9 +283155,15 @@
    ],
    "stats": {
     "dps": 10.6,
+    "heal": 8,
+    "sp": 8,
     "spi": 4
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 8,
+    "sp": 8
+   }
   },
   "284174": {
    "name": "Serrated Shadowclaw",
@@ -282261,10 +283527,16 @@
    ],
    "stats": {
     "dps": 30.96153846153846,
+    "heal": 44,
     "int": 6,
+    "sp": 44,
     "sta": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 44,
+    "sp": 44
+   }
   },
   "284285": {
    "name": "Feardred's Gauntlets",
@@ -282316,9 +283588,15 @@
    ],
    "stats": {
     "dps": 8.846153846153847,
-    "int": 3
+    "heal": 6,
+    "int": 3,
+    "sp": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 6,
+    "sp": 6
+   }
   },
   "284320": {
    "name": "Flayed Scorpid Bands",
@@ -282908,10 +284186,16 @@
    ],
    "stats": {
     "dps": 37.25806451612903,
+    "heal": 40,
     "int": 10,
+    "sp": 40,
     "sta": 15
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 40,
+    "sp": 40
+   }
   },
   "284859": {
    "name": "Silithid Sinew Crossbow",
@@ -283290,9 +284574,15 @@
    ],
    "stats": {
     "dps": 5.5357142857142865,
+    "heal": 2,
+    "sp": 2,
     "sta": 1
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 2,
+    "sp": 2
+   }
   },
   "285239": {
    "name": "Explorer's Shortsword",
@@ -283885,10 +285175,16 @@
    ],
    "stats": {
     "dps": 21.6,
+    "heal": 28,
+    "sp": 28,
     "spi": 9,
     "sta": 9
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 28,
+    "sp": 28
+   }
   },
   "285351": {
    "name": "Foreman's Enforcers",
@@ -285799,10 +287095,16 @@
    ],
    "stats": {
     "dps": 46.458333333333336,
+    "heal": 62,
     "int": 21,
+    "sp": 62,
     "sta": 21
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 62,
+    "sp": 62
+   }
   },
   "287026": {
    "name": "Escape Plan",
@@ -285938,10 +287240,16 @@
    "stats": {
     "critRating": 14,
     "dps": 39.44444444444444,
+    "heal": 68,
+    "sp": 68,
     "spi": -10,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 68,
+    "sp": 68
+   }
   },
   "287035": {
    "name": "Demon Worshipper's Necklace",
@@ -286815,11 +288123,17 @@
    "unique": true,
    "stats": {
     "dps": 40.5,
+    "heal": 112,
     "int": 18,
+    "sp": 37,
     "spi": 7,
     "sta": 6
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 112,
+    "sp": 37
+   }
   },
   "289297": {
    "name": "Anathema",

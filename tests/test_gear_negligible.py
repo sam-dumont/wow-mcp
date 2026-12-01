@@ -63,10 +63,10 @@ def test_level_33_trinkets_say_one_plain_line(ref):
 
 
 def test_the_share_decides(ref):
-    """Gear score 98.92, best trinket 0.72 (0.73%): under 1%. With a lower
+    """Gear score 118.92, best trinket 0.72 (0.61%): under 1%. With a lower
     share the same slots read BiS and "empty → 100%" again."""
     a = advise(ref, 33)
-    assert a["gear_score"] == 98.92
+    assert a["gear_score"] == 118.92
     with mock.patch.object(gear, "NEGLIGIBLE_SHARE", 0.001):
         b = advise(ref, 33)
     worn, empty = trinkets(b)
