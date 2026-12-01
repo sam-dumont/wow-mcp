@@ -124,6 +124,13 @@ would run.
   behaviour for a job skipped by `if:`), so the required `windows` and `image` don't
   wait. `test` fails when the `changes` job did not answer, and passes a skipped part or
   `logsql` only when the scope said nothing in the change reaches it.
+- The browsers' caches a pull request reads are the ones main's runs write. On `main`,
+  `ci.yml` runs no browser parts, so the system packages' cache (`browser-debs-...`,
+  `tools/ci/browser_packages.sh`) is written by `pages.yml`'s build: the daily build runs
+  everything, so a new runner image has a warm cache on `main` within a day, and a push
+  that reaches the demo refreshes it sooner. The Playwright browsers' cache
+  (`playwright-<os>-<arch>-<version>`) is written on `main` only by `release.yml`'s browser
+  job, as before this scope.
 - To check the demo on a branch whose diff doesn't reach it: Actions > pages > Run
   workflow on that branch.
 - `tests/test_ci_scope.py` fails when a job of a pull request's workflows neither reads
