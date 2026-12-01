@@ -19,7 +19,10 @@ teach each recipe, from `Data/Recipes.lua`'s `recipeInfo` (`tc`, copper),
 labelled `s` when ForeverDB saw it at a Forever trainer (`tf`) and `k`
 (Classic data) when not. The profession routes (`wowstats.crafting`) price
 trainer recipes with it and name the data version and build (owner's yes,
-2026-12-01; same terms and credit).
+2026-12-01; same terms and credit). A `k` price is Classic trainer data
+through ForeverDB's data (ForeverDB's notice does not name Recipes.lua's
+Classic source; THIRD_PARTY.md credits it with CMaNGOS classic-db), and the
+server says so wherever it shows or sums one.
 
 The stat weights (`data/foreverdb-weights.json`) come from the same
 download, from `Data/GearFinder.lua`.
