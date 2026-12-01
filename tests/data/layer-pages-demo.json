@@ -1579,6 +1579,18 @@
    ],
    "total": 15
   },
+  "route_pace": {
+   "played_s": 35535,
+   "route_levels": [
+    41,
+    42,
+    43,
+    44,
+    45
+   ],
+   "route_ratio": 0.71,
+   "route_s": 49859
+  },
   "route_source": "Polestar 0.4.4 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "sources": {
    "archive": "off",
