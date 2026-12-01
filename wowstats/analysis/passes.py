@@ -51,15 +51,20 @@ FINDING_RULES = """\
 A finding is something the data shows. Its `title`, `claim` and `action` are plain words for the player in \
 which every measured number is a placeholder naming a column: {col} for the FIRST row, {rows[1].col} for a \
 later row (up to rows[19]), typed as {col:dur} (seconds as hours and minutes), {col:pct} (a column whose \
-unit is percent or a share), {col:int} or {col:.1f}. The server renders them, and again every night, so the \
+unit is percent or a share), {col:gold} (copper as gold, silver and copper), {col:int} or {col:.1f}. \
+The server renders them, and again every night, so the \
 text always shows today's value. You never type a number the data measures: "You died {deaths} times" \
 stands, "You died 3 times" is refused.
 
 Its evidence is one of three:
 - `fact`: the id of a fact in a lane's brief ("gear.weak_slots"). Its placeholders name the fact's columns, \
-its rows are the fact's rows in the order shown. The server fills `expect` and adds the row's `caveat` to \
-the claim when it has one (a drop's odds and sample, what blocks a source, the mix behind a kill speed): \
-don't write it out yourself. Prefer a fact whenever one measures what you say.
+its rows are the fact's rows in the order shown. The server fills `expect` and adds the fact's `caveat` to \
+the claim once (a drop's odds and sample, what blocks a source, a kill speed's like-for-like reading): \
+don't write it out yourself. Prefer a fact whenever one measures what you say. A finding that connects \
+lanes cites up to four facts, any lanes, as a list (["gold.riding", "zones.travel"]); then each \
+placeholder names its column under its fact's alias, the id with dots as underscores and two underscores \
+before the column: {gold_riding__riding_gold_gap_copper}, {rows[1].zones_travel__flights}. That \
+connection is what the analysis is for: say what one fact means for another.
 - `metric_query`: a query_metric call, for what no fact holds.
 - `sql`: one play_sql SELECT, when neither does. With metric_query or sql, `expect` holds the values of the \
 first row's placeholder columns exactly as the query returned them; the judge re-runs it and refuses a \
@@ -69,7 +74,8 @@ Any other number you write goes in `constants`, each as {"value": 30, "label": "
 threshold, game-rule from a knowledge base document cited in `kb`, patch, group-size, ordinal); a count, a \
 time or a share is never a constant. Describe what the player chose to do by what it cost and what it paid, \
 never as a fault; never guess why a session stopped. A kill speed is never said bare: with its like-for-like \
-index or the reason there is none, and the mix of fights behind it (the kill_speed facts carry both). \
+index or the reason there is none, and the mix of fights behind it: cite the kill_speed facts, which carry \
+both; a seconds-a-kill read with metric_query or sql is refused. \
 Null is unknown, never 0: say what it can't see.
 
 Pace: a level's pace is its played time (played_s against planned_s, or vs_route); its calendar time \
@@ -93,8 +99,9 @@ FINDING = {
         "key": {"type": "string", "description": "a short stable slug, lowercase and dashes"},
         "title": {"type": "string"},
         "claim": {"type": "string"},
-        "fact": {"type": "string", "description": "the id of the fact the finding reads (a lane's facts): the "
-                 "server fills expect"},
+        "fact": {"type": ["string", "array"], "items": {"type": "string"}, "maxItems": 4,
+                 "description": "the id of the fact the finding reads (a lane's facts), or a list of up to 4 "
+                 "from any lanes: the server fills expect"},
         "metric_query": {"type": "object", "description": "a query_metric call, for what no fact holds"},
         "sql": {"type": "string", "description": "one play_sql SELECT, when neither a fact nor a metric holds it"},
         "expect": {"type": "object", "description": "with metric_query or sql: the first row's placeholder values"},
@@ -185,8 +192,10 @@ nudges and patterns.
 
 Then list in `keep` the keys worth showing the player, most important first, and in `drop` each finding you \
 leave out, with why (a duplicate of a kept one, contradicted by a reconciling query...): a finding named in \
-neither stays. You may write new findings that merge or sharpen kept ones (same \
-rules; the judge re-runs them too). Then write at most five nudges. A nudge is an action, not a description: \
+neither stays. Then write the findings only this pass can: ones that connect lanes, each citing the facts \
+it joins as a list (`fact`: ["gold.riding", "zones.travel"]), a to-do with where, blocker and next step, or an \
+observation; and findings that merge or sharpen kept ones. Same rules; the judge re-runs them too. Then \
+write at most five nudges. A nudge is an action, not a description: \
 `text` says what to do, `where` where in game, `blocked_by` what stands in the way (empty if nothing), \
 `next_step` the first thing to do, and `gist` the same in one short line; a nudge with no next step is \
 dropped. Nudges are also what the page the player shares with friends shows, whole: there a nudge that names \

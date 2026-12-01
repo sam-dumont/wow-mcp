@@ -40,6 +40,7 @@ import contextlib
 import contextvars
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -396,9 +397,19 @@ def _load_run(env: dict, char: str) -> dict | None:
     if p is not None:
         with contextlib.suppress(OSError, ValueError):
             r = json.loads(p.read_text(encoding="utf-8"))
-            if isinstance(r, dict) and r.get("id"):
+            if isinstance(r, dict) and r.get("id") and not _old_passes(r):
                 return r
     return None
+
+
+def _old_passes(run: dict) -> bool:
+    """A run of the passes before the lanes (survey, per-table lanes, picks):
+    never resumed, never read. The next brief opens a new run over it, and
+    its findings, judged then, are retired with the rest of the old ones
+    when the first lanes run ends (review of #460: the owner's 30 Nov run
+    sat after 3 of 31 lanes)."""
+    return "questions" in run or run.get("pass") in ("survey", "pick", "coverage") or any(
+        isinstance(x, dict) and "title" not in x for x in run.get("lanes") or [])
 
 
 def _save_run(env: dict, char: str, run: dict) -> None:
@@ -723,6 +734,14 @@ def _pack_lane(run: dict, lid: str) -> dict:
     return next(ln for ln in run["pack"]["lanes"] if ln["id"] == lid)
 
 
+def _share_said(run: dict, lid: str) -> str:
+    ln = next((x for x in (run.get("pack") or {}).get("lanes") or [] if x["id"] == lid), {})
+    if ln.get("share") is None:
+        return ""
+    pct = ln["share"] * 100
+    return f", {pct:.0f}% of the {ln['window']}" if pct >= 1 else f", under 1% of the {ln['window']}"
+
+
 def lane_brief(run: dict, lid: str) -> dict:
     """One lane as the driver reads it: its question, the time at stake,
     its facts, and the task."""
@@ -730,7 +749,9 @@ def lane_brief(run: dict, lid: str) -> dict:
 
     ln = _pack_lane(run, lid)
     order = [x["id"] for x in run["lanes"]]
-    stake = ({"stake": {"seconds": ln["stake_s"], "of": ln["stake"]}} if ln.get("stake_s")
+    stake = ({"stake": {"seconds": ln["stake_s"], "of": ln["stake"],
+                        **({"share": ln["share"], "window_s": ln["window_s"], "window": ln["window"]}
+                           if ln.get("share") is not None else {})}} if ln.get("stake_s")
              else {"stake": {"unknown": ln.get("stake_unknown")}})
     return {"lane": lid, "title": ln["title"], "position": f"{order.index(lid) + 1} of {len(order)}",
             "question": ln["question"], **stake, "facts": [lanes.compact(f) for f in ln.get("facts") or []],
@@ -868,8 +889,9 @@ def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: st
                 "intro": passes.INTRO, "goals": run.get("goals") or passes.GOALS_UNKNOWN,
                 "procedure": passes.PROCEDURE, "finding_rules": passes.FINDING_RULES,
                 "finding_shape": passes.FINDING, "lane_answer_shape": passes.LANE_SCHEMA,
-                "lanes": [f"{x['id']}: {x['title']}" + (" (handed in)" if x.get("done") else "")
-                          for x in run["lanes"]],
+                # Why the order is what it is: each lane's time at stake as a share of the time its data covers.
+                "lanes": [f"{x['id']}: {x['title']}" + _share_said(run, x["id"])
+                          + (" (handed in)" if x.get("done") else "") for x in run["lanes"]],
                 **({"failed_lanes": failed} if failed else {}),
                 "sections": {k: v for k, v in SECTIONS.items() if k != "start"}, **now, "next": next_step(run)}
     if section == "lane" and run["pass"] != "lanes":
@@ -1156,29 +1178,63 @@ def _fact_id(got: dict) -> str | None:
     return sql_text.removeprefix(PREFIX) if got.get("engine") == "fact" and sql_text.startswith(PREFIX) else None
 
 
+# A kill speed read bare (review of #460): these columns are seconds a kill
+# with no mix and no like-for-like index beside them. A finding on one cites
+# kill_speed.by_level or kill_speed.changes, whose caveat carries both.
+BARE_SPEED = re.compile(r"(s_per_kill|seconds_per_kill|kill_s|kill_speed_(combat|fight)_s)(_|$)")
+
+
+def _bare_speed(finding) -> str | None:
+    """Why a finding that reads a kill speed outside the kill_speed facts is
+    refused, or None."""
+    from . import verify
+
+    if not isinstance(finding, dict) or finding.get("fact"):
+        return None
+    texts = [str(finding.get(k) or "") for k in ("title", "claim")]
+    if isinstance(finding.get("action"), dict):
+        texts += [str(v) for v in finding["action"].values() if isinstance(v, str)]
+    cols = {m.group(1).split(".")[-1] for t in texts for m in verify.PLACEHOLDER.finditer(t)}
+    bare = sorted(c for c in cols if BARE_SPEED.search(c))
+    if not bare:
+        return None
+    return (f"{', '.join(bare)} is a kill speed with no mix of fights and no like-for-like index beside it: cite "
+            "kill_speed.by_level or kill_speed.changes (fact), whose caveat says both")
+
+
 def _with_fact(run: dict, finding):
-    """A finding that cites a lane's fact: its evidence is the fact
+    """A finding that cites lanes' facts: its evidence is the facts
     (lanes.Runner), `expect` is the cited rows' values (the model types no
-    number), and the claim says each cited row's caveat (a drop's odds and
-    sample, what blocks a source, the mix behind a kill speed) unless it
-    already names it. (finding, runner, None) or (None, None, why with the fix)."""
+    number), and the claim says each cited fact's caveat once (a drop's odds
+    and sample, what blocks a source, a kill speed's index and mix) unless it
+    already names it. One fact: its columns by name. Several, from any lanes
+    (a connection between them): each column under its fact's alias
+    (lanes.alias: {gold_riding__riding_gold_gap_copper}). (finding, runner,
+    None) or (None, None, why with the fix)."""
     from . import lanes, verify
 
     if not isinstance(finding, dict) or not finding.get("fact"):
         return finding, None, None
     if str(finding.get("sql") or "").strip() or finding.get("metric_query"):
-        return None, None, "give one piece of evidence: fact, metric_query or sql"
+        return None, None, "give one piece of evidence: fact (one id or a list), metric_query or sql"
     facts = lanes.facts_of(run.get("pack") or {})
-    fid = str(finding["fact"]).strip()
-    if fid not in facts:
-        lane = next((x["id"] for x in _open_lanes(run)), None)
-        ids = [f["id"] for f in (_pack_lane(run, lane).get("facts") or [])] if lane else list(facts)
-        return None, None, (f"no fact {fid!r} in this run: cite one of {', '.join(ids) or 'none'} (the ids in "
-                            "the lane's facts), or give metric_query or sql for what no fact holds")
-    f = facts[fid]
-    if "unknown" in f:
-        return None, None, (f"fact {fid} is unknown ({f['unknown']}): there is nothing to cite. Say so in the "
-                            "lane's read, or measure it another way with metric_query or sql")
+    given = finding["fact"] if isinstance(finding["fact"], list) else [finding["fact"]]
+    ids = list(dict.fromkeys(str(x).strip() for x in given if str(x).strip()))
+    missing = [x for x in ids if x not in facts]
+    if missing or not ids or len(ids) > 4:
+        lane = next((x["id"] for x in _open_lanes(run)), None) if run.get("pass") == "lanes" else None
+        known = [f["id"] for f in (_pack_lane(run, lane).get("facts") or [])] if lane else [
+            k for k, v in facts.items() if "unknown" not in v]
+        what = (f"no fact {', '.join(repr(x) for x in missing)} in this run" if missing
+                else "cite one fact id, or a list of up to 4")
+        return None, None, (f"{what}: cite one of {', '.join(known) or 'none'} (the ids in "
+                            f"{'the lane' + chr(39) + 's' if lane else 'the lanes' + chr(39)} facts), or give "
+                            "metric_query or sql for what no fact holds")
+    for x in ids:
+        if "unknown" in facts[x]:
+            return None, None, (f"fact {x} is unknown ({facts[x]['unknown']}): there is nothing to cite. Say so in "
+                                "the lane's read, or measure it another way with metric_query or sql")
+    f = facts[ids[0]] if len(ids) == 1 else lanes.combine(facts, ids)
     parts = {k: str(finding.get(k) or "") for k in ("title", "claim")}
     parts.update({f"action.{k}": str(v) for k, v in (finding.get("action") or {}).items()
                   if isinstance(v, str)} if isinstance(finding.get("action"), dict) else {})
@@ -1188,16 +1244,34 @@ def _with_fact(run: dict, finding):
             c = verify.CELL.fullmatch(m.group(1))
             i, col = (int(c.group(1)), c.group(2)) if c else (0, m.group(1))
             cited.setdefault(i, set()).add(col)
+    if len(ids) > 1:
+        loose = sorted({c for cs in cited.values() for c in cs} - set(f["columns"]))
+        if loose:
+            names = ", ".join(lanes.alias(x) for x in ids)
+            return None, None, (f"{', '.join(loose)}: a finding that cites several facts names each column under "
+                                f"its fact's alias, {lanes.alias(ids[0])}<column> ({names})")
     rows = f["rows"]
     expect = {c: rows[0][c] for c in sorted(cited.get(0, ())) if c in rows[0]} or {f["columns"][0]: rows[0][
         f["columns"][0]]}
     claim = parts["claim"]
-    for i in sorted(cited):
-        ref = "caveat" if i == 0 else f"rows[{i}].caveat"
-        if i < len(rows) and rows[i].get("caveat") and "{" + ref + "}" not in claim:
+    # Each cited fact's caveat once: the first row the finding cites of it.
+    for x in ids:
+        col = "caveat" if len(ids) == 1 else lanes.alias(x) + "caveat"
+        mine = sorted(i for i, cs in cited.items() if len(ids) == 1 or any(c.startswith(lanes.alias(x)) for c in cs))
+        i = next((i for i in mine if i < len(rows) and rows[i].get(col)), None)
+        ref = col if i == 0 else f"rows[{i}].{col}"
+        if i is not None and "{" + ref + "}" not in claim:
             claim = f"{claim.rstrip()} ({{{ref}}})"
-    out = {**finding, "sql": lanes.PREFIX + fid, "expect": expect, "claim": claim}
-    gone = lanes.past(fid, [rows[i] for i in cited if i < len(rows)] or rows[:1], (run.get("pack") or {}).get("level"))
+    out = {**finding, "fact": ids[0] if len(ids) == 1 else ids, "sql": lanes.PREFIX + "+".join(ids),
+           "expect": expect, "claim": claim}
+    level = (run.get("pack") or {}).get("level")
+    said = []
+    for x in ids:
+        pre = "" if len(ids) == 1 else lanes.alias(x)
+        mine = [i for i, cs in cited.items() if any(c.startswith(pre) for c in cs)] if pre else list(cited)
+        if mine:
+            said.append(lanes.past(x, [{"level": rows[i].get(pre + "level")} for i in mine if i < len(rows)], level))
+    gone = said[0] if said and all(said) else None
     if gone and finding.get("action"):
         out["action"], out["past"] = None, gone
     return out, lanes.Runner(facts), None
@@ -1278,27 +1352,44 @@ def metric(env: dict, char: str, query: dict, store=None) -> dict:
     return out
 
 
+# A refusal before the judge ran (the evidence's shape): not counted as proposed.
+_BEFORE = "\0"
+
+
+def _judge_in_run(w: Workspace, run: dict, finding) -> tuple[dict | None, str, list, str | None]:
+    """One finding through the judge, the same for a lane's propose_finding
+    and the synthesis' findings: its metric query compiled, its facts cited
+    (_with_fact), a bare kill speed refused, then the judge; logged.
+    (finding kept, why, unknown KB ids, why it is about the past)."""
+    asked = finding
+    finding, why = _with_metric_query(w, finding)
+    runner = gone = None
+    if not why:
+        finding, runner, why = _with_fact(run, finding)
+    if not why:
+        gone = finding.pop("past", None) if isinstance(finding, dict) else None
+        why = _bare_speed(finding)
+    if why:
+        _judged(run, w.char, asked, None, why)
+        return None, _BEFORE + why, [], None
+    got, why, unknown = _judge(w, finding, runner)
+    run["proposed"] += 1
+    _judged(run, w.char, finding, got, why)
+    return got, why, unknown, gone
+
+
 def propose(env: dict, char: str, finding: dict, store=None) -> dict:
     """Judge one finding and store it in the character's analysis, or
     refuse it with the reason."""
     _gate(env, char)
     w = workspace(env, char, store)
-    finding, why_mq = _with_metric_query(w, finding)
-    if why_mq:
-        return {"stored": False, "why": why_mq, "do": "fix it and propose it once more"}
     with _LOCK:
         run = current(env, w.char)
         _with_lanes(w, run)
-        asked = finding
-        finding, runner, why = _with_fact(run, finding)
-        gone = finding.pop("past", None) if isinstance(finding, dict) else None
-        if why:
-            _judged(run, w.char, asked, None, why)
+        got, why, unknown, gone = _judge_in_run(w, run, finding)
+        if got is None and why.startswith(_BEFORE):
             _save_run(env, w.char, run)
-            return {"stored": False, "why": why, "do": "fix it and propose it once more"}
-        got, why, unknown = _judge(w, finding, runner)
-        run["proposed"] += 1
-        _judged(run, w.char, finding, got, why)
+            return {"stored": False, "why": why.removeprefix(_BEFORE), "do": "fix it and propose it once more"}
         if got is None:
             run["refused"] = (run["refused"] + [why])[-100:]
             _save_run(env, w.char, run)
@@ -1383,11 +1474,9 @@ def _submit_synthesis(env, w, run, answer):
     # and kept with the ones it names.
     handed = []
     for f in answer.get("findings") or []:
-        got, why, _ = _judge(w, f)
-        run["proposed"] += 1
-        _judged(run, w.char, f, got, why)
+        got, why, _, _ = _judge_in_run(w, run, f)
         if got is None:
-            run["refused"] = (run["refused"] + [why])[-100:]
+            run["refused"] = (run["refused"] + [why.removeprefix(_BEFORE)])[-100:]
         else:
             _store_finding(env, w, run, got)
             handed.append(got["key"])

@@ -150,13 +150,24 @@ def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
     def lfl(x: dict | None, mix: dict) -> dict:
         x = x or {}
         used = x.get("fights_used") or [None, None]
-        why = x.get("why") if x else "no level before it to compare with"
-        said = (f"like for like: index {x['index']} ({x['word']}) over {used[0]} and {used[1]} matched fights"
-                if x.get("index") is not None else f"no like-for-like index: {why}")
         return {"index": x.get("index"), "index_says": x.get("word"), "dps_index": x.get("dps_index"),
                 "fights_used_before": used[0], "fights_used_after": used[1],
-                # Said with every finding on the row: a kill speed is never read bare.
-                "caveat": f"{said}; mix: {playstyle._mix_line(mix)}"}
+                # Said with every finding on the row, in the player's words: a kill speed is never read
+                # bare. The whole mix stays in `mix`, for the model.
+                "caveat": said(x, used, mix), "mix": playstyle._mix_line(mix)}
+
+    def said(x: dict, used: list, mix: dict) -> str:
+        if x.get("index") is not None:
+            pct = round(abs(x["index"] - 1) * 100)
+            head = (f"like for like, {pct}% {x.get('word') or ('slower' if x['index'] > 1 else 'faster')}"
+                    if pct else "like for like, the same speed") + f" (over {used[0]} and {used[1]} similar fights)"
+        else:
+            head = "no like-for-like comparison: too few similar fights on both sides" if x else \
+                "no level before it to compare with"
+        gap, per = mix.get("level_gap"), mix.get("pull_creatures")
+        parts = [head, f"creatures {gap:+} levels on average" if isinstance(gap, int | float) else None,
+                 f"{per} creatures a pull" if per is not None else None]
+        return "; ".join(p for p in parts if p)
 
     lv_rows = [{"level": lv["level"], "against_level": lv["against"], "fights": lv["fights"], "kills": lv["kills"],
                 "s_per_kill": lv["s_per_kill"], "dps": lv["dps"],
@@ -166,8 +177,8 @@ def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
              "fights": "fights", "kills": "kills", "index": "index", "dps_index": "index",
              "fights_used_before": "fights", "fights_used_after": "fights"}
     how = ("all fights kept; index: seconds a kill after over before on the same mix of fights (under 1 is "
-           "faster), NULL when the sides share too few fights (the caveat says why); caveat: the index or why "
-           "there is none, and the mix (" + fightmix.__name__ + ")")
+           "faster), NULL when the sides share too few fights; caveat: what a finding says with it, in the "
+           "player's words; mix: the whole mix of fights, for you (" + fightmix.__name__ + ")")
     facts.append(fact("kill_speed.by_level", "seconds a kill and damage a second at each level, the mix of its "
                       "fights, and the like-for-like index against the level before", lv_rows, units, n=k["n"],
                       n_of=k["n_of"], source=k["source"], basis=k["basis"] + "; " + how, cannot_see=k["cannot_see"],
@@ -191,6 +202,13 @@ def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
                       basis="the fights at the change's level before its window and after it", reads=reads,
                       empty="no dated change has logged fights on both sides at its level"))
     stake = sum(lv["s_per_kill"] * lv["kills"] for lv in k["by_level"] if lv["s_per_kill"] and lv["kills"]) or None
+    # Its window: the online time since the combat log's first fight, not the whole history.
+    first = ask(metrics=["fights"], group_by=["time"], grain="day", order_by=["time"], limit=1)
+    day = str(first[0].get("day") or first[0].get("time") or "")[:10] if first else ""
+    if day:
+        online = (ask(metrics=["online_s"], since=day) or [{}])[0].get("online_s")
+        if online:
+            ctx["window"]["kill_speed"] = (online, f"online time since the combat log's first fight ({day})")
     return facts, stake, "seconds in logged fights"
 
 
@@ -204,18 +222,20 @@ def _pulls(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
         basis="combat spans: the gaps of 300 s or less between pulls", cannot_see="what a gap was spent on "
         "(drinking, looting, walking)", empty="no combat span recorded")
     facts.append(gap)
-    q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "fight_deaths"],
+    # Every speed here has the level gap beside it: a kill speed is never said bare (the mix and the
+    # like-for-like index are the kill_speed lane's).
+    q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "fight_level_gap", "fight_deaths"],
          "group_by": ["chain_end_why"], "where": [{"dimension": "chain_end_why", "op": "is not null"}],
          "order_by": ["-fights"]}
     facts.append(ask.fact("pulls.chain_ends", "how chains of pulls ended (fights at most 20 s apart): died, low "
                           "health, low power, ready, end of the session", q, source="combat log",
                           empty=playstyle.NO_FIGHTS))
-    q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "damage_taken_per_fight",
+    q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "fight_level_gap", "damage_taken_per_fight",
                      "lowest_health_pct", "fight_deaths"], "group_by": ["pull_band"], "order_by": ["pull_band"]}
     facts.append(ask.fact("pulls.by_size", "fights by creatures in the pull: kills, speed, damage taken, lowest "
                           "health, deaths", q, keep=lambda r: r.get("pull_band") is not None, source="combat log",
                           empty=playstyle.NO_FIGHTS))
-    q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill"], "group_by": ["aoe_pull"]}
+    q = {"metrics": ["fights", "fight_kills", "fight_seconds_per_kill", "fight_level_gap"], "group_by": ["aoe_pull"]}
     facts.append(ask.fact("pulls.area", "area pulls (half or more of the damage hit 2+ creatures at once) against "
                           "the others", q, keep=lambda r: r.get("aoe_pull") is not None, source="combat log",
                           empty=playstyle.NO_FIGHTS + "; or the fights predate the area-pull reader"))
@@ -336,14 +356,15 @@ def _talents(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
     facts = [ask.fact("talents.spec_now", "the spec each source of the prepared data reads now", q,
                       keep=lambda r: r.get("spec"), source="Recorder and combat log",
                       empty="no source of the prepared data reads a spec")]
-    q = {"metrics": ["change_kills_before", "change_kills_after", "change_s_per_kill_before",
-                     "change_s_per_kill_after", "change_level_gap_before", "change_level_gap_after"],
+    # No speed here: a change's kill speed, with its mix and its like-for-like index, is kill_speed.changes'.
+    q = {"metrics": ["change_kills_before", "change_kills_after", "change_level_gap_before",
+                     "change_level_gap_after"],
          "group_by": ["change_id", "change_t", "change_kind", "change_what", "change_text", "comparable"],
-         "where": [{"dimension": "change_kind", "op": "in", "values": ["talents", "spell"]}],
+         "where": [{"dimension": "change_kind", "op": "in", "values": ["talent", "talent_spec", "spell"]}],
          "order_by": ["-change_t"]}
     facts.append(ask.fact("talents.changes", "dated talent and spell changes, newest first, with the Recorder's "
-                          "paid kills and seconds a kill each side at that level (comparable: enough kills both "
-                          "sides); the like-for-like index is the kill_speed lane's", q, source="Recorder",
+                          "paid kills each side at that level (comparable: enough kills both sides); what each did "
+                          "to kill speed is kill_speed.changes'", q, source="Recorder",
                           basis="kills that paid XP and combat seconds at the change's level, outside instances",
                           extra_units={"change_t": "unix seconds"},
                           empty="no talent or spell change dated in the prepared data"))
@@ -351,8 +372,9 @@ def _talents(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
 
 
 def _route(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
-    q = {"metrics": ["played_s", "planned_s", "vs_route", "over_route_s", "offline_s"], "group_by": ["level"],
-         "where": [{"dimension": "partial", "op": "=", "value": 0}], "order_by": ["-vs_route"]}
+    q = q_levels = {"metrics": ["played_s", "planned_s", "vs_route", "over_route_s", "offline_s"],
+                    "group_by": ["level"], "where": [{"dimension": "partial", "op": "=", "value": 0}],
+                    "order_by": ["-vs_route"]}
     lv = ask.fact("route.levels", "whole levels against the route's plan (Polestar), slowest first; played time, "
                   "not calendar", q, keep=lambda r: r.get("vs_route") is not None, source="Polestar",
                   basis="Polestar's level splits against its route planner",
@@ -370,7 +392,11 @@ def _route(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
                   "a slow level's calendar is read beside it", q,
                   keep=lambda r: (r.get("longest_gap_s") or 0) >= BREAK_S, source="Polestar and Recorder",
                   empty="no break of that length inside a level")
-    over = sum(max(0, r.get("over_route_s") or 0) for r in lv.get("rows") or []) or None
+    every = ask(**{**q_levels, "order_by": ["level"]})  # every whole level, not the fact's first rows
+    over = sum(max(0, r.get("over_route_s") or 0) for r in every if r.get("vs_route") is not None) or None
+    played = sum(r.get("played_s") or 0 for r in every if r.get("vs_route") is not None)
+    if played:
+        ctx["window"]["route"] = (played, "played time of the whole levels with a route plan")
     return [lv, br, gd], over, "seconds over the route's plan"
 
 
@@ -396,12 +422,22 @@ def _dungeons(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
                  keep=lambda r: r.get("dungeon") and r.get("trip_count"), source="Polestar and Recorder",
                  basis="from the dungeon's quests picked up to the first hand-in after",
                  empty="no dungeon trip on record")
-    q = {"metrics": ["trip_xp_per_hour", "dungeon_vs_quest_xp_ratio"], "group_by": ["level"],
-         "order_by": ["-level"]}
-    v = ask.fact("dungeons.vs_questing", "at each level with a trip: the trips' XP an hour over questing's (kills "
-                 "and hand-ins outside the trips, over the level's played time outside them)", q,
-                 keep=lambda r: r.get("dungeon_vs_quest_xp_ratio") is not None, source="Polestar and Recorder",
-                 empty="no level with both a trip and a whole split")
+    q = {"metrics": ["trip_level_xp", "trip_level_s", "questing_xp", "questing_level_s", "dungeon_vs_quest_xp_ratio"],
+         "group_by": ["level"], "order_by": ["-level"]}
+    rows = []
+    for r in ask(**q):
+        if not r.get("trip_level_xp"):
+            continue
+        why = None
+        if r.get("dungeon_vs_quest_xp_ratio") is None:
+            why = ("no ratio: " + ("under 10 minutes of trips at this level" if r.get("trip_level_s") is None
+                                   else "under an hour outside the trips at this level, or records missing"
+                                   if r.get("questing_level_s") is None else "no whole split for this level"))
+        rows.append({**r, "caveat": why})
+    v = fact("dungeons.vs_questing", "at each level with trip XP: the trips' XP an hour over questing's, both read "
+             "where the XP and the time fell (a trip across a level end counts at each level)", rows,
+             _units(q["metrics"], ask.unit), query=q, reads=ask.read(), source="Polestar and Recorder",
+             empty="no level with dungeon trip XP")
     stake = sum(r.get("trip_s") or 0 for r in d.get("rows") or []) or None
     return [d, v], stake, "seconds on dungeon trips"
 
@@ -459,7 +495,7 @@ def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
     if level is None:
         level = current_level(db, layer, ro)
     ask = _Ask(layer, ro)
-    ctx = {"metrics": Metrics(layer, ro), "level": level}
+    ctx = {"metrics": Metrics(layer, ro), "level": level, "window": {}}
     lanes = []
     for lid, title, question in LANES:
         lane = {"id": lid, "title": title, "question": question}
@@ -475,15 +511,31 @@ def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
         else:
             lane["stake_unknown"] = what or "no time on record for it"
         lanes.append(lane)
+    # Each stake as a share of the time its data covers (owner via the coordinator, 2026-12-01): a lane read
+    # over three weeks isn't outranked by one over three months for that alone.
+    online = None
+    for ln in lanes:
+        if not ln.get("stake_s"):
+            continue
+        if ln["id"] in ctx["window"]:
+            secs, said = ctx["window"][ln["id"]]
+        else:
+            if online is None:
+                online = (ask(metrics=["online_s"]) or [{}])[0].get("online_s") or 0
+            secs, said = online, "online time the Recorder saw"
+        if secs:
+            ln["window_s"], ln["window"] = round(float(secs)), said
+            ln["share"] = round(ln["stake_s"] / secs, 3)
     return {"level": level, "lanes": order(lanes)}
 
 
 def order(lanes: list[dict]) -> list[dict]:
-    """By time at stake, most first, in the places of the lanes that have
-    one; a lane without (gear, gold, a failed one) keeps its place."""
-    timed = sorted((ln for ln in lanes if ln.get("stake_s")), key=lambda ln: -ln["stake_s"])
+    """By the share of its window's time at stake, most first, in the places
+    of the lanes that have one; a lane without (gear, gold, a failed one)
+    keeps its place."""
+    timed = sorted((ln for ln in lanes if ln.get("share") is not None), key=lambda ln: -ln["share"])
     it = iter(timed)
-    return [next(it) if ln.get("stake_s") else ln for ln in lanes]
+    return [next(it) if ln.get("share") is not None else ln for ln in lanes]
 
 
 def facts_of(p: dict) -> dict[str, dict]:
@@ -520,6 +572,27 @@ def past(fid: str, rows: list[dict], level: int | None) -> str | None:
             f"{level} now): kept as what the data showed, not as a to-do")
 
 
+def alias(fid: str) -> str:
+    """A fact's prefix in a finding that cites several: kill_speed.by_level
+    gives kill_speed_by_level__ (its columns kill_speed_by_level__s_per_kill)."""
+    return fid.replace(".", "_") + "__"
+
+
+def combine(facts: dict[str, dict], ids: list[str]) -> dict:
+    """Several facts as one, for a finding that connects them: each column
+    under its fact's alias, row i of each fact side by side (None past a
+    fact's last row), the units and the tables read of them all."""
+    parts = [facts[i] for i in ids]
+    cols = [alias(i) + c for i, f in zip(ids, parts, strict=True) for c in f["columns"]]
+    rows = [{alias(i) + c: (f["rows"][n].get(c) if n < len(f["rows"]) else None)
+             for i, f in zip(ids, parts, strict=True) for c in f["columns"]}
+            for n in range(max(len(f["rows"]) for f in parts))]
+    return {"id": "+".join(ids), "columns": cols, "rows": rows,
+            "units": {alias(i) + c: u for i, f in zip(ids, parts, strict=True)
+                      for c, u in (f.get("units") or {}).items()},
+            "reads": sorted({t for f in parts for t in f.get("reads") or ()})}
+
+
 class Runner:
     """The judge's runner for a finding that cites a fact: its evidence is
     `fact:<id>`, its rows the fact's rows, its columns' units the fact's.
@@ -534,12 +607,14 @@ class Runner:
     def fact(self, sql: str) -> dict:
         from .sql import QueryError
 
-        fid = (sql or "").removeprefix(PREFIX)
-        f = self.facts.get(fid)
-        if f is None:
-            raise QueryError(f"no fact {fid!r} in this run")
-        if "unknown" in f:
-            raise QueryError(f"fact {fid!r} is unknown: {f['unknown']}")
+        ids = (sql or "").removeprefix(PREFIX).split("+")
+        for fid in ids:
+            f = self.facts.get(fid)
+            if f is None:
+                raise QueryError(f"no fact {fid!r} in this run")
+            if "unknown" in f:
+                raise QueryError(f"fact {fid!r} is unknown: {f['unknown']}")
+        f = self.facts[ids[0]] if len(ids) == 1 else combine(self.facts, ids)
         self.last_read = set(f.get("reads") or ())
         return f
 

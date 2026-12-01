@@ -249,6 +249,16 @@ timeline:
       description: "Online seconds with the AFK flag on."
       metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
                  caveats: "Starts 5 minutes into the idle time (the game's own flag)."}
+    trip_level_s:
+      expr: "(_.dur_s.sum(where=_.dungeon_trip_id.notnull()) >= 600).ifelse(_.dur_s.sum(where=_.dungeon_trip_id.notnull()), _.dur_s.sum().nullif(_.dur_s.sum()))"
+      description: "Online seconds inside dungeon trips at the level: a trip that crosses a level end counts at each level the time it spent there. NULL under 10 minutes."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "NULL under 600 s at the level (no trip, or a sliver of one that crossed the level end): too little to give a rate. The trips' side of dungeon_vs_quest_xp_ratio."}
+    questing_level_s:
+      expr: "(_.dur_s.sum(where=_.dungeon_trip_id.isnull()) >= 3600).ifelse(_.dur_s.sum(where=_.dungeon_trip_id.isnull()), _.dur_s.sum().nullif(_.dur_s.sum()))"
+      description: "Online seconds outside dungeon trips at the level: questing's time beside the trips. NULL under an hour."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "NULL under 3600 s at the level: a level spent mostly in trips, or with records missing, has no questing rate to compare with. Town and travel time between quests count here, as they do for questing."}
     dungeon_s:
       expr: _.dur_s.sum(where=_.instance.notnull()).fill_null(0)
       description: "Online seconds inside a dungeon run."
@@ -604,6 +614,11 @@ xp_sources:
       description: "XP from discovering places (explore records' xp_reward): the third source beside kill_xp and quest_xp."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: xp,
                  caveats: "Discoveries the Recorder saw; a place found with it off pays XP nobody counted. 0 without an explore record."}
+    trip_level_xp:
+      expr: _.xp_reward.sum(where=_.kind.isin(['kill', 'turnin']) & (_.dungeon_trip_id.notnull() | _.trip_quest_id.notnull())).fill_null(0)
+      description: "Dungeon trips' XP at the level it filled: kills and hand-ins inside a trip, and a dungeon quest's hand-in (trip_quest) wherever it was made. A trip that crosses a level end counts at each level what it paid there."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: reconstructed, unit: xp,
+                 caveats: "The trips' side of dungeon_vs_quest_xp_ratio, by the level the XP filled (trip_xp counts a whole trip at its start level). Discovery XP is apart. 0 at a level without a trip."}
     questing_xp:
       expr: _.xp_reward.sum(where=_.kind.isin(['kill', 'turnin']) & _.dungeon_trip_id.isnull() & _.trip_quest_id.isnull()).fill_null(0)
       description: "Questing's XP: kills and hand-ins outside every dungeon trip, a dungeon quest's hand-in (trip_quest) left out wherever it was made."
@@ -3432,13 +3447,13 @@ cross_model_metrics:
                eligibility: {where: {xp: "_.session_id.notnull() & _.xp_gained.notnull()", timeline: "_.session_id.notnull()"},
                  means: "XP readings with a change and online intervals, both inside a login span the Recorder saw."}}
   dungeon_vs_quest_xp_ratio:
-    expr: (trip_xp / trip_s) / (questing_xp / (played_s - trip_s))
-    description: "A dungeon trip's XP per hour over questing's at the same level: trip_xp per trip_s (dungeon_trips) over questing_xp (kills and hand-ins outside the trips) per the level's played_s less its trips' trip_s. 2.0: the trips paid twice questing's rate."
+    expr: (trip_level_xp / trip_level_s) / (questing_xp / questing_level_s)
+    description: "Dungeon trips' XP per hour over questing's at the same level, both read where the XP and the time fell: trip_level_xp per trip_level_s over questing_xp per questing_level_s (online time inside and outside the trips at that level). 2.0: the trips paid twice questing's rate."
     dimensions: [level, character, class]
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [interval_start, event, level_completion], evidence_basis: reconstructed, unit: ratio,
-               caveats: "Group by level: trips by their start level, questing by the level its XP filled. Questing is every kill and hand-in outside the trips (a dungeon quest's hand-in counts for its trip) over the played time outside them; it read hand-ins only before 2026-12-01, which put the ratio 3 to 13 times too high. Online trip time against /played: a trip with offline time inside shrinks the questing hours. NULL at a level without a trip or without a whole split: then Polestar's dungeon floor is the guide, not this.",
-               eligibility: {where: {dungeon_trips: "_.online_s > 0", xp_sources: "_.level_whole == 1", levels: "(_.played_s > 0) & (_.partial == 0)"},
-                 means: "Trips with online time, against the levels with a whole split: their quest XP over their played time."}}
+               caveats: "Group by level: both sides read at the level the XP filled and the time fell, so a trip that crosses a level end counts at each level what it paid there. Questing is every kill and hand-in outside the trips (a dungeon quest's hand-in counts for the trips) over the online time outside them. NULL, never a guess, when the level holds under 10 minutes of trips or under an hour outside them, or at a level without a whole split: then Polestar's dungeon floor is the guide, not this. Before 2026-12-01 it read hand-ins only over /played less whole trips, which could go negative or 50 times too high.",
+               eligibility: {where: {xp_sources: "_.level_whole == 1", timeline: "_.dur_s > 0"},
+                 means: "The levels with a whole split: their XP over the online time it took, inside and outside the trips."}}
   runs_per_online_hour:
     expr: run_count / (online_s / 3600)
     description: "Dungeon runs per online hour: run_count (dungeon_runs) over online_s (timeline). By dungeon: runs per hour spent inside it, the farm's pace."

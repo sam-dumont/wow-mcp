@@ -116,13 +116,17 @@ def test_a_finding_cites_a_fact_and_the_server_fills_its_numbers_and_its_caveat(
     by = lanes.facts_of(run["pack"])
     f = by["kill_speed.by_level"]
     got = call("propose_finding", {"finding": {
-        "key": "speed-now", "title": "Level {level}", "claim": "At level {level}: {s_per_kill} s a kill.",
+        "key": "speed-now", "title": "Level {level}",
+        "claim": "At level {level}: {s_per_kill} s a kill, {rows[1].s_per_kill} s at {rows[1].level}.",
         "fact": "kill_speed.by_level", "relevance": 2, "action": None}})
     assert got["stored"], got
     row = f["rows"][0]
     text = got["finding"]["text"]
-    assert text.startswith(f"At level {row['level']}: ") and row["caveat"] in text
-    assert "mix: " in text and ("like for like: index" in text or "no like-for-like index: " in text)
+    # The caveat in the player's words, once though two rows are cited (review of #460): no internal mix line.
+    assert text.startswith(f"At level {row['level']}: ") and text.count(row["caveat"]) == 1
+    assert f["rows"][1]["caveat"] == row["caveat"] or f["rows"][1]["caveat"] not in text
+    assert "mix: " not in text and ("like for like" in text or "no like-for-like comparison" in text)
+    assert row["mix"].startswith(f"{row['fights']} fights")  # the whole mix stays in the fact, for the model
     kept = analysis.load_state(env, D.CHAR)["findings"]["speed-now"]
     assert kept["engine"] == "fact" and kept["sql"] == "fact:kill_speed.by_level"
     assert kept["expect"] == {"level": row["level"], "s_per_kill": row["s_per_kill"]}
@@ -218,10 +222,30 @@ def prep_reference():
     return route.reference()
 
 
-def test_lanes_go_by_the_hours_at_stake_and_the_others_keep_their_place():
-    got = lanes.order([{"id": "a", "stake_s": 10}, {"id": "b"}, {"id": "c", "stake_s": 30}, {"id": "d", "stake_s": 20},
-                       {"id": "e"}])
-    assert [x["id"] for x in got] == ["c", "b", "d", "a", "e"]
+def test_lanes_go_by_their_share_of_the_time_their_data_covers():
+    """A lane read over a short window (the combat log on since last week)
+    is ranked by its share of that window, not outranked by a lane over the
+    whole history for its length alone; lanes with no time stake keep their
+    place."""
+    got = lanes.order([{"id": "a", "share": 0.1}, {"id": "b"}, {"id": "short", "share": 0.4},
+                       {"id": "d", "share": 0.2}, {"id": "e"}])
+    assert [x["id"] for x in got] == ["short", "b", "d", "a", "e"]
+
+
+def test_the_combat_log_lane_is_shared_over_its_own_window():
+    """On the short history with the combat log from the switch day only:
+    kill_speed's window is the online time since its first fight, shorter
+    than the Recorder's, and its share is its stake over that window; the
+    start brief says both."""
+    db = prep.build(D.rows_for("combatlog-later", short=True), D.CHAR, prep_reference())
+    p = lanes.pack(db)
+    by = {ln["id"]: ln for ln in p["lanes"]}
+    ks, pulls = by["kill_speed"], by["pulls"]
+    assert ks["window"].startswith("online time since the combat log's first fight (2026-11-17")
+    assert ks["window_s"] < pulls["window_s"] and pulls["window"] == "online time the Recorder saw"
+    assert ks["share"] == round(ks["stake_s"] / ks["window_s"], 3)
+    shares = [ln["share"] for ln in p["lanes"] if ln.get("share") is not None]
+    assert shares == sorted(shares, reverse=True)
 
 
 def test_a_drop_s_odds_say_the_runs_and_the_chance_of_none():
@@ -297,3 +321,129 @@ def test_a_finding_to_revalidate_is_held_in_the_players_words(demo):
     f = analysis.answer(env, D.CHAR)["findings"][0]
     assert f["held"] == analysis.HELD and "version" not in f["held"] and "->" not in f["held"]
     assert f["revalidate"]["why"] == ["prep version 13 -> 33"]
+
+
+def test_a_run_of_the_old_passes_is_never_resumed_and_its_findings_retire(demo):
+    """Review of #460, the owner's live case: a 30 Nov run sat after 3 of its
+    31 per-table lanes. A run file of the old passes is never resumed: the
+    progress reads no run, the brief opens a new one, and the first lanes
+    run retires the findings that run had kept."""
+    env, call = demo()
+    call("analysis_brief", {})
+    assert call("propose_finding", {"finding": {
+        "key": "old-dead-time", "title": "Dead time", "claim": "You spent {dead_s:dur} dead.",
+        "fact": "deaths.summary", "relevance": 2, "action": None}})["stored"]
+    path = drive._run_path(env, D.CHAR)
+    run = json.loads(path.read_text())
+    old = {**{k: v for k, v in run.items() if k not in ("pack",)}, "id": "20261130T190000Z",
+           "questions": [{"question": "q?", "tables": ["levels"]}], "picks": [],
+           "lanes": [{"id": f"L{i}", "questions": [0], "done": i < 3} for i in range(31)]}
+    path.write_text(json.dumps(old))
+    assert "lanes_run" not in analysis.load_state(env, D.CHAR)
+    progress = call("analysis_progress", {})
+    assert "why" not in progress and progress["run"] is None and progress["next"]["pass"] == "lane"
+    b = call("analysis_brief", {})
+    assert b["run"]["id"] != "20261130T190000Z" and "resumed" not in b["run"]
+    out = b
+    while out["next"]["pass"] == "lane":
+        out = call("analysis_submit", {"pass": "lane", "answer": {"lane": out["lane"]["lane"], "read": "r",
+                                                                  "findings": []}})
+    done = call("analysis_submit", {"pass": "synthesis", "answer": {"keep": [], "drop": [], "nudges": [],
+                                                                    "patterns": [], "clashes": []}})
+    assert done["accepted"] and done["retired"] == ["old-dead-time"]
+    assert "old-dead-time" not in analysis.load_state(env, D.CHAR)["findings"]
+
+
+def test_a_kill_speed_read_outside_the_kill_speed_facts_is_refused(demo):
+    """Review of #460: a metric query on fight_seconds_per_kill was kept with
+    no mix and no index. A seconds-a-kill column read with metric_query or
+    sql is refused, with the facts to cite instead."""
+    env, call = demo()
+    call("analysis_brief", {})
+    for name in ("fight_seconds_per_kill", "kill_speed_combat_s"):
+        got = call("propose_finding", {"finding": {
+            "key": "ks-bare", "title": "Kill speed", "claim": f"At level {{level}} a kill takes {{{name}}} s.",
+            "metric_query": {"metrics": [name], "group_by": ["level"], "order_by": ["-level"], "limit": 1},
+            "relevance": 2, "action": None}})
+        assert not got["stored"] and got["why"].startswith(f"{name} is a kill speed with no mix of fights")
+        assert got["why"].endswith("cite kill_speed.by_level or kill_speed.changes (fact), whose caveat says both")
+    # The pulls facts never give a speed without the level gap beside it.
+    run = drive._load_run(env, D.CHAR)
+    for f in lanes.facts_of(run["pack"]).values():
+        if "fight_seconds_per_kill" in (f.get("columns") or []):
+            assert "fight_level_gap" in f["columns"], f["id"]
+
+
+def test_the_talents_lane_shows_talent_changes():
+    """Review of #460: the lane asked for change kinds "talents", the layer
+    names them "talent" and "talent_spec": only spells came through."""
+    db = prep.build(D.rows_for("full", short=True), D.CHAR, prep_reference())
+    ch = lanes.facts_of(lanes.pack(db))["talents.changes"]
+    kinds = {r["change_kind"] for r in ch.get("rows") or []}
+    from wowstats.analysis import semantic
+
+    ask = lanes._Ask(*semantic.local(db))
+    have = {r["change_kind"] for r in ask(metrics=["change_kills_before"], group_by=["change_id", "change_kind"])
+            if str(r["change_kind"]).startswith("talent")}
+    assert have and kinds & have, (kinds, have)
+    assert not any("per_kill" in c for c in ch["columns"])  # a change's speed is kill_speed.changes'
+
+
+def _to_synthesis(call):
+    out = call("analysis_brief", {})
+    while out["next"]["pass"] == "lane":
+        out = call("analysis_submit", {"pass": "lane", "answer": {"lane": out["lane"]["lane"], "read": "r",
+                                                                  "findings": []}})
+    return out
+
+
+def test_a_synthesis_finding_connects_facts_of_two_lanes(demo):
+    """Owner via the coordinator, 2026-12-01: the connection between facts is
+    the product. A synthesis finding cites facts of two lanes, the server
+    fills both numbers and adds each fact's caveat once; one citing an id no
+    lane has is refused with the fix."""
+    env, call = demo()
+    _to_synthesis(call)
+    run = drive._load_run(env, D.CHAR)
+    by = lanes.facts_of(run["pack"])
+    gap, travel = by["gold.riding"]["rows"][0], by["zones.travel"]["rows"][0]
+    joined = {"key": "riding-and-walking", "title": "Riding would pay back the walking",
+              "claim": "You are {gold_riding__riding_gold_gap_copper:gold} short of riding, and "
+                       "{zones_travel__unmounted_move_s:dur} went into moving on foot.",
+              "fact": ["gold.riding", "zones.travel"], "relevance": 3,
+              "action": {"do": "Save for riding before other buys", "where": "the riding trainer of your race",
+                         "blocked_by": "{gold_riding__riding_gold_gap_copper:gold} of gold",
+                         "next_step": "Sell this session's crafted goods at the auction house"}}
+    bad = {**joined, "key": "riding-bad", "fact": ["gold.riding", "zones.speed"]}
+    loose = {**joined, "key": "riding-loose", "claim": "You are {riding_gold_gap_copper:gold} short."}
+    done = call("analysis_submit", {"pass": "synthesis", "answer": {
+        "keep": ["riding-and-walking"], "drop": [], "nudges": [], "patterns": [], "clashes": [],
+        "findings": [joined, bad, loose]}})
+    assert done["accepted"] and "riding-and-walking" in done["kept"]
+    kept = analysis.load_state(env, D.CHAR)["findings"]["riding-and-walking"]
+    from wowstats.analysis import verify
+
+    assert kept["text"].startswith(f"You are {verify.fmt(gap['riding_gold_gap_copper'], 'gold', 'copper')} short of "
+                                   f"riding, and {verify.fmt(travel['unmounted_move_s'], 'dur', 'seconds')} went "
+                                   "into moving on foot.")
+    assert kept["sql"] == "fact:gold.riding+zones.travel" and kept["action"]["blocked_by"].endswith(" of gold")
+    refused = " ".join(done["refused"])
+    assert "no fact 'zones.speed' in this run: cite one of " in refused and "the lanes' facts" in refused
+    assert "riding_gold_gap_copper: a finding that cites several facts names each column under its fact's " \
+           "alias, gold_riding__<column>" in refused
+    # The nightly recheck renders it again from that night's facts.
+    out = analysis.run(env, D.CHAR, rows=D.rows_for("full"), players=set())
+    assert out["findings"]["riding-and-walking"]["text"] == kept["text"]
+
+
+def test_a_finding_handed_in_with_the_synthesis_can_cite_one_fact(demo):
+    """Review of #460, B5: a synthesis finding with `fact` was refused
+    "empty query": it went to the judge without the fact path."""
+    env, call = demo()
+    _to_synthesis(call)
+    done = call("analysis_submit", {"pass": "synthesis", "answer": {
+        "keep": ["purse-rate"], "drop": [], "nudges": [], "patterns": [], "clashes": [],
+        "findings": [{"key": "purse-rate", "title": "Quests filled the purse",
+                      "claim": "Quests paid {gold_quest_copper:gold} of it.", "fact": "gold.purse",
+                      "relevance": 2, "action": None}]}})
+    assert done["accepted"] and "purse-rate" in done["kept"], done["refused"]
