@@ -180,7 +180,58 @@ def _compute(ask) -> dict:
             "step_s": step_s,
             "in_level_s": in_level(ask),
             "avg_level_s": one("avg_level_s", done[-5:]), "avg_levels": len(done[-5:]),
-            "pace_xp_per_hour": pace_xp_per_hour(ask, levels)}
+            "pace_xp_per_hour": pace_xp_per_hour(ask, levels), "gold": level_gold(ask)}
+
+
+def level_gold(ask) -> dict:
+    """The purse per level from the layer's additive measures (gold_moves:
+    gold_moved_copper, gold_income_copper, gold_spent_copper; never
+    gold_delta_copper, which isn't additive). A move between two purse
+    readings counts in the level of its first one, so a level's figure may
+    run to a later level (`to_level`, the second reading's level, which holds
+    when a ding record is lost) and the levels strictly inside it have none
+    of their own. {"levels": {level: {net_copper, income_copper,
+    spent_copper, to_level}}, "first": the first level with a reading,
+    "last": the level of the last reading}. The levels' net sums to
+    gold_moved_copper over every move."""
+    rows = ask(metrics=["gold_moved_copper", "gold_income_copper", "gold_spent_copper"], group_by=["level"],
+               where=[{"dimension": "level", "op": "is not null"}])
+    reach: dict[int, int] = {}
+    for r in ask(metrics=["gold_moves"], group_by=["level", "move_end_level"],
+                 where=[{"dimension": "level", "op": "is not null"}]):
+        lv = int(r["level"])
+        reach[lv] = max(reach.get(lv, lv), int(r["move_end_level"] if r["move_end_level"] is not None else lv))
+    out = {}
+    for r in rows:
+        lv = int(r["level"])
+        out[lv] = {"net_copper": whole(r["gold_moved_copper"]), "income_copper": whole(r["gold_income_copper"]),
+                   "spent_copper": whole(r["gold_spent_copper"]),
+                   "to_level": reach[lv] if reach.get(lv, lv) > lv else None}
+    return {"levels": out, "first": min(out) if out else None, "last": max(reach.values()) if reach else None}
+
+
+def gold_cell(level: int, g: dict) -> dict:
+    """One level's purse for the level table and the levels tool: net,
+    income and spent in copper (`to_level` when its move ran past this
+    level), or all three None and `why` says why. Never 0 for unknown."""
+    got = g["levels"].get(level)
+    if got is not None:
+        return {**got, "why": None}
+    none = {"net_copper": None, "income_copper": None, "spent_copper": None, "to_level": None}
+    if g["first"] is None:
+        why = "no purse reading recorded: the Recorder reads the purse at each logout or /reload"
+    elif level < g["first"]:
+        why = f"before the first purse reading (level {g['first']})"
+    else:
+        start = max((lv for lv, r in g["levels"].items() if lv < level < (r["to_level"] or lv)), default=None)
+        if start is not None:
+            why = (f"counted in level {start}: the purse was read at level {start} and next at level "
+                   f"{g['levels'][start]['to_level']}")
+        elif level == g["last"]:
+            why = "one purse reading in this level so far: the next logout or /reload gives its figure"
+        else:
+            why = f"no purse reading since level {g['last']}: the next logout or /reload reads it"
+    return {**none, "why": why}
 
 
 def in_level(ask) -> int | None:
@@ -258,6 +309,8 @@ def apply_rows(levels: list[dict], dungeons: list[dict], n: dict) -> None:
             lv.update(seconds=int(r["played_s"] or 0), route_s=whole(r.get("planned_s")), xp=int(r["level_xp"] or 0),
                       quests=opt_num(r["split_quests"]), kills=opt_num(r["split_kills"]),
                       xp_per_hour=whole(r["xp_per_hour"]), partial=bool(r["partial"]))
+        if "gold" in n:
+            lv["gold"] = gold_cell(lv["level"], n["gold"])
     for d in dungeons:
         r = n["runs"].get(parse_t(d["t"]).timestamp())
         if r is not None:

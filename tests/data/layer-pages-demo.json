@@ -746,6 +746,13 @@
    "first_level": 22,
    "first_partial": true,
    "full_name": "Nibbet Gearholt",
+   "gold_in_level": {
+    "income_copper": 16941,
+    "net_copper": 16841,
+    "spent_copper": 100,
+    "to_level": null,
+    "why": null
+   },
    "guild": null,
    "guild_known": false,
    "level": 46,
@@ -781,6 +788,13 @@
   "levels": [
    {
     "at": "2026-10-17T17:35:13.400Z",
+    "gold": {
+     "income_copper": null,
+     "net_copper": null,
+     "spent_copper": null,
+     "to_level": null,
+     "why": "before the first purse reading (level 23)"
+    },
     "kills": 31,
     "level": 22,
     "partial": true,
@@ -792,6 +806,13 @@
    },
    {
     "at": "2026-10-19T17:49:57.500Z",
+    "gold": {
+     "income_copper": 15811,
+     "net_copper": 13311,
+     "spent_copper": 2500,
+     "to_level": 24,
+     "why": null
+    },
     "kills": 126,
     "level": 23,
     "partial": false,
@@ -803,6 +824,13 @@
    },
    {
     "at": "2026-10-20T17:46:46.900Z",
+    "gold": {
+     "income_copper": 15653,
+     "net_copper": 15653,
+     "spent_copper": 0,
+     "to_level": 26,
+     "why": null
+    },
     "kills": 22,
     "level": 24,
     "partial": false,
@@ -814,6 +842,13 @@
    },
    {
     "at": "2026-10-20T19:19:05.800Z",
+    "gold": {
+     "income_copper": null,
+     "net_copper": null,
+     "spent_copper": null,
+     "to_level": null,
+     "why": "counted in level 24: the purse was read at level 24 and next at level 26"
+    },
     "kills": 53,
     "level": 25,
     "partial": false,
@@ -825,6 +860,13 @@
    },
    {
     "at": "2026-10-21T17:58:35.700Z",
+    "gold": {
+     "income_copper": 16171,
+     "net_copper": 16171,
+     "spent_copper": 0,
+     "to_level": 27,
+     "why": null
+    },
     "kills": 82,
     "level": 26,
     "partial": false,
@@ -836,6 +878,13 @@
    },
    {
     "at": "2026-10-22T14:45:42.300Z",
+    "gold": {
+     "income_copper": 6732,
+     "net_copper": 4232,
+     "spent_copper": 2500,
+     "to_level": 28,
+     "why": null
+    },
     "kills": 112,
     "level": 27,
     "partial": false,
@@ -847,6 +896,13 @@
    },
    {
     "at": "2026-10-23T18:36:42.400Z",
+    "gold": {
+     "income_copper": 11037,
+     "net_copper": 11037,
+     "spent_copper": 0,
+     "to_level": 29,
+     "why": null
+    },
     "kills": 89,
     "level": 28,
     "partial": false,
@@ -858,6 +914,13 @@
    },
    {
     "at": "2026-10-24T18:30:48.400Z",
+    "gold": {
+     "income_copper": 13310,
+     "net_copper": 13310,
+     "spent_copper": 0,
+     "to_level": 30,
+     "why": null
+    },
     "kills": 78,
     "level": 29,
     "partial": false,
@@ -869,6 +932,13 @@
    },
    {
     "at": "2026-10-25T17:35:23.100Z",
+    "gold": {
+     "income_copper": 9075,
+     "net_copper": 9075,
+     "spent_copper": 0,
+     "to_level": 31,
+     "why": null
+    },
     "kills": 99,
     "level": 30,
     "partial": false,
@@ -880,6 +950,13 @@
    },
    {
     "at": "2026-10-26T17:43:39.200Z",
+    "gold": {
+     "income_copper": 13360,
+     "net_copper": 13360,
+     "spent_copper": 0,
+     "to_level": 32,
+     "why": null
+    },
     "kills": 107,
     "level": 31,
     "partial": false,
@@ -891,6 +968,13 @@
    },
    {
     "at": "2026-11-02T17:32:04.600Z",
+    "gold": {
+     "income_copper": 36303,
+     "net_copper": 36303,
+     "spent_copper": 0,
+     "to_level": 33,
+     "why": null
+    },
     "kills": 313,
     "level": 32,
     "partial": false,
@@ -902,6 +986,13 @@
    },
    {
     "at": "2026-11-04T17:04:51.600Z",
+    "gold": {
+     "income_copper": 14854,
+     "net_copper": 14854,
+     "spent_copper": 0,
+     "to_level": 34,
+     "why": null
+    },
     "kills": 69,
     "level": 33,
     "partial": false,
@@ -913,6 +1004,13 @@
    },
    {
     "at": "2026-11-05T18:46:12.100Z",
+    "gold": {
+     "income_copper": 1234,
+     "net_copper": 1234,
+     "spent_copper": 0,
+     "to_level": 35,
+     "why": null
+    },
     "kills": 170,
     "level": 34,
     "partial": false,
@@ -924,6 +1022,13 @@
    },
    {
     "at": "2026-11-07T18:41:33.600Z",
+    "gold": {
+     "income_copper": -1087,
+     "net_copper": -1087,
+     "spent_copper": 0,
+     "to_level": 37,
+     "why": null
+    },
     "kills": 106,
     "level": 35,
     "partial": false,
@@ -935,6 +1040,13 @@
    },
    {
     "at": "2026-11-07T19:52:34.300Z",
+    "gold": {
+     "income_copper": null,
+     "net_copper": null,
+     "spent_copper": null,
+     "to_level": null,
+     "why": "counted in level 35: the purse was read at level 35 and next at level 37"
+    },
     "kills": 59,
     "level": 36,
     "partial": false,
@@ -946,6 +1058,13 @@
    },
    {
     "at": "2026-11-08T19:57:42.000Z",
+    "gold": {
+     "income_copper": 11353,
+     "net_copper": 11353,
+     "spent_copper": 0,
+     "to_level": 38,
+     "why": null
+    },
     "kills": 83,
     "level": 37,
     "partial": false,
@@ -957,6 +1076,13 @@
    },
    {
     "at": "2026-11-10T18:48:24.500Z",
+    "gold": {
+     "income_copper": 10837,
+     "net_copper": 10737,
+     "spent_copper": 100,
+     "to_level": 40,
+     "why": null
+    },
     "kills": 111,
     "level": 38,
     "partial": false,
@@ -968,6 +1094,13 @@
    },
    {
     "at": "2026-11-10T20:23:43.500Z",
+    "gold": {
+     "income_copper": null,
+     "net_copper": null,
+     "spent_copper": null,
+     "to_level": null,
+     "why": "counted in level 38: the purse was read at level 38 and next at level 40"
+    },
     "kills": 64,
     "level": 39,
     "partial": false,
@@ -979,6 +1112,13 @@
    },
    {
     "at": "2026-11-13T15:01:56.200Z",
+    "gold": {
+     "income_copper": 14780,
+     "net_copper": 14780,
+     "spent_copper": 0,
+     "to_level": 43,
+     "why": null
+    },
     "kills": 60,
     "level": 40,
     "partial": false,
@@ -990,6 +1130,13 @@
    },
    {
     "at": "2026-11-13T16:00:57.400Z",
+    "gold": {
+     "income_copper": null,
+     "net_copper": null,
+     "spent_copper": null,
+     "to_level": null,
+     "why": "counted in level 40: the purse was read at level 40 and next at level 43"
+    },
     "kills": 52,
     "level": 41,
     "partial": false,
@@ -1001,6 +1148,13 @@
    },
    {
     "at": "2026-11-13T17:23:01.200Z",
+    "gold": {
+     "income_copper": null,
+     "net_copper": null,
+     "spent_copper": null,
+     "to_level": null,
+     "why": "counted in level 40: the purse was read at level 40 and next at level 43"
+    },
     "kills": 51,
     "level": 42,
     "partial": false,
@@ -1012,6 +1166,13 @@
    },
    {
     "at": "2026-11-15T19:25:50.900Z",
+    "gold": {
+     "income_copper": 9881,
+     "net_copper": 9881,
+     "spent_copper": 0,
+     "to_level": 45,
+     "why": null
+    },
     "kills": 74,
     "level": 43,
     "partial": false,
@@ -1023,6 +1184,13 @@
    },
    {
     "at": "2026-11-15T20:56:36.500Z",
+    "gold": {
+     "income_copper": null,
+     "net_copper": null,
+     "spent_copper": null,
+     "to_level": null,
+     "why": "counted in level 43: the purse was read at level 43 and next at level 45"
+    },
     "kills": 56,
     "level": 44,
     "partial": false,
@@ -1034,6 +1202,13 @@
    },
    {
     "at": "2026-11-17T18:51:07.700Z",
+    "gold": {
+     "income_copper": -10746,
+     "net_copper": -10746,
+     "spent_copper": 0,
+     "to_level": 46,
+     "why": null
+    },
     "kills": 141,
     "level": 45,
     "partial": false,
@@ -6328,6 +6503,13 @@
    "first_level": 22,
    "first_partial": true,
    "full_name": "Nibbet Gearholt",
+   "gold_in_level": {
+    "income_copper": 16941,
+    "net_copper": 16841,
+    "spent_copper": 100,
+    "to_level": null,
+    "why": null
+   },
    "guild": null,
    "guild_known": false,
    "level": 46,

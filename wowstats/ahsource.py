@@ -174,7 +174,13 @@ def latest(items: list[dict], faction: str | None, now: float | None = None,
 def gold_per_level(snaps: list[dict], now: float | None = None) -> int | None:
     """What the character nets in a level: gold at the newest logout
     snapshot less gold at the oldest of the last GOLD_DAYS, over the levels
-    between. None without a level gained in the window (or at a loss)."""
+    between. None without a level gained in the window (or at a loss).
+
+    The same purse readings as the semantic layer's gold_moves, so its net
+    is the sum of the moves in the window (tests/test_level_gold.py). It is
+    a recent rate per level gained, the auction threshold's "cheap": the
+    level table's gold (pages.level_gold) is each level's own figure, which
+    swings with a training bill or a purchase in that one level."""
     now = now or time.time()
     rows = []
     for r in snaps:

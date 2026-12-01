@@ -657,6 +657,10 @@ class Views:
                                                 coverage.recorder_gaps(spans, res["levels"])))
         header = build_header(char, levels, res, gear, pages.header(layer))
         header.update(played_total(res["played"], levels, header))
+        if header.get("level") is not None and not any(
+                lv["level"] == header["level"] for lv in levels):
+            # The level in play has no row of the table: its purse so far.
+            header["gold_in_level"] = pages.gold_cell(header["level"], layer["gold"])
         fill_from_battlenet(header, self.bnet_profile(char))
         cat = talents.shared().get()
         bnet = self.bnet_talents(char)
