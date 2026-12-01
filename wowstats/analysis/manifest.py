@@ -22,7 +22,10 @@ plus the SQL views the model reads: what a finding kept before
 `semantic_reads` is compared on; one kept since compares only the
 definitions it reads, wowstats.analysis.definitions), `reference` (the bundled Polestar and
 forever-db versions the KB, the route and the gear advice come from),
-`settings` (timezone, session and trip gaps, and the gear `scoring`: the
+`reference_data` (a digest of what each of those kinds' bundled file holds, its
+provenance left out: a release that changes no data, Polestar 0.4.4 to
+0.4.4.1, moves the version and not the digest, and a kind whose digest is the
+same is not "to revalidate"), `settings` (timezone, session and trip gaps, and the gear `scoring`: the
 spec the upgrade candidates are scored for, review 6), `built_at`, `freshness` (how
 old the newest event was at build time). The id hashes everything but the
 build time and freshness, so two builds of the same play under the same
@@ -60,6 +63,75 @@ def semantic_hash() -> str:
     return _semantic_hash(str(p), p.stat().st_mtime_ns)
 
 
+# What a reference file says about where it comes from, not what it holds: the release's version, tag and
+# commit (`polestar`, `forever_db`, `_notice`), the export's `source` line, and each KB doc's `source`, which
+# names the Polestar release. A bump that changes only these changes nothing a finding read.
+PROVENANCE = ("source", "polestar", "forever_db", "_notice")
+# The reference kinds whose content is digested (reference_data): the bundled files they read.
+DATA_KINDS = ("kb_polestar", "route", "gear")
+# Digests of releases whose manifests were kept before reference_data (0.13.9 shipped Polestar v0.4.4): a
+# finding judged under one of them compares on content too. Computed with content_digest over the files at
+# c668cd5d~1 (v0.4.4) and c668cd5d (v0.4.4.1), whose data is the same byte for byte but for the version
+# (tests/test_analysis_manifest_data.py checks them against git when it has the history).
+KNOWN = {
+    "kb_polestar": {"v0.4.4": "4ea61ed4f2c226be", "v0.4.4.1": "4ea61ed4f2c226be"},
+    "route": {"v0.4.4": "5d9bd40f85a8f1ab", "v0.4.4.1": "5d9bd40f85a8f1ab"},
+    "gear": {"v0.4.4": "dfe9b768526d12f4", "v0.4.4.1": "dfe9b768526d12f4"},
+}
+
+
+def content_digest(d: dict) -> str:
+    """A reference file's digest with its provenance (PROVENANCE) left out."""
+    body = {k: v for k, v in d.items() if k not in PROVENANCE}
+    if isinstance(body.get("docs"), list):
+        body["docs"] = [{k: v for k, v in x.items() if k != "source"} if isinstance(x, dict) else x
+                        for x in body["docs"]]
+    return _digest(body)[:16]
+
+
+@functools.cache
+def _file_digest(path: str, mtime_ns: int) -> str | None:
+    import gzip
+
+    try:
+        raw = Path(path).read_bytes()
+        d = json.loads(gzip.decompress(raw) if path.endswith(".gz") else raw)
+    except (OSError, ValueError):
+        return None
+    return content_digest(d) if isinstance(d, dict) else None
+
+
+def _digest_of(p: Path | None) -> str | None:
+    try:
+        return _file_digest(str(p), p.stat().st_mtime_ns) if p else None
+    except OSError:
+        return None
+
+
+def reference_data() -> dict:
+    """{kind: content digest} of the bundled file each reference kind reads, where it is there."""
+    from wowstats import gear
+    from wowstats.mcp import route
+
+    from .kb import data_file
+
+    chosen = route.reference_file()
+    files = {"kb_polestar": data_file("kb-reference.json.gz"), "route": chosen[0] if chosen else None,
+             "gear": next((p for p in gear.reference_files() if p.is_file()), None)}
+    return {k: d for k, p in files.items() if (d := _digest_of(p))}
+
+
+def _same_data(kind: str, judged: dict, now: dict) -> bool:
+    """Whether a reference kind's data is the same in both builds though its version moved: both digests,
+    or the one a release kept before reference_data had (KNOWN)."""
+    if kind not in DATA_KINDS:
+        return False
+    a = (judged.get("reference_data") or {}).get(kind) or KNOWN.get(kind, {}).get(
+        (judged.get("reference") or {}).get(kind))
+    b = (now.get("reference_data") or {}).get(kind) or KNOWN.get(kind, {}).get((now.get("reference") or {}).get(kind))
+    return bool(a) and a == b
+
+
 def reference_versions(knowledge=None, route_ref=None) -> dict:
     """The reference data's versions in use: the KB's packaged Polestar and
     forever-db export, the route planner's and the gear data's Polestar.
@@ -93,7 +165,7 @@ def build(db, rows: list, knowledge=None, route_ref=None, now: datetime | None =
         lag = max(0, round((now - datetime.fromisoformat(newest.replace("Z", "+00:00"))).total_seconds()))
     m = {"input": {"newest_event": newest, "events": len(rows), "data_mark": data_mark(db)},
          "prep_version": prep.PREP_VERSION, "semantic_hash": semantic_hash(),
-         "reference": reference_versions(knowledge, route_ref),
+         "reference": reference_versions(knowledge, route_ref), "reference_data": reference_data(),
          "settings": {"timezone": prep.TZ_NAME, "session_gap_s": prep.OFFLINE_S, "trip_gap_s": prep.TRIP_GAP_S,
                       "scoring": scoring or {"spec": None}}}
     m["id"] = _digest(m)[:16]
@@ -157,7 +229,8 @@ def changed(judged: dict | None, now: dict, finding: dict | None = None) -> list
     if definitions.changed(finding, judged, now):  # only what the finding reads, when it says (definitions.py)
         out.append("the semantic model changed")
     old, new = judged.get("reference") or {}, now["reference"]
-    out += [f"{k} {old.get(k)} -> {new.get(k)}" for k in sorted(set(old) | set(new)) if old.get(k) != new.get(k)]
+    out += [f"{k} {old.get(k)} -> {new.get(k)}" for k in sorted(set(old) | set(new))
+            if old.get(k) != new.get(k) and not _same_data(k, judged, now)]
     old, new = judged.get("settings") or {}, now.get("settings") or {}
     for k in sorted(set(old) | set(new)):
         a, b = old.get(k), new.get(k)

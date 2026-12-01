@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A reference bump that changes no data no longer marks your kept findings "to revalidate". Polestar 0.4.4.1 changed only version strings, yet every finding read from the KB, the route or the gear data was marked and waited for a new analysis. Each analysis build now records a digest of what those files hold, minus where they come from, and a kind whose data is the same is not a change. Findings already marked by that bump hold again on load and go back to the nightly recheck.
 - Polestar 0.4.4.1: 0.4.4's data with a fix for a blocked-action warning in the older dungeons, and the shipper installs Recorder 0.4.4.1. The prices of the patterns and vendor goods the profession guides buy now come from the release's Codex, which had them all along, instead of 0.4.3.1's pinned guides; the trainer recipe and rank prices, and 8 rows the guides no longer buy, still come from the pin.
 
 ## 0.13.9 (2026-12-01)
