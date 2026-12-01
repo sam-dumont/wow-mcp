@@ -1,9 +1,10 @@
 """The page's own speed on the demo character's full view (Chromium): the
-Overview's first content and its last answer, cold (the server prepares
-on the first ask) and warm. Measured on 30 Nov 2026 on the dev Mac, this
-branch and main alike: cold, the page settled in 16.5 s (/api/overview
-10 s, /api/dungeons 8 s); warm, in 0.2 s, its last answer at 0.17 s. The
-limits are about 3x that, so a load that turns slow fails here, not on a
+Overview's first content and its last answer, cold (a new server, its
+answers prepared at start since #448) and warm. Measured on 1 Dec 2026 on
+the dev Mac, after #448: cold, the page settled in 5.3 s (three runs; the
+first run after a rebuild took 15.9 s); warm, in 0.2 s, its last answer at
+0.16-0.17 s. The limits: cold 20 s (about 3x the usual, over the first
+run's), warm 0.6 s (3x), so a load that turns slow fails here, not on a
 player's screen. A tab not shown asks for nothing: Leveling's dungeons
 and Character's gear advice wait for their tab. The first tab asks for
 each of its answers once."""
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "site" / "scripts"))
 import screenshots  # noqa: E402
 
-COLD_S, WARM_S = 50.0, 0.75
+COLD_S, WARM_S = 20.0, 0.6
 
 
 def load(b, url):
