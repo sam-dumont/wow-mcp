@@ -346,8 +346,8 @@ Three layers, all in the UI process:
   when it has nothing to build. A set from another
   release, view, store, account or settings (PRICE_DAYS, WEIGHTS...), older
   than a day, or a source checkout, is never read back. While a person's
-  set is being built and the one in hand can't be served (none yet, a new
-  release, new data, a choice changed while the process was down), the
+  set is being built and the one in hand can't be served (new events, a
+  choice changed while the process was down), the
   page's answers are a 503 with Retry-After and the reason, the time the
   last build took (`expected_s`, null when unknown) and the line the page
   shows in place of its tabs (`prebuilt.Rebuilding`), with no store read:
@@ -355,7 +355,10 @@ Three layers, all in the UI process:
   per request (the talent history, the analysis, health) answers as
   before, the MCP tools never read the set, and an App no builder lists
   (the live public view, a static build, a test's) works its answers out
-  when asked, as below. A failed build stops the wait: the last set is
+  when asked, as below. With no set yet (a first start, another release)
+  or one with no character, nor when only the day or Battle.net's
+  fingerprint moved, the page isn't held: the answers are worked out when
+  asked, or the set in hand is served, until the build is in. A failed build stops the wait: the last set is
   served marked stale, or the answers are worked out when asked. The publisher
   never reads it. The compiled view SQL is kept in the
   state folder too, under a hash of everything the compile reads.
