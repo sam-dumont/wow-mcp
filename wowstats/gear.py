@@ -204,12 +204,19 @@ _WLOCK = threading.Lock()
 _CACHE: dict[str, Reference] = {}
 
 
-def reference() -> Reference:
-    """The gear data, read once per file (GEAR_REFERENCE_FILE, else the bundled one)."""
+def reference_files() -> list[Path]:
+    """The gear data files reference() tries, in order ([] when gear advice is off)."""
     setting = os.environ.get("GEAR_REFERENCE_FILE", "").strip()
     if setting.lower() == "off":
+        return []
+    return [Path(setting)] if setting else list(BUNDLED)
+
+
+def reference() -> Reference:
+    """The gear data, read once per file (GEAR_REFERENCE_FILE, else the bundled one)."""
+    paths = reference_files()
+    if not paths:
         return Reference(False, "gear advice is turned off (GEAR_REFERENCE_FILE=off)")
-    paths = [Path(setting)] if setting else list(BUNDLED)
     key = "|".join(str(p) for p in paths)
     with _LOCK:
         if key in _CACHE:

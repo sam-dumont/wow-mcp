@@ -267,15 +267,22 @@ _lock = threading.Lock()
 _cached: tuple[str, float, Reference] | None = None
 
 
-def reference(path: str | None = None) -> Reference:
-    global _cached
+def reference_file(path: str | None = None) -> tuple[Path, str] | None:
+    """(the route file read, how it was chosen), None when the comparison is off."""
     path = path if path is not None else os.environ.get("ROUTE_REFERENCE_FILE", "")
     if path.strip().lower() == "off":
-        return Reference(False, "the route comparison is off (ROUTE_REFERENCE_FILE=off)")
+        return None
     if path:
-        p, where = Path(path), "ROUTE_REFERENCE_FILE"
-    else:
-        p, where = next((b for b in BUNDLED if b.is_file()), BUNDLED[0]), "the bundled route file"
+        return Path(path), "ROUTE_REFERENCE_FILE"
+    return next((b for b in BUNDLED if b.is_file()), BUNDLED[0]), "the bundled route file"
+
+
+def reference(path: str | None = None) -> Reference:
+    global _cached
+    chosen = reference_file(path)
+    if chosen is None:
+        return Reference(False, "the route comparison is off (ROUTE_REFERENCE_FILE=off)")
+    p, where = chosen
     try:
         mtime = p.stat().st_mtime
     except OSError:
