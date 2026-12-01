@@ -150,7 +150,15 @@ def gaps(page) -> list[str]:
 ICONS_JS = """async () => {
   const vis = (e) => e.offsetParent !== null;
   for (const d of document.querySelectorAll('details:not([open])')) d.open = true;
-  const QM = window.wowIcon ? await window.wowIcon('inv_misc_questionmark', 'medium').catch(() => null) : null;
+  // The game's question mark in either size, as the page would load it (a
+  // public page's relative path, resolved like img.src; a sealed page's
+  // data: URL). Compared to the medium relative path alone, this never
+  // matched on the public page (the owner's Black Slippers, 2026-12-01).
+  const QM = new Set();
+  for (const size of ['large', 'medium']) {
+    const u = window.wowIcon ? await window.wowIcon('inv_misc_questionmark', size).catch(() => null) : null;
+    if (u) QM.add(new URL(u, location.href).href);
+  }
   const settle = async () => {
     for (const i of document.images) i.loading = 'eager';
     await Promise.all([...document.images].map((i) => i.complete ? 0
@@ -174,7 +182,7 @@ ICONS_JS = """async () => {
   for (const i of document.images) {
     if (!vis(i)) continue;
     if (i.complete && i.naturalWidth === 0) out.push('broken image: ' + (i.currentSrc || i.src).slice(0, 80) + ' ' + name(i));
-    else if (QM && i.src === QM) out.push('question mark icon: ' + name(i));
+    else if (QM.has(i.src) || /inv_misc_questionmark/.test(i.src)) out.push('question mark icon: ' + name(i));
   }
   return out;
 }"""
@@ -472,6 +480,37 @@ def test_the_talents_say_who_read_them(browser, base, which):
         if which == "public":  # the day of each change, never a time of day
             assert not re.search(r"\b\d{1,2}:\d{2}\b", page.locator("#talents").inner_text())
         assert "Battle.net up to date" in page.locator("#talents .tsources").inner_text()
+
+
+def test_an_icon_whose_first_load_fails_still_shows(browser, base):
+    """Every icon's first request fails (a phone changing networks, a host
+    busy with a few hundred icons at once): the public page's Character tab
+    still shows every item's and talent's own icon, never the game's red
+    question mark. Before, one failed load put the question mark on Nibbet's
+    Black Slippers for good (the owner's screenshot, 2026-12-01). The
+    friends' page fetches its sealed icons under other names, with a retry
+    of its own (items.js wowIcon), and never drew the question mark."""
+    with browser.new_context(viewport={"width": 1280, "height": 900}) as ctx:
+        failed: set[str] = set()
+
+        def once(route):
+            url = route.request.url.split("?")[0]
+            if url not in failed:
+                failed.add(url)
+                return route.abort()
+            return route.continue_()
+
+        ctx.route("**/data/icon/**", once)
+        page = ctx.new_page()
+        page.goto(base)
+        page.wait_for_selector("#char option:nth-child(9)", state="attached")
+        page.get_by_role("tab", name="Character", exact=True).click()
+        page.wait_for_function("() => document.querySelectorAll('#gear .slot:not(.empty) .ifr').length > 10")
+        with contextlib.suppress(sync_api.TimeoutError):  # icon_gaps names what is missing
+            page.wait_for_function("() => [...document.querySelectorAll('#gear .slot:not(.empty) .ifr')]"
+                                   ".every(f => f.classList.contains('has-icon'))", timeout=20000)
+        assert failed
+        assert not icon_gaps(page)
 
 
 @pytest.mark.parametrize("which", ["public", "friends"])
