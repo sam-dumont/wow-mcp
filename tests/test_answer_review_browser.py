@@ -21,13 +21,14 @@ def test_shot_writes_the_captures_in_the_run_folder(tmp_path):
     proc = subprocess.Popen([sys.executable, str(KIT / "stack.py"), str(run)], cwd=ROOT,
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     try:
-        # Ready once its page's set is in (stack.py); a stack that died fails
-        # here, a hung one at the browser suite step's timeout-minutes (ci.yml).
+        # Up once its server and MCP answer (stack.py); shot.py then waits for
+        # the page's set. A stack that died fails here, a hung one at the
+        # browser suite step's timeout-minutes (ci.yml).
         while not (run / "stack.json").exists():
             assert proc.poll() is None, proc.stderr.read()[-2000:]
             time.sleep(0.2)
         r = subprocess.run([sys.executable, str(KIT / "shot.py"), str(run), "S0"], capture_output=True, text=True,
-                           timeout=120, cwd=tmp_path)
+                           cwd=tmp_path)
         assert r.returncode == 0, r.stderr[-2000:]
     finally:
         (run / "stop").touch()

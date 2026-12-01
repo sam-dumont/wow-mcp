@@ -15,7 +15,6 @@ twice."""
 from __future__ import annotations
 
 import json
-import threading
 import time
 import urllib.parse
 import warnings
@@ -30,7 +29,11 @@ from wowstats.analysis import copies, semantic
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
-pytestmark = pytest.mark.usefixtures("demo_clock")
+# A module fixture here builds a whole set (31.5 s on CI's runner for the
+# one-character demo, 1 Dec 2026): pytest-timeout's func_only keeps that
+# setup out of the per-test --timeout (ci.yml), so the bound on it is the
+# job's timeout-minutes.
+pytestmark = [pytest.mark.usefixtures("demo_clock"), pytest.mark.timeout(func_only=True)]
 
 # A warm MCP call's store reads: the MCP works its answers out at every
 # call (not served from the set; its own cut is the owner's to decide). The
@@ -39,36 +42,30 @@ TOOLS = {"character_summary": 1, "gear": 1, "next_moves": 4}
 
 
 class Work:
-    """What the requests made while it is open, in any App of the process:
-    App builds (the keys), event-store reads, vm-wow reads, copies of the
-    events made, semantic-layer questions. Only in a request's thread (the
-    HTTP server's), so the builder working beside them isn't counted;
-    `requests=False`: in any thread (a tool called here)."""
+    """What the process did while it is open, in any thread (a route's own
+    pool included): App builds (the keys), event-store reads (the store
+    client: wowstats.eventstore's backends), vm-wow and other HTTP store
+    reads (stores.http_get), copies of the events made, semantic-layer
+    questions. The builder must be idle meanwhile (a test builds first),
+    so whatever is counted is the requests'."""
 
-    def __init__(self, monkeypatch, requests: bool = True):
+    def __init__(self, monkeypatch):
         self.built, self.reads, self.vm, self.copies, self.questions = [], [], [], 0, 0
-        self.requests = requests
         build = ui.App._build
-        monkeypatch.setattr(ui.App, "_build", lambda app, key, fn, lock: self.note(self.built, key) or build(app, key, fn, lock))
+        monkeypatch.setattr(ui.App, "_build", lambda app, key, fn, lock: self.built.append(key) or build(app, key, fn, lock))
         for cls in (eventstore.SQLiteEvents, eventstore.VictoriaLogs):
             query = cls.query
-            monkeypatch.setattr(cls, "query", lambda s, t, q, *a, f=query: self.note(self.reads, q) or f(s, t, q, *a))
-        # vm-wow's (the talent reads, the fingerprint): none in a request either.
-        query = stores.Store.profile_query
-        monkeypatch.setattr(stores.Store, "profile_query", lambda s, q, f=query: self.note(self.vm, q) or f(s, q))
+            monkeypatch.setattr(cls, "query", lambda s, t, q, *a, f=query: self.reads.append(q) or f(s, t, q, *a))
+        get = stores.http_get
+        monkeypatch.setattr(stores, "http_get", lambda url, *a, f=get, **k: self.vm.append(url) or f(url, *a, **k))
         for name in ("run", "rows"):
             fn = getattr(semantic, name)
             monkeypatch.setattr(semantic, name, lambda *a, f=fn, **k: self.note("questions") or f(*a, **k))
         made = copies.build
         monkeypatch.setattr(copies, "build", lambda *a, **k: self.note("copies") or made(*a, **k))
 
-    def note(self, what, item=None) -> None:
-        if self.requests and "process_request_thread" not in threading.current_thread().name:
-            return
-        if isinstance(what, list):
-            what.append(item)
-        else:
-            setattr(self, what, getattr(self, what) + 1)
+    def note(self, what) -> None:
+        setattr(self, what, getattr(self, what) + 1)
 
     def done(self) -> dict:
         return {"builds": self.built, "store reads": len(self.reads), "vm-wow reads": len(self.vm),
@@ -238,7 +235,7 @@ def test_a_costly_tool_answer_reads_no_events_again(demo, built, name, monkeypat
     made again, and only its lookups read the store."""
     ctx = T.Ctx(store=MStore.from_env(demo), default_char=D.CHAR, env=demo)
     first = T.call(ctx, name, {})  # the copy and the caches warm
-    work = Work(monkeypatch, requests=False)
+    work = Work(monkeypatch)
     t = time.perf_counter()
     again = T.call(ctx, name, {})
     said(f"{name} warm", time.perf_counter() - t)
@@ -314,3 +311,37 @@ def test_the_page_and_the_mcp_say_the_same_rested_xp_later(demo, built):
         ctx = T.Ctx(store=MStore.from_env(demo), default_char=D.CHAR, env=demo)
         said = T.call(ctx, "plan_session", {"hours": 2})["facts"]["start.rested"]
     assert page and int(str(said).replace(",", "")) == page, (page, said)
+
+
+def _route_work(kind, app):
+    """Work a route could be made to do again: each must show in Work."""
+    name_ok = {
+        "build": lambda n: app.cached("probe:" + n, lambda: app.views.loot(n)),  # an answer built in the request
+        "chars": lambda n: app.views.chars(),  # store reads in the Views' own pool threads (review of #474)
+        "timeline": lambda n: app.views.timeline(n),
+        "talents": lambda n: app.talent_history(n),  # the live talent history: event and vm-wow reads
+        "copy": lambda n: (copies.clear(), app.talent_history(n, live=False)),  # a copy of the events made
+    }[kind]
+
+    def run(n):
+        watched = app.prebuilt.watched
+        app.prebuilt.watched = False  # past the guard in App.cached: the route computes
+        try:
+            name_ok(n)
+        finally:
+            app.prebuilt.watched = watched
+    return run
+
+
+@pytest.mark.parametrize("kind", ["build", "chars", "timeline", "talents", "copy"])
+def test_the_count_sees_a_route_that_works_again(kind, built, run_app_module, monkeypatch):
+    """The counting tests above are only worth their zeros if a route that
+    works something out again turns them red: five such breakages."""
+    app = built[0]
+    srv = run_app_module(app)
+    loot, side = ui.Page.loot, _route_work(kind, app)
+    monkeypatch.setattr(ui.Page, "loot", lambda self, n: (side(n), loot(self, n))[1])
+    eventcache.shared(app.store).expire()  # nothing kept from the build answers it
+    work = Work(monkeypatch)
+    assert srv.get(f"/api/loot?name={urllib.parse.quote(D.CHAR)}")[0] == 200
+    assert work.done() != NONE, kind

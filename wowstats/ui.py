@@ -300,8 +300,15 @@ class Page:
         return self._shelf.read(f"api:journal:{name}")
 
     def news(self, name: str | None, week: str | None = None) -> dict:
+        """The set holds this week and every week the digest offers; a week
+        it doesn't offer is answered as main did (news.digest falls back to
+        the newest week): this week's."""
         self._full_only()
-        return self._shelf.read(f"news:{name or ''}:{week or ''}")
+        now = self._shelf.read(f"news:{name or ''}:")
+        offered = {w.get("week") for w in now.get("weeks") or [] if isinstance(w, dict)}
+        if not week or week not in offered:
+            return now
+        return self._shelf.read(f"news:{name or ''}:{week}")
 
     def gear(self, name: str, spec: str | None, mode: str | None = None, pvp: bool | None = None) -> dict:
         self._full_only()
@@ -749,12 +756,16 @@ class App:
         """The worn slots' standing for the public doll; none when the gear
         advice can't be read (a store down): the card shows without badges."""
         try:
-            mode = gearmod.DEFAULT_MODE
-            pvp = gearmode.pvp(self.env, name)
-            advice = self.cached(gear_key(name, None, mode, pvp), lambda: self.views.gear(name, None, mode))
+            advice = self.standing_advice(name, gearmode.pvp(self.env, name))
         except SourceError:
             return []
         return redact.worn_standing(advice)
+
+    def standing_advice(self, name: str, pvp: bool) -> dict:
+        """The gear advice the public doll's badges come from: Leveling, under
+        the saved PvP toggle (the key carries it; the advice reads none)."""
+        mode = gearmod.DEFAULT_MODE
+        return self.cached(gear_key(name, None, mode, pvp), lambda: self.views.gear(name, None, mode))
 
     def missing(self, name: str) -> list[dict]:
         """What name's pages can't show yet and the fix (wowstats.missing);
@@ -882,7 +893,7 @@ class App:
         its answer is worked out again."""
         self._full_only()
         kept = gearmode.save(self.env, name, mode)
-        self.prebuilt.changed(f"meta:{name}")
+        self.prebuilt.changed()
         return kept
 
     def save_gear_pvp(self, name: str, on: bool) -> bool:
@@ -896,8 +907,7 @@ class App:
         with self._guard:
             for k in [k for k in self._cache if k.endswith(f":{name}") or f":{name}:" in k]:
                 self._cache.pop(k, None)
-        for prefix in ("overview:", "dungeons:", "plan:", "meta:"):
-            self.prebuilt.changed(f"{prefix}{name}")
+        self.prebuilt.changed()  # the answers it shapes wait for the rebuild (prebuilt.CHOICE)
         return kept
 
     def meta(self, name: str) -> dict:
@@ -910,14 +920,13 @@ class App:
 
     def talent_history(self, name: str, live: bool = True) -> dict:
         """The talent history (wowstats.views): every stored source, and with
-        `live` Battle.net's last 3 weeks, read from vm-wow per request
-        (/api/talents: per request by design, the owner's cut of 1 Dec
-        2026). Never through the answer cache (a change the player just made
-        shows at once, and vm-wow down says so). The Fights block reads the
-        one its set was built with instead (fights). Every view has it
-        (owner, 2026-11-30: the published pages follow the private page's
-        chain): the public one cut down to what its section draws
-        (redact.PUBLIC), and both bundles are built with it (publish)."""
+        `live` Battle.net's last 3 weeks from vm-wow, worked out now. The
+        builder keeps it in the set (talents, read by /api/talents and keyed
+        on by fights); an App no builder lists, and the copy's warm-up
+        (warm), call it directly. Every view has it (owner, 2026-11-30: the
+        published pages follow the private page's chain): the public one cut
+        down to what its section draws (redact.PUBLIC), and both bundles are
+        built with it (publish)."""
         try:
             hd = (self.char(name) or {}).get("header") or {}
         except prebuilt.Rebuilding:
@@ -1049,16 +1058,30 @@ class App:
         # are worked out again each day, whatever the data does.
         return *events, fp, facts, datetime.now(UTC).date().isoformat()
 
-    def page_answers(self, only: str = "", keep: dict | None = None) -> dict:
+    def page_answers(self, only: str = "", keep: dict | None = None, retry: list | None = None) -> dict:
         """Every answer a plain open of the page asks for (web/app.js loadChar
-        and start), and the Timeline's, worked out now through the routes'
-        own methods. `only`: rebuild those keys alone, over `keep`.
-        A store down raises SourceError (the last set stays); any other
-        failure leaves that answer out: a request for it is an error naming
-        its key (prebuilt.NotBuilt), never worked out instead."""
+        and start), the Timeline's, and every choice the page offers (each
+        gear spec, mode and PvP toggle, each news week), worked out now
+        through the routes' own methods. `only`: rebuild those keys alone,
+        over `keep`; `retry`: the calls a build failed on (Prebuilt.failed),
+        over `keep`. A store down raises SourceError (the last set stays);
+        any other failure leaves that answer out, noted in Prebuilt.failed
+        and retried at the builder's next pass: a request for it meanwhile
+        is an error naming its key (prebuilt.NotBuilt), never worked out.
+
+        The order is the reader's (each answer is served as soon as it is
+        in, Prebuilt.get): the roster; then the default character's first
+        tab (its page, the Overview and what the Overview reads: Fights and
+        its talent history, the timeline, the journal, this week's news, the
+        plan), then the other characters' first tab, newest first; then
+        each one's other tabs with the saved gear choice; then the gear
+        page's other specs, modes and PvP toggles, the earlier news weeks
+        and the level snapshots. The builder takes one App after another,
+        the owner's first (ui.prebuilt_apps)."""
         out = {k: v for k, v in (keep or {}).items() if not (only and k.startswith(only))}
         self._building.answers = out
-        if not only:
+        failed: list = []
+        if not only and retry is None:
             self.prebuilt.partial = out  # each answer served as soon as it is in (Prebuilt.get)
 
         def ask(what, *a):
@@ -1073,17 +1096,18 @@ class App:
                 if what in (self.market, self.prices):  # vm-wow down: that section only, as the publisher
                     return None
                 raise
-            except Exception as e:  # noqa: BLE001 - one answer's bug: its route says NotBuilt
-                prebuilt.log(f"{getattr(what, '__name__', what)}{a}: {e!r}")
+            except Exception as e:  # noqa: BLE001 - one answer's bug: retried at the next pass
+                name = getattr(what, "__name__", str(what))
+                prebuilt.log(f"{name}{a}: {e!r}")
+                failed.append((name, list(a)))
                 return None
 
-        def news_weeks(name):
-            # This week, and each earlier week the digest offers a click to.
-            for w in (ask(self.news, name) or {}).get("weeks") or []:
-                if isinstance(w, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(w.get("week"))):
-                    ask(self.news, name, w["week"])
-
         try:
+            if retry is not None:
+                for name, a in retry:
+                    if callable(getattr(self, name, None)):
+                        ask(getattr(self, name), *a)
+                return out
             full = self.view == "full"
             if full:
                 ask(self.market)
@@ -1091,34 +1115,53 @@ class App:
                 return out
             self.views.expire()  # nothing read before this build is reused in it
             ask(self.api_chars)
+            rows = self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]
+            names = [c.get("char") for c in rows]
+            names = [n for n in names if isinstance(n, str) and self.valid_char(n) and n not in self.hidden()]
+            first = self.settings.default_char
+            names.sort(key=lambda n: n != first)  # the default character first, then newest first
+            if full:
+                ask(self.news, None)  # the page with no character: this week
+            timelines = {}
+            for name in names:  # each character's first tab
+                ask(self.api_char, name)
+                if full:
+                    for fn in (self.overview, self.fights, self.talents):
+                        ask(fn, name)
+                timelines[name] = ask(self.timeline, name) or {}
+                if full:
+                    for fn in (self.api_journal, self.news, self.plan):
+                        ask(fn, name)
+                else:
+                    ask(self.talents, name)
             if full:
                 ask(self.prices)
-                news_weeks(None)  # the page with no character
-            for c in self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]:
-                name = c.get("char")
-                if not isinstance(name, str) or not self.valid_char(name) or name in self.hidden():
-                    continue
-                ask(self.api_char, name)
-                tl = ask(self.timeline, name) or {}
-                ask(self.talents, name)
+            specs: dict = {}
+            for name in names:  # the other tabs, with the saved gear choice
                 if full:
-                    news_weeks(name)
-                    ask(self.fights, name)
-                    for fn in (self.api_journal, self.overview, self.dungeons, self.loot, self.people, self.plan,
-                               self.meta):
+                    for fn in (self.dungeons, self.loot, self.people, self.meta):
                         ask(fn, name)
-                    # Every spec, mode and PvP choice the gear page can pick:
-                    # a pick reads the set, never works its answer out.
                     g = ask(self.gear, name, None) or {}
-                    specs = [None] + [sp["key"] for sp in ((g.get("spec") or {}).get("choices") or [])
-                                      if isinstance(sp, dict) and SPEC_RE.match(str(sp.get("key") or ""))]
-                    for spec in specs:
+                    specs[name] = [None] + [sp["key"] for sp in ((g.get("spec") or {}).get("choices") or [])
+                                            if isinstance(sp, dict) and SPEC_RE.match(str(sp.get("key") or ""))]
+                    if self.model3d is not None:
+                        ask(self.model3d_answer, name)
+                else:
+                    for pvp in (False, True):  # the public doll's badges, under either saved toggle
+                        ask(self.standing_advice, name, pvp)
+            for name in names:  # every other choice the page offers
+                if full:
+                    # Every spec, mode and PvP choice the gear page can pick.
+                    for spec in specs.get(name) or [None]:
                         for mode in sorted(set(gearmod.MODE_NAMES.values())):
                             for pvp in (False, True):
                                 ask(self.gear, name, spec, mode, pvp)
-                    if self.model3d is not None:
-                        ask(self.model3d_answer, name)
-                for lv in tl.get("levels") or []:
+                    # Each earlier week the digest offers a click to.
+                    for who in (None, name):
+                        for w in (ask(self.news, who) or {}).get("weeks") or []:
+                            if isinstance(w, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(w.get("week"))):
+                                ask(self.news, who, w["week"])
+                for lv in timelines[name].get("levels") or []:
                     if isinstance(lv, int) and 1 <= lv <= 60:
                         ask(self.snapshot, name, lv)
                         if full and self.model3d is not None:
@@ -1126,7 +1169,8 @@ class App:
             return out
         finally:
             self._building.answers = None
-            self.prebuilt.partial = None
+            if not only:
+                self.prebuilt.failed = failed
 
     def _full_only(self) -> None:
         if self.view != "full":

@@ -350,36 +350,50 @@ Three layers, all in the UI process:
   answers again. Every gear spec, mode and PvP choice and every news week
   the page offers is in the set too. A set from another
   release, view, store, account or settings (PRICE_DAYS, WEIGHTS...), older
-  than a day, or a source checkout, is never read back. While a person's
-  set is being built and the one in hand can't be served (new events, a
-  choice changed), and before the first set (a first start, another
-  release or settings), the page's answers are a 503 with Retry-After and
-  the reason, the time the last build took (`expected_s`, null when
-  unknown) and the line the page shows in place of its tabs
-  (`prebuilt.Rebuilding`), with no store read: an upload shows when its
-  rebuild is done (decision 2026-12-01). With a builder, a request only
-  reads the set (owner, 2026-12-01: "every time data is sent: we
-  recompute, AND ONLY SERVE STATIC DATA"): the handler's page routes get a
-  `ui.Page`, which holds a `prebuilt.Shelf` (read a key, or the
-  placeholder, or `NotBuilt`) and the request's facts (the view, the saved
-  gear choice, the hidden names), and no App, Views or store. Every App of
-  a process that started the builder is read this way from its creation
-  (`prebuilt.BUILDER`), a friend's made later included. An answer a
-  finished set lacks is an error naming its key, never worked out. A plan
-  or gear choice drops the answers it changes (the PvP toggle: the
-  Overview, Dungeons, plan and meta; the gear page has both toggles' in
-  the set), and the builder makes them at once while those show the
-  placeholder, never the other choice's answer. `/healthz` says
-  `answers: ready` once every set is in whole, `building` before: what a
-  smoke or a test waits on. When only the day or Battle.net's
-  profile moved, the set in hand is served until the build is in. A failed
-  build stops the wait: the last set is served marked stale (none yet: the
-  store's error). The Talents block (`/api/talents`) reads that same stored
-  history. Per request, by design: a plan the player asks for (POST
-  /api/plan), `/api/logsql`, the analysis' run file and the nudge, the 3D
-  viewer's answer, and the clock applied on top. The MCP tools never read
-  the set. An App no builder lists (a static build, a test's) works its
-  answers out when asked, as below; the live public view (`VIEW=public`)
+  than a day, or a source checkout, is never read back. With a builder, a
+  request only reads stored answers (owner, 2026-12-01: "every time data
+  is sent: we recompute, AND ONLY SERVE STATIC DATA"): the handler's page
+  routes get a `ui.Page`, which holds a `prebuilt.Shelf` (read a key, or
+  the placeholder, or `NotBuilt`) and the request's facts (the view, the
+  saved gear choice, the hidden names), and no App, Views or store. Every
+  App of a process that started the builder is read this way from its
+  creation (`prebuilt.BUILDER`), a friend's made later included.
+
+  One rule decides what is served (`Prebuilt.get`): an answer is served
+  only while what it was built FROM still holds. Each set, and the build
+  under way, carries a stamp read when its build started: the arrival
+  counter (an upload /ingest said 200 to moves it, #239), the state
+  folder's choices (a plan, the gear mode and PvP toggle, a kept analysis:
+  they shape `prebuilt.CHOICE`, the Overview, Dungeons, plan and meta; the
+  gear page's answers carry their mode and toggle in their key, all of
+  them in the set) and the hidden names (every answer). An answer whose
+  stamp moved is not served, and wakes the builder. A choice or an upload
+  made during a build is the same case as one made before it. Each answer
+  is served as soon as its build makes it, so a first start or a release
+  fills the page block by block, in the reader's order
+  (`App.page_answers`: the default character's first tab, then the other
+  characters', then the other tabs with the saved gear choice, then every
+  other gear choice, the earlier news weeks and the level snapshots; the
+  owner's App before friends'). What is not in yet is a 503 with
+  Retry-After, the reason, the last build's time (`expected_s`, null when
+  unknown) and the line the page shows in its place
+  (`prebuilt.Rebuilding`), with no store read. An answer whose build
+  failed is a 500 naming its key while the rest of the page serves; the
+  builder retries it at its next pass. `/healthz` says `answers`:
+  `ready` once every set is whole and current, `building` before,
+  `incomplete` with `answers_failing` (the kinds) when a build failed on
+  some, and the progress (`answers_built` of `answers_expected`, the last
+  full build's count). When only the day or Battle.net's profile moved, the
+  set in hand is served until the new one is in. A build that failed on
+  the store stops the wait: the last set is served marked stale (none yet:
+  the store's error). The Talents block (`/api/talents`) reads the stored
+  talent history. A news week the digest doesn't offer is answered with
+  this week's, as `news.digest` does. Per request, by design: a plan the
+  player asks for (POST /api/plan), `/api/logsql`, the analysis' run file
+  and the nudge, the 3D viewer's answer, and the clock applied on top. The
+  MCP tools never read the set. An App no builder lists (a static build,
+  a test's) works its answers out when asked, as below; the live public
+  view (`VIEW=public`)
   reads its set like a person's page. The publisher never reads it. The compiled view SQL is kept in the
   state folder too, under a hash of everything the compile reads.
 

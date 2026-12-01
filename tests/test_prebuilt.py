@@ -208,9 +208,9 @@ def test_a_new_plan_drops_the_plan_answer_and_rebuilds(full):
     assert f"plan:{CHAR}" in app.prebuilt.answers
     app.prebuilt.changed("plan:")
     assert prebuilt.WAKE.is_set()
-    assert not any(k.startswith("plan:") for k in app.prebuilt.answers)
+    assert app.prebuilt.get(f"plan:{CHAR}") is None  # built from the old choice: not served
     assert app.prebuilt.check(now=1001.0) == "changed"
-    assert f"plan:{CHAR}" in app.prebuilt.answers
+    assert app.prebuilt.get(f"plan:{CHAR}") is not None
 
 
 def test_the_public_view_builds_its_own_answers_only(run_app):

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -31,6 +32,10 @@ def main(argv: list[str]) -> int:
         b = p.chromium.launch()
         ctx = b.new_context(viewport={"width": 390, "height": 844})
         ctx.clock.install(time=datetime.fromisoformat(info["now"]))
+        # The page a player gets: once the stack's set is whole (/healthz),
+        # never its placeholder. No bound of its own: the caller's.
+        while ctx.request.get(info["api"] + "/healthz").json().get("answers") != "ready":
+            time.sleep(0.5)
         pg = ctx.new_page()
         pg.on("console", lambda m: console.append(f"{m.type}: {m.text}"))
         pg.goto(info["page"])
