@@ -135,7 +135,7 @@ def _player_rows(days: list[dict], info: list[dict], keep) -> list[dict]:
         rel.append({"player": p, "context": r.get("context") or "seen", "source": r.get("source") or None,
                     "day": (r.get("_time") or "")[:10],
                     "sightings": int(num(r.get("n"))), "last_seen": m.get("last_seen"),
-                    "level": opt_num(m.get("level")), "classes": _text(m.get("classes")),
+                    "level": _fact("level", m.get("level")), "classes": _text(m.get("classes")),
                     "races": _text(m.get("races")), "zones": _text(m.get("zones"))})
     return rel
 
@@ -611,7 +611,8 @@ def run_party(t0, t1, sizes: list[dict], players: list[dict], own: str | None = 
     size above 0 without a break) to the run's end. ForeverDB_Helper names
     each groupmate once a day, so a second run with the same party finds the
     names from the first. Without group records, from PARTY_LEAD_S before.
-    Each player once, the newest reading: name, level, class, race, role."""
+    Each player once (mate): name, level, class, race, role, guildmate,
+    each from the best row that has it."""
     from datetime import timedelta
 
     before = [x for x in sizes if parse_t(x.get("_time")) <= t0]
@@ -624,15 +625,57 @@ def run_party(t0, t1, sizes: list[dict], players: list[dict], own: str | None = 
             start = parse_t(before[i].get("_time"))
         else:  # alone when it began: the party formed inside
             start = t0
-    seen: dict[str, dict] = {}
+    rows: dict[str, list[dict]] = {}
     for p in players:
         name = p.get("player")
         if not name or name == own or p.get("context") not in GROUPED:
             continue
         if start - timedelta(seconds=60) <= parse_t(p.get("_time")) <= t1:
-            seen[name] = {"player": name, "level": opt_num(p.get("level")), "class": p.get("class") or None,
-                          "race": p.get("race") or None, "role": p.get("role") or None}
-    return sorted(seen.values(), key=lambda p: p["player"])
+            rows.setdefault(name, []).append(p)
+    return sorted((mate(name, got) for name, got in rows.items()), key=lambda p: p["player"])
+
+
+# What a groupmate's row says beyond the name, and the sources that say it,
+# best first: ForeverDB_Helper reads the unit itself (level, class, race,
+# role, guild); the combat log's rows name the groupmate and nothing more.
+MATE_FACTS = ("level", "class", "race", "role", "guildmate")
+MATE_SOURCES = ("foreverdb-helper",)
+
+
+def _fact(k: str, v):
+    """One fact of a wow-player row as the answers give it: None when the
+    row hasn't it (a level of 0 or less is the game's for a unit it hadn't
+    loaded, from a shipper up to 0.13.7)."""
+    if k == "level":
+        n = opt_num(v)
+        return n if n is not None and n > 0 else None
+    if k == "guildmate":
+        s = str(v).lower()
+        return True if v is True or s == "true" else False if v is False or s == "false" else None
+    return v or None
+
+
+def mate(name: str, rows: list[dict]) -> dict:
+    """One groupmate from its wow-player rows: each fact from the best row
+    that has it (MATE_SOURCES' order, then the newest), so a later row
+    without it (the combat log's, every 10 minutes) never erases it.
+    `source`: the source of the facts, None when no row had any."""
+    def rank(r):
+        src = r.get("source")
+        return (MATE_SOURCES.index(src) if src in MATE_SOURCES else len(MATE_SOURCES),
+                -parse_t(r.get("_time")).timestamp())
+    out: dict = {"player": name, **{k: None for k in MATE_FACTS}, "source": None}
+    for r in sorted(rows, key=rank):
+        for k in MATE_FACTS:
+            if out[k] is None and (v := _fact(k, r.get(k))) is not None:
+                out[k] = v
+                out["source"] = out["source"] or r.get("source") or None
+    return out
+
+
+def merge_mate(a: dict, b: dict) -> dict:
+    """One groupmate named in two runs: `b`'s facts, `a`'s where `b` has none."""
+    return {**a, **{k: v for k, v in b.items() if v is not None}}
 
 
 def party_known(party: list[dict], size) -> str | None:

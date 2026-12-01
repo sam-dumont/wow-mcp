@@ -6474,7 +6474,7 @@
    "verdict_tone": "good",
    "verdict_why": null
   },
-  "roster_note": "Who was in the group comes from ForeverDB_Helper (optional, from ForeverDB.net), whose journal names each groupmate once a day, and from the combat log when it was on. Without either, no addon the kit reads saves names: Polestar_Recorder keeps the party size, Polestar's instance runs the dungeon and the time. \"N of M names known\": the Recorder counted more players than were named.",
+  "roster_note": "Who was in the group comes from ForeverDB_Helper (optional, from ForeverDB.net), whose journal names each groupmate once a day, and from the combat log when it was on. Without either, no addon the kit reads saves names: Polestar_Recorder keeps the party size, Polestar's instance runs the dungeon and the time. \"N of M names known\": the Recorder counted more players than were named. A groupmate's level, class, race, role and `guildmate` come from ForeverDB_Helper alone: null when only the combat log named them, a level null when the game hadn't loaded the unit, `guildmate` null when the journal doesn't give both guilds.",
   "route_source": "Polestar 0.4.4.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "runs": [
    {
@@ -6486,31 +6486,39 @@
     "party": [
      {
       "class": "Warrior",
+      "guildmate": null,
       "level": 46,
       "player": "Corvatha-Nightbloom",
       "race": "Night Elf",
-      "role": "tank"
+      "role": "tank",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Paladin",
+      "guildmate": null,
       "level": 45,
       "player": "Mirelle-Dawnsong",
       "race": "Human",
-      "role": "healer"
+      "role": "healer",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Paladin",
+      "guildmate": null,
       "level": 44,
       "player": "Ravvik-Ironmantle",
       "race": "Dwarf",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Rogue",
+      "guildmate": null,
       "level": 47,
       "player": "Tamsin-Wrenfield",
       "race": "Human",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      }
     ],
     "party_size": 4,
@@ -6528,31 +6536,39 @@
     "party": [
      {
       "class": "Warrior",
+      "guildmate": null,
       "level": 44,
       "player": "Brindlewick-Stonebrew",
       "race": "Dwarf",
-      "role": "tank"
+      "role": "tank",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Hunter",
+      "guildmate": null,
       "level": 45,
       "player": "Ostrik-Fernhollow",
       "race": "Night Elf",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Mage",
+      "guildmate": null,
       "level": 43,
       "player": "Pellam-Quickfuse",
       "race": "Gnome",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Druid",
+      "guildmate": null,
       "level": 42,
       "player": "Sefa-Moonbrook",
       "race": "Night Elf",
-      "role": "healer"
+      "role": "healer",
+      "source": "foreverdb-helper"
      }
     ],
     "party_size": 4,
@@ -6570,24 +6586,30 @@
     "party": [
      {
       "class": "Warrior",
+      "guildmate": null,
       "level": 41,
       "player": "Corvatha-Nightbloom",
       "race": "Night Elf",
-      "role": "tank"
+      "role": "tank",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Mage",
+      "guildmate": null,
       "level": 39,
       "player": "Hollen-Ashgrove",
       "race": "Human",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Paladin",
+      "guildmate": null,
       "level": 40,
       "player": "Ravvik-Ironmantle",
       "race": "Dwarf",
-      "role": "healer"
+      "role": "healer",
+      "source": "foreverdb-helper"
      }
     ],
     "party_size": 4,
@@ -6605,31 +6627,39 @@
     "party": [
      {
       "class": "Warrior",
+      "guildmate": null,
       "level": 39,
       "player": "Brindlewick-Stonebrew",
       "race": "Dwarf",
-      "role": "tank"
+      "role": "tank",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Paladin",
+      "guildmate": null,
       "level": 38,
       "player": "Mirelle-Dawnsong",
       "race": "Human",
-      "role": "healer"
+      "role": "healer",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Druid",
+      "guildmate": null,
       "level": 37,
       "player": "Sefa-Moonbrook",
       "race": "Night Elf",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Rogue",
+      "guildmate": null,
       "level": 40,
       "player": "Tamsin-Wrenfield",
       "race": "Human",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      }
     ],
     "party_size": 4,
@@ -6647,31 +6677,39 @@
     "party": [
      {
       "class": "Warrior",
+      "guildmate": null,
       "level": 39,
       "player": "Brindlewick-Stonebrew",
       "race": "Dwarf",
-      "role": "tank"
+      "role": "tank",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Paladin",
+      "guildmate": null,
       "level": 38,
       "player": "Mirelle-Dawnsong",
       "race": "Human",
-      "role": "healer"
+      "role": "healer",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Druid",
+      "guildmate": null,
       "level": 37,
       "player": "Sefa-Moonbrook",
       "race": "Night Elf",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Rogue",
+      "guildmate": null,
       "level": 40,
       "player": "Tamsin-Wrenfield",
       "race": "Human",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      }
     ],
     "party_size": 4,
@@ -6689,31 +6727,39 @@
     "party": [
      {
       "class": "Warrior",
+      "guildmate": null,
       "level": 36,
       "player": "Brindlewick-Stonebrew",
       "race": "Dwarf",
-      "role": "tank"
+      "role": "tank",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Paladin",
+      "guildmate": null,
       "level": 35,
       "player": "Mirelle-Dawnsong",
       "race": "Human",
-      "role": "healer"
+      "role": "healer",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Druid",
+      "guildmate": null,
       "level": 34,
       "player": "Sefa-Moonbrook",
       "race": "Night Elf",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Rogue",
+      "guildmate": null,
       "level": 37,
       "player": "Tamsin-Wrenfield",
       "race": "Human",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      }
     ],
     "party_size": 4,
@@ -6731,31 +6777,39 @@
     "party": [
      {
       "class": "Warrior",
+      "guildmate": null,
       "level": 36,
       "player": "Brindlewick-Stonebrew",
       "race": "Dwarf",
-      "role": "tank"
+      "role": "tank",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Paladin",
+      "guildmate": null,
       "level": 35,
       "player": "Mirelle-Dawnsong",
       "race": "Human",
-      "role": "healer"
+      "role": "healer",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Druid",
+      "guildmate": null,
       "level": 34,
       "player": "Sefa-Moonbrook",
       "race": "Night Elf",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      },
      {
       "class": "Rogue",
+      "guildmate": null,
       "level": 37,
       "player": "Tamsin-Wrenfield",
       "race": "Human",
-      "role": "damage"
+      "role": "damage",
+      "source": "foreverdb-helper"
      }
     ],
     "party_size": 4,
@@ -6773,31 +6827,39 @@
     "party": [
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Brindlewick-Stonebrew",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Corvatha-Nightbloom",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Hollen-Ashgrove",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Ravvik-Ironmantle",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      }
     ],
     "party_size": 4,
@@ -6815,31 +6877,39 @@
     "party": [
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Mirelle-Dawnsong",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Ravvik-Ironmantle",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Sefa-Moonbrook",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Tamsin-Wrenfield",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      }
     ],
     "party_size": 4,
@@ -6857,31 +6927,39 @@
     "party": [
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Brindlewick-Stonebrew",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Mirelle-Dawnsong",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Pellam-Quickfuse",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Quenby-Marshwell",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      }
     ],
     "party_size": 4,
@@ -6899,31 +6977,39 @@
     "party": [
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Brindlewick-Stonebrew",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Hollen-Ashgrove",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Mirelle-Dawnsong",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      },
      {
       "class": null,
+      "guildmate": null,
       "level": null,
       "player": "Ostrik-Fernhollow",
       "race": null,
-      "role": null
+      "role": null,
+      "source": null
      }
     ],
     "party_size": 4,
