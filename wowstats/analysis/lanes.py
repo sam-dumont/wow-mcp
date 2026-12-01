@@ -426,20 +426,20 @@ def _dungeons(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
                  keep=lambda r: r.get("dungeon") and r.get("trip_count"), source="Polestar and Recorder",
                  basis="from the dungeon's quests picked up to the first hand-in after",
                  empty="no dungeon trip on record")
-    q = {"metrics": ["trip_level_xp", "trip_level_s", "questing_xp", "questing_level_s", "dungeon_vs_quest_xp_ratio"],
+    q = {"metrics": ["trip_xp", "trip_rate_s", "questing_xp", "questing_level_s", "dungeon_vs_quest_xp_ratio"],
          "group_by": ["level"], "order_by": ["-level"]}
     rows = []
     for r in ask(**q):
-        if not r.get("trip_level_xp"):
+        if not r.get("trip_xp"):
             continue
         why = None
         if r.get("dungeon_vs_quest_xp_ratio") is None:
-            why = ("no ratio: " + ("under 10 minutes of trips at this level" if r.get("trip_level_s") is None
+            why = ("no ratio: " + ("under 10 minutes of trips started at this level" if r.get("trip_rate_s") is None
                                    else "under an hour outside the trips at this level, or records missing"
                                    if r.get("questing_level_s") is None else "no whole split for this level"))
         rows.append({**r, "caveat": why})
-    v = fact("dungeons.vs_questing", "at each level with trip XP: the trips' XP an hour over questing's, both read "
-             "where the XP and the time fell (a trip across a level end counts at each level)", rows,
+    v = fact("dungeons.vs_questing", "at each level with trip XP: whole trips' XP an hour (each trip at the level it "
+             "started) over questing's XP an hour at that level", rows,
              _units(q["metrics"], ask.unit), query=q, reads=ask.read(), source="Polestar and Recorder",
              empty="no level with dungeon trip XP")
     stake = sum(r.get("trip_s") or 0 for r in d.get("rows") or []) or None

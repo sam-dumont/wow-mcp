@@ -132,37 +132,40 @@ def test_xp_per_active_hour_is_the_bar_over_active_time(demo):
 
 
 def test_dungeon_trips_against_questing_by_level(demo):
-    """Trips' XP an hour over questing's at each level, both read where the
-    XP and the time fell. Worked by hand from the XP records and the
-    timeline. Review of #460 on the real archive: the old /played less whole
-    trips went to -0.39 where a trip ran past its level's end, and to 53 at
-    a level the trips nearly filled. A trip across a level end now counts at
-    each level what it paid there; under 10 minutes of trips or an hour
-    outside them is NULL, never a rate, never negative."""
+    """Whole trips' XP an hour (each at its start level) over questing's at
+    that level. Worked by hand from the trips, the XP records and the
+    timeline. Reviews of #460 on the real archive: /played less whole trips
+    went to -0.39 and 53; then a per-level slice gave 4.07 at a level that
+    got a trip's hand-ins but 13 minutes of its time. A trip keeps its
+    hand-ins with its own time; questing is read per level; under 10 minutes
+    of trips or an hour outside them is NULL, never a rate, never negative."""
     view = demo["view"]
-    xp = {(r["level"], r["side"]): r["xp"] for r in view(
-        "(SELECT level, CASE WHEN dungeon_trip_id IS NULL AND trip_quest_id IS NULL THEN 'q' ELSE 't' END AS side, "
-        "SUM(xp_reward) AS xp FROM sem_xp_sources WHERE kind IN ('kill', 'turnin') AND level_whole = 1 "
-        "GROUP BY 1, 2)")}
-    secs = {(r["level"], r["side"]): r["s"] for r in view(
-        "(SELECT level, CASE WHEN dungeon_trip_id IS NULL THEN 'q' ELSE 't' END AS side, SUM(dur_s) AS s "
-        "FROM sem_timeline WHERE dur_s > 0 GROUP BY 1, 2)")}
+    trip = {}
+    for r in view("(SELECT level_start AS level, SUM(xp_inside) + SUM(xp_quests) AS xp, SUM(online_s) AS s "
+                  "FROM sem_dungeon_trips WHERE online_s > 0 GROUP BY 1)"):
+        trip[r["level"]] = r
+    q_xp = {r["level"]: r["xp"] for r in view(
+        "(SELECT level, SUM(xp_reward) AS xp FROM sem_xp_sources WHERE kind IN ('kill', 'turnin') "
+        "AND level_whole = 1 AND dungeon_trip_id IS NULL AND trip_quest_id IS NULL GROUP BY 1)")}
+    q_s = {r["level"]: r["s"] for r in view(
+        "(SELECT level, SUM(dur_s) AS s FROM sem_timeline WHERE dur_s > 0 AND dungeon_trip_id IS NULL GROUP BY 1)")}
     got = {r["level"]: r["dungeon_vs_quest_xp_ratio"] for r in demo["ask"](
         metrics=["dungeon_vs_quest_xp_ratio"], group_by=["level"])}
     measured = 0
     for level, v in got.items():
-        ts, qs = secs.get((level, "t")) or 0, secs.get((level, "q")) or 0
-        if xp.get((level, "t")) and xp.get((level, "q")) and ts >= 600 and qs >= 3600:
-            want = (xp[(level, "t")] / ts) / (xp[(level, "q")] / qs)
+        t = trip.get(level) or {}
+        if t.get("xp") and (t.get("s") or 0) >= 600 and q_xp.get(level) and (q_s.get(level) or 0) >= 3600:
+            want = (t["xp"] / t["s"]) / (q_xp[level] / q_s[level])
             assert v == pytest.approx(want, rel=1e-3, abs=0.0051), level
             measured += 1
         else:
             assert v is None, level
         assert v is None or v > 0, level
     assert measured >= 5 and any(v is None for v in got.values())
-    # The demo's trip at 23 runs on into 24: its time there counts at 24, though no trip started at 24.
-    started = {r["level"] for r in view("(SELECT level_start AS level FROM dungeon_trips)")}
-    assert 24 not in started and secs.get((24, "t"), 0) > 600
+    # The demo's trip at 23 runs on into 24 and pays XP there: none of it, nor its time, makes a rate at 24.
+    later = view("(SELECT x.level FROM sem_xp_sources x JOIN sem_dungeon_trips t ON x.dungeon_trip_id = t.trip_id "
+                 "WHERE x.level > t.level_start AND x.xp_reward > 0)")
+    assert later and all(got.get(r["level"]) is None for r in later if r["level"] not in trip)
 
 
 def test_runs_per_hour_inside_each_dungeon(demo):

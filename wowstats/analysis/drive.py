@@ -1182,6 +1182,19 @@ def _fact_id(got: dict) -> str | None:
 # with no mix and no like-for-like index beside them. A finding on one cites
 # kill_speed.by_level or kill_speed.changes, whose caveat carries both.
 BARE_SPEED = re.compile(r"(s_per_kill|seconds_per_kill|kill_s|kill_speed_(combat|fight)_s)(_|$)")
+# SQL that reads time per kill whatever the alias: a duration divided by a kills count
+# (sum(dur_s) / sum(kills), fight_s / NULLIF(kills, 0)...).
+_TIME = re.compile(r"\b\w*(dur|seconds|_s|time|elapsed)\w*\b", re.I)
+_PER_KILL = re.compile(r"/\s*(?:\(\s*|\w+\s*\(\s*)*[\w\".]*kills?\b", re.I)
+
+
+def _time_per_kill(sql: str) -> bool:
+    for m in _PER_KILL.finditer(sql):
+        left = sql[max(0, m.start() - 80):m.start()]
+        left = left[max(left.rfind(","), left.lower().rfind("select")) + 1:]  # this expression only
+        if _TIME.search(left):
+            return True
+    return False
 
 
 def _bare_speed(finding) -> str | None:
@@ -1196,9 +1209,14 @@ def _bare_speed(finding) -> str | None:
         texts += [str(v) for v in finding["action"].values() if isinstance(v, str)]
     cols = {m.group(1).split(".")[-1] for t in texts for m in verify.PLACEHOLDER.finditer(t)}
     bare = sorted(c for c in cols if BARE_SPEED.search(c))
+    mq = finding.get("metric_query")
+    if isinstance(mq, dict):
+        bare += sorted(m for m in mq.get("metrics") or () if isinstance(m, str) and BARE_SPEED.search(m))
+    if not bare and not mq and _time_per_kill(str(finding.get("sql") or "")):
+        bare = ["time divided by kills"]
     if not bare:
         return None
-    return (f"{', '.join(bare)} is a kill speed with no mix of fights and no like-for-like index beside it: cite "
+    return (f"{', '.join(sorted(set(bare)))} is a kill speed with no mix of fights and no like-for-like index beside it: cite "
             "kill_speed.by_level or kill_speed.changes (fact), whose caveat says both")
 
 

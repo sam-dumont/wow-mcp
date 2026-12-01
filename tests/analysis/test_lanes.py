@@ -367,6 +367,17 @@ def test_a_kill_speed_read_outside_the_kill_speed_facts_is_refused(demo):
             "relevance": 2, "action": None}})
         assert not got["stored"] and got["why"].startswith(f"{name} is a kill speed with no mix of fights")
         assert got["why"].endswith("cite kill_speed.by_level or kill_speed.changes (fact), whose caveat says both")
+    # Review of #460, B3b: the same speed under an alias, in SQL. And a metric queried but not cited.
+    aliased = {"key": "ks-alias", "title": "Kill pace", "claim": "Each kill takes you {pace} seconds.",
+               "sql": "SELECT level, round(sum(dur_s)/sum(kills),1) AS pace FROM fights WHERE kills>0 "
+                      "GROUP BY level ORDER BY level DESC LIMIT 1", "relevance": 2, "action": None}
+    got = call("propose_finding", {"finding": aliased})
+    assert not got["stored"] and got["why"].startswith("time divided by kills is a kill speed"), got
+    got = call("propose_finding", {"finding": {
+        "key": "ks-uncited", "title": "Level", "claim": "At level {level} you fight.", "relevance": 2,
+        "metric_query": {"metrics": ["fight_seconds_per_kill"], "group_by": ["level"], "order_by": ["-level"],
+                         "limit": 1}, "action": None}})
+    assert not got["stored"] and got["why"].startswith("fight_seconds_per_kill is a kill speed"), got
     # The pulls facts never give a speed without the level gap beside it.
     run = drive._load_run(env, D.CHAR)
     for f in lanes.facts_of(run["pack"]).values():
