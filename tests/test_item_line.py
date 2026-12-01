@@ -221,13 +221,16 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     mask = next(o for slot in out["slots"] for o in slot["options"] if o["item_id"] == 9470 and o["kind"] == "dungeon")
     # The rate moves with ForeverDB.net's kill counts (25% to 33.33% on 2026-11-30, #430): it is the bundled
     # data's rate for that boss, through the few-kills rule.
-    raw = next(s for s in gear.reference().data["sources"]["9470"] if s.get("npc_name") == "Nekrum Gutchewer")
-    want = rates.drop_rate(raw.get("pct"), raw.get("kills"))
-    assert want is not None and raw["kills"] >= rates.MIN_DROP_KILLS
-    assert mask["source"] == "Nekrum Gutchewer in Zul'Farrak" and mask["chance"] == want and mask["cost_s"] > 0
+    # Each boss's rate is the bundled data's, through the few-kills rule (under MIN_DROP_KILLS kills: unknown).
+    # Both move with ForeverDB.net's kill counts (Nekrum 25% to 33.33% on 2026-11-30, #430), so they are read.
+    raw = {s.get("npc_name"): s for s in gear.reference().data["sources"]["9470"] if s.get("npc_name")}
     bosses = {r["source"]: r["chance"] for r in [mask, *mask["alternatives"]]}
+    assert {"Nekrum Gutchewer in Zul'Farrak", "Shadowpriest Sezz'ziz in Zul'Farrak"} <= set(bosses)
+    for name in ("Nekrum Gutchewer", "Shadowpriest Sezz'ziz"):
+        r = raw[name]
+        assert bosses[f"{name} in Zul'Farrak"] == rates.drop_rate(r.get("pct"), r.get("kills"))
+    assert mask["source"].endswith("in Zul'Farrak") and mask["cost_s"] > 0
     assert bosses == {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
-    assert bosses["Shadowpriest Sezz'ziz in Zul'Farrak"] is None
 
 
 def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):

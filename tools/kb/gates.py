@@ -46,7 +46,13 @@ started from) and checks:
   budget's floor, never FDB_COVERAGE_DROP below the base), and the
   instruction patterns on every name in it (the gear advice hands them to
   the players' assistants);
-- tests (unless --no-tests): ruff, the whole pytest suite (the MCP's
+- paths: every file the change touches is on tools/kb/allowed.py's list
+  (data read as data, and pins or docs where only a version line moves):
+  anything else, a workflow, the server's code, the Recorder's pin in the
+  shipper, waits for a person;
+- tests (unless --no-tests; the refresh job passes --no-tests since
+  2026-12-01, the PR's own CI runs the same suite and land.py merges only
+  when every check on the PR is green): ruff, the whole pytest suite (the MCP's
   24,000-character cap, tests/mcp/test_kb_caps.py, among them) and the
   fixtures check, as CI's test job runs them.
 
@@ -70,7 +76,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import lifecycle  # noqa: E402, I001 (both tools/kb, beside this file)
+import allowed  # noqa: E402, I001 (tools/kb, beside this file)
+import lifecycle  # noqa: E402, I001
 import web  # noqa: E402
 
 from wowstats.analysis import kbschema, verbatim  # noqa: E402
@@ -489,7 +496,9 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
     allow = kbschema.load_allow(kb_dir / "sources.json")
     base, head = base_files(base_ref), head_files(kb_dir)
     sources = web.remembered(sources_path)
-    refused = schema_gate(head, allow)
+    # First, so it heads the list: a file outside tools/kb/allowed.py is a person's call whatever else passes.
+    refused = allowed.problems(base_ref) if kb_dir == KB else []
+    refused += schema_gate(head, allow)
     lic, checked = licence_gate(base, head, sources)
     refused += lic
     refused += multi_source_gate(base, head, allow)

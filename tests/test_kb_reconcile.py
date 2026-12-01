@@ -50,22 +50,32 @@ def questie(state) -> dict:
 class GH:
     """Open PRs and issues in memory; every write is a call."""
 
-    def __init__(self, prs=(), views=None, issues=(), states=None, merged=None):
+    def __init__(self, prs=(), views=None, issues=(), states=None, merged=None, foreign=None):
         self._prs, self.views, self._issues = list(prs), views or {}, list(issues)
         self.states, self.merged, self.calls = states or {}, merged or {}, []
+        self._foreign = foreign or {}
 
     def prs(self):
         return [dict(p) for p in self._prs]
 
     def view(self, n):
-        return {"state": "OPEN", "mergeStateStatus": "BLOCKED", "autoMergeRequest": {"m": 1},
-                "statusCheckRollup": [], **self.views.get(n, {})}
+        # Checks still running: nothing to merge yet.
+        return {"state": "OPEN", "mergeStateStatus": "BLOCKED", "autoMergeRequest": None, "headRefOid": "h",
+                "checks": [{"name": "test", "status": "in_progress", "conclusion": ""}], "runs": [],
+                **self.views.get(n, {})}
 
     def update(self, n):
         self.calls.append(("update", n))
 
-    def arm(self, n):
-        self.calls.append(("arm", n))
+    def merge(self, n, sha):
+        self.calls.append(("merge", n))
+        return False, ""
+
+    def disarm(self, n):
+        self.calls.append(("disarm", n))
+
+    def foreign(self, n):
+        return self._foreign.get(n, [])
 
     def pr_state(self, n):
         return self.states.get(n, "OPEN")
@@ -174,16 +184,34 @@ def test_the_kinds_are_what_the_branch_changed_never_what_main_moved(state):
     assert reconcile.changed_kinds(state, bad) == {"kinds": ["polestar"], "tag": "", "data": ""}
 
 
-def test_open_prs_are_rebased_rearmed_or_left_to_a_person():
-    gh = GH(prs=[pr(1, "kb-watch"), pr(2, "kb-review"), pr(3, "kb-sweep", "kb-refused"), pr(4, "kb-review"),
-                 pr(5, "kb-watch")],
-            views={1: {"mergeStateStatus": "BEHIND"}, 2: {"mergeStateStatus": "DIRTY"},
-                   4: {"statusCheckRollup": [{"name": "test", "conclusion": "FAILURE"}]},
-                   5: {"autoMergeRequest": None}})
+def test_open_prs_are_rebased_or_left_to_a_person_and_the_watch_pr_never_waits_for_one():
+    failed = {"checks": [{"name": "test", "status": "completed", "conclusion": "failure"}]}
+    gh = GH(prs=[pr(1, "kb-watch"), pr(2, "kb-review"), pr(3, "kb-sweep", "kb-refused"), pr(4, "kb-review")],
+            views={1: {"mergeStateStatus": "BEHIND", "autoMergeRequest": {"m": 1}},
+                   2: {"mergeStateStatus": "DIRTY"}, 4: failed})
     got = reconcile.triage(gh, REQUIRED)
-    assert gh.calls == [("update", 1), ("arm", 1), ("arm", 5)]
+    # Only land.shepherd merges: an older run's auto-merge goes off, nothing arms it again.
+    assert gh.calls == [("disarm", 1), ("update", 1)]
     assert got["remake"] is None
     assert [w.split(" ")[1] for w in got["waiting"]] == ["#2", "#3", "#4"]
+    assert all("a person" in w for w in got["waiting"])
+
+
+def test_a_refused_or_red_watch_pr_is_rebuilt_by_the_next_watch_run_not_left_to_a_person():
+    """2026-11-30: #430 (kb-refused) waited all day for a person after main
+    had fixed the tests that refused it (#444)."""
+    failed = {"checks": [{"name": "test", "status": "completed", "conclusion": "failure"}]}
+    for p, views in ((pr(430, "kb-watch", "kb-watch", "kb-refused"), {}), (pr(455, "kb-watch"), {455: failed})):
+        got = reconcile.triage(GH(prs=[p], views=views), REQUIRED)
+        assert got["remake"] is None and len(got["waiting"]) == 1
+        assert "next watch run makes it again" in got["waiting"][0] and "a person" not in got["waiting"][0]
+
+
+def test_a_watch_pr_a_person_pushed_to_is_left_alone():
+    gh = GH(prs=[pr(9, "kb-watch")], views={9: {"mergeStateStatus": "DIRTY"}}, foreign={9: ["1a2b3c4d"]})
+    got = reconcile.triage(gh, REQUIRED)
+    assert got["remake"] is None and "1a2b3c4d" in got["waiting"][0] and "leaves it alone" in got["waiting"][0]
+    assert gh.calls == []
 
 
 # ---------------------------------------------------------------- issues main settled
@@ -266,3 +294,17 @@ def test_settle_stays_with_the_prs_then_closes_what_merged(state):
     sleep, now = clock()
     assert reconcile.settle(gh, REQUIRED, lambda: state, lambda: [], sleep=sleep, now=now) == []
     assert [c[:2] for c in gh.calls] == [("close", 8)]
+
+
+def test_settle_never_merges_a_watch_pr_a_person_pushed_to(state):
+    green = {"mergeStateStatus": "CLEAN", "headRefOid": "h",
+             "checks": [{"name": c, "status": "completed", "conclusion": "success"} for c in REQUIRED],
+             "runs": [{"name": "ci", "status": "completed", "conclusion": "success"}]}
+    gh = GH(prs=[pr(9, "kb-watch")], views={9: green}, foreign={9: ["abc12345"]})
+    sleep, now = clock()
+    waiting = reconcile.settle(gh, REQUIRED, lambda: state, lambda: [], deadline_s=600, sleep=sleep, now=now)
+    assert gh.calls == [] and "abc12345" in waiting[0]
+    # The same PR without a person's commit: the job merges it.
+    gh = GH(prs=[pr(9, "kb-watch")], views={9: green})
+    reconcile.settle(gh, REQUIRED, lambda: state, lambda: [], deadline_s=600, sleep=sleep, now=now)
+    assert ("merge", 9) in gh.calls
