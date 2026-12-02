@@ -254,6 +254,7 @@
       if (item.item_level) kids.push(el('p', { class: 'tt-ilvl', text: `Item Level ${item.item_level}` }));
       if (item.req_level) kids.push(el('p', { text: `Requires Level ${item.req_level}` }));
       if (item.enchant) kids.push(el('p', { class: 'tt-green', text: `Enchanted: ${item.enchant}` }));
+      if (item.effect) kids.push(el('p', { class: 'tt-note', text: item.effect }));
       kids.push(el('p', { class: 'tt-note', text: 'No item data for this one.' }));
       kids.push(el('p', { class: 'tt-link' }, link('item', item.item_id, 'Open on Wowhead')));
       return el('div', { class: 'tt' }, kids);
@@ -273,6 +274,8 @@
     for (const g of c.g || []) kids.push(el('p', { class: 'tt-green', text: g }));
     if (c.de) kids.push(el('p', { class: 'tt-flavor', text: `“${c.de}”` }));
     if (c.set) kids.push(el('p', { class: 'tt-set', text: c.set }));
+    // A proc or on-use effect: what the score counts it as, or why not (wowstats.itemeffects).
+    if (item.effect) kids.push(el('p', { class: 'tt-note', text: item.effect }));
     if (item.extra) for (const x of item.extra) kids.push(el('p', { class: 'tt-note', text: x }));
     kids.push(el('p', { class: 'tt-link' }, link('item', item.item_id, 'Open on Wowhead')));
     return el('div', { class: 'tt' }, kids);

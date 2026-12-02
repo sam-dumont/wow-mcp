@@ -71,8 +71,9 @@ EXPLAINED = {
 
 def test_every_item_scores_as_the_addon_scores_it():
     """Every item of the addon's list, every spec we have weights for, term
-    by term. Procs are the addon's own numbers (WoWSims Forever simulations)
-    and its licence keeps them out of this repository: they differ, alone."""
+    by term. Procs and on-use effects are the addon's own numbers against
+    ours (data/item-effects.json, simulated and priced here): they differ
+    only on items one side or the other gives an effect value."""
     import importlib.util
     from pathlib import Path
 
@@ -92,7 +93,8 @@ def test_every_item_scores_as_the_addon_scores_it():
     for term, items in EXPLAINED.items():
         assert by_term.get(term, set()) == items, term
     effects = check.lua_table(check.ADDON / "Data" / "ItemEffects.lua", "ns.ItemEffects")
-    assert by_term["procs and on-use"] <= set(effects)
+    ours = {int(k) for k, v in gear.reference().data["items"].items() if v.get("effect")}
+    assert by_term["procs and on-use"] <= set(effects) | ours
 
 
 def test_a_shield_carries_its_own_block_value():

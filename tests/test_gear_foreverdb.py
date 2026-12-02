@@ -158,7 +158,9 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                         for k, v in c["stats"].items():
                             st[k] = (st.get(k) or 0) - (c["scored"].get(k) or 0) + (0 if c["when"].startswith("in ")
                                                                                      else v)
-                    info = {**info, "stats": {k: v for k, v in st.items() if v}}
+                    # Nor a proc or on-use effect (ForeverDB counts them 0; ours: wowstats.itemeffects).
+                    info = {**{k: v for k, v in info.items() if k != "effect"},
+                            "stats": {k: v for k, v in st.items() if v}}
                     if game[str(iid)].get("table_dps"):
                         # Nor the weapon damage the game cuts on a caster weapon (itemfacts.caster_damage).
                         info = {**info, "stats": {**info["stats"], "dps": game[str(iid)]["table_dps"]}}

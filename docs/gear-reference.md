@@ -366,8 +366,46 @@ doll's badges stay on Leveling: they rank levelling moves.
 - a shield's own block value ("40 Block" on Skullflame Shield) from
   Classic Era's game table by item level and quality (Forever's client
   ships none), plus its "+X Block" lines, times the `blockValue` weight;
-- procs and on-use effects count zero for now (no client table has their
-  value);
+- a proc or on-use effect counts as stats (`data/item-effects.json`,
+  `tools/item_effects/export.py`, priced by `wowstats/itemeffects.py`):
+  - simulated: WoWSims Forever's DPS with the item minus with a twin that
+    has no effect, over the spec's DPS per point of attack power (melee,
+    hunters) or spell damage (casters), at level 60, the main hand and the
+    off hand apart; 12,500 iterations, seed 101, each spec's own preset
+    from the simulator's tests, values rounded to the seed-to-seed spread.
+    It counts as that much attack power or spell damage times the spec's
+    weight. The level-60 value is used at every level: the simulator has
+    no lower level;
+  - an on-use stat buff: its stats times duration / cooldown (the uptime),
+    for the stats the spec's sim can't value (stamina, armour, dodge,
+    parry, block always; every stat for a spec with no sim, the healers);
+  - mana on use: mana x 5 / cooldown as mana per 5. A "next spell costs
+    less" item counts its whole cut, assuming the next spell costs that
+    much; the item card says so;
+  - a heal or an absorb on use: health x uses per pull / 10 as stamina
+    (a point of stamina is 10 health). Uses per pull come from your own
+    fights in the combat log: once a pull when the cooldown is back by
+    the next pull (else pull length / cooldown), plus one per full
+    cooldown inside a fight;
+  - a proc when struck: procs a second = 1 / (1 / (chance x hits taken a
+    second) + internal cooldown), with the hits you take in your own
+    fights. Health it gives, or damage it saves (a flat cut per hit, at
+    most the mean hit; an immunity, the mean hit), counts as stamina at
+    10 health a point; a stat buff counts times its uptime;
+  - without a combat log, a heal, absorb or when-struck effect is not
+    counted (null, never 0) and the item card says "needs your combat
+    log". So is an effect the simulator has no code for, one no simulated
+    spec can use, the relics, Wolfshead Helm and threat effects. An
+    effect counts once: the defensive stats from the arithmetic, the rest
+    from the sim when the spec has a value.
+    The values are made once and committed, never with a release: rerun
+    `uv run python tools/item_effects/export.py --sim DIR --dbcache PATH`
+    when the item data (a client build, the hotfix cache) or the simulator
+    pin changes; `--check` (CI) says which input moved, without simulating.
+    A full run took 4 h 17 min here, on an 18-core Mac shared most of that
+    time with a game and other jobs. A second seed on two specs moved a
+    value by 0.03 points at the 90th percentile, so values are rounded to
+    0.5;
 - an off-hand weapon's DPS part counts half when a two-hander is weighed
   against a pair.
 

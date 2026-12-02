@@ -180,9 +180,14 @@ def addon_terms(item: dict, cls: str, spec: str, aw: dict, cond_keys: set[str]) 
 
 
 def our_terms(info: dict, w: dict, wpn_w: float, cond: dict[str, float], score_with) -> dict[str, float]:
-    """wowstats.gear.score_with's score of one item, split the same way."""
+    """wowstats.gear.score_with's score of one item, split the same way. Its
+    proc or on-use effect (`effect`, wowstats.itemeffects) is its own term,
+    scored in the main hand with no character's fights."""
     st = dict(info.get("stats") or {})
     out = dict.fromkeys(TERMS, 0.0)
+    if info.get("effect"):
+        out["procs and on-use"] = score_with({**info, "stats": {}, "set": None}, w)
+        info = {k: v for k, v in info.items() if k != "effect"}
 
     def part(keys) -> float:
         sub = {k: st[k] for k in keys if k in st}
@@ -232,6 +237,8 @@ def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_fro
         info = ours_items.get(str(iid))
         if info is None:
             continue
+        if (ref.item(iid) or {}).get("effect"):  # the scorer's reference carries the effects
+            info = {**info, "effect": ref.item(iid)["effect"]}
         items_n += 1
         a = {**a, "effects": effects.get(iid)}
         cond = {k: float(v) for k, v in (conditional.get(str(iid)) or {}).items()}

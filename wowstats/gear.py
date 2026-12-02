@@ -22,7 +22,10 @@ GEAR_REFERENCE_FILE points at another gear file; `off` turns gear advice off.
 The score is ForeverDB's (score_with): each stat times its weight, "% hit"
 and "% crit" lines as ratings (PCT_RATING), school damage on top of spell
 power, weapon DPS for the hands (ranged for hunters), a wand's DPS where the
-mode weighs it, armour, the set share; procs and on-use effects count zero.
+mode weighs it, armour, the set share; a proc or on-use effect as the stat
+wowstats.itemeffects prices it (WoWSims Forever's level-60 value, or the
+client tables' facts), never a guess: one it can't value counts zero and
+says so.
 tests/test_gear_foreverdb.py checks it against ForeverDB's own scores. What
 the server can't see stays out: no weapon skills (every weapon the class can
 train counts), no random "of the Owl" suffix stats (the client's
@@ -47,7 +50,7 @@ import threading
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from wowstats import ahsource, classguide, crafting, endgame, forever, quests, questwork, stores
+from wowstats import ahsource, classguide, crafting, endgame, forever, itemeffects, quests, questwork, stores
 from wowstats.rates import drop_rate
 
 _HERE = Path(__file__).resolve()
@@ -274,6 +277,7 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
     era_only: list[str] = []
     old = polestar.get("items") or {}
     quest_supplies = forever.data().get("quest_supplies") or {}
+    effects = itemeffects.for_items()
     for iid, e in (game.get("items") or {}).items():
         names[iid] = e["name"]
         items[iid] = {k: v for k, v in e.items() if k not in ("name", "dmg", "from")}
@@ -284,6 +288,8 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
             items[iid]["allow"] = old[iid]["allow"]
         if iid in quest_supplies:
             items[iid]["quest_supply"] = quest_supplies[iid]
+        if iid in effects:  # a proc or on-use effect (wowstats.itemeffects)
+            items[iid]["effect"] = effects[iid]
         if e.get("from") == "era":
             era_only.append(iid)
         if iid in sets:
@@ -661,6 +667,7 @@ def weights_for(ref: Reference, cls: str, key: str, mode: str = DEFAULT_MODE) ->
     w = dict(spec[mode])
     if cls == "HUNTER":
         w["rdps"] = w.pop("dps", 0)
+    w["_spec"] = f"{cls}/{key}"  # whose effect values score_with reads (wowstats.itemeffects)
     info = {"mode": mode, "label": f"{MODES[mode]} weights", "source": CREDIT["url"], "style": spec.get("style"),
             "note": "ForeverDB.net's " + ("class-guide weights" if mode == "pve" else
                                          "Leveling weights, made from the class guide's by its rule" if mode == "lvl"
@@ -712,8 +719,10 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
     condition: `conditional`). The set share
     (reference()) counts on every piece. A shield's own block
     value is in its blockValue (tools/game_items/export.py, Classic Era's
-    shieldblockregular table). Procs and on-use effects aren't in any client
-    table: zero."""
+    shieldblockregular table). A proc or on-use effect counts as the stats
+    wowstats.itemeffects.value gives for the spec (w["_spec"]) and hand,
+    with the character's fights (w["_fights"]) where it needs them, times
+    the same weights."""
     st = info["stats"]
     sp, heal = st.get("sp") or 0, st.get("heal") or 0
     s = 0.0
@@ -735,6 +744,10 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
         s += (w.get("dmgheal") or 0) * sp
     for k, v in (info.get("set") or {}).items():
         s += (w.get(k) or 0) * v
+    if info.get("effect"):
+        v = itemeffects.value(info["effect"], w.get("_spec"), as_offhand, w.get("_fights"))
+        for k, x in v["stats"].items():
+            s += stat_weight(w, k) * x
     return s
 
 
@@ -1912,7 +1925,20 @@ def pick_sheet(rows: list[dict]) -> dict | None:
 # --- the advice --------------------------------------------------------------
 
 
-def _item_out(ref: Reference, item_id: int, info: dict | None, name: str | None = None) -> dict:
+def effect_note(info: dict | None, w: dict | None, as_offhand: bool | None = None) -> dict:
+    """{"effect": the item card's line} for an item with a proc or on-use effect, else {}.
+    as_offhand None: the hand that has a value, the main hand first."""
+    if not (info and info.get("effect") and w):
+        return {}
+    eff = info["effect"]
+    if as_offhand is None:  # either hand: the one with a value
+        as_offhand = not itemeffects.value(eff, w.get("_spec"), False, w.get("_fights"))["stats"] and \
+            bool(itemeffects.value(eff, w.get("_spec"), True, w.get("_fights"))["stats"])
+    return {"effect": itemeffects.note(itemeffects.value(eff, w.get("_spec"), as_offhand, w.get("_fights")))}
+
+
+def _item_out(ref: Reference, item_id: int, info: dict | None, name: str | None = None,
+              w: dict | None = None) -> dict:
     names = ref.data.get("names") or {}
     # A held item may have no source in Polestar's data, so no name there.
     # A likely suffix (likely_suffix) is a score, not stats to show: the
@@ -1923,7 +1949,8 @@ def _item_out(ref: Reference, item_id: int, info: dict | None, name: str | None 
             "quality": info.get("quality") if info else None, "item_level": info.get("ilvl") if info else None,
             "req_level": (info.get("req") or None) if info else None,
             "stats": dict(shown.get("stats") or {}) if shown else {}, "random_suffix": likely,
-            **({"conditional": shown["conditional"]} if shown and shown.get("conditional") else {})}
+            **({"conditional": shown["conditional"]} if shown and shown.get("conditional") else {}),
+            **effect_note(info, w, None)}
 
 
 def _r(v, n=1):
@@ -1949,7 +1976,7 @@ class _Ctx:
 
 def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: str | None,
              weights: str | None, mode: str | None = None, pvp: bool = False, log=None,
-             route: dict | None = None) -> _Ctx:
+             route: dict | None = None, fights: dict | None = None) -> _Ctx:
     """What advise() and instance_loot() score with: the class, the spec's
     weights in the mode, what is worn."""
     if not ref.available:
@@ -1965,6 +1992,9 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
     w, scoring = weights_for(ref, cls, key, mode)
     if w is None:
         raise GearError(f"no stat weights for {cls} {key}")
+    # The character's own fights (wowstats.itemeffects.measures), for the
+    # effects whose worth depends on the hits it takes; None: not counted.
+    w["_fights"] = fights
     from wowstats import gearfit
 
     points = gearfit.spec_points(ref, cls, key, sheet)
@@ -2135,7 +2165,7 @@ def unsourced(ref: Reference) -> list[tuple[int, dict]]:
 def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, done: set | None = None,
            spec: str | None = None, limit: int = 25, weights: str | None = None, every: bool = False,
            held: dict | None = None, market: dict | None = None, mode: str | None = None,
-           pvp: bool = False, log=None, route: dict | None = None) -> dict:
+           pvp: bool = False, log=None, route: dict | None = None, fights: dict | None = None) -> dict:
     """The gear advice for one character.
 
     sheet: the newest wow-gear event (items, class, race, faction, spec,
@@ -2153,8 +2183,9 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     off by default, always on in the PvP mode (Who.pvp). log: the quests in
     the character's log; route: its guide position ({guide, step}, the
     Recorder's newest step): a quest source's work reads both
-    (wowstats.questwork)."""
-    cx = _context(ref, sheet, level, zone, done, spec, weights, mode, pvp, log, route)
+    (wowstats.questwork). fights: wowstats.itemeffects.measures(), what
+    the effects that depend on hits taken are priced with."""
+    cx = _context(ref, sheet, level, zone, done, spec, weights, mode, pvp, log, route, fights)
     cls, level, key, how, w, scoring = cx.cls, cx.level, cx.key, cx.how, cx.w, cx.scoring
     dual, min_upgrade, who, worn = cx.dual, MIN_UPGRADE, cx.who, cx.worn
     worn_names = cx.worn_names
@@ -2285,7 +2316,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # against its likely suffix: no percent for a guess.
         vs = {r["slot"]} | ({OFF} if c["info"]["inv"] == 17 else set())
         unknown = bool(vs & worn.unknown)
-        return {**_item_out(ref, c["id"], c["info"]), "level": c["at"], "slot": r["slot"],
+        return {**_item_out(ref, c["id"], c["info"], w=w), "level": c["at"], "slot": r["slot"],
                 "bis": None if unknown else bis_gain(stand.get(r["slot"]), r),
                 **(dict(NO_BADGE) if unknown else bis_badge(stand.get(r["slot"]), r)),
                 "slot_name": SLOT_NAMES.get(r["slot"]), "score": _r(r["new"], 2), "gain": _r(r["delta"], 2),
@@ -2414,7 +2445,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         return max(rows, key=lambda t: (t[3]["new"], t[2]["info"].get("ilvl") or 0, t[1]), default=None)
 
     def worn_bis(slot: int) -> dict:
-        return {**_item_out(ref, worn.ids[slot], worn.infos.get(slot), worn_names.get(slot)),
+        return {**_item_out(ref, worn.ids[slot], worn.infos.get(slot), worn_names.get(slot), w=w),
                 "slot": slot, "slot_name": SLOT_NAMES.get(slot), "score": _r(worn.score(slot), 2), "worn": True}
 
     bis_rows: dict[int, dict | None] = {}
@@ -2478,7 +2509,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                     or forever.item_name(p["id"]), "score": _r(p["score"], 2), "have": "worn"}
         srcs = p["c"]["sources"]
         held_in = srcs[0]["kind"] if srcs and all(x["kind"] in HELD for x in srcs) else None
-        return {**_item_out(ref, p["c"]["id"], p["c"]["info"]), "score": _r(p["score"], 2),
+        return {**_item_out(ref, p["c"]["id"], p["c"]["info"], w=w), "score": _r(p["score"], 2),
                 "have": held_in or "get", "level": p["c"]["at"], "sources": [] if held_in else srcs[:2]}
 
     kinds = setups.by_kind(level)
@@ -2531,7 +2562,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                             else _unknown_bis(ref, per_slot.get(slot), slot, worn, picks.get((slot, "now")))),
             "slot": slot, "slot_name": SLOT_NAMES[slot], "negligible": negligible,
             "standing": standing_out(stand.get(slot)) if cur_id else None,
-            "current": ({**_item_out(ref, cur_id, cur_info, worn_names.get(slot)),
+            "current": ({**_item_out(ref, cur_id, cur_info, worn_names.get(slot), w=w),
                          "score": _r(worn.score(slot), 2), "known": cur_info is not None,
                          "random_suffix": slot in worn.unknown,
                          # How the worn item fits the spec it's scored for, the
@@ -2633,7 +2664,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                  # differ in role (the fit labels then ask to pick one).
                  "role": gearfit.known_role(ref, cls, key, how),
                  "why": spec_why(ref, cls, key, label, how, sheet)},
-        "weights": {k: _r(v, 4) for k, v in sorted(w.items()) if v},
+        "weights": {k: _r(v, 4) for k, v in sorted(w.items()) if v and not k.startswith("_")},
         # The same weights as text for the Forever Leveling BiS addon
         # (wowstats.gearexport): the page's copy buttons, MCP gear `export`.
         "export": _export(cls, key, cx.mode),
@@ -3706,7 +3737,8 @@ def advise_rows(rows: list[dict], weights: str | None = None, battlenet=None, mo
 
 def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None = None,
                   weights: str | None = None, bis: dict | None = None,
-                  mode: str | None = None, held: dict | None = None) -> dict[str, list[dict]]:
+                  mode: str | None = None, held: dict | None = None,
+                  fights: dict | None = None) -> dict[str, list[dict]]:
     """Every item a dungeon gives this character, by the dungeon's area ID:
     its bosses' drops (with the chance) and the rewards of its own quests
     (the quests whose zone is the dungeon), each scored with the character's
@@ -3720,7 +3752,7 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
     (bis_badge); a one-hander, scored alone here, has none."""
     from wowstats import gearfit
 
-    cx = _context(ref, sheet, level, None, None, spec, weights, mode)
+    cx = _context(ref, sheet, level, None, None, spec, weights, mode, fights=fights)
     cx.who.bags = {i for i, where in held_where(held).items() if where == "bags"}
     summons = forever.data().get("summons") or {}
     quests = ref.data.get("quests") or {}
@@ -3780,7 +3812,7 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
         # A two-hander is a whole setup; any other weapon alone isn't one.
         rb = {**r, "setup_score": r["new"]} if info["inv"] == 17 else r
         badge = dict(NO_BADGE) if vs & cx.worn.unknown else bis_badge((bis or {}).get(str(r["slot"])), rb)
-        row = {**_item_out(ref, item_id, info), "level": at, "slot": r["slot"], **badge,
+        row = {**_item_out(ref, item_id, info, w=cx.w), "level": at, "slot": r["slot"], **badge,
                "slot_name": SLOT_NAMES.get(r["slot"]), "score": _r(r["score"], 2), "gain": _r(r["delta"], 2),
                "gain_pct": None if vs & cx.worn.unknown else _r(r.get("pct")), "fills_empty": bool(r["empty"]),
                "equipped": bool(r.get("equipped")), "fit": f, "value": _r(r["delta"] * f["factor"], 2)}

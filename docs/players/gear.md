@@ -100,10 +100,15 @@ get is never the BiS (there's nothing to tell you to do), and neither is content
 opened. Your AI's `gear` answers carry the same `bis` and `pick` for each slot. The Overview
 names the BiS next to an upgrade when the upgrade is the pick and the BiS is something else.
 
-Some slots don't really count yet. The score counts on-use effects and procs as zero for now
-(the game's tables don't have their value),
-so most levelling trinkets are worth 0 to 1 point, and the best of almost nothing used to read
-"BiS" and "empty → 100%". When a slot's best item is worth under 1% of your worn gear's score,
+Procs and on-use effects count as the stats they're worth. Thrash Blade's extra attacks count as
+attack power, from WoWSims Forever's simulation of your spec at level 60, more in the main hand
+than in the off hand. That level-60 value is used at every level: the simulator has no lower
+level. An on-use buff counts for the share of the time it's up, mana on use as mana per 5, and a
+heal, an absorb or a proc when you're struck as stamina, from the hits you take in your own
+fights. Without a combat log those last ones aren't counted, and the item says "needs your
+combat log". Hover an item to read what its effect counts as, or why it doesn't. Some effects
+aren't counted at all (the simulator has no code for them), so some slots still don't really
+count: the best of almost nothing used to read "BiS" and "empty → 100%". When a slot's best item is worth under 1% of your worn gear's score,
 the page drops the badge, the percents and the BiS line for that slot and says it plainly:
 "No trinket matters much at your level: +0.7 points at best." Your AI's `gear` answer marks the
 slot `negligible` with that line. Wear one trinket that does count and the other slot says
