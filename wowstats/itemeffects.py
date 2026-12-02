@@ -227,7 +227,8 @@ def note(v: dict | None) -> str | None:
         return "Proc or on-use: worth nothing for this spec (the simulator measures no gain at level 60)."
     if not v["stats"]:
         return "Proc or on-use: effect not counted (" + "; ".join(dict.fromkeys(v["missing"])) + ")."
-    worth = ", ".join(f"{round(x, 1):g} {STAT_WORDS.get(k, k)}" for k, x in sorted(v["stats"].items(), key=lambda kv: -kv[1]))
+    worth = ", ".join(f"{round(x, 1):g} {STAT_WORDS.get(k, k)}"
+                      for k, x in sorted(v["stats"].items(), key=lambda kv: -kv[1]))
     how = ", ".join(dict.fromkeys("the simulator's level-60 value, used at every level" if p == "simulated" else p
                                   for p in v["parts"] if p != "simulated at 0"))
     out = f"Proc or on-use: scored as {worth} ({how})."
