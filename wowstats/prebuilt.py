@@ -63,6 +63,7 @@ import sys
 import tempfile
 import threading
 import time
+import weakref
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -127,9 +128,9 @@ class NotBuilt(Exception):  # noqa: N818 - a state the route reports
     page that asks for something the build doesn't make, or an answer whose
     build failed (the builder's log says why). Never worked out instead."""
 
-    def __init__(self, key: str):
+    def __init__(self, key: str, error: str = ""):
         super().__init__(f"not in the page's answers: {key}")
-        self.key = key
+        self.key, self.error = key, error  # error: why its build failed, when the builder said (fact_errors)
 
 
 # A builder runs in this process (start): every App's requests read its set
@@ -141,8 +142,65 @@ BUILDER = False
 # The answers the state folder's choices shape (a plan, the gear mode and
 # PvP toggle, a kept analysis: Prebuilt.inputs_now): served only while the
 # choices they were built from are the saved ones. The gear page's own
-# answers carry their mode and toggle in their key.
-CHOICE = ("overview", "dungeons", "plan", "meta")
+# answers carry their mode and toggle in their key. `facts`: the analysis'
+# fact pack, whose gear facts are scored under the saved mode and toggle.
+CHOICE = ("overview", "dungeons", "plan", "meta", "facts")
+# The state files the analysis' facts read (wowstats.gearmode: the gear mode
+# and PvP toggle the gear advice is scored under): the facts' stamp is these,
+# not the kept analyses or plans (Prebuilt.inputs_now, _stale).
+FACT_INPUTS = ("gear-modes.json",)
+# The builder's triggers (Prebuilt.due) whose build may keep the set in
+# hand's fact packs instead of working them out again (Prebuilt.carried):
+# "changed" alone, a state file written (a kept analysis, a plan), and only
+# while a pack's own stamp holds (_stale: the events, the hidden names, the
+# gear choices). Any other trigger, a new one included, builds the facts: the
+# day moves the prices they read, a window's edge or the daily rebuild what
+# "recent" means, an upload the events.
+FACTS_CARRIED_ON = frozenset({"changed"})
+
+# The full views' sets by their person's analysis folder (ANALYSIS_STATE_DIR,
+# resolved): where the analysis reads the fact pack the builder stored with
+# the page's answers (facts). Weak: an App gone takes its entry with it. A
+# set: a second App on the same folder (a restart in one process, a test)
+# doesn't hide the one the builder watches.
+_BY_FOLDER: dict[str, weakref.WeakSet] = {}
+
+
+def facts_key(char: str) -> str:
+    """The set's key of a character's fact pack (wowstats.ui.App.facts)."""
+    return "facts:" + (char or "").strip().replace(" ", "-")
+
+
+def register(folder: str, s: Prebuilt) -> None:
+    """The full view `s` belongs to keeps the analysis of this folder."""
+    with contextlib.suppress(OSError):
+        _BY_FOLDER.setdefault(str(Path(folder).resolve()), weakref.WeakSet()).add(s)
+
+
+def facts(env: dict, char: str) -> dict | None:
+    """The fact pack the builder stored for this person's character
+    ({"pack", "hash", "generated_at"}), read like any answer of the set:
+    only while what it was built from holds. None when no builder makes this
+    person's set (a script, `wow-stats mcp-stdio`, a test): the caller works
+    it out. With a builder, never worked out here: Rebuilding while its build
+    is due or under way, NotBuilt when the set holds none (its build failed:
+    retried at the builder's next pass)."""
+    d = (env.get("ANALYSIS_STATE_DIR") or "").strip()
+    if not d:
+        return None
+    try:
+        sets = list(_BY_FOLDER.get(str(Path(d).resolve())) or ())
+    except OSError:
+        sets = []
+    watched = [x for x in sets if x.watched]
+    if not watched:
+        return None
+    s = max(watched, key=lambda x: x.built_at)  # two on one folder: the one built last
+    key = facts_key(char)
+    try:
+        return Shelf(s).read(key)
+    except NotBuilt:
+        raise NotBuilt(key, s.fact_errors.get(key, "")) from None
 
 
 def kind_of(key: str) -> str:
@@ -208,11 +266,11 @@ class Build:
     REBUILDING_LINES key) and its last whole stage (STAGES). Nothing of it
     outlives it: the next build is a new record."""
 
-    __slots__ = ("answers", "stamp", "why", "stage")
+    __slots__ = ("answers", "stamp", "why", "trigger", "stage")
 
-    def __init__(self, stamp: tuple, why: str):
+    def __init__(self, stamp: tuple, why: str, trigger: str = ""):
         self.answers: dict = {}
-        self.stamp, self.why = stamp, why
+        self.stamp, self.why, self.trigger = stamp, why, trigger  # trigger: Prebuilt.due's key
         self.stage: str | None = None
 
 
@@ -255,6 +313,7 @@ class Prebuilt:
         # The answers the last build failed on, as (method, args): retried at
         # the builder's next pass ("retry"), said by /healthz.
         self.failed: list = []
+        self.fact_errors: dict[str, str] = {}  # a fact pack's key -> why its last build failed (ui.App.facts)
         self.expected: int | None = None  # how many answers the last full build made (/healthz progress)
         self._since: float | None = None  # when the page started waiting
 
@@ -310,14 +369,21 @@ class Prebuilt:
         if not d:
             return ""
         root = Path(d)
-        files = [root / "gear-modes.json", root / "plans.json", root / "analysis.json",
-                 *sorted(root.glob("chars/*/analysis.json"))]
-        h = hashlib.sha256()
-        for f in files:
-            with contextlib.suppress(OSError):
-                st = f.stat()
-                h.update(f"{f.relative_to(root)}:{st.st_size}:{st.st_mtime_ns}\n".encode())
-        return h.hexdigest()[:16]
+
+        def digest(files: list[Path]) -> str:
+            h = hashlib.sha256()
+            for f in files:
+                with contextlib.suppress(OSError):
+                    st = f.stat()
+                    h.update(f"{f.relative_to(root)}:{st.st_size}:{st.st_mtime_ns}\n".encode())
+            return h.hexdigest()[:16]
+
+        # Two parts: what the analysis' facts read (the gear modes and PvP
+        # toggles: FACT_INPUTS), then the rest. A kept analysis written
+        # (every finding a run accepts) shapes the answers that show findings,
+        # never the facts they are judged on.
+        return (digest([root / f for f in FACT_INPUTS]) + "."
+                + digest([root / "plans.json", root / "analysis.json", *sorted(root.glob("chars/*/analysis.json"))]))
 
     def hide_now(self) -> str:
         """The names the view hides (the public view's page settings), as a
@@ -343,6 +409,12 @@ class Prebuilt:
             return "new data"
         if hide != now[2]:
             return "changed"
+        if key is not None and kind_of(key) == "facts":
+            # The facts read the gear modes and toggles only: an analysis or a
+            # plan written doesn't make them stale (a gear choice moves its file).
+            if (inputs or "").split(".")[0] != (now[1] or "").split(".")[0]:
+                return "changed"
+            return None
         if (inputs != now[1] or self.dirty) and (key is None or kind_of(key) in CHOICE):
             return "changed"  # dirty: a choice changed() since the last build started, file or not
         return None
@@ -424,7 +496,7 @@ class Prebuilt:
         b = self.build
         return None if b is None else b.answers
 
-    def _source(self, now: tuple) -> tuple[dict | None, tuple | None, bool]:
+    def _source(self, now: tuple, key: str | None = None) -> tuple[dict | None, tuple | None, bool]:
         """Where a page reads from: one generation, never a mix of two.
 
         The set in hand, WHOLE, while nothing a reader can know of has made
@@ -436,8 +508,14 @@ class Prebuilt:
         soon as it is made, and what it hasn't made yet waits for it. With
         neither (a choice changed, no build started yet): the set in hand,
         less the answers the change shapes (_stale). The third value says
-        whether it is the build under way."""
-        if self.answers is not None and not self.replacing and self._stale(self.stamp, None, now) is None:
+        whether it is the build under way.
+
+        The analysis' facts (`key` of kind "facts") are no page answer: the
+        set in hand serves them while their own stamp holds (the same data,
+        the same gear choices), whatever else a kept analysis or a plan
+        made stale meanwhile."""
+        whole = None if key is None or kind_of(key) != "facts" else key
+        if self.answers is not None and not self.replacing and self._stale(self.stamp, whole, now) is None:
             return self.answers, self.stamp, False
         b = self.build  # read once: the builder swaps the record whole
         if b is not None:
@@ -452,7 +530,7 @@ class Prebuilt:
         stores don't answer."""
         self.load()
         now = self.stamp_now()
-        answers, stamp, _ = self._source(now)
+        answers, stamp, _ = self._source(now, key)
         hit = answers.get(key) if answers is not None else None
         if hit is None:
             return None
@@ -464,6 +542,18 @@ class Prebuilt:
         if self.error:  # the detail stays in self.error, for the owner's overview (wowstats.admin)
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
         return out
+
+    def carried(self, key: str) -> dict | None:
+        """The set in hand's fact pack for `key` as it was worked out (its own
+        generated_at), for the build under way to keep: only when that
+        build's trigger can't change a fact (FACTS_CARRIED_ON), the pack's
+        stamp holds against what the build reads, and the stores answered."""
+        b = self.build
+        if (b is None or b.trigger not in FACTS_CARRIED_ON or kind_of(key) != "facts" or self.answers is None
+                or self.error):
+            return None
+        hit = self.answers.get(key)
+        return hit if hit is not None and self._stale(self.stamp, key, b.stamp) is None else None
 
     def why_not(self, key: str | None = None) -> str | None:
         """Why `key` (None: the page as a whole) waits for a build, as a
@@ -478,7 +568,7 @@ class Prebuilt:
         if self.answers is None and self.partial is None:
             return None if self.error else (self.dropped or "first")
         now = self.stamp_now()
-        answers, stamp, under_way = self._source(now)
+        answers, stamp, under_way = self._source(now, key)
         if under_way:
             why = self._stale(stamp, key, now)
             if why is None and (key is None or key not in answers):
@@ -634,7 +724,7 @@ class Prebuilt:
                 elif why == "retry":
                     self.answers = self.app.page_answers(retry=self.failed, keep=self.answers)
                 else:
-                    self.build = Build(stamp, BUILD_LINE.get(why, "changed"))  # one assignment: a new record
+                    self.build = Build(stamp, BUILD_LINE.get(why, "changed"), why)  # one assignment: a new record
                     with timebounds.windows() as edge:
                         self.answers = self.app.page_answers()
                     self.mark, self.built_at, self.gen, self.inputs, self.hide = mark, now, gen, inputs, hide

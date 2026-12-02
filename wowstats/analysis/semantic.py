@@ -1583,7 +1583,11 @@ class Layer:
             # (review 2026-11-21, A).
             on = " AND ".join(f"{key(d, i)} IS NOT DISTINCT FROM m{i}.{_q(d)}" for d in dims) or "TRUE"
             frm += f" FULL OUTER JOIN m{i} ON {on}"
-        order = q["order_by"] or [(d, "asc") for d in dims]
+        # Then by every group_by not named: one row per group, so the order is
+        # total. "-deaths" alone left tied zones in whatever order DuckDB's
+        # threads handed them, and the lanes' fact pack (and its hash) with them.
+        order = list(q["order_by"] or [])
+        order += [(d, "asc") for d in dims if d not in {n for n, _ in order}]
         ob = ", ".join(f"{_q(out(n))} {d.upper()} NULLS LAST" for n, d in order)
         sql = f"WITH {ctes}\nSELECT {', '.join(sel)}\nFROM {frm}" + (f"\nORDER BY {ob}" if ob else "")
         if not view:

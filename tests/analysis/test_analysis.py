@@ -371,11 +371,8 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     assert run["kind"] == "client" and run["driver"] == "test" and run["new"] == 2
     assert run["findings"] == {"proposed": 3, "verified": 2, "kept": 2, "cut": 0, "retired": 0}
     assert run["feasibility"] == {"now": 3, "at_level": 0, "not_relevant": 0, "unchecked": 0}
-    w = drive.workspace(env, CHAR)
-    tables, ncols = w.tables, w.ncols
-    assert run["lanes"] == {"total": len(lanes.LANES), "failed": [], "with_findings": 1}
-    cov = run["coverage"]
-    assert cov["tables_total"] == len(tables) and cov["columns_total"] == ncols
+    assert run["lanes"] == {"total": len(lanes.LANES), "failed": [], "with_findings": 1, "missing": []}
+    assert set(run["coverage"]) == {"sql_calls", "kb_calls"}
     assert [n["text"] for n in out["nudges"]] == ["Keep the long sessions."]
     assert out["nudges"][0]["next_step"] == "Plan the next session's length now"
     assert any("Play more." in d and "no next_step" in d for d in res["dropped"])

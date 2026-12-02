@@ -29,6 +29,16 @@ First check whether a typed tool already answers it: `levels`, `zones`, `session
    `metric_query` or SQL. Every measured number is a placeholder (`{n}`), any other is in `constants`.
 4. `analysis_submit` hands in a lane and brings the next; after the last, the synthesis.
 
+With subagents, the lanes can go at once and the run takes as long as its slowest lane. After step 1,
+give each open lane to a subagent. Each one calls `analysis_brief(lane=<id>)` (the rules, its facts and
+the `run` id), passes the same `lane` and `run` on `play_sql`, `query_metric`, `propose_finding` and
+`analysis_submit`, and stops at its hand-in. A lane is handed in once; a call for a lane already in is
+refused and names it. A subagent that can't finish its lane (it stopped, an error) hands it in with
+`missing` and why: the lane is then named as missing. One that found nothing worth saying hands it in
+with `findings: []`. When `analysis_progress` shows every lane handed in or missing, call
+`analysis_brief(section="synthesis")` without a lane and hand in the synthesis yourself. Without
+subagents, nothing changes: lane by lane as above.
+
 With MCP tasks, a first call for a character can come back as a task while its database builds: poll it.
 
 At the end tell the player what to do (the nudges and the findings' actions), the observations apart, and

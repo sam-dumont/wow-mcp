@@ -15,8 +15,8 @@ production class unchanged; two things are the evaluation's own:
   once, so the cap covers the batch. Spend's lock is a thread lock, enough
   in one server; here it also takes a file lock (SharedLock), so two
   processes never lose each other's additions. The cap is checked before
-  each call, so the batch can pass it by at most one call per run going
-  at once;
+  each call, so the batch can pass it by at most one call per conversation
+  going at once (a run's lanes go at once);
 - each tool call and each model turn goes on a line of TRANSCRIPT.jsonl as
   it happens, so a run cut by the time cap still says what it was doing;
 - with EVAL_SERVER_KEY_CMD, the key comes in this process' environment
@@ -104,17 +104,23 @@ def run(env: dict, rows: list[dict], char: str, transcript: Path, spend_file: Pa
 
     log = transcript.open("a", encoding="utf-8")
 
-    class Logged(auto.Runner):
-        def send(self):
-            turn = super().send()
-            log.write(json.dumps({"usage": turn.usage, "usd": self.usd, "model": turn.model}) + "\n")
+    said = threading.Lock()  # the run's lanes go at once: one line at a time
+
+    def line(d: dict) -> None:
+        with said:
+            log.write(json.dumps(d) + "\n")
             log.flush()
+
+    class Logged(auto.Runner):
+        def send(self, conv):
+            turn = super().send(conv)
+            line({"conversation": conv.lane or "synthesis", "usage": turn.usage, "usd": self.usd,
+                  "model": turn.model})
             return turn
 
-        def tool(self, call):
-            out = super().tool(call)
-            log.write(json.dumps({"tool": call.name, "error": out[0][2]}) + "\n")
-            log.flush()
+        def tool(self, call, conv):
+            out = super().tool(call, conv)
+            line({"conversation": conv.lane or "synthesis", "tool": call.name, "error": out[0][2]})
             return out
 
     try:

@@ -27,8 +27,6 @@ on in a new chat.
 
 from __future__ import annotations
 
-import re
-
 INTRO = """\
 You are looking at one World of Warcraft: Forever character's play history, recorded in game by the Polestar \
 addon and prepared by the server. The player wants to understand how they play and what to do about it. You \
@@ -237,7 +235,3 @@ Then tell the player in a few lines what was kept, what the nudges say, and what
 GOALS_UNKNOWN = ("not given: if you can, ask the player in one line what they want from the game (pace, gear, "
                  "dungeons, gold...) and pass their words as `goals` to analysis_brief; otherwise go on without")
 
-
-def tables_in(sql: str, tables: list[str]) -> set[str]:
-    words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", sql or ""))
-    return {t for t in tables if t in words}
