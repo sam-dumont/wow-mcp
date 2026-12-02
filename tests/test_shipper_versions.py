@@ -263,9 +263,13 @@ def old_archive(shipper, monkeypatch, at: float, manifest: bool = True) -> str:
         subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, capture_output=True)
         for k, v in (("user.name", "wow-stats"), ("user.email", "wow-stats@localhost"), ("commit.gpgsign", "false")):
             git("config", k, v)
-    for f in repo.rglob("*"):
-        if f.is_file() and ".git" not in f.relative_to(repo).parts:
-            f.unlink()
+    # The mirror's own files only: the walk used to go through .git/objects
+    # too, and a folder there that went between listing and scan failed the
+    # setup once under -n 9 (#482).
+    for top in (p for p in repo.iterdir() if p.name != ".git"):
+        for f in top.rglob("*") if top.is_dir() else [top]:
+            if f.is_file():
+                f.unlink()
     times = {}
     for p in src.rglob("*"):
         if p.is_file():
