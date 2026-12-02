@@ -54,7 +54,7 @@ def test_shadow_priest_scores_match_the_addon(items):
     """The diagnosis' examples, ForeverDB Leveling Shadow weights: the
     Forever Leveling BiS addon shows 79.8 and 60.7, we showed 19.8 and 8.7."""
     ref = gear.reference()
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
     assert gear.score_with(ref.item(873), w) == pytest.approx(79.8, abs=0.05)
     assert gear.score_with(ref.item(274998), w) == pytest.approx(60.7, abs=0.05)
     assert gear.score_with(ref.item(270276), w) == pytest.approx(11.5, abs=0.05)

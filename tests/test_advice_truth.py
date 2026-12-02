@@ -132,8 +132,13 @@ def test_an_off_hand_is_scored_with_the_main_hand_worn():
                              "slot_name": "Main hand"}, u
         # Nothing in the off hand: the gain is the off hand's own score.
         assert u["gain"] == pytest.approx(u["score"], abs=0.02), u
-    # A better main hand the list knows of (Swinetusk Shank) never rides along.
-    assert max(u["gain"] for u in offs) < 25
+    # A better main hand the list knows of (Swinetusk Shank) never rides along:
+    # every off hand's score is the item alone at the page's weights (a fixed-stat one; a random
+    # suffix scores on its likely suffix).
+    ref = gear.reference()
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 33)
+    for u in [u for u in offs if ref.item(u["item_id"])["stats"]]:
+        assert u["score"] == pytest.approx(gear.score_with(ref.item(u["item_id"]), w, True), abs=0.02), u
     # The Overview's move names the worn main hand, not one to get.
     reach = insights.in_reach({"upgrades": offs}, 33)
     assert reach
@@ -161,11 +166,14 @@ def test_the_mcp_gear_tool_scores_off_hands_with_the_main_hand_worn():
     finally:
         fake.close()
     assert out["level"] == 33
+    w, _ = gear.weights_for(gear.reference(), "PRIEST", "shadow", "lvl", 33)
     offs = [u for u in out["next_upgrades"] + out.get("buy_now", []) if u["slot"] == "Off hand"]
     assert offs
     for u in offs:
         assert u["together_with"] == "Buzzer Blade (main hand), which you wear", u
-        assert u["gain_points"] < 25, u
+        it = gear.reference().item(u["item_id"])
+        if it["stats"]:
+            assert u["gain_points"] == pytest.approx(gear.score_with(it, w, True), abs=0.02), u
 
 
 # ---------------------------------------------------------------- 2. crafts

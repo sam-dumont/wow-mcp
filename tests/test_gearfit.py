@@ -54,7 +54,7 @@ def test_a_stat_the_spec_cant_use_is_worth_nothing(ref, cls, key, stat):
     ("HUNTER", "beastmastery", "agi"), ("SHAMAN", "enhancement", "str"), ("DRUID", "feral", "agi"),
 ])
 def test_a_stat_the_spec_uses_keeps_its_weight(ref, cls, key, stat):
-    assert w(ref, cls, key, 45)[stat] == gear.weights_for(ref, cls, key, "lvl")[0][stat] > 0
+    assert w(ref, cls, key, 45)[stat] == gear.weights_for(ref, cls, key, "lvl", None)[0][stat] > 0
 
 
 def test_healing_power_counts_for_healers_only(ref):
@@ -84,7 +84,8 @@ def test_the_advice_scores_with_the_mode(ref):
     """The page's scores and its fit labels use the mode's weights
     (Leveling by default)."""
     a = gear.advise(ref, sheet(), level=32)
-    assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == 0.8
+    # Our levelling table at 31-40: shadow stamina from the guides' majority, times 1.5 for 15 health a point.
+    assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == 0.4953
     pve = gear.advise(ref, sheet(), level=32, mode="pve")
     assert pve["mode"]["key"] == "pve" and pve["weights"]["sta"] == 0.1
 

@@ -1226,7 +1226,7 @@ def _gear_export(a: dict, char: str, fmt: str, setup: str | None, mode_from: str
     from wowstats import gearexport
 
     try:
-        e = gearexport.export(a["class"], a["spec"]["key"], a["mode"]["key"], fmt, setup)
+        e = gearexport.export(a["class"], a["spec"]["key"], a["mode"]["key"], fmt, setup, level=a.get("level"))
     except gearexport.ExportError as err:
         raise ToolError(str(err)) from None
     return {"char": char, "class": e["class"], "spec": a["spec"]["label"], "mode": a["mode"]["label"],

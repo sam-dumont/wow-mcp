@@ -81,8 +81,9 @@ def test_only_the_troll_mage_creation_loadout_is_a_source_for_starting_gear():
 
 def test_outfit_archive_covers_saved_and_reconstructed_gear():
     outfits = demo3d.roster_outfits()
-    for cls, old_item in (("PRIEST", 6743), ("MAGE", 4944), ("ROGUE", 281322)):
+    for cls, old_item in (("PRIEST", 4113), ("MAGE", 4944), ("ROGUE", 281322)):
         # The recorded acquisitions put these items into the replay between exact sheets.
+        # The priest's is 4113 since the replay scores each level with that level's weights.
         sheets = next(sheets for profile, sheets in outfits.items() if profile.cls == cls)
         assert any(len(s) > 1 and any(it["item_id"] == old_item for it in s) for s in sheets)
         assert any(len(s) == 1 and s[0]["item_id"] == old_item for s in sheets)

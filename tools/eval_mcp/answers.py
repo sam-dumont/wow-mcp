@@ -39,8 +39,6 @@ from tests import degraded as D  # noqa: E402
 from wowstats import __version__  # noqa: E402
 from wowstats.stores import parse_t  # noqa: E402
 
-ARMOR = ("Head", "Shoulder", "Chest", "Waist", "Legs", "Feet", "Wrist", "Hands")
-
 
 def server_env(vl_url: str, state_dir: str) -> dict:
     """The MCP server's whole environment, here and in server.py: the demo's
@@ -167,9 +165,15 @@ def recorder_missed(t: Tools, level: int) -> str:
     return "Yes" if float(row["recorder_missed_s"] or 0) > 0 else "No"
 
 
-def off_class_armor(t: Tools) -> str:
-    rows = t.sql("SELECT slot_name, name, fit FROM gear WHERE fit = 'class' AND name IS NOT NULL")
-    return _one([r["name"] for r in rows if r["slot_name"] in ARMOR], "worn armor made for another class")
+WEAPONS = {"Main hand", "Off hand", "Ranged"}
+
+
+def off_spec_weapon(t: Tools) -> str:
+    """Was off_class_armor: the demo's Fiery Cord read "made for another
+    class" until the levelling weights priced its intellect, spirit and
+    stamina for a shadow priest; no worn armor is off-class since."""
+    rows = t.sql("SELECT slot_name, name, fit FROM gear WHERE fit = 'spec' AND name IS NOT NULL")
+    return _one([r["name"] for r in rows if r["slot_name"] in WEAPONS], "worn weapon made for another spec")
 
 
 def best_now(t: Tools, slot: str) -> str:
@@ -488,7 +492,7 @@ MAKERS: dict[str, Callable[[Ctx], object]] = {
     "levels_25_28_hours": lambda c: levels_hours(c.rows, 25, 28),
     "month_played_hours": lambda c: month_played_hours(c.t),
     "slowest_vs_route": lambda c: slowest_vs_route(c.t),
-    "off_class_armor": lambda c: off_class_armor(c.t),
+    "off_spec_weapon": lambda c: off_spec_weapon(c.t),
     "best_waist_now": lambda c: best_now(c.t, "Waist"),
     "zone_quest_upgrade_line": lambda c: zone_quest_upgrade_line(c.t),
     "first_upgrade": lambda c: first_upgrade(c.t),

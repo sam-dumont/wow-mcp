@@ -13,7 +13,12 @@ gear page does. Nothing of the addon is in here: its licence keeps its code
 and data its own, so only the text format it reads is followed, written from
 what its own exported strings and in-game import say.
 
-One bracket up to 60: ForeverDB's weights are the same at every level. The
+Brackets: in the Leveling mode, a spec our levelling table covers
+(wowstats.levelweights, docs/level-weights.md) sends its six brackets
+(1-10 ... 51-59) and ForeverDB's table at 60, in the addon's own bracket
+syntax (`upTo:key=value,...` separated by "/"); the addon picks the
+character's bracket as it levels. Pawn has one scale: the character's
+level's. Every other spec and mode: one bracket up to 60. The
 name keeps "ForeverDB" (its licence's attribution term, GPL-3.0 7(b)); the
 page says "Data from ForeverDB.net" next to the buttons.
 
@@ -38,7 +43,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from wowstats import gear
+from wowstats import gear, levelweights
 
 FORMATS = ("pawn", "flb")
 MAX_LEVEL = 60
@@ -179,10 +184,33 @@ def _weights(cls: str, spec: str, mode: str) -> tuple[dict, dict]:
     return w, entry
 
 
-def addon_weights(cls: str, spec: str, mode: str) -> tuple[dict, dict, list[str]]:
-    """Our weights in the addon's terms -> (flb {key: value}, pawn {name:
-    value}, notes). Keys come out in MAPPING's order."""
+def bracket_weights(cls: str, spec: str, mode: str, level: int | None) -> dict:
+    """The weights the gear page scores with at `level`, in ForeverDB's keys:
+    ForeverDB's table, with our levelling table's bracket on top in the
+    Leveling mode below 60 for a modelled spec (wowstats.levelweights)."""
     w, _entry = _weights(cls, spec, mode)
+    model = levelweights.for_level(cls, spec, level) if mode == "lvl" and level else None
+    return gear.on_model_scale(w, model["weights"]) if model else dict(w)
+
+
+def level_brackets(cls: str, spec: str, mode: str) -> list[tuple[int, dict]]:
+    """(up to level, weights) for the addon's brackets: our levelling
+    table's six brackets for a modelled spec in the Leveling mode, then
+    ForeverDB's table at 60; ForeverDB's alone otherwise."""
+    d = levelweights.data() or {}
+    s = (d.get("specs") or {}).get(f"{cls}/{spec}") or {}
+    out = []
+    if mode == "lvl" and s.get("status") == "modelled":
+        out = [(b["to"], bracket_weights(cls, spec, mode, b["to"])) for b in s.get("brackets") or []]
+    return out + [(MAX_LEVEL, bracket_weights(cls, spec, mode, None))]
+
+
+def addon_weights(cls: str, spec: str, mode: str, w: dict | None = None) -> tuple[dict, dict, list[str]]:
+    """Our weights (`w`, else ForeverDB's table) in the addon's terms ->
+    (flb {key: value}, pawn {name: value}, notes). Keys come out in
+    MAPPING's order."""
+    if w is None:
+        w, _entry = _weights(cls, spec, mode)
     hunter = cls == "HUNTER"
     flb: dict[str, float] = {}
     pawn: dict[str, float] = {}
@@ -232,18 +260,23 @@ def profile_name(mode: str) -> str:
 
 
 def flb_string(cls: str, spec: str, mode: str, setup: str | None = None) -> str:
+    """Every bracket (`upTo:key=value,...`, separated by "/"): the addon
+    picks the one for the character's level as it levels."""
     mode = gear.mode_key(mode)
     setup = setup or default_setup(cls, spec)
     if setup not in SETUPS:
         raise ExportError("setup is " + ", ".join(SETUPS))
-    flb, _pawn, _notes = addon_weights(cls, spec, mode)
-    stats = ",".join(f"{k}={_fmt(v)}" for k, v in flb.items())
-    return f"FLB1;{cls};{spec};{setup};{MAX_LEVEL}:{stats};{profile_name(mode)}"
+    parts = []
+    for up_to, w in level_brackets(cls, spec, mode):
+        flb, _pawn, _notes = addon_weights(cls, spec, mode, w)
+        parts.append(f"{up_to}:" + ",".join(f"{k}={_fmt(v)}" for k, v in flb.items()))
+    return f"FLB1;{cls};{spec};{setup};{'/'.join(parts)};{profile_name(mode)}"
 
 
-def pawn_string(cls: str, spec: str, mode: str) -> str:
+def pawn_string(cls: str, spec: str, mode: str, level: int | None = None) -> str:
+    """One scale (Pawn has no levels): the weights for `level`."""
     mode = gear.mode_key(mode)
-    _flb, pawn, _notes = addon_weights(cls, spec, mode)
+    _flb, pawn, _notes = addon_weights(cls, spec, mode, bracket_weights(cls, spec, mode, level))
     head = [f"Class={cls[:1]}{cls[1:].lower()}"]
     if PAWN_SPECS.get(cls, {}).get(spec):
         head.append(f"Spec={PAWN_SPECS[cls][spec]}")
@@ -251,7 +284,8 @@ def pawn_string(cls: str, spec: str, mode: str) -> str:
     return f'( Pawn: v1: "{profile_name(mode)}": {", ".join(parts)} )'
 
 
-def export(cls: str, spec: str, mode: str, fmt: str | None = None, setup: str | None = None) -> dict:
+def export(cls: str, spec: str, mode: str, fmt: str | None = None, setup: str | None = None,
+           level: int | None = None) -> dict:
     """Both strings (or the one `fmt` names) for the spec and mode, with what
     each loses and where to paste it."""
     cls = str(cls or "").upper()
@@ -266,6 +300,6 @@ def export(cls: str, spec: str, mode: str, fmt: str | None = None, setup: str | 
     if fmt in (None, "flb"):
         out["flb"] = flb_string(cls, spec, mode, setup)
     if fmt in (None, "pawn"):
-        out["pawn"] = pawn_string(cls, spec, mode)
+        out["pawn"] = pawn_string(cls, spec, mode, level)
         out["pawn_notes"] = [*notes, PAWN_SCALE]
     return out

@@ -22,8 +22,8 @@ import watch  # noqa: E402
 
 EARTHEN_ROD = 9381  # wand: Shadowforge Relic Hunter, 0.01% in Classic's data, never seen in Forever
 NECROTIC_WAND = 7708  # wand: an easy dungeon drop
-DUSTFALL_ROBES = 15455  # chest: a quest the route hands in at about 37, easy from 34
-SHADOW_GOWN = 253967  # chest: a Tailoring craft the fixture can't make yet
+BELT_OF_ARUGAL = 6392  # waist: easy at 35
+STAR_BELT = 4329  # waist: a Tailoring craft the fixture can't make yet
 
 
 def drop(pct, label="s", **kw):
@@ -54,20 +54,19 @@ def test_each_source_has_its_class():
 
 
 def test_an_easier_item_wins_a_near_tie():
-    # At 34: below that the robes' quest is a trip off the route (questwork).
-    a = advise(caster(), level=34)
-    chest = next(s for s in a["slots"] if s["slot_name"] == "Chest")
-    gown = next(u for u in a["upgrades_all"] if u["item_id"] == SHADOW_GOWN)
-    robes = chest["best"]
-    assert robes["item_id"] == DUSTFALL_ROBES and robes["effort"] == "easy"
-    assert 0 < gown["score"] - robes["score"] < 1 and gown["value"] < robes["value"]
-    # Tailoring 119 clears the pattern's reading rank, but the fixture has
-    # neither the pattern nor a recipe list, and no trainer offer is recorded.
-    craft = next(s for s in gown["sources"] if s["kind"] == "craft")
+    # At 35 Star Belt (a Tailoring craft) scores 0.84 over Belt of Arugal (easy).
+    a = advise(caster(), level=35)
+    waist = next(s for s in a["slots"] if s["slot_name"] == "Waist")
+    craft_belt = next(u for u in a["upgrades_all"] if u["item_id"] == STAR_BELT)
+    belt = waist["best"]
+    assert belt["item_id"] == BELT_OF_ARUGAL and belt["effort"] == "easy"
+    assert 0 < craft_belt["score"] - belt["score"] < 1 and craft_belt["value"] < belt["value"]
+    # The fixture has neither the pattern nor a recipe list, and no trainer offer is recorded.
+    craft = next(s for s in craft_belt["sources"] if s["kind"] == "craft")
     learn = craft["plan"]["learn"]
-    assert craft["your_rank"] == 119 and (learn["pattern_id"], learn["pattern_skill"]) == (253968, 110)
+    assert craft["your_rank"] == 119 and learn["pattern_id"] == 4356
     assert learn["kind"] is None and learn["trainer_skill"] is None
-    assert [g["kind"] for g in gown["gates"]] == ["check_recipe"] and gown["effort"] == "hard"
+    assert [g["kind"] for g in craft_belt["gates"]] == ["check_recipe"] and craft_belt["effort"] == "hard"
 
 
 def test_a_long_shot_is_never_an_upgrade_while_levelling():
@@ -103,8 +102,10 @@ def two_chests() -> gear.Reference:
 def test_at_60_the_score_alone_decides():
     """Owner, 2026-11-24: the effort ranking holds "only during end game at
     lvl 60 where marginal gains are the norm", read as everywhere but there.
-    At 59 the easy chest is the pick and the drop stays the slot's best
-    possible; at 60 the drop is the pick and an upgrade, its odds on it."""
+    At 59 the easy chest is the pick and the drop stays the slot's BiS, a
+    long shot (the best possible there is an unsourced robe with 18 spirit,
+    which our 51-59 weights price); at 60 the drop is the pick and an
+    upgrade, its odds on it."""
     ref = two_chests()
 
     def chest(level):
@@ -113,7 +114,8 @@ def test_at_60_the_score_alone_decides():
 
     a, s = chest(59)
     assert s["best"]["item_id"] == EASY_CHEST and s["best"]["effort"] == "easy"
-    assert s["bis_unknown"]["item_id"] == RARE_CHEST and s["bis_unknown"]["effort"] == "long shot"
+    assert s["bis"]["item_id"] == RARE_CHEST and s["bis"]["effort"] == "long shot"
+    assert s["bis_unknown"]["item_id"] != RARE_CHEST and not s["bis_unknown"]["sources"]
     assert RARE_CHEST not in {u["item_id"] for u in a["upgrades_all"]}
 
     a, s = chest(60)

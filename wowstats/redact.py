@@ -480,8 +480,12 @@ ZOGZOG: dict[str, dict] = {
         # The weights' mode and whose they are: the page credits ForeverDB.net.
         "mode": {**_keys("key", "label"), "choices": [_keys("key", "label")]},
         "pvp_rewards": _keys("on", "forced"),
-        "scoring": _keys("mode", "label", "note", "source", "style"),
+        "scoring": {**_keys("mode", "label", "note", "source", "style"),
+                    "model": {**_keys("estimate"), "levels": [None], "stats": [None]}},
         "source": _keys("name", "url", "text"),
+        # Whose weights the scores use (wowstats.gear.score_source).
+        "score_source": {**_keys("name", "url", "text"),
+                         "model": {**_keys("estimate"), "levels": [None], "stats": [None]}},
         "spec": SPEC, "weights": {}, "talents": [{}],
         # The weights as text for Forever Leveling BiS (wowstats.gearexport):
         # the same numbers as `weights`, nothing of the character's.

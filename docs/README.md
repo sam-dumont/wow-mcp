@@ -90,6 +90,7 @@ Look it up:
   [Forever reference](forever-reference.md): the game data the kit ships.
 - [Gear source review](gear-source-review.md) and [recipe acquisition audit](recipe-acquisition-audit.md) give the evidence behind individual drops, trainer ranks and patterns.
 - [Dungeon kill XP](dungeon-xp.md): how a dungeon you haven't run gets its kill XP estimate.
+- [Levelling stat weights](level-weights.md): our own weights per level bracket, the model and its sources.
 - [The knowledge base](kb.md): where the game rules your assistant quotes come from.
 
 ## Under the hood

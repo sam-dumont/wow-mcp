@@ -55,11 +55,15 @@
    "dungeon|Dire Maul: North",
    "dungeon|Scholomance",
    "riding|Riding at level # if not trained yet",
+   "upgrade|19019",
+   "upgrade|19289",
    "upgrade|22659"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
+   "#up-14",
+   "#up-16",
    "#up-2"
   ],
   "prep": [
@@ -98,16 +102,16 @@
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
    "upgrade|10771",
-   "upgrade|279883",
+   "upgrade|17768",
    "upgrade|7713"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
+   "#up-11",
    "#up-16",
-   "#up-6",
-   "#up-9"
+   "#up-6"
   ],
   "prep": []
  },
@@ -138,14 +142,14 @@
    "dungeon|Scarlet Monastery: Cathedral",
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
-   "upgrade|279835",
+   "upgrade|275021",
    "upgrade|7709"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
-   "#up-15",
+   "#up-10",
    "#up-18",
    "#up-7"
   ],
@@ -179,17 +183,17 @@
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
+   "upgrade|10025",
    "upgrade|10028",
-   "upgrade|279835",
-   "upgrade|279883"
+   "upgrade|17768"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
-   "#up-15",
-   "#up-3",
-   "#up-9"
+   "#up-1",
+   "#up-11",
+   "#up-3"
   ],
   "prep": []
  },

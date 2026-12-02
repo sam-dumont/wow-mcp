@@ -265,19 +265,18 @@
 
 # ---------------------------------------------------------------- gear, every mode
 
-- id: off_class_armor
+- id: off_spec_weapon
   group: gear
   persona: gearer
   difficulty: medium
   question: >-
-    One of the armor pieces the character wears (head, shoulders, chest, waist, legs, feet,
-    wrists or hands) was made for a different class altogether, not just another spec of the
-    character's class. What is that item's name?
-  answer: off_class_armor
+    One of the weapons the character wears (main hand, off hand or ranged) was made for
+    another spec of the character's own class. What is that item's name?
+  answer: off_spec_weapon
   match: text
   tools: [gear|play_sql]
   probes:
-    - {tool: gear, path: "slots[*].worn_fit", holds: some, contains: "for_you\":\"class"}
+    - {tool: gear, path: "slots[*].worn_fit", holds: some, contains: "for_you\":\"spec"}
 
 - id: best_waist
   group: gear

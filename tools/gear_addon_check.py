@@ -244,7 +244,7 @@ def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_fro
         cond = {k: float(v) for k, v in (conditional.get(str(iid)) or {}).items()}
         cond_keys = {TO_ADDON.get(k, k) for k in cond}
         for cls, key in specs:
-            w, _ = gear.weights_for(ref, cls, key, "lvl")
+            w, _ = gear.weights_for(ref, cls, key, "lvl", None)
             if w is None:
                 continue
             pairs += 1

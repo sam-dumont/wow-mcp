@@ -196,7 +196,10 @@ from wowstats.stores import (
 # kills a drop's chance was measured over, for the gear lane's caveat.
 # 35 (the effects review, 2026-12-02): fight_measures, the character's fights at its newest level with
 # any, what the gear score prices a when-struck or on-use defensive effect with (wowstats.itemeffects).
-PREP_VERSION = 35
+# 36 (levelling weights, issue #491): below 60 gear and upgrade_candidates score,
+# share and fit with our levelling table (wowstats.levelweights) for the 22
+# modelled specs, not ForeverDB's one Leveling table.
+PREP_VERSION = 36
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
