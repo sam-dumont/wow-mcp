@@ -1778,3 +1778,24 @@ def test_the_timer_waits_while_the_players_assistant_drives_the_run(lab):
     last = load_state(e, CHAR)["runs"][-1]
     assert last["kind"] == "server" and last["resumed"] == run["resumed"]
     assert analysis.answer(e, CHAR)["last_run"]["resumed"] == run["resumed"]
+
+
+def test_the_server_s_lanes_read_none_of_the_client_only_arguments():
+    """Review of #481: `lane`, `run` and `missing` are a client's subagents'
+    and say how to run lanes at once. The server's lane conversations are
+    one lane each already: their tools are the MCP's without those
+    arguments, every other byte the same, so nothing a client is told moves
+    what judges a run (judge_key). Checked once against main 01ba10ea: the
+    lane and synthesis requests and the judge key are the same bytes."""
+    from wowstats.mcp import analysistools
+    from wowstats.mcp import tools as T
+
+    sent = {t["name"]: t for t in auto.tool_defs()}
+    for name in auto.ALLOWED:
+        full = T.BY_NAME[name]
+        props = sent[name]["input_schema"]["properties"]
+        assert not set(props) & set(analysistools.CLIENT_ONLY), name
+        assert sent[name]["description"] == full.description and "subagent" not in full.description
+        assert props == {k: v for k, v in full.input_schema["properties"].items()
+                         if k not in analysistools.CLIENT_ONLY}, name
+    assert "lane" in T.BY_NAME["analysis_submit"].input_schema["properties"]

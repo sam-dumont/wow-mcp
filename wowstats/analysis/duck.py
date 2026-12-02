@@ -279,9 +279,19 @@ class ReadOnlyDuck:
         self.lock = threading.Lock()
         self.touched: set[tuple[str, str]] = set()
         # The tables (and the semantic layer's views) the last query read:
-        # the judge refuses evidence that reads none.
-        self.last_read: set[str] = set()
+        # the judge refuses evidence that reads none. The calling thread's
+        # own (`last_read`): queries of lanes at once run side by side.
+        self._seen = threading.local()
         self._cols: dict[str, list[str]] = {}
+
+    @property
+    def last_read(self) -> set[str]:
+        """The tables the calling thread's last query read."""
+        return getattr(self._seen, "read", set())
+
+    @last_read.setter
+    def last_read(self, read: set[str]) -> None:
+        self._seen.read = read
 
     def columns(self, table: str) -> list[str]:
         if table not in self._cols:

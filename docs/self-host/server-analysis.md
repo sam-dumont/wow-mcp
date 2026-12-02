@@ -98,6 +98,10 @@ With the timer on, the line also says when the server's own run comes, and on wh
   tokens a lane in a scripted run on the demo's characters, where the one long conversation it
   replaces carried every lane's brief into every later call. `ANALYSIS_LANE_MODEL` puts the lanes on a cheaper model of the same provider; the
   synthesis stays on `ANALYSIS_MODEL`.
+- **A player's own assistant can do the same.** One with subagents (Claude Code) hands each lane
+  to a subagent that names the lane on its calls (`lane`, [MCP](../mcp.md)), so its run takes as
+  long as its slowest lane; one without goes lane by lane. Either way it is the same run file,
+  under the same lock, and the same one-driver rule.
 - **The facts are prepared once per data change.** The page's builder computes every lane's facts
   with the page's answers and stores them with a hash of their content. A run reads them; it
   never works them out. While new data is being prepared, the timer waits for it (not a try,

@@ -59,8 +59,10 @@ def t_analysis_brief(ctx: T.Ctx, args: dict) -> dict:
     from wowstats.analysis import drive
 
     try:
-        return drive.brief(_env(ctx), _char(ctx, args), str(args.get("section") or "start"), int(args.get("page") or 1),
-                           str(args.get("goals") or "") or None, bool(args.get("restart")), ctx.store)
+        with drive.lane_scope(args.get("lane")):
+            return drive.brief(_env(ctx), _char(ctx, args), str(args.get("section") or "") or None,
+                               int(args.get("page") or 1), str(args.get("goals") or "") or None,
+                               bool(args.get("restart")), ctx.store)
     except ValueError as e:
         raise T.ToolError(str(e)) from None
 
@@ -72,7 +74,8 @@ def t_play_sql(ctx: T.Ctx, args: dict) -> dict:
     if not q.strip():
         raise T.ToolError("query is required")
     char, page = _run_char(ctx, args), int(args.get("page") or 1)
-    out = drive.sql(_env(ctx), char, q, page, int(args.get("page_size") or 40), ctx.store)
+    with drive.lane_scope(args.get("lane")):
+        out = drive.sql(_env(ctx), char, q, page, int(args.get("page_size") or 40), ctx.store)
     if page == 1 and "error" not in out:  # once per query, not on every page
         # What every other answer on this character carries (tools.coverage_for):
         # one coverage, so query_metric, play_sql and the rest never disagree.
@@ -194,7 +197,8 @@ def t_query_metric(ctx: T.Ctx, args: dict) -> dict:
 
     q = {k: _obj(args[k]) if k in ("where",) else args[k] for k in
          ("metrics", "group_by", "where", "grain", "since", "until", "order_by", "limit") if k in args}
-    out = drive.metric(_env(ctx), _run_char(ctx, args), q, ctx.store)
+    with drive.lane_scope(args.get("lane")):
+        out = drive.metric(_env(ctx), _run_char(ctx, args), q, ctx.store)
     if "error" in out:  # an unknown metric, a bad filter: the call failed, so it says so (isError)
         raise T.ToolError(out["error"])
     return {**out, "coverage": T.coverage_for(ctx, out["char"])}
@@ -220,14 +224,20 @@ def t_propose_finding(ctx: T.Ctx, args: dict) -> dict:
         f = {**f, "sql": args["sql"]}
     if args.get("metric_query"):
         f = {**f, "metric_query": _obj(args["metric_query"])}
-    return drive.propose(_env(ctx), _run_char(ctx, args), f, ctx.store)
+    with drive.lane_scope(args.get("lane")):
+        return drive.propose(_env(ctx), _run_char(ctx, args), f, ctx.store, _run_id(args))
 
 
 def t_analysis_submit(ctx: T.Ctx, args: dict) -> dict:
     from wowstats.analysis import drive
 
-    return drive.submit(_env(ctx), _run_char(ctx, args), str(args.get("pass") or ""), _obj(args.get("answer")),
-                        ctx.store)
+    with drive.lane_scope(args.get("lane")):
+        return drive.submit(_env(ctx), _run_char(ctx, args), str(args.get("pass") or ""), _obj(args.get("answer")),
+                            ctx.store, _run_id(args), str(args.get("missing") or "").strip() or None)
+
+
+def _run_id(args: dict) -> str | None:
+    return str(args.get("run") or "").strip() or None
 
 
 def t_analysis_progress(ctx: T.Ctx, args: dict) -> dict:
@@ -329,6 +339,28 @@ def _guard(fn):
 S = T.schema
 GOALS = {"type": "string", "maxLength": 600,
          "description": "The player's own words for what they want from the game; kept for the next runs."}
+# Lanes at once, one subagent each: every call of a subagent names its lane.
+LANE = {"type": "string",
+        "description": "Only when lanes run at once, one subagent each: the id of the lane this call is for. "
+                       "Leave it out to go lane by lane."}
+RUN = {"type": "string",
+       "description": "With lane: the run id the lane's brief gave (`run`); a call for another run is refused."}
+# Said where only a client reads it: in the arguments below, which the server's
+# own lane conversations never get (CLIENT_ONLY, auto.tool_defs). They already
+# run inside one lane each.
+BRIEF_LANE = {**LANE, "description": LANE["description"] + (
+    " With subagents, the lanes can go at once: after start, give each open lane to a subagent that calls "
+    "analysis_brief(lane=<id>) (that lane whole, with the rules and the run id) and passes the same `lane` and "
+    "`run` on play_sql, query_metric, propose_finding and analysis_submit; when every lane is handed in or "
+    "missing, analysis_brief(section=\"synthesis\") without a lane.")}
+SUBMIT_LANE = {**LANE, "description": LANE["description"] + (
+    " The call hands in that lane only, once, and no other lane comes back.")}
+MISSING = {"type": "string",
+           "description": "With pass lane and `lane`: why this lane couldn't be done (its subagent stopped, an "
+                          "error), in a few words. The lane is then missing: the synthesis, the page and "
+                          "play_analysis say so, as for a lane the server couldn't finish. A lane done whose facts "
+                          "hold nothing worth saying is handed in with findings [] instead."}
+CLIENT_ONLY = ("lane", "run", "missing")
 ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("analyse", "Analyse my play",
            "Start the play analysis of a character, or go on with the open run: you (the model) run it lane by "
@@ -343,6 +375,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            "paged). The first call opens a run; `restart` starts a new one.",
            S({"char": CHAR, "section": {"type": "string", "enum": ["start", "lane", "synthesis", "schema"],
                                     "description": "Which part of the brief: start, then whatever `next` says."},
+              "lane": BRIEF_LANE,
               "page": {"type": "integer", "minimum": 1, "maximum": 50,
                        "description": "schema only: which page (12,000 characters a page)."}, "goals": GOALS,
               "restart": {"type": "boolean", "description": "Drop the open run and start a new one."}}),
@@ -358,7 +391,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "page": {"type": "integer", "minimum": 1, "maximum": 25,
                        "description": "Which page of the result."},
               "page_size": {"type": "integer", "minimum": 1, "maximum": 60,
-                            "description": "Rows per page (default 40)."}}, ("char", "query")),
+                            "description": "Rows per page (default 40)."}, "lane": LANE}, ("char", "query")),
            _guard(t_play_sql), writes="counts", task=True),
     T.Tool("list_metrics", "Metric catalogue",
            "The semantic layer's catalogue. Without arguments: an index (each model in one line with its "
@@ -391,7 +424,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "order_by": {"type": "array", "items": {"type": "string"}, "maxItems": 4,
                            "description": "Output names; prefix with - for descending, e.g. [\"-deaths\"]."},
               "limit": {"type": "integer", "minimum": 1, "maximum": 500,
-                        "description": "Rows at most (default 50)."}}, ("char", "metrics")),
+                        "description": "Rows at most (default 50)."}, "lane": LANE}, ("char", "metrics")),
            _guard(t_query_metric), writes="counts", task=True),
     T.Tool("propose_finding", "Propose a finding",
            "Hand one finding to the judge: its evidence is a lane's fact (`fact`: its id; the server fills the "
@@ -408,7 +441,8 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "metric_query": {"type": "object",
                                "description": "Instead of sql: the query_metric arguments behind the finding "
                                               "(metrics, group_by, where, grain...); the judge compiles and re-runs "
-                                              "it, and the finding's placeholders name its output columns."}},
+                                              "it, and the finding's placeholders name its output columns."},
+              "lane": LANE, "run": RUN},
              ("char", "finding")),
            _guard(t_propose_finding), writes="replaces", task=True),
     T.Tool("analysis_submit", "Hand in a lane or the synthesis",
@@ -417,7 +451,8 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            "finding left out, with why). The server checks it and answers with what comes next.",
            S({"char": CHAR, "pass": {"type": "string", "enum": ["lane", "synthesis"],
                                 "description": "lane, or synthesis once every lane is handed in."},
-              "answer": {"type": "object", "description": "The answer, in the shape analysis_brief gives."}},
+              "answer": {"type": "object", "description": "The answer, in the shape analysis_brief gives."},
+              "lane": SUBMIT_LANE, "run": RUN, "missing": MISSING},
              ("char", "pass", "answer")), _guard(t_analysis_submit), writes="replaces"),
     T.Tool("analysis_progress", "Analysis progress",
            "Where the analysis run stands (lanes done and open, failed lanes with why, queries, findings "

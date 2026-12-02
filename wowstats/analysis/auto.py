@@ -1272,10 +1272,20 @@ def facts_pending(env: dict, char: str):
 
 
 def tool_defs() -> list[dict]:
-    """The tools a run's conversations get, as the adapters take them."""
+    """The tools a run's conversations get, as the adapters take them:
+    without the arguments only a client's subagents use (`lane`, `run`,
+    `missing`: analysistools.CLIENT_ONLY), since each of these
+    conversations is one lane already (drive.LANE)."""
     from wowstats.mcp import tools as T
+    from wowstats.mcp.analysistools import CLIENT_ONLY
 
-    return [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
+    def server_side(schema: dict) -> dict:
+        props = schema.get("properties") or {}
+        if not set(props) & set(CLIENT_ONLY):
+            return schema
+        return {**schema, "properties": {k: v for k, v in props.items() if k not in CLIENT_ONLY}}
+
+    return [{"name": t.name, "description": t.description, "input_schema": server_side(t.input_schema)}
             for t in (T.BY_NAME[n] for n in ALLOWED)]
 
 
