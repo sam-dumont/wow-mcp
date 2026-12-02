@@ -740,6 +740,38 @@ def entry(r: dict, it: dict, stats: dict[str, float], armor: float, dmg, origin:
     return e
 
 
+# A shield's own block value ("40 Block" on Skullflame Shield). No Forever
+# table has it, and no ItemSparse column in any build (WoWDBDefs): the game
+# reads it from a game table by item level and quality, which Forever's
+# client doesn't ship (an empty file at 1.60.1.71139). Classic Era's does:
+# gametables/shieldblockregular.txt, file id 2200979, at ERA_BUILD, fetched
+# from wago.tools' CASC endpoint. Its value plus the item's own "+X Block"
+# lines (stat 48, aura 158) is the tooltip's block value.
+SHIELD_BLOCK_FILE = 2200979
+SHIELD_SUBCLASS = 6
+
+
+def shield_block_table(body: bytes) -> dict[int, list[float]]:
+    """shieldblockregular.txt (Level, Poor..Artifact, tab-separated) ->
+    {item level: [block by quality 0-6]}."""
+    rows = list(csv.reader(io.StringIO(body.decode("utf-8-sig")), delimiter="\t"))
+    if not rows or rows[0][:2] != ["Level", "Poor"] or len(rows[0]) != 8:
+        raise SystemExit("shieldblockregular.txt: not the layout this reads (Level, Poor..Artifact)")
+    return {int(r[0]): [float(x) for x in r[1:8]] for r in rows[1:] if r and r[0].strip()}
+
+
+def add_shield_block(items: dict[str, dict], table: dict[int, list[float]]) -> int:
+    """Each shield's own block value into its blockValue; -> how many."""
+    n = 0
+    for e in items.values():
+        if e["class"] == 4 and e["subclass"] == SHIELD_SUBCLASS and table.get(e["ilvl"]):
+            v = table[e["ilvl"]][e["quality"]]
+            if v:
+                e["stats"]["blockValue"] = _num(e["stats"].get("blockValue", 0) + v)
+                n += 1
+    return n
+
+
 def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_categories: dict,
                 era: dict[str, list[dict]] | None):
     cl = Client(t)
@@ -861,6 +893,15 @@ def problems(doc: dict) -> list[str]:
         for s, v in want["stats"].items():
             if abs((got["stats"].get(s) or 0) - v) > 1e-3:
                 bad.append(f"{want['name']}: {s} {got['stats'].get(s)}, ForeverDB.net shows {v}")
+    # Every shield carries at least its own block value (SHIELD_BLOCK_FILE).
+    block = {int(lv): row for lv, row in ((src.get("shield_block") or {}).get("table") or {}).items()}
+    if not block:
+        bad.append("no shield block table (source.shield_block)")
+    for k, e in doc["items"].items():
+        if block and e["class"] == 4 and e["subclass"] == SHIELD_SUBCLASS and e["ilvl"] in block:
+            want_b = block[e["ilvl"]][e["quality"]]
+            if (e["stats"].get("blockValue") or 0) < want_b:
+                bad.append(f"{e['name']} ({k}): block {e['stats'].get('blockValue')}, its table value is {want_b}")
     return bad
 
 
@@ -893,6 +934,11 @@ def main(argv: list[str]) -> int:
         t[name] = with_hotfixes(t[name], rows)
     era = {name: wago(name, a.era) for name in ERA_TABLES} if a.era else None
     items, era_n, not_scored = build_items(t, hot_sparse, hot_item, hot_categories, era)
+    block_body = fetch(f"{WAGO_URL}/api/casc/{SHIELD_BLOCK_FILE}?version={ERA_BUILD}", timeout=60)
+    if not block_body:
+        raise SystemExit(f"wago.tools has no file {SHIELD_BLOCK_FILE} for {ERA_BUILD}")
+    block_table = shield_block_table(block_body)
+    shields = add_shield_block(items, block_table)
     n_hot = sum(1 for e in items.values() if e.get("from") == "hotfix")
     doc = {
         "schema": 1,
@@ -904,6 +950,11 @@ def main(argv: list[str]) -> int:
                                      "ItemEffect, SpellEffect) from a same-build Forever DBCache.bin"},
             "era": {"product": "wow_classic_era", "build": a.era, "items": era_n, "tables": list(ERA_TABLES),
                     "note": "items Forever has in neither its files nor the hotfix cache"} if a.era else None,
+            "shield_block": {"file": SHIELD_BLOCK_FILE, "path": "gametables/shieldblockregular.txt",
+                             "product": "wow_classic_era", "build": ERA_BUILD, "shields": shields,
+                             "table": {str(lv): [_num(v) for v in row] for lv, row in sorted(block_table.items())},
+                             "note": "a shield's own block value by item level and quality; Forever's client "
+                                     "has no such table"},
             "equip_not_scored": {"effects": not_scored,
                                  "note": "equip spell lines no stat key names (left out, never guessed)"},
             "note": "Game data (c) Blizzard Entertainment, used as facts",

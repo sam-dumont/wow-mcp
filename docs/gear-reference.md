@@ -363,8 +363,11 @@ doll's badges stay on Leveling: they rank levelling moves.
   type) nothing, a bonus "in Forest and Grassland areas" half, a bonus in
   another area in full; the item says the condition and the game's number;
   one on top of an always-on line of the same kind doesn't count;
-- procs, on-use effects and a shield's block value count zero (no client
-  table has them);
+- a shield's own block value ("40 Block" on Skullflame Shield) from
+  Classic Era's game table by item level and quality (Forever's client
+  ships none), plus its "+X Block" lines, times the `blockValue` weight;
+- procs and on-use effects count zero for now (no client table has their
+  value);
 - an off-hand weapon's DPS part counts half when a two-hander is weighed
   against a pair.
 

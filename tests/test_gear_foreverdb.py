@@ -129,6 +129,7 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     Damage" and an area-only line, which ForeverDB doesn't score and we do
     (2026-12-02)."""
     game = gear.game_items()["items"]
+    block = gear.game_items()["source"]["shield_block"]["table"]
     same = off = missing = added = 0
     off_from = set()
     for slug, (cls, key) in SPECS.items():
@@ -149,6 +150,10 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                     # attack power against one creature type in full (Seal of the Dawn): we score
                     # each as the Forever Leveling BiS addon does (2026-12-02).
                     st = {**info["stats"], "wpndmg": 0}
+                    # Nor a shield's own block value (its data has none: 2026-12-02, Classic Era's table).
+                    g = game[str(iid)]
+                    if g["class"] == 4 and g["subclass"] == 6 and str(g["ilvl"]) in block:
+                        st["blockValue"] = (st.get("blockValue") or 0) - block[str(g["ilvl"])][g["quality"]]
                     for c in game[str(iid)].get("conditional") or []:
                         for k, v in c["stats"].items():
                             st[k] = (st.get(k) or 0) - (c["scored"].get(k) or 0) + (0 if c["when"].startswith("in ")

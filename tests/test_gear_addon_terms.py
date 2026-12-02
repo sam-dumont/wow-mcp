@@ -64,15 +64,15 @@ EXPLAINED = {
     # (9 dodge rating is 0.75%, the addon's 0.8%).
     "stats": {11121, 18354, 18411, 271768, 277236, 280085, 287031},
     "+X weapon damage": set(),
+    "shield block": set(),
     "speed and dagger": set(),
 }
 
 
 def test_every_item_scores_as_the_addon_scores_it():
     """Every item of the addon's list, every spec we have weights for, term
-    by term. Procs and shield block values are the addon's own numbers (no
-    client table has them) and its licence keeps them out of this repository:
-    they differ, alone."""
+    by term. Procs are the addon's own numbers (WoWSims Forever simulations)
+    and its licence keeps them out of this repository: they differ, alone."""
     import importlib.util
     from pathlib import Path
 
@@ -93,5 +93,26 @@ def test_every_item_scores_as_the_addon_scores_it():
         assert by_term.get(term, set()) == items, term
     effects = check.lua_table(check.ADDON / "Data" / "ItemEffects.lua", "ns.ItemEffects")
     assert by_term["procs and on-use"] <= set(effects)
-    shields = {int(k) for k, e in gear.game_items()["items"].items() if e["class"] == 4 and e["subclass"] == 6}
-    assert by_term["shield block"] <= shields
+
+
+def test_a_shield_carries_its_own_block_value():
+    """Classic Era's shieldblockregular game table by item level and quality
+    (tools/game_items/export.py): Skullflame Shield, item level 59, epic,
+    "40 Block" in its tooltip and in WoWSims Forever's database."""
+    import importlib.util
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("game_items_export", root / "tools" / "game_items" / "export.py")
+    ex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ex)
+    items = gear.game_items()
+    assert items["items"]["1168"]["stats"]["blockValue"] == 40
+    src = items["source"]["shield_block"]
+    assert src["file"] == ex.SHIELD_BLOCK_FILE and src["build"] == ex.ERA_BUILD and src["shields"] > 400
+    table = ex.shield_block_table(b"Level\tPoor\tStandard\tGood\tSuperior\tEpic\tLegendary\tArtifact\n"
+                                  b"59\t26\t31\t33\t37\t40\t40\t40\n")
+    got = {"1": {"class": 4, "subclass": 6, "ilvl": 59, "quality": 4, "stats": {"blockValue": 5}},
+           "2": {"class": 4, "subclass": 0, "ilvl": 59, "quality": 4, "stats": {}}}
+    assert ex.add_shield_block(got, table) == 1 and got["1"]["stats"]["blockValue"] == 45  # plus its "+5 Block"
+    assert ex.problems({**items, "items": {**items["items"], "1168": {**items["items"]["1168"], "stats": {}}}})
