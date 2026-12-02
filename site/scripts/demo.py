@@ -124,6 +124,11 @@ def main(argv: list[str]) -> int:
     # if 370 s went before the events were sent (pages run of 2026-12-01).
     # They took 8 s on a laptop; the publisher took 197 of the 206.
     sys.stdout.reconfigure(line_buffering=True)
+    # The demo shows item cards and their icons whoever builds it: the test
+    # suite turns item tables off for its own process (tests/conftest.py),
+    # and a build its fixture started inherited that, so the bundle had no
+    # item card and no large icon (#487).
+    os.environ["WOW_ITEMS"] = "on"
     clock = Clock()
     vl, out = argv[0], Path(argv[1])
     end = argv[2] if len(argv) > 2 else (datetime.now(UTC) - timedelta(days=1)).date().isoformat()
