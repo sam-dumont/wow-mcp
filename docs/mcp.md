@@ -74,7 +74,7 @@ The same list, generated from the server's registry with every argument:
 | `analysis_submit` | Hands in a lane (its answer brings the next lane, after the last one the synthesis) or the synthesis (which lists in `drop` each finding it leaves out, with why); the server checks it and answers with what comes next |
 | `analysis_progress` | Where the run stands (lanes done, open and failed, queries, proposed, verified, refused with why), the next step, the last run and the nightly recheck. `resumes` says what going on keeps when the run sat for an hour or was another driver's. While the server's own run of the character goes, this and every tool that drives a run answer `refused: "second_driver"` with who runs it, since when and where it is. The other way round, while an assistant drives (its last call under 60 minutes ago), the server's timer waits ([one driver per run](self-host/server-analysis.md)) |
 | `kb_get`, `kb_lookup` | Knowledge base documents (up to 10) and names (up to 100) by id |
-| `dashboard_refresh` | Refreshes the caller's play analysis on the client: their own model runs it, so it costs the server nothing and starts nothing there ([Server-side analysis](self-host/server-analysis.md)). Picks the character whose analysis is most out of date (or `char`) and returns `analyse`'s answer for it, plus `do` (analysis_brief, the passes, then analysis_submit, which refreshes the dashboard and resets that character's timer) and `then`, the caller's other characters with play since their refresh, one run each. Under `server_automatic_refresh`, the server's automatic refreshes only: each character's play since its refresh against the threshold, the last refresh and who did it, whether an automatic refresh of theirs runs or waits, `last_try` (how the last one ended), `budget` (`scope: "install"`: every person's runs this month against the one cap) and `yours` (`scope: "you"`: the caller's own runs, cost and tokens) |
+| `dashboard_refresh` | Refreshes the caller's play analysis on the client: their own model runs it, so it costs the server nothing and starts nothing there ([Server-side analysis](self-host/server-analysis.md)). Picks the character whose analysis is most out of date (or `char`) and returns `analyse`'s answer for it, plus `do` (analysis_brief, the passes, then analysis_submit, which refreshes the dashboard and resets that character's timer) and `then`, the caller's other characters with play since their refresh, one run each. Under `server_automatic_refresh`, the server's automatic refreshes only: each character's play since its refresh against the threshold, the last refresh and who did it, whether an automatic refresh of theirs runs or waits, `last_try` (how the last one ended, each run's lanes with their status, calls, tokens and cost, and why one didn't finish; `unchanged` when the facts were the ones the last analysis judged and no model was called), `budget` (`scope: "install"`: every person's runs this month against the one cap) and `yours` (`scope: "you"`: the caller's own runs, cost and tokens) |
 
 Every tool about a character takes `char` (default: `DEFAULT_CHAR`, else
 the character seen last); `data_status`, `kb_rule`, `kb_topics`,
@@ -326,8 +326,9 @@ you (the one most out of date) and the server's automatic-refresh timers:
    speed like for like, pulls and fights, deaths and risk, gear, talents
    and spec, route pace and guide steps, zones and travel, dungeons against
    questing, sessions, idle time and rested XP, gold, training and
-   professions. Each lane brings its facts, measured by the server once at
-   the run's start (`wowstats/analysis/lanes.py`: the semantic layer, the
+   professions. Each lane brings its facts, measured by the server once per
+   data change, with the page's answers, and read at the run's start
+   (`wowstats/analysis/lanes.py`: the semantic layer, the
    play profile, the fights' mix and like-for-like index, the gear advice),
    each with an id, its rows, units, sample, basis and what it can't see, or
    `unknown` with why. The model judges them, asks whatever else it wants
@@ -337,7 +338,11 @@ you (the one most out of date) and the server's automatic-refresh timers:
    `{route_levels__level_s}`: the id's dots become underscores), and hands
    the lane in with what it read in it. A lane whose facts fail to compute
    is one error line, and the run goes on. A lane brief is a few KB, so a
-   whole run fits one chat.
+   whole run fits one chat. The server's own run does the same lanes, each
+   in a conversation of its own, all at once ([Server-side
+   analysis](self-host/server-analysis.md)): a lane whose conversation
+   didn't finish is listed in `last_analysis.lanes.missing` with why, and
+   the synthesis is told it is missing.
 2. **synthesis**: the last lane's answer brings every lane distilled (its
    question, the hours at stake, what the model read in it and the findings
    the judge kept from it), never the lanes' transcripts. The synthesis

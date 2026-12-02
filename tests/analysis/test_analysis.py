@@ -373,7 +373,7 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     assert run["feasibility"] == {"now": 3, "at_level": 0, "not_relevant": 0, "unchecked": 0}
     w = drive.workspace(env, CHAR)
     tables, ncols = w.tables, w.ncols
-    assert run["lanes"] == {"total": len(lanes.LANES), "failed": [], "with_findings": 1}
+    assert run["lanes"] == {"total": len(lanes.LANES), "failed": [], "with_findings": 1, "missing": []}
     cov = run["coverage"]
     assert cov["tables_total"] == len(tables) and cov["columns_total"] == ncols
     assert [n["text"] for n in out["nudges"]] == ["Keep the long sessions."]

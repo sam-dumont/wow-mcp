@@ -170,6 +170,65 @@ def test_a_fact_finding_is_rechecked_on_the_night_s_facts(demo):
     assert out["findings"]["dead-time"]["text"].startswith("You spent ")
 
 
+PACK_HASH = """
+import json, os, sys
+from tests import degraded as D
+from wowstats import analysis
+from wowstats.analysis import drive, lanes, prep
+rows = D.rows_for("full")
+prep.query = lambda store, stream, char: [dict(r) for r in rows]
+analysis.other_players = lambda store, stream, char: set()
+env = json.loads(os.environ["CHILD_ENV"])
+w = drive.workspace(env, D.CHAR, None)
+print(lanes.digest(lanes.pack(w.db, w.layer(), w.metrics)))
+"""
+
+
+def test_the_pack_hash_holds_across_a_restart_and_moves_with_a_fact(demo, tmp_path):
+    """The hash that spares a run is over the pack's content in one form
+    (sorted keys, no whitespace): another process, with another hash seed,
+    gets the same; one fact's number moved, it changes."""
+    import os
+    import subprocess
+    import sys
+
+    env, call = demo()
+    w = drive.workspace(env, D.CHAR, None)
+    p = lanes.pack(w.db, w.layer(), w.metrics)
+    here = lanes.digest(p)
+    child = subprocess.run([sys.executable, "-c", PACK_HASH], cwd=ROOT, capture_output=True, text=True, timeout=300,
+                           env={**os.environ, "PYTHONHASHSEED": "4242", "CHILD_ENV": json.dumps(
+                               {**env, "ANALYSIS_STATE_DIR": str(tmp_path / "child")})}, check=False)
+    assert child.returncode == 0, child.stderr[-2000:]
+    assert child.stdout.strip().splitlines()[-1] == here
+    # The same content in another key order: the same hash.
+    assert lanes.digest(json.loads(json.dumps(p), object_pairs_hook=lambda kv: dict(reversed(kv)))) == here
+    fact = next(f for ln in p["lanes"] for f in ln.get("facts") or [] if f.get("rows"))
+    row = fact["rows"][0]
+    col = next(k for k, v in row.items() if isinstance(v, (int, float)) and not isinstance(v, bool))
+    row[col] += 1
+    assert lanes.digest(p) != here
+
+
+def test_a_prep_version_bump_leaves_a_fact_finding_checked(demo, monkeypatch):
+    """A finding on a lane's fact reads the fact by its id, measured by
+    today's code on today's data: a prep or semantic bump changes nothing it
+    cites, so the recheck renders it again instead of flagging it "to
+    revalidate" until the next analysis. A finding on its own SQL still is
+    (test_analysis: test_a_prep_version_or_reference_change_means_to_revalidate)."""
+    env, call = demo()
+    call("analysis_brief", {})
+    assert call("propose_finding", {"finding": {
+        "key": "dead-time", "title": "Dead time", "claim": "You spent {dead_s:dur} dead.",
+        "fact": "deaths.summary", "relevance": 2, "action": None}})["stored"]
+    monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1)
+    out = analysis.run(env, D.CHAR, rows=D.rows_for("full"), players=set())
+    night = out["runs"][-1]
+    assert "revalidate" not in out["findings"]["dead-time"], out["findings"]["dead-time"].get("revalidate")
+    assert out["findings"]["dead-time"]["text"].startswith("You spent ")
+    assert night["still"] == 1 and night["revalidate"] == 0
+
+
 def test_a_lane_that_fails_is_one_line_and_the_run_goes_on(demo, monkeypatch):
     env, call = demo()
 
@@ -270,7 +329,7 @@ STOP = re.compile(r"new chat|\"continue\"|continue (works|in)|stop (after|when|h
 
 def test_nothing_tells_the_model_to_stop_or_to_go_on_in_a_new_chat():
     texts = {"prompt": prompts.analyse_text(D.CHAR, "be quick"), "system": auto.SYSTEM,
-             "unattended": auto.UNATTENDED, "intro": passes.INTRO, "procedure": passes.PROCEDURE,
+             "lane prompt": auto.LANE_PROMPT, "synthesis prompt": auto.SYNTH_PROMPT, "intro": passes.INTRO, "procedure": passes.PROCEDURE,
              "rules": passes.FINDING_RULES, "lane": passes.LANE_TASK, "synthesis": passes.SYNTH_TASK}
     for p in (ROOT / "wowstats" / "mcp" / "skills").glob("*/SKILL.md"):
         texts[str(p.relative_to(ROOT))] = p.read_text(encoding="utf-8")

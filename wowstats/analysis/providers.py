@@ -171,9 +171,12 @@ class OpenAI:
     def start(self, text: str) -> None:
         self.messages = [{"role": "system", "content": self.system}, {"role": "user", "content": text}]
 
+    def request(self) -> dict:
+        return {"model": self.model, "messages": self.messages, "tools": self.tools}
+
     def send(self) -> Turn:
         try:
-            r = self.client.chat.completions.create(model=self.model, messages=self.messages, tools=self.tools)
+            r = self.client.chat.completions.create(**self.request())
         except Exception as e:
             refused_tools(e, self.model)
             raise
@@ -233,11 +236,13 @@ class OpenAIResponses:
     def start(self, text: str) -> None:
         self.input = [{"role": "user", "content": text}]
 
+    def request(self) -> dict:
+        return {"model": self.model, "instructions": self.system, "input": self.input, "tools": self.tools,
+                "store": False, "include": ["reasoning.encrypted_content"]}
+
     def send(self) -> Turn:
         try:
-            r = self.client.responses.create(model=self.model, instructions=self.system, input=self.input,
-                                             tools=self.tools, store=False,
-                                             include=["reasoning.encrypted_content"])
+            r = self.client.responses.create(**self.request())
         except Exception as e:
             refused_tools(e, self.model)
             raise

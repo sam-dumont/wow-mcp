@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
+import threading
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -79,10 +81,31 @@ class SimpleLab:
 
 # ---------------------------------------------------------------- the scripted model
 
+# The lane whose conversation proposes the test's findings (test_analysis.FINDINGS).
+FIND_LANE = "sessions"
+LANE_RE = re.compile(r"one lane of the run: (\w+) \(")
+CHAR_RE = re.compile(r'"char": "([^"]+)"')
+
+
+def lane_brain(lane: str, char_arg: str = CHAR, findings=None):
+    """One lane's conversation as a model drives it: a query, the findings
+    when it is FIND_LANE (or `findings`), the hand-in."""
+    found = FINDINGS if (findings is None and lane == FIND_LANE) else (findings or [])
+    yield "play_sql", {"char": char_arg, "query": "SELECT COUNT(*) AS n FROM levels"}
+    for f in found:
+        yield "propose_finding", {"char": char_arg, "finding": f}
+    yield "analysis_submit", {"char": char_arg, "pass": "lane",
+                              "answer": {"lane": lane, "read": "r", "findings": [f["key"] for f in found]}}
+
+
+def synth_brain(char_arg: str = CHAR):
+    yield "analysis_submit", {"char": char_arg, "pass": "synthesis", "answer": SYNTH}
+
 
 def brain(char_arg: str = CHAR):
-    """The whole run as a model drives it (test_analysis.walk, over tool
-    calls): each step gets the last tool result, gives the next call."""
+    """A whole run as the player's own client drives it, in one conversation
+    (test_analysis.walk, over tool calls): each step gets the last tool
+    result, gives the next call."""
     r = yield "analysis_brief", {"char": char_arg, "section": "start"}
     first = True
     while r["next"]["pass"] == "lane":
@@ -99,29 +122,56 @@ def brain(char_arg: str = CHAR):
     yield "analysis_submit", {"char": char_arg, "pass": "synthesis", "answer": SYNTH}
 
 
+def conversation_of(first: str) -> str:
+    """Which conversation a request belongs to, from its first message: the
+    lane's id, or "synthesis"."""
+    m = LANE_RE.search(first)
+    return m.group(1) if m else "synthesis"
+
+
 class Script:
-    """The model behind both fakes: one tool call a turn, from `brain`; a
-    step that is a string is a turn that ends in those words, no tool call."""
+    """The model behind the fakes: one generator per conversation, made by
+    `lane(lane_id)` or `synthesis()` on its first request, one tool call a
+    turn; a step that is a string is a turn that ends in those words. Lanes
+    run in threads: the shared counts are under a lock, and each
+    conversation's generator is driven by its own thread only. `usage` is
+    the counts every call reports, or a function of the request."""
 
-    def __init__(self, gen=None, usage=USAGE):
-        self.gen, self.usage, self.calls, self.started = gen or brain(), usage, 0, False
+    def __init__(self, lane=lane_brain, synthesis=synth_brain, usage=USAGE):
+        self.lane, self.synthesis, self.usage = lane, synthesis, usage
+        self._lock = threading.Lock()
+        self.calls = 0
+        self.per: dict[str, int] = {}  # calls per conversation
+        self.gens: dict[str, object] = {}
         self.seen_tools: list[str] = []
-        self.done = False
+        self.order: list[str] = []  # conversations, in the order they first called
 
-    def next(self, last_result: str | None):
-        self.calls += 1
+    def next(self, first: str, last_result: str | None, tools_: list[str]):
+        key = conversation_of(first)
+        who = CHAR_RE.search(first)
+        conv = (who.group(1) if who else "", key)  # a run per character: each its own conversations
+        with self._lock:
+            self.calls += 1
+            self.per[key] = self.per.get(key, 0) + 1
+            self.seen_tools = tools_
+            new = conv not in self.gens
+            if new:
+                self.order.append(key)
+                self.gens[conv] = self.synthesis() if key == "synthesis" else self.lane(key)
+            gen, n = self.gens[conv], self.calls
         try:
-            if not self.started:
-                self.started = True
-                return next(self.gen)
+            if new:
+                return next(gen), n
             try:
                 got = json.loads(last_result) if last_result else {}
             except ValueError:
                 got = {"error": last_result}  # a tool error comes back as text
-            return self.gen.send(got)
+            return gen.send(got), n
         except StopIteration:
-            self.done = True
-            return None
+            return None, n
+
+    def usage_of(self, request) -> dict:
+        return self.usage(request) if callable(self.usage) else self.usage
 
 
 class FakeAnthropic:
@@ -133,12 +183,12 @@ class FakeAnthropic:
         self.beta = NS(messages=NS(stream=self.stream))
 
     def stream(self, **kw):
+        kw = {**kw, "messages": list(kw["messages"])}
         self.requests.append(kw)
-        self.script.seen_tools = [t["name"] for t in kw["tools"]]
         last = kw["messages"][-1]["content"]
         result = last[0]["content"] if isinstance(last, list) else None
-        step = self.script.next(result)
-        u = self.script.usage
+        step, n = self.script.next(kw["messages"][0]["content"], result, [t["name"] for t in kw["tools"]])
+        u = self.script.usage_of(kw)
         usage = NS(input_tokens=u["input"], output_tokens=u["output"], cache_read_input_tokens=u["cache_read"],
                    cache_creation_input_tokens=u["cache_write"])
         if step is None or isinstance(step, str):  # a turn that ends in words
@@ -147,7 +197,7 @@ class FakeAnthropic:
         else:
             name, args = step
             msg = NS(content=[NS(type="thinking", thinking="...", signature="s"),
-                              NS(type="tool_use", id=f"tu_{self.script.calls}", name=name, input=args)],
+                              NS(type="tool_use", id=f"tu_{n}", name=name, input=args)],
                      stop_reason="tool_use", usage=usage, model=kw["model"])
 
         class Ctx:
@@ -178,10 +228,11 @@ class FakeOpenAI:
                               **kw})
         if self.error:
             raise self.error
-        self.script.seen_tools = [t["name"] for t in tools]
         last = input[-1]
-        step = self.script.next(last["output"] if last.get("type") == "function_call_output" else None)
-        u = self.script.usage
+        step, n = self.script.next(input[0]["content"],
+                                   last["output"] if last.get("type") == "function_call_output" else None,
+                                   [t["name"] for t in tools])
+        u = self.script.usage_of(self.requests[-1])
         usage = NS(input_tokens=u["input"] + u["cache_read"], output_tokens=u["output"],
                    input_tokens_details=NS(cached_tokens=u["cache_read"]))
         reasoning = NS(type="reasoning", model_dump=lambda **k: {"type": "reasoning", "encrypted_content": "x"})
@@ -190,7 +241,7 @@ class FakeOpenAI:
                                  model_dump=lambda **k: {"type": "message", "role": "assistant"})]
         else:
             name, args = step
-            cid = f"call_{self.script.calls}"
+            cid = f"call_{n}"
             out = [reasoning, NS(type="function_call", call_id=cid, name=name, arguments=json.dumps(args),
                                  model_dump=lambda **k: {"type": "function_call", "call_id": cid})]
         return NS(output=out, usage=usage, model=model, incomplete_details=None)
@@ -203,17 +254,17 @@ class FakeOpenAI:
             err = Exception("registry.ollama.ai/library/tiny does not support tools")
             err.status_code = 400
             raise err
-        self.script.seen_tools = [t["function"]["name"] for t in tools]
         last = messages[-1]
-        step = self.script.next(last["content"] if last["role"] == "tool" else None)
-        u = self.script.usage
+        step, n = self.script.next(messages[1]["content"], last["content"] if last["role"] == "tool" else None,
+                                   [t["function"]["name"] for t in tools])
+        u = self.script.usage_of(self.requests[-1])
         usage = NS(prompt_tokens=u["input"] + u["cache_read"], completion_tokens=u["output"],
                    prompt_tokens_details=NS(cached_tokens=u["cache_read"]))
         if step is None or isinstance(step, str):
             msg, reason = NS(content=step or "Done.", tool_calls=None, refusal=None), "stop"
         else:
             name, args = step
-            tc = NS(id=f"call_{self.script.calls}", type="function",
+            tc = NS(id=f"call_{n}", type="function",
                     function=NS(name=name, arguments=json.dumps(args)))
             msg, reason = NS(content=None, tool_calls=[tc], refusal=None), "tool_calls"
         return NS(choices=[NS(message=msg, finish_reason=reason)], usage=usage, model=model)
@@ -259,8 +310,8 @@ def test_the_same_script_records_the_same_findings_through_both_adapters(lab):
     # Shaped like a client's run, marked as the server's, naming the model.
     assert run_a["kind"] == "server" == run_o["kind"]
     assert run_a["driver"] == "anthropic:claude-opus-5-5" and run_o["driver"] == "openai:some-local-model"
-    assert {k: v for k, v in run_a.items() if k not in ("at", "driver", "seconds_total", "run")} == \
-        {k: v for k, v in run_o.items() if k not in ("at", "driver", "seconds_total", "run")}
+    assert {k: v for k, v in run_a.items() if k not in ("at", "driver", "seconds_total", "run", "judge")} == \
+        {k: v for k, v in run_o.items() if k not in ("at", "driver", "seconds_total", "run", "judge")}
     # The page and the MCP read a server run like a client's.
     assert analysis.answer(ea, CHAR, "full")["last_analysis"]["kind"] == "server"
     assert drive.progress(ea, CHAR)["last_analysis"]["kind"] == "server"
@@ -271,9 +322,396 @@ def test_the_same_script_records_the_same_findings_through_both_adapters(lab):
     assert req["output_config"]["task_budget"]["type"] == "tokens" and "fallbacks" in req
     assert oai.requests[0]["messages"][0]["role"] == "system"
     # Thinking blocks go back to Anthropic unchanged; OpenAI's tool results as `tool` messages.
-    assert any(getattr(b, "type", "") == "thinking" for m in ant.requests[-1]["messages"]
+    assert any(getattr(b, "type", "") == "thinking" for q in ant.requests for m in q["messages"]
                if m["role"] == "assistant" for b in m["content"])
-    assert any(m["role"] == "tool" for m in oai.requests[-1]["messages"])
+    assert any(m["role"] == "tool" for q in oai.requests for m in q["messages"])
+
+
+def test_a_run_is_ten_lane_conversations_then_the_synthesis_each_counted(lab):
+    """One fresh conversation per lane, all at once, then one for the
+    synthesis: 10 + 1, each with its own calls and tokens, merged in the
+    run's lane order."""
+    e = lab.env("a")
+    script = Script()
+    r = service(e, FakeAnthropic(script)).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "done" and r["conversations"] == 11, r
+    assert len(r["lanes"]) == 10 and all(x["status"] == "done" for x in r["lanes"])
+    assert sorted(script.per) == sorted([*(k for k, *_ in lanes.LANES), "synthesis"])
+    per_call = sum(USAGE.values())
+    for x in r["lanes"]:  # a query, the findings in FIND_LANE, the hand-in
+        assert x["calls"] == script.per[x["lane"]] == (2 + len(FINDINGS) if x["lane"] == FIND_LANE else 2), x
+        assert x["tokens"] == x["calls"] * per_call and x["model"] == "claude-opus-5-5"
+    assert r["synthesis"]["calls"] == 1 and r["synthesis"]["tokens"] == per_call
+    assert r["tokens"] == sum(x["tokens"] for x in r["lanes"]) + r["synthesis"]["tokens"]
+    assert r["calls"] == script.calls == sum(script.per.values())
+    run = json.loads(drive._run_path(e, CHAR).read_text())
+    assert [x["lane"] for x in r["lanes"]] == [x["id"] for x in run["lanes"]]  # the run's order, not the finish
+    assert r["pack"] == run["pack_hash"] == load_state(e, CHAR)["runs"][-1]["pack"]
+
+
+def test_the_lanes_can_run_on_a_cheaper_model_and_the_synthesis_stays(lab):
+    e = lab.env("a", ANALYSIS_LANE_MODEL="claude-haiku-5-5")
+    client = FakeAnthropic(Script())
+    r = service(e, client).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "done", r
+    models = {conversation_of(first_message(q)): q["model"] for q in client.requests}
+    assert models.pop("synthesis") == "claude-opus-5-5" and set(models.values()) == {"claude-haiku-5-5"}
+    assert {x["model"] for x in r["lanes"]} == {"claude-haiku-5-5"} and r["synthesis"]["model"] == "claude-opus-5-5"
+    per = {x["lane"]: x for x in r["lanes"]}
+    assert per["gold"]["usd"] == pytest.approx(2 * auto.anthropic_cost("claude-haiku-5-5", USAGE), abs=1e-4)
+    assert r["model"] == "anthropic:claude-opus-5-5 (lanes: claude-haiku-5-5)"
+    # Unset, the lanes are on the main model; the first-run guess takes the dearer of the two.
+    assert auto.Config.from_env(lab.env("a")).lane_model == "claude-opus-5-5"
+    assert auto.Config.from_env(e).run_guess() == auto.RUN_GUESS_USD["claude-opus-5-5"]
+
+
+def test_a_run_on_facts_already_judged_calls_nothing(lab, monkeypatch):
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script()))
+    assert s.run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
+    before = files(e)
+    again = Script()
+    s = service(e, FakeAnthropic(again))
+    r = s.run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "unchanged" and again.calls == 0 and r["calls"] == 0 and r["conversations"] == 0, r
+    assert r["why"].startswith("the facts and the judging are the ones of the last analysis (pack ")
+    assert files(e) == before and s.spend.this_month()["runs"] == 1  # nothing written, not a run
+    assert s.last_try(e)["status"] == "unchanged"
+    # Not a stop: the timer doesn't wait RETRY_S after it.
+    assert s.run_job(e, lab.ctx(e))["runs"][0]["status"] == "unchanged"
+    # With a builder, the stored pack's hash is read before the run opens: nothing opened, nothing called.
+    h = load_state(e, CHAR)["runs"][-1]["pack"]
+    monkeypatch.setattr(drive, "stored_pack", lambda env, char: {"pack": {}, "hash": h})
+    opened = []
+    monkeypatch.setattr(auto.Runner, "run", lambda self: opened.append(1))
+    r = s.run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "unchanged" and opened == [] and again.calls == 0
+    # The facts change: a run again.
+    monkeypatch.setattr(drive, "stored_pack", lambda env, char: {"pack": {}, "hash": "f" * 16})
+    assert auto.unchanged(e, CHAR, s.cfg) == ""
+
+
+def test_lanes_finishing_in_any_order_leave_the_same_bytes(lab):
+    """The lanes go at once and finish in whatever order: the run's files
+    are the same bytes, clock values aside, whichever came in first."""
+    import time as clock
+
+    order = [k for k, *_ in lanes.LANES]
+    finished: dict[str, list] = {"a": [], "b": []}
+
+    def lanes_in(who, delays):
+        def lane(lid):
+            steps = lane_brain(lid)
+            step = next(steps)
+            while True:
+                got = yield step
+                if step[0] == "analysis_submit":
+                    return
+                try:
+                    step = steps.send(got)
+                except StopIteration:
+                    return
+                if step[0] == "analysis_submit":
+                    clock.sleep(delays[lid])
+                    finished[who].append(lid)
+        return lane
+
+    forward = {k: 0.03 * i for i, k in enumerate(order)}
+    backward = {k: 0.03 * (len(order) - i) for i, k in enumerate(order)}
+    got = {}
+    for who, delays in (("a", forward), ("b", backward)):
+        e = lab.env(who)
+        drive._WS.clear()
+        r = service(e, FakeAnthropic(Script(lane=lanes_in(who, delays)))).run_job(e, lab.ctx(e))["runs"][0]
+        assert r["status"] == "done", r
+        got[who] = (unclocked(files(e)["kept"]), unclocked(files(e)["run"]),
+                    json.dumps(r["lanes"], sort_keys=True).encode())
+    assert finished["a"] != finished["b"] and sorted(finished["a"]) == sorted(finished["b"])
+    import difflib
+
+    for i in range(3):
+        d = list(difflib.unified_diff(got["a"][i].decode().splitlines(), got["b"][i].decode().splitlines(), lineterm="",
+                                      n=1))
+        assert not d, (i, "\n".join(d[:60]))
+
+
+CLOCK = re.compile(rb'"(at|since|started|run|id|last|seen|lanes_run|until|checked|generated_at|seconds_total|'
+                   rb'seconds|lag_s)": ("[^"]*"|[0-9.]+)')
+
+
+def unclocked(data: bytes) -> bytes:
+    """A file's bytes with the values the clock writes (when, how long, the
+    run's id from its start time) blanked."""
+    return CLOCK.sub(rb'"\1": "-"', re.sub(rb"20\d\d-\d\d-\d\dT[0-9:.+Z]+|20\d{6}T\d{6}Z", b"T", data))
+
+
+def test_the_last_try_shows_each_lane_of_the_run(lab, monkeypatch):
+    """What /admin and dashboard_refresh read of the server's last try: each
+    run's lanes, their counts, and which one didn't finish and why."""
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script(lane=asks("gold"))))
+    s.run_job(e, lab.ctx(e))
+    monkeypatch.setattr(auto, "_SERVICE", s)
+    seen = tools.call(lab.ctx(e), "dashboard_refresh", {})["server_automatic_refresh"]["last_try"]
+    (run,) = seen["runs"]
+    assert run["status"] == "done" and len(run["lanes"]) == 10 and run["synthesis"]["calls"] == 1
+    gold = next(x for x in run["lanes"] if x["lane"] == "gold")
+    assert gold["status"] == "failed" and gold["calls"] == 2 and "without analysis_submit" in gold["why"]
+    assert all(set(x) == {"lane", "status", "why", "model", "calls", "tokens", "usd"} for x in run["lanes"])
+    from wowstats import admin
+
+    assert admin.last_try_line(s.last_try(e)) == "server analysis finished without lane gold"
+
+
+UNPRICED = {"ANALYSIS_PROVIDER": "openai", "ANALYSIS_MODEL": "some-local-model", "ANALYSIS_BASE_URL": OLLAMA}
+
+
+# The same play_sql, made to look new on each call (the review of #480's dodges).
+NOISE = {
+    "blanks": lambda i: {"query": "SELECT COUNT(*) AS n" + " " * (1 + i % 3) + "FROM levels"},
+    "a comment": lambda i: {"query": f"SELECT COUNT(*) AS n FROM levels -- try {i}\n"},
+    "a block comment": lambda i: {"query": f"SELECT /* {i} */ COUNT(*) AS n FROM levels"},
+    "an unknown argument": lambda i: {"query": "SELECT COUNT(*) AS n FROM levels", "zz": i},
+}
+
+
+def repeats(lane_id: str | None = None, times: int = 400, noise: str = "blanks"):
+    """Lanes as `lane_brain`, but `lane_id` (every lane when None) asks the
+    same play_sql `times` times, with `noise`, and never hands in."""
+    def lane(lid):
+        if lane_id is not None and lid != lane_id:
+            yield from lane_brain(lid)
+            return
+        for i in range(times):
+            yield "play_sql", {"char": CHAR, **NOISE[noise](i)}
+    return lane
+
+
+@pytest.mark.parametrize("noise", list(NOISE))
+def test_a_lane_that_repeats_the_same_call_is_ended_not_left_to_loop(lab, noise):
+    """The review of #480: on an endpoint with no prices and no token cap, a
+    lane repeated the identical play_sql 400 times and nothing refused it,
+    holding the server's one worker and the character's run. The same call
+    again (compared after the tool's own checks: SQL without its comments,
+    an argument the schema doesn't know refused whatever its value) is
+    answered once with the earlier result, said to be a repeat; the next one
+    ends the lane as missing."""
+    e = lab.env("o", **UNPRICED)
+    script = Script(lane=repeats("gold", noise=noise))
+    client = FakeOpenAI(script)
+    r = service(e, client).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "done", r
+    gold = next(x for x in r["lanes"] if x["lane"] == "gold")
+    assert (gold["status"], gold["why"], gold["calls"]) == ("failed", "repeated the same call (play_sql)", 3)
+    assert script.per["gold"] == 3
+    last = [q for q in client.requests if conversation_of(first_message(q)) == "gold"][-1]
+    said = [m["content"].removeprefix("Error: ") for m in last["messages"] if m.get("role") == "tool"]
+    assert said[0].startswith("unknown argument(s): zz" if noise == "an unknown argument" else "{"), said[0]
+    assert json.loads(said[1])["repeat"] == auto.REPEAT_NOTE
+    assert json.loads(said[1])["result"] == said[0]
+    assert next(x for x in analysis.answer(e, CHAR, "full")["last_analysis"]["lanes"]["missing"]
+                if x["id"] == "gold")["why"].endswith("repeated the same call (play_sql)")
+
+
+def test_ten_lanes_repeating_themselves_end_and_the_run_stops(lab):
+    e = lab.env("o", **UNPRICED)
+    script = Script(lane=repeats())
+    r = service(e, FakeOpenAI(script)).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "stopped" and r["why"] == "no lane finished: repeated the same call (play_sql)", r
+    assert len(r["lanes"]) == 10 and all(x["status"] == "failed" and x["calls"] == 3 for x in r["lanes"])
+    assert r["calls"] == 30 and "synthesis" not in r and "synthesis" not in script.per
+
+
+def test_a_lane_whose_conversation_cant_be_made_is_counted_and_the_others_finish(lab, monkeypatch):
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script()))
+    made = auto.Config.adapter
+
+    def adapter(cfg, client, tools_, model=None):
+        if threading.current_thread().name.startswith("analysis-lane") and drive.LANE.get() == "gold":
+            raise RuntimeError("no adapter")
+        return made(cfg, client, tools_, model)
+
+    monkeypatch.setattr(auto.Config, "adapter", adapter)
+    r = s.run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "done", r
+    gold = next(x for x in r["lanes"] if x["lane"] == "gold")
+    assert gold["status"] == "failed" and gold["calls"] == 0 and gold["tokens"] == 0 and gold["usd"] == 0.0
+    assert r["tokens"] == sum(x["tokens"] for x in r["lanes"]) + r["synthesis"]["tokens"] > 0
+
+
+def _more(v):
+    """The same input, a little different: text gets a sentence, a schema a note."""
+    return v + " Be brief." if isinstance(v, str) else {**v, "description": "be brief"}
+
+
+def _passes(name):
+    from wowstats.analysis import passes
+
+    return lambda mp, e: mp.setattr(passes, name, _more(getattr(passes, name))) or e
+
+
+def _tool_said(mp, e):
+    import dataclasses
+
+    t = tools.BY_NAME["play_sql"]
+    mp.setitem(tools.BY_NAME, "play_sql", dataclasses.replace(t, description=t.description + " Be brief."))
+    return e
+
+
+def _goals(mp, e):
+    drive._keep_goals(e, prep.norm(CHAR), "Reach level 40 before the weekend.")
+    return e
+
+
+# Every input that reaches a conversation's first request, changed one at a time.
+JUDGED = {
+    "system": lambda mp, e: mp.setattr(auto, "SYSTEM", _more(auto.SYSTEM)) or e,
+    "lane prompt": lambda mp, e: mp.setattr(auto, "LANE_PROMPT", _more(auto.LANE_PROMPT)) or e,
+    "synthesis prompt": lambda mp, e: mp.setattr(auto, "SYNTH_PROMPT", _more(auto.SYNTH_PROMPT)) or e,
+    "intro": _passes("INTRO"),
+    "finding rules": _passes("FINDING_RULES"),
+    "finding shape": _passes("FINDING"),
+    "lane schema": _passes("LANE_SCHEMA"),
+    "synthesis schema": _passes("SYNTH_SCHEMA"),
+    "lane task": _passes("LANE_TASK"),
+    "synthesis task": _passes("SYNTH_TASK"),
+    "a tool's description": _tool_said,
+    "goals": _goals,
+    "model": lambda mp, e: {**e, "ANALYSIS_MODEL": "claude-sonnet-5-5"},
+    "lane model": lambda mp, e: {**e, "ANALYSIS_LANE_MODEL": "claude-haiku-5-5"},
+}
+
+
+@pytest.mark.parametrize("change", list(JUDGED))
+def test_a_change_to_what_judges_runs_again_on_the_same_facts(lab, monkeypatch, change):
+    """"Nothing to do" is the facts and what judges them: after a release that
+    changes anything a conversation reads at its start, or a host that
+    changes a model or the player their goals, the next due run calls the
+    model on the same facts; a restart with nothing changed doesn't."""
+    e = lab.env("a")
+    assert service(e, FakeAnthropic(Script())).run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
+    pack = load_state(e, CHAR)["runs"][-1]["pack"]
+    again = Script()
+    assert service(e, FakeAnthropic(again)).run_job(e, lab.ctx(e))["runs"][0]["status"] == "unchanged"
+    assert again.calls == 0
+    e = JUDGED[change](monkeypatch, e)
+    drive._WS.clear()
+    moved = Script()
+    r = service(e, FakeAnthropic(moved)).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "done" and moved.calls > 0, r
+    last = load_state(e, CHAR)["runs"][-1]
+    assert last["pack"] == pack  # the same facts: the judging moved
+    assert last["judge"] == auto.judge_key(auto.Config.from_env(e), CHAR, drive.shared(drive.goals_now(e, CHAR)),
+                                           pack)
+
+
+def test_a_lanes_first_request_is_its_builders_and_every_input_moves_the_key(lab):
+    """The guard: what a lane and the synthesis are sent first is exactly
+    what judge_key builds (lane_text, synth_text, the adapter's request) with
+    the pack's part as it is, and every input of that builder besides the
+    pack (each shared text and shape, the lane's fixed part, each tool's
+    every field) moves the key. Something new sent at a conversation's start
+    is either the pack's or judged."""
+    e = lab.env("a")
+    client = FakeAnthropic(Script())
+    assert service(e, client).run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
+    cfg = auto.Config.from_env(e)
+    with drive._LOCK:
+        run = drive._load_run(e, prep.norm(CHAR))
+    shared = drive.shared(run.get("goals"))
+    firsts = [r for r in client.requests if len(r["messages"]) == 1]
+    lanes_sent = {LANE_RE.search(r["messages"][0]["content"]).group(1): r for r in firsts
+                  if not r["messages"][0]["content"].startswith(auto.SYNTH_PROMPT)}
+    assert len(lanes_sent) == 10
+    for lid, sent in lanes_sent.items():
+        built = auto.first_request(cfg, cfg.lane_model, auto.lane_text(CHAR, shared, drive.lane_brief(run, lid)))
+        assert sent == built, lid
+    synth = next(r for r in firsts if r["messages"][0]["content"].startswith(auto.SYNTH_PROMPT))
+    assert {k: v for k, v in synth.items() if k != "messages"} == {
+        k: v for k, v in auto.first_request(cfg, cfg.model, "").items() if k != "messages"}
+    said = json.loads(synth["messages"][0]["content"][len(auto.SYNTH_PROMPT):])
+    stand = drive.aggregate(run, data={})
+    assert {k: v for k, v in said["synthesis"].items() if k in stand} == stand
+    assert {k: v for k, v in said.items() if k != "synthesis"} == {"char": CHAR, **shared}
+
+    key = auto.judge_key(cfg, CHAR, shared, "p" * 16)
+    assert auto.judge_key(cfg, CHAR, shared, "q" * 16) != key  # the pack's part is its hash
+    for k in shared:
+        assert auto.judge_key(cfg, CHAR, {**shared, k: _more(shared[k])}, "p" * 16) != key, k
+    defs = auto.tool_defs()
+    for i, t in enumerate(defs):
+        for f in t:
+            moved = [*defs[:i], {**t, f: _more(t[f])}, *defs[i + 1:]]
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(auto, "tool_defs", lambda moved=moved: moved)
+                assert auto.judge_key(cfg, CHAR, shared, "p" * 16) != key, (t["name"], f)
+    for k, v in drive.lane_brief(None, None, data={}).items():
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(drive, "lane_brief", lambda run_, lid, data=None, k=k, v=v: {**(data or {}), k: _more(v)})
+            assert auto.judge_key(cfg, CHAR, shared, "p" * 16) != key, k
+    for k, v in drive.aggregate({"goals": shared["goals"]}, data={}).items():
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(drive, "aggregate", lambda run_, data=None, k=k, v=v: {**(data or {}), k: _more(v or "")})
+            assert auto.judge_key(cfg, CHAR, shared, "p" * 16) != key, k
+
+
+@pytest.mark.parametrize("order", [(CHAR, "Namekeeper-Fixture"), ("Namekeeper-Fixture", CHAR)])
+def test_two_characters_due_both_run_in_either_order(lab, order):
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script()), chars=order)
+    out = s.run_job(e, lab.ctx(e))
+    assert [(r["char"], r["status"]) for r in out["runs"]] == [(c, "done") for c in order], out
+    assert s.spend.this_month()["runs"] == 2 and s.last_try(e)["status"] == "done"
+
+
+def test_a_character_whose_facts_are_being_prepared_waits_and_is_no_run(lab, monkeypatch):
+    other = "Namekeeper-Fixture"
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script()), chars=(CHAR, other))
+    real = drive.stored_pack
+
+    def pending(env, char):
+        if char == other and load_state(env, CHAR).get("runs"):  # the first character's run has written
+            raise drive.FactsPending(f"the server is preparing {char}'s facts")
+        return real(env, char)
+
+    monkeypatch.setattr(drive, "stored_pack", pending)
+    out = s.run_job(e, lab.ctx(e))
+    assert [(r["char"], r["status"]) for r in out["runs"]] == [(CHAR, "done"), (other, "waiting")], out
+    assert s.spend.this_month()["runs"] == 1 and s.last_try(e)["status"] == "done"
+    from wowstats import admin
+
+    assert admin.last_try_line(s.last_try(e)) == ""
+
+
+def test_a_character_whose_facts_cant_be_built_has_a_try_that_says_why_and_is_no_run(lab, monkeypatch):
+    """The delta review of #480: facts that never build left the last try
+    empty and /admin silent, the run waiting for ever. The builder's error is
+    the try's, /admin says it, no run is counted, and the next pass tries
+    again (no RETRY_S wait)."""
+    from wowstats import admin, prebuilt
+
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script()))
+
+    broken = [True]
+
+    def failed(env, char):
+        if broken[0]:
+            raise prebuilt.NotBuilt(prebuilt.facts_key(char), "ValueError: no level rows")
+
+    monkeypatch.setattr(prebuilt, "facts", failed)
+    out = s.run_job(e, lab.ctx(e))
+    assert [(r["char"], r["status"]) for r in out["runs"]] == [(CHAR, "waiting")], out
+    last = s.last_try(e)
+    assert last["status"] == "waiting" and "ValueError: no level rows" in last["why"]
+    assert last["runs"][0]["facts_failed"] == "ValueError: no level rows"
+    assert admin.last_try_line(last) == (f"server analysis waits: facts couldn't be prepared for {CHAR} "
+                                         "(ValueError: no level rows)")
+    assert s.spend.this_month().get("runs", 0) == 0
+    broken[0] = False  # the next build makes them: the run goes at once
+    assert s.run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
 
 
 def test_money_is_counted_from_usage(lab):
@@ -306,8 +744,7 @@ def test_openai_without_prices_counts_tokens_only(lab):
         ((2000 + 500) * 1 + 8000 * 0.1 + 300 * 2) / 1e6)
 
 
-def test_a_token_cap_stops_a_run(lab, monkeypatch):
-    monkeypatch.setattr(auto, "RUN_GUESS_TOKENS", 1000)
+def test_a_token_cap_stops_a_run(lab):
     e = lab.env("o", ANALYSIS_PROVIDER="openai", ANALYSIS_MODEL="m", ANALYSIS_MONTHLY_TOKENS="60000")
     r = service(e, FakeOpenAI(Script())).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "stopped" and "token cap" in r["why"] and r["calls"] < 10
@@ -458,39 +895,33 @@ def test_no_run_starts_past_the_budget(lab):
     assert s.run_job(e, lab.ctx(e))["runs"][0]["why"].startswith("budget spent: $1.10 of $1.00")
 
 
-def test_a_first_run_on_an_openai_compatible_model_is_guessed_at_its_own_prices(lab):
+def test_a_first_run_on_an_openai_compatible_model_is_checked_call_by_call(lab):
     """The guess for a model with no runs yet came from the priciest Claude
     run ($3.50): a $2 budget never started glm-5.3, whose runs cost cents
-    to a dollar, and said "budget spent: $0.00" (2026-11-21)."""
+    to a dollar (2026-11-21). An OpenAI-compatible endpoint has no guess
+    now: its first run goes, held by the check before every call, and the
+    next run's estimate is this install's own average."""
     prices = {"ANALYSIS_PROVIDER": "openai", "ANALYSIS_MODEL": "glm-5.3", "ANALYSIS_BASE_URL": OLLAMA,
               "ANALYSIS_PRICE_INPUT_PER_MTOK": "1.4", "ANALYSIS_PRICE_CACHED_INPUT_PER_MTOK": "0.26",
               "ANALYSIS_PRICE_OUTPUT_PER_MTOK": "4.4"}
-    low = lab.env("o", ANALYSIS_MONTHLY_BUDGET="2", **prices)
-    guess = auto.Config.from_env(low).run_guess()
-    assert guess == pytest.approx(6 * (0.03 * 1.4 + 0.96 * 0.26 + 0.01 * 4.4), rel=1e-3)  # about $2.01
-    # Under the guess: refused before any call, said as an estimate.
-    script = Script()
-    r = service(low, FakeOpenAI(script)).run_job(low, lab.ctx(low))["runs"][0]
-    assert r["why"] == "a run would likely cross the budget: about $2.01 a run, $2.00 of $2.00 left this month"
-    assert script.calls == 0
-    forget_last_try(low)
-    # Over it, the run goes; the next guess is this install's own average.
-    e = {**low, "ANALYSIS_MONTHLY_BUDGET": "3"}
+    e = lab.env("o", ANALYSIS_MONTHLY_BUDGET="2", **prices)
+    assert auto.Config.from_env(e).run_guess() == 0.0
     r = service(e, FakeOpenAI(Script())).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "done", r
-    assert auto.Spend(auto.spend_path(e)).run_estimate("glm-5.3", guess)[0] == pytest.approx(r["usd"], abs=1e-3)
-    # Unpriced: no money guess, so no money cap.
-    assert auto.Config.from_env(lab.env("q", ANALYSIS_PROVIDER="openai", ANALYSIS_MODEL="m")).run_guess() == 0.0
+    assert auto.Spend(auto.spend_path(e)).run_estimate("glm-5.3", 0.0)[0] == pytest.approx(r["usd"], abs=1e-3)
 
 
 def test_a_run_stops_before_the_call_that_would_cross_the_budget(lab, monkeypatch):
     monkeypatch.setattr(auto, "RUN_GUESS_USD", {"claude-opus-5-5": 0.01})
-    monkeypatch.setattr(auto, "FIRST_CALL_USD", 0.01)
+    monkeypatch.setattr(auto, "FIRST_CALL_USD", 0.01)  # the guess for a first call is low
     e = lab.env("a", ANALYSIS_MONTHLY_BUDGET="0.1")
     big = {"input": 10000, "output": 1000, "cache_read": 0, "cache_write": 0}  # $0.06 a call on Opus 5.5
     s = service(e, FakeAnthropic(Script(usage=big)))
     r = s.run_job(e, lab.ctx(e))["runs"][0]
-    assert r["status"] == "stopped" and r["why"].startswith("budget spent") and r["calls"] == 1
+    # Ten lanes start at once: the run's first call goes alone and measures a call; then
+    # the calls in flight count at that measure, so the rest are refused.
+    assert r["status"] == "stopped" and r["why"].startswith("no lane finished: budget spent") and r["calls"] == 1
+    assert all(x["why"].startswith("budget spent") for x in r["lanes"])
     assert s.spend.spent() <= 0.1
 
 
@@ -500,7 +931,9 @@ def test_a_run_stops_before_the_call_that_would_cross_the_budget(lab, monkeypatc
 def test_a_run_reads_and_writes_only_its_own_tenant(lab):
     ea, eb = lab.env("a"), lab.env("b")
     # A model that asks for someone else's character: the server forces the run's own.
-    s = service(ea, FakeAnthropic(Script(brain("Someoneelse-Realm"))))
+    other = "Someoneelse-Realm"
+    s = service(ea, FakeAnthropic(Script(lane=lambda lid: lane_brain(lid, other),
+                                         synthesis=lambda: synth_brain(other))))
     r = s.run_job(ea, lab.ctx(ea))["runs"][0]
     assert r["status"] == "done"
     assert {str(a) for a, _ in lab.asked} == {lab.acct("a")} and {c for _, c in lab.asked} == {CHAR}
@@ -517,11 +950,12 @@ def test_only_the_analysis_tools_run(lab):
         for name, args in (("plan_session", {"hours": 2}), ("market", {}), ("dashboard_refresh", {})):
             answers.append((yield name, args))
 
-    fake = FakeAnthropic(Script(sneaky()))
+    fake = FakeAnthropic(Script(lane=lambda lid: sneaky() if lid == FIND_LANE else lane_brain(lid)))
     service(e, fake).run_job(e, lab.ctx(e))
     results = {b["tool_use_id"]: b for r in fake.requests for m in r["messages"]
                if m["role"] == "user" and isinstance(m["content"], list) for b in m["content"]}.values()
-    assert len(results) == 3 and all(r.get("is_error") and "isn't available" in r["content"] for r in results)
+    refused = [r for r in results if "isn't available" in r["content"]]
+    assert len(refused) == 3 and all(r.get("is_error") for r in refused)
     assert not (lab.root / "a" / "plans").exists()
 
 
@@ -549,11 +983,11 @@ def test_a_model_without_tool_calling_fails_the_run_plainly(lab):
     e = lab.env("o", ANALYSIS_PROVIDER="openai", ANALYSIS_MODEL="tiny", ANALYSIS_BASE_URL=OLLAMA)
     s = service(e, FakeOpenAI(Script(), refuse_tools=True))
     r = s.run_job(e, lab.ctx(e))["runs"][0]
-    assert r["status"] == "stopped" and r["why"].startswith("tool calling is required")
-    assert s.last_try(e)["why"].startswith("tool calling is required")
+    assert r["status"] == "stopped" and r["why"].startswith("no lane finished: tool calling is required")
+    assert s.last_try(e)["why"].startswith("no lane finished: tool calling is required")
     forget_last_try(e)
     # A model that answers in words instead of calling a tool: the same.
-    words = Script(iter(()))
+    words = Script(lane=lambda lid: iter(()))
     r = service(e, FakeOpenAI(words)).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "stopped" and "without calling a tool" in r["why"]
 
@@ -575,7 +1009,7 @@ def test_openai_itself_runs_through_responses_and_keeps_its_reasoning(lab):
     r = service(e, oai).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "done", r
     assert sorted(kept(e)) == ["sessions-online", "xp-by-level"] and set(script.seen_tools) == set(auto.ALLOWED)
-    first, last = oai.requests[0], oai.requests[-1]
+    first, last = oai.requests[0], max(oai.requests, key=lambda q: len(q["input"]))
     assert first["store"] is False and first["include"] == ["reasoning.encrypted_content"] and first["instructions"]
     # Stateless: each turn's reasoning and calls go back with the tool results.
     kinds = [i.get("type") for i in last["input"]]
@@ -596,8 +1030,9 @@ def test_an_api_error_is_reported_as_itself_not_as_a_tool_refusal(lab):
     route = ("Function tools with reasoning_effort are not supported for gpt-6-luna in /v1/chat/completions. "
              "To use function tools, use /v1/responses or set reasoning_effort to 'none'.")
     r = service(e, FakeOpenAI(Script(), error=api_error(400, route))).run_job(e, lab.ctx(e))["runs"][0]
-    assert r["status"] == "stopped" and not r["why"].startswith("tool calling is required")
-    assert r["why"].startswith("the AI provider answered 400: Function tools with reasoning_effort") and \
+    assert r["status"] == "stopped" and "tool calling is required" not in r["why"]
+    assert r["why"].startswith("no lane finished: the AI provider answered 400: Function tools with "
+                               "reasoning_effort") and \
         "use /v1/responses" in r["why"]
     forget_last_try(e)
     quota = api_error(429, "Insufficient balance or no resource package. Please recharge.")
@@ -607,7 +1042,7 @@ def test_an_api_error_is_reported_as_itself_not_as_a_tool_refusal(lab):
     forget_last_try(e)
     no = api_error(400, "registry.ollama.ai/library/tiny does not support tools")
     r = service(e, FakeOpenAI(Script(), error=no)).run_job(e, lab.ctx(e))["runs"][0]
-    assert r["why"].startswith("tool calling is required") and "does not support tools" in r["why"]
+    assert r["why"].startswith("no lane finished: tool calling is required") and "does not support tools" in r["why"]
     # Nothing key-shaped from an error message reaches the run's record.
     # Built at run time from a filler, so no key-shaped literal sits in the source.
     fake = "sk" + "-" + "Z" * 40
@@ -841,7 +1276,8 @@ def test_the_privacy_page_says_whether_a_provider_gets_the_data(lab):
 # ---------------------------------------------------------------- unattended: done is the protocol's
 
 # gpt-6.1-terra on 2026-11-21 ended its turn twice asking for "continue" in a
-# new chat (the MCP prompt's own step 4). Nobody answers a server run.
+# new chat (the MCP prompt's own step 4). Nobody answers a server run: a
+# conversation that ends its turn without its hand-in is over. No nudge.
 ASKS = 'The analysis is in progress and saved on the server. Say "continue" in a new chat to pick up from the next lane.'
 
 ADAPTER_ENVS = {
@@ -855,59 +1291,22 @@ def fake(kind: str, script: Script):
     return FakeAnthropic(script) if kind == "anthropic" else FakeOpenAI(script)
 
 
-def said_to_model(client) -> list[str]:
-    """The user messages in the last request after the prompt: the nudges."""
-    req = client.requests[-1]
-    msgs = req.get("messages") or req.get("input")
-    return [m["content"] for m in msgs if m.get("role") == "user" and isinstance(m.get("content"), str)][1:]
-
-
-def asks_to_continue(after_lanes: dict[int, int]):
-    """`brain`, but after the n-th handed-in lane it ends `after_lanes[n]`
-    turns in a row in words, asking the player to say continue."""
-    inner = brain()
-    step = next(inner)
-    lanes = 0
-    while True:
-        got = yield step
-        if step[0] == "analysis_submit" and step[1]["pass"] == "lane":
-            lanes += 1
-            for _ in range(after_lanes.get(lanes, 0)):
-                yield ASKS
-        try:
-            step = inner.send(got)
-        except StopIteration:
+def asks(lane_id: str = "gold"):
+    """Lanes as `lane_brain`, but `lane_id` queries once, then ends its
+    turn asking to continue."""
+    def lane(lid):
+        if lid != lane_id:
+            yield from lane_brain(lid)
             return
+        yield "play_sql", {"char": CHAR, "query": "SELECT COUNT(*) AS n FROM levels"}
+        yield ASKS
+    return lane
 
 
-def quits_after_a_lane():
-    """`brain` until its first lane is handed in, then only asks to continue."""
-    inner = brain()
-    step = next(inner)
-    while True:
-        got = yield step
-        if step[0] == "analysis_submit" and step[1]["pass"] == "lane":
-            while True:
-                yield ASKS
-        step = inner.send(got)
-
-
-def asks_between_calls(times: int):
-    """`brain`, but after each of its first `times` tool calls that hand
-    nothing in (queries, proposed findings) it ends a turn asking to continue,
-    then goes on: progress between the asks, all inside one lane."""
-    inner = brain()
-    step = next(inner)
-    asked = 0
-    while True:
-        got = yield step
-        if step[0] != "analysis_submit" and asked < times:
-            asked += 1
-            yield ASKS
-        try:
-            step = inner.send(got)
-        except StopIteration:
-            return
+def stalls(meanwhile=lambda: None):
+    """A synthesis that runs `meanwhile`, then ends its turn asking to continue."""
+    meanwhile()
+    yield ASKS
 
 
 def files(env: dict) -> dict:
@@ -918,50 +1317,41 @@ def files(env: dict) -> dict:
 
 
 @pytest.mark.parametrize("kind", ADAPTER_ENVS)
-def test_a_model_that_asks_to_continue_is_nudged_and_finishes(lab, kind):
+def test_a_lane_that_ends_in_words_is_missing_and_the_others_finish(lab, kind):
     e = lab.env("a", **ADAPTER_ENVS[kind])
-    # Twice in a row after the first lane (the most it gets), once after the third.
-    script = Script(asks_to_continue({1: 2, 3: 1}))
+    script = Script(lane=asks("gold"))
     client = fake(kind, script)
-    r = service(e, client).run_job(e, lab.ctx(e))["runs"][0]
-    assert r["status"] == "done" and r["why"] == "" and r["nudges"] == 3, r
-    assert r["conversations"] == 1  # nudged in the same conversation, not restarted
+    s = service(e, client)
+    r = s.run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "done" and r["why"] == "" and r["conversations"] == 11, r
+    gold = next(x for x in r["lanes"] if x["lane"] == "gold")
+    assert gold["status"] == "failed" and gold["calls"] == 2 and script.per["gold"] == 2  # no nudge, no restart
+    assert gold["why"] == 'the model ended its turn without analysis_submit(pass="lane") for lane gold'
+    assert all(x["status"] == "done" for x in r["lanes"] if x["lane"] != "gold")
     assert sorted(kept(e)) == ["sessions-online", "xp-by-level"]
-    assert load_state(e, CHAR)["runs"][-1]["kind"] == "server"
-    nudges = said_to_model(client)
-    assert len(nudges) == 3 and all(n.startswith("No one will reply") for n in nudges)
-    assert 'analysis_submit(pass="synthesis")' in nudges[0] and "Next: Judge lane " in nudges[0]
-    assert service(e, client).last_try(e)["status"] == "done"
+    # The synthesis was told; the page and the MCP say which lane is missing, and why.
+    synth = next(q for q in client.requests if conversation_of(first_message(q)) == "synthesis")
+    assert "gold" in first_message(synth) and "its conversation didn't finish" in first_message(synth)
+    missing = analysis.answer(e, CHAR, "full")["last_analysis"]["lanes"]["missing"]
+    assert missing == [{"id": "gold", "title": {k: t for k, t, *_ in lanes.LANES}["gold"],
+                        "why": "its conversation didn't finish: " + gold["why"]}]
+    last = s.last_try(e)
+    assert last["status"] == "done" and [(x["lane"], x["status"]) for x in last["runs"][0]["lanes"]
+                                         if x["status"] != "done"] == [("gold", "failed")]
+
+
+def first_message(req: dict) -> str:
+    msgs = req.get("input") or req["messages"]
+    return next(m["content"] for m in msgs if m.get("role") == "user")
 
 
 @pytest.mark.parametrize("kind", ADAPTER_ENVS)
-def test_a_model_that_asks_between_queries_is_nudged_while_it_works(lab, kind):
-    """The 2026-11-21 trial: gpt-6.1-terra stopped to ask "continue?" mid-lane,
-    after queries. A nudge it follows with tool calls is progress: the count
-    of nudges in a row starts again on any tool call, not only on a pass
-    handed in, so four asks in one lane still finish. A run's nudges stay
-    bounded (NUDGES_PER_RUN)."""
-    e = lab.env("a", **ADAPTER_ENVS[kind])
-    r = service(e, fake(kind, Script(asks_between_calls(4)))).run_job(e, lab.ctx(e))["runs"][0]
-    assert r["status"] == "done" and r["nudges"] == 4, r
-    assert sorted(kept(e)) == ["sessions-online", "xp-by-level"]
-    # A model that asks after every call is stopped once the run's nudges run out.
-    e = lab.env("b", **ADAPTER_ENVS[kind])
-    r = service(e, fake(kind, Script(asks_between_calls(10_000)))).run_job(e, lab.ctx(e))["runs"][0]
-    assert r["status"] == "incomplete" and r["nudges"] == auto.NUDGES_PER_RUN, r
-    assert f"after {auto.NUDGES_PER_RUN} nudges in this run" in r["why"]
-
-
-@pytest.mark.parametrize("kind", ADAPTER_ENVS)
-def test_a_model_that_never_finishes_is_incomplete_and_the_old_text_stays(lab, kind):
+def test_a_synthesis_that_never_finishes_is_incomplete_and_the_old_text_stays(lab, kind):
     e = lab.env("a", **ADAPTER_ENVS[kind])
     # No analysis yet: an incomplete run leaves none, not its partial findings.
-    q = Script(quits_after_a_lane())
-    r = service(e, fake(kind, q)).run_job(e, lab.ctx(e))["runs"][0]
-    assert r["status"] == "incomplete" and r["nudges"] == auto.NUDGES, r
-    head, _, at = r["why"].partition("(at the lane pass ")
-    assert head == 'the model ended its turn without analysis_submit(pass="synthesis") after 2 nudges '
-    assert at.rstrip(")") in {lane[0] for lane in lanes.LANES}, r["why"]  # which lane is second is the data's
+    r = service(e, fake(kind, Script(synthesis=stalls))).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "incomplete" and r["synthesis"]["calls"] == 1, r
+    assert r["why"] == 'the model ended its turn without analysis_submit(pass="synthesis")'
     assert kept(e) == {} and set(files(e).values()) == {None}
     # A finished run publishes; the next run starts clean, not on gone findings.
     drive._WS.clear()
@@ -969,20 +1359,31 @@ def test_a_model_that_never_finishes_is_incomplete_and_the_old_text_stays(lab, k
     assert service(e, fake(kind, Script())).run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
     before, shown = files(e), analysis.answer(e, CHAR, "full")
     assert before["kept"] and before["run"] and before["legacy"] is None
-    # Then one that never finishes: what the player sees stays byte for byte.
-    q = Script(quits_after_a_lane())
-    s = service(e, fake(kind, q))
+    new_facts(e)
+    before, shown = files(e), analysis.answer(e, CHAR, "full")
+    # Then one that never finishes, on new facts: what the player sees stays byte for byte.
+    s = service(e, fake(kind, Script(synthesis=stalls)))
     r = s.run_job(e, lab.ctx(e))["runs"][0]
-    assert r["status"] == "incomplete" and q.calls > 2 and r["nudges"] == 2
+    assert r["status"] == "incomplete", r
     assert files(e) == before and analysis.answer(e, CHAR, "full") == shown
     last = s.last_try(e)
-    assert last["status"] == "incomplete" and "after 2 nudges" in last["why"]
+    assert last["status"] == "incomplete" and "without analysis_submit" in last["why"]
     from wowstats import admin
 
     assert admin.last_try_line(last).startswith("server analysis incomplete: the model ended its turn without")
     # The timer waits before trying again, as after any run that didn't finish.
     again = service(e, fake(kind, Script()), played=12 * H).run_job(e, lab.ctx(e))
     assert not again["started"] and "stopped recently" in again["skipped"]
+
+
+def new_facts(env: dict) -> None:
+    """The facts change, as after a new session: the last finished
+    analysis' pack hash is no longer the current one."""
+    state = load_state(env, CHAR)
+    for r in state.get("runs") or []:
+        if r.get("pack"):
+            r["pack"] = "0" * 16
+    analysis.save_state(env, CHAR, state)
 
 
 def test_a_rollback_never_erases_a_write_from_this_process(lab):
@@ -993,7 +1394,6 @@ def test_a_rollback_never_erases_a_write_from_this_process(lab):
     so the other writer here is one that isn't a driver: the kept analysis
     saved from another thread of this process while the server's model stalls."""
     import contextvars
-    import threading
 
     e = lab.env("a")
     said: list = []
@@ -1004,18 +1404,12 @@ def test_a_rollback_never_erases_a_write_from_this_process(lab):
                                       "own_mark": "written meanwhile"})
         said.append({"stored": True})
 
-    def server_model():
-        inner = quits_after_a_lane()
-        step = next(inner)
-        while True:
-            got = yield step
-            if step == ASKS and not said:  # the server's run has stalled: the player works meanwhile
-                t = threading.Thread(target=contextvars.Context().run, args=(player,))
-                t.start()
-                t.join()
-            step = inner.send(got)
+    def meanwhile():  # the server's run has stalled: the player works meanwhile
+        t = threading.Thread(target=contextvars.Context().run, args=(player,))
+        t.start()
+        t.join()
 
-    r = service(e, FakeAnthropic(Script(server_model()))).run_job(e, lab.ctx(e))["runs"][0]
+    r = service(e, FakeAnthropic(Script(synthesis=lambda: stalls(meanwhile)))).run_job(e, lab.ctx(e))["runs"][0]
     assert said and said[0]["stored"], said
     assert load_state(e, CHAR).get("own_mark") == "written meanwhile"  # it survives the server's failed run
     assert r["status"] == "incomplete" and "not rolled back" in r["why"], r
@@ -1023,7 +1417,7 @@ def test_a_rollback_never_erases_a_write_from_this_process(lab):
     drive._WS.clear()
     forget_last_try(e)
     before = files(e)
-    r = service(e, FakeAnthropic(Script(quits_after_a_lane()))).run_job(e, lab.ctx(e))["runs"][0]
+    r = service(e, FakeAnthropic(Script(synthesis=stalls))).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "incomplete" and "not rolled back" not in r["why"]
     assert files(e) == before
 
@@ -1038,17 +1432,11 @@ analysis.save_state(env, char, state)
 """
 
 
-def fails_after_a_lane(meanwhile=lambda: None):
-    """`brain` until its first lane is handed in; then `meanwhile` runs and
-    the provider fails."""
-    inner = brain()
-    step = next(inner)
-    while True:
-        got = yield step
-        if step[0] == "analysis_submit" and step[1]["pass"] == "lane":
-            meanwhile()
-            raise api_error(503, "the provider is overloaded")
-        step = inner.send(got)
+def fails(meanwhile=lambda: None):
+    """A synthesis that runs `meanwhile`, then the provider fails."""
+    meanwhile()
+    raise api_error(503, "the provider is overloaded")
+    yield  # a generator, like every conversation's script
 
 
 def test_a_rollback_never_erases_another_processs_write(lab):
@@ -1071,25 +1459,33 @@ def test_a_rollback_never_erases_another_processs_write(lab):
                            capture_output=True, text=True, timeout=120, check=False)
         assert p.returncode == 0, p.stderr
 
-    r = service(e, FakeAnthropic(Script(fails_after_a_lane(child)))).run_job(e, lab.ctx(e))["runs"][0]
+    new_facts(e)
+    r = service(e, FakeAnthropic(Script(synthesis=lambda: fails(child)))).run_job(e, lab.ctx(e))["runs"][0]
     assert load_state(e, CHAR).get("child_mark") == "the recheck's own write"
     assert r["status"] == "stopped" and "not rolled back" in r["why"], r
     # Nobody else wrote: the same failure rolls back as before.
     drive._WS.clear()
     forget_last_try(e)
     before = files(e)
-    r = service(e, FakeAnthropic(Script(fails_after_a_lane()))).run_job(e, lab.ctx(e))["runs"][0]
+    r = service(e, FakeAnthropic(Script(synthesis=fails))).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "stopped" and "not rolled back" not in r["why"], r
     assert files(e) == before
 
 
-def test_a_stopped_run_keeps_the_old_text_too(lab, monkeypatch):
+def test_a_stopped_run_keeps_the_old_text_too(lab):
     e = lab.env("a")
     assert service(e, FakeAnthropic(Script())).run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
+    new_facts(e)
     before = files(e)
-    monkeypatch.setattr(auto, "MAX_CALLS", 8)  # past the first lane's findings
-    r = service(e, FakeAnthropic(Script())).run_job(e, lab.ctx(e))["runs"][0]
-    assert r["status"] == "stopped" and r["why"] == "stopped after 8 calls"
+    forget_last_try(e)
+
+    def down(lid):  # the provider fails every lane after its first call
+        yield "play_sql", {"char": CHAR, "query": "SELECT COUNT(*) AS n FROM levels"}
+        raise api_error(503, "the provider is overloaded")
+
+    r = service(e, FakeAnthropic(Script(lane=down))).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "stopped" and r["why"].startswith("no lane finished: the AI provider answered 503"), r
+    assert r["conversations"] == 10 and "synthesis" not in r  # no synthesis on nothing
     assert files(e) == before
 
 
@@ -1099,19 +1495,22 @@ def test_the_unattended_wording_is_in_the_server_prompt_only(lab):
     e = lab.env("a")
     ant = FakeAnthropic(Script())
     service(e, ant).run_job(e, lab.ctx(e))
-    req = ant.requests[0]
-    assert "unattended" in req["system"] and "no one will reply" in req["system"]
-    assert "never ask a question" in req["system"].lower()
-    assert req["messages"][0]["content"].endswith(auto.UNATTENDED)
+    firsts = {conversation_of(first_message(q)): q for q in ant.requests}
+    assert len(firsts) == 11
+    for key, req in firsts.items():
+        assert "unattended" in req["system"] and "no one will reply" in req["system"]
+        assert "never ask a question" in req["system"].lower()
+        head = first_message(req).split("\n\n", 1)[0]
+        assert head == (auto.SYNTH_PROMPT if key == "synthesis"
+                        else auto.LANE_PROMPT.format(lane=key, title={k: t for k, t, *_ in lanes.LANES}[key]))
     for kind in ("openai-chat", "openai-responses"):
-        eo = lab.env("o", **ADAPTER_ENVS[kind])
+        eo = lab.env(kind[7], **ADAPTER_ENVS[kind])
         oai = FakeOpenAI(Script())
         drive._WS.clear()
         service(eo, oai).run_job(eo, lab.ctx(eo))
         first = oai.requests[0]
         system = first.get("instructions") or first["messages"][0]["content"]
-        user = (first.get("input") or first.get("messages"))[-1]["content"]
-        assert system == auto.SYSTEM and user.endswith(auto.UNATTENDED)
+        assert system == auto.SYSTEM and first_message(first).startswith("This conversation is ")
     # The MCP client's prompt says nothing of the server's run, and nothing of stopping either
     # (2026-12-01: a run goes through every lane in one chat; test_lanes scans for it).
     mcp = prompts.analyse_messages(CHAR)[0]["content"]["text"]
@@ -1187,14 +1586,15 @@ def test_the_budget_is_the_install_and_yours_is_your_own(lab, monkeypatch):
     drive._WS.clear()
     s2 = service(eb, FakeAnthropic(Script()))
     s2.run_job(eb, lab.ctx(eb))
-    s2.run_job(eb, lab.ctx(eb))  # nothing new to say still counts as a run
+    same = s2.run_job(eb, lab.ctx(eb))["runs"][0]  # the same facts: no model called, not a run
+    assert same["status"] == "unchanged" and same["calls"] == 0 and same["usd"] == 0.0
     out = s.status(lab.ctx(ea))
     b, mine = out["budget"], out["yours"]
-    assert b["scope"] == "install" and "whole install" in b["said"] and b["runs"] == 3
+    assert b["scope"] == "install" and "whole install" in b["said"] and b["runs"] == 2
     assert mine["scope"] == "you" and mine["said"] == "this month, your own runs only" and mine["runs"] == 1
     assert mine["spent"] == pytest.approx(ra["usd"], abs=0.01) and mine["tokens"] == ra["tokens"]
     assert b["spent"] > mine["spent"] and "note" not in mine
-    assert auto.mine(eb, s.spend)["runs"] == 2
+    assert auto.mine(eb, s.spend)["runs"] == 1
     # The split is per tenant number, never a name.
     tenants = s.spend.this_month()["tenants"]
     assert set(tenants) == {lab.acct("a"), lab.acct("b")}
@@ -1273,18 +1673,22 @@ def test_the_timers_own_run_still_says_auto(lab):
 # side was told about the other.
 
 
-def mid_run(meanwhile, calls: list):
-    """`brain`, with `meanwhile()` called once, right after its first lane is
-    handed in: the server's run is in its lanes then. `calls`: the tools it called."""
-    inner = brain()
-    step, called = next(inner), False
-    while True:
-        calls.append(step[0])
-        got = yield step
-        if not called and step[0] == "analysis_submit" and step[1]["pass"] == "lane":
-            called = True
-            meanwhile()
-        step = inner.send(got)
+def mid_run(meanwhile, calls: list) -> Script:
+    """The scripted lanes and synthesis, with `meanwhile()` called once
+    when the synthesis starts: every lane is in, the run is still the
+    server's. `calls`: the tools they called."""
+    def lane(lid):
+        for step in lane_brain(lid):
+            calls.append(step[0])
+            yield step
+
+    def synthesis():
+        meanwhile()
+        for step in synth_brain():
+            calls.append(step[0])
+            yield step
+
+    return Script(lane=lane, synthesis=synthesis)
 
 
 def test_while_the_servers_run_goes_the_players_assistant_is_refused_and_everything_says_so(lab, monkeypatch):
@@ -1312,7 +1716,7 @@ def test_while_the_servers_run_goes_the_players_assistant_is_refused_and_everyth
         t.join()
 
     calls: list = []
-    s._client = FakeAnthropic(Script(mid_run(meanwhile, calls)))
+    s._client = FakeAnthropic(mid_run(meanwhile, calls))
     k = s.key(e)
     s._queued[k] = (e, ctx)
     out = s._run_job(k, s._next(k))  # the timer's job, as the worker runs it
@@ -1321,11 +1725,11 @@ def test_while_the_servers_run_goes_the_players_assistant_is_refused_and_everyth
         got = seen[name]
         assert got["refused"] == "second_driver", (name, got)
         assert got["why"].startswith(f"The server is running {CHAR}'s analysis itself (its automatic refresh, started ")
-        assert "UTC, now at lane 2 of " in got["why"] and "wait for the server's" in got["why"]
+        assert "UTC, now at the synthesis" in got["why"] and "wait for the server's" in got["why"]
     assert seen["sql"]["result"].startswith("n\n")  # a question of the player's own is still answered
     # What the page and the MCP read meanwhile: the server is doing it, never "run it yourself".
     st = seen["status"]
-    assert (st["run"]["by"], st["run"]["via"]) == ("server", "auto") and st["run"]["at"].startswith("lane 2 of ")
+    assert (st["run"]["by"], st["run"]["via"]) == ("server", "auto") and st["run"]["at"] == "the synthesis"
     assert "The server is running one itself right now (started " in st["said"]
     assert "don't run it from the assistant" in st["said"] and "dashboard_refresh" not in st["said"]
     assert seen["nudge"] is None

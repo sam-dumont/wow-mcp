@@ -264,14 +264,14 @@ def test_while_the_server_runs_a_run_a_client_is_refused_and_told(env):
             # Who runs it, since when, where it is, and what to do.
             assert got["why"].startswith(f"The server is running {CHAR}'s analysis itself (its automatic refresh, "
                                          "started 20"), got["why"]
-            assert "UTC, now at lane 2 of " in got["why"] and "this call was refused and changed nothing" in got["why"]
+            assert "UTC, now at its lanes, 1 of " in got["why"] and "this call was refused and changed nothing" in got["why"]
             assert "wait for the server's (a few minutes), then read play_analysis" in got["why"]
             assert got["driver"]["by"] == "server" and got["next"]["pass"] == "wait"
         # A question of the player's own still gets its answer; it isn't the run's query.
         assert call("play_sql", {"query": "SELECT COUNT(*) AS n FROM levels"})["result"].startswith("n\n")
         call("kb_lookup", {"ids": ["quest:0"]})
         assert run_file(env).read_bytes() == before  # nothing a client did reached the run
-        assert drive.holder(env, CHAR)["at"].startswith("lane 2 of ")
+        assert drive.holder(env, CHAR)["at"].startswith("its lanes, 1 of ")
     # The server's run over: the same call is the client's again.
     assert drive.holder(env, CHAR) is None
     assert call("analysis_progress", {})["run"]["pass"] == "lanes"

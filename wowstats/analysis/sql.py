@@ -144,6 +144,18 @@ class ReadOnly:
         return dict(zip(cols, rows[0], strict=False))
 
 
+# A statement's pieces for bare(): quoted text, comments, blanks, the rest.
+_PIECE = re.compile(r"'(?:[^']|'')*'?|\"(?:[^\"]|\"\")*\"?|--[^\n]*|/\*.*?(?:\*/|$)|\s+|[^'\"\s/-]+|.", re.S)
+
+
+def bare(q: str) -> str:
+    """The statement without its comments and with its blanks collapsed (a
+    quoted string's -- or /* stays): two queries that differ only there read
+    the same rows."""
+    out = [" " if t.startswith(("--", "/*")) or t.isspace() else t for t in _PIECE.findall(q)]
+    return " ".join("".join(out).split())
+
+
 def first_word(q: str) -> str:
     """The statement's first keyword, past blanks and comments, upper case."""
     m = _WORD.match(q, _LEAD.match(q).end())
