@@ -218,3 +218,14 @@ under CC BY-SA 4.0. No warranties are given.
 The spell visual decoder uses the event, target and effect type numbers from
 WoWDBDefs' `meta/enums`. Its definitions and enum values come from
 [WoWDBDefs commit 8308f391](https://github.com/wowdev/WoWDBDefs/tree/8308f39154b540e71e7e6e896be1ae28261f4e8c).
+The five weapon damage tables (`data/dbd/ItemDamage*.dbd`) come from
+[WoWDBDefs commit decd0c3b](https://github.com/wowdev/WoWDBDefs/tree/decd0c3b266deda72ac694cb35e3009f184accb4).
+
+## Forever Leveling BiS (not included)
+
+`tools/gear_addon_check.py` compares our gear score with the Forever Leveling
+BiS addon's on a maintainer's machine, reading the installed addon's files as
+text. Nothing of the addon is in this repository: its licence (Copyright (c)
+2026 Thunder, all rights reserved) forbids copying or redistributing its code
+and data. The check prints counts and item names only; its test skips where
+the addon isn't installed.

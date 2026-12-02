@@ -861,9 +861,11 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
     bis = {s["slot"]: (s.get("bis") or {}).get("item_id") for s in a["slots"]}
     best = {s["slot"]: (s.get("best") or {}).get("item_id") for s in a["slots"]}
     assert bis == {1: 250498, 2: 20442, 3: 13131, 5: 250518, 6: 6468, 7: 250523, 8: 250503, 9: 4438, 10: 16978,
-                   11: 6414, 12: 13097, 13: 3456, 14: 274152, 15: 6314, 16: 1976, 17: None, 18: 2098}
+                   11: 6414, 12: 13097, 13: 3456, 14: 274152, 15: 6314, 16: 1976, 17: None, 18: 274092}
+    # Ranged: Sharpened Cutlery's "+1 Weapon Damage" counts at the DPS weights over a usual
+    # speed, as the addon counts it (2026-12-02); before, Double-barreled Shotgun (2098), Dull Sawblade (285292) now.
     assert best == {1: 250498, 2: 20442, 3: 4835, 5: 2870, 6: 16659, 7: 250523, 8: 271211, 9: 4438, 10: 6906,
-                    11: 6414, 12: 13097, 13: None, 14: None, 15: 6314, 16: 273817, 17: None, 18: 285292}
+                    11: 6414, 12: 13097, 13: None, 14: None, 15: 6314, 16: 273817, 17: None, 18: 274092}
     # The weapons as setups, an off hand at half its DPS weight.
     setups = {x["setup"]: x for x in a["weapon_setups"]}
     off = setups["main hand + off hand"]["parts"][1]
