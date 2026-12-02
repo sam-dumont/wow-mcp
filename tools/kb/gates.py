@@ -27,6 +27,9 @@ started from) and checks:
   prompt-injection path (security review 2026-11-20, finding 7); the MCP also
   labels it as data (wowstats.mcp.tools KB_TEXT_TOOLS);
 - size: data/kb/budget.json (tools/kb/lifecycle.over_budget);
+- sweep: data/kb/sweep.json holds only what tools/kb/sweep.py writes, a
+  status and a hash per URL (sweep.problems); no byte budget, its size is
+  its number of cited URLs;
 - churn: statements the loader would no longer serve, against the base: at
   most CHURN_MAX in all and CHURN_SHARE of any lane (never a whole lane), so
   a broken fetch or a bad model answer can't wipe a lane;
@@ -78,6 +81,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import allowed  # noqa: E402, I001 (tools/kb, beside this file)
 import lifecycle  # noqa: E402, I001
+import sweep  # noqa: E402, I001
 import web  # noqa: E402
 
 from wowstats.analysis import kbschema, verbatim  # noqa: E402
@@ -251,6 +255,17 @@ def instructions_gate(head: dict[str, dict]) -> list[str]:
             if hit:
                 out.append(f"instructions: `{name}` {path}: reads like an instruction to an assistant ({hit[:60]!r})")
     return out
+
+
+def sweep_gate(kb_dir: Path = KB) -> list[str]:
+    p = kb_dir / "sweep.json"
+    if not p.exists():
+        return []
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as e:
+        return [f"sweep: `sweep.json`: {e}"]
+    return [f"sweep: `sweep.json`: {e}" for e in sweep.problems(doc)[:20]]
 
 
 def multi_source_gate(base: dict[str, dict], head: dict[str, dict], allow: dict) -> list[str]:
@@ -507,6 +522,7 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
         if (kb_dir / "community.json").exists() else {}
     refused += instructions_gate({**head, **community})
     refused += [f"size: {o}" for o in lifecycle.over_budget(kb_dir)]
+    refused += sweep_gate(kb_dir)
     fdb, fdb_counts = foreverdb_gate(base_ref) if kb_dir == KB else ([], {})
     refused += fdb
     ch, removed = churn_gate(base, head, today)

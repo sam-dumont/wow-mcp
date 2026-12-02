@@ -48,7 +48,9 @@ PR. In order:
    per line.
 9. budget: data/kb/budget.json caps each file and the total. Over: one issue
    (label kb-watch), and tests/test_kb_budget.py fails, so the KB is
-   consolidated instead of grown.
+   consolidated instead of grown. sweep.json is outside it: one status and
+   hash per cited URL, read only by tools/kb/sweep.py, so its size follows
+   the citations and nothing else (tools/kb/gates.py checks its shape).
 
 Retired statements leave the tree; git history is the archive.
 """
@@ -608,7 +610,7 @@ def compact(tree: dict) -> None:
 
 def sizes(kb_dir: Path = KB) -> dict[str, int]:
     return {str(p.relative_to(kb_dir)): p.stat().st_size for p in sorted(kb_dir.rglob("*"))
-            if p.is_file() and p.suffix in (".json", ".md") and p.name != "budget.json"}
+            if p.is_file() and p.suffix in (".json", ".md") and p.name not in ("budget.json", "sweep.json")}
 
 
 def over_budget(kb_dir: Path = KB, budget: dict | None = None) -> list[str]:

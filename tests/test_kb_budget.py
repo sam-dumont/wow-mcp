@@ -26,7 +26,7 @@ def test_the_budget_is_well_formed():
     assert set(BUDGET) >= {"about", "total", "default", "files"}
     assert all(isinstance(n, int) and n > 0 for n in [BUDGET["total"], BUDGET["default"], *BUDGET["files"].values()])
     # A cap for a file that's gone is a cap nobody checks.
-    gone = [f for f in BUDGET["files"] if not (DATA / f).exists() and f not in ("digest-history.json", "sweep.json")]
+    gone = [f for f in BUDGET["files"] if not (DATA / f).exists() and f != "digest-history.json"]
     assert gone == []
 
 
@@ -38,3 +38,11 @@ def test_over_budget_names_the_file_and_the_total(tmp_path):
     assert over == ["`new.json`: 50 bytes, budget 40 (default)", "`research/dungeons.json`: 300 bytes, budget 200",
                     "total: 350 bytes, budget 320"]
     assert "Consolidate" in lifecycle.budget_body(over) and lifecycle.budget_body([]) is None
+
+
+def test_sweep_json_has_no_byte_cap(tmp_path):
+    """One status and hash per cited URL, read only by tools/kb/sweep.py: its
+    size follows the citations (issue #489), its shape is the gate."""
+    assert "sweep.json" not in BUDGET["files"]
+    (tmp_path / "sweep.json").write_text("x" * 500)
+    assert lifecycle.over_budget(tmp_path, {"total": 100, "default": 100, "files": {}}) == []
