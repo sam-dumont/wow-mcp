@@ -163,13 +163,22 @@ def test_a_test_file_runs_itself_and_its_readers():
 
 
 def test_package_code_runs_its_tests_not_the_demo_or_the_image():
-    found = run("wowstats/gear.py")
-    assert not found["full"] and "tests/test_gear.py" in files(found)
+    found = run("wowstats/crafting.py")
+    assert not found["full"] and "tests/test_crafting.py" in files(found)
     assert not ({"image", "compose", "demo"} & ran(found))
 
 
+def test_a_gear_rule_change_alone_runs_the_demo_check():
+    """#476 changed the badge rules in wowstats/gear.py and the demo check's
+    failures showed only on a later push (#483)."""
+    found = run("wowstats/gear.py")
+    assert found["demo"] and not found["full"] and "tests/test_gear.py" in files(found)
+    assert not ({"image", "compose"} & ran(found))
+
+
 @pytest.mark.parametrize("path", ["wowstats/publish.py", "wowstats/pictures.py", "wowstats/static.py",
-                                  "site/pages/demo.md", "tests/test_demo_complete_browser.py"])
+                                  "site/pages/demo.md", "tests/test_demo_complete_browser.py",
+                                  "web/app.js", "wowstats/ui.py", "wowstats/views.py"])
 def test_the_code_that_is_the_demo_runs_it(path):
     assert run(path)["demo"]
 

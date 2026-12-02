@@ -7,6 +7,11 @@ the pull request that moves the source (a knowledge base bump, a release) or add
 page. The pages: the README, THIRD_PARTY.md, docs/, the site's own pages, and the
 CHANGELOG's "Unreleased" (older sections are history, frozen by release.py apply).
 
+The Polestar check leaves the CHANGELOG out: an entry is about the version it names
+("Polestar 0.4.4.1: ..."), and the knowledge base's watch moves the tag without
+touching the CHANGELOG, so holding "Unreleased" to the tag failed every upstream
+release on the previous one's entry and blocked the watch's update (#486).
+
 THIRD_PARTY.md and the clone lines name the tag outright (GitHub shows them raw): the
 bump moves them with the tag (tools/kb/bump.py move_tag), so they must equal it.
 """
@@ -52,7 +57,7 @@ ROUTE_HOURS = re.compile(r"\b(?:[6-9]\d|1[0-4]\d)(?:\.\d)?\s?(?:h|hours)\b")
 IMAGE = re.compile(r"\bwow-mcp(?:-render)?:\d")
 
 
-@pytest.mark.parametrize("name", list(PAGES))
+@pytest.mark.parametrize("name", [n for n in PAGES if not n.startswith("CHANGELOG")])
 def test_polestar_version_is_the_tag(name):
     stale = [m[0] for m in POLESTAR.finditer(PAGES[name]) if (m[1] or m[2]) != VALUES["polestar_version"]]
     assert not stale, f"{name} names another Polestar than {VALUES['polestar_tag']}: {stale}; write {{{{polestar_version}}}}"

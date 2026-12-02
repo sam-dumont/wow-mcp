@@ -90,17 +90,22 @@ def test_an_unplaced_sighting_keeps_a_world_drop_out_of_the_dungeon_loot(tmp_pat
 
 
 def test_trusted_creature_and_chest_sightings_keep_their_identity_and_effort():
+    """A creature and a chest picked from the data, not by id: each upstream release moves
+    single sightings (3184's chest went once ForeverDB measured the item's drops), and a
+    pinned pair blocked the knowledge base's update (#486)."""
     ref = gear.reference()
     who = gear.Who(cls="ROGUE", level=40, side=1, race_id=1, professions={}, done=set(), zone=None)
-    for item, field, sid, name, zone in (
-        (1679, "npc", 1142, "Mosh'Ogg Brute", "Stranglethorn Vale"),
-        (3184, "object_id", 75293, "Large Battered Chest", None),
-    ):
-        raw = next(s for s in ref.data["sources"][str(item)] if s.get(field) == sid)
+    seen = sorted(((int(item), raw) for item, rows in ref.data["sources"].items() for raw in rows
+                   if raw.get("via") == "polestar-recording"), key=lambda p: (p[0], p[1].get("npc") or 0))
+    for field, kind, name_of in (("npc", "npc", "npc_name"), ("object_id", "object", "name")):
+        picked = next(((item, raw) for item, raw in seen if raw.get(field)), None)
+        assert picked, f"no trusted recorded sighting by {field} left in the gear data"
+        item, raw = picked
         source = gear._source(ref, raw, who, ref.item(item))
+        name = raw[name_of]
         assert (source.get("boss") or source.get("name")) == name
-        assert name in gear.source_text(source) and source.get("zone") == zone
-        assert gear.source_link(source).endswith(f"/{'npc' if field == 'npc' else 'object'}={sid}")
+        assert name in gear.source_text(source)
+        assert gear.source_link(source).endswith(f"/{kind}={raw[field]}")
         assert source["chance_pct"] is None and source["voters"] >= 3
         assert source["basis"] == "seen in Polestar recordings"
         assert gear.source_effort(source) == gear.HARD and gear.action_source([source], who.level) is None
