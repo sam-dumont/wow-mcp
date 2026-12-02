@@ -29,6 +29,7 @@
 - `/healthz` still answers 200 while the page builds and gains: `answers` (`ready`, `building` or `incomplete`), `answers_built`, `answers_expected` (null before the first full build), `answers_stage` (`first tab`, `default choices`, `whole`; null before the first tab), `answers_failing` (the kinds that failed, only when one did; retried at the builder's next pass, every 60 s), `analysis_findings_accepted`, `analysis_findings_refused`, and, when the MCP runs in that process, `mcp_calls` and `mcp_call_seconds`. Those two are nested per tool, so a pusher that forwards only flat keys skips them.
 - Durations in MCP answers and kept findings read "1h 29m", not "1h29" or "29 min". A script that parses them needs the new form.
 - Kept findings stay until the first analysis in lanes, which retires them all.
+- Update the shipper on each player's Mac: it now sends a weapon's caster flags (`caster`) with the item facts it reads from the client's hotfix cache. An older shipper is still accepted, but a caster weapon known only from its hotfix cache (an item newer than the shipped catalog) then shows without the spell power the game gives it and scores too low; the updated shipper sends those items again by itself.
 - No new variable, port or volume.
 
 ## 0.13.9 (2026-12-01)
