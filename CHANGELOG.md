@@ -22,6 +22,7 @@
 - A restart with nothing changed builds nothing. The first check after a start rebuilt the whole set (35 s on the owner's data) and held the first page's talent history and Fights for 11 to 15 s. It now builds again only when the data or the state folder's choices (gear modes, the PvP toggle, plans, kept analyses) moved while the process was down, and it makes the copy of the events that the talent history reads once at the start. The Fights block is in the set, and follows a talent history that moved after the build. A character name the store doesn't know costs one store read per 10 s at most, not one per request, and the price list (900 KB on a real account) loads with the Character tab, the only one that shows it.
 - `analyse` no longer writes to the state folder. It is annotated read-only, yet in a fresh process the first tool to open the analysis stored the compiled semantic views (`cache/views-<hash>.json`). The page's builder now stores them after each full build, so the next process still skips the 1.6 to 5.3 s compile, and a tool call only reads them.
 - The answer-review stack (`tools/answer_review/stack.py`) serves its page from a built set, as a server does. Its first page worked out every answer on the cold path, 26 to 27 s on CI's runner against `shot.py`'s 30 s wait.
+- Kill speed is the analysis' first lane, whatever its share of the time at stake; the other nine keep their order. A ForeverDB.net data refresh (item sources, stat weights) no longer marks kept findings "to revalidate": a finding on the upgrade tables was held until the next analysis, though the nightly recheck runs it on the new data anyway.
 
 ### Upgrading
 
@@ -34,6 +35,7 @@
 - A release that changes anything a conversation of the analysis reads first (prompts, finding rules, shapes, tool descriptions), new goals for a character, or a host that changes `ANALYSIS_MODEL` or `ANALYSIS_LANE_MODEL`, makes each character's next due run call the model again even on the same facts: one run per character, at its next due time. The first due run after this upgrade is one of those (no earlier run recorded how it was judged).
 - The spend file keeps finished runs' averages under `lane_runs`. The old `runs` averages, one-conversation runs at about twice the tokens, are no longer read, so the first run after the upgrade is estimated from the guess again.
 - A run in progress across the upgrade goes on where it was: its run file loads, and loses `touched` and `columns` at its next save. Analyses kept before keep those fields in their past runs' `coverage`; new runs don't write them. A script reading `untouched` or `tables_touched` from `analysis_progress` gets nothing.
+- The lane order is part of each character's facts, so their hash moves for every character whose first lane was not kill speed: those rerun once, at their next due time after the facts are rebuilt. The judge key (prompts, rules, models) does not move, and a character whose first lane was already kill speed reruns nothing.
 - No new port or volume.
 
 ## 0.13.9 (2026-12-01)
