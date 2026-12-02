@@ -73,7 +73,7 @@ def craft(page, path: Path) -> None:
     """The mask's auction quote and craft estimate, with its pattern rank open."""
     viewport = page.viewport_size
     page.set_viewport_size({**viewport, "width": 640})
-    page.locator("#advice .candmain").get_by_role("button", name="Shadoweave Mask").click()
+    page.locator("#advice .best").get_by_role("button", name="Shadoweave Mask").click()
     comparison = page.get_by_role("region", name="Compare Shadoweave Mask")
     sources = comparison.locator(".cmpwhere")
     sources.get_by_text("Recipe and skill-up details", exact=True).click()
@@ -165,7 +165,7 @@ def main(base: str) -> None:
                 settle(page)
                 page.screenshot(path=tmp / "social.png")
                 page.set_viewport_size({"width": WIDTH, "height": 820})
-            section(page, page.get_by_role("region", name="Next moves"), shot(f"next-moves{suffix}"), 760)
+            section(page, page.get_by_role("region", name="Next session"), shot(f"next-moves{suffix}"), 760)
             tab(page, "Character")
             section(page, "#gear", shot(f"gear{suffix}"), 900)
             page.locator(".adv-h", has_text="Upgrades").first.scroll_into_view_if_needed()

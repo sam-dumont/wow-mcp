@@ -41,7 +41,7 @@ The rider stays in the saddle while the mount idles, walks or runs.
 
 ## The upgrades list
 
-![The auction house list starts with Shadoweave Shoulders, Shadoweave Mask and Underworld Band. Dungeon and world drops appear in their own groups below.](../images/upgrades.webp)
+![The upgrade table by slot, weakest first: Cleansed Vilebranch Icon for the empty trinket, then Underworld Band, Satyrmane Sash and Shadoweave Shoulders, each with its gain, when it opens and where to get it.](../images/upgrades.webp)
 
 Every item has the same badge and says what it does to its slot: "70% → 91% on your chest"
 ("empty → 91%" for an empty slot).

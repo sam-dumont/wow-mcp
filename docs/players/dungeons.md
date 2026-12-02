@@ -8,7 +8,7 @@ other dungeon around your level is one line with why not yet ("only if a group i
 "opens at 46"), and the line opens to the same details. The one worth running now is also the
 Overview's Dungeon move.
 
-![Zul’Farrak lists gear drops, a quest handed in outside and the party from Nibbet’s last run. Uldaman lists Explorer’s League Lodestar as a quest reward.](../images/dungeons.webp)
+![Razorfen Downs, worth a run for its 14 hand-ins: its quests, a drop for Nibbet and the party from the last run. Uldaman is worth a run for its quests too.](../images/dungeons.webp)
 
 ## What to do with it
 
