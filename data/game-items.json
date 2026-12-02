@@ -57,8 +57,10 @@
   },
   "equip_not_scored": {
    "effects": {
+    "against a creature type, not scored (as the Forever Leveling BiS addon)": 38,
+    "against a creature type, on top of plain attack power": 2,
+    "in Forest and Grassland areas, half scored (as the Forever Leveling BiS addon)": 1,
     "on top of an always-on line of the same kind": 22,
-    "only against a creature type": 2,
     "only in Cavernous or Underground areas, not a scored stat": 1,
     "only in Desert areas, not a scored stat": 1,
     "only in Forest and Grassland areas, not a scored stat": 3,
@@ -79250,15 +79252,14 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
-   "stats": {
-    "ap": 78
-   },
+   "stats": {},
    "from": "hotfix",
    "conditional": [
     {
      "stats": {
       "ap": 78
      },
+     "scored": {},
      "when": "against Undead"
     }
    ],
@@ -121443,6 +121444,9 @@
      "stats": {
       "mp5": 9
      },
+     "scored": {
+      "mp5": 9
+     },
      "when": "in Haunted areas"
     }
    ]
@@ -133562,7 +133566,6 @@
    ],
    "unique": true,
    "stats": {
-    "ap": 60,
     "dps": 58.48484848484849,
     "hitRating": 20,
     "sta": 20
@@ -133573,6 +133576,7 @@
      "stats": {
       "ap": 60
      },
+     "scored": {},
      "when": "against Beasts"
     }
    ]
@@ -133744,7 +133748,6 @@
     140
    ],
    "stats": {
-    "ap": 48,
     "dps": 44.79166666666667
    },
    "from": "era",
@@ -133753,6 +133756,7 @@
      "stats": {
       "ap": 48
      },
+     "scored": {},
      "when": "against Dragonkin"
     }
    ]
@@ -133771,7 +133775,6 @@
     274
    ],
    "stats": {
-    "ap": 117,
     "dps": 58.46153846153846
    },
    "from": "era",
@@ -133780,6 +133783,7 @@
      "stats": {
       "ap": 117
      },
+     "scored": {},
      "when": "against Dragonkin"
     }
    ]
@@ -133798,7 +133802,6 @@
     246
    ],
    "stats": {
-    "ap": 117,
     "dps": 58.42857142857143
    },
    "from": "era",
@@ -133807,6 +133810,7 @@
      "stats": {
       "ap": 117
      },
+     "scored": {},
      "when": "against Demons"
     }
    ]
@@ -156546,7 +156550,6 @@
    "class": 4,
    "subclass": 4,
    "stats": {
-    "ap": 81,
     "armor": 657,
     "sta": 20
    },
@@ -156556,6 +156559,7 @@
      "stats": {
       "ap": 81
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -156569,7 +156573,6 @@
    "class": 4,
    "subclass": 3,
    "stats": {
-    "ap": 81,
     "armor": 370,
     "sta": 20
    },
@@ -156579,6 +156582,7 @@
      "stats": {
       "ap": 81
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -156592,7 +156596,6 @@
    "class": 4,
    "subclass": 2,
    "stats": {
-    "ap": 81,
     "armor": 176,
     "sta": 20
    },
@@ -156602,6 +156605,7 @@
      "stats": {
       "ap": 81
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -156615,7 +156619,6 @@
    "class": 4,
    "subclass": 4,
    "stats": {
-    "ap": 45,
     "armor": 287,
     "sta": 10
    },
@@ -156625,6 +156628,7 @@
      "stats": {
       "ap": 45
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -156653,7 +156657,6 @@
    "class": 4,
    "subclass": 3,
    "stats": {
-    "ap": 45,
     "armor": 162,
     "sta": 10
    },
@@ -156663,6 +156666,7 @@
      "stats": {
       "ap": 45
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -156676,7 +156680,6 @@
    "class": 4,
    "subclass": 2,
    "stats": {
-    "ap": 45,
     "armor": 77,
     "sta": 10
    },
@@ -156686,6 +156689,7 @@
      "stats": {
       "ap": 45
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -160156,15 +160160,14 @@
    "class": 4,
    "subclass": 7,
    "unique": true,
-   "stats": {
-    "ap": 15
-   },
+   "stats": {},
    "from": "era",
    "conditional": [
     {
      "stats": {
       "ap": 15
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -162979,7 +162982,6 @@
    "subclass": 2,
    "stats": {
     "agi": 6,
-    "ap": 30,
     "armor": 84,
     "hitRating": 10,
     "sta": 7
@@ -162990,6 +162992,7 @@
      "stats": {
       "ap": 30
      },
+     "scored": {},
      "when": "against Mechanicals"
     }
    ]
@@ -167539,7 +167542,6 @@
     114
    ],
    "stats": {
-    "ap": 39,
     "dps": 36.458333333333336
    },
    "from": "era",
@@ -167548,6 +167550,7 @@
      "stats": {
       "ap": 39
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -171531,7 +171534,6 @@
     207
    ],
    "stats": {
-    "ap": 117,
     "dps": 50.73529411764706
    },
    "from": "era",
@@ -171540,6 +171542,7 @@
      "stats": {
       "ap": 117
      },
+     "scored": {},
      "when": "against Dragonkin"
     }
    ]
@@ -173060,15 +173063,14 @@
    "class": 4,
    "subclass": 7,
    "allow": 2,
-   "stats": {
-    "ap": 36
-   },
+   "stats": {},
    "from": "era",
    "conditional": [
     {
      "stats": {
       "ap": 36
      },
+     "scored": {},
      "when": "against Dragonkin"
     }
    ]
@@ -190450,7 +190452,6 @@
    ],
    "stats": {
     "agi": 5,
-    "ap": 36,
     "dps": 38.92857142857143
    },
    "from": "era",
@@ -190459,6 +190460,7 @@
      "stats": {
       "ap": 36
      },
+     "scored": {},
      "when": "against Elementals"
     }
    ]
@@ -193809,7 +193811,6 @@
     243
    ],
    "stats": {
-    "ap": 75,
     "critRating": 28,
     "dps": 59.411764705882355,
     "sta": 15
@@ -193820,6 +193821,7 @@
      "stats": {
       "ap": 75
      },
+     "scored": {},
      "when": "against Elementals"
     }
    ]
@@ -202667,7 +202669,6 @@
     288
    ],
    "stats": {
-    "ap": 141,
     "dps": 61.53846153846154
    },
    "from": "era",
@@ -202676,6 +202677,7 @@
      "stats": {
       "ap": 141
      },
+     "scored": {},
      "when": "against Dragonkin"
     }
    ]
@@ -202694,7 +202696,6 @@
     172
    ],
    "stats": {
-    "ap": 60,
     "dps": 47.142857142857146
    },
    "from": "era",
@@ -202703,6 +202704,7 @@
      "stats": {
       "ap": 60
      },
+     "scored": {},
      "when": "against Dragonkin"
     }
    ]
@@ -207285,7 +207287,6 @@
     288
    ],
    "stats": {
-    "ap": 141,
     "dps": 61.53846153846154
    },
    "from": "era",
@@ -207294,6 +207295,7 @@
      "stats": {
       "ap": 141
      },
+     "scored": {},
      "when": "against Dragonkin"
     }
    ]
@@ -207312,7 +207314,6 @@
     172
    ],
    "stats": {
-    "ap": 60,
     "dps": 47.142857142857146
    },
    "from": "era",
@@ -207321,6 +207322,7 @@
      "stats": {
       "ap": 60
      },
+     "scored": {},
      "when": "against Dragonkin"
     }
    ]
@@ -230151,15 +230153,14 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
-   "stats": {
-    "ap": 157
-   },
+   "stats": {},
    "from": "era",
    "conditional": [
     {
      "stats": {
       "ap": 157
      },
+     "scored": {},
      "when": "against Demons and Undead"
     }
    ]
@@ -230611,7 +230612,6 @@
    "class": 4,
    "subclass": 2,
    "stats": {
-    "ap": 108,
     "armor": 210,
     "critRating": 14,
     "sta": 23
@@ -230622,6 +230622,7 @@
      "stats": {
       "ap": 108
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -230635,7 +230636,6 @@
    "class": 4,
    "subclass": 4,
    "stats": {
-    "ap": 108,
     "armor": 792,
     "critRating": 14,
     "sta": 23
@@ -230646,6 +230646,7 @@
      "stats": {
       "ap": 108
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -230659,7 +230660,6 @@
    "class": 4,
    "subclass": 3,
    "stats": {
-    "ap": 108,
     "armor": 446,
     "critRating": 14,
     "sta": 23
@@ -230670,6 +230670,7 @@
      "stats": {
       "ap": 108
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -230684,7 +230685,6 @@
    "subclass": 3,
    "stats": {
     "agi": 13,
-    "ap": 60,
     "armor": 195,
     "sta": 10
    },
@@ -230694,6 +230694,7 @@
      "stats": {
       "ap": 60
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -230708,7 +230709,6 @@
    "subclass": 2,
    "stats": {
     "agi": 13,
-    "ap": 60,
     "armor": 92,
     "sta": 10
    },
@@ -230718,6 +230718,7 @@
      "stats": {
       "ap": 60
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -230731,7 +230732,6 @@
    "class": 4,
    "subclass": 4,
    "stats": {
-    "ap": 60,
     "armor": 346,
     "sta": 10,
     "str": 13
@@ -230742,6 +230742,7 @@
      "stats": {
       "ap": 60
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -230756,7 +230757,6 @@
    "subclass": 2,
    "stats": {
     "agi": 10,
-    "ap": 81,
     "armor": 131,
     "critRating": 14,
     "sta": 10
@@ -230767,6 +230767,7 @@
      "stats": {
       "ap": 81
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -230780,7 +230781,6 @@
    "class": 4,
    "subclass": 4,
    "stats": {
-    "ap": 81,
     "armor": 495,
     "critRating": 14,
     "int": 10,
@@ -230792,6 +230792,7 @@
      "stats": {
       "ap": 81
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -230806,7 +230807,6 @@
    "subclass": 3,
    "stats": {
     "agi": 10,
-    "ap": 81,
     "armor": 279,
     "critRating": 14,
     "sta": 10
@@ -230817,6 +230817,7 @@
      "stats": {
       "ap": 81
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -231076,7 +231077,6 @@
    "subclass": 2,
    "stats": {
     "agi": 10,
-    "ap": 45,
     "armor": 92,
     "defense": 8,
     "sta": 13
@@ -231087,6 +231087,7 @@
      "stats": {
       "ap": 45
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -231101,7 +231102,6 @@
    "subclass": 2,
    "stats": {
     "agi": 10,
-    "ap": 45,
     "armor": 131,
     "defense": 10,
     "sta": 24
@@ -231112,6 +231112,7 @@
      "stats": {
       "ap": 45
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -231126,7 +231127,6 @@
    "subclass": 2,
    "stats": {
     "agi": 14,
-    "ap": 45,
     "armor": 210,
     "defense": 12,
     "sta": 35
@@ -231137,6 +231137,7 @@
      "stats": {
       "ap": 45
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -231351,7 +231352,6 @@
    "class": 4,
    "subclass": 4,
    "stats": {
-    "ap": 45,
     "armor": 346,
     "defense": 8,
     "sta": 13,
@@ -231363,6 +231363,7 @@
      "stats": {
       "ap": 45
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -231377,7 +231378,6 @@
    "subclass": 4,
    "stats": {
     "agi": 10,
-    "ap": 45,
     "armor": 495,
     "defense": 10,
     "sta": 24
@@ -231388,6 +231388,7 @@
      "stats": {
       "ap": 45
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -231401,7 +231402,6 @@
    "class": 4,
    "subclass": 4,
    "stats": {
-    "ap": 45,
     "armor": 792,
     "defense": 12,
     "sta": 35,
@@ -231413,6 +231413,7 @@
      "stats": {
       "ap": 45
      },
+     "scored": {},
      "when": "against Undead"
     }
    ]
@@ -278173,7 +278174,7 @@
     "armor": 37,
     "heal": 14,
     "int": 10,
-    "mp5": 4,
+    "mp5": 2,
     "sp": 5
    },
    "from": "hotfix",
@@ -278181,6 +278182,9 @@
     {
      "stats": {
       "mp5": 4
+     },
+     "scored": {
+      "mp5": 2
      },
      "when": "in Forest and Grassland areas"
     }

@@ -706,8 +706,10 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
     weight. "+X damage and healing" (spell power equal to healing in the
     item table) is one stat, `dmgheal`; school damage counts on top, never
     capped. "+X Weapon Damage" by weapon_damage_weight. An equip effect
-    that works only in some areas or against one creature type counts in
-    full (its item names the condition: `conditional`). The set share
+    that works only in some areas or against one creature type counts as
+    the Forever Leveling BiS addon counts it, already in the item's stats
+    (tools/game_items/export.py condition_share; the item names the
+    condition: `conditional`). The set share
     (reference()) counts on every piece. Procs, on-use effects and a
     shield's own block value aren't in any client table: zero."""
     st = info["stats"]

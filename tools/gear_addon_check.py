@@ -219,7 +219,7 @@ def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_fro
     # Each item's conditional lines (tools/game_items/export.py `conditional`), from this
     # file or another (the comparison before they were scored takes the list from after).
     cgame = json.loads(conditional_from.read_text(encoding="utf-8")) if conditional_from else game
-    conditional = {k: {s: v for c in e.get("conditional") or [] for s, v in c["stats"].items()}
+    conditional = {k: {s: v for c in e.get("conditional") or [] for s, v in c.get("scored", c["stats"]).items()}
                    for k, e in cgame["items"].items() if e.get("conditional")}
     items = addon_items(addon)
     effects = lua_table(addon / "Data" / "ItemEffects.lua", "ns.ItemEffects")

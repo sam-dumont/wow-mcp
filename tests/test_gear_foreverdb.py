@@ -145,15 +145,15 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                     if extra:
                         added += 1
                         info = {**info, "stats": {k: v - (extra.get(k) or 0) for k, v in info["stats"].items()}}
-                    # Nor "+X Weapon Damage" (no weight) or an area-only line (2026-12-02: we score
-                    # both, as the Forever Leveling BiS addon does). Its attack power against one
-                    # creature type, ForeverDB counts as we do (Seal of the Dawn).
-                    drop = {"wpndmg": info["stats"].get("wpndmg") or 0}
+                    # Nor "+X Weapon Damage" (no weight) or an area-only line, and ForeverDB counts
+                    # attack power against one creature type in full (Seal of the Dawn): we score
+                    # each as the Forever Leveling BiS addon does (2026-12-02).
+                    st = {**info["stats"], "wpndmg": 0}
                     for c in game[str(iid)].get("conditional") or []:
-                        if c["when"].startswith("in "):
-                            drop.update(c["stats"])
-                    if any(drop.values()):
-                        info = {**info, "stats": {k: v - (drop.get(k) or 0) for k, v in info["stats"].items()}}
+                        for k, v in c["stats"].items():
+                            st[k] = (st.get(k) or 0) - (c["scored"].get(k) or 0) + (0 if c["when"].startswith("in ")
+                                                                                     else v)
+                    info = {**info, "stats": {k: v for k, v in st.items() if v}}
                     if game[str(iid)].get("table_dps"):
                         # Nor the weapon damage the game cuts on a caster weapon (itemfacts.caster_damage).
                         info = {**info, "stats": {**info["stats"], "dps": game[str(iid)]["table_dps"]}}

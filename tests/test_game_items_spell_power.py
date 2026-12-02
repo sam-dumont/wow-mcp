@@ -192,18 +192,20 @@ def test_other_equip_lines(items, iid, key, value):
     assert items[iid]["stats"][key] == value
 
 
-@pytest.mark.parametrize("iid, key, value, when", [
-    ("279892", "mp5", 4, "in Forest and Grassland areas"),  # Wisdom of Ursol
-    ("18472", "mp5", 9, "in Haunted areas"),                # Royal Seal of Eldre'Thalas
-    ("13209", "ap", 78, "against Undead"),                  # Seal of the Dawn
+@pytest.mark.parametrize("iid, key, value, scored, when", [
+    ("279892", "mp5", 4, 2, "in Forest and Grassland areas"),  # Wisdom of Ursol: half
+    ("18472", "mp5", 9, 9, "in Haunted areas"),                # Royal Seal of Eldre'Thalas: in full
+    ("13209", "ap", 78, 0, "against Undead"),                  # Seal of the Dawn: nothing
 ])
-def test_a_conditional_equip_effect_counts_in_full_and_says_when(items, iid, key, value, when):
+def test_a_conditional_equip_effect_counts_as_the_addon_counts_it(items, iid, key, value, scored, when):
     """An effect that applies only under a condition the spell's own data
     states (SpellCastingRequirements' areas, an aura against one creature
-    type) is scored in full when the item has no always-on line of that kind
-    (owner, 2026-12-02), and the item keeps the condition for the page."""
-    assert items[iid]["stats"][key] == value, items[iid]["name"]
-    assert items[iid]["conditional"] == [{"stats": {key: value}, "when": when}]
+    type) counts as the Forever Leveling BiS addon counts it (owner,
+    2026-12-02; tools/game_items/export.py condition_share), and the item
+    keeps the game's number and the condition for the page."""
+    assert (items[iid]["stats"].get(key) or 0) == scored, items[iid]["name"]
+    assert items[iid]["conditional"] == [{"stats": {key: value}, "scored": {key: scored} if scored else {},
+                                          "when": when}]
     assert items["18537"]["stats"]["ap"] == 30  # Counterattack Lodestone: its plain attack power, not the extra
     assert items["271905"]["stats"]["mp5"] == 3 and "conditional" not in items["271905"]  # Enriched Seal's extra
     left = gear.game_items()["source"]["equip_not_scored"]["effects"]
@@ -217,9 +219,14 @@ def test_a_conditional_spell_on_a_made_up_item():
 
     left: collections.Counter = collections.Counter()
     stats = {"mp5": 3, "sta": 7}
-    got = ex.add_conditional(stats, [("in Marsh areas", {"mp5": 6, "ap": 20}), ("in some areas", {})], left)
-    assert stats == {"mp5": 3, "sta": 7, "ap": 20} and got == [{"stats": {"ap": 20}, "when": "in Marsh areas"}]
-    assert left == {ex.ON_TOP: 1, "only in some areas, not a scored stat": 1}
+    got = ex.add_conditional(stats, [("in Marsh areas", {"mp5": 6, "ap": 20}), ("in some areas", {}),
+                                     ("in Forest areas", {"heal": 9}), ("against Beasts", {"rap": 40})], left)
+    assert stats == {"mp5": 3, "sta": 7, "ap": 20, "heal": 4.5}
+    assert got == [{"stats": {"ap": 20}, "scored": {"ap": 20}, "when": "in Marsh areas"},
+                   {"stats": {"heal": 9}, "scored": {"heal": 4.5}, "when": "in Forest areas"},
+                   {"stats": {"rap": 40}, "scored": {}, "when": "against Beasts"}]
+    assert left == {ex.ON_TOP: 1, "only in some areas, not a scored stat": 1, ex.HALF_SCORED: 1,
+                    ex.NOT_SCORED_VERSUS: 1}
     assert ex.creature_types(32) == "Undead" and ex.creature_types(4 | 32) == "Demons and Undead"
     assert ex.area_words([{"ID": "5", "Description_lang": "Restores $s1 Mana per 5 sec in Forest and Grassland "
                                                          "areas."}]) == {"5": "in Forest and Grassland areas"}

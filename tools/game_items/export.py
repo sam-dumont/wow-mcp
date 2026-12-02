@@ -47,10 +47,12 @@ ladder items equal):
   schools but not all) is left out and counted in `source.equip_not_scored`;
 - "+X Weapon Damage" (item stat 83) as `wpndmg`;
 - an equip spell that works only under a condition (SpellCastingRequirements'
-  areas, an attack power aura against one creature type): counted in full
-  when the item has no always-on line of that kind, the condition kept in
-  the item's `conditional` list (owner, 2026-12-02); on top of an always-on
-  line, left out and counted in `source.equip_not_scored`;
+  areas, an attack power aura against one creature type): counted as the
+  Forever Leveling BiS addon counts it (condition_share: against a creature
+  type nothing, in Forest and Grassland areas half, in other areas in full)
+  when the item has no always-on line of that kind, the condition and the
+  game's number kept in the item's `conditional` list (owner, 2026-12-02); on
+  top of an always-on line, left out and counted in `source.equip_not_scored`;
 - a caster weapon's spell power, which Forever adds in the game from the
   item's own flags (ItemSparse Flags_4): 0x200 gives "+X damage and
   healing" of twice the item's stat budget (RandPropPoints, first column),
@@ -495,22 +497,58 @@ def when(sid: str, conds: dict[str, str], areas: dict[str, str], effects: list[t
     return None
 
 
+# How much of a conditional line the score counts, as the Forever Leveling BiS
+# addon v1.9.0 counts it (owner, 2026-12-02: the same as the addon). The addon
+# has no rule in code; its item data does it item by item, and these are the
+# cases it covers: attack power against one creature type counts nothing
+# (Data/Items.lua 3551, Seal of the Dawn: no attack power among its stats); an
+# area bonus in Forest and Grassland areas counts half (Data/Overrides.lua
+# 19-21, Wisdom of Ursol: 2 mana per 5 of 4, "half ships, like the other
+# Forest/Grassland bonuses"); another area's counts in full (Data/Overrides.lua
+# 18, Royal Seal of Eldre'Thalas: its 9 mana per 5 "in Haunted areas"). A
+# condition the addon has no case for (an aura it needs) counts nothing.
+HALF_AREAS = ("Forest", "Grassland")
+NOT_SCORED_VERSUS = "against a creature type, not scored (as the Forever Leveling BiS addon)"
+HALF_SCORED = "in Forest and Grassland areas, half scored (as the Forever Leveling BiS addon)"
+
+
+def condition_share(when_: str) -> float:
+    """The part of a conditional line the score counts (above)."""
+    if when_.startswith("in ") and when_ != "in some areas":
+        return 0.5 if any(w in when_.split() for w in HALF_AREAS) else 1.0
+    if when_ == "in some areas":
+        return 1.0
+    return 0.0
+
+
+def _num(v: float) -> float | int:
+    return int(v) if float(v).is_integer() else v
+
+
 def add_conditional(stats: dict[str, float], cond: list[tuple[str, dict[str, float]]],
                     not_scored: collections.Counter) -> list[dict]:
-    """A conditional spell's lines into `stats` in full, each where the item
-    has no line of that kind already; -> the item's `conditional` list
-    ([{"stats": {"ap": 78}, "when": "against Undead"}]). The rest is counted."""
+    """A conditional spell's lines into `stats` at the addon's share
+    (condition_share), each where the item has no line of that kind already;
+    -> the item's `conditional` list: the game's numbers, what the score
+    counts and the condition ([{"stats": {"ap": 78}, "scored": {}, "when":
+    "against Undead"}]). The rest is counted in `not_scored`."""
     out = []
     for when_, lines in cond:
-        got = {}
+        got, scored = {}, {}
+        share = condition_share(when_)
         for key, v in lines.items():
             if key in stats or (key in ("sp", "heal") and "dmgheal" in stats):
                 not_scored[ON_TOP] += 1
-            else:
-                stats[key] = v
-                got[key] = int(v) if float(v).is_integer() else v
+                continue
+            got[key] = _num(v)
+            if share:
+                stats[key] = scored[key] = _num(v * share)
+            if share == 0:
+                not_scored[NOT_SCORED_VERSUS if when_.startswith("against") else f"only {when_}, not scored"] += 1
+            elif share < 1:
+                not_scored[HALF_SCORED] += 1
         if got:
-            out.append({"stats": got, "when": when_})
+            out.append({"stats": got, "scored": scored, "when": when_})
         elif not lines:
             not_scored[f"{'only ' + when_ if not when_.startswith('only') else when_}, not a scored stat"] += 1
     return out
@@ -541,14 +579,14 @@ def spell_effects(rows: list[dict]) -> dict[str, list[tuple[int, int, float]]]:
 # Grassland areas"), a SpellAuraRestrictions row (an aura or state it
 # needs), or attack power against one creature type only (auras 102/131:
 # Seal of the Dawn, undead). The hotfix cache's rows of both tables count
-# as the file's (HOTFIX_EFFECT_TABLES). Scored in full, as the owner decided
-# (2026-12-02: "we need to have the same data so we score that too"), when
-# the item has no always-on line of that kind; the item keeps the condition
-# (`conditional`) so the page says it. An extra on top of an always-on line
+# as the file's (HOTFIX_EFFECT_TABLES). Scored as the Forever Leveling BiS
+# addon scores it (owner, 2026-12-02: condition_share below), when the item
+# has no always-on line of that kind; the item keeps the condition and the
+# game's number (`conditional`) so the page says it. An extra on top of an always-on line
 # ("an additional 6 mana in a Forest": Enriched Seal) isn't scored, as the
 # Forever Leveling BiS addon doesn't: counted in source.equip_not_scored.
 ONLY_IN_AREAS, ONLY_WITH_AURA = "only in some areas", "only under an aura condition"
-ONLY_VERSUS_CREATURE = "only against a creature type"
+ONLY_VERSUS_CREATURE = "against a creature type, on top of plain attack power"
 ON_TOP = "on top of an always-on line of the same kind"
 # SpellEffect EffectMiscValue_0 of auras 102/131: creature types as bits (1 << (type - 1)).
 CREATURE_TYPES = ("Beasts", "Dragonkin", "Demons", "Elementals", "Giants", "Undead", "Humanoids", "Critters",

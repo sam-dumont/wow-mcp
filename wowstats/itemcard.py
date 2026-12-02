@@ -142,6 +142,8 @@ def stat_lines(stats: dict, conditional: list[dict] | None = None) -> tuple[list
     in some areas, against one creature type) says it: "Equip: +78 Attack
     Power. Only against Undead." """
     when = {k: c["when"] for c in conditional or [] for k in c.get("stats") or {}}
+    # The game's number, whatever part of it the score counts.
+    stats = {**stats, **{k: v for c in conditional or [] for k, v in (c.get("stats") or {}).items()}}
     white = [fmt.format(_num(stats[k])) for k, fmt in WHITE if stats.get(k)]
     green = []
     sp, heal = stats.get("sp"), stats.get("heal")

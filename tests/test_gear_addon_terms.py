@@ -34,10 +34,11 @@ def test_edgemasters_handguards_score_their_weapon_damage():
 
 def test_the_card_says_when_a_line_works():
     """Where the item is shown in detail, a conditional line says its condition."""
-    _, green = itemcard.stat_lines({"ap": 78}, [{"stats": {"ap": 78}, "when": "against Undead"}])
+    # The game's number, whatever part the score counts.
+    _, green = itemcard.stat_lines({}, [{"stats": {"ap": 78}, "scored": {}, "when": "against Undead"}])
     assert green == ["Equip: +78 Attack Power. Only against Undead."]
-    _, green = itemcard.stat_lines({"mp5": 4, "wpndmg": 1},
-                                   [{"stats": {"mp5": 4}, "when": "in Forest and Grassland areas"}])
+    _, green = itemcard.stat_lines({"mp5": 2, "wpndmg": 1},
+                                   [{"stats": {"mp5": 4}, "scored": {"mp5": 2}, "when": "in Forest and Grassland areas"}])
     assert green == ["Equip: Restores 4 mana per 5 sec. Only in Forest and Grassland areas.",
                      "Equip: +1 Weapon Damage."]
 
@@ -45,7 +46,8 @@ def test_the_card_says_when_a_line_works():
 def test_the_gear_answer_names_the_condition():
     ref = gear.reference()
     out = gear._item_out(ref, 13209, ref.item(13209))
-    assert out["stats"]["ap"] == 78 and out["conditional"] == [{"stats": {"ap": 78}, "when": "against Undead"}]
+    assert "ap" not in out["stats"]  # not scored, as the addon
+    assert out["conditional"] == [{"stats": {"ap": 78}, "scored": {}, "when": "against Undead"}]
     assert "conditional" not in gear._item_out(ref, 14551, ref.item(14551))
 
 
@@ -53,8 +55,8 @@ def test_the_gear_answer_names_the_condition():
 
 # What still differs from Forever Leveling BiS v1.9.0, each with its cause (tools/gear_addon_check.py).
 EXPLAINED = {
-    # Seal of the Dawn: the addon scores 0, Wisdom of Ursol half (its Data/Overrides.lua); we score both in full.
-    "conditional effects": {13209, 279892},
+    # Scored as the addon scores them (tools/game_items/export.py condition_share).
+    "conditional effects": set(),
     # The game splits these weapons' damage into an elemental hit, or the addon shows a minimum of 2.
     "weapon DPS": {7682, 13952, 17780, 285275, 285276, 285277, 285278},
     # Darkwater Talwar: the addon's hand fix (+6 attack power) is its value of a chance-on-hit spell, a proc;
