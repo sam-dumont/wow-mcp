@@ -231,8 +231,10 @@ patch of 1 December 2026 ([notes](https://news.blizzard.com/en-us/article/243152
   patch is not scaled. Item effects turn health into stamina at the same value.
 - **Drinks give 25% more mana.** The client tables hold the drinks before the patch, so D is theirs x 1.25:
   casters' spirit and mp5 are worth a fifth less.
-- **Enemy damage +20% in the open world, +10% in dungeons of 50 and up; creature health unchanged.** Not
-  read by the tables (stamina is judged).
+- **Enemies hit harder; they do not have more health.** The notes raise the damage of every open-world
+  enemy by 20% and of enemies in dungeons of level 50 and up by 10%, and leave lower dungeons alone. They
+  say nothing about creature health, so the creature health multiplier stays 1.0 and a kill takes as long
+  as before. The damage change is not read by the tables (stamina is judged).
 
 `export.py --check` fails with a sentence when the stored tables were built with another ruleset, or when
 `data/kb/rules.json` carries one of these facts (`kb` names the rule) with another value: a knowledge base
