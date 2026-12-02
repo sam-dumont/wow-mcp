@@ -71,11 +71,11 @@ def test_past_the_cap_the_least_recently_used_closes(env):
     first = answers(b)
     assert drive.workspace(env, "Alpha-Fixture") is a  # Alpha is now the more recent
     c = drive.workspace(env, "Charlie-Fixture")
-    assert {k[1] for k in drive._WS} == {"alpha-fixture", "charlie-fixture"}
+    assert {k[-1] for k in drive._WS} == {"alpha-fixture", "charlie-fixture"}
     assert child_of(b) is None  # Bravo's DuckDB child ended with it
     assert drive.health()["analysis_workspaces"] == 2 and drive.health()["analysis_workspaces_max"] == 2
     assert answers(drive.workspace(env, "Bravo-Fixture")) == first  # rebuilt, same answers
-    assert {k[1] for k in drive._WS} == {"charlie-fixture", "bravo-fixture"}  # Alpha was the oldest
+    assert {k[-1] for k in drive._WS} == {"charlie-fixture", "bravo-fixture"}  # Alpha was the oldest
     assert any(x is c for x in drive._WS.values())
 
 
@@ -90,11 +90,11 @@ def test_a_held_workspace_never_closes_mid_request(env):
         other = threading.Thread(target=lambda: [drive.workspace(env, n) for n in ("Other-Fixture", "Third-Fixture")])
         other.start()
         other.join()
-        assert {k[1] for k in drive._WS} == {CHAR.lower(), "third-fixture"}
+        assert {k[-1] for k in drive._WS} == {CHAR.lower(), "third-fixture"}
         assert any(x is w for x in drive._WS.values())
         assert drive.health()["analysis_workspaces_held"] == 1
         assert answers(w) == before and w.worker.starts == starts  # the same child answered throughout
-    assert w.users == 0 and {k[1] for k in drive._WS} == {CHAR.lower(), "third-fixture"}
+    assert w.users == 0 and {k[-1] for k in drive._WS} == {CHAR.lower(), "third-fixture"}
     assert drive.sweep(now=time.monotonic() + FAR) == 2 and drive._WS == {}
 
 
@@ -125,3 +125,17 @@ def test_the_limits_come_from_the_environment():
     assert drive.read_limits({"ANALYSIS_WORKSPACES_MAX": "3", "ANALYSIS_WORKSPACE_IDLE_S": "0"}) == [3, 0]
     with pytest.raises(ValueError, match="ANALYSIS_WORKSPACES_MAX"):
         drive.read_limits({"ANALYSIS_WORKSPACES_MAX": "lots"})
+
+
+def test_a_workspace_is_one_stores_never_another_s(env):
+    """The full suite's flake on #480: a test's tenant-0 workspace of this
+    character, built on its own fake store, answered the next test's call on
+    another store (0 levels, the other data's as_of), its freshness read from
+    the first store. A workspace is keyed by the store it reads too."""
+    from wowstats.stores import Store
+
+    one, two = Store(vl_url="http://one.invalid"), Store(vl_url="http://two.invalid")
+    a = drive.workspace(env, CHAR, one)
+    assert drive.workspace(env, CHAR, one) is a and drive.warm(env, CHAR, one)
+    assert not drive.warm(env, CHAR, two)
+    assert drive.workspace(env, CHAR, two) is not a

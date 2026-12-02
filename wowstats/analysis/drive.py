@@ -241,6 +241,17 @@ def _outdated(w: Workspace) -> bool:
         return False
 
 
+def _ws_key(env: dict, char: str, store=None) -> tuple:
+    """A workspace's key: the character, the tenant, and the store its events
+    come from. A workspace is one store's snapshot, and its freshness is read
+    from that store (_outdated): a call on another store (another URL, archive
+    or stream) never answers from it."""
+    from wowstats.stores import tenant_of
+
+    where = tuple(getattr(store, k, None) for k in ("vl_url", "vl_archive_url", "logs_filter"))
+    return (tenant_of(env, store), where, char.lower())
+
+
 def workspace(env: dict, char: str, store=None) -> Workspace:
     """The character's workspace, built when none is open, the open one is
     older than CACHE_S, or the character's events changed since it was built
@@ -249,9 +260,7 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
     snapshot, the next one gets the new data. Past the cap or idle, `sweep`
     closes it, and the next call builds it again from the same events: the
     same answers, only slower."""
-    from wowstats.stores import tenant_of
-
-    key = (tenant_of(env, store), char.lower())
+    key = _ws_key(env, char, store)
     _limits[:] = read_limits(env)
     held = _HELD.get()
     with _LOCK:
@@ -285,10 +294,8 @@ def warm(env: dict, char: str, store=None) -> bool:
     """The character's workspace is open and not past CACHE_S: the next call
     on it answers without a build. Reads nothing (the MCP's task decision,
     wowstats.mcp.tasks): a change in the events since is the call's to find."""
-    from wowstats.stores import tenant_of
-
     with _LOCK:
-        w = _WS.get((tenant_of(env, store), char.lower()))
+        w = _WS.get(_ws_key(env, char, store))
     return w is not None and time.time() - w.at <= CACHE_S
 
 
