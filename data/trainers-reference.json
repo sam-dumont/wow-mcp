@@ -2,8 +2,8 @@
  "schema": 1,
  "source": {
   "polestar": {
-   "tag": "v0.4.4.1",
-   "commit": "202e66e7a81d5be3673a336c432609aac722e036",
+   "tag": "v0.4.4.2",
+   "commit": "5c8ae36b4b91d464b1492b80314ba8ea98f2e59f",
    "licence": "GPL-3.0",
    "files": [
     "addon/Polestar_Guides/Guides.lua",
