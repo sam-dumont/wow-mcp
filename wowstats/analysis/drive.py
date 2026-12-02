@@ -77,7 +77,7 @@ def lane_scope(lane):
     the call is that lane's (LANE), whichever lane comes first. No lane: the
     call is as it always was. Inside a lane already (the server's runner),
     another lane's name is refused."""
-    lid = str(lane or "").strip()[:KEY_CHARS]
+    lid = str(lane or "").strip()
     mine = LANE.get()
     if lid and mine and lid != mine:
         raise LaneRefused(f"this conversation is lane {mine}: its calls are lane {mine}'s, not lane {lid}'s")
@@ -1639,7 +1639,8 @@ def _key_held(run: dict, finding) -> str | None:
     lanes that go at once never replace each other's findings. None: the
     key is free, or this lane's own (proposed again, it replaces it)."""
     lid = LANE.get()
-    key = str(finding.get("key") or "").strip().lower() if lid and isinstance(finding, dict) else ""  # as verify keys it
+    # The key as the judge stores it (verify.check).
+    key = str(finding.get("key") or "").strip().lower() if lid and isinstance(finding, dict) else ""
     other = (run["verified"].get(key) or {}).get("lane") if key else None
     if other and other != lid:
         return (f"key {key!r} is lane {other}'s finding in this run: lane {lid} gives its own finding a key of its "
@@ -1672,7 +1673,8 @@ def submit(env: dict, char: str, pass_: str, answer: dict, store=None, run_id: s
         _with_lanes(env, w, run)
         shut = _lane_shut(run, w.char, run_id)
         if shut:
-            say("analysis_run", "pass handed in", run=run["id"], char=w.char, pass_=pass_, lane=lid, accepted=False,
+            say("analysis_run", "pass handed in", run=run["id"], char=w.char, pass_=pass_,
+                lane=lid[:KEY_CHARS] if lid else None, accepted=False,
                 was=run["pass"], now=run["pass"], why="lane not open" if lid else "another run")
             _save_run(env, w.char, run)
             return {"accepted": False, **({"lane": lid} if lid else {}), "why": shut,

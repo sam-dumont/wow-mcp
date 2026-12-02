@@ -237,7 +237,7 @@ def t_analysis_submit(ctx: T.Ctx, args: dict) -> dict:
 
 
 def _run_id(args: dict) -> str | None:
-    return str(args.get("run") or "").strip()[:32] or None
+    return str(args.get("run") or "").strip() or None
 
 
 def t_analysis_progress(ctx: T.Ctx, args: dict) -> dict:
@@ -340,10 +340,10 @@ S = T.schema
 GOALS = {"type": "string", "maxLength": 600,
          "description": "The player's own words for what they want from the game; kept for the next runs."}
 # Lanes at once, one subagent each: every call of a subagent names its lane.
-LANE = {"type": "string", "maxLength": 64,
+LANE = {"type": "string",
         "description": "Only when lanes run at once, one subagent each: the id of the lane this call is for. "
                        "Leave it out to go lane by lane."}
-RUN = {"type": "string", "maxLength": 32,
+RUN = {"type": "string",
        "description": "With lane: the run id the lane's brief gave (`run`); a call for another run is refused."}
 AT_ONCE = ("With subagents, the lanes can go at once: after start, give each open lane to a subagent that calls "
            "analysis_brief(lane=<id>) and passes the same `lane` (and `run`) on play_sql, query_metric, "
