@@ -53,16 +53,21 @@ def addon_item(it: dict) -> dict:
         out["splpwr"] = st.pop("sp")
         st.pop("heal")
     for k, v in st.items():
-        if k == "dps":
+        if k in ("dps", "wpndmg"):
             continue
         name, per = ITEM_KEYS[k]
         out[name] = out.get(name, 0) + v / per
     return out
 
 
-def addon_score(it: dict, w: dict, off_hand: bool = False) -> float:
+def addon_score(it: dict, w: dict, off_hand: bool = False, cls: str = "") -> float:
     """The addon's sum (above) for one item and a stats table."""
     s = sum(v * (w.get(k) or 0) for k, v in addon_item(it).items())
+    # "+X Weapon Damage": no weight of its own; each hand's DPS weight over 2.4 s, the
+    # ranged one's over 2.8 s, not a wand's (the addon's WeaponDamageWeight, as its
+    # tooltip explains it: every physical hit does X more).
+    ranged = 0 if cls in CASTERS else (w.get("rangedDps") or 0) / 2.8
+    s += (it["stats"].get("wpndmg") or 0) * ((w.get("dps") or 0) / 2.4 + (w.get("ohDps") or 0) / 2.4 + ranged)
     dps = it["stats"].get("dps")
     if dps:
         if it["inv"] in RANGED:
@@ -181,9 +186,9 @@ def test_flb_scores_items_as_we_do(cls, spec, mode):
     flb = parse_flb(gx.flb_string(cls, spec, mode, "dualwield"))
     items = items_for(cls)
     for it in items:
-        assert addon_score(it, flb) == pytest.approx(gear.score_with(info(it), w), abs=1e-6), it["name"]
+        assert addon_score(it, flb, cls=cls) == pytest.approx(gear.score_with(info(it), w), abs=1e-6), it["name"]
         if it["inv"] in (13, 22) and it["stats"].get("dps"):
-            assert addon_score(it, flb, off_hand=True) == pytest.approx(
+            assert addon_score(it, flb, off_hand=True, cls=cls) == pytest.approx(
                 gear.score_with(info(it), w, as_offhand=True), abs=1e-6), it["name"]
 
 
@@ -196,7 +201,7 @@ def test_pawn_ranks_items_as_we_do(cls, spec, mode):
     pw = pawn_import(gx.pawn_string(cls, spec, mode), cls, "dualwield")
     items = [it for it in items_for(cls) if not (cls == "HUNTER" and "rangedHit" in it["stats"])]
     for it in items:
-        assert addon_score(it, pw) == pytest.approx(gear.score_with(info(it), w), abs=1e-3), it["name"]
+        assert addon_score(it, pw, cls=cls) == pytest.approx(gear.score_with(info(it), w), abs=1e-3), it["name"]
 
 
 def test_hunter_pawn_says_what_it_loses():

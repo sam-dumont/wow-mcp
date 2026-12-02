@@ -692,7 +692,11 @@ def test_demo_has_no_gap(browser, base, which, width):
 
 
 BADGE = r"^(BiS|[1-9]?[0-9]%)$"
-TIERS = {"t-bis": (100, 100), "t-epic": (85, 99), "t-rare": (50, 84)}
+# The colour by the floored percent (wowstats.gear TIER_*: at least 97, over 85,
+# over 50, decided 2026-12-01). The percent is floored, so an "85%" or "50%" is
+# either side of its line (85.4% is epic, 85.0% isn't).
+TIERS = {"t-bis": (97, 100), "t-epic": (85, 96), "t-rare": (50, 84)}
+EDGES = {85: {"t-epic", None}, 50: {"t-rare", None}}
 
 
 def badges(page, scope: str) -> list[dict]:
@@ -728,8 +732,8 @@ def check_badge(b: dict) -> None:
     assert re.match(BADGE, b["text"]), b
     pct = 100 if b["text"] == "BiS" else int(b["text"].rstrip("%"))
     tier = next((t for t in TIERS if t in b["cls"].split()), None)
-    want = next((t for t, (lo, hi) in TIERS.items() if lo <= pct <= hi), None)
-    assert tier == want, b  # the doll's colours: orange BiS, purple 85%+, blue 50%+, plain below
+    want = EDGES.get(pct) or {next((t for t, (lo, hi) in TIERS.items() if lo <= pct <= hi), None)}
+    assert tier in want, b  # the doll's colours: orange BiS 97%+, purple 85%+, blue 50%+, plain below
     assert b["label"].endswith("BiS"), b  # said, not only shown
 
 
@@ -826,7 +830,7 @@ def test_public_doll_shows_the_bis_badges(browser, base, width):
     for b in badges(page, "#gear .slot"):
         check_badge(b)
     assert page.locator("#gear .bislegend").is_visible()
-    assert page.locator("#gear .bislegend .bischip").all_text_contents() == ["BiS", "85%+", "50%+"]
+    assert page.locator("#gear .bislegend .bischip").all_text_contents() == ["BiS 97%+", "85%+", "50%+"]
     assert not page.locator("#gear .slot .iup").count()
     assert not page.locator("#advice").inner_text().strip()
     ctx.close()

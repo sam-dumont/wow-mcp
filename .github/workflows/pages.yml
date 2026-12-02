@@ -32,7 +32,11 @@ on:
       - tests/test_model3d_browser.py
       - tests/test_demo_complete_browser.py
       - tests/test_local_demo_complete_browser.py
+      - web/**
       - web/model3d/**
+      - wowstats/gear.py
+      - wowstats/ui.py
+      - wowstats/views.py
       - wowstats/publish.py
       - wowstats/pictures.py
       - wowstats/static.py

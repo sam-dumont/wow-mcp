@@ -422,7 +422,11 @@ ALLOWED = {
              *keys("dungeons[].", ("name", "level", "t")),
              "gear.item_level", "gear.items", "gear.professions", *keys("gear.items[].", ITEM),
              # Each worn slot's BiS standing, the doll's badge (owner, 2026-11-23).
-             "gear.standing", *keys("gear.standing[].", ("slot", "rank", "pct", "label")),
+             "gear.standing", *keys("gear.standing[].", ("slot", "rank", "pct", "label", "badge", "tier")),
+             # What the badges measure against and their legend (redact.BADGES):
+             # the rules' words, nothing of the character's (2026-12-01).
+             "gear.badges", "gear.badges.title", "gear.badges.legend",
+             *keys("gear.badges.legend[].", ("tier", "label", "says")),
              "gear.armory_item_level", "gear.armory_item_level_source", "gear.render", "gear.render.asset",
              "gear.render.refreshed", "gear.render.ext", "gear.items_from", "gear.items_note",
              *keys("gear.professions[].", ("skill_id", "name", "rank", "max_rank", "max_rank_from")), *TALENT_KEYS,

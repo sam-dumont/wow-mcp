@@ -10,8 +10,12 @@ Everything here is in the Character tab: your gear at the top, the upgrades unde
 ![Nibbet’s equipped items surround the character portrait. Scored items show how they compare with the best for that slot. The average item level is 39.8.](../images/gear.webp)
 
 The badge on each item's icon says how close it is to the best you can wear at your level for
-that slot: **BiS** (orange) is the best, then **2nd** or a share like **84%** (purple from 85%,
-blue from 50%, dark below). Rings and trinkets count the best two: a new one replaces the
+that slot: **BiS** (orange) is the best, then a share like **84%**: orange from 97%, purple over 85%,
+blue over 50%, dark below, as the Forever Leveling BiS addon colours it. The line under the
+paperdoll says what "best" leaves out: drops under 1% and, unless you switch them on, PvP rewards.
+When that leaves a better item out, tap the slot: its detail names the item and why, and so does
+the slot's row in the upgrades.
+Rings and trinkets count the best two: a new one replaces the
 weaker, so its line starts from the weaker one's %. Both weapons count as one setup. No badge:
 nothing to measure against.
 
@@ -37,7 +41,7 @@ The rider stays in the saddle while the mount idles, walks or runs.
 
 ## The upgrades list
 
-![The auction house list starts with Shadoweave Shoulders, Shadoweave Mask and Underworld Band. Dungeon and world drops appear in their own groups below.](../images/upgrades.webp)
+![The upgrade table by slot, weakest first: Cleansed Vilebranch Icon for the empty trinket, then Underworld Band, Satyrmane Sash and Shadoweave Shoulders, each with its gain, when it opens and where to get it.](../images/upgrades.webp)
 
 Every item has the same badge and says what it does to its slot: "70% → 91% on your chest"
 ("empty → 91%" for an empty slot).
@@ -96,9 +100,15 @@ get is never the BiS (there's nothing to tell you to do), and neither is content
 opened. Your AI's `gear` answers carry the same `bis` and `pick` for each slot. The Overview
 names the BiS next to an upgrade when the upgrade is the pick and the BiS is something else.
 
-Some slots don't really count yet. ForeverDB's formula scores on-use effects and procs as zero,
-so most levelling trinkets are worth 0 to 1 point, and the best of almost nothing used to read
-"BiS" and "empty → 100%". When a slot's best item is worth under 1% of your worn gear's score,
+Procs and on-use effects count as the stats they're worth. Thrash Blade's extra attacks count as
+attack power, from WoWSims Forever's simulation of your spec at level 60, more in the main hand
+than in the off hand. That level-60 value is used at every level: the simulator has no lower
+level. An on-use buff counts for the share of the time it's up, mana on use as mana per 5, and a
+heal, an absorb or a proc when you're struck as stamina, from the melee swings you take in your
+own fights at your newest level (the item says how many fights). Without a combat log those last
+ones aren't counted, and the item says "needs your combat log". Hover an item to read what its effect counts as, or why it doesn't. Some effects
+aren't counted at all (the simulator has no code for them), so some slots still don't really
+count: the best of almost nothing used to read "BiS" and "empty → 100%". When a slot's best item is worth under 1% of your worn gear's score,
 the page drops the badge, the percents and the BiS line for that slot and says it plainly:
 "No trinket matters much at your level: +0.7 points at best." Your AI's `gear` answer marks the
 slot `negligible` with that line. Wear one trinket that does count and the other slot says

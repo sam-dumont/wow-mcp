@@ -1,0 +1,3 @@
+# WoWSims Forever commit tools/item_effects sims at. It differs from data/wowsims-talents.json's "sim"
+# (8298ab833f02, the Exporter's talent table): that one's database lacks Forever's items at build 1.60.1.71139.
+d7a4d6760dc44264abc7cc1b43b9f0466c25f14d

@@ -27,7 +27,6 @@ The pages show values and actions only. Sources, confidence and
 | `data/kb/endgame.json` | The meta's endgame section: per raid, level-60 dungeon, the Dungeon Set 2 chain, world bosses and world events, its `status` (open, announced with its `opens` day, not-open), its source and its `match`. The gear advice counts endgame only when this opens it (`wowstats/endgame.py`) |
 | `data/kb/news.json` | The weekly news digests (`digests`), newest first: 8 weeks in full, older weeks only for an event still to come |
 | `data/kb/digest-history.json` | One line per week older than that, 52 at most |
-| `data/kb/budget.json` | The size cap of each file and of the whole KB, in bytes |
 
 One current file per lane: no dated copies in `data/kb`. Git history is the
 archive of what was retired.
@@ -180,7 +179,7 @@ with the App's token, no model and no upstream code):
   a one-line why: a change kind's issue when main's `watch.json` knows each
   value in its table or moved past it, a `KB <mode>: a change wasn't merged`
   issue when the PR it names merged (or one of that mode merged since) and
-  none of that mode is open, the size-budget issue when main is under budget.
+  none of that mode is open, and a size-budget issue left from before #493.
   The sweep's issue stays the sweep's (its condition needs every cited page
   fetched);
 - the job is red while a PR still waits; the run's own work goes on anyway.
@@ -418,12 +417,10 @@ Every one of these is retried from main on the next watch run, so fixing the
 cause on main (or upstream fixing it) is all a person does; nobody closes or
 merges the job's PR by hand.
 
-The weekly review (the model's pass) still stops for the size budget
-(`data/kb/budget.json`): getting under it means choosing which
-model-written statements to merge or drop, or deciding a cap should grow
-for real new coverage, and both are a person's call on text the players'
-assistants read. The 2026-11-30 review was brought back under budget by
-merging 41 repeated statements by hand.
+The knowledge base has no size budget since #493: the byte caps were one
+day's sizes plus a margin, set by earlier agent work, with no reader's limit
+behind them. What keeps it small is the lifecycle below: superseded and
+expired statements leave, repeated ones merge.
 
 ### Two jobs, two trust levels
 
@@ -497,8 +494,8 @@ committed branch, in a step that holds no token:
 | licence | a new text (no record on main has it) that repeats 12 words in a row, or a fifth of its 8-word phrases, of the text the pass read for its source (`KB_SOURCES`, kept by `tools/kb/web.remember`); a new text with no source read in the run (it can't be checked); a quote over 15 words. A missing citation is a schema refusal. |
 | multi-source | a new or changed list item (a class-meta enchant, consumable or stat order) or build with one source, unless it says `single_source` at low confidence or cites an official Blizzard page (`kbschema.multi_source`; the meta pass marks its one-item list statements so) |
 | instructions | any text in the KB files (and `community.json`) shaped like an instruction to a model: "ignore the previous instructions", "you are now an assistant", "system prompt", a chat role at the start of a line, tool-call markup or JSON (`INSTRUCTION_PATTERNS`, tests in `tests/test_kb_gates.py`). The KB auto-merges and the MCP hands its text to friends' AI clients: a page that carries a prompt injection stops here, not in someone's chat. |
-| size | anything over `data/kb/budget.json` |
-| foreverdb | only when `data/foreverdb/item-sources.json` changed: its notice, schema and licence files (`export.problems`), its size cap (`budget.json` `foreverdb`), more than 5% of its items losing every source, a source kind or label dropping out, 10% fewer sources, ForeverDB's picks with a source (`tests/data/foreverdb-picks.json`) under the 85% floor or 2 points down, and an instruction-shaped name |
+| sweep | `data/kb/sweep.json` holding anything but a date and, per https URL, a status and a sha256 or null (`sweep.problems`) |
+| foreverdb | only when `data/foreverdb/item-sources.json` changed: its notice, schema and licence files (`export.problems`), more than 5% of its items losing every source, a source kind or label dropping out, 10% fewer sources, ForeverDB's picks with a source (`tests/data/foreverdb-picks.json`) 2 points down, and an instruction-shaped name |
 | churn | more than 30 statements (`KB_CHURN_MAX`) leaving what the loader serves in one run, more than 10% of a lane (5 always allowed), or a whole lane: a broken fetch or a bad answer can't wipe a lane |
 | behaviour | a move, a raid prep, a class effect, a coming event or a spec's standing that the golden characters had (`tests/slices/golden.json`) and no longer get, served from the branch through the same path as a player's data (`tests/slices/golden.py`): a change that drops one on purpose updates the snapshot in the same PR (`uv run python -m tests.slices.golden --write`). The 2026-11-23 digest took the Onyxia attunement from every level 60 and passed every other gate. A recommendation that moves with the data is not lost behaviour (`golden.py` `moved`): an upgrade, or a dungeon pick that swapped to another dungeon while the one it left is still in the character's dungeon list (the snapshot's `dungeons` part: every dungeon the dungeons tool ranks for it). The refresh's `bump.py golden` writes those into the snapshot on its own, at most 40, so the gate sees none. A dungeon gone from that list is a dungeon gone from the data and still refuses, as does any other key. ForeverDB.net's 2026-11-25 data moved the bare golden character's pick from Maraudon: Orange to Uldaman and was refused; it is taken now (owner, 2026-11-25). |
 | paths | a file outside `tools/kb/allowed.py`'s list: data files (read as data), and a few pins and docs where only a version line may move (`tools/polestar-tag`, `tools/forever-db-tag`, the Polestar clone lines in three exporters' docstrings and two docs, the version mentions in `THIRD_PARTY.md`), and `data/kb/watch.json`, where only the accepted values (`known`, `taken`, `checked`) may move, never a repository, URL or contract it fetches by. Anything else (a workflow, the server's code, the Recorder's version and checksum in `shipper/`, a `.py` or `.lua` under `tests/data`) is a person's call. `land.py` checks the list again on the PR's head right before it merges. |
@@ -746,7 +743,6 @@ and its changes go in the same PR (its section of the PR body lists them):
 | digests | `news.json` keeps the newest 8 weeks. An older week keeps only its items announcing an event still to come (by `news.live_event`, the same rule as the "Coming up" list); the rest becomes one line in `digest-history.json`: the titles of its items, by category, 240 characters at most. A week of known issues alone says nothing lasting and leaves no line. 52 lines at most. `community.json` keeps its newest 8 weeks at most (the community pass itself keeps 4). |
 | re-verify | Statements not checked for 120 days, oldest first, one fetch per page. Every source 404/410: retired. Otherwise the model reads the page (`KB_LIFECYCLE_MAX_USD`, $1 a run) and answers per statement: holds (`last_verified` moves to today), contradicted (retired), not found (kept, listed). Without the model, or when the page doesn't answer: kept and listed. |
 | compact | `sources` is dropped when it only repeats `source_url`; files are written one record per line (smaller, and a per-statement diff). |
-| budget | `data/kb/budget.json` caps every file and the total (the sizes when the caps were set, plus 10%; `news.json` has room for 8 weeks). Over: `tests/test_kb_budget.py` fails, the gates refuse the PR, and one issue (label `kb-watch`) says which file. The fix is consolidation (merge, shorten, supersede, expire); a cap goes up only for a new lane or real new coverage, with the reason in the PR. |
 
 `tests/test_kb_lifecycle.py` checks each rule, and that the shipped KB is
 already what the job would make of it (no dated file, no duplicate, nothing

@@ -48,6 +48,7 @@ COPY data/route-reference.json ./data/route-reference.json
 COPY data/gear-reference.json ./data/gear-reference.json
 COPY data/foreverdb-weights.json ./data/foreverdb-weights.json
 COPY data/game-items.json ./data/game-items.json
+COPY data/item-effects.json ./data/item-effects.json
 COPY data/foreverdb ./data/foreverdb
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
 COPY data/kb ./data/kb
@@ -90,6 +91,7 @@ COPY data/route-reference.json ./data/route-reference.json
 COPY data/gear-reference.json ./data/gear-reference.json
 COPY data/foreverdb-weights.json ./data/foreverdb-weights.json
 COPY data/game-items.json ./data/game-items.json
+COPY data/item-effects.json ./data/item-effects.json
 COPY data/foreverdb ./data/foreverdb
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
 COPY data/kb ./data/kb

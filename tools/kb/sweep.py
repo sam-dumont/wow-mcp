@@ -15,12 +15,17 @@ in data/kb/sweep.json, and compares with the last sweep:
 The summary goes to one issue (closed when there is nothing to look at);
 the workflow opens a PR with the new sweep.json so next month compares
 against this one. Costs nothing: no model.
+
+Only this script reads sweep.json (next month's comparison): no server code,
+no page, no model. Its size is one entry per cited URL, so it has no byte
+budget; `problems` holds it to what this script writes (tools/kb/gates.py).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import defaultdict
 from datetime import UTC, date, datetime
@@ -34,6 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 KB = ROOT / "data" / "kb"
 STALE_DAYS = 120
 LABEL = "kb-watch"
+HASH = re.compile(r"[0-9a-f]{64}")  # web.digest: sha256 hex
 
 
 def cited(kb_dir: Path = KB) -> dict[str, list[str]]:
@@ -85,6 +91,25 @@ def sweep(urls: dict[str, list[str]], fetch, was: dict) -> tuple[dict, dict]:
         elif h and (was.get(u) or {}).get("hash") and was[u]["hash"] != h:
             look["changed"].append(u)
     return now, look
+
+
+def problems(doc) -> list[str]:
+    """Why a sweep.json is not what `main` writes ({"swept": day, "urls":
+    {https URL: {"status": int, "hash": sha256 hex or null}}}), or []."""
+    if not isinstance(doc, dict) or set(doc) != {"swept", "urls"} or not isinstance(doc["urls"], dict):
+        return ['keys other than {"swept", "urls": {...}}']
+    out = []
+    try:
+        date.fromisoformat(doc["swept"])
+    except (TypeError, ValueError):
+        out.append(f"`swept` is not a date: {str(doc['swept'])[:40]!r}")
+    for u, v in doc["urls"].items():
+        if not u.startswith("https://") or any(c.isspace() for c in u):
+            out.append(f"not an https URL: {u[:80]!r}")
+        elif not (isinstance(v, dict) and set(v) == {"status", "hash"} and type(v["status"]) is int
+                  and (v["hash"] is None or (isinstance(v["hash"], str) and HASH.fullmatch(v["hash"])))):
+            out.append(f"{u[:80]}: not {{status, hash}}")
+    return out
 
 
 def body_of(look: dict, urls: dict[str, list[str]], old: list[str], day: str) -> str | None:

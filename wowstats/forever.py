@@ -187,6 +187,30 @@ def area_of_map(map_id) -> int | None:
         return None
 
 
+_by_boss: dict[str, int | None] | None = None
+
+
+def encounter_area(name: str | None) -> int | None:
+    """The dungeon whose boss list (the client's DungeonEncounter, `bosses`
+    on each dungeon's own area) names this creature, as its own area id;
+    None when no dungeon or more than one does. Forever's own dungeons'
+    bosses are in no zone in forever-db (Krol'dok Stronghold's Twilight
+    Commander Zarmok, 2026-12-01): the encounter list places them, and it
+    follows the client build. Raids are left out: the client lists world
+    bosses under a raid map of their own (Lord Kazzak's The Tainted Scar),
+    and those stay world bosses (wowstats.endgame.world_boss)."""
+    global _by_boss
+    if not name:
+        return None
+    if _by_boss is None:
+        by: dict[str, int | None] = {}
+        for k, a in instance_areas("dungeon").items():
+            for b in a.get("bosses") or ():
+                by[b] = int(k) if by.get(b, int(k)) == int(k) else None
+        _by_boss = by
+    return _by_boss.get(name)
+
+
 _by_name: dict[str, int] | None = None
 
 

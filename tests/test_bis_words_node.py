@@ -17,8 +17,7 @@ NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 # What upText needs, in the order app.js defines it.
-PARTS = (r"^const pts = .*?;\n", r"^const slotKey = .*?;\n", r"^function bisTier\(.*?^}\n",
-         r"^function badgeFor\(.*?^}\n", r"^function upShort\(.*?^}\n", r"^function upText\(.*?^}\n")
+PARTS = (r"^const pts = .*?;\n", r"^const slotKey = .*?;\n", r"^function badgeFor\(.*?^}\n", r"^function upShort\(.*?^}\n", r"^function upText\(.*?^}\n")
 
 
 def words(items: list) -> list:

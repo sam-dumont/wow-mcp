@@ -1144,6 +1144,21 @@ The player's own fights from the combat log (combat logging on), summed on the P
 
 Group or filter by: `aoe_pull`, `attackers`, `chain_end_why`, `chain_id`, `chain_len`, `chain_pos`, `character`, `class`, `elites`, `fight_context`, `fight_t`, `grouped`, `hp_start_band`, `level`, `level_gap_band`, `level_gap_whole`, `log_layout`, `long_cooldown`, `matched`, `matched_why`, `opener`, `power_start_band`, `power_type`, `pull_band`, `pull_creatures`, `ready_stop`, `role`, `session_id`, `target_level`, `target_level_vs_char`, `time`, `week`, `with_pet`, `zone`.
 
+### fight_measures
+
+The combat log's fights at the newest level with any, one row: what the gear score prices a heal or absorb on use and a proc when struck with (wowstats.itemeffects). No row without the combat log.
+
+| Metric | Kind | Unit | Definition | Caveats | Read as |
+|---|---|---|---|---|---|
+| `effect_fights` | simple | fights | Fights the effect prices rest on. | Unknown (NULL) without the combat log. | sum; time: event; observed. |
+| `effect_fight_s` | simple | seconds | A fight's mean length at that level, seconds. | One row: group by level. Unknown (NULL) without the combat log. | max; time: event; observed. |
+| `effect_cycle_s` | simple | seconds | A pull's length with the gap to the next fight (gaps over 300 s left out), seconds. | Gaps within a login span, else within one combat log file. Unknown (NULL) with no gap to read. | max; time: event; reconstructed. |
+| `effect_melee_hits` | simple | hits | Creature melee swings taken in the fights with their detail. | Ranged shots and melee abilities aren't told apart from spells in the log's rows: left out. | sum; time: event; observed. |
+| `effect_melee_hits_per_s` | simple | hits per second | Melee swings taken a second of fight. | A floor (melee swings only). Unknown (NULL) without any. | max; time: event; observed. |
+| `effect_damage_per_hit` | simple | damage | Mean damage of a melee swing taken. | Unknown (NULL) without any melee swing. | max; time: event; observed. |
+
+Group or filter by: `character`, `class`, `level`.
+
 ### kill_speed
 
 Kill speed per login span and level, two quantities kept apart: kill_speed_fight_s (the combat log's fight seconds per kill, basis combatlog) where that span and level has fights, else kill_speed_combat_s (the Recorder's seconds in combat per paid kill, basis recorder). Each row is one basis. The bare speeds move with the mix of fights: character_summary's play.kill_speed gives the like-for-like index (by level, around each change).
@@ -1470,9 +1485,9 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `change_text` | change_kills, change_fights | The old value -> the new one, in words. |
 | `change_what` | change_kills, change_fights | What changed: the spell's or the talent's name, the gear slot. |
 | `change_window_s` | change_kills, change_fights | Seconds between the last read without the change and the read with it: 0 for a change dated to the second. |
-| `character` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character (one per query: the char argument). |
+| `character` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character (one per query: the char argument). |
 | `chosen` | quest_rewards | For a choice: 1 picked at the hand-in, 0 another one picked, NULL not handed in or the pick unknown; NULL for a reward. |
-| `class` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character's class, from its latest session record. |
+| `class` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character's class, from its latest session record. |
 | `comparable` | change_kills, change_fights | 1 when both sides of the change can be read (nothing inside its window, enough on each side), else 0: its before and after are then NULL. |
 | `creature_id` | fight_kills | The creature's NPC id (its Wowhead page: npc=<id>). |
 | `creature_level` | change_fights, fight_kills | The creature's level. |
@@ -1532,7 +1547,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `kill_speed_basis` | kill_speed | combatlog: fights from the combat log (fight seconds over their kills). recorder: no fight in that span and level, the Recorder's seconds in combat over the kills that paid XP (paid_kills), both outside instances, which understates a damage change. |
 | `kind` | records, xp_sources | Record kind (record_kinds: kill, death, turnin, accept...). |
 | `known_now` | flight_nodes | 1 when the newest flight map of the node's continent lists it, else 0 (a flight map lists its own continent's nodes only). |
-| `level` | levels, timeline, records, xp_sources, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, rested, loot, xp, progress, sheets, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, char_stats, quest_kill_pace, fights, kill_speed, change_kills, fight_kills, pulls, damage_sources, fight_spells, fight_players, state, state_changes | Character level. |
+| `level` | levels, timeline, records, xp_sources, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, rested, loot, xp, progress, sheets, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, fight_kills, pulls, damage_sources, fight_spells, fight_players, state, state_changes | Character level. |
 | `level_accepted` | quests | Level at the accept (NULL for untimed). |
 | `level_end` | sessions | Level at the end of the span (its last record with one). |
 | `level_gap_band` | fights | The creatures' level against the character's, the con colours: below (3+ under), at (within 2), above (3+ over). |

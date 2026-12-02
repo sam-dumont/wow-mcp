@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import tempfile
 import unittest
 from datetime import UTC, datetime
@@ -214,8 +215,11 @@ class GearToolTest(unittest.TestCase):
         # (so the worn one's share is the difference).
         held = [u["bis_pct"] - u["delta_pct"] for u in ups[:2]]
         self.assertEqual(held, sorted(held))
-        self.assertTrue(all(s["worn_standing"] is None or s["worn_standing"] in ("BiS", "2nd")
-                            or s["worn_standing"].endswith("% of BiS") for s in out["slots"]))
+        self.assertTrue(all(s["worn_standing"] is None or s["worn_standing"] == "BiS"
+                            or re.fullmatch(r"\d+% of BiS(, 2nd best)?", s["worn_standing"]) for s in out["slots"]))
+        # The colour goes by the share, as the page's: never by "2nd".
+        self.assertTrue(all(s["worn_tier"] in (None, "bis", "epic", "rare") for s in out["slots"]))
+        self.assertTrue(out["standing_against"].startswith("Best you can get at your level"))
         # Each weapon setup's best on its own, and where the weights come from.
         self.assertTrue(out["weapon_setups"])
         self.assertTrue({x["setup"] for x in out["weapon_setups"]} <= {"two-hander", "main hand + off hand"})

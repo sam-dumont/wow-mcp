@@ -355,7 +355,69 @@ doll's badges stay on Leveling: they rank levelling moves.
   the `wand` weight (Leveling casters only);
 - armour times its weight; a set's bonus stats shared across its pieces
   (bonus / set size on each);
-- procs and on-use effects count zero;
+- "+X Weapon Damage" at each hand's `dps` weight over 2.4 s plus the
+  ranged one's over 2.8 s (the Forever Leveling BiS addon's rule; ForeverDB
+  has no weight for it);
+- an equip line that works only under a condition counts as the Forever
+  Leveling BiS addon counts it: attack power "against Undead" (one creature
+  type) nothing, a bonus "in Forest and Grassland areas" half, a bonus in
+  another area in full; the item says the condition and the game's number;
+  one on top of an always-on line of the same kind doesn't count;
+- a shield's own block value ("40 Block" on Skullflame Shield) from
+  Classic Era's game table by item level and quality (Forever's client
+  ships none), plus its "+X Block" lines, times the `blockValue` weight;
+- a proc or on-use effect counts as stats (`data/item-effects.json`,
+  `tools/item_effects/export.py`, priced by `wowstats/itemeffects.py`):
+  - simulated: WoWSims Forever's DPS with the item minus with a twin that
+    has no effect, over the spec's DPS per point of attack power (melee,
+    hunters) or spell damage (casters), at level 60, the main hand and the
+    off hand apart; 12,500 iterations, seed 101, each spec's own preset
+    from the simulator's tests, values rounded to the seed-to-seed spread.
+    It counts as that much attack power or spell damage times the spec's
+    weight. The level-60 value is used at every level: the simulator has
+    no lower level;
+  - an on-use stat buff: its stats times duration / cooldown (the uptime),
+    for the stats the spec's sim can't value (stamina, armour, dodge,
+    parry, block always; every stat for a spec with no sim, the healers);
+  - mana on use: mana x 5 / cooldown as mana per 5, for a spec with no
+    sim value for the item (the sim's value has the mana in it). A "next
+    spell costs less" item counts its whole cut, assuming the next spell
+    costs that much; the item card says so;
+  - a heal or an absorb on use: health x uses per pull / 10 as stamina
+    (a point of stamina is 10 health). Uses per pull come from your own
+    fights in the combat log at your newest level with any (the prepared
+    data's `fight_measures` row, built with the rest of it; the card says
+    how many fights): once a pull when the cooldown is back by
+    the next pull (else pull length / cooldown), plus one per full
+    cooldown inside a fight;
+  - a proc when struck: procs a second = 1 / (1 / (chance x melee swings
+    taken a second) + internal cooldown), with the swings you take in your
+    own fights. A creature's ranged shot or melee ability also procs it in
+    the game, but the log's rows don't tell those from spells, so they are
+    left out: the rate is a floor. Health it gives, or damage it saves (a flat cut per hit, at
+    most the mean hit; an immunity, the mean hit), counts as stamina at
+    10 health a point; a stat buff counts times its uptime;
+  - without a combat log, a heal, absorb or when-struck effect is not
+    counted (null, never 0) and the item card says "needs your combat
+    log". So is an effect the simulator has no code for, one no simulated
+    spec can use, the relics, Wolfshead Helm, threat effects and the 494
+    Classic Era-only items with an effect. A loss the simulator measures
+    is not counted either, never subtracted. An effect counts once: where
+    the spec has a sim value it stands alone, and only the defensive stats
+    come from the arithmetic on top. A stat the spec's weights give 0 (attack
+    power for a protection warrior) adds nothing, and the card says so
+    instead of a number.
+    The values are made once and committed, never with a release: rerun
+    `uv run python tools/item_effects/export.py --sim DIR --dbcache PATH`
+    when the item data (a client build, the hotfix cache) or the simulator
+    pin changes. `--check` (CI) fails only when the file disagrees with
+    itself or with the simulator pin, settings, harness or presets; item data that moved
+    since is printed, and those items' effects stay not counted until a
+    rerun.
+    A full run took 4 h 17 min here, on an 18-core Mac shared most of that
+    time with a game and other jobs. A second seed on two specs moved a
+    value by 0.03 points at the 90th percentile, so values are rounded to
+    0.5;
 - an off-hand weapon's DPS part counts half when a two-hander is weighed
   against a pair.
 
@@ -472,9 +534,9 @@ something (another source, available now, another gate), a group at most 3,
 and the rest folds under "N more". An upgrade under 2% of your gear is
 "small". **BiS** (`standing` on each slot, `bis` on each upgrade): the best
 score the slot can hold now, among what is worn and every item wearable at
-this level; a worn item is BiS, 2nd (one item above it) or its percent of
-BiS's score. On the paperdoll that badge takes ForeverLevelingBiS's colours:
-orange for BiS, purple from 85%, blue from 50%, the plain dark band below,
+this level; a worn item is BiS or its percent of BiS's score ("2nd best" beside
+it when one item is above). On the paperdoll that badge takes ForeverLevelingBiS's colours
+(gear.bis_tier): orange from 97%, purple over 85%, blue over 50%, the plain dark band below,
 with a legend under the paperdoll. Rings and trinkets count the best two different items, and the
 hands count whole setups. None for a random-suffix item scored on a guess, a
 slot with nothing to compare, or no sheet at all. Every item the page and the MCP show carries the same measure (`bis_pct`,

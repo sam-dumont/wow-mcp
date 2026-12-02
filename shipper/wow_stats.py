@@ -6799,17 +6799,58 @@ def addons_off(wow: Path, installed: dict[str, str] | None = None) -> dict[str, 
     return {c: sorted(ids) for c, ids in sorted(out.items())}
 
 
+def combatlog_report(wow: Path) -> dict:
+    """The combat log as this PC has it, for the setup report: whether the
+    Logs folder is there, how many WoWCombatLog*.txt it holds, the newest
+    one's last write (its UTC day: the report changes at most once a day for
+    it), and from that file's first COMBAT_LOG_VERSION line the version, the
+    advanced flag and whether this shipper reads that layout (CL_LAYOUTS).
+    No line, name or path. A fact not seen is None, never False or 0: an
+    empty file says nothing of its layout."""
+    logs_dir = wow / "Logs"
+    out = {"folder": logs_dir.is_dir(), "files": 0, "newest": None, "version": None, "advanced": None,
+           "readable": None}
+    if not out["folder"]:
+        return out
+    stamped = []
+    for p in logs_dir.glob("WoWCombatLog*.txt"):
+        with contextlib.suppress(OSError):
+            stamped.append((p.stat().st_mtime, p))
+    out["files"] = len(stamped)
+    if not stamped:
+        return out
+    at, newest = max(stamped)
+    out["newest"] = time.strftime("%Y-%m-%d", time.gmtime(at))
+    try:
+        with newest.open("rb") as f:
+            head = f.read(64 * 1024)
+    except OSError:
+        return out
+    for raw in head.splitlines():
+        m = CL_LINE.match(raw.decode("utf-8", "replace"))
+        if m and m.group(9) == "COMBAT_LOG_VERSION":
+            cols = next(csv.reader([m.group(10) or ""]), [])
+            flags = dict(zip(cols[1::2], cols[2::2], strict=False))
+            out["version"] = int(cols[0]) if cols and cols[0].isdigit() else None
+            out["advanced"] = {"1": True, "0": False}.get(flags.get("ADVANCED_LOG_ENABLED", ""))
+            out["readable"] = cl_layout(cols) is not None
+            break
+    return out
+
+
 def setup_report(wow: Path) -> dict:
     """What the preflight saw, as the server gets it (feed wow-setup): the
     addons and their versions, the Recorder's switch, how many characters
-    saved data, and per character the installed addons it doesn't load. No
+    saved data, per character the installed addons it doesn't load, and the
+    combat log's state on this PC (combatlog_report). No
     folder or path; the character names are the ones every event carries."""
     have = installed_addons(wow)
     on = recorder_on(wow)
     # "unknown", not None: emit drops None, and the pages read a missing field
     # as an older shipper's report rather than "never switched on".
     return {"addons": have, "recorder_on": "unknown" if on is None else on, "saved_chars": saved_chars(wow),
-            "off": addons_off(wow, have), "shipper": VERSION, **versions_report()}
+            "off": addons_off(wow, have), "combatlog": combatlog_report(wow), "shipper": VERSION,
+            **versions_report()}
 
 
 def setup_event(state: dict, out: Out, force: bool) -> None:
@@ -8444,6 +8485,9 @@ HOTFIX_HEADER = {9: 44}          # DBCache.bin version -> header size (magic, ve
 HOTFIX_VALID = 1                 # a row's status: 1 valid, 2 removed, 3 invalid, 4 not public
 HOTFIX_QUERIED = 0x1000000       # push ids from here on: rows the client asked the server for
 HOTFIX_SPARSE, HOTFIX_ITEM = 0x919BE54E, 0x50238EC2  # ItemSparse, Item (WoWDBDefs' table hashes)
+# ItemSparse Flags_4: a caster weapon's lower damage (0x100), its spell
+# power or a healing weapon's (0x200, 0x400): wowstats.itemfacts.
+CASTER_FLAGS = 0x100 | 0x200 | 0x400
 # The rows as Forever 1.60 writes them (WoWDBDefs, ItemSparse layout
 # 6FCC3191 and Item 9A2A4834; the id is the row's record id). A row whose
 # length doesn't match is skipped; when most don't, the layout changed and
@@ -8577,6 +8621,14 @@ def hotfix_items(data: bytes) -> tuple[dict[int, dict], str]:
              "req": max(0, s["RequiredLevel"]), "stats": stats, "speed": s["ItemDelay"], "bond": s["Bonding"],
              "icon": max(0, it["IconFileDataID"]), "sell": s["SellPrice"], "unique": int(s["MaxCount"] == 1),
              "allow": s["AllowableClass"]}
+        # A caster weapon's bits of Flags_4: the server adds its spell power
+        # (wowstats.itemfacts.caster_power). Only when set, so no other
+        # item's hash changes.
+        if s["Flags"][4] & CASTER_FLAGS:
+            f["caster"] = s["Flags"][4] & CASTER_FLAGS
+        # A weapon's damage spread (the server reads the ItemDamage tables).
+        if it["ClassID"] == 2 and 0 <= s["DmgVariance"] <= 2:
+            f["var"] = s["DmgVariance"]
         f["h"] = facts_hash(f)
         out[rid] = f
     return out, ""
