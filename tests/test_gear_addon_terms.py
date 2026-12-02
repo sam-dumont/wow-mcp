@@ -1,0 +1,94 @@
+"""The gear score counts what the Forever Leveling BiS addon counts
+(owner, 2026-12-02: "we need to have the same data so we score that too"):
+"+X Weapon Damage", conditional equip effects with their condition said,
+and the comparison with the addon itself, item by item and spec by spec
+(tools/gear_addon_check.py), where the addon is installed."""
+
+from __future__ import annotations
+
+import pytest
+
+from wowstats import gear, itemcard
+
+
+def test_weapon_damage_is_worth_the_dps_weight_over_a_usual_speed():
+    """The addon's rule (Weights.lua WeaponDamageWeight) on the weights we
+    export to it (wowstats.gearexport: the off hand's DPS weight at half):
+    each hand's DPS weight / 2.4 s, the ranged one / 2.8 s; a wand's never
+    (magic damage)."""
+    assert gear.weapon_damage_weight({"dps": 12.0}) == pytest.approx((12 + 6) / 2.4)
+    assert gear.weapon_damage_weight({"rdps": 14.0, "dps": 0}) == pytest.approx(5.0)
+    assert gear.weapon_damage_weight({"wand": 1.5}) == 0
+    ring = {"inv": 11, "class": 4, "subclass": 0, "stats": {"wpndmg": 2, "sta": 7}}
+    assert gear.score_with(ring, {"dps": 12.0, "sta": 0.5}) == pytest.approx(2 * 7.5 + 7 * 0.5)
+
+
+def test_edgemasters_handguards_score_their_weapon_damage():
+    ref = gear.reference()
+    w, _ = gear.weights_for(ref, "WARRIOR", "fury", "lvl")
+    item = ref.item(14551)
+    assert item["stats"]["wpndmg"] == 1
+    without = {**item, "stats": {k: v for k, v in item["stats"].items() if k != "wpndmg"}}
+    assert gear.score_with(item, w) - gear.score_with(without, w) == pytest.approx(w["dps"] * 1.5 / 2.4)
+
+
+def test_the_card_says_when_a_line_works():
+    """Where the item is shown in detail, a conditional line says its condition."""
+    _, green = itemcard.stat_lines({"ap": 78}, [{"stats": {"ap": 78}, "when": "against Undead"}])
+    assert green == ["Equip: +78 Attack Power. Only against Undead."]
+    _, green = itemcard.stat_lines({"mp5": 4, "wpndmg": 1},
+                                   [{"stats": {"mp5": 4}, "when": "in Forest and Grassland areas"}])
+    assert green == ["Equip: Restores 4 mana per 5 sec. Only in Forest and Grassland areas.",
+                     "Equip: +1 Weapon Damage."]
+
+
+def test_the_gear_answer_names_the_condition():
+    ref = gear.reference()
+    out = gear._item_out(ref, 13209, ref.item(13209))
+    assert out["stats"]["ap"] == 78 and out["conditional"] == [{"stats": {"ap": 78}, "when": "against Undead"}]
+    assert "conditional" not in gear._item_out(ref, 14551, ref.item(14551))
+
+
+# ---------------------------------------------------------------- against the installed addon (local only)
+
+# What still differs from Forever Leveling BiS v1.9.0, each with its cause (tools/gear_addon_check.py).
+EXPLAINED = {
+    # Seal of the Dawn: the addon scores 0, Wisdom of Ursol half (its Data/Overrides.lua); we score both in full.
+    "conditional effects": {13209, 279892},
+    # The game splits these weapons' damage into an elemental hit, or the addon shows a minimum of 2.
+    "weapon DPS": {7682, 13952, 17780, 285275, 285276, 285277, 285278},
+    # Darkwater Talwar: the addon's hand fix (+6 attack power) is in no client table here; Pimgib's Collar:
+    # its mana per 5 is the Imp's; the rest: a rating the addon reads as a percent (9 dodge rating, 0.8%).
+    "stats": {11121, 18354, 18411, 271768, 277236, 280085, 287031},
+    "+X weapon damage": set(),
+    "speed and dagger": set(),
+}
+
+
+def test_every_item_scores_as_the_addon_scores_it():
+    """Every item of the addon's list, every spec we have weights for, term
+    by term. Procs and shield block values are the addon's own numbers (no
+    client table has them) and its licence keeps them out of this repository:
+    they differ, alone."""
+    import importlib.util
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("gear_addon_check", root / "tools" / "gear_addon_check.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    if not (check.ADDON / "Data" / "Items.lua").is_file():
+        pytest.skip("Forever Leveling BiS is not installed here")
+    if check.addon_version(check.ADDON) != "v1.9.0":
+        pytest.skip("another version of Forever Leveling BiS: run tools/gear_addon_check.py and read it")
+    r = check.compare(check.ADDON)
+    assert r["items"] > 8000 and r["specs"] == 27
+    by_term: dict[str, set] = {}
+    for row in r["rows"]:
+        by_term.setdefault(row["term"], set()).add(row["item"])
+    for term, items in EXPLAINED.items():
+        assert by_term.get(term, set()) == items, term
+    effects = check.lua_table(check.ADDON / "Data" / "ItemEffects.lua", "ns.ItemEffects")
+    assert by_term["procs and on-use"] <= set(effects)
+    shields = {int(k) for k, e in gear.game_items()["items"].items() if e["class"] == 4 and e["subclass"] == 6}
+    assert by_term["shield block"] <= shields

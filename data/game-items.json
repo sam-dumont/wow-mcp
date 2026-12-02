@@ -25,7 +25,8 @@
    "SpellEquippedItems",
    "ItemLimitCategory",
    "SpellCastingRequirements",
-   "SpellAuraRestrictions"
+   "SpellAuraRestrictions",
+   "Spell"
   ],
   "hotfix_cache": {
    "build": 71139,
@@ -49,14 +50,19 @@
     "ItemEffect",
     "SpellEffect",
     "SpellCastingRequirements",
-    "SpellAuraRestrictions"
+    "SpellAuraRestrictions",
+    "Spell"
    ],
    "note": "items Forever has in neither its files nor the hotfix cache"
   },
   "equip_not_scored": {
    "effects": {
-    "only against a creature type": 46,
-    "only in some areas": 53,
+    "on top of an always-on line of the same kind": 22,
+    "only against a creature type": 2,
+    "only in Cavernous or Underground areas, not a scored stat": 1,
+    "only in Desert areas, not a scored stat": 1,
+    "only in Forest and Grassland areas, not a scored stat": 3,
+    "only in some areas, not a scored stat": 34,
     "skill, skill line 162": 2,
     "skill, skill line 3014": 3,
     "skill, skill line 633": 2
@@ -79244,8 +79250,18 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
-   "stats": {},
+   "stats": {
+    "ap": 78
+   },
    "from": "hotfix",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 78
+     },
+     "when": "against Undead"
+    }
+   ],
    "unique_group": 498
   },
   "13210": {
@@ -79605,7 +79621,8 @@
    "subclass": 3,
    "stats": {
     "armor": 218,
-    "rangedHit": 30
+    "rangedHit": 30,
+    "wpndmg": 1
    },
    "from": "hotfix"
   },
@@ -89208,7 +89225,8 @@
    "subclass": 3,
    "stats": {
     "armor": 201,
-    "expertise": 10
+    "expertise": 10,
+    "wpndmg": 1
    },
    "from": "hotfix"
   },
@@ -121416,9 +121434,18 @@
    "unique": true,
    "stats": {
     "heal": 22,
+    "mp5": 9,
     "sp": 7
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "conditional": [
+    {
+     "stats": {
+      "mp5": 9
+     },
+     "when": "in Haunted areas"
+    }
+   ]
   },
   "18473": {
    "name": "Royal Seal of Eldre'Thalas",
@@ -133535,11 +133562,20 @@
    ],
    "unique": true,
    "stats": {
+    "ap": 60,
     "dps": 58.48484848484849,
     "hitRating": 20,
     "sta": 20
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 60
+     },
+     "when": "against Beasts"
+    }
+   ]
   },
   "19947": {
    "name": "Nat Pagle's Broken Reel",
@@ -133708,9 +133744,18 @@
     140
    ],
    "stats": {
+    "ap": 48,
     "dps": 44.79166666666667
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 48
+     },
+     "when": "against Dragonkin"
+    }
+   ]
   },
   "19962": {
    "name": "Gri'lek's Carver",
@@ -133726,9 +133771,18 @@
     274
    ],
    "stats": {
+    "ap": 117,
     "dps": 58.46153846153846
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 117
+     },
+     "when": "against Dragonkin"
+    }
+   ]
   },
   "19963": {
    "name": "Pitchfork of Madness",
@@ -133744,9 +133798,18 @@
     246
    ],
    "stats": {
+    "ap": 117,
     "dps": 58.42857142857143
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 117
+     },
+     "when": "against Demons"
+    }
+   ]
   },
   "19964": {
    "name": "Renataki's Soul Conduit",
@@ -142415,7 +142478,8 @@
    "unique": true,
    "stats": {
     "hitRating": 10,
-    "sta": 8
+    "sta": 8,
+    "wpndmg": 4
    }
   },
   "21190": {
@@ -156482,10 +156546,19 @@
    "class": 4,
    "subclass": 4,
    "stats": {
+    "ap": 81,
     "armor": 657,
     "sta": 20
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 81
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "23088": {
    "name": "Chestguard of Undead Slaying",
@@ -156496,10 +156569,19 @@
    "class": 4,
    "subclass": 3,
    "stats": {
+    "ap": 81,
     "armor": 370,
     "sta": 20
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 81
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "23089": {
    "name": "Tunic of Undead Slaying",
@@ -156510,10 +156592,19 @@
    "class": 4,
    "subclass": 2,
    "stats": {
+    "ap": 81,
     "armor": 176,
     "sta": 20
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 81
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "23090": {
    "name": "Bracers of Undead Slaying",
@@ -156524,10 +156615,19 @@
    "class": 4,
    "subclass": 4,
    "stats": {
+    "ap": 45,
     "armor": 287,
     "sta": 10
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 45
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "23091": {
    "name": "Bracers of Undead Cleansing",
@@ -156553,10 +156653,19 @@
    "class": 4,
    "subclass": 3,
    "stats": {
+    "ap": 45,
     "armor": 162,
     "sta": 10
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 45
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "23093": {
    "name": "Wristwraps of Undead Slaying",
@@ -156567,10 +156676,19 @@
    "class": 4,
    "subclass": 2,
    "stats": {
+    "ap": 45,
     "armor": 77,
     "sta": 10
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 45
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "23124": {
    "name": "Staff of Balzaphon",
@@ -160038,8 +160156,18 @@
    "class": 4,
    "subclass": 7,
    "unique": true,
-   "stats": {},
-   "from": "era"
+   "stats": {
+    "ap": 15
+   },
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 15
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "209575": {
    "name": "Carved Driftwood Icon",
@@ -162851,11 +162979,20 @@
    "subclass": 2,
    "stats": {
     "agi": 6,
+    "ap": 30,
     "armor": 84,
     "hitRating": 10,
     "sta": 7
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 30
+     },
+     "when": "against Mechanicals"
+    }
+   ]
   },
   "213320": {
    "name": "Fingers of Arcane Accuracy",
@@ -167402,9 +167539,18 @@
     114
    ],
    "stats": {
+    "ap": 39,
     "dps": 36.458333333333336
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 39
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "220576": {
    "name": "Axe of the Atal'ai Executioner",
@@ -171385,9 +171531,18 @@
     207
    ],
    "stats": {
+    "ap": 117,
     "dps": 50.73529411764706
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 117
+     },
+     "when": "against Dragonkin"
+    }
+   ]
   },
   "221025": {
    "name": "Void-Powered Invoker's Vambraces",
@@ -172905,8 +173060,18 @@
    "class": 4,
    "subclass": 7,
    "allow": 2,
-   "stats": {},
-   "from": "era"
+   "stats": {
+    "ap": 36
+   },
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 36
+     },
+     "when": "against Dragonkin"
+    }
+   ]
   },
   "221458": {
    "name": "Shadowy Band of Victory",
@@ -180215,7 +180380,8 @@
     "agi": 15,
     "armor": 79,
     "spi": 4,
-    "sta": 10
+    "sta": 10,
+    "wpndmg": 1
    },
    "from": "hotfix"
   },
@@ -190284,9 +190450,18 @@
    ],
    "stats": {
     "agi": 5,
+    "ap": 36,
     "dps": 38.92857142857143
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 36
+     },
+     "when": "against Elementals"
+    }
+   ]
   },
   "228057": {
    "name": "Ring of Demonic Potency",
@@ -193634,11 +193809,20 @@
     243
    ],
    "stats": {
+    "ap": 75,
     "critRating": 28,
     "dps": 59.411764705882355,
     "sta": 15
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 75
+     },
+     "when": "against Elementals"
+    }
+   ]
   },
   "228498": {
    "name": "Dreadblade of the Destructor",
@@ -202483,9 +202667,18 @@
     288
    ],
    "stats": {
+    "ap": 141,
     "dps": 61.53846153846154
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 141
+     },
+     "when": "against Dragonkin"
+    }
+   ]
   },
   "231274": {
    "name": "Gri'lek's Grinder",
@@ -202501,9 +202694,18 @@
     172
    ],
    "stats": {
+    "ap": 60,
     "dps": 47.142857142857146
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 60
+     },
+     "when": "against Dragonkin"
+    }
+   ]
   },
   "231275": {
    "name": "Blazefury Retributer",
@@ -207083,9 +207285,18 @@
     288
    ],
    "stats": {
+    "ap": 141,
     "dps": 61.53846153846154
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 141
+     },
+     "when": "against Dragonkin"
+    }
+   ]
   },
   "231847": {
    "name": "Gri'lek's Grinder",
@@ -207101,9 +207312,18 @@
     172
    ],
    "stats": {
+    "ap": 60,
     "dps": 47.142857142857146
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 60
+     },
+     "when": "against Dragonkin"
+    }
+   ]
   },
   "231848": {
    "name": "Nat Pagle's Fish Terminator",
@@ -229931,8 +230151,18 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
-   "stats": {},
-   "from": "era"
+   "stats": {
+    "ap": 157
+   },
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 157
+     },
+     "when": "against Demons and Undead"
+    }
+   ]
   },
   "236398": {
    "name": "Atiesh, Greatstaff of the Guardian",
@@ -230381,11 +230611,20 @@
    "class": 4,
    "subclass": 2,
    "stats": {
+    "ap": 108,
     "armor": 210,
     "critRating": 14,
     "sta": 23
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 108
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236708": {
    "name": "Breastplate of Undead Slaying",
@@ -230396,11 +230635,20 @@
    "class": 4,
    "subclass": 4,
    "stats": {
+    "ap": 108,
     "armor": 792,
     "critRating": 14,
     "sta": 23
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 108
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236709": {
    "name": "Chestguard of Undead Slaying",
@@ -230411,11 +230659,20 @@
    "class": 4,
    "subclass": 3,
    "stats": {
+    "ap": 108,
     "armor": 446,
     "critRating": 14,
     "sta": 23
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 108
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236710": {
    "name": "Wristguards of Undead Slaying",
@@ -230427,10 +230684,19 @@
    "subclass": 3,
    "stats": {
     "agi": 13,
+    "ap": 60,
     "armor": 195,
     "sta": 10
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 60
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236711": {
    "name": "Wristwraps of Undead Slaying",
@@ -230442,10 +230708,19 @@
    "subclass": 2,
    "stats": {
     "agi": 13,
+    "ap": 60,
     "armor": 92,
     "sta": 10
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 60
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236712": {
    "name": "Bracers of Undead Slaying",
@@ -230456,11 +230731,20 @@
    "class": 4,
    "subclass": 4,
    "stats": {
+    "ap": 60,
     "armor": 346,
     "sta": 10,
     "str": 13
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 60
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236713": {
    "name": "Handwraps of Undead Slaying",
@@ -230472,11 +230756,20 @@
    "subclass": 2,
    "stats": {
     "agi": 10,
+    "ap": 81,
     "armor": 131,
     "critRating": 14,
     "sta": 10
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 81
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236714": {
    "name": "Gauntlets of Undead Slaying",
@@ -230487,12 +230780,21 @@
    "class": 4,
    "subclass": 4,
    "stats": {
+    "ap": 81,
     "armor": 495,
     "critRating": 14,
     "int": 10,
     "sta": 10
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 81
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236715": {
    "name": "Handguards of Undead Slaying",
@@ -230504,11 +230806,20 @@
    "subclass": 3,
    "stats": {
     "agi": 10,
+    "ap": 81,
     "armor": 279,
     "critRating": 14,
     "sta": 10
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 81
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236716": {
    "name": "Bracers of Undead Cleansing",
@@ -230765,11 +231076,20 @@
    "subclass": 2,
    "stats": {
     "agi": 10,
+    "ap": 45,
     "armor": 92,
     "defense": 8,
     "sta": 13
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 45
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236732": {
    "name": "Handwraps of Undead Warding",
@@ -230781,11 +231101,20 @@
    "subclass": 2,
    "stats": {
     "agi": 10,
+    "ap": 45,
     "armor": 131,
     "defense": 10,
     "sta": 24
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 45
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236733": {
    "name": "Tunic of Undead Warding",
@@ -230797,11 +231126,20 @@
    "subclass": 2,
    "stats": {
     "agi": 14,
+    "ap": 45,
     "armor": 210,
     "defense": 12,
     "sta": 35
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 45
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236734": {
    "name": "Wristguards of Undead Cleansing",
@@ -231013,12 +231351,21 @@
    "class": 4,
    "subclass": 4,
    "stats": {
+    "ap": 45,
     "armor": 346,
     "defense": 8,
     "sta": 13,
     "str": 10
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 45
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236747": {
    "name": "Gauntlets of Undead Warding",
@@ -231030,11 +231377,20 @@
    "subclass": 4,
    "stats": {
     "agi": 10,
+    "ap": 45,
     "armor": 495,
     "defense": 10,
     "sta": 24
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 45
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236748": {
    "name": "Breastplate of Undead Warding",
@@ -231045,12 +231401,21 @@
    "class": 4,
    "subclass": 4,
    "stats": {
+    "ap": 45,
     "armor": 792,
     "defense": 12,
     "sta": 35,
     "str": 14
    },
-   "from": "era"
+   "from": "era",
+   "conditional": [
+    {
+     "stats": {
+      "ap": 45
+     },
+     "when": "against Undead"
+    }
+   ]
   },
   "236755": {
    "name": "[TMP] Funerary Headdress",
@@ -239522,7 +239887,9 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
-   "stats": {}
+   "stats": {
+    "wpndmg": 2
+   }
   },
   "249473": {
    "name": "Dormant Heart of the Mountain",
@@ -266143,7 +266510,8 @@
     35
    ],
    "stats": {
-    "dps": 14.722222222222221
+    "dps": 14.722222222222221,
+    "wpndmg": 1
    },
    "from": "hotfix"
   },
@@ -268644,7 +269012,8 @@
    "class": 4,
    "subclass": 0,
    "stats": {
-    "sta": 7
+    "sta": 7,
+    "wpndmg": 2
    },
    "from": "hotfix"
   },
@@ -277804,9 +278173,18 @@
     "armor": 37,
     "heal": 14,
     "int": 10,
+    "mp5": 4,
     "sp": 5
    },
-   "from": "hotfix"
+   "from": "hotfix",
+   "conditional": [
+    {
+     "stats": {
+      "mp5": 4
+     },
+     "when": "in Forest and Grassland areas"
+    }
+   ]
   },
   "279893": {
    "name": "Nama's Cherished Necklace",
@@ -278208,7 +278586,8 @@
    "stats": {
     "ap": 16,
     "dps": 41.388888888888886,
-    "sta": 5
+    "sta": 5,
+    "wpndmg": 2
    },
    "from": "hotfix"
   },

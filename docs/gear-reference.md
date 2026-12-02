@@ -355,7 +355,15 @@ doll's badges stay on Leveling: they rank levelling moves.
   the `wand` weight (Leveling casters only);
 - armour times its weight; a set's bonus stats shared across its pieces
   (bonus / set size on each);
-- procs and on-use effects count zero;
+- "+X Weapon Damage" at each hand's `dps` weight over 2.4 s plus the
+  ranged one's over 2.8 s (the Forever Leveling BiS addon's rule; ForeverDB
+  has no weight for it);
+- an equip line that works only under a condition ("against Undead", "in
+  Forest and Grassland areas") counts in full when the item has no
+  always-on line of that kind, and the item says the condition; one on top
+  of an always-on line doesn't count;
+- procs, on-use effects and a shield's block value count zero (no client
+  table has them);
 - an off-hand weapon's DPS part counts half when a two-hander is weighed
   against a pair.
 

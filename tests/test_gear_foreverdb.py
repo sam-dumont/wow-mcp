@@ -125,7 +125,9 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     weapon and an equip spell's (the item's `spell_power`, 2026-12-01: Staff
     of Jordan's +60 shows in the game's tooltip, not on the ladder). Taken
     off again, with a caster weapon's DPS before the game's cut (`table_dps`),
-    the rest of each item still lands on their score."""
+    the rest of each item still lands on their score. So does "+X Weapon
+    Damage" and an area-only line, which ForeverDB doesn't score and we do
+    (2026-12-02)."""
     game = gear.game_items()["items"]
     same = off = missing = added = 0
     off_from = set()
@@ -139,14 +141,19 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                     if info is None:
                         missing += 1
                         continue
-                    if iid == 13209:
-                        # Seal of the Dawn: ForeverDB counts its +78 attack power against
-                        # undead as attack power, we leave it out (2026-12-01).
-                        continue
                     extra = game[str(iid)].get("spell_power")
                     if extra:
                         added += 1
                         info = {**info, "stats": {k: v - (extra.get(k) or 0) for k, v in info["stats"].items()}}
+                    # Nor "+X Weapon Damage" (no weight) or an area-only line (2026-12-02: we score
+                    # both, as the Forever Leveling BiS addon does). Its attack power against one
+                    # creature type, ForeverDB counts as we do (Seal of the Dawn).
+                    drop = {"wpndmg": info["stats"].get("wpndmg") or 0}
+                    for c in game[str(iid)].get("conditional") or []:
+                        if c["when"].startswith("in "):
+                            drop.update(c["stats"])
+                    if any(drop.values()):
+                        info = {**info, "stats": {k: v - (drop.get(k) or 0) for k, v in info["stats"].items()}}
                     if game[str(iid)].get("table_dps"):
                         # Nor the weapon damage the game cuts on a caster weapon (itemfacts.caster_damage).
                         info = {**info, "stats": {**info["stats"], "dps": game[str(iid)]["table_dps"]}}
@@ -155,7 +162,7 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                     else:
                         off += 1
                         off_from.add(game[str(iid)].get("from", "file"))
-    assert same >= 36_667, (same, off, missing)  # of 36,746 on 2026-11-24, less Seal of the Dawn's 7
+    assert same >= 36_674, (same, off, missing)  # of 36,746 on 2026-11-24
     assert missing <= 54 and off <= 18, (missing, off)
     assert off_from <= {"era"}, off_from  # Forever's own rows are all exact
     assert added, "no ladder item carries the game's added spell power"

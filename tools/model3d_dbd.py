@@ -38,8 +38,9 @@ TABLES = (
     "SpellVisualEvent", "SpellVisualKit", "SpellVisualKitEffect", "SpellVisualKitModelAttach", "SpellVisualMissile",
     "SpellXSpellVisual", "SpellItemEnchantment",
     "TextureFileData",
-    # The item facts' stat budget per item level (wowstats/itemfacts.py).
-    "RandPropPoints",
+    # The item facts' stat budget per item level and weapon damage per item level (wowstats/itemfacts.py).
+    "RandPropPoints", "ItemDamageOneHand", "ItemDamageTwoHand", "ItemDamageRanged", "ItemDamageThrown",
+    "ItemDamageWand",
 )
 
 

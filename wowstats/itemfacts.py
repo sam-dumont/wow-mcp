@@ -23,14 +23,18 @@ users/<account>/items/, gone with the person), read only for that person's
 pages, and everything a shipper sends is checked like any outside input:
 types, ranges, sizes. Ratings (hit, crit, dodge, parry) stay out of the
 numbers: the client turns them into percentages with tables we don't have;
-so do armour and weapon damage, which come from other tables.
+so does armour. A weapon's damage comes from the client's ItemDamage tables
+(the shipper sends them like RandPropPoints, any shipper version: the server
+names the tables), its DmgVariance and its caster bit (shippers from 2
+December 2026 on; an older one's weapons get the average damage, and a caster
+weapon's without the game's cut).
 
 Routes, with the upload password like /ingest (wowstats.ui):
 
   POST /install/items/need?build=<client version>   {"items": [[id, hash], ...]}
        -> {"want": [ids], "tables": {name: file id}, "max_items": n}
   POST /install/items/facts?build=<client version>  {"items": [facts, ...]}
-  POST /install/items/table/RandPropPoints?build=<client version>  the WDC5 file
+  POST /install/items/table/<RandPropPoints or an ItemDamage table>?build=<client version>  the WDC5 file
 """
 
 from __future__ import annotations
@@ -53,7 +57,15 @@ MAX_NEED = 50_000                # ids in one need list (the real cache: ~6,500)
 MAX_POST = 500                   # items in one facts POST
 MAX_ITEMS = 20_000               # items kept per person
 MAX_TABLE = 512 * 1024           # RandPropPoints is ~36 kB
-TABLES = {"RandPropPoints": 1310245}  # the client table's file id (WoWDBDefs' manifest)
+# The client tables the server asks a shipper for, by file id (WoWDBDefs'
+# manifest): the stat budget, and the weapon damage per item level and
+# quality (tools/game_items/export.py reads the same tables from
+# wago.tools). The *Caster damage tables equal the plain ones in Forever
+# 1.60 (caster_damage), so they are not asked for.
+BUDGET_TABLE = "RandPropPoints"
+DAMAGE_TABLES = {"ItemDamageOneHand": 1277743, "ItemDamageTwoHand": 1277738, "ItemDamageRanged": 6156256,
+                 "ItemDamageThrown": 6156257, "ItemDamageWand": 6156258}
+TABLES = {BUDGET_TABLE: 1310245, **DAMAGE_TABLES}
 TABLE_MAGIC = (b"WDC3", b"WDC4", b"WDC5")
 NAME_OK = re.compile(r"^[^\x00-\x1f\x7f]{1,120}$")
 
@@ -63,6 +75,7 @@ STAT_KEYS: dict[int, tuple[str, ...]] = {
     3: ("agi",), 4: ("str",), 5: ("int",), 6: ("spi",), 7: ("sta",), 12: ("defense",), 38: ("ap",), 39: ("rap",),
     41: ("heal",), 42: ("sp",), 43: ("mp5",), 45: ("sp", "heal"), 46: ("hp5",), 48: ("blockValue",),
     84: ("spHoly",), 85: ("spFire",), 86: ("spNature",), 87: ("spFrost",), 88: ("spShadow",), 89: ("spArcane",),
+    83: ("wpndmg",),  # "+X Weapon Damage" (tools/game_items/export.py STAT_KEYS)
 }
 # A caster weapon's flags (ItemSparse Flags_4): Forever adds its spell power
 # in the game, as a multiple of the stat budget's first column
@@ -123,8 +136,12 @@ RANGES = {"id": (1, 9_999_999), "inv": (0, 30), "class": (2, 4), "sub": (0, 31),
           "req": (0, 100), "speed": (0, 10_000), "bond": (0, 10), "icon": (0, 100_000_000), "sell": (0, 10**9),
           "unique": (0, 1), "allow": (-1, 65_535), "h": (0, 2**32 - 1)}
 # Optional: what an older shipper doesn't send. `caster`: the caster weapon
-# bits of ItemSparse Flags_4 (caster_power).
-OPTIONAL = {"caster": (0, CASTER_SPELL_POWER | CASTER_HEALING)}
+# bits of ItemSparse Flags_4 (caster_power; 0x100, the damage cut,
+# caster_damage, from shippers of 2 December 2026 on). `var`: a weapon's
+# ItemSparse DmgVariance, the spread of its damage around the average
+# (Facts.weapon), a number from 0 to 2.
+OPTIONAL = {"caster": (0, CASTER_DAMAGE | CASTER_SPELL_POWER | CASTER_HEALING)}
+VARIANCE = (0.0, 2.0)
 
 
 class Refused(Exception):
@@ -144,10 +161,15 @@ def _int(v, lo: int, hi: int, what: str) -> int:
 def valid(raw) -> dict:
     """One item's facts as a shipper sent them, checked; Refused when any
     field is missing, of the wrong type or out of range."""
-    if not isinstance(raw, dict) or set(raw) - set(RANGES) - set(OPTIONAL) - {"name", "stats"}:
+    if not isinstance(raw, dict) or set(raw) - set(RANGES) - set(OPTIONAL) - {"name", "stats", "var"}:
         raise Refused(400, "an item is an object with only the documented fields")
     out = {k: _int(raw.get(k), lo, hi, k) for k, (lo, hi) in RANGES.items()}
     out.update({k: _int(raw[k], lo, hi, k) for k, (lo, hi) in OPTIONAL.items() if k in raw})
+    if "var" in raw:
+        v = raw["var"]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not VARIANCE[0] <= v <= VARIANCE[1]:
+            raise Refused(400, f"var: a number from {VARIANCE[0]:g} to {VARIANCE[1]:g}")
+        out["var"] = float(v)
     if out["class"] == 3:
         raise Refused(400, "class: weapons (2) and armour (4) only")
     name = raw.get("name")
@@ -198,12 +220,51 @@ def budget_rows(data: bytes, build: str) -> dict[str, list[int]]:
     return out
 
 
+def damage_rows(data: bytes, name: str, build: str) -> dict[str, list[float]]:
+    """An ItemDamage table -> {item level: [damage per second of weapon
+    speed, by quality 0-6]}; Refused when it isn't one or a number is out of range."""
+    from wowstats import db2
+
+    if data[:4] not in TABLE_MAGIC:
+        raise Refused(415, "not a client table (WDC3 to WDC5)")
+    try:
+        rows = db2.Table(data, name, build).rows
+    except (db2.DB2Error, ValueError, KeyError, IndexError, struct.error) as e:
+        raise Refused(400, f"{name}: {e}") from None
+    out: dict[str, list[float]] = {}
+    for r in rows.values():
+        try:
+            lvl, vals = int(r["ItemLevel"]), [float(v) for v in r["Quality"]]
+        except (KeyError, TypeError, ValueError):
+            raise Refused(400, f"{name}: not the columns this server reads") from None
+        if not 1 <= lvl <= 1000 or len(vals) != 7 or any(not 0 <= v <= 100_000 for v in vals):
+            raise Refused(400, f"{name}: a value out of range")
+        out[str(lvl)] = vals
+    if not out:
+        raise Refused(400, f"{name}: no rows")
+    return out
+
+
+def damage_table(f: dict) -> str:
+    """Which ItemDamage table a weapon's damage comes from (tools/game_items/export.py Client.weapon)."""
+    inv = f.get("inv")
+    if f.get("sub") == 19:
+        return "ItemDamageWand"
+    if inv == 25:
+        return "ItemDamageThrown"
+    if inv in (15, 26):
+        return "ItemDamageRanged"
+    return "ItemDamageTwoHand" if inv == TWO_HAND else "ItemDamageOneHand"
+
+
 class Facts:
     """One person's facts, read-only: what the pages and the planner ask."""
 
-    def __init__(self, items: dict[str, dict] | None = None, budget: dict[str, list[int]] | None = None):
+    def __init__(self, items: dict[str, dict] | None = None, budget: dict[str, list[int]] | None = None,
+                 damage: dict[str, dict[str, list[float]]] | None = None):
         self.items = items or {}
         self.budget = budget or {}
+        self.damage = damage or {}
         self._names: dict[str, int] | None = None
 
     def __bool__(self) -> bool:
@@ -238,6 +299,37 @@ class Facts:
             out[key] = out.get(key, 0) + v
         return {k: v for k, v in out.items() if v}
 
+    def weapon(self, f: dict) -> tuple[int, int] | None:
+        """A weapon's damage, min and max, the client's way (tools/game_items/export.py
+        Client.weapon): the table's value for its item level and quality x its
+        speed, a caster weapon's cut (caster_damage), the spread from its
+        DmgVariance. None without the table, a speed, or (an older shipper)
+        the variance: weapon_dps then gives the average alone."""
+        avg = self._average(f)
+        if avg is None or "var" not in f:
+            return None
+        v = f["var"]
+        return math.floor(avg * (1 - v / 2)), math.floor(avg * (1 + v / 2) + 0.5)
+
+    def _average(self, f: dict) -> float | None:
+        if f.get("class") != 2 or not f.get("speed"):
+            return None
+        row = (self.damage.get(damage_table(f)) or {}).get(str(f.get("ilvl")))
+        q = f.get("q", 0)
+        if not row or not 0 <= q < len(row):
+            return None
+        return row[q] * f["speed"] / 1000 * caster_damage(f.get("caster") or 0, f.get("inv") or 0)
+
+    def weapon_dps(self, f: dict) -> float | None:
+        """Damage per second: from min and max as the tooltip shows them;
+        from an older shipper's facts (no variance), the average over the
+        speed, within a rounding of the tooltip's."""
+        dmg = self.weapon(f)
+        if dmg is not None:
+            return (dmg[0] + dmg[1]) / 2 / (f["speed"] / 1000)
+        avg = self._average(f)
+        return None if avg is None else avg / (f["speed"] / 1000)
+
     def info(self, item_id) -> dict | None:
         """The item as Polestar's gear data shapes one (gear.Reference.item):
         what wowstats.gearfit reads. None when it isn't here."""
@@ -248,6 +340,9 @@ class Facts:
                "subclass": f["sub"], "stats": self.stats(f)}
         if f["class"] == 2 and f.get("speed"):
             out["speed"] = f["speed"]
+            dps = self.weapon_dps(f)
+            if dps:
+                out["stats"]["dps"] = dps
         if f.get("allow", -1) > 0:
             out["allow"] = f["allow"]
         return out
@@ -273,7 +368,8 @@ class Facts:
 
 class Store:
     """One person's facts on disk: <root>/facts.json, {"items": {id: facts},
-    "budget": {...}, "budget_build": build}."""
+    "budget": {...}, "budget_build": build, "damage": {table: {...}},
+    "damage_build": {table: build}}."""
 
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -295,7 +391,7 @@ class Store:
             return {}
         if not isinstance(d, dict):
             return {}
-        self._cache = (st.st_mtime_ns, Facts(d.get("items") or {}, d.get("budget") or {}), d)
+        self._cache = (st.st_mtime_ns, Facts(d.get("items") or {}, d.get("budget") or {}, d.get("damage") or {}), d)
         return d
 
     def facts(self) -> Facts:
@@ -328,7 +424,10 @@ class Store:
             if (stored.get(str(iid)) or {}).get("h") != h:
                 want.append(iid)
         d = self._raw()
-        tables = {} if d.get("budget_build") == build and d.get("budget") else dict(TABLES)
+        tables = {} if d.get("budget_build") == build and d.get("budget") else {BUDGET_TABLE: TABLES[BUDGET_TABLE]}
+        built = d.get("damage_build") or {}
+        tables.update({n: fid for n, fid in DAMAGE_TABLES.items()
+                       if built.get(n) != build or not (d.get("damage") or {}).get(n)})
         return {"build": build, "want": sorted(set(want)), "tables": tables, "max_items": MAX_POST}
 
     def put_items(self, items, has_reference) -> tuple[int, int]:
@@ -358,10 +457,14 @@ class Store:
     def put_table(self, name: str, build: str, data: bytes) -> None:
         if name not in TABLES:
             raise Refused(404, "not a table the item facts read")
-        rows = budget_rows(data, build)
+        rows = budget_rows(data, build) if name == BUDGET_TABLE else damage_rows(data, name, build)
         with self.lock:
             d = dict(self._raw())
-            d["budget"], d["budget_build"] = rows, build
+            if name == BUDGET_TABLE:
+                d["budget"], d["budget_build"] = rows, build
+            else:
+                d["damage"] = {**(d.get("damage") or {}), name: rows}
+                d["damage_build"] = {**(d.get("damage_build") or {}), name: build}
             self._save(d)
 
 
@@ -387,7 +490,7 @@ class RemoteFacts:
                 body = r.read(64 * 1024 * 1024 + 1)
             d = json.loads(body) if len(body) <= 64 * 1024 * 1024 else {}
             if isinstance(d, dict):
-                f = Facts(d.get("items") or {}, d.get("budget") or {})
+                f = Facts(d.get("items") or {}, d.get("budget") or {}, d.get("damage") or {})
         except (urllib.error.URLError, OSError, ValueError):
             pass
         self._got = (time.time(), f)

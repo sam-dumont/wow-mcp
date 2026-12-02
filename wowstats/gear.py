@@ -683,14 +683,33 @@ def stat_weight(w: dict, k: str) -> float:
     return w.get(k) or 0
 
 
+# "+X Weapon Damage" (item stat 83, `wpndmg`): every physical hit does X
+# more, 1/speed more DPS, so a point is worth a weapon's DPS weight over a
+# usual speed. ForeverDB has no weight for it; this is the Forever Leveling
+# BiS addon's rule (v1.9.0 Weights.lua WeaponDamageWeight) on the weights
+# this server exports to it (wowstats.gearexport): each hand's DPS weight,
+# the main hand's and the off hand's (half of it, OFFHAND_DPS), over 2.4 s,
+# plus the ranged DPS weight over 2.8 s, never a wand's (magic damage).
+WEAPON_DAMAGE_SPEED, WEAPON_DAMAGE_RANGED_SPEED = 2.4, 2.8
+
+
+def weapon_damage_weight(w: dict) -> float:
+    """The weight of +1 Weapon Damage with these weights (see above)."""
+    return ((w.get("dps") or 0) * (1 + OFFHAND_DPS) / WEAPON_DAMAGE_SPEED
+            + (w.get("rdps") or 0) / WEAPON_DAMAGE_RANGED_SPEED)
+
+
 def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
     """ForeverDB's score: each stat times its weight. Weapon DPS on the
     weapons the weights say (ranged for hunters, `rdps`; melee for the
     rest, `dps`), an off-hand weapon's at half; a wand's DPS times the wand
     weight. "+X damage and healing" (spell power equal to healing in the
     item table) is one stat, `dmgheal`; school damage counts on top, never
-    capped. The set share (reference()) counts on every piece. Procs and
-    on-use effects aren't in the item table: zero."""
+    capped. "+X Weapon Damage" by weapon_damage_weight. An equip effect
+    that works only in some areas or against one creature type counts in
+    full (its item names the condition: `conditional`). The set share
+    (reference()) counts on every piece. Procs, on-use effects and a
+    shield's own block value aren't in any client table: zero."""
     st = info["stats"]
     sp, heal = st.get("sp") or 0, st.get("heal") or 0
     s = 0.0
@@ -704,6 +723,8 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
                 s += (w.get("dps") or 0) * v * (OFFHAND_DPS if as_offhand else 1)
         elif k in ("sp", "heal") and sp == heal:
             continue
+        elif k == "wpndmg":
+            s += weapon_damage_weight(w) * v
         else:
             s += stat_weight(w, k) * v
     if sp and sp == heal:
@@ -1897,7 +1918,8 @@ def _item_out(ref: Reference, item_id: int, info: dict | None, name: str | None 
     return {"item_id": item_id, "name": name or names.get(str(item_id)) or forever.item_name(item_id),
             "quality": info.get("quality") if info else None, "item_level": info.get("ilvl") if info else None,
             "req_level": (info.get("req") or None) if info else None,
-            "stats": dict(shown.get("stats") or {}) if shown else {}, "random_suffix": likely}
+            "stats": dict(shown.get("stats") or {}) if shown else {}, "random_suffix": likely,
+            **({"conditional": shown["conditional"]} if shown and shown.get("conditional") else {})}
 
 
 def _r(v, n=1):

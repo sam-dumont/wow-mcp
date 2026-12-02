@@ -8444,7 +8444,9 @@ HOTFIX_HEADER = {9: 44}          # DBCache.bin version -> header size (magic, ve
 HOTFIX_VALID = 1                 # a row's status: 1 valid, 2 removed, 3 invalid, 4 not public
 HOTFIX_QUERIED = 0x1000000       # push ids from here on: rows the client asked the server for
 HOTFIX_SPARSE, HOTFIX_ITEM = 0x919BE54E, 0x50238EC2  # ItemSparse, Item (WoWDBDefs' table hashes)
-CASTER_FLAGS = 0x200 | 0x400  # ItemSparse Flags_4: a caster or healing weapon (wowstats.itemfacts)
+# ItemSparse Flags_4: a caster weapon's lower damage (0x100), its spell
+# power or a healing weapon's (0x200, 0x400): wowstats.itemfacts.
+CASTER_FLAGS = 0x100 | 0x200 | 0x400
 # The rows as Forever 1.60 writes them (WoWDBDefs, ItemSparse layout
 # 6FCC3191 and Item 9A2A4834; the id is the row's record id). A row whose
 # length doesn't match is skipped; when most don't, the layout changed and
@@ -8583,6 +8585,9 @@ def hotfix_items(data: bytes) -> tuple[dict[int, dict], str]:
         # item's hash changes.
         if s["Flags"][4] & CASTER_FLAGS:
             f["caster"] = s["Flags"][4] & CASTER_FLAGS
+        # A weapon's damage spread (the server reads the ItemDamage tables).
+        if it["ClassID"] == 2 and 0 <= s["DmgVariance"] <= 2:
+            f["var"] = s["DmgVariance"]
         f["h"] = facts_hash(f)
         out[rid] = f
     return out, ""

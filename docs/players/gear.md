@@ -100,7 +100,8 @@ get is never the BiS (there's nothing to tell you to do), and neither is content
 opened. Your AI's `gear` answers carry the same `bis` and `pick` for each slot. The Overview
 names the BiS next to an upgrade when the upgrade is the pick and the BiS is something else.
 
-Some slots don't really count yet. ForeverDB's formula scores on-use effects and procs as zero,
+Some slots don't really count yet. The score counts on-use effects, procs and a shield's block
+value as zero (the game's tables don't have them),
 so most levelling trinkets are worth 0 to 1 point, and the best of almost nothing used to read
 "BiS" and "empty → 100%". When a slot's best item is worth under 1% of your worn gear's score,
 the page drops the badge, the percents and the BiS line for that slot and says it plainly:

@@ -133,11 +133,11 @@ def test_hotfix_cache_equip_rows(tmp_path):
     assert sorted(r["ID"] for r in merged) == ["3", "5"]
 
 
-def test_a_condition_only_the_hotfix_cache_adds_is_left_out(tmp_path):
+def test_a_condition_only_the_hotfix_cache_adds_is_known(tmp_path):
     """The conditional-effect rule reads the hotfix cache's casting
     requirements too: an equip spell whose area limit arrives by hotfix
     (Wisdom of Ursol's kind: mana per 5 "in Forest and Grassland areas")
-    isn't scored, and is counted by its condition."""
+    goes to the item's conditional lines, with its condition."""
     def rec(table: int, rid: int, payload: bytes) -> bytes:
         return b"XFTH" + struct.pack("<iiIIIiB", 0, 5, 0, table, rid, len(payload), 1) + b"\0" * 3 + payload
 
@@ -158,7 +158,7 @@ def test_a_condition_only_the_hotfix_cache_adds_is_left_out(tmp_path):
         t[name] = ex.with_hotfixes(t[name], rows)
     cl = ex.Client(t)
     assert cl.equip_lines("1") == {}
-    assert cl.not_scored == {ex.ONLY_IN_AREAS: 1}
+    assert cl.conditional["1"] == [("in some areas", {"mp5": 4})]  # no Spell text: the plain words
 
 
 # ---------------------------------------------------------------- a caster weapon's damage, other equip lines
@@ -192,15 +192,44 @@ def test_other_equip_lines(items, iid, key, value):
     assert items[iid]["stats"][key] == value
 
 
-@pytest.mark.parametrize("iid, key, condition", [
-    ("279892", "mp5", "only in some areas"),          # Wisdom of Ursol: +4 "in Forest and Grassland areas"
-    ("18472", "mp5", "only in some areas"),           # Royal Seal of Eldre'Thalas: +9 "in Haunted areas"
-    ("13209", "ap", "only against a creature type"),  # Seal of the Dawn: +78 against undead
+@pytest.mark.parametrize("iid, key, value, when", [
+    ("279892", "mp5", 4, "in Forest and Grassland areas"),  # Wisdom of Ursol
+    ("18472", "mp5", 9, "in Haunted areas"),                # Royal Seal of Eldre'Thalas
+    ("13209", "ap", 78, "against Undead"),                  # Seal of the Dawn
 ])
-def test_a_conditional_equip_effect_is_left_out_and_counted(items, iid, key, condition):
+def test_a_conditional_equip_effect_counts_in_full_and_says_when(items, iid, key, value, when):
     """An effect that applies only under a condition the spell's own data
     states (SpellCastingRequirements' areas, an aura against one creature
-    type) isn't scored, and the catalog counts it by its condition."""
-    assert key not in items[iid]["stats"], items[iid]["name"]
-    assert gear.game_items()["source"]["equip_not_scored"]["effects"][condition] >= 1
-    assert items["18537"]["stats"]["ap"] == 30  # Counterattack Lodestone: its plain attack power stays
+    type) is scored in full when the item has no always-on line of that kind
+    (owner, 2026-12-02), and the item keeps the condition for the page."""
+    assert items[iid]["stats"][key] == value, items[iid]["name"]
+    assert items[iid]["conditional"] == [{"stats": {key: value}, "when": when}]
+    assert items["18537"]["stats"]["ap"] == 30  # Counterattack Lodestone: its plain attack power, not the extra
+    assert items["271905"]["stats"]["mp5"] == 3 and "conditional" not in items["271905"]  # Enriched Seal's extra
+    left = gear.game_items()["source"]["equip_not_scored"]["effects"]
+    assert left["on top of an always-on line of the same kind"] >= 1
+    assert "only in some areas" not in left  # counted by what it is now, never as a scored stat
+
+
+def test_a_conditional_spell_on_a_made_up_item():
+    """add_conditional: in full where the item has no line of that kind, counted where it has one."""
+    import collections
+
+    left: collections.Counter = collections.Counter()
+    stats = {"mp5": 3, "sta": 7}
+    got = ex.add_conditional(stats, [("in Marsh areas", {"mp5": 6, "ap": 20}), ("in some areas", {})], left)
+    assert stats == {"mp5": 3, "sta": 7, "ap": 20} and got == [{"stats": {"ap": 20}, "when": "in Marsh areas"}]
+    assert left == {ex.ON_TOP: 1, "only in some areas, not a scored stat": 1}
+    assert ex.creature_types(32) == "Undead" and ex.creature_types(4 | 32) == "Demons and Undead"
+    assert ex.area_words([{"ID": "5", "Description_lang": "Restores $s1 Mana per 5 sec in Forest and Grassland "
+                                                         "areas."}]) == {"5": "in Forest and Grassland areas"}
+
+
+@pytest.mark.parametrize("iid, value", [
+    ("14551", 1),    # Edgemaster's Handguards: "+1 Weapon Damage" (item stat 83)
+    ("13255", 1),    # Trueaim Gauntlets
+    ("274614", 2),   # Knucklebone Ring
+    ("280012", 2),   # Talon of Tor'Rel
+])
+def test_weapon_damage_is_an_item_stat(items, iid, value):
+    assert items[iid]["stats"]["wpndmg"] == value, items[iid]["name"]

@@ -151,9 +151,11 @@ shipper reads that one file (read-only, never more than 64 MB) and:
   it (id and a checksum of each, about 6,500 items, no names);
 - sends the facts of the items the server says it lacks, 500 a post: name,
   slot, armour or weapon type, quality, item level, required level, stat
-  allocations, speed, icon id, sell price;
+  allocations, speed, a weapon's damage spread, icon id, sell price;
 - once per game patch, the game's item-level budget table (`RandPropPoints`,
-  36 kB), which turns the allocations into the tooltip's numbers.
+  36 kB) and its five weapon damage tables (`ItemDamageOneHand`,
+  `TwoHand`, `Ranged`, `Thrown`, `Wand`), which turn the allocations and the
+  speed into the tooltip's numbers.
 
 It reads the file again only when it changed, and asks once a day anyway.
 An item the reference has is never sent. A cache it can't read (a new

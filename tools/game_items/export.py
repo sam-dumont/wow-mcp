@@ -45,6 +45,12 @@ ladder items equal):
   areas" is a second spell of the same kind (Briarwood Reed, Cleansed
   Vilebranch Icon). An equip aura of that kind with no stat key (a few
   schools but not all) is left out and counted in `source.equip_not_scored`;
+- "+X Weapon Damage" (item stat 83) as `wpndmg`;
+- an equip spell that works only under a condition (SpellCastingRequirements'
+  areas, an attack power aura against one creature type): counted in full
+  when the item has no always-on line of that kind, the condition kept in
+  the item's `conditional` list (owner, 2026-12-02); on top of an always-on
+  line, left out and counted in `source.equip_not_scored`;
 - a caster weapon's spell power, which Forever adds in the game from the
   item's own flags (ItemSparse Flags_4): 0x200 gives "+X damage and
   healing" of twice the item's stat budget (RandPropPoints, first column),
@@ -79,6 +85,7 @@ import csv
 import io
 import json
 import math
+import re
 import struct
 import sys
 from pathlib import Path
@@ -91,7 +98,7 @@ FILE_TABLES = ("ItemSparse", "Item", "RandPropPoints", "ItemDamageOneHand", "Ite
                "ItemDamageTwoHand", "ItemDamageTwoHandCaster", "ItemDamageRanged", "ItemDamageThrown",
                "ItemDamageWand", "ItemArmorTotal", "ArmorLocation", "ItemArmorQuality", "ItemArmorShield",
                "ItemEffect", "ItemXItemEffect", "SpellEffect", "SpellEquippedItems", "ItemLimitCategory",
-               "SpellCastingRequirements", "SpellAuraRestrictions")
+               "SpellCastingRequirements", "SpellAuraRestrictions", "Spell")
 HOTFIX_LIMIT_CATEGORY = 0x7BBA1EB1
 # Equip spells changed by hotfix: WoWDBDefs' table hashes and Forever 1.60
 # layouts (ItemXItemEffect 96F083AD, ItemEffect 4CA77678, SpellEffect
@@ -132,7 +139,8 @@ AURA_DAMAGE, AURA_HEALING = 13, 135
 AURA_ATTACK_POWER, AURA_VERSUS_CREATURE, AURA_SKILL = 99, (102, 131), 30
 AURA_POWER_REGEN, AURA_TARGET_RESISTANCE = 85, 123
 ALL_MAGIC = 126
-ERA_TABLES = ("ItemSparse", "Item", "ItemEffect", "SpellEffect", "SpellCastingRequirements", "SpellAuraRestrictions")
+ERA_TABLES = ("ItemSparse", "Item", "ItemEffect", "SpellEffect", "SpellCastingRequirements", "SpellAuraRestrictions",
+              "Spell")
 # Weapons and armour the gear advice can score: wearable slots, no shirts,
 # tabards, bags, ammo or quivers (wowstats.gear SLOTS_OF).
 GEAR_INV = {1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 25, 26, 28}
@@ -141,7 +149,7 @@ STAT_KEYS = {3: "agi", 4: "str", 5: "int", 6: "spi", 7: "sta", 12: "defense", 13
              14: "parryRating", 15: "blockRating", 31: "hitRating", 32: "critRating", 36: "haste",
              37: "expertise", 38: "ap", 39: "rap", 41: "heal", 42: "sp", 43: "mp5", 46: "hp5", 47: "spellPen",
              48: "blockValue", 84: "spHoly", 85: "spFire", 86: "spNature", 87: "spFrost", 88: "spShadow",
-             89: "spArcane"}
+             83: "wpndmg", 89: "spArcane"}
 DMGHEAL, BONUS_ARMOR = 45, 50
 # The budget column of an inventory type (wowstats.itemfacts.SLOT_GROUP).
 SLOT_GROUP = {1: 0, 4: 0, 5: 0, 7: 0, 17: 0, 20: 0, 3: 1, 6: 1, 8: 1, 10: 1, 12: 1, 2: 2, 9: 2, 11: 2, 14: 2, 16: 2,
@@ -333,6 +341,8 @@ class Client:
             v.sort(key=lambda e: (i(e["LegacySlotIndex"]), i(e["ID"])))
         self.ranged_only = ranged_only(t["SpellEquippedItems"])
         self.conditions = conditions(t)
+        self.areas = area_words(t.get("Spell") or [])
+        self.conditional: dict[str, list[tuple[str, dict[str, float]]]] = {}
         self.not_scored: collections.Counter = collections.Counter()
 
     def stats(self, r: dict) -> tuple[dict[int, int], int]:
@@ -384,59 +394,34 @@ class Client:
         mat, mod = MATERIAL[subclass]
         return f(tot[mat]) * f(loc[mod]) * f(aq[f"Qualitymod_{q}"])
 
+    def spell_lines(self, sid: str, versus_counts: bool) -> dict[str, float]:
+        return spell_lines(self.effects.get(sid, []), sid in self.ranged_only, self.not_scored, versus_counts)
+
     def equip_lines(self, item_id: str) -> dict[str, float]:
-        """ForeverDB's percent lines from equip spells: hit and crit as
-        rating, the first spell's attack power, spell power, mana per 5
-        seconds and spell penetration."""
+        """The equip spells' lines that always apply (spell_lines): the
+        first spell of a kind counts (Forever's "doubled in Marsh and Swamp
+        areas" is a second spell of the same kind: Briarwood Reed, Cleansed
+        Vilebranch Icon), hit and crit add up. A conditional spell's lines
+        go to `self.conditional[item_id]` (conditional_lines), not here."""
         out: dict[str, float] = {}
-        ap_done = False
-        spell_done: set[str] = set()
+        cond: list[tuple[str, dict[str, float]]] = []
         for e in self.equip.get(item_id, []):
-            if e["SpellID"] in self.conditions:
-                self.not_scored[self.conditions[e["SpellID"]]] += 1
+            sid = e["SpellID"]
+            when = self.when(sid)
+            lines = self.spell_lines(sid, when is not None)
+            if when is not None:
+                cond.append((when, lines))
                 continue
-            hit_key = "rangedHit" if e["SpellID"] in self.ranged_only else "hitRating"
-            hit = crit = ap = 0.0
-            power: dict[str, float] = {}
-            versus = False
-            for a, m, v in self.effects.get(e["SpellID"], []):
-                if a in (54, 55):
-                    hit = max(hit, v)
-                elif a in (52, 57, 290):
-                    crit = max(crit, v)
-                elif a == AURA_ATTACK_POWER:
-                    ap = max(ap, v)
-                elif a in AURA_VERSUS_CREATURE:
-                    # Attack power against one creature type (Seal of the Dawn: undead): conditional.
-                    versus = True
-                elif a == AURA_SKILL:
-                    self.not_scored[f"skill, skill line {m}"] += 1
-                elif a == AURA_POWER_REGEN and m == 0 and v > 0:
-                    power["mp5"] = max(power.get("mp5", 0), v)  # "Restores X mana per 5 sec."
-                elif a == AURA_TARGET_RESISTANCE and m & ALL_MAGIC == ALL_MAGIC and v < 0:
-                    power["spellPen"] = max(power.get("spellPen", 0), -v)  # "Decreases the magical resistances..."
-                elif a == AURA_HEALING and v > 0:
-                    power["heal"] = max(power.get("heal", 0), v)
-                elif a == AURA_DAMAGE and v > 0:
-                    key = "sp" if m & ALL_MAGIC == ALL_MAGIC else SCHOOLS.get(m)
-                    if key:
-                        power[key] = max(power.get(key, 0), v)
-                    else:
-                        self.not_scored[f"damage done, school mask {m}"] += 1
-            if versus:  # one effect, however many auras (melee and ranged)
-                self.not_scored[ONLY_VERSUS_CREATURE] += 1
-            if hit:
-                out[hit_key] = out.get(hit_key, 0) + hit * 10
-            if crit:
-                out["critRating"] = out.get("critRating", 0) + crit * 14
-            if ap and not ap_done:
-                out["ap"] = out.get("ap", 0) + ap
-                ap_done = True
-            for key, v in power.items():
-                if key not in spell_done:
+            for key, v in lines.items():
+                if key in ("hitRating", "rangedHit", "critRating"):
                     out[key] = out.get(key, 0) + v
-                    spell_done.add(key)
+                elif key not in out:
+                    out[key] = v
+        self.conditional[item_id] = cond
         return out
+
+    def when(self, sid: str) -> str | None:
+        return when(sid, self.conditions, self.areas, self.effects.get(sid, []))
 
     def caster_power(self, r: dict) -> dict[str, int]:
         """The spell power Forever gives a caster weapon from its flags
@@ -449,6 +434,86 @@ class Client:
         q = i(r["OverallQualityID"])
         col = "Epic" if q >= 4 else "Superior" if q == 3 else "Good"
         return caster_power(i(r.get("Flags_4")), f(p.get(f"{col}F_0")) or f(p.get(f"{col}_0")))
+
+
+def spell_lines(effects: list[tuple[int, int, float]], ranged: bool, not_scored: collections.Counter,
+            versus_counts: bool) -> dict[str, float]:
+    """One equip spell's lines, ForeverDB's way: hit and crit as rating,
+    attack power, spell power, mana per 5 seconds, spell penetration.
+    `versus_counts`: attack power against one creature type (auras
+    102/131) counts as attack power, for a spell whose effect is
+    conditional anyway (Seal of the Dawn); else it is counted as left out."""
+    hit = crit = ap = versus = 0.0
+    out: dict[str, float] = {}
+    for a, m, v in effects:
+        if a in (54, 55):
+            hit = max(hit, v)
+        elif a in (52, 57, 290):
+            crit = max(crit, v)
+        elif a == AURA_ATTACK_POWER:
+            ap = max(ap, v)
+        elif a in AURA_VERSUS_CREATURE:
+            versus = max(versus, v)
+        elif a == AURA_SKILL:
+            not_scored[f"skill, skill line {m}"] += 1
+        elif a == AURA_POWER_REGEN and m == 0 and v > 0:
+            out["mp5"] = max(out.get("mp5", 0), v)  # "Restores X mana per 5 sec."
+        elif a == AURA_TARGET_RESISTANCE and m & ALL_MAGIC == ALL_MAGIC and v < 0:
+            out["spellPen"] = max(out.get("spellPen", 0), -v)  # "Decreases the magical resistances..."
+        elif a == AURA_HEALING and v > 0:
+            out["heal"] = max(out.get("heal", 0), v)
+        elif a == AURA_DAMAGE and v > 0:
+            key = "sp" if m & ALL_MAGIC == ALL_MAGIC else SCHOOLS.get(m)
+            if key:
+                out[key] = max(out.get(key, 0), v)
+            else:
+                not_scored[f"damage done, school mask {m}"] += 1
+    if versus and not ap and versus_counts:
+        ap = versus
+    elif versus:  # one effect, however many auras (melee and ranged): on top of plain attack power
+        not_scored[ONLY_VERSUS_CREATURE] += 1
+    if hit:
+        out["rangedHit" if ranged else "hitRating"] = hit * 10
+    if crit:
+        out["critRating"] = crit * 14
+    if ap:
+        out["ap"] = ap
+    return out
+
+
+def when(sid: str, conds: dict[str, str], areas: dict[str, str], effects: list[tuple[int, int, float]]) -> str | None:
+    """The condition a spell's effect applies under, as the page says it
+    ("in Forest and Grassland areas", "against Undead"), or None."""
+    c = conds.get(sid)
+    if c == ONLY_IN_AREAS:
+        return areas.get(sid) or "in some areas"
+    if c == ONLY_WITH_AURA:
+        return "under a condition"
+    versus = [m for a, m, _v in effects if a in AURA_VERSUS_CREATURE]
+    if versus and not any(a == AURA_ATTACK_POWER for a, _m, _v in effects):
+        return "against " + creature_types(versus[0])
+    return None
+
+
+def add_conditional(stats: dict[str, float], cond: list[tuple[str, dict[str, float]]],
+                    not_scored: collections.Counter) -> list[dict]:
+    """A conditional spell's lines into `stats` in full, each where the item
+    has no line of that kind already; -> the item's `conditional` list
+    ([{"stats": {"ap": 78}, "when": "against Undead"}]). The rest is counted."""
+    out = []
+    for when_, lines in cond:
+        got = {}
+        for key, v in lines.items():
+            if key in stats or (key in ("sp", "heal") and "dmgheal" in stats):
+                not_scored[ON_TOP] += 1
+            else:
+                stats[key] = v
+                got[key] = int(v) if float(v).is_integer() else v
+        if got:
+            out.append({"stats": got, "when": when_})
+        elif not lines:
+            not_scored[f"{'only ' + when_ if not when_.startswith('only') else when_}, not a scored stat"] += 1
+    return out
 
 
 def ranged_only(rows: list[dict]) -> set[str]:
@@ -471,15 +536,41 @@ def spell_effects(rows: list[dict]) -> dict[str, list[tuple[int, int, float]]]:
     return out
 
 
-# An equip effect that applies only under a condition is not scored (a
-# score is always on): counted in source.equip_not_scored by its condition.
-# The spell's own data says so: SpellCastingRequirements.RequiredAreasID
-# (Wisdom of Ursol: "in Forest and Grassland areas"), a SpellAuraRestrictions
-# row (an aura or state it needs), or an aura against one creature type
-# (102/131: Seal of the Dawn, undead). The hotfix cache's rows of both
-# tables count as the file's (HOTFIX_EFFECT_TABLES).
+# An equip effect that applies only under a condition its spell states:
+# SpellCastingRequirements.RequiredAreasID (Wisdom of Ursol: "in Forest and
+# Grassland areas"), a SpellAuraRestrictions row (an aura or state it
+# needs), or attack power against one creature type only (auras 102/131:
+# Seal of the Dawn, undead). The hotfix cache's rows of both tables count
+# as the file's (HOTFIX_EFFECT_TABLES). Scored in full, as the owner decided
+# (2026-12-02: "we need to have the same data so we score that too"), when
+# the item has no always-on line of that kind; the item keeps the condition
+# (`conditional`) so the page says it. An extra on top of an always-on line
+# ("an additional 6 mana in a Forest": Enriched Seal) isn't scored, as the
+# Forever Leveling BiS addon doesn't: counted in source.equip_not_scored.
 ONLY_IN_AREAS, ONLY_WITH_AURA = "only in some areas", "only under an aura condition"
 ONLY_VERSUS_CREATURE = "only against a creature type"
+ON_TOP = "on top of an always-on line of the same kind"
+# SpellEffect EffectMiscValue_0 of auras 102/131: creature types as bits (1 << (type - 1)).
+CREATURE_TYPES = ("Beasts", "Dragonkin", "Demons", "Elementals", "Giants", "Undead", "Humanoids", "Critters",
+                  "Mechanicals")
+_AREAS = re.compile(r"\bin ((?:[A-Z][\w'-]*)(?: (?:and|or) [A-Z][\w'-]*| [A-Z][\w'-]*)*) areas?\b")
+
+
+def creature_types(mask: int) -> str:
+    """"Undead", "Beasts and Demons": the creature types of an aura's mask."""
+    names = [n for b, n in enumerate(CREATURE_TYPES) if mask & (1 << b)]
+    return " and ".join(names) if names else "one creature type"
+
+
+def area_words(rows: list[dict]) -> dict[str, str]:
+    """Spell id -> "in Forest and Grassland areas", from the spell's own
+    tooltip text (Spell.Description_lang), for spells that say it."""
+    out = {}
+    for r in rows:
+        m = _AREAS.search(r.get("Description_lang") or "")
+        if m:
+            out[r["ID"]] = f"in {m.group(1)} areas"
+    return out
 
 
 def conditions(t: dict[str, list[dict]]) -> dict[str, str]:
@@ -648,6 +739,7 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
         stats = stat_keys(raw)
         for key, v in (*lines.items(), *added.items()):
             stats[key] = stats.get(key, 0) + v
+        cond = add_conditional(stats, cl.conditional.get(k, []), cl.not_scored)
         sub = i(it["SubclassID"])
         dmg = cl.weapon(r, sub) if i(it["ClassID"]) == 2 else None
         armor = (cl.armor(r, sub) if i(it["ClassID"]) == 4 else 0.0) + bonus
@@ -660,6 +752,8 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
             # A caster weapon's DPS before the game's cut: ForeverDB.net's
             # numbers use it, so a test can compare with them.
             e["table_dps"] = (table[0] + table[1]) / 2 / (e["speed"] / 1000)
+        if cond:
+            e["conditional"] = cond
         group = i(r.get("LimitCategory"))
         if e["inv"] in (11, 12) and group in unique_groups:
             e["unique_group"] = group
@@ -668,6 +762,7 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
     if era:
         effects = spell_effects(era["SpellEffect"])
         econd = conditions(era)
+        eareas = area_words(era.get("Spell") or [])
         equip: dict[str, list[str]] = collections.defaultdict(list)
         for e in era["ItemEffect"]:
             if e["TriggerType"] == "1":
@@ -680,13 +775,14 @@ def build_items(t: dict[str, list[dict]], hot_sparse: dict, hot_item: dict, hot_
                     or i(r["InventoryType"]) not in GEAR_INV or not r["Display_lang"].strip():
                 continue
             dmg = (i(r["MinDamage_0"]), i(r["MaxDamage_0"])) if i(it["ClassID"]) == 2 and i(r["MaxDamage_0"]) else None
-            for sid in equip.get(k, []):  # counted as the file's are (Client.equip_lines)
-                c = econd.get(sid) or (ONLY_VERSUS_CREATURE if any(
-                    a in AURA_VERSUS_CREATURE for a, _m, _v in effects.get(sid, [])) else None)
-                if c:
-                    cl.not_scored[c] += 1
             st = era_item(r, effects, equip.get(k, []), cl.ranged_only, econd)
+            # Conditional spells as the file's are (Client.equip_lines, add_conditional).
+            cond = [(w, spell_lines(effects.get(sid, []), sid in cl.ranged_only, cl.not_scored, True))
+                    for sid in equip.get(k, []) if (w := when(sid, econd, eareas, effects.get(sid, [])))]
+            got = add_conditional(st, cond, cl.not_scored)
             e = entry(r, it, st, f(r.get("Resistances_0")), dmg, "era")
+            if got:
+                e["conditional"] = got
             out[k] = e
             era_n += 1
     return dict(sorted(out.items(), key=lambda kv: int(kv[0]))), era_n, dict(sorted(cl.not_scored.items()))
