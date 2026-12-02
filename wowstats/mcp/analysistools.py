@@ -233,7 +233,7 @@ def t_analysis_submit(ctx: T.Ctx, args: dict) -> dict:
 
     with drive.lane_scope(args.get("lane")):
         return drive.submit(_env(ctx), _run_char(ctx, args), str(args.get("pass") or ""), _obj(args.get("answer")),
-                            ctx.store, _run_id(args))
+                            ctx.store, _run_id(args), str(args.get("missing") or "").strip() or None)
 
 
 def _run_id(args: dict) -> str | None:
@@ -345,10 +345,22 @@ LANE = {"type": "string",
                        "Leave it out to go lane by lane."}
 RUN = {"type": "string",
        "description": "With lane: the run id the lane's brief gave (`run`); a call for another run is refused."}
-AT_ONCE = ("With subagents, the lanes can go at once: after start, give each open lane to a subagent that calls "
-           "analysis_brief(lane=<id>) and passes the same `lane` (and `run`) on play_sql, query_metric, "
-           "propose_finding and analysis_submit; when every lane is in, analysis_brief(section=\"synthesis\") "
-           "without a lane.")
+# Said where only a client reads it: in the arguments below, which the server's
+# own lane conversations never get (CLIENT_ONLY, auto.tool_defs). They already
+# run inside one lane each.
+BRIEF_LANE = {**LANE, "description": LANE["description"] + (
+    " With subagents, the lanes can go at once: after start, give each open lane to a subagent that calls "
+    "analysis_brief(lane=<id>) (that lane whole, with the rules and the run id) and passes the same `lane` and "
+    "`run` on play_sql, query_metric, propose_finding and analysis_submit; when every lane is handed in or "
+    "missing, analysis_brief(section=\"synthesis\") without a lane.")}
+SUBMIT_LANE = {**LANE, "description": LANE["description"] + (
+    " The call hands in that lane only, once, and no other lane comes back.")}
+MISSING = {"type": "string",
+           "description": "With pass lane and `lane`: why this lane couldn't be done (its subagent stopped, an "
+                          "error), in a few words. The lane is then missing: the synthesis, the page and "
+                          "play_analysis say so, as for a lane the server couldn't finish. A lane done whose facts "
+                          "hold nothing worth saying is handed in with findings [] instead."}
+CLIENT_ONLY = ("lane", "run", "missing")
 ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("analyse", "Analyse my play",
            "Start the play analysis of a character, or go on with the open run: you (the model) run it lane by "
@@ -360,10 +372,10 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            "The play analysis' brief: start (the rules, the ten lanes in order, and the lane to do now: its "
            "question, the time at stake and the facts the server measured, each with an id to cite), lane (that "
            "lane again), synthesis (every lane distilled, after the last), schema (the tables play_sql reads, "
-           "paged). The first call opens a run; `restart` starts a new one. " + AT_ONCE,
+           "paged). The first call opens a run; `restart` starts a new one.",
            S({"char": CHAR, "section": {"type": "string", "enum": ["start", "lane", "synthesis", "schema"],
                                     "description": "Which part of the brief: start, then whatever `next` says."},
-              "lane": LANE,
+              "lane": BRIEF_LANE,
               "page": {"type": "integer", "minimum": 1, "maximum": 50,
                        "description": "schema only: which page (12,000 characters a page)."}, "goals": GOALS,
               "restart": {"type": "boolean", "description": "Drop the open run and start a new one."}}),
@@ -436,15 +448,14 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("analysis_submit", "Hand in a lane or the synthesis",
            "Hand in a lane ({lane, read, findings}: the answer brings the next lane, after the last one the "
            "synthesis) or the synthesis ({keep, drop, findings, nudges, patterns, clashes, driver}; drop: each "
-           "finding left out, with why). The server checks it and answers with what comes next. With `lane`: "
-           "that lane only, once, and no other lane comes back.",
+           "finding left out, with why). The server checks it and answers with what comes next.",
            S({"char": CHAR, "pass": {"type": "string", "enum": ["lane", "synthesis"],
                                 "description": "lane, or synthesis once every lane is handed in."},
               "answer": {"type": "object", "description": "The answer, in the shape analysis_brief gives."},
-              "lane": LANE, "run": RUN},
+              "lane": SUBMIT_LANE, "run": RUN, "missing": MISSING},
              ("char", "pass", "answer")), _guard(t_analysis_submit), writes="replaces"),
     T.Tool("analysis_progress", "Analysis progress",
-           "Where the analysis run stands (each lane open, handed in or missing with why, queries, findings "
+           "Where the analysis run stands (lanes done and open, failed lanes with why, queries, findings "
            "proposed, verified, refused with why), the next step, the last run and nightly recheck. `resumes`: "
            "what going on keeps when the run sat an hour or was another driver's. While the server runs it, "
            "driving calls answer refused: second_driver, with who and where.",

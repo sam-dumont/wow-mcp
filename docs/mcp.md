@@ -71,7 +71,7 @@ The same list, generated from the server's registry with every argument:
 | `list_metrics` | The semantic layer's catalogue ([Semantic layer](reference/semantic-layer.md)). Without arguments an index that fits a client's output limit: each model in one line with its metrics' names, the views per grain, the dimension names and the time grains. With `names`, `model` or `search`: each metric's kind, unit, definition, caveats and dimensions, and the views' columns (40 metrics a call) |
 | `query_metric` | Named metrics grouped, filtered and cut by day, week or month; the server writes the SQL from the model file and returns the rows, that SQL with its bound parameters and each metric's definition. A metric counted in copper also gets a `<metric>_gold` column (16g 72s 10c), so nobody converts by hand |
 | `propose_finding` | The judge: re-runs the finding's evidence (a lane's `fact` by id, a `metric_query` or SQL), checks every number, `expect`, `holds` and KB ids, then stores it for the character or refuses it with the reason |
-| `analysis_submit` | Hands in a lane (its answer brings the next lane, after the last one the synthesis) or the synthesis (which lists in `drop` each finding it leaves out, with why); the server checks it and answers with what comes next. With `lane` (and `run`): that lane only, once, and no other lane comes back |
+| `analysis_submit` | Hands in a lane (its answer brings the next lane, after the last one the synthesis) or the synthesis (which lists in `drop` each finding it leaves out, with why); the server checks it and answers with what comes next. With `lane` (and `run`): that lane only, once, and no other lane comes back; with `missing` too, that lane is handed in missing, with why |
 | `analysis_progress` | Where the run stands (lanes done, open and failed, each lane's state in `lanes.each`: open, handed in or missing with why, its queries and findings; queries, proposed, verified, refused with why), the next step, the last run and the nightly recheck. `resumes` says what going on keeps when the run sat for an hour or was another driver's. While the server's own run of the character goes, this and every tool that drives a run answer `refused: "second_driver"` with who runs it, since when and where it is. The other way round, while an assistant drives (its last call under 60 minutes ago), the server's timer waits ([one driver per run](self-host/server-analysis.md)) |
 | `kb_get`, `kb_lookup` | Knowledge base documents (up to 10) and names (up to 100) by id |
 | `dashboard_refresh` | Refreshes the caller's play analysis on the client: their own model runs it, so it costs the server nothing and starts nothing there ([Server-side analysis](self-host/server-analysis.md)). Picks the character whose analysis is most out of date (or `char`) and returns `analyse`'s answer for it, plus `do` (analysis_brief, the passes, then analysis_submit, which refreshes the dashboard and resets that character's timer) and `then`, the caller's other characters with play since their refresh, one run each. Under `server_automatic_refresh`, the server's automatic refreshes only: each character's play since its refresh against the threshold, the last refresh and who did it, whether an automatic refresh of theirs runs or waits, `last_try` (how the last one ended, each run's lanes with their status, calls, tokens and cost, and why one didn't finish; `unchanged` when the facts were the ones the last analysis judged and no model was called), `budget` (`scope: "install"`: every person's runs this month against the one cap) and `yours` (`scope: "you"`: the caller's own runs, cost and tokens) |
@@ -357,8 +357,17 @@ you (the one most out of date) and the server's automatic-refresh timers:
    refused with the lane's name and why, and changes nothing. When every
    lane is in, `analysis_brief(section="synthesis")` without a lane brings
    the synthesis, and its findings are in the run's lane order whatever
-   order the lanes arrived in. A client that never names a lane goes lane by
-   lane, as before.
+   order the lanes arrived in. A subagent that couldn't do its lane hands it
+   in with `missing: "<why>"`: the lane is then missing exactly as one the
+   server's runner couldn't finish (the synthesis is told, the page and
+   `last_analysis.lanes.missing` name it), and when no lane finished the run
+   stops with no synthesis (`stopped`), the page as it was. A lane with
+   nothing to say is handed in with `findings: []`, not as missing. A lane's
+   query runs outside the run's lock, so another lane's call or
+   `analysis_progress` never waits for it; the character's queries still
+   run one at a time in its DuckDB process. These arguments are left out of
+   the tools the server's own lane conversations get. A client that never
+   names a lane goes lane by lane, as before.
 2. **synthesis**: the last lane's answer brings every lane distilled (its
    question, the hours at stake, what the model read in it and the findings
    the judge kept from it), never the lanes' transcripts. The synthesis

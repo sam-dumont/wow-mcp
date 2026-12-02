@@ -727,3 +727,81 @@ def test_a_lane_call_that_cannot_go_in_is_refused_and_names_the_lane(demo):
     assert not call("analysis_submit", {"pass": "synthesis", "lane": b, "answer": {}})["accepted"]
     each = {x["lane"]: x["state"] for x in call("analysis_progress", {})["run"]["lanes"]["each"]}
     assert each[a] == "handed in" and each[b] == each[c] == "open"
+
+
+def test_a_lane_s_query_holds_no_other_lane_and_no_progress(demo):
+    """Review of #481: the query ran under the run's lock, so ten lanes'
+    queries went one after another and analysis_progress waited behind
+    them. Now only the run file's count is under the lock: while one lane's
+    query is still inside the store, another lane's query and progress
+    answer, and both queries are counted, each in its lane."""
+    import threading
+
+    env, call = demo()
+    start = call("analysis_brief", {})
+    a, b = [x.split(":")[0] for x in start["lanes"]][:2]
+    w = drive.workspace(env, D.CHAR, FakeStore())
+    real, inside, release = w.ro.run, threading.Event(), threading.Event()
+
+    def held(sql, *args, **kw):
+        if "held" in sql:
+            inside.set()
+            assert release.wait(30)
+        return real(sql, *args, **kw)
+
+    w.ro.run = held
+    try:
+        slow = threading.Thread(target=lambda: call("play_sql", {"query": "SELECT 1 AS held", "lane": a}))
+        slow.start()
+        assert inside.wait(30)
+        assert call("play_sql", {"query": "SELECT 2 AS n", "lane": b})["result"]  # while lane a's query is held
+        assert call("analysis_progress", {})["run"]["queries"] == 1  # b's counted, a's not yet: it is inside
+        assert slow.is_alive()
+    finally:
+        release.set()
+        slow.join(30)
+        w.ro.run = real
+    each = {x["lane"]: x["queries"] for x in call("analysis_progress", {})["run"]["lanes"]["each"]}
+    assert (each[a], each[b]) == (1, 1)
+
+
+def test_a_client_lane_reported_missing_is_named_and_the_run_finishes(demo):
+    """A subagent that couldn't do its lane: the lane is handed in missing
+    with why, as the server's runner does (lane_failed). The synthesis is
+    told, play_analysis names it, the run finishes. Missing names a lane;
+    an empty hand-in stays "nothing to say"."""
+    env, call = demo()
+    start = call("analysis_brief", {})
+    gone = start["next"]["lane"]
+    bare = call("analysis_submit", {"pass": "lane", "missing": "x", "answer": {}})
+    assert not bare["accepted"] and "lane=<its id>" in bare["why"]
+    out = call("analysis_submit", {"pass": "lane", "lane": gone, "missing": "the subagent stopped"})
+    assert out["accepted"] and "the subagent stopped" in out["missing"] and out["lanes_left"] == len(lanes.LANES) - 1
+    each = {x["lane"]: x for x in call("analysis_progress", {})["run"]["lanes"]["each"]}
+    assert each[gone]["state"] == "missing" and "the subagent stopped" in each[gone]["why"]
+    out = call("analysis_brief", {})
+    while out["next"]["pass"] == "lane":
+        out = call("analysis_submit", {"pass": "lane", "answer": {"lane": out["lane"]["lane"], "read": "r",
+                                                                  "findings": []}})
+    told = {x["lane"]: x for x in out["synthesis"]["lanes"]}
+    assert "the subagent stopped" in told[gone]["error"]
+    done = call("analysis_submit", {"pass": "synthesis", "answer": {"keep": [], "drop": [], "nudges": [],
+                                                                    "patterns": [], "clashes": []}})
+    assert done["accepted"] and done["next"]["pass"] == "done"
+    missing = call("play_analysis", {})["last_analysis"]["lanes"]["missing"]
+    assert [x["id"] for x in missing] == [gone] and "the subagent stopped" in missing[0]["why"]
+
+
+def test_every_client_lane_missing_stops_the_run_as_on_the_server(demo):
+    """No lane finished: no synthesis on nothing, the run stops with every
+    lane's why, the page keeps what it had, the next brief opens a new run."""
+    env, call = demo()
+    start = call("analysis_brief", {})
+    ids = [x.split(":")[0] for x in start["lanes"]]
+    for lid in ids:
+        last = call("analysis_submit", {"pass": "lane", "lane": lid, "missing": f"{lid} broke"})
+    assert last["accepted"] and last["next"]["pass"] == "done" and "no lane finished" in last["next"]["stopped"]
+    pr = call("analysis_progress", {})
+    assert pr["run"]["pass"] == "done" and "gold broke" in pr["run"]["stopped"] and pr["last_analysis"] is None
+    again = call("analysis_brief", {})
+    assert again["next"]["pass"] == "lane" and not drive.current(env, D.CHAR).get("stopped")

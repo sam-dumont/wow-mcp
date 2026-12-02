@@ -956,6 +956,9 @@ def next_step(run: dict, lane: str | None = None) -> dict:
     p = run["pass"]
     if lane:
         return _lane_next(run, lane)
+    if run.get("stopped"):
+        return {"pass": "done", "stopped": run["stopped"], "do": "No lane finished, so no synthesis ran and the "
+                "page is as it was: tell the player why. analysis_brief opens a new run."}
     if p == "lanes":
         ln = _open_lanes(run)
         if not ln:
@@ -986,6 +989,8 @@ def _lane_next(run: dict, lane: str) -> dict:
     if left:
         return {"pass": "lane", "lane": lane, "handed_in": True, "lanes_left": len(left), "open": left,
                 "do": f"Lane {lane} is in: this lane's part is done. The run waits for {', '.join(left)}."}
+    if run.get("stopped"):
+        return {**next_step(run), "lane": lane, "handed_in": True, "lanes_left": 0}
     return {"pass": run["pass"] if run["pass"] != "lanes" else "lane", "lane": lane, "handed_in": True,
             "lanes_left": 0, "do": f"Lane {lane} is in, and every lane is: the synthesis is next, "
                                    "analysis_brief(section=\"synthesis\") without a lane."}
@@ -1237,15 +1242,17 @@ def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PA
         return {"error": f"past row {SQL_MAX_ROWS}: aggregate or add a WHERE instead of paging further"}
     with _LOCK:
         shut = _lane_refusal(env, w.char)
-        if shut:
-            return {"error": shut}
-        w.ro.touched.clear()
-        try:
-            cols, rows, cut = w.ro.run(query, skip + size)
-            err = None
-        except QueryError as e:
-            cols, rows, cut, err = [], [], False, str(e)
-        read = _read_by(w.ro, set(w.ro.touched))  # under the lock: the next query resets it
+    if shut:
+        return {"error": shut}
+    # The query outside the run's lock: lanes at once wait for no one's query
+    # but their own (their DuckDB child still runs one at a time).
+    try:
+        cols, rows, cut = w.ro.run(query, skip + size)
+        err = None
+    except QueryError as e:
+        cols, rows, cut, err = [], [], False, str(e)
+    read = _read_by(w.ro)
+    with _LOCK:
         run = _count_query(env, w)
     if err is not None:
         return {"error": err}
@@ -1272,16 +1279,17 @@ def names_note(read: set[str]) -> dict:
     upper-case name or a JSON path returns a name without naming its column
     (review of #409). `read` is the engine's own account of the tables a
     query read: the runner's `last_read` (DuckDB's plan, SQLite's
-    authorizer) and its `touched`."""
+    authorizer)."""
     from . import prep
     from .semantic import reads
 
     return {"untrusted": prep.NAMES_NOTE} if (read | reads(read)) & set(prep.NAME_COLUMNS) else {}
 
 
-def _read_by(runner, touched: set[tuple[str, str]]) -> set[str]:
-    """The tables the runner's last query read, by the engine's account."""
-    return set(getattr(runner, "last_read", ()) or ()) | {t for t, _ in touched}
+def _read_by(runner) -> set[str]:
+    """The tables this thread's last query on the runner read, by the
+    engine's account (its plan)."""
+    return set(getattr(runner, "last_read", ()) or ())
 
 
 def _count_query(env: dict, w: Workspace) -> dict:
@@ -1541,15 +1549,15 @@ def metric(env: dict, char: str, query: dict, store=None) -> dict:
     w = workspace(env, char, store)
     with _LOCK:
         shut = _lane_refusal(env, w.char)
-        if shut:
-            return {"error": shut}
-        w.metrics.touched.clear()
-        try:
-            got = semantic.run(w.layer(), w.metrics, query)
-            err = None
-        except QueryError as e:
-            got, err = None, str(e)
-        read = _read_by(w.metrics, set(w.metrics.touched))  # under the lock: the next query resets it
+    if shut:
+        return {"error": shut}
+    try:  # outside the run's lock, as play_sql's
+        got = semantic.run(w.layer(), w.metrics, query)
+        err = None
+    except QueryError as e:
+        got, err = None, str(e)
+    read = _read_by(w.metrics)
+    with _LOCK:
         _count_query(env, w)
     if err is not None:
         return {"error": err}
@@ -1651,17 +1659,22 @@ def _key_held(run: dict, finding) -> str | None:
 # ---------------------------------------------------------------- the passes
 
 
-def submit(env: dict, char: str, pass_: str, answer: dict, store=None, run_id: str | None = None) -> dict:
+def submit(env: dict, char: str, pass_: str, answer: dict, store=None, run_id: str | None = None,
+           missing: str | None = None) -> dict:
     """A lane or the synthesis handed in. A lane named by the call (LANE)
     is handed in once, into the run it came from (`run_id`), while it is
     open; under the lock, so of two hand-ins of one lane at once, one is
-    taken whole and the other refused."""
+    taken whole and the other refused. `missing`: why the named lane
+    couldn't be done; it is handed in missing, as the server's runner hands
+    in a lane whose conversation didn't finish (lane_failed)."""
     _gate(env, char)
     w = workspace(env, char, store)
     pass_ = (pass_ or "").strip().lower()
-    if not isinstance(answer, dict):
-        return {"accepted": False, "why": "answer must be an object (analysis_brief has each pass's answer shape)"}
     lid = LANE.get()
+    if missing and not (lid and pass_ == "lane"):
+        return {"accepted": False, "why": "missing is one lane's: pass=\"lane\" with lane=<its id>"}
+    if not isinstance(answer, dict) and not missing:
+        return {"accepted": False, "why": "answer must be an object (analysis_brief has each pass's answer shape)"}
     if lid and pass_ != "lane":
         return {"accepted": False, "lane": lid, "why": f"a call for lane {lid} hands in that lane only "
                 "(pass=\"lane\"): the synthesis is the run's, handed in without a lane"}
@@ -1685,6 +1698,12 @@ def submit(env: dict, char: str, pass_: str, answer: dict, store=None, run_id: s
                 was=run["pass"], now=run["pass"], why="not this pass")
             _save_run(env, w.char, run)
             return {"accepted": False, "why": f"the run is at {run['pass']}, not {pass_}", "next": next_step(run)}
+        if missing:
+            ln = next(x for x in run["lanes"] if x["id"] == lid)
+            _missing(run, ln, missing, w.char)
+            _save_run(env, w.char, run)
+            return {"accepted": True, "handed_in": lid, "missing": ln["error"],
+                    "lanes_left": len(_open_lanes(run)), "next": next_step(run, lid)}
         at, lane = run["pass"], str(answer.get("lane") or "")[:KEY_CHARS] if pass_ == "lane" else None
         out = (_submit_lane if pass_ == "lane" else _submit_synthesis)(env, w, run, answer)
         if out.get("accepted"):
@@ -1899,14 +1918,32 @@ def lane_failed(env: dict, char: str, lid: str, why: str) -> bool:
         ln = next((x for x in (run or {}).get("lanes") or [] if x["id"] == lid and not x.get("done")), None)
         if run is None or ln is None:
             return False
-        ln.update(done=True, error=f"its conversation didn't finish: {why}"[:400], unfinished=True)
-        run["at_once"] = True
-        if not _open_lanes(run) and run["pass"] == "lanes":
-            run["pass"] = "synthesis"
-            _in_lane_order(run)
-        say("analysis_run", "lane not finished", run=run["id"], char=c, lane=lid, lanes_left=len(_open_lanes(run)))
+        _missing(run, ln, why, c, stop=False)  # the runner stops a run with no lane itself (auto.Runner.drive)
         _save_run(env, c, run)
         return True
+
+
+def _missing(run: dict, ln: dict, why: str, char: str, stop: bool = True) -> None:
+    """A lane handed in missing: its conversation (the server's, a client's
+    subagent) didn't finish, for `why`. The synthesis, the page and
+    play_analysis name it (its `error`). When it was the last open lane and
+    no lane finished, the run stops (`stop`): no synthesis on nothing, as
+    the server's runner stops one (auto.Runner.drive). The log names the
+    lane, never why. Call with _LOCK held."""
+    ln.update(done=True, error=f"its conversation didn't finish: {why}"[:400], unfinished=True)
+    run["at_once"] = True
+    if not _open_lanes(run) and run["pass"] == "lanes":
+        if stop and all(x.get("error") for x in run["lanes"]):
+            run["pass"] = "done"
+            run["stopped"] = ("no lane finished: " + "; ".join(dict.fromkeys(
+                x["error"].removeprefix("its conversation didn't finish: ") for x in run["lanes"])))[:400]
+        else:
+            run["pass"] = "synthesis"
+            _in_lane_order(run)
+    say("analysis_run", "lane not finished", run=run["id"], char=char, lane=ln["id"],
+        lanes_left=len(_open_lanes(run)))
+    if run.get("stopped"):
+        say("analysis_run", "run stopped", run=run["id"], char=char, why="no lane finished", **_tally(run))
 
 
 # ---------------------------------------------------------------- progress
@@ -1957,6 +1994,7 @@ def progress(env: dict, char: str, store=None) -> dict:
         "queries": run["queries"], "kb_calls": run["kb_calls"],
         "proposed": run["proposed"], "verified": len(run["verified"]), "refused": _refusals(run)[-20:],
         "fixed_on_retry": len(run["refused"]) - len(_refusals(run)),
+        **({"stopped": run["stopped"]} if run.get("stopped") else {}),
         **({"driver": run["driver"]} if run.get("driver") else {}),
         **({"resumed": run["resumed"]} if run.get("resumed") else {})},
         **({"resumes": said} if (said := _resume_said(run)) else {}),
