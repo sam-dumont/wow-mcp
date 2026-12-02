@@ -243,6 +243,26 @@ mana stats redone), with full on 26-55%. No easy weight moves more than 2x betwe
 wand and hit do (the max() of drinking and eating hands the downtime to whichever pool binds; the filler
 changes from wand to Mind Flay at 41).
 
+## Easy, every spec: what the checks find
+
+`tools/level_weights/sim60.py` asks WoWSims Forever for its own stat weights for the 22 presets the item-effects
+run sims (one spec per process, 12,500 iterations, seed 101; 13 to 70 s each), stored in
+`data/level-weights-sim60.json`. `tools/level_weights/checks.py` checks the easy table of each against three
+references and prints flags only: a stat easy gives under a tenth of the main stat while both today's Leveling
+table and the Forever Leveling BiS addon's defaults (read at run time from an installed copy) give it real
+weight; the guides' agreed points as assertions; and the share of same-slot item pairs each ranks differently.
+
+The gaps come in kinds, each something a raid preset at 60 never does:
+
+| Kind | Specs | One-line sourced rule? |
+|---|---|---|
+| Never wands | shadow priest, 3 mages, 3 warlocks | half: a wand DPS = cast time / coefficient of the main nuke (client tables); how much of a fight is wanded is a judgment |
+| Never runs out of mana (spirit, mp5, intellect's pool, Life Tap's stamina) | shadow priest, balance, 3 mages, 3 warlocks | yes: "mana is damage" from the regeneration formulas and the main nuke's damage per mana; one stated share outside the five-second rule |
+| Never dies (stamina) | arms, fury, retribution, 3 hunters, assassination, combat, enhancement | no: needs the player's deaths or a judgment |
+| Hit already capped in the preset | beast mastery, marksmanship, protection warrior | yes: the same-level miss chance (Classic rules), with one extra run of the preset without its hit |
+| Not the levelling build | protection paladin (spell-power tank: intellect), survival (melee preset), the two tank presets | yes: the build `levelspecs` declares (Retribution, Arms...) instead of the preset |
+| Hunter melee attack power | beast mastery, marksmanship | no: how much a levelling hunter fights in melee is a judgment |
+
 ## Every class
 
 `wowstats/levelspecs.py` declares all 27 specs: family, resource, pet, the build a healer or tank levels in

@@ -192,3 +192,13 @@ def test_the_easy_variant_is_the_simulators_60_weights_carried_down(doc):
     pve = ref.spec_weights("PRIEST", "shadow")["pve"]
     b = leveleasy.brackets(doc["inputs"][SPEC], pve, ex.RULES, outside=1.0)[4]["weights"]
     assert abs(b["spi"] / b["mp5"] - 0.625) < 0.01 and b["sta"] == pve["sta"]
+
+
+def test_the_simulators_60_weights_cover_its_22_specs():
+    """data/level-weights-sim60.json: WoWSims Forever's own EP for each preset
+    tools/item_effects sims (tools/level_weights/sim60.py), the reference at 1."""
+    sim = json.loads((ROOT / "data" / "level-weights-sim60.json").read_text(encoding="utf-8"))["specs"]
+    assert len(sim) == 22
+    for spec, s in sim.items():
+        ref = {"StatSpellDamage": "sp", "StatAttackPower": "ap", "StatRangedAttackPower": "rap"}[s["reference"]]
+        assert abs(s["ep"][ref] - 1) < 1e-9, spec
