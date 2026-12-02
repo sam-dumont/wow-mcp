@@ -459,6 +459,8 @@ def test_a_run_survives_a_new_chat(driven):
     context; the schema comes in pages; play_sql pages and truncates."""
     env, drive = driven
     b = drive.brief(env, CHAR, goals="Level fast, gear up.")
+    # The brief's characters and its lane's. Unsourced (wow-mcp 0.5.0), the
+    # owner's to set: 12,464 and 2,919 here (2026-12-02).
     assert b["goals"] == "Level fast, gear up." and len(json.dumps(b)) < 16000
     assert len(json.dumps(b["lane"])) <= 8000
     s1 = drive.brief(env, CHAR, "schema")

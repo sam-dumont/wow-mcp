@@ -137,6 +137,8 @@ def test_forecast_window_and_mcp_report_size(tmp_path, monkeypatch, priest):
     report = out["dungeon_forecasts"]
     assert report["decisions"] == report["counts"]["ambiguous"] == store.MAX_PLANS
     assert len(report["reviews"]) == 3 and all(len(r["observations"]) == 2 for r in report["reviews"])
+    # The report's characters. Unsourced (session-slice design, 2026-11-28,
+    # beside price_options' budget), the owner's to set: 2,116 here (2026-12-02).
     assert len(json.dumps(report)) < 4000
 
     # Strict pre-entry and exclusive replacement and budget endpoints.
