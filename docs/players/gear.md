@@ -104,9 +104,9 @@ Procs and on-use effects count as the stats they're worth. Thrash Blade's extra 
 attack power, from WoWSims Forever's simulation of your spec at level 60, more in the main hand
 than in the off hand. That level-60 value is used at every level: the simulator has no lower
 level. An on-use buff counts for the share of the time it's up, mana on use as mana per 5, and a
-heal, an absorb or a proc when you're struck as stamina, from the hits you take in your own
-fights. Without a combat log those last ones aren't counted, and the item says "needs your
-combat log". Hover an item to read what its effect counts as, or why it doesn't. Some effects
+heal, an absorb or a proc when you're struck as stamina, from the melee swings you take in your
+own fights at your newest level (the item says how many fights). Without a combat log those last
+ones aren't counted, and the item says "needs your combat log". Hover an item to read what its effect counts as, or why it doesn't. Some effects
 aren't counted at all (the simulator has no code for them), so some slots still don't really
 count: the best of almost nothing used to read "BiS" and "empty → 100%". When a slot's best item is worth under 1% of your worn gear's score,
 the page drops the badge, the percents and the BiS line for that slot and says it plainly:

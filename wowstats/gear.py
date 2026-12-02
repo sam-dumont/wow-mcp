@@ -1925,20 +1925,17 @@ def pick_sheet(rows: list[dict]) -> dict | None:
 # --- the advice --------------------------------------------------------------
 
 
-def effect_note(info: dict | None, w: dict | None, as_offhand: bool | None = None) -> dict:
-    """{"effect": the item card's line} for an item with a proc or on-use effect, else {}.
-    as_offhand None: the hand that has a value, the main hand first."""
+def effect_note(info: dict | None, w: dict | None, as_offhand: bool = False) -> dict:
+    """{"effect": the item card's line} for an item with a proc or on-use effect, else {}:
+    the value of the hand it is scored in, and only the stats these weights count."""
     if not (info and info.get("effect") and w):
         return {}
-    eff = info["effect"]
-    if as_offhand is None:  # either hand: the one with a value
-        as_offhand = not itemeffects.value(eff, w.get("_spec"), False, w.get("_fights"))["stats"] and \
-            bool(itemeffects.value(eff, w.get("_spec"), True, w.get("_fights"))["stats"])
-    return {"effect": itemeffects.note(itemeffects.value(eff, w.get("_spec"), as_offhand, w.get("_fights")))}
+    v = itemeffects.value(info["effect"], w.get("_spec"), as_offhand, w.get("_fights"))
+    return {"effect": itemeffects.note(v, lambda k: stat_weight(w, k))}
 
 
 def _item_out(ref: Reference, item_id: int, info: dict | None, name: str | None = None,
-              w: dict | None = None) -> dict:
+              w: dict | None = None, as_offhand: bool = False) -> dict:
     names = ref.data.get("names") or {}
     # A held item may have no source in Polestar's data, so no name there.
     # A likely suffix (likely_suffix) is a score, not stats to show: the
@@ -1950,7 +1947,7 @@ def _item_out(ref: Reference, item_id: int, info: dict | None, name: str | None 
             "req_level": (info.get("req") or None) if info else None,
             "stats": dict(shown.get("stats") or {}) if shown else {}, "random_suffix": likely,
             **({"conditional": shown["conditional"]} if shown and shown.get("conditional") else {}),
-            **effect_note(info, w, None)}
+            **effect_note(info, w, as_offhand)}
 
 
 def _r(v, n=1):
@@ -2316,7 +2313,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # against its likely suffix: no percent for a guess.
         vs = {r["slot"]} | ({OFF} if c["info"]["inv"] == 17 else set())
         unknown = bool(vs & worn.unknown)
-        return {**_item_out(ref, c["id"], c["info"], w=w), "level": c["at"], "slot": r["slot"],
+        return {**_item_out(ref, c["id"], c["info"], w=w, as_offhand=r["slot"] == OFF), "level": c["at"],
+                "slot": r["slot"],
                 "bis": None if unknown else bis_gain(stand.get(r["slot"]), r),
                 **(dict(NO_BADGE) if unknown else bis_badge(stand.get(r["slot"]), r)),
                 "slot_name": SLOT_NAMES.get(r["slot"]), "score": _r(r["new"], 2), "gain": _r(r["delta"], 2),
@@ -2509,7 +2507,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                     or forever.item_name(p["id"]), "score": _r(p["score"], 2), "have": "worn"}
         srcs = p["c"]["sources"]
         held_in = srcs[0]["kind"] if srcs and all(x["kind"] in HELD for x in srcs) else None
-        return {**_item_out(ref, p["c"]["id"], p["c"]["info"], w=w), "score": _r(p["score"], 2),
+        return {**_item_out(ref, p["c"]["id"], p["c"]["info"], w=w, as_offhand=p["role"] == "off"),
+                "score": _r(p["score"], 2),
                 "have": held_in or "get", "level": p["c"]["at"], "sources": [] if held_in else srcs[:2]}
 
     kinds = setups.by_kind(level)
@@ -2562,7 +2561,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                             else _unknown_bis(ref, per_slot.get(slot), slot, worn, picks.get((slot, "now")))),
             "slot": slot, "slot_name": SLOT_NAMES[slot], "negligible": negligible,
             "standing": standing_out(stand.get(slot)) if cur_id else None,
-            "current": ({**_item_out(ref, cur_id, cur_info, worn_names.get(slot), w=w),
+            "current": ({**_item_out(ref, cur_id, cur_info, worn_names.get(slot), w=w, as_offhand=slot == OFF),
                          "score": _r(worn.score(slot), 2), "known": cur_info is not None,
                          "random_suffix": slot in worn.unknown,
                          # How the worn item fits the spec it's scored for, the
@@ -3812,7 +3811,8 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
         # A two-hander is a whole setup; any other weapon alone isn't one.
         rb = {**r, "setup_score": r["new"]} if info["inv"] == 17 else r
         badge = dict(NO_BADGE) if vs & cx.worn.unknown else bis_badge((bis or {}).get(str(r["slot"])), rb)
-        row = {**_item_out(ref, item_id, info, w=cx.w), "level": at, "slot": r["slot"], **badge,
+        row = {**_item_out(ref, item_id, info, w=cx.w, as_offhand=r["slot"] == OFF), "level": at,
+               "slot": r["slot"], **badge,
                "slot_name": SLOT_NAMES.get(r["slot"]), "score": _r(r["score"], 2), "gain": _r(r["delta"], 2),
                "gain_pct": None if vs & cx.worn.unknown else _r(r.get("pct")), "fills_empty": bool(r["empty"]),
                "equipped": bool(r.get("equipped")), "fit": f, "value": _r(r["delta"] * f["factor"], 2)}

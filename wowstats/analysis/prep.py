@@ -194,7 +194,9 @@ from wowstats.stores import (
 # AoE, healing): HEAL_COLS and PACE_COLS.
 # 34 (the analysis lanes, 2026-12-01): upgrade_candidates.drop_kills, the
 # kills a drop's chance was measured over, for the gear lane's caveat.
-PREP_VERSION = 34
+# 35 (the effects review, 2026-12-02): fight_measures, the character's fights at its newest level with
+# any, what the gear score prices a when-struck or on-use defensive effect with (wowstats.itemeffects).
+PREP_VERSION = 35
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -990,6 +992,16 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "last_spell": "name",
         "last_amount": "its damage", "taken_10s": "damage taken in the 10 s before",
         "sources": "JSON list of that damage per source and spell (a player source with its name)"}),
+    "fight_measures": ("The combat log's fights at the newest level with any, one row: what the gear score "
+                       "prices a when-struck or on-use defensive effect with (wowstats.itemeffects). No row "
+                       "without the combat log.", {
+        "level": "the level", "fights": "fights at it", "fight_s": "a fight's mean length, seconds",
+        "cycle_s": "a pull's length with the gap to the next fight (gaps over 300 s left out), seconds; NULL "
+        "with one fight a login span",
+        "melee_hits": "creature melee swings taken in the fights with their detail (spell id 0); ranged shots "
+        "and melee abilities aren't told apart from spells in the log's rows, so they are left out",
+        "melee_hits_per_s": "melee_hits over those fights' seconds; NULL without any",
+        "damage_per_hit": "the melee damage taken over melee_hits; NULL without any"}),
     "kill_speed": ("Kill speed: seconds per kill, one row per login span and level. From the combat log's fights "
                    "when that span and level has any (basis combatlog: fight seconds over their kills), else from "
                    "the Recorder (basis recorder: seconds in combat over the kill records that paid XP), which "
@@ -1741,6 +1753,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _fight_context(db)
     _fight_pace(db)
     _kill_speed(db)
+    _fight_measures(db)
     _lockouts(db, rows, now)
     _flight_nodes(db)
     _achievements(db)
@@ -1906,6 +1919,8 @@ def _schema(db: sqlite3.Connection) -> None:
     CREATE TABLE fight_deaths (fight_t REAL, t REAL, time_local TEXT, last_kind TEXT, last_npc_id INTEGER,
         last_name TEXT, last_player TEXT, last_spell_id INTEGER, last_spell TEXT, last_amount INTEGER,
         taken_10s INTEGER, sources TEXT);
+    CREATE TABLE fight_measures (level INTEGER, fights INTEGER, fight_s REAL, cycle_s REAL, melee_hits INTEGER,
+        melee_hits_per_s REAL, damage_per_hit REAL);
     CREATE TABLE kill_speed (session_id INTEGER, level INTEGER, t REAL, time_local TEXT, basis TEXT,
         seconds REAL, kills INTEGER, fights INTEGER, seconds_per_kill REAL, mix_basis TEXT, mix_n INTEGER,
         gap_n INTEGER, gap_sum REAL, below_n INTEGER, at_n INTEGER, above_n INTEGER, pull_n INTEGER,
@@ -3415,6 +3430,31 @@ GROUP_AT = ("SELECT json_extract(extra, '$.size') FROM records WHERE kind = 'gro
 # rows is a ratio of sums (the semantic layer's kill_speed_* mix measures).
 MIX_COUNTS = ("n", "gap_n", "gap_sum", "below_n", "at_n", "above_n", "pull_n", "pull_sum", "multi_n",
               "elite_known_n", "elite_n", "grouped_known_n", "grouped_n", "hp_n", "hp_sum", "pet_known_n", "pet_n")
+
+
+def _fight_measures(db) -> None:
+    """fight_measures: the fights at the newest level with any, as the
+    semantic layer counts them (sem_pulls' combatlog gaps, damage_sources'
+    hits), melee swings alone."""
+    lv = db.execute("SELECT MAX(level) FROM fights WHERE dur_s > 0").fetchone()[0]
+    if lv is None:
+        return
+    n, secs = db.execute("SELECT COUNT(*), SUM(dur_s) FROM fights WHERE level = ? AND dur_s > 0", (lv,)).fetchone()
+    gap, in_fight = db.execute(
+        "SELECT SUM(CASE WHEN gap IS NOT NULL AND MAX(0, gap) <= 300 THEN MAX(0, gap) END), SUM(dur_s) FROM ("
+        "SELECT level, dur_s, LEAD(t) OVER (PARTITION BY session_id ORDER BY t) - t_end AS gap FROM fights "
+        "WHERE session_id IS NOT NULL) WHERE level = ?", (lv,)).fetchone()
+    hits, dmg = db.execute(
+        "SELECT SUM(d.hits), SUM(d.damage) FROM fight_damage_sources d JOIN fights f ON f.t = d.fight_t "
+        "WHERE f.level = ? AND f.dur_s > 0 AND d.spell_id = 0", (lv,)).fetchone()
+    secs_d = db.execute("SELECT SUM(dur_s) FROM fights WHERE level = ? AND dur_s > 0 AND detail = 'full'",
+                        (lv,)).fetchone()[0]
+    mean = secs / n
+    db.execute("INSERT INTO fight_measures VALUES (?,?,?,?,?,?,?)", (
+        lv, n, round(mean, 2),
+        round(mean * (gap + in_fight) / in_fight, 2) if gap is not None and in_fight else None,
+        hits or 0, round(hits / secs_d, 4) if hits and secs_d else None,
+        round(dmg / hits, 2) if hits and dmg else None))
 
 
 def _kill_speed(db) -> None:

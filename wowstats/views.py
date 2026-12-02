@@ -10,6 +10,7 @@ from __future__ import annotations
 import concurrent.futures
 import contextvars
 import json
+import logging
 import threading
 import time
 from dataclasses import dataclass, field
@@ -67,6 +68,8 @@ from wowstats.stores import (
 )
 
 GROUPED = {"grouped", "dungeon"}
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -1274,12 +1277,13 @@ class Views:
         except SourceError:
             market = None  # no prices is no reason to lose the advice
         # The character's own fights from the combat log, for the effects
-        # priced by the hits it takes (wowstats.itemeffects.measures):
-        # optional, None leaves those effects not counted, never the advice.
+        # priced by the hits it takes: the prepared build's fight_measures
+        # row (wowstats.itemeffects.measures). Optional: None leaves those
+        # effects not counted ("needs your combat log"), never the advice.
         try:
-            cp = self.layer_copy(char)
-            fights = itemeffects.measures(cp.run if cp is not None else None, header.get("level"))
-        except Exception:  # noqa: BLE001 - the combat log is optional: no fights, those effects not counted
+            fights = itemeffects.measures(self.layer_copy(char))
+        except Exception as e:  # noqa: BLE001 - logged with its cause; those effects then not counted
+            _log.warning("gear: fight measures of %s unread: %s: %s", char, type(e).__name__, e)
             fights = None
         return {"available": True, "base": base, "at": row.get("_time"), "worn_from": worn_from,
                 # Whose read the worn items are, and where two addons differ (gear.pick_sheet).

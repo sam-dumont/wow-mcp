@@ -11,25 +11,37 @@ tools/item_effects/export.py):
 - facts: the client tables' amounts, durations, cooldowns and proc
   chances, priced with the arithmetic below. Three kinds need nothing
   from the character (stat buffs on use, mana on use); the rest need its
-  own fights from the combat log (`measures`), read when the gear answer is
-  prepared. Without them the effect is not counted: null, never 0, never a
-  made-up default.
+  own fights from the combat log (`measures`: the prepared build's
+  fight_measures row). Without them the effect is not counted: null, never
+  0, never a made-up default.
 
-An effect is counted once: a stat the simulator values (anything but the
-defensive stats) comes from the measured value when the spec has one for
-the item, else from the facts; the defensive stats (stamina, armour,
-dodge, parry, block) always from the facts, since a DPS sim gives them 0.
+An effect is counted once: where the simulator has a value for the spec
+and hand, that value stands alone for everything it covers (offensive
+stats, mana); only the defensive stats (stamina, armour, dodge, parry,
+block) come from the facts on top, since a DPS sim gives them 0.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import math
 import threading
 from pathlib import Path
 
+log = logging.getLogger(__name__)
+
 _HERE = Path(__file__).resolve().parent
-FILES = (_HERE.parent / "data" / "item-effects.json", _HERE.parents[1] / "data" / "item-effects.json")
+
+
+def files(here: Path = _HERE) -> tuple[Path, Path]:
+    """Where the file is looked for, `here` being this module's folder: the
+    installed package's own (pyproject force-include puts it at
+    wowstats/data/), then a source checkout's data/."""
+    return here / "data" / "item-effects.json", here.parent / "data" / "item-effects.json"
+
+
+FILES = files()
 SCHEMA = 1
 DEFENSIVE = {"sta", "armor", "dodgeRating", "parryRating", "blockRating", "defense", "blockValue"}
 # A point of stamina is 10 health (Classic's rule, Wowpedia "Stamina": "each point of Stamina
@@ -54,6 +66,9 @@ def data() -> dict | None:
                 if isinstance(d, dict) and d.get("schema") == SCHEMA and d.get("items"):
                     got = d
                     break
+            if got is None:  # said once: every proc and on-use effect then counts 0, as before the file
+                log.warning("item effects: no usable %s (looked in %s); proc and on-use effects not counted",
+                            FILES[0].name, ", ".join(str(p.parent) for p in FILES))
             _DATA.append(got)
         return _DATA[0]
 
@@ -78,39 +93,24 @@ def for_items() -> dict[str, dict]:
 # --- the character's own fights ---------------------------------------------------------------------
 
 
-def measures(run, level) -> dict | None:
-    """What the damage-taken effects need, from the character's prepared copy
-    (`run`: the semantic layer's run(query)): at the character's level, else
-    the nearest level below with fights. fight_s: a fight's mean length;
-    cycle_s: a pull's length with the gap to the next one (fight seconds
-    over 1 - the pulls view's fight_down_share); hits_per_s: hits taken a
-    second of fight (damage_sources' source_hits over fight_s);
-    damage_per_hit. None without the combat log."""
-    if run is None or not level:
+def measures(cp) -> dict | None:
+    """What the damage-taken effects need: the prepared build's fight_measures
+    row on the character's copy `cp` (wowstats.analysis.copies; None: no
+    events), the fights at its newest level with any. None without the
+    combat log. A read that fails raises: the caller says why."""
+    if cp is None:
         return None
+    cur = cp.execute("SELECT * FROM fight_measures")
+    row = cur.fetchone()
+    if row is None:
+        return None
+    return dict(zip([c[0] for c in cur.description], row, strict=True))
 
-    def by_level(metrics: list[str]) -> dict[int, dict]:
-        got = run({"metrics": metrics, "group_by": ["level"], "where": [
-            {"dimension": "level", "op": "<=", "value": int(level)}], "order_by": ["level"], "limit": 100})
-        return {int(r["level"]): r for r in (dict(zip(got["columns"], x, strict=True)) for x in got["rows"])
-                if r.get("level") is not None}
 
-    fights = {lv: r for lv, r in by_level(["fights", "fight_s", "damage_taken"]).items() if r.get("fights")}
-    if not fights:
-        return None
-    lv = max(fights)
-    f = fights[lv]
-    hits = (by_level(["source_hits"]).get(lv) or {}).get("source_hits")
-    pulls = by_level(["fight_gap_s", "pull_fight_s"]).get(lv) or {}
-    n, secs = int(f["fights"]), float(f["fight_s"] or 0)
-    if not secs:
-        return None
-    gap, in_fight = pulls.get("fight_gap_s"), pulls.get("pull_fight_s")
-    mean = secs / n
-    return {"level": lv, "fights": n, "fight_s": round(mean, 2),
-            "cycle_s": round(mean * (gap + in_fight) / in_fight, 2) if gap is not None and in_fight else None,
-            "hits_per_s": round(hits / secs, 4) if hits else None,
-            "damage_per_hit": round(f["damage_taken"] / hits, 2) if hits and f.get("damage_taken") else None}
+def sample(fights: dict) -> str:
+    """The note's words for the fights a value rests on."""
+    n = fights["fights"]
+    return f"{n} fight{'s' if n != 1 else ''} at level {fights['level']}"
 
 
 # --- the arithmetic ---------------------------------------------------------------------------------
@@ -183,6 +183,8 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
             add(x["stats"], uptime(x["duration_s"], x["cooldown_s"]))
             parts.append("on-use uptime")
         elif t == "mana_on_use":
+            if simulated:
+                continue  # the simulator's value has the mana in it already
             stats["mp5"] = stats.get("mp5", 0) + mana_mp5(x["mana"], x["cooldown_s"])
             parts.append("mana on use, the next spell taking the whole cut" if x["how"] == "cost cut"
                          else "mana on use")
@@ -192,9 +194,9 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
                 continue
             per_pull = x["health"] * uses_per_pull(x["cooldown_s"], fights["fight_s"], fights["cycle_s"])
             stats["sta"] = stats.get("sta", 0) + per_pull / HEALTH_PER_STA
-            parts.append(f"{x['how']} on use")
+            parts.append(f"{x['how']} on use, from your {sample(fights)}")
         elif t == "when_struck":
-            h = (fights or {}).get("hits_per_s")
+            h = (fights or {}).get("melee_hits_per_s")
             if not h:
                 missing.append(NEEDS_LOG)
                 continue
@@ -211,13 +213,13 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
                 saved = hit * h * x["duration_s"] if hit else None
             else:
                 add(x["stats"], min(1.0, r * x["duration_s"]))
-                parts.append("when struck")
+                parts.append(f"when struck, by the melee swings taken in your {sample(fights)}")
                 continue
             if saved is None:
                 missing.append(NEEDS_LOG)
                 continue
             stats["sta"] = stats.get("sta", 0) + per_pull * saved / HEALTH_PER_STA
-            parts.append("when struck")
+            parts.append(f"when struck, by the melee swings taken in your {sample(fights)}")
     if not parts and not missing:
         missing.append(eff.get("not_counted") or ("no value for this spec" if eff.get("m") else
                                                  "the simulator has no code for it"))
@@ -229,16 +231,23 @@ STAT_WORDS = {"ap": "attack power", "dmgheal": "spell damage", "sta": "stamina",
               "hitRating": "hit rating", "critRating": "crit rating", "heal": "healing", "sp": "spell damage"}
 
 
-def note(v: dict | None) -> str | None:
-    """The item card's line for an effect: what it counts as, or why it doesn't."""
+def note(v: dict | None, weight=None) -> str | None:
+    """The item card's line for an effect: what it counts as, or why it doesn't.
+    weight(stat) -> the spec's weight for it (wowstats.gear.stat_weight): a
+    stat the weights give nothing is no part of the score, so not shown as one."""
     if v is None:
         return None
     if not v["stats"] and v["parts"] and not v["missing"]:
         return "Proc or on-use: worth nothing for this spec (the simulator measures no gain at level 60)."
     if not v["stats"]:
         return "Proc or on-use: effect not counted (" + "; ".join(dict.fromkeys(v["missing"])) + ")."
+    counted = {k: x for k, x in v["stats"].items() if weight is None or weight(k)}
+    if not counted:
+        unweighted = " and ".join(dict.fromkeys(STAT_WORDS.get(k, k) for k in v["stats"]))
+        return (f"Proc or on-use: adds nothing to this spec's score under these weights (they give "
+                f"{unweighted} no weight).")
     worth = ", ".join(f"{round(x, 1):g} {STAT_WORDS.get(k, k)}"
-                      for k, x in sorted(v["stats"].items(), key=lambda kv: -kv[1]))
+                      for k, x in sorted(counted.items(), key=lambda kv: -kv[1]))
     how = ", ".join(dict.fromkeys("the simulator's level-60 value, used at every level" if p == "simulated" else p
                                   for p in v["parts"] if p != "simulated at 0"))
     out = f"Proc or on-use: scored as {worth} ({how})."

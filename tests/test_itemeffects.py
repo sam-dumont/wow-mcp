@@ -18,7 +18,8 @@ ex = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ex)
 
 THRASH_BLADE = "17705"
-FIGHTS = {"level": 40, "fights": 120, "fight_s": 20.0, "cycle_s": 60.0, "hits_per_s": 1.0, "damage_per_hit": 30.0}
+FIGHTS = {"level": 40, "fights": 120, "fight_s": 20.0, "cycle_s": 60.0, "melee_hits": 2400,
+          "melee_hits_per_s": 1.0, "damage_per_hit": 30.0}
 
 
 @pytest.fixture(scope="module")
@@ -123,35 +124,110 @@ def test_on_use_stats_and_mana_need_no_fights():
     got = itemeffects.value(eff, "WARRIOR/protection", False, None)
     assert got["stats"] == {"dodgeRating": pytest.approx(20), "ap": pytest.approx(100 / 6), "mp5": pytest.approx(10)}
     assert "whole cut" in itemeffects.note(got)
-    # a simulated spec counts its offensive stats from the sim only: never twice
+    # where the simulator values the item for the spec, its value stands alone: no mana, no
+    # offensive stats on top; only the defensive stats, which a DPS sim gives 0
     eff["m"] = {"WARRIOR/protection": {"stat": "ap", "main": 7}}
     got = itemeffects.value(eff, "WARRIOR/protection", False, None)
-    assert got["stats"] == {"ap": 7, "dodgeRating": pytest.approx(20), "mp5": pytest.approx(10)}
+    assert got["stats"] == {"ap": 7, "dodgeRating": pytest.approx(20)}
 
 
-def test_measures_from_the_layer():
-    answers = {("fights", "fight_s", "damage_taken"): [[39, 10, 150.0, 900.0], [40, 20, 400.0, 3000.0]],
-               ("source_hits",): [[40, 100]],
-               ("fight_gap_s", "pull_fight_s"): [[40, 600.0, 400.0]]}
+def test_a_stat_the_weights_ignore_is_not_shown_as_scored():
+    """Protection's weights have no attack power: a value in it adds nothing, and the card says so."""
+    ref = gear.reference()
+    prot = gear.weights_for(ref, "WARRIOR", "protection")[0]
+    assert not gear.stat_weight(prot, "ap")
+    info = {"inv": 13, "class": 2, "stats": {}, "effect": {"m": {"WARRIOR/protection": {"stat": "ap", "main": 307}}}}
+    assert gear.score_with(info, prot) == 0
+    line = gear.effect_note(info, prot)["effect"]
+    assert "adds nothing to this spec's score" in line and "scored as" not in line
 
-    def run(q):
-        return {"columns": ["level", *q["metrics"]], "rows": answers[tuple(q["metrics"])], "more": False}
 
-    m = itemeffects.measures(run, 40)
-    assert m == {"level": 40, "fights": 20, "fight_s": 20.0, "cycle_s": 50.0, "hits_per_s": 0.25,
-                 "damage_per_hit": 30.0}
-    assert itemeffects.measures(None, 40) is None
+def test_the_card_shows_the_hand_it_is_scored_in(fury):
+    info = {"inv": 13, "class": 2, "stats": {},
+            "effect": {"m": {"WARRIOR/fury": {"stat": "ap", "main": 72.5, "off": 26}}}}
+    assert "26 attack power" in gear.effect_note(info, fury, True)["effect"]
+    assert "72.5 attack power" in gear.effect_note(info, fury)["effect"]
+
+
+def test_measures_from_a_prepared_copy():
+    """The prepared build's fight_measures row, read from a real copy: melee swings alone (a spell's
+    hits left out), the gap to the next fight in the cycle, the fights it rests on in the note."""
+    from tests.analysis.test_semantic_stage2 import CHAR, creature, fight, pull, rec
+    from wowstats.analysis import copies
+
+    melee = {"kind": "creature", "npc": 1, "name": "Fixture 1", "spell": 0, "spell_name": "Melee",
+             "damage": 120, "hits": 6}
+    bolt = {"kind": "creature", "npc": 1, "name": "Fixture 1", "spell": 8, "spell_name": "Dark Bolt",
+            "damage": 500, "hits": 2}
+    rows = [rec(0, "session", level=10), rec(1, "xp", xp=100, xp_max=1000)]
+    for t in (10, 40, 70):
+        rows += pull(t, t + 9, t + 10, xp_reward=20)
+        rows.append(fight(t, 10, [creature(1, 10, 1000, 9.0)], taken=[melee] + ([bolt] if t == 70 else [])))
+    rows.append(rec(90, "xp", xp=160, xp_max=1000))
+    cp = copies.build(rows, CHAR)
+    try:
+        m = itemeffects.measures(cp)
+    finally:
+        cp.close()
+    # 3 fights of 10 s, 20 s to the next one twice: a fight of 10 s every 10 x 70 / 30 s
+    assert m == {"level": 10, "fights": 3, "fight_s": 10.0, "cycle_s": 23.33, "melee_hits": 18,
+                 "melee_hits_per_s": 0.6, "damage_per_hit": 20.0}
+    assert itemeffects.measures(None) is None
+    eff = {"facts": [{"type": "when_struck", "trigger_spell": 1, "chance": 0.05, "icd_s": 0,
+                      "rate_source": "client", "lands": "health", "health": 100}]}
+    assert "3 fights at level 10" in itemeffects.note(itemeffects.value(eff, None, False, m))
 
 
 def test_check_names_what_moved(doc):
+    """The generator's own code and settings fail the check; item data that moved is reported only."""
     now = ex.inputs()
-    assert doc["source"]["inputs"] == now  # nothing moved since the file was made
-    stale = {**now, "simulator": "0" * 40, "presets": {**now["presets"], "WARRIOR/fury": "x"},
+    assert {k: doc["source"]["inputs"][k] for k in ex.CODE} == {k: now[k] for k in ex.CODE}
+    stale = {**now, "simulator": "0" * 40, "presets": {**now["presets"], "WARRIOR/fury": "x"}, "generator": "x",
              "gear_items": {"count": now["gear_items"]["count"] - 12, "sha256": "x"}}
     lines = ex.moved(stale, now)
     assert any("simulator pin moved" in x and "full rerun" in x for x in lines)
     assert any(x.startswith("WARRIOR/fury's preset") for x in lines)
-    assert any(f"examined {now['gear_items']['count'] - 12}" in x for x in lines)
+    assert any("export.py changed" in x for x in lines)
+    assert not any("gear items" in x for x in lines)
+    assert any(f"examined {now['gear_items']['count'] - 12}" in x for x in ex.drifted(stale, now))
+
+
+def test_item_data_drift_fails_nothing(doc, tmp_path):
+    moved = json.loads(json.dumps(doc))
+    moved["source"]["inputs"]["gear_items"] = {"count": 1, "sha256": "x"}
+    moved["source"]["inputs"]["client"] = {"build": "0.0.0.0"}
+    p = tmp_path / "item-effects.json"
+    p.write_text(json.dumps(moved), encoding="utf-8")
+    assert ex.check(p) == []
+    assert len(ex.drift(p)) == 2
+
+
+def test_an_era_item_with_an_effect_says_it_is_not_counted(doc):
+    era = [k for k, e in doc["items"].items() if e.get("not_counted") == ex.ERA_REASON]
+    assert era
+    info = {"inv": 12, "stats": {}, "effect": itemeffects.for_items()[era[0]]}
+    ref = gear.reference()
+    w = gear.weights_for(ref, "WARRIOR", "fury")[0]
+    assert "not counted (an item Forever's own item tables don't list" in gear.effect_note(info, w)["effect"]
+
+
+def test_the_file_is_where_an_installed_package_looks(tmp_path):
+    """The wheel puts the file where the installed module reads it (pyproject force-include), so a
+    server installed from it, as the image runs, has the values: built here, imported from the wheel."""
+    import subprocess
+    import sys
+    import zipfile
+
+    subprocess.run(["uv", "build", "--wheel", "--out-dir", str(tmp_path)], cwd=ROOT, check=True,
+                   capture_output=True)
+    (whl,) = tmp_path.glob("*.whl")
+    site = tmp_path / "site"
+    zipfile.ZipFile(whl).extractall(site)
+    got = subprocess.run([sys.executable, "-I", "-c",
+                          "import sys; sys.path.insert(0, sys.argv[1]); import wowstats.itemeffects as m; "
+                          "print(m.__file__.startswith(sys.argv[1]), bool(m.for_items()))", str(site)],
+                         check=True, capture_output=True, text=True, cwd=tmp_path)
+    assert got.stdout.split() == ["True", "True"], got.stderr
 
 
 def test_a_simulated_loss_is_never_subtracted(fury):

@@ -424,16 +424,8 @@ def combatlog_setup(cl: dict | None, last_kill: float | None = None) -> tuple[st
     if cl.get("readable") is False:
         return "layout", SETUP_LAYOUT_FIX.format(version=cl.get("version") if cl.get("version") is not None else "?")
     return None
-    if cl.get("folder") is False or cl.get("files") == 0:
-        return "no_log", NO_LOG_FIX
-    if cl.get("advanced") is False:
-        return "not_advanced", SETUP_ADVANCED_FIX
-    if cl.get("readable") is False:
-        return "layout", SETUP_LAYOUT_FIX.format(version=cl.get("version") if cl.get("version") is not None else "?")
-    day = cl.get("newest")
-    if isinstance(day, str) and last_kill is not None and day < _iso(last_kill)[:10]:
-        return "stopped", STOPPED_FIX.format(day=day)
-    return None
+
+
 # A Recorder kill is the combat log's when it falls in a fight: from a few
 # seconds before its first hit to the gap (6 s) and a few more after its last.
 KILL_BEFORE_S, KILL_AFTER_S = 5.0, 11.0

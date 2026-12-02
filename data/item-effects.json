@@ -43,6 +43,7 @@
   "run_seconds": 15392,
   "counts": {
    "effect items": 742,
+   "era items, not counted": 494,
    "health_on_use": 36,
    "mana_on_use": 15,
    "measured": 312,
@@ -83,6 +84,8 @@
     "WARRIOR/fury": "f5d7a13211698849",
     "WARRIOR/protection": "203af3d315ff5e55"
    },
+   "generator": "15b874862127431a",
+   "usability": "917b790bb20ac559",
    "client": {
     "build": "1.60.1.71139",
     "hotfix_cache": {
@@ -22204,6 +22207,18 @@
     }
    }
   },
+  "12588": {
+   "name": "Bonespike Shoulder",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 16550,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "12590": {
    "name": "Felstriker",
    "effects": [
@@ -26019,6 +26034,18 @@
      }
     }
    }
+  },
+  "13148": {
+   "name": "Chillpike",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 19260,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "13164": {
    "name": "Heart of the Scale",
@@ -32824,6 +32851,66 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "17054": {
+   "name": "Joonho's Mercy",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 20883,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "17064": {
+   "name": "Shard of the Scale",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1305424,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "17067": {
+   "name": "Ancient Cornerstone Grimoire",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 17490,
+     "cooldown_s": 900.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "17068": {
+   "name": "Deathbringer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1305398,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "17071": {
+   "name": "Gutgore Ripper",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 21151,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "17073": {
    "name": "Earthshaker",
    "effects": [
@@ -32835,6 +32922,59 @@
    ],
    "simulated": false,
    "not_counted": "the simulator has no code for it"
+  },
+  "17074": {
+   "name": "Shadowstrike",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 21180,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 21170,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "17075": {
+   "name": "Vis'kag the Bloodletter",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1305394,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "17076": {
+   "name": "Bonereaver's Edge",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 21153,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "17104": {
+   "name": "Spinal Reaper",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 21185,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "17111": {
    "name": "Blazefury Medallion",
@@ -33068,6 +33208,18 @@
      }
     }
    }
+  },
+  "17112": {
+   "name": "Empyrean Demolisher",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 21165,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "17182": {
    "name": "Sulfuras, Hand of Ragnaros",
@@ -35321,6 +35473,30 @@
     }
    }
   },
+  "18202": {
+   "name": "Eskhandar's Left Claw",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 22639,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "18203": {
+   "name": "Eskhandar's Right Claw",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 22640,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "18321": {
    "name": "Energetic Rod",
    "effects": [
@@ -36505,6 +36681,18 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "18438": {
+   "name": "Sergeant's Mark",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 22891,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "18483": {
    "name": "Mana Channeling Wand",
    "effects": [
@@ -37167,6 +37355,18 @@
    ],
    "simulated": false,
    "not_counted": "the simulator has no code for it"
+  },
+  "18816": {
+   "name": "Perdition's Blade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 23267,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "18820": {
    "name": "Talisman of Ephemeral Power",
@@ -39972,6 +40172,18 @@
     }
    }
   },
+  "19334": {
+   "name": "The Untamed Blade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 23719,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "19336": {
    "name": "Arcane Infused Gem",
    "effects": [
@@ -40254,6 +40466,114 @@
      "cooldown_s": 300.0
     }
    ]
+  },
+  "19353": {
+   "name": "Drake Talon Cleaver",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 21140,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "19852": {
+   "name": "Ancient Hakkari Manslayer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 24585,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "19874": {
+   "name": "Halberd of Smiting",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 25669,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "19901": {
+   "name": "Zulian Slicer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 24251,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "19908": {
+   "name": "Sceptre of Smiting",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 24254,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "19910": {
+   "name": "Arlokk's Grasp",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18205,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "19918": {
+   "name": "Jeklik's Crusher",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 24257,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "19930": {
+   "name": "Mar'li's Eye",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 24268,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "19947": {
+   "name": "Nat Pagle's Broken Reel",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 24610,
+     "cooldown_s": 75.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "19948": {
    "name": "Zandalarian Hero Badge",
@@ -41260,6 +41580,18 @@
     }
    }
   },
+  "19968": {
+   "name": "Fiery Retributer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 7711,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "19979": {
    "name": "Hook of the Master Angler",
    "effects": [
@@ -42171,6 +42503,18 @@
    ],
    "simulated": false,
    "not_counted": "the simulator has no code for it"
+  },
+  "20578": {
+   "name": "Emerald Dragonfang",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 24993,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "20636": {
    "name": "Hibernation Crystal",
@@ -43416,6 +43760,18 @@
      "cooldown_s": 180.0
     }
    ]
+  },
+  "21128": {
+   "name": "Staff of the Qiraji Prophets",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 25767,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "21134": {
    "name": "Dark Edge of Insanity",
@@ -44896,6 +45252,18 @@
     }
    }
   },
+  "21679": {
+   "name": "Kalimdor's Revenge",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 26415,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "21685": {
    "name": "Petrified Scarab",
    "effects": [
@@ -45128,6 +45496,18 @@
      }
     }
    }
+  },
+  "21856": {
+   "name": "Neretzek, The Blood Drinker",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 26693,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "21891": {
    "name": "Shard of the Fallen Star",
@@ -46257,6 +46637,23 @@
      }
     }
    }
+  },
+  "22691": {
+   "name": "Corrupted Ashbringer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 28414,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 29155,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "22954": {
    "name": "Kiss of the Spider",
@@ -48175,6 +48572,30 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "23221": {
+   "name": "Misplaced Servo Arm",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 29150,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "23238": {
+   "name": "Stygian Buckler",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 29162,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "23558": {
    "name": "The Burrower's Shell",
    "effects": [
@@ -48673,6 +49094,18 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "204807": {
+   "name": "Fathomblade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 406746,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "205218": {
    "name": "Libram of Discovery",
    "effects": [
@@ -48928,6 +49361,18 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "208196": {
+   "name": "Moa'kin Band",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1234594,
+     "cooldown_s": 10800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "208414": {
    "name": "Lunar Idol",
    "effects": [
@@ -48944,6 +49389,18 @@
    ],
    "simulated": false,
    "not_counted": "the simulator has no code for it"
+  },
+  "208425": {
+   "name": "Shiny Archaic Vestige",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 419417,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "208689": {
    "name": "Ferocious Idol",
@@ -48995,6 +49452,78 @@
    ],
    "simulated": false,
    "not_counted": "the simulator has no code for it"
+  },
+  "209436": {
+   "name": "Chipped Bite of Serra'kis",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 8313,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "209525": {
+   "name": "Honed Darkwater Talwar",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 13440,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "209526": {
+   "name": "TEST Darkwater Talwar",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 13440,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "209562": {
+   "name": "Deadly Strike of the Hydra",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 422996,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "209579": {
+   "name": "Crashing Thunder",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 423003,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "209580": {
+   "name": "Gusting Wind",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 423004,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "209611": {
    "name": "Insignia of the Alliance",
@@ -49188,6 +49717,30 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "209681": {
+   "name": "Black Murloc Egg",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 423300,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "209691": {
+   "name": "Vampiric Boot Knife",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 423304,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "210195": {
    "name": "Unbalanced Idol",
    "effects": [
@@ -49232,6 +49785,54 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "210741": {
+   "name": "Automatic Crowd Pummeler",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 460455,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "210794": {
+   "name": "Shifting Silver Breastplate",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 427144,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "210795": {
+   "name": "Extraplanar Spidersilk Boots",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 428489,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "211423": {
+   "name": "Void-Touched Leather Gloves",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 429867,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "211472": {
    "name": "Libram of Banishment",
    "effects": [
@@ -49249,6 +49850,18 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "211502": {
+   "name": "Void-Touched Leather Gauntlets",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 429868,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "211941": {
    "name": "Windwalker's Yari",
    "effects": [
@@ -49261,6 +49874,18 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "211944": {
+   "name": "Tojara's Karma",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 13018,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "213105": {
    "name": "Shawarmageddon",
    "effects": [
@@ -49272,6 +49897,162 @@
    ],
    "simulated": false,
    "not_counted": "the simulator has no code for it"
+  },
+  "213281": {
+   "name": "Electromagnetic Hyperflux Reactivator",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 11826,
+     "cooldown_s": 1800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213286": {
+   "name": "Electrocutioner's Needle",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 434839,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213291": {
+   "name": "Toxic Revenger II",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 435169,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213295": {
+   "name": "Ultrasonic Vibroblade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 434837,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213296": {
+   "name": "Supercharged Headchopper",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 434842,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213308": {
+   "name": "Prototype Parachute Cloak",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 12438,
+     "cooldown_s": 1800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213347": {
+   "name": "Miniaturized Combustion Chamber",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 435167,
+     "cooldown_s": 1800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213348": {
+   "name": "Gyromatic Experiment 420b",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 435900,
+     "cooldown_s": 1800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213349": {
+   "name": "Gniodine Pill Bottle",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 435895,
+     "cooldown_s": 1800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213350": {
+   "name": "Wirdal's Hardened Core",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 435359,
+     "cooldown_s": 1800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213353": {
+   "name": "Defibrillating Staff",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 435532,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213390": {
+   "name": "Whirling Truesilver Gearwall",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 437367,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "213409": {
+   "name": "Mekkatorque's Arcano-Shredder",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 434841,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "213513": {
    "name": "Libram of Deliverance",
@@ -49307,6 +50088,306 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "215111": {
+   "name": "Gneuro-Linked Arcano-Filament Monocle",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 437327,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "215114": {
+   "name": "Glowing Hyperconductive Scale Coif",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 437362,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "215115": {
+   "name": "Hyperconductive Goldwrap",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 437368,
+     "cooldown_s": 900.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "215166": {
+   "name": "Glowing Gneuro-Linked Cowl",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 437349,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "215381": {
+   "name": "Gneuro-Conductive Channeler's Hood",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 437357,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "215382": {
+   "name": "Rad-Resistant Scale Hood",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 437340,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "215461": {
+   "name": "Domesticated Attack Chicken",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436069,
+     "cooldown_s": 1800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216497": {
+   "name": "Exsanguinar",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436332,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216499": {
+   "name": "Bloodbark Crusher",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436482,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216500": {
+   "name": "Bloodbonded Grove Talisman",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436342,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216502": {
+   "name": "Bloodstorm War Totem",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 436473,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216503": {
+   "name": "Bloodstorm Jewel",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436381,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216505": {
+   "name": "Bloodlight Crusader's Radiance",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436347,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216509": {
+   "name": "Infernal Pact Essence",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436478,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216516": {
+   "name": "Bloodlash Bow",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 436469,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216517": {
+   "name": "Sanguine Sanctuary",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436373,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216522": {
+   "name": "Blood Spattered Stiletto",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436477,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216607": {
+   "name": "Bloodlight Offering",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436383,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216615": {
+   "name": "Ancestral Bloodstorm Beacon",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436414,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216679": {
+   "name": "Shoni's Dismantling Tool",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 11879,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216884": {
+   "name": "Bloodthirst Blade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 17048,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216938": {
+   "name": "Greater Insignia of the Alliance",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 438273,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216939": {
+   "name": "Greater Insignia of the Horde",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 438273,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "216941": {
+   "name": "Ariden's Sigil",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 438305,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "219223": {
+   "name": "Blademaster's Fury",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 443358,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "219326": {
    "name": "Seed of Renewal",
    "effects": [
@@ -49331,6 +50412,378 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "220173": {
+   "name": "Parasomnia",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 446707,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220566": {
+   "name": "Smolder Claw",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 15662,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220568": {
+   "name": "Temple Explorer's Gun Axe",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446106,
+     "cooldown_s": 15.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220569": {
+   "name": "Blistering Ragehammer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 446327,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220578": {
+   "name": "Fist of the Forsaken",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 446317,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220582": {
+   "name": "Dragon's Cry",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 13049,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220583": {
+   "name": "Vile Blade of the Wretched",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18088,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220584": {
+   "name": "Flamebreath Blade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16413,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220588": {
+   "name": "Cobra Fang Claw",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 21919,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220589": {
+   "name": "Serpent's Striker",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 447894,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220607": {
+   "name": "Totem of Tormented Ancestry",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446220,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220621": {
+   "name": "Nightmare Resonance Crystal",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446097,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220632": {
+   "name": "Atal'ai Blood Ritual Medallion",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446289,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220633": {
+   "name": "Atal'ai Blood Ritual Badge",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446310,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220634": {
+   "name": "Atal'ai Blood Ritual Charm",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446297,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220649": {
+   "name": "Merithra's Inheritence",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 448572,
+     "cooldown_s": 900.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220674": {
+   "name": "Debased Stealthblade",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446322,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220738": {
+   "name": "Shoulderplates of Dread",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446579,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220739": {
+   "name": "Baleful Pauldrons",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446545,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220740": {
+   "name": "Fearmonger's Shoulderguards",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446592,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220741": {
+   "name": "Screaming Chain Pauldrons",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446518,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220742": {
+   "name": "Shrieking Spaulders",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446620,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220743": {
+   "name": "Cacophonous Chain Shoulderguards",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446579,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220744": {
+   "name": "Wailing Chain Mantle",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446545,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220745": {
+   "name": "Membrane of Dark Neurosis",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446592,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220747": {
+   "name": "Paranoia Mantle",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446579,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220748": {
+   "name": "Shoulderpads of Obsession",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446545,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220749": {
+   "name": "Mantle of Insanity",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446545,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220750": {
+   "name": "Fractured Mind Pauldrons",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446518,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220751": {
+   "name": "Shoulderpads of the Deranged",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446570,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "220912": {
+   "name": "Geode Hammer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446089,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "220915": {
    "name": "Idol of the Raging Shambler",
    "effects": [
@@ -49347,6 +50800,456 @@
    ],
    "simulated": false,
    "not_counted": "the simulator has no code for it"
+  },
+  "221025": {
+   "name": "Void-Powered Invoker's Vambraces",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446382,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221026": {
+   "name": "Void-Powered Slayer's Vambraces",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446382,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221027": {
+   "name": "Void-Powered Protector's Vambraces",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446382,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221193": {
+   "name": "Emerald Ring",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446665,
+     "cooldown_s": 3600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221307": {
+   "name": "Darkmoon Card: Decay",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446392,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 450110,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221308": {
+   "name": "Darkmoon Card: Overgrowth",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221309": {
+   "name": "Darkmoon Card: Sandstorm",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446389,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 451415,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221310": {
+   "name": "Darkmoon Card: Torment",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 450109,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221369": {
+   "name": "Nightmare Siphon",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446675,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221374": {
+   "name": "Anguish of the Dream",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446689,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221439": {
+   "name": "Armor of the Emerald Slumber",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 9160,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221440": {
+   "name": "Roar of the Dream",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446705,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221442": {
+   "name": "Roar of the Guardian",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446709,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221443": {
+   "name": "Roar of the Grove",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446710,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221446": {
+   "name": "Ritualist's Hammer",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 436482,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221450": {
+   "name": "Gurubashi Pit Fighter's Bow",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446723,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221451": {
+   "name": "Bloodthirst Crossbow",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 446724,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221462": {
+   "name": "Bloodied Sword of Speed",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 446729,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221465": {
+   "name": "Corrupted Smashbringer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 436473,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221468": {
+   "name": "Wall of Whispers",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 27561,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221469": {
+   "name": "Headhunter's Barbed Spear",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446731,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "221474": {
+   "name": "Chained Essence of Eranikus",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 12766,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "223214": {
+   "name": "Zila Gular",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 448686,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "223524": {
+   "name": "Fist of Stone",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 21951,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "223526": {
+   "name": "Sul'thraze the Lasher",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 11658,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "223527": {
+   "name": "Gahz'rilla Fang",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 3742,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "223964": {
+   "name": "Blade of Eternal Darkness",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 21978,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "224004": {
+   "name": "Emerald Ring",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446665,
+     "cooldown_s": 3600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "224005": {
+   "name": "Emerald Ring",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446665,
+     "cooldown_s": 3600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "224006": {
+   "name": "Emerald Ring",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446665,
+     "cooldown_s": 3600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "224279": {
+   "name": "Terrestris",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 469201,
+     "cooldown_s": 60.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "224280": {
+   "name": "Suzerain, Defender of the Dragonflights",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 452474,
+     "cooldown_s": 60.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "224281": {
+   "name": "Gla'sir",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 452434,
+     "cooldown_s": 60.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 453017,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 452428,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "224282": {
+   "name": "Rae'lar",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 452433,
+     "cooldown_s": 60.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 452432,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "224409": {
+   "name": "Serpent's Striker",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 447894,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "225838": {
    "name": "Voltaic Icon",
@@ -49377,6 +51280,30 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "227279": {
+   "name": "Loop of the Magister",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 27867,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227282": {
+   "name": "Ring of the Dreaded Mist",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 27780,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "227444": {
    "name": "Idol of the Huntress",
    "effects": [
@@ -49399,6 +51326,617 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "227683": {
+   "name": "Sulfuras, Hand of Ragnaros",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 460335,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 460340,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 460338,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227684": {
+   "name": "Sulfuron Hammer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 460342,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 21159,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227811": {
+   "name": "Defender of the Timbermaw",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 26066,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227812": {
+   "name": "Furbolg Medicine Pouch",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 20631,
+     "cooldown_s": 1200.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227832": {
+   "name": "Tempered Black Amnesty",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 446322,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227842": {
+   "name": "Ebon Fist",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18211,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227843": {
+   "name": "Reaving Nightfall",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 23605,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227858": {
+   "name": "Hammer of the Wild Gods",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 56,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227865": {
+   "name": "Fiery Plate Gauntlets of the Hidden Technique",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 7721,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227870": {
+   "name": "Tempest Gauntlets",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 16615,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227876": {
+   "name": "Invincible Mail",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 16620,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227881": {
+   "name": "Tranquility",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16908,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227886": {
+   "name": "Skyrider's Masterwork Stormhammer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 463641,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 463946,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227887": {
+   "name": "Hardened Frostguard",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16927,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 463448,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227915": {
+   "name": "Duke's Domain",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461084,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227923": {
+   "name": "Water Treads",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461120,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227934": {
+   "name": "Flame Wrath",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461154,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 461151,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227936": {
+   "name": "Diplomat Ring",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461269,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227940": {
+   "name": "Lord General's Sword",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 15602,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227941": {
+   "name": "Wraith Scythe",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16414,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227967": {
+   "name": "Second Wind",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 15604,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227972": {
+   "name": "Burst of Knowledge",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 15646,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227973": {
+   "name": "Circle of Flame",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 462858,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227990": {
+   "name": "Hand of Injustice",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461164,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227991": {
+   "name": "Ironfoe",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 15494,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227993": {
+   "name": "Ebon Hilt of Marduk",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18656,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227994": {
+   "name": "Frightskull Shaft",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18633,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "227997": {
+   "name": "Barovian Family Sword",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18652,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228015": {
+   "name": "Frightalon",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 19755,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228022": {
+   "name": "Headmaster's Charge",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 18264,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228024": {
+   "name": "Silent Fang",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18278,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228029": {
+   "name": "Gravestone War Axe",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18289,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228078": {
+   "name": "Accursed Chalice",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461224,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228081": {
+   "name": "Germinating Poisonseed",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461227,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228083": {
+   "name": "Gloaming Treeheart",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461226,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228084": {
+   "name": "Miniaturized Fire Extinguisher",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461231,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228089": {
+   "name": "Woodcarved Moonstalker",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461235,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228093": {
+   "name": "Dark Heart of Darkness",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 438273,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228113": {
+   "name": "Cold Embrace",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 462149,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228122": {
+   "name": "The Molten Core",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461701,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228125": {
+   "name": "Refined Arcanite Champion",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16916,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 446327,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228139": {
+   "name": "Fist of the Firesworn",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 461896,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228143": {
+   "name": "Shadowflame Sword",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461253,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228162": {
+   "name": "Deceit",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1305416,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228163": {
+   "name": "Broodmother's Brooch",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 463564,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228166": {
+   "name": "Key to the City",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1305400,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228173": {
+   "name": "Libram of the Consecrated",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 463146,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228174": {
+   "name": "Libram of the Devoted",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461292,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "228175": {
    "name": "Libram of Holy Alacrity",
    "effects": [
@@ -49411,6 +51949,1489 @@
    "simulated": false,
    "not_counted": "the simulator has no code for it"
   },
+  "228177": {
+   "name": "Totem of Raging Fire",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461298,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228178": {
+   "name": "Totem of Earthen Vitality",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461299,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228182": {
+   "name": "Idol of Exsanguination (Bear)",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461306,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228183": {
+   "name": "Idol of the Grove",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461308,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228186": {
+   "name": "Abandoned Wedding Band",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461314,
+     "cooldown_s": 1800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228188": {
+   "name": "Prestor's Hairpin",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461317,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228230": {
+   "name": "Refined Hammer of the Titans",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461579,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 56,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228248": {
+   "name": "Earthshaker",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461628,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 21152,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228255": {
+   "name": "Talisman of Ephemeral Power",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461680,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228267": {
+   "name": "Gutgore Ripper",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 461682,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228272": {
+   "name": "Shadowstrike",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461689,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 461684,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 461683,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228273": {
+   "name": "Thunderstrike",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461688,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 461687,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 461686,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228288": {
+   "name": "Bonereaver's Edge",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 21153,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228296": {
+   "name": "Perdition's Blade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 461695,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228299": {
+   "name": "Spinal Reaper",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461700,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228335": {
+   "name": "Benediction",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461962,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228336": {
+   "name": "Anathema",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 461961,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228347": {
+   "name": "Typhoon",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 461985,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228349": {
+   "name": "Eskhandar's Left Claw",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 22639,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228350": {
+   "name": "Eskhandar's Right Claw",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1223975,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228354": {
+   "name": "Blazefury Medallion",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 468168,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228397": {
+   "name": "Empyrean Demolisher",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 21165,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228410": {
+   "name": "Dreadblade of the Destructor",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 462229,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 462178,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228432": {
+   "name": "Whistle of the Beast",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 462214,
+     "cooldown_s": 60.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228460": {
+   "name": "Spinal Reaper",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461700,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228461": {
+   "name": "Bonereaver's Edge",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 21153,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228463": {
+   "name": "Earthshaker",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461628,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 21152,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228498": {
+   "name": "Dreadblade of the Destructor",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 462229,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 462178,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228511": {
+   "name": "Perdition's Blade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 461695,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228523": {
+   "name": "Cannonball Runner",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 462358,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228539": {
+   "name": "Book of the Dead",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 17490,
+     "cooldown_s": 900.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228542": {
+   "name": "Skullforge Reaver",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 17484,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228573": {
+   "name": "Venomspitter",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18203,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228576": {
+   "name": "Smolderweb's Eye",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 17330,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228585": {
+   "name": "Mark of the Dragon Lord",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 17252,
+     "cooldown_s": 1800.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228586": {
+   "name": "Chillpike",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 19260,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228589": {
+   "name": "Heart of the Scale",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 17275,
+     "cooldown_s": 600.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228592": {
+   "name": "Fang of the Crystal Spider",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 17331,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228599": {
+   "name": "Heart of Wyrmthalak",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 462385,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228603": {
+   "name": "Blackhand Doomsaw",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16549,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228606": {
+   "name": "Blackblade of Shahram",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16602,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228666": {
+   "name": "Seeping Willow",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 462628,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 17196,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228678": {
+   "name": "Draconic Infused Emblem",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 462636,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228679": {
+   "name": "Quel'Serrar",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 463105,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228722": {
+   "name": "Hand of Justice",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 15600,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228757": {
+   "name": "Felstriker",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16551,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "228955": {
+   "name": "Ancient Cornerstone Grimoire",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 17490,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229372": {
+   "name": "Gutgore Ripper",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 461682,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229374": {
+   "name": "Fist of the Firesworn",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 461896,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229379": {
+   "name": "Eskhandar's Right Claw",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1223975,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229380": {
+   "name": "Shadowstrike",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 464945,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 461684,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 461683,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229381": {
+   "name": "Thunderstrike",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 464946,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 461687,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 461686,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229749": {
+   "name": "Truthbearer",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 465417,
+     "cooldown_s": 60.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 465412,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 465414,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229806": {
+   "name": "Truthbearer",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 465418,
+     "cooldown_s": 60.0
+    },
+    {
+     "kind": "hit",
+     "spell": 465414,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229906": {
+   "name": "Tarnished Bronze Scale",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 465789,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229909": {
+   "name": "Staff of Order",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 466116,
+     "cooldown_s": 60.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229910": {
+   "name": "Scythe of Chaos",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 469221,
+     "cooldown_s": 60.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 469211,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229966": {
+   "name": "Torque of the Silver Hand",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 465412,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229971": {
+   "name": "Staff of Inferno",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 466117,
+     "cooldown_s": 60.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "229972": {
+   "name": "Staff of Rime",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 466118,
+     "cooldown_s": 60.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230002": {
+   "name": "Mortal Finisher",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 466329,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230224": {
+   "name": "Thunderfury, Blessed Blade of the Windseeker",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 468156,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230237": {
+   "name": "Arcane Infused Gem",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467446,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230238": {
+   "name": "The Black Book",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467459,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230242": {
+   "name": "The Untamed Blade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 469828,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230243": {
+   "name": "Mind Quickening Gem",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467141,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230244": {
+   "name": "Shapeshifter's Sigil",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467467,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230249": {
+   "name": "Lifegiving Gem",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467499,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230250": {
+   "name": "Venomous Totem",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467511,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230253": {
+   "name": "Heartstriker",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 467145,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230271": {
+   "name": "Drake Talon Cleaver",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 467167,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230272": {
+   "name": "Scrolls of Blinding Light",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467522,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230273": {
+   "name": "Natural Alignment Crystal",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467523,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230280": {
+   "name": "Aegis of Preservation",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467525,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230726": {
+   "name": "Dragonbreath Hand Cannon",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467271,
+     "cooldown_s": 30.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230911": {
+   "name": "Jeklik's Crusher",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 467813,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 467642,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230920": {
+   "name": "Mar'li's Eye",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467720,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230930": {
+   "name": "Zulian Slicer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 467738,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230934": {
+   "name": "Arlokk's Grasp",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 467740,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230939": {
+   "name": "Will of Arlokk",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467754,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230991": {
+   "name": "Halberd of Smiting",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 467819,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "230993": {
+   "name": "Mandokir's Sting",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 469673,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231016": {
+   "name": "Nat Pagle's Fish Terminator",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 467837,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 467836,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231271": {
+   "name": "Nat Pagle's Broken Reel",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468164,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231275": {
+   "name": "Blazefury Retributer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 468170,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231280": {
+   "name": "Wushoolay's Charm of Nature",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468387,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231281": {
+   "name": "Wushoolay's Charm of Spirits",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468460,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231282": {
+   "name": "Hazza'rah's Charm of Chilled Magic",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468512,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231283": {
+   "name": "Hazza'rah's Charm of Warding",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468531,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231284": {
+   "name": "Hazza'rah's Charm of Destruction",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468540,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231285": {
+   "name": "Gri'lek's Charm of Valor",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468461,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231286": {
+   "name": "Gri'lek's Charm of Might",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468462,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231287": {
+   "name": "Renataki's Charm of Trickery",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468458,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231288": {
+   "name": "Renataki's Charm of Ravaging",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468388,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231293": {
+   "name": "Ancient Hakkari Manslayer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 468184,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231387": {
+   "name": "Stormwrath, Sanctified Shortblade of the Galefinder",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 468671,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231509": {
+   "name": "Cassandra's Tome",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 469191,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231754": {
+   "name": "Kestrel",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 469148,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231755": {
+   "name": "Peregrine",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 469140,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231779": {
+   "name": "Wrath of Wray",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468768,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231781": {
+   "name": "Soul of Thunder",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 468769,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231784": {
+   "name": "Lightning's Cell",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 468780,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231817": {
+   "name": "Windstriker",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16551,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231848": {
+   "name": "Nat Pagle's Fish Terminator",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 467837,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 467836,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231850": {
+   "name": "Will of Arlokk",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467754,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231851": {
+   "name": "Arlokk's Grasp",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 467740,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231852": {
+   "name": "Gurubashi Dwarf Destroyer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 469632,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231856": {
+   "name": "Ancient Hakkari Manslayer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 468184,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231861": {
+   "name": "Jeklik's Crusher",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 467813,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 467642,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231862": {
+   "name": "Blazefury Retributer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 468170,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231868": {
+   "name": "Mandokir's Sting",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 469632,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 469673,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231870": {
+   "name": "Halberd of Smiting",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 467819,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231872": {
+   "name": "Hoodoo Hunting Bow",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 469632,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "231876": {
+   "name": "Zulian Slicer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 467738,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
   "231887": {
    "name": "Test Dagger",
    "effects": [
@@ -49422,6 +53443,2251 @@
    ],
    "simulated": false,
    "not_counted": "the simulator has no code for it"
+  },
+  "231890": {
+   "name": "Terrestris",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 469199,
+     "cooldown_s": 60.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "232391": {
+   "name": "Idol of Feline Focus",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 470080,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "232419": {
+   "name": "Totem of Conductive Currents",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 470240,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "232420": {
+   "name": "Libram of Wrath",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 470246,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "232562": {
+   "name": "Drake Talon Cleaver",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 467167,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "232566": {
+   "name": "The Untamed Blade",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 469828,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "232606": {
+   "name": "Ashjre'thul, Crossbow of Smiting",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 471695,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "232607": {
+   "name": "Heartstriker",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 467145,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 471695,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "232608": {
+   "name": "Dragonbreath Hand Cannon",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 467271,
+     "cooldown_s": 30.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 471695,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233417": {
+   "name": "Mace of Unending Life",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216340,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233421": {
+   "name": "Scythe of the Unseen Path",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216356,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233423": {
+   "name": "Blade of Vaulted Secrets",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216327,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233426": {
+   "name": "Blade of Eternal Justice",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216349,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233429": {
+   "name": "Gavel of Infinite Wisdom",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216350,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233433": {
+   "name": "Dagger of Veiled Shadows",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216357,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233435": {
+   "name": "Hammer of the Gathering Storm",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216354,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233439": {
+   "name": "Kris of Unspoken Names",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216355,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233442": {
+   "name": "Sickle of Unyielding Strength",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216360,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233490": {
+   "name": "Obsidian Champion",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 16916,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 446327,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233502": {
+   "name": "Amulet of Foul Warding",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 474116,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233505": {
+   "name": "Leggings of Immersion",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 474127,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233509": {
+   "name": "Staff of the Qiraji Prophets",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216390,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233515": {
+   "name": "Hammer of Ji'zhi",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216389,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 474236,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233570": {
+   "name": "Petrified Scarab",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213209,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233571": {
+   "name": "Wand of Qiraji Nobility",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216387,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233572": {
+   "name": "Necklace of Purity",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213232,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233573": {
+   "name": "Recomposed Boots",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213234,
+     "cooldown_s": 300.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233576": {
+   "name": "Silithid Claw",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216386,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233580": {
+   "name": "Badge of the Swarmguard",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213297,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233585": {
+   "name": "Ancient Qiraji Ripper",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1214884,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233586": {
+   "name": "Jaw of the Sand Reaver",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216385,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233589": {
+   "name": "Fetish of the Sand Reaver",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213335,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233599": {
+   "name": "Sharpened Silithid Femur",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216384,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233601": {
+   "name": "Scarab Brooch",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 26467,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233605": {
+   "name": "Huhuran's Stinger",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216383,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233621": {
+   "name": "Kalimdor's Revenge",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216382,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 1213355,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233626": {
+   "name": "Larvae of the Great Worm",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216381,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233627": {
+   "name": "Jom Gabbar",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213366,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233628": {
+   "name": "The Burrower's Shell",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213375,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233634": {
+   "name": "Death's Sting",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216380,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233636": {
+   "name": "Scepter of the False Prophet",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216319,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233639": {
+   "name": "Vanquished Tentacle of C'Thun",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1214206,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233640": {
+   "name": "Dark Edge of Insanity",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216379,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 1214205,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233643": {
+   "name": "Anubisath Warhammer",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216378,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233647": {
+   "name": "Neretzek, The Blood Drinker",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216377,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 1214208,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233649": {
+   "name": "Shard of the Fallen Star",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1214214,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233728": {
+   "name": "Blood-Caked Insignia",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 474386,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233796": {
+   "name": "Obsidian Destroyer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 461579,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 56,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233797": {
+   "name": "Obsidian Stormhammer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 463641,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 463946,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233826": {
+   "name": "Vampiric Cowl",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213862,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233833": {
+   "name": "Vampiric Shawl",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213874,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233837": {
+   "name": "Vampiric Robe",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213862,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233988": {
+   "name": "Tuned Force Reactive Disk",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213967,
+     "cooldown_s": 120.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213963,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "233993": {
+   "name": "Enchanted Stopwatch",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213972,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234017": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234021": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234026": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234030": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234034": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234061": {
+   "name": "Qiraji Sacrificial Dagger",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216376,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234067": {
+   "name": "Manslayer of the Qiraji",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216375,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1214927,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234080": {
+   "name": "Eye of Moam",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1214233,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234086": {
+   "name": "Black Grasp of the Destroyer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1214258,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234092": {
+   "name": "Fetish of Chitinous Spikes",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1214263,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234096": {
+   "name": "Bow of Taut Sinew",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216374,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234097": {
+   "name": "Stinger of Ayamiss",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216373,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234104": {
+   "name": "Crossbow of Imminent Doom",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216372,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234112": {
+   "name": "Sand Polished Hammer",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216371,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234115": {
+   "name": "Staff of the Ruins",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216370,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234118": {
+   "name": "Gavel of Qiraji Authority",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216369,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234119": {
+   "name": "Antenna of Invigoration",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216388,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234121": {
+   "name": "Silithid Husked Launcher",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216368,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234122": {
+   "name": "The Lost Kris of Zedd",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216367,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234172": {
+   "name": "Emerald Dragonfang",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1215377,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234175": {
+   "name": "Hibernation Crystal",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1213147,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234176": {
+   "name": "Darkmoon Card: Heroism",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213419,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234177": {
+   "name": "Darkmoon Card: Blue Dragon",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213421,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234178": {
+   "name": "Darkmoon Card: Maelstrom",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213417,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234198": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234199": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234200": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234201": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234202": {
+   "name": "Signet Ring of the Bronze Dragonflight",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1213390,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1213395,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234459": {
+   "name": "Jagged Obsidian Shield",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1214272,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234462": {
+   "name": "Earthstrike",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1214278,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234463": {
+   "name": "Wrath of Cenarius",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1214280,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234562": {
+   "name": "High Warlord's Shield Wall",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1216968,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234588": {
+   "name": "Grand Marshal's Aegis",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1216968,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234804": {
+   "name": "Blessed Qiraji War Axe",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216362,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234805": {
+   "name": "Blessed Qiraji Musket",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216361,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234806": {
+   "name": "Blessed Qiraji Pugio",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216363,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234808": {
+   "name": "Blessed Qiraji Acolyte Staff",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216364,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234809": {
+   "name": "Blessed Qiraji Augur Staff",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216365,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234810": {
+   "name": "Blessed Qiraji War Hammer",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1216366,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234975": {
+   "name": "Hammer of Ji'zhi",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 474236,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234980": {
+   "name": "Huhuran's Stinger",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1215456,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234981": {
+   "name": "Kalimdor's Revenge",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1213355,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234983": {
+   "name": "Larvae of the Great Worm",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1215456,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234985": {
+   "name": "Dark Edge of Insanity",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1214205,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234987": {
+   "name": "Neretzek, The Blood Drinker",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1214208,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234990": {
+   "name": "Manslayer of the Qiraji",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1214927,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234991": {
+   "name": "Bow of Taut Sinew",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1215456,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234993": {
+   "name": "Crossbow of Imminent Doom",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1215456,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "234997": {
+   "name": "Silithid Husked Launcher",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1215456,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "235004": {
+   "name": "Blessed Qiraji Musket",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1215456,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "235583": {
+   "name": "Test Dagger",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1217511,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "235891": {
+   "name": "Ol' Reliable",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1219043,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "235894": {
+   "name": "Doomsayer's Demise",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1219019,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236022": {
+   "name": "Band of the Dreadnaught",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1223010,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236130": {
+   "name": "Band of Redemption",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1223010,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236176": {
+   "name": "Signet of the Earthshatterer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1223010,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236221": {
+   "name": "Misplaced Servo Arm",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1220536,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236224": {
+   "name": "Stygian Buckler",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1220533,
+     "cooldown_s": 120.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1220521,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236268": {
+   "name": "Kiss of the Spider",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1219500,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236282": {
+   "name": "Loatheb's Reflection",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1219501,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236299": {
+   "name": "Claymore of Unholy Might",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1220668,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236302": {
+   "name": "Eye of Diminution",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1219503,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236314": {
+   "name": "Boots of Displacement",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1220708,
+     "cooldown_s": 60.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236317": {
+   "name": "Vis'era the Gutrender",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1231502,
+     "cooldown_s": 90.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1231507,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236320": {
+   "name": "Warmth of Forgiveness",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1219506,
+     "cooldown_s": 180.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236329": {
+   "name": "Eye of the Dead",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1219513,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236331": {
+   "name": "The Restrained Essence of Sapphiron",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1219515,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236334": {
+   "name": "Slayer's Crest",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1219519,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236337": {
+   "name": "Glyph of Deflection",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1219520,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236341": {
+   "name": "The Hungering Cold",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1223010,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236398": {
+   "name": "Atiesh, Greatstaff of the Guardian",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 28148,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236399": {
+   "name": "Atiesh, Greatstaff of the Guardian",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 28148,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236400": {
+   "name": "Atiesh, Greatstaff of the Guardian",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 28148,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "236401": {
+   "name": "Atiesh, Greatstaff of the Guardian",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 28148,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "237283": {
+   "name": "Talisman of Ascendance",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 28200,
+     "cooldown_s": 50.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "237512": {
+   "name": "Blade of Inquisition",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1223341,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "237577": {
+   "name": "Totem of Unholy Might",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1220668,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "238781": {
+   "name": "Semisafe Transporter: New Avalon",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1226215,
+     "cooldown_s": 14400.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "238945": {
+   "name": "Caladboulder",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1232312,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "238961": {
+   "name": "Caladbolg",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1232322,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "239010": {
+   "name": "Hilt of the Ashbringer",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1229340,
+     "cooldown_s": 240.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "239060": {
+   "name": "Will of the Mountain",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1231289,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "239301": {
+   "name": "Corrupted Ashbringer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1230595,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 1231330,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240195": {
+   "name": "Invisible Sword",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 23719,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240837": {
+   "name": "Strings of Fate",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1231604,
+     "cooldown_s": 80.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240841": {
+   "name": "High Commander's Guard",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1231254,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240842": {
+   "name": "Scarlet Rotbringer",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1231258,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240843": {
+   "name": "Starter's Pistol",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1231267,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240844": {
+   "name": "Putress' Poker",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1227369,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240850": {
+   "name": "Lightfist Hammer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1231402,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240919": {
+   "name": "Ravagane",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1231547,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240920": {
+   "name": "Leogan",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1231550,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 1231548,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240921": {
+   "name": "Scarlet Smashbringer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 1231551,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240922": {
+   "name": "Deception",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1231553,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240923": {
+   "name": "Duplicity",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1231554,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240925": {
+   "name": "Experiment-800M",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1231605,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240936": {
+   "name": "Inert Ashbringer",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1229340,
+     "cooldown_s": 240.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "240998": {
+   "name": "Soporific Blade",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1231612,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241003": {
+   "name": "Mirage, Rod of Illusion",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1231806,
+     "cooldown_s": 120.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1231628,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241006": {
+   "name": "Spire of Sacrifice",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1231681,
+     "cooldown_s": 10.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241008": {
+   "name": "Condemnation",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1231694,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241015": {
+   "name": "Aegis of the Scarlet Bastion",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1231904,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241034": {
+   "name": "Heart of Light",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1230942,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241037": {
+   "name": "Abandoned Experiment",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1231874,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241038": {
+   "name": "Sir Dornel's Didgeridoo",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1230944,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241068": {
+   "name": "Stiltz's Standard",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1230980,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241081": {
+   "name": "Corrupted Ashbringer",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1229340,
+     "cooldown_s": 240.0
+    },
+    {
+     "kind": "hit",
+     "spell": 28414,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "hit",
+     "spell": 1220711,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241082": {
+   "name": "Ashbringer",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 18112,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241121": {
+   "name": "Reborn Dagger",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 461695,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241123": {
+   "name": "Reborn Dagger",
+   "effects": [
+    {
+     "kind": "hit",
+     "spell": 461695,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "241241": {
+   "name": "Lucky Doubloon",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1232057,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "242310": {
+   "name": "Hand of Reborn Justice",
+   "effects": [
+    {
+     "kind": "equip_proc",
+     "spell": 1232044,
+     "cooldown_s": 0.0
+    },
+    {
+     "kind": "equip_proc",
+     "spell": 1232047,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "242427": {
+   "name": "Putress' Diary",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1232356,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "242429": {
+   "name": "Putress' Diary",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1232355,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "242432": {
+   "name": "Putress' Diary",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1232353,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "242434": {
+   "name": "Putress' Diary",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1232352,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "242435": {
+   "name": "Putress' Diary",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1232351,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "242436": {
+   "name": "Putress' Diary",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1232349,
+     "cooldown_s": 0.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "242793": {
+   "name": "Portable Cannon",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1233908,
+     "cooldown_s": 90.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+  },
+  "244460": {
+   "name": "Caladbolg",
+   "effects": [
+    {
+     "kind": "use",
+     "spell": 1232322,
+     "cooldown_s": 120.0
+    }
+   ],
+   "simulated": false,
+   "not_counted": "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
   },
   "249441": {
    "name": "Talons of Wrath",

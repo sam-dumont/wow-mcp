@@ -35,10 +35,13 @@ Three kinds of number, each with its source:
     uv run python tools/item_effects/export.py --check                    # offline, seconds
 
 **When it runs.** Never with a release: the file is committed and the
-server reads it. A rerun is due when its inputs move, and `--check` (CI)
-names which one did, without simulating: the simulator pin, the settings,
-the harness, a spec's preset (its adapter file), the client build or
-hotfix cache of data/game-items.json, or the gear items that file holds.
+server reads it. `--check` (CI) fails only when the file disagrees with
+itself or with this script's code and settings (the simulator pin, the
+settings, the harness, a spec's preset, this script, wowstats.gear.usability):
+then the file is stale and is built again. It reports, without failing,
+item data that moved since (the client build or hotfix cache of
+data/game-items.json, its gear items): the scorer counts an effect the file
+lacks as not counted until a rerun.
 
 `--sim DIR` is a WoWSims Forever checkout at the pinned commit with its Go
 protos generated (`make sim/core/proto/api.pb.go`, which needs protoc and
@@ -470,6 +473,10 @@ def preset_file(spec: str) -> Path:
 def inputs(game: dict | None = None) -> dict:
     """What the file's numbers depend on besides each item's own effects,
     all readable offline from this repository."""
+    import inspect
+
+    from wowstats import gear
+
     game = game or json.loads(ITEMS.read_text(encoding="utf-8"))
     gear_ids = sorted(int(k) for k, v in game["items"].items() if v.get("from") != "era" and v["inv"] in gi.GEAR_INV)
     return {
@@ -477,13 +484,19 @@ def inputs(game: dict | None = None) -> dict:
         "settings": {"iterations": ITERATIONS, "seed": SEED, "spread_seed": SPREAD_SEED},
         "harness": _sha((HARNESS / "zzeffects" / "measure.go").read_bytes()),
         "presets": {spec: _sha(preset_file(spec).read_bytes()) for spec in sorted(SIM_SPECS)},
+        "generator": _sha(Path(__file__).read_bytes()),  # this script: its facts logic, aura tables, spec list
+        "usability": _sha(inspect.getsource(gear.usability).encode()),  # which specs can use an item
         "client": {"build": game["source"]["build"], "hotfix_cache": game["source"].get("hotfix_cache")},
         "gear_items": {"count": len(gear_ids), "sha256": _sha(json.dumps(gear_ids).encode())},
     }
 
 
+CODE = ("simulator", "settings", "harness", "presets", "generator", "usability")
+
+
 def moved(stored: dict, now: dict) -> list[str]:
-    """What changed between two `inputs`, one line each, in a person's words."""
+    """What changed in the generator's own code and settings between two
+    `inputs`, one line each: the file is stale until it is built again."""
     out = []
     if stored.get("simulator") != now["simulator"]:
         out.append(f"the simulator pin moved ({stored.get('simulator')} -> {now['simulator']}): a full rerun is due")
@@ -494,6 +507,18 @@ def moved(stored: dict, now: dict) -> list[str]:
     for spec, h in now["presets"].items():
         if (stored.get("presets") or {}).get(spec) != h:
             out.append(f"{spec}'s preset ({preset_file(spec).relative_to(ROOT)}) changed: that spec reruns")
+    if stored.get("generator") != now["generator"]:
+        out.append("tools/item_effects/export.py changed: build the file again (--reuse reads the raw outputs)")
+    if stored.get("usability") != now["usability"]:
+        out.append("wowstats.gear.usability changed (which specs can use an item): a rerun is due")
+    return out
+
+
+def drifted(stored: dict, now: dict) -> list[str]:
+    """What moved in the item data since the file was built, one line each:
+    reported, never a failure. The scorer counts an effect the file lacks as
+    not counted, so the drift costs those items their effect until a rerun."""
+    out = []
     if stored.get("client") != now["client"]:
         out.append(f"data/game-items.json's client data moved ({stored.get('client')} -> {now['client']}): "
                    "a rerun reads the effects again")
@@ -504,8 +529,11 @@ def moved(stored: dict, now: dict) -> list[str]:
     return out
 
 
+ERA_REASON = "an item Forever's own item tables don't list (Classic Era's numbers): not simulated"
+
+
 def build_doc(items: dict, tb: Tables, wsdb: dict, probe: dict, main: dict, spread: dict, build: str,
-              run_s: float) -> dict:
+              run_s: float, era: dict | None = None) -> dict:
     step, spread_info = spread_step(main, spread)
     specs = {}
     for spec, out in sorted(main.items()):
@@ -551,6 +579,13 @@ def build_doc(items: dict, tb: Tables, wsdb: dict, probe: dict, main: dict, spre
         if "not_counted" in entry:
             counts["not counted"] += 1
         out_items[iid] = entry
+    for iid in sorted(era or {}, key=int):
+        # Era-only items (tools/game_items/export.py --era) with an effect: said, never priced.
+        if kinds := tb.kinds(iid):
+            out_items[iid] = {"name": era[iid]["name"], "effects": kinds, "simulated": False,
+                              "not_counted": ERA_REASON}
+            counts["era items, not counted"] += 1
+    out_items = dict(sorted(out_items.items(), key=lambda kv: int(kv[0])))
     return {
         "schema": SCHEMA,
         "about": "What an item's proc or on-use effect is worth, at level 60. measured: WoWSims Forever's DPS "
@@ -579,7 +614,20 @@ def dump(doc: dict) -> str:
     return json.dumps(doc, indent=1, sort_keys=False, ensure_ascii=False) + "\n"
 
 
+def drift(path: Path = OUT) -> list[str]:
+    """What moved in data/game-items.json since the file was built (text, never a failure)."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    out = drifted((doc.get("source") or {}).get("inputs") or {}, inputs())
+    items = json.loads(ITEMS.read_text(encoding="utf-8"))["items"]
+    gone = [iid for iid in doc.get("items", {}) if iid not in items]
+    if gone:
+        out.append(f"{len(gone)} items of the file are no longer in data/game-items.json, {gone[:5]} first")
+    return out
+
+
 def check(path: Path = OUT) -> list[str]:
+    """The file against itself and against this script's code and settings:
+    what CI fails on. Item data drift is drift()'s."""
     bad: list[str] = []
     doc = json.loads(path.read_text(encoding="utf-8"))
     src = doc.get("source") or {}
@@ -590,9 +638,6 @@ def check(path: Path = OUT) -> list[str]:
     s = src.get("settings") or {}
     if (s.get("iterations"), s.get("seed")) != (ITERATIONS, SEED):
         bad.append(f"settings {s.get('iterations')}/{s.get('seed')}, this script sims {ITERATIONS}/{SEED}")
-    build = json.loads(ITEMS.read_text(encoding="utf-8"))["source"]["build"]
-    if src.get("client", {}).get("build") != build:
-        bad.append(f"client build {src.get('client', {}).get('build')}, data/game-items.json is {build}")
     step = (src.get("spread") or {}).get("rounding_step")
     if not step:
         bad.append("no rounding step")
@@ -600,10 +645,7 @@ def check(path: Path = OUT) -> list[str]:
     bad += moved(src.get("inputs") or {}, inputs())
     if set(doc.get("specs", {})) - set(SIM_SPECS):
         bad.append(f"specs this script does not sim: {sorted(set(doc['specs']) - set(SIM_SPECS))}")
-    items = json.loads(ITEMS.read_text(encoding="utf-8"))["items"]
     for iid, e in doc.get("items", {}).items():
-        if iid not in items:
-            bad.append(f"{iid}: not in data/game-items.json")
         for spec, hands in (e.get("measured") or {}).items():
             sp = doc["specs"].get(spec)
             if not sp:
@@ -634,6 +676,8 @@ def main(argv: list[str] | None = None) -> int:
         bad = check(a.out)
         for b in bad:
             print(b, file=sys.stderr)
+        for d in drift(a.out):
+            print(f"drift (not a failure): {d}")
         print(f"{a.out}: {'ok' if not bad else f'{len(bad)} problems'}")
         return 1 if bad else 0
     if not (a.sim and a.dbcache):
@@ -646,6 +690,7 @@ def main(argv: list[str] | None = None) -> int:
     build, items = game["source"]["build"], {k: v for k, v in game["items"].items() if v.get("from") != "era"}
     tb = Tables(client(build, a.dbcache))
     wsdb = wowsims_db(a.sim)
+    era = {k: v for k, v in game["items"].items() if v.get("from") == "era" and v["inv"] in gi.GEAR_INV}
     effect_ids = [iid for iid in sorted(items, key=int) if items[iid]["inv"] in gi.GEAR_INV and tb.kinds(iid)]
     items = {iid: items[iid] for iid in effect_ids}
     work = a.work or (a.sim / "zz-effects-out")
@@ -659,7 +704,7 @@ def main(argv: list[str] | None = None) -> int:
         main_out, spread = simulate(a.sim, items, effect_ids, work, probe)
         run_s = time.time() - t0
         (work / "run_seconds.json").write_text(json.dumps(run_s))
-    doc = build_doc(items, tb, wsdb, probe, main_out, spread, build, run_s)
+    doc = build_doc(items, tb, wsdb, probe, main_out, spread, build, run_s, era)
     a.out.write_text(dump(doc), encoding="utf-8")
     print(f"{a.out}: {doc['source']['counts']}, {round(run_s)} s")
     return 0

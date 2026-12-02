@@ -379,29 +379,41 @@ doll's badges stay on Leveling: they rank levelling moves.
   - an on-use stat buff: its stats times duration / cooldown (the uptime),
     for the stats the spec's sim can't value (stamina, armour, dodge,
     parry, block always; every stat for a spec with no sim, the healers);
-  - mana on use: mana x 5 / cooldown as mana per 5. A "next spell costs
-    less" item counts its whole cut, assuming the next spell costs that
-    much; the item card says so;
+  - mana on use: mana x 5 / cooldown as mana per 5, for a spec with no
+    sim value for the item (the sim's value has the mana in it). A "next
+    spell costs less" item counts its whole cut, assuming the next spell
+    costs that much; the item card says so;
   - a heal or an absorb on use: health x uses per pull / 10 as stamina
     (a point of stamina is 10 health). Uses per pull come from your own
-    fights in the combat log: once a pull when the cooldown is back by
+    fights in the combat log at your newest level with any (the prepared
+    data's `fight_measures` row, built with the rest of it; the card says
+    how many fights): once a pull when the cooldown is back by
     the next pull (else pull length / cooldown), plus one per full
     cooldown inside a fight;
-  - a proc when struck: procs a second = 1 / (1 / (chance x hits taken a
-    second) + internal cooldown), with the hits you take in your own
-    fights. Health it gives, or damage it saves (a flat cut per hit, at
+  - a proc when struck: procs a second = 1 / (1 / (chance x melee swings
+    taken a second) + internal cooldown), with the swings you take in your
+    own fights. A creature's ranged shot or melee ability also procs it in
+    the game, but the log's rows don't tell those from spells, so they are
+    left out: the rate is a floor. Health it gives, or damage it saves (a flat cut per hit, at
     most the mean hit; an immunity, the mean hit), counts as stamina at
     10 health a point; a stat buff counts times its uptime;
   - without a combat log, a heal, absorb or when-struck effect is not
     counted (null, never 0) and the item card says "needs your combat
     log". So is an effect the simulator has no code for, one no simulated
-    spec can use, the relics, Wolfshead Helm and threat effects. An
-    effect counts once: the defensive stats from the arithmetic, the rest
-    from the sim when the spec has a value.
+    spec can use, the relics, Wolfshead Helm, threat effects and the 494
+    Classic Era-only items with an effect. A loss the simulator measures
+    is not counted either, never subtracted. An effect counts once: where
+    the spec has a sim value it stands alone, and only the defensive stats
+    come from the arithmetic on top. A stat the spec's weights give 0 (attack
+    power for a protection warrior) adds nothing, and the card says so
+    instead of a number.
     The values are made once and committed, never with a release: rerun
     `uv run python tools/item_effects/export.py --sim DIR --dbcache PATH`
     when the item data (a client build, the hotfix cache) or the simulator
-    pin changes; `--check` (CI) says which input moved, without simulating.
+    pin changes. `--check` (CI) fails only when the file disagrees with
+    itself or with the generator's code and settings; item data that moved
+    since is printed, and those items' effects stay not counted until a
+    rerun.
     A full run took 4 h 17 min here, on an 18-core Mac shared most of that
     time with a game and other jobs. A second seed on two specs moved a
     value by 0.03 points at the 90th percentile, so values are rounded to
