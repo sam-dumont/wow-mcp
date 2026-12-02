@@ -734,7 +734,8 @@ def check_badge(b: dict) -> None:
     tier = next((t for t in TIERS if t in b["cls"].split()), None)
     want = EDGES.get(pct) or {next((t for t, (lo, hi) in TIERS.items() if lo <= pct <= hi), None)}
     assert tier in want, b  # the doll's colours: orange BiS 97%+, purple 85%+, blue 50%+, plain below
-    assert b["label"].endswith("BiS"), b  # said, not only shown
+    # Said, not only shown: "BiS", "85% of BiS" or "85% of BiS, 2nd best".
+    assert re.search(r"(BiS|% of BiS)(, 2nd best)?$", b["label"]), b
 
 
 @pytest.mark.parametrize("width", WIDTHS)

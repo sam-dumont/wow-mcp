@@ -1200,6 +1200,8 @@ a.wh:hover, a.wh:focus-visible { color: var(--gold-hi); text-decoration-color: v
 li.cand { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); font-size: 15px; }
 li.cand:first-child { border-top: 0; }
 .candmain { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+/* A candidate's name wraps at phone width, never cut ("Electromagnetic Gigaflux Reactivator" at 390). */
+.cand .itm .iname { white-space: normal; overflow-wrap: anywhere; }
 .candmeta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 8px; font-size: 13.5px; color: var(--muted); }
 .candmeta .src { flex-basis: 100%; text-align: right; }
 /* The source and its effort on one line (owner, 2026-11-24). A wrapping flex

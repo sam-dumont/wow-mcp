@@ -157,7 +157,7 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         armory = page.locator(".dg").filter(has=page.get_by_role("heading", name="Scarlet Monastery: Armory"))
         # A 0.01% drop upgrade (Beguiler Robes) is the verdict (tests/test_item_line.py).
         assert "Only if a group is going" in armory.locator(".dgverdict").inner_text()
-        assert "Down the Scarlet Path" in armory.locator(".dgnext").inner_text()
+        assert "If a group is already going" in armory.locator(".dgnext").inner_text()
         show(page, "overview")
         page.get_by_role("button", name="By where you get it").click()
         unfold(page)

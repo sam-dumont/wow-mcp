@@ -19,6 +19,7 @@ from wowstats import gear, gearmode, itemcard, publish, static, talents, ui
 ESTIMATE = "Apprentice-Gearholt"
 UNKNOWN = "Newcomer-Gearholt"
 UNRANKED = "Unranked-Gearholt"
+TRINKET = 18951  # Evonice's Landin' Pilla, a quest trinket in the demo priest's list at 46
 
 
 @pytest.fixture(scope="module")
@@ -50,9 +51,11 @@ def dashboards(tmp_path_factory, demo_clock):
         mp.setattr(itemcard, "shared", lambda: catalog)
         mp.setattr(talents, "icon_bytes", lambda *a: JPEG)
         # Keep a quest path open for this trinket so both characters can
-        # compare its alternative sources, even with no rank recorded.
+        # compare its alternative sources, even with no rank recorded. It was
+        # Guardian Talisman (9 stamina), which our levelling weights put
+        # below the list's cut at 46; Evonice's Landin' Pilla is a listed one.
         sources = gear.reference().data["sources"]
-        mp.setitem(sources, "1490", [*sources["1490"], {"kind": "pvp", "rank": 3}, {"kind": "pvp", "rank": 5},
+        mp.setitem(sources, str(TRINKET), [*sources[str(TRINKET)], {"kind": "pvp", "rank": 3}, {"kind": "pvp", "rank": 5},
                                     {"kind": "reputation", "faction": 2799, "faction_name": "Theramore",
                                      "standing": "Honored"},
                                     {"kind": "reputation", "faction": 890, "faction_name": "Silverwing",
@@ -338,7 +341,7 @@ def test_reward_eligibility_in_the_live_and_sealed_comparisons(dashboards, brows
         with browser.new_context() as ctx:
             page = ctx.new_page()
             open_char(page, dashboards, tier)
-            sources = compare_sources(page, 1490)
+            sources = compare_sources(page, TRINKET)
             assert "you hold rank 3" in sources and "rank 5 needed, you're rank 3" in sources
             assert "Theramore: Honored reputation" in sources and "Silverwing: Friendly reputation" in sources
             assert ("you're Honored" in sources) == (tier == "owner")
@@ -346,7 +349,7 @@ def test_reward_eligibility_in_the_live_and_sealed_comparisons(dashboards, brows
             assert "standing isn't recorded" not in sources
             page.locator("#char").select_option(UNRANKED)
             settled(page, 60)
-            sources = compare_sources(page, 1490)
+            sources = compare_sources(page, TRINKET)
             assert "your PvP rank isn't recorded yet" in sources
             assert ("your standing isn't recorded" in sources) == (tier == "owner")
 
