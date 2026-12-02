@@ -211,7 +211,10 @@ def test_the_manifest_holds_the_resolved_scoring(rows, knowledge):
     assert scoring(HOLY)["scoring"]["spec"] == "holy"
 
 
-def test_scored_findings_track_effective_pvp_and_the_independent_gear_releases(rows, tmp_path, monkeypatch):
+def test_scored_findings_track_effective_pvp_and_not_a_foreverdb_refresh(rows, tmp_path, monkeypatch):
+    """A PvP switch moves what the scored finding reads: to revalidate. A
+    ForeverDB.net data refresh (item sources, stat weights) flags no finding
+    (owner, 2026-12-02): the nightly recheck runs it on the new data."""
     from wowstats import dataversions, gearmode
 
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
@@ -235,7 +238,8 @@ def test_scored_findings_track_effective_pvp_and_the_independent_gear_releases(r
         revision = {**versions, "foreverdb": {**versions["foreverdb"], key: "next"}}
         monkeypatch.setattr(dataversions, "versions", lambda revision=revision: revision)
         updated = build(after)
-        assert manifest.changed(pvp, updated, scored) == [f"scoring {label} {versions['foreverdb'][key]} -> next"]
+        assert updated["settings"]["scoring"][label] == "next"  # kept for the record
+        assert manifest.changed(pvp, updated, scored) == []
         assert manifest.changed(pvp, updated, finding()) == []
 
 

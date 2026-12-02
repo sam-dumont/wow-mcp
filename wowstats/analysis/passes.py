@@ -8,11 +8,12 @@ and judges every finding (wowstats.analysis.drive):
   lanes      ten questions a player asks about their play
              (wowstats.analysis.lanes: kill speed, pulls, deaths, gear,
              talents, route pace, zones, dungeons, sessions, gold), one at a
-             time, most hours at stake first. Each lane brings its facts,
-             measured in code with their sample, basis and what they can't
-             see; the model judges them, cites them by id in findings (the
-             server fills the numbers) and asks what else it wants with
-             play_sql, query_metric and the knowledge base, with no cap;
+             time, kill speed first, then most hours at stake. Each lane
+             brings its facts, measured in code with their sample, basis
+             and what they can't see; the model judges them, cites them
+             by id in findings (the server fills the numbers) and asks what
+             else it wants with play_sql, query_metric and the knowledge
+             base, with no cap;
   synthesis  every lane's kept findings, distilled, compared with each
              other (clashes get a reconciling query, then one merged
              finding or both marked doubtful), ranked, and nudges (actions,

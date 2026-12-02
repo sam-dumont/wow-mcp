@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from wowstats import analysis
-from wowstats.analysis import kb, lanes, prep, verify
+from wowstats.analysis import auto, kb, lanes, prep, verify
 from wowstats.analysis.sql import QueryError, ReadOnly
 from wowstats.mcp import route
 
@@ -456,9 +456,12 @@ def test_a_run_survives_a_new_chat(driven):
     context; the schema comes in pages; play_sql pages and truncates."""
     env, drive = driven
     b = drive.brief(env, CHAR, goals="Level fast, gear up.")
-    # The brief's characters and its lane's. Unsourced (wow-mcp 0.5.0), the
-    # owner's to set: 12,464 and 2,919 here (2026-12-02).
-    assert b["goals"] == "Level fast, gear up." and len(json.dumps(b)) < 16000
+    # The brief's characters and its lane's: text sent to a model. Owner's
+    # decision, 2026-12-02: the brief is held to the server's own tool-result
+    # cap (auto.RESULT_CHARS), since it carries the first lane whole and kill
+    # speed's, first since that day, is the largest (16,991 in
+    # test_ah_prices.py); the lane to 8,000. 11,696 and 2,919 here that day.
+    assert b["goals"] == "Level fast, gear up." and len(json.dumps(b)) <= auto.RESULT_CHARS
     assert len(json.dumps(b["lane"])) <= 8000
     s1 = drive.brief(env, CHAR, "schema")
     pages = [drive.brief(env, CHAR, "schema", p) for p in range(1, s1["pages"] + 1)]

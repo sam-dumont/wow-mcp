@@ -15,7 +15,7 @@ import pytest
 from tests import degraded as D
 from tests.analysis.test_analysis import env_for
 from wowstats import ahsource, analysis
-from wowstats.analysis import drive, lanes, manifest, prep, semantic
+from wowstats.analysis import auto, drive, lanes, manifest, prep, semantic
 from wowstats.mcp import route
 from wowstats.plan.facts import store_for
 
@@ -133,7 +133,10 @@ def test_the_gear_lane_cites_them(demo, tmp_path, monkeypatch):
     run = drive._load_run(env, D.CHAR)
     drive._WS.clear()
     assert lanes.facts_of(run["pack"])["gear.auction_house"]["rows"] == ah["rows"]
-    assert len(json.dumps(b)) < 16000  # unsourced, as in test_analysis.py: 11,928 here (2026-12-02)
+    # Text sent to a model, held to the server's own tool-result cap (owner's decision, 2026-12-02, as in
+    # test_analysis.py): the start brief carries the first lane whole, and kill speed's is the largest, so
+    # this brief went to 16,991 that day once kill speed went first.
+    assert len(json.dumps(b)) <= auto.RESULT_CHARS
 
 
 def test_without_scans_the_tables_are_empty_and_the_line_says_so():

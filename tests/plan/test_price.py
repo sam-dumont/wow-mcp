@@ -22,10 +22,9 @@ pytestmark = pytest.mark.usefixtures("demo_clock")
 
 # The characters of one price_options answer, as the client gets it: the
 # default answer under BUDGET, the largest call (four options of the caller's
-# beside the default) under twice that. Unsourced: the session-slice design
-# (2026-11-28) set it as "taken by the reviewer, reversible", the size of one
-# play_sql page; the owner's to set. On the demo (2026-12-02): 5,117 for the
-# default, 6,500 with two options, 8,161 with four.
+# beside the default) under twice that: text sent to a model. Owner's
+# decision, 2026-12-02. On the demo that day: 5,117 for the default, 6,500
+# with two options, 8,161 with four.
 BUDGET = 6000
 
 

@@ -151,8 +151,8 @@ screened parts on your zogzog link.
 <details>
 <summary>The lanes and the synthesis</summary>
 
-1. **Ten lanes,** the ones where you lost the most hours first: kill speed (like for like, never
-   bare), pulls and fights, deaths, gear, talents, route pace, zones and travel, dungeons against
+1. **Ten lanes,** kill speed first (like for like, never bare), then the ones where you lost the
+   most hours: pulls and fights, deaths, gear, talents, route pace, zones and travel, dungeons against
    questing, sessions and rested XP, gold and professions. Each comes with numbers the server
    measured; the assistant judges them, asks what else it wants, and its findings go to the judge.
 2. **Synthesis:** every lane's kept findings against each other; clashes get a deciding query,
