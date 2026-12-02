@@ -216,7 +216,14 @@ def test_mcp_lines_are_the_pages(ctx):
 
 def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     c, app = ctx
-    page = next(u for u in app.gear(D.CHAR, None)["upgrades"] if u["item_id"] == 9470)
+    # The page's row for the mask, wherever the list's cap puts it: since the
+    # worn Dreamstaff counts its spell power (2026-12-01), the weapons no
+    # longer lead the list and the head's third pick falls past the cap.
+    from wowstats.views import gear_args
+
+    gi = app.views.gear_inputs(D.CHAR)
+    every = gear.advise(gear.reference(), gi["sheet"], every=True, **gear_args(gi))["upgrades_all"]
+    page = next(u for u in every if u["item_id"] == 9470)
     out = T.call(c, "gear", {"char": D.CHAR, "options": True, "limit": 20})
     mask = next(o for slot in out["slots"] for o in slot["options"] if o["item_id"] == 9470 and o["kind"] == "dungeon")
     # The rate moves with ForeverDB.net's kill counts (25% to 33.33% on 2026-11-30, #430): it is the bundled
@@ -269,16 +276,16 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
     assert shown, "no pinned dungeon has a move"
     for rows in (blocks, options):
         armory = next(b for b in rows if b["name"] == "Scarlet Monastery: Armory")
-        # A drop of unknown chance counts, as unknown, but is no reason to go:
-        # the known multi-wing quest is the verdict. (Crusader's Mace, +1.32
-        # with a Truesilver Conduit against the worn two-hander, became a listed
-        # setup once Mordresh's Lifeless Skull's 33% over 3 kills was unknown.)
+        # The known multi-wing quest is the verdict. No drop of the wing beats
+        # the worn Dreamstaff since it counts its 35 spell power and 105
+        # healing (2026-12-01): Crusader's Mace with a Truesilver Conduit was
+        # +1.32 against its weapon damage alone.
         assert (armory["verdict"], armory["why"]) == (
             "part of a multi-wing quest", "finish Down the Scarlet Path first, then kill Herod for "
             "In the Name of the Light. The hand-in also needs Library and Cathedral")
         assert armory["gain"]["handins"] == armory["quest_rewards"] == []
         assert armory["gain"]["upgrades"] == armory["gain"]["xp_quests"] == 0
-        assert armory["gain"]["drop_upgrades"] == armory["gain"]["unknown_drop_rates"] == 1
+        assert armory["gain"]["drop_upgrades"] == armory["gain"]["unknown_drop_rates"] == 0
         assert armory["deferred_quest_rewards"][0]["name"] == "Orb of Lorica"
 
 

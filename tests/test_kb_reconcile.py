@@ -182,7 +182,7 @@ def test_issues_close_when_main_matches_with_a_one_line_why(state):
 
     main = copy.deepcopy(state)
     questie(main)["known"] = later(questie(state)["known"], 2)  # main moved past the issue's release
-    reconcile.close_settled(gh, main, open_branches={"kb-refresh"}, over=[])
+    reconcile.close_settled(gh, main, open_branches={"kb-refresh"})
     closed = {c[1]: c[2] for c in gh.calls if c[0] == "close"}
     assert set(closed) == {212, 171, 172, 175}
     assert q in closed[212] and "at or past" in closed[212]
@@ -210,18 +210,18 @@ def test_nothing_is_done_when_nothing_is_stale(state):
     issues = [change_issue(1, state, "client-build", pending),
               {"number": 2, "updatedAt": "2026-11-25T00:00:00Z",
                "body": "<!-- kb-watch:refused-watch -->\nPR #9 is open, not merged: the gates refused it."},
-              {"number": 3, "updatedAt": "2026-11-25T00:00:00Z", "body": "<!-- kb-watch:budget -->\nOver"}]
+]
     gh = GH(prs=[pr(9, "kb-watch")], issues=issues)  # up to date, auto-merge on, checks running
     assert reconcile.triage(gh, REQUIRED) == {"waiting": []}
     assert gh.calls == []
     sleep, now = clock()
-    waiting = reconcile.settle(gh, REQUIRED, lambda: state, lambda: ["total: over"], deadline_s=120,
+    waiting = reconcile.settle(gh, REQUIRED, lambda: state, deadline_s=120,
                                sleep=sleep, now=now)
     assert gh.calls == [] and waiting and "kb-watch" in waiting[0]
 
     quiet = GH()
     assert reconcile.triage(quiet, REQUIRED) == {"waiting": []}
-    assert reconcile.settle(quiet, REQUIRED, lambda: state, lambda: [], deadline_s=60) == []
+    assert reconcile.settle(quiet, REQUIRED, lambda: state, deadline_s=60) == []
     assert quiet.calls == []
 
 
@@ -231,7 +231,7 @@ def test_settle_stays_with_the_prs_then_closes_what_merged(state):
                      "body": "<!-- kb-watch:refused-review -->\nPR #7 is open, not merged."}],
             states={7: "MERGED"})
     sleep, now = clock()
-    assert reconcile.settle(gh, REQUIRED, lambda: state, lambda: [], sleep=sleep, now=now) == []
+    assert reconcile.settle(gh, REQUIRED, lambda: state, sleep=sleep, now=now) == []
     assert [c[:2] for c in gh.calls] == [("close", 8)]
 
 
@@ -241,9 +241,9 @@ def test_settle_never_merges_a_watch_pr_a_person_pushed_to(state):
              "runs": [{"name": "ci", "status": "completed", "conclusion": "success"}]}
     gh = GH(prs=[pr(9, "kb-watch")], views={9: green}, foreign={9: ["abc12345"]})
     sleep, now = clock()
-    waiting = reconcile.settle(gh, REQUIRED, lambda: state, lambda: [], deadline_s=600, sleep=sleep, now=now)
+    waiting = reconcile.settle(gh, REQUIRED, lambda: state, deadline_s=600, sleep=sleep, now=now)
     assert gh.calls == [] and "abc12345" in waiting[0]
     # The same PR without a person's commit: the job merges it.
     gh = GH(prs=[pr(9, "kb-watch")], views={9: green})
-    reconcile.settle(gh, REQUIRED, lambda: state, lambda: [], deadline_s=600, sleep=sleep, now=now)
+    reconcile.settle(gh, REQUIRED, lambda: state, deadline_s=600, sleep=sleep, now=now)
     assert ("merge", 9) in gh.calls

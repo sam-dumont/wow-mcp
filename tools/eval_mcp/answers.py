@@ -281,10 +281,17 @@ def first_upgrade(t: Tools) -> str:
 
 
 def long_shots(t: Tools, below_pct: float = 10.0) -> list[str]:
-    """Upgrades that drop less than one time in ten: never the pick. The
-    first upgrade must not be one (checked in tests/test_eval_mcp.py)."""
+    """Upgrades that drop less than one time in ten, and each slot's BiS the
+    answer marks a long shot (only a source under the reach rules: Hakkari
+    Shroud's 0.02%): never the pick. The first upgrade must not be one
+    (checked in tests/test_eval_mcp.py)."""
     names = set()
-    for u in t("gear", limit=40)["next_upgrades"]:
+    g = t("gear", limit=40)
+    for x in g["slots"]:
+        b = x.get("bis") or {}
+        if b.get("effort") == "long shot" and b.get("item"):
+            names.add(b["item"])
+    for u in g["next_upgrades"]:
         for w in u.get("where") or []:
             # The chance, wherever the line says it: a drop's line goes on
             # with its expected runs and how sure it is ("0.5%, about 200

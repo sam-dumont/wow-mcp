@@ -191,9 +191,9 @@ def chars_out(rows: list[dict], view: str, hide) -> dict:
     return redact.public("chars", {"chars": [c for c in rows if c["char"] not in hide]})
 
 
-def char_out(d: dict, view: str, render_from: bool, standing) -> dict:
-    """The character page's answer as `view` shows it; `standing()` the
-    public doll's badges."""
+def char_out(d: dict, view: str, render_from: bool, advice) -> dict:
+    """The character page's answer as `view` shows it; `advice()` the gear
+    advice behind the public doll's badges (None: no badges)."""
     if render_from and isinstance(d.get("gear"), dict):
         # The live view can't know whether the publisher has drawn the
         # still yet: the page asks /render/<char>.webp and keeps the
@@ -205,7 +205,8 @@ def char_out(d: dict, view: str, render_from: bool, standing) -> dict:
         # The doll's BiS badges (owner, 2026-11-23): the worn slots'
         # standing from the gear advice, cut to rank, percent and label
         # (redact.worn_standing). The advice itself stays full-view only.
-        d = {**d, "gear": {**d["gear"], "standing": standing()}}
+        a = advice()
+        d = {**d, "gear": {**d["gear"], "standing": redact.worn_standing(a), "badges": redact.worn_badges(a)}}
     return redact.char(d)
 
 
@@ -283,14 +284,14 @@ class Page:
         return self._shelf.read("api:chars") if self._view == "full" else self.chars()
 
     def char(self, name: str) -> dict:
-        def standing():
+        def advice():
             try:
                 pvp = gearmode.pvp(self._env, name)
-                return redact.worn_standing(self._shelf.read(gear_key(name, None, gearmod.DEFAULT_MODE, pvp)))
+                return self._shelf.read(gear_key(name, None, gearmod.DEFAULT_MODE, pvp))
             except SourceError:
-                return []
+                return None
 
-        return char_out(self._shelf.read(f"char:{name}"), self._view, self._render_from, standing)
+        return char_out(self._shelf.read(f"char:{name}"), self._view, self._render_from, advice)
 
     def api_char(self, name: str) -> dict:
         return self._shelf.read(f"api:char:{name}") if self._view == "full" else self.char(name)
@@ -753,16 +754,15 @@ class App:
 
     def char(self, name: str) -> dict:
         d = self.cached(f"char:{name}", lambda: with_as_of(name, lambda: self.views.char(name)))
-        return char_out(d, self.view, bool(self.render_from), lambda: self.worn_standing(name))
+        return char_out(d, self.view, bool(self.render_from), lambda: self.worn_advice(name))
 
-    def worn_standing(self, name: str) -> list[dict]:
-        """The worn slots' standing for the public doll; none when the gear
-        advice can't be read (a store down): the card shows without badges."""
+    def worn_advice(self, name: str) -> dict | None:
+        """The gear advice behind the public doll's badges; None when it
+        can't be read (a store down): the card shows without badges."""
         try:
-            advice = self.standing_advice(name, gearmode.pvp(self.env, name))
+            return self.standing_advice(name, gearmode.pvp(self.env, name))
         except SourceError:
-            return []
-        return redact.worn_standing(advice)
+            return None
 
     def standing_advice(self, name: str, pvp: bool) -> dict:
         """The gear advice the public doll's badges come from: Leveling, under

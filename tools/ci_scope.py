@@ -94,12 +94,19 @@ MODELS = (
 # (build-demo.sh, demo.py, the roster pins), the generator, the publisher and
 # the one module only it uses (wowstats/pictures.py), the static build
 # (wowstats/static.py), the stores' images build-demo.sh reads from the
-# compose file, and the demo check's own test files. A change elsewhere in
-# wowstats/ or web/ runs its tests and the browser tests the rules map to it;
-# the demo's own check runs at release.
+# compose file, and the demo check's own test files. Also the page code and
+# the gear rules the demo check reads (web/, wowstats/ui.py, views.py,
+# gear.py): #476 changed the badge rules there and the check's failures
+# showed only once a later push built the demo (#483; owner, 2026-12-02).
+# A change elsewhere in wowstats/ runs its tests and the browser tests the
+# rules map to it; the demo's own check runs at release.
 DEMO = (
     *MODELS,
     "site/*",
+    "web/*",
+    "wowstats/gear.py",
+    "wowstats/ui.py",
+    "wowstats/views.py",
     "tools/fixtures/*",
     "wowstats/publish.py",
     "wowstats/pictures.py",

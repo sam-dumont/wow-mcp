@@ -100,14 +100,22 @@ def test_healer_cloth_for_a_mage_is_against_the_class(ref):
     assert label(ref, 9407, "PRIEST", "holy", 37)["for_you"] == "yes"
 
 
-@pytest.mark.parametrize("iid", [272603, 4385, 4393])
-def test_the_horde_war_staff_and_engineering_goggles_keep_their_spec_fit(ref, iid):
+@pytest.mark.parametrize("iid", [4385, 4393])
+def test_the_engineering_goggles_keep_their_spec_fit(ref, iid):
     from wowstats.plan import kbloot
 
     f = label(ref, iid, "MAGE", "frost", 60)
     assert (f["built_for"], f["factor"]) == ("healers", gearfit.CLASS)
     assert kbloot.stat_fit(ref.item(iid), "PRIEST", "holy", 60) is True
     assert kbloot.stat_fit(ref.item(iid), "MAGE", "frost", 60) is False
+
+
+def test_the_horde_war_staff_is_for_damage_casters_too(ref):
+    """Premier High Warlord's War Staff: "+94 damage and healing" in game
+    (Wowhead Forever, 2026-12-01), which the item data now reads; it was
+    a healer's staff while only its Intellect and Stamina were known."""
+    f = label(ref, 272603, "MAGE", "frost", 60)
+    assert f["built_for"] == "damage casters and healers" and f["factor"] == 1.0
 
 
 def test_healer_cloth_for_a_shadow_priest_is_fine_while_levelling(ref):
@@ -242,15 +250,14 @@ def test_same_gain_different_fit_different_order():
 
 def test_the_suggested_dungeon_follows_the_spec(ref):
     """The same character at 32 on PvE weights: Shadow is sent to the City
-    of Dalaran; Holy never there, Razorfen Kraul's healer drops in its first
-    two (the Wetlands excavation first since the items come from the game's
-    tables, 2026-11-24)."""
+    of Dalaran first; Holy to Razorfen Kraul's healer drops first. Since the
+    item data reads a caster weapon's spell power (2026-12-01), Dalaran's
+    staves heal too and come second for Holy."""
     def first(spec):
         a = gear.advise(ref, sheet(), level=32, spec=spec, every=True, mode="pve")
         return [c["title"] for c in insights.dungeon_claims(32, [(u, {}) for u in a["upgrades_all"] if u["now"]])]
     assert first("shadow")[0] == "City of Dalaran"
-    holy = first("holy")
-    assert "City of Dalaran" not in holy[:2] and "Razorfen Kraul" in holy[:2]
+    assert first("holy")[0] == "Razorfen Kraul"
 
 
 def test_a_dungeon_of_someone_elses_drops_ranks_below_one_of_mine():

@@ -8,7 +8,7 @@ own tabs).
 
 ## The climb
 
-![Nibbet’s climb from level 22 to 46. A dashed line shows Polestar’s route from the same start. Each recorded level has bars for played and planned time.](../images/climb.webp)
+![Nibbet’s climb from level 22 to 46. Each level is a column of played time, with Polestar’s route time marked on it.](../images/climb.webp)
 
 The solid line follows your played time. The dashed line follows Polestar's route from the
 same starting level. **Show dates** switches to the calendar. Below the chart, each level
@@ -24,7 +24,7 @@ went** and **Guide steps** say which zone or step ate the time.
 
 ## Timeline
 
-![Back in time at level 46. Nibbet played 2h 28m against a route plan of 2h 28m. The snapshot shows the gear worn and Guardian Talisman as a trinket upgrade.](../images/timeline.webp)
+![Back in time at level 46. Nibbet played 2h 28m against a route plan of 2h 27m. The snapshot shows the gear worn and Guardian Talisman as a trinket upgrade.](../images/timeline.webp)
 
 Everything recorded, newest first: levels, deaths, dungeon runs, sessions.
 
@@ -42,7 +42,7 @@ your game's model files, which the program on your computer sends after your fir
 
 ## Journal
 
-![Nibbet’s November 25 session in Tanaris, from 19:30 to 21:50. The journal records 39.1k XP, four quests and one death.](../images/journal.webp)
+![Nibbet’s last session in Tanaris, from 19:30 to 21:50. The journal records 39.1k XP, four quests and one death.](../images/journal.webp)
 
 One entry per play session: when, the levels, where, played time, XP, quests, deaths, gold, the
 time per zone and the quests you handed in. Click an older entry to open it.

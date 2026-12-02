@@ -194,6 +194,15 @@ def budget_table() -> bytes:
     return golden3d.wdc5("RandPropPoints", BUDGET)
 
 
+# ItemDamage*: item level -> damage per second of speed, by quality 0-6 (made up).
+DAMAGE = {lv: {"ItemLevel": lv, "Quality": [lv * 0.2, lv * 0.4, lv * 0.6, lv * 0.8, lv * 1.0, lv * 1.0, lv * 1.0]}
+          for lv in range(1, 81)}
+
+
+def damage_table(name: str = "ItemDamageOneHand") -> bytes:
+    return golden3d.wdc5(name, DAMAGE)
+
+
 def test_only_the_missing_items_are_asked_for(shipper, tmp_path):
     st = itemfacts.Store(tmp_path)
     got, _ = shipper.hotfix_items(dbcache(shipper))
@@ -203,6 +212,10 @@ def test_only_the_missing_items_are_asked_for(shipper, tmp_path):
     assert need["want"] == sorted([CROWN, ROBE, AXE, CLOAK]) and need["tables"] == itemfacts.TABLES
     assert st.put_items([got[i] for i in need["want"]], itemfacts.has_reference) == (4, 0)
     st.put_table("RandPropPoints", BUILD, budget_table())
+    # The damage tables stay asked for until they are stored too.
+    assert st.need(BUILD, pairs, itemfacts.has_reference)["tables"] == itemfacts.DAMAGE_TABLES
+    for name in itemfacts.DAMAGE_TABLES:
+        st.put_table(name, BUILD, damage_table(name))
     assert st.need(BUILD, pairs, itemfacts.has_reference) == {"build": BUILD, "want": [], "tables": {},
                                                               "max_items": itemfacts.MAX_POST}
     # A hotfix changed one item: only that one; a new build: the table again.
@@ -256,6 +269,77 @@ def test_allocations_become_the_tooltips_numbers(shipper, tmp_path):
     assert card["n"] == "Bloodslash Axe" and card["i"] == "inv_axe_made_up" and card["t"] == "Axe"
     assert card["w"] == ["+5 Strength", "+5 Stamina"] and card["il"] == 39 and card["s"] == "One-Hand"
     assert f.card(CROWN)["i"] == "inv_misc_questionmark"  # no icon of its own: the game's question mark
+
+
+def test_a_hotfix_caster_weapon_gets_its_spell_power(shipper, tmp_path):
+    """The caster weapon rule (itemfacts.caster_power) for items only the
+    hotfix cache has, as tools/game_items/export.py applies it to the rest.
+    Flags_4 0x400: a healing weapon; 0x200: damage and healing alike."""
+    heal, caster = 900801, 900802
+    staff = dict(name="Made-up Mending Staff", inv=17, cls=2, sub=10, q=3, ilvl=40, req=35, stats=[(5, 5000)])
+    data = b"".join([dbcache(shipper, {CROWN: ITEMS[CROWN]})]
+                    + [entry(t, rid, row, push=QUERIED + rid) for rid, flags in ((heal, 0x400), (caster, 0x200))
+                       for t, row in ((shipper.HOTFIX_SPARSE, sparse_row(shipper, staff["name"], staff,
+                                                                         Flags=[0, 0, 0, 0, flags | 0x1])),
+                                      (shipper.HOTFIX_ITEM, item_row(shipper, staff)))])
+    got, _ = shipper.hotfix_items(data)
+    assert (got[heal]["caster"], got[caster]["caster"]) == (0x400, 0x200) and "caster" not in got[CROWN]
+    st = itemfacts.Store(tmp_path)
+    st.put_items(list(got.values()), itemfacts.has_reference)
+    st.put_table("RandPropPoints", BUILD, budget_table())
+    f = st.facts()
+    # Superior[0] at 40 = 26: healing 26 x 3.76 = 97.76 -> 97, damage 26 x 1.25 = 32.5 -> 32; or 52 for both.
+    assert f.info(heal)["stats"] == {"int": 13, "sp": 32, "heal": 97}
+    assert f.info(caster)["stats"] == {"int": 13, "sp": 52, "heal": 52}
+    # An older shipper's facts (no `caster`) still go in, as before.
+    assert "caster" not in itemfacts.valid({k: v for k, v in got[heal].items() if k != "caster"})
+
+
+def test_a_hotfix_weapon_gets_its_damage(shipper, tmp_path):
+    """A weapon only the hotfix cache has gets its damage the way
+    tools/game_items/export.py gives the rest (2 December 2026: before, it
+    had none, so its score had no weapon DPS): the ItemDamage table's value
+    at its item level and quality x its speed, the spread from its
+    DmgVariance, a caster weapon's cut (Flags_4 0x100)."""
+    caster = 900803
+    staff = dict(name="Made-up Caster Sword", inv=13, cls=2, sub=7, q=3, ilvl=40, req=35, stats=[], delay=2000)
+    data = b"".join([dbcache(shipper, {AXE: ITEMS[AXE]})]
+                    + [entry(t, caster, row, push=QUERIED + caster)
+                       for t, row in ((shipper.HOTFIX_SPARSE, sparse_row(shipper, staff["name"], staff, DmgVariance=0.6,
+                                                                         Flags=[0, 0, 0, 0, 0x100 | 0x200])),
+                                      (shipper.HOTFIX_ITEM, item_row(shipper, staff)))])
+    got, _ = shipper.hotfix_items(data)
+    assert got[caster]["caster"] == 0x300 and got[caster]["var"] == pytest.approx(0.6)
+    assert got[AXE]["var"] == 0 and "var" not in facts_of(shipper)[CROWN]  # armour: no spread
+    st = itemfacts.Store(tmp_path)
+    st.put_items(list(got.values()), itemfacts.has_reference)
+    assert "dps" not in st.facts().info(AXE)["stats"]  # no table yet: nothing made up
+    st.put_table("ItemDamageOneHand", BUILD, damage_table())
+    f = st.facts()
+    # Axe: rare, item level 39: 39 x 0.8 = 31.2 x 2.5 s = 78 a hit, no spread: 78-78, 31.2 DPS.
+    assert f.weapon(f.get(AXE)) == (78, 78) and f.info(AXE)["stats"]["dps"] == pytest.approx(31.2)
+    # Caster sword: 40 x 0.8 x 2 s = 64, cut to 2/3 = 42.67, 0.6 spread: 29-55, 21 DPS.
+    assert f.weapon(f.get(caster)) == (29, 55) and f.info(caster)["stats"]["dps"] == pytest.approx(21.0)
+    # An older shipper's record (no `var`, no 0x100 bit) is still taken: the
+    # average damage, and a caster weapon's without the cut.
+    old = itemfacts.valid({k: v for k, v in got[caster].items() if k != "var"} | {"caster": 0x200})
+    assert "var" not in old
+    st.put_items([old], itemfacts.has_reference)
+    assert st.facts().info(caster)["stats"]["dps"] == pytest.approx(32.0)
+    for bad in (-0.1, 2.5, "0.6", True):
+        with pytest.raises(itemfacts.Refused):
+            itemfacts.valid({**got[caster], "var": bad})
+
+
+@pytest.mark.parametrize("budget, sp, heal", [
+    (9, 11, 33),     # Kris of Orgrimmar and Trogg Scepter: 3.75 to the nearest said 34
+    (13, 16, 48),    # Staff of Westfall
+    (17, 21, 63),    # Bottle of Powderfuse Port
+    (25, 31, 94),    # Hand of Righteousness: 3.76 x 25 is 94 exactly
+    (54, 67, 203),   # Blessed Qiraji Augur Staff (Wowhead Forever: 203 and 67)
+])
+def test_healing_weapons_as_the_game_shows_them(budget, sp, heal):
+    assert itemfacts.caster_power(0x400, budget) == {"sp": sp, "heal": heal}
 
 
 # ---------------------------------------------------------------- the routes and the shipper

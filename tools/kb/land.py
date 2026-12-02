@@ -420,11 +420,8 @@ def decide(outcome: str, n: int | None, refused: list[str]) -> str:
     if any(r.startswith(("foreverdb", "ForeverDB")) or "emptied" in r or "lost" in r for r in refused):
         lines.append("Shrink guard: a table emptied or lost more than its share. Check the upstream data: if the "
                      "source really dropped it, that is a decision about what we still answer (say it in a PR "
-                     "to main that changes the floor in `data/kb/budget.json` or the export); if our exporter "
+                     "to main that changes the gate's share in `tools/kb/gates.py` or the export); if our exporter "
                      "misread a new format, fix it on main.")
-    if any(r.startswith("size:") for r in refused):
-        lines.append("Size budget: consolidate the over-budget file (merge repeated statements, drop superseded "
-                     "ones) or raise its cap in `data/kb/budget.json` with the reason.")
     if not lines:
         lines.append("Read the gates' reasons above and fix the cause on main (a data check that is wrong) or "
                      "accept that upstream is wrong and wait for its next release.")

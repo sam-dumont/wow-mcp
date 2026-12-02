@@ -10,6 +10,7 @@ from __future__ import annotations
 import concurrent.futures
 import contextvars
 import json
+import logging
 import threading
 import time
 from dataclasses import dataclass, field
@@ -25,8 +26,10 @@ from wowstats import (
     forever,
     gearmode,
     insights,
+    itemeffects,
     journal,
     leveltime,
+    missing,
     names,
     profcaps,
     quests,
@@ -65,6 +68,8 @@ from wowstats.stores import (
 )
 
 GROUPED = {"grouped", "dungeon"}
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -1101,7 +1106,11 @@ class Views:
                 builds = self.fight_builds(char, history)
             except Exception:  # noqa: BLE001 - the builds are a detail: without them, the rest
                 builds = None
-        return {"char": char, **killspeed.answer(cp.run if cp is not None else None, builds)}
+        try:
+            setup = (missing.setup(self.q) or {}).get("combatlog")
+        except Exception:  # noqa: BLE001 - the setup report is a detail: without it, today's line
+            setup = None
+        return {"char": char, **killspeed.answer(cp.run if cp is not None else None, builds, setup)}
 
     def bnet_profile(self, char: str) -> dict:
         """Battle.net's profile (stores.character_profile), {} when vm-wow
@@ -1267,6 +1276,15 @@ class Views:
                                      money=header.get("money_copper"), who=sheet, done=done, log=log)
         except SourceError:
             market = None  # no prices is no reason to lose the advice
+        # The character's own fights from the combat log, for the effects
+        # priced by the hits it takes: the prepared build's fight_measures
+        # row (wowstats.itemeffects.measures). Optional: None leaves those
+        # effects not counted ("needs your combat log"), never the advice.
+        try:
+            fights = itemeffects.measures(self.layer_copy(char))
+        except Exception as e:  # noqa: BLE001 - logged with its cause; those effects then not counted
+            _log.warning("gear: fight measures of %s unread: %s: %s", char, type(e).__name__, e)
+            fights = None
         return {"available": True, "base": base, "at": row.get("_time"), "worn_from": worn_from,
                 # Whose read the worn items are, and where two addons differ (gear.pick_sheet).
                 "items_from": row.get("items_from") if worn_from == "sheet" else None,
@@ -1277,7 +1295,7 @@ class Views:
                 "weights": self.settings.weights.get(char), "held": gearmod.newest_bags(res["held"]),
                 "market": market,
                 # The PvP rewards toggle (wowstats.gearmode): off unless saved.
-                "pvp": gearmode.pvp(self.settings.state, char)}
+                "pvp": gearmode.pvp(self.settings.state, char), "fights": fights}
 
     def meta(self, char: str, data: dict | None = None, advice: dict | None = None, cite: bool = False,
              cov: dict | None = None) -> dict:
@@ -1712,7 +1730,8 @@ def build_levels(rows: list[dict]) -> list[dict]:
 def gear_args(gi: dict) -> dict:
     """advise()'s keyword arguments from Views.gear_inputs (the sheet apart)."""
     return ({k: gi[k] for k in ("level", "zone", "done", "weights", "held", "market")}
-            | {"pvp": bool(gi.get("pvp")), "log": gi.get("log"), "route": gi.get("route")})
+            | {"pvp": bool(gi.get("pvp")), "log": gi.get("log"), "route": gi.get("route"),
+               "fights": gi.get("fights")})
 
 
 def with_rested_estimate(header: dict, panel: dict | None) -> dict:

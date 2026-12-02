@@ -369,7 +369,9 @@ def test_plan_and_dungeon_drops_use_gears_values(priest, derived):
     from wowstats.plan import dungeonview
 
     gear = derived("gear-priest.json.gz")
-    pair = {"Death Speaker Scepter", "Raptor's Gaze"}
+    # Two dungeon drops in Gear's top list (Death Speaker Scepter until the
+    # game's spell power on caster weapons put Swinetusk Shank's +40 above it).
+    pair = {"Swinetusk Shank", "Raptor's Gaze"}
     # Same candidates from Gear through facts.extract and the regular estimate.
     rows = [u for u in priest["upgrades"] if u["name"] in pair]
     originals = {u["name"]: u for u in gear["upgrades"] if u["name"] in pair}

@@ -80,6 +80,19 @@ def test_without_a_fight_the_recorders_pulls_answer_with_that_basis():
     assert a["do"]["rule"] == "combatlog"  # no fight at all: the log was never on
 
 
+def test_the_fights_block_says_what_the_setup_report_saw():
+    """The page's Fights block carries the setup report's line (prepared with
+    the block, as its coverage): no log on the PC, say so; nothing said, today's line."""
+    none = {"folder": True, "files": 0, "newest": None, "version": None, "advanced": None, "readable": None}
+    run = FakeRun({"kill_speed_combat_s": [{"kill_speed_combat_s": 25.83, "kill_speed_paid_kills": 412,
+                                            "kill_speed_combat_seconds": 10642.0}]})
+    a = killspeed.answer(run, setup=none)
+    assert a["coverage"]["setup"] == "no_log" and a["do"] == {"rule": "combatlog", "fix": coverage.NO_LOG_FIX}
+    assert killspeed.answer(None, setup=none)["coverage"] == {"state": "unavailable", "fix": coverage.NO_LOG_FIX,
+                                                              "setup": "no_log"}
+    assert killspeed.answer(run)["do"] == {"rule": "combatlog", "fix": coverage.COMBATLOG_FIX}
+
+
 def test_with_neither_source_it_is_unknown():
     a = killspeed.answer(FakeRun({}))
     assert a["basis"] is None and "s_per_kill" not in a

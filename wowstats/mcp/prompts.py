@@ -126,9 +126,10 @@ finding. {goals}
 there, says what going on keeps: tell the player) and brings the rules and the first lane. A run has one \
 driver: a call answered `refused: "second_driver"` means the server is running it: don't drive one of your own, \
 read play_analysis once it is done.
-2. Do the ten lanes in the order they come, most hours at stake first. Each lane is a question with facts the \
-server measured: judge what they mean for this player, cite them by id in findings (propose_finding with \
-`fact`: the server fills the numbers), and ask whatever else the question needs with query_metric, play_sql, \
+2. Do the ten lanes in the order they come: kill speed first, then the others by hours at stake. Each lane \
+is a question with facts the server measured: judge what they mean for this player, cite them by id in \
+findings (propose_finding with `fact`: the server fills the numbers), and ask whatever else the question needs \
+with query_metric, play_sql, \
 kb_search, kb_get and kb_lookup, as many queries as it takes. Every measured number is a placeholder ({{n}}, \
 {{rows[1].col}}), any other in `constants`; fix a refused finding and send it again. Hand in each lane with \
 analysis_submit: its answer brings the next lane, and after the last one the synthesis.

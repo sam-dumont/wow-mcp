@@ -14,7 +14,9 @@ twice."""
 
 from __future__ import annotations
 
+import functools
 import json
+import math
 import threading
 import time
 import urllib.parse
@@ -266,7 +268,19 @@ def test_a_costly_tool_answer_reads_no_events_again(demo, built, name, monkeypat
     """Worked out at every call, as on main (the MCP is not served from the
     set): each carries the clock (rested XP, time to the next level, the
     price scans' days ago). A warm call reads the copy it made: no copy
-    made again, and only its lookups read the store."""
+    made again, and only its lookups read the store.
+
+    The two calls are compared inside one freshness window, whatever the
+    machine's load: the event cache counts the hours again once its rows are
+    eventcache.FRESH_S (30 s) old, and the prices are read again after as
+    long (views.py). In a full parallel run the warm call came after the
+    window and read the store 8 times, not 1 (#490); with the window shrunk
+    to 0.2 s it does so every time. That refresh is
+    tests/test_bounded_reads.py's to check."""
+    monkeypatch.setattr(eventcache, "FRESH_S", math.inf)
+    monkeypatch.setattr(eventcache, "EventCache", functools.partial(eventcache.EventCache, fresh_s=math.inf))
+    for cache in list(eventcache._SHARED.values()):  # the caches the module's set already made
+        monkeypatch.setattr(cache, "fresh_s", math.inf)
     ctx = T.Ctx(store=MStore.from_env(demo), default_char=D.CHAR, env=demo)
     first = T.call(ctx, name, {})  # the copy and the caches warm
     work = Work(monkeypatch)

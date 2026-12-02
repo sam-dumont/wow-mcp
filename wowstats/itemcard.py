@@ -104,7 +104,8 @@ EQUIP = (("defense", "Increased Defense +{}."),
          ("spNature", "Increases damage done by Nature spells and effects by up to {}."),
          ("spShadow", "Increases damage done by Shadow spells and effects by up to {}."),
          ("mp5", "Restores {} mana per 5 sec."),
-         ("hp5", "Restores {} health per 5 sec."))
+         ("hp5", "Restores {} health per 5 sec."),
+         ("wpndmg", "+{} Weapon Damage."))
 
 
 def _i(v) -> int:
@@ -135,8 +136,14 @@ def enchant_text(row: dict) -> str | None:
     return text or None
 
 
-def stat_lines(stats: dict) -> tuple[list[str], list[str]]:
-    """(white lines, green Equip: lines) from an item's stats."""
+def stat_lines(stats: dict, conditional: list[dict] | None = None) -> tuple[list[str], list[str]]:
+    """(white lines, green Equip: lines) from an item's stats. A line that
+    works only under a condition (`conditional`, tools/game_items/export.py:
+    in some areas, against one creature type) says it: "Equip: +78 Attack
+    Power. Only against Undead." """
+    when = {k: c["when"] for c in conditional or [] for k in c.get("stats") or {}}
+    # The game's number, whatever part of it the score counts.
+    stats = {**stats, **{k: v for c in conditional or [] for k, v in (c.get("stats") or {}).items()}}
     white = [fmt.format(_num(stats[k])) for k, fmt in WHITE if stats.get(k)]
     green = []
     sp, heal = stats.get("sp"), stats.get("heal")
@@ -154,7 +161,10 @@ def stat_lines(stats: dict) -> tuple[list[str], list[str]]:
             continue
         if split and k == "heal":
             continue
-        green.append("Equip: " + fmt.format(_num(v)))
+        line = "Equip: " + fmt.format(_num(v))
+        if k in when:
+            line += f" Only {when[k]}."
+        green.append(line)
     return white, green
 
 
@@ -231,7 +241,7 @@ def build_cards(sparse: list[dict], items: list[dict], icons: dict[int, str], se
             # the game shows 44-115. No made-up numbers in a tooltip.
             c["sp"] = round(_i(r.get("ItemDelay")) / 1000, 2)
             c["dps"] = round(float(stats["dps"]), 1)
-        white, green = stat_lines(stats)
+        white, green = stat_lines(stats, ps.get("conditional"))
         if white:
             c["w"] = white
         if green:

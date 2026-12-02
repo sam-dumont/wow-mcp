@@ -375,13 +375,64 @@ LINES_FIX = ("Nothing to do in game: the combat log is on and an older shipper s
              "are summed from them, so damage, dps and the combat log's kill speed aren't measured. They come "
              "when the shipper updates itself.")
 LAYOUT_FIX = "The combat log's layout is one this shipper doesn't read: update the shipper."
+# What the shipper's setup report says of the combat log on the player's PC
+# (feed wow-setup `combatlog`, shipper combatlog_report; decision
+# 2026-12-02): it turns "no fight" into what to do there. A shipper before
+# it says nothing, and the line stays COMBATLOG_FIX: never a guess.
+NO_LOG_FIX = ("No combat log on your PC: the game writes one only while logging is on. Type /combatlog in game, "
+              "and /console advancedCombatLogging 1 once. ForeverDB's Live mode or AutoCombatLogger keep it on (FAQ).")
+SETUP_ADVANCED_FIX = ("Your PC's newest combat log has Advanced Combat Logging off, so no damage numbers: type "
+                      "/console advancedCombatLogging 1 once in game.")
+SETUP_LAYOUT_FIX = ("Your PC's newest combat log is COMBAT_LOG_VERSION {version}, a layout this shipper doesn't "
+                    "read: update the shipper.")
+STOPPED_FIX = ("Your PC's newest combat log is from {day}, and you played after it: type /combatlog in game to "
+               "turn it on again. ForeverDB's Live mode or AutoCombatLogger keep it on (FAQ).")
+# The same stop, from a file whose header had Advanced Combat Logging off:
+# both steps, in the order to type them (review 2026-12-02: the console
+# command alone writes no new file, so the advice never moved).
+STOPPED_ADVANCED_FIX = ("Your PC's newest combat log is from {day}, and you played after it: type /combatlog in game, "
+                        "then /console advancedCombatLogging 1 once. ForeverDB's Live mode or AutoCombatLogger keep "
+                        "it on (FAQ).")
+
+
+def combatlog_setup(cl: dict | None, last_kill: float | None = None) -> tuple[str, str] | None:
+    """(state, fix) from the setup report's `combatlog` (missing.setup), or
+    None when it says nothing more than COMBATLOG_FIX does: an older shipper
+    (no `combatlog`), or a log that looks right. A fact the shipper didn't
+    see is None and decides nothing. In the order the player must act:
+    - no_log: no Logs folder, or no WoWCombatLog*.txt in it;
+    - stopped: the newest file's day is before the day of the Recorder's
+      newest kill (`last_kill`, unix seconds): logging is off now. That
+      file's header is the past: its layout says nothing of the next file;
+    - stopped_not_advanced: the same, and that file had Advanced Combat
+      Logging off: /combatlog, then the console line, in one line;
+    - not_advanced: the newest file is current and has Advanced Combat
+      Logging off;
+    - layout: the newest file is current, in a COMBAT_LOG_VERSION the
+      shipper can't read."""
+    if not isinstance(cl, dict):
+        return None
+    if cl.get("folder") is False or cl.get("files") == 0:
+        return "no_log", NO_LOG_FIX
+    day = cl.get("newest")
+    if isinstance(day, str) and last_kill is not None and day < _iso(last_kill)[:10]:
+        if cl.get("advanced") is False:
+            return "stopped_not_advanced", STOPPED_ADVANCED_FIX.format(day=day)
+        return "stopped", STOPPED_FIX.format(day=day)
+    if cl.get("advanced") is False:
+        return "not_advanced", SETUP_ADVANCED_FIX
+    if cl.get("readable") is False:
+        return "layout", SETUP_LAYOUT_FIX.format(version=cl.get("version") if cl.get("version") is not None else "?")
+    return None
+
+
 # A Recorder kill is the combat log's when it falls in a fight: from a few
 # seconds before its first hit to the gap (6 s) and a few more after its last.
 KILL_BEFORE_S, KILL_AFTER_S = 5.0, 11.0
 
 
 def combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | None] = (0, None),
-              logged: dict | None = None) -> dict:
+              logged: dict | None = None, setup: dict | None = None) -> dict:
     """The combat log's coverage from the fights (t_start, t_end, unparsed,
     layout), the Recorder's kill times (unix seconds) and what the shipper
     says it read. `logged`: the runs' own account, one event per log file
@@ -405,7 +456,18 @@ def combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | N
       fight and after the last line read (COMBATLOG_FIX), else none (the
       gaps are the past);
     - complete: every Recorder kill inside a fight, every fight read.
-    `as_of` is the newest fight's end, or the last line read when later."""
+    `as_of` is the newest fight's end, or the last line read when later.
+    `setup`: the setup report's `combatlog` (combatlog_setup); where the fix
+    would be COMBATLOG_FIX, its line takes the place and `setup` names the
+    state."""
+    found = _combatlog(fights, kills, lines, logged)
+    if found.get("fix") == COMBATLOG_FIX and (said := combatlog_setup(setup, max(kills, default=None))):
+        found = {**found, "fix": said[1], "setup": said[0]}
+    return found
+
+
+def _combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | None],
+               logged: dict | None) -> dict:
     fights = sorted(fights)
     read_to = _ts(logged.get("to")) if logged else None
     if read_to is None:
