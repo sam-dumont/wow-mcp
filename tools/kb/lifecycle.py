@@ -3,7 +3,6 @@
     uv run python tools/kb/lifecycle.py --dry-run        # the report, nothing written
     uv run python tools/kb/lifecycle.py --no-fetch       # apply, without reading sources
     uv run --group kb python tools/kb/lifecycle.py --summary <file>   # the weekly job
-    uv run python tools/kb/lifecycle.py --budget-issue   # closes the old size-budget issue (GH_TOKEN)
 
 The weekly `review` mode of kb-refresh runs it after the meta pass, in the same
 PR. In order:
@@ -671,15 +670,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--today", help="YYYY-MM-DD (default: today, UTC)")
     ap.add_argument("--dry-run", action="store_true", help="the report, nothing written")
     ap.add_argument("--no-fetch", action="store_true", help="don't re-verify stale statements (no network)")
-    ap.add_argument("--budget-issue", action="store_true",
-                    help="only close a size-budget issue left open (GH_TOKEN); nothing else runs")
     ap.add_argument("--summary", help="append the PR body's lifecycle section here")
     a = ap.parse_args(argv)
-    if a.budget_issue:  # its own step: the one given GH_TOKEN, never the model
-        # No size budget since #493; the workflow's step still calls this, so
-        # it closes an issue an earlier run left open and does nothing else.
-        print(web.keep_issue(web.GitHub(web.repo()), "budget", LABEL, "KB over its size budget", None))
-        return 0
     today = date.fromisoformat(a.today) if a.today else datetime.now(UTC).date()
     before = sizes()
     tree = load()
