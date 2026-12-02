@@ -2443,7 +2443,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         return max(rows, key=lambda t: (t[3]["new"], t[2]["info"].get("ilvl") or 0, t[1]), default=None)
 
     def worn_bis(slot: int) -> dict:
-        return {**_item_out(ref, worn.ids[slot], worn.infos.get(slot), worn_names.get(slot), w=w),
+        return {**_item_out(ref, worn.ids[slot], worn.infos.get(slot), worn_names.get(slot), w=w,
+                            as_offhand=slot == OFF),
                 "slot": slot, "slot_name": SLOT_NAMES.get(slot), "score": _r(worn.score(slot), 2), "worn": True}
 
     bis_rows: dict[int, dict | None] = {}

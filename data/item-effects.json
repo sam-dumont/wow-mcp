@@ -84,8 +84,6 @@
     "WARRIOR/fury": "f5d7a13211698849",
     "WARRIOR/protection": "203af3d315ff5e55"
    },
-   "generator": "15b874862127431a",
-   "usability": "917b790bb20ac559",
    "client": {
     "build": "1.60.1.71139",
     "hotfix_cache": {

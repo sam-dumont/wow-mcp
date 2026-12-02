@@ -411,7 +411,7 @@ doll's badges stay on Leveling: they rank levelling moves.
     `uv run python tools/item_effects/export.py --sim DIR --dbcache PATH`
     when the item data (a client build, the hotfix cache) or the simulator
     pin changes. `--check` (CI) fails only when the file disagrees with
-    itself or with the generator's code and settings; item data that moved
+    itself or with the simulator pin, settings, harness or presets; item data that moved
     since is printed, and those items' effects stay not counted until a
     rerun.
     A full run took 4 h 17 min here, on an 18-core Mac shared most of that

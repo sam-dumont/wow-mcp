@@ -95,16 +95,19 @@ def for_items() -> dict[str, dict]:
 
 def measures(cp) -> dict | None:
     """What the damage-taken effects need: the prepared build's fight_measures
-    row on the character's copy `cp` (wowstats.analysis.copies; None: no
-    events), the fights at its newest level with any. None without the
-    combat log. A read that fails raises: the caller says why."""
+    row, read through the semantic layer (its fight_measures model) on the
+    character's copy `cp` (wowstats.analysis.copies; None: no events): the
+    fights at its newest level with any. None without the combat log. A read
+    that fails raises: the caller says why."""
     if cp is None:
         return None
-    cur = cp.execute("SELECT * FROM fight_measures")
-    row = cur.fetchone()
-    if row is None:
+    got = cp.rows({"metrics": [f"effect_{k}" for k in MEASURES], "group_by": ["level"]})
+    if not got or not got[0].get("effect_fights"):
         return None
-    return dict(zip([c[0] for c in cur.description], row, strict=True))
+    return {"level": got[0]["level"], **{k: got[0][f"effect_{k}"] for k in MEASURES}}
+
+
+MEASURES = ("fights", "fight_s", "cycle_s", "melee_hits", "melee_hits_per_s", "damage_per_hit")
 
 
 def sample(fights: dict) -> str:

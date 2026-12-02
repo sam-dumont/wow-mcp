@@ -108,6 +108,10 @@ NO_PRICES = (("prices", "items", NOTHING), ("prices", "house", UNKNOWN), ("price
              ("prices", "note", says("No matching Auctionator prices")), ("gear", "buy_now", NOTHING),
              ("mount_goal", "gold_options", NOTHING), ("next_step", "town_errands", NOTHING))
 # What only the Recorder gives: deaths, zones, guide steps, sessions, the time in the level.
+# The gear score's part the combat log gives: an effect priced from your own fights (wowstats.itemeffects;
+# the demo priest's Talisman of Arathor, a 308 absorb on use, is 11.1 stamina from them, 8.86 points).
+FROM_FIGHTS = _Want("another score: an effect priced from the combat log's fights moved",
+                    lambda v: isinstance(v, int | float) and v > 0)
 NO_PLAY = (("deaths", "total", UNKNOWN), ("deaths", "note", says("unknown, not 0")), ("deaths", "recent", NOTHING),
            ("character_summary", "deaths", UNKNOWN), ("character_summary", "time_in_level", UNKNOWN),
            ("zones", "zones", NOTHING), ("zones", "zones_total", UNKNOWN), ("guide_steps", "guides", NOTHING), ("guide_steps", "median_step", UNKNOWN),
@@ -120,8 +124,10 @@ LOSSES = {
     "no-recorder": Loss(
         "Polestar's Recorder never installed",
         {"recorder": ("unavailable", ADD_RECORDER)}, {"play": NO_PLAY_LINE + ADD_RECORDER},
-        lost=(*NO_PLAY, ("plan_session", "unlock", UNLOCK_ADD)),
-        kept=(("character_summary", "level"), ("levels", "median"), ("gear", "gear_score"))),
+        # Without the Recorder 3 of the level's fights have no level: the absorb's pull cycle reads
+        # 64.55 s, not 64.73 (fight_measures), so the score moves by 0.03.
+        lost=(*NO_PLAY, ("plan_session", "unlock", UNLOCK_ADD), ("gear", "gear_score", FROM_FIGHTS)),
+        kept=(("character_summary", "level"), ("levels", "median"))),
     "recorder-off": Loss(
         "the Recorder installed, its switch never turned on: what no-recorder loses, another fix",
         {"recorder": ("unavailable", coverage.RECORDER_OFF_FIX)}, {"play": NO_PLAY_LINE + coverage.RECORDER_OFF_FIX},
@@ -165,8 +171,9 @@ LOSSES = {
         "the suggested set (Altoholic, ForeverDB, Auctionator; no Syndicator, Questie or WoWSims)",
         {"foreverdb_armory": ("complete", None), "quests": ("unavailable", A_QUEST)},
         {"quests": NO_QUESTS_LINE + A_QUEST},
-        lost=(("gear", "worn_items_from", "Altoholic"),),
-        kept=(("gear", "gear_score"), ("inventory", "total_items"))),
+        # No combat log in the suggested set: the absorb on use isn't counted (test_an_effect_needs_the_log).
+        lost=(("gear", "worn_items_from", "Altoholic"), ("gear", "gear_score", FROM_FIGHTS)),
+        kept=(("inventory", "total_items"),)),
     "no-altoholic": Loss(
         "Altoholic alone removed from the suggested set: the gear stays (ForeverDB's), the bags go, one line",
         {"gear": ("partial", ADD_ALTOHOLIC), "quests": ("unavailable", ADD_ALTOHOLIC)},
@@ -441,6 +448,14 @@ def test_every_mcp_tool_answers(stack, sc):
 
 
 # ---------------------------------------------------------------- the worn items
+
+
+def test_an_effect_needs_the_log(stack):
+    """Without the combat log (the suggested set), the worn trinket priced from your fights says why it
+    counts nothing."""
+    slots = stack("suggested").answer("page:gear")["slots"]
+    (cur,) = [s["current"] for s in slots if (s.get("current") or {}).get("name") == "Talisman of Arathor"]
+    assert "needs your combat log" in cur["effect"]
 
 
 def test_gear_without_a_worn_item_is_the_best_for_the_level(stack):

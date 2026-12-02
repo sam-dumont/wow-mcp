@@ -182,12 +182,11 @@ def test_check_names_what_moved(doc):
     """The generator's own code and settings fail the check; item data that moved is reported only."""
     now = ex.inputs()
     assert {k: doc["source"]["inputs"][k] for k in ex.CODE} == {k: now[k] for k in ex.CODE}
-    stale = {**now, "simulator": "0" * 40, "presets": {**now["presets"], "WARRIOR/fury": "x"}, "generator": "x",
+    stale = {**now, "simulator": "0" * 40, "presets": {**now["presets"], "WARRIOR/fury": "x"},
              "gear_items": {"count": now["gear_items"]["count"] - 12, "sha256": "x"}}
     lines = ex.moved(stale, now)
     assert any("simulator pin moved" in x and "full rerun" in x for x in lines)
     assert any(x.startswith("WARRIOR/fury's preset") for x in lines)
-    assert any("export.py changed" in x for x in lines)
     assert not any("gear items" in x for x in lines)
     assert any(f"examined {now['gear_items']['count'] - 12}" in x for x in ex.drifted(stale, now))
 

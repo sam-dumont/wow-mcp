@@ -996,8 +996,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
                        "prices a when-struck or on-use defensive effect with (wowstats.itemeffects). No row "
                        "without the combat log.", {
         "level": "the level", "fights": "fights at it", "fight_s": "a fight's mean length, seconds",
-        "cycle_s": "a pull's length with the gap to the next fight (gaps over 300 s left out), seconds; NULL "
-        "with one fight a login span",
+        "cycle_s": "a pull's length with the gap to the next fight (gaps over 300 s left out) within a login "
+        "span, else within one combat log file, else between any two fights, seconds; NULL with no such gap",
         "melee_hits": "creature melee swings taken in the fights with their detail (spell id 0); ranged shots "
         "and melee abilities aren't told apart from spells in the log's rows, so they are left out",
         "melee_hits_per_s": "melee_hits over those fights' seconds; NULL without any",
@@ -3435,15 +3435,19 @@ MIX_COUNTS = ("n", "gap_n", "gap_sum", "below_n", "at_n", "above_n", "pull_n", "
 def _fight_measures(db) -> None:
     """fight_measures: the fights at the newest level with any, as the
     semantic layer counts them (sem_pulls' combatlog gaps, damage_sources'
-    hits), melee swings alone."""
+    hits), melee swings alone. A gap is read within a login span, else,
+    without the Recorder's spans, within one combat log file, else between
+    any two fights (a gap over 300 s is a break either way): the combat log
+    alone prices the effects."""
     lv = db.execute("SELECT MAX(level) FROM fights WHERE dur_s > 0").fetchone()[0]
     if lv is None:
         return
     n, secs = db.execute("SELECT COUNT(*), SUM(dur_s) FROM fights WHERE level = ? AND dur_s > 0", (lv,)).fetchone()
     gap, in_fight = db.execute(
         "SELECT SUM(CASE WHEN gap IS NOT NULL AND MAX(0, gap) <= 300 THEN MAX(0, gap) END), SUM(dur_s) FROM ("
-        "SELECT level, dur_s, LEAD(t) OVER (PARTITION BY session_id ORDER BY t) - t_end AS gap FROM fights "
-        "WHERE session_id IS NOT NULL) WHERE level = ?", (lv,)).fetchone()
+        "SELECT level, dur_s, LEAD(t) OVER (PARTITION BY CASE WHEN session_id IS NOT NULL THEN 's' || session_id "
+        "ELSE 'l' || COALESCE(log_start_t, 0) END ORDER BY t) - t_end AS gap FROM fights) WHERE level = ?",
+        (lv,)).fetchone()
     hits, dmg = db.execute(
         "SELECT SUM(d.hits), SUM(d.damage) FROM fight_damage_sources d JOIN fights f ON f.t = d.fight_t "
         "WHERE f.level = ? AND f.dur_s > 0 AND d.spell_id = 0", (lv,)).fetchone()

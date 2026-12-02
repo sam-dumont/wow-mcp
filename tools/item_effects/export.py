@@ -36,9 +36,10 @@ Three kinds of number, each with its source:
 
 **When it runs.** Never with a release: the file is committed and the
 server reads it. `--check` (CI) fails only when the file disagrees with
-itself or with this script's code and settings (the simulator pin, the
-settings, the harness, a spec's preset, this script, wowstats.gear.usability):
-then the file is stale and is built again. It reports, without failing,
+itself or with the simulator pin, the settings, the harness or a spec's
+preset: then the file is stale and is built again. Every stored value is
+recomputed from its stored raw numbers, so a value that doesn't follow from
+them fails too. It reports, without failing,
 item data that moved since (the client build or hotfix cache of
 data/game-items.json, its gear items): the scorer counts an effect the file
 lacks as not counted until a rerun.
@@ -473,10 +474,6 @@ def preset_file(spec: str) -> Path:
 def inputs(game: dict | None = None) -> dict:
     """What the file's numbers depend on besides each item's own effects,
     all readable offline from this repository."""
-    import inspect
-
-    from wowstats import gear
-
     game = game or json.loads(ITEMS.read_text(encoding="utf-8"))
     gear_ids = sorted(int(k) for k, v in game["items"].items() if v.get("from") != "era" and v["inv"] in gi.GEAR_INV)
     return {
@@ -484,14 +481,12 @@ def inputs(game: dict | None = None) -> dict:
         "settings": {"iterations": ITERATIONS, "seed": SEED, "spread_seed": SPREAD_SEED},
         "harness": _sha((HARNESS / "zzeffects" / "measure.go").read_bytes()),
         "presets": {spec: _sha(preset_file(spec).read_bytes()) for spec in sorted(SIM_SPECS)},
-        "generator": _sha(Path(__file__).read_bytes()),  # this script: its facts logic, aura tables, spec list
-        "usability": _sha(inspect.getsource(gear.usability).encode()),  # which specs can use an item
         "client": {"build": game["source"]["build"], "hotfix_cache": game["source"].get("hotfix_cache")},
         "gear_items": {"count": len(gear_ids), "sha256": _sha(json.dumps(gear_ids).encode())},
     }
 
 
-CODE = ("simulator", "settings", "harness", "presets", "generator", "usability")
+CODE = ("simulator", "settings", "harness", "presets")
 
 
 def moved(stored: dict, now: dict) -> list[str]:
@@ -507,10 +502,6 @@ def moved(stored: dict, now: dict) -> list[str]:
     for spec, h in now["presets"].items():
         if (stored.get("presets") or {}).get(spec) != h:
             out.append(f"{spec}'s preset ({preset_file(spec).relative_to(ROOT)}) changed: that spec reruns")
-    if stored.get("generator") != now["generator"]:
-        out.append("tools/item_effects/export.py changed: build the file again (--reuse reads the raw outputs)")
-    if stored.get("usability") != now["usability"]:
-        out.append("wowstats.gear.usability changed (which specs can use an item): a rerun is due")
     return out
 
 
