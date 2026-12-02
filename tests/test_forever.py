@@ -1,7 +1,7 @@
 """Forever's quest and item names and its instances (wowstats.forever,
 data/forever-reference.json), and where the page uses them."""
 
-from wowstats import forever, gear
+from wowstats import forever, gear, questwork
 
 
 def test_quests_forever_only_ids_included():
@@ -90,17 +90,31 @@ def test_an_unplaced_sighting_keeps_a_world_drop_out_of_the_dungeon_loot(tmp_pat
 
 
 def test_trusted_creature_and_chest_sightings_keep_their_identity_and_effort():
+    """A creature and a chest picked from the data, not by id: each upstream release moves
+    single sightings (the update to Polestar 0.4.4.2 drops one once ForeverDB has measured its item's drops),
+    and a pinned pair blocked the knowledge base's update (#486). The creature is one the
+    reference places in a zone, and the answer names that zone."""
     ref = gear.reference()
     who = gear.Who(cls="ROGUE", level=40, side=1, race_id=1, professions={}, done=set(), zone=None)
-    for item, field, sid, name, zone in (
-        (1679, "npc", 1142, "Mosh'Ogg Brute", "Stranglethorn Vale"),
-        (3184, "object_id", 75293, "Large Battered Chest", None),
-    ):
-        raw = next(s for s in ref.data["sources"][str(item)] if s.get(field) == sid)
+    seen = sorted(((int(item), raw) for item, rows in ref.data["sources"].items() for raw in rows
+                   if raw.get("via") == "polestar-recording"), key=lambda p: (p[0], p[1].get("npc") or 0))
+
+    def placed(raw: dict) -> str | None:  # the zone the reference gives the sighting, read apart from gear
+        if raw.get("zone_name") or raw.get("zone"):
+            return raw.get("zone_name") or (forever.area(raw["zone"]) or {}).get("name")
+        return questwork.creature(raw["npc"]).get("zone") if raw.get("npc") else None
+
+    for field, kind, name_of in (("npc", "npc", "npc_name"), ("object_id", "object", "name")):
+        picked = next(((item, raw) for item, raw in seen if raw.get(field) and (field != "npc" or placed(raw))),
+                      None)
+        assert picked, f"no trusted recorded sighting by {field} (a placed one, for a creature) in the gear data"
+        item, raw = picked
         source = gear._source(ref, raw, who, ref.item(item))
+        name = raw[name_of]
         assert (source.get("boss") or source.get("name")) == name
-        assert name in gear.source_text(source) and source.get("zone") == zone
-        assert gear.source_link(source).endswith(f"/{'npc' if field == 'npc' else 'object'}={sid}")
+        assert source.get("zone") == placed(raw)
+        assert name in gear.source_text(source)
+        assert gear.source_link(source).endswith(f"/{kind}={raw[field]}")
         assert source["chance_pct"] is None and source["voters"] >= 3
         assert source["basis"] == "seen in Polestar recordings"
         assert gear.source_effort(source) == gear.HARD and gear.action_source([source], who.level) is None
@@ -356,3 +370,28 @@ def test_summoned_loot_only_counts_when_the_character_can_start_the_encounter():
     loot = gear.instance_loot(only_band, sheet, level=60, held={"bags": [18746]})
     assert loot["2057"][0]["drops"][0]["npc_id"] == 14516
     assert "Divination Scryer" in loot["2057"][0]["drops"][0]["summon"]
+
+
+def test_a_boss_placed_nowhere_takes_the_dungeon_its_encounter_list_names():
+    """forever-db 2026.11.2 has Krol'dok Stronghold's bosses with no spawn
+    and no level, and ForeverDB.net names the boss "NPC 258972": the drops
+    read as a creature nobody places, a long shot (Shadecaster's Leggings,
+    which the owner looted there on 2026-12-01). The client's DungeonEncounter
+    list for the dungeon names the boss, so the drop is the dungeon's."""
+    ref = gear.reference()
+    who = gear.Who(cls="PRIEST", level=46, side=1, race_id=1, professions={}, done=set(), zone=None)
+    for item in (274999, 274998):  # Shadecaster's Leggings, Shadowlight Athame
+        raw = next(s for s in ref.data["sources"][str(item)] if s.get("npc") == 258972)
+        assert raw["zone_name"] == "Krol'dok Stronghold" and raw["npc_name"] == "Twilight Commander Zarmok"
+        out = gear._source(ref, raw, who, ref.item(item))
+        assert out["instance"] == "dungeon" and out["levels"] == [40, 47] and not out.get("unplaced")
+        assert gear.source_effort(out) != gear.LONG_SHOT
+        assert "Twilight Commander Zarmok in Krol'dok Stronghold" in gear.source_text(out)
+
+
+def test_encounter_area_is_one_instance_or_none():
+    krol = forever.encounter_area("Twilight Commander Zarmok")
+    assert forever.area(krol)["name"] == "Krol'dok Stronghold"
+    assert forever.encounter_area("Viktor the Vile") is not None  # Ruins of Lordaeron, Forever's own
+    assert forever.encounter_area("Hogger") is None  # an open-world creature
+    assert forever.encounter_area(None) is None

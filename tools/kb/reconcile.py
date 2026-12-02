@@ -33,7 +33,8 @@ next run of that mode that merges".
      main's watch.json knows each value of the issue's table, or moved past it;
    - `refused-<mode>`: the PR it names merged, or one of that mode merged
      since the issue last changed, and none of that mode is open;
-   - `budget`: main is under its size budget.
+   - `budget`: always: the KB has no size budget since #493, so a budget
+     issue left open is closed.
    The sweep's issue stays the sweep's: its condition needs every cited page
    fetched. Red while a PR still waits (the lab's scheduler reports it).
 """
@@ -197,7 +198,7 @@ def refused_settled(kind: str, issue: dict, gh, open_branches: set[str]) -> str 
     return None
 
 
-def settled(issue: dict, gh, main: dict, open_branches: set[str], over: list[str]) -> str | None:
+def settled(issue: dict, gh, main: dict, open_branches: set[str]) -> str | None:
     """Why an open kb-watch issue's condition holds on main, or None (it stays)."""
     m = re.search(r"<!-- kb-watch:([\w-]+) -->", issue.get("body") or "")
     kind = m.group(1) if m else ""
@@ -205,25 +206,25 @@ def settled(issue: dict, gh, main: dict, open_branches: set[str], over: list[str
         return change_settled(kind, issue["body"], main)
     if kind.startswith("refused-"):
         return refused_settled(kind, issue, gh, open_branches)
-    if kind == "budget" and not over:
-        return "main is under its size budget (`data/kb/budget.json`)."
+    if kind == "budget":
+        return "the knowledge base has no size budget any more (#493)."
     return None
 
 
-def close_settled(gh, main_state: dict, open_branches: set[str], over: list[str]) -> list[str]:
+def close_settled(gh, main_state: dict, open_branches: set[str]) -> list[str]:
     done = []
     for issue in gh.issues():
-        why = settled(issue, gh, watch.known(main_state), open_branches, over)
+        why = settled(issue, gh, watch.known(main_state), open_branches)
         if why:
             gh.close(issue["number"], f"Closed by the refresh job ({watch.run_link()}): {why}")
             done.append(f"#{issue['number']}: {why}")
     return done
 
 
-def settle(gh, required: set[str], main_state, over, deadline_s: int = land.SHEPHERD_S,
+def settle(gh, required: set[str], main_state, deadline_s: int = land.SHEPHERD_S,
            sleep=time.sleep, now=time.monotonic) -> list[str]:
     """Stay with each open PR until it merges, then close what main settled.
-    `main_state`, `over`: callables, read once the PRs are done. What still waits."""
+    `main_state`: a callable, read once the PRs are done. What still waits."""
     end = now() + deadline_s
     waiting, open_branches = [], set()
     for p in gh.prs():
@@ -240,7 +241,7 @@ def settle(gh, required: set[str], main_state, over, deadline_s: int = land.SHEP
         if outcome != "merged":
             open_branches.add(branch)
             waiting.append(f"{branch}: {detail}")
-    for line in close_settled(gh, main_state(), open_branches, over()):
+    for line in close_settled(gh, main_state(), open_branches):
         print(f"closed {line}")
     return waiting
 
@@ -259,15 +260,9 @@ def main(argv: list[str] | None = None) -> int:
 
     def main_state() -> dict:
         git("fetch", "-q", "origin", "main")
-        git("checkout", "-qf", "--detach", "origin/main")  # the budget reads the tree
         return state_at("origin/main")
 
-    def over() -> list[str]:
-        import lifecycle
-
-        return lifecycle.over_budget()
-
-    waiting = settle(gh, land.required_checks(), main_state, over)
+    waiting = settle(gh, land.required_checks(), main_state)
     for w in waiting:
         print(f"::error::Waits for a person or the next run: {' '.join(w.split())[:400]}")
     return 1 if waiting else 0

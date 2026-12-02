@@ -29,8 +29,8 @@ CHAR = "Testpriest-Fixture"
 # the character list (3), the character's hourly count and its pages (1 + 2
 # for these 7k events), the account roster (2), the auction scans (2), the
 # archive check (1). v0.3.1 made 130 for a 23k-event character, and the
-# events' VictoriaLogs was OOM-killed. The bound is unsourced (wow-mcp 0.5.0),
-# the owner's to set: 12 on 2026-12-02, so the "room for one more" is used.
+# events' VictoriaLogs was OOM-killed. The bound on store reads is the owner's
+# decision, 2026-12-02: 12 measured that day.
 MAX_QUERIES = 12
 
 

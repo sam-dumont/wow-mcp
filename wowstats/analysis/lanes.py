@@ -20,9 +20,10 @@ source) has it in a `caveat` column: every finding on that row says it
 `pack` computes every lane once per run, from the character's prepared data
 only (the semantic layer, the play profile, the gear advice the prep holds):
 nothing from Battle.net. A lane whose computation fails is one error line
-with its reason; the others stand. The lanes go in order of the time at stake
-for this player (`stake_s`: the seconds the lane's subject took), the lanes
-with no time measure keeping their place in LANES.
+with its reason; the others stand. Kill speed goes first (owner, 2026-12-02);
+the other lanes go in order of the time at stake for this player (`stake_s`:
+the seconds the lane's subject took), the lanes with no time measure keeping
+their place in LANES.
 """
 
 from __future__ import annotations
@@ -574,13 +575,18 @@ def build(env: dict, char: str, store=None) -> dict:
     return {"pack": p, "hash": digest(p)}
 
 
+# The lane that goes first whatever its share (owner, 2026-12-02: kill speed is the first analysis lane).
+FIRST = "kill_speed"
+
+
 def order(lanes: list[dict]) -> list[dict]:
-    """By the share of its window's time at stake, most first, in the places
-    of the lanes that have one; a lane without (gear, gold, a failed one)
-    keeps its place."""
+    """FIRST, then the others by the share of its window's time at stake,
+    most first, in the places of the lanes that have one; a lane without
+    (gear, gold, a failed one) keeps its place."""
     timed = sorted((ln for ln in lanes if ln.get("share") is not None), key=lambda ln: -ln["share"])
     it = iter(timed)
-    return [next(it) if ln.get("share") is not None else ln for ln in lanes]
+    ranked = [next(it) if ln.get("share") is not None else ln for ln in lanes]
+    return [ln for ln in ranked if ln.get("id") == FIRST] + [ln for ln in ranked if ln.get("id") != FIRST]
 
 
 def facts_of(p: dict) -> dict[str, dict]:

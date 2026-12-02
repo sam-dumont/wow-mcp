@@ -538,7 +538,7 @@ def test_no_model_step_runs_in_the_version_watch():
     model = [s for s in steps if any(k.startswith("ANTHROPIC") for k in s.get("env") or {})
              or "with-oidc.sh" in s.get("run", "")  # the token minted before, and kept fresh during, each model step
              or "anthropic-oidc" in s.get("run", "") and "rm -f" not in s.get("run", "")]
-    assert len(model) >= 5
+    assert len(model) >= 4  # the budget step, which only held the token wrapper, left with #493
     for s in model:
         cond = s.get("if", "")
         assert "'watch'" not in cond, s["name"]

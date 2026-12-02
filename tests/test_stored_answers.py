@@ -13,7 +13,7 @@ import time
 import pytest
 import time_machine
 
-from tests.test_prebuilt import CHAR, CountingStore, body_of, page_open, without_clock
+from tests.test_prebuilt import CHAR, CountingStore, before_a_rested_step, body_of, page_open, without_clock
 from tests.test_tenancy import FRIEND, OWNER, env, friend_ready, server, vl  # noqa: F401
 from wowstats import prebuilt, tenancy, ui
 
@@ -46,11 +46,14 @@ def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeyp
     monkeypatch.setattr(again, "_build", lambda key, fn, lock: computed.append(key) or fn())
     srv = run_app(again)
     store.reads.clear()
-    for path in page_open(CHAR)[1:] + [f"/api/snapshot?name={CHAR}&level=12",
-                                       f"/api/news?name={CHAR}"]:
-        if path.startswith(("/api/analysis", "/api/nudge")):  # not in the set: read per request
-            continue
-        assert without_clock(body_of(srv, path)) == without_clock(body_of(built, path)), path
+    # Both reads at one instant: what follows the clock (rested XP, an
+    # auction's "days ago", the days to an event) moves between two.
+    with time_machine.travel(before_a_rested_step(store) + 15, tick=False):
+        for path in page_open(CHAR)[1:] + [f"/api/snapshot?name={CHAR}&level=12",
+                                           f"/api/news?name={CHAR}"]:
+            if path.startswith(("/api/analysis", "/api/nudge")):  # not in the set: read per request
+                continue
+            assert without_clock(body_of(srv, path)) == without_clock(body_of(built, path)), path
     assert computed == [], f"worked out after a restart: {computed[:5]}"
     assert store.reads == [], f"read the stores after a restart: {store.reads[:5]}"
     # Nothing moved while it was down (data, settings, gear modes, plans):

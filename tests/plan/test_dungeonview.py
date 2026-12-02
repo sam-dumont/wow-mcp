@@ -118,7 +118,10 @@ def test_verdicts_weigh_more_than_xp(priest):
         assert b["value"] in ("high", "some", "none") and b["verdict"] and b["why"]
         assert "questing" not in b["verdict"]
     bfd = v["Blackfathom Deeps"]
-    assert bfd["verdict"] == "worth a loop for gear" and "missing drop upgrade" in bfd["why"]
+    # Its drops no longer weigh enough for a loop of their own since the
+    # worn Dreamstaff counts its spell power (2026-12-01): the gear score
+    # rose, 3.3 points a clear is under HIGH_GAIN_SHARE of it.
+    assert bfd["verdict"] == "only if a group is going" and "missing drop upgrade" in bfd["why"]
     # Nothing left: the plain "done".
     g = copy.deepcopy(priest)
     g["dungeon_loot"] = {}
@@ -178,7 +181,7 @@ def test_every_block_says_where_and_what_next(priest, hunter):
             # Polestar's curated entrance, with its source, for every dungeon shown here; the KB's
             # for the new ones the client doesn't list (its source stays in the data, off the page).
             assert e and e["zone"] and (e["x"] is not None and e["source"] or b["area_id"] is None)
-            assert b["next"]["do"] in ("handin", "pickup", "level", "go", "none")
+            assert b["next"]["do"] in ("handin", "pickup", "level", "go", "join", "none")
             if b["state"] == "soon":
                 assert b["next"] == {"do": "level", "level": b["min"], "to_go": b["min"] - inp["level"],
                                      "meanwhile": b["next"]["meanwhile"]}
@@ -195,7 +198,8 @@ def test_places_come_from_the_guides_not_a_guess(priest):
     # Gershala Nightwhisper in Auberdine (the Darkshore guide's point): the
     # Felwood map's rectangle holds that spot too, and isn't the answer.
     assert q["starts"][0]["zone"] == "Darkshore"
-    assert bfd["next"] == {"do": "pickup", "quest_id": 1275, "name": "Researching the Corruption"}
+    # Only if a group is going (test_verdicts_weigh_more_than_xp): join one, at the guides' entrance.
+    assert bfd["next"] == {"do": "join", "where": "Ashenvale"}
 
 
 def test_unmet_prerequisites_block_a_quest(priest):

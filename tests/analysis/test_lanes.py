@@ -23,13 +23,12 @@ from wowstats.analysis import auto, drive, lanes, passes, prep
 from wowstats.mcp import prompts, tools
 
 ROOT = Path(__file__).resolve().parents[2]
-# Bytes of one lane's brief, as JSON. Unsourced: #460 calls it "the acceptance
-# bound" without saying whose; 6,826 at most on the demo (2026-12-02). Kept
-# for the owner to rule on, a cap per lane beside RUN_MAX's total.
+# Bytes of one lane's brief, as JSON: the text one lane sends a model. Owner's
+# decision, 2026-12-02; 6,826 at most on the demo that day.
 LANE_MAX = 8000
-# Bytes of every tool result of a whole run: what one analysis sends a model
-# in all. Unsourced, the owner's to set; 117,205 in 41 calls on the demo
-# (2026-12-02), against 344 KB for three lanes of the old passes.
+# Bytes of every tool result of a whole run: the text one analysis sends a
+# model in all. Owner's decision, 2026-12-02; 117,205 in 41 calls on the demo
+# that day, against 344 KB for three lanes of the old passes.
 RUN_MAX = 150_000
 
 
@@ -83,7 +82,7 @@ def test_a_whole_run_on_the_demo_fits_one_chat(demo):
         return out
 
     out = go("analysis_brief", {})
-    assert [x.split(":")[0] for x in out["lanes"]] != list(lanes.LANE_IDS)  # ordered by the hours at stake
+    assert out["lanes"][0].startswith("kill_speed:")  # first, then by the hours at stake
     assert sorted(x.split(":")[0] for x in out["lanes"]) == sorted(lanes.LANE_IDS)
     kept = []
     while out["next"]["pass"] == "lane":
@@ -229,6 +228,40 @@ def test_a_prep_version_bump_leaves_a_fact_finding_checked(demo, monkeypatch):
     assert night["still"] == 1 and night["revalidate"] == 0
 
 
+def test_a_foreverdb_refresh_leaves_a_fact_finding_checked_and_its_moved_fact_rendered(demo, monkeypatch):
+    """Owner, 2026-12-02: a ForeverDB.net data refresh (item sources, stat
+    weights) marks no kept finding "to revalidate". The nightly recheck
+    still reads the finding's own fact on that night's data: a number that
+    moved is rendered again."""
+    from wowstats import dataversions
+
+    env, call = demo()
+    call("analysis_brief", {})
+    assert call("propose_finding", {"finding": {
+        "key": "dead-time", "title": "Dead time", "claim": "You spent {dead_s:dur} dead.",
+        "fact": "deaths.summary", "relevance": 2, "action": None}})["stored"]
+    before = analysis.load_state(env, D.CHAR)["findings"]["dead-time"]["text"]
+    versions = dataversions.versions()
+    refreshed = {**versions, "foreverdb": {**versions["foreverdb"], "data_version": "next",
+                                           "weights_data_version": "next"}}
+    monkeypatch.setattr(dataversions, "versions", lambda: refreshed)
+    real = lanes.COMPUTE["deaths"]
+
+    def an_hour_more_dead(ask, ctx):
+        facts, stake, what = real(ask, ctx)
+        for f in facts:
+            if f["id"] == "deaths.summary":
+                f["rows"][0]["dead_s"] += 3600
+        return facts, stake, what
+
+    monkeypatch.setitem(lanes.COMPUTE, "deaths", an_hour_more_dead)
+    out = analysis.run(env, D.CHAR, rows=D.rows_for("full"), players=set())
+    night, f = out["runs"][-1], out["findings"]["dead-time"]
+    assert "revalidate" not in f, f.get("revalidate")
+    assert night["still"] == 1 and night["revalidate"] == 0
+    assert f["text"] != before and f["text"].startswith("You spent ")
+
+
 def test_a_lane_that_fails_is_one_line_and_the_run_goes_on(demo, monkeypatch):
     env, call = demo()
 
@@ -297,6 +330,15 @@ def test_lanes_go_by_their_share_of_the_time_their_data_covers():
     assert [x["id"] for x in got] == ["short", "b", "d", "a", "e"]
 
 
+def test_kill_speed_goes_first_whatever_its_share():
+    """Owner, 2026-12-02: kill speed is the first lane; the others keep the
+    order their shares give them."""
+    got = lanes.order([{"id": "a", "share": 0.1}, {"id": "b"}, {"id": "kill_speed", "share": 0.05},
+                       {"id": "d", "share": 0.2}, {"id": "e"}])
+    assert [x["id"] for x in got] == ["kill_speed", "d", "b", "a", "e"]
+    assert [x["id"] for x in lanes.order([{"id": "a"}, {"id": "kill_speed"}])] == ["kill_speed", "a"]
+
+
 def test_the_combat_log_lane_is_shared_over_its_own_window():
     """On the short history with the combat log from the switch day only:
     kill_speed's window is the online time since its first fight, shorter
@@ -309,7 +351,8 @@ def test_the_combat_log_lane_is_shared_over_its_own_window():
     assert ks["window"].startswith("online time since the combat log's first fight (2026-11-17")
     assert ks["window_s"] < pulls["window_s"] and pulls["window"] == "online time the Recorder saw"
     assert ks["share"] == round(ks["stake_s"] / ks["window_s"], 3)
-    shares = [ln["share"] for ln in p["lanes"] if ln.get("share") is not None]
+    assert p["lanes"][0]["id"] == "kill_speed"  # first whatever its share; the others by theirs
+    shares = [ln["share"] for ln in p["lanes"][1:] if ln.get("share") is not None]
     assert shares == sorted(shares, reverse=True)
 
 

@@ -163,6 +163,8 @@ VIEWS = {
                    "fight_context FROM fights"),
     # Kill speed per login span and level: the fights', else the Recorder's.
     "sem_kill_speed": "SELECT *, {ts:t} AS at_local, {who} FROM kill_speed",
+    # The fights a gear effect is priced with (prep.fight_measures: one row).
+    "sem_fight_measures": "SELECT *, {who} FROM fight_measures",
     # A lockout's time: its reset (Altoholic), else the last raid boss kill
     # (the Recorder's estimate, which has no reset time).
     "sem_lockouts": ("SELECT *, {ts:at_t} AS at_local, {who} FROM (SELECT *, COALESCE(expires_t, scan_t) AS at_t "

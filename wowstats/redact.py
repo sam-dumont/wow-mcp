@@ -54,7 +54,10 @@ CARD = {**{k: None for k in ("id", "n", "q", "i", "b", "u", "s", "t", "ar", "sp"
 # doll's badge: public since 2026-11-23 (owner), numbers and the label only.
 # A negligible slot (wowstats.gear.mark_negligible) has no label, so no
 # badge; its line carries the advice's points and stays out.
-STANDING = {k: None for k in ("slot", "rank", "pct", "label")}
+STANDING = {k: None for k in ("slot", "rank", "pct", "label", "badge", "tier")}
+# What the badges measure against and their colours (wowstats.gear
+# reach_words, BADGE_LEGEND): rule words, nothing of the character's.
+BADGES = {"title": None, "legend": [{k: None for k in ("tier", "label", "says")}]}
 PROFESSION = {k: None for k in ("skill_id", "name", "rank", "max_rank", "max_rank_from")}
 # A past level's item: from a sheet ("exact") or the gear replay ("likely",
 # wowstats.history). Public: how it was got, not where or from whom.
@@ -197,7 +200,7 @@ PUBLIC: dict[str, dict] = {
                  "render": {"ext": None, "pending": None}, "items": [ITEM],
                  "professions": [PROFESSION],
                  # The doll's badges: each worn slot's standing (worn_standing).
-                 "standing": [STANDING]},
+                 "standing": [STANDING], "badges": BADGES},
         "spec": SPEC_CARD, "talents": TALENTS, "legacy": LEGACY, "class_guide": CLASS_GUIDE,
         # Whether the equipment may be out of date (wowstats.coverage.public):
         # a state, never when it was read (owner, 2026-11-22).
@@ -486,7 +489,10 @@ ZOGZOG: dict[str, dict] = {
                    "credit": _keys("name", "url", "text"), "notes": [None], "pawn_notes": [None]},
         # negligible: the slot's line when nothing for it matters much
         # (wowstats.gear.mark_negligible), shown in place of BiS and percents.
-        "slots": [{**_keys("slot", "slot_name", "negligible"), "standing": _keys("rank", "pct", "label", "negligible"),
+        "badges": {**_keys("title", "caption"), "legend": [_keys("tier", "label", "says")]},
+        "slots": [{**_keys("slot", "slot_name", "negligible"),
+                   "standing": _keys("rank", "pct", "label", "badge", "tier", "negligible"),
+                   "left_out": _keys("item_id", "name", "score", "rule", "why", "says", "detail"),
                    "current": ADVICE_ITEM, "best": {**UPGRADE_PAIR, "cost": COST},
                    "next": UPGRADE_PAIR, "bis": BIS, "pick": PICK}],
         "upgrades": [UPGRADE_PAIR],
@@ -618,6 +624,13 @@ def worn_standing(advice: dict | None) -> list[dict]:
         if isinstance(st, dict) and sl.get("current"):
             out.append(shape({**st, "slot": sl.get("slot")}, STANDING))
     return out
+
+
+def worn_badges(advice: dict | None) -> dict | None:
+    """What the public doll's badges measure against (the advice's
+    `badges`: its title and legend, no switch to point at)."""
+    b = (advice or {}).get("badges")
+    return shape(b, BADGES) if isinstance(b, dict) else None
 
 
 def char(d: dict, route: dict[int, int] | None = None, route_source: str | None = None) -> dict:

@@ -231,7 +231,9 @@ def test_each_upgrade_says_who_it_is_built_for(site, pw, engine, scheme):
         # The fit lines are the list's ("By where you get it"); the default view is by slot.
         pg.locator("#advice .order button", has_text="By where you get it").click()
         wait_count(pg, "#advice li.cand")
-        pg.locator("#advice details.upmore").evaluate_all("els => els.forEach(e => e.open = true)")
+        # The first such piece can sit past the top rows, in the section's Details fold
+        # (Gilded Slippers since caster weapons carry their spell power, 2026-12-01).
+        pg.locator("#advice details.more, #advice details.upmore").evaluate_all("els => els.forEach(e => e.open = true)")
         rows = pg.locator("#advice li.cand")
         assert rows.count() and rows.count() == pg.locator("#advice li.cand .fit").count()
         shroud = pg.locator(f"#advice li.cand[data-up='{off['slot']}-{off['item_id']}']").first
@@ -289,9 +291,42 @@ def test_every_upgrade_row_says_how_hard_it_is(site, pw, engine, width):
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
+@pytest.mark.parametrize("width", [1280, 390])
+def test_a_left_out_item_is_in_its_slot_detail_and_row_never_on_the_doll(site, pw, engine, width):
+    """The better item a reach rule kept out of a slot's badge (gear.py
+    left_out; owner 2026-12-01: fewer words): not on the doll, where the
+    caption says the rule once; in the slot's own detail, the comparison or
+    tooltip a tap opens, with its points, at both widths; and in the upgrade
+    table's row for the slot, the item and its own reason."""
+    url, gear = site
+    los = {s["slot"]: s for s in gear["slots"] if s.get("left_out") and s.get("current")}
+    assert los, "the fixture has no left-out item"
+    b, pg, _ = open_page(pw, engine, url, width)
+    try:
+        assert "Left out:" not in pg.locator("#gear .doll").inner_text()
+        assert pg.locator("#gear .biscaption").inner_text() == gear["badges"]["caption"]
+        for sl in los.values():
+            assert pg.locator("#advice .byslot .leftout", has_text=sl["left_out"]["says"]).count() >= 1
+        # The doll is the page's own sheet, the advice a separate answer: a slot both fill.
+        filled = set(pg.locator("#gear .slot:not(.empty)").evaluate_all("els => els.map(e => +e.dataset.slot)"))
+        on_doll = [(k, v) for k, v in los.items() if k in filled]
+        if on_doll:  # the doll's slot: its comparison, or its tooltip when nothing better is in reach
+            slot, sl = on_doll[0]
+            pg.locator(f"#gear .slot[data-slot='{slot}'] .itm").first.click()
+            where = ".cmp .leftout" if sl.get("best") else "#wowtip"
+        else:  # the fixture's doll wears none of them: the same comparison, from the slot's row
+            slot, sl = next((k, v) for k, v in los.items() if v.get("pick"))
+            pg.locator(f"#advice .byslot tr.cand[data-up^='{slot}-'] .best .itm").first.click()
+            where = ".cmp .leftout"
+        pg.locator(where, has_text=sl["left_out"]["detail"]).first.wait_for(state="visible", timeout=10000)
+    finally:
+        b.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
 @pytest.mark.parametrize("width", [1920, 390])
 def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
-    """Each worn item with a BiS to measure against says BiS, 2nd or its
+    """Each worn item with a BiS to measure against says BiS or its
     percent of BiS on its icon, at 390 px too; the upgrades say theirs in BiS
     terms, and By slot puts the slot furthest from BiS first (owner,
     2026-11-21)."""
@@ -301,8 +336,8 @@ def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
         want = {}
         for s in gear["slots"]:
             st = s.get("standing")
-            if st and s.get("current"):
-                want[str(s["slot"])] = "BiS" if st["rank"] == 1 else "2nd" if st["rank"] == 2 else f"{st['pct']}%"
+            if st and st.get("label") and s.get("current"):  # a negligible slot has no badge
+                want[str(s["slot"])] = st["badge"]
         # The doll is the page's own sheet, the advice a separate answer: the
         # slots both fill.
         filled = set(pg.locator("#gear .slot:not(.empty)").evaluate_all("els => els.map(e => e.dataset.slot)"))
@@ -311,16 +346,16 @@ def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
         got = pg.locator("#gear .slot .ifr .ibis").evaluate_all(
             "els => els.filter(e => e.checkVisibility()).map(e => [e.closest('.slot').dataset.slot, e.textContent])")
         assert dict(got) == want
-        # The badge's colour by closeness to BiS (bisTier: 100 BiS, 85+
-        # epic, 50+ rare, none below), with its legend under the doll.
-        tier = {k: next((t for t, lo in (("bis", 100), ("epic", 85), ("rare", 50)) if st["pct"] >= lo), "")
-                for k, st in ((str(s["slot"]), s["standing"]) for s in gear["slots"]) if k in want}
+        # The badge's colour is the server's (gear.bis_tier: the addon's 97,
+        # 85, 50), with its legend and words under the doll.
+        tier = {k: st["tier"] or "" for k, st in ((str(s["slot"]), s["standing"]) for s in gear["slots"]) if k in want}
         got = pg.locator("#gear .slot .ifr .ibis").evaluate_all(
             "els => els.filter(e => e.checkVisibility()).map(e => [e.closest('.slot').dataset.slot,"
             " ([...e.classList].find(c => c.startsWith('t-')) || '').slice(2)])")
         assert dict(got) == tier
-        assert pg.locator("#gear .bislegend .bischip").all_text_contents() == ["BiS", "85%+", "50%+"]
+        assert pg.locator("#gear .bislegend .bischip").all_text_contents() == [x["label"] for x in gear["badges"]["legend"]]
         assert pg.locator("#gear .bislegend").is_visible()
+        assert pg.locator("#gear .biscaption").inner_text() == gear["badges"]["caption"]
         # The upgrades carry the same badge on their icons, and their gain
         # as the slot's BiS share from what's worn to the item ("70% → 91%",
         # owner 2026-11-21), never "+21%" or "% of your gear".

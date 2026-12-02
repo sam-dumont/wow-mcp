@@ -219,6 +219,11 @@ def serving(last: dict | None) -> dict | None:
 # directly or through any view over them (sem_upgrades, sem_gear, per_slot,
 # a metric_query's compiled SQL): semantic.reads resolves which.
 SCORED_TABLES = ("upgrade_candidates", "gear", "ah_upgrades")
+# The scoring's parts a ForeverDB.net data refresh moves (analysis.scoring_for: its item sources' and stat
+# weights' data versions). Kept in the manifest for the record, never a reason "to revalidate" (owner,
+# 2026-12-02): ForeverDB is an optional source, and the nightly recheck runs a finding on the refreshed data
+# anyway (a fact finding on that night's facts), so one whose numbers moved is rendered again or fades.
+FOREVERDB_SCORING = ("item_sources", "weights")
 
 
 def reads_scoring(finding: dict | None) -> bool:
@@ -237,7 +242,8 @@ def changed(judged: dict | None, now: dict, finding: dict | None = None) -> list
     are in, the session and trip gaps, the spec the gear is scored for) count; the input and the times are
     kept for the record, since the recheck's whole job is to run on new input.
     `finding`: the gear scoring counts only for one that reads what it fills
-    (reads_scoring): a WEIGHTS change says nothing new about online time; the
+    (reads_scoring), and a ForeverDB data refresh (FOREVERDB_SCORING) for
+    none: a WEIGHTS change says nothing new about online time; the
     semantic model only through the definitions it reads (its
     `semantic_reads`, wowstats.analysis.definitions), else the whole file."""
     from . import definitions
@@ -265,7 +271,8 @@ def changed(judged: dict | None, now: dict, finding: dict | None = None) -> list
             continue
         if isinstance(a, dict) or isinstance(b, dict):  # the scoring: say which part moved
             a, b = a if isinstance(a, dict) else {}, b if isinstance(b, dict) else {}
-            out += [f"{k} {p} {a.get(p)} -> {b.get(p)}" for p in sorted(set(a) | set(b)) if a.get(p) != b.get(p)]
+            out += [f"{k} {p} {a.get(p)} -> {b.get(p)}" for p in sorted(set(a) | set(b))
+                    if a.get(p) != b.get(p) and not (k == "scoring" and p in FOREVERDB_SCORING)]
         else:
             out.append(f"{k} {a} -> {b}")
     return out

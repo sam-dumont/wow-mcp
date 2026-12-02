@@ -26,7 +26,10 @@ started from) and checks:
   assistants, so model-written text that merges on its own is a stored
   prompt-injection path (security review 2026-11-20, finding 7); the MCP also
   labels it as data (wowstats.mcp.tools KB_TEXT_TOOLS);
-- size: data/kb/budget.json (tools/kb/lifecycle.over_budget);
+- sweep: data/kb/sweep.json holds only what tools/kb/sweep.py writes, a
+  status and a hash per URL (sweep.problems);
+- no byte or count cap on a file's size (#493): the caps were one day's size
+  plus a margin, with no reader's limit behind them;
 - churn: statements the loader would no longer serve, against the base: at
   most CHURN_MAX in all and CHURN_SHARE of any lane (never a whole lane), so
   a broken fetch or a bad model answer can't wipe a lane;
@@ -38,12 +41,12 @@ started from) and checks:
   60, and every gate passed (2026-11-23);
 - foreverdb (when data/foreverdb/item-sources.json differs from the base):
   its notice, schema and licence files (tools/foreverdb_sources/export.py
-  `problems`), its size (budget.json `foreverdb`), churn against the base
+  `problems`), churn against the base
   (at most FDB_LOST_SHARE of its items gone, no source kind or label
   dropping out, at most FDB_SOURCES_DROP fewer sources, no table and no
   filled field of a source kind going from some to none: fdb_emptied), the coverage of
-  ForeverDB's own picks (tests/data/foreverdb-picks.json: never under the
-  budget's floor, never FDB_COVERAGE_DROP below the base), and the
+  ForeverDB's own picks (tests/data/foreverdb-picks.json: never
+  FDB_COVERAGE_DROP below the base), and the
   instruction patterns on every name in it (the gear advice hands them to
   the players' assistants);
 - paths: every file the change touches is on tools/kb/allowed.py's list
@@ -77,7 +80,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import allowed  # noqa: E402, I001 (tools/kb, beside this file)
-import lifecycle  # noqa: E402, I001
+import sweep  # noqa: E402, I001
 import web  # noqa: E402
 
 from wowstats.analysis import kbschema, verbatim  # noqa: E402
@@ -253,6 +256,17 @@ def instructions_gate(head: dict[str, dict]) -> list[str]:
     return out
 
 
+def sweep_gate(kb_dir: Path = KB) -> list[str]:
+    p = kb_dir / "sweep.json"
+    if not p.exists():
+        return []
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as e:
+        return [f"sweep: `sweep.json`: {e}"]
+    return [f"sweep: `sweep.json`: {e}" for e in sweep.problems(doc)[:20]]
+
+
 def multi_source_gate(base: dict[str, dict], head: dict[str, dict], allow: dict) -> list[str]:
     was = {(name, key, json.dumps(r, sort_keys=True)) for name, key, r in records(base)}
     out = []
@@ -417,15 +431,8 @@ def foreverdb_gate(base_ref: str, root: Path = ROOT) -> tuple[list[str], dict]:
     except ValueError:
         return [f"foreverdb: `{FDB}` isn't JSON"], {}
     out = [f"foreverdb: {p}" for p in fdb.problems(doc, path.parent)]
-    budget = json.loads((KB / "budget.json").read_text(encoding="utf-8")).get("foreverdb") or {}
-    cap = (budget.get("files") or {}).get(FDB)
-    if cap and len(text.encode()) > cap:
-        out.append(f"foreverdb: `{FDB}` is {len(text.encode()):,} bytes, budget {cap:,} (data/kb/budget.json)")
     have, n = picks_covered(doc)
     counts = {"items": len(doc.get("items") or {}), "picks_covered": have, "picks": n}
-    floor = budget.get("picks_floor") or 0
-    if n and have / n < floor:
-        out.append(f"foreverdb: {have} of ForeverDB's {n} picks have a source, under the floor of {floor:.0%}")
     for name, value in strings({k: doc.get(k) for k in ("items", "npcs", "instances")}):
         hit = instruction_shaped(value)
         if hit:
@@ -506,7 +513,7 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
     community = {"community.json": json.loads((kb_dir / "community.json").read_text(encoding="utf-8"))} \
         if (kb_dir / "community.json").exists() else {}
     refused += instructions_gate({**head, **community})
-    refused += [f"size: {o}" for o in lifecycle.over_budget(kb_dir)]
+    refused += sweep_gate(kb_dir)
     fdb, fdb_counts = foreverdb_gate(base_ref) if kb_dir == KB else ([], {})
     refused += fdb
     ch, removed = churn_gate(base, head, today)

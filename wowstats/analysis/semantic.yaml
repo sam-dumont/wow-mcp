@@ -2566,6 +2566,45 @@ fights:
                  eligibility: {where: "_.opener_spell.notnull()", means: "Fights whose opener read."},
                  min_evidence: {count: "_.t.count(where=_.opener_spell.notnull())", at_least: 5, means: "Fights that began with the opener."}}
 
+fight_measures:
+  table: sem_fight_measures
+  description: "The combat log's fights at the newest level with any, one row: what the gear score prices a heal or absorb on use and a proc when struck with (wowstats.itemeffects). No row without the combat log."
+  dimensions:
+    level: {expr: _.level, is_entity: true, description: "The newest level with fights."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+  measures:
+    effect_fights:
+      expr: _.fights.sum()
+      description: "Fights the effect prices rest on."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: fights,
+                 caveats: "Unknown (NULL) without the combat log."}
+    effect_fight_s:
+      expr: _.fight_s.max()
+      description: "A fight's mean length at that level, seconds."
+      metadata: {kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: seconds,
+                 caveats: "One row: group by level. Unknown (NULL) without the combat log."}
+    effect_cycle_s:
+      expr: _.cycle_s.max()
+      description: "A pull's length with the gap to the next fight (gaps over 300 s left out), seconds."
+      metadata: {kind: simple, aggregation: max, time_meaning: event, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "Gaps within a login span, else within one combat log file. Unknown (NULL) with no gap to read."}
+    effect_melee_hits:
+      expr: _.melee_hits.sum()
+      description: "Creature melee swings taken in the fights with their detail."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: hits,
+                 caveats: "Ranged shots and melee abilities aren't told apart from spells in the log's rows: left out."}
+    effect_melee_hits_per_s:
+      expr: _.melee_hits_per_s.max()
+      description: "Melee swings taken a second of fight."
+      metadata: {kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: hits per second,
+                 caveats: "A floor (melee swings only). Unknown (NULL) without any."}
+    effect_damage_per_hit:
+      expr: _.damage_per_hit.max()
+      description: "Mean damage of a melee swing taken."
+      metadata: {kind: simple, aggregation: max, time_meaning: event, evidence_basis: observed, unit: damage,
+                 caveats: "Unknown (NULL) without any melee swing."}
+
 kill_speed:
   table: sem_kill_speed
   description: "Kill speed per login span and level, two quantities kept apart: kill_speed_fight_s (the combat log's fight seconds per kill, basis combatlog) where that span and level has fights, else kill_speed_combat_s (the Recorder's seconds in combat per paid kill, basis recorder). Each row is one basis. The bare speeds move with the mix of fights: character_summary's play.kill_speed gives the like-for-like index (by level, around each change)."

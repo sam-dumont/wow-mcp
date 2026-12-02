@@ -82,10 +82,12 @@ def test_an_enchant_is_worn_gear_owned_since_before(ref):
 
 
 def test_two_hander_against_main_hand(ref):
-    # Staff of Westfall (5 Intellect, 6 Spirit) over Fang of Magmatus (4 Intellect).
-    rows = ([{"_time": at(3), "quest_id": "166", "item": "2042"}], [{"_time": at(1), "items": "271095:1"}], [])
+    # Staff of Westfall (5 Intellect, 6 Spirit, a healing staff's 16 damage) over Giant Tarantula Fang
+    # (1 Stamina). Fang of Magmatus was the main hand here until the item data read its +18 spell power
+    # (2026-12-01): it now beats the staff.
+    rows = ([{"_time": at(3), "quest_id": "166", "item": "2042"}], [{"_time": at(1), "items": "1287:1"}], [])
     rp, _, _ = run(ref, rows, dings((0, 25)))
-    assert rp.at(T0 + timedelta(hours=2))[16].item_id == 271095
+    assert rp.at(T0 + timedelta(hours=2))[16].item_id == 1287
     now = rp.at(T0 + timedelta(hours=4))
     assert now[16].item_id == 2042 and 17 not in now
 

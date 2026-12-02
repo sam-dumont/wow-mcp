@@ -37,7 +37,7 @@ shows the versions used when it was published.
 
 ## Next moves
 
-![Nibbet’s next moves. Equip Deathmage Sash for a waist upgrade from 42% to 50%, run Scarlet Monastery Cathedral, then check Apprentice Riding.](../images/next-moves.webp)
+![Nibbet’s next session: equip Illusionary Rod (68% to 80% on the weapons), save the last 77g 20s for riding at level 40, and look at the 9 guide steps that took over 3× their plan.](../images/next-moves.webp)
 
 Up to 3 things to do now, the most useful first, each with what, where and what blocks it. The
 usual ones:

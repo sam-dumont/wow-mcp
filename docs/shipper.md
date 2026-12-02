@@ -151,9 +151,11 @@ shipper reads that one file (read-only, never more than 64 MB) and:
   it (id and a checksum of each, about 6,500 items, no names);
 - sends the facts of the items the server says it lacks, 500 a post: name,
   slot, armour or weapon type, quality, item level, required level, stat
-  allocations, speed, icon id, sell price;
+  allocations, speed, a weapon's damage spread, icon id, sell price;
 - once per game patch, the game's item-level budget table (`RandPropPoints`,
-  36 kB), which turns the allocations into the tooltip's numbers.
+  36 kB) and its five weapon damage tables (`ItemDamageOneHand`,
+  `TwoHand`, `Ranged`, `Thrown`, `Wand`), which turn the allocations and the
+  speed into the tooltip's numbers.
 
 It reads the file again only when it changed, and asks once a day anyway.
 An item the reference has is never sent. A cache it can't read (a new
@@ -380,6 +382,14 @@ Never a line of the log itself ([the contract](contract.md)). With the
 archive on, each log is also kept gzipped in `combatlog/` (below). When a
 newer shipper reads fights or players better, it reads the logs it still
 has (in `Logs/` or `combatlog/`) once more, by itself.
+
+Its setup report also says how the log stands on your PC (`combatlog`):
+whether there is a `Logs` folder, how many `WoWCombatLog*.txt` it holds, the
+day the newest was last written, and from that file's first line its
+`COMBAT_LOG_VERSION`, whether Advanced Combat Logging was on and whether this
+shipper reads that layout. Your page and the assistant turn that into what
+to do: turn logging on, turn Advanced Combat Logging on, update the shipper,
+or "nothing written since <day>". No line, name or path from the log.
 
 ## Polestar Client's sent.jsonl
 

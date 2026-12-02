@@ -538,12 +538,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uv run --frozen python tools/kb/sweep.py --github
 
-      - name: Size budget issue
-        if: env.MODE == 'review'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: tools/kb/with-oidc.sh uv run --frozen python tools/kb/lifecycle.py --budget-issue
-
       # --- One PR, gated.
       - name: Commit and describe
         id: pr

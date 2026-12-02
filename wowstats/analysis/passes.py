@@ -8,11 +8,12 @@ and judges every finding (wowstats.analysis.drive):
   lanes      ten questions a player asks about their play
              (wowstats.analysis.lanes: kill speed, pulls, deaths, gear,
              talents, route pace, zones, dungeons, sessions, gold), one at a
-             time, most hours at stake first. Each lane brings its facts,
-             measured in code with their sample, basis and what they can't
-             see; the model judges them, cites them by id in findings (the
-             server fills the numbers) and asks what else it wants with
-             play_sql, query_metric and the knowledge base, with no cap;
+             time, kill speed first, then most hours at stake. Each lane
+             brings its facts, measured in code with their sample, basis
+             and what they can't see; the model judges them, cites them
+             by id in findings (the server fills the numbers) and asks what
+             else it wants with play_sql, query_metric and the knowledge
+             base, with no cap;
   synthesis  every lane's kept findings, distilled, compared with each
              other (clashes get a reconciling query, then one merged
              finding or both marked doubtful), ranked, and nudges (actions,
@@ -226,8 +227,8 @@ nudges for the shared page.
 
 PROCEDURE = """\
 How a run goes (`next` in every answer says what to do):
-1. lanes: the brief brings the first lane; each analysis_submit(pass="lane") brings the next, most hours at \
-stake first, until all ten are handed in.
+1. lanes: the brief brings the first lane; each analysis_submit(pass="lane") brings the next, kill speed \
+first, then the others by hours at stake, until all ten are handed in.
 2. synthesis: the last lane's answer brings every lane distilled and the synthesis task; hand it in with \
 analysis_submit(pass="synthesis").
 Then tell the player in a few lines what was kept, what the nudges say, and what was refused and why."""

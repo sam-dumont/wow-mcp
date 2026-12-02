@@ -1412,9 +1412,13 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "worn_stats": g["worn_stats"],
         "slots": [{"slot": x["slot_name"],
                    "worn": (x["current"] or {}).get("name") if x["current"] else None,
-                   # BiS, 2nd or "N% of BiS"; null when nothing to measure against
-                   # or when the slot is negligible.
+                   # "BiS" or "N% of BiS" (", 2nd best" beside it when so); null when
+                   # nothing to measure against or when the slot is negligible.
                    "worn_standing": (x.get("standing") or {}).get("label"),
+                   # The badge's colour on the page: bis (97%+ of the best), epic, rare or null.
+                   "worn_tier": (x.get("standing") or {}).get("tier"),
+                   # The better item a reach rule left out of the standing, and which rule.
+                   **({"left_out": x["left_out"]["says"]} if x.get("left_out") else {}),
                    # Nothing for this slot matters much at this level (gear.mark_negligible):
                    # no BiS, no pick, no percents; say negligible_why instead.
                    **({"negligible": True, "negligible_why": x["negligible"]} if x.get("negligible") else {}),
@@ -1431,6 +1435,8 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                                       "have": p["have"], "level": p.get("level"),
                                       "where": [_src_text(s) for s in p.get("sources") or []] or None}
                                      for p in x["parts"]]} for x in a.get("weapon_setups") or []],
+        # What every standing measures against: say it with any standing.
+        "standing_against": a["badges"]["title"],
         "mode": a["mode"]["label"], "mode_from": mode_from,
         # Whether PvP rewards were sources, and why: always in the PvP mode.
         "pvp_rewards": {"counted": a["pvp_rewards"]["on"],
@@ -1446,8 +1452,11 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "picked on the gear page (Leveling when none; PvP, PvE): each stat times its weight, % hit and "
                "crit lines as ratings (10 and 14 a percent), school "
                "damage on top of spell power, weapon DPS (ranged for hunters), a wand's DPS in Leveling for "
-               "priests, mages and warlocks, armour, set bonuses shared over the set's pieces; procs and on-use "
-               f"count zero. So a slot whose best item is worth under {gearmod.NEGLIGIBLE_SHARE:.0%} of the worn "
+               "priests, mages and warlocks, armour, set bonuses shared over the set's pieces; a proc or on-use "
+               "effect as the stats wowstats.itemeffects prices it at (WoWSims Forever's level-60 value at "
+               "every level, or arithmetic on the game's facts and the character's own fights), its item's "
+               "`effect` line saying what it counts as or why it is not counted. "
+               f"So a slot whose best item is worth under {gearmod.NEGLIGIBLE_SHARE:.0%} of the worn "
                "gear (most levelling trinkets) carries negligible: true and negligible_why, and no BiS, pick or "
                "percents: say negligible_why, never call such an item BiS. "
                "Credit `source` (name and link) whenever you show a score or a standing. "
@@ -1667,7 +1676,7 @@ def t_sanity_check(ctx: Ctx, args: dict) -> dict:
     deaths = [{k: d.get(k) for k in ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap")}
               for d in ov["deaths_detail"]]
     fights, kills = combatlog_rows(metrics(ctx, char))
-    log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char))
+    log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char), setup=setup_combatlog(ctx))
     times = [parse_t(d["t"]).timestamp() for d in deaths if d.get("t")]
     inside = sum(any(a - coverage.KILL_BEFORE_S <= t <= b + coverage.KILL_AFTER_S for a, b, *_ in fights)
                  for t in times)
@@ -1853,7 +1862,8 @@ TOOLS: tuple[Tool, ...] = (
                  "limit": lim(50)}), t_inventory),
     Tool("gear", "Gear upgrades",
          "Gear advice on ForeverDB.net's weights (credit `source`): per slot the worn item and its standing "
-         "(BiS, 2nd, % of BiS), the best item now and within 3 levels, gain and source; then the upgrades, "
+         "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; "
+         "then the upgrades, "
          "held or in this zone first. Say each `line` as is. `spec`: another spec; `mode`: lvl, pvp or pve. "
          "`options`: all ways to upgrade. `export`: the weights as text for the Forever Leveling BiS addon.",
          schema({"char": CHAR, "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},
@@ -2199,6 +2209,13 @@ def combatlog_rows(m: Metrics | None) -> tuple[list[tuple], list[float]]:
     return fights, kills
 
 
+def setup_combatlog(ctx: Ctx) -> dict | None:
+    """The combat log on the player's PC, as the shipper's newest setup
+    report says (missing.setup `combatlog`), None from a shipper that
+    doesn't say."""
+    return (_snapshot(ctx).get("setup") or {}).get("combatlog")
+
+
 def combatlog_read(ctx: Ctx, char: str) -> tuple[tuple[int, str | None], dict | None]:
     """What the store holds of the character's combat log besides its
     fights (feed wow-combatlog), for wowstats.coverage.combatlog:
@@ -2283,7 +2300,8 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
-        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), *combatlog_read(ctx, char))
+        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), *combatlog_read(ctx, char),
+                                              setup=setup_combatlog(ctx))
         return cov
 
     try:

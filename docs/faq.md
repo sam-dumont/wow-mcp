@@ -57,7 +57,12 @@ without damage numbers), or with `lines` and no fight when the log's lines
 arrived but no fights were summed from them (a shipper up to 0.13.5 sent
 the lines only; the next one sums the fights and sends no line),
 `complete` otherwise. `logged` says from when to when the log was read,
-and whether Advanced Combat Logging was on.
+and whether Advanced Combat Logging was on. With no fight, the shipper's
+setup report says why, and the `fix` says it: no combat log on your PC
+(type `/combatlog`), Advanced Combat Logging off in the newest file, a
+layout the shipper doesn't read (update it), or the newest file older than
+your last kill. A shipper from 0.13.9 or before says none of this, and the fix
+is the general line.
 
 ### What counts as a fight?
 

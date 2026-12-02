@@ -3,7 +3,6 @@
     uv run python tools/kb/lifecycle.py --dry-run        # the report, nothing written
     uv run python tools/kb/lifecycle.py --no-fetch       # apply, without reading sources
     uv run --group kb python tools/kb/lifecycle.py --summary <file>   # the weekly job
-    uv run python tools/kb/lifecycle.py --budget-issue   # the budget's one issue (GH_TOKEN)
 
 The weekly `review` mode of kb-refresh runs it after the meta pass, in the same
 PR. In order:
@@ -46,9 +45,12 @@ PR. In order:
    listed.
 8. compact: `sources` dropped when it only repeats source_url; one record
    per line.
-9. budget: data/kb/budget.json caps each file and the total. Over: one issue
-   (label kb-watch), and tests/test_kb_budget.py fails, so the KB is
-   consolidated instead of grown.
+
+No size budget (#493): the byte caps of data/kb/budget.json were the
+sizes of one day plus a margin, set by earlier agent work, with no reader's
+limit behind them. What keeps the base small is the steps above: superseded
+and expired statements leave, folded passes merge into their lanes. The PR
+body still shows each file's size before and after.
 
 Retired statements leave the tree; git history is the archive.
 """
@@ -603,38 +605,12 @@ def compact(tree: dict) -> None:
                 r.pop("sources")
 
 
-# ------------------------------------------------------------------ 9. budget
+# ------------------------------------------------------------------ sizes (the PR body's table)
 
 
 def sizes(kb_dir: Path = KB) -> dict[str, int]:
     return {str(p.relative_to(kb_dir)): p.stat().st_size for p in sorted(kb_dir.rglob("*"))
-            if p.is_file() and p.suffix in (".json", ".md") and p.name != "budget.json"}
-
-
-def over_budget(kb_dir: Path = KB, budget: dict | None = None) -> list[str]:
-    """What is over its budget (data/kb/budget.json), as lines; [] when fine."""
-    budget = budget or json.loads((kb_dir / "budget.json").read_text(encoding="utf-8"))
-    have = sizes(kb_dir)
-    out = []
-    for f, n in have.items():
-        cap = budget["files"].get(f, budget["default"])
-        if n > cap:
-            out.append(f"`{f}`: {n:,} bytes, budget {cap:,}" + ("" if f in budget["files"] else " (default)"))
-    total = sum(have.values())
-    if total > budget["total"]:
-        out.append(f"total: {total:,} bytes, budget {budget['total']:,}")
-    return out
-
-
-def budget_body(over: list[str]) -> str | None:
-    if not over:
-        return None
-    return ("The knowledge base is over its size budget (`data/kb/budget.json`, `tools/kb/lifecycle.py`):\n\n"
-            + "\n".join(f"- {x}" for x in over)
-            + "\n\nConsolidate instead of raising the budget: merge statements that say the same thing (one "
-              "statement, several sources), shorten wordy ones, drop what a newer statement replaced "
-              "(`superseded_by`), give time-bound ones an `expires`. Raise a budget only for a new lane or a "
-              "real gain in coverage, and say why in the PR. This issue closes itself once under budget.\n")
+            if p.is_file() and p.suffix in (".json", ".md")}
 
 
 # ------------------------------------------------------------------ the run
@@ -660,7 +636,7 @@ def run(tree: dict, today: date, fetch=None, client=None, meter=None, memo: dict
     return report
 
 
-def summary(report: dict, before: dict[str, int], after: dict[str, int], over: list[str]) -> str:
+def summary(report: dict, before: dict[str, int], after: dict[str, int]) -> str:
     def safe(t: str) -> str:  # model text in a PR body: no link syntax, no @mention
         return re.sub(r"[\[\]<>`]", "", " ".join(str(t).split())[:160]).replace("@", "@​")
 
@@ -686,8 +662,6 @@ def summary(report: dict, before: dict[str, int], after: dict[str, int], over: l
     if report["refused"]:
         parts.append(f"**Refused proposals ({len(report['refused'])})**, not kept in the tree:\n"
                      + "\n".join(f"- {safe(t)}" for t in report["refused"][:30]))
-    if over:
-        parts.append("**Over budget**:\n" + "\n".join(f"- {x}" for x in over))
     return "\n\n".join(parts) + "\n"
 
 
@@ -696,15 +670,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--today", help="YYYY-MM-DD (default: today, UTC)")
     ap.add_argument("--dry-run", action="store_true", help="the report, nothing written")
     ap.add_argument("--no-fetch", action="store_true", help="don't re-verify stale statements (no network)")
-    ap.add_argument("--budget-issue", action="store_true",
-                    help="only check the budget and keep its issue (GH_TOKEN); nothing else runs")
     ap.add_argument("--summary", help="append the PR body's lifecycle section here")
     a = ap.parse_args(argv)
-    if a.budget_issue:  # its own step: the one given GH_TOKEN, never the model
-        over = over_budget()
-        print(web.keep_issue(web.GitHub(web.repo()), "budget", LABEL,
-                             "KB over its size budget", budget_body(over)))
-        return 0
     today = date.fromisoformat(a.today) if a.today else datetime.now(UTC).date()
     before = sizes()
     tree = load()
@@ -725,12 +692,11 @@ def main(argv: list[str] | None = None) -> int:
     if meter is not None:
         refresh.step_summary(meter, "Re-verification (tools/kb/lifecycle.py)")
     after = sizes()
-    over = over_budget()
     print(json.dumps({**{k: len(v) for k, v in report.items()}, "written": written, "before": sum(before.values()),
-                      "after": sum(after.values()), "budget": "over" if over else "fine"}, indent=1))
+                      "after": sum(after.values())}, indent=1))
     if a.summary:
         with open(a.summary, "a", encoding="utf-8") as f:
-            f.write("\n" + summary(report, before, after, over))
+            f.write("\n" + summary(report, before, after))
     if gh_out := os.environ.get("GITHUB_OUTPUT"):
         with open(gh_out, "a", encoding="utf-8") as f:
             f.write(f"changed={1 if written else 0}\n")

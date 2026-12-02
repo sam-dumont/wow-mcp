@@ -23,7 +23,7 @@ CREDITS = re.compile(r"\bcreditEl\(|\bdollBadges\(")
 # badgeFor and itemChip draw an item's badge only when its row carries
 # bis_pct, which only the scored answers' rows do (the advice, dungeons,
 # moves: credited above); loot and snapshot rows never carry one.
-FORMATTERS = {"upText", "upLine", "upShort", "gainText", "gainLine", "bisTier", "badgeFor", "creditEl"}
+FORMATTERS = {"upText", "upLine", "upShort", "gainText", "gainLine", "badgeFor", "creditEl"}
 DECL = re.compile(r"^(?:async\s+)?function\s+(\w+)|^const\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>", re.M)
 
 

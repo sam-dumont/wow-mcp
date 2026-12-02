@@ -8,7 +8,7 @@ description: 'Gear advice for a WoW Forever character from the wow-stats tools: 
 The `gear` tool scores the worn gear with ForeverDB.net's weights and knows every source. Use it before
 anything else; don't search the web for BiS lists and don't write SQL for gear.
 
-1. `gear`: per slot the worn item, its standing (BiS, 2nd, % of BiS) and the best item now and within
+1. `gear`: per slot the worn item, its standing (BiS or % of BiS, against what you can get: say which rule left a better item out when it says so) and the best item now and within
    3 levels. Say each `line` as it is ("70% → 91% on your chest"). Credit its `source`.
    Another spec: `spec`. Raids, dungeons at 60 or PvP: `mode` (`pve`, `pvp`). PvP rewards as sources: `pvp`.
 2. "How do I get it?": `gear` with `options` set to true. Per slot every way to an upgrade with its cost:
