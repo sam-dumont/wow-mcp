@@ -171,6 +171,65 @@ shadow damage 1.43, spell damage 1.16, mp5 0.42, intellect 0.03, stamina 0.
 | Stamina through deaths | none | not shipped | opinion only | not priced |
 | Level 60 is a raid sim | - | wowsims at 60 | Pawn is a level-60 scale | 60 keeps the existing table |
 
+## Two variants compared (shadow priest)
+
+The full model (above) against a simple one, `wowstats/levelsimple.py`: spell damage 1; crit, hit, school
+damage and the wand from one-line conversions per level over a damage mix per bracket the file states (not
+derived); the rest arithmetic only for spirit, intellect, stamina, mp5 and armour, after one declared rotation
+per class, with the talents a levelling build has at each level listed, not searched. It reads the same
+stored game tables and none of the full model's results.
+
+| Bracket | spi full / simple | mp5 | crit (1%) | hit (1%) | wand (1 DPS) | int | sta |
+|---|---|---|---|---|---|---|---|
+| 1-10 | 0.11 / 0 | 0.19 / 0 | 0.47 / 0.35 | 1.12 / 1.47 | 0 / 5.7 | 0.07 / 0.05 | 0 / 0 |
+| 11-20 | 0.40 / 0 | 0.56 / 0 | 0.43 / 0.34 | 1.57 / 3.25 | 5.0 / 11.3 | 0.03 / 0.03 | 0 / 0 |
+| 21-30 | 2.70 / 0.72 | 1.06 / 0 | 0.66 / 0.68 | 1.77 / 2.83 | 8.9 / 9.2 | 0.03 / 0.03 | 0 / 0 |
+| 31-40 | 1.24 / 0.84 | 1.68 / 0 | 1.08 / 1.16 | 1.46 / 3.83 | 4.4 / 9.0 | 0.03 / 0.03 | 0 / 0 |
+| 41-50 | 0.96 / 0.35 | 1.71 / 0 | 1.59 / 2.30 | 0.22 / 0.80 | 0.7 / 1.5 | 0.03 / 0.05 | 0 / 0 |
+| 51-59 | 0.84 / 0.44 | 2.03 / 0 | 2.10 / 2.93 | 0 / 0 | 0 / 0 | 0.04 / 0.05 | 0 / 0 |
+
+Pairs of items a priest can use in the same slot within 5 item levels, scored with the repo's scorer
+(effects left out); the share where two tables pick a different item:
+
+| Level | Pairs | full vs simple | full vs ForeverDB | simple vs ForeverDB |
+|---|---|---|---|---|
+| 15 | 13,749 | 64.5% | 15.5% | 71.1% |
+| 25 | 29,060 | 4.4% | 25.2% | 21.7% |
+| 35 | 47,950 | 3.0% | 25.0% | 24.1% |
+| 45 | 68,685 | 3.8% | 25.0% | 23.0% |
+| 55 | 102,962 | 20.0% | 40.6% | 24.6% |
+
+Staff of Lore against Staff of the Shade: the simple variant agrees with the full one (45: 46.5 to 37.0;
+full 57.5 to 37.0).
+
+Where they split, the cause is one thing: **which pool binds the rest**. A rest is max(drinking, eating), so
+the stat that refills the binding pool takes the whole downtime value and the other none. The simple variant's
+declared rotation (one Shadow Word: Pain, two Mind Blasts, then the filler) spends less mana than the full
+model's best rotation, so health binds: mp5 drops to 0 and armour gets a little. At 55 the ten widest splits
+are all mp5 against armour pieces; the full model's own cycle sides with the full table on nine (the tenth a
+tie), which says the two disagree on the mana spent per kill, not which is right: the player's fights decide
+that (`fights.power_start - power_end`, the `rest` segments). At 15 the simple variant's stated mix puts a
+fifth of the damage on a wand the full model's rotation doesn't fire yet.
+
+Size: full 376 lines (model) + about 330 of the generator's spec part; per spec it needs its spell families,
+the meaning of each priced talent (about 10 numbers from the client a talent, coded in a hook), its
+rotation as a timeline hook. Simple 233 lines; per class a damage mix (6 brackets x 4 numbers), a rotation
+(6 rows) and a talent order (9 entries), all stated by hand.
+
+Consensus (Warcraft Tavern's Spirit > Spell Power > Intellect > Stamina while wanding): per budget point,
+21-30, full gives spirit 2.70 against spell damage 1.16 (spirit first, as the guide); simple 0.72 against 1.16
+(spell damage first). Both put intellect near 0 and stamina at 0, against every guide.
+
+## Every class
+
+`wowstats/levelspecs.py` declares all 27 specs: family, resource, pet, the build a healer or tank levels in
+(its class's damage build: solo kills are what the model prices, and the class guides level them so), and
+`status`: "modelled" or "not modelled yet: ForeverDB table". The data file carries every spec with its status;
+only a modelled one reaches the scorer. The cycle, the finite differences, the bracket averaging, the split
+and `weights_for` don't know the class. A spec supplies its generator inputs (`SUPPLIES` in
+tools/level_weights/export.py) and its model hooks (`HOOKS` in wowstats/levelmodel.py: resource, stats,
+timeline, damage, fillers, and the talents that change hit, crit bonus, spirit and damage taken).
+
 ## Generalising
 
 Per class: its rotation (spells, talents that change it), its resource (mana as here; rage and energy have no

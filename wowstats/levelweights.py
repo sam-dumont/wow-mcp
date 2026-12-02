@@ -58,7 +58,7 @@ def for_level(cls: str, key: str, level) -> dict | None:
     estimate}, None when the file doesn't cover them."""
     d = data()
     spec = ((d or {}).get("specs") or {}).get(f"{cls}/{key}")
-    if not spec or not isinstance(level, (int, float)):
+    if not spec or spec.get("status") != "modelled" or not isinstance(level, (int, float)):
         return None
     for b in spec.get("brackets") or []:
         if b["from"] <= level <= b["to"]:

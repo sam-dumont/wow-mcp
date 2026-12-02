@@ -72,6 +72,7 @@
  },
  "inputs": {
   "PRIEST/shadow": {
+   "spec": "PRIEST/shadow",
    "client": {
     "spells": {
      "dot": [
@@ -887,6 +888,7 @@
       "tree": "Discipline"
      }
     },
+    "main_tree": "Shadow",
     "water": [
      {
       "item": 159,
@@ -2963,6 +2965,10 @@
  },
  "specs": {
   "PRIEST/shadow": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": false,
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (haste, spell penetration...) keeps today's Leveling table",
@@ -7806,6 +7812,176 @@
      }
     }
    ]
+  },
+  "PRIEST/discipline": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": false,
+   "build": "PRIEST/shadow",
+   "why": "a healer levels in its class's damage build: solo kills are what the model prices",
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "PRIEST/holy": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": false,
+   "build": "PRIEST/shadow",
+   "why": "a healer levels in its class's damage build: solo kills are what the model prices",
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "MAGE/arcane": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "MAGE/fire": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "MAGE/frost": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "WARLOCK/affliction": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": true,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "WARLOCK/demonology": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": true,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "WARLOCK/destruction": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": true,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "SHAMAN/elemental": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "SHAMAN/enhancement": {
+   "family": "mana melee",
+   "resource": "mana",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "SHAMAN/restoration": {
+   "family": "mana melee",
+   "resource": "mana",
+   "pet": false,
+   "build": "SHAMAN/enhancement",
+   "why": "a healer levels in its class's damage build: solo kills are what the model prices",
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "PALADIN/retribution": {
+   "family": "mana melee",
+   "resource": "mana",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "PALADIN/holy": {
+   "family": "mana melee",
+   "resource": "mana",
+   "pet": false,
+   "build": "PALADIN/retribution",
+   "why": "a healer levels in its class's damage build: solo kills are what the model prices",
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "PALADIN/protection": {
+   "family": "mana melee",
+   "resource": "mana",
+   "pet": false,
+   "build": "PALADIN/retribution",
+   "why": "a tank levels in its class's damage build: solo kills are what the model prices",
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "DRUID/balance": {
+   "family": "caster",
+   "resource": "mana",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "DRUID/feral": {
+   "family": "energy melee",
+   "resource": "energy",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "DRUID/restoration": {
+   "family": "energy melee",
+   "resource": "energy",
+   "pet": false,
+   "build": "DRUID/feral",
+   "why": "a healer levels in its class's damage build: solo kills are what the model prices",
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "WARRIOR/arms": {
+   "family": "rage melee",
+   "resource": "rage",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "WARRIOR/fury": {
+   "family": "rage melee",
+   "resource": "rage",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "WARRIOR/protection": {
+   "family": "rage melee",
+   "resource": "rage",
+   "pet": false,
+   "build": "WARRIOR/arms",
+   "why": "a tank levels in its class's damage build: solo kills are what the model prices",
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "ROGUE/assassination": {
+   "family": "energy melee",
+   "resource": "energy",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "ROGUE/combat": {
+   "family": "energy melee",
+   "resource": "energy",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "ROGUE/subtlety": {
+   "family": "energy melee",
+   "resource": "energy",
+   "pet": false,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "HUNTER/beastmastery": {
+   "family": "hunter",
+   "resource": "mana",
+   "pet": true,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "HUNTER/marksmanship": {
+   "family": "hunter",
+   "resource": "mana",
+   "pet": true,
+   "status": "not modelled yet: ForeverDB table"
+  },
+  "HUNTER/survival": {
+   "family": "hunter",
+   "resource": "mana",
+   "pet": true,
+   "status": "not modelled yet: ForeverDB table"
   }
  }
 }

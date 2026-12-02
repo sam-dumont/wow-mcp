@@ -132,6 +132,16 @@ WAND_WINDOW = 5
 WAND_SUBCLASS = 19
 CREATURE_TYPES = {"1", "2", "3", "4", "5", "6", "7", "9", "10"}  # beasts to mechanicals; no critters (8)
 SPEC = "PRIEST/shadow"
+# What a modelled spec supplies to this generator, in one place: its class,
+# its rotation's spell families (client names), the ranks no trainer
+# teaches, the talents the model prices and what their client numbers mean,
+# its tree and the off-tree talents its levelling build takes, its filler
+# weapon (the wand: casters). The model's side is wowstats.levelmodel.HOOKS;
+# what each spec is and which build it levels in, wowstats.levelspecs.
+SUPPLIES = {
+    "PRIEST/shadow": {"class": "PRIEST", "families": FAMILIES, "start_ranks": START_RANKS, "talents": TALENTS,
+                      "tree": "Shadow", "off_tree": OFF_TREE, "wand": True},
+}
 FALLBACK_KEYS = "every other stat (haste, spell penetration...) keeps today's Leveling table"
 
 
@@ -147,7 +157,7 @@ def _num(v) -> float:
     return float(v or 0)
 
 
-def client_inputs(wago: Path) -> dict:
+def client_inputs(wago: Path, sup: dict) -> dict:
     eff: dict[str, list] = {}
     for r in _csv(wago, "SpellEffect"):
         eff.setdefault(r["SpellID"], []).append(r)
@@ -157,17 +167,17 @@ def client_inputs(wago: Path) -> dict:
     cast = {r["ID"]: _num(r["Base"]) for r in _csv(wago, "SpellCastTimes")}
     cds = {r["SpellID"]: r for r in _csv(wago, "SpellCooldowns") if r["DifficultyID"] == "0"}
     power = {r["SpellID"]: _num(r["ManaCost"]) for r in _csv(wago, "SpellPower") if r["OrderIndex"] == "0"}
-    ref = json.loads(CLASSREF.read_text(encoding="utf-8"))["classes"]["PRIEST"]
-    ranks: dict[str, list] = {f: [] for f in FAMILIES}
+    ref = json.loads(CLASSREF.read_text(encoding="utf-8"))["classes"][sup["class"]]
+    ranks: dict[str, list] = {f: [] for f in sup["families"]}
     for lvl, rows in ref["spells"].items():
         for s in rows:
-            for fam, (name, _, _) in FAMILIES.items():
+            for fam, (name, _, _) in sup["families"].items():
                 if s["name"] == name:
                     ranks[fam].append((int(lvl), s["id"]))
-    for fam, sid in START_RANKS.items():
+    for fam, sid in sup["start_ranks"].items():
         ranks[fam].append((int(levels[str(sid)]["BaseLevel"]), sid))
     spells: dict[str, list] = {}
-    for fam, (name, school, crits) in FAMILIES.items():
+    for fam, (name, school, crits) in sup["families"].items():
         out = []
         for avail, sid in sorted(ranks[fam]):
             e = [r for r in eff[str(sid)] if r["EffectIndex"] == "0"][0]
@@ -195,7 +205,7 @@ def client_inputs(wago: Path) -> dict:
     for r in _csv(wago, "CurvePoint"):
         curve.setdefault(r["CurveID"], []).append((_num(r["Pos_0"]), _num(r["Pos_1"])))
     talents = {}
-    for name, how in TALENTS.items():
+    for name, how in sup["talents"].items():
         t = {"max": tal[name]["max"], "gate": tal[name]["gate"], "needs": tal[name]["needs"],
              "row": tal[name]["row"], "col": tal[name]["col"]}
         if "fixed" in how:
@@ -216,7 +226,7 @@ def client_inputs(wago: Path) -> dict:
         talents[name] = t
     # all of the shadow tree, for the talent path's fillers and gates
     tree = {n: {"max": v["max"], "gate": v["gate"], "needs": v["needs"], "row": v["row"], "col": v["col"],
-                "tree": v["tree"]} for n, v in tal.items() if v["tree"] == "Shadow" or n in OFF_TREE}
+                "tree": v["tree"]} for n, v in tal.items() if v["tree"] == sup["tree"] or n in sup["off_tree"]}
     # water and food
     sparse = {r["ID"]: r for r in _csv(wago, "ItemSparse")}
     ie = {r["ID"]: r for r in _csv(wago, "ItemEffect")}
@@ -235,7 +245,8 @@ def client_inputs(wago: Path) -> dict:
                         "per_5s": _num(e["EffectBasePointsF"])})
         return out
 
-    return {"spells": spells, "talents": talents, "tree": tree, "water": regen(WATER), "food": regen(FOOD)}
+    return {"spells": spells, "talents": talents, "tree": tree, "main_tree": sup["tree"], "water": regen(WATER),
+            "food": regen(FOOD)}
 
 
 def sod_inputs(sod: Path) -> dict:
@@ -297,7 +308,7 @@ def level_inputs(src: dict, L: int) -> dict:
     def tier(rows: list) -> dict:
         return max((r for r in rows if r["req"] <= L), key=lambda r: r["req"])
 
-    inp = {"level": L, "spells": spells, "talents": src["client"]["talents"],
+    inp = {"spec": src["spec"], "level": L, "spells": spells, "talents": src["client"]["talents"],
             "mob": src["cmangos"]["mob"][str(L)], "base": src["cmangos"]["base"][str(L)],
             "crit": {"per_int": src["sod"]["per_int"][str(L)], "base": src["sod"]["base"]},
             "water": {"mana_per_s": tier(src["client"]["water"])["per_5s"] / 5},
@@ -306,11 +317,12 @@ def level_inputs(src: dict, L: int) -> dict:
     inp["gap_s"] = max(0.0, RULES["reference_kill_s"] - t_kill)
     b = inp["base"]
     inp["pool"] = {"int": b["int"], "sta": b["sta"], "base_mana": b["base_mana"], "base_hp": b["base_hp"]}
-    wands = src["wands"]
-    near = [w for w in wands if L - WAND_WINDOW <= w["from"] <= L] or [max(
-        (w for w in wands if w["from"] <= L), key=lambda w: w["from"], default={"dps": 0.0, "speed_s": 1.5})]
-    inp["wand"] = {"dps": statistics.median(w["dps"] for w in near)}
-    inp["spells"]["wand"] = {"speed_s": statistics.median(w["speed_s"] for w in near), "school": "wand"}
+    if src.get("wands"):
+        wands = src["wands"]
+        near = [w for w in wands if L - WAND_WINDOW <= w["from"] <= L] or [max(
+            (w for w in wands if w["from"] <= L), key=lambda w: w["from"], default={"dps": 0.0, "speed_s": 1.5})]
+        inp["wand"] = {"dps": statistics.median(w["dps"] for w in near)}
+        inp["spells"]["wand"] = {"speed_s": statistics.median(w["speed_s"] for w in near), "school": "wand"}
     inp["session_s"] = RULES["reference_session_s"]
     inp["killing_blow_share"] = RULES["reference_killing_blow_share"]
     return inp
@@ -356,7 +368,7 @@ def talent_path(src: dict) -> dict[int, dict]:
             gain, pick = max(options, default=(0.0, None))
             if pick is None or gain <= 1e-9:
                 pick = min((n for n in tree if _legal(tree, ranks, n) and n not in priced
-                            and tree[n]["tree"] == "Shadow"),
+                            and tree[n]["tree"] == src["client"]["main_tree"]),
                            key=lambda n: (tree[n]["row"], tree[n]["col"]), default=None)
                 if pick is None:
                     break
@@ -421,9 +433,21 @@ def wand_inputs() -> list[dict]:
 
 
 def build(wago: Path, cmangos: Path, sod: Path) -> dict:
-    src = {"client": client_inputs(wago), "sod": sod_inputs(sod), "cmangos": cmangos_inputs(cmangos),
-           "wands": wand_inputs()}
-    src = json.loads(json.dumps(src))  # the stored shape (string keys), so --check computes from the same
+    from wowstats import levelspecs
+
+    shared = {"sod": sod_inputs(sod), "cmangos": cmangos_inputs(cmangos)}
+    inputs = {}
+    for spec, sup in SUPPLIES.items():
+        src = {"spec": spec, "client": client_inputs(wago, sup), **shared,
+               "wands": wand_inputs() if sup["wand"] else []}
+        inputs[spec] = json.loads(json.dumps(src))  # the stored shape (string keys): --check computes from the same
+    specs = {}
+    for spec, decl in levelspecs.DECLARED.items():
+        if spec in inputs:
+            specs[spec] = {**decl, "status": levelspecs.MODELLED, "mode": "lvl", "estimate": "reference",
+                           "fallback": FALLBACK_KEYS, **compute(inputs[spec])}
+        else:
+            specs[spec] = {**decl, "status": levelspecs.NOT_YET}
     return {
         "schema": SCHEMA,
         "about": "Levelling stat weights per spec and level bracket from our kills-per-hour model "
@@ -441,8 +465,8 @@ def build(wago: Path, cmangos: Path, sod: Path) -> dict:
                    "cmangos_formulas": {"repo": "https://github.com/cmangos/mangos-classic",
                                         "commit": CMANGOS_SOURCE, "licence": "GPL-2.0",
                                         "use": "formulas cited as facts, no code copied"}},
-        "inputs": {SPEC: src},
-        "specs": {SPEC: {"mode": "lvl", "estimate": "reference", "fallback": FALLBACK_KEYS, **compute(src)}},
+        "inputs": inputs,
+        "specs": specs,
     }
 
 

@@ -149,3 +149,33 @@ def test_the_installed_package_reads_its_own_copy(tmp_path):
     pkg = tmp_path / "wowstats"
     assert levelweights.files(pkg)[0] == pkg / "data" / "level-weights.json"
     assert levelweights.FILES[1] == ROOT / "data" / "level-weights.json"
+
+
+def test_every_spec_says_whether_it_is_modelled(doc):
+    """27 specs, each modelled or not modelled yet; only a modelled one
+    reaches the scorer, the rest keep ForeverDB's Leveling table."""
+    from wowstats import levelspecs
+
+    specs = doc["specs"]
+    assert set(specs) == set(levelspecs.DECLARED) and len(specs) == 27
+    assert {s["status"] for s in specs.values()} == {levelspecs.MODELLED, levelspecs.NOT_YET}
+    assert specs["PRIEST/holy"]["build"] == "PRIEST/shadow" and "brackets" not in specs["PRIEST/holy"]
+    assert levelweights.for_level("MAGE", "frost", 45) is None
+
+
+def test_the_simple_variant_stands_alone(doc):
+    """Variant 2 reads the stored game tables, never variant 1's results,
+    and still ranks Staff of Lore over Staff of the Shade in the 40s."""
+    import ast
+
+    from wowstats import levelsimple
+
+    tree = ast.parse((ROOT / "wowstats" / "levelsimple.py").read_text(encoding="utf-8"))
+    names = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+    names |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    assert not names & {"levelmodel", "levelweights", "wowstats.levelmodel"}
+    ref = gear.reference()
+    flat, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
+    b = next(b for b in levelsimple.brackets(doc["inputs"][SPEC], "PRIEST", ex.RULES) if b["from"] == 41)
+    w = {**flat, **b["weights"]}
+    assert gear.score_with(ref.item(10826), w) > gear.score_with(ref.item(2549), w)
