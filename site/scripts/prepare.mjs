@@ -121,6 +121,7 @@ const SECTIONS = [
   { dir: "game-data", label: "Game data", pages: [
     { src: "docs/reference/addons.md", label: "Addons it reads" },
     { src: "docs/gear-reference.md", label: "Gear upgrades" },
+    { src: "docs/level-weights.md", label: "Levelling stat weights" },
     { src: "docs/gear-source-review.md", label: "Gear source review" },
     { src: "docs/recipe-acquisition-audit.md", label: "Recipe acquisition audit" },
     { src: "docs/route-reference.md", label: "Route times" },

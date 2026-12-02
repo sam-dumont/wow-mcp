@@ -1,0 +1,121 @@
+"""Levelling stat weights from our own model (wowstats.levelmodel,
+wowstats.levelweights, tools/level_weights/export.py, 2026-12-02): the
+stored file follows from its stored inputs (--check), the model's
+mechanisms, and the gear scorer's Leveling mode reading it. About 3 s: the
+check runs the model once over the stored inputs; the rest are lookups."""
+
+from __future__ import annotations
+
+import functools
+import importlib.util
+import json
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from wowstats import gear, levelmodel, levelweights
+
+ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("level_weights_export", ROOT / "tools" / "level_weights" / "export.py")
+ex = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ex)
+
+SPEC = "PRIEST/shadow"
+STAFF_OF_LORE, STAFF_OF_THE_SHADE = 10826, 2549
+
+
+@pytest.fixture(scope="module")
+def doc() -> dict:
+    return json.loads(ex.OUT.read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def checked(doc):
+    """compute() once per stored input set: the check and the tamper test share it."""
+    real = ex.compute
+    memo = functools.lru_cache(maxsize=4)(lambda key: real(json.loads(key)))
+    ex.compute = lambda src: json.loads(json.dumps(memo(json.dumps(src, sort_keys=True))))
+    yield ex
+    ex.compute = real
+
+
+def test_check_passes_on_the_stored_file(checked):
+    assert checked.check() == []
+
+
+def test_check_catches_a_changed_weight(checked, doc, tmp_path):
+    bad = json.loads(json.dumps(doc))
+    bad["specs"][SPEC]["brackets"][4]["weights"]["spi"] += 0.5
+    p = tmp_path / "level-weights.json"
+    p.write_text(json.dumps(bad), encoding="utf-8")
+    assert any("brackets" in b for b in checked.check(p))
+
+
+def test_every_bracket_is_normalised_to_spell_damage(doc):
+    br = doc["specs"][SPEC]["brackets"]
+    assert [(b["from"], b["to"]) for b in br] == ex.BRACKETS
+    assert all(b["weights"]["sp"] == 1.0 and b["weights"]["dmgheal"] == 1.0 for b in br)
+
+
+def _level(doc, L: int) -> tuple[dict, dict]:
+    src = doc["inputs"][SPEC]
+    return ex.level_inputs(src, L), doc["specs"][SPEC]["levels"][str(L)]["talents"]
+
+
+def test_spirit_tap_raises_spirit_and_nothing_left_to_drink_prices_it_zero(doc):
+    inp, tal = _level(doc, 45)
+    with_tap = levelmodel.weights(levelmodel.Stats(), inp, tal, ex.RULES)["weights"]["spi"]
+    without = levelmodel.weights(levelmodel.Stats(), inp, {k: v for k, v in tal.items() if k != "Spirit Tap"},
+                                 ex.RULES)["weights"]["spi"]
+    assert with_tap > without > 0
+    long_gap = {**inp, "gap_s": 600.0}  # the gap's regeneration refills everything: no drinking
+    assert levelmodel.weights(levelmodel.Stats(), long_gap, tal, ex.RULES)["weights"]["spi"] == 0
+
+
+def test_hit_is_worth_nothing_at_the_spell_miss_floor(doc):
+    inp, tal = _level(doc, 45)
+    assert tal.get("Shadow Focus", 0) >= ex.RULES["spell_miss_same_level_pct"] - ex.RULES["spell_miss_floor_pct"]
+    assert levelmodel.weights(levelmodel.Stats(), inp, tal, ex.RULES)["weights"]["hit"] == 0
+
+
+def test_leveling_mode_reads_the_model_for_a_covered_level():
+    ref = gear.reference()
+    flat, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
+    w, info = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 45)
+    model = levelweights.for_level("PRIEST", "shadow", 45)
+    assert info["model"]["levels"] == [41, 50]
+    assert all(w[k] == v for k, v in model["weights"].items())
+    assert w["wand"] == flat["wand"]  # a stat the model doesn't price keeps ForeverDB's weight
+    assert gear.score_source(info)["text"].startswith("Weights: our levelling model (levels 41-50")
+    assert gear.score_source(info)["url"] == gear.CREDIT["url"]
+
+
+@pytest.mark.parametrize("cls,key,mode,level", [("PRIEST", "shadow", "lvl", 60), ("PRIEST", "shadow", "pve", 45),
+                                                ("WARRIOR", "fury", "lvl", 45), ("PRIEST", "shadow", "lvl", None)])
+def test_everything_else_keeps_foreverdb(cls, key, mode, level):
+    ref = gear.reference()
+    w, info = gear.weights_for(ref, cls, key, mode, level)
+    assert (w, info) == gear.weights_for(ref, cls, key, mode)
+    assert "model" not in info and gear.score_source(info) == gear.CREDIT
+
+
+def test_the_staves_in_the_forties():
+    """The issue's example (#491), scored with the 41-50 bracket: the
+    candidate's spell damage, intellect and spirit beat 37 shadow damage
+    and 15 stamina. Recorded, not tuned to."""
+    ref = gear.reference()
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 45)
+    assert gear.score_with(ref.item(STAFF_OF_LORE), w) > gear.score_with(ref.item(STAFF_OF_THE_SHADE), w)
+
+
+def test_the_installed_package_reads_its_own_copy(tmp_path):
+    """The wheel force-includes the file at wowstats/data/, the first place
+    the module looks (the item effects' lesson: a path the wheel doesn't
+    put the file at reads nothing once installed)."""
+    inc = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]["wheel"][
+        "force-include"]
+    assert inc["data/level-weights.json"] == "wowstats/data/level-weights.json"
+    pkg = tmp_path / "wowstats"
+    assert levelweights.files(pkg)[0] == pkg / "data" / "level-weights.json"
+    assert levelweights.FILES[1] == ROOT / "data" / "level-weights.json"

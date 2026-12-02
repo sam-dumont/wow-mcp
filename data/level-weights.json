@@ -1,0 +1,3681 @@
+{
+ "schema": 1,
+ "about": "Levelling stat weights per spec and level bracket from our kills-per-hour model (wowstats/levelmodel.py; method and sources: docs/level-weights.md). Built by tools/level_weights/export.py; do not edit. Reference estimates: a character with no gear against the median creature of its level, not the player's own fights.",
+ "rules": {
+  "gcd_s": 1.5,
+  "spell_miss_same_level_pct": 4.0,
+  "spell_miss_floor_pct": 1.0,
+  "spell_crit_bonus": 0.5,
+  "low_level_penalty": {
+   "below": 20,
+   "per_level": 0.0375
+  },
+  "regen": {
+   "five_second_rule_s": 5.0,
+   "mana_per_spirit_s": 0.125,
+   "mana_base_s": 6.25,
+   "health_per_spirit_s": 0.15,
+   "health_base_s": 1.4,
+   "sitting": 1.5
+  },
+  "armor": {
+   "k_base": 400,
+   "k_per_level": 85
+  },
+  "reference_kill_s": 40
+ },
+ "rule_sources": {
+  "gcd_s": "client: SpellCooldowns.StartRecoveryTime 1500 on every rotation spell (checked at build)",
+  "spell_miss_same_level_pct": "Classic rule: 96% spell hit against a same-level target (warcraft.wiki.gg 'Hit', cMaNGOS Unit::MagicSpellHitResult); the combat log measures Forever's",
+  "spell_miss_floor_pct": "Classic rule: a spell always has 1% to miss (same sources)",
+  "spell_crit_bonus": "Classic rule: a spell crit does 150% (cMaNGOS Unit::SpellCriticalDamageBonus)",
+  "low_level_penalty": "Classic rule: a rank below level 20 loses 3.75% of its coefficient a level under 20 (cMaNGOS Unit::CalculateLevelPenalty; wowpedia 'Spell power coefficient')",
+  "regen": "cMaNGOS mangos-classic Unit::OCTRegenMPPerSpirit (priest: (Spirit/4 + 12.5) per 2 s tick, the same as wowsims/sod sim/priest/priest.go), Unit::OCTRegenHPPerSpirit (priest: Spirit x 0.15 + 1.4 a second, x1.5 sitting: Player::RegenerateHealth), the five-second rule (Player::Regenerate, IsUnderLastManaUseEffect)",
+  "reference_kill_s": "a kill's whole time in the project's route model: Polestar's route planner KILL_SECONDS (tools/route_reference/trips.mjs, data/route-reference.json rules.kill_s), an uncalibrated prior; the reference gap between kills is it less the reference fight (no talents, no gear). The player's fights replace it (fight_measures.cycle_s)",
+  "armor": "damage cut armor / (armor + 400 + 85 x attacker level) for attackers below 60 (warcraft.wiki.gg 'Armor')"
+ },
+ "source": {
+  "client": {
+   "via": "wago.tools",
+   "product": "wowf",
+   "build": "1.60.1.71139"
+  },
+  "wowsims_sod": {
+   "repo": "https://github.com/wowsims/sod",
+   "commit": "0e3f6eff5fa3ad356664a1c2abbd02903d4cc97e",
+   "licence": "MIT",
+   "files": [
+    "assets/db_inputs/basestats/chancetospellcrit.txt",
+    "assets/db_inputs/basestats/chancetospellcritbase.txt"
+   ]
+  },
+  "cmangos_db": {
+   "repo": "https://github.com/cmangos/classic-db",
+   "commit": "28ef6259c782928b08a8dc9cacf6bc02e64f2b29",
+   "licence": "GPL-3.0",
+   "tables": [
+    "creature_template",
+    "creature",
+    "player_levelstats"
+   ]
+  },
+  "cmangos_formulas": {
+   "repo": "https://github.com/cmangos/mangos-classic",
+   "commit": "993dd4e496082115be862f48faa3b74a8856e144",
+   "licence": "GPL-2.0",
+   "use": "formulas cited as facts, no code copied"
+  }
+ },
+ "inputs": {
+  "PRIEST/shadow": {
+   "client": {
+    "spells": {
+     "dot": [
+      {
+       "spell": 589,
+       "avail": 4,
+       "name": "Shadow Word: Pain",
+       "school": "shadow",
+       "crits": false,
+       "base": 5.0,
+       "ppl": 0.0,
+       "base_level": 4,
+       "max_level": 0,
+       "spell_level": 4,
+       "coef": 0.2,
+       "mana": 25.0,
+       "cast_s": 0.0,
+       "cd_s": 0.0,
+       "period_s": 3.0,
+       "ticks": 6
+      },
+      {
+       "spell": 594,
+       "avail": 10,
+       "name": "Shadow Word: Pain",
+       "school": "shadow",
+       "crits": false,
+       "base": 10.0,
+       "ppl": 0.0,
+       "base_level": 10,
+       "max_level": 0,
+       "spell_level": 10,
+       "coef": 0.2,
+       "mana": 50.0,
+       "cast_s": 0.0,
+       "cd_s": 0.0,
+       "period_s": 3.0,
+       "ticks": 6
+      },
+      {
+       "spell": 970,
+       "avail": 18,
+       "name": "Shadow Word: Pain",
+       "school": "shadow",
+       "crits": false,
+       "base": 18.0,
+       "ppl": 0.0,
+       "base_level": 18,
+       "max_level": 0,
+       "spell_level": 18,
+       "coef": 0.2,
+       "mana": 95.0,
+       "cast_s": 0.0,
+       "cd_s": 0.0,
+       "period_s": 3.0,
+       "ticks": 6
+      },
+      {
+       "spell": 992,
+       "avail": 26,
+       "name": "Shadow Word: Pain",
+       "school": "shadow",
+       "crits": false,
+       "base": 30.0,
+       "ppl": 0.0,
+       "base_level": 26,
+       "max_level": 0,
+       "spell_level": 26,
+       "coef": 0.2,
+       "mana": 155.0,
+       "cast_s": 0.0,
+       "cd_s": 0.0,
+       "period_s": 3.0,
+       "ticks": 6
+      },
+      {
+       "spell": 2767,
+       "avail": 34,
+       "name": "Shadow Word: Pain",
+       "school": "shadow",
+       "crits": false,
+       "base": 48.0,
+       "ppl": 0.0,
+       "base_level": 34,
+       "max_level": 0,
+       "spell_level": 34,
+       "coef": 0.2,
+       "mana": 230.0,
+       "cast_s": 0.0,
+       "cd_s": 0.0,
+       "period_s": 3.0,
+       "ticks": 6
+      },
+      {
+       "spell": 10892,
+       "avail": 42,
+       "name": "Shadow Word: Pain",
+       "school": "shadow",
+       "crits": false,
+       "base": 71.0,
+       "ppl": 0.0,
+       "base_level": 42,
+       "max_level": 0,
+       "spell_level": 42,
+       "coef": 0.2,
+       "mana": 305.0,
+       "cast_s": 0.0,
+       "cd_s": 0.0,
+       "period_s": 3.0,
+       "ticks": 6
+      },
+      {
+       "spell": 10893,
+       "avail": 50,
+       "name": "Shadow Word: Pain",
+       "school": "shadow",
+       "crits": false,
+       "base": 97.0,
+       "ppl": 0.0,
+       "base_level": 50,
+       "max_level": 0,
+       "spell_level": 50,
+       "coef": 0.2,
+       "mana": 385.0,
+       "cast_s": 0.0,
+       "cd_s": 0.0,
+       "period_s": 3.0,
+       "ticks": 6
+      },
+      {
+       "spell": 10894,
+       "avail": 58,
+       "name": "Shadow Word: Pain",
+       "school": "shadow",
+       "crits": false,
+       "base": 127.0,
+       "ppl": 0.0,
+       "base_level": 58,
+       "max_level": 0,
+       "spell_level": 58,
+       "coef": 0.2,
+       "mana": 470.0,
+       "cast_s": 0.0,
+       "cd_s": 0.0,
+       "period_s": 3.0,
+       "ticks": 6
+      }
+     ],
+     "nuke": [
+      {
+       "spell": 8092,
+       "avail": 10,
+       "name": "Mind Blast",
+       "school": "shadow",
+       "crits": true,
+       "base": 39.0,
+       "ppl": 0.6,
+       "base_level": 10,
+       "max_level": 15,
+       "spell_level": 10,
+       "coef": 0.429,
+       "mana": 50.0,
+       "cast_s": 1.5,
+       "cd_s": 8.0
+      },
+      {
+       "spell": 8102,
+       "avail": 16,
+       "name": "Mind Blast",
+       "school": "shadow",
+       "crits": true,
+       "base": 68.0,
+       "ppl": 0.9,
+       "base_level": 16,
+       "max_level": 21,
+       "spell_level": 16,
+       "coef": 0.429,
+       "mana": 80.0,
+       "cast_s": 1.5,
+       "cd_s": 8.0
+      },
+      {
+       "spell": 8103,
+       "avail": 22,
+       "name": "Mind Blast",
+       "school": "shadow",
+       "crits": true,
+       "base": 101.0,
+       "ppl": 1.1,
+       "base_level": 22,
+       "max_level": 27,
+       "spell_level": 22,
+       "coef": 0.429,
+       "mana": 110.0,
+       "cast_s": 1.5,
+       "cd_s": 8.0
+      },
+      {
+       "spell": 8104,
+       "avail": 28,
+       "name": "Mind Blast",
+       "school": "shadow",
+       "crits": true,
+       "base": 151.0,
+       "ppl": 1.4,
+       "base_level": 28,
+       "max_level": 33,
+       "spell_level": 28,
+       "coef": 0.429,
+       "mana": 150.0,
+       "cast_s": 1.5,
+       "cd_s": 8.0
+      },
+      {
+       "spell": 8105,
+       "avail": 34,
+       "name": "Mind Blast",
+       "school": "shadow",
+       "crits": true,
+       "base": 196.0,
+       "ppl": 1.6,
+       "base_level": 34,
+       "max_level": 39,
+       "spell_level": 34,
+       "coef": 0.429,
+       "mana": 185.0,
+       "cast_s": 1.5,
+       "cd_s": 8.0
+      },
+      {
+       "spell": 8106,
+       "avail": 40,
+       "name": "Mind Blast",
+       "school": "shadow",
+       "crits": true,
+       "base": 258.0,
+       "ppl": 1.9,
+       "base_level": 40,
+       "max_level": 45,
+       "spell_level": 40,
+       "coef": 0.429,
+       "mana": 225.0,
+       "cast_s": 1.5,
+       "cd_s": 8.0
+      },
+      {
+       "spell": 10945,
+       "avail": 46,
+       "name": "Mind Blast",
+       "school": "shadow",
+       "crits": true,
+       "base": 324.0,
+       "ppl": 2.1,
+       "base_level": 46,
+       "max_level": 51,
+       "spell_level": 46,
+       "coef": 0.429,
+       "mana": 265.0,
+       "cast_s": 1.5,
+       "cd_s": 8.0
+      },
+      {
+       "spell": 10946,
+       "avail": 52,
+       "name": "Mind Blast",
+       "school": "shadow",
+       "crits": true,
+       "base": 405.0,
+       "ppl": 2.4,
+       "base_level": 52,
+       "max_level": 57,
+       "spell_level": 52,
+       "coef": 0.429,
+       "mana": 310.0,
+       "cast_s": 1.5,
+       "cd_s": 8.0
+      },
+      {
+       "spell": 10947,
+       "avail": 58,
+       "name": "Mind Blast",
+       "school": "shadow",
+       "crits": true,
+       "base": 485.0,
+       "ppl": 2.6,
+       "base_level": 58,
+       "max_level": 63,
+       "spell_level": 58,
+       "coef": 0.429,
+       "mana": 350.0,
+       "cast_s": 1.5,
+       "cd_s": 8.0
+      }
+     ],
+     "flay": [
+      {
+       "spell": 15407,
+       "avail": 20,
+       "name": "Mind Flay",
+       "school": "shadow",
+       "crits": false,
+       "base": 21.0,
+       "ppl": 0.0,
+       "base_level": 20,
+       "max_level": 28,
+       "spell_level": 20,
+       "coef": 0.167,
+       "mana": 45.0,
+       "cast_s": 3.0,
+       "cd_s": 0.0,
+       "period_s": 1.0,
+       "ticks": 3,
+       "channel": true
+      },
+      {
+       "spell": 17311,
+       "avail": 28,
+       "name": "Mind Flay",
+       "school": "shadow",
+       "crits": false,
+       "base": 34.0,
+       "ppl": 0.0,
+       "base_level": 28,
+       "max_level": 36,
+       "spell_level": 28,
+       "coef": 0.167,
+       "mana": 70.0,
+       "cast_s": 3.0,
+       "cd_s": 0.0,
+       "period_s": 1.0,
+       "ticks": 3,
+       "channel": true
+      },
+      {
+       "spell": 17312,
+       "avail": 36,
+       "name": "Mind Flay",
+       "school": "shadow",
+       "crits": false,
+       "base": 51.0,
+       "ppl": 0.0,
+       "base_level": 36,
+       "max_level": 44,
+       "spell_level": 36,
+       "coef": 0.167,
+       "mana": 100.0,
+       "cast_s": 3.0,
+       "cd_s": 0.0,
+       "period_s": 1.0,
+       "ticks": 3,
+       "channel": true
+      },
+      {
+       "spell": 17313,
+       "avail": 44,
+       "name": "Mind Flay",
+       "school": "shadow",
+       "crits": false,
+       "base": 75.0,
+       "ppl": 0.0,
+       "base_level": 44,
+       "max_level": 52,
+       "spell_level": 44,
+       "coef": 0.167,
+       "mana": 135.0,
+       "cast_s": 3.0,
+       "cd_s": 0.0,
+       "period_s": 1.0,
+       "ticks": 3,
+       "channel": true
+      },
+      {
+       "spell": 17314,
+       "avail": 52,
+       "name": "Mind Flay",
+       "school": "shadow",
+       "crits": false,
+       "base": 98.0,
+       "ppl": 0.0,
+       "base_level": 52,
+       "max_level": 60,
+       "spell_level": 52,
+       "coef": 0.167,
+       "mana": 165.0,
+       "cast_s": 3.0,
+       "cd_s": 0.0,
+       "period_s": 1.0,
+       "ticks": 3,
+       "channel": true
+      },
+      {
+       "spell": 18807,
+       "avail": 60,
+       "name": "Mind Flay",
+       "school": "shadow",
+       "crits": false,
+       "base": 130.0,
+       "ppl": 0.0,
+       "base_level": 60,
+       "max_level": 68,
+       "spell_level": 60,
+       "coef": 0.167,
+       "mana": 205.0,
+       "cast_s": 3.0,
+       "cd_s": 0.0,
+       "period_s": 1.0,
+       "ticks": 3,
+       "channel": true
+      }
+     ],
+     "smite": [
+      {
+       "spell": 585,
+       "avail": 1,
+       "name": "Smite",
+       "school": "holy",
+       "crits": true,
+       "base": 15.0,
+       "ppl": 0.1,
+       "base_level": 1,
+       "max_level": 6,
+       "spell_level": 1,
+       "coef": 0.429,
+       "mana": 20.0,
+       "cast_s": 1.5,
+       "cd_s": 0.0
+      },
+      {
+       "spell": 591,
+       "avail": 6,
+       "name": "Smite",
+       "school": "holy",
+       "crits": true,
+       "base": 27.0,
+       "ppl": 0.3,
+       "base_level": 6,
+       "max_level": 11,
+       "spell_level": 6,
+       "coef": 0.571,
+       "mana": 30.0,
+       "cast_s": 2.0,
+       "cd_s": 0.0
+      },
+      {
+       "spell": 598,
+       "avail": 14,
+       "name": "Smite",
+       "school": "holy",
+       "crits": true,
+       "base": 45.0,
+       "ppl": 0.5,
+       "base_level": 14,
+       "max_level": 19,
+       "spell_level": 14,
+       "coef": 0.714,
+       "mana": 60.0,
+       "cast_s": 2.5,
+       "cd_s": 0.0
+      },
+      {
+       "spell": 984,
+       "avail": 22,
+       "name": "Smite",
+       "school": "holy",
+       "crits": true,
+       "base": 60.0,
+       "ppl": 0.7,
+       "base_level": 22,
+       "max_level": 27,
+       "spell_level": 22,
+       "coef": 0.714,
+       "mana": 95.0,
+       "cast_s": 2.5,
+       "cd_s": 0.0
+      },
+      {
+       "spell": 1004,
+       "avail": 30,
+       "name": "Smite",
+       "school": "holy",
+       "crits": true,
+       "base": 81.0,
+       "ppl": 1.0,
+       "base_level": 30,
+       "max_level": 35,
+       "spell_level": 30,
+       "coef": 0.714,
+       "mana": 140.0,
+       "cast_s": 2.5,
+       "cd_s": 0.0
+      },
+      {
+       "spell": 6060,
+       "avail": 38,
+       "name": "Smite",
+       "school": "holy",
+       "crits": true,
+       "base": 94.0,
+       "ppl": 1.1,
+       "base_level": 38,
+       "max_level": 43,
+       "spell_level": 38,
+       "coef": 0.714,
+       "mana": 185.0,
+       "cast_s": 2.5,
+       "cd_s": 0.0
+      },
+      {
+       "spell": 10933,
+       "avail": 46,
+       "name": "Smite",
+       "school": "holy",
+       "crits": true,
+       "base": 126.0,
+       "ppl": 1.1,
+       "base_level": 46,
+       "max_level": 51,
+       "spell_level": 46,
+       "coef": 0.714,
+       "mana": 230.0,
+       "cast_s": 2.5,
+       "cd_s": 0.0
+      },
+      {
+       "spell": 10934,
+       "avail": 54,
+       "name": "Smite",
+       "school": "holy",
+       "crits": true,
+       "base": 170.0,
+       "ppl": 1.3,
+       "base_level": 54,
+       "max_level": 59,
+       "spell_level": 54,
+       "coef": 0.714,
+       "mana": 280.0,
+       "cast_s": 2.5,
+       "cd_s": 0.0
+      }
+     ]
+    },
+    "talents": {
+     "Spirit Tap": {
+      "max": 5,
+      "gate": 0,
+      "needs": null,
+      "row": 0,
+      "col": 2,
+      "per_rank": 20.0,
+      "spirit_pct": 100.0,
+      "duration_s": 15.0
+     },
+     "Shadow Focus": {
+      "max": 5,
+      "gate": 0,
+      "needs": null,
+      "row": 0,
+      "col": 0,
+      "per_rank": 1.0
+     },
+     "Improved Shadow Word: Pain": {
+      "max": 2,
+      "gate": 5,
+      "needs": null,
+      "row": 1,
+      "col": 2,
+      "per_rank": 3.0
+     },
+     "Improved Mind Blast": {
+      "max": 5,
+      "gate": 5,
+      "needs": null,
+      "row": 1,
+      "col": 0,
+      "per_rank": 0.5
+     },
+     "Mind Flay": {
+      "max": 1,
+      "gate": 10,
+      "needs": null,
+      "row": 2,
+      "col": 2,
+      "per_rank": 1
+     },
+     "Improved Mind Flay": {
+      "max": 2,
+      "gate": 10,
+      "needs": "Mind Flay",
+      "row": 2,
+      "col": 3,
+      "per_rank": 10.0
+     },
+     "Dark Inspiration": {
+      "max": 5,
+      "gate": 15,
+      "needs": null,
+      "row": 3,
+      "col": 0,
+      "per_rank": 3.0,
+      "duration_s": 10.0
+     },
+     "Darkness": {
+      "max": 5,
+      "gate": 25,
+      "needs": null,
+      "row": 5,
+      "col": 2,
+      "per_rank": 2.0
+     },
+     "Shadowform": {
+      "max": 1,
+      "gate": 30,
+      "needs": "Vampiric Embrace",
+      "row": 6,
+      "col": 1,
+      "per_rank": 1,
+      "damage_pct": 10.0,
+      "physical_taken_pct": -15.0,
+      "mana_pct": -50.0,
+      "crit_bonus_pct": 100.0
+     }
+    },
+    "tree": {
+     "Blackout": {
+      "max": 5,
+      "gate": 0,
+      "needs": null,
+      "row": 0,
+      "col": 1
+     },
+     "Dark Inspiration": {
+      "max": 5,
+      "gate": 15,
+      "needs": null,
+      "row": 3,
+      "col": 0
+     },
+     "Darkness": {
+      "max": 5,
+      "gate": 25,
+      "needs": null,
+      "row": 5,
+      "col": 2
+     },
+     "Devouring Contagion": {
+      "max": 2,
+      "gate": 20,
+      "needs": null,
+      "row": 4,
+      "col": 2
+     },
+     "Early Demise": {
+      "max": 2,
+      "gate": 25,
+      "needs": null,
+      "row": 5,
+      "col": 0
+     },
+     "Improved Mind Blast": {
+      "max": 5,
+      "gate": 5,
+      "needs": null,
+      "row": 1,
+      "col": 0
+     },
+     "Improved Mind Flay": {
+      "max": 2,
+      "gate": 10,
+      "needs": "Mind Flay",
+      "row": 2,
+      "col": 3
+     },
+     "Improved Psychic Scream": {
+      "max": 2,
+      "gate": 10,
+      "needs": "Blackout",
+      "row": 2,
+      "col": 1
+     },
+     "Improved Shadow Word: Pain": {
+      "max": 2,
+      "gate": 5,
+      "needs": null,
+      "row": 1,
+      "col": 2
+     },
+     "Mind Flay": {
+      "max": 1,
+      "gate": 10,
+      "needs": null,
+      "row": 2,
+      "col": 2
+     },
+     "Shadow Focus": {
+      "max": 5,
+      "gate": 0,
+      "needs": null,
+      "row": 0,
+      "col": 0
+     },
+     "Shadow Reach": {
+      "max": 2,
+      "gate": 5,
+      "needs": null,
+      "row": 1,
+      "col": 3
+     },
+     "Shadow Weaving": {
+      "max": 3,
+      "gate": 15,
+      "needs": null,
+      "row": 3,
+      "col": 2
+     },
+     "Shadowform": {
+      "max": 1,
+      "gate": 30,
+      "needs": "Vampiric Embrace",
+      "row": 6,
+      "col": 1
+     },
+     "Silence": {
+      "max": 1,
+      "gate": 20,
+      "needs": null,
+      "row": 4,
+      "col": 0
+     },
+     "Spirit Tap": {
+      "max": 5,
+      "gate": 0,
+      "needs": null,
+      "row": 0,
+      "col": 2
+     },
+     "Vampiric Embrace": {
+      "max": 1,
+      "gate": 15,
+      "needs": null,
+      "row": 3,
+      "col": 1
+     }
+    },
+    "water": [
+     {
+      "item": 159,
+      "name": "Refreshing Spring Water",
+      "req": 1,
+      "spell": 430,
+      "per_5s": 42.0
+     },
+     {
+      "item": 1179,
+      "name": "Ice Cold Milk",
+      "req": 5,
+      "spell": 431,
+      "per_5s": 104.0
+     },
+     {
+      "item": 1205,
+      "name": "Melon Juice",
+      "req": 15,
+      "spell": 432,
+      "per_5s": 174.0
+     },
+     {
+      "item": 1708,
+      "name": "Sweet Nectar",
+      "req": 25,
+      "spell": 1133,
+      "per_5s": 249.0
+     },
+     {
+      "item": 1645,
+      "name": "Moonberry Juice",
+      "req": 35,
+      "spell": 1135,
+      "per_5s": 332.0
+     },
+     {
+      "item": 8766,
+      "name": "Morning Glory Dew",
+      "req": 45,
+      "spell": 1137,
+      "per_5s": 489.0
+     }
+    ],
+    "food": [
+     {
+      "item": 4540,
+      "name": "Tough Hunk of Bread",
+      "req": 1,
+      "spell": 433,
+      "per_5s": 17.0
+     },
+     {
+      "item": 4541,
+      "name": "Freshly Baked Bread",
+      "req": 5,
+      "spell": 434,
+      "per_5s": 58.0
+     },
+     {
+      "item": 4542,
+      "name": "Moist Cornbread",
+      "req": 15,
+      "spell": 435,
+      "per_5s": 115.0
+     },
+     {
+      "item": 4544,
+      "name": "Mulgore Spice Bread",
+      "req": 25,
+      "spell": 1127,
+      "per_5s": 162.0
+     },
+     {
+      "item": 4601,
+      "name": "Soft Banana Bread",
+      "req": 35,
+      "spell": 1129,
+      "per_5s": 232.0
+     },
+     {
+      "item": 8950,
+      "name": "Homemade Cherry Pie",
+      "req": 45,
+      "spell": 1131,
+      "per_5s": 358.0
+     }
+    ]
+   },
+   "sod": {
+    "per_int": {
+     "1": 0.00171,
+     "2": 0.001636,
+     "3": 0.001568,
+     "4": 0.001505,
+     "5": 0.001394,
+     "6": 0.001344,
+     "7": 0.001297,
+     "8": 0.001254,
+     "9": 0.001214,
+     "10": 0.00114,
+     "11": 0.001045,
+     "12": 0.000941,
+     "13": 0.000875,
+     "14": 0.000784,
+     "15": 0.000724,
+     "16": 0.000684,
+     "17": 0.000627,
+     "18": 0.000597,
+     "19": 0.000562,
+     "20": 0.000523,
+     "21": 0.000502,
+     "22": 0.00047,
+     "23": 0.000453,
+     "24": 0.000428,
+     "25": 0.000409,
+     "26": 0.000392,
+     "27": 0.000376,
+     "28": 0.000362,
+     "29": 0.000348,
+     "30": 0.000333,
+     "31": 0.000322,
+     "32": 0.000311,
+     "33": 0.000301,
+     "34": 0.000289,
+     "35": 0.000281,
+     "36": 0.000273,
+     "37": 0.000263,
+     "38": 0.000256,
+     "39": 0.000249,
+     "40": 0.000241,
+     "41": 0.000235,
+     "42": 0.000228,
+     "43": 0.000223,
+     "44": 0.000216,
+     "45": 0.00021,
+     "46": 0.000206,
+     "47": 0.0002,
+     "48": 0.000196,
+     "49": 0.000191,
+     "50": 0.000186,
+     "51": 0.000183,
+     "52": 0.000178,
+     "53": 0.000175,
+     "54": 0.000171,
+     "55": 0.000166,
+     "56": 0.000164,
+     "57": 0.00016,
+     "58": 0.000157,
+     "59": 0.000154
+    },
+    "base": 0.012375
+   },
+   "cmangos": {
+    "mob": {
+     "1": {
+      "hp": 42.0,
+      "melee_dps": 1.07,
+      "n": 273
+     },
+     "2": {
+      "hp": 55.0,
+      "melee_dps": 1.07,
+      "n": 84
+     },
+     "3": {
+      "hp": 71.0,
+      "melee_dps": 2.14,
+      "n": 34
+     },
+     "4": {
+      "hp": 86.0,
+      "melee_dps": 2.14,
+      "n": 20
+     },
+     "5": {
+      "hp": 102.0,
+      "melee_dps": 3.71,
+      "n": 79
+     },
+     "6": {
+      "hp": 120.0,
+      "melee_dps": 4.54,
+      "n": 58
+     },
+     "7": {
+      "hp": 137.0,
+      "melee_dps": 5.86,
+      "n": 71
+     },
+     "8": {
+      "hp": 156.0,
+      "melee_dps": 5.91,
+      "n": 96
+     },
+     "9": {
+      "hp": 176.0,
+      "melee_dps": 6.93,
+      "n": 83
+     },
+     "10": {
+      "hp": 198.0,
+      "melee_dps": 8.0,
+      "n": 120
+     },
+     "11": {
+      "hp": 222.0,
+      "melee_dps": 8.82,
+      "n": 84
+     },
+     "12": {
+      "hp": 247.0,
+      "melee_dps": 10.39,
+      "n": 79
+     },
+     "13": {
+      "hp": 273.0,
+      "melee_dps": 10.93,
+      "n": 58
+     },
+     "14": {
+      "hp": 300.0,
+      "melee_dps": 11.71,
+      "n": 57
+     },
+     "15": {
+      "hp": 328.0,
+      "melee_dps": 12.79,
+      "n": 67
+     },
+     "16": {
+      "hp": 356.0,
+      "melee_dps": 14.68,
+      "n": 75
+     },
+     "17": {
+      "hp": 386.0,
+      "melee_dps": 14.68,
+      "n": 65
+     },
+     "18": {
+      "hp": 417.0,
+      "melee_dps": 16.25,
+      "n": 67
+     },
+     "19": {
+      "hp": 449.0,
+      "melee_dps": 16.25,
+      "n": 77
+     },
+     "20": {
+      "hp": 484.0,
+      "melee_dps": 17.07,
+      "n": 101
+     },
+     "21": {
+      "hp": 531.0,
+      "melee_dps": 18.39,
+      "n": 57
+     },
+     "22": {
+      "hp": 573.0,
+      "melee_dps": 19.46,
+      "n": 66
+     },
+     "23": {
+      "hp": 617.0,
+      "melee_dps": 19.6,
+      "n": 81
+     },
+     "24": {
+      "hp": 664.0,
+      "melee_dps": 20.54,
+      "n": 89
+     },
+     "25": {
+      "hp": 713.0,
+      "melee_dps": 21.86,
+      "n": 92
+     },
+     "26": {
+      "hp": 788.0,
+      "melee_dps": 22.8,
+      "n": 70
+     },
+     "27": {
+      "hp": 840.0,
+      "melee_dps": 23.18,
+      "n": 63
+     },
+     "28": {
+      "hp": 896.0,
+      "melee_dps": 25.07,
+      "n": 57
+     },
+     "29": {
+      "hp": 950.0,
+      "melee_dps": 25.07,
+      "n": 62
+     },
+     "30": {
+      "hp": 1003.0,
+      "melee_dps": 25.32,
+      "n": 83
+     },
+     "31": {
+      "hp": 1107.0,
+      "melee_dps": 26.39,
+      "n": 52
+     },
+     "32": {
+      "hp": 1162.0,
+      "melee_dps": 26.89,
+      "n": 91
+     },
+     "33": {
+      "hp": 1221.0,
+      "melee_dps": 27.71,
+      "n": 65
+     },
+     "34": {
+      "hp": 1279.0,
+      "melee_dps": 28.79,
+      "n": 64
+     },
+     "35": {
+      "hp": 1342.0,
+      "melee_dps": 29.86,
+      "n": 109
+     },
+     "36": {
+      "hp": 1469.0,
+      "melee_dps": 30.11,
+      "n": 75
+     },
+     "37": {
+      "hp": 1536.0,
+      "melee_dps": 31.18,
+      "n": 84
+     },
+     "38": {
+      "hp": 1604.0,
+      "melee_dps": 32.75,
+      "n": 66
+     },
+     "39": {
+      "hp": 1677.0,
+      "melee_dps": 32.75,
+      "n": 63
+     },
+     "40": {
+      "hp": 1753.0,
+      "melee_dps": 35.46,
+      "n": 88
+     },
+     "41": {
+      "hp": 1902.0,
+      "melee_dps": 37.04,
+      "n": 59
+     },
+     "42": {
+      "hp": 1981.0,
+      "melee_dps": 39.3,
+      "n": 66
+     },
+     "43": {
+      "hp": 2059.0,
+      "melee_dps": 41.36,
+      "n": 82
+     },
+     "44": {
+      "hp": 2138.0,
+      "melee_dps": 44.21,
+      "n": 64
+     },
+     "45": {
+      "hp": 2218.0,
+      "melee_dps": 46.11,
+      "n": 76
+     },
+     "46": {
+      "hp": 2398.5,
+      "melee_dps": 46.36,
+      "n": 54
+     },
+     "47": {
+      "hp": 2488.0,
+      "melee_dps": 48.5,
+      "n": 65
+     },
+     "48": {
+      "hp": 2578.0,
+      "melee_dps": 49.57,
+      "n": 52
+     },
+     "49": {
+      "hp": 2672.0,
+      "melee_dps": 50.64,
+      "n": 55
+     },
+     "50": {
+      "hp": 2769.0,
+      "melee_dps": 51.71,
+      "n": 85
+     },
+     "51": {
+      "hp": 2980.0,
+      "melee_dps": 52.21,
+      "n": 53
+     },
+     "52": {
+      "hp": 3082.0,
+      "melee_dps": 53.29,
+      "n": 68
+     },
+     "53": {
+      "hp": 3189.0,
+      "melee_dps": 55.43,
+      "n": 73
+     },
+     "54": {
+      "hp": 3293.0,
+      "melee_dps": 56.75,
+      "n": 92
+     },
+     "55": {
+      "hp": 3398.0,
+      "melee_dps": 58.89,
+      "n": 155
+     },
+     "56": {
+      "hp": 3644.0,
+      "melee_dps": 57.82,
+      "n": 73
+     },
+     "57": {
+      "hp": 3758.0,
+      "melee_dps": 60.21,
+      "n": 68
+     },
+     "58": {
+      "hp": 3875.0,
+      "melee_dps": 60.46,
+      "n": 47
+     },
+     "59": {
+      "hp": 3997.0,
+      "melee_dps": 60.46,
+      "n": 32
+     }
+    },
+    "base": {
+     "1": {
+      "int": 20.6,
+      "spi": 24.2,
+      "races": 5
+     },
+     "2": {
+      "int": 21.6,
+      "spi": 25.2,
+      "races": 5
+     },
+     "3": {
+      "int": 22.6,
+      "spi": 26.2,
+      "races": 5
+     },
+     "4": {
+      "int": 23.6,
+      "spi": 28.2,
+      "races": 5
+     },
+     "5": {
+      "int": 25.6,
+      "spi": 29.2,
+      "races": 5
+     },
+     "6": {
+      "int": 26.6,
+      "spi": 30.2,
+      "races": 5
+     },
+     "7": {
+      "int": 27.6,
+      "spi": 31.2,
+      "races": 5
+     },
+     "8": {
+      "int": 28.6,
+      "spi": 32.2,
+      "races": 5
+     },
+     "9": {
+      "int": 29.6,
+      "spi": 34.2,
+      "races": 5
+     },
+     "10": {
+      "int": 31.6,
+      "spi": 35.2,
+      "races": 5
+     },
+     "11": {
+      "int": 32.6,
+      "spi": 36.2,
+      "races": 5
+     },
+     "12": {
+      "int": 33.6,
+      "spi": 38.2,
+      "races": 5
+     },
+     "13": {
+      "int": 34.6,
+      "spi": 39.2,
+      "races": 5
+     },
+     "14": {
+      "int": 36.6,
+      "spi": 40.2,
+      "races": 5
+     },
+     "15": {
+      "int": 37.6,
+      "spi": 42.4,
+      "races": 5
+     },
+     "16": {
+      "int": 38.6,
+      "spi": 43.4,
+      "races": 5
+     },
+     "17": {
+      "int": 40.6,
+      "spi": 44.4,
+      "races": 5
+     },
+     "18": {
+      "int": 41.6,
+      "spi": 46.4,
+      "races": 5
+     },
+     "19": {
+      "int": 42.6,
+      "spi": 47.4,
+      "races": 5
+     },
+     "20": {
+      "int": 44.6,
+      "spi": 49.4,
+      "races": 5
+     },
+     "21": {
+      "int": 45.6,
+      "spi": 50.4,
+      "races": 5
+     },
+     "22": {
+      "int": 47.6,
+      "spi": 52.4,
+      "races": 5
+     },
+     "23": {
+      "int": 48.6,
+      "spi": 53.4,
+      "races": 5
+     },
+     "24": {
+      "int": 50.6,
+      "spi": 55.4,
+      "races": 5
+     },
+     "25": {
+      "int": 51.6,
+      "spi": 56.4,
+      "races": 5
+     },
+     "26": {
+      "int": 53.6,
+      "spi": 58.4,
+      "races": 5
+     },
+     "27": {
+      "int": 54.6,
+      "spi": 60.4,
+      "races": 5
+     },
+     "28": {
+      "int": 56.6,
+      "spi": 61.6,
+      "races": 5
+     },
+     "29": {
+      "int": 57.6,
+      "spi": 63.6,
+      "races": 5
+     },
+     "30": {
+      "int": 59.6,
+      "spi": 65.6,
+      "races": 5
+     },
+     "31": {
+      "int": 61.6,
+      "spi": 66.6,
+      "races": 5
+     },
+     "32": {
+      "int": 62.6,
+      "spi": 68.6,
+      "races": 5
+     },
+     "33": {
+      "int": 64.6,
+      "spi": 70.6,
+      "races": 5
+     },
+     "34": {
+      "int": 66.6,
+      "spi": 71.6,
+      "races": 5
+     },
+     "35": {
+      "int": 67.6,
+      "spi": 73.6,
+      "races": 5
+     },
+     "36": {
+      "int": 69.6,
+      "spi": 75.6,
+      "races": 5
+     },
+     "37": {
+      "int": 71.6,
+      "spi": 77.6,
+      "races": 5
+     },
+     "38": {
+      "int": 73.6,
+      "spi": 79.6,
+      "races": 5
+     },
+     "39": {
+      "int": 74.6,
+      "spi": 81.8,
+      "races": 5
+     },
+     "40": {
+      "int": 76.6,
+      "spi": 82.8,
+      "races": 5
+     },
+     "41": {
+      "int": 78.6,
+      "spi": 84.8,
+      "races": 5
+     },
+     "42": {
+      "int": 80.6,
+      "spi": 86.8,
+      "races": 5
+     },
+     "43": {
+      "int": 82.6,
+      "spi": 88.8,
+      "races": 5
+     },
+     "44": {
+      "int": 84.6,
+      "spi": 90.8,
+      "races": 5
+     },
+     "45": {
+      "int": 86.6,
+      "spi": 92.8,
+      "races": 5
+     },
+     "46": {
+      "int": 88.6,
+      "spi": 94.8,
+      "races": 5
+     },
+     "47": {
+      "int": 90.6,
+      "spi": 96.8,
+      "races": 5
+     },
+     "48": {
+      "int": 92.6,
+      "spi": 99.8,
+      "races": 5
+     },
+     "49": {
+      "int": 94.6,
+      "spi": 102.0,
+      "races": 5
+     },
+     "50": {
+      "int": 96.6,
+      "spi": 104.0,
+      "races": 5
+     },
+     "51": {
+      "int": 98.6,
+      "spi": 106.0,
+      "races": 5
+     },
+     "52": {
+      "int": 100.6,
+      "spi": 108.0,
+      "races": 5
+     },
+     "53": {
+      "int": 102.6,
+      "spi": 110.0,
+      "races": 5
+     },
+     "54": {
+      "int": 104.6,
+      "spi": 113.0,
+      "races": 5
+     },
+     "55": {
+      "int": 107.6,
+      "spi": 115.0,
+      "races": 5
+     },
+     "56": {
+      "int": 109.6,
+      "spi": 117.0,
+      "races": 5
+     },
+     "57": {
+      "int": 111.6,
+      "spi": 120.0,
+      "races": 5
+     },
+     "58": {
+      "int": 113.6,
+      "spi": 122.2,
+      "races": 5
+     },
+     "59": {
+      "int": 116.6,
+      "spi": 125.2,
+      "races": 5
+     }
+    }
+   }
+  }
+ },
+ "specs": {
+  "PRIEST/shadow": {
+   "mode": "lvl",
+   "estimate": "reference",
+   "fallback": "every other stat (wand, haste, spell penetration...) keeps today's Leveling table",
+   "levels": {
+    "1": {
+     "talents": {},
+     "base": {
+      "t_kill": 4.2733,
+      "t_drink": 0.0,
+      "t_eat": 0.0,
+      "cycle": 4.2733,
+      "mana": 56.9772,
+      "taken": 4.5724,
+      "filler": "smite",
+      "sp_gain_s": 0.0349
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.0,
+      "spHoly": 1.0,
+      "int": 0.1023,
+      "spi": 0.0,
+      "mp5": 0.0,
+      "crit": 0.5959,
+      "hit": 1.2641,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "2": {
+     "talents": {},
+     "base": {
+      "t_kill": 5.5586,
+      "t_drink": 0.0,
+      "t_eat": 0.0,
+      "cycle": 5.5586,
+      "mana": 74.1149,
+      "taken": 5.9477,
+      "filler": "smite",
+      "sp_gain_s": 0.045
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.0,
+      "spHoly": 1.0,
+      "int": 0.0985,
+      "spi": 0.0,
+      "mp5": 0.0,
+      "crit": 0.5998,
+      "hit": 1.2725,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "3": {
+     "talents": {},
+     "base": {
+      "t_kill": 7.1281,
+      "t_drink": 0.0,
+      "t_eat": 0.0,
+      "cycle": 7.1281,
+      "mana": 95.0415,
+      "taken": 15.2542,
+      "filler": "smite",
+      "sp_gain_s": 0.0574
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.0,
+      "spHoly": 1.0,
+      "int": 0.0951,
+      "spi": 0.0,
+      "mp5": 0.0,
+      "crit": 0.6037,
+      "hit": 1.2808,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "4": {
+     "talents": {},
+     "base": {
+      "t_kill": 8.7279,
+      "t_drink": 0.0,
+      "t_eat": 0.0,
+      "cycle": 8.7279,
+      "mana": 121.3723,
+      "taken": 18.6778,
+      "filler": "smite",
+      "sp_gain_s": 0.0599
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.272,
+      "spHoly": 0.7324,
+      "int": 0.0671,
+      "spi": 0.0,
+      "mp5": 0.0,
+      "crit": 0.4447,
+      "hit": 1.1184,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "5": {
+     "talents": {},
+     "base": {
+      "t_kill": 10.1794,
+      "t_drink": 0.0,
+      "t_eat": 0.0,
+      "cycle": 10.1794,
+      "mana": 140.7255,
+      "taken": 37.7656,
+      "filler": "smite",
+      "sp_gain_s": 0.0916
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.2492,
+      "spHoly": 0.7528,
+      "int": 0.0644,
+      "spi": 0.0,
+      "mp5": 0.0,
+      "crit": 0.4604,
+      "hit": 1.1373,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "6": {
+     "talents": {},
+     "base": {
+      "t_kill": 9.4892,
+      "t_drink": 0.0,
+      "t_eat": 0.0,
+      "cycle": 9.4892,
+      "mana": 144.8376,
+      "taken": 43.0808,
+      "filler": "smite",
+      "sp_gain_s": 0.0241
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.1802,
+      "spHoly": 0.8216,
+      "int": 0.0542,
+      "spi": 0.0,
+      "mp5": 0.0,
+      "crit": 0.4014,
+      "hit": 0.9677,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "7": {
+     "talents": {},
+     "base": {
+      "t_kill": 10.6359,
+      "t_drink": 0.0,
+      "t_eat": 0.0,
+      "cycle": 10.6359,
+      "mana": 162.0381,
+      "taken": 62.3262,
+      "filler": "smite",
+      "sp_gain_s": 0.1069
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.1606,
+      "spHoly": 0.8409,
+      "int": 0.0541,
+      "spi": 0.0,
+      "mp5": 0.0,
+      "crit": 0.4153,
+      "hit": 0.9848,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "8": {
+     "talents": {},
+     "base": {
+      "t_kill": 12.0622,
+      "t_drink": 0.0,
+      "t_eat": 0.0,
+      "cycle": 12.0622,
+      "mana": 183.4325,
+      "taken": 71.2874,
+      "filler": "smite",
+      "sp_gain_s": 0.1151
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.1476,
+      "spHoly": 0.7292,
+      "int": 0.0402,
+      "spi": 0.0,
+      "mp5": 0.0,
+      "crit": 0.3193,
+      "hit": 0.9782,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "9": {
+     "talents": {},
+     "base": {
+      "t_kill": 13.0743,
+      "t_drink": 0.0,
+      "t_eat": 0.0,
+      "cycle": 13.0743,
+      "mana": 198.6138,
+      "taken": 90.6046,
+      "filler": "smite",
+      "sp_gain_s": 0.0992
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.1694,
+      "spHoly": 0.8323,
+      "int": 0.0512,
+      "spi": 0.0,
+      "mp5": 0.0,
+      "crit": 0.42,
+      "hit": 1.0003,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "10": {
+     "talents": {
+      "Spirit Tap": 1
+     },
+     "base": {
+      "t_kill": 12.1349,
+      "t_drink": 0.1754,
+      "t_eat": 0.0,
+      "cycle": 12.3103,
+      "mana": 257.8299,
+      "taken": 97.0792,
+      "filler": "smite",
+      "sp_gain_s": 0.0502
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.433,
+      "spHoly": 0.5709,
+      "int": 0.0475,
+      "spi": 1.9751,
+      "mp5": 3.4949,
+      "crit": 0.4149,
+      "hit": 1.0924,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "11": {
+     "talents": {
+      "Spirit Tap": 2
+     },
+     "base": {
+      "t_kill": 12.4206,
+      "t_drink": 0.1887,
+      "t_eat": 0.0,
+      "cycle": 12.6093,
+      "mana": 267.3526,
+      "taken": 109.5495,
+      "filler": "smite",
+      "sp_gain_s": 0.0533
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.4752,
+      "spHoly": 0.5284,
+      "int": 0.0465,
+      "spi": 1.9805,
+      "mp5": 3.5413,
+      "crit": 0.4427,
+      "hit": 1.1347,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "12": {
+     "talents": {
+      "Spirit Tap": 3
+     },
+     "base": {
+      "t_kill": 13.7782,
+      "t_drink": 0.8344,
+      "t_eat": 0.0,
+      "cycle": 14.6126,
+      "mana": 289.1736,
+      "taken": 143.1559,
+      "filler": "smite",
+      "sp_gain_s": 0.2336
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.4533,
+      "spHoly": 0.551,
+      "int": 0.0432,
+      "spi": 0.4699,
+      "mp5": 1.0918,
+      "crit": 0.4576,
+      "hit": 1.1473,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "13": {
+     "talents": {
+      "Spirit Tap": 4
+     },
+     "base": {
+      "t_kill": 15.2832,
+      "t_drink": 1.6497,
+      "t_eat": 0.0,
+      "cycle": 16.9329,
+      "mana": 311.7484,
+      "taken": 167.0457,
+      "filler": "smite",
+      "sp_gain_s": 0.1958
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.4536,
+      "spHoly": 0.5507,
+      "int": 0.0388,
+      "spi": 0.5845,
+      "mp5": 1.3234,
+      "crit": 0.4416,
+      "hit": 1.1339,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "14": {
+     "talents": {
+      "Spirit Tap": 5
+     },
+     "base": {
+      "t_kill": 14.7152,
+      "t_drink": 3.6228,
+      "t_eat": 0.0,
+      "cycle": 18.338,
+      "mana": 395.1642,
+      "taken": 172.3147,
+      "filler": "smite",
+      "sp_gain_s": 0.2901
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.3277,
+      "spHoly": 0.6807,
+      "int": 0.031,
+      "spi": 0.4538,
+      "mp5": 0.9319,
+      "crit": 0.396,
+      "hit": 0.9708,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "15": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 1
+     },
+     "base": {
+      "t_kill": 15.8184,
+      "t_drink": 3.1887,
+      "t_eat": 0.0,
+      "cycle": 19.0071,
+      "mana": 421.6414,
+      "taken": 202.3172,
+      "filler": "smite",
+      "sp_gain_s": 0.2374
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.3264,
+      "spHoly": 0.6776,
+      "int": 0.0285,
+      "spi": 0.3661,
+      "mp5": 0.7807,
+      "crit": 0.3915,
+      "hit": 0.9668,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "16": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 2
+     },
+     "base": {
+      "t_kill": 14.5444,
+      "t_drink": 3.4466,
+      "t_eat": 0.0,
+      "cycle": 17.9911,
+      "mana": 451.0666,
+      "taken": 213.5124,
+      "filler": "smite",
+      "sp_gain_s": 0.2766
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.3495,
+      "spHoly": 0.6333,
+      "int": 0.0297,
+      "spi": 0.327,
+      "mp5": 0.6703,
+      "crit": 0.4493,
+      "hit": 1.0848,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "17": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3
+     },
+     "base": {
+      "t_kill": 15.6842,
+      "t_drink": 4.248,
+      "t_eat": 0.0,
+      "cycle": 19.9322,
+      "mana": 478.4205,
+      "taken": 230.2439,
+      "filler": "smite",
+      "sp_gain_s": 0.2439
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.37,
+      "spHoly": 0.6344,
+      "int": 0.0283,
+      "spi": 0.3654,
+      "mp5": 0.7709,
+      "crit": 0.4488,
+      "hit": 0.5561,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "18": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 1
+     },
+     "base": {
+      "t_kill": 15.143,
+      "t_drink": 4.6277,
+      "t_eat": 0.0,
+      "cycle": 19.7708,
+      "mana": 510.4328,
+      "taken": 246.0743,
+      "filler": "smite",
+      "sp_gain_s": 0.2385
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.4556,
+      "spHoly": 0.6008,
+      "int": 0.0265,
+      "spi": 0.3814,
+      "mp5": 0.79,
+      "crit": 0.4419,
+      "hit": 0.5323,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "19": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 2
+     },
+     "base": {
+      "t_kill": 16.3638,
+      "t_drink": 5.4767,
+      "t_eat": 0.0,
+      "cycle": 21.8405,
+      "mana": 539.7321,
+      "taken": 265.9123,
+      "filler": "smite",
+      "sp_gain_s": 0.2691
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 0.3992,
+      "spHoly": 0.6054,
+      "int": 0.024,
+      "spi": 0.3334,
+      "mp5": 0.7116,
+      "crit": 0.4253,
+      "hit": 0.542,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "20": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 2,
+      "Mind Flay": 1
+     },
+     "base": {
+      "t_kill": 16.5539,
+      "t_drink": 3.5188,
+      "t_eat": 0.0,
+      "cycle": 20.0728,
+      "mana": 435.8091,
+      "taken": 282.5757,
+      "filler": "flay",
+      "sp_gain_s": 0.2291
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0103,
+      "spi": 0.3486,
+      "mp5": 0.7695,
+      "crit": 0.1961,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "21": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 2,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 1
+     },
+     "base": {
+      "t_kill": 17.4889,
+      "t_drink": 4.1021,
+      "t_eat": 0.6443,
+      "cycle": 21.591,
+      "mana": 449.8335,
+      "taken": 321.6208,
+      "filler": "flay",
+      "sp_gain_s": 0.2515
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0091,
+      "spi": 0.3083,
+      "mp5": 0.7013,
+      "crit": 0.1807,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "22": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 2,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2
+     },
+     "base": {
+      "t_kill": 15.7566,
+      "t_drink": 3.9146,
+      "t_eat": 0.0,
+      "cycle": 19.6712,
+      "mana": 483.8484,
+      "taken": 306.6227,
+      "filler": "flay",
+      "sp_gain_s": 0.1748
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0118,
+      "spi": 0.4802,
+      "mp5": 1.0246,
+      "crit": 0.2513,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "23": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 2,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1
+     },
+     "base": {
+      "t_kill": 16.7433,
+      "t_drink": 4.8633,
+      "t_eat": 0.1259,
+      "cycle": 21.6066,
+      "mana": 512.8384,
+      "taken": 328.1677,
+      "filler": "flay",
+      "sp_gain_s": 0.1345
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0116,
+      "spi": 0.6102,
+      "mp5": 1.3391,
+      "crit": 0.2551,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "24": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 3,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1
+     },
+     "base": {
+      "t_kill": 17.2934,
+      "t_drink": 5.8245,
+      "t_eat": 0.75,
+      "cycle": 23.1179,
+      "mana": 553.1822,
+      "taken": 355.2063,
+      "filler": "flay",
+      "sp_gain_s": 0.1399
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0123,
+      "spi": 0.5823,
+      "mp5": 1.2951,
+      "crit": 0.2866,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "25": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 3,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 1
+     },
+     "base": {
+      "t_kill": 17.8586,
+      "t_drink": 5.153,
+      "t_eat": 1.2596,
+      "cycle": 23.0116,
+      "mana": 594.6285,
+      "taken": 390.3884,
+      "filler": "flay",
+      "sp_gain_s": 0.1247
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.013,
+      "spi": 0.4787,
+      "mp5": 1.0872,
+      "crit": 0.3165,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "26": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 3,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 2
+     },
+     "base": {
+      "t_kill": 17.8767,
+      "t_drink": 5.9823,
+      "t_eat": 1.3164,
+      "cycle": 23.8589,
+      "mana": 655.9546,
+      "taken": 407.5877,
+      "filler": "flay",
+      "sp_gain_s": 0.1148
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0124,
+      "spi": 0.5348,
+      "mp5": 1.1994,
+      "crit": 0.3148,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "27": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 3,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 3
+     },
+     "base": {
+      "t_kill": 19.6733,
+      "t_drink": 6.5212,
+      "t_eat": 2.0888,
+      "cycle": 26.1945,
+      "mana": 690.1002,
+      "taken": 456.0282,
+      "filler": "flay",
+      "sp_gain_s": 0.255
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0116,
+      "spi": 0.24,
+      "mp5": 0.5584,
+      "crit": 0.3072,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "28": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 3,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 4
+     },
+     "base": {
+      "t_kill": 15.541,
+      "t_drink": 6.6327,
+      "t_eat": 0.5221,
+      "cycle": 22.1738,
+      "mana": 712.6236,
+      "taken": 389.6132,
+      "filler": "flay",
+      "sp_gain_s": 0.0903
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0169,
+      "spi": 0.6972,
+      "mp5": 1.4586,
+      "crit": 0.4668,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "29": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 3,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5
+     },
+     "base": {
+      "t_kill": 16.5391,
+      "t_drink": 7.0131,
+      "t_eat": 0.8268,
+      "cycle": 23.5522,
+      "mana": 738.9069,
+      "taken": 414.6345,
+      "filler": "flay",
+      "sp_gain_s": 0.0895
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0125,
+      "spi": 0.7006,
+      "mp5": 1.4952,
+      "crit": 0.3571,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "30": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 4,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5
+     },
+     "base": {
+      "t_kill": 16.9472,
+      "t_drink": 7.4038,
+      "t_eat": 0.7761,
+      "cycle": 24.351,
+      "mana": 779.72,
+      "taken": 429.1031,
+      "filler": "flay",
+      "sp_gain_s": 0.0922
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0131,
+      "spi": 0.6971,
+      "mp5": 1.4911,
+      "crit": 0.3931,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "31": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5
+     },
+     "base": {
+      "t_kill": 17.7606,
+      "t_drink": 8.8165,
+      "t_eat": 1.5842,
+      "cycle": 26.5771,
+      "mana": 861.0601,
+      "taken": 468.7023,
+      "filler": "flay",
+      "sp_gain_s": 0.0984
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0147,
+      "spi": 0.6611,
+      "mp5": 1.4347,
+      "crit": 0.4553,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "32": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 1
+     },
+     "base": {
+      "t_kill": 18.6299,
+      "t_drink": 9.6049,
+      "t_eat": 2.2457,
+      "cycle": 28.2348,
+      "mana": 899.6982,
+      "taken": 500.9586,
+      "filler": "flay",
+      "sp_gain_s": 0.2009
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0146,
+      "spi": 0.3166,
+      "mp5": 0.7038,
+      "crit": 0.468,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "33": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 1,
+      "Improved Shadow Word: Pain": 1
+     },
+     "base": {
+      "t_kill": 20.0247,
+      "t_drink": 10.3236,
+      "t_eat": 3.309,
+      "cycle": 30.3483,
+      "mana": 932.2435,
+      "taken": 554.8851,
+      "filler": "flay",
+      "sp_gain_s": 0.1449
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0085,
+      "spi": 0.4274,
+      "mp5": 0.9859,
+      "crit": 0.3282,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "34": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1
+     },
+     "base": {
+      "t_kill": 17.4633,
+      "t_drink": 10.4869,
+      "t_eat": 1.5567,
+      "cycle": 27.9502,
+      "mana": 998.8027,
+      "taken": 502.7674,
+      "filler": "flay",
+      "sp_gain_s": 0.0827
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0159,
+      "spi": 0.8307,
+      "mp5": 1.7623,
+      "crit": 0.5488,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "35": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 1
+     },
+     "base": {
+      "t_kill": 17.6613,
+      "t_drink": 8.6273,
+      "t_eat": 1.5031,
+      "cycle": 26.2885,
+      "mana": 1023.2226,
+      "taken": 527.3654,
+      "filler": "flay",
+      "sp_gain_s": 0.0723
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0161,
+      "spi": 0.7064,
+      "mp5": 1.5306,
+      "crit": 0.5708,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "36": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 2
+     },
+     "base": {
+      "t_kill": 16.737,
+      "t_drink": 9.23,
+      "t_eat": 1.6008,
+      "cycle": 25.9671,
+      "mana": 1029.2346,
+      "taken": 503.9522,
+      "filler": "flay",
+      "sp_gain_s": 0.0659
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0134,
+      "spi": 0.711,
+      "mp5": 1.5419,
+      "crit": 0.4874,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "37": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 3
+     },
+     "base": {
+      "t_kill": 16.9362,
+      "t_drink": 9.7953,
+      "t_eat": 2.1196,
+      "cycle": 26.7316,
+      "mana": 1053.8019,
+      "taken": 528.0717,
+      "filler": "flay",
+      "sp_gain_s": 0.0666
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0135,
+      "spi": 0.6717,
+      "mp5": 1.4809,
+      "crit": 0.5118,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "38": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 4
+     },
+     "base": {
+      "t_kill": 17.1301,
+      "t_drink": 9.9997,
+      "t_eat": 2.4303,
+      "cycle": 27.1298,
+      "mana": 1077.7102,
+      "taken": 561.0102,
+      "filler": "flay",
+      "sp_gain_s": 0.0672
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0138,
+      "spi": 0.6672,
+      "mp5": 1.4754,
+      "crit": 0.5351,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "39": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 4,
+      "Vampiric Embrace": 1
+     },
+     "base": {
+      "t_kill": 17.5087,
+      "t_drink": 10.7857,
+      "t_eat": 2.7382,
+      "cycle": 28.2944,
+      "mana": 1124.4092,
+      "taken": 573.4107,
+      "filler": "flay",
+      "sp_gain_s": 0.069
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0144,
+      "spi": 0.6297,
+      "mp5": 1.4167,
+      "crit": 0.5754,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "40": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 4,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1
+     },
+     "base": {
+      "t_kill": 16.1735,
+      "t_drink": 3.1497,
+      "t_eat": 1.0595,
+      "cycle": 19.3232,
+      "mana": 534.5586,
+      "taken": 487.4859,
+      "filler": "flay",
+      "sp_gain_s": 0.0691
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0294,
+      "spi": 0.515,
+      "mp5": 1.1861,
+      "crit": 1.2217,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "41": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1
+     },
+     "base": {
+      "t_kill": 16.8294,
+      "t_drink": 4.1131,
+      "t_eat": 2.3284,
+      "cycle": 20.9425,
+      "mana": 564.7084,
+      "taken": 529.8583,
+      "filler": "flay",
+      "sp_gain_s": 0.0401
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0305,
+      "spi": 0.7952,
+      "mp5": 1.9326,
+      "crit": 1.2864,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "42": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 1
+     },
+     "base": {
+      "t_kill": 16.5725,
+      "t_drink": 3.9502,
+      "t_eat": 2.0093,
+      "cycle": 20.5226,
+      "mana": 582.9346,
+      "taken": 553.6031,
+      "filler": "flay",
+      "sp_gain_s": 0.0362
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0282,
+      "spi": 0.9354,
+      "mp5": 2.2088,
+      "crit": 1.2265,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "43": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2
+     },
+     "base": {
+      "t_kill": 16.8397,
+      "t_drink": 4.4356,
+      "t_eat": 2.8008,
+      "cycle": 21.2753,
+      "mana": 602.9784,
+      "taken": 592.0169,
+      "filler": "flay",
+      "sp_gain_s": 0.0369
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0294,
+      "spi": 0.8737,
+      "mp5": 2.112,
+      "crit": 1.3084,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "44": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 1
+     },
+     "base": {
+      "t_kill": 14.9177,
+      "t_drink": 4.5666,
+      "t_eat": 2.4783,
+      "cycle": 19.4843,
+      "mana": 611.8976,
+      "taken": 560.5838,
+      "filler": "flay",
+      "sp_gain_s": 0.0342
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0299,
+      "spi": 0.9276,
+      "mp5": 2.1195,
+      "crit": 1.3865,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "45": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 2
+     },
+     "base": {
+      "t_kill": 15.2846,
+      "t_drink": 3.5059,
+      "t_eat": 2.2989,
+      "cycle": 18.7905,
+      "mana": 620.1529,
+      "taken": 599.056,
+      "filler": "flay",
+      "sp_gain_s": 0.026
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0282,
+      "spi": 0.7155,
+      "mp5": 1.7733,
+      "crit": 1.3442,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "46": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3
+     },
+     "base": {
+      "t_kill": 15.4745,
+      "t_drink": 3.4177,
+      "t_eat": 1.7621,
+      "cycle": 18.8922,
+      "mana": 664.426,
+      "taken": 609.7877,
+      "filler": "flay",
+      "sp_gain_s": 0.0269
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0329,
+      "spi": 0.879,
+      "mp5": 2.028,
+      "crit": 1.5976,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "47": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1
+     },
+     "base": {
+      "t_kill": 16.11,
+      "t_drink": 3.7047,
+      "t_eat": 2.4827,
+      "cycle": 19.8147,
+      "mana": 678.7248,
+      "taken": 664.1344,
+      "filler": "flay",
+      "sp_gain_s": 0.0466
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.031,
+      "spi": 0.4827,
+      "mp5": 1.1542,
+      "crit": 1.5482,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "48": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 1
+     },
+     "base": {
+      "t_kill": 16.6051,
+      "t_drink": 3.853,
+      "t_eat": 2.7499,
+      "cycle": 20.4581,
+      "mana": 696.7808,
+      "taken": 699.6461,
+      "filler": "flay",
+      "sp_gain_s": 0.0269
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0306,
+      "spi": 0.7431,
+      "mp5": 1.817,
+      "crit": 1.548,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "49": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2
+     },
+     "base": {
+      "t_kill": 16.8751,
+      "t_drink": 4.082,
+      "t_eat": 2.9793,
+      "cycle": 20.9571,
+      "mana": 720.6315,
+      "taken": 726.3707,
+      "filler": "flay",
+      "sp_gain_s": 0.0274
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0318,
+      "spi": 0.7165,
+      "mp5": 1.7826,
+      "crit": 1.6497,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "50": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 1
+     },
+     "base": {
+      "t_kill": 16.6692,
+      "t_drink": 4.1522,
+      "t_eat": 2.8657,
+      "cycle": 20.8214,
+      "mana": 742.4458,
+      "taken": 732.6696,
+      "filler": "flay",
+      "sp_gain_s": 0.0262
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0298,
+      "spi": 0.8523,
+      "mp5": 2.0725,
+      "crit": 1.5908,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "51": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 2
+     },
+     "base": {
+      "t_kill": 17.2517,
+      "t_drink": 4.709,
+      "t_eat": 3.2973,
+      "cycle": 21.9607,
+      "mana": 793.8997,
+      "taken": 765.6043,
+      "filler": "flay",
+      "sp_gain_s": 0.0264
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0331,
+      "spi": 0.743,
+      "mp5": 1.8638,
+      "crit": 1.7931,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "52": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 2
+     },
+     "base": {
+      "t_kill": 15.362,
+      "t_drink": 4.6079,
+      "t_eat": 2.4833,
+      "cycle": 19.9699,
+      "mana": 801.2056,
+      "taken": 695.8458,
+      "filler": "flay",
+      "sp_gain_s": 0.0211
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0359,
+      "spi": 1.0672,
+      "mp5": 2.4819,
+      "crit": 2.0185,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "53": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 2
+     },
+     "base": {
+      "t_kill": 15.8677,
+      "t_drink": 4.7444,
+      "t_eat": 2.9284,
+      "cycle": 20.6121,
+      "mana": 815.111,
+      "taken": 747.6133,
+      "filler": "flay",
+      "sp_gain_s": 0.0363
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0343,
+      "spi": 0.6102,
+      "mp5": 1.4478,
+      "crit": 1.9604,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "54": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 2
+     },
+     "base": {
+      "t_kill": 16.4482,
+      "t_drink": 4.6562,
+      "t_eat": 2.9251,
+      "cycle": 21.1045,
+      "mana": 831.0765,
+      "taken": 793.4218,
+      "filler": "flay",
+      "sp_gain_s": 0.0375
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0326,
+      "spi": 0.6121,
+      "mp5": 1.4604,
+      "crit": 1.9079,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "55": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 2
+     },
+     "base": {
+      "t_kill": 16.7169,
+      "t_drink": 4.8678,
+      "t_eat": 3.2801,
+      "cycle": 21.5847,
+      "mana": 854.9104,
+      "taken": 836.7882,
+      "filler": "flay",
+      "sp_gain_s": 0.0237
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0333,
+      "spi": 0.9618,
+      "mp5": 2.3179,
+      "crit": 1.992,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "56": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 2
+     },
+     "base": {
+      "t_kill": 17.2891,
+      "t_drink": 5.4685,
+      "t_eat": 3.5429,
+      "cycle": 22.7575,
+      "mana": 914.0372,
+      "taken": 849.7059,
+      "filler": "flay",
+      "sp_gain_s": 0.0249
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.037,
+      "spi": 0.9044,
+      "mp5": 2.2264,
+      "crit": 2.2357,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "57": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 2
+     },
+     "base": {
+      "t_kill": 17.5427,
+      "t_drink": 5.7789,
+      "t_eat": 4.0575,
+      "cycle": 23.3216,
+      "mana": 940.2464,
+      "taken": 897.8094,
+      "filler": "flay",
+      "sp_gain_s": 0.0253
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0378,
+      "spi": 0.8626,
+      "mp5": 2.1609,
+      "crit": 2.3445,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "58": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 2
+     },
+     "base": {
+      "t_kill": 16.9156,
+      "t_drink": 5.6341,
+      "t_eat": 3.2826,
+      "cycle": 22.5497,
+      "mana": 963.4921,
+      "taken": 869.312,
+      "filler": "flay",
+      "sp_gain_s": 0.0212
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0386,
+      "spi": 1.0974,
+      "mp5": 2.634,
+      "crit": 2.4415,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    "59": {
+     "talents": {
+      "Spirit Tap": 5,
+      "Shadow Focus": 3,
+      "Blackout": 5,
+      "Mind Flay": 1,
+      "Improved Mind Flay": 2,
+      "Improved Mind Blast": 1,
+      "Dark Inspiration": 5,
+      "Shadow Reach": 2,
+      "Improved Shadow Word: Pain": 1,
+      "Darkness": 5,
+      "Vampiric Embrace": 1,
+      "Shadowform": 1,
+      "Improved Psychic Scream": 2,
+      "Shadow Weaving": 3,
+      "Silence": 1,
+      "Devouring Contagion": 2,
+      "Early Demise": 2
+     },
+     "base": {
+      "t_kill": 17.1435,
+      "t_drink": 5.8451,
+      "t_eat": 3.3526,
+      "cycle": 22.9886,
+      "mana": 990.0764,
+      "taken": 881.0222,
+      "filler": "flay",
+      "sp_gain_s": 0.0216
+     },
+     "weights": {
+      "sp": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.0398,
+      "spi": 1.0717,
+      "mp5": 2.5942,
+      "crit": 2.5626,
+      "hit": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    }
+   },
+   "brackets": [
+    {
+     "from": 1,
+     "to": 10,
+     "weights": {
+      "sp": 1.0,
+      "dmgheal": 1.0,
+      "spShadow": 0.161,
+      "spHoly": 0.828,
+      "int": 0.067,
+      "spi": 0.198,
+      "mp5": 0.349,
+      "critRating": 0.0334,
+      "hitRating": 0.111,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    {
+     "from": 11,
+     "to": 20,
+     "weights": {
+      "sp": 1.0,
+      "dmgheal": 1.0,
+      "spShadow": 0.461,
+      "spHoly": 0.546,
+      "int": 0.031,
+      "spi": 0.561,
+      "mp5": 1.138,
+      "critRating": 0.0292,
+      "hitRating": 0.0807,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    {
+     "from": 21,
+     "to": 30,
+     "weights": {
+      "sp": 1.0,
+      "dmgheal": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.012,
+      "spi": 0.533,
+      "mp5": 1.165,
+      "critRating": 0.0224,
+      "hitRating": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    {
+     "from": 31,
+     "to": 40,
+     "weights": {
+      "sp": 1.0,
+      "dmgheal": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.015,
+      "spi": 0.614,
+      "mp5": 1.352,
+      "critRating": 0.0407,
+      "hitRating": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    {
+     "from": 41,
+     "to": 50,
+     "weights": {
+      "sp": 1.0,
+      "dmgheal": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.03,
+      "spi": 0.792,
+      "mp5": 1.9,
+      "critRating": 0.1035,
+      "hitRating": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    },
+    {
+     "from": 51,
+     "to": 59,
+     "weights": {
+      "sp": 1.0,
+      "dmgheal": 1.0,
+      "spShadow": 1.0,
+      "spHoly": 0.0,
+      "int": 0.036,
+      "spi": 0.881,
+      "mp5": 2.132,
+      "critRating": 0.1529,
+      "hitRating": 0.0,
+      "armor": 0.0,
+      "sta": 0.0
+     }
+    }
+   ]
+  }
+ }
+}

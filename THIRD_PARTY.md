@@ -17,6 +17,10 @@ wow-stats is GPL-3.0-only (`LICENSE`). It ships these parts made by others.
 | [WoWSims Exporter](https://github.com/wowsims/exporter) by General Wrex and the wowsims team (commit ce873f7d5aed) | How to read its saved talent string: each class's three trees of TraitDefinition IDs in the sim's order (`Flavors/Forever/Talents.lua`, `tools/wowsims_talents.py`); the shape of its SavedVariables, which the shipper reads | MIT (Copyright (c) 2022 General Wrex), notice below | `data/wowsims-talents.json`, `wowstats/wowsims.py`, `shipper/wow_stats.py` (`wowsims_saves`) |
 | [WoWSims Forever](https://github.com/wowsims/forever) by the wowsims team (commit in `tools/item_effects/wowsims-forever-commit`) | What each item's proc or on-use effect is worth: `tools/item_effects/export.py` runs the simulator (built from source, never shipped) with each item and with an effectless twin, per spec at level 60, with its own presets and defaults; also its database's proc chances, internal cooldowns and buff durations. The test harness it adds to a checkout (`tools/item_effects/harness/`) is ours | MIT (Copyright (c) 2022 wowsims team), notice below | `data/item-effects.json` |
 | Forever client tables ItemEffect, ItemXItemEffect, SpellEffect, SpellMisc, SpellDuration, SpellAuraOptions via wago.tools (CSV exports at the build of `data/game-items.json`), with the maintainer's own client's hotfix cache for the same rows (`tools/item_effects/export.py`) | Which items have a proc or on-use effect, and for the ones priced with arithmetic their amount, duration, cooldown and proc chance | Game data © Blizzard Entertainment, used as facts | `data/item-effects.json` (`facts`) |
+| [WoWSims SoD](https://github.com/wowsims/sod) by the wowsims team (commit 0e3f6eff5fa3) | The client's spell crit per intellect by level and base spell crit, priest column (`assets/db_inputs/basestats/chancetospellcrit.txt`, `chancetospellcritbase.txt`), stored as inputs of the levelling model (`tools/level_weights/export.py`) | MIT (Copyright (c) 2024 wowsims team), notice below | `data/level-weights.json` |
+| Forever client tables SpellEffect, SpellLevels, SpellMisc, SpellDuration, SpellCastTimes, SpellCooldowns, SpellPower, TraitDefinitionEffectPoints, CurvePoint, ItemSparse, ItemEffect, ItemXItemEffect via wago.tools (CSV exports at build 1.60.1.71139: `tools/level_weights/export.py`) | The levelling model's spells (damage, coefficients, ticks, casts, cooldowns, mana), talent ranks, and vendor water and food regeneration | Game data © Blizzard Entertainment, used as facts | `data/level-weights.json` |
+| [cMaNGOS classic-db](https://github.com/cmangos/classic-db), commit 28ef6259c782 (`Full_DB/ClassicDB_1_12_1_z2815.sql.gz`) by the cMaNGOS contributors | The levelling model's reference creature per level (median health and melee damage of the open-world normal creatures placed at it) and the priest's base intellect and spirit per level | GPL-3.0, as facts | `data/level-weights.json` |
+| [cMaNGOS mangos-classic](https://github.com/cmangos/mangos-classic), commit 993dd4e49608 | The Classic formulas the levelling model cites (regeneration per spirit, the five-second rule, sitting): read, not copied | GPL-2.0: formulas used as facts, no code | `tools/level_weights/export.py` (`RULES`) |
 | Forever client tables ItemSparse, Item, RandPropPoints, ItemDamageOneHand, ItemDamageOneHandCaster, ItemDamageTwoHand, ItemDamageTwoHandCaster, ItemDamageRanged, ItemDamageThrown, ItemDamageWand, ItemArmorTotal, ArmorLocation, ItemArmorQuality, ItemArmorShield, ItemEffect, ItemXItemEffect, SpellEffect, SpellEquippedItems, ItemLimitCategory via wago.tools (CSV exports at the build recorded in `source.build`, `tools/game_items/export.py`) | Every weapon's and armour piece's stats, item level, required level, profession and skill rank, slot and class mask, for the gear advice | Game data © Blizzard Entertainment, used as facts | `data/game-items.json` |
 | Classic Era's game table `gametables/shieldblockregular.txt` (file 2200979) via wago.tools' CASC endpoint, at the Era build in `source.shield_block` (`tools/game_items/export.py`) | A shield's own block value by item level and quality, which Forever's client doesn't ship | Game data © Blizzard Entertainment, used as facts | `data/game-items.json` |
 | Forever client tables SkillLineAbility, SpellReagents, SpellEffect, SpellName, ItemEffect, ItemXItemEffect, ItemSparse via wago.tools (CSV exports, the build of `data/game-items.json`: `tools/craft_reference/export.py`) | Every crafting recipe's skill colours, reagents and the item it makes, the spell and skill requirement of each recipe item, which recipe items and crafted items bind on pickup | Game data © Blizzard Entertainment, used as facts | `data/craft-reference.json` |
@@ -75,6 +79,30 @@ it is part of wow-stats.
 MIT License
 
 Copyright (c) 2022 General Wrex
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## WoWSims SoD
+
+MIT License
+
+Copyright (c) 2024 wowsims team
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

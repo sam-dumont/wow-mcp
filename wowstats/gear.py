@@ -50,7 +50,18 @@ import threading
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from wowstats import ahsource, classguide, crafting, endgame, forever, itemeffects, quests, questwork, stores
+from wowstats import (
+    ahsource,
+    classguide,
+    crafting,
+    endgame,
+    forever,
+    itemeffects,
+    levelweights,
+    quests,
+    questwork,
+    stores,
+)
 from wowstats.rates import drop_rate
 
 _HERE = Path(__file__).resolve()
@@ -655,16 +666,23 @@ def modes_out(mode: str) -> dict:
     return {"key": mode, "label": MODES[mode], "choices": [{"key": k, "label": v} for k, v in MODES.items()]}
 
 
-def weights_for(ref: Reference, cls: str, key: str, mode: str = DEFAULT_MODE) -> tuple[dict | None, dict | None]:
-    """ForeverDB's weights for the spec in this mode, ready for score_with:
-    weapon DPS counts on ranged weapons for hunters and on melee weapons for
-    everyone else (`rdps` / `dps`). The same table at every level (ForeverDB
-    has one per spec and mode). -> weights, where they come from."""
+def weights_for(ref: Reference, cls: str, key: str, mode: str = DEFAULT_MODE,
+                level: int | None = None) -> tuple[dict | None, dict | None]:
+    """The spec's weights in this mode, ready for score_with: weapon DPS
+    counts on ranged weapons for hunters and on melee weapons for everyone
+    else (`rdps` / `dps`). ForeverDB's table, the same at every level,
+    except in the Leveling mode for a spec and level our own model covers
+    (wowstats.levelweights, docs/level-weights.md): its weights for the
+    stats it prices, ForeverDB's for the rest; `model` in the info says
+    which bracket. -> weights, where they come from."""
     spec = ref.spec_weights(cls, key)
     mode = mode_key(mode)
     if not spec or not spec.get(mode):
         return None, None
     w = dict(spec[mode])
+    model = levelweights.for_level(cls, key, level) if mode == "lvl" and level else None
+    if model:
+        w.update(model["weights"])
     if cls == "HUNTER":
         w["rdps"] = w.pop("dps", 0)
     w["_spec"] = f"{cls}/{key}"  # whose effect values score_with reads (wowstats.itemeffects)
@@ -672,7 +690,25 @@ def weights_for(ref: Reference, cls: str, key: str, mode: str = DEFAULT_MODE) ->
             "note": "ForeverDB.net's " + ("class-guide weights" if mode == "pve" else
                                          "Leveling weights, made from the class guide's by its rule" if mode == "lvl"
                                          else "PvP-guide weights")}
+    if model:
+        info["note"] = (f"our levelling model's weights for levels {model['from']}-{model['to']} "
+                        f"({model['estimate']} estimate: docs/level-weights.md); {model['fallback']}")
+        info["model"] = {"levels": [model["from"], model["to"]], "estimate": model["estimate"],
+                         "stats": sorted(model["weights"])}
     return w, info
+
+
+def score_source(scoring: dict | None) -> dict:
+    """Whose weights a score uses, as answers carry it (`score_source`):
+    ForeverDB.net's, or our levelling model's with ForeverDB.net's for the
+    stats it doesn't price."""
+    m = (scoring or {}).get("model")
+    if not m:
+        return dict(CREDIT)
+    lo, hi = m["levels"]
+    return {**CREDIT, "model": dict(m),
+            "text": f"Weights: our levelling model (levels {lo}-{hi}, {m['estimate']} estimate), "
+                    "the other stats ForeverDB.net"}
 
 
 # --- scoring (ForeverDB's formula) --------------------------------------------
@@ -1986,7 +2022,7 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
     level = int(level)
     key, how = resolve_spec(ref, cls, sheet, spec, weights)
     mode = mode_key(mode)
-    w, scoring = weights_for(ref, cls, key, mode)
+    w, scoring = weights_for(ref, cls, key, mode, level)
     if w is None:
         raise GearError(f"no stat weights for {cls} {key}")
     # The character's own fights (wowstats.itemeffects.measures), for the
@@ -2671,6 +2707,10 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # Leveling, PvP or PvE (owner, 2026-11-23), and whose weights they are:
         # every score shown credits ForeverDB.net.
         "mode": modes_out(cx.mode), "scoring": scoring, "source": dict(CREDIT),
+        # Whose weights the scores use: ForeverDB.net's, or our levelling
+        # model's for a spec and level it covers (wowstats.mcp.tools.call
+        # adds ForeverDB.net's credit only where none is set).
+        "score_source": score_source(scoring),
         # Whether PvP rewards count (the gear page's toggle, the MCP's `pvp`):
         # `forced` in the PvP mode, where they always do.
         "pvp_rewards": {"on": who.pvp or who.pvp_mode, "forced": who.pvp_mode},
