@@ -69,17 +69,18 @@ def _every(run, key: str, **q) -> list[dict]:
             return out
 
 
-def log_coverage(run) -> dict:
+def log_coverage(run, setup: dict | None = None) -> dict:
     """coverage.combatlog over the fights and the Recorder's kill records, as
     tools.combatlog_rows reads them (what the shipper says it read is the
-    MCP's alone: here a log that never made a fight reads `unavailable`)."""
+    MCP's alone: here a log that never made a fight reads `unavailable`).
+    `setup`: the setup report's `combatlog` (coverage.combatlog_setup)."""
     got = _every(run, "fight_t", metrics=["fight_s", "fight_lines_unread"], group_by=["fight_t", "log_layout"])
     fights = [(r["fight_t"], r["fight_t"] + (r["fight_s"] or 0), r["fight_lines_unread"] or 0, r["log_layout"])
               for r in got]
     kills = [r["record_t"] for r in _every(run, "record_t", metrics=["kill_records"], group_by=["record_t"],
                                           where=[{"dimension": "kind", "op": "=", "value": "kill"}])
              if r["kill_records"]]
-    return coverage.combatlog(fights, kills)
+    return coverage.combatlog(fights, kills, setup=setup)
 
 
 def fight_mix(run) -> dict | None:
@@ -184,7 +185,7 @@ def pull_rows(rows: list[dict], tail: list[dict]) -> list[dict]:
     return out
 
 
-def answer(run, builds: dict | None = None) -> dict:
+def answer(run, builds: dict | None = None, setup: dict | None = None) -> dict:
     """The Fights block's answer for one character's copy (`run`: the copy's
     run(query) -> {columns, rows, more}; None: no events). `builds`:
     Views.fight_builds' answer (the build in force at each fight), or None.
@@ -194,17 +195,18 @@ def answer(run, builds: dict | None = None) -> dict:
     "by_pull", "by_mob", "openers", "builds", "recorder", "coverage",
     "min_fights", "gap", "mix"}: `mix` (fightmix's) for all fights, and on
     each build its `mix` and `like_for_like`, absent without the fight
-    context."""
+    context. `setup`: the setup report's `combatlog` (missing.setup), which
+    names what to do on the PC when the log is off."""
     out: dict = {"basis": None, "min_fights": MIN_FIGHTS, "gap": GAP}
     if run is None:
-        return {**out, "coverage": coverage.entry("unavailable", fix=coverage.COMBATLOG_FIX), "do": None}
+        return {**out, "coverage": coverage.combatlog([], [], setup=setup), "do": None}
 
     def ask(**q) -> list[dict]:
         got = run({"limit": PAGE, **q})
         return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
 
-    cov = log_coverage(run)
-    out["coverage"] = {k: cov[k] for k in ("state", "as_of", "fix") if cov.get(k)}
+    cov = log_coverage(run, setup)
+    out["coverage"] = {k: cov[k] for k in ("state", "as_of", "fix", "setup") if cov.get(k)}
     if cov.get("gaps"):
         out["coverage"]["gaps"] = len(cov["gaps"])
     base = ["fights", "fight_kills", "fight_s"]
