@@ -70,9 +70,32 @@ def test_spirit_is_the_guides_mp5_conversion_outside_the_five_second_rule(doc):
     assert abs(w["spi"] / w["mp5"] - 0.625) < 1e-9
 
 
-def test_life_tap_gives_warlock_stamina_a_floor(doc):
-    b = _bracket(doc, "WARLOCK/affliction", 31)
-    assert b["judged"]["sta"].startswith("Life Tap") and b["weights"]["sta"] > b["weights"]["spi"]
+def test_a_pool_is_judged_not_counted_as_regeneration(doc):
+    """Intellect's pool creates no mana (what is spent is drunk back): every
+    mana user's intellect comes from the guide's ranking, never below its
+    crit part; warlock stamina has no Life Tap floor."""
+    for spec in ("PRIEST/shadow", "WARLOCK/affliction", "PALADIN/retribution", "HUNTER/beastmastery"):
+        b = _bracket(doc, spec, 31)
+        assert "int" in b["judged"], spec
+    assert not _bracket(doc, "WARLOCK/affliction", 31)["judged"]["sta"].startswith("Life Tap")
+    assert _bracket(doc, "PRIEST/shadow", 31)["judged"]["int"] == "tied with sp/school"
+
+
+def test_a_per_cent_of_damage_counts_the_simulators_gear(doc):
+    """1% crit or hit at L is a per cent of an ungeared character's damage,
+    against the preset's geared damage at 60: well under the weapon ratio."""
+    for spec in ("PRIEST/shadow", "WARRIOR/arms", "HUNTER/beastmastery"):
+        s = doc["inputs"][spec]["damage_scale"]
+        assert 0 < s["35"] < s["55"] < 0.7, spec
+
+
+def test_wand_shares_are_thin_judgment_rows():
+    j = leveleasy.load_judgments()
+    roles = {r["role"]: r for r in j["rows"] if r["judgment"] == "wand_role"}
+    assert set(roles) == {"main", "filler", "finisher"} and all(r["strength"] == "THIN" for r in roles.values())
+    for r in j["rows"]:
+        for s in r.get("share", []) if r["judgment"] == "wand" else []:
+            assert s["role"] == "none" or s["share"] == roles[s["role"]]["share"], r["id"]
 
 
 def test_capped_hit_comes_from_the_run_without_hit_gear(doc):
@@ -104,17 +127,19 @@ def test_the_ranking_rule():
     """Tied: the tie's value; between: geometric mean per budget point, never
     above the one above; last: half of the one above."""
     inp = {"ep": {}}
-    w = {"str": 2.0, "agi": 0.5, "int": 1.0}
+    w = {"str": 2.0, "agi": 0.5, "spi": 1.0}
     assert leveleasy.judge(w, [["str"], ["sta"], ["agi"]], "sta", inp, {})[0] == pytest.approx(1.0)
-    assert leveleasy.judge(w, [["str"], ["sta", "int"]], "sta", inp, {})[0] == pytest.approx(1.0)
-    assert leveleasy.judge(w, [["str"], ["int"], ["sta"]], "sta", inp, {})[0] == pytest.approx(0.5)
+    assert leveleasy.judge(w, [["str"], ["sta", "spi"]], "sta", inp, {})[0] == pytest.approx(1.0)
+    assert leveleasy.judge(w, [["str"], ["spi"], ["sta"]], "sta", inp, {})[0] == pytest.approx(0.5)
+    assert leveleasy.judge(w, [["sta"], ["spi"]], "sta", inp, {})[0] == pytest.approx(1.0)  # first: the one below
     assert leveleasy.judge({"str": 1.0, "agi": 3.0}, [["str"], ["sta"], ["agi"]], "sta", inp, {})[0] == 1.0
 
 
 def test_every_judgment_row_is_declared_and_sourced():
     j = leveleasy.load_judgments()
     for r in j["rows"]:
-        assert r["strength"] in ("STRONG", "SPLIT", "THIN") and r["sentence"] and r["sources"], r["id"]
+        assert r["strength"] in ("STRONG", "SPLIT", "THIN") and r["sentence"], r["id"]
+        assert r["sources"] or (r["strength"] == "THIN" and r.get("basis")), r["id"]
         assert all(s["url"].startswith("https://") and s["version"] for s in r["sources"]), r["id"]
         assert ("chosen" in r) == (r["strength"] == "SPLIT"), r["id"]
         n = len(r["sources"])

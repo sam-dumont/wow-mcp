@@ -85,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--nohit", action="store_true", help="the preset less its gear's hit rating: `ep_nohit`")
+    ap.add_argument("--stats", action="store_true", help="the preset's final stats at 60: `stats60`")
     a = ap.parse_args(argv)
     install(a.checkout)
     a.work.mkdir(parents=True, exist_ok=True)
@@ -99,9 +100,19 @@ def main(argv: list[str] | None = None) -> int:
         subprocess.run(
             ["go", "test", "-tags=with_db", "-count=1", "-timeout=0", "-run", "^TestZZLevelWeights$", f"./sim/{pkg}/"],
             cwd=a.checkout,
-            env=env | {"ZZ_LW_SPEC": spec, "ZZ_LW_NOHIT": "1" if a.nohit else ""},
+            env=env | {"ZZ_LW_SPEC": spec, "ZZ_LW_NOHIT": "1" if a.nohit else "",
+                       "ZZ_LW_STATS": "1" if a.stats else ""},
             check=True,
         )
+        if a.stats:
+            r = json.loads((a.work / (spec.replace("/", "_") + "_stats.json")).read_text())
+            items = r["equipment"]["items"]
+            specs[spec]["stats60"] = {k: round(r["final"][i], 1) for i, k in STAT_KEYS.items()
+                                      if k not in ("mp5", "armor", "haste")}
+            # main hand, off hand, ranged (proto.ItemSlot 14, 15, 16)
+            specs[spec]["weapons60"] = [(items[i] or {}).get("id") if i < len(items) else None for i in (14, 15, 16)]
+            OUT.write_text(json.dumps(doc, indent=1) + "\n")
+            continue
         wall = round(time.monotonic() - t0, 1)
         r = json.loads((a.work / (spec.replace("/", "_") + ("_nohit" if a.nohit else "") + ".json")).read_text())
         st, ps, sd, pd = r["stats"], r["pseudo"], r["stats_stdev"], r["pseudo_stdev"]

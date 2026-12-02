@@ -6,32 +6,25 @@ the three things no formula gives. No per-spec code, no player data.
 - Damage stats: WoWSims Forever's own stat weights at level 60 for the
   spec's levelling build (data/level-weights-sim60.json, core.StatWeights,
   EP over the reference stat), carried to level L:
-  - crit and hit per 1% scaled by the damage at L against 60
-    (`damage_scale`: a per cent of a smaller damage is worth less; a point
-    of spell damage or attack power adds the same at every level); a
-    same-level creature's miss is above the floor at every level; a preset
-    whose gear caps hit takes hit from the run without its hit gear;
-  - agility's crit part by crit per agility at L against 60, intellect's
-    (casters) by crit per intellect at L against 60: the client tables'
-    shape, anchored on the simulator's own 60 value.
-- Mana, "mana is damage". A caster spams a nuke with no cooldown, so a mana
-  a second is worth the nuke's damage per mana over what a point of spell
-  damage adds a second (coefficient over cast time): intellect 15 mana
-  spent once a kill of KILL_S seconds; spirit 1/8 mana a second (Forever's
-  rate, every class) x the share of time outside the five-second rule
-  (OUTSIDE_5SR, the one assumption); mp5 a fifth of a mana a second.
-  Spirit Tap (shadow) doubles spirit for its duration after a kill and
-  keeps half the regeneration going while casting; Life Tap (warlocks)
-  turns health into mana one for one, so stamina's 10 health are 10 mana
-  a kill. A physical spec's spender has a cooldown, so the rotation the
-  simulator runs already caps what mana buys: intellect is the simulator's,
-  carried by the spender's damage per mana at L against 60, and read as
-  15 mana a kill it prices a mana a second for spirit and mp5 the same way
-  (a raid fight never leaves the five-second rule, so the simulator's own
-  spirit is about 0).
-- Judgments (data/level-weights-judgments.json): stamina by the guides'
-  ranking, the share of a fight that is wanded, hunter melee; one rule
-  turns a ranking into a number (`judge`).
+  - crit and hit per 1% scaled by the character's damage at L over the
+    simulator's at 60, both with the character's stats (`damage_scale`);
+    a same-level creature's miss is above the floor at every level; a
+    preset whose gear caps hit takes hit from the run without its hit gear;
+  - agility's crit part by crit per agility at L against 60 (the client
+    tables' shape, anchored on the simulator's own 60 value).
+- Mana is damage for a caster's regeneration: a nuke with no cooldown, so a
+  mana a second is worth the nuke's damage per mana over what a point of
+  spell damage adds a second (coefficient over cast time): spirit 1/8 mana a
+  second (Forever's rate, every class) x the share of time outside the
+  five-second rule (OUTSIDE_5SR, the one assumption), Spirit Tap included;
+  mp5 a fifth of a mana a second.
+- A pool is not a rate: everything spent is drunk or eaten back, so
+  intellect (and stamina, Life Tap or not) is judged, intellect never below
+  its crit part. A spender on a cooldown gets no extra casts from mana, so
+  its spirit and mp5 are judged too.
+- Judgments (data/level-weights-judgments.json): the guides' ranking prices
+  every stat not computed (`judged_stats`), plus the wanded share and
+  hunter melee; one rule turns a ranking into a number (`judge`).
 """
 
 from __future__ import annotations
@@ -47,7 +40,6 @@ BRACKETS = [(1, 10), (11, 20), (21, 30), (31, 40), (41, 50), (51, 59)]
 OUTSIDE_5SR = 0.5
 # A kill's whole time: Polestar's route model prior (data/route-reference.json rules.kill_s).
 KILL_S = 40.0
-HEALTH_PER_STA, MANA_PER_INT = 10, 15  # past the first 20 (cMaNGOS GetHealthBonusFromStamina / FromIntellect)
 SPIRIT_MANA_S = 1 / 8  # Forever: 6.25 + Spirit/8 mana a second, every class (WoWSims Forever sim/core/mana.go)
 DATA = Path(__file__).resolve().parent.parent / "data"
 SIM60 = DATA / "level-weights-sim60.json"
@@ -91,23 +83,14 @@ def mana_value(inp: dict, shared: dict, rules: dict, L: int) -> float:
     return (_damage(r, L) / _mana(r, L, bm)) / (coef / cast)
 
 
-def damage_scale(inp: dict, rules: dict, L: int) -> float:
-    """What a per cent of damage is worth at L against 60, in the reference
-    stat: 1% crit or hit adds a per cent of the damage, which grows with
-    level, while a point of spell damage or attack power adds the same at
-    every level. Caster: the nuke's damage over its coefficient at L against
-    60 (client tables); physical: the weapon's DPS at L against 60
-    (`damage_scale`, the export's reference weapons). Both without gear."""
-    if inp["kind"] != "caster":
-        return inp["damage_scale"][str(L)]
-
-    def per_coef(r, lv):
-        pen = rules["low_level_penalty"]
-        coef = r["coef"] * (max(0.0, 1 - (pen["below"] - r["spell_level"]) * pen["per_level"])
-                            if r["spell_level"] < pen["below"] else 1.0)
-        return _damage(r, lv) / coef
-
-    return per_coef(_rank(inp["spender"], L), L) / per_coef(_rank(inp["spender"], 60), 60)
+def damage_scale(inp: dict, L: int) -> float:
+    """What a per cent of damage is worth at L against the simulator's 60,
+    in the reference stat: 1% crit or hit adds a per cent of the damage,
+    while a point of spell damage or attack power adds the same at every
+    level. The damage counts the character's stats: at 60 the preset's
+    final spell damage or attack power (gear, talents, buffs: `stats60`),
+    at L the base stats of the level and no gear (export.damage_scale)."""
+    return inp["damage_scale"][str(L)]
 
 
 def spirit_factor(inp: dict, outside: float) -> float:
@@ -126,7 +109,7 @@ def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
     """Per point at L (crit and hit per 1%), the reference stat 1."""
     ep = inp["ep"]
     cls = inp["class"]
-    scale = damage_scale(inp, rules, L)
+    scale = damage_scale(inp, L)
     crit1 = ep.get("critRating", 0) * 14 * scale
     w = {k: ep.get(k, 0.0) for k in ("str", "agi", "int", "spi", "mp5", "sp", *SCHOOLS, "ap", "rap", "haste", "dps",
                                       "rdps")}
@@ -138,22 +121,17 @@ def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
     if ep.get("agi", 0) > a60 > 0:  # the rest (attack power) as at 60, the crit part at L
         w["agi"] = ep["agi"] - a60 + shared["crit"]["per_agi_60"][cls] * melee[str(L)] / melee["60"] * crit1
     w["wand"] = 0.0
+    w["int"] = 0.0  # a bigger pool creates no mana: what is spent is drunk back (judged by ranking)
     if inp["kind"] == "caster":
         v = mana_value(inp, shared, rules, L)
-        w["int"] = (shared["crit"]["per_int_60"][cls] * crit1 * spell[str(L)] / spell["60"]
-                    + MANA_PER_INT / KILL_S * v)
+        w["int_crit"] = shared["crit"]["per_int_60"][cls] * crit1 * spell[str(L)] / spell["60"]
         w["spi"] = SPIRIT_MANA_S * spirit_factor(inp, outside) * v
         w["mp5"] = v / 5
-        if inp.get("life_tap"):
-            w["sta_rule"] = HEALTH_PER_STA * inp["life_tap"]["mana_per_health"] / KILL_S * v
         if inp.get("wand"):
             r = _rank(inp["spender"], L)
             w["wand_per_share"] = max(rules["gcd_s"], r["cast_s"]) / r["coef"]  # spell damage per wand DPS
-    elif inp["kind"] == "physical":
-        w["int"] = ep.get("int", 0.0) * mana_value(inp, shared, rules, L)
-        v = w["int"] * KILL_S / MANA_PER_INT  # the simulator's price of mana, read as intellect's pool once a kill
-        w["spi"] = SPIRIT_MANA_S * spirit_factor(inp, outside) * v
-        w["mp5"] = v / 5
+    else:  # a spender on a cooldown: more mana buys no casts, so spirit and mp5 are judged too
+        w["spi"] = w["mp5"] = 0.0
     return w
 
 
@@ -168,7 +146,7 @@ def _anchor(w: dict, stat: str, inp: dict) -> float:
     if stat == "school":
         k = _school(inp)
         return w.get(k, 0) / COST["school"] if k else 0.0
-    if stat not in COST or stat in ("sta", "armor") or w.get(stat, 0.0) < NOISE:
+    if stat not in COST or stat in ("sta", "armor", "int") or w.get(stat, 0.0) < NOISE:
         return 0.0
     return w[stat] / COST[stat]
 
@@ -194,7 +172,10 @@ def judge(w: dict, ranking: list, stat: str, inp: dict, judged: dict) -> tuple[f
     below = next(([(val(s), s) for s in tier if val(s) > 0] for tier in ranking[t + 1:]
                   if any(val(s) > 0 for s in tier)), None)
     if not above:
-        raise ValueError(f"{stat}: nothing valued above it in {ranking}")
+        if not below:
+            raise ValueError(f"{stat}: nothing valued in {ranking}")
+        b = max(below)
+        return b[0] * COST[stat], f"first: at {b[1]} (the least the order allows)"
     a = min(above)
     if below:
         b = max(below)
@@ -208,18 +189,38 @@ def _covers(row: dict, lo: int, hi: int) -> bool:
     return row["levels"][0] <= lo and hi <= row["levels"][1]
 
 
+# Judged from the guides' ranking when the spec has them: intellect for every mana user (its pool), spirit and
+# mp5 for a spender on a cooldown, spirit for a class without mana, stamina and armour for everyone.
+MANA = {"PRIEST", "MAGE", "WARLOCK", "SHAMAN", "PALADIN", "HUNTER", "DRUID"}
+
+
+def judged_stats(inp: dict) -> list:
+    out = ["sta", "armor"]
+    if inp["class"] in MANA:
+        out.append("int")
+    if inp["kind"] != "caster":
+        out += ["spi"] + (["mp5"] if inp["class"] in MANA else [])
+    return out
+
+
 def apply_judgments(w: dict, inp: dict, rows: list, lo: int, hi: int) -> tuple[dict, dict]:
-    """This spec's judgment rows that cover the bracket: stamina by ranking
-    (warlocks: at least what Life Tap makes it), the wanded share, hunter
-    melee (1 strength = 1 melee attack power for hunters, cMaNGOS
-    StatSystem; the scorer's `ap` is both melee and ranged)."""
+    """This spec's judgment rows that cover the bracket: the ranking row
+    gives the judged stats (`judged_stats`) top-down, a stat the guide
+    leaves off ranked last; intellect never below its crit part. Then the
+    wanded share and hunter melee (1 strength = 1 melee attack power for
+    hunters, cMaNGOS StatSystem; the scorer's `ap` is melee and ranged)."""
     out, how = dict(w), {}
     for row in rows:
         if row["judgment"] == "stamina" and _covers(row, lo, hi):
-            v, h = judge(out, row["ranking"], "sta", inp, {})
-            if out.get("sta_rule", 0) > v:
-                v, h = out["sta_rule"], f"Life Tap's mana (above the ranking's {v:.2f}, {h})"
-            out["sta"], how["sta"] = v, h
+            todo = judged_stats(inp)
+            ranked = [s for tier in row["ranking"] for s in tier]
+            ranking = [list(t) for t in row["ranking"]] + [[s for s in todo if s not in ranked]]
+            ranking = [t for t in ranking if t]
+            for s in sorted(todo, key=lambda s: next(i for i, t in enumerate(ranking) if s in t)):
+                v, h = judge(out, ranking, s, inp, {k: out[k] for k in how})
+                if s == "int" and out.get("int_crit", 0) > v:
+                    v, h = out["int_crit"], f"its crit part (above the ranking's {v:.2f}, {h})"
+                out[s], how[s] = v, h + ("" if s in ranked else "; left off the guide's list: last")
         elif row["judgment"] == "wand":
             share = sum(_share(row, L) for L in range(lo, hi + 1)) / (hi - lo + 1)
             out["wand"], how["wand"] = share * out.get("wand_per_share", 0.0), f"wanded share {share:.2f}"
@@ -228,10 +229,10 @@ def apply_judgments(w: dict, inp: dict, rows: list, lo: int, hi: int) -> tuple[d
             if row.get("with") == "rap":
                 melee, h = out["rap"], "ranked with attack power"
             else:
-                melee, h = judge(out, row["ranking"], "str", inp, {"sta": out["sta"]} if "sta" in out else {})
+                melee, h = judge(out, row["ranking"], "str", inp, {k: out[k] for k in how})
             out["str"], out["ap"], how["str"] = melee, out["rap"] + melee, h
-    out.pop("sta_rule", None)
-    out.pop("wand_per_share", None)
+    for k in ("int_crit", "wand_per_share"):
+        out.pop(k, None)
     return out, how
 
 
@@ -249,7 +250,7 @@ def scorer_keys(w: dict, inp: dict, armor: float) -> dict:
     out["critRating"], out["hitRating"] = round(w["crit"] / 14, 4), round(w["hit"] / 10, 4)
     out["dmgheal"] = out["sp"]
     out["dps"] = round(w["rdps"] if inp["class"] == "HUNTER" else w["dps"], 4)
-    out["armor"] = armor
+    out["armor"] = round(w["armor"], 4) if "armor" in w else armor
     return out
 
 

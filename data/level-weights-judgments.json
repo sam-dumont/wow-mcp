@@ -1,6 +1,6 @@
 {
- "about": "Declared judgments for the levelling weights (docs/level-weights.md): what no formula gives (stamina, the wanded share, hunter melee), from what levelling guides agree on. Strength: STRONG = three or more independent sources agree and none disagrees; SPLIT = sources disagree (the Forever-specific source wins, else the majority); THIN = fewer than three, none against. Hardcore-only advice is left out. Web pages are summarised in our words.",
- "rule": "A ranking becomes a number one way for every row (wowstats.leveleasy.judge): per item-budget point, a judged stat tied with computed stats takes their value; between two, the geometric mean of the nearest above and below; ranked last, half of the one above. Then times its own budget cost.",
+ "about": "Declared judgments for the levelling weights (docs/level-weights.md): what no formula gives, from what levelling guides agree on. A ranking row (judgment 'stamina', the guide's whole stat order) prices every stat the model does not compute: stamina and armour for every spec, intellect for every mana user (a bigger pool creates no mana), spirit and mp5 for a spender on a cooldown, spirit for a class without mana; a stat the guide leaves off ranks last. Then the wanded share by role (wand_role rows) and hunter melee. Strength: STRONG = three or more independent sources agree and none disagrees; SPLIT = sources disagree (the Forever-specific source wins, else the majority); THIN = fewer than three, none against. Hardcore-only advice is left out. Web pages are summarised in our words.",
+ "rule": "A ranking becomes a number one way for every row (wowstats.leveleasy.judge): per item-budget point, a judged stat tied with computed stats takes their value; between two, the geometric mean of the nearest above and below; never more than the one above; ranked last, half of the one above; ranked first, the one below (the least the order allows). Judged top-down. Then times its own budget cost.",
  "budget": {
   "source": "https://camelot.allakhazam.com/wiki/Itemization_Formulas_(WoW)",
   "cost": {
@@ -19,12 +19,6 @@
    "hit": 10
   },
   "note": "stamina 1 before The Burning Crusade (the page's footnote); a rating point 1, so +1% crit = 14, +1% hit = 10 (the game's ratings)"
- },
- "wand_roles": {
-  "main": 0.75,
-  "filler": 0.25,
-  "finisher": 0.04,
-  "why": "main = more than half the fight's time: the middle of (0.5, 1]; filler = less than half: the middle of [0, 0.5); finisher = the last 1-3% of a creature's health at a wand doing about half a spell's DPS: 2% x 2"
  },
  "wand_conversion": "a wand DPS over the wanded share = share x the main nuke's cast time / its coefficient spell damage (client tables); spell damage never raises wand damage",
  "rows": [
@@ -230,7 +224,7 @@
     1,
     59
    ],
-   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana. Life Tap's own mana is the floor.",
+   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -272,7 +266,7 @@
     1,
     59
    ],
-   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana. Life Tap's own mana is the floor.",
+   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -314,7 +308,7 @@
     1,
     59
    ],
-   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana. Life Tap's own mana is the floor.",
+   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -1535,6 +1529,66 @@
      "url": "https://www.wowhead.com/classic/guide/wow-classic-best-hunter-weapons",
      "version": "Classic Era",
      "says": "melee weapons primarily function as stat sticks"
+    }
+   ]
+  },
+  {
+   "id": "wand_role:main",
+   "judgment": "wand_role",
+   "role": "main",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "THIN",
+   "share": 0.75,
+   "range": [
+    0.5,
+    1.0
+   ],
+   "sentence": "Main damage: the wand fires more than half of a fight's time.",
+   "basis": "no source gives a share; 0.75 is the middle of 'more than half' (0.5 to 1)",
+   "sources": []
+  },
+  {
+   "id": "wand_role:filler",
+   "judgment": "wand_role",
+   "role": "filler",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "THIN",
+   "share": 0.25,
+   "range": [
+    0.0,
+    0.5
+   ],
+   "sentence": "Filler: the wand fires between spells, less than half of a fight's time.",
+   "basis": "no source gives a share; 0.25 is the middle of 'less than half' (0 to 0.5)",
+   "sources": []
+  },
+  {
+   "id": "wand_role:finisher",
+   "judgment": "wand_role",
+   "role": "finisher",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "THIN",
+   "share": 0.04,
+   "range": [
+    0.02,
+    0.06
+   ],
+   "sentence": "Finisher: the wand takes the last 1-3% of a creature's health, at about half a spell's DPS.",
+   "basis": "one source: 2% of the health (middle of 1-3) at half the DPS is 4% of the time; 1-3% gives 0.02 to 0.06",
+   "sources": [
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/",
+     "version": "Classic Era",
+     "says": "the wand for the last 1-3% of a mob; Frostbolt about twice the wand's DPS"
     }
    ]
   }

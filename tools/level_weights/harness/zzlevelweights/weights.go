@@ -87,6 +87,19 @@ func Run(t *testing.T, specs map[string]core.CharacterSuiteConfig) {
 		bonus[proto.Stat_StatHitRating] = -gearHit
 		player.BonusStats = &proto.UnitStats{Stats: bonus}
 	}
+	// $ZZ_LW_STATS=1: the preset's final stats (gear, talents, buffs) at 60, no stat weights: what a per
+	// cent of the simulator's damage was a per cent of.
+	if os.Getenv("ZZ_LW_STATS") == "1" {
+		cs := core.ComputeStats(&proto.ComputeStatsRequest{
+			Raid: core.SinglePlayerRaidProto(player, party, raidBuffs, debuffs), SkipRotation: true})
+		data, _ := json.MarshalIndent(map[string]any{
+			"spec": only, "final": cs.RaidStats.Parties[0].Players[0].FinalStats.Stats, "equipment": player.Equipment,
+		}, "", " ")
+		if err := os.WriteFile(filepath.Join(out, strings.ReplaceAll(only, "/", "_")+"_stats.json"), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	ref := reference(only, References[only])
 	res := core.StatWeights(&proto.StatWeightsRequest{
 		Player: player, PartyBuffs: party, RaidBuffs: raidBuffs, Debuffs: debuffs, Tanks: tanks,

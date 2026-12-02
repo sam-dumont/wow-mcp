@@ -90,6 +90,29 @@
    "weapons": [
     null,
     16996
+   ],
+   "stats60": {
+    "str": 367,
+    "agi": 248,
+    "sta": 449,
+    "int": 91,
+    "spi": 138,
+    "sp": 48,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1253,
+    "rap": 232,
+    "hitRating": 10,
+    "critRating": 28
+   },
+   "weapons60": [
+    12784,
+    null,
+    16996
    ]
   },
   "PRIEST/shadow": {
@@ -145,6 +168,29 @@
     "rdps": 0
    },
    "weapons": [
+    null,
+    13396
+   ],
+   "stats60": {
+    "str": 56,
+    "agi": 61,
+    "sta": 220,
+    "int": 303,
+    "spi": 258,
+    "sp": 590,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 40,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 186,
+    "ap": 46,
+    "rap": 0,
+    "hitRating": 40,
+    "critRating": 56
+   },
+   "weapons60": [
+    13937,
     null,
     13396
    ]
@@ -204,6 +250,29 @@
    "weapons": [
     17016,
     16996
+   ],
+   "stats60": {
+    "str": 378,
+    "agi": 248,
+    "sta": 435,
+    "int": 91,
+    "spi": 138,
+    "sp": 48,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1213,
+    "rap": 170,
+    "hitRating": 10,
+    "critRating": 42
+   },
+   "weapons60": [
+    12774,
+    17016,
+    16996
    ]
   },
   "WARRIOR/protection": {
@@ -259,6 +328,29 @@
     "rdps": 0
    },
    "weapons": [
+    19321,
+    18323
+   ],
+   "stats60": {
+    "str": 432,
+    "agi": 295,
+    "sta": 504,
+    "int": 81,
+    "spi": 124,
+    "sp": 33,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1339,
+    "rap": 158,
+    "hitRating": 83,
+    "critRating": 42
+   },
+   "weapons60": [
+    11684,
     19321,
     18323
    ]
@@ -318,6 +410,29 @@
    "weapons": [
     null,
     23203
+   ],
+   "stats60": {
+    "str": 396,
+    "agi": 216,
+    "sta": 370,
+    "int": 255,
+    "spi": 154,
+    "sp": 572,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 60,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1259,
+    "rap": 180,
+    "hitRating": 60,
+    "critRating": 98
+   },
+   "weapons60": [
+    647,
+    null,
+    23203
    ]
   },
   "PALADIN/protection": {
@@ -373,6 +488,29 @@
     "rdps": 0
    },
    "weapons": [
+    18168,
+    23203
+   ],
+   "stats60": {
+    "str": 337,
+    "agi": 177,
+    "sta": 445,
+    "int": 139,
+    "spi": 149,
+    "sp": 113,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1061,
+    "rap": 100,
+    "hitRating": 33,
+    "critRating": 0
+   },
+   "weapons60": [
+    17016,
     18168,
     23203
    ]
@@ -460,7 +598,30 @@
    "nohit": {
     "gear_hit_rating": 37,
     "wall_s": 38.5
-   }
+   },
+   "stats60": {
+    "str": 95,
+    "agi": 479,
+    "sta": 262,
+    "int": 138,
+    "spi": 71,
+    "sp": 33,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1141,
+    "rap": 1398,
+    "hitRating": 60,
+    "critRating": 70
+   },
+   "weapons60": [
+    250619,
+    null,
+    19107
+   ]
   },
   "HUNTER/marksmanship": {
    "reference": "StatRangedAttackPower",
@@ -545,7 +706,30 @@
    "nohit": {
     "gear_hit_rating": 37,
     "wall_s": 25.0
-   }
+   },
+   "stats60": {
+    "str": 95,
+    "agi": 479,
+    "sta": 262,
+    "int": 138,
+    "spi": 71,
+    "sp": 33,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1141,
+    "rap": 1398,
+    "hitRating": 60,
+    "critRating": 70
+   },
+   "weapons60": [
+    250619,
+    null,
+    19107
+   ]
   },
   "HUNTER/survival": {
    "reference": "StatAttackPower",
@@ -600,6 +784,29 @@
     "rdps": 0.0875
    },
    "weapons": [
+    18392,
+    18323
+   ],
+   "stats60": {
+    "str": 86,
+    "agi": 404,
+    "sta": 280,
+    "int": 134,
+    "spi": 66,
+    "sp": 33,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1053,
+    "rap": 1244,
+    "hitRating": 40,
+    "critRating": 84
+   },
+   "weapons60": [
+    1728,
     18392,
     18323
    ]
@@ -659,6 +866,29 @@
    "weapons": [
     18392,
     18323
+   ],
+   "stats60": {
+    "str": 156,
+    "agi": 467,
+    "sta": 394,
+    "int": 94,
+    "spi": 162,
+    "sp": 33,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1034,
+    "rap": 184,
+    "hitRating": 92,
+    "critRating": 98
+   },
+   "weapons60": [
+    12590,
+    18392,
+    18323
    ]
   },
   "ROGUE/combat": {
@@ -714,6 +944,29 @@
     "rdps": 0
    },
    "weapons": [
+    871,
+    18323
+   ],
+   "stats60": {
+    "str": 156,
+    "agi": 496,
+    "sta": 399,
+    "int": 94,
+    "spi": 150,
+    "sp": 33,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1137,
+    "rap": 258,
+    "hitRating": 93,
+    "critRating": 98
+   },
+   "weapons60": [
+    22384,
     871,
     18323
    ]
@@ -773,6 +1026,29 @@
    "weapons": [
     18392,
     18323
+   ],
+   "stats60": {
+    "str": 156,
+    "agi": 499,
+    "sta": 399,
+    "int": 94,
+    "spi": 150,
+    "sp": 33,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1140,
+    "rap": 258,
+    "hitRating": 83,
+    "critRating": 84
+   },
+   "weapons60": [
+    12590,
+    18392,
+    18323
    ]
   },
   "SHAMAN/elemental": {
@@ -828,6 +1104,29 @@
     "rdps": 0
    },
    "weapons": [
+    null,
+    23199
+   ],
+   "stats60": {
+    "str": 110,
+    "agi": 78,
+    "sta": 334,
+    "int": 360,
+    "spi": 218,
+    "sp": 699,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 60,
+    "spShadow": 0,
+    "ap": 320,
+    "rap": 0,
+    "hitRating": 78,
+    "critRating": 42
+   },
+   "weapons60": [
+    13937,
     null,
     23199
    ]
@@ -887,6 +1186,29 @@
    "weapons": [
     null,
     22395
+   ],
+   "stats60": {
+    "str": 346,
+    "agi": 201,
+    "sta": 382,
+    "int": 283,
+    "spi": 179,
+    "sp": 475.9,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 40,
+    "spShadow": 0,
+    "ap": 1377,
+    "rap": 140,
+    "hitRating": 50,
+    "critRating": 98
+   },
+   "weapons60": [
+    13285,
+    null,
+    22395
    ]
   },
   "MAGE/arcane": {
@@ -942,6 +1264,29 @@
     "rdps": 0
    },
    "weapons": [
+    19315,
+    13938
+   ],
+   "stats60": {
+    "str": 93,
+    "agi": 145,
+    "sta": 310,
+    "int": 434,
+    "spi": 224,
+    "sp": 682,
+    "spArcane": 20,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 310,
+    "rap": 100,
+    "hitRating": 60,
+    "critRating": 56
+   },
+   "weapons60": [
+    22383,
     19315,
     13938
    ]
@@ -1001,6 +1346,29 @@
    "weapons": [
     19315,
     13938
+   ],
+   "stats60": {
+    "str": 93,
+    "agi": 145,
+    "sta": 310,
+    "int": 394,
+    "spi": 224,
+    "sp": 682,
+    "spArcane": 20,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 310,
+    "rap": 100,
+    "hitRating": 60,
+    "critRating": 56
+   },
+   "weapons60": [
+    22383,
+    19315,
+    13938
    ]
   },
   "MAGE/frost": {
@@ -1056,6 +1424,29 @@
     "rdps": 0
    },
    "weapons": [
+    19315,
+    13938
+   ],
+   "stats60": {
+    "str": 93,
+    "agi": 145,
+    "sta": 310,
+    "int": 394,
+    "spi": 224,
+    "sp": 682,
+    "spArcane": 20,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 310,
+    "rap": 100,
+    "hitRating": 60,
+    "critRating": 56
+   },
+   "weapons60": [
+    22383,
     19315,
     13938
    ]
@@ -1115,6 +1506,29 @@
    "weapons": [
     19315,
     13396
+   ],
+   "stats60": {
+    "str": 116,
+    "agi": 172,
+    "sta": 328,
+    "int": 306,
+    "spi": 212,
+    "sp": 674,
+    "spArcane": 0,
+    "spFire": 10,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 109,
+    "ap": 333,
+    "rap": 100,
+    "hitRating": 60,
+    "critRating": 42
+   },
+   "weapons60": [
+    22383,
+    19315,
+    13396
    ]
   },
   "WARLOCK/demonology": {
@@ -1170,6 +1584,29 @@
     "rdps": 0
    },
    "weapons": [
+    null,
+    13938
+   ],
+   "stats60": {
+    "str": 116,
+    "agi": 172,
+    "sta": 358,
+    "int": 304,
+    "spi": 234,
+    "sp": 751,
+    "spArcane": 0,
+    "spFire": 31,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 40,
+    "ap": 333,
+    "rap": 100,
+    "hitRating": 60,
+    "critRating": 14
+   },
+   "weapons60": [
+    13937,
     null,
     13938
    ]
@@ -1229,6 +1666,29 @@
    "weapons": [
     null,
     13938
+   ],
+   "stats60": {
+    "str": 116,
+    "agi": 172,
+    "sta": 341,
+    "int": 301,
+    "spi": 234,
+    "sp": 747,
+    "spArcane": 0,
+    "spFire": 31,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 40,
+    "ap": 333,
+    "rap": 100,
+    "hitRating": 50,
+    "critRating": 42
+   },
+   "weapons60": [
+    13937,
+    null,
+    13938
    ]
   },
   "DRUID/balance": {
@@ -1286,6 +1746,29 @@
    "weapons": [
     null,
     272430
+   ],
+   "stats60": {
+    "str": 84,
+    "agi": 86,
+    "sta": 306,
+    "int": 365,
+    "spi": 254,
+    "sp": 722,
+    "spArcane": 20,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 40,
+    "spShadow": 0,
+    "ap": 188,
+    "rap": 40,
+    "hitRating": 40,
+    "critRating": 42
+   },
+   "weapons60": [
+    13937,
+    null,
+    272430
    ]
   },
   "DRUID/feral": {
@@ -1341,6 +1824,29 @@
     "rdps": 0
    },
    "weapons": [
+    null,
+    220606
+   ],
+   "stats60": {
+    "str": 359,
+    "agi": 419,
+    "sta": 374,
+    "int": 238,
+    "spi": 198,
+    "sp": 33,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1622,
+    "rap": 168,
+    "hitRating": 20,
+    "critRating": 77
+   },
+   "weapons60": [
+    19323,
     null,
     220606
    ]
@@ -1428,7 +1934,30 @@
    "nohit": {
     "gear_hit_rating": 37,
     "wall_s": 22.8
-   }
+   },
+   "stats60": {
+    "str": 95,
+    "agi": 537,
+    "sta": 262,
+    "int": 138,
+    "spi": 71,
+    "sp": 33,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 1199,
+    "rap": 1514,
+    "hitRating": 60,
+    "critRating": 70
+   },
+   "weapons60": [
+    250619,
+    null,
+    19107
+   ]
   }
  }
 }

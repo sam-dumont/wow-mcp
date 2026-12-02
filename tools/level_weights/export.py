@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -55,8 +56,6 @@ RULES = {
     "kill_s": le.KILL_S,
     "outside_5sr": le.OUTSIDE_5SR,
     "spirit_mana_s": le.SPIRIT_MANA_S,
-    "mana_per_int": le.MANA_PER_INT,
-    "health_per_sta": le.HEALTH_PER_STA,
 }
 SOURCES = {
     "gcd_s": "client: SpellCooldowns.StartRecoveryTime 1500 on the spenders",
@@ -64,12 +63,11 @@ SOURCES = {
                            "(warcraft.wiki.gg 'Hit'; cMaNGOS Unit::MagicSpellHitResult)",
     "low_level_penalty": "Classic rule: a rank below level 20 loses 3.75% of its coefficient a level under 20 "
                          "(cMaNGOS Unit::CalculateLevelPenalty; wowpedia 'Spell power coefficient')",
-    "kill_s": "a kill's whole time in the route model: Polestar's KILL_SECONDS (data/route-reference.json rules.kill_s), "
-              "an uncalibrated prior: intellect's (and Life Tap's) pool is spent once a kill",
+    "kill_s": "a kill's whole time in the route model: Polestar's KILL_SECONDS "
+              "(data/route-reference.json rules.kill_s), "
+              "an uncalibrated prior: Spirit Tap's 15 s over a kill",
     "outside_5sr": "the one assumption: share of a kill's time outside the five-second rule; no public source",
     "spirit_mana_s": "Forever: 6.25 + Spirit/8 mana a second for every class (WoWSims Forever sim/core/mana.go)",
-    "mana_per_int": "15 mana an intellect, 10 health a stamina past the first 20 (cMaNGOS StatSystem)",
-    "health_per_sta": "the same",
 }
 # Forever's crit per agility and per intellect at 60, in per cent a point (WoWSims Forever
 # base_stats_auto_gen.go CritPerAgiMaxLevel / CritPerIntMaxLevel, from the game files).
@@ -178,10 +176,10 @@ def sod_inputs(sod: Path) -> dict:
         return out
 
     return {"crit": {"melee": table("chancetomeleecrit.txt"), "spell": table("chancetospellcrit.txt"), **FOREVER_60},
-            "base_mana": table("octbasempbyclass.txt")}
+            "base_mana": table("octbasempbyclass.txt"), "base_attack": base_attack(sod)}
 
 
-def spec_inputs(spec: str, client: dict, sim: dict) -> dict:
+def spec_inputs(spec: str, client: dict, sim: dict, shared: dict) -> dict:
     from wowstats import gear
 
     cls = spec.split("/")[0]
@@ -195,35 +193,96 @@ def spec_inputs(spec: str, client: dict, sim: dict) -> dict:
            "ep_nohit": nohit if capped else None,
            "spender": _by(build, client["spenders"]) if kind != "none" else None,
            "armor": gear.reference().spec_weights(*build.split("/"))["pve"].get("armor", 0.0)}
-    if kind != "caster":
-        inp["damage_scale"] = weapon_scale(build)
+    inp["damage_scale"] = damage_scale(inp, s, client, shared)
     if build == SPIRIT_TAP["spec"]:
         inp["spirit_tap"] = client["spirit_tap"]
-    if cls == "WARLOCK":
-        inp["life_tap"] = client["life_tap"]
     if cls in WAND:
         inp["wand"] = True
     return inp
 
 
-def weapon_scale(spec: str) -> dict:
-    """Median uncommon weapon DPS usable at L over at 60, L = 1..60."""
-    import statistics
-
+def _weapons(kind: set) -> list:
     from wowstats import gear
 
     items = json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"]
-    kind = _by(spec, WEAPON_KIND, TWO_HAND)
-    ws = [(gear.available_level(v), v["stats"]["dps"]) for v in items.values()
-          if v.get("class") == 2 and v.get("quality") == 2 and v.get("inv") in kind and v["stats"].get("dps")]
+    return [(gear.available_level(v), v["stats"]["dps"]) for v in items.values()
+            if v.get("class") == 2 and v.get("quality") == 2 and v.get("inv") in kind and v["stats"].get("dps")]
 
-    def med(L):
-        near = [d for lv, d in ws if L - WEAPON_WINDOW <= lv <= L]
-        return statistics.median(near) if near else None
 
-    m = {L: med(L) for L in LEVELS}
+def weapon_dps(spec: str) -> dict:
+    """The median uncommon weapon of the spec's kind usable from L-5 to L, L = 1..59."""
+    import statistics
+
+    ws = _weapons(_by(spec, WEAPON_KIND, TWO_HAND))
+    m = {L: statistics.median(near) if (near := [d for lv, d in ws if L - WEAPON_WINDOW <= lv <= L]) else None
+         for L in LEVELS}
     first = next(v for v in m.values() if v)
-    return {str(L): round((m[L] or first) / m[60], 4) for L in LEVELS}
+    return {L: m[L] or first for L in LEVELS}
+
+
+def damage_scale(inp: dict, s: dict, client: dict, shared: dict) -> dict:
+    """A per cent of damage at L over at the simulator's 60, in the reference stat (leveleasy.damage_scale).
+    Caster: the nuke's (base damage / coefficient + spell damage); at 60 the preset's final spell damage and
+    the nuke's school, at L none. Physical: 14 x weapon DPS + attack power (ranged for hunters); at 60 the
+    preset's weapon and final attack power, at L the median uncommon weapon and the level's base attack
+    power with no gear (wowsims/sod base_stats.go shape, the class's attack power per point)."""
+    st = s["stats60"]
+    if inp["kind"] == "caster":
+        pen = RULES["low_level_penalty"]
+
+        def per_coef(L):
+            r = le._rank(inp["spender"], L)
+            coef = r["coef"] * (max(0.0, 1 - (pen["below"] - r["spell_level"]) * pen["per_level"])
+                                if r["spell_level"] < pen["below"] else 1.0)
+            return le._damage(r, L) / coef
+
+        school = le._school(inp)
+        at60 = per_coef(60) + st["sp"] + (st.get(school, 0) if school else 0)
+        return {str(L): round(per_coef(L) / at60, 4) for L in LEVELS}
+    items = json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"]
+    hunter = inp["class"] == "HUNTER"
+    w60 = s["weapons60"][2 if hunter else 0]
+    d60 = 14 * items[str(w60)]["stats"]["dps"] + st["rap" if hunter else "ap"]
+    wl = weapon_dps(inp["build"])
+    base = shared["base_attack"][inp["class"]]
+    return {str(L): round((14 * wl[L] + base[str(L)]["rap" if hunter else "ap"]) / d60, 4) for L in LEVELS}
+
+
+def base_attack(sod: Path) -> dict:
+    """Base attack power and ranged attack power by class and level with no gear: the class's base strength
+    and agility at 25/40/50/60 (wowsims/sod base_stats.go), linear between them and before 25, through its
+    attack power formula there (level x k - c) and per point (2 per strength for warriors, paladins,
+    shamans, druids, else 1; 1 per agility for rogues and druids; hunters 2 ranged per agility, WoWSims
+    Forever hunter.go)."""
+    src = (sod / "base_stats.go").read_text(encoding="utf-8")
+    per_str = {"WARRIOR": 2, "PALADIN": 2, "SHAMAN": 2, "DRUID": 2}
+    per_agi = {"ROGUE": 1, "DRUID": 1}
+    out = {}
+    body = src[src.index("var ClassBaseStats"):]
+    for c in CLASSES:
+        blk = body[body.index(f"proto.Class_Class{c.title()}:"):]
+        blk = blk[:blk.index("\n\t},")]
+        pts = {}
+        for lv, b in re.findall(r"(\d+): \{(.*?)\n\t\t\}", blk, re.S):
+            got = {k: v.strip() for k, v in re.findall(r"stats\.(\w+):\s*([^,]+),", b)}
+            pts[int(lv)] = {"str": float(got["Strength"]), "agi": float(got["Agility"]),
+                            "ap": got["AttackPower"], "rap": got.get("RangedAttackPower", got["AttackPower"])}
+        lvls = sorted(pts)
+
+        def lin(k, L):
+            b = next((y for y in lvls[1:] if y >= L), lvls[-1])
+            a = lvls[lvls.index(b) - 1]
+            return max(0.0, pts[a][k] + (pts[b][k] - pts[a][k]) * (L - a) / (b - a))
+
+        def formula(k, L):  # "25*3 - 20" -> 3 x L - 20
+            m = re.match(r"\s*(\d+)\s*\*\s*(\d+)\s*-\s*(\d+)", pts[lvls[0]][k])
+            return max(0.0, int(m.group(2)) * L - int(m.group(3)) if m else float(pts[lvls[0]][k]))
+
+        out[c] = {str(L): {"ap": round(formula("ap", L) + per_str.get(c, 1) * lin("str", L)
+                                     + per_agi.get(c, 0) * lin("agi", L), 1),
+                           "rap": round(formula("rap", L) + (2 if c == "HUNTER" else 1) * lin("agi", L), 1)}
+                  for L in LEVELS}
+    return out
 
 
 def _build(spec: str) -> str:
@@ -233,7 +292,7 @@ def _build(spec: str) -> str:
 
 
 def compute(inp: dict, shared: dict, judgments: dict) -> dict:
-    rows = [r for r in judgments["rows"] if r["spec"] == inp["build"]]
+    rows = [r for r in judgments["rows"] if r.get("spec") == inp["build"]]
     br = le.brackets(inp, shared, RULES, rows, inp["armor"])
     lo, hi = (le.brackets(inp, shared, RULES, rows, inp["armor"], outside=o) for o in (0.0, 1.0))
     for b, b0, b1 in zip(br, lo, hi):
@@ -255,7 +314,7 @@ def build(wago: Path, sod: Path) -> dict:
                 "a healer"):
             specs[spec] = {**decl, "status": levelspecs.NOT_YET}
             continue
-        inputs[spec] = json.loads(json.dumps(spec_inputs(spec, client, sim)))
+        inputs[spec] = json.loads(json.dumps(spec_inputs(spec, client, sim, shared)))
         specs[spec] = {**decl, "status": levelspecs.MODELLED if spec in levelspecs.WIRED else levelspecs.COMPUTED,
                        "mode": "lvl", "estimate": "reference", "fallback": FALLBACK,
                        **compute(inputs[spec], shared, judgments)}
