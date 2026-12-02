@@ -635,7 +635,13 @@ class App:
             if len(self._cache) > 64:  # a few characters at most; never grows unbounded
                 oldest = min(self._cache, key=lambda k: self._cache[k][0])
                 self._cache.pop(oldest, None)
-            return value
+            # Worked out now, but from inputs that may be older: the
+            # planner's are kept up to plan.CACHE_S (120 s), shared by every
+            # App in the process. The clock's part at this request's time, as
+            # for a kept answer, so one instant gives one rested XP whichever
+            # path served it (a step between a build and a request: 2625 kept
+            # against 2622 worked out, the 0.14.0 release run).
+            return prebuilt.on_top(key, value)
 
     # ------------------------------------------------------------ data, already shaped for this view
 
