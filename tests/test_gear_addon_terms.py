@@ -57,8 +57,9 @@ EXPLAINED = {
     "conditional effects": {13209, 279892},
     # The game splits these weapons' damage into an elemental hit, or the addon shows a minimum of 2.
     "weapon DPS": {7682, 13952, 17780, 285275, 285276, 285277, 285278},
-    # Darkwater Talwar: the addon's hand fix (+6 attack power) is in no client table here; Pimgib's Collar:
-    # its mana per 5 is the Imp's; the rest: a rating the addon reads as a percent (9 dodge rating, 0.8%).
+    # Darkwater Talwar: the addon's hand fix (+6 attack power) is its value of a chance-on-hit spell, a proc;
+    # Pimgib's Collar: its mana per 5 is the Imp's; the rest: the addon keeps a percent rounded to one decimal
+    # (9 dodge rating is 0.75%, the addon's 0.8%).
     "stats": {11121, 18354, 18411, 271768, 277236, 280085, 287031},
     "+X weapon damage": set(),
     "speed and dagger": set(),
