@@ -47,6 +47,9 @@ STAT_KEYS = {
     27: "armor",
 }
 PSEUDO_KEYS = {0: "dps", 1: "ohdps", 2: "rdps"}
+# Levelling builds no item-effects preset covers: Survival levels at range (docs/level-weights.md), and the
+# simulator ships a ranged Survival build beside the melee one.
+EXTRA = {"HUNTER/survival_ranged": ("hunter", "sv.siml")}
 
 
 def install(checkout: Path) -> None:
@@ -67,6 +70,10 @@ def install(checkout: Path) -> None:
             '"github.com/wowsims/forever/sim/zzeffects"\n\t"github.com/wowsims/forever/sim/zzlevelweights"',
         )
         t += "\nvar _ = zzeffects.References\n"
+        for spec, (pkg, siml) in EXTRA.items():  # levelling builds the item-effects run has no preset for
+            if src.parent.relative_to(fx.HARNESS / "adapters").as_posix() == pkg:
+                t = t.replace("\tzzlevelweights.Run(", f'\tspecs["{spec}"] = zzeffects.FromSIML(proto.Class_ClassHunter, '
+                              f'dir+"{siml}")\n\tzzlevelweights.References["{spec}"] = "ap+rap"\n\tzzlevelweights.Run(')
         (checkout / "sim" / src.parent.relative_to(fx.HARNESS / "adapters") / "zz_levelweights_test.go").write_text(t)
 
 
@@ -77,25 +84,36 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--checkout", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--only", nargs="*")
+    ap.add_argument("--nohit", action="store_true", help="the preset less its gear's hit rating: `ep_nohit`")
     a = ap.parse_args(argv)
     install(a.checkout)
     a.work.mkdir(parents=True, exist_ok=True)
     doc = json.loads(OUT.read_text()) if OUT.exists() else {}
     specs = doc.setdefault("specs", {})
     env = os.environ | {"GOTOOLCHAIN": fx.toolchain(a.checkout), "ZZ_LW_OUT": str(a.work)}
-    for spec, (pkg, _ref) in fx.SIM_SPECS.items():
+    runs = {**fx.SIM_SPECS, **{k: (v[0], "ap") for k, v in EXTRA.items()}}
+    for spec, (pkg, _ref) in runs.items():
         if a.only and spec not in a.only:
             continue
         t0 = time.monotonic()
         subprocess.run(
             ["go", "test", "-tags=with_db", "-count=1", "-timeout=0", "-run", "^TestZZLevelWeights$", f"./sim/{pkg}/"],
             cwd=a.checkout,
-            env=env | {"ZZ_LW_SPEC": spec},
+            env=env | {"ZZ_LW_SPEC": spec, "ZZ_LW_NOHIT": "1" if a.nohit else ""},
             check=True,
         )
         wall = round(time.monotonic() - t0, 1)
-        r = json.loads((a.work / (spec.replace("/", "_") + ".json")).read_text())
+        r = json.loads((a.work / (spec.replace("/", "_") + ("_nohit" if a.nohit else "") + ".json")).read_text())
         st, ps, sd, pd = r["stats"], r["pseudo"], r["stats_stdev"], r["pseudo_stdev"]
+        ep = {
+            **{k: round(st[i], 4) for i, k in STAT_KEYS.items()},
+            **{k: round(ps[i], 4) for i, k in PSEUDO_KEYS.items()},
+        }
+        if a.nohit:
+            specs[spec]["ep_nohit"] = ep
+            specs[spec]["nohit"] = {"gear_hit_rating": r["gear_hit_rating"], "wall_s": round(time.monotonic() - t0, 1)}
+            OUT.write_text(json.dumps(doc, indent=1) + "\n")
+            continue
         specs[spec] = {
             "reference": r["reference"],
             "wall_s": wall,

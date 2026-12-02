@@ -75,6 +75,18 @@ func Run(t *testing.T, specs map[string]core.CharacterSuiteConfig) {
 	if cfg.IsTank {
 		tanks = append(tanks, &proto.UnitReference{Type: proto.UnitReference_Player, Index: 0})
 	}
+	// $ZZ_LW_NOHIT=1: the preset without its gear's hit rating (a bonus of minus the gear's), for a
+	// preset whose gear caps hit, so the weight is hit's value below the cap.
+	nohit := os.Getenv("ZZ_LW_NOHIT") == "1"
+	gearHit := 0.0
+	if nohit {
+		cs := core.ComputeStats(&proto.ComputeStatsRequest{
+			Raid: core.SinglePlayerRaidProto(player, party, raidBuffs, debuffs), SkipRotation: true})
+		gearHit = cs.RaidStats.Parties[0].Players[0].GearStats.Stats[proto.Stat_StatHitRating]
+		bonus := make([]float64, len(cs.RaidStats.Parties[0].Players[0].GearStats.Stats))
+		bonus[proto.Stat_StatHitRating] = -gearHit
+		player.BonusStats = &proto.UnitStats{Stats: bonus}
+	}
 	ref := reference(only, References[only])
 	res := core.StatWeights(&proto.StatWeightsRequest{
 		Player: player, PartyBuffs: party, RaidBuffs: raidBuffs, Debuffs: debuffs, Tanks: tanks,
@@ -93,9 +105,9 @@ func Run(t *testing.T, specs map[string]core.CharacterSuiteConfig) {
 		"spec": only, "reference": ref.String(), "talents": cfg.Talents,
 		"stats": w.GetEpValues().GetStats(), "pseudo": w.GetEpValues().GetPseudoStats(),
 		"stats_stdev": w.GetEpValuesStdev().GetStats(), "pseudo_stdev": w.GetEpValuesStdev().GetPseudoStats(),
-		"equipment": cfg.GearSet.GearSet,
+		"equipment": cfg.GearSet.GearSet, "nohit": nohit, "gear_hit_rating": gearHit,
 	}, "", " ")
-	name := strings.ReplaceAll(only, "/", "_") + ".json"
+	name := strings.ReplaceAll(only, "/", "_") + core.Ternary(nohit, "_nohit", "") + ".json"
 	if err := os.WriteFile(filepath.Join(out, name), data, 0o644); err != nil {
 		t.Fatal(err)
 	}

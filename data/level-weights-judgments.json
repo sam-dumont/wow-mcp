@@ -1,0 +1,1542 @@
+{
+ "about": "Declared judgments for the levelling weights (docs/level-weights.md): what no formula gives (stamina, the wanded share, hunter melee), from what levelling guides agree on. Strength: STRONG = three or more independent sources agree and none disagrees; SPLIT = sources disagree (the Forever-specific source wins, else the majority); THIN = fewer than three, none against. Hardcore-only advice is left out. Web pages are summarised in our words.",
+ "rule": "A ranking becomes a number one way for every row (wowstats.leveleasy.judge): per item-budget point, a judged stat tied with computed stats takes their value; between two, the geometric mean of the nearest above and below; ranked last, half of the one above. Then times its own budget cost.",
+ "budget": {
+  "source": "https://camelot.allakhazam.com/wiki/Itemization_Formulas_(WoW)",
+  "cost": {
+   "str": 1,
+   "agi": 1,
+   "int": 1,
+   "spi": 1,
+   "sta": 1,
+   "ap": 0.5,
+   "rap": 0.4,
+   "sp": 0.86,
+   "school": 0.7,
+   "mp5": 2.5,
+   "armor": 0.1,
+   "crit": 14,
+   "hit": 10
+  },
+  "note": "stamina 1 before The Burning Crusade (the page's footnote); a rating point 1, so +1% crit = 14, +1% hit = 10 (the game's ratings)"
+ },
+ "wand_roles": {
+  "main": 0.75,
+  "filler": 0.25,
+  "finisher": 0.04,
+  "why": "main = more than half the fight's time: the middle of (0.5, 1]; filler = less than half: the middle of [0, 0.5); finisher = the last 1-3% of a creature's health at a wand doing about half a spell's DPS: 2% x 2"
+ },
+ "wand_conversion": "a wand DPS over the wanded share = share x the main nuke's cast time / its coefficient spell damage (client tables); spell damage never raises wand damage",
+ "rows": [
+  {
+   "id": "stamina:PRIEST/shadow",
+   "spec": "PRIEST/shadow",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks with spirit, below intellect and spell damage.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "int",
+     "sp",
+     "school"
+    ],
+    [
+     "sta",
+     "spi"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/priest-leveling/",
+     "version": "Forever",
+     "says": "Intellect/Spell Damage/Shadow Power > Stamina/Spirit > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/priest/leveling-tips",
+     "version": "Classic Era",
+     "says": "Spirit > Spell Power > Intellect > Stamina"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-priest-leveling-guide",
+     "version": "Classic Era",
+     "says": "Spell Power, Mp5, Intellect, Spirit; stamina not ranked"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:MAGE/fire",
+   "spec": "MAGE/fire",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below mp5 and above spirit.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "sp"
+    ],
+    [
+     "int"
+    ],
+    [
+     "mp5"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/mage-leveling/",
+     "version": "Forever",
+     "says": "Fire: Spell Damage > Intellect > Mp5 > Stamina > Spirit > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/mage/leveling-tips",
+     "version": "Classic Era",
+     "says": "Spell Power > Intellect > Spirit >= Stamina"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide",
+     "version": "Classic Era",
+     "says": "Stamina useful in PvP; otherwise kill from range"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:MAGE/frost",
+   "spec": "MAGE/frost",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below mp5 and above spirit.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "sp"
+    ],
+    [
+     "int"
+    ],
+    [
+     "mp5"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/mage-leveling/",
+     "version": "Forever",
+     "says": "Frost: Spell Damage > Intellect > Mp5 > Stamina > Spirit > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/mage/leveling-tips",
+     "version": "Classic Era",
+     "says": "Spell Power > Intellect > Spirit >= Stamina"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide",
+     "version": "Classic Era",
+     "says": "Stamina useful in PvP; otherwise kill from range"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:MAGE/arcane",
+   "spec": "MAGE/arcane",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina comes last of the stats that carry weight.",
+   "strength": "STRONG",
+   "ranking": [
+    [
+     "int"
+    ],
+    [
+     "sp"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "mp5"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/mage-leveling/",
+     "version": "Forever",
+     "says": "Arcane: Intellect > Spell Damage > Spirit > Mp5 > Stamina > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/mage/leveling-tips",
+     "version": "Classic Era",
+     "says": "Spell Power > Intellect > Spirit >= Stamina"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide",
+     "version": "Classic Era",
+     "says": "Stamina useful in PvP; otherwise kill from range"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/d5asnk/",
+     "version": "Classic Era",
+     "says": "Stamina is mostly a PvP stat"
+    }
+   ]
+  },
+  {
+   "id": "stamina:WARLOCK/affliction",
+   "spec": "WARLOCK/affliction",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana. Life Tap's own mana is the floor.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "sp",
+     "school"
+    ],
+    [
+     "spi",
+     "int"
+    ],
+    [
+     "sta"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/warlock-leveling/",
+     "version": "Forever",
+     "says": "Spell Power/Shadow Damage > Wand DPS (until 30) > Spirit/Intellect > Stamina"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/warlock/leveling-tips",
+     "version": "Classic Era",
+     "says": "Spell Power > Stamina > Intellect > Spirit (Life Tap)"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/ij79wu/what_armor_specs_should_a_warlock_aim_to_have/",
+     "version": "Classic Era",
+     "says": "Stamina a bit above intellect: with Life Tap health is mana"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:WARLOCK/demonology",
+   "spec": "WARLOCK/demonology",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana. Life Tap's own mana is the floor.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "sp",
+     "school"
+    ],
+    [
+     "spi",
+     "int"
+    ],
+    [
+     "sta"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/warlock-leveling/",
+     "version": "Forever",
+     "says": "Spell Power/Shadow Damage > Wand DPS (until 30) > Spirit/Intellect > Stamina"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/warlock/leveling-tips",
+     "version": "Classic Era",
+     "says": "Spell Power > Stamina > Intellect > Spirit (Life Tap)"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/ij79wu/what_armor_specs_should_a_warlock_aim_to_have/",
+     "version": "Classic Era",
+     "says": "Stamina a bit above intellect: with Life Tap health is mana"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:WARLOCK/destruction",
+   "spec": "WARLOCK/destruction",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana. Life Tap's own mana is the floor.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "sp",
+     "school"
+    ],
+    [
+     "int",
+     "spi"
+    ],
+    [
+     "sta"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/warlock-leveling/",
+     "version": "Forever",
+     "says": "Spell Power > Wand DPS (until 30) > Intellect/Spirit > Stamina"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/warlock/leveling-tips",
+     "version": "Classic Era",
+     "says": "Spell Power > Stamina > Intellect > Spirit (Life Tap)"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/ij79wu/what_armor_specs_should_a_warlock_aim_to_have/",
+     "version": "Classic Era",
+     "says": "Stamina a bit above intellect: with Life Tap health is mana"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:DRUID/balance",
+   "spec": "DRUID/balance",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks with spirit, below intellect.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "sp"
+    ],
+    [
+     "int"
+    ],
+    [
+     "sta",
+     "spi"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/druid-leveling/",
+     "version": "Forever",
+     "says": "Balance: Spell Damage > Intellect > Stamina/Spirit > Armor"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-druid-leveling-guide",
+     "version": "Classic Era",
+     "says": "Nature/Arcane damage > Intellect > Spirit > Stamina"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:DRUID/feral",
+   "spec": "DRUID/feral",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below strength and agility.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "str",
+     "agi",
+     "ap"
+    ],
+    [
+     "sta",
+     "int",
+     "spi"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/druid-leveling/",
+     "version": "Forever",
+     "says": "Feral: Strength/Agility/Attack Power > Stamina/Intellect/Spirit > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/druid/feral/leveling-tips",
+     "version": "Classic Era",
+     "says": "Strength = Agility = Stamina"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-druid-leveling-guide",
+     "version": "Classic Era",
+     "says": "Feral: Agility > Strength > Spirit > Stamina > Intellect"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:WARRIOR/arms",
+   "spec": "WARRIOR/arms",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks between strength and agility.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "str",
+     "ap"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "agi"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/warrior-leveling/",
+     "version": "Forever",
+     "says": "Weapon DPS > Strength/Attack Power > Stamina > Agility > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/warrior/leveling-tips",
+     "version": "Classic Era",
+     "says": "Strength > Stamina > Armor > Agility > Spirit"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/g91abt/question_about_warrior_lvling_agi_vs_str/",
+     "version": "Classic Era",
+     "says": "Agility > Stamina > Strength for solo levelling"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:WARRIOR/fury",
+   "spec": "WARRIOR/fury",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks between strength and agility.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "str",
+     "ap"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "agi"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/warrior-leveling/",
+     "version": "Forever",
+     "says": "Weapon DPS > Strength/Attack Power > Stamina > Agility > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/warrior/leveling-tips",
+     "version": "Classic Era",
+     "says": "Strength > Stamina > Armor > Agility > Spirit"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/g91abt/question_about_warrior_lvling_agi_vs_str/",
+     "version": "Classic Era",
+     "says": "Agility > Stamina > Strength for solo levelling"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:ROGUE/assassination",
+   "spec": "ROGUE/assassination",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below strength.",
+   "strength": "STRONG",
+   "ranking": [
+    [
+     "crit"
+    ],
+    [
+     "agi"
+    ],
+    [
+     "ap"
+    ],
+    [
+     "str"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/rogue-leveling/",
+     "version": "Forever",
+     "says": "Critical Strike > Agility > Attack Power > Strength > Stamina > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/rogue/leveling-tips",
+     "version": "Classic Era",
+     "says": "Agility = Spirit > Strength > Stamina"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/assassination-rogue-dps-season-of-discovery-leveling",
+     "version": "Season of Discovery",
+     "says": "Agility > Spirit > Strength > Stamina"
+    }
+   ]
+  },
+  {
+   "id": "stamina:ROGUE/combat",
+   "spec": "ROGUE/combat",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below strength.",
+   "strength": "STRONG",
+   "ranking": [
+    [
+     "crit"
+    ],
+    [
+     "agi"
+    ],
+    [
+     "ap"
+    ],
+    [
+     "str"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/rogue-leveling/",
+     "version": "Forever",
+     "says": "Critical Strike > Agility > Attack Power > Strength > Stamina > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/rogue/leveling-tips",
+     "version": "Classic Era",
+     "says": "Agility = Spirit > Strength > Stamina"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/assassination-rogue-dps-season-of-discovery-leveling",
+     "version": "Season of Discovery",
+     "says": "Agility > Spirit > Strength > Stamina"
+    }
+   ]
+  },
+  {
+   "id": "stamina:ROGUE/subtlety",
+   "spec": "ROGUE/subtlety",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below strength.",
+   "strength": "STRONG",
+   "ranking": [
+    [
+     "crit"
+    ],
+    [
+     "agi"
+    ],
+    [
+     "ap"
+    ],
+    [
+     "str"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/rogue-leveling/",
+     "version": "Forever",
+     "says": "Critical Strike > Agility > Attack Power > Strength > Stamina > Armor"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/rogue/leveling-tips",
+     "version": "Classic Era",
+     "says": "Agility = Spirit > Strength > Stamina"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/assassination-rogue-dps-season-of-discovery-leveling",
+     "version": "Season of Discovery",
+     "says": "Agility > Spirit > Strength > Stamina"
+    }
+   ]
+  },
+  {
+   "id": "stamina:HUNTER/beastmastery",
+   "spec": "HUNTER/beastmastery",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below spirit and above strength.",
+   "strength": "THIN",
+   "ranking": [
+    [
+     "agi"
+    ],
+    [
+     "rap"
+    ],
+    [
+     "crit"
+    ],
+    [
+     "int"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "str"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+     "version": "Forever",
+     "says": "Beast Mastery and Marksmanship: Agility > Attack Power > Critical Strike > Intellect > Spirit > Stamina > Strength"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips",
+     "version": "Classic Era",
+     "says": "Agility = Spirit > Stamina = Intellect > Strength"
+    }
+   ]
+  },
+  {
+   "id": "stamina:HUNTER/marksmanship",
+   "spec": "HUNTER/marksmanship",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below spirit and above strength.",
+   "strength": "THIN",
+   "ranking": [
+    [
+     "agi"
+    ],
+    [
+     "rap"
+    ],
+    [
+     "crit"
+    ],
+    [
+     "int"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "str"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+     "version": "Forever",
+     "says": "Beast Mastery and Marksmanship: Agility > Attack Power > Critical Strike > Intellect > Spirit > Stamina > Strength"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips",
+     "version": "Classic Era",
+     "says": "Agility = Spirit > Stamina = Intellect > Strength"
+    }
+   ]
+  },
+  {
+   "id": "stamina:HUNTER/survival",
+   "spec": "HUNTER/survival",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below spirit and above strength.",
+   "strength": "THIN",
+   "ranking": [
+    [
+     "agi"
+    ],
+    [
+     "rap"
+    ],
+    [
+     "crit"
+    ],
+    [
+     "int"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "str"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+     "version": "Forever",
+     "says": "Beast Mastery and Marksmanship: Agility > Attack Power > Critical Strike > Intellect > Spirit > Stamina > Strength"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips",
+     "version": "Classic Era",
+     "says": "Agility = Spirit > Stamina = Intellect > Strength"
+    }
+   ],
+   "note": "Warcraft Tavern's own Survival build melees and ranks strength fourth; the levelling build here is ranged (Survival talents, ranged rotation), so the ranged builds' ranking applies."
+  },
+  {
+   "id": "stamina:PALADIN/retribution",
+   "spec": "PALADIN/retribution",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks between strength and spell power.",
+   "strength": "SPLIT",
+   "ranking": [
+    [
+     "str",
+     "ap"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "sp"
+    ],
+    [
+     "int"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/paladin-leveling/",
+     "version": "Forever",
+     "says": "Retribution: Strength/Attack Power > Stamina > Spell Power > Intellect > Armor"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-paladin-leveling-guide",
+     "version": "Classic Era",
+     "says": "Strength > Spirit > Agility > Intellect > Stamina"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/paladin/leveling-tips",
+     "version": "Classic Era",
+     "says": "Strength = Spirit > Agility > Stamina > Intellect"
+    }
+   ],
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+  },
+  {
+   "id": "stamina:SHAMAN/enhancement",
+   "spec": "SHAMAN/enhancement",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina is not on the enhancement list; it ranks last.",
+   "strength": "THIN",
+   "ranking": [
+    [
+     "hit"
+    ],
+    [
+     "str"
+    ],
+    [
+     "int"
+    ],
+    [
+     "crit"
+    ],
+    [
+     "sp"
+    ],
+    [
+     "agi"
+    ],
+    [
+     "sta"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/shaman-leveling/",
+     "version": "Forever",
+     "says": "Enhancement: Hit/Expertise > Strength > Intellect > Critical Strike > Spell Damage > Agility (no Stamina)"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/shaman/enhancement/leveling-tips",
+     "version": "Classic Era",
+     "says": "Strength = Agility > Spirit > Intellect > Stamina"
+    }
+   ]
+  },
+  {
+   "id": "stamina:SHAMAN/elemental",
+   "spec": "SHAMAN/elemental",
+   "judgment": "stamina",
+   "levels": [
+    1,
+    59
+   ],
+   "sentence": "Stamina ranks below spirit.",
+   "strength": "THIN",
+   "ranking": [
+    [
+     "sp"
+    ],
+    [
+     "crit"
+    ],
+    [
+     "int"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "armor"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/shaman-leveling/",
+     "version": "Forever",
+     "says": "Elemental: Spell Damage > Critical Strike > Intellect > Spirit > Stamina > Armor"
+    }
+   ]
+  },
+  {
+   "id": "wand:PRIEST/shadow",
+   "spec": "PRIEST/shadow",
+   "judgment": "wand",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "SPLIT",
+   "sentence": "The wand is the main damage until the early 40s, then a filler; no wand before level 5.",
+   "chosen": "the majority (main until 40 to 45; 42 is the middle); Warcraft Tavern's Forever shadow build uses the wand as its filler",
+   "share": [
+    {
+     "from": 1,
+     "to": 4,
+     "share": 0.0,
+     "role": "none"
+    },
+    {
+     "from": 5,
+     "to": 42,
+     "share": 0.75,
+     "role": "main"
+    },
+    {
+     "from": 43,
+     "to": 59,
+     "share": 0.25,
+     "role": "filler"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/priest-leveling/",
+     "version": "Forever",
+     "says": "Shadow: Mind Blast, Devouring Plague, then attack with your wand or let your DoTs finish them"
+    },
+    {
+     "url": "https://us.forums.blizzard.com/en/wow/t/classic-wand-vs-mind-blast/282607",
+     "version": "Classic Era",
+     "says": "lots of wanding up until 40, then Mind Blast > SW:P > Mind Flay > wand"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/7iieiw/",
+     "version": "Classic Era",
+     "says": "shield > Mind Blast > SW:P > wand until 45"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-priest-leveling-guide",
+     "version": "Classic Era",
+     "says": "a significant amount of your damage comes from the wand"
+    },
+    {
+     "url": "https://forum.nostalrius.org/viewtopic.php?t=31668",
+     "version": "Classic Era",
+     "says": "the wand is the primary damage source all the way"
+    }
+   ]
+  },
+  {
+   "id": "wand:WARLOCK/affliction",
+   "spec": "WARLOCK/affliction",
+   "judgment": "wand",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "SPLIT",
+   "sentence": "After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes.",
+   "chosen": "the Forever-specific source (until 29); Classic sources say 30 to 40",
+   "share": [
+    {
+     "from": 1,
+     "to": 4,
+     "share": 0.0,
+     "role": "none"
+    },
+    {
+     "from": 5,
+     "to": 29,
+     "share": 0.75,
+     "role": "main"
+    },
+    {
+     "from": 30,
+     "to": 59,
+     "share": 0.04,
+     "role": "finisher"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/warlock-leveling/",
+     "version": "Forever",
+     "says": "DoT up and finish with your wand until level 29, then Drain Life as the filler; Wand DPS listed until 30"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide",
+     "version": "Classic Era",
+     "says": "DoTs, then wanding the target to death"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/",
+     "version": "Classic Era",
+     "says": "at 24 a 29-DPS wand beats Shadow Bolt for mana"
+    },
+    {
+     "url": "https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400",
+     "version": "Forever",
+     "says": "wand-only nearly optimal early"
+    }
+   ]
+  },
+  {
+   "id": "wand:WARLOCK/demonology",
+   "spec": "WARLOCK/demonology",
+   "judgment": "wand",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "SPLIT",
+   "sentence": "After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes.",
+   "chosen": "the Forever-specific source (until 29); Classic sources say 30 to 40",
+   "share": [
+    {
+     "from": 1,
+     "to": 4,
+     "share": 0.0,
+     "role": "none"
+    },
+    {
+     "from": 5,
+     "to": 29,
+     "share": 0.75,
+     "role": "main"
+    },
+    {
+     "from": 30,
+     "to": 59,
+     "share": 0.04,
+     "role": "finisher"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/warlock-leveling/",
+     "version": "Forever",
+     "says": "DoT up and finish with your wand until level 29, then Drain Life as the filler; Wand DPS listed until 30"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide",
+     "version": "Classic Era",
+     "says": "DoTs, then wanding the target to death"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/",
+     "version": "Classic Era",
+     "says": "at 24 a 29-DPS wand beats Shadow Bolt for mana"
+    },
+    {
+     "url": "https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400",
+     "version": "Forever",
+     "says": "wand-only nearly optimal early"
+    }
+   ]
+  },
+  {
+   "id": "wand:WARLOCK/destruction",
+   "spec": "WARLOCK/destruction",
+   "judgment": "wand",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "SPLIT",
+   "sentence": "After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes.",
+   "chosen": "the Forever-specific source (until 29); Classic sources say 30 to 40",
+   "share": [
+    {
+     "from": 1,
+     "to": 4,
+     "share": 0.0,
+     "role": "none"
+    },
+    {
+     "from": 5,
+     "to": 29,
+     "share": 0.75,
+     "role": "main"
+    },
+    {
+     "from": 30,
+     "to": 59,
+     "share": 0.04,
+     "role": "finisher"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/warlock-leveling/",
+     "version": "Forever",
+     "says": "DoT up and finish with your wand until level 29, then Drain Life as the filler; Wand DPS listed until 30"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide",
+     "version": "Classic Era",
+     "says": "DoTs, then wanding the target to death"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/",
+     "version": "Classic Era",
+     "says": "at 24 a 29-DPS wand beats Shadow Bolt for mana"
+    },
+    {
+     "url": "https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400",
+     "version": "Forever",
+     "says": "wand-only nearly optimal early"
+    }
+   ]
+  },
+  {
+   "id": "wand:MAGE/arcane",
+   "spec": "MAGE/arcane",
+   "judgment": "wand",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "SPLIT",
+   "sentence": "The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment.",
+   "chosen": "the Forever-specific source and the majority",
+   "share": [
+    {
+     "from": 1,
+     "to": 4,
+     "share": 0.0,
+     "role": "none"
+    },
+    {
+     "from": 5,
+     "to": 59,
+     "share": 0.04,
+     "role": "finisher"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/mage-leveling/",
+     "version": "Forever",
+     "says": "shoot your wand to finish mobs off if you are low on mana or they get too close"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide",
+     "version": "Classic Era",
+     "says": "wands often to finish enemies off"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/",
+     "version": "Classic Era",
+     "says": "the wand for the last 1-3% of a mob; Frostbolt about twice the wand's DPS"
+    },
+    {
+     "url": "https://eu.forums.blizzard.com/en/wow/t/mages-when-leveling/161402",
+     "version": "Classic Era",
+     "says": "the wand often out-damages spells at low levels"
+    }
+   ]
+  },
+  {
+   "id": "wand:MAGE/fire",
+   "spec": "MAGE/fire",
+   "judgment": "wand",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "SPLIT",
+   "sentence": "The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment.",
+   "chosen": "the Forever-specific source and the majority",
+   "share": [
+    {
+     "from": 1,
+     "to": 4,
+     "share": 0.0,
+     "role": "none"
+    },
+    {
+     "from": 5,
+     "to": 59,
+     "share": 0.04,
+     "role": "finisher"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/mage-leveling/",
+     "version": "Forever",
+     "says": "shoot your wand to finish mobs off if you are low on mana or they get too close"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide",
+     "version": "Classic Era",
+     "says": "wands often to finish enemies off"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/",
+     "version": "Classic Era",
+     "says": "the wand for the last 1-3% of a mob; Frostbolt about twice the wand's DPS"
+    },
+    {
+     "url": "https://eu.forums.blizzard.com/en/wow/t/mages-when-leveling/161402",
+     "version": "Classic Era",
+     "says": "the wand often out-damages spells at low levels"
+    }
+   ]
+  },
+  {
+   "id": "wand:MAGE/frost",
+   "spec": "MAGE/frost",
+   "judgment": "wand",
+   "levels": [
+    1,
+    59
+   ],
+   "strength": "SPLIT",
+   "sentence": "The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment.",
+   "chosen": "the Forever-specific source and the majority",
+   "share": [
+    {
+     "from": 1,
+     "to": 4,
+     "share": 0.0,
+     "role": "none"
+    },
+    {
+     "from": 5,
+     "to": 59,
+     "share": 0.04,
+     "role": "finisher"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/mage-leveling/",
+     "version": "Forever",
+     "says": "shoot your wand to finish mobs off if you are low on mana or they get too close"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide",
+     "version": "Classic Era",
+     "says": "wands often to finish enemies off"
+    },
+    {
+     "url": "https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/",
+     "version": "Classic Era",
+     "says": "the wand for the last 1-3% of a mob; Frostbolt about twice the wand's DPS"
+    },
+    {
+     "url": "https://eu.forums.blizzard.com/en/wow/t/mages-when-leveling/161402",
+     "version": "Classic Era",
+     "says": "the wand often out-damages spells at low levels"
+    }
+   ]
+  },
+  {
+   "id": "hunter_melee_early:HUNTER/beastmastery",
+   "spec": "HUNTER/beastmastery",
+   "judgment": "hunter_melee",
+   "levels": [
+    1,
+    10
+   ],
+   "strength": "STRONG",
+   "sentence": "Before the pet (level 10) a hunter kites with Auto Shot and finishes in melee with Raptor Strike: melee attack power ranks with attack power.",
+   "with": "rap",
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+     "version": "Forever",
+     "says": "once the enemy reaches melee range, use Raptor Strike; Agility > Attack Power"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-hunter-leveling-guide",
+     "version": "Classic Era",
+     "says": "hunters struggle early due to their low melee damage; finish in melee"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips",
+     "version": "Classic Era",
+     "says": "Raptor Strike rank 2 at 8 raises melee damage"
+    }
+   ]
+  },
+  {
+   "id": "hunter_melee:HUNTER/beastmastery",
+   "spec": "HUNTER/beastmastery",
+   "judgment": "hunter_melee",
+   "levels": [
+    11,
+    59
+   ],
+   "strength": "STRONG",
+   "sentence": "After the pet, melee is a rare finisher (the dead zone makes 5-8 yards unusable): strength and melee attack power rank last.",
+   "ranking": [
+    [
+     "agi"
+    ],
+    [
+     "rap"
+    ],
+    [
+     "crit"
+    ],
+    [
+     "int"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "str"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+     "version": "Forever",
+     "says": "... Stamina > Strength (last)"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips",
+     "version": "Classic Era",
+     "says": "... > Strength (last)"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/wow-classic-best-hunter-weapons",
+     "version": "Classic Era",
+     "says": "melee weapons primarily function as stat sticks"
+    }
+   ]
+  },
+  {
+   "id": "hunter_melee_early:HUNTER/marksmanship",
+   "spec": "HUNTER/marksmanship",
+   "judgment": "hunter_melee",
+   "levels": [
+    1,
+    10
+   ],
+   "strength": "STRONG",
+   "sentence": "Before the pet (level 10) a hunter kites with Auto Shot and finishes in melee with Raptor Strike: melee attack power ranks with attack power.",
+   "with": "rap",
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+     "version": "Forever",
+     "says": "once the enemy reaches melee range, use Raptor Strike; Agility > Attack Power"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-hunter-leveling-guide",
+     "version": "Classic Era",
+     "says": "hunters struggle early due to their low melee damage; finish in melee"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips",
+     "version": "Classic Era",
+     "says": "Raptor Strike rank 2 at 8 raises melee damage"
+    }
+   ]
+  },
+  {
+   "id": "hunter_melee:HUNTER/marksmanship",
+   "spec": "HUNTER/marksmanship",
+   "judgment": "hunter_melee",
+   "levels": [
+    11,
+    59
+   ],
+   "strength": "STRONG",
+   "sentence": "After the pet, melee is a rare finisher (the dead zone makes 5-8 yards unusable): strength and melee attack power rank last.",
+   "ranking": [
+    [
+     "agi"
+    ],
+    [
+     "rap"
+    ],
+    [
+     "crit"
+    ],
+    [
+     "int"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "str"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+     "version": "Forever",
+     "says": "... Stamina > Strength (last)"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips",
+     "version": "Classic Era",
+     "says": "... > Strength (last)"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/wow-classic-best-hunter-weapons",
+     "version": "Classic Era",
+     "says": "melee weapons primarily function as stat sticks"
+    }
+   ]
+  },
+  {
+   "id": "hunter_melee_early:HUNTER/survival",
+   "spec": "HUNTER/survival",
+   "judgment": "hunter_melee",
+   "levels": [
+    1,
+    10
+   ],
+   "strength": "STRONG",
+   "sentence": "Before the pet (level 10) a hunter kites with Auto Shot and finishes in melee with Raptor Strike: melee attack power ranks with attack power.",
+   "with": "rap",
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+     "version": "Forever",
+     "says": "once the enemy reaches melee range, use Raptor Strike; Agility > Attack Power"
+    },
+    {
+     "url": "https://www.icy-veins.com/wow-classic/classic-hunter-leveling-guide",
+     "version": "Classic Era",
+     "says": "hunters struggle early due to their low melee damage; finish in melee"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips",
+     "version": "Classic Era",
+     "says": "Raptor Strike rank 2 at 8 raises melee damage"
+    }
+   ]
+  },
+  {
+   "id": "hunter_melee:HUNTER/survival",
+   "spec": "HUNTER/survival",
+   "judgment": "hunter_melee",
+   "levels": [
+    11,
+    59
+   ],
+   "strength": "STRONG",
+   "sentence": "After the pet, melee is a rare finisher (the dead zone makes 5-8 yards unusable): strength and melee attack power rank last.",
+   "ranking": [
+    [
+     "agi"
+    ],
+    [
+     "rap"
+    ],
+    [
+     "crit"
+    ],
+    [
+     "int"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "str"
+    ]
+   ],
+   "sources": [
+    {
+     "url": "https://www.warcrafttavern.com/forever/guides/hunter-leveling/",
+     "version": "Forever",
+     "says": "... Stamina > Strength (last)"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips",
+     "version": "Classic Era",
+     "says": "... > Strength (last)"
+    },
+    {
+     "url": "https://www.wowhead.com/classic/guide/wow-classic-best-hunter-weapons",
+     "version": "Classic Era",
+     "says": "melee weapons primarily function as stat sticks"
+    }
+   ]
+  }
+ ]
+}

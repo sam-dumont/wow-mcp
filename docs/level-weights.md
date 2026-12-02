@@ -1,281 +1,183 @@
-# Levelling stat weights by level (our model)
+# Levelling stat weights by level
 
 Issue #491. The gear score's Leveling weights were ForeverDB's: one table per spec, the same at every level,
 made from the raid table by a fixed rule (stamina at least 0.8 x the main stat, spirit x 0.6). For a shadow
-priest in the 40s that prices 15 stamina above 18 spirit and 5 intellect plus 3 more spell damage, so Staff
+priest in the 40s that priced 15 stamina above 18 spirit and 5 intellect plus 3 more spell damage, so Staff
 of the Shade (+15 stamina, +37 shadow damage) beat Staff of Lore (+40 spell damage, +5 intellect, +18 spirit).
 
-This page is the method behind `data/level-weights.json`. Shadow priest only so far, levels 1-59; level 60
-keeps the existing table.
+This page is the method behind `data/level-weights.json` (`wowstats/leveleasy.py`, built by
+`tools/level_weights/export.py`, judgments in `data/level-weights-judgments.json`). 22 specs are computed,
+levels 1-59 in six brackets; level 60 keeps the existing table. **Only the shadow priest reaches the gear
+scorer**; the other 21 are stored as "computed, not wired" until the owner has seen them, and the five healer
+specs stay "not modelled yet: ForeverDB table".
 
 ## What a weight means
 
-A weight is the kills per hour one point of a stat adds, over what one point of spell damage adds (spell
-damage = 1.0). One point is +1 of a stat, +1% crit or hit, +1 armour, +1 wand DPS.
+How much one point of a stat adds to damage, over what one point of the spec's reference stat adds (spell
+damage for casters, attack power for melee, ranged attack power for hunters = 1). One point is +1 of a stat,
++1% crit or hit, +1 wand or weapon DPS. The gear scorer reads ratings: `critRating` = (+1% crit) / 14,
+`hitRating` = (+1% hit) / 10.
 
-Kills per hour = 3600 / seconds per kill. Seconds per kill = the fight + the rest after it + the rest
-sessions' overhead + the gap to the next pull (running, looting). The gap is the same with or without a stat
-point, so it doesn't change a weight directly; it matters because spirit regenerates during it.
+## How a table is made
 
-Each weight splits into a **kill-speed part** (the seconds the fight loses) and a **downtime part** (the
-seconds the rest and the sessions lose), stored per level and per bracket (`split`). Spirit and mp5 are all
-downtime; crit is mostly kill speed.
+1. **Level 60, from the simulator.** WoWSims Forever's own stat-weight calculation (`core.StatWeights`: DPS
+   with +N of each stat against the baseline) for the spec's levelling build, 12,500 iterations, seed 101,
+   one process per spec (`tools/level_weights/sim60.py`, stored in `data/level-weights-sim60.json`).
+2. **Carried to level L by the game's tables**, one line each:
+   - 1% crit and 1% hit are worth a per cent of the damage, and the damage grows with level, while a point of
+     spell damage or attack power adds the same at every level. So they scale by the damage at L against 60:
+     a caster's main nuke's damage over its coefficient (client tables), a physical spec's weapon DPS (the
+     median uncommon weapon of its kind usable at L, from Forever's item table).
+   - Agility's and intellect's crit part by crit per point at L against 60 (the client's tables' shape,
+     anchored on the simulator's own 60 value); the rest of agility (attack power) as at 60.
+   - Hit counts at every level: a same-level creature misses 4% of spells (5% of melee), above the 1% floor.
+3. **Sourced rules** for what a raid fight at 60 never does (below).
+4. **Judgments** for the three things no formula gives: stamina, how much of a fight is wanded, hunter melee.
+5. A bracket is the mean of its levels' computed weights; the judgments then read the bracket's values.
 
-A bracket's weight is the share of a kill's time one step saves, averaged over the bracket's levels, over
-the same for spell damage (1-10, 11-20, 21-30, 31-40, 41-50, 51-59). A ratio of means: at a level where the
-wand does most of the damage, spell damage saves little and a per-level ratio would explode. The gear scorer
-reads its own keys: `critRating` = (+1% crit) / 14, `hitRating` = (+1% hit) / 10 (its `PCT_RATING`),
-`dmgheal` = `sp`, `wand` per wand DPS. Stats the model doesn't price (haste, spell penetration) keep the
-spec's ForeverDB Leveling weight.
+## The rules, and where each comes from
 
-## One kill, step by step (`wowstats/levelmodel.py`)
-
-1. **The fight.** One creature of the character's level. Shadow Word: Pain at the pull, Mind Blast whenever
-   its cooldown is ready, a filler in between: Mind Flay (once the talent is taken), Smite, or the wand. The
-   model keeps the filler that gives the shortest kill **including the rest it costs**, so the wand wins when
-   its damage beats a spell's once that spell's mana is paid back in drinking. A spell's expected damage is
-   `hit x (base + coefficient x spell damage) x talent multipliers x (1 + crit x crit bonus)`; periodic
-   damage doesn't crit. The wand: its DPS x Wand Specialization x spell hit, no crit, no spell damage.
-2. **Mana.** The mana of the spells cast by then. During the fight mp5 regenerates, and spirit too wherever
-   five seconds have passed since the last spell: wand shots cost no mana, so a fight that wands between
-   Mind Blasts regenerates (warcraft.wiki.gg "Wand", "Mana regeneration").
-3. **Damage taken.** The creature's melee damage per second x (1 - armour cut) x the fight's length
-   (x 0.85 in Shadowform).
-4. **The rest.** After the kill the character sits, drinking and eating at once, as long as needed so that
-   the sitting plus the regeneration over the sitting and the gap refill both mana and health. Spirit's mana
-   regeneration starts five seconds after the last spell; Spirit Tap raises spirit for 15 s after a kill
-   **on the player's own killing blows only** (the reference: solo, every kill); Dark Inspiration for 10 s;
-   health regenerates 1.5x sitting. The rest is whichever of drinking and eating takes longer.
-5. **Sessions.** Each rest is a session with a fixed overhead (sit, start eating and drinking, stand,
-   rebuff, re-pull). A session refills the pool, so sessions per kill = what sitting restores per kill / the
-   pool, mana or health, whichever needs more sessions. This is where intellect (15 mana a point past 20) and
-   stamina (10 health a point past 20) save time: a bigger pool, fewer sessions, the same rest per point of
-   mana.
-
-**Talents.** The shadow tree and Wand Specialization (Discipline's first row, the one levelling guides name),
-a point a level from 10 (`wowstats.talentgen`). The reference build is picked by the model: each new point
-goes to the talent that saves the most seconds per kill at that level; a talent that only opens another
-(Vampiric Embrace before Shadowform) counts for half of what it opens; a point no priced talent can take goes
-to the first open shadow talent. The result takes Spirit Tap, then Wand Specialization, wands until about 44,
-Shadowform at 40-41 and Mind Flay with it. The player's own talents replace it when known.
-
-## Every input and where it comes from
-
-| Input | Source | Kind |
+| Rule | What it does | Source |
 |---|---|---|
-| Spells by rank: base points, points per level, bonus coefficient, ticks, cast time, cooldown, mana cost, level | Forever client tables (SpellEffect, SpellLevels, SpellMisc, SpellDuration, SpellCastTimes, SpellCooldowns, SpellPower) at 1.60.1.71139; trainer levels from `data/class-reference.json` | game table |
-| Talents per rank: Spirit Tap 20% a rank, +100% spirit 15 s; Wand Specialization 13% / 25%; Shadow Focus 1% hit; Darkness 2%; Dark Inspiration 3% spirit 10 s; Shadowform +10% shadow damage, -50% mana, +100% crit bonus, -15% physical taken; Improved Mind Blast, Shadow Word: Pain, Mind Flay | Forever client: TraitDefinitionEffectPoints rank curves, the aura spells' SpellEffect | game table |
-| Global cooldown 1.5 s; water and food have none | client SpellCooldowns.StartRecoveryTime | game table |
-| Spell crit per intellect by level, base spell crit | the client's `chancetospellcrit`, `chancetospellcritbase` as wowsims/sod ships them (MIT) | game table (Classic client) |
-| Spell miss 4% against a same-level target, 1% floor | Classic rule (warcraft.wiki.gg "Hit"; cMaNGOS MagicSpellHitResult) | formula |
-| Spell crit does 150% | Classic rule (cMaNGOS SpellCriticalDamageBonus) | formula |
-| Low-level penalty: 3.75% of the coefficient a level below 20 | Classic rule (cMaNGOS CalculateLevelPenalty; wowpedia "Spell power coefficient") | formula |
-| Mana from spirit (spirit / 4 + 12.5 per 2 s, priest), the five-second rule from the end of the cast | cMaNGOS OCTRegenMPPerSpirit, Player::Regenerate; wowsims/sod priest.go; warcraft.wiki.gg "Mana regeneration" | formula |
-| Health from spirit (spirit x 0.15 + 1.4 a second, priest), x1.5 sitting | cMaNGOS OCTRegenHPPerSpirit, RegenerateHealth | formula (the research found the coefficients disputed for warriors; measure) |
-| Mana and health per intellect and stamina: 1 each for the first 20, then 15 and 10 | cMaNGOS GetManaBonusFromIntellect, GetHealthBonusFromStamina | formula |
-| Base mana and health by level | cMaNGOS classic-db player_classlevelstats (Forever's basemp table matches Classic's) | reference (Classic data) |
-| Armour cut: armour / (armour + 400 + 85 x attacker level) | warcraft.wiki.gg "Armor" | formula |
-| Wand damage: no spell damage, no mana, doesn't trigger the five-second rule | warcraft.wiki.gg "Wand" | rule |
-| Water and food: the vendor tier the level can use | Forever client ItemSparse, ItemEffect, SpellEffect (auras 85 and 84) | game table |
-| Reference creature: median health and melee DPS of the open-world normal creatures placed at the level | cMaNGOS classic-db (GPL-3.0) | reference (Classic data) |
-| Priest base intellect, spirit, stamina | classic-db player_levelstats, mean over the priest races | reference (Classic data) |
-| Reference wand: median DPS and speed of the white, green and blue wands usable from L-5 to L | Forever's item table (`data/game-items.json`; usable level as `gear.available_level`) | reference (game data) |
-| Gap between pulls: a kill's whole time (40 s) less the reference fight | Polestar's route planner prior KILL_SECONDS (`data/route-reference.json` rules.kill_s), uncalibrated | reference (prior) |
-| Session overhead | **none**: no public source, and the client gives drinking and eating no cooldown. The file stores how each weight moves per second of overhead (`per_session_second`) | reference: 0 |
-| Killing-blow share (Spirit Tap) | 1.0: solo, every kill is the player's own | reference |
-| Gear | none: a character with no gear | reference |
+| Mana is damage (casters) | A caster spams a nuke with no cooldown, so one mana a second is worth the nuke's damage per mana, over what one spell damage adds a second (coefficient / cast time). Intellect: 15 mana spent once per kill of 40 s. Spirit: 1/8 mana a second outside the five-second rule. mp5: a fifth of a mana a second | Spells: Forever client tables (SpellEffect, SpellLevels, SpellMisc, SpellCastTimes, SpellPower) at 1.60.1.71139. Spirit's rate: WoWSims Forever `sim/core/mana.go` (6.25 + Spirit/8 a second, every class). 15 mana / 10 health a point: cMaNGOS StatSystem. 40 s a kill: Polestar's route prior |
+| The nuke | Priest: Smite, Mind Blast from 10. Mage: Fireball, then Frostbolt (frost, arcane) or Fireball (fire). Warlock: Shadow Bolt. Balance: Wrath. Elemental: Lightning Bolt | the guides' levelling rotations; ranks and trainer levels from `data/class-reference.json` |
+| Mana is damage (physical: ret, enhancement, hunters) | Their spender has a cooldown, so the simulator's rotation already caps what mana buys: intellect is the simulator's, carried by the spender's damage per mana at L against 60 (Holy Strike, Earth Shock, Arcane Shot); read as 15 mana a kill, it prices spirit and mp5 the caster way | client tables; base mana by level (wowsims/sod `octbasempbyclass.txt`, Classic's table) for Arcane Shot's per-cent cost |
+| Spirit Tap (shadow) | For 15 s after a kill spirit counts double and half the regeneration goes on while casting | Forever client: talent 15270, aura 15271 (+100% spirit, aura 134 at 50%), 5 ranks at 20% each |
+| Life Tap (warlocks) | Health is mana one for one, so a stamina's 10 health are 10 mana a kill: a floor under the stamina judgment | Forever client: Life Tap converts $m1 health into $m1 mana (spell 1454) |
+| Hit when the preset caps it | Beast mastery, marksmanship and ranged survival wear enough hit to cap; hit's weight comes from a second run of the preset less its gear's hit rating (37 rating each) | `sim60.py --nohit` |
+| Levelling build | Protection warrior levels as arms, protection paladin as retribution (their tables are the same); survival as the simulator's ranged Survival build (`sv.siml`), not the melee preset | `wowstats/levelspecs.py`; Warcraft Tavern's Forever guides for tanks; the owner for ranged survival |
+| Low-level penalty | A rank below 20 loses 3.75% of its coefficient a level under 20 | cMaNGOS CalculateLevelPenalty |
+| Armour | ForeverDB's raid table, as it is | no formula or published number |
 
-The rules and their sources are stored in the data file (`rules`, `rule_sources`), with every input, so
-`tools/level_weights/export.py --check` runs the model again over them and fails when a weight doesn't follow.
+**The one assumption**: the share of a kill's time spent outside the five-second rule (drinking, running,
+looting, wanding). No public source; 0.5. Each bracket stores the range of spirit (and of what depends on it)
+over 0 to 1 (`outside_5sr_range`).
 
-## Reference estimate and the player's own data
+## The judgments
 
-Without fights, every table is a **reference estimate** (`"estimate": "reference"`; the answer's
-`score_source` says it). The player's stored data replaces the reference inputs:
+Stamina has no formula (no public model prices deaths or rests per point), the wanded share of a fight is a
+play style, and hunter melee is a play style. Each is a row in `data/level-weights-judgments.json`: the
+sentence, its strength, its sources with their game version, its levels. Forever-specific guides (Warcraft
+Tavern's Forever levelling guides) outrank Classic Era ones; Hardcore-only advice is left out.
 
-| Reference input | Measured from (prepared build) | Exists today |
-|---|---|---|
-| creature health | `kill_speed.hp_sum / hp_n` | yes |
-| creature melee damage per second | `fight_measures.melee_hits_per_s x damage_per_hit` | yes |
-| gap between pulls | `fight_measures.cycle_s - fight_s`, less the rests | yes (cycle), rests separately |
-| session overhead, sessions per kill | the timeline's `rest` segments (eat or drink aura, its seconds) against the fights around them | the segments yes, the overhead no |
-| mana spent per fight | `fights.power_start - power_end` | yes |
-| killing-blow share | the fights' own damage share (`own_share`, `damage_others`) | yes, as a share of damage |
-| deaths per kill, the health left before each | `deaths` (`taken_10s`), `fights.hp_low` | yes |
-| talents, gear, wand | the character's talents and worn items | yes |
+- **STRONG**: three or more independent sources agree, none disagrees. **SPLIT**: they disagree; the
+  Forever-specific source wins, else the majority (the row says which). **THIN**: fewer than three, none
+  against.
+- **A ranking becomes a number one way for every row** (`leveleasy.judge`), per item-budget point (cost per
+  point: primary stats and stamina 1, attack power 0.5, ranged attack power 0.4, spell damage 0.86, one
+  school 0.7, mp5 2.5, armour 0.1, a rating point 1 so 1% crit 14 and 1% hit 10; [Allakhazam's itemization
+  page](https://camelot.allakhazam.com/wiki/Itemization_Formulas_(WoW)), stamina at its pre-Burning Crusade
+  cost): tied with computed stats, it takes their value; between two, the geometric mean of the nearest
+  above and below, never more than the one above (a computed stat the guide ranks lower can be worth more:
+  then it takes the one above's); ranked last, half of the one above. A stat the guide leaves off its list
+  ranks last. The geometric mean because the two neighbours differ by a ratio, not a difference; the cap
+  because the guide's order is the judgment.
+- **Wand**: a wand DPS is worth the wanded share x the nuke's cast time / its coefficient in spell damage;
+  spell damage never raises wand damage. The share by role: main damage 0.75 (more than half the fight: the
+  middle of 0.5 to 1), filler 0.25, finisher 0.04 (the last 1-3% of a creature's health at a wand doing
+  about half a spell's DPS). Forever's wands are read from Forever's item table, not Classic's.
+- **Hunter melee**: before the pet (1-10) melee attack power ranks with attack power; after, strength and
+  melee attack power rank last (1 strength = 1 melee attack power for hunters; the scorer's `ap` is melee
+  plus ranged).
 
-A table computed from them is the player's, not a reference: phase 2, computed once per rebuild.
+33 rows: 10 STRONG, 18 SPLIT, 5 THIN.
 
-## Deaths
+| Spec | Judgment | Levels | What the guides say | Strength | Sources |
+|---|---|---|---|---|---|
+| PRIEST/shadow | stamina | 1-59 | Stamina ranks with spirit, below intellect and spell damage. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/priest-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/priest/leveling-tips), [Classic Era](https://www.icy-veins.com/wow-classic/classic-priest-leveling-guide) |
+| MAGE/fire | stamina | 1-59 | Stamina ranks below mp5 and above spirit. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/mage-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/mage/leveling-tips), [Classic Era](https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide) |
+| MAGE/frost | stamina | 1-59 | Stamina ranks below mp5 and above spirit. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/mage-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/mage/leveling-tips), [Classic Era](https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide) |
+| MAGE/arcane | stamina | 1-59 | Stamina comes last of the stats that carry weight. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/mage-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/mage/leveling-tips), [Classic Era](https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d5asnk/) |
+| WARLOCK/affliction | stamina | 1-59 | Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana. Life Tap's own mana is the floor. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/warlock/leveling-tips), [Classic Era](https://www.reddit.com/r/classicwow/comments/ij79wu/what_armor_specs_should_a_warlock_aim_to_have/) |
+| WARLOCK/demonology | stamina | 1-59 | Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana. Life Tap's own mana is the floor. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/warlock/leveling-tips), [Classic Era](https://www.reddit.com/r/classicwow/comments/ij79wu/what_armor_specs_should_a_warlock_aim_to_have/) |
+| WARLOCK/destruction | stamina | 1-59 | Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana. Life Tap's own mana is the floor. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/warlock/leveling-tips), [Classic Era](https://www.reddit.com/r/classicwow/comments/ij79wu/what_armor_specs_should_a_warlock_aim_to_have/) |
+| DRUID/balance | stamina | 1-59 | Stamina ranks with spirit, below intellect. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/druid-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-druid-leveling-guide) |
+| DRUID/feral | stamina | 1-59 | Stamina ranks below strength and agility. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/druid-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/druid/feral/leveling-tips), [Classic Era](https://www.icy-veins.com/wow-classic/classic-druid-leveling-guide) |
+| WARRIOR/arms | stamina | 1-59 | Stamina ranks between strength and agility. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/warrior-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/warrior/leveling-tips), [Classic Era](https://www.reddit.com/r/classicwow/comments/g91abt/question_about_warrior_lvling_agi_vs_str/) |
+| WARRIOR/fury | stamina | 1-59 | Stamina ranks between strength and agility. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/warrior-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/warrior/leveling-tips), [Classic Era](https://www.reddit.com/r/classicwow/comments/g91abt/question_about_warrior_lvling_agi_vs_str/) |
+| ROGUE/assassination | stamina | 1-59 | Stamina ranks below strength. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/rogue-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/rogue/leveling-tips), [Season of Discovery](https://www.icy-veins.com/wow-classic/assassination-rogue-dps-season-of-discovery-leveling) |
+| ROGUE/combat | stamina | 1-59 | Stamina ranks below strength. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/rogue-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/rogue/leveling-tips), [Season of Discovery](https://www.icy-veins.com/wow-classic/assassination-rogue-dps-season-of-discovery-leveling) |
+| ROGUE/subtlety | stamina | 1-59 | Stamina ranks below strength. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/rogue-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/rogue/leveling-tips), [Season of Discovery](https://www.icy-veins.com/wow-classic/assassination-rogue-dps-season-of-discovery-leveling) |
+| HUNTER/beastmastery | stamina | 1-59 | Stamina ranks below spirit and above strength. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
+| HUNTER/marksmanship | stamina | 1-59 | Stamina ranks below spirit and above strength. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
+| HUNTER/survival | stamina | 1-59 | Stamina ranks below spirit and above strength. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
+| PALADIN/retribution | stamina | 1-59 | Stamina ranks between strength and spell power. | SPLIT (chosen: the Forever-specific source (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/paladin-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-paladin-leveling-guide), [Classic Era](https://www.wowhead.com/classic/guide/classes/paladin/leveling-tips) |
+| SHAMAN/enhancement | stamina | 1-59 | Stamina is not on the enhancement list; it ranks last. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/shaman-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/shaman/enhancement/leveling-tips) |
+| SHAMAN/elemental | stamina | 1-59 | Stamina ranks below spirit. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/shaman-leveling/) |
+| PRIEST/shadow | wand | 1-59 | The wand is the main damage until the early 40s, then a filler; no wand before level 5. Shares: 5-42 0.75; 43-59 0.25. | SPLIT (chosen: the majority (main until 40 to 45; 42 is the middle); Warcraft Tavern's Forever shadow build uses the wand as its filler) | [Forever](https://www.warcrafttavern.com/forever/guides/priest-leveling/), [Classic Era](https://us.forums.blizzard.com/en/wow/t/classic-wand-vs-mind-blast/282607), [Classic Era](https://www.reddit.com/r/classicwow/comments/7iieiw/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-priest-leveling-guide), [Classic Era](https://forum.nostalrius.org/viewtopic.php?t=31668) |
+| WARLOCK/affliction | wand | 1-59 | After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes. Shares: 5-29 0.75; 30-59 0.04. | SPLIT (chosen: the Forever-specific source (until 29); Classic sources say 30 to 40) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/), [Forever](https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400) |
+| WARLOCK/demonology | wand | 1-59 | After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes. Shares: 5-29 0.75; 30-59 0.04. | SPLIT (chosen: the Forever-specific source (until 29); Classic sources say 30 to 40) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/), [Forever](https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400) |
+| WARLOCK/destruction | wand | 1-59 | After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes. Shares: 5-29 0.75; 30-59 0.04. | SPLIT (chosen: the Forever-specific source (until 29); Classic sources say 30 to 40) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/), [Forever](https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400) |
+| MAGE/arcane | wand | 1-59 | The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment. Shares: 5-59 0.04. | SPLIT (chosen: the Forever-specific source and the majority) | [Forever](https://www.warcrafttavern.com/forever/guides/mage-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/), [Classic Era](https://eu.forums.blizzard.com/en/wow/t/mages-when-leveling/161402) |
+| MAGE/fire | wand | 1-59 | The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment. Shares: 5-59 0.04. | SPLIT (chosen: the Forever-specific source and the majority) | [Forever](https://www.warcrafttavern.com/forever/guides/mage-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/), [Classic Era](https://eu.forums.blizzard.com/en/wow/t/mages-when-leveling/161402) |
+| MAGE/frost | wand | 1-59 | The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment. Shares: 5-59 0.04. | SPLIT (chosen: the Forever-specific source and the majority) | [Forever](https://www.warcrafttavern.com/forever/guides/mage-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/), [Classic Era](https://eu.forums.blizzard.com/en/wow/t/mages-when-leveling/161402) |
+| HUNTER/beastmastery | hunter melee | 1-10 | Before the pet (level 10) a hunter kites with Auto Shot and finishes in melee with Raptor Strike: melee attack power ranks with attack power. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-hunter-leveling-guide), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
+| HUNTER/beastmastery | hunter melee | 11-59 | After the pet, melee is a rare finisher (the dead zone makes 5-8 yards unusable): strength and melee attack power rank last. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips), [Classic Era](https://www.wowhead.com/classic/guide/wow-classic-best-hunter-weapons) |
+| HUNTER/marksmanship | hunter melee | 1-10 | Before the pet (level 10) a hunter kites with Auto Shot and finishes in melee with Raptor Strike: melee attack power ranks with attack power. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-hunter-leveling-guide), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
+| HUNTER/marksmanship | hunter melee | 11-59 | After the pet, melee is a rare finisher (the dead zone makes 5-8 yards unusable): strength and melee attack power rank last. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips), [Classic Era](https://www.wowhead.com/classic/guide/wow-classic-best-hunter-weapons) |
+| HUNTER/survival | hunter melee | 1-10 | Before the pet (level 10) a hunter kites with Auto Shot and finishes in melee with Raptor Strike: melee attack power ranks with attack power. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-hunter-leveling-guide), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
+| HUNTER/survival | hunter melee | 11-59 | After the pet, melee is a rare finisher (the dead zone makes 5-8 yards unusable): strength and melee attack power rank last. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips), [Classic Era](https://www.wowhead.com/classic/guide/wow-classic-best-hunter-weapons) |
 
-No public model gives the chance of dying as a function of health or armour, and the model doesn't invent
-one. Stamina and armour get only what the session term and eating time give them. The death risk is not
-priced without the player's own death data. With it, it would enter as `deaths per kill x a death's cost in
-seconds` (both measured), and stamina's share of it from the player's own deaths: how many of them a given
-amount of extra health would have survived (the damage taken in the 10 s before each death against the health
-the character had), measured, not a curve.
+## Shadow priest, the one table wired
 
-## Consensus check (shadow priest, levelling)
+Per point, spell damage = 1; spirit's range is 0 to 1 of the time outside the five-second rule. Stamina is
+tied with spirit (Warcraft Tavern's Forever guide). Wand per wand DPS.
 
-Sources read: [Warcraft Tavern's priest levelling guide](https://www.warcrafttavern.com/wow-classic/guides/priest-leveling-guide/)
-ranks Spirit > Spell Power > Intellect > Stamina ("Spirit is extremely strong for priests due to the Spirit
-Tap talent"; "Wands are a major part of your DPS, especially in the first 40 levels"; Spirit Tap "only works
-after you land the killing blow"). [Pawn's Classic scale](https://github.com/VgerMods/Pawn) (ClassicHawsJon.lua,
-shadow priest): spell damage 1, spirit 0.21, intellect 0.19, mp5 1, stamina 0.1, level 60 rating conversions,
-no Spirit Tap. Icy Veins' levelling page (Spell Power > Mp5 > Intellect > Spirit, per the research report)
-refused our fetch: not checked.
-
-Per item budget. An item's points cost differently per stat (Hyzenthlei's 2006 item-budget analysis, matched
-later by Blizzard's own numbers, as [Allakhazam's itemization page](https://camelot.allakhazam.com/wiki/Itemization_Formulas_(WoW))
-gives it): primary stats 1, stamina 1 before The Burning Crusade (0.67 after), spell damage and healing 0.86,
-one school's spell damage 0.7, mp5 2.5. Value per budget point = weight / cost, 41-50 bracket:
-shadow damage 1.43, spell damage 1.16, spirit 0.96, mp5 0.68, intellect 0.03, stamina 0. 21-30: spirit 2.70,
-shadow damage 1.43, spell damage 1.16, mp5 0.42, intellect 0.03, stamina 0.
-
-- **Agrees** with Warcraft Tavern on Spirit first while wanding (21-40) and Spirit just behind spell damage
-  per budget point after Shadowform; on the wand being worth a lot before 40 (4-9 spell damage per wand DPS)
-  and next to nothing after Mind Flay and Shadowform take over (41+); on Spirit Tap needing the killing blow.
-- **The sources disagree with each other** on spirit against mp5: Pawn's 1 mp5 = 4.8 spirit is a raid number
-  (inside the five-second rule); levelling spends most of the downtime outside it, where the model gives
-  1 mp5 = 1.4 to 2.4 spirit, and 0.4 in 21-30, where Spirit Tap and the wand's free regeneration make
-  spirit worth more than mp5.
-- **Departs: intellect.** Every source puts it third; the model gives 0.03. Its two channels: crit (about 41
-  intellect per 1% crit at level 40, from the client's table; 1% crit is worth about 1.6 spell damage in
-  41-50, so 0.038 a point) and the pool (fewer sessions). The pool's term is zero at the reference's zero
-  overhead, and stays near zero in 41-50 even with one, because health, not mana, decides the sessions there
-  (each second of overhead adds 0.09 to stamina, 0.00 to intellect). Reaching Pawn's 0.19 would need the
-  mana pool to decide the sessions and an overhead of tens of seconds a session: measure it (rest segments)
-  before believing either.
-- **Departs: stamina** is 0 against "last" (Warcraft Tavern) and 0.1 (Pawn): no death term, no overhead in
-  the reference. Each second of measured overhead adds about 0.09.
-
-## What the model leaves out
-
-- Deaths (above), pulls of several creatures, creatures above or below the character's level, partial
-  resists.
-- Devouring Plague and Shadow Word: Death (Forever trains both), Shadow Weaving, Spirit Tap's regeneration
-  while casting carried into the next pull, wand crit.
-- Level 60: the existing table until WoWSims Forever's.
-
-## Where each mechanism's basis comes from
-
-| Mechanism | Game formula / table | Addon's method (our words) | Community | Agree? |
-|---|---|---|---|---|
-| Optimise kills per hour | - | yes ("kills per hour per point") | the research report's cycle (its section c) | yes |
-| One reference stat at 1.0 | - | yes | Pawn | yes |
-| Crit from intellect by level | client table | the same table family | - | yes |
-| Hit worthless past the floor | Classic miss rules, Shadow Focus from the client | prices hit up to caps | levelling guides ignore hit | yes |
-| Spirit through downtime, Spirit Tap | regen formulas, talent from the client | prices spirit below 60 | Warcraft Tavern: spirit first | yes |
-| Wand | wand rules (wiki), Wand Specialization from the client | its shadow table weighs wand DPS | Warcraft Tavern: major before 40 | yes |
-| Pools through rest sessions | pool formulas (cMaNGOS) | not shipped | the research report's derivation | overhead unmeasured |
-| Stamina through deaths | none | not shipped | opinion only | not priced |
-| Level 60 is a raid sim | - | wowsims at 60 | Pawn is a level-60 scale | 60 keeps the existing table |
-
-## Two variants compared (shadow priest)
-
-The full model (above) against a simple one, `wowstats/levelsimple.py`: spell damage 1; crit, hit, school
-damage and the wand from one-line conversions per level over a damage mix per bracket the file states (not
-derived); the rest arithmetic only for spirit, intellect, stamina, mp5 and armour, after one declared rotation
-per class, with the talents a levelling build has at each level listed, not searched. It reads the same
-stored game tables and none of the full model's results.
-
-| Bracket | spi full / simple | mp5 | crit (1%) | hit (1%) | wand (1 DPS) | int | sta |
+| Bracket | Int | Spi | Sta | mp5 | 1% crit | 1% hit | Wand DPS |
 |---|---|---|---|---|---|---|---|
-| 1-10 | 0.11 / 0 | 0.19 / 0 | 0.47 / 0.35 | 1.12 / 1.47 | 0 / 5.7 | 0.07 / 0.05 | 0 / 0 |
-| 11-20 | 0.40 / 0 | 0.56 / 0 | 0.43 / 0.34 | 1.57 / 3.25 | 5.0 / 11.3 | 0.03 / 0.03 | 0 / 0 |
-| 21-30 | 2.70 / 0.72 | 1.06 / 0 | 0.66 / 0.68 | 1.77 / 2.83 | 8.9 / 9.2 | 0.03 / 0.03 | 0 / 0 |
-| 31-40 | 1.24 / 0.84 | 1.68 / 0 | 1.08 / 1.16 | 1.46 / 3.83 | 4.4 / 9.0 | 0.03 / 0.03 | 0 / 0 |
-| 41-50 | 0.96 / 0.35 | 1.71 / 0 | 1.59 / 2.30 | 0.22 / 0.80 | 0.7 / 1.5 | 0.03 / 0.05 | 0 / 0 |
-| 51-59 | 0.84 / 0.44 | 2.03 / 0 | 2.10 / 2.93 | 0 / 0 | 0 / 0 | 0.04 / 0.05 | 0 / 0 |
+| 1-10 | 3.13 | 0.85 (0.36-1.33) | 0.85 | 1.55 | 1.4 | 1.2 | 1.57 |
+| 11-20 | 1.69 | 0.45 (0.19-0.70) | 0.45 | 0.82 | 2.1 | 1.8 | 2.62 |
+| 21-30 | 1.43 | 0.37 (0.16-0.59) | 0.37 | 0.68 | 3.3 | 2.8 | 2.62 |
+| 31-40 | 1.58 | 0.41 (0.18-0.65) | 0.41 | 0.75 | 5.4 | 4.6 | 2.62 |
+| 41-50 | 1.77 | 0.46 (0.20-0.72) | 0.46 | 0.84 | 8.3 | 7.1 | 1.22 |
+| 51-59 | 1.97 | 0.51 (0.22-0.80) | 0.51 | 0.93 | 11.8 | 10.0 | 0.87 |
 
-Pairs of items a priest can use in the same slot within 5 item levels, scored with the repo's scorer
-(effects left out); the share where two tables pick a different item:
+Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff of the Shade (+15 stamina, +37 shadow
+damage) at level 45: **57.2 against 43.9**. Lore wins at every level from 15 to 55.
 
-| Level | Pairs | full vs simple | full vs ForeverDB | simple vs ForeverDB |
+## Every computed spec at 31-40
+
+| Spec | Reference = 1 | Top five at 31-40, ordered by value per item-budget point (weight per point; crit and hit per 1%) | Stamina | Status |
 |---|---|---|---|---|
-| 15 | 13,749 | 64.5% | 15.5% | 71.1% |
-| 25 | 29,060 | 4.4% | 25.2% | 21.7% |
-| 35 | 47,950 | 3.0% | 25.0% | 24.1% |
-| 45 | 68,685 | 3.8% | 25.0% | 23.0% |
-| 55 | 102,962 | 20.0% | 40.6% | 24.6% |
+| PRIEST/shadow | Spell dmg | Int 1.58, Shadow dmg 1.00, Spell dmg 1.00, 1% hit 4.60, Spi 0.41 | 0.41 | wired |
+| MAGE/arcane | Spell dmg | Int 1.62, Arcane dmg 0.90, Spell dmg 1.00, 1% hit 5.32, mp5 0.80 | 0.16 | not wired |
+| MAGE/fire | Spell dmg | Int 1.26, Fire dmg 0.88, Spell dmg 1.00, 1% hit 5.86, 1% crit 4.10 | 0.21 | not wired |
+| MAGE/frost | Spell dmg | Int 1.60, Frost dmg 1.00, Spell dmg 1.00, 1% hit 5.84, mp5 0.80 | 0.28 | not wired |
+| WARLOCK/affliction | Spell dmg | Shadow dmg 0.91, Spell dmg 1.00, Int 0.79, Sta 0.44, 1% hit 3.59 | 0.44 | not wired |
+| WARLOCK/demonology | Spell dmg | Spell dmg 1.00, Fire dmg 0.75, Int 0.76, 1% hit 4.91, Sta 0.44 | 0.44 | not wired |
+| WARLOCK/destruction | Spell dmg | Spell dmg 1.00, Fire dmg 0.65, Int 0.78, Shadow dmg 0.35, Sta 0.44 | 0.44 | not wired |
+| SHAMAN/elemental | Spell dmg | Int 1.96, Nature dmg 0.88, Spell dmg 1.00, 1% hit 6.81, mp5 0.97 | 0.15 | not wired |
+| SHAMAN/enhancement | AP | 1% hit 39.91, Str 2.20, AP 1.00, 1% crit 22.97, Spell dmg 1.40 | 0.74 | not wired |
+| PALADIN/retribution | AP | 1% hit 42.83, Str 2.40, Holy dmg 1.60, Spell dmg 1.95, AP 1.00 | 2.00 | not wired |
+| PALADIN/protection | AP | 1% hit 42.83, Str 2.40, Holy dmg 1.60, Spell dmg 1.95, AP 1.00 | 2.00 | not wired |
+| DRUID/balance | Spell dmg | Spell dmg 1.00, Int 1.05, Arcane dmg 0.62, 1% hit 5.96, Nature dmg 0.38 | 0.15 | not wired |
+| DRUID/feral | AP | Agi 2.64, Str 2.40, AP 1.00, 1% crit 16.82, 1% hit 11.36 | 1.00 | not wired |
+| WARRIOR/arms | AP | 1% hit 22.99, Str 2.20, AP 1.00, Sta 1.85, Agi 1.70 | 1.85 | not wired |
+| WARRIOR/fury | AP | Str 2.20, AP 1.00, Sta 1.96, Agi 1.92, 1% hit 18.94 | 1.96 | not wired |
+| WARRIOR/protection | AP | 1% hit 22.99, Str 2.20, AP 1.00, Sta 1.85, Agi 1.70 | 1.85 | not wired |
+| ROGUE/assassination | AP | Agi 2.00, AP 1.00, Str 1.10, 1% hit 10.40, 1% crit 14.02 | 0.55 | not wired |
+| ROGUE/combat | AP | AP 1.00, Agi 1.86, Str 1.10, 1% hit 10.26, 1% crit 11.57 | 0.55 | not wired |
+| ROGUE/subtlety | AP | AP 1.00, Agi 1.85, Str 1.10, 1% hit 8.82, 1% crit 11.50 | 0.55 | not wired |
+| HUNTER/beastmastery | RAP | Agi 3.07, RAP 1.00, 1% hit 23.04, AP 1.03, 1% crit 23.71 | 0.06 | not wired |
+| HUNTER/marksmanship | RAP | Agi 2.98, RAP 1.00, AP 1.03, 1% hit 19.31, 1% crit 21.16 | 0.06 | not wired |
+| HUNTER/survival | RAP | Agi 3.50, RAP 1.00, AP 1.09, Int 2.11, 1% hit 18.76 | 0.18 | not wired |
 
-Staff of Lore against Staff of the Shade: the simple variant agrees with the full one (45: 46.5 to 37.0;
-full 57.5 to 37.0).
+## What the checks say
 
-Where they split, the cause is one thing: **which pool binds the rest**. A rest is max(drinking, eating), so
-the stat that refills the binding pool takes the whole downtime value and the other none. The simple variant's
-declared rotation (one Shadow Word: Pain, two Mind Blasts, then the filler) spends less mana than the full
-model's best rotation, so health binds: mp5 drops to 0 and armour gets a little. At 55 the ten widest splits
-are all mp5 against armour pieces; the full model's own cycle sides with the full table on nine (the tenth a
-tie), which says the two disagree on the mana spent per kill, not which is right: the player's fights decide
-that (`fights.power_start - power_end`, the `rest` segments). At 15 the simple variant's stated mix puts a
-fifth of the damage on a wand the full model's rotation doesn't fire yet.
+`tools/level_weights/checks.py` compares each table with what the guides agree on (ForeverDB's Leveling
+table fills the stats we do not compute). Still failing:
 
-Size: full 376 lines (model) + about 330 of the generator's spec part; per spec it needs its spell families,
-the meaning of each priced talent (about 10 numbers from the client a talent, coded in a hook), its
-rotation as a timeline hook. Simple 233 lines; per class a damage mix (6 brackets x 4 numbers), a rotation
-(6 rows) and a talent order (9 entries), all stated by hand.
+- **Warlocks** (3): "stamina above spirit and intellect". The Classic guides say so; Warcraft Tavern's
+  Forever guide ranks stamina last, and the Forever source wins. A judgment, not a bug.
+- **Balance**: "spell damage >= intellect > spirit > stamina": intellect comes out just above spell damage
+  (1.05) from mana is damage.
+- **Gaps** (a stat a guide names that has no weight): arcane and elemental stamina at every level (the
+  judgment ranks it last of what carries weight and the stat above is small), beast mastery stamina, early
+  hunter stamina, the mages' wand at 15 (finisher share), frost crit at 21-30 (Frostbolt's damage per
+  coefficient is low at that rank).
 
-Consensus (Warcraft Tavern's Spirit > Spell Power > Intellect > Stamina while wanding): per budget point,
-21-30, full gives spirit 2.70 against spell damage 1.16 (spirit first, as the guide); simple 0.72 against 1.16
-(spell damage first). Both put intellect near 0 and stamina at 0, against every guide.
+## History
 
-## Variant 3, "easy": the simulator's level-60 weights carried down
-
-`wowstats/leveleasy.py` (74 lines) needs no per-spec code and no player data. The damage stats are WoWSims
-Forever's own stat weights (its `core.StatWeights`, EP over spell damage) for the spec's preset at 60:
-`tools/level_weights/harness/priest/zz_levelweights_test.go`, 12,500 iterations, seed 101, stored in
-`data/level-weights-sim60.json`. Per 1%: crit 13.8, hit 11.7 spell damage; spirit 0.007, mp5 0.01 (a raid
-fight never leaves the five-second rule); wand 0: the preset never wands, so the simulator has nothing to
-weigh, and the variant gives the wand nothing.
-
-Carried to level L, one line each: crit and hit per 1% as at 60 (a same-level creature's 4% miss is above
-the 1% floor at every level without talents); intellect's crit by crit per intellect at L; mana by "mana is
-damage": one mana a second = Mind Blast's (Smite's before 10) damage per mana at L over its coefficient per
-cast second. Spirit: 1/8 mana a second a point x the share of time outside the five-second rule, the one
-assumption (no source; 0.5 in the table, spirit 0 to 0.58 over 0 to 1; at 1 a spirit is 0.625 mp5, the
-guides' own conversion). Intellect's mana: 15 a point, its pool spent once a 40 s kill (Polestar's prior).
-Stamina 0.1 and armour 0 from ForeverDB's raid table, as they are: no formula and no published number exists.
-
-Three-way: Staff of Lore against the Shade at 45: full 57.5-37.0, simple 46.5-37.0, easy 54.1-38.5, today's
-lvl 43.7-49.0. Easy disagrees with ForeverDB's raid table on 3-8% of item pairs (it is that table with the
-mana stats redone), with full on 26-55%. No easy weight moves more than 2x between brackets; full's spirit,
-wand and hit do (the max() of drinking and eating hands the downtime to whichever pool binds; the filler
-changes from wand to Mind Flay at 41).
-
-## Easy, every spec: what the checks find
-
-`tools/level_weights/sim60.py` asks WoWSims Forever for its own stat weights for the 22 presets the item-effects
-run sims (one spec per process, 12,500 iterations, seed 101; 13 to 70 s each), stored in
-`data/level-weights-sim60.json`. `tools/level_weights/checks.py` checks the easy table of each against three
-references and prints flags only: a stat easy gives under a tenth of the main stat while both today's Leveling
-table and the Forever Leveling BiS addon's defaults (read at run time from an installed copy) give it real
-weight; the guides' agreed points as assertions; and the share of same-slot item pairs each ranks differently.
-
-The gaps come in kinds, each something a raid preset at 60 never does:
-
-| Kind | Specs | One-line sourced rule? |
-|---|---|---|
-| Never wands | shadow priest, 3 mages, 3 warlocks | half: a wand DPS = cast time / coefficient of the main nuke (client tables); how much of a fight is wanded is a judgment |
-| Never runs out of mana (spirit, mp5, intellect's pool, Life Tap's stamina) | shadow priest, balance, 3 mages, 3 warlocks | yes: "mana is damage" from the regeneration formulas and the main nuke's damage per mana; one stated share outside the five-second rule |
-| Never dies (stamina) | arms, fury, retribution, 3 hunters, assassination, combat, enhancement | no: needs the player's deaths or a judgment |
-| Hit already capped in the preset | beast mastery, marksmanship, protection warrior | yes: the same-level miss chance (Classic rules), with one extra run of the preset without its hit |
-| Not the levelling build | protection paladin (spell-power tank: intellect), survival (melee preset), the two tank presets | yes: the build `levelspecs` declares (Retribution, Arms...) instead of the preset |
-| Hunter melee attack power | beast mastery, marksmanship | no: how much a levelling hunter fights in melee is a judgment |
-
-## Every class
-
-`wowstats/levelspecs.py` declares all 27 specs: family, resource, pet, the build a healer or tank levels in
-(its class's damage build: solo kills are what the model prices, and the class guides level them so), and
-`status`: "modelled" or "not modelled yet: ForeverDB table". The data file carries every spec with its status;
-only a modelled one reaches the scorer. The cycle, the finite differences, the bracket averaging, the split
-and `weights_for` don't know the class. A spec supplies its generator inputs (`SUPPLIES` in
-tools/level_weights/export.py) and its model hooks (`HOOKS` in wowstats/levelmodel.py: resource, stats,
-timeline, damage, fillers, and the talents that change hit, crit bonus, spirit and damage taken).
-
-## Generalising
-
-Per class: its rotation (spells, talents that change it), its resource (mana as here; rage and energy have no
-drinking), its crit table (`chancetomeleecrit` for physical specs), and for physical specs the creature's
-armour, weapon damage and speed, white swings with miss, dodge and glancing. Then level 60 from WoWSims
-Forever, as the item effects do.
+The first two variants, a full model with a per-class rotation (`levelmodel.py`) and a simple one on the
+shadow priest only (`levelsimple.py`), were deleted with their tests: the simulator's 60 weights carried
+down plus sourced rules reach the same staff order with no rotation code to keep per class.

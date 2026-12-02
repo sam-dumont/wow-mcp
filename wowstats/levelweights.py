@@ -1,11 +1,12 @@
-"""Levelling stat weights per spec and level bracket from our own model
+"""Levelling stat weights per spec and level bracket
 (data/level-weights.json, built by tools/level_weights/export.py over
-wowstats/levelmodel.py; method and sources in docs/level-weights.md).
+wowstats/leveleasy.py; method, rules and judgments in docs/level-weights.md).
 
 wowstats.gear.weights_for reads `for_level` in the Leveling mode: a spec
 and level the file covers gets the model's weights for the stats it
 prices, every other stat keeps the spec's ForeverDB Leveling weight. Level
-60 and every spec not modelled yet keep ForeverDB's table as before.
+60 and every spec not "modelled" (computed but not wired, or not
+modelled yet) keep ForeverDB's table as before.
 """
 
 from __future__ import annotations

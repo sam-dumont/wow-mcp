@@ -1,12 +1,11 @@
-"""Levelling stat weights from our own model (wowstats.levelmodel,
-wowstats.levelweights, tools/level_weights/export.py, 2026-12-02): the
-stored file follows from its stored inputs (--check), the model's
-mechanisms, and the gear scorer's Leveling mode reading it. About 3 s: the
-check runs the model once over the stored inputs; the rest are lookups."""
+"""Levelling stat weights (wowstats.leveleasy, wowstats.levelweights,
+tools/level_weights/export.py, data/level-weights-judgments.json): the
+stored file follows from its stored inputs and judgments (--check), the
+rules and the judgment rule, and the gear scorer's Leveling mode reading
+the one wired spec. About a second: the check reruns the arithmetic."""
 
 from __future__ import annotations
 
-import functools
 import importlib.util
 import json
 import tomllib
@@ -14,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import gear, levelmodel, levelweights
+from wowstats import gear, leveleasy, levelspecs, levelweights
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("level_weights_export", ROOT / "tools" / "level_weights" / "export.py")
@@ -30,83 +29,97 @@ def doc() -> dict:
     return json.loads(ex.OUT.read_text(encoding="utf-8"))
 
 
-@pytest.fixture(scope="module")
-def checked(doc):
-    """compute() once per stored input set: the check and the tamper test share it."""
-    real = ex.compute
-    memo = functools.lru_cache(maxsize=4)(lambda key: real(json.loads(key)))
-    ex.compute = lambda src: json.loads(json.dumps(memo(json.dumps(src, sort_keys=True))))
-    yield ex
-    ex.compute = real
+def _bracket(doc, spec, lo):
+    return next(b for b in doc["specs"][spec]["brackets"] if b["from"] == lo)
 
 
-def test_check_passes_on_the_stored_file(checked):
-    assert checked.check() == []
+def test_check_passes_on_the_stored_file():
+    assert ex.check() == []
 
 
-def test_check_catches_a_changed_weight(checked, doc, tmp_path):
+def test_check_catches_a_changed_weight(doc, tmp_path):
     bad = json.loads(json.dumps(doc))
     bad["specs"][SPEC]["brackets"][4]["weights"]["spi"] += 0.5
     p = tmp_path / "level-weights.json"
     p.write_text(json.dumps(bad), encoding="utf-8")
-    assert any("brackets" in b for b in checked.check(p))
+    assert any("brackets" in b for b in ex.check(p))
 
 
-def test_every_bracket_is_normalised_to_spell_damage(doc):
-    br = doc["specs"][SPEC]["brackets"]
-    assert [(b["from"], b["to"]) for b in br] == ex.BRACKETS
-    assert all(b["weights"]["sp"] == 1.0 and b["weights"]["dmgheal"] == 1.0 for b in br)
+def test_every_bracket_is_normalised_to_its_reference_stat(doc):
+    for spec, inp in doc["inputs"].items():
+        ref = "sp" if inp["kind"] == "caster" or inp["ep"].get("sp") == 1 else (
+            "rap" if inp["ep"].get("rap") == 1 else "ap")
+        assert all(b["weights"][ref] == 1.0 for b in doc["specs"][spec]["brackets"]), spec
 
 
-def _level(doc, L: int) -> tuple[dict, dict]:
-    src = doc["inputs"][SPEC]
-    return ex.level_inputs(src, L), doc["specs"][SPEC]["levels"][str(L)]["talents"]
+def test_spirit_tap_raises_spirit_from_the_clients_numbers(doc):
+    """Spirit Tap's aura (client spell 15271): +100% spirit and half the
+    regeneration while casting, 15 s after a kill."""
+    inp, sh = doc["inputs"][SPEC], doc["shared"]
+    assert inp["spirit_tap"]["spirit_pct"] == 100 and inp["spirit_tap"]["casting_pct"] == 50
+    without = {**inp, "spirit_tap": None}
+    assert (leveleasy.weights_at(inp, sh, ex.RULES, 45)["spi"]
+            > leveleasy.weights_at(without, sh, ex.RULES, 45)["spi"] > 0)
 
 
-def test_spirit_tap_raises_spirit_and_nothing_left_to_drink_prices_it_zero(doc):
-    inp, tal = _level(doc, 45)
-    with_tap = levelmodel.weights(levelmodel.Stats(), inp, tal, ex.RULES)["weights"]["spi"]
-    without = levelmodel.weights(levelmodel.Stats(), inp, {k: v for k, v in tal.items() if k != "Spirit Tap"},
-                                 ex.RULES)["weights"]["spi"]
-    assert with_tap > without > 0
-    long_gap = {**inp, "gap_s": 600.0}  # the gap's regeneration refills everything: no drinking
-    assert levelmodel.weights(levelmodel.Stats(), long_gap, tal, ex.RULES)["weights"]["spi"] == 0
+def test_spirit_is_the_guides_mp5_conversion_outside_the_five_second_rule(doc):
+    """At a full share outside the rule, without Spirit Tap, 1 spirit = 0.625
+    mp5 (1/8 mana a second against mp5's 1/5)."""
+    inp = {**doc["inputs"]["MAGE/frost"]}
+    w = leveleasy.weights_at(inp, doc["shared"], ex.RULES, 45, outside=1.0)
+    assert abs(w["spi"] / w["mp5"] - 0.625) < 1e-9
 
 
-def test_spirit_tap_counts_only_on_the_players_killing_blows(doc):
-    inp, tal = _level(doc, 45)
-    solo = levelmodel.weights(levelmodel.Stats(), inp, tal, ex.RULES)["weights"]["spi"]
-    tagged = levelmodel.weights(levelmodel.Stats(), {**inp, "killing_blow_share": 0.0}, tal, ex.RULES)
-    assert ex.RULES["reference_killing_blow_share"] == 1.0 and tagged["weights"]["spi"] < solo
+def test_life_tap_gives_warlock_stamina_a_floor(doc):
+    b = _bracket(doc, "WARLOCK/affliction", 31)
+    assert b["judged"]["sta"].startswith("Life Tap") and b["weights"]["sta"] > b["weights"]["spi"]
 
 
-def test_a_rest_sessions_overhead_prices_the_pools(doc):
-    """A bigger pool means fewer sessions per kill: with an overhead,
-    stamina or intellect gains; without one (the reference), the pools
-    save nothing."""
-    inp, tal = _level(doc, 45)
-    assert inp["session_s"] == ex.RULES["reference_session_s"] == 0.0
-    none = levelmodel.weights(levelmodel.Stats(), inp, tal, ex.RULES)["weights"]
-    some = levelmodel.weights(levelmodel.Stats(), {**inp, "session_s": 20.0}, tal, ex.RULES)["weights"]
-    assert none["sta"] == 0 and some["sta"] + some["int"] > none["sta"] + none["int"]
+def test_capped_hit_comes_from_the_run_without_hit_gear(doc):
+    for spec in ("HUNTER/beastmastery", "HUNTER/marksmanship", "HUNTER/survival"):
+        inp = doc["inputs"][spec]
+        assert inp["ep_nohit"] and inp["ep_nohit"]["hitRating"] > 10 * inp["ep"].get("hitRating", 0), spec
+    assert doc["inputs"]["WARRIOR/arms"]["ep_nohit"] is None
 
 
-def test_each_weight_splits_into_kill_speed_and_downtime(doc):
-    for b in doc["specs"][SPEC]["brackets"]:
-        kill, down, w = b["split"]["kill"], b["split"]["downtime"], b["weights"]
-        assert abs(kill["spi"] + down["spi"] - w["spi"]) < 0.002
-        assert kill["spi"] == 0 and kill["mp5"] == 0  # regeneration never shortens a fight
+def test_tanks_level_in_their_damage_build(doc):
+    assert doc["specs"]["WARRIOR/protection"]["brackets"] == doc["specs"]["WARRIOR/arms"]["brackets"]
+    assert doc["specs"]["PALADIN/protection"]["brackets"] == doc["specs"]["PALADIN/retribution"]["brackets"]
+    assert doc["inputs"]["HUNTER/survival"]["sim"] == "HUNTER/survival_ranged"
 
 
-def test_the_wand_is_priced_while_it_is_the_filler(doc):
-    br = {(b["from"], b["to"]): b["weights"] for b in doc["specs"][SPEC]["brackets"]}
-    assert br[(21, 30)]["wand"] > 1 and br[(51, 59)]["wand"] == 0
+def test_the_wand_follows_its_judged_share(doc):
+    assert _bracket(doc, SPEC, 21)["weights"]["wand"] > _bracket(doc, SPEC, 51)["weights"]["wand"] > 0
+    assert _bracket(doc, "MAGE/frost", 31)["weights"]["wand"] < 0.3
+    assert all(b["weights"]["wand"] == 0 for b in doc["specs"]["WARRIOR/arms"]["brackets"])
 
 
-def test_hit_is_worth_nothing_at_the_spell_miss_floor(doc):
-    inp, tal = _level(doc, 45)
-    assert tal.get("Shadow Focus", 0) >= ex.RULES["spell_miss_same_level_pct"] - ex.RULES["spell_miss_floor_pct"]
-    assert levelmodel.weights(levelmodel.Stats(), inp, tal, ex.RULES)["weights"]["hit"] == 0
+def test_hunter_melee_counts_only_before_the_pet(doc):
+    early, late = _bracket(doc, "HUNTER/beastmastery", 1), _bracket(doc, "HUNTER/beastmastery", 31)
+    assert early["weights"]["str"] == early["weights"]["rap"] == 1.0
+    assert late["weights"]["str"] < late["weights"]["sta"]
+
+
+def test_the_ranking_rule():
+    """Tied: the tie's value; between: geometric mean per budget point, never
+    above the one above; last: half of the one above."""
+    inp = {"ep": {}}
+    w = {"str": 2.0, "agi": 0.5, "int": 1.0}
+    assert leveleasy.judge(w, [["str"], ["sta"], ["agi"]], "sta", inp, {})[0] == pytest.approx(1.0)
+    assert leveleasy.judge(w, [["str"], ["sta", "int"]], "sta", inp, {})[0] == pytest.approx(1.0)
+    assert leveleasy.judge(w, [["str"], ["int"], ["sta"]], "sta", inp, {})[0] == pytest.approx(0.5)
+    assert leveleasy.judge({"str": 1.0, "agi": 3.0}, [["str"], ["sta"], ["agi"]], "sta", inp, {})[0] == 1.0
+
+
+def test_every_judgment_row_is_declared_and_sourced():
+    j = leveleasy.load_judgments()
+    for r in j["rows"]:
+        assert r["strength"] in ("STRONG", "SPLIT", "THIN") and r["sentence"] and r["sources"], r["id"]
+        assert all(s["url"].startswith("https://") and s["version"] for s in r["sources"]), r["id"]
+        assert ("chosen" in r) == (r["strength"] == "SPLIT"), r["id"]
+        n = len(r["sources"])
+        assert r["strength"] != "STRONG" or n >= 3, r["id"]
+        assert all("Hardcore" not in s["version"] for s in r["sources"]), r["id"]
 
 
 def test_leveling_mode_reads_the_model_for_a_covered_level():
@@ -151,54 +164,23 @@ def test_the_installed_package_reads_its_own_copy(tmp_path):
     assert levelweights.FILES[1] == ROOT / "data" / "level-weights.json"
 
 
-def test_every_spec_says_whether_it_is_modelled(doc):
-    """27 specs, each modelled or not modelled yet; only a modelled one
-    reaches the scorer, the rest keep ForeverDB's Leveling table."""
-    from wowstats import levelspecs
-
+def test_every_spec_says_whether_it_reaches_the_scorer(doc):
+    """27 specs: the shadow priest wired, 21 computed and not wired until the
+    owner has seen them, the 5 healers not modelled yet."""
     specs = doc["specs"]
     assert set(specs) == set(levelspecs.DECLARED) and len(specs) == 27
-    assert {s["status"] for s in specs.values()} == {levelspecs.MODELLED, levelspecs.NOT_YET}
+    st = [s["status"] for s in specs.values()]
+    assert st.count(levelspecs.MODELLED) == 1 and st.count(levelspecs.COMPUTED) == 21 and st.count(
+        levelspecs.NOT_YET) == 5
     assert specs["PRIEST/holy"]["build"] == "PRIEST/shadow" and "brackets" not in specs["PRIEST/holy"]
     assert levelweights.for_level("MAGE", "frost", 45) is None
 
 
-def test_the_simple_variant_stands_alone(doc):
-    """Variant 2 reads the stored game tables, never variant 1's results,
-    and still ranks Staff of Lore over Staff of the Shade in the 40s."""
-    import ast
-
-    from wowstats import levelsimple
-
-    tree = ast.parse((ROOT / "wowstats" / "levelsimple.py").read_text(encoding="utf-8"))
-    names = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
-    names |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-    assert not names & {"levelmodel", "levelweights", "wowstats.levelmodel"}
-    ref = gear.reference()
-    flat, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
-    b = next(b for b in levelsimple.brackets(doc["inputs"][SPEC], "PRIEST", ex.RULES) if b["from"] == 41)
-    w = {**flat, **b["weights"]}
-    assert gear.score_with(ref.item(10826), w) > gear.score_with(ref.item(2549), w)
-
-
-def test_the_easy_variant_is_the_simulators_60_weights_carried_down(doc):
-    """Variant 3: the level-60 EP from WoWSims Forever, the mana stats from
-    one line each; at a full share outside the five-second rule, spirit is
-    the guides' 0.625 mp5 (priest: 1/8 mana a second a
-    point against mp5's 1/5)."""
-    from wowstats import leveleasy
-
-    ref = gear.reference()
-    pve = ref.spec_weights("PRIEST", "shadow")["pve"]
-    b = leveleasy.brackets(doc["inputs"][SPEC], pve, ex.RULES, outside=1.0)[4]["weights"]
-    assert abs(b["spi"] / b["mp5"] - 0.625) < 0.01 and b["sta"] == pve["sta"]
-
-
-def test_the_simulators_60_weights_cover_its_22_specs():
+def test_the_simulators_60_weights_cover_its_specs():
     """data/level-weights-sim60.json: WoWSims Forever's own EP for each preset
-    tools/item_effects sims (tools/level_weights/sim60.py), the reference at 1."""
+    tools/item_effects sims and the ranged Survival build (tools/level_weights/sim60.py), the reference at 1."""
     sim = json.loads((ROOT / "data" / "level-weights-sim60.json").read_text(encoding="utf-8"))["specs"]
-    assert len(sim) == 22
+    assert len(sim) == 23 and "HUNTER/survival_ranged" in sim
     for spec, s in sim.items():
         ref = {"StatSpellDamage": "sp", "StatAttackPower": "ap", "StatRangedAttackPower": "rap"}[s["reference"]]
         assert abs(s["ep"][ref] - 1) < 1e-9, spec

@@ -24,6 +24,9 @@ from __future__ import annotations
 
 MODELLED = "modelled"
 NOT_YET = "not modelled yet: ForeverDB table"
+# Computed and stored, not read by the scorer until the owner has seen the tables.
+COMPUTED = "computed, not wired: ForeverDB table"
+WIRED = {"PRIEST/shadow"}
 
 
 def _s(family: str, resource: str, pet: bool = False, build: str | None = None, why: str = "") -> dict:

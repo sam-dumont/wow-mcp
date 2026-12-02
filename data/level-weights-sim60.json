@@ -432,7 +432,35 @@
    "weapons": [
     null,
     19107
-   ]
+   ],
+   "ep_nohit": {
+    "str": 0,
+    "agi": 2.9458,
+    "sta": 0,
+    "int": 2.8236,
+    "spi": 1.3626,
+    "sp": 0,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 0,
+    "rap": 1,
+    "hitRating": 3.5745,
+    "critRating": 2.6244,
+    "haste": 1.5051,
+    "mp5": 3.7163,
+    "armor": 0,
+    "dps": 0,
+    "ohdps": 0,
+    "rdps": 8.6731
+   },
+   "nohit": {
+    "gear_hit_rating": 37,
+    "wall_s": 38.5
+   }
   },
   "HUNTER/marksmanship": {
    "reference": "StatRangedAttackPower",
@@ -489,7 +517,35 @@
    "weapons": [
     null,
     19107
-   ]
+   ],
+   "ep_nohit": {
+    "str": 0,
+    "agi": 2.848,
+    "sta": 0,
+    "int": 3.466,
+    "spi": 1.2304,
+    "sp": 0,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 0,
+    "rap": 1,
+    "hitRating": 2.9955,
+    "critRating": 2.2518,
+    "haste": 1.752,
+    "mp5": 5.7187,
+    "armor": 0,
+    "dps": 0,
+    "ohdps": 0,
+    "rdps": 9.4699
+   },
+   "nohit": {
+    "gear_hit_rating": 37,
+    "wall_s": 25.0
+   }
   },
   "HUNTER/survival": {
    "reference": "StatAttackPower",
@@ -1288,6 +1344,91 @@
     null,
     220606
    ]
+  },
+  "HUNTER/survival_ranged": {
+   "reference": "StatRangedAttackPower",
+   "wall_s": 34.0,
+   "talents": "1-00530501114-52225303000021005",
+   "ep": {
+    "str": 0,
+    "agi": 3.3737,
+    "sta": 0,
+    "int": 3.2381,
+    "spi": 0.9997,
+    "sp": 0,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 0,
+    "rap": 1,
+    "hitRating": 0,
+    "critRating": 2.6678,
+    "haste": 2.0196,
+    "mp5": 4.6768,
+    "armor": 0,
+    "dps": 0,
+    "ohdps": 0,
+    "rdps": 9.4581
+   },
+   "stdev": {
+    "str": 0,
+    "agi": 2.1142,
+    "sta": 0,
+    "int": 7.0088,
+    "spi": 5.7532,
+    "sp": 0,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 0,
+    "rap": 0.0427,
+    "hitRating": 0,
+    "critRating": 3.145,
+    "haste": 6.8669,
+    "mp5": 6.8302,
+    "armor": 0,
+    "dps": 0,
+    "ohdps": 0,
+    "rdps": 0.4812
+   },
+   "weapons": [
+    null,
+    22347
+   ],
+   "ep_nohit": {
+    "str": 0,
+    "agi": 3.3857,
+    "sta": 0,
+    "int": 3.3362,
+    "spi": 0.9482,
+    "sp": 0,
+    "spArcane": 0,
+    "spFire": 0,
+    "spFrost": 0,
+    "spHoly": 0,
+    "spNature": 0,
+    "spShadow": 0,
+    "ap": 0,
+    "rap": 1,
+    "hitRating": 2.9112,
+    "critRating": 2.6876,
+    "haste": 1.9525,
+    "mp5": 4.6,
+    "armor": 0,
+    "dps": 0,
+    "ohdps": 0,
+    "rdps": 9.4379
+   },
+   "nohit": {
+    "gear_hit_rating": 37,
+    "wall_s": 22.8
+   }
   }
  }
 }
