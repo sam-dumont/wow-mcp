@@ -374,6 +374,46 @@ def test_the_combat_logs_coverage():
     assert coverage.combatlog(other, [])["fix"] == coverage.LAYOUT_FIX
 
 
+def test_the_setup_report_says_what_to_do_about_the_combat_log():
+    """The shipper's setup report (`combatlog`) turns "no combat log" into
+    what to do on that PC: no file, advanced logging off, a layout it can't
+    read, or nothing written since a day you played after. An older
+    shipper's report (no `combatlog`), facts it didn't see (None), or a log
+    that looks right: today's line, never a guess."""
+    kill = 1_796_050_000.0  # 2026-11-30 UTC
+    good = {"folder": True, "files": 3, "newest": "2026-11-30", "version": 22, "advanced": True, "readable": True}
+
+    def said(cl, fights=(), kills=(kill,)):
+        got = coverage.combatlog(list(fights), list(kills), setup=cl)
+        return got.get("setup"), got.get("fix")
+
+    assert said({**good, "folder": False, "files": 0, "newest": None, "version": None, "advanced": None,
+                 "readable": None}) == ("no_log", coverage.NO_LOG_FIX)
+    assert said({**good, "files": 0, "newest": None}) == ("no_log", coverage.NO_LOG_FIX)
+    assert said({**good, "advanced": False, "readable": False}) == ("not_advanced", coverage.SETUP_ADVANCED_FIX)
+    assert said({**good, "version": 23, "readable": False}) == (
+        "layout", "Your PC's newest combat log is COMBAT_LOG_VERSION 23, a layout this shipper doesn't read: "
+                  "update the shipper.")
+    assert said({**good, "newest": "2026-11-21"}) == (
+        "stopped", "Your PC's newest combat log is from 2026-11-21, and you played after it: type /combatlog in "
+                   "game to turn it on again. ForeverDB's Live mode or AutoCombatLogger keep it on (FAQ).")
+    # All good, an older shipper, nothing seen: today's line.
+    for cl in (good, None, {}, {"folder": True, "files": None, "newest": None, "version": None, "advanced": None,
+                               "readable": None}):
+        assert said(cl) == (None, coverage.COMBATLOG_FIX)
+    assert coverage.combatlog([], [kill]) == coverage.combatlog([], [kill], setup=None)
+    # The fights' own word stands: a fight read without damage says so whatever the report.
+    unread = [(kill - 100, kill - 90, 3, "22,ADVANCED_LOG_ENABLED,0")]
+    assert said({**good, "folder": False}, unread) == (None, coverage.ADVANCED_FIX)
+    # Kills after the newest fight: the report names the stop.
+    read = [(kill - 90_000, kill - 89_990, 0, None)]
+    late = [kill - 89_995, kill - coverage.GAP_MIN_S - 10, kill]
+    assert said({**good, "newest": "2026-11-29"}, read, late) == ("stopped", coverage.STOPPED_FIX.format(
+        day="2026-11-29"))
+    assert all(len(x) <= len(coverage.COMBATLOG_FIX) + 40 for x in (
+        coverage.NO_LOG_FIX, coverage.SETUP_ADVANCED_FIX, coverage.STOPPED_FIX))
+
+
 # ---------------------------------------------------------------- ForeverDB (optional)
 
 

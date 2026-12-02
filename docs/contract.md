@@ -864,7 +864,12 @@ which `/start` then asks to update once by hand), and `versions` (how many
 versions of the addon files this PC keeps) or `versions_off` (why it keeps
 none: `wtf_archive = false`, or the error that stopped the last run's;
 neither from a shipper up to 0.13.5, which kept them only on a PC with
-git). The owner's overview flags a person whose newest report has
+git), and `combatlog` (the combat log on this PC: `folder`, whether `Logs`
+is there; `files`, how many `WoWCombatLog*.txt`; `newest`, the UTC day the
+newest was last written; from that file's first `COMBAT_LOG_VERSION` line
+its `version`, `advanced` (Advanced Combat Logging) and `readable`, whether
+this shipper reads that layout; a fact not seen is null; none of it from an
+older shipper, and `coverage.combatlog` then keeps its general fix). The owner's overview flags a person whose newest report has
 `versions_off`. Sent with
 each send, when it changes (the count of versions alone is no change), and
 once a day; no folder or path, and no name but the characters' in `off`.

@@ -283,7 +283,7 @@ def test_the_setup_report_goes_with_a_send_and_holds_nothing_personal(shipper, t
     assert ev["addons"] == {"polestar": "1.0.8", "recorder": "1.0.17", "altoholic": "1.0.9"}
     assert ev["recorder_on"] is False and ev["saved_chars"] == 1 and ev["off"] == {}
     assert set(ev) == {"_time", "feed", "_msg", "source_id", "addons", "recorder_on", "saved_chars", "off", "shipper",
-                       "versions"}  # how many file versions this PC keeps: a count, no name
+                       "versions", "combatlog"}  # how many file versions this PC keeps: a count, no name
     assert ev["shipper"] == shipper.VERSION  # /start asks a shipper without it to update once
     assert str(tmp_path) not in lines[0] and "Living Flame" not in lines[0]
     # Unchanged and nothing else to send: not again. Something to send, or a change: again.
@@ -311,6 +311,43 @@ def test_the_setup_report_says_which_addons_each_character_skips(shipper, tmp_pa
     rep = shipper.setup_report(wow)
     assert rep["off"] == {"Fresh-Alt": ["polestar"], "Hero": ["auctionator", "foreverdb"]}
     assert shipper.addons_off(make_wow(tmp_path / "plain")) == {}
+
+
+def test_the_setup_report_says_how_the_combat_log_stands(shipper, tmp_path):
+    """combatlog_report: the Logs folder, its WoWCombatLog*.txt count, the
+    newest one's UTC day and its header's version, advanced flag and
+    whether this shipper reads that layout. A fact not seen is None; no
+    line, name or path goes out."""
+    wow = make_wow(tmp_path)
+    nothing = {"version": None, "advanced": None, "readable": None}
+    assert shipper.combatlog_report(wow) == {"folder": False, "files": 0, "newest": None, **nothing}
+    logs = wow / "Logs"
+    logs.mkdir()
+    assert shipper.combatlog_report(wow) == {"folder": True, "files": 0, "newest": None, **nothing}
+
+    def write(name: str, header: str, at: float) -> None:
+        f = logs / name
+        f.write_text(f"{header}\n11/30 20:15:02.000  SPELL_CAST_SUCCESS,Player-1-0000AAAA,\"Hero-Living Flame\"\n"
+                     if header else "")
+        os.utime(f, (at, at))
+
+    day = 1_796_000_000  # 2026-11-30 UTC
+    head = "11/30 20:15:01.123  COMBAT_LOG_VERSION,{},ADVANCED_LOG_ENABLED,{},BUILD_VERSION,1.60.1,PROJECT_ID,18"
+    write("WoWCombatLog-112925_201501.txt", head.format(22, 0), day - 86400)
+    write("WoWCombatLog-113025_201501.txt", head.format(22, 1), day)
+    got = shipper.combatlog_report(wow)
+    assert got == {"folder": True, "files": 2, "newest": "2026-11-30", "version": 22, "advanced": True,
+                   "readable": True}
+    write("WoWCombatLog-120125_201501.txt", head.format(22, 0), day + 86400)
+    assert shipper.combatlog_report(wow) | {"newest": None} == {
+        "folder": True, "files": 3, "newest": None, "version": 22, "advanced": False, "readable": False}
+    write("WoWCombatLog-120225_201501.txt", head.format(23, 1), day + 2 * 86400)
+    assert shipper.combatlog_report(wow)["version"] == 23
+    assert shipper.combatlog_report(wow)["advanced"] is True and shipper.combatlog_report(wow)["readable"] is False
+    write("WoWCombatLog-120325_201501.txt", "", day + 3 * 86400)  # just opened: nothing in it yet
+    assert shipper.combatlog_report(wow) == {"folder": True, "files": 5, "newest": "2026-12-03", **nothing}
+    sent = json.dumps(shipper.setup_report(wow)["combatlog"])
+    assert "Hero" not in sent and str(tmp_path) not in sent and "WoWCombatLog" not in sent
 
 
 def test_the_receiver_takes_the_setup_report():

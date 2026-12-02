@@ -27,6 +27,7 @@ from wowstats import (
     insights,
     journal,
     leveltime,
+    missing,
     names,
     profcaps,
     quests,
@@ -1101,7 +1102,11 @@ class Views:
                 builds = self.fight_builds(char, history)
             except Exception:  # noqa: BLE001 - the builds are a detail: without them, the rest
                 builds = None
-        return {"char": char, **killspeed.answer(cp.run if cp is not None else None, builds)}
+        try:
+            setup = (missing.setup(self.q) or {}).get("combatlog")
+        except Exception:  # noqa: BLE001 - the setup report is a detail: without it, today's line
+            setup = None
+        return {"char": char, **killspeed.answer(cp.run if cp is not None else None, builds, setup)}
 
     def bnet_profile(self, char: str) -> dict:
         """Battle.net's profile (stores.character_profile), {} when vm-wow

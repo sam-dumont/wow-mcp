@@ -383,6 +383,14 @@ archive on, each log is also kept gzipped in `combatlog/` (below). When a
 newer shipper reads fights or players better, it reads the logs it still
 has (in `Logs/` or `combatlog/`) once more, by itself.
 
+Its setup report also says how the log stands on your PC (`combatlog`):
+whether there is a `Logs` folder, how many `WoWCombatLog*.txt` it holds, the
+day the newest was last written, and from that file's first line its
+`COMBAT_LOG_VERSION`, whether Advanced Combat Logging was on and whether this
+shipper reads that layout. Your page and the assistant turn that into what
+to do: turn logging on, turn Advanced Combat Logging on, update the shipper,
+or "nothing written since <day>". No line, name or path from the log.
+
 ## Polestar Client's sent.jsonl
 
 Polestar Recorder deletes its chunks from the SavedVariables once Polestar

@@ -35,7 +35,8 @@ def store(feeds: dict[str, list[str]], quests: dict[str, list[str]] | None = Non
         if query == missing.SETUP_Q:
             return [{"_time": "2026-11-19T10:00:00Z", "addons": json.dumps(setup["addons"]),
                      "recorder_on": json.dumps(setup.get("recorder_on")), "saved_chars": "1",
-                     **({"off": json.dumps(setup["off"])} if "off" in setup else {})}] if setup else []
+                     **({"off": json.dumps(setup["off"])} if "off" in setup else {}),
+                     **({"combatlog": json.dumps(setup["combatlog"])} if "combatlog" in setup else {})}] if setup else []
         raise AssertionError(query)
     return q
 
@@ -149,6 +150,14 @@ def test_an_older_shipper_without_a_setup_report():
     assert not any(" Add " in v for v in got.values())
 
 
+def test_the_setup_report_carries_the_combat_log_as_sent():
+    """The shipper's `combatlog` as it sent it, None from one that doesn't say."""
+    cl = {"folder": True, "files": 2, "newest": "2026-11-30", "version": 22, "advanced": True, "readable": True}
+    rep = {"addons": ALL_ADDONS, "recorder_on": True, "off": {}}
+    assert missing.setup(store({HERO: EVERYTHING}, setup={**rep, "combatlog": cl}))["combatlog"] == cl
+    assert missing.setup(store({HERO: EVERYTHING}, setup=rep))["combatlog"] is None
+
+
 def test_nothing_yet():
     q = store({ALT: EVERYTHING})
     assert lines(q, HERO) == {"nothing": "Nothing arrived yet. Play a bit, then log out."}
@@ -179,7 +188,7 @@ def test_the_start_page_gets_the_setup_and_each_gap_once():
     q = store({HERO: ["wow-level", "wow-recorder"], ALT: ["wow-level", "wow-recorder", "wow-bags", "wow-gear:items"]}, setup=rep)
     out = missing.for_account(missing.snapshot(q))
     assert out["setup"] == {"at": "2026-11-19T10:00:00Z", "addons": rep["addons"], "recorder_on": True,
-                            "saved_chars": 1, "off": None, "shipper": None}
+                            "saved_chars": 1, "off": None, "combatlog": None, "shipper": None}
     by = {m["id"]: m for m in out["missing"]}
     assert by["gear"]["chars"] == [HERO] and by["quests"]["chars"] == [ALT]
     # The account page names whose gap it is, except the account's own.

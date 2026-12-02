@@ -1673,7 +1673,7 @@ def t_sanity_check(ctx: Ctx, args: dict) -> dict:
     deaths = [{k: d.get(k) for k in ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap")}
               for d in ov["deaths_detail"]]
     fights, kills = combatlog_rows(metrics(ctx, char))
-    log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char))
+    log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char), setup=setup_combatlog(ctx))
     times = [parse_t(d["t"]).timestamp() for d in deaths if d.get("t")]
     inside = sum(any(a - coverage.KILL_BEFORE_S <= t <= b + coverage.KILL_AFTER_S for a, b, *_ in fights)
                  for t in times)
@@ -2206,6 +2206,13 @@ def combatlog_rows(m: Metrics | None) -> tuple[list[tuple], list[float]]:
     return fights, kills
 
 
+def setup_combatlog(ctx: Ctx) -> dict | None:
+    """The combat log on the player's PC, as the shipper's newest setup
+    report says (missing.setup `combatlog`), None from a shipper that
+    doesn't say."""
+    return (_snapshot(ctx).get("setup") or {}).get("combatlog")
+
+
 def combatlog_read(ctx: Ctx, char: str) -> tuple[tuple[int, str | None], dict | None]:
     """What the store holds of the character's combat log besides its
     fights (feed wow-combatlog), for wowstats.coverage.combatlog:
@@ -2290,7 +2297,8 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
-        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), *combatlog_read(ctx, char))
+        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), *combatlog_read(ctx, char),
+                                              setup=setup_combatlog(ctx))
         return cov
 
     try:
