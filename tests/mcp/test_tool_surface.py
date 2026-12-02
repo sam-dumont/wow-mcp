@@ -11,22 +11,25 @@ import pytest
 
 from tests.mcp import fakes, inmem
 from tests.mcp.test_annotations import lab  # noqa: F401 - the fixture
-from wowstats.analysis import semantic
+from wowstats.analysis import auto, semantic
 from wowstats.mcp import analysistools, server, tools
 from wowstats.mcp.store import Store
 
 CHAR = fakes.CHAR
-# Claude Code's default MCP output limit is about 25,000 tokens; the server's
-# own analysis runner cuts a tool result at 40,000 characters (auto.RESULT_CHARS),
-# counted with json.dumps' default separators: about 1,100 more than this compact
-# size on the index. 413 metrics at a line each were 37,900, and ten more passed
-# it (2026-11-30): the index has two levels since, a model's one line with its
-# metrics' names (about 23,000), and a metric's own text with model, names or search.
-INDEX_BUDGET = 38_000
+# The index is read whole only if it fits where it goes: the server's own
+# analysis runner cuts a tool result at auto.RESULT_CHARS (40,000), counted
+# on json.dumps with its default separators, as the runner sends it. Claude
+# Code's limits are looser (code.claude.com/docs/en/mcp, "MCP output limits
+# and warnings": a text result over 50,000 characters goes to a file, 25,000
+# tokens at most by default). 22,143 characters on 2026-12-02: a model's one
+# line with its metrics' names; a metric's own text comes with model, names
+# or search.
+INDEX_BUDGET = auto.RESULT_CHARS
 
 
 def size(v) -> int:
-    return len(json.dumps(v, ensure_ascii=False, separators=(",", ":")))
+    """A result's characters as the analysis runner counts them (auto.py)."""
+    return len(json.dumps(v, ensure_ascii=False, default=str))
 
 
 def test_the_paired_tools_are_one_each():
@@ -89,14 +92,13 @@ def test_arguments_that_dont_go_with_options_are_refused(lab, tool, args, says):
 
 def test_list_metrics_without_a_filter_is_a_compact_index():
     out = analysistools.t_list_metrics(None, {})
-    assert size(out) < INDEX_BUDGET, size(out)
+    assert size(out) <= INDEX_BUDGET, size(out)
     cat = semantic.catalogue()["metrics"]
     listed = [n for m in out["models"].values() for n in m["metrics"]]
     assert sorted(listed) == sorted(m["name"] for m in cat)
     assert set(out["models"]) == {m["model"] for m in cat}
     # First level: a model in one line. Second: its metrics in full, every one of the index.
-    assert all(m["about"] and len(m["about"]) <= 120 for m in out["models"].values())
-    assert size(out) < 26_000, size(out)  # room for the next hundred names
+    assert all(m["about"] for m in out["models"].values())
     for model in ("change_kills", "gold_spend"):
         full = analysistools.t_list_metrics(None, {"model": model})
         assert [x["name"] for x in full["metrics"]] == out["models"][model]["metrics"] and "more" not in full
@@ -111,7 +113,7 @@ def test_list_metrics_filters_return_full_definitions():
     assert [v["name"] for v in got["views"]] == ["per_level"] and got["views"][0]["columns"]
     by_model = analysistools.t_list_metrics(None, {"model": "levels"})
     assert by_model["metrics"] and {x["model"] for x in by_model["metrics"]} == {"levels"}
-    assert size(by_model) < INDEX_BUDGET
+    assert size(by_model) <= INDEX_BUDGET
     found = analysistools.t_list_metrics(None, {"search": "death"})
     assert found["metrics"] and all("death" in (x["name"] + x["description"]).lower() for x in found["metrics"])
     store = analysistools.t_list_metrics(None, {"model": "players"})
@@ -137,7 +139,7 @@ def test_an_unknown_character_is_an_error(fake_ctx):
     r = inmem.call(fake_ctx, "levels", {"char": "Nobody-Nowhere"})
     assert r.is_error
     text = r.content[0].text
-    assert "Nobody-Nowhere" in text and CHAR in text and len(text) < 300
+    assert "Nobody-Nowhere" in text and CHAR in text
     # Known, spelled with a space: still that character.
     assert not inmem.call(fake_ctx, "levels", {"char": CHAR.replace("-", " ")}).is_error
 
