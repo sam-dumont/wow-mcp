@@ -2756,7 +2756,7 @@ wheels = [
 
 [[package]]
 name = "wow-stats"
-version = "0.13.9"
+version = "0.14.0"
 source = { editable = "." }
 dependencies = [
     { name = "boring-semantic-layer" },
