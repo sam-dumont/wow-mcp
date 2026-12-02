@@ -466,26 +466,38 @@ def test_the_last_try_shows_each_lane_of_the_run(lab, monkeypatch):
 UNPRICED = {"ANALYSIS_PROVIDER": "openai", "ANALYSIS_MODEL": "some-local-model", "ANALYSIS_BASE_URL": OLLAMA}
 
 
-def repeats(lane_id: str | None = None, times: int = 400):
+# The same play_sql, made to look new on each call (the review of #480's dodges).
+NOISE = {
+    "blanks": lambda i: {"query": "SELECT COUNT(*) AS n" + " " * (1 + i % 3) + "FROM levels"},
+    "a comment": lambda i: {"query": f"SELECT COUNT(*) AS n FROM levels -- try {i}\n"},
+    "a block comment": lambda i: {"query": f"SELECT /* {i} */ COUNT(*) AS n FROM levels"},
+    "an unknown argument": lambda i: {"query": "SELECT COUNT(*) AS n FROM levels", "zz": i},
+}
+
+
+def repeats(lane_id: str | None = None, times: int = 400, noise: str = "blanks"):
     """Lanes as `lane_brain`, but `lane_id` (every lane when None) asks the
-    same play_sql `times` times, spaced differently, and never hands in."""
+    same play_sql `times` times, with `noise`, and never hands in."""
     def lane(lid):
         if lane_id is not None and lid != lane_id:
             yield from lane_brain(lid)
             return
         for i in range(times):
-            yield "play_sql", {"char": CHAR, "query": "SELECT COUNT(*) AS n" + " " * (1 + i % 3) + "FROM levels"}
+            yield "play_sql", {"char": CHAR, **NOISE[noise](i)}
     return lane
 
 
-def test_a_lane_that_repeats_the_same_call_is_ended_not_left_to_loop(lab):
+@pytest.mark.parametrize("noise", list(NOISE))
+def test_a_lane_that_repeats_the_same_call_is_ended_not_left_to_loop(lab, noise):
     """The review of #480: on an endpoint with no prices and no token cap, a
     lane repeated the identical play_sql 400 times and nothing refused it,
     holding the server's one worker and the character's run. The same call
-    again is answered once with the earlier result, said to be a repeat; the
-    next one ends the lane as missing."""
+    again (compared after the tool's own checks: SQL without its comments,
+    an argument the schema doesn't know refused whatever its value) is
+    answered once with the earlier result, said to be a repeat; the next one
+    ends the lane as missing."""
     e = lab.env("o", **UNPRICED)
-    script = Script(lane=repeats("gold"))
+    script = Script(lane=repeats("gold", noise=noise))
     client = FakeOpenAI(script)
     r = service(e, client).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "done", r
@@ -493,8 +505,9 @@ def test_a_lane_that_repeats_the_same_call_is_ended_not_left_to_loop(lab):
     assert (gold["status"], gold["why"], gold["calls"]) == ("failed", "repeated the same call (play_sql)", 3)
     assert script.per["gold"] == 3
     last = [q for q in client.requests if conversation_of(first_message(q)) == "gold"][-1]
-    said = [m["content"] for m in last["messages"] if m.get("role") == "tool"]
-    assert said[0].startswith("{") and json.loads(said[1])["repeat"] == auto.REPEAT_NOTE
+    said = [m["content"].removeprefix("Error: ") for m in last["messages"] if m.get("role") == "tool"]
+    assert said[0].startswith("unknown argument(s): zz" if noise == "an unknown argument" else "{"), said[0]
+    assert json.loads(said[1])["repeat"] == auto.REPEAT_NOTE
     assert json.loads(said[1])["result"] == said[0]
     assert next(x for x in analysis.answer(e, CHAR, "full")["last_analysis"]["lanes"]["missing"]
                 if x["id"] == "gold")["why"].endswith("repeated the same call (play_sql)")
@@ -527,34 +540,120 @@ def test_a_lane_whose_conversation_cant_be_made_is_counted_and_the_others_finish
     assert r["tokens"] == sum(x["tokens"] for x in r["lanes"]) + r["synthesis"]["tokens"] > 0
 
 
-@pytest.mark.parametrize("change", ["lane prompt", "system", "finding rules", "model", "lane model"])
-def test_a_change_to_what_judges_runs_again_on_the_same_facts(lab, monkeypatch, change):
-    """"Nothing to do" is the facts and what judges them: after a release that
-    changes a prompt or the rules, or a host that changes a model, the next
-    due run calls the model on the same facts; a restart with nothing
-    changed doesn't."""
+def _more(v):
+    """The same input, a little different: text gets a sentence, a schema a note."""
+    return v + " Be brief." if isinstance(v, str) else {**v, "description": "be brief"}
+
+
+def _passes(name):
     from wowstats.analysis import passes
 
+    return lambda mp, e: mp.setattr(passes, name, _more(getattr(passes, name))) or e
+
+
+def _tool_said(mp, e):
+    import dataclasses
+
+    t = tools.BY_NAME["play_sql"]
+    mp.setitem(tools.BY_NAME, "play_sql", dataclasses.replace(t, description=t.description + " Be brief."))
+    return e
+
+
+def _goals(mp, e):
+    drive._keep_goals(e, prep.norm(CHAR), "Reach level 40 before the weekend.")
+    return e
+
+
+# Every input that reaches a conversation's first request, changed one at a time.
+JUDGED = {
+    "system": lambda mp, e: mp.setattr(auto, "SYSTEM", _more(auto.SYSTEM)) or e,
+    "lane prompt": lambda mp, e: mp.setattr(auto, "LANE_PROMPT", _more(auto.LANE_PROMPT)) or e,
+    "synthesis prompt": lambda mp, e: mp.setattr(auto, "SYNTH_PROMPT", _more(auto.SYNTH_PROMPT)) or e,
+    "intro": _passes("INTRO"),
+    "finding rules": _passes("FINDING_RULES"),
+    "finding shape": _passes("FINDING"),
+    "lane schema": _passes("LANE_SCHEMA"),
+    "synthesis schema": _passes("SYNTH_SCHEMA"),
+    "lane task": _passes("LANE_TASK"),
+    "synthesis task": _passes("SYNTH_TASK"),
+    "a tool's description": _tool_said,
+    "goals": _goals,
+    "model": lambda mp, e: {**e, "ANALYSIS_MODEL": "claude-sonnet-5-5"},
+    "lane model": lambda mp, e: {**e, "ANALYSIS_LANE_MODEL": "claude-haiku-5-5"},
+}
+
+
+@pytest.mark.parametrize("change", list(JUDGED))
+def test_a_change_to_what_judges_runs_again_on_the_same_facts(lab, monkeypatch, change):
+    """"Nothing to do" is the facts and what judges them: after a release that
+    changes anything a conversation reads at its start, or a host that
+    changes a model or the player their goals, the next due run calls the
+    model on the same facts; a restart with nothing changed doesn't."""
     e = lab.env("a")
     assert service(e, FakeAnthropic(Script())).run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
+    pack = load_state(e, CHAR)["runs"][-1]["pack"]
     again = Script()
     assert service(e, FakeAnthropic(again)).run_job(e, lab.ctx(e))["runs"][0]["status"] == "unchanged"
     assert again.calls == 0
-    if change == "lane prompt":
-        monkeypatch.setattr(auto, "LANE_PROMPT", auto.LANE_PROMPT + " Be brief.")
-    elif change == "system":
-        monkeypatch.setattr(auto, "SYSTEM", auto.SYSTEM + " Be brief.")
-    elif change == "finding rules":
-        monkeypatch.setattr(passes, "FINDING_RULES", passes.FINDING_RULES + " Be brief.")
-    elif change == "model":
-        e = {**e, "ANALYSIS_MODEL": "claude-sonnet-5-5"}
-    else:
-        e = {**e, "ANALYSIS_LANE_MODEL": "claude-haiku-5-5"}
+    e = JUDGED[change](monkeypatch, e)
     drive._WS.clear()
     moved = Script()
     r = service(e, FakeAnthropic(moved)).run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "done" and moved.calls > 0, r
-    assert load_state(e, CHAR)["runs"][-1]["judge"] == auto.judge_key(auto.Config.from_env(e))
+    last = load_state(e, CHAR)["runs"][-1]
+    assert last["pack"] == pack  # the same facts: the judging moved
+    assert last["judge"] == auto.judge_key(auto.Config.from_env(e), CHAR, drive.shared(drive.goals_now(e, CHAR)),
+                                           pack)
+
+
+def test_a_lanes_first_request_is_its_builders_and_every_input_moves_the_key(lab):
+    """The guard: what a lane and the synthesis are sent first is exactly
+    what judge_key builds (lane_text, synth_text, the adapter's request) with
+    the pack's part as it is, and every input of that builder besides the
+    pack (each shared text and shape, the lane's fixed part, each tool's
+    every field) moves the key. Something new sent at a conversation's start
+    is either the pack's or judged."""
+    e = lab.env("a")
+    client = FakeAnthropic(Script())
+    assert service(e, client).run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
+    cfg = auto.Config.from_env(e)
+    with drive._LOCK:
+        run = drive._load_run(e, prep.norm(CHAR))
+    shared = drive.shared(run.get("goals"))
+    firsts = [r for r in client.requests if len(r["messages"]) == 1]
+    lanes_sent = {LANE_RE.search(r["messages"][0]["content"]).group(1): r for r in firsts
+                  if not r["messages"][0]["content"].startswith(auto.SYNTH_PROMPT)}
+    assert len(lanes_sent) == 10
+    for lid, sent in lanes_sent.items():
+        built = auto.first_request(cfg, cfg.lane_model, auto.lane_text(CHAR, shared, drive.lane_brief(run, lid)))
+        assert sent == built, lid
+    synth = next(r for r in firsts if r["messages"][0]["content"].startswith(auto.SYNTH_PROMPT))
+    assert {k: v for k, v in synth.items() if k != "messages"} == {
+        k: v for k, v in auto.first_request(cfg, cfg.model, "").items() if k != "messages"}
+    said = json.loads(synth["messages"][0]["content"][len(auto.SYNTH_PROMPT):])
+    stand = drive.aggregate(run, data={})
+    assert {k: v for k, v in said["synthesis"].items() if k in stand} == stand
+    assert {k: v for k, v in said.items() if k != "synthesis"} == {"char": CHAR, **shared}
+
+    key = auto.judge_key(cfg, CHAR, shared, "p" * 16)
+    assert auto.judge_key(cfg, CHAR, shared, "q" * 16) != key  # the pack's part is its hash
+    for k in shared:
+        assert auto.judge_key(cfg, CHAR, {**shared, k: _more(shared[k])}, "p" * 16) != key, k
+    defs = auto.tool_defs()
+    for i, t in enumerate(defs):
+        for f in t:
+            moved = [*defs[:i], {**t, f: _more(t[f])}, *defs[i + 1:]]
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(auto, "tool_defs", lambda moved=moved: moved)
+                assert auto.judge_key(cfg, CHAR, shared, "p" * 16) != key, (t["name"], f)
+    for k, v in drive.lane_brief(None, None, data={}).items():
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(drive, "lane_brief", lambda run_, lid, data=None, k=k, v=v: {**(data or {}), k: _more(v)})
+            assert auto.judge_key(cfg, CHAR, shared, "p" * 16) != key, k
+    for k, v in drive.aggregate({"goals": shared["goals"]}, data={}).items():
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(drive, "aggregate", lambda run_, data=None, k=k, v=v: {**(data or {}), k: _more(v or "")})
+            assert auto.judge_key(cfg, CHAR, shared, "p" * 16) != key, k
 
 
 @pytest.mark.parametrize("order", [(CHAR, "Namekeeper-Fixture"), ("Namekeeper-Fixture", CHAR)])
@@ -584,6 +683,35 @@ def test_a_character_whose_facts_are_being_prepared_waits_and_is_no_run(lab, mon
     from wowstats import admin
 
     assert admin.last_try_line(s.last_try(e)) == ""
+
+
+def test_a_character_whose_facts_cant_be_built_has_a_try_that_says_why_and_is_no_run(lab, monkeypatch):
+    """The delta review of #480: facts that never build left the last try
+    empty and /admin silent, the run waiting for ever. The builder's error is
+    the try's, /admin says it, no run is counted, and the next pass tries
+    again (no RETRY_S wait)."""
+    from wowstats import admin, prebuilt
+
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script()))
+
+    broken = [True]
+
+    def failed(env, char):
+        if broken[0]:
+            raise prebuilt.NotBuilt(prebuilt.facts_key(char), "ValueError: no level rows")
+
+    monkeypatch.setattr(prebuilt, "facts", failed)
+    out = s.run_job(e, lab.ctx(e))
+    assert [(r["char"], r["status"]) for r in out["runs"]] == [(CHAR, "waiting")], out
+    last = s.last_try(e)
+    assert last["status"] == "waiting" and "ValueError: no level rows" in last["why"]
+    assert last["runs"][0]["facts_failed"] == "ValueError: no level rows"
+    assert admin.last_try_line(last) == (f"server analysis waits: facts couldn't be prepared for {CHAR} "
+                                         "(ValueError: no level rows)")
+    assert s.spend.this_month().get("runs", 0) == 0
+    broken[0] = False  # the next build makes them: the run goes at once
+    assert s.run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
 
 
 def test_money_is_counted_from_usage(lab):

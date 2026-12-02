@@ -845,9 +845,25 @@ REPEAT_NOTE = ("You made this exact call earlier in this conversation. The run's
                "finished: ask something else, or hand in what you have.")
 
 
-def call_key(name: str, args: dict) -> str:
-    """A tool call as compared for a repeat: its name and arguments, keys
-    sorted, every string's whitespace collapsed."""
+SQL_ARGS = {"play_sql": "query", "propose_finding": "sql"}  # the arguments that are SQL, by tool
+
+
+def call_key(name: str, args: dict, known: set | None = None) -> str:
+    """A tool call as compared for a repeat, after the tool's own checks:
+    its name and the arguments its schema knows (`known`), keys sorted,
+    every string's whitespace collapsed and SQL without its comments. A
+    call with arguments the schema doesn't know is refused by the tool
+    (tools.call); it is compared as that refusal whatever their values, so
+    changing one doesn't make it a new call."""
+    from . import sql
+
+    unknown = known is not None and bool(set(args) - known)
+    if known is not None:
+        args = {k: v for k, v in args.items() if k in known}
+    q = SQL_ARGS.get(name)
+    if isinstance(args.get(q), str):
+        args = {**args, q: sql.bare(args[q])}
+
     def norm(v):
         if isinstance(v, str):
             return " ".join(v.split())
@@ -856,7 +872,8 @@ def call_key(name: str, args: dict) -> str:
         if isinstance(v, list):
             return [norm(x) for x in v]
         return v
-    return name + ":" + json.dumps(norm(args), sort_keys=True, ensure_ascii=False, default=str)
+    return (name + ":" + json.dumps(norm(args), sort_keys=True, ensure_ascii=False, default=str)
+            + (" (unknown arguments)" if unknown else ""))
 
 
 @dataclass
@@ -902,8 +919,7 @@ class Runner:
         self.via = via  # "auto": the timer ("page" on runs a button started until 2026-11-30)
         self.tenant = tenant_key(ctx.environ())
         self.registry = tuple(T.BY_NAME[n] for n in ALLOWED)
-        self.tools = [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
-                      for t in self.registry]
+        self.tools = tool_defs()
         # The run's tally, the one thing its lanes share: under this lock.
         self._lock = threading.Lock()
         self._cv = threading.Condition(self._lock)
@@ -916,7 +932,8 @@ class Runner:
         self.lanes: list[dict] = []  # each lane's conversation, in the run's lane order
         self.synthesis: dict | None = None
         self.pack: str | None = None
-        self.judge = judge_key(cfg)  # what judges the facts, from the code's own texts and the models
+        self.judge: str | None = None  # what judges the facts (judge_key), once the run is open
+        self._driver: dict = {}
 
     def conversation(self, lane: str | None) -> Conversation:
         model = self.cfg.lane_model if lane else self.cfg.model
@@ -987,7 +1004,7 @@ class Runner:
         # The same call again brings the same answer: once more it is said so,
         # with that answer; a second repeat ends the conversation (a model in a
         # loop held the server's one worker and the character's run otherwise).
-        key = call_key(call.name, args)
+        key = call_key(call.name, args, set(spec.input_schema["properties"]) if spec is not None else None)
         prev = conv.seen.get(key)
         if prev is not None:
             prev[2] += 1
@@ -1080,9 +1097,9 @@ class Runner:
     def _run(self) -> dict:
         from . import drive, folder_lock, guard
 
-        token = drive.DRIVER.set({"kind": "server", "driver": f"{self.cfg.provider}:{self.cfg.label}",
-                                  "judge": self.judge,
-                                  "by": "server", "via": self.via})
+        self._driver = {"kind": "server", "driver": f"{self.cfg.provider}:{self.cfg.label}", "by": "server",
+                        "via": self.via}
+        token = drive.DRIVER.set(self._driver)
         status, why = "stopped", ""
         with guard(self.ctx.environ(), self.char) as watch:
             kept = self.snapshot()
@@ -1129,8 +1146,8 @@ class Runner:
         from . import drive, explored, load_state, prep
 
         pending = facts_pending(self.ctx.environ(), self.char)
-        if pending:
-            raise Waiting(pending)
+        if pending is not None:
+            raise Waiting(str(pending))
         opened = self.call("analysis_brief", section="start")
         if "run" not in opened:
             raise Stop(str(opened.get("why") or "the run couldn't be opened"))
@@ -1138,12 +1155,12 @@ class Runner:
         with drive._LOCK:
             run = drive._load_run(self.ctx.environ(), prep.norm(self.char)) or {}
         self.pack = run.get("pack_hash")
+        shared = drive.shared(run.get("goals"))
+        self.judge = self._driver["judge"] = judge_key(self.cfg, self.char, shared, self.pack or "")
         if (self.pack and same_judging(explored(state.get("runs") or []), self.pack, self.judge)
                 and not run.get("submits") and not run.get("verified")):
             raise Unchanged(f"the facts and the judging are the ones of the last analysis (pack {self.pack}, "
                             f"judge {self.judge}): no model called")
-        shared = {k: opened[k] for k in ("goals", "intro", "finding_rules", "finding_shape", "lane_answer_shape")
-                  if k in opened}
         briefs = drive.lane_briefs(self.ctx.environ(), self.char)
         if briefs:
             self.lanes = self.run_lanes(shared, briefs)
@@ -1157,8 +1174,7 @@ class Runner:
             raise Stop(str(agg.get("why") or "the synthesis couldn't be opened"))
         conv = self.conversation(None)
         try:
-            self.converse(conv, SYNTH_PROMPT + "\n\n" + json.dumps(
-                {"char": self.char, **shared, "synthesis": agg["synthesis"]}, ensure_ascii=False))
+            self.converse(conv, synth_text(self.char, shared, agg["synthesis"]))
         except Unfinished as e:
             raise Incomplete(str(e)) from None
         finally:
@@ -1180,9 +1196,7 @@ class Runner:
             conv, status, why = None, "done", ""
             try:
                 conv = self.conversation(lid)
-                self.converse(conv, LANE_PROMPT.format(lane=lid, title=briefs[lid].get("title") or lid)
-                              + "\n\n" + json.dumps({"char": self.char, **shared, "lane": briefs[lid]},
-                                                    ensure_ascii=False))
+                self.converse(conv, lane_text(self.char, shared, briefs[lid]))
             except providers.ToolsRefused as e:
                 status, why = "failed", refused_why(e)
             except Stop as e:
@@ -1244,32 +1258,64 @@ class Runner:
                 **({"synthesis": self.synthesis} if self.synthesis is not None else {})}
 
 
-def facts_pending(env: dict, char: str) -> str:
-    """Why the character's facts can't be read now (the page builder is
-    making them), or "": the stored pack is in, or no builder makes it."""
+def facts_pending(env: dict, char: str):
+    """Why the character's facts can't be read now (drive.FactsPending: the
+    page builder is making them, or their build failed), or None: the
+    stored pack is in, or no builder makes it."""
     from . import drive
 
     try:
         drive.stored_pack(env, char)
     except drive.FactsPending as e:
-        return str(e)
-    return ""
+        return e
+    return None
 
 
-def judge_key(cfg: Config) -> str:
-    """What judges a run's facts, as a hash: the server's texts a model reads
-    (the system prompt, the lane and synthesis prompts, the repeat note, the
-    analysis' intro, finding rules and tasks) and the provider and models.
-    Worked out from the code's own constants, so a release that changes any
-    of them, or a host that changes a model, judges again once."""
+def tool_defs() -> list[dict]:
+    """The tools a run's conversations get, as the adapters take them."""
+    from wowstats.mcp import tools as T
+
+    return [{"name": t.name, "description": t.description, "input_schema": t.input_schema}
+            for t in (T.BY_NAME[n] for n in ALLOWED)]
+
+
+def lane_text(char: str, shared: dict, brief: dict) -> str:
+    """A lane conversation's first message."""
+    return (LANE_PROMPT.format(lane=brief["lane"], title=brief.get("title") or brief["lane"]) + "\n\n"
+            + json.dumps({"char": char, **shared, "lane": brief}, ensure_ascii=False))
+
+
+def synth_text(char: str, shared: dict, synthesis: dict) -> str:
+    """The synthesis conversation's first message."""
+    return SYNTH_PROMPT + "\n\n" + json.dumps({"char": char, **shared, "synthesis": synthesis}, ensure_ascii=False)
+
+
+def first_request(cfg: Config, model: str, text: str) -> dict:
+    """A conversation's first request as its adapter would send it: the
+    system text, the first message, the tools as the provider takes them."""
+    a = cfg.adapter(None, tool_defs(), model)
+    a.start(text)
+    return a.request()
+
+
+def judge_key(cfg: Config, char: str, shared: dict, pack: str) -> str:
+    """What judges a run's facts, as a hash of the first requests the run
+    would send before any model answers: a lane's and the synthesis', built
+    by the runner's own code (lane_text, synth_text, the adapter's request),
+    with the fact pack's part replaced by its hash (`pack`). So whatever a
+    model reads at its start (a prompt, a rule, a shape, a goal, a tool's
+    description, a model) judges again once when it changes, and nothing is
+    listed by hand."""
     import hashlib
 
-    from . import passes
+    from . import drive
 
-    text = json.dumps({"system": SYSTEM, "lane": LANE_PROMPT, "synthesis": SYNTH_PROMPT, "repeat": REPEAT_NOTE,
-                       "intro": passes.INTRO, "rules": passes.FINDING_RULES, "lane_task": passes.LANE_TASK,
-                       "synthesis_task": passes.SYNTH_TASK, "provider": cfg.provider, "model": cfg.model,
-                       "lane_model": cfg.lane_model}, sort_keys=True, ensure_ascii=False)
+    lane = drive.lane_brief(None, None, data={"lane": pack, "title": pack})
+    synthesis = drive.aggregate({"goals": shared.get("goals")}, data={"lanes": pack})
+    text = json.dumps({"provider": cfg.provider,
+                       "lane": first_request(cfg, cfg.lane_model, lane_text(char, shared, lane)),
+                       "synthesis": first_request(cfg, cfg.model, synth_text(char, shared, synthesis))},
+                      sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
@@ -1293,7 +1339,7 @@ def unchanged(env: dict, char: str, cfg: Config) -> str:
         return ""
     if got is None:
         return ""
-    judge = judge_key(cfg)
+    judge = judge_key(cfg, char, drive.shared(drive.goals_now(env, char)), got["hash"])
     last = explored(load_state(env, char).get("runs") or [])
     return (f"the facts and the judging are the ones of the last analysis (pack {got['hash']}, judge {judge}): "
             "no model called" if same_judging(last, got["hash"], judge) else "")
@@ -1690,11 +1736,13 @@ class Service:
         if not due:
             return {"started": False, "skipped": "; ".join(busy.values())}
         # The facts being prepared (new data, a changed setting): not a try,
-        # the next rebuild's check looks again, once they are in.
-        pending = {c: why for c in due if (why := facts_pending(ctx.environ(), c))}
-        due = [c for c in due if c not in pending]
+        # the next rebuild's check looks again, once they are in. Facts whose
+        # build failed go on to a try that says so (the last try, /admin),
+        # never a run.
+        pending = {c: p for c in due if (p := facts_pending(ctx.environ(), c)) is not None}
+        due = [c for c in due if c not in pending or pending[c].failed]
         if not due:
-            return {"started": False, "skipped": "; ".join(pending.values())}
+            return {"started": False, "skipped": "; ".join(map(str, pending.values()))}
         last = self.last_try(env)
         if (last.get("status") not in ("done", "unchanged", "waiting")
                 and (self.clock() - (_epoch(last.get("at")) or 0)) < RETRY_S):
@@ -1705,9 +1753,10 @@ class Service:
         for char in chars:
             # Checked again per character: one run's writes come before the next one's start.
             pending = facts_pending(ctx.environ(), char)
-            if pending:  # not a run, not a try: the next rebuild's check looks again
-                results.append({"char": char, "status": "waiting", "why": pending, "tokens": 0, "calls": 0,
-                                "conversations": 0, "usd": 0.0 if self.cfg.priced else None, "lanes": []})
+            if pending is not None:  # not a run: the next rebuild's check looks again
+                results.append({"char": char, "status": "waiting", "why": str(pending), "tokens": 0, "calls": 0,
+                                "conversations": 0, "usd": 0.0 if self.cfg.priced else None, "lanes": [],
+                                **({"facts_failed": pending.failed} if pending.failed else {})})
                 continue
             same = unchanged(ctx.environ(), char, self.cfg)
             if same:  # no model call: the facts are the ones the last analysis judged
@@ -1755,6 +1804,7 @@ class Service:
                 # Each run's conversations: lane by lane, then the synthesis, with their counts and
                 # why one didn't finish; dashboard_refresh and /admin show the last try.
                 "runs": [{"char": r["char"], "status": r["status"],
+                          **({"facts_failed": r["facts_failed"]} if r.get("facts_failed") else {}),
                           "lanes": [{k: x.get(k) for k in ("lane", "status", "why", "model", "calls", "tokens", "usd")}
                                     for x in r.get("lanes") or []],
                           **({"synthesis": {k: r["synthesis"].get(k) for k in ("model", "calls", "tokens", "usd")}}

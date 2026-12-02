@@ -409,12 +409,35 @@ def test_the_builder_stores_the_fact_pack_and_a_run_reads_it_without_computing(b
     assert run["pack_hash"] == stored["hash"] and counted == {"build": 0, "pack": 0}
 
 
+def test_a_fact_pack_that_fails_to_build_keeps_the_builders_error(built, monkeypatch):
+    """What the run's last try and /admin say (prebuilt.facts' NotBuilt):
+    the error of the pack's last build, gone once one succeeds."""
+    from wowstats.analysis import lanes
+
+    app = built[0]
+    key = prebuilt.facts_key(D.CHAR)
+    real = lanes.build
+    monkeypatch.setattr(lanes, "build", lambda *a, **k: (_ for _ in ()).throw(ValueError("no level rows")))
+    app._building.answers = {}
+    try:
+        with pytest.raises(ValueError):
+            app.facts(D.CHAR)
+        assert app.prebuilt.fact_errors[key] == "ValueError: no level rows"
+        monkeypatch.setattr(lanes, "build", real)
+        app._building.answers = {}
+        assert app.facts(D.CHAR)["hash"] and key not in app.prebuilt.fact_errors
+    finally:
+        app._building.answers = None
+
+
 def test_a_kept_analysis_written_leaves_the_facts_served_and_carried(built, monkeypatch):
     """The review of #480: one character's run writes its analysis, and the
     next character's facts read as being prepared, so its run didn't start.
     The facts read the data and the gear choices only: an analysis written
-    leaves them served, and the rebuild it starts carries them without
-    working them out; a gear choice makes them stale."""
+    leaves them served, and the rebuild it starts carries them as they were
+    worked out (their own time); any other trigger of the builder works them
+    out again (the delta review: a day roll carried them under a new time);
+    a gear choice makes them stale."""
     from pathlib import Path
 
     from wowstats import gearmode
@@ -432,7 +455,24 @@ def test_a_kept_analysis_written_leaves_the_facts_served_and_carried(built, monk
     built_ = []
     real = lanes.build
     monkeypatch.setattr(lanes, "build", lambda *a, **k: built_.append(1) or real(*a, **k))
+    made_at = app.prebuilt.answers[key]["generated_at"]
     build_whole(app)
     assert built_ == [] and prebuilt.facts(app.analysis_env, D.CHAR)["hash"] == before["hash"]
+    assert app.prebuilt.answers[key]["generated_at"] == made_at  # when it was worked out, not carried
+
+    # Every trigger of the builder's own list, a new one included, works the
+    # facts out again, but a state file written (prebuilt.FACTS_CARRIED_ON).
+    p = app.prebuilt
+    for trigger in p.due(time.time(), p.mark, p.gen, p.inputs, p.hide):
+        p.build = prebuilt.Build(p.stamp, "changed", trigger)
+        try:
+            assert (p.carried(key) is not None) == (trigger in prebuilt.FACTS_CARRIED_ON), trigger
+        finally:
+            p.build = None
+    assert prebuilt.FACTS_CARRIED_ON.issubset(p.due(time.time(), p.mark, p.gen, p.inputs, p.hide))
+    with monkeypatch.context() as mp:  # the day moved: "new data" with the same events
+        mp.setattr(p, "due", lambda *a: {"new data": True})
+        assert build_whole(app) == "new data"
+    assert built_ and app.prebuilt.answers[key]["generated_at"] > made_at
     gearmode.save_pvp(app.analysis_env, D.CHAR, not gearmode.pvp(app.analysis_env, D.CHAR))
     assert app.prebuilt.why_not(key) == "changed"

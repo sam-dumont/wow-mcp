@@ -865,13 +865,23 @@ class App:
         key = prebuilt.facts_key(name)
         building = getattr(self._building, "answers", None)
         if building is not None and key not in building:
-            # A build for another reason (a kept analysis or a plan written, the
-            # day, the market): the set in hand's facts, while their own stamp
-            # holds (same data, same gear choices), are carried, not built again.
-            kept = self.prebuilt.get(key)
-            if kept is not None and not kept.get("stale"):
+            # A build after a kept analysis or a plan written: the set in hand's
+            # facts, as they were worked out, while their own stamp holds; any
+            # other build works them out (prebuilt.FACTS_CARRIED_ON).
+            kept = self.prebuilt.carried(key)
+            if kept is not None:
                 building[key] = kept
-        return self.cached(key, lambda: lanes.build(self.env, name, self.store))
+        def build() -> dict:
+            try:
+                out = lanes.build(self.env, name, self.store)
+            except Exception as e:
+                # Said where the run waits on them: its last try and /admin (prebuilt.facts).
+                self.prebuilt.fact_errors[key] = f"{type(e).__name__}: {e}"[:300]
+                raise
+            self.prebuilt.fact_errors.pop(key, None)
+            return out
+
+        return self.cached(key, build)
 
     def loot(self, name: str) -> dict:
         self._full_only()

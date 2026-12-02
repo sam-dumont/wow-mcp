@@ -101,16 +101,23 @@ With the timer on, the line also says when the server's own run comes, and on wh
 - **The facts are prepared once per data change.** The page's builder computes every lane's facts
   with the page's answers and stores them with a hash of their content. A run reads them; it
   never works them out. While new data is being prepared, the timer waits for it (not a try,
-  no 6-hour wait). When the hash is the one the last finished analysis judged, and judged the same
-  way (the same prompts, finding rules and models), the server calls no model at all: the run is
-  `unchanged`, costs nothing, and isn't a try either. A release that changes a prompt or the
-  rules, or a changed model setting, reruns each character once, at its next due time. A
-  finding written doesn't make any character's facts stale: they follow the data and the gear
-  choices only.
+  no 6-hour wait). Facts whose build failed make a try that says so with the builder's error
+  (`dashboard_refresh`'s last try, /admin), never a run; the next pass tries again. When the
+  hash is the one the last finished analysis judged, and judged the same way, the server calls
+  no model at all: the run is `unchanged`, costs nothing, and isn't a try either. "The same
+  way" is a hash of the first request each conversation would send (the prompts, the rules,
+  the shapes and schemas, the player's goals, every tool's description, the models), with the
+  facts in it replaced by their hash: a release or a setting that changes any of it reruns
+  each character once, at its next due time. A finding written doesn't make any character's
+  facts stale: they follow the data and the gear choices only, so the rebuild it starts keeps
+  them as they were worked out. Every other rebuild (new data, the day, the daily rebuild)
+  works them out again.
 - **It runs unattended**: a conversation is done when its hand-in is accepted, not when the
   model stops talking. The same tool call made again gets the same answer once, said to be a
   repeat (the run's data doesn't move while it goes); the next identical call ends that
-  conversation as not finished ("repeated the same call"). A lane whose conversation ends without its hand-in (a question to nobody,
+  conversation as not finished ("repeated the same call"). Calls are compared after the tool's
+  own checks: SQL without its comments and extra blanks, and an argument the tool doesn't know
+  is refused, whatever its value. A lane whose conversation ends without its hand-in (a question to nobody,
   a refusal, a provider error, the budget) is reported missing and the other lanes finish: the
   synthesis is told which lane is missing, and the page ("Not judged in this analysis: Gold,
   training and professions") and `play_analysis` say it. No nudge, no second try in the run.

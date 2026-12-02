@@ -648,6 +648,13 @@ def _goals(env: dict, char: str, given: str | None) -> str:
     return g or str(load_state(env, char).get("goals") or "")
 
 
+def goals_now(env: dict, char: str) -> str:
+    """The goals a run started now would have: the character's last ones."""
+    from . import prep
+
+    return _goals(env, prep.norm(char), None)
+
+
 def _keep_goals(env: dict, char: str, goals: str) -> None:
     """The player's words stay with the character for the next runs."""
     from . import SCHEMA, load_state, save_state
@@ -717,7 +724,12 @@ def _lane_now(run: dict) -> str | None:
 class FactsPending(LookupError):
     """The character's facts aren't in the page's set right now: the builder
     is making them (new data, a choice changed), or their build failed and
-    is retried at its next pass. A run opens once they are in."""
+    is retried at its next pass (`failed`: why, or "not built"). A run
+    opens once they are in."""
+
+    def __init__(self, why: str, failed: str = ""):
+        super().__init__(why)
+        self.failed = failed
 
 
 def stored_pack(env: dict, char: str) -> dict | None:
@@ -735,9 +747,10 @@ def stored_pack(env: dict, char: str) -> dict | None:
             f"the server is preparing {char}'s facts after new data or a changed setting"
             + (f" (the last build took about {prebuilt.about(left)})" if left else "")
             + f": call again in about {e.retry} s") from None
-    except prebuilt.NotBuilt:
-        raise FactsPending(f"{char}'s facts couldn't be prepared at the last build; the server tries again at "
-                           f"its next pass (every {prebuilt.CHECK_S} s): call again then") from None
+    except prebuilt.NotBuilt as e:
+        raise FactsPending(f"{char}'s facts couldn't be prepared at the last build"
+                           + (f" ({e.error})" if e.error else "") + "; the server tries again at its next pass "
+                           f"(every {prebuilt.CHECK_S} s): call again then", e.error or "not built") from None
     return None if got is None else {"pack": got["pack"], "hash": got["hash"]}
 
 
@@ -791,9 +804,22 @@ def _share_said(run: dict, lid: str) -> str:
     return f", {pct:.0f}% of the {ln['window']}" if pct >= 1 else f", under 1% of the {ln['window']}"
 
 
-def lane_brief(run: dict, lid: str) -> dict:
-    """One lane as the driver reads it: its question, the time at stake,
-    its facts, and the task."""
+def shared(goals: str | None) -> dict:
+    """What every conversation of a run reads first, besides its own part:
+    the analysis' intro, the player's goals, the finding rules and shapes."""
+    return {"intro": passes.INTRO, "goals": goals or passes.GOALS_UNKNOWN, "finding_rules": passes.FINDING_RULES,
+            "finding_shape": passes.FINDING, "lane_answer_shape": passes.LANE_SCHEMA}
+
+
+def lane_brief(run: dict | None, lid: str | None, data: dict | None = None) -> dict:
+    """One lane as the driver reads it: its part of the facts (lane_data,
+    or `data` in its place: auto.judge_key's stand-in) and the task."""
+    return {**(lane_data(run, lid) if data is None else data), "task": passes.LANE_TASK}
+
+
+def lane_data(run: dict, lid: str) -> dict:
+    """A lane's part of the fact pack: its question, the time at stake, its
+    facts. Everything here is the pack's (its hash covers it)."""
     from . import lanes
 
     ln = _pack_lane(run, lid)
@@ -803,11 +829,18 @@ def lane_brief(run: dict, lid: str) -> dict:
                            if ln.get("share") is not None else {})}} if ln.get("stake_s")
              else {"stake": {"unknown": ln.get("stake_unknown")}})
     return {"lane": lid, "title": ln["title"], "position": f"{order.index(lid) + 1} of {len(order)}",
-            "question": ln["question"], **stake, "facts": [lanes.compact(f) for f in ln.get("facts") or []],
-            "task": passes.LANE_TASK}
+            "question": ln["question"], **stake, "facts": [lanes.compact(f) for f in ln.get("facts") or []]}
 
 
-def aggregate(run: dict) -> dict:
+def aggregate(run: dict, data: dict | None = None) -> dict:
+    """The synthesis' part: what the lanes handed in (aggregate_data, or
+    `data` in its place: auto.judge_key's stand-in), the goals, the task and
+    the answer's shape."""
+    return {**(aggregate_data(run) if data is None else data), "goals": run.get("goals") or None,
+            "task": passes.SYNTH_TASK, "answer_shape": passes.SYNTH_SCHEMA}
+
+
+def aggregate_data(run: dict) -> dict:
     """Every lane distilled for the synthesis: its question, the time at
     stake, the driver's read and the findings the judge kept from it
     (rendered), or the lane's error; never a lane's transcript."""
@@ -827,8 +860,7 @@ def aggregate(run: dict) -> dict:
                     "findings": [{k: v for k, v in run["verified"][key].items() if k in DISTILLED and v is not None}
                                  for key in keys if key in run["verified"]]})
     note = next((m for m in map(names_mark, run["verified"].values()) if m), {})
-    return {**note, "goals": run.get("goals") or None, "lanes": out, "task": passes.SYNTH_TASK,
-            "answer_shape": passes.SYNTH_SCHEMA}
+    return {**note, "lanes": out}
 
 
 DISTILLED = ("key", "title", "text", "fact", "action", "observation")
@@ -935,9 +967,7 @@ def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: st
     if section == "start":
         failed = [f"{x['id']}: {x['error']}" for x in run["lanes"] if x.get("error")]
         return {"char": w.char, "run": {k: run[k] for k in ("id", "started", "pass", "resumed") if k in run},
-                "intro": passes.INTRO, "goals": run.get("goals") or passes.GOALS_UNKNOWN,
-                "procedure": passes.PROCEDURE, "finding_rules": passes.FINDING_RULES,
-                "finding_shape": passes.FINDING, "lane_answer_shape": passes.LANE_SCHEMA,
+                **shared(run.get("goals")), "procedure": passes.PROCEDURE,
                 # Why the order is what it is: each lane's time at stake as a share of the time its data covers.
                 "lanes": [f"{x['id']}: {x['title']}" + _share_said(run, x["id"])
                           + (" (handed in)" if x.get("done") else "") for x in run["lanes"]],

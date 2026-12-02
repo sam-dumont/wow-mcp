@@ -341,15 +341,21 @@ def error_text(e: Exception) -> str:
 def last_try_line(lt: dict | None) -> str:
     """How the server's last try ended, when it didn't: stopped (a cap, an
     error) or incomplete (the model quit before the synthesis), with why;
-    or finished without a lane whose conversation didn't (its id)."""
+    or finished without a lane whose conversation didn't (its id); and a
+    character whose facts couldn't be prepared, with the builder's error."""
     lt = lt or {}
+    said = []
     if lt.get("status") in ("stopped", "incomplete") and lt.get("why"):
-        return f"server analysis {lt['status']}: {str(lt['why'])[:160]}"
+        said.append(f"server analysis {lt['status']}: {str(lt['why'])[:160]}")
     missing = [str(x.get("lane")) for r in lt.get("runs") or [] if r.get("status") == "done"
                for x in r.get("lanes") or [] if x.get("status") != "done"]
     if lt.get("status") == "done" and missing:
-        return f"server analysis finished without lane {', '.join(missing)}"
-    return ""
+        said.append(f"server analysis finished without lane {', '.join(missing)}")
+    unprepared = [f"{r.get('char')} ({str(r['facts_failed'])[:160]})" for r in lt.get("runs") or []
+                  if r.get("facts_failed")]
+    if unprepared:
+        said.append("server analysis waits: facts couldn't be prepared for " + ", ".join(unprepared))
+    return "; ".join(said)
 
 
 def analysis_tile(env: dict) -> dict | None:

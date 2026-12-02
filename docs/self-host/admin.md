@@ -71,6 +71,9 @@ The red flags:
   didn't (its reason is in `dashboard_refresh`'s last try); the analysis says it wasn't judged. The player keeps their last finished analysis, unless the reason ends with "not
   rolled back": their own AI or the nightly recheck wrote to that character during the run, and
   that work was kept.
+- **server analysis waits: facts couldn't be prepared for Name (the error)**: the page's builder
+  failed on that character's facts, so no run started and nothing was spent. The builder tries
+  again at its next pass; the server's log has the trace.
 
 The shipper's version comes from its setup report when it sends one, otherwise from the last
 install or update command they ran. A row without a version or OS is someone who installed before

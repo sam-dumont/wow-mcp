@@ -128,9 +128,9 @@ class NotBuilt(Exception):  # noqa: N818 - a state the route reports
     page that asks for something the build doesn't make, or an answer whose
     build failed (the builder's log says why). Never worked out instead."""
 
-    def __init__(self, key: str):
+    def __init__(self, key: str, error: str = ""):
         super().__init__(f"not in the page's answers: {key}")
-        self.key = key
+        self.key, self.error = key, error  # error: why its build failed, when the builder said (fact_errors)
 
 
 # A builder runs in this process (start): every App's requests read its set
@@ -149,6 +149,14 @@ CHOICE = ("overview", "dungeons", "plan", "meta", "facts")
 # and PvP toggle the gear advice is scored under): the facts' stamp is these,
 # not the kept analyses or plans (Prebuilt.inputs_now, _stale).
 FACT_INPUTS = ("gear-modes.json",)
+# The builder's triggers (Prebuilt.due) whose build may keep the set in
+# hand's fact packs instead of working them out again (Prebuilt.carried):
+# "changed" alone, a state file written (a kept analysis, a plan), and only
+# while a pack's own stamp holds (_stale: the events, the hidden names, the
+# gear choices). Any other trigger, a new one included, builds the facts: the
+# day moves the prices they read, a window's edge or the daily rebuild what
+# "recent" means, an upload the events.
+FACTS_CARRIED_ON = frozenset({"changed"})
 
 # The full views' sets by their person's analysis folder (ANALYSIS_STATE_DIR,
 # resolved): where the analysis reads the fact pack the builder stored with
@@ -188,8 +196,11 @@ def facts(env: dict, char: str) -> dict | None:
     if not watched:
         return None
     s = max(watched, key=lambda x: x.built_at)  # two on one folder: the one built last
-
-    return Shelf(s).read(facts_key(char))
+    key = facts_key(char)
+    try:
+        return Shelf(s).read(key)
+    except NotBuilt:
+        raise NotBuilt(key, s.fact_errors.get(key, "")) from None
 
 
 def kind_of(key: str) -> str:
@@ -255,11 +266,11 @@ class Build:
     REBUILDING_LINES key) and its last whole stage (STAGES). Nothing of it
     outlives it: the next build is a new record."""
 
-    __slots__ = ("answers", "stamp", "why", "stage")
+    __slots__ = ("answers", "stamp", "why", "trigger", "stage")
 
-    def __init__(self, stamp: tuple, why: str):
+    def __init__(self, stamp: tuple, why: str, trigger: str = ""):
         self.answers: dict = {}
-        self.stamp, self.why = stamp, why
+        self.stamp, self.why, self.trigger = stamp, why, trigger  # trigger: Prebuilt.due's key
         self.stage: str | None = None
 
 
@@ -302,6 +313,7 @@ class Prebuilt:
         # The answers the last build failed on, as (method, args): retried at
         # the builder's next pass ("retry"), said by /healthz.
         self.failed: list = []
+        self.fact_errors: dict[str, str] = {}  # a fact pack's key -> why its last build failed (ui.App.facts)
         self.expected: int | None = None  # how many answers the last full build made (/healthz progress)
         self._since: float | None = None  # when the page started waiting
 
@@ -531,6 +543,18 @@ class Prebuilt:
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
         return out
 
+    def carried(self, key: str) -> dict | None:
+        """The set in hand's fact pack for `key` as it was worked out (its own
+        generated_at), for the build under way to keep: only when that
+        build's trigger can't change a fact (FACTS_CARRIED_ON), the pack's
+        stamp holds against what the build reads, and the stores answered."""
+        b = self.build
+        if (b is None or b.trigger not in FACTS_CARRIED_ON or kind_of(key) != "facts" or self.answers is None
+                or self.error):
+            return None
+        hit = self.answers.get(key)
+        return hit if hit is not None and self._stale(self.stamp, key, b.stamp) is None else None
+
     def why_not(self, key: str | None = None) -> str | None:
         """Why `key` (None: the page as a whole) waits for a build, as a
         REBUILDING_LINES key; None when it doesn't (it is served, or it is
@@ -700,7 +724,7 @@ class Prebuilt:
                 elif why == "retry":
                     self.answers = self.app.page_answers(retry=self.failed, keep=self.answers)
                 else:
-                    self.build = Build(stamp, BUILD_LINE.get(why, "changed"))  # one assignment: a new record
+                    self.build = Build(stamp, BUILD_LINE.get(why, "changed"), why)  # one assignment: a new record
                     with timebounds.windows() as edge:
                         self.answers = self.app.page_answers()
                     self.mark, self.built_at, self.gen, self.inputs, self.hide = mark, now, gen, inputs, hide
