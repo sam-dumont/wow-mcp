@@ -354,7 +354,7 @@ def build(wago: Path, sod: Path) -> dict:
             specs[spec] = {**decl, "status": levelspecs.NOT_YET}
             continue
         inputs[spec] = json.loads(json.dumps(spec_inputs(spec, client, sim, shared)))
-        specs[spec] = {**decl, "status": levelspecs.MODELLED if spec in levelspecs.WIRED else levelspecs.COMPUTED,
+        specs[spec] = {**decl, "status": levelspecs.MODELLED,
                        "mode": "lvl", "estimate": "reference", "fallback": FALLBACK,
                        **compute(inputs[spec], shared, judgments)}
     return {
@@ -362,8 +362,8 @@ def build(wago: Path, sod: Path) -> dict:
         "about": "Levelling stat weights per spec and level bracket: WoWSims Forever's level-60 weights carried "
                  "down by the game's tables, sourced rules for mana and hit, declared judgments for stamina, the "
                  "wand and hunter melee (wowstats/leveleasy.py; docs/level-weights.md). Built by "
-                 "tools/level_weights/export.py; do not edit. Only a spec with status 'modelled' reaches the "
-                 "gear scorer.",
+                 "tools/level_weights/export.py; do not edit. A spec with status 'modelled' scores gear below 60; "
+                 "the others keep ForeverDB's table.",
         "rules": RULES, "rule_sources": SOURCES,
         "source": {"client": {"via": "wago.tools", "product": "wowf", "build": CLIENT_BUILD},
                    "wowsims_forever": {"repo": FOREVER_SIM, "use": "level-60 stat weights, crit per point at 60, "

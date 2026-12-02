@@ -129,22 +129,42 @@ ASSERT = {
             lambda w: set(sorted(primaries(w), key=primaries(w).get)[-2:]) == {"str", "agi"},
         )
     ],
-    "DRUID/balance": [
-        (
-            "spell damage >= intellect > spirit > stamina",
-            lambda w: w["sp"] >= w.get("int", 0) > w.get("spi", 0) > w.get("sta", 0),
-        )
-    ],
-    "MAGE": [("intellect at least spell damage", lambda w: w.get("int", 0) >= w["sp"])],
-    "WARLOCK": [
-        ("stamina high: above spirit and intellect", lambda w: w.get("sta", 0) > max(w.get("spi", 0), w.get("int", 0))),
-        (
-            "spirit last of stamina, intellect, spirit",
-            lambda w: w.get("spi", 0) < min(w.get("sta", 0), w.get("int", 0)),
-        ),
-    ],
     "PRIEST/shadow": [("the wand first (it carries weight)", lambda w: w.get("wand", 0) > 0)],
 }
+
+
+from wowstats import leveleasy  # noqa: E402
+
+JUDG = leveleasy.load_judgments()
+SCHOOLS = ("spArcane", "spFire", "spFrost", "spHoly", "spNature", "spShadow")
+
+
+def per_budget(w, s):
+    """A stat's weight per item-budget point (leveleasy.COST), in the scorer's keys."""
+    if s == "school":
+        return max(w.get(k, 0) for k in SCHOOLS) / leveleasy.COST["school"]
+    if s in ("crit", "hit"):
+        return w.get(s + "Rating", 0)
+    if s == "sp":
+        return max(w.get("sp", 0), w.get("dmgheal", 0)) / leveleasy.COST["sp"]
+    return w.get(s, 0) / leveleasy.COST[s]
+
+
+def order_asserts(spec):
+    """The guides' majority order the table is built from (the spec's ranking row), as one statement:
+    each tier at least the next, per item-budget point, among the stats that carry weight."""
+    build = DOC["inputs"][spec]["build"]
+    row = next((r for r in JUDG["rows"] if r.get("spec") == build and r["judgment"] == "stamina"), None)
+    if not row:
+        return []
+    rk = row["ranking"]
+
+    def ok(w):
+        tiers = [[per_budget(w, s) for s in tier if per_budget(w, s) > 0.005] for tier in rk]
+        tiers = [t for t in tiers if t]
+        return all(min(a) >= max(b) * (1 - 1e-3) for a, b in zip(tiers, tiers[1:], strict=False))
+
+    return [("the guides' order: " + " > ".join("/".join(t) for t in rk), ok)]
 
 
 def pairs(spec, tables, L):
@@ -193,6 +213,7 @@ def run():
                     gaps.add(f"{k}@{L}")
         e = mine[35]
         asserts = [(n, bool(f(e))) for n, f in ASSERT.get(spec, []) + ASSERT.get(cls, [])]
+        asserts += [(f"{n} at {L}", bool(f(mine[L]))) for n, f in order_asserts(spec) for L in LEVELS]
         dis = {L: pairs(spec, {"easy": mine[L], "lvl": lvl, "pve": pve, "addon": addon_table(cls, key, L)}, L)
                for L in LEVELS}
         out[spec] = {"gaps": sorted(gaps), "asserts": asserts, "dis": dis,

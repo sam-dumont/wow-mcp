@@ -24,7 +24,7 @@ import re
 
 import pytest
 
-from wowstats import gear
+from wowstats import gear, levelweights
 from wowstats import gearexport as gx
 
 # Our item stat -> the addon's item stat and how many of ours make one of its.
@@ -82,7 +82,7 @@ def addon_score(it: dict, w: dict, off_hand: bool = False, cls: str = "") -> flo
 def parse_flb(text: str) -> dict:
     parts = text.split(";")
     assert parts[0] == "FLB1" and len(parts) == 6, text
-    up_to, body = parts[4].split(":", 1)
+    up_to, body = parts[4].split("/")[-1].split(":", 1)  # the last bracket: level 60, ForeverDB's table
     assert up_to == "60"
     return {k: float(v) for k, v in (p.split("=") for p in body.split(","))}
 
@@ -166,7 +166,11 @@ def test_every_spec_and_mode_exports():
         for spec in specs:
             for mode in gear.MODES:
                 e = gx.export(cls, spec, mode)
-                assert e["flb"].startswith(f"FLB1;{cls};{spec};{e['setup']};60:")
+                assert e["flb"].startswith(f"FLB1;{cls};{spec};{e['setup']};")
+                ups = [b.split(":", 1)[0] for b in e["flb"].split(";")[4].split("/")]
+                # our levelling table's six brackets below 60 for a modelled spec in the Leveling mode, then 60
+                assert ups == (["10", "20", "30", "40", "50", "59", "60"] if mode == "lvl" and
+                               levelweights.for_level(cls, spec, 30) else ["60"]), (cls, spec, mode)
                 assert e["flb"].endswith(";ForeverDB " + gear.MODES[mode])
                 assert e["pawn"].startswith(f'( Pawn: v1: "ForeverDB {gear.MODES[mode]}": Class={cls.title()}, ')
                 assert len(e["name"]) <= 24 and not set(e["name"]) & set(';|"')
@@ -214,7 +218,9 @@ def test_owner_strings():
     """The owner's case (a Shadow priest leveling with a two-hander)."""
     e = gx.export("PRIEST", "shadow", "lvl")
     assert e["setup"] == "twohand"
-    assert e["flb"] == ("FLB1;PRIEST;shadow;twohand;60:sta=0.8,int=0.3,spi=0.12,armor=0.02,armorbonus=0.02,"
+    # Our levelling table's six brackets first (1-10 ... 51-59), then ForeverDB's table at 60 as before.
+    assert e["flb"].startswith("FLB1;PRIEST;shadow;twohand;10:") and e["flb"].count("/") == 6
+    assert e["flb"].split("/")[-1] == ("60:sta=0.8,int=0.3,spi=0.12,armor=0.02,armorbonus=0.02,"
                         "critPct=7,critstrkrtng=0.5,hitPct=8.4,hitrtng=0.84,hastertng=0.8,splpen=0.6,spldmg=1,"
                         "splpwr=1,shasplpwr=1,rangedDps=1.5;ForeverDB Leveling")
     assert "SpellDamage=1" in e["pawn"] and "ShadowSpellDamage=1" in e["pawn"] and "RangedDps=1.5" in e["pawn"]
@@ -272,7 +278,7 @@ def test_every_flb_key_is_one_the_addon_reads():
         parts = e["flb"].split(";")
         assert parts[1] in ADDON_SPECS and parts[2] in ADDON_SPECS[parts[1]], e["flb"]
         assert parts[3] in ADDON_SETUPS, e["flb"]
-        for pair in parts[4].split(":", 1)[1].split(","):
+        for pair in (p for b in parts[4].split("/") for p in b.split(":", 1)[1].split(",")):
             k, v = pair.split("=")
             # (the addon reads a key as letters only, a value as one token)
             assert re.fullmatch(r"[A-Za-z]+", k) and k in ADDON_KEYS, (cls, spec, mode, k)

@@ -110,6 +110,7 @@ def ref_inv(item_id: int) -> int:
 
 
 BUZZER_BLADE = 2169  # a one-handed dagger with spell power, worn in the main hand below
+BAELDUN_TANKARD = 286541  # the best off hand for the level 33 caster
 
 
 def one_hander() -> dict:
@@ -132,8 +133,11 @@ def test_an_off_hand_is_scored_with_the_main_hand_worn():
                              "slot_name": "Main hand"}, u
         # Nothing in the off hand: the gain is the off hand's own score.
         assert u["gain"] == pytest.approx(u["score"], abs=0.02), u
-    # A better main hand the list knows of (Swinetusk Shank) never rides along.
-    assert max(u["gain"] for u in offs) < 25
+    # A better main hand the list knows of (Swinetusk Shank) never rides along:
+    # the top off hand is Bael'dun Tankard alone, 4 spirit, 3 stamina and its
+    # on-use 311 mp5 for 27 s every 10 minutes (14 mp5 on average).
+    top = max(offs, key=lambda u: u["gain"])
+    assert (top["item_id"], top["gain"]) == (BAELDUN_TANKARD, 25.66)
     # The Overview's move names the worn main hand, not one to get.
     reach = insights.in_reach({"upgrades": offs}, 33)
     assert reach
@@ -165,7 +169,7 @@ def test_the_mcp_gear_tool_scores_off_hands_with_the_main_hand_worn():
     assert offs
     for u in offs:
         assert u["together_with"] == "Buzzer Blade (main hand), which you wear", u
-        assert u["gain_points"] < 25, u
+        assert u["gain_points"] <= 25.66, u
 
 
 # ---------------------------------------------------------------- 2. crafts

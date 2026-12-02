@@ -30,17 +30,21 @@
     1,
     59
    ],
-   "sentence": "Stamina ranks with spirit, below intellect and spell damage.",
+   "sentence": "Spell damage first, then intellect, spirit, stamina last of what carries weight.",
    "strength": "SPLIT",
    "ranking": [
     [
-     "int",
      "sp",
      "school"
     ],
     [
-     "sta",
+     "int"
+    ],
+    [
      "spi"
+    ],
+    [
+     "sta"
     ],
     [
      "armor"
@@ -63,28 +67,27 @@
      "says": "Spell Power, Mp5, Intellect, Spirit; stamina not ranked"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: Spell power above intellect in all three; spirit below intellect in two; stamina last in two",
+   "dissent": [
+    "Warcraft Tavern (Forever)"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
+      "int",
       "sp",
       "school"
      ],
      [
-      "int"
-     ],
-     [
+      "sta",
       "spi"
-     ],
-     [
-      "sta"
      ],
      [
       "armor"
      ]
     ],
-    "why": "Spell power above intellect in all three; spirit below intellect in two; stamina last in two"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -95,7 +98,7 @@
     1,
     59
    ],
-   "sentence": "Stamina ranks below mp5 and above spirit.",
+   "sentence": "Spell damage, intellect, mp5, then spirit at least stamina.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -108,10 +111,10 @@
      "mp5"
     ],
     [
-     "sta"
+     "spi"
     ],
     [
-     "spi"
+     "sta"
     ],
     [
      "armor"
@@ -134,9 +137,12 @@
      "says": "Stamina useful in PvP; otherwise kill from range"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: Wowhead has spirit at least stamina; Icy Veins puts stamina aside outside PvP",
+   "dissent": [
+    "Warcraft Tavern (Forever)"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
       "sp"
@@ -148,16 +154,16 @@
       "mp5"
      ],
      [
-      "spi"
+      "sta"
      ],
      [
-      "sta"
+      "spi"
      ],
      [
       "armor"
      ]
     ],
-    "why": "Wowhead has spirit at least stamina; Icy Veins puts stamina aside outside PvP"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -168,7 +174,7 @@
     1,
     59
    ],
-   "sentence": "Stamina ranks below mp5 and above spirit.",
+   "sentence": "Spell damage, intellect, mp5, then spirit at least stamina.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -181,10 +187,10 @@
      "mp5"
     ],
     [
-     "sta"
+     "spi"
     ],
     [
-     "spi"
+     "sta"
     ],
     [
      "armor"
@@ -207,9 +213,12 @@
      "says": "Stamina useful in PvP; otherwise kill from range"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: Wowhead has spirit at least stamina; Icy Veins puts stamina aside outside PvP",
+   "dissent": [
+    "Warcraft Tavern (Forever)"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
       "sp"
@@ -221,16 +230,16 @@
       "mp5"
      ],
      [
-      "spi"
+      "sta"
      ],
      [
-      "sta"
+      "spi"
      ],
      [
       "armor"
      ]
     ],
-    "why": "Wowhead has spirit at least stamina; Icy Veins puts stamina aside outside PvP"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -294,7 +303,7 @@
     1,
     59
    ],
-   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana.",
+   "sentence": "Spell damage first, then stamina (Life Tap turns health into mana), intellect, spirit last.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -302,11 +311,13 @@
      "school"
     ],
     [
-     "spi",
+     "sta"
+    ],
+    [
      "int"
     ],
     [
-     "sta"
+     "spi"
     ]
    ],
    "sources": [
@@ -326,25 +337,26 @@
      "says": "Stamina a bit above intellect: with Life Tap health is mana"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: Wowhead and Reddit put stamina above intellect (Life Tap), spirit last",
+   "dissent": [
+    "Warcraft Tavern (Forever)"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
       "sp",
       "school"
      ],
      [
-      "sta"
-     ],
-     [
+      "spi",
       "int"
      ],
      [
-      "spi"
+      "sta"
      ]
     ],
-    "why": "Wowhead and Reddit put stamina above intellect (Life Tap), spirit last"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -355,7 +367,7 @@
     1,
     59
    ],
-   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana.",
+   "sentence": "Spell damage first, then stamina (Life Tap turns health into mana), intellect, spirit last.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -363,11 +375,13 @@
      "school"
     ],
     [
-     "spi",
+     "sta"
+    ],
+    [
      "int"
     ],
     [
-     "sta"
+     "spi"
     ]
    ],
    "sources": [
@@ -387,25 +401,26 @@
      "says": "Stamina a bit above intellect: with Life Tap health is mana"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: Wowhead and Reddit put stamina above intellect (Life Tap), spirit last",
+   "dissent": [
+    "Warcraft Tavern (Forever)"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
       "sp",
       "school"
      ],
      [
-      "sta"
-     ],
-     [
+      "spi",
       "int"
      ],
      [
-      "spi"
+      "sta"
      ]
     ],
-    "why": "Wowhead and Reddit put stamina above intellect (Life Tap), spirit last"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -416,7 +431,7 @@
     1,
     59
    ],
-   "sentence": "Stamina last of the caster stats in Forever; Classic guides put it second because Life Tap turns health into mana.",
+   "sentence": "Spell damage first, then stamina (Life Tap turns health into mana), intellect, spirit last.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -424,11 +439,13 @@
      "school"
     ],
     [
-     "int",
-     "spi"
+     "sta"
     ],
     [
-     "sta"
+     "int"
+    ],
+    [
+     "spi"
     ]
    ],
    "sources": [
@@ -448,25 +465,26 @@
      "says": "Stamina a bit above intellect: with Life Tap health is mana"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: Wowhead and Reddit put stamina above intellect (Life Tap), spirit last",
+   "dissent": [
+    "Warcraft Tavern (Forever)"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
       "sp",
       "school"
      ],
      [
-      "sta"
-     ],
-     [
-      "int"
-     ],
-     [
+      "int",
       "spi"
+     ],
+     [
+      "sta"
      ]
     ],
-    "why": "Wowhead and Reddit put stamina above intellect (Life Tap), spirit last"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -506,9 +524,12 @@
      "says": "Nature/Arcane damage > Intellect > Spirit > Stamina"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "a tie between two sources, broken by the Forever guide",
+   "dissent": [
+    "Icy Veins (Classic Era)"
+   ],
    "other_side": {
-    "rule": "the other source (two sources, no majority)",
+    "rule": "the other source",
     "ranking": [
      [
       "sp"
@@ -537,7 +558,7 @@
     1,
     59
    ],
-   "sentence": "Stamina ranks below strength and agility.",
+   "sentence": "Strength, agility and attack power first, then spirit, stamina, intellect.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -546,9 +567,13 @@
      "ap"
     ],
     [
-     "sta",
-     "int",
      "spi"
+    ],
+    [
+     "sta"
+    ],
+    [
+     "int"
     ],
     [
      "armor"
@@ -571,9 +596,12 @@
      "says": "Feral: Agility > Strength > Spirit > Stamina > Intellect"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: two of three put stamina below the main stats; Icy Veins spirit above stamina, intellect last",
+   "dissent": [
+    "Wowhead (Classic Era): stamina with strength and agility"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
       "str",
@@ -581,19 +609,15 @@
       "ap"
      ],
      [
+      "sta",
+      "int",
       "spi"
-     ],
-     [
-      "sta"
-     ],
-     [
-      "int"
      ],
      [
       "armor"
      ]
     ],
-    "why": "two of three put stamina below the main stats; Icy Veins spirit above stamina, intellect last"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -604,7 +628,7 @@
     1,
     59
    ],
-   "sentence": "Stamina ranks between strength and agility.",
+   "sentence": "Strength and attack power first, then stamina, agility, armour, spirit.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -619,6 +643,9 @@
     ],
     [
      "armor"
+    ],
+    [
+     "spi"
     ]
    ],
    "sources": [
@@ -638,9 +665,12 @@
      "says": "Agility > Stamina > Strength for solo levelling"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: two of three: strength above stamina above agility; Wowhead names spirit last",
+   "dissent": [
+    "Reddit (Classic Era): agility above stamina above strength"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
       "str",
@@ -654,12 +684,9 @@
      ],
      [
       "armor"
-     ],
-     [
-      "spi"
      ]
     ],
-    "why": "two of three: strength above stamina above agility; Wowhead names spirit last"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -670,7 +697,7 @@
     1,
     59
    ],
-   "sentence": "Stamina ranks between strength and agility.",
+   "sentence": "Strength and attack power first, then stamina, agility, armour, spirit.",
    "strength": "SPLIT",
    "ranking": [
     [
@@ -685,6 +712,9 @@
     ],
     [
      "armor"
+    ],
+    [
+     "spi"
     ]
    ],
    "sources": [
@@ -704,9 +734,12 @@
      "says": "Agility > Stamina > Strength for solo levelling"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: two of three: strength above stamina above agility; Wowhead names spirit last",
+   "dissent": [
+    "Reddit (Classic Era): agility above stamina above strength"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
       "str",
@@ -720,12 +753,9 @@
      ],
      [
       "armor"
-     ],
-     [
-      "spi"
      ]
     ],
-    "why": "two of three: strength above stamina above agility; Wowhead names spirit last"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -1019,12 +1049,18 @@
     1,
     59
    ],
-   "sentence": "Stamina ranks between strength and spell power.",
+   "sentence": "Strength first, then spirit, agility, stamina, spell power, intellect.",
    "strength": "SPLIT",
    "ranking": [
     [
      "str",
      "ap"
+    ],
+    [
+     "spi"
+    ],
+    [
+     "agi"
     ],
     [
      "sta"
@@ -1056,19 +1092,16 @@
      "says": "Strength = Spirit > Agility > Stamina > Intellect"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "chosen": "the majority of independent sources: both Classic guides put spirit right after strength and stamina below agility",
+   "dissent": [
+    "Warcraft Tavern (Forever)"
+   ],
    "other_side": {
-    "rule": "majority of all sources",
+    "rule": "Forever guide first",
     "ranking": [
      [
       "str",
       "ap"
-     ],
-     [
-      "spi"
-     ],
-     [
-      "agi"
      ],
      [
       "sta"
@@ -1083,7 +1116,7 @@
       "armor"
      ]
     ],
-    "why": "both Classic guides put spirit right after strength and stamina below agility"
+    "why": "Warcraft Tavern's Forever guide alone"
    }
   },
   {
@@ -1180,7 +1213,7 @@
    ],
    "strength": "SPLIT",
    "sentence": "The wand is the main damage until the early 40s, then a filler; no wand before level 5.",
-   "chosen": "the majority (main until 40 to 45; 42 is the middle); Warcraft Tavern's Forever shadow build uses the wand as its filler",
+   "chosen": "the majority: four of five have the wand as the main damage; the end levels named are 40, 45 and 'all the way' against the Forever guide's 'filler throughout': an even split around 40-45, so the middle, 42",
    "share": [
     {
      "from": 1,
@@ -1228,6 +1261,9 @@
      "says": "the wand is the primary damage source all the way"
     }
    ],
+   "dissent": [
+    "Warcraft Tavern (Forever): filler throughout"
+   ],
    "other_side": {
     "rule": "Forever guide first",
     "why": "Warcraft Tavern's Forever build uses the wand as its filler",
@@ -1257,7 +1293,7 @@
    ],
    "strength": "SPLIT",
    "sentence": "After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes.",
-   "chosen": "the Forever-specific source (until 29); Classic sources say 30 to 40",
+   "chosen": "the majority: all four have the wand as the main damage early; the only end level any of them names is 29 (Warcraft Tavern's Forever guide)",
    "share": [
     {
      "from": 1,
@@ -1300,30 +1336,7 @@
      "says": "wand-only nearly optimal early"
     }
    ],
-   "other_side": {
-    "rule": "majority of all sources",
-    "why": "the Classic sources say main until 30 to 40; 35 is the middle",
-    "share": [
-     {
-      "from": 1,
-      "to": 4,
-      "share": 0.0,
-      "role": "none"
-     },
-     {
-      "from": 5,
-      "to": 35,
-      "share": 0.75,
-      "role": "main"
-     },
-     {
-      "from": 36,
-      "to": 59,
-      "share": 0.04,
-      "role": "finisher"
-     }
-    ]
-   }
+   "dissent": []
   },
   {
    "id": "wand:WARLOCK/demonology",
@@ -1335,7 +1348,7 @@
    ],
    "strength": "SPLIT",
    "sentence": "After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes.",
-   "chosen": "the Forever-specific source (until 29); Classic sources say 30 to 40",
+   "chosen": "the majority: all four have the wand as the main damage early; the only end level any of them names is 29 (Warcraft Tavern's Forever guide)",
    "share": [
     {
      "from": 1,
@@ -1378,30 +1391,7 @@
      "says": "wand-only nearly optimal early"
     }
    ],
-   "other_side": {
-    "rule": "majority of all sources",
-    "why": "the Classic sources say main until 30 to 40; 35 is the middle",
-    "share": [
-     {
-      "from": 1,
-      "to": 4,
-      "share": 0.0,
-      "role": "none"
-     },
-     {
-      "from": 5,
-      "to": 35,
-      "share": 0.75,
-      "role": "main"
-     },
-     {
-      "from": 36,
-      "to": 59,
-      "share": 0.04,
-      "role": "finisher"
-     }
-    ]
-   }
+   "dissent": []
   },
   {
    "id": "wand:WARLOCK/destruction",
@@ -1413,7 +1403,7 @@
    ],
    "strength": "SPLIT",
    "sentence": "After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes.",
-   "chosen": "the Forever-specific source (until 29); Classic sources say 30 to 40",
+   "chosen": "the majority: all four have the wand as the main damage early; the only end level any of them names is 29 (Warcraft Tavern's Forever guide)",
    "share": [
     {
      "from": 1,
@@ -1456,30 +1446,7 @@
      "says": "wand-only nearly optimal early"
     }
    ],
-   "other_side": {
-    "rule": "majority of all sources",
-    "why": "the Classic sources say main until 30 to 40; 35 is the middle",
-    "share": [
-     {
-      "from": 1,
-      "to": 4,
-      "share": 0.0,
-      "role": "none"
-     },
-     {
-      "from": 5,
-      "to": 35,
-      "share": 0.75,
-      "role": "main"
-     },
-     {
-      "from": 36,
-      "to": 59,
-      "share": 0.04,
-      "role": "finisher"
-     }
-    ]
-   }
+   "dissent": []
   },
   {
    "id": "wand:MAGE/arcane",
@@ -1491,7 +1458,7 @@
    ],
    "strength": "SPLIT",
    "sentence": "The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment.",
-   "chosen": "the Forever-specific source and the majority",
+   "chosen": "the majority: three of four have the wand only finish a creature",
    "share": [
     {
      "from": 1,
@@ -1528,24 +1495,9 @@
      "says": "the wand often out-damages spells at low levels"
     }
    ],
-   "other_side": {
-    "rule": "both rules agree",
-    "why": "the Forever guide and the majority both say finisher",
-    "share": [
-     {
-      "from": 1,
-      "to": 4,
-      "share": 0.0,
-      "role": "none"
-     },
-     {
-      "from": 5,
-      "to": 59,
-      "share": 0.04,
-      "role": "finisher"
-     }
-    ]
-   }
+   "dissent": [
+    "Blizzard forums: the wand often out-damages spells at low levels"
+   ]
   },
   {
    "id": "wand:MAGE/fire",
@@ -1557,7 +1509,7 @@
    ],
    "strength": "SPLIT",
    "sentence": "The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment.",
-   "chosen": "the Forever-specific source and the majority",
+   "chosen": "the majority: three of four have the wand only finish a creature",
    "share": [
     {
      "from": 1,
@@ -1594,24 +1546,9 @@
      "says": "the wand often out-damages spells at low levels"
     }
    ],
-   "other_side": {
-    "rule": "both rules agree",
-    "why": "the Forever guide and the majority both say finisher",
-    "share": [
-     {
-      "from": 1,
-      "to": 4,
-      "share": 0.0,
-      "role": "none"
-     },
-     {
-      "from": 5,
-      "to": 59,
-      "share": 0.04,
-      "role": "finisher"
-     }
-    ]
-   }
+   "dissent": [
+    "Blizzard forums: the wand often out-damages spells at low levels"
+   ]
   },
   {
    "id": "wand:MAGE/frost",
@@ -1623,7 +1560,7 @@
    ],
    "strength": "SPLIT",
    "sentence": "The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment.",
-   "chosen": "the Forever-specific source and the majority",
+   "chosen": "the majority: three of four have the wand only finish a creature",
    "share": [
     {
      "from": 1,
@@ -1660,24 +1597,9 @@
      "says": "the wand often out-damages spells at low levels"
     }
    ],
-   "other_side": {
-    "rule": "both rules agree",
-    "why": "the Forever guide and the majority both say finisher",
-    "share": [
-     {
-      "from": 1,
-      "to": 4,
-      "share": 0.0,
-      "role": "none"
-     },
-     {
-      "from": 5,
-      "to": 59,
-      "share": 0.04,
-      "role": "finisher"
-     }
-    ]
-   }
+   "dissent": [
+    "Blizzard forums: the wand often out-damages spells at low levels"
+   ]
   },
   {
    "id": "hunter_melee_early:HUNTER/beastmastery",

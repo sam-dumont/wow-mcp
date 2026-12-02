@@ -155,7 +155,8 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         assert "from Jennea Cannon" in pickup.text_content()
         assert "Anastasia Hartwell" not in pickup.text_content()
         armory = page.locator(".dg").filter(has=page.get_by_role("heading", name="Scarlet Monastery: Armory"))
-        assert "kill Herod" in armory.locator(".dgverdict").inner_text()
+        # A 0.01% drop upgrade (Beguiler Robes) is the verdict (tests/test_item_line.py).
+        assert "Only if a group is going" in armory.locator(".dgverdict").inner_text()
         assert "Down the Scarlet Path" in armory.locator(".dgnext").inner_text()
         show(page, "overview")
         page.get_by_role("button", name="By where you get it").click()

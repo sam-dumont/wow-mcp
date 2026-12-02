@@ -691,8 +691,9 @@ def weights_for(ref: Reference, cls: str, key: str, mode: str = DEFAULT_MODE,
                                          "Leveling weights, made from the class guide's by its rule" if mode == "lvl"
                                          else "PvP-guide weights")}
     if model:
-        info["note"] = (f"our levelling model's weights for levels {model['from']}-{model['to']} "
-                        f"({model['estimate']} estimate: docs/level-weights.md); {model['fallback']}")
+        info["note"] = (f"our levelling weights for levels {model['from']}-{model['to']}: computed from the game "
+                        "simulator and the game's own tables, ranked from the levelling guides where no formula "
+                        f"applies (docs/level-weights.md); {model['fallback']}")
         info["model"] = {"levels": [model["from"], model["to"]], "estimate": model["estimate"],
                          "stats": sorted(model["weights"])}
     return w, info
@@ -707,8 +708,8 @@ def score_source(scoring: dict | None) -> dict:
         return dict(CREDIT)
     lo, hi = m["levels"]
     return {**CREDIT, "model": dict(m),
-            "text": f"Weights: our levelling model (levels {lo}-{hi}, {m['estimate']} estimate), "
-                    "the other stats ForeverDB.net"}
+            "text": f"Weights for levels {lo}-{hi}: computed from the game simulator and the game's tables, "
+                    "ranked from the levelling guides; the other stats ForeverDB.net"}
 
 
 # --- scoring (ForeverDB's formula) --------------------------------------------
@@ -787,11 +788,11 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
     return s
 
 
-def _export(cls: str, key: str, mode: str) -> dict | None:
+def _export(cls: str, key: str, mode: str, level: int | None = None) -> dict | None:
     from wowstats import gearexport
 
     try:
-        return gearexport.export(cls, key, mode)
+        return gearexport.export(cls, key, mode, level=level)
     except gearexport.ExportError:
         return None
 
@@ -2703,10 +2704,10 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         "weights": {k: _r(v, 4) for k, v in sorted(w.items()) if v and not k.startswith("_")},
         # The same weights as text for the Forever Leveling BiS addon
         # (wowstats.gearexport): the page's copy buttons, MCP gear `export`.
-        "export": _export(cls, key, cx.mode),
+        "export": _export(cls, key, cx.mode, level),
         # Leveling, PvP or PvE (owner, 2026-11-23), and whose weights they are:
         # every score shown credits ForeverDB.net.
-        "mode": modes_out(cx.mode), "scoring": scoring, "source": dict(CREDIT),
+        "mode": modes_out(cx.mode), "scoring": scoring, "source": score_source(scoring),
         # Whose weights the scores use: ForeverDB.net's, or our levelling
         # model's for a spec and level it covers (wowstats.mcp.tools.call
         # adds ForeverDB.net's credit only where none is set).

@@ -22,7 +22,7 @@ import watch  # noqa: E402
 
 EARTHEN_ROD = 9381  # wand: Shadowforge Relic Hunter, 0.01% in Classic's data, never seen in Forever
 NECROTIC_WAND = 7708  # wand: an easy dungeon drop
-DUSTFALL_ROBES = 15455  # chest: a quest the route hands in at about 37, easy from 34
+VIOLET_ROBES = 273044  # chest: easy at 32
 SHADOW_GOWN = 253967  # chest: a Tailoring craft the fixture can't make yet
 
 
@@ -54,12 +54,13 @@ def test_each_source_has_its_class():
 
 
 def test_an_easier_item_wins_a_near_tie():
-    # At 34: below that the robes' quest is a trip off the route (questwork).
-    a = advise(caster(), level=34)
+    # At 32 the Shadow Gown scores 0.2 over Violet Sorcerer's Robes (at 33
+    # and up a better chest takes the slot).
+    a = advise(caster(), level=32)
     chest = next(s for s in a["slots"] if s["slot_name"] == "Chest")
     gown = next(u for u in a["upgrades_all"] if u["item_id"] == SHADOW_GOWN)
     robes = chest["best"]
-    assert robes["item_id"] == DUSTFALL_ROBES and robes["effort"] == "easy"
+    assert robes["item_id"] == VIOLET_ROBES and robes["effort"] == "easy"
     assert 0 < gown["score"] - robes["score"] < 1 and gown["value"] < robes["value"]
     # Tailoring 119 clears the pattern's reading rank, but the fixture has
     # neither the pattern nor a recipe list, and no trainer offer is recorded.
@@ -103,8 +104,10 @@ def two_chests() -> gear.Reference:
 def test_at_60_the_score_alone_decides():
     """Owner, 2026-11-24: the effort ranking holds "only during end game at
     lvl 60 where marginal gains are the norm", read as everywhere but there.
-    At 59 the easy chest is the pick and the drop stays the slot's best
-    possible; at 60 the drop is the pick and an upgrade, its odds on it."""
+    At 59 the easy chest is the pick and the drop is neither pick nor
+    upgrade (the slot's best possible there is an unsourced robe with 18
+    spirit, which our 51-59 weights price); at 60 the drop is the pick and
+    an upgrade, its odds on it."""
     ref = two_chests()
 
     def chest(level):
@@ -113,7 +116,7 @@ def test_at_60_the_score_alone_decides():
 
     a, s = chest(59)
     assert s["best"]["item_id"] == EASY_CHEST and s["best"]["effort"] == "easy"
-    assert s["bis_unknown"]["item_id"] == RARE_CHEST and s["bis_unknown"]["effort"] == "long shot"
+    assert s["bis_unknown"]["item_id"] == 226960
     assert RARE_CHEST not in {u["item_id"] for u in a["upgrades_all"]}
 
     a, s = chest(60)

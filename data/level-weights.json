@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "about": "Levelling stat weights per spec and level bracket: WoWSims Forever's level-60 weights carried down by the game's tables, sourced rules for mana and hit, declared judgments for stamina, the wand and hunter melee (wowstats/leveleasy.py; docs/level-weights.md). Built by tools/level_weights/export.py; do not edit. Only a spec with status 'modelled' reaches the gear scorer.",
+ "about": "Levelling stat weights per spec and level bracket: WoWSims Forever's level-60 weights carried down by the game's tables, sourced rules for mana and hit, declared judgments for stamina, the wand and hunter melee (wowstats/leveleasy.py; docs/level-weights.md). Built by tools/level_weights/export.py; do not edit. A spec with status 'modelled' scores gear below 60; the others keep ForeverDB's table.",
  "rules": {
   "gcd_s": 1.5,
   "miss_same_level_pct": 4.0,
@@ -8261,7 +8261,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 1.2888,
+      "int": 1.0755,
       "spi": 0.9948,
       "mp5": 1.819,
       "sp": 1.0,
@@ -8274,17 +8274,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.5745,
-      "sta": 0.9948,
+      "sta": 0.4974,
       "critRating": 0.0599,
       "hitRating": 0.0712,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0497
+      "armor": 0.0249
      },
      "judged": {
-      "int": "tied with sp/school",
-      "sta": "tied with spi",
-      "armor": "last: half of spi",
+      "int": "between sp and spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.45"
      },
      "outside_5sr_range": {
@@ -8292,9 +8292,13 @@
        0.4263,
        1.5632
       ],
+      "int": [
+       0.7041,
+       1.1628
+      ],
       "sta": [
-       0.4263,
-       1.5632
+       0.2132,
+       0.7816
       ]
      }
     },
@@ -8304,7 +8308,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 1.2888,
+      "int": 0.8812,
       "spi": 0.6678,
       "mp5": 1.221,
       "sp": 1.0,
@@ -8317,17 +8321,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6224,
-      "sta": 0.6678,
+      "sta": 0.3339,
       "critRating": 0.0883,
       "hitRating": 0.1048,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0334
+      "armor": 0.0167
      },
      "judged": {
-      "int": "tied with sp/school",
-      "sta": "tied with spi",
-      "armor": "last: half of spi",
+      "int": "between sp and spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.75"
      },
      "outside_5sr_range": {
@@ -8335,9 +8339,13 @@
        0.2862,
        1.0493
       ],
+      "int": [
+       0.5769,
+       1.1046
+      ],
       "sta": [
-       0.2862,
-       1.0493
+       0.1431,
+       0.5247
       ]
      }
     },
@@ -8347,7 +8355,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 1.2888,
+      "int": 0.8911,
       "spi": 0.6828,
       "mp5": 1.2486,
       "sp": 1.0,
@@ -8360,17 +8368,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6224,
-      "sta": 0.6828,
+      "sta": 0.3414,
       "critRating": 0.1395,
       "hitRating": 0.1657,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0341
+      "armor": 0.0171
      },
      "judged": {
-      "int": "tied with sp/school",
-      "sta": "tied with spi",
-      "armor": "last: half of spi",
+      "int": "between sp and spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.75"
      },
      "outside_5sr_range": {
@@ -8378,9 +8386,13 @@
        0.2926,
        1.073
       ],
+      "int": [
+       0.5833,
+       1.117
+      ],
       "sta": [
-       0.2926,
-       1.073
+       0.1463,
+       0.5365
       ]
      }
     },
@@ -8390,7 +8402,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 1.2888,
+      "int": 0.9797,
       "spi": 0.8254,
       "mp5": 1.5093,
       "sp": 1.0,
@@ -8403,17 +8415,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6224,
-      "sta": 0.8254,
+      "sta": 0.4127,
       "critRating": 0.2309,
       "hitRating": 0.2742,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0413
+      "armor": 0.0206
      },
      "judged": {
-      "int": "tied with sp/school",
-      "sta": "tied with spi",
-      "armor": "last: half of spi",
+      "int": "between sp and spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.75"
      },
      "outside_5sr_range": {
@@ -8421,9 +8433,13 @@
        0.3538,
        1.2971
       ],
+      "int": [
+       0.6414,
+       1.1628
+      ],
       "sta": [
-       0.3538,
-       1.2971
+       0.1769,
+       0.6485
       ]
      }
     },
@@ -8433,7 +8449,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 1.2888,
+      "int": 1.0236,
       "spi": 0.9011,
       "mp5": 1.6477,
       "sp": 1.0,
@@ -8446,17 +8462,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.2238,
-      "sta": 0.9011,
+      "sta": 0.4505,
       "critRating": 0.3544,
       "hitRating": 0.4209,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0451
+      "armor": 0.0225
      },
      "judged": {
-      "int": "tied with sp/school",
-      "sta": "tied with spi",
-      "armor": "last: half of spi",
+      "int": "between sp and spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.35"
      },
      "outside_5sr_range": {
@@ -8464,9 +8480,13 @@
        0.3862,
        1.416
       ],
+      "int": [
+       0.6701,
+       1.1628
+      ],
       "sta": [
-       0.3862,
-       1.416
+       0.1931,
+       0.708
       ]
      }
     },
@@ -8476,7 +8496,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 1.2888,
+      "int": 1.0226,
       "spi": 0.8994,
       "mp5": 1.6446,
       "sp": 1.0,
@@ -8489,17 +8509,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.8741,
-      "sta": 0.8994,
+      "sta": 0.4497,
       "critRating": 0.502,
       "hitRating": 0.5963,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.045
+      "armor": 0.0225
      },
      "judged": {
-      "int": "tied with sp/school",
-      "sta": "tied with spi",
-      "armor": "last: half of spi",
+      "int": "between sp and spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.25"
      },
      "outside_5sr_range": {
@@ -8507,9 +8527,13 @@
        0.3854,
        1.4133
       ],
+      "int": [
+       0.6695,
+       1.1628
+      ],
       "sta": [
-       0.3854,
-       1.4133
+       0.1927,
+       0.7067
       ]
      }
     }
@@ -8520,31 +8544,31 @@
    ],
    "split_other_side": {
     "stamina:PRIEST/shadow": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {
       "int": [
-       1.0755,
-       0.8812,
-       0.8911,
-       0.9797,
-       1.0236,
-       1.0226
+       1.2888,
+       1.2888,
+       1.2888,
+       1.2888,
+       1.2888,
+       1.2888
       ],
       "sta": [
-       0.4974,
-       0.3339,
-       0.3414,
-       0.4127,
-       0.4505,
-       0.4497
+       0.9948,
+       0.6678,
+       0.6828,
+       0.8254,
+       0.9011,
+       0.8994
       ],
       "armor": [
-       0.0249,
-       0.0167,
-       0.0171,
-       0.0206,
-       0.0225,
-       0.0225
+       0.0497,
+       0.0334,
+       0.0341,
+       0.0413,
+       0.0451,
+       0.045
       ]
      }
     },
@@ -8583,7 +8607,7 @@
    "family": "caster",
    "resource": "mana",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -8827,18 +8851,13 @@
     "stamina:MAGE/arcane",
     "wand:MAGE/arcane"
    ],
-   "split_other_side": {
-    "wand:MAGE/arcane": {
-     "rule": "both rules agree",
-     "weights": {}
-    }
-   }
+   "split_other_side": {}
   },
   "MAGE/fire": {
    "family": "caster",
    "resource": "mana",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -8862,17 +8881,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.084,
-      "sta": 0.7557,
+      "sta": 0.334,
       "critRating": 0.0898,
       "hitRating": 0.1796,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0334
+      "armor": 0.0167
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.02"
      },
      "outside_5sr_range": {
@@ -8882,7 +8901,7 @@
       ],
       "sta": [
        0.4275,
-       0.855
+       0.668
       ]
      }
     },
@@ -8905,17 +8924,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1401,
-      "sta": 0.2717,
+      "sta": 0.1201,
       "critRating": 0.0698,
       "hitRating": 0.1395,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.012
+      "armor": 0.006
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -8925,7 +8944,7 @@
       ],
       "sta": [
        0.1537,
-       0.3074
+       0.2401
       ]
      }
     },
@@ -8948,17 +8967,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.1958,
+      "sta": 0.0865,
       "critRating": 0.0798,
       "hitRating": 0.1596,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0087
+      "armor": 0.0043
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -8968,7 +8987,7 @@
       ],
       "sta": [
        0.1108,
-       0.2216
+       0.1731
       ]
      }
     },
@@ -8991,17 +9010,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.2085,
+      "sta": 0.0922,
       "critRating": 0.1166,
       "hitRating": 0.2332,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0092
+      "armor": 0.0046
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9011,7 +9030,7 @@
       ],
       "sta": [
        0.118,
-       0.2359
+       0.1843
       ]
      }
     },
@@ -9034,17 +9053,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.215,
+      "sta": 0.095,
       "critRating": 0.1697,
       "hitRating": 0.3394,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0095
+      "armor": 0.0048
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9054,7 +9073,7 @@
       ],
       "sta": [
        0.1216,
-       0.2432
+       0.19
       ]
      }
     },
@@ -9077,17 +9096,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.2115,
+      "sta": 0.0935,
       "critRating": 0.2377,
       "hitRating": 0.4755,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0093
+      "armor": 0.0047
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9097,7 +9116,7 @@
       ],
       "sta": [
        0.1197,
-       0.2393
+       0.187
       ]
      }
     }
@@ -9108,29 +9127,25 @@
    ],
    "split_other_side": {
     "stamina:MAGE/fire": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {
       "sta": [
-       0.334,
-       0.1201,
-       0.0865,
-       0.0922,
-       0.095,
-       0.0935
+       0.7557,
+       0.2717,
+       0.1958,
+       0.2085,
+       0.215,
+       0.2115
       ],
       "armor": [
-       0.0167,
-       0.006,
-       0.0043,
-       0.0046,
-       0.0048,
-       0.0047
+       0.0334,
+       0.012,
+       0.0087,
+       0.0092,
+       0.0095,
+       0.0093
       ]
      }
-    },
-    "wand:MAGE/fire": {
-     "rule": "both rules agree",
-     "weights": {}
     }
    }
   },
@@ -9138,7 +9153,7 @@
    "family": "caster",
    "resource": "mana",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -9162,17 +9177,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0871,
-      "sta": 0.7035,
+      "sta": 0.3109,
       "critRating": 0.0631,
       "hitRating": 0.1661,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0311
+      "armor": 0.0155
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.02"
      },
      "outside_5sr_range": {
@@ -9182,7 +9197,7 @@
       ],
       "sta": [
        0.398,
-       0.796
+       0.6218
       ]
      }
     },
@@ -9205,17 +9220,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1473,
-      "sta": 0.2722,
+      "sta": 0.1203,
       "critRating": 0.0531,
       "hitRating": 0.1398,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.012
+      "armor": 0.006
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9225,7 +9240,7 @@
       ],
       "sta": [
        0.154,
-       0.3079
+       0.2406
       ]
      }
     },
@@ -9248,17 +9263,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.1906,
+      "sta": 0.0842,
       "critRating": 0.0592,
       "hitRating": 0.1558,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0084
+      "armor": 0.0042
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9268,7 +9283,7 @@
       ],
       "sta": [
        0.1078,
-       0.2156
+       0.1685
       ]
      }
     },
@@ -9291,17 +9306,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.2169,
+      "sta": 0.0959,
       "critRating": 0.0927,
       "hitRating": 0.2438,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0096
+      "armor": 0.0048
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9311,7 +9326,7 @@
       ],
       "sta": [
        0.1227,
-       0.2454
+       0.1917
       ]
      }
     },
@@ -9334,17 +9349,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.2444,
+      "sta": 0.108,
       "critRating": 0.1478,
       "hitRating": 0.3887,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0108
+      "armor": 0.0054
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9354,7 +9369,7 @@
       ],
       "sta": [
        0.1383,
-       0.2765
+       0.216
       ]
      }
     },
@@ -9377,17 +9392,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.2538,
+      "sta": 0.1121,
       "critRating": 0.2174,
       "hitRating": 0.572,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0112
+      "armor": 0.0056
      },
      "judged": {
       "int": "between sp and mp5",
-      "sta": "between mp5 and spi",
-      "armor": "last: half of spi",
+      "sta": "last: half of spi",
+      "armor": "last: half of sta",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9397,7 +9412,7 @@
       ],
       "sta": [
        0.1435,
-       0.2871
+       0.2243
       ]
      }
     }
@@ -9408,29 +9423,25 @@
    ],
    "split_other_side": {
     "stamina:MAGE/frost": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {
       "sta": [
-       0.3109,
-       0.1203,
-       0.0842,
-       0.0959,
-       0.108,
-       0.1121
+       0.7035,
+       0.2722,
+       0.1906,
+       0.2169,
+       0.2444,
+       0.2538
       ],
       "armor": [
-       0.0155,
-       0.006,
-       0.0042,
-       0.0048,
-       0.0054,
-       0.0056
+       0.0311,
+       0.012,
+       0.0084,
+       0.0096,
+       0.0108,
+       0.0112
       ]
      }
-    },
-    "wand:MAGE/frost": {
-     "rule": "both rules agree",
-     "weights": {}
     }
    }
   },
@@ -9438,7 +9449,7 @@
    "family": "caster",
    "resource": "mana",
    "pet": true,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -9449,7 +9460,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.4316,
+      "int": 0.553,
       "spi": 0.4316,
       "mp5": 1.3813,
       "sp": 1.0,
@@ -9462,17 +9473,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.574,
-      "sta": 0.2158,
+      "sta": 0.7085,
       "critRating": 0.0632,
       "hitRating": 0.0786,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0108
+      "armor": 0.0216
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between sp and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.45"
      },
      "outside_5sr_range": {
@@ -9481,12 +9492,12 @@
        0.8633
       ],
       "int": [
-       0.5814,
-       0.8633
+       0.2907,
+       0.93
       ],
       "sta": [
-       0.2907,
-       0.4316
+       0.5814,
+       1.0019
       ]
      }
     },
@@ -9496,7 +9507,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1705,
+      "int": 0.2756,
       "spi": 0.1705,
       "mp5": 0.5457,
       "sp": 1.0,
@@ -9509,17 +9520,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6249,
-      "sta": 0.0853,
+      "sta": 0.4453,
       "critRating": 0.0541,
       "hitRating": 0.0672,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0043
+      "armor": 0.0085
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between sp and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.75"
      },
      "outside_5sr_range": {
@@ -9528,12 +9539,12 @@
        0.341
       ],
       "int": [
-       0.5814,
-       0.341
+       0.2907,
+       0.4634
       ],
       "sta": [
-       0.2907,
-       0.1705
+       0.5814,
+       0.6297
       ]
      }
     },
@@ -9543,7 +9554,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1123,
+      "int": 0.2015,
       "spi": 0.1123,
       "mp5": 0.3595,
       "sp": 1.0,
@@ -9556,17 +9567,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.3769,
-      "sta": 0.0562,
+      "sta": 0.3614,
       "critRating": 0.056,
       "hitRating": 0.0696,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0028
+      "armor": 0.0056
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between sp and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.68"
      },
      "outside_5sr_range": {
@@ -9575,12 +9586,12 @@
        0.2247
       ],
       "int": [
-       0.5814,
-       0.2247
+       0.2907,
+       0.3389
       ],
       "sta": [
-       0.2907,
-       0.1123
+       0.5814,
+       0.5111
       ]
      }
     },
@@ -9590,7 +9601,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1147,
+      "int": 0.2046,
       "spi": 0.1147,
       "mp5": 0.367,
       "sp": 1.0,
@@ -9603,17 +9614,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0573,
+      "sta": 0.3652,
       "critRating": 0.0787,
       "hitRating": 0.0978,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0057
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between sp and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9622,12 +9633,12 @@
        0.2294
       ],
       "int": [
-       0.5814,
-       0.2294
+       0.2907,
+       0.3442
       ],
       "sta": [
-       0.2907,
-       0.1147
+       0.5814,
+       0.5164
       ]
      }
     },
@@ -9637,7 +9648,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1159,
+      "int": 0.2063,
       "spi": 0.1159,
       "mp5": 0.3709,
       "sp": 1.0,
@@ -9650,17 +9661,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.058,
+      "sta": 0.3671,
       "critRating": 0.1127,
       "hitRating": 0.14,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0058
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between sp and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9669,12 +9680,12 @@
        0.2318
       ],
       "int": [
-       0.5814,
-       0.2318
+       0.2907,
+       0.3469
       ],
       "sta": [
-       0.2907,
-       0.1159
+       0.5814,
+       0.5192
       ]
      }
     },
@@ -9684,7 +9695,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1174,
+      "int": 0.2083,
       "spi": 0.1174,
       "mp5": 0.3758,
       "sp": 1.0,
@@ -9697,17 +9708,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0587,
+      "sta": 0.3696,
       "critRating": 0.1609,
       "hitRating": 0.1999,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0059
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between sp and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9716,12 +9727,12 @@
        0.2349
       ],
       "int": [
-       0.5814,
-       0.2349
+       0.2907,
+       0.3504
       ],
       "sta": [
-       0.2907,
-       0.1174
+       0.5814,
+       0.5226
       ]
      }
     }
@@ -9732,44 +9743,31 @@
    ],
    "split_other_side": {
     "stamina:WARLOCK/affliction": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {
       "int": [
-       0.553,
-       0.2756,
-       0.2015,
-       0.2046,
-       0.2063,
-       0.2083
+       0.4316,
+       0.1705,
+       0.1123,
+       0.1147,
+       0.1159,
+       0.1174
       ],
       "sta": [
-       0.7085,
-       0.4453,
-       0.3614,
-       0.3652,
-       0.3671,
-       0.3696
+       0.2158,
+       0.0853,
+       0.0562,
+       0.0573,
+       0.058,
+       0.0587
       ],
       "armor": [
-       0.0216,
-       0.0085,
-       0.0056,
-       0.0057,
-       0.0058,
-       0.0059
-      ]
-     }
-    },
-    "wand:WARLOCK/affliction": {
-     "rule": "majority of all sources",
-     "weights": {
-      "wand": [
-       1.574,
-       2.6249,
-       2.6254,
-       1.3827,
-       0.14,
-       0.14
+       0.0108,
+       0.0043,
+       0.0028,
+       0.0029,
+       0.0029,
+       0.0029
       ]
      }
     }
@@ -9779,7 +9777,7 @@
    "family": "caster",
    "resource": "mana",
    "pet": true,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -9790,7 +9788,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.4316,
+      "int": 0.5414,
       "spi": 0.4316,
       "mp5": 1.3813,
       "sp": 1.0,
@@ -9803,17 +9801,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.574,
-      "sta": 0.2158,
+      "sta": 0.679,
       "critRating": 0.05,
       "hitRating": 0.1074,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0108
+      "armor": 0.0216
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.45"
      },
      "outside_5sr_range": {
@@ -9822,12 +9820,12 @@
        0.8633
       ],
       "int": [
-       0.5341,
-       0.8633
+       0.267,
+       0.9105
       ],
       "sta": [
-       0.267,
-       0.4316
+       0.5341,
+       0.9603
       ]
      }
     },
@@ -9837,7 +9835,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1705,
+      "int": 0.2698,
       "spi": 0.1705,
       "mp5": 0.5457,
       "sp": 1.0,
@@ -9850,17 +9848,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6249,
-      "sta": 0.0853,
+      "sta": 0.4268,
       "critRating": 0.0427,
       "hitRating": 0.0918,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0043
+      "armor": 0.0085
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.75"
      },
      "outside_5sr_range": {
@@ -9869,12 +9867,12 @@
        0.341
       ],
       "int": [
-       0.5341,
-       0.341
+       0.267,
+       0.4537
       ],
       "sta": [
-       0.267,
-       0.1705
+       0.5341,
+       0.6036
       ]
      }
     },
@@ -9884,7 +9882,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1123,
+      "int": 0.1973,
       "spi": 0.1123,
       "mp5": 0.3595,
       "sp": 1.0,
@@ -9897,17 +9895,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.3769,
-      "sta": 0.0562,
+      "sta": 0.3464,
       "critRating": 0.0443,
       "hitRating": 0.0951,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0028
+      "armor": 0.0056
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.68"
      },
      "outside_5sr_range": {
@@ -9916,12 +9914,12 @@
        0.2247
       ],
       "int": [
-       0.5341,
-       0.2247
+       0.267,
+       0.3317
       ],
       "sta": [
-       0.267,
-       0.1123
+       0.5341,
+       0.4899
       ]
      }
     },
@@ -9931,7 +9929,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1147,
+      "int": 0.2004,
       "spi": 0.1147,
       "mp5": 0.367,
       "sp": 1.0,
@@ -9944,17 +9942,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0573,
+      "sta": 0.35,
       "critRating": 0.0622,
       "hitRating": 0.1337,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0057
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -9963,12 +9961,12 @@
        0.2294
       ],
       "int": [
-       0.5341,
-       0.2294
+       0.267,
+       0.337
       ],
       "sta": [
-       0.267,
-       0.1147
+       0.5341,
+       0.495
       ]
      }
     },
@@ -9978,7 +9976,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1159,
+      "int": 0.202,
       "spi": 0.1159,
       "mp5": 0.3709,
       "sp": 1.0,
@@ -9991,17 +9989,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.058,
+      "sta": 0.3519,
       "critRating": 0.0891,
       "hitRating": 0.1914,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0058
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -10010,12 +10008,12 @@
        0.2318
       ],
       "int": [
-       0.5341,
-       0.2318
+       0.267,
+       0.3397
       ],
       "sta": [
-       0.267,
-       0.1159
+       0.5341,
+       0.4976
       ]
      }
     },
@@ -10025,7 +10023,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1174,
+      "int": 0.204,
       "spi": 0.1174,
       "mp5": 0.3758,
       "sp": 1.0,
@@ -10038,17 +10036,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0587,
+      "sta": 0.3542,
       "critRating": 0.1271,
       "hitRating": 0.2731,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0059
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -10057,12 +10055,12 @@
        0.2349
       ],
       "int": [
-       0.5341,
-       0.2349
+       0.267,
+       0.343
       ],
       "sta": [
-       0.267,
-       0.1174
+       0.5341,
+       0.5009
       ]
      }
     }
@@ -10073,44 +10071,31 @@
    ],
    "split_other_side": {
     "stamina:WARLOCK/demonology": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {
       "int": [
-       0.5414,
-       0.2698,
-       0.1973,
-       0.2004,
-       0.202,
-       0.204
+       0.4316,
+       0.1705,
+       0.1123,
+       0.1147,
+       0.1159,
+       0.1174
       ],
       "sta": [
-       0.679,
-       0.4268,
-       0.3464,
-       0.35,
-       0.3519,
-       0.3542
+       0.2158,
+       0.0853,
+       0.0562,
+       0.0573,
+       0.058,
+       0.0587
       ],
       "armor": [
-       0.0216,
-       0.0085,
-       0.0056,
-       0.0057,
-       0.0058,
-       0.0059
-      ]
-     }
-    },
-    "wand:WARLOCK/demonology": {
-     "rule": "majority of all sources",
-     "weights": {
-      "wand": [
-       1.574,
-       2.6249,
-       2.6254,
-       1.3827,
-       0.14,
-       0.14
+       0.0108,
+       0.0043,
+       0.0028,
+       0.0029,
+       0.0029,
+       0.0029
       ]
      }
     }
@@ -10120,7 +10105,7 @@
    "family": "caster",
    "resource": "mana",
    "pet": true,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -10131,7 +10116,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.4316,
+      "int": 0.5233,
       "spi": 0.4316,
       "mp5": 1.3813,
       "sp": 1.0,
@@ -10144,17 +10129,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.574,
-      "sta": 0.2158,
+      "sta": 0.6343,
       "critRating": 0.0584,
       "hitRating": 0.091,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0108
+      "armor": 0.0216
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.45"
      },
      "outside_5sr_range": {
@@ -10163,12 +10148,12 @@
        0.8633
       ],
       "int": [
-       0.4661,
-       0.8633
+       0.233,
+       0.88
       ],
       "sta": [
-       0.233,
-       0.4316
+       0.4661,
+       0.8971
       ]
      }
     },
@@ -10178,7 +10163,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1705,
+      "int": 0.2607,
       "spi": 0.1705,
       "mp5": 0.5457,
       "sp": 1.0,
@@ -10191,17 +10176,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6249,
-      "sta": 0.0853,
+      "sta": 0.3987,
       "critRating": 0.0499,
       "hitRating": 0.0778,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0043
+      "armor": 0.0085
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.75"
      },
      "outside_5sr_range": {
@@ -10210,12 +10195,12 @@
        0.341
       ],
       "int": [
-       0.4661,
-       0.341
+       0.233,
+       0.4385
       ],
       "sta": [
-       0.233,
-       0.1705
+       0.4661,
+       0.5638
       ]
      }
     },
@@ -10225,7 +10210,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1123,
+      "int": 0.1907,
       "spi": 0.1123,
       "mp5": 0.3595,
       "sp": 1.0,
@@ -10238,17 +10223,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.3769,
-      "sta": 0.0562,
+      "sta": 0.3236,
       "critRating": 0.0517,
       "hitRating": 0.0806,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0028
+      "armor": 0.0056
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.68"
      },
      "outside_5sr_range": {
@@ -10257,12 +10242,12 @@
        0.2247
       ],
       "int": [
-       0.4661,
-       0.2247
+       0.233,
+       0.3206
       ],
       "sta": [
-       0.233,
-       0.1123
+       0.4661,
+       0.4576
       ]
      }
     },
@@ -10272,7 +10257,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1147,
+      "int": 0.1936,
       "spi": 0.1147,
       "mp5": 0.367,
       "sp": 1.0,
@@ -10285,17 +10270,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0573,
+      "sta": 0.327,
       "critRating": 0.0727,
       "hitRating": 0.1133,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0057
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -10304,12 +10289,12 @@
        0.2294
       ],
       "int": [
-       0.4661,
-       0.2294
+       0.233,
+       0.3257
       ],
       "sta": [
-       0.233,
-       0.1147
+       0.4661,
+       0.4624
       ]
      }
     },
@@ -10319,7 +10304,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1159,
+      "int": 0.1952,
       "spi": 0.1159,
       "mp5": 0.3709,
       "sp": 1.0,
@@ -10332,17 +10317,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.058,
+      "sta": 0.3287,
       "critRating": 0.1041,
       "hitRating": 0.1621,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0058
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -10351,12 +10336,12 @@
        0.2318
       ],
       "int": [
-       0.4661,
-       0.2318
+       0.233,
+       0.3283
       ],
       "sta": [
-       0.233,
-       0.1159
+       0.4661,
+       0.4649
       ]
      }
     },
@@ -10366,7 +10351,7 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1174,
+      "int": 0.1971,
       "spi": 0.1174,
       "mp5": 0.3758,
       "sp": 1.0,
@@ -10379,17 +10364,17 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0587,
+      "sta": 0.3309,
       "critRating": 0.1485,
       "hitRating": 0.2314,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0059
      },
      "judged": {
-      "int": "tied with spi",
-      "sta": "last: half of int",
-      "armor": "last: half of sta; left off the guide's list: last",
+      "sta": "between school and spi",
+      "int": "between sta and spi",
+      "armor": "last: half of spi; left off the guide's list: last",
       "wand": "wanded share 0.04"
      },
      "outside_5sr_range": {
@@ -10398,12 +10383,12 @@
        0.2349
       ],
       "int": [
-       0.4661,
-       0.2349
+       0.233,
+       0.3315
       ],
       "sta": [
-       0.233,
-       0.1174
+       0.4661,
+       0.4679
       ]
      }
     }
@@ -10414,44 +10399,31 @@
    ],
    "split_other_side": {
     "stamina:WARLOCK/destruction": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {
       "int": [
-       0.5233,
-       0.2607,
-       0.1907,
-       0.1936,
-       0.1952,
-       0.1971
+       0.4316,
+       0.1705,
+       0.1123,
+       0.1147,
+       0.1159,
+       0.1174
       ],
       "sta": [
-       0.6343,
-       0.3987,
-       0.3236,
-       0.327,
-       0.3287,
-       0.3309
+       0.2158,
+       0.0853,
+       0.0562,
+       0.0573,
+       0.058,
+       0.0587
       ],
       "armor": [
-       0.0216,
-       0.0085,
-       0.0056,
-       0.0057,
-       0.0058,
-       0.0059
-      ]
-     }
-    },
-    "wand:WARLOCK/destruction": {
-     "rule": "majority of all sources",
-     "weights": {
-      "wand": [
-       1.574,
-       2.6249,
-       2.6254,
-       1.3827,
-       0.14,
-       0.14
+       0.0108,
+       0.0043,
+       0.0028,
+       0.0029,
+       0.0029,
+       0.0029
       ]
      }
     }
@@ -10461,7 +10433,7 @@
    "family": "caster",
    "resource": "mana",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -10748,7 +10720,7 @@
    "family": "mana melee",
    "resource": "mana",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -10981,7 +10953,7 @@
    "family": "mana melee",
    "resource": "mana",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -10993,7 +10965,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11005,7 +10977,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 0.1499,
       "hitRating": 0.412,
       "dmgheal": 1.9548,
@@ -11013,11 +10985,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11028,7 +11000,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11040,7 +11012,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 0.3504,
       "hitRating": 0.9633,
       "dmgheal": 1.9548,
@@ -11048,11 +11020,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11063,7 +11035,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11075,7 +11047,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 0.5659,
       "hitRating": 1.5555,
       "dmgheal": 1.9548,
@@ -11083,11 +11055,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11098,7 +11070,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11110,7 +11082,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 0.8053,
       "hitRating": 2.2135,
       "dmgheal": 1.9548,
@@ -11118,11 +11090,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11133,7 +11105,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11145,7 +11117,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 1.0683,
       "hitRating": 2.9364,
       "dmgheal": 1.9548,
@@ -11153,11 +11125,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11168,7 +11140,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11180,7 +11152,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 1.3065,
       "hitRating": 3.5913,
       "dmgheal": 1.9548,
@@ -11188,11 +11160,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     }
@@ -11202,23 +11174,23 @@
    ],
    "split_other_side": {
     "stamina:PALADIN/retribution": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {
       "spi": [
-       1.9608,
-       1.9608,
-       1.9608,
-       1.9608,
-       1.9608,
-       1.9608
+       0.2841,
+       0.2841,
+       0.2841,
+       0.2841,
+       0.2841,
+       0.2841
       ],
       "sta": [
-       1.9223,
-       1.9223,
-       1.9223,
-       1.9223,
-       1.9223,
-       1.9223
+       2.0,
+       2.0,
+       2.0,
+       2.0,
+       2.0,
+       2.0
       ]
      }
     }
@@ -11238,7 +11210,7 @@
    "pet": false,
    "build": "PALADIN/retribution",
    "why": "a tank levels in its class's damage build: solo kills are what the model prices",
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -11250,7 +11222,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11262,7 +11234,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 0.1499,
       "hitRating": 0.412,
       "dmgheal": 1.9548,
@@ -11270,11 +11242,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11285,7 +11257,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11297,7 +11269,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 0.3504,
       "hitRating": 0.9633,
       "dmgheal": 1.9548,
@@ -11305,11 +11277,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11320,7 +11292,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11332,7 +11304,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 0.5659,
       "hitRating": 1.5555,
       "dmgheal": 1.9548,
@@ -11340,11 +11312,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11355,7 +11327,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11367,7 +11339,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 0.8053,
       "hitRating": 2.2135,
       "dmgheal": 1.9548,
@@ -11375,11 +11347,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11390,7 +11362,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11402,7 +11374,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 1.0683,
       "hitRating": 2.9364,
       "dmgheal": 1.9548,
@@ -11410,11 +11382,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     },
@@ -11425,7 +11397,7 @@
       "str": 2.4,
       "agi": 1.9223,
       "int": 1.1365,
-      "spi": 0.2841,
+      "spi": 1.9608,
       "mp5": 0.7103,
       "sp": 1.9548,
       "spArcane": 0.0,
@@ -11437,7 +11409,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0,
+      "sta": 1.9223,
       "critRating": 1.3065,
       "hitRating": 3.5913,
       "dmgheal": 1.9548,
@@ -11445,11 +11417,11 @@
       "armor": 0.0568
      },
      "judged": {
-      "sta": "at ap (above it; sp below it is worth more)",
+      "spi": "between ap and agi",
+      "sta": "at agi (above it; sp below it is worth more)",
       "int": "last: half of sp",
       "armor": "last: half of int",
-      "spi": "last: half of armor; left off the guide's list: last",
-      "mp5": "tied with spi; left off the guide's list: last"
+      "mp5": "last: half of armor; left off the guide's list: last"
      },
      "outside_5sr_range": {}
     }
@@ -11459,23 +11431,23 @@
    ],
    "split_other_side": {
     "stamina:PALADIN/retribution": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {
       "spi": [
-       1.9608,
-       1.9608,
-       1.9608,
-       1.9608,
-       1.9608,
-       1.9608
+       0.2841,
+       0.2841,
+       0.2841,
+       0.2841,
+       0.2841,
+       0.2841
       ],
       "sta": [
-       1.9223,
-       1.9223,
-       1.9223,
-       1.9223,
-       1.9223,
-       1.9223
+       2.0,
+       2.0,
+       2.0,
+       2.0,
+       2.0,
+       2.0
       ]
      }
     }
@@ -11485,7 +11457,7 @@
    "family": "caster",
    "resource": "mana",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -11772,7 +11744,7 @@
    ],
    "split_other_side": {
     "stamina:DRUID/balance": {
-     "rule": "the other source (two sources, no majority)",
+     "rule": "the other source",
      "weights": {
       "sta": [
        0.2741,
@@ -11798,7 +11770,7 @@
    "family": "energy melee",
    "resource": "energy",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -11809,9 +11781,9 @@
      "weights": {
       "str": 2.4,
       "agi": 1.5677,
-      "int": 0.7838,
+      "int": 0.196,
       "spi": 0.7838,
-      "mp5": 0.4899,
+      "mp5": 0.1225,
       "sp": 0.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -11822,17 +11794,17 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7838,
+      "sta": 0.3919,
       "critRating": 0.1143,
       "hitRating": 0.1081,
       "dmgheal": 0.0,
       "dps": 8.6395,
-      "armor": 0.0392
+      "armor": 0.0098
      },
      "judged": {
-      "sta": "last: half of agi",
-      "int": "tied with sta",
-      "spi": "tied with sta/int",
+      "spi": "last: half of agi",
+      "sta": "last: half of spi",
+      "int": "last: half of sta",
       "armor": "last: half of int",
       "mp5": "last: half of armor; left off the guide's list: last"
      },
@@ -11844,9 +11816,9 @@
      "weights": {
       "str": 2.4,
       "agi": 1.6861,
-      "int": 0.843,
+      "int": 0.2108,
       "spi": 0.843,
-      "mp5": 0.5269,
+      "mp5": 0.1317,
       "sp": 0.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -11857,17 +11829,17 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.843,
+      "sta": 0.4215,
       "critRating": 0.2149,
       "hitRating": 0.2032,
       "dmgheal": 0.0,
       "dps": 8.6395,
-      "armor": 0.0422
+      "armor": 0.0105
      },
      "judged": {
-      "sta": "last: half of agi",
-      "int": "tied with sta",
-      "spi": "tied with sta/int",
+      "spi": "last: half of agi",
+      "sta": "last: half of spi",
+      "int": "last: half of sta",
       "armor": "last: half of int",
       "mp5": "last: half of armor; left off the guide's list: last"
      },
@@ -11879,9 +11851,9 @@
      "weights": {
       "str": 2.4,
       "agi": 1.764,
-      "int": 0.882,
+      "int": 0.2205,
       "spi": 0.882,
-      "mp5": 0.5513,
+      "mp5": 0.1378,
       "sp": 0.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -11892,17 +11864,17 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.882,
+      "sta": 0.441,
       "critRating": 0.32,
       "hitRating": 0.3026,
       "dmgheal": 0.0,
       "dps": 8.6395,
-      "armor": 0.0441
+      "armor": 0.011
      },
      "judged": {
-      "sta": "last: half of agi",
-      "int": "tied with sta",
-      "spi": "tied with sta/int",
+      "spi": "last: half of agi",
+      "sta": "last: half of spi",
+      "int": "last: half of sta",
       "armor": "last: half of int",
       "mp5": "last: half of armor; left off the guide's list: last"
      },
@@ -11914,9 +11886,9 @@
      "weights": {
       "str": 2.4,
       "agi": 1.776,
-      "int": 0.888,
+      "int": 0.222,
       "spi": 0.888,
-      "mp5": 0.555,
+      "mp5": 0.1387,
       "sp": 0.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -11927,17 +11899,17 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.888,
+      "sta": 0.444,
       "critRating": 0.4406,
       "hitRating": 0.4166,
       "dmgheal": 0.0,
       "dps": 8.6395,
-      "armor": 0.0444
+      "armor": 0.0111
      },
      "judged": {
-      "sta": "last: half of agi",
-      "int": "tied with sta",
-      "spi": "tied with sta/int",
+      "spi": "last: half of agi",
+      "sta": "last: half of spi",
+      "int": "last: half of sta",
       "armor": "last: half of int",
       "mp5": "last: half of armor; left off the guide's list: last"
      },
@@ -11949,9 +11921,9 @@
      "weights": {
       "str": 2.4,
       "agi": 1.8103,
-      "int": 0.9051,
+      "int": 0.2263,
       "spi": 0.9051,
-      "mp5": 0.5657,
+      "mp5": 0.1414,
       "sp": 0.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -11962,17 +11934,17 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.9051,
+      "sta": 0.4526,
       "critRating": 0.5772,
       "hitRating": 0.5458,
       "dmgheal": 0.0,
       "dps": 8.6395,
-      "armor": 0.0453
+      "armor": 0.0113
      },
      "judged": {
-      "sta": "last: half of agi",
-      "int": "tied with sta",
-      "spi": "tied with sta/int",
+      "spi": "last: half of agi",
+      "sta": "last: half of spi",
+      "int": "last: half of sta",
       "armor": "last: half of int",
       "mp5": "last: half of armor; left off the guide's list: last"
      },
@@ -11984,9 +11956,9 @@
      "weights": {
       "str": 2.4,
       "agi": 1.8206,
-      "int": 0.9103,
+      "int": 0.2276,
       "spi": 0.9103,
-      "mp5": 0.5689,
+      "mp5": 0.1422,
       "sp": 0.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -11997,17 +11969,17 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.9103,
+      "sta": 0.4552,
       "critRating": 0.699,
       "hitRating": 0.661,
       "dmgheal": 0.0,
       "dps": 8.6395,
-      "armor": 0.0455
+      "armor": 0.0114
      },
      "judged": {
-      "sta": "last: half of agi",
-      "int": "tied with sta",
-      "spi": "tied with sta/int",
+      "spi": "last: half of agi",
+      "sta": "last: half of spi",
+      "int": "last: half of sta",
       "armor": "last: half of int",
       "mp5": "last: half of armor; left off the guide's list: last"
      },
@@ -12019,39 +11991,39 @@
    ],
    "split_other_side": {
     "stamina:DRUID/feral": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {
       "int": [
-       0.196,
-       0.2108,
-       0.2205,
-       0.222,
-       0.2263,
-       0.2276
+       0.7838,
+       0.843,
+       0.882,
+       0.888,
+       0.9051,
+       0.9103
       ],
       "mp5": [
-       0.1225,
-       0.1317,
-       0.1378,
-       0.1387,
-       0.1414,
-       0.1422
+       0.4899,
+       0.5269,
+       0.5513,
+       0.555,
+       0.5657,
+       0.5689
       ],
       "sta": [
-       0.3919,
-       0.4215,
-       0.441,
-       0.444,
-       0.4526,
-       0.4552
+       0.7838,
+       0.843,
+       0.882,
+       0.888,
+       0.9051,
+       0.9103
       ],
       "armor": [
-       0.0098,
-       0.0105,
-       0.011,
-       0.0111,
-       0.0113,
-       0.0114
+       0.0392,
+       0.0422,
+       0.0441,
+       0.0444,
+       0.0453,
+       0.0455
       ]
      }
     }
@@ -12069,7 +12041,7 @@
    "family": "rage melee",
    "resource": "rage",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -12103,7 +12075,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12136,7 +12108,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12169,7 +12141,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12202,7 +12174,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12235,7 +12207,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12268,7 +12240,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     }
@@ -12278,7 +12250,7 @@
    ],
    "split_other_side": {
     "stamina:WARRIOR/arms": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {}
     }
    }
@@ -12287,7 +12259,7 @@
    "family": "rage melee",
    "resource": "rage",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -12321,7 +12293,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12354,7 +12326,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12387,7 +12359,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12420,7 +12392,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12453,7 +12425,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12486,7 +12458,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     }
@@ -12496,7 +12468,7 @@
    ],
    "split_other_side": {
     "stamina:WARRIOR/fury": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {}
     }
    }
@@ -12507,7 +12479,7 @@
    "pet": false,
    "build": "WARRIOR/arms",
    "why": "a tank levels in its class's damage build: solo kills are what the model prices",
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -12541,7 +12513,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12574,7 +12546,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12607,7 +12579,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12640,7 +12612,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12673,7 +12645,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     },
@@ -12706,7 +12678,7 @@
      "judged": {
       "sta": "between ap and agi",
       "armor": "last: half of agi",
-      "spi": "last: half of armor; left off the guide's list: last"
+      "spi": "last: half of armor"
      },
      "outside_5sr_range": {}
     }
@@ -12716,7 +12688,7 @@
    ],
    "split_other_side": {
     "stamina:WARRIOR/arms": {
-     "rule": "majority of all sources",
+     "rule": "Forever guide first",
      "weights": {}
     }
    }
@@ -12725,7 +12697,7 @@
    "family": "energy melee",
    "resource": "energy",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -12938,7 +12910,7 @@
    "family": "energy melee",
    "resource": "energy",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -13151,7 +13123,7 @@
    "family": "energy melee",
    "resource": "energy",
    "pet": false,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -13364,7 +13336,7 @@
    "family": "hunter",
    "resource": "mana",
    "pet": true,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -13597,7 +13569,7 @@
    "family": "hunter",
    "resource": "mana",
    "pet": true,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",
@@ -13830,7 +13802,7 @@
    "family": "hunter",
    "resource": "mana",
    "pet": true,
-   "status": "computed, not wired: ForeverDB table",
+   "status": "modelled",
    "mode": "lvl",
    "estimate": "reference",
    "fallback": "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table",

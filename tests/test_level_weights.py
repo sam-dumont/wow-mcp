@@ -78,7 +78,7 @@ def test_a_pool_is_judged_not_counted_as_regeneration(doc):
         b = _bracket(doc, spec, 31)
         assert "int" in b["judged"], spec
     assert not _bracket(doc, "WARLOCK/affliction", 31)["judged"]["sta"].startswith("Life Tap")
-    assert _bracket(doc, "PRIEST/shadow", 31)["judged"]["int"] == "tied with sp/school"
+    assert _bracket(doc, "PRIEST/shadow", 31)["judged"]["int"] == "between sp and spi"  # the majority's order
 
 
 def test_a_per_cent_of_damage_counts_the_simulators_gear(doc):
@@ -155,12 +155,12 @@ def test_leveling_mode_reads_the_model_for_a_covered_level():
     assert info["model"]["levels"] == [41, 50]
     assert all(w[k] == v for k, v in model["weights"].items())
     assert w["haste"] == flat["haste"]  # a stat the model doesn't price keeps ForeverDB's weight
-    assert gear.score_source(info)["text"].startswith("Weights: our levelling model (levels 41-50")
+    assert gear.score_source(info)["text"].startswith("Weights for levels 41-50: computed from the game simulator")
     assert gear.score_source(info)["url"] == gear.CREDIT["url"]
 
 
 @pytest.mark.parametrize("cls,key,mode,level", [("PRIEST", "shadow", "lvl", 60), ("PRIEST", "shadow", "pve", 45),
-                                                ("WARRIOR", "fury", "lvl", 45), ("PRIEST", "shadow", "lvl", None)])
+                                                ("PRIEST", "holy", "lvl", 45), ("PRIEST", "shadow", "lvl", None)])
 def test_everything_else_keeps_foreverdb(cls, key, mode, level):
     ref = gear.reference()
     w, info = gear.weights_for(ref, cls, key, mode, level)
@@ -190,15 +190,14 @@ def test_the_installed_package_reads_its_own_copy(tmp_path):
 
 
 def test_every_spec_says_whether_it_reaches_the_scorer(doc):
-    """27 specs: the shadow priest wired, 21 computed and not wired until the
-    owner has seen them, the 5 healers not modelled yet."""
+    """27 specs: the 22 the simulator covers score gear below 60, the 5
+    healers keep ForeverDB's table."""
     specs = doc["specs"]
     assert set(specs) == set(levelspecs.DECLARED) and len(specs) == 27
     st = [s["status"] for s in specs.values()]
-    assert st.count(levelspecs.MODELLED) == 1 and st.count(levelspecs.COMPUTED) == 21 and st.count(
-        levelspecs.NOT_YET) == 5
+    assert st.count(levelspecs.MODELLED) == 22 and st.count(levelspecs.NOT_YET) == 5
     assert specs["PRIEST/holy"]["build"] == "PRIEST/shadow" and "brackets" not in specs["PRIEST/holy"]
-    assert levelweights.for_level("MAGE", "frost", 45) is None
+    assert levelweights.for_level("PRIEST", "holy", 45) is None and levelweights.for_level("MAGE", "frost", 45)
 
 
 def test_the_simulators_60_weights_cover_its_specs():
@@ -225,5 +224,6 @@ def test_split_rows_show_the_other_rule_in_numbers(doc):
     j = leveleasy.load_judgments()
     for r in j["rows"]:
         if r["strength"] == "SPLIT":
-            assert r["other_side"]["rule"], r["id"]
-            assert r["id"] in doc["specs"][r["spec"]]["split_other_side"], r["id"]
+            assert "dissent" in r and r["chosen"], r["id"]
+            if "other_side" in r:
+                assert r["id"] in doc["specs"][r["spec"]]["split_other_side"], r["id"]

@@ -200,9 +200,13 @@ def test_a_reputations_gear_is_its_sides(ref):
 
 def test_a_neutral_towns_gear_is_everyones(ref):
     """Ratchet and Booty Bay are neutral (Steamwheedle Cartel): their
-    quartermasters sell to both sides, PvP or not."""
+    quartermasters sell to both sides, PvP or not. The neck slot is empty:
+    10 stamina and 5 health per 5 is no upgrade over the worn medallion
+    once a level 32 shadow priest's stamina is priced at 0.41."""
     for faction in ("Alliance", "Horde"):
-        a = advice(ref, 32, faction=faction)
+        s = sheet(ref, faction)
+        s["items"] = [i for i in s["items"] if i["slot"] != 2]
+        a = gear.advise(ref, s, level=32, zone="Desolace", spec="shadow", limit=40, every=True)
         shell = next((u for u in a["upgrades_all"] if u["item_id"] == SEA_SHELL), None)
         assert shell, faction
         assert {s["kind"] for s in shell["sources"]} == {"vendor", "reputation"}
