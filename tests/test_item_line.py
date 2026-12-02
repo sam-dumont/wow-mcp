@@ -140,9 +140,9 @@ def test_pair_one_good_ring_reaches_100_once(ref):
     a = gear.advise(one, sheet(), level=32)
     weak, strong = _weak_first(*_pairs(a)["finger"])
     assert weak["best"]["item_id"] == 281635
-    # The worn weaker ring scores 5.37 of the new ring's 14.9 (5 intellect, 10
-    # spell damage) once intellect is priced for a level 32 shadow priest.
-    assert (weak["best"]["bis_pct_worn"], weak["best"]["bis_pct"]) == (36, 100)
+    # On the levelling weights the worn weaker ring (8 stamina, priced at 15
+    # health a point) is 30% of the new ring (5 intellect, 10 spell damage).
+    assert (weak["best"]["bis_pct_worn"], weak["best"]["bis_pct"]) == (30, 100)
     assert strong["best"] is None and strong["standing"]["rank"] == 1
 
 
@@ -278,12 +278,12 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
     assert shown, "no pinned dungeon has a move"
     for rows in (blocks, options):
         armory = next(b for b in rows if b["name"] == "Scarlet Monastery: Armory")
-        # The known multi-wing quest was the verdict until our levelling
-        # weights priced spirit and intellect: Beguiler Robes, a 0.01% drop
-        # of the wing, is now +5.21 over the worn chest, and a missing drop
-        # upgrade comes before the quest in the verdict.
+        # The known multi-wing quest is the verdict. Beguiler Robes, a 0.01%
+        # drop of the wing, is an upgrade on the levelling weights (+5.21 over
+        # the worn chest), counted but a long shot: never the verdict.
         assert (armory["verdict"], armory["why"]) == (
-            "only if a group is going", "1 missing drop upgrade (0.01% a clear): not worth a trip of its own")
+            "part of a multi-wing quest", "finish Down the Scarlet Path first, then kill Herod for "
+            "In the Name of the Light. The hand-in also needs Library and Cathedral")
         assert armory["gain"]["handins"] == armory["quest_rewards"] == []
         assert armory["gain"]["upgrades"] == armory["gain"]["xp_quests"] == 0
         assert (armory["gain"]["drop_upgrades"], armory["gain"]["unknown_drop_rates"]) == (1, 0)

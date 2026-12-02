@@ -79,7 +79,42 @@ def mana_value(inp: dict, shared: dict, rules: dict, L: int) -> float:
     pen = rules["low_level_penalty"]
     coef = r["coef"] * (max(0.0, 1 - (pen["below"] - r["spell_level"]) * pen["per_level"])
                         if r["spell_level"] < pen["below"] else 1.0)
-    return _damage(r, L) / (coef * shared["drink_mana_s"][str(L)])
+    return _damage(r, L) / (coef * drink_rate(shared, L))
+
+
+def drink_rate(shared: dict, L: int) -> float:
+    """D at L: the client's usual drink, times the ruleset's drink change
+    (Forever's 1 December 2026 patch: +25%; the client tables hold the
+    drinks' values before it)."""
+    return shared["drink_mana_s"][str(L)] * shared["ruleset"]["drink_mana"]["value"]
+
+
+def kill_s(shared: dict) -> float:
+    """A kill's whole time: the route model's prior, times the ruleset's open
+    world creature health (a kill at equal damage lasts that much longer)."""
+    return KILL_S * shared["ruleset"]["creature_health"]["open_world"]
+
+
+def source_health_per_stamina(src: dict, rs: dict) -> float:
+    """The health a point of stamina gave under the ruleset a source was
+    written for: the current value for a Forever source dated on or after the
+    change, else the value before it (Classic's)."""
+    h = rs["health_per_stamina"]
+    since, date = h.get("since"), src.get("date")
+    if src.get("version") == "Forever" and since and date and date >= since:
+        return h["value"]
+    return h["classic"]
+
+
+def stamina_scale(row: dict, rs: dict) -> float:
+    """A guide ranked stamina for its own ruleset's health per point: the
+    judged value scales by the health a point gives now over what it gave the
+    row's sources (their mean), a source written for this ruleset by 1."""
+    srcs = row.get("sources") or []
+    if not srcs:
+        return 1.0
+    was = sum(source_health_per_stamina(s, rs) for s in srcs) / len(srcs)
+    return rs["health_per_stamina"]["value"] / was
 
 
 def damage_scale(inp: dict, L: int) -> float:
@@ -92,14 +127,14 @@ def damage_scale(inp: dict, L: int) -> float:
     return inp["damage_scale"][str(L)]
 
 
-def spirit_factor(inp: dict, outside: float) -> float:
+def spirit_factor(inp: dict, outside: float, kill: float = KILL_S) -> float:
     """The share of time spirit regenerates, Spirit Tap included: for its
     duration after each kill (every kill solo, at its proc chance) spirit
     counts double, and half the regeneration goes on while casting."""
     tap = inp.get("spirit_tap")
     if not tap:
         return outside
-    f = min(1.0, tap["duration_s"] / KILL_S) * tap["chance_pct"] / 100
+    f = min(1.0, tap["duration_s"] / kill) * tap["chance_pct"] / 100
     during = (1 + tap["spirit_pct"] / 100) * (outside + tap["casting_pct"] / 100 * (1 - outside))
     return (1 - f) * outside + f * during
 
@@ -124,7 +159,7 @@ def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
     if inp["kind"] == "caster":
         v = mana_value(inp, shared, rules, L)
         w["int_crit"] = shared["crit"]["per_int_60"][cls] * crit1 * spell[str(L)] / spell["60"]
-        w["spi"] = SPIRIT_MANA_S * spirit_factor(inp, outside) * v
+        w["spi"] = SPIRIT_MANA_S * spirit_factor(inp, outside, kill_s(shared)) * v
         w["mp5"] = v / 5
         if inp.get("wand"):
             r = _rank(inp["spender"], L)
@@ -141,11 +176,12 @@ def _school(inp: dict) -> str | None:
 
 def _anchor(w: dict, stat: str, inp: dict) -> float:
     """A computed stat's value per budget point (0 when not computed:
-    stamina, armor and anything the simulator gives nothing)."""
+    stamina, armor and anything the simulator gives nothing; 0 for crit and
+    hit too, a rating that moves with level and never anchors a judgment)."""
     if stat == "school":
         k = _school(inp)
         return w.get(k, 0) / COST["school"] if k else 0.0
-    if stat not in COST or stat in ("sta", "armor", "int") or w.get(stat, 0.0) < NOISE:
+    if stat not in COST or stat in ("sta", "armor", "int", "crit", "hit") or w.get(stat, 0.0) < NOISE:
         return 0.0
     return w[stat] / COST[stat]
 
@@ -157,7 +193,9 @@ def judge(w: dict, ranking: list, stat: str, inp: dict, judged: dict) -> tuple[f
     stats, the geometric mean of the nearest above (the lowest of that tier)
     and below (the highest of that tier), never more than the one above (a
     computed stat the guide puts lower can be worth more); nothing valued
-    below: half of the one above. Valued = computed, or judged earlier.
+    below: half of the lowest computed stat above, the same for every stat
+    in that place (no halving of a halving), never more than a judged stat
+    ranked above. Valued = computed, or judged earlier.
     -> weight per point, how it was reached."""
     def val(s):
         return judged[s] / COST[s] if s in judged else _anchor(w, s, inp)
@@ -181,7 +219,14 @@ def judge(w: dict, ranking: list, stat: str, inp: dict, judged: dict) -> tuple[f
         if b[0] >= a[0]:
             return a[0] * COST[stat], f"at {a[1]} (above it; {b[1]} below it is worth more)"
         return math.sqrt(a[0] * b[0]) * COST[stat], f"between {a[1]} and {b[1]}"
-    return a[0] / 2 * COST[stat], f"last: half of {a[1]}"
+    def computed(s):
+        return 0.0 if s in judged else _anchor(w, s, inp)
+
+    comp = next(([(computed(s), s) for s in tier if computed(s) > 0] for tier in reversed(ranking[:t])
+                 if any(computed(s) > 0 for s in tier)), None)
+    c = min(comp) if comp else a
+    v = min(c[0] / 2, a[0])
+    return v * COST[stat], f"last: half of {c[1]}" + (f" (held at {a[1]})" if v < c[0] / 2 else "")
 
 
 def _covers(row: dict, lo: int, hi: int) -> bool:
@@ -202,12 +247,15 @@ def judged_stats(inp: dict) -> list:
     return out
 
 
-def apply_judgments(w: dict, inp: dict, rows: list, lo: int, hi: int) -> tuple[dict, dict]:
+def apply_judgments(w: dict, inp: dict, rows: list, lo: int, hi: int, rs: dict) -> tuple[dict, dict]:
     """This spec's judgment rows that cover the bracket: the ranking row
     gives the judged stats (`judged_stats`) top-down, a stat the guide
     leaves off ranked last; intellect never below its crit part. Then the
     wanded share and hunter melee (1 strength = 1 melee attack power for
-    hunters, cMaNGOS StatSystem; the scorer's `ap` is melee and ranged)."""
+    hunters, cMaNGOS StatSystem; the scorer's `ap` is melee and ranged).
+    Stamina then scales by the health a point gives now over what it gave
+    the row's sources (`stamina_scale`), never above the tier the guide puts
+    over it."""
     out, how = dict(w), {}
     for row in rows:
         if row["judgment"] == "stamina" and _covers(row, lo, hi):
@@ -220,6 +268,8 @@ def apply_judgments(w: dict, inp: dict, rows: list, lo: int, hi: int) -> tuple[d
                 if s == "int" and out.get("int_crit", 0) > v:
                     v, h = out["int_crit"], f"its crit part (above the ranking's {v:.2f}, {h})"
                 out[s], how[s] = v, h + ("" if s in ranked else "; left off the guide's list: last")
+            if "sta" in how:
+                _scale_stamina(out, how, inp, ranking, stamina_scale(row, rs))
         elif row["judgment"] == "wand":
             share = sum(_share(row, L) for L in range(lo, hi + 1)) / (hi - lo + 1)
             out["wand"], how["wand"] = share * out.get("wand_per_share", 0.0), f"wanded share {share:.2f}"
@@ -229,10 +279,33 @@ def apply_judgments(w: dict, inp: dict, rows: list, lo: int, hi: int) -> tuple[d
                 melee, h = out["rap"], "ranked with attack power"
             else:
                 melee, h = judge(out, row["ranking"], "str", inp, {k: out[k] for k in how})
+            st = next((r for r in rows if r["judgment"] == "stamina" and _covers(r, lo, hi)), None)
+            tiers = st["ranking"] if st else []
+            t = next((i for i, tier in enumerate(tiers) if "str" in tier), None)
+            above = [out[s] / COST[s] for tier in tiers[:t] for s in tier
+                     if t is not None and s in COST and s not in ("crit", "hit") and out.get(s, 0) > 0]
+            if above and melee > min(above) * COST["str"]:
+                melee, h = min(above) * COST["str"], h + "; held under what the stamina row ranks above strength"
             out["str"], out["ap"], how["str"] = melee, out["rap"] + melee, h
     for k in ("int_crit", "wand_per_share"):
         out.pop(k, None)
     return out, how
+
+
+def _scale_stamina(out: dict, how: dict, inp: dict, ranking: list, f: float) -> None:
+    if f == 1:
+        return
+    def val(s):
+        return out[s] / COST[s] if s in how else _anchor(out, s, inp)
+
+    t = next(i for i, tier in enumerate(ranking) if "sta" in tier)
+    above = next(([val(s) for s in tier if val(s) > 0] for tier in reversed(ranking[:t])
+                  if any(val(s) > 0 for s in tier)), None)
+    cap = min(above) * COST["sta"] if above else math.inf
+    v = min(out["sta"] * f, max(cap, out["sta"]))
+    held = " (held at the tier above)" if v < out["sta"] * f else ""
+    how["sta"] += f"; x{f:g} for the health a point gives now{held}"
+    out["sta"] = v
 
 
 def _share(row: dict, L: int) -> float:
@@ -260,7 +333,7 @@ def brackets(inp: dict, shared: dict, rules: dict, rows: list, armor: float, out
     for lo, hi in BRACKETS:
         ws = [weights_at(inp, shared, rules, L, outside) for L in range(lo, hi + 1)]
         m = {k: sum(w.get(k, 0.0) for w in ws) / len(ws) for k in ws[0]}
-        j, how = apply_judgments(m, inp, rows, lo, hi)
+        j, how = apply_judgments(m, inp, rows, lo, hi, shared["ruleset"])
         out.append({"from": lo, "to": hi, "weights": scorer_keys(j, inp, armor), "judged": how})
     return out
 

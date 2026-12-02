@@ -69,9 +69,9 @@ def test_demo_gear_at_46():
     """Nibbet at 46 (sessions_demo_46): a Shadow priest whose every piece is
     something a level-46 character got from a dungeon, a quest or his own
     trade, scored by the product's own Shadow weights (Leveling) at 60-70%
-    of the best his level can hold on average, at least one piece BiS (the
-    pieces were picked on ForeverDB's table; on our levelling weights, which
-    price intellect and spirit, one is still BiS and the average is 62%)."""
+    of the best his level can hold on average, two pieces BiS (the pieces
+    were picked on ForeverDB's table; on our levelling weights the necklace
+    and the slippers stay BiS)."""
     from wowstats import gear
 
     rows = generate.build_demo(END)
@@ -83,7 +83,7 @@ def test_demo_gear_at_46():
     assert len(pct) == 16
     avg = sum(pct.values()) / len(pct)
     assert 60 <= avg <= 70, (avg, pct)
-    assert sum(1 for v in pct.values() if v == 100) >= 1, (avg, pct)
+    assert [k for k, v in pct.items() if v == 100] == [2, 8], (avg, pct)  # Talvash's necklace, Black Slippers
     # His weapon is the Dreamstaff (his own enchanting, which glows in game);
     # the wand stays in the ranged slot.
     worn = {int(it["slot"]): int(it["item_id"]) for it in items}

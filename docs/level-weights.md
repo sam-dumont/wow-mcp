@@ -88,8 +88,10 @@ advice is left out.
   school 0.7, mp5 2.5, armour 0.1, a rating point 1 so 1% crit 14 and 1% hit 10; [Allakhazam's itemization
   page](https://camelot.allakhazam.com/wiki/Itemization_Formulas_(WoW)), stamina at its pre-Burning Crusade
   cost): tied with valued stats, their value; between two, the geometric mean of the nearest above and
-  below, never more than the one above; ranked last, half of the one above; ranked first, the one below
-  (the least the order allows). Judged top-down. The geometric mean because the two neighbours differ by a
+  below, never more than the one above; ranked below the last computed stat, half of the lowest computed
+  stat above, the same for every stat there (no halving of a halving); ranked first, the one below (the
+  least the order allows). Crit and hit never anchor a judgment (a rating moves with level). Judged
+  top-down. The hunter melee row never lifts strength over a stat the stamina row ranks above it. The geometric mean because the two neighbours differ by a
   ratio, not a difference; the cap because the guide's order is the judgment.
 - **Wand**: a wand DPS is worth the wanded share x the nuke's cast time / its coefficient in spell damage;
   spell damage never raises wand damage. The shares are THIN rows, not computed: main damage 0.75 (the
@@ -106,7 +108,7 @@ guide alone: shadow intellect 0.98 against 1.29, stamina 0.41 against 0.83; warl
 against 0.06; retribution spirit 1.96 against 0.28; feral intellect 0.22 against 0.89; shadow's wand 2.62
 against 0.87. The wand rows and arms and fury give the same numbers either way.
 
-36 rows: 10 STRONG, 18 SPLIT, 8 THIN. Four rest on one source or none: elemental's ranking (Warcraft
+36 rows: 10 STRONG, 21 SPLIT, 5 THIN. Four rest on one source or none: elemental's ranking (Warcraft
 Tavern's Forever guide), the finisher share (one Reddit thread), main and filler shares (none).
 
 | Spec | Judgment | Levels | What the guides say | Strength | Sources |
@@ -125,16 +127,16 @@ Tavern's Forever guide), the finisher share (one Reddit thread), main and filler
 | ROGUE/assassination | stamina | 1-59 | Stamina ranks below strength. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/rogue-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/rogue/leveling-tips), [Season of Discovery](https://www.icy-veins.com/wow-classic/assassination-rogue-dps-season-of-discovery-leveling) |
 | ROGUE/combat | stamina | 1-59 | Stamina ranks below strength. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/rogue-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/rogue/leveling-tips), [Season of Discovery](https://www.icy-veins.com/wow-classic/assassination-rogue-dps-season-of-discovery-leveling) |
 | ROGUE/subtlety | stamina | 1-59 | Stamina ranks below strength. | STRONG | [Forever](https://www.warcrafttavern.com/forever/guides/rogue-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/rogue/leveling-tips), [Season of Discovery](https://www.icy-veins.com/wow-classic/assassination-rogue-dps-season-of-discovery-leveling) |
-| HUNTER/beastmastery | stamina | 1-59 | Stamina ranks below spirit and above strength. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
-| HUNTER/marksmanship | stamina | 1-59 | Stamina ranks below spirit and above strength. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
-| HUNTER/survival | stamina | 1-59 | Stamina ranks below spirit and above strength. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
+| HUNTER/beastmastery | stamina | 1-59 | Stamina ranks below spirit and above strength. | SPLIT (chosen: an even split of two sources: the Forever guide breaks the tie; against: https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
+| HUNTER/marksmanship | stamina | 1-59 | Stamina ranks below spirit and above strength. | SPLIT (chosen: an even split of two sources: the Forever guide breaks the tie; against: https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
+| HUNTER/survival | stamina | 1-59 | Stamina ranks below spirit and above strength. | SPLIT (chosen: an even split of two sources: the Forever guide breaks the tie; against: https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) | [Forever](https://www.warcrafttavern.com/forever/guides/hunter-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips) |
 | PALADIN/retribution | stamina | 1-59 | Strength first, then spirit, agility, stamina, spell power, intellect. | SPLIT (chosen: the majority of independent sources: both Classic guides put spirit right after strength and stamina below agility; against: Warcraft Tavern (Forever)) | [Forever](https://www.warcrafttavern.com/forever/guides/paladin-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-paladin-leveling-guide), [Classic Era](https://www.wowhead.com/classic/guide/classes/paladin/leveling-tips) |
 | SHAMAN/enhancement | stamina | 1-59 | Stamina is not on the enhancement list; it ranks last. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/shaman-leveling/), [Classic Era](https://www.wowhead.com/classic/guide/classes/shaman/enhancement/leveling-tips) |
 | SHAMAN/elemental | stamina | 1-59 | Stamina ranks below spirit. | THIN | [Forever](https://www.warcrafttavern.com/forever/guides/shaman-leveling/) |
 | PRIEST/shadow | wand | 1-59 | The wand is the main damage until the early 40s, then a filler; no wand before level 5. Shares: 5-42 0.75; 43-59 0.25. | SPLIT (chosen: the majority: four of five have the wand as the main damage; the end levels named are 40, 45 and 'all the way' against the Forever guide's 'filler throughout': an even split around 40-45, so the middle, 42; against: Warcraft Tavern (Forever): filler throughout) | [Forever](https://www.warcrafttavern.com/forever/guides/priest-leveling/), [Classic Era](https://us.forums.blizzard.com/en/wow/t/classic-wand-vs-mind-blast/282607), [Classic Era](https://www.reddit.com/r/classicwow/comments/7iieiw/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-priest-leveling-guide), [Classic Era](https://forum.nostalrius.org/viewtopic.php?t=31668) |
-| WARLOCK/affliction | wand | 1-59 | After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes. Shares: 5-29 0.75; 30-59 0.04. | SPLIT (chosen: the majority: all four have the wand as the main damage early; the only end level any of them names is 29 (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/), [Forever](https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400) |
-| WARLOCK/demonology | wand | 1-59 | After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes. Shares: 5-29 0.75; 30-59 0.04. | SPLIT (chosen: the majority: all four have the wand as the main damage early; the only end level any of them names is 29 (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/), [Forever](https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400) |
-| WARLOCK/destruction | wand | 1-59 | After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes. Shares: 5-29 0.75; 30-59 0.04. | SPLIT (chosen: the majority: all four have the wand as the main damage early; the only end level any of them names is 29 (Warcraft Tavern's Forever guide)) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/), [Forever](https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400) |
+| WARLOCK/affliction | wand | 1-59 | After the DoTs the wand does the rest until level 44; from 45 Drain Life takes over and the wand only finishes. Shares: 5-44 0.75; 45-59 0.04. | SPLIT (chosen: the majority of what the sources record: all four have the wand as the main damage early; on when it stops, Warcraft Tavern's Forever guide says 29 and Icy Veins wands to the end, the other two name no level: an even split, so the middle, 44; against: https://www.warcrafttavern.com/forever/guides/warlock-leveling/ (until 29); https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide (to the end)) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/), [Forever](https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400) |
+| WARLOCK/demonology | wand | 1-59 | After the DoTs the wand does the rest until level 44; from 45 Drain Life takes over and the wand only finishes. Shares: 5-44 0.75; 45-59 0.04. | SPLIT (chosen: the majority of what the sources record: all four have the wand as the main damage early; on when it stops, Warcraft Tavern's Forever guide says 29 and Icy Veins wands to the end, the other two name no level: an even split, so the middle, 44; against: https://www.warcrafttavern.com/forever/guides/warlock-leveling/ (until 29); https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide (to the end)) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/), [Forever](https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400) |
+| WARLOCK/destruction | wand | 1-59 | After the DoTs the wand does the rest until level 44; from 45 Drain Life takes over and the wand only finishes. Shares: 5-44 0.75; 45-59 0.04. | SPLIT (chosen: the majority of what the sources record: all four have the wand as the main damage early; on when it stops, Warcraft Tavern's Forever guide says 29 and Icy Veins wands to the end, the other two name no level: an even split, so the middle, 44; against: https://www.warcrafttavern.com/forever/guides/warlock-leveling/ (until 29); https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide (to the end)) | [Forever](https://www.warcrafttavern.com/forever/guides/warlock-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/d0asfc/warlock_wanding_vs_shadow_bolt_vs_drain_life/), [Forever](https://us.forums.blizzard.com/en/wow/t/warlock-base-damage-far-behind-other-classes-wand-only-nearly-optimal/2378400) |
 | MAGE/arcane | wand | 1-59 | The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment. Shares: 5-59 0.04. | SPLIT (chosen: the majority: three of four have the wand only finish a creature; against: Blizzard forums: the wand often out-damages spells at low levels) | [Forever](https://www.warcrafttavern.com/forever/guides/mage-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/), [Classic Era](https://eu.forums.blizzard.com/en/wow/t/mages-when-leveling/161402) |
 | MAGE/fire | wand | 1-59 | The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment. Shares: 5-59 0.04. | SPLIT (chosen: the majority: three of four have the wand only finish a creature; against: Blizzard forums: the wand often out-damages spells at low levels) | [Forever](https://www.warcrafttavern.com/forever/guides/mage-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/), [Classic Era](https://eu.forums.blizzard.com/en/wow/t/mages-when-leveling/161402) |
 | MAGE/frost | wand | 1-59 | The wand only finishes a creature (its last few per cent of health) or covers a low-mana moment. Shares: 5-59 0.04. | SPLIT (chosen: the majority: three of four have the wand only finish a creature; against: Blizzard forums: the wand often out-damages spells at low levels) | [Forever](https://www.warcrafttavern.com/forever/guides/mage-leveling/), [Classic Era](https://www.icy-veins.com/wow-classic/classic-mage-leveling-guide), [Classic Era](https://www.reddit.com/r/classicwow/comments/a5sxca/wandheavy_mage_leveling/), [Classic Era](https://eu.forums.blizzard.com/en/wow/t/mages-when-leveling/161402) |
@@ -157,65 +159,99 @@ spirit). Wand per wand DPS.
 
 | Bracket | Int | Spi | Sta | mp5 | 1% crit | 1% hit | Wand DPS |
 |---|---|---|---|---|---|---|---|
-| 1-10 | 1.08 | 0.99 (0.43-1.56) | 0.50 | 1.82 | 0.8 | 0.7 | 1.57 |
-| 11-20 | 0.88 | 0.67 (0.29-1.05) | 0.33 | 1.22 | 1.2 | 1.0 | 2.62 |
-| 21-30 | 0.89 | 0.68 (0.29-1.07) | 0.34 | 1.25 | 2.0 | 1.7 | 2.62 |
-| 31-40 | 0.98 | 0.83 (0.35-1.30) | 0.41 | 1.51 | 3.2 | 2.7 | 2.62 |
-| 41-50 | 1.02 | 0.90 (0.39-1.42) | 0.45 | 1.65 | 5.0 | 4.2 | 1.22 |
-| 51-59 | 1.02 | 0.90 (0.39-1.41) | 0.45 | 1.64 | 7.0 | 6.0 | 0.87 |
+| 1-10 | 0.96 | 0.80 (0.34-1.25) | 0.60 | 1.46 | 0.8 | 0.7 | 1.57 |
+| 11-20 | 0.79 | 0.53 (0.23-0.84) | 0.40 | 0.98 | 1.2 | 1.0 | 2.62 |
+| 21-30 | 0.80 | 0.55 (0.23-0.86) | 0.41 | 1.00 | 2.0 | 1.7 | 2.62 |
+| 31-40 | 0.88 | 0.66 (0.28-1.04) | 0.50 | 1.21 | 3.2 | 2.7 | 2.62 |
+| 41-50 | 0.92 | 0.72 (0.31-1.13) | 0.54 | 1.32 | 5.0 | 4.2 | 1.22 |
+| 51-59 | 0.91 | 0.72 (0.31-1.13) | 0.54 | 1.32 | 7.0 | 6.0 | 0.87 |
 
 Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff of the Shade (+15 stamina, +37 shadow
-damage) at level 45: **61.3 against 43.8**; Lore wins at 15, 25, 35, 45 and 55.
+damage) at level 45: **57.6 against 45.1**; Lore wins at 15, 25, 35, 45 and 55.
 
 ## Every computed spec at 31-40
 
 | Spec | Reference = 1 | Top five at 31-40 per point (crit and hit per 1%, weapon and wand per DPS) | Stamina |
 |---|---|---|---|
-| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.51, Spell dmg 1.00 | 0.41 |
-| MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Int 1.16, Spell dmg 1.00, Arcane dmg 0.90 | 0.12 |
-| MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.59 | 0.09 |
-| MAGE/frost | Spell dmg | 1% hit 2.44, 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.61 | 0.10 |
-| WARLOCK/affliction | Spell dmg | 1% crit 1.10, Spell dmg 1.00, 1% hit 0.98, Shadow dmg 0.91, mp5 0.37 | 0.37 |
-| WARLOCK/demonology | Spell dmg | 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75, mp5 0.37 | 0.35 |
-| WARLOCK/destruction | Spell dmg | 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65, mp5 0.37 | 0.33 |
-| SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, Nature dmg 0.88, mp5 0.75 | 0.12 |
-| SHAMAN/enhancement | AP | 1% hit 18.11, Weapon DPS 14.17, 1% crit 10.42, Str 2.20, Agi 1.47 | 0.74 |
-| PALADIN/retribution | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, Str 2.40, Spi 1.96 | 1.92 |
-| PALADIN/protection | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, Str 2.40, Spi 1.96 | 1.92 |
-| DRUID/balance | Spell dmg | 1% hit 1.11, Spell dmg 1.00, 1% crit 0.97, Arcane dmg 0.62, Nature dmg 0.38 | 0.09 |
-| DRUID/feral | AP | Weapon DPS 8.64, 1% crit 6.17, 1% hit 4.17, Str 2.40, Agi 1.78 | 0.44 |
-| WARRIOR/arms | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, Sta 1.39 | 1.39 |
-| WARRIOR/fury | AP | 1% crit 11.11, 1% hit 10.09, Weapon DPS 8.88, Str 2.20, Sta 1.49 | 1.49 |
-| WARRIOR/protection | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, Sta 1.39 | 1.39 |
-| ROGUE/assassination | AP | Weapon DPS 7.33, 1% crit 6.92, 1% hit 5.13, Agi 1.55, Str 1.10 | 0.55 |
-| ROGUE/combat | AP | Weapon DPS 10.09, 1% crit 5.37, 1% hit 4.76, Agi 1.47, Str 1.10 | 0.55 |
-| ROGUE/subtlety | AP | Weapon DPS 8.24, 1% crit 5.34, 1% hit 4.09, Agi 1.46, Str 1.10 | 0.55 |
-| HUNTER/beastmastery | RAP | 1% crit 10.80, 1% hit 10.49, Weapon DPS 8.47, Agi 2.63, AP 1.05 | 0.10 |
-| HUNTER/marksmanship | RAP | Weapon DPS 9.80, 1% crit 9.64, 1% hit 8.79, Agi 2.59, AP 1.04 | 0.09 |
-| HUNTER/survival | RAP | 1% crit 10.32, Weapon DPS 9.46, 1% hit 8.04, Agi 3.02, AP 1.05 | 0.09 |
+| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.21, Spell dmg 1.00 | 0.50 |
+| MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Int 1.16, Spell dmg 1.00, Arcane dmg 0.90 | 0.15 |
+| MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.47 | 0.11 |
+| MAGE/frost | Spell dmg | 1% hit 2.44, 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.49 | 0.12 |
+| WARLOCK/affliction | Spell dmg | Wand DPS 2.63, 1% crit 1.10, Spell dmg 1.00, 1% hit 0.98, Shadow dmg 0.91 | 0.49 |
+| WARLOCK/demonology | Spell dmg | Wand DPS 2.63, 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75 | 0.47 |
+| WARLOCK/destruction | Spell dmg | Wand DPS 2.63, 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65 | 0.44 |
+| SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, Nature dmg 0.88, mp5 0.60 | 0.14 |
+| SHAMAN/enhancement | AP | 1% hit 18.11, Weapon DPS 14.17, 1% crit 10.42, Str 2.20, Int 1.89 | 1.10 |
+| PALADIN/retribution | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 1.92 |
+| PALADIN/protection | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 1.92 |
+| DRUID/balance | Spell dmg | 1% hit 1.11, Spell dmg 1.00, 1% crit 0.97, Arcane dmg 0.62, Nature dmg 0.38 | 0.11 |
+| DRUID/feral | AP | Weapon DPS 8.64, 1% crit 6.17, 1% hit 4.17, Str 2.40, mp5 2.22 | 0.89 |
+| WARRIOR/arms | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, Sta 2.00 | 2.00 |
+| WARRIOR/fury | AP | 1% crit 11.11, 1% hit 10.09, Weapon DPS 8.88, Str 2.20, Sta 2.00 | 2.00 |
+| WARRIOR/protection | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, Sta 2.00 | 2.00 |
+| ROGUE/assassination | AP | Weapon DPS 7.33, 1% crit 6.92, 1% hit 5.13, Agi 1.55, Str 1.10 | 0.82 |
+| ROGUE/combat | AP | Weapon DPS 10.09, 1% crit 5.37, 1% hit 4.76, Agi 1.47, Str 1.10 | 0.82 |
+| ROGUE/subtlety | AP | Weapon DPS 8.24, 1% crit 5.34, 1% hit 4.09, Agi 1.46, Str 1.10 | 0.82 |
+| HUNTER/beastmastery | RAP | 1% crit 10.80, 1% hit 10.49, Weapon DPS 8.47, mp5 3.12, Agi 2.63 | 1.25 |
+| HUNTER/marksmanship | RAP | Weapon DPS 9.80, 1% crit 9.64, 1% hit 8.79, mp5 3.12, Agi 2.59 | 1.25 |
+| HUNTER/survival | RAP | 1% crit 10.32, Weapon DPS 9.46, 1% hit 8.04, mp5 3.12, Agi 3.02 | 1.25 |
 
 ## What the checks say
 
-`tools/level_weights/checks.py` checks each table at levels 15, 25, 35, 45 and 55 against the statements it
-is built from: the majority's stat order (each tier at least the next, per item-budget point, among the
-stats that carry weight) plus weapon DPS, the wand and the main stat. A judged stat always keeps the order,
-so a failure is a computed stat the majority puts elsewhere:
+`tools/level_weights/checks.py` checks each table at levels 5, 15, 25, 35, 45 and 55 against the statements
+it is built from: the majority's stat order (each tier at least the next, per item-budget point, among the
+stats that carry weight; crit and hit left out, as the guides compare them per point), weapon DPS, the wand
+and the main stat; and one sanity statement, no ranked stat worth less than a tenth of the main stat per
+point. Failures:
 
 - **Arcane mage**: spirit below mp5. Spirit gives 1/8 mana a second only outside the five-second rule, mp5
   1/5 all the time: per budget point spirit beats mp5 only if more than 64% of the time is outside the rule
   (0.5 assumed).
-- **Elemental shaman** (one source): crit, ranked second, is below intellect and spirit up to 45 (1% of an
-  ungeared Lightning Bolt is small).
-- **Enhancement shaman** (two sources): hit first, then strength, intellect, crit, spell power, agility; the
-  simulator puts spell power and agility above crit per budget point.
 - **Retribution and protection paladins**: the simulator's spell damage (Holy Strike, the seal) is worth
   more per budget point than the spirit, agility and stamina the guides put above it.
-- **Rogues**: per budget point attack power (cost 0.5) beats agility, and 1% crit (cost 14) is below
-  agility; the guides' "crit > agility > attack power" reads per point. Per point the order fails only on
-  the simulator's strength (1.1) above attack power (1.0).
-- Everything else passes: shadow, fire, frost, the warlocks, balance, feral, the warriors, the hunters.
+- **Rogues**: per budget point attack power (cost 0.5) beats agility; per point the order fails only on the
+  simulator's strength (1.1) above attack power (1.0).
+- **Fury warrior at 15**: stamina, held under strength, falls just below agility.
+- **Warlocks and balance from 25** (the tenth): the computed spirit, the drinking time it saves, is under a
+  tenth of spell damage per point.
+- Everything else passes: shadow, fire, frost, elemental, enhancement, feral, arms, protection warrior, the
+  hunters.
 - **Gaps** (a weight under the check's threshold where ForeverDB and the addon have one): caster crit and
   hit below 30, beast mastery and early hunter stamina, hunter and elemental intellect at 15-25.
+
+## The ruleset
+
+The game's rules the tables pass through live in one place, the `ruleset` block of
+`data/level-weights-judgments.json`, each with its source, the patch date and Classic's value. Forever's
+patch of 1 December 2026 ([notes](https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026)):
+
+- **Health per stamina 15** (was 10, above 20 stamina). The guides ranked stamina when a point gave 10
+  health, so a judged stamina scales by 15 / 10, never above the stat the guide ranks over it (shadow
+  priest at 31-40: 0.41 to 0.50; arms 1.39 to 2.0, held at the tier above). A source dated on or after the
+  patch is not scaled. Item effects turn health into stamina at the same value.
+- **Drinks give 25% more mana.** The client tables hold the drinks before the patch, so D is theirs x 1.25:
+  casters' spirit and mp5 are worth a fifth less.
+- **Enemy damage +20% in the open world, +10% in dungeons of 50 and up; creature health unchanged.** Not
+  read by the tables (stamina is judged).
+
+`export.py --check` fails with a sentence when the stored tables were built with another ruleset, or when
+`data/kb/rules.json` carries one of these facts (`kb` names the rule) with another value: a knowledge base
+refresh that brings a new patch forces the tables to be built again.
+
+Limits: the 40 s kill is Polestar's route prior and was not re-derived for any creature change; the rest of
+the 1 December notes (class fixes, items) was not surveyed beyond what these tables read. The simulator's
+level-60 weights use 10 health per stamina (`sim/core/character.go:297`); DPS does not read health, so a
+re-pin would change only Life Tap's health cost, which the tables do not use.
+
+Other limits:
+
+- **The seam at 60.** Below 60 the score uses this table, at 60 ForeverDB's: two items can swap order at the ding.
+- **Hunter ranged weapon DPS** comes from the simulator's 60 weight per ranged DPS point over its RAP weight
+  (`rdps`), carried down like the rest; melee weapons count for hunters only through the melee row.
+- **Five specs are not modelled** (discipline and holy priest, holy paladin, restoration shaman and druid): they
+  keep ForeverDB's Leveling table at every level.
+- **The simulator is pinned before the 1 December 2026 patch** (WoWSims Forever d7a4d67): its level-60 weights
+  do not see the patch; the ruleset carries what the tables read.
 
 ## The addon string
 

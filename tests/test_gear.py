@@ -37,7 +37,7 @@ def ref():
 
 @pytest.fixture
 def priest_gear(ref):
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
     worn = gear.worn_from(ref, sheet()["items"], w)
     return w, worn
 
@@ -55,11 +55,11 @@ def test_leveling_weights(ref):
     """Shadow's Leveling weights: ForeverDB's rule on the class guide's
     (Stamina 0.8 x spell power 1, hit 1.2 x 0.7, Spirit 0.2 x 0.6, armour
     0.02 for cloth, a wand's DPS 1.5), the same at every level."""
-    w, info = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
+    w, info = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
     assert info["source"] == "https://foreverdb.net" and info["mode"] == "lvl"
     assert w["dmgheal"] == 1 and w["sta"] == 0.8 and w["hitRating"] == 0.84 and w["spi"] == 0.12
     assert w["armor"] == 0.02 and w["wand"] == 1.5 and not w.get("dps")
-    pve, _ = gear.weights_for(ref, "PRIEST", "shadow", "pve")
+    pve, _ = gear.weights_for(ref, "PRIEST", "shadow", "pve", None)
     assert pve["sta"] == 0.1 and pve["hitRating"] == 1.2 and not pve.get("wand")
 
 
@@ -329,17 +329,15 @@ def suffix_sheet(**kw) -> dict:
 def test_worn_random_suffix_scored_on_its_likely_suffix(ref):
     """No Battle.net stats: the cloak is scored on the median suffix of the
     fixed-stat uncommon cloaks around item level 30 for a Shadow priest,
-    not on its 21 armor alone: a cheap cape is an upgrade only over the guess."""
+    not on its 21 armor alone, so the cheap capes aren't upgrades."""
     a = gear.advise(ref, suffix_sheet(), level=32, every=True)
     back = next(s for s in a["slots"] if s["slot"] == 15)
     cur = back["current"]
     assert cur["random_suffix"] is True and cur["stats"] == {"armor": 21}  # its own stats shown, not the guess
     w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 32)
     assert gear.likely_suffix(ref, ref.item(ELDERS_CLOAK), w)
-    armor_only = gear.score_with({"inv": 16, "class": None, "stats": {"armor": 21}}, w, False)
-    assert cur["score"] > armor_only + 0.1  # the likely suffix counts on top of its 21 armor
-    # A cheap cape is an upgrade only over the guess, not over 21 armor (the model prices intellect low).
-    assert all(u["score"] > cur["score"] for u in a["upgrades_all"] if u["item_id"] == WOOLEN_CAPE)
+    assert cur["score"] > 3  # 0.69 on armor alone
+    assert not any(u["item_id"] == WOOLEN_CAPE for u in a["upgrades_all"])
     assert all(u["gain_pct"] is None for u in a["upgrades_all"] if u["slot"] == 15)
 
     # On its base stats alone (before), the cape was an upgrade.
@@ -351,16 +349,16 @@ def test_worn_random_suffix_scored_on_battlenet_stats(ref):
     """Battle.net's equipment answer for the same item: its real stats,
     a plain comparison (gain_pct back); for another item (changed since the
     daily refresh) it's ignored."""
-    real = gear.worn_stats({"back": {"item_id": ELDERS_CLOAK, "stats": {"SPIRIT": 1.0, "ARMOR": 21.0}}})
-    assert real == {15: {"item_id": ELDERS_CLOAK, "stats": {"spi": 1.0}}}
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
+    real = gear.worn_stats({"back": {"item_id": ELDERS_CLOAK, "stats": {"INTELLECT": 1.0, "ARMOR": 21.0}}})
+    assert real == {15: {"item_id": ELDERS_CLOAK, "stats": {"int": 1.0}}}
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
     worn = gear.worn_from(ref, suffix_sheet()["items"], w, real)
     assert 15 not in worn.unknown
     assert worn.score(15) == pytest.approx(gear.score_with(
-        {**ref.item(ELDERS_CLOAK), "stats": {"armor": 21, "spi": 1.0}}, w, False))
+        {**ref.item(ELDERS_CLOAK), "stats": {"armor": 21, "int": 1.0}}, w, False))
     a = gear.advise(ref, suffix_sheet(worn_stats=real), level=32, every=True)
     cur = next(s for s in a["slots"] if s["slot"] == 15)["current"]
-    assert cur["random_suffix"] is False and cur["stats"] == {"armor": 21, "spi": 1.0}
+    assert cur["random_suffix"] is False and cur["stats"] == {"armor": 21, "int": 1.0}
     cape = next(u for u in a["upgrades_all"] if u["item_id"] == WOOLEN_CAPE)  # a weak roll: the cape wins
     assert cape["gain_pct"] is not None and cape["vs_unknown"] is False
 
@@ -377,7 +375,7 @@ def test_candidate_random_suffix_only_for_drops(ref):
                 and k not in srcs)
     quest = next(int(k) for k, v in ref.data["items"].items() if v["quality"] == 2
                  and set(v["stats"]) <= {"armor", "dps"} and any(s["kind"] == "quest" for s in srcs.get(k, [])))
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
     assert gear.suffix_base(ref, drop, ref.item(drop))
     assert gear.item_for(ref, drop, w)["suffix"] == "likely"
     assert not gear.suffix_base(ref, quest, ref.item(quest))
@@ -863,14 +861,15 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
     a = gear.advise(ref, sh, level=25, spec="arms")
     bis = {s["slot"]: (s.get("bis") or {}).get("item_id") for s in a["slots"]}
     best = {s["slot"]: (s.get("best") or {}).get("item_id") for s in a["slots"]}
-    # Our levelling table for arms at 21-30 (wowstats.levelweights, 2026-12-02): stamina and strength ahead of
-    # agility as the guides' majority has it, so stamina-and-strength pieces now win shoulders, chest, waist, legs.
-    assert bis == {1: 250498, 2: 20442, 3: 4835, 5: 2870, 6: 14755, 7: 250523, 8: 271211, 9: 4438, 10: 16978,
-                   11: 13097, 12: 6414, 13: 274152, 14: 273298, 15: 6314, 16: 1976, 17: None, 18: 274092}
+    # Our levelling table for arms at 21-30 (wowstats.levelweights): stamina and strength ahead of agility as
+    # the guides' majority has it, stamina at 15 health a point, so stamina-and-strength pieces win chest,
+    # waist, feet, hands, and the trinkets count their stats.
+    assert bis == {1: 250498, 2: 20442, 3: 13131, 5: 2870, 6: 14755, 7: 250523, 8: 273842, 9: 4438, 10: 273810,
+                   11: 6414, 12: 13097, 13: 274152, 14: 273298, 15: 6314, 16: 1976, 17: None, 18: 274092}
     # Ranged: Sharpened Cutlery's "+1 Weapon Damage" counts at the DPS weights over a usual
     # speed, as the addon counts it (2026-12-02); before, Double-barreled Shotgun (2098), Dull Sawblade (285292) now.
-    assert best == {1: 250498, 2: 20442, 3: 4835, 5: 2870, 6: 273846, 7: 250523, 8: 271211, 9: 4438, 10: 16978,
-                    11: 13097, 12: 6414, 13: 274152, 14: 273298, 15: 6314, 16: 273817, 17: None, 18: 274092}
+    assert best == {1: 250498, 2: 20442, 3: 4835, 5: 2870, 6: 271201, 7: 250523, 8: 271211, 9: 4438, 10: 6906,
+                    11: 6414, 12: 13097, 13: 274152, 14: 273298, 15: 6314, 16: 273817, 17: None, 18: 285292}
     # The weapons as setups, an off hand at half its DPS weight.
     setups = {x["setup"]: x for x in a["weapon_setups"]}
     off = setups["main hand + off hand"]["parts"][1]

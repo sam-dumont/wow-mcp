@@ -30,7 +30,7 @@ def doc() -> dict:
 @pytest.fixture(scope="module")
 def fury() -> dict:
     ref = gear.reference()
-    return gear.weights_for(ref, "WARRIOR", "fury")[0]
+    return gear.weights_for(ref, "WARRIOR", "fury", gear.DEFAULT_MODE, None)[0]
 
 
 def test_check_passes_on_the_stored_file():
@@ -104,16 +104,17 @@ def test_health_on_use_needs_the_combat_log(fury):
     assert itemeffects.value(eff, "WARRIOR/fury", False, None) == {
         "stats": {}, "parts": [], "missing": [itemeffects.NEEDS_LOG]}
     got = itemeffects.value(eff, "WARRIOR/fury", False, FIGHTS)
-    # cycle 60 s, cooldown 300 s: a use every 5 pulls, 60 health a pull, 6 stamina
-    assert got["stats"] == {"sta": pytest.approx(6.0)}
+    # cycle 60 s, cooldown 300 s: a use every 5 pulls, 60 health a pull, 4 stamina at 15 health a point
+    # (Forever's 1 December 2026 patch, the levelling weights' ruleset)
+    assert got["stats"] == {"sta": pytest.approx(4.0)}
     assert "needs your combat log" in itemeffects.note(itemeffects.value(eff, "WARRIOR/fury", False, None))
 
 
 def test_when_struck_rate_and_stats():
     eff = {"facts": [{"type": "when_struck", "trigger_spell": 1, "chance": 0.05, "icd_s": 0, "rate_source": "client",
                       "lands": "health", "health": 100}]}
-    # 1 hit a second at 5%: 0.05 procs a second, 1 a 20 s fight, 100 health, 10 stamina
-    assert itemeffects.value(eff, None, False, FIGHTS)["stats"] == {"sta": pytest.approx(10.0)}
+    # 1 hit a second at 5%: 0.05 procs a second, 1 a 20 s fight, 100 health, 100 / 15 stamina
+    assert itemeffects.value(eff, None, False, FIGHTS)["stats"] == {"sta": pytest.approx(100 / 15)}
     assert itemeffects.proc_rate(1.0, 1.0, 9.0) == pytest.approx(0.1)  # the internal cooldown caps it
 
 
@@ -134,7 +135,7 @@ def test_on_use_stats_and_mana_need_no_fights():
 def test_a_stat_the_weights_ignore_is_not_shown_as_scored():
     """Protection's weights have no attack power: a value in it adds nothing, and the card says so."""
     ref = gear.reference()
-    prot = gear.weights_for(ref, "WARRIOR", "protection")[0]
+    prot = gear.weights_for(ref, "WARRIOR", "protection", gear.DEFAULT_MODE, None)[0]
     assert not gear.stat_weight(prot, "ap")
     info = {"inv": 13, "class": 2, "stats": {}, "effect": {"m": {"WARRIOR/protection": {"stat": "ap", "main": 307}}}}
     assert gear.score_with(info, prot) == 0
@@ -206,7 +207,7 @@ def test_an_era_item_with_an_effect_says_it_is_not_counted(doc):
     assert era
     info = {"inv": 12, "stats": {}, "effect": itemeffects.for_items()[era[0]]}
     ref = gear.reference()
-    w = gear.weights_for(ref, "WARRIOR", "fury")[0]
+    w = gear.weights_for(ref, "WARRIOR", "fury", gear.DEFAULT_MODE, None)[0]
     assert "not counted (an item Forever's own item tables don't list" in gear.effect_note(info, w)["effect"]
 
 

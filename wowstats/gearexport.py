@@ -190,7 +190,7 @@ def bracket_weights(cls: str, spec: str, mode: str, level: int | None) -> dict:
     Leveling mode below 60 for a modelled spec (wowstats.levelweights)."""
     w, _entry = _weights(cls, spec, mode)
     model = levelweights.for_level(cls, spec, level) if mode == "lvl" and level else None
-    return {**w, **model["weights"]} if model else dict(w)
+    return gear.on_model_scale(w, model["weights"]) if model else dict(w)
 
 
 def level_brackets(cls: str, spec: str, mode: str) -> list[tuple[int, dict]]:

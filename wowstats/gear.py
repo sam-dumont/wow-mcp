@@ -666,11 +666,12 @@ def modes_out(mode: str) -> dict:
     return {"key": mode, "label": MODES[mode], "choices": [{"key": k, "label": v} for k, v in MODES.items()]}
 
 
-def weights_for(ref: Reference, cls: str, key: str, mode: str = DEFAULT_MODE,
-                level: int | None = None) -> tuple[dict | None, dict | None]:
+def weights_for(ref: Reference, cls: str, key: str, mode: str,
+                level: int | None) -> tuple[dict | None, dict | None]:
     """The spec's weights in this mode, ready for score_with: weapon DPS
     counts on ranged weapons for hunters and on melee weapons for everyone
-    else (`rdps` / `dps`). ForeverDB's table, the same at every level,
+    else (`rdps` / `dps`). `level` is required (None: the table at 60) so
+    no caller scores below 60 with the wrong table. ForeverDB's table,
     except in the Leveling mode for a spec and level our own model covers
     (wowstats.levelweights, docs/level-weights.md): its weights for the
     stats it prices, ForeverDB's for the rest; `model` in the info says
@@ -682,7 +683,7 @@ def weights_for(ref: Reference, cls: str, key: str, mode: str = DEFAULT_MODE,
     w = dict(spec[mode])
     model = levelweights.for_level(cls, key, level) if mode == "lvl" and level else None
     if model:
-        w.update(model["weights"])
+        w = on_model_scale(w, model["weights"])
     if cls == "HUNTER":
         w["rdps"] = w.pop("dps", 0)
     w["_spec"] = f"{cls}/{key}"  # whose effect values score_with reads (wowstats.itemeffects)
@@ -697,6 +698,20 @@ def weights_for(ref: Reference, cls: str, key: str, mode: str = DEFAULT_MODE,
         info["model"] = {"levels": [model["from"], model["to"]], "estimate": model["estimate"],
                          "stats": sorted(model["weights"])}
     return w, info
+
+
+MAIN_STATS = ("str", "agi", "int", "sp")
+
+
+def on_model_scale(table: dict, model: dict) -> dict:
+    """ForeverDB's table with our model's weights over it. The stats the model
+    doesn't price (haste, expertise, spell penetration) keep ForeverDB's
+    value, carried to the model's scale by the main stat's ratio: the main
+    stat is ForeverDB's highest of strength, agility, intellect and spell
+    damage, and a leftover keeps its share of it."""
+    main = max(MAIN_STATS, key=lambda k: table.get(k) or 0)
+    f = (model.get(main) or 0) / table[main] if table.get(main) and model.get(main) else 1.0
+    return {**{k: round(v * f, 4) for k, v in table.items() if k not in model}, **model}
 
 
 def score_source(scoring: dict | None) -> dict:

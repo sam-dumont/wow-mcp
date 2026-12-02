@@ -72,7 +72,8 @@ def install(checkout: Path) -> None:
         t += "\nvar _ = zzeffects.References\n"
         for spec, (pkg, siml) in EXTRA.items():  # levelling builds the item-effects run has no preset for
             if src.parent.relative_to(fx.HARNESS / "adapters").as_posix() == pkg:
-                t = t.replace("\tzzlevelweights.Run(", f'\tspecs["{spec}"] = zzeffects.FromSIML(proto.Class_ClassHunter, '
+                t = t.replace("\tzzlevelweights.Run(",
+                              f'\tspecs["{spec}"] = zzeffects.FromSIML(proto.Class_ClassHunter, '
                               f'dir+"{siml}")\n\tzzlevelweights.References["{spec}"] = "ap+rap"\n\tzzlevelweights.Run(')
         (checkout / "sim" / src.parent.relative_to(fx.HARNESS / "adapters") / "zz_levelweights_test.go").write_text(t)
 

@@ -102,15 +102,15 @@
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
    "upgrade|10771",
-   "upgrade|273044",
+   "upgrade|17768",
    "upgrade|7713"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
+   "#up-11",
    "#up-16",
-   "#up-5",
    "#up-6"
   ],
   "prep": []
@@ -183,6 +183,7 @@
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
+   "upgrade|10025",
    "upgrade|10028",
    "upgrade|17768"
   ],
@@ -190,9 +191,9 @@
    "#dungeons",
    "#gear",
    "#levels",
+   "#up-1",
    "#up-11",
-   "#up-3",
-   "#up-5"
+   "#up-3"
   ],
   "prep": []
  },

@@ -87,6 +87,12 @@ def parse_flb(text: str) -> dict:
     return {k: float(v) for k, v in (p.split("=") for p in body.split(","))}
 
 
+def parse_flb_brackets(text: str) -> dict[int, dict]:
+    parts = text.split(";")
+    return {int(u): {k: float(v) for k, v in (p.split("=") for p in body.split(","))}
+            for u, body in (b.split(":", 1) for b in parts[4].split("/"))}
+
+
 def pawn_import(text: str, cls: str, setup: str) -> dict:
     """A Pawn tag read as the addon's import describes it: one to one names;
     hit, crit and haste pooled melee/spell (the larger); expertise per point
@@ -141,7 +147,7 @@ def items_for(cls: str) -> list[dict]:
 
 def ours(cls: str, spec: str, mode: str) -> dict:
     ref = type("R", (), {"spec_weights": staticmethod(lambda c, k: gear.weights_data()["specs"][c][k])})()
-    w, _ = gear.weights_for(ref, cls, spec, mode)
+    w, _ = gear.weights_for(ref, cls, spec, mode, None)
     return w
 
 
@@ -194,6 +200,21 @@ def test_flb_scores_items_as_we_do(cls, spec, mode):
         if it["inv"] in (13, 22) and it["stats"].get("dps"):
             assert addon_score(it, flb, off_hand=True, cls=cls) == pytest.approx(
                 gear.score_with(info(it), w, as_offhand=True), abs=1e-6), it["name"]
+
+
+@pytest.mark.parametrize(("cls", "spec", "mode"), [c for c in CASES if c[2] == "lvl"])
+def test_every_flb_bracket_scores_items_as_the_page_does_at_its_level(cls, spec, mode):
+    """Each exported bracket against gear.weights_for at its top level."""
+    ref = gear.reference()
+    items = items_for(cls)
+    for up_to, flb in parse_flb_brackets(gx.flb_string(cls, spec, mode, "dualwield")).items():
+        w, _ = gear.weights_for(ref, cls, spec, mode, None if up_to >= 60 else up_to)
+        for it in items:
+            # The string carries three decimals (gx._fmt), so each weight is off
+            # by at most 0.0005 and the score by that much per stat point.
+            bound = 5e-4 * sum(abs(v) for v in it["stats"].values()) + 1e-6
+            assert addon_score(it, flb, cls=cls) == pytest.approx(gear.score_with(info(it), w), abs=bound), \
+                (up_to, it["name"])
 
 
 @pytest.mark.parametrize(("cls", "spec", "mode"), CASES)

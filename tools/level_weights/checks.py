@@ -77,16 +77,9 @@ DOC = json.loads((gac.ROOT / "data" / "level-weights.json").read_text(encoding="
 
 
 def table(spec, L):
-    """Our bracket for L on top of ForeverDB's Leveling table, as gear.weights_for reads a wired spec."""
-    b = next((b for b in DOC["specs"][spec].get("brackets", []) if b["from"] <= L <= b["to"]), None)
-    w, _ = gear.weights_for(ref, *spec.split("/"), "lvl")
-    w = {k: v for k, v in w.items() if not k.startswith("_")}
-    if b:
-        mine = dict(b["weights"])
-        if spec.startswith("HUNTER/"):
-            mine["rdps"] = mine.pop("dps")
-        w.update(mine)
-    return w
+    """The weights the gear page scores with at L (gear.weights_for)."""
+    w, _ = gear.weights_for(ref, *spec.split("/"), "lvl", L)
+    return {k: v for k, v in w.items() if not k.startswith("_")}
 
 
 def norm(w):
@@ -95,7 +88,7 @@ def norm(w):
 
 
 def fdb(spec, mode):
-    w, _ = gear.weights_for(ref, *spec.split("/"), mode)
+    w, _ = gear.weights_for(ref, *spec.split("/"), mode, None)
     return {k: v for k, v in w.items() if not k.startswith("_")}
 
 
@@ -157,7 +150,9 @@ def order_asserts(spec):
     row = next((r for r in JUDG["rows"] if r.get("spec") == build and r["judgment"] == "stamina"), None)
     if not row:
         return []
-    rk = row["ranking"]
+    # A rating (crit, hit) is compared per point by the guides, never per budget point: left out, as it
+    # never anchors a judgment (wowstats.leveleasy._anchor).
+    rk = [t for t in ([s for s in tier if s not in ("crit", "hit")] for tier in row["ranking"]) if t]
 
     def ok(w):
         tiers = [[per_budget(w, s) for s in tier if per_budget(w, s) > 0.005] for tier in rk]
@@ -165,6 +160,26 @@ def order_asserts(spec):
         return all(min(a) >= max(b) * (1 - 1e-3) for a, b in zip(tiers, tiers[1:], strict=False))
 
     return [("the guides' order: " + " > ".join("/".join(t) for t in rk), ok)]
+
+
+SANE = 10  # a ranked stat at least a tenth of the main stat per point
+
+
+def sanity_asserts(spec):
+    """Two statements every table keeps whatever its sources: no stat the row ranks is worth less than a tenth
+    of the main stat per point (strength, agility, intellect or spell damage, the highest), and the row's own
+    order holds at level 5 too (a later row, hunter melee, cannot lift strength over it)."""
+    build = DOC["inputs"][spec]["build"]
+    row = next((r for r in JUDG["rows"] if r.get("spec") == build and r["judgment"] == "stamina"), None)
+    if not row:
+        return []
+    ranked = [s for tier in row["ranking"] for s in tier if s in ("str", "agi", "int", "spi", "sta", "mp5")]
+
+    def ok(w):
+        main = max(w.get(k, 0) or 0 for k in ("str", "agi", "int", "sp"))
+        return all((w.get(s, 0) or 0) * SANE >= main for s in ranked)
+
+    return [(f"every ranked stat ({', '.join(ranked)}) at least 1/{SANE} of the main stat per point", ok)]
 
 
 def pairs(spec, tables, L):
@@ -199,7 +214,7 @@ def run():
         if "brackets" not in s:
             continue
         cls, key = spec.split("/")
-        mine = {L: table(spec, L) for L in LEVELS}
+        mine = {L: table(spec, L) for L in (5, *LEVELS)}
         lvl, pve = fdb(spec, "lvl"), fdb(spec, "pve")
         ln = norm(lvl)
         gaps = set()
@@ -213,7 +228,8 @@ def run():
                     gaps.add(f"{k}@{L}")
         e = mine[35]
         asserts = [(n, bool(f(e))) for n, f in ASSERT.get(spec, []) + ASSERT.get(cls, [])]
-        asserts += [(f"{n} at {L}", bool(f(mine[L]))) for n, f in order_asserts(spec) for L in LEVELS]
+        asserts += [(f"{n} at {L}", bool(f(mine[L]))) for n, f in order_asserts(spec) for L in (5, *LEVELS)]
+        asserts += [(f"{n} at {L}", bool(f(mine[L]))) for n, f in sanity_asserts(spec) for L in (5, *LEVELS)]
         dis = {L: pairs(spec, {"easy": mine[L], "lvl": lvl, "pve": pve, "addon": addon_table(cls, key, L)}, L)
                for L in LEVELS}
         out[spec] = {"gaps": sorted(gaps), "asserts": asserts, "dis": dis,

@@ -110,7 +110,6 @@ def ref_inv(item_id: int) -> int:
 
 
 BUZZER_BLADE = 2169  # a one-handed dagger with spell power, worn in the main hand below
-BAELDUN_TANKARD = 286541  # the best off hand for the level 33 caster
 
 
 def one_hander() -> dict:
@@ -134,10 +133,12 @@ def test_an_off_hand_is_scored_with_the_main_hand_worn():
         # Nothing in the off hand: the gain is the off hand's own score.
         assert u["gain"] == pytest.approx(u["score"], abs=0.02), u
     # A better main hand the list knows of (Swinetusk Shank) never rides along:
-    # the top off hand is Bael'dun Tankard alone, 4 spirit, 3 stamina and its
-    # on-use 311 mp5 for 27 s every 10 minutes (14 mp5 on average).
-    top = max(offs, key=lambda u: u["gain"])
-    assert (top["item_id"], top["gain"]) == (BAELDUN_TANKARD, 25.66)
+    # every off hand's score is the item alone at the page's weights (a fixed-stat one; a random
+    # suffix scores on its likely suffix).
+    ref = gear.reference()
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 33)
+    for u in [u for u in offs if ref.item(u["item_id"])["stats"]]:
+        assert u["score"] == pytest.approx(gear.score_with(ref.item(u["item_id"]), w, True), abs=0.02), u
     # The Overview's move names the worn main hand, not one to get.
     reach = insights.in_reach({"upgrades": offs}, 33)
     assert reach
@@ -165,11 +166,14 @@ def test_the_mcp_gear_tool_scores_off_hands_with_the_main_hand_worn():
     finally:
         fake.close()
     assert out["level"] == 33
+    w, _ = gear.weights_for(gear.reference(), "PRIEST", "shadow", "lvl", 33)
     offs = [u for u in out["next_upgrades"] + out.get("buy_now", []) if u["slot"] == "Off hand"]
     assert offs
     for u in offs:
         assert u["together_with"] == "Buzzer Blade (main hand), which you wear", u
-        assert u["gain_points"] <= 25.66, u
+        it = gear.reference().item(u["item_id"])
+        if it["stats"]:
+            assert u["gain_points"] == pytest.approx(gear.score_with(it, w, True), abs=0.02), u
 
 
 # ---------------------------------------------------------------- 2. crafts

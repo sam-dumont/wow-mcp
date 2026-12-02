@@ -141,20 +141,23 @@ class Replay:
 
 
 class Scorer:
-    """The gear advice's score (ForeverDB's Leveling weights) for one class
-    and spec. The weights are the same at every level; `level` stays in the
-    signature for the replay."""
+    """The gear advice's score for one class and spec at each level: the
+    page's weights (gear.weights_for), so the replay picks what the page
+    would at that level."""
 
     def __init__(self, ref: gm.Reference, cls: str, key: str, mode: str = gm.DEFAULT_MODE):
-        self.ref, self.cls = ref, cls
-        self.w = gm.weights_for(ref, cls, key, mode)[0]
+        self.ref, self.cls, self.key, self.mode = ref, cls, key, mode
+        self._w: dict = {}
 
     def weights(self, level: int) -> dict | None:
-        return self.w
+        if level not in self._w:
+            self._w[level] = gm.weights_for(self.ref, self.cls, self.key, self.mode, level)[0]
+        return self._w[level]
 
     def score(self, item_id: int | None, level: int, slot: int) -> float:
         info = self.ref.item(item_id) if item_id else None
-        return gm.score_with(info, self.w, slot == gm.OFF) if info and self.w else 0.0
+        w = self.weights(level)
+        return gm.score_with(info, w, slot == gm.OFF) if info and w else 0.0
 
 
 def wearable_from(ref: gm.Reference, cls: str, info: dict, since: datetime, dings: list,

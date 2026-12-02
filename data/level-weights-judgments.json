@@ -1,6 +1,65 @@
 {
  "about": "Declared judgments for the levelling weights (docs/level-weights.md): what no formula gives, from what levelling guides agree on. A ranking row (judgment 'stamina', the guide's whole stat order) prices every stat the model does not compute: stamina and armour for every spec, intellect for every mana user (a bigger pool creates no mana), spirit and mp5 for a spender on a cooldown, spirit for a class without mana; a stat the guide leaves off ranks last. Then the wanded share by role (wand_role rows) and hunter melee. Strength: STRONG = three or more independent sources agree and none disagrees; SPLIT = sources disagree (the Forever-specific source wins, else the majority); THIN = fewer than three, none against. Hardcore-only advice is left out. Web pages are summarised in our words.",
- "rule": "A ranking becomes a number one way for every row (wowstats.leveleasy.judge): per item-budget point, a judged stat tied with computed stats takes their value; between two, the geometric mean of the nearest above and below; never more than the one above; ranked last, half of the one above; ranked first, the one below (the least the order allows). Judged top-down. Then times its own budget cost.",
+ "rule": "A ranking becomes a number one way for every row (wowstats.leveleasy.judge): per item-budget point, a judged stat tied with computed stats takes their value; between two, the geometric mean of the nearest above and below; never more than the one above; ranked below the last computed stat, half of the lowest computed stat above, the same for every stat there (never more than a judged stat above it); ranked first, the one below (the least the order allows). Crit and hit never anchor (a rating). Judged top-down. Then times its own budget cost.",
+ "ruleset": {
+  "about": "The game's rules the weights pass through, each with its source, the patch date it took effect and Classic's value. The one place they live: tools/level_weights/export.py reads them into data/level-weights.json, wowstats reads them from there. `kb` names the data/kb/rules.json rule that, once the knowledge base carries the same fact, export.py --check compares.",
+  "health_per_stamina": {
+   "value": 15,
+   "above_stamina": 20,
+   "classic": 10,
+   "since": "2026-12-01",
+   "source": "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026",
+   "patch": "WoW: Forever Hotfixes - December 1, 2026",
+   "says": "Stamina now provides 15 health per point (was 10 health per point) of Stamina above 20 points of Stamina.",
+   "used_by": "judged stamina, scaled by this value over the value its sources were written under; item effects' health to stamina (wowstats.itemeffects)",
+   "kb": {
+    "rule": "stats.health_per_stamina",
+    "key": "health_per_point"
+   }
+  },
+  "drink_mana": {
+   "value": 1.25,
+   "classic": 1.0,
+   "since": "2026-12-01",
+   "source": "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026",
+   "patch": "WoW: Forever Hotfixes - December 1, 2026",
+   "says": "Mana gained from drinks increased by 25%.",
+   "used_by": "the drink rate D (the client tables at the recorded build hold the drinks' values before the patch: Refreshing Spring Water 8.4 mana a second)",
+   "kb": {
+    "rule": "regen.drink_mana",
+    "key": "multiplier"
+   }
+  },
+  "enemy_damage": {
+   "open_world": 1.2,
+   "dungeon_50_plus": 1.1,
+   "dungeon_below_50": 1.0,
+   "classic": 1.0,
+   "since": "2026-12-01",
+   "source": "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026",
+   "patch": "WoW: Forever Hotfixes - December 1, 2026",
+   "says": "Damage done by all outdoor world enemies increased by 20%. Damage done by enemies in high-level (50+) dungeons increased by 10%. Enemies in lower-level dungeons have not been adjusted.",
+   "used_by": "nothing yet: stamina is judged, not computed from damage taken",
+   "kb": {
+    "rule": "creature.damage",
+    "key": "open_world"
+   }
+  },
+  "creature_health": {
+   "open_world": 1.0,
+   "dungeon": 1.0,
+   "classic": 1.0,
+   "since": null,
+   "source": "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026",
+   "patch": "WoW: Forever Hotfixes - December 1, 2026",
+   "says": "No change on 1 December 2026: the notes raise enemy damage (open world +20%, dungeons 50+ +10%), not enemy health. Kept here so a later change has its place; the 40 s kill prior was not re-derived.",
+   "used_by": "a kill's length (KILL_S x open_world): Spirit Tap's share of a kill",
+   "kb": {
+    "rule": "creature.health",
+    "key": "open_world"
+   }
+  }
+ },
  "budget": {
   "source": "https://camelot.allakhazam.com/wiki/Itemization_Formulas_(WoW)",
   "cost": {
@@ -911,7 +970,7 @@
     59
    ],
    "sentence": "Stamina ranks below spirit and above strength.",
-   "strength": "THIN",
+   "strength": "SPLIT",
    "ranking": [
     [
      "agi"
@@ -946,6 +1005,10 @@
      "version": "Classic Era",
      "says": "Agility = Spirit > Stamina = Intellect > Strength"
     }
+   ],
+   "chosen": "an even split of two sources: the Forever guide breaks the tie",
+   "dissent": [
+    "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips"
    ]
   },
   {
@@ -957,7 +1020,7 @@
     59
    ],
    "sentence": "Stamina ranks below spirit and above strength.",
-   "strength": "THIN",
+   "strength": "SPLIT",
    "ranking": [
     [
      "agi"
@@ -992,6 +1055,10 @@
      "version": "Classic Era",
      "says": "Agility = Spirit > Stamina = Intellect > Strength"
     }
+   ],
+   "chosen": "an even split of two sources: the Forever guide breaks the tie",
+   "dissent": [
+    "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips"
    ]
   },
   {
@@ -1003,7 +1070,7 @@
     59
    ],
    "sentence": "Stamina ranks below spirit and above strength.",
-   "strength": "THIN",
+   "strength": "SPLIT",
    "ranking": [
     [
      "agi"
@@ -1039,7 +1106,11 @@
      "says": "Agility = Spirit > Stamina = Intellect > Strength"
     }
    ],
-   "note": "Warcraft Tavern's own Survival build melees and ranks strength fourth; the levelling build here is ranged (Survival talents, ranged rotation), so the ranged builds' ranking applies."
+   "note": "Warcraft Tavern's own Survival build melees and ranks strength fourth; the levelling build here is ranged (Survival talents, ranged rotation), so the ranged builds' ranking applies.",
+   "chosen": "an even split of two sources: the Forever guide breaks the tie",
+   "dissent": [
+    "https://www.wowhead.com/classic/guide/classes/hunter/leveling-tips"
+   ]
   },
   {
    "id": "stamina:PALADIN/retribution",
@@ -1292,8 +1363,8 @@
     59
    ],
    "strength": "SPLIT",
-   "sentence": "After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes.",
-   "chosen": "the majority: all four have the wand as the main damage early; the only end level any of them names is 29 (Warcraft Tavern's Forever guide)",
+   "sentence": "After the DoTs the wand does the rest until level 44; from 45 Drain Life takes over and the wand only finishes.",
+   "chosen": "the majority of what the sources record: all four have the wand as the main damage early; on when it stops, Warcraft Tavern's Forever guide says 29 and Icy Veins wands to the end, the other two name no level: an even split, so the middle, 44",
    "share": [
     {
      "from": 1,
@@ -1303,12 +1374,12 @@
     },
     {
      "from": 5,
-     "to": 29,
+     "to": 44,
      "share": 0.75,
      "role": "main"
     },
     {
-     "from": 30,
+     "from": 45,
      "to": 59,
      "share": 0.04,
      "role": "finisher"
@@ -1336,7 +1407,10 @@
      "says": "wand-only nearly optimal early"
     }
    ],
-   "dissent": []
+   "dissent": [
+    "https://www.warcrafttavern.com/forever/guides/warlock-leveling/ (until 29)",
+    "https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide (to the end)"
+   ]
   },
   {
    "id": "wand:WARLOCK/demonology",
@@ -1347,8 +1421,8 @@
     59
    ],
    "strength": "SPLIT",
-   "sentence": "After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes.",
-   "chosen": "the majority: all four have the wand as the main damage early; the only end level any of them names is 29 (Warcraft Tavern's Forever guide)",
+   "sentence": "After the DoTs the wand does the rest until level 44; from 45 Drain Life takes over and the wand only finishes.",
+   "chosen": "the majority of what the sources record: all four have the wand as the main damage early; on when it stops, Warcraft Tavern's Forever guide says 29 and Icy Veins wands to the end, the other two name no level: an even split, so the middle, 44",
    "share": [
     {
      "from": 1,
@@ -1358,12 +1432,12 @@
     },
     {
      "from": 5,
-     "to": 29,
+     "to": 44,
      "share": 0.75,
      "role": "main"
     },
     {
-     "from": 30,
+     "from": 45,
      "to": 59,
      "share": 0.04,
      "role": "finisher"
@@ -1391,7 +1465,10 @@
      "says": "wand-only nearly optimal early"
     }
    ],
-   "dissent": []
+   "dissent": [
+    "https://www.warcrafttavern.com/forever/guides/warlock-leveling/ (until 29)",
+    "https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide (to the end)"
+   ]
   },
   {
    "id": "wand:WARLOCK/destruction",
@@ -1402,8 +1479,8 @@
     59
    ],
    "strength": "SPLIT",
-   "sentence": "After the DoTs the wand does the rest until level 29; from 30 Drain Life takes over and the wand only finishes.",
-   "chosen": "the majority: all four have the wand as the main damage early; the only end level any of them names is 29 (Warcraft Tavern's Forever guide)",
+   "sentence": "After the DoTs the wand does the rest until level 44; from 45 Drain Life takes over and the wand only finishes.",
+   "chosen": "the majority of what the sources record: all four have the wand as the main damage early; on when it stops, Warcraft Tavern's Forever guide says 29 and Icy Veins wands to the end, the other two name no level: an even split, so the middle, 44",
    "share": [
     {
      "from": 1,
@@ -1413,12 +1490,12 @@
     },
     {
      "from": 5,
-     "to": 29,
+     "to": 44,
      "share": 0.75,
      "role": "main"
     },
     {
-     "from": 30,
+     "from": 45,
      "to": 59,
      "share": 0.04,
      "role": "finisher"
@@ -1446,7 +1523,10 @@
      "says": "wand-only nearly optimal early"
     }
    ],
-   "dissent": []
+   "dissent": [
+    "https://www.warcrafttavern.com/forever/guides/warlock-leveling/ (until 29)",
+    "https://www.icy-veins.com/wow-classic/classic-warlock-leveling-guide (to the end)"
+   ]
   },
   {
    "id": "wand:MAGE/arcane",

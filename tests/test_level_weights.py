@@ -120,7 +120,8 @@ def test_the_wand_follows_its_judged_share(doc):
 def test_hunter_melee_counts_only_before_the_pet(doc):
     early, late = _bracket(doc, "HUNTER/beastmastery", 1), _bracket(doc, "HUNTER/beastmastery", 31)
     assert early["weights"]["str"] == early["weights"]["rap"] == 1.0
-    assert late["weights"]["str"] < late["weights"]["sta"]
+    # After the pet, strength is ranked last of the stamina row: never above stamina.
+    assert late["weights"]["str"] <= late["weights"]["sta"]
 
 
 def test_the_ranking_rule():
@@ -149,7 +150,7 @@ def test_every_judgment_row_is_declared_and_sourced():
 
 def test_leveling_mode_reads_the_model_for_a_covered_level():
     ref = gear.reference()
-    flat, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
+    flat, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
     w, info = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 45)
     model = levelweights.for_level("PRIEST", "shadow", 45)
     assert info["model"]["levels"] == [41, 50]
@@ -164,7 +165,7 @@ def test_leveling_mode_reads_the_model_for_a_covered_level():
 def test_everything_else_keeps_foreverdb(cls, key, mode, level):
     ref = gear.reference()
     w, info = gear.weights_for(ref, cls, key, mode, level)
-    assert (w, info) == gear.weights_for(ref, cls, key, mode)
+    assert (w, info) == gear.weights_for(ref, cls, key, mode, None)
     assert "model" not in info and gear.score_source(info) == gear.CREDIT
 
 
@@ -217,7 +218,9 @@ def test_regeneration_is_priced_by_the_drinking_time_it_saves(doc):
     r = leveleasy._rank(inp["spender"], 35)
     assert sh["drink_mana_s"]["35"] == 66.4  # Moonberry Juice, from the client's items
     v = leveleasy.mana_value(inp, sh, ex.RULES, 35)
-    assert v == pytest.approx(leveleasy._damage(r, 35) / (r["coef"] * 66.4))
+    # Forever's 1 December 2026 patch: drinks give 25% more (the ruleset).
+    assert sh["ruleset"]["drink_mana"]["value"] == 1.25
+    assert v == pytest.approx(leveleasy._damage(r, 35) / (r["coef"] * 66.4 * 1.25))
 
 
 def test_split_rows_show_the_other_rule_in_numbers(doc):
@@ -227,3 +230,78 @@ def test_split_rows_show_the_other_rule_in_numbers(doc):
             assert "dissent" in r and r["chosen"], r["id"]
             if "other_side" in r:
                 assert r["id"] in doc["specs"][r["spec"]]["split_other_side"], r["id"]
+
+
+def _with_health_per_stamina(doc, spec, value):
+    sh = json.loads(json.dumps(doc["shared"]))
+    sh["ruleset"]["health_per_stamina"]["value"] = value
+    return ex.compute(doc["inputs"][spec], sh, leveleasy.load_judgments())["brackets"]
+
+
+@pytest.mark.parametrize("spec", ["PRIEST/shadow", "WARLOCK/affliction", "WARRIOR/arms", "HUNTER/beastmastery"])
+def test_the_tables_follow_the_rulesets_health_per_stamina(doc, spec):
+    """The guides ranked stamina when a point gave 10 health; at 15 (Forever,
+    1 December 2026) the judged stamina is worth half as much again (held at
+    the stat the guide puts above it), and nothing else moves but a hunter's
+    melee strength, which the guides rank right under stamina."""
+    at10, at15 = (_with_health_per_stamina(doc, spec, v) for v in (10, 15))
+    follow = {"sta", "str", "ap"} if spec.startswith("HUNTER") else {"sta"}
+    for a, b in zip(at10, at15, strict=True):
+        assert a["weights"]["sta"] <= b["weights"]["sta"] <= a["weights"]["sta"] * 1.5 + 1e-4
+        assert {k: v for k, v in a["weights"].items() if k not in follow} == \
+               {k: v for k, v in b["weights"].items() if k not in follow}
+    moved = any(b["weights"]["sta"] > a["weights"]["sta"] for a, b in zip(at10, at15, strict=True))
+    # Beast mastery ranks stamina just under spirit and intellect, which share its value: held there.
+    assert moved != (spec == "HUNTER/beastmastery")
+    assert at15 == doc["specs"][spec]["brackets"]
+
+
+def test_a_source_written_after_the_change_is_not_scaled():
+    rs = leveleasy.load_judgments()["ruleset"]
+    old = {"version": "Forever", "date": "2026-11-20"}
+    new = {"version": "Forever", "date": "2026-12-05"}
+    classic = {"version": "Classic Era", "date": "2026-12-05"}
+    assert leveleasy.stamina_scale({"sources": [new]}, rs) == 1
+    assert leveleasy.stamina_scale({"sources": [old]}, rs) == 1.5 == leveleasy.stamina_scale({"sources": [classic]}, rs)
+
+
+def test_check_says_when_the_knowledge_base_disagrees(doc, tmp_path):
+    rs = leveleasy.load_judgments()["ruleset"]
+    kb = tmp_path / "rules.json"
+    kb.write_text(json.dumps({"rules": {"stats.health_per_stamina": {
+        "value": {"health_per_point": 20}, "source_url": "https://example.org/patch"}}}), encoding="utf-8")
+    bad = ex.ruleset_check(doc["shared"]["ruleset"], rs, kb)
+    assert bad == ["The knowledge base's stats.health_per_stamina says health_per_point is 20; the weights' "
+                   "ruleset (health_per_stamina) has 15: update the ruleset from https://example.org/patch and "
+                   "build the tables again."]
+    kb.write_text(json.dumps({"rules": {"stats.health_per_stamina": {"value": {"health_per_point": 15}}}}),
+                  encoding="utf-8")
+    assert ex.ruleset_check(doc["shared"]["ruleset"], rs, kb) == []
+    assert "changed since the tables were built" in ex.ruleset_check({}, rs, kb)[0]
+
+
+def test_the_history_replay_ranks_a_pair_as_the_page_does():
+    """The worn-gear replay (wowstats.history.Scorer) reads the page's weights
+    at each level: Staff of Lore over Staff of the Shade at 45 in both, and
+    the same scores."""
+    from wowstats import history
+
+    ref = gear.reference()
+    sc = history.Scorer(ref, "PRIEST", "shadow")
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", gear.DEFAULT_MODE, 45)
+    for item in (STAFF_OF_LORE, STAFF_OF_THE_SHADE):
+        assert sc.score(item, 45, gear.MAIN) == gear.score_with(ref.item(item), w, False)
+    assert sc.score(STAFF_OF_LORE, 45, gear.MAIN) > sc.score(STAFF_OF_THE_SHADE, 45, gear.MAIN)
+    assert sc.weights(45) != sc.weights(60)
+
+
+@pytest.mark.parametrize("cls,key", [("WARRIOR", "arms"), ("HUNTER", "beastmastery")])
+def test_stats_the_model_does_not_price_come_on_its_scale(cls, key):
+    """Haste and expertise keep ForeverDB's share of its main stat, on the
+    model's scale (gear.on_model_scale)."""
+    ref = gear.reference()
+    fdb = ref.spec_weights(cls, key)["lvl"]
+    w, _ = gear.weights_for(ref, cls, key, "lvl", 35)
+    main = "str" if cls == "WARRIOR" else "agi"
+    assert fdb[main] == 1
+    assert w["haste"] == pytest.approx(fdb["haste"] * w[main], abs=1e-3)

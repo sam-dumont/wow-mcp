@@ -258,13 +258,17 @@ def _cache(ref: gm.Reference) -> dict:
     return c
 
 
-def spec_weights(ref: gm.Reference, cls: str, key: str, mode: str = gm.DEFAULT_MODE) -> dict | None:
-    """A spec's ForeverDB weights in the mode: what its gear is made for."""
+def spec_weights(ref: gm.Reference, cls: str, key: str, mode: str) -> dict | None:
+    """A spec's ForeverDB weights in the mode (gear.weights_for with no
+    level): what its gear is made for. Built-for compares every spec's share
+    of an item, and five specs (the healers) have no levelling table: one
+    table for all keeps them on one scale. The character's own fit reads his
+    weights at his level (fit's `w`)."""
     c = _cache(ref)
     mode = gm.mode_key(mode)
     k = ("w", cls, key, mode)
     if k not in c:
-        c[k] = gm.weights_for(ref, cls, key, mode)[0]
+        c[k] = gm.weights_for(ref, cls, key, mode, None)[0]
     return c[k]
 
 

@@ -176,10 +176,10 @@ def test_the_interval_joins_keep_one_row_per_record_and_reading(built):
 
 
 def test_per_slot_says_worn_against_best_upgrade():
-    """The demo priest's waist: his own Fiery Cord (Fire spell power) at 56% on our
+    """The demo priest's waist: his own Fiery Cord (Fire spell power) at 55% on our
     Shadow levelling weights, which price its 8 intellect, 6 spirit and 8 stamina, so
     a caster's cord now reads as fit for him ("yes"); the Black Cord of the same set
-    at 100% wearable now: the page's '56% → 100% on your waist'. Rings: two worn, the
+    at 100% wearable now: the page's '55% → 100% on your waist'. Rings: two worn, the
     weaker named."""
     rows = D.base_rows()
     db = prep.build([dict(r) for r in rows], D.CHAR, route.reference(), advice=analysis.advice_for(rows, D.CHAR, {}))
@@ -187,7 +187,7 @@ def test_per_slot_says_worn_against_best_upgrade():
     cols, got, _ = ro.run("SELECT * FROM per_slot", 100)
     slot = {r[0]: dict(zip(cols, r, strict=True)) for r in got}
     waist = slot["Waist"]
-    assert (waist["worn_item"], waist["worn_fit"], waist["upgrade_bis_pct_worn"]) == ("Fiery Cord", "yes", 56)
+    assert (waist["worn_item"], waist["worn_fit"], waist["upgrade_bis_pct_worn"]) == ("Fiery Cord", "yes", 55)
     assert (waist["best_upgrade"], waist["best_upgrade_bis_pct"]) == ("Black Cord", 100)
     assert slot["Finger"]["worn_items"] == 2
     weaker = db.execute("SELECT name FROM gear WHERE slot_name = 'Finger' ORDER BY score, slot LIMIT 1").fetchone()[0]

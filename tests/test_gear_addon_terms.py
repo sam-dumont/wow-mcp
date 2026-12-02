@@ -25,7 +25,7 @@ def test_weapon_damage_is_worth_the_dps_weight_over_a_usual_speed():
 
 def test_edgemasters_handguards_score_their_weapon_damage():
     ref = gear.reference()
-    w, _ = gear.weights_for(ref, "WARRIOR", "fury", "lvl")
+    w, _ = gear.weights_for(ref, "WARRIOR", "fury", "lvl", None)
     item = ref.item(14551)
     assert item["stats"]["wpndmg"] == 1
     without = {**item, "stats": {k: v for k, v in item["stats"].items() if k != "wpndmg"}}

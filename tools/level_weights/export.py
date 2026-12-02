@@ -322,7 +322,7 @@ def compute(inp: dict, shared: dict, judgments: dict) -> dict:
     rows = [r for r in judgments["rows"] if r.get("spec") == inp["build"]]
     br = le.brackets(inp, shared, RULES, rows, inp["armor"])
     lo, hi = (le.brackets(inp, shared, RULES, rows, inp["armor"], outside=o) for o in (0.0, 1.0))
-    for b, b0, b1 in zip(br, lo, hi):
+    for b, b0, b1 in zip(br, lo, hi, strict=True):
         b["outside_5sr_range"] = {k: [b0["weights"][k], b1["weights"][k]] for k in ("spi", "int", "sta")
                                   if b0["weights"][k] != b1["weights"][k]}
     other = {}
@@ -347,6 +347,7 @@ def build(wago: Path, sod: Path) -> dict:
     shared["drink_mana_s"] = drink_rate(client["drinks"])
     shared["drinks"] = client["drinks"]
     judgments = le.load_judgments()
+    shared["ruleset"] = judgments["ruleset"]
     inputs, specs = {}, {}
     for spec, decl in levelspecs.DECLARED.items():
         if SIM_BUILD.get(_build(spec), _build(spec)) not in sim or spec != _build(spec) and decl["why"].startswith(
@@ -392,10 +393,37 @@ def check(path: Path = OUT) -> list[str]:
     if doc.get("rules") != json.loads(json.dumps(RULES)):
         bad.append("the stored rules differ from RULES: build again")
     judgments = le.load_judgments()
+    bad += ruleset_check(doc.get("shared", {}).get("ruleset"), judgments["ruleset"])
     for spec, inp in (doc.get("inputs") or {}).items():
         again = json.loads(json.dumps(compute(inp, doc["shared"], judgments)))
         if again["brackets"] != doc["specs"][spec]["brackets"]:
             bad.append(f"{spec}: the brackets don't follow from the stored inputs and judgments")
+    return bad
+
+
+KB_RULES = ROOT / "data" / "kb" / "rules.json"
+
+
+def ruleset_check(stored: dict | None, ruleset: dict, kb_path: Path = KB_RULES) -> list[str]:
+    """The ruleset the tables were built with against the one in the judgments file, and each fact
+    against the knowledge base's rule for it once the KB carries one: a refresh that brings a new
+    patch fails here until the ruleset is updated and the tables built again."""
+    bad = []
+    if stored != ruleset:
+        bad.append("The ruleset in data/level-weights-judgments.json changed since the tables were built: "
+                   "build them again (tools/level_weights/export.py --wago DIR --sod DIR).")
+    kb = (json.loads(kb_path.read_text(encoding="utf-8")).get("rules") or {}) if kb_path.exists() else {}
+    for name, fact in ruleset.items():
+        link = fact.get("kb") if isinstance(fact, dict) else None
+        rule = kb.get(link["rule"]) if link else None
+        if not rule:
+            continue
+        theirs = (rule.get("value") or {}).get(link["key"])
+        ours = fact.get("value", fact.get(link["key"]))
+        if theirs is not None and theirs != ours:
+            bad.append(f"The knowledge base's {link['rule']} says {link['key']} is {theirs}; the weights' ruleset "
+                       f"({name}) has {ours}: update the ruleset from {rule.get('source_url') or 'its source'} "
+                       f"and build the tables again.")
     return bad
 
 
