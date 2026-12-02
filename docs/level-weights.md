@@ -47,7 +47,7 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
 
 | Rule | What it does | Source |
 |---|---|---|
-| Mana is damage (casters' spirit and mp5) | A caster spams a nuke with no cooldown, so one mana a second regenerated is worth the nuke's damage per mana, over what one spell damage adds a second (coefficient / cast time). Spirit: 1/8 mana a second outside the five-second rule. mp5: a fifth of a mana a second | Spells: Forever client tables (SpellEffect, SpellLevels, SpellMisc, SpellCastTimes, SpellPower) at 1.60.1.71139. Spirit's rate: WoWSims Forever `sim/core/mana.go` (6.25 + Spirit/8 a second, every class) |
+| Regeneration is drinking time saved (casters' spirit and mp5) | In steady state a kill-and-rest cycle drinks back what it spends, so a mana regenerated is a mana not drunk: one mana a second saves 1/D seconds of rest a second (D: the drink's mana a second at L). A point of spell damage cuts the casts, and so both the casting and the mana to drink back, by coefficient / nuke damage. One mana a second = nuke damage / (coefficient x D) spell damage, whatever the cycle's length. Spirit: 1/8 mana a second outside the five-second rule. mp5: a fifth of a mana a second. The first versions priced a mana as extra casts, which ignored that the casts' mana is drunk back | Drinks: the Forever client's items with a vendor price whose use is a mana regeneration aura (SpellEffect 6, aura 85: points per 5 s), the usual drink of each required level (Refreshing Spring Water 8.4 mana a second at 1, Moonberry Juice 66.4 at 35, Morning Glory Dew 97.8 at 45, 140 at 55). Spells: Forever client tables at 1.60.1.71139. Spirit's rate: WoWSims Forever `sim/core/mana.go` (6.25 + Spirit/8 a second, every class) |
 | A pool is not a rate | Intellect's mana (and stamina's health) is a pool: in steady state everything spent is drunk or eaten back, so a bigger pool only delays the next drink. Intellect is priced by the guide's ranking, never below its crit part; Life Tap gives stamina nothing (the health it converts is eaten back). A spender on a cooldown (ret, enhancement, hunters) gets no extra casts from more mana, so their spirit and mp5 are ranked too | the steady-state argument; the first version counted 15 mana an intellect once per 40 s kill, which made intellect a regeneration rate and put it at 1.4 to 3.1 spell damage for a shadow priest |
 | The nuke | Priest: Smite, Mind Blast from 10. Mage: Fireball, then Frostbolt (frost, arcane) or Fireball (fire). Warlock: Shadow Bolt. Balance: Wrath. Elemental: Lightning Bolt | the guides' levelling rotations; ranks and trainer levels from `data/class-reference.json` |
 | Spirit Tap (shadow) | For 15 s after a kill spirit counts double and half the regeneration goes on while casting | Forever client: talent 15270, aura 15271 (+100% spirit, aura 134 at 50%), 5 ranks at 20% each; 15 s over a 40 s kill (Polestar's route prior) |
@@ -56,7 +56,9 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
 | Levelling build | Protection warrior levels as arms, protection paladin as retribution; survival as the simulator's ranged Survival build (`sv.siml`) | `wowstats/levelspecs.py`; Warcraft Tavern's Forever guides for tanks; the owner for ranged survival |
 | Low-level penalty | A rank below 20 loses 3.75% of its coefficient a level under 20 | cMaNGOS CalculateLevelPenalty |
 
-**The one assumption**: the share of a kill's time spent outside the five-second rule (drinking, running,
+**Assumptions, once.** Mana is what sets the rest (the cycle drinks back what it spends; health is eaten at
+the same time); the trade above is first order (small changes, no other downtime); Spirit Tap's 15 s over a
+40 s kill (Polestar's route prior). **The one free number**: the share of a kill's time spent outside the five-second rule (drinking, running,
 looting, wanding). No public source; 0.5. Each bracket stores the range of spirit (and of what depends on it)
 over 0 to 1 (`outside_5sr_range`).
 
@@ -92,6 +94,13 @@ Hardcore-only advice is left out.
 - **Hunter melee**: before the pet (1-10) melee attack power ranks with attack power; after, strength and
   melee attack power rank last (1 strength = 1 melee attack power for hunters; the scorer's `ap` is melee
   plus ranged).
+
+Each SPLIT row also stores what the other source rule would give (`other_side`; the weights in
+`split_other_side` of `data/level-weights.json`). The chosen side stays until the owner decides. At 31-40,
+per point: shadow intellect 1.29 -> 0.98 and stamina 0.83 -> 0.41 under the majority; warlock stamina
+0.06 -> 0.33-0.37; retribution spirit 0.28 -> 1.96; feral intellect 0.89 -> 0.22; the warlocks' wand
+0.14 -> 1.38 (main until 35); shadow's wand 2.62 -> 0.87 under "Forever guide first" (filler). Arms and
+fury: the same numbers either way.
 
 36 rows: 10 STRONG, 18 SPLIT, 8 THIN. Four rest on one source or none: elemental's ranking (Warcraft
 Tavern's Forever guide), the finisher share (one Reddit thread), main and filler shares (none).
@@ -143,32 +152,32 @@ Stamina/Spirit > Armor", so intellect ties with spell damage per budget point. W
 
 | Bracket | Int | Spi | Sta | mp5 | 1% crit | 1% hit | Wand DPS |
 |---|---|---|---|---|---|---|---|
-| 1-10 | 1.29 | 0.85 (0.36-1.33) | 0.85 | 1.55 | 0.8 | 0.7 | 1.57 |
-| 11-20 | 1.29 | 0.45 (0.19-0.70) | 0.45 | 0.82 | 1.2 | 1.0 | 2.62 |
-| 21-30 | 1.29 | 0.37 (0.16-0.59) | 0.37 | 0.68 | 2.0 | 1.7 | 2.62 |
-| 31-40 | 1.29 | 0.41 (0.18-0.65) | 0.41 | 0.75 | 3.2 | 2.7 | 2.62 |
-| 41-50 | 1.29 | 0.46 (0.20-0.72) | 0.46 | 0.84 | 5.0 | 4.2 | 1.22 |
-| 51-59 | 1.29 | 0.51 (0.22-0.80) | 0.51 | 0.93 | 7.0 | 6.0 | 0.87 |
+| 1-10 | 1.29 | 0.99 (0.43-1.56) | 0.99 | 1.82 | 0.8 | 0.7 | 1.57 |
+| 11-20 | 1.29 | 0.67 (0.29-1.05) | 0.67 | 1.22 | 1.2 | 1.0 | 2.62 |
+| 21-30 | 1.29 | 0.68 (0.29-1.07) | 0.68 | 1.25 | 2.0 | 1.7 | 2.62 |
+| 31-40 | 1.29 | 0.83 (0.35-1.30) | 0.83 | 1.51 | 3.2 | 2.7 | 2.62 |
+| 41-50 | 1.29 | 0.90 (0.39-1.42) | 0.90 | 1.65 | 5.0 | 4.2 | 1.22 |
+| 51-59 | 1.29 | 0.90 (0.39-1.41) | 0.90 | 1.64 | 7.0 | 6.0 | 0.87 |
 
 Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff of the Shade (+15 stamina, +37 shadow
-damage) at level 45: **54.7 against 43.9**.
+damage) at level 45: **62.7 against 50.5**; Lore wins at 15, 25, 35, 45 and 55.
 
 ## Every computed spec at 31-40
 
 | Spec | Reference = 1 | Top five at 31-40 per point (crit and hit per 1%, weapon and wand per DPS) | Stamina | Status |
 |---|---|---|---|---|
-| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, Int 1.29, Spell dmg 1.00 | 0.41 | wired |
-| MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Int 1.16, Spell dmg 1.00, Arcane dmg 0.90 | 0.16 | not wired |
-| MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.60 | 0.21 | not wired |
-| MAGE/frost | Spell dmg | 1% hit 2.44, 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.80 | 0.28 | not wired |
-| WARLOCK/affliction | Spell dmg | 1% crit 1.10, Spell dmg 1.00, 1% hit 0.98, Shadow dmg 0.91, mp5 0.35 | 0.06 | not wired |
-| WARLOCK/demonology | Spell dmg | 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75, mp5 0.35 | 0.06 | not wired |
-| WARLOCK/destruction | Spell dmg | 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65, mp5 0.35 | 0.06 | not wired |
-| SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, mp5 0.97, Nature dmg 0.88 | 0.15 | not wired |
+| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.51, Int 1.29 | 0.83 | wired |
+| MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Int 1.16, Spell dmg 1.00, Arcane dmg 0.90 | 0.12 | not wired |
+| MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.59 | 0.21 | not wired |
+| MAGE/frost | Spell dmg | 1% hit 2.44, 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.61 | 0.22 | not wired |
+| WARLOCK/affliction | Spell dmg | 1% crit 1.10, Spell dmg 1.00, 1% hit 0.98, Shadow dmg 0.91, mp5 0.37 | 0.06 | not wired |
+| WARLOCK/demonology | Spell dmg | 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75, mp5 0.37 | 0.06 | not wired |
+| WARLOCK/destruction | Spell dmg | 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65, mp5 0.37 | 0.06 | not wired |
+| SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, Nature dmg 0.88, mp5 0.75 | 0.12 | not wired |
 | SHAMAN/enhancement | AP | 1% hit 18.11, Weapon DPS 14.17, 1% crit 10.42, Str 2.20, Agi 1.47 | 0.74 | not wired |
 | PALADIN/retribution | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, Str 2.40, Sta 2.00 | 2.00 | not wired |
 | PALADIN/protection | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, Str 2.40, Sta 2.00 | 2.00 | not wired |
-| DRUID/balance | Spell dmg | 1% hit 1.11, Spell dmg 1.00, 1% crit 0.97, Arcane dmg 0.62, mp5 0.48 | 0.15 | not wired |
+| DRUID/balance | Spell dmg | 1% hit 1.11, Spell dmg 1.00, 1% crit 0.97, Arcane dmg 0.62, Nature dmg 0.38 | 0.09 | not wired |
 | DRUID/feral | AP | Weapon DPS 8.64, 1% crit 6.17, 1% hit 4.17, Str 2.40, Agi 1.78 | 0.89 | not wired |
 | WARRIOR/arms | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, Sta 1.39 | 1.39 | not wired |
 | WARRIOR/fury | AP | 1% crit 11.11, 1% hit 10.09, Weapon DPS 8.88, Str 2.20, Sta 1.49 | 1.49 | not wired |

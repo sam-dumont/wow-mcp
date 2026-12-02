@@ -209,3 +209,21 @@ def test_the_simulators_60_weights_cover_its_specs():
     for spec, s in sim.items():
         ref = {"StatSpellDamage": "sp", "StatAttackPower": "ap", "StatRangedAttackPower": "rap"}[s["reference"]]
         assert abs(s["ep"][ref] - 1) < 1e-9, spec
+
+
+def test_regeneration_is_priced_by_the_drinking_time_it_saves(doc):
+    """A mana a second saves 1/D seconds of rest; a spell damage point saves
+    coefficient/damage of the cycle: their ratio is damage / (coef x D)."""
+    inp, sh = doc["inputs"]["PRIEST/shadow"], doc["shared"]
+    r = leveleasy._rank(inp["spender"], 35)
+    assert sh["drink_mana_s"]["35"] == 66.4  # Moonberry Juice, from the client's items
+    v = leveleasy.mana_value(inp, sh, ex.RULES, 35)
+    assert v == pytest.approx(leveleasy._damage(r, 35) / (r["coef"] * 66.4))
+
+
+def test_split_rows_show_the_other_rule_in_numbers(doc):
+    j = leveleasy.load_judgments()
+    for r in j["rows"]:
+        if r["strength"] == "SPLIT":
+            assert r["other_side"]["rule"], r["id"]
+            assert r["id"] in doc["specs"][r["spec"]]["split_other_side"], r["id"]

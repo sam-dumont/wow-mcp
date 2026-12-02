@@ -12,12 +12,13 @@ the three things no formula gives. No per-spec code, no player data.
     preset whose gear caps hit takes hit from the run without its hit gear;
   - agility's crit part by crit per agility at L against 60 (the client
     tables' shape, anchored on the simulator's own 60 value).
-- Mana is damage for a caster's regeneration: a nuke with no cooldown, so a
-  mana a second is worth the nuke's damage per mana over what a point of
-  spell damage adds a second (coefficient over cast time): spirit 1/8 mana a
-  second (Forever's rate, every class) x the share of time outside the
-  five-second rule (OUTSIDE_5SR, the one assumption), Spirit Tap included;
-  mp5 a fifth of a mana a second.
+- Regeneration is drinking time saved (`mana_value`): in steady state what
+  a cycle spends is drunk back, so a mana regenerated saves 1 / (the drink's
+  mana a second) of rest, against a point of spell damage cutting the casts
+  and their mana by coefficient / nuke damage. Spirit 1/8 mana a second
+  (Forever's rate, every class) x the share of time outside the five-second
+  rule (OUTSIDE_5SR, the one assumption), Spirit Tap included; mp5 a fifth
+  of a mana a second.
 - A pool is not a rate: everything spent is drunk or eaten back, so
   intellect (and stamina, Life Tap or not) is judged, intellect never below
   its crit part. A spender on a cooldown gets no extra casts from mana, so
@@ -67,20 +68,18 @@ def _mana(r: dict, L: int, base_mana: dict) -> float:
 
 
 def mana_value(inp: dict, shared: dict, rules: dict, L: int) -> float:
-    """Caster: reference-stat points one mana a second is worth at L.
-    Physical: the spender's damage per mana at L over at 60."""
-    bm = shared["base_mana"][inp["class"]]
+    """Spell damage one mana a second of regeneration is worth at L (a caster).
+    Steady state: a kill-and-rest cycle drinks back what it spends, so a mana
+    regenerated is a mana not drunk, 1 / D seconds saved (D: the drink's mana
+    a second at L). A point of spell damage cuts the casts, and so both the
+    casting time and the mana to drink back, by coefficient / nuke damage of
+    the whole cycle. Per second of cycle: (1 / D) / (coefficient / damage) =
+    damage / (coefficient x D), independent of the cycle's length."""
     r = _rank(inp["spender"], L)
-    if inp["kind"] == "physical":
-        r60 = _rank(inp["spender"], 60)
-        if not r:
-            return 0.0
-        return (_damage(r, L) / _mana(r, L, bm)) / (_damage(r60, 60) / _mana(r60, 60, bm))
     pen = rules["low_level_penalty"]
     coef = r["coef"] * (max(0.0, 1 - (pen["below"] - r["spell_level"]) * pen["per_level"])
                         if r["spell_level"] < pen["below"] else 1.0)
-    cast = max(rules["gcd_s"], r["cast_s"])
-    return (_damage(r, L) / _mana(r, L, bm)) / (coef / cast)
+    return _damage(r, L) / (coef * shared["drink_mana_s"][str(L)])
 
 
 def damage_scale(inp: dict, L: int) -> float:

@@ -63,7 +63,29 @@
      "says": "Spell Power, Mp5, Intellect, Spirit; stamina not ranked"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "sp",
+      "school"
+     ],
+     [
+      "int"
+     ],
+     [
+      "spi"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "armor"
+     ]
+    ],
+    "why": "Spell power above intellect in all three; spirit below intellect in two; stamina last in two"
+   }
   },
   {
    "id": "stamina:MAGE/fire",
@@ -112,7 +134,31 @@
      "says": "Stamina useful in PvP; otherwise kill from range"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "sp"
+     ],
+     [
+      "int"
+     ],
+     [
+      "mp5"
+     ],
+     [
+      "spi"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "armor"
+     ]
+    ],
+    "why": "Wowhead has spirit at least stamina; Icy Veins puts stamina aside outside PvP"
+   }
   },
   {
    "id": "stamina:MAGE/frost",
@@ -161,7 +207,31 @@
      "says": "Stamina useful in PvP; otherwise kill from range"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "sp"
+     ],
+     [
+      "int"
+     ],
+     [
+      "mp5"
+     ],
+     [
+      "spi"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "armor"
+     ]
+    ],
+    "why": "Wowhead has spirit at least stamina; Icy Veins puts stamina aside outside PvP"
+   }
   },
   {
    "id": "stamina:MAGE/arcane",
@@ -256,7 +326,26 @@
      "says": "Stamina a bit above intellect: with Life Tap health is mana"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "sp",
+      "school"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "int"
+     ],
+     [
+      "spi"
+     ]
+    ],
+    "why": "Wowhead and Reddit put stamina above intellect (Life Tap), spirit last"
+   }
   },
   {
    "id": "stamina:WARLOCK/demonology",
@@ -298,7 +387,26 @@
      "says": "Stamina a bit above intellect: with Life Tap health is mana"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "sp",
+      "school"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "int"
+     ],
+     [
+      "spi"
+     ]
+    ],
+    "why": "Wowhead and Reddit put stamina above intellect (Life Tap), spirit last"
+   }
   },
   {
    "id": "stamina:WARLOCK/destruction",
@@ -340,7 +448,26 @@
      "says": "Stamina a bit above intellect: with Life Tap health is mana"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "sp",
+      "school"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "int"
+     ],
+     [
+      "spi"
+     ]
+    ],
+    "why": "Wowhead and Reddit put stamina above intellect (Life Tap), spirit last"
+   }
   },
   {
    "id": "stamina:DRUID/balance",
@@ -379,7 +506,28 @@
      "says": "Nature/Arcane damage > Intellect > Spirit > Stamina"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "the other source (two sources, no majority)",
+    "ranking": [
+     [
+      "sp"
+     ],
+     [
+      "int"
+     ],
+     [
+      "spi"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "armor"
+     ]
+    ],
+    "why": "Icy Veins: spirit above stamina"
+   }
   },
   {
    "id": "stamina:DRUID/feral",
@@ -423,7 +571,30 @@
      "says": "Feral: Agility > Strength > Spirit > Stamina > Intellect"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "str",
+      "agi",
+      "ap"
+     ],
+     [
+      "spi"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "int"
+     ],
+     [
+      "armor"
+     ]
+    ],
+    "why": "two of three put stamina below the main stats; Icy Veins spirit above stamina, intellect last"
+   }
   },
   {
    "id": "stamina:WARRIOR/arms",
@@ -467,7 +638,29 @@
      "says": "Agility > Stamina > Strength for solo levelling"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "str",
+      "ap"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "agi"
+     ],
+     [
+      "armor"
+     ],
+     [
+      "spi"
+     ]
+    ],
+    "why": "two of three: strength above stamina above agility; Wowhead names spirit last"
+   }
   },
   {
    "id": "stamina:WARRIOR/fury",
@@ -511,7 +704,29 @@
      "says": "Agility > Stamina > Strength for solo levelling"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "str",
+      "ap"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "agi"
+     ],
+     [
+      "armor"
+     ],
+     [
+      "spi"
+     ]
+    ],
+    "why": "two of three: strength above stamina above agility; Wowhead names spirit last"
+   }
   },
   {
    "id": "stamina:ROGUE/assassination",
@@ -841,7 +1056,35 @@
      "says": "Strength = Spirit > Agility > Stamina > Intellect"
     }
    ],
-   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)"
+   "chosen": "the Forever-specific source (Warcraft Tavern's Forever guide)",
+   "other_side": {
+    "rule": "majority of all sources",
+    "ranking": [
+     [
+      "str",
+      "ap"
+     ],
+     [
+      "spi"
+     ],
+     [
+      "agi"
+     ],
+     [
+      "sta"
+     ],
+     [
+      "sp"
+     ],
+     [
+      "int"
+     ],
+     [
+      "armor"
+     ]
+    ],
+    "why": "both Classic guides put spirit right after strength and stamina below agility"
+   }
   },
   {
    "id": "stamina:SHAMAN/enhancement",
@@ -984,7 +1227,25 @@
      "version": "Classic Era",
      "says": "the wand is the primary damage source all the way"
     }
-   ]
+   ],
+   "other_side": {
+    "rule": "Forever guide first",
+    "why": "Warcraft Tavern's Forever build uses the wand as its filler",
+    "share": [
+     {
+      "from": 1,
+      "to": 4,
+      "share": 0.0,
+      "role": "none"
+     },
+     {
+      "from": 5,
+      "to": 59,
+      "share": 0.25,
+      "role": "filler"
+     }
+    ]
+   }
   },
   {
    "id": "wand:WARLOCK/affliction",
@@ -1038,7 +1299,31 @@
      "version": "Forever",
      "says": "wand-only nearly optimal early"
     }
-   ]
+   ],
+   "other_side": {
+    "rule": "majority of all sources",
+    "why": "the Classic sources say main until 30 to 40; 35 is the middle",
+    "share": [
+     {
+      "from": 1,
+      "to": 4,
+      "share": 0.0,
+      "role": "none"
+     },
+     {
+      "from": 5,
+      "to": 35,
+      "share": 0.75,
+      "role": "main"
+     },
+     {
+      "from": 36,
+      "to": 59,
+      "share": 0.04,
+      "role": "finisher"
+     }
+    ]
+   }
   },
   {
    "id": "wand:WARLOCK/demonology",
@@ -1092,7 +1377,31 @@
      "version": "Forever",
      "says": "wand-only nearly optimal early"
     }
-   ]
+   ],
+   "other_side": {
+    "rule": "majority of all sources",
+    "why": "the Classic sources say main until 30 to 40; 35 is the middle",
+    "share": [
+     {
+      "from": 1,
+      "to": 4,
+      "share": 0.0,
+      "role": "none"
+     },
+     {
+      "from": 5,
+      "to": 35,
+      "share": 0.75,
+      "role": "main"
+     },
+     {
+      "from": 36,
+      "to": 59,
+      "share": 0.04,
+      "role": "finisher"
+     }
+    ]
+   }
   },
   {
    "id": "wand:WARLOCK/destruction",
@@ -1146,7 +1455,31 @@
      "version": "Forever",
      "says": "wand-only nearly optimal early"
     }
-   ]
+   ],
+   "other_side": {
+    "rule": "majority of all sources",
+    "why": "the Classic sources say main until 30 to 40; 35 is the middle",
+    "share": [
+     {
+      "from": 1,
+      "to": 4,
+      "share": 0.0,
+      "role": "none"
+     },
+     {
+      "from": 5,
+      "to": 35,
+      "share": 0.75,
+      "role": "main"
+     },
+     {
+      "from": 36,
+      "to": 59,
+      "share": 0.04,
+      "role": "finisher"
+     }
+    ]
+   }
   },
   {
    "id": "wand:MAGE/arcane",
@@ -1194,7 +1527,25 @@
      "version": "Classic Era",
      "says": "the wand often out-damages spells at low levels"
     }
-   ]
+   ],
+   "other_side": {
+    "rule": "both rules agree",
+    "why": "the Forever guide and the majority both say finisher",
+    "share": [
+     {
+      "from": 1,
+      "to": 4,
+      "share": 0.0,
+      "role": "none"
+     },
+     {
+      "from": 5,
+      "to": 59,
+      "share": 0.04,
+      "role": "finisher"
+     }
+    ]
+   }
   },
   {
    "id": "wand:MAGE/fire",
@@ -1242,7 +1593,25 @@
      "version": "Classic Era",
      "says": "the wand often out-damages spells at low levels"
     }
-   ]
+   ],
+   "other_side": {
+    "rule": "both rules agree",
+    "why": "the Forever guide and the majority both say finisher",
+    "share": [
+     {
+      "from": 1,
+      "to": 4,
+      "share": 0.0,
+      "role": "none"
+     },
+     {
+      "from": 5,
+      "to": 59,
+      "share": 0.04,
+      "role": "finisher"
+     }
+    ]
+   }
   },
   {
    "id": "wand:MAGE/frost",
@@ -1290,7 +1659,25 @@
      "version": "Classic Era",
      "says": "the wand often out-damages spells at low levels"
     }
-   ]
+   ],
+   "other_side": {
+    "rule": "both rules agree",
+    "why": "the Forever guide and the majority both say finisher",
+    "share": [
+     {
+      "from": 1,
+      "to": 4,
+      "share": 0.0,
+      "role": "none"
+     },
+     {
+      "from": 5,
+      "to": 59,
+      "share": 0.04,
+      "role": "finisher"
+     }
+    ]
+   }
   },
   {
    "id": "hunter_melee_early:HUNTER/beastmastery",

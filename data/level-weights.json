@@ -3927,7 +3927,207 @@
      "rap": 60.0
     }
    }
-  }
+  },
+  "drink_mana_s": {
+   "1": 8.4,
+   "2": 8.4,
+   "3": 8.4,
+   "4": 8.4,
+   "5": 20.8,
+   "6": 20.8,
+   "7": 20.8,
+   "8": 20.8,
+   "9": 20.8,
+   "10": 20.8,
+   "11": 20.8,
+   "12": 20.8,
+   "13": 20.8,
+   "14": 20.8,
+   "15": 34.8,
+   "16": 34.8,
+   "17": 34.8,
+   "18": 34.8,
+   "19": 34.8,
+   "20": 34.8,
+   "21": 34.8,
+   "22": 34.8,
+   "23": 34.8,
+   "24": 34.8,
+   "25": 49.8,
+   "26": 49.8,
+   "27": 49.8,
+   "28": 49.8,
+   "29": 49.8,
+   "30": 49.8,
+   "31": 49.8,
+   "32": 49.8,
+   "33": 49.8,
+   "34": 49.8,
+   "35": 66.4,
+   "36": 66.4,
+   "37": 66.4,
+   "38": 66.4,
+   "39": 66.4,
+   "40": 66.4,
+   "41": 66.4,
+   "42": 66.4,
+   "43": 66.4,
+   "44": 66.4,
+   "45": 97.8,
+   "46": 97.8,
+   "47": 97.8,
+   "48": 97.8,
+   "49": 97.8,
+   "50": 97.8,
+   "51": 97.8,
+   "52": 97.8,
+   "53": 97.8,
+   "54": 97.8,
+   "55": 140.0,
+   "56": 140.0,
+   "57": 140.0,
+   "58": 140.0,
+   "59": 140.0,
+   "60": 140.0
+  },
+  "drinks": [
+   {
+    "item": 159,
+    "name": "Refreshing Spring Water",
+    "level": 1,
+    "mana_s": 8.4,
+    "mana": 151,
+    "secs": 18.0
+   },
+   {
+    "item": 1401,
+    "name": "Green Tea Leaf",
+    "level": 4,
+    "mana_s": 6.0,
+    "mana": 60,
+    "secs": 10.0
+   },
+   {
+    "item": 1179,
+    "name": "Ice Cold Milk",
+    "level": 5,
+    "mana_s": 20.8,
+    "mana": 437,
+    "secs": 21.0
+   },
+   {
+    "item": 17404,
+    "name": "Blended Bean Brew",
+    "level": 5,
+    "mana_s": 20.8,
+    "mana": 437,
+    "secs": 21.0
+   },
+   {
+    "item": 1205,
+    "name": "Melon Juice",
+    "level": 15,
+    "mana_s": 34.8,
+    "mana": 835,
+    "secs": 24.0
+   },
+   {
+    "item": 9451,
+    "name": "Bubbling Water",
+    "level": 15,
+    "mana_s": 34.8,
+    "mana": 835,
+    "secs": 24.0
+   },
+   {
+    "item": 19299,
+    "name": "Fizzy Faire Drink",
+    "level": 15,
+    "mana_s": 34.8,
+    "mana": 835,
+    "secs": 24.0
+   },
+   {
+    "item": 1708,
+    "name": "Sweet Nectar",
+    "level": 25,
+    "mana_s": 49.8,
+    "mana": 1345,
+    "secs": 27.0
+   },
+   {
+    "item": 4791,
+    "name": "Enchanted Water",
+    "level": 25,
+    "mana_s": 49.8,
+    "mana": 1345,
+    "secs": 27.0
+   },
+   {
+    "item": 17405,
+    "name": "Green Garden Tea",
+    "level": 25,
+    "mana_s": 49.8,
+    "mana": 1345,
+    "secs": 27.0
+   },
+   {
+    "item": 1645,
+    "name": "Moonberry Juice",
+    "level": 35,
+    "mana_s": 66.4,
+    "mana": 1992,
+    "secs": 30.0
+   },
+   {
+    "item": 19300,
+    "name": "Bottled Winterspring Water",
+    "level": 35,
+    "mana_s": 66.4,
+    "mana": 1992,
+    "secs": 30.0
+   },
+   {
+    "item": 8766,
+    "name": "Morning Glory Dew",
+    "level": 45,
+    "mana_s": 97.8,
+    "mana": 2934,
+    "secs": 30.0
+   },
+   {
+    "item": 13813,
+    "name": "Blessed Sunfruit Juice",
+    "level": 45,
+    "mana_s": 147.0,
+    "mana": 4410,
+    "secs": 30.0
+   },
+   {
+    "item": 23161,
+    "name": "Freshly-Squeezed Lemonade",
+    "level": 45,
+    "mana_s": 97.8,
+    "mana": 2934,
+    "secs": 30.0
+   },
+   {
+    "item": 18300,
+    "name": "Hyjal Nectar",
+    "level": 55,
+    "mana_s": 140.0,
+    "mana": 4200,
+    "secs": 30.0
+   },
+   {
+    "item": 19318,
+    "name": "Bottled Alterac Spring Water",
+    "level": 55,
+    "mana_s": 147.0,
+    "mana": 4410,
+    "secs": 30.0
+   }
+  ]
  },
  "inputs": {
   "PRIEST/shadow": {
@@ -8062,8 +8262,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.2888,
-      "spi": 0.8484,
-      "mp5": 1.5513,
+      "spi": 0.9948,
+      "mp5": 1.819,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -8074,12 +8274,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.5745,
-      "sta": 0.8484,
+      "sta": 0.9948,
       "critRating": 0.0599,
       "hitRating": 0.0712,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0424
+      "armor": 0.0497
      },
      "judged": {
       "int": "tied with sp/school",
@@ -8089,12 +8289,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.3636,
-       1.3332
+       0.4263,
+       1.5632
       ],
       "sta": [
-       0.3636,
-       1.3332
+       0.4263,
+       1.5632
       ]
      }
     },
@@ -8105,8 +8305,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.2888,
-      "spi": 0.4459,
-      "mp5": 0.8154,
+      "spi": 0.6678,
+      "mp5": 1.221,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -8117,12 +8317,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6224,
-      "sta": 0.4459,
+      "sta": 0.6678,
       "critRating": 0.0883,
       "hitRating": 0.1048,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0223
+      "armor": 0.0334
      },
      "judged": {
       "int": "tied with sp/school",
@@ -8132,12 +8332,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.1911,
-       0.7007
+       0.2862,
+       1.0493
       ],
       "sta": [
-       0.1911,
-       0.7007
+       0.2862,
+       1.0493
       ]
      }
     },
@@ -8148,8 +8348,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.2888,
-      "spi": 0.3738,
-      "mp5": 0.6834,
+      "spi": 0.6828,
+      "mp5": 1.2486,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -8160,12 +8360,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6224,
-      "sta": 0.3738,
+      "sta": 0.6828,
       "critRating": 0.1395,
       "hitRating": 0.1657,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0187
+      "armor": 0.0341
      },
      "judged": {
       "int": "tied with sp/school",
@@ -8175,12 +8375,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.1602,
-       0.5873
+       0.2926,
+       1.073
       ],
       "sta": [
-       0.1602,
-       0.5873
+       0.2926,
+       1.073
       ]
      }
     },
@@ -8191,8 +8391,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.2888,
-      "spi": 0.4117,
-      "mp5": 0.7528,
+      "spi": 0.8254,
+      "mp5": 1.5093,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -8203,12 +8403,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6224,
-      "sta": 0.4117,
+      "sta": 0.8254,
       "critRating": 0.2309,
       "hitRating": 0.2742,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0206
+      "armor": 0.0413
      },
      "judged": {
       "int": "tied with sp/school",
@@ -8218,12 +8418,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.1764,
-       0.6469
+       0.3538,
+       1.2971
       ],
       "sta": [
-       0.1764,
-       0.6469
+       0.3538,
+       1.2971
       ]
      }
     },
@@ -8234,8 +8434,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.2888,
-      "spi": 0.4609,
-      "mp5": 0.8428,
+      "spi": 0.9011,
+      "mp5": 1.6477,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -8246,12 +8446,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.2238,
-      "sta": 0.4609,
+      "sta": 0.9011,
       "critRating": 0.3544,
       "hitRating": 0.4209,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.023
+      "armor": 0.0451
      },
      "judged": {
       "int": "tied with sp/school",
@@ -8261,12 +8461,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.1975,
-       0.7243
+       0.3862,
+       1.416
       ],
       "sta": [
-       0.1975,
-       0.7243
+       0.3862,
+       1.416
       ]
      }
     },
@@ -8277,8 +8477,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.2888,
-      "spi": 0.5097,
-      "mp5": 0.9321,
+      "spi": 0.8994,
+      "mp5": 1.6446,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -8289,12 +8489,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.8741,
-      "sta": 0.5097,
+      "sta": 0.8994,
       "critRating": 0.502,
       "hitRating": 0.5963,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0255
+      "armor": 0.045
      },
      "judged": {
       "int": "tied with sp/school",
@@ -8304,12 +8504,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.2185,
-       0.801
+       0.3854,
+       1.4133
       ],
       "sta": [
-       0.2185,
-       0.801
+       0.3854,
+       1.4133
       ]
      }
     }
@@ -8317,7 +8517,51 @@
    "judgments": [
     "stamina:PRIEST/shadow",
     "wand:PRIEST/shadow"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:PRIEST/shadow": {
+     "rule": "majority of all sources",
+     "weights": {
+      "int": [
+       1.0755,
+       0.8812,
+       0.8911,
+       0.9797,
+       1.0236,
+       1.0226
+      ],
+      "sta": [
+       0.4974,
+       0.3339,
+       0.3414,
+       0.4127,
+       0.4505,
+       0.4497
+      ],
+      "armor": [
+       0.0249,
+       0.0167,
+       0.0171,
+       0.0206,
+       0.0225,
+       0.0225
+      ]
+     }
+    },
+    "wand:PRIEST/shadow": {
+     "rule": "Forever guide first",
+     "weights": {
+      "wand": [
+       0.5248,
+       0.8741,
+       0.8741,
+       0.8741,
+       0.8741,
+       0.8741
+      ]
+     }
+    }
+   }
   },
   "PRIEST/discipline": {
    "family": "caster",
@@ -8351,8 +8595,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.1628,
-      "spi": 0.4212,
-      "mp5": 1.3479,
+      "spi": 0.6218,
+      "mp5": 1.9899,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -8363,12 +8607,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0871,
-      "sta": 0.2696,
+      "sta": 0.398,
       "critRating": 0.0713,
       "hitRating": 0.1487,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0135
+      "armor": 0.0199
      },
      "judged": {
       "int": "first: at sp (the least the order allows)",
@@ -8379,7 +8623,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.8424
+       1.2437
       ]
      }
     },
@@ -8390,8 +8634,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.1628,
-      "spi": 0.3009,
-      "mp5": 0.9629,
+      "spi": 0.2406,
+      "mp5": 0.7698,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -8402,12 +8646,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1473,
-      "sta": 0.1926,
+      "sta": 0.154,
       "critRating": 0.06,
       "hitRating": 0.1251,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0096
+      "armor": 0.0077
      },
      "judged": {
       "int": "first: at sp (the least the order allows)",
@@ -8418,7 +8662,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6018
+       0.4811
       ]
      }
     },
@@ -8429,8 +8673,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.1628,
-      "spi": 0.2507,
-      "mp5": 0.8022,
+      "spi": 0.1685,
+      "mp5": 0.5391,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -8441,12 +8685,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.1604,
+      "sta": 0.1078,
       "critRating": 0.0669,
       "hitRating": 0.1394,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.008
+      "armor": 0.0054
      },
      "judged": {
       "int": "first: at sp (the least the order allows)",
@@ -8457,7 +8701,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.5014
+       0.3369
       ]
      }
     },
@@ -8468,8 +8712,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.1628,
-      "spi": 0.2509,
-      "mp5": 0.8028,
+      "spi": 0.1917,
+      "mp5": 0.6135,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -8480,12 +8724,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.1606,
+      "sta": 0.1227,
       "critRating": 0.1046,
       "hitRating": 0.2182,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.008
+      "armor": 0.0061
      },
      "judged": {
       "int": "first: at sp (the least the order allows)",
@@ -8496,7 +8740,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.5017
+       0.3835
       ]
      }
     },
@@ -8507,8 +8751,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.1628,
-      "spi": 0.2896,
-      "mp5": 0.9268,
+      "spi": 0.216,
+      "mp5": 0.6913,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -8519,12 +8763,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.1854,
+      "sta": 0.1383,
       "critRating": 0.1668,
       "hitRating": 0.3479,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0093
+      "armor": 0.0069
      },
      "judged": {
       "int": "first: at sp (the least the order allows)",
@@ -8535,7 +8779,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.5792
+       0.4321
       ]
      }
     },
@@ -8546,8 +8790,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 1.1628,
-      "spi": 0.333,
-      "mp5": 1.0657,
+      "spi": 0.2243,
+      "mp5": 0.7177,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -8558,12 +8802,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.2131,
+      "sta": 0.1435,
       "critRating": 0.2455,
       "hitRating": 0.5119,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0107
+      "armor": 0.0072
      },
      "judged": {
       "int": "first: at sp (the least the order allows)",
@@ -8574,7 +8818,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.666
+       0.4486
       ]
      }
     }
@@ -8582,7 +8826,13 @@
    "judgments": [
     "stamina:MAGE/arcane",
     "wand:MAGE/arcane"
-   ]
+   ],
+   "split_other_side": {
+    "wand:MAGE/arcane": {
+     "rule": "both rules agree",
+     "weights": {}
+    }
+   }
   },
   "MAGE/fire": {
    "family": "caster",
@@ -8599,9 +8849,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.7716,
-      "spi": 0.4,
-      "mp5": 1.2801,
+      "int": 0.9971,
+      "spi": 0.668,
+      "mp5": 2.1375,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -8612,12 +8862,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.084,
-      "sta": 0.4526,
+      "sta": 0.7557,
       "critRating": 0.0898,
       "hitRating": 0.1796,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.02
+      "armor": 0.0334
      },
      "judged": {
       "int": "between sp and mp5",
@@ -8628,11 +8878,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.8001
+       1.3359
       ],
       "sta": [
-       0.256,
-       0.512
+       0.4275,
+       0.855
       ]
      }
     },
@@ -8642,9 +8892,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.6019,
-      "spi": 0.2434,
-      "mp5": 0.7789,
+      "int": 0.5978,
+      "spi": 0.2401,
+      "mp5": 0.7685,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -8655,12 +8905,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1401,
-      "sta": 0.2754,
+      "sta": 0.2717,
       "critRating": 0.0698,
       "hitRating": 0.1395,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0122
+      "armor": 0.012
      },
      "judged": {
       "int": "between sp and mp5",
@@ -8671,11 +8921,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.4868
+       0.4803
       ],
       "sta": [
-       0.1558,
-       0.3116
+       0.1537,
+       0.3074
       ]
      }
     },
@@ -8685,9 +8935,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.5368,
-      "spi": 0.1936,
-      "mp5": 0.6196,
+      "int": 0.5076,
+      "spi": 0.1731,
+      "mp5": 0.5539,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -8698,12 +8948,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.2191,
+      "sta": 0.1958,
       "critRating": 0.0798,
       "hitRating": 0.1596,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0097
+      "armor": 0.0087
      },
      "judged": {
       "int": "between sp and mp5",
@@ -8714,11 +8964,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3873
+       0.3462
       ],
       "sta": [
-       0.1239,
-       0.2478
+       0.1108,
+       0.2216
       ]
      }
     },
@@ -8728,9 +8978,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.5299,
-      "spi": 0.1887,
-      "mp5": 0.6038,
+      "int": 0.5238,
+      "spi": 0.1843,
+      "mp5": 0.5898,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -8741,12 +8991,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.2135,
+      "sta": 0.2085,
       "critRating": 0.1166,
       "hitRating": 0.2332,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0094
+      "armor": 0.0092
      },
      "judged": {
       "int": "between sp and mp5",
@@ -8757,11 +9007,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3774
+       0.3686
       ],
       "sta": [
-       0.1208,
-       0.2415
+       0.118,
+       0.2359
       ]
      }
     },
@@ -8771,9 +9021,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.5534,
-      "spi": 0.2058,
-      "mp5": 0.6585,
+      "int": 0.5318,
+      "spi": 0.19,
+      "mp5": 0.6081,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -8784,12 +9034,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.2328,
+      "sta": 0.215,
       "critRating": 0.1697,
       "hitRating": 0.3394,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0103
+      "armor": 0.0095
      },
      "judged": {
       "int": "between sp and mp5",
@@ -8800,11 +9050,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.4116
+       0.38
       ],
       "sta": [
-       0.1317,
-       0.2634
+       0.1216,
+       0.2432
       ]
      }
     },
@@ -8814,9 +9064,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.588,
-      "spi": 0.2323,
-      "mp5": 0.7433,
+      "int": 0.5275,
+      "spi": 0.187,
+      "mp5": 0.5983,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -8827,12 +9077,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.2628,
+      "sta": 0.2115,
       "critRating": 0.2377,
       "hitRating": 0.4755,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0116
+      "armor": 0.0093
      },
      "judged": {
       "int": "between sp and mp5",
@@ -8843,11 +9093,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.4646
+       0.3739
       ],
       "sta": [
-       0.1487,
-       0.2973
+       0.1197,
+       0.2393
       ]
      }
     }
@@ -8855,7 +9105,34 @@
    "judgments": [
     "stamina:MAGE/fire",
     "wand:MAGE/fire"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:MAGE/fire": {
+     "rule": "majority of all sources",
+     "weights": {
+      "sta": [
+       0.334,
+       0.1201,
+       0.0865,
+       0.0922,
+       0.095,
+       0.0935
+      ],
+      "armor": [
+       0.0167,
+       0.006,
+       0.0043,
+       0.0046,
+       0.0048,
+       0.0047
+      ]
+     }
+    },
+    "wand:MAGE/fire": {
+     "rule": "both rules agree",
+     "weights": {}
+    }
+   }
   },
   "MAGE/frost": {
    "family": "caster",
@@ -8872,9 +9149,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.7918,
-      "spi": 0.4212,
-      "mp5": 1.3479,
+      "int": 0.962,
+      "spi": 0.6218,
+      "mp5": 1.9899,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -8885,12 +9162,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0871,
-      "sta": 0.4766,
+      "sta": 0.7035,
       "critRating": 0.0631,
       "hitRating": 0.1661,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0211
+      "armor": 0.0311
      },
      "judged": {
       "int": "between sp and mp5",
@@ -8901,11 +9178,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.8424
+       1.2437
       ],
       "sta": [
-       0.2696,
-       0.5392
+       0.398,
+       0.796
       ]
      }
     },
@@ -8915,9 +9192,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.6692,
-      "spi": 0.3009,
-      "mp5": 0.9629,
+      "int": 0.5984,
+      "spi": 0.2406,
+      "mp5": 0.7698,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -8928,12 +9205,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1473,
-      "sta": 0.3404,
+      "sta": 0.2722,
       "critRating": 0.0531,
       "hitRating": 0.1398,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.015
+      "armor": 0.012
      },
      "judged": {
       "int": "between sp and mp5",
@@ -8944,11 +9221,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6018
+       0.4811
       ],
       "sta": [
-       0.1926,
-       0.3852
+       0.154,
+       0.3079
       ]
      }
     },
@@ -8958,9 +9235,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.6108,
-      "spi": 0.2507,
-      "mp5": 0.8022,
+      "int": 0.5007,
+      "spi": 0.1685,
+      "mp5": 0.5391,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -8971,12 +9248,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.2836,
+      "sta": 0.1906,
       "critRating": 0.0592,
       "hitRating": 0.1558,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0125
+      "armor": 0.0084
      },
      "judged": {
       "int": "between sp and mp5",
@@ -8987,11 +9264,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.5014
+       0.3369
       ],
       "sta": [
-       0.1604,
-       0.3209
+       0.1078,
+       0.2156
       ]
      }
     },
@@ -9001,9 +9278,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.6111,
-      "spi": 0.2509,
-      "mp5": 0.8028,
+      "int": 0.5342,
+      "spi": 0.1917,
+      "mp5": 0.6135,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -9014,12 +9291,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.2838,
+      "sta": 0.2169,
       "critRating": 0.0927,
       "hitRating": 0.2438,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0125
+      "armor": 0.0096
      },
      "judged": {
       "int": "between sp and mp5",
@@ -9030,11 +9307,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.5017
+       0.3835
       ],
       "sta": [
-       0.1606,
-       0.3211
+       0.1227,
+       0.2454
       ]
      }
     },
@@ -9044,9 +9321,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.6565,
-      "spi": 0.2896,
-      "mp5": 0.9268,
+      "int": 0.567,
+      "spi": 0.216,
+      "mp5": 0.6913,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -9057,12 +9334,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.3277,
+      "sta": 0.2444,
       "critRating": 0.1478,
       "hitRating": 0.3887,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0145
+      "armor": 0.0108
      },
      "judged": {
       "int": "between sp and mp5",
@@ -9073,11 +9350,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.5792
+       0.4321
       ],
       "sta": [
-       0.1854,
-       0.3707
+       0.1383,
+       0.2765
       ]
      }
     },
@@ -9087,9 +9364,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.704,
-      "spi": 0.333,
-      "mp5": 1.0657,
+      "int": 0.5778,
+      "spi": 0.2243,
+      "mp5": 0.7177,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -9100,12 +9377,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.3768,
+      "sta": 0.2538,
       "critRating": 0.2174,
       "hitRating": 0.572,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0167
+      "armor": 0.0112
      },
      "judged": {
       "int": "between sp and mp5",
@@ -9116,11 +9393,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.666
+       0.4486
       ],
       "sta": [
-       0.2131,
-       0.4263
+       0.1435,
+       0.2871
       ]
      }
     }
@@ -9128,7 +9405,34 @@
    "judgments": [
     "stamina:MAGE/frost",
     "wand:MAGE/frost"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:MAGE/frost": {
+     "rule": "majority of all sources",
+     "weights": {
+      "sta": [
+       0.3109,
+       0.1203,
+       0.0842,
+       0.0959,
+       0.108,
+       0.1121
+      ],
+      "armor": [
+       0.0155,
+       0.006,
+       0.0042,
+       0.0048,
+       0.0054,
+       0.0056
+      ]
+     }
+    },
+    "wand:MAGE/frost": {
+     "rule": "both rules agree",
+     "weights": {}
+    }
+   }
   },
   "WARLOCK/affliction": {
    "family": "caster",
@@ -9145,9 +9449,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3396,
-      "spi": 0.3396,
-      "mp5": 1.0866,
+      "int": 0.4316,
+      "spi": 0.4316,
+      "mp5": 1.3813,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -9158,12 +9462,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.574,
-      "sta": 0.1698,
+      "sta": 0.2158,
       "critRating": 0.0632,
       "hitRating": 0.0786,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0085
+      "armor": 0.0108
      },
      "judged": {
       "int": "tied with spi",
@@ -9174,15 +9478,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6791
+       0.8633
       ],
       "int": [
        0.5814,
-       0.6791
+       0.8633
       ],
       "sta": [
        0.2907,
-       0.3396
+       0.4316
       ]
      }
     },
@@ -9192,9 +9496,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1893,
-      "spi": 0.1893,
-      "mp5": 0.6057,
+      "int": 0.1705,
+      "spi": 0.1705,
+      "mp5": 0.5457,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -9205,12 +9509,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6249,
-      "sta": 0.0946,
+      "sta": 0.0853,
       "critRating": 0.0541,
       "hitRating": 0.0672,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0047
+      "armor": 0.0043
      },
      "judged": {
       "int": "tied with spi",
@@ -9221,15 +9525,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3786
+       0.341
       ],
       "int": [
        0.5814,
-       0.3786
+       0.341
       ],
       "sta": [
        0.2907,
-       0.1893
+       0.1705
       ]
      }
     },
@@ -9239,9 +9543,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1172,
-      "spi": 0.1172,
-      "mp5": 0.3751,
+      "int": 0.1123,
+      "spi": 0.1123,
+      "mp5": 0.3595,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -9252,12 +9556,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.3769,
-      "sta": 0.0586,
+      "sta": 0.0562,
       "critRating": 0.056,
       "hitRating": 0.0696,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0028
      },
      "judged": {
       "int": "tied with spi",
@@ -9268,15 +9572,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2344
+       0.2247
       ],
       "int": [
        0.5814,
-       0.2344
+       0.2247
       ],
       "sta": [
        0.2907,
-       0.1172
+       0.1123
       ]
      }
     },
@@ -9286,9 +9590,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1108,
-      "spi": 0.1108,
-      "mp5": 0.3546,
+      "int": 0.1147,
+      "spi": 0.1147,
+      "mp5": 0.367,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -9299,12 +9603,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0554,
+      "sta": 0.0573,
       "critRating": 0.0787,
       "hitRating": 0.0978,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0028
+      "armor": 0.0029
      },
      "judged": {
       "int": "tied with spi",
@@ -9315,15 +9619,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2216
+       0.2294
       ],
       "int": [
        0.5814,
-       0.2216
+       0.2294
       ],
       "sta": [
        0.2907,
-       0.1108
+       0.1147
       ]
      }
     },
@@ -9333,9 +9637,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1172,
-      "spi": 0.1172,
-      "mp5": 0.3752,
+      "int": 0.1159,
+      "spi": 0.1159,
+      "mp5": 0.3709,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -9346,7 +9650,7 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0586,
+      "sta": 0.058,
       "critRating": 0.1127,
       "hitRating": 0.14,
       "dmgheal": 1.0,
@@ -9362,15 +9666,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2345
+       0.2318
       ],
       "int": [
        0.5814,
-       0.2345
+       0.2318
       ],
       "sta": [
        0.2907,
-       0.1172
+       0.1159
       ]
      }
     },
@@ -9380,9 +9684,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1346,
-      "spi": 0.1346,
-      "mp5": 0.4307,
+      "int": 0.1174,
+      "spi": 0.1174,
+      "mp5": 0.3758,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -9393,12 +9697,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0673,
+      "sta": 0.0587,
       "critRating": 0.1609,
       "hitRating": 0.1999,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0034
+      "armor": 0.0029
      },
      "judged": {
       "int": "tied with spi",
@@ -9409,15 +9713,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2692
+       0.2349
       ],
       "int": [
        0.5814,
-       0.2692
+       0.2349
       ],
       "sta": [
        0.2907,
-       0.1346
+       0.1174
       ]
      }
     }
@@ -9425,7 +9729,51 @@
    "judgments": [
     "stamina:WARLOCK/affliction",
     "wand:WARLOCK/affliction"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:WARLOCK/affliction": {
+     "rule": "majority of all sources",
+     "weights": {
+      "int": [
+       0.553,
+       0.2756,
+       0.2015,
+       0.2046,
+       0.2063,
+       0.2083
+      ],
+      "sta": [
+       0.7085,
+       0.4453,
+       0.3614,
+       0.3652,
+       0.3671,
+       0.3696
+      ],
+      "armor": [
+       0.0216,
+       0.0085,
+       0.0056,
+       0.0057,
+       0.0058,
+       0.0059
+      ]
+     }
+    },
+    "wand:WARLOCK/affliction": {
+     "rule": "majority of all sources",
+     "weights": {
+      "wand": [
+       1.574,
+       2.6249,
+       2.6254,
+       1.3827,
+       0.14,
+       0.14
+      ]
+     }
+    }
+   }
   },
   "WARLOCK/demonology": {
    "family": "caster",
@@ -9442,9 +9790,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3396,
-      "spi": 0.3396,
-      "mp5": 1.0866,
+      "int": 0.4316,
+      "spi": 0.4316,
+      "mp5": 1.3813,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -9455,12 +9803,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.574,
-      "sta": 0.1698,
+      "sta": 0.2158,
       "critRating": 0.05,
       "hitRating": 0.1074,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0085
+      "armor": 0.0108
      },
      "judged": {
       "int": "tied with spi",
@@ -9471,15 +9819,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6791
+       0.8633
       ],
       "int": [
        0.5341,
-       0.6791
+       0.8633
       ],
       "sta": [
        0.267,
-       0.3396
+       0.4316
       ]
      }
     },
@@ -9489,9 +9837,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1893,
-      "spi": 0.1893,
-      "mp5": 0.6057,
+      "int": 0.1705,
+      "spi": 0.1705,
+      "mp5": 0.5457,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -9502,12 +9850,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6249,
-      "sta": 0.0946,
+      "sta": 0.0853,
       "critRating": 0.0427,
       "hitRating": 0.0918,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0047
+      "armor": 0.0043
      },
      "judged": {
       "int": "tied with spi",
@@ -9518,15 +9866,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3786
+       0.341
       ],
       "int": [
        0.5341,
-       0.3786
+       0.341
       ],
       "sta": [
        0.267,
-       0.1893
+       0.1705
       ]
      }
     },
@@ -9536,9 +9884,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1172,
-      "spi": 0.1172,
-      "mp5": 0.3751,
+      "int": 0.1123,
+      "spi": 0.1123,
+      "mp5": 0.3595,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -9549,12 +9897,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.3769,
-      "sta": 0.0586,
+      "sta": 0.0562,
       "critRating": 0.0443,
       "hitRating": 0.0951,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0028
      },
      "judged": {
       "int": "tied with spi",
@@ -9565,15 +9913,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2344
+       0.2247
       ],
       "int": [
        0.5341,
-       0.2344
+       0.2247
       ],
       "sta": [
        0.267,
-       0.1172
+       0.1123
       ]
      }
     },
@@ -9583,9 +9931,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1108,
-      "spi": 0.1108,
-      "mp5": 0.3546,
+      "int": 0.1147,
+      "spi": 0.1147,
+      "mp5": 0.367,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -9596,12 +9944,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0554,
+      "sta": 0.0573,
       "critRating": 0.0622,
       "hitRating": 0.1337,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0028
+      "armor": 0.0029
      },
      "judged": {
       "int": "tied with spi",
@@ -9612,15 +9960,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2216
+       0.2294
       ],
       "int": [
        0.5341,
-       0.2216
+       0.2294
       ],
       "sta": [
        0.267,
-       0.1108
+       0.1147
       ]
      }
     },
@@ -9630,9 +9978,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1172,
-      "spi": 0.1172,
-      "mp5": 0.3752,
+      "int": 0.1159,
+      "spi": 0.1159,
+      "mp5": 0.3709,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -9643,7 +9991,7 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0586,
+      "sta": 0.058,
       "critRating": 0.0891,
       "hitRating": 0.1914,
       "dmgheal": 1.0,
@@ -9659,15 +10007,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2345
+       0.2318
       ],
       "int": [
        0.5341,
-       0.2345
+       0.2318
       ],
       "sta": [
        0.267,
-       0.1172
+       0.1159
       ]
      }
     },
@@ -9677,9 +10025,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1346,
-      "spi": 0.1346,
-      "mp5": 0.4307,
+      "int": 0.1174,
+      "spi": 0.1174,
+      "mp5": 0.3758,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -9690,12 +10038,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0673,
+      "sta": 0.0587,
       "critRating": 0.1271,
       "hitRating": 0.2731,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0034
+      "armor": 0.0029
      },
      "judged": {
       "int": "tied with spi",
@@ -9706,15 +10054,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2692
+       0.2349
       ],
       "int": [
        0.5341,
-       0.2692
+       0.2349
       ],
       "sta": [
        0.267,
-       0.1346
+       0.1174
       ]
      }
     }
@@ -9722,7 +10070,51 @@
    "judgments": [
     "stamina:WARLOCK/demonology",
     "wand:WARLOCK/demonology"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:WARLOCK/demonology": {
+     "rule": "majority of all sources",
+     "weights": {
+      "int": [
+       0.5414,
+       0.2698,
+       0.1973,
+       0.2004,
+       0.202,
+       0.204
+      ],
+      "sta": [
+       0.679,
+       0.4268,
+       0.3464,
+       0.35,
+       0.3519,
+       0.3542
+      ],
+      "armor": [
+       0.0216,
+       0.0085,
+       0.0056,
+       0.0057,
+       0.0058,
+       0.0059
+      ]
+     }
+    },
+    "wand:WARLOCK/demonology": {
+     "rule": "majority of all sources",
+     "weights": {
+      "wand": [
+       1.574,
+       2.6249,
+       2.6254,
+       1.3827,
+       0.14,
+       0.14
+      ]
+     }
+    }
+   }
   },
   "WARLOCK/destruction": {
    "family": "caster",
@@ -9739,9 +10131,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3396,
-      "spi": 0.3396,
-      "mp5": 1.0866,
+      "int": 0.4316,
+      "spi": 0.4316,
+      "mp5": 1.3813,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -9752,12 +10144,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.574,
-      "sta": 0.1698,
+      "sta": 0.2158,
       "critRating": 0.0584,
       "hitRating": 0.091,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0085
+      "armor": 0.0108
      },
      "judged": {
       "int": "tied with spi",
@@ -9768,15 +10160,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6791
+       0.8633
       ],
       "int": [
        0.4661,
-       0.6791
+       0.8633
       ],
       "sta": [
        0.233,
-       0.3396
+       0.4316
       ]
      }
     },
@@ -9786,9 +10178,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1893,
-      "spi": 0.1893,
-      "mp5": 0.6057,
+      "int": 0.1705,
+      "spi": 0.1705,
+      "mp5": 0.5457,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -9799,12 +10191,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6249,
-      "sta": 0.0946,
+      "sta": 0.0853,
       "critRating": 0.0499,
       "hitRating": 0.0778,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0047
+      "armor": 0.0043
      },
      "judged": {
       "int": "tied with spi",
@@ -9815,15 +10207,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3786
+       0.341
       ],
       "int": [
        0.4661,
-       0.3786
+       0.341
       ],
       "sta": [
        0.233,
-       0.1893
+       0.1705
       ]
      }
     },
@@ -9833,9 +10225,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1172,
-      "spi": 0.1172,
-      "mp5": 0.3751,
+      "int": 0.1123,
+      "spi": 0.1123,
+      "mp5": 0.3595,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -9846,12 +10238,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.3769,
-      "sta": 0.0586,
+      "sta": 0.0562,
       "critRating": 0.0517,
       "hitRating": 0.0806,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0029
+      "armor": 0.0028
      },
      "judged": {
       "int": "tied with spi",
@@ -9862,15 +10254,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2344
+       0.2247
       ],
       "int": [
        0.4661,
-       0.2344
+       0.2247
       ],
       "sta": [
        0.233,
-       0.1172
+       0.1123
       ]
      }
     },
@@ -9880,9 +10272,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1108,
-      "spi": 0.1108,
-      "mp5": 0.3546,
+      "int": 0.1147,
+      "spi": 0.1147,
+      "mp5": 0.367,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -9893,12 +10285,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0554,
+      "sta": 0.0573,
       "critRating": 0.0727,
       "hitRating": 0.1133,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0028
+      "armor": 0.0029
      },
      "judged": {
       "int": "tied with spi",
@@ -9909,15 +10301,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2216
+       0.2294
       ],
       "int": [
        0.4661,
-       0.2216
+       0.2294
       ],
       "sta": [
        0.233,
-       0.1108
+       0.1147
       ]
      }
     },
@@ -9927,9 +10319,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1172,
-      "spi": 0.1172,
-      "mp5": 0.3752,
+      "int": 0.1159,
+      "spi": 0.1159,
+      "mp5": 0.3709,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -9940,7 +10332,7 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0586,
+      "sta": 0.058,
       "critRating": 0.1041,
       "hitRating": 0.1621,
       "dmgheal": 1.0,
@@ -9956,15 +10348,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2345
+       0.2318
       ],
       "int": [
        0.4661,
-       0.2345
+       0.2318
       ],
       "sta": [
        0.233,
-       0.1172
+       0.1159
       ]
      }
     },
@@ -9974,9 +10366,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1346,
-      "spi": 0.1346,
-      "mp5": 0.4307,
+      "int": 0.1174,
+      "spi": 0.1174,
+      "mp5": 0.3758,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -9987,12 +10379,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.0673,
+      "sta": 0.0587,
       "critRating": 0.1485,
       "hitRating": 0.2314,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0034
+      "armor": 0.0029
      },
      "judged": {
       "int": "tied with spi",
@@ -10003,15 +10395,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2692
+       0.2349
       ],
       "int": [
        0.4661,
-       0.2692
+       0.2349
       ],
       "sta": [
        0.233,
-       0.1346
+       0.1174
       ]
      }
     }
@@ -10019,7 +10411,51 @@
    "judgments": [
     "stamina:WARLOCK/destruction",
     "wand:WARLOCK/destruction"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:WARLOCK/destruction": {
+     "rule": "majority of all sources",
+     "weights": {
+      "int": [
+       0.5233,
+       0.2607,
+       0.1907,
+       0.1936,
+       0.1952,
+       0.1971
+      ],
+      "sta": [
+       0.6343,
+       0.3987,
+       0.3236,
+       0.327,
+       0.3287,
+       0.3309
+      ],
+      "armor": [
+       0.0216,
+       0.0085,
+       0.0056,
+       0.0057,
+       0.0058,
+       0.0059
+      ]
+     }
+    },
+    "wand:WARLOCK/destruction": {
+     "rule": "majority of all sources",
+     "weights": {
+      "wand": [
+       1.574,
+       2.6249,
+       2.6254,
+       1.3827,
+       0.14,
+       0.14
+      ]
+     }
+    }
+   }
   },
   "SHAMAN/elemental": {
    "family": "caster",
@@ -10037,8 +10473,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 0.1149,
-      "spi": 0.6975,
-      "mp5": 2.232,
+      "spi": 0.5965,
+      "mp5": 1.9087,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -10049,12 +10485,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.3487,
+      "sta": 0.2982,
       "critRating": 0.0736,
       "hitRating": 0.1473,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0174
+      "armor": 0.0149
      },
      "judged": {
       "int": "its crit part (above the ranking's 0.07, at crit (above it; spi below it is worth more))",
@@ -10064,11 +10500,11 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       1.395
+       1.1929
       ],
       "sta": [
        0.0574,
-       0.6975
+       0.5965
       ]
      }
     },
@@ -10079,8 +10515,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 0.0586,
-      "spi": 0.3462,
-      "mp5": 1.1079,
+      "spi": 0.2197,
+      "mp5": 0.7031,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -10091,12 +10527,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1731,
+      "sta": 0.1099,
       "critRating": 0.0586,
       "hitRating": 0.1172,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0087
+      "armor": 0.0055
      },
      "judged": {
       "int": "at crit (above it; spi below it is worth more)",
@@ -10106,7 +10542,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6925
+       0.4394
       ],
       "int": [
        0.0559,
@@ -10114,7 +10550,7 @@
       ],
       "sta": [
        0.028,
-       0.3462
+       0.2197
       ]
      }
     },
@@ -10125,8 +10561,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 0.0786,
-      "spi": 0.278,
-      "mp5": 0.8895,
+      "spi": 0.185,
+      "mp5": 0.592,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -10137,12 +10573,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.139,
+      "sta": 0.0925,
       "critRating": 0.0786,
       "hitRating": 0.1574,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0069
+      "armor": 0.0046
      },
      "judged": {
       "int": "at crit (above it; spi below it is worth more)",
@@ -10152,7 +10588,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.556
+       0.37
       ],
       "int": [
        0.0456,
@@ -10160,7 +10596,7 @@
       ],
       "sta": [
        0.0228,
-       0.278
+       0.185
       ]
      }
     },
@@ -10171,8 +10607,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 0.1361,
-      "spi": 0.3034,
-      "mp5": 0.971,
+      "spi": 0.2356,
+      "mp5": 0.7539,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -10183,12 +10619,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1517,
+      "sta": 0.1178,
       "critRating": 0.1361,
       "hitRating": 0.2724,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0076
+      "armor": 0.0059
      },
      "judged": {
       "int": "at crit (above it; spi below it is worth more)",
@@ -10198,7 +10634,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6069
+       0.4712
       ],
       "int": [
        0.0681,
@@ -10206,7 +10642,7 @@
       ],
       "sta": [
        0.034,
-       0.3034
+       0.2356
       ]
      }
     },
@@ -10217,8 +10653,8 @@
       "str": 0.0,
       "agi": 0.0,
       "int": 0.2,
-      "spi": 0.3303,
-      "mp5": 1.057,
+      "spi": 0.2458,
+      "mp5": 0.7865,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -10229,12 +10665,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1651,
+      "sta": 0.1229,
       "critRating": 0.2,
       "hitRating": 0.4002,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0083
+      "armor": 0.0061
      },
      "judged": {
       "int": "at crit (above it; spi below it is worth more)",
@@ -10244,7 +10680,7 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6606
+       0.4915
       ],
       "int": [
        0.1,
@@ -10252,7 +10688,7 @@
       ],
       "sta": [
        0.05,
-       0.3303
+       0.2458
       ]
      }
     },
@@ -10262,9 +10698,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2763,
-      "spi": 0.3493,
-      "mp5": 1.1177,
+      "int": 0.2569,
+      "spi": 0.239,
+      "mp5": 0.7647,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -10275,22 +10711,22 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1746,
+      "sta": 0.1195,
       "critRating": 0.2763,
       "hitRating": 0.5529,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0087
+      "armor": 0.006
      },
      "judged": {
-      "int": "at crit (above it; spi below it is worth more)",
+      "int": "between crit and spi",
       "sta": "last: half of spi",
       "armor": "last: half of sta"
      },
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6986
+       0.4779
       ],
       "int": [
        0.1381,
@@ -10298,14 +10734,15 @@
       ],
       "sta": [
        0.0691,
-       0.3493
+       0.239
       ]
      }
     }
    ],
    "judgments": [
     "stamina:SHAMAN/elemental"
-   ]
+   ],
+   "split_other_side": {}
   },
   "SHAMAN/enhancement": {
    "family": "mana melee",
@@ -10529,7 +10966,8 @@
    ],
    "judgments": [
     "stamina:SHAMAN/enhancement"
-   ]
+   ],
+   "split_other_side": {}
   },
   "SHAMAN/restoration": {
    "family": "mana melee",
@@ -10761,7 +11199,30 @@
    ],
    "judgments": [
     "stamina:PALADIN/retribution"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:PALADIN/retribution": {
+     "rule": "majority of all sources",
+     "weights": {
+      "spi": [
+       1.9608,
+       1.9608,
+       1.9608,
+       1.9608,
+       1.9608,
+       1.9608
+      ],
+      "sta": [
+       1.9223,
+       1.9223,
+       1.9223,
+       1.9223,
+       1.9223,
+       1.9223
+      ]
+     }
+    }
+   }
   },
   "PALADIN/holy": {
    "family": "mana melee",
@@ -10995,7 +11456,30 @@
    ],
    "judgments": [
     "stamina:PALADIN/retribution"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:PALADIN/retribution": {
+     "rule": "majority of all sources",
+     "weights": {
+      "spi": [
+       1.9608,
+       1.9608,
+       1.9608,
+       1.9608,
+       1.9608,
+       1.9608
+      ],
+      "sta": [
+       1.9223,
+       1.9223,
+       1.9223,
+       1.9223,
+       1.9223,
+       1.9223
+      ]
+     }
+    }
+   }
   },
   "DRUID/balance": {
    "family": "caster",
@@ -11012,9 +11496,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.9847,
-      "spi": 0.8338,
-      "mp5": 2.6682,
+      "int": 0.7984,
+      "spi": 0.5483,
+      "mp5": 1.7544,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -11025,12 +11509,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.8338,
+      "sta": 0.5483,
       "critRating": 0.0869,
       "hitRating": 0.139,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0417
+      "armor": 0.0274
      },
      "judged": {
       "int": "between sp and spi",
@@ -11040,15 +11524,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       1.6676
+       1.0965
       ],
       "int": [
        0.5814,
-       1.1628
+       1.1292
       ],
       "sta": [
        0.2907,
-       1.6676
+       1.0965
       ]
      }
     },
@@ -11058,9 +11542,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.6027,
-      "spi": 0.3124,
-      "mp5": 0.9998,
+      "int": 0.4655,
+      "spi": 0.1863,
+      "mp5": 0.5962,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -11071,12 +11555,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.3124,
+      "sta": 0.1863,
       "critRating": 0.0631,
       "hitRating": 0.101,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0156
+      "armor": 0.0093
      },
      "judged": {
       "int": "between sp and spi",
@@ -11086,15 +11570,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6249
+       0.3727
       ],
       "int": [
        0.5814,
-       0.8524
+       0.6583
       ],
       "sta": [
        0.2907,
-       0.6249
+       0.3727
       ]
      }
     },
@@ -11104,9 +11588,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.4499,
-      "spi": 0.1741,
-      "mp5": 0.557,
+      "int": 0.3454,
+      "spi": 0.1026,
+      "mp5": 0.3283,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -11117,12 +11601,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1741,
+      "sta": 0.1026,
       "critRating": 0.0557,
       "hitRating": 0.0891,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0087
+      "armor": 0.0051
      },
      "judged": {
       "int": "between sp and spi",
@@ -11132,15 +11616,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3481
+       0.2052
       ],
       "int": [
        0.5814,
-       0.6362
+       0.4884
       ],
       "sta": [
        0.2907,
-       0.3481
+       0.2052
       ]
      }
     },
@@ -11150,9 +11634,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.4169,
-      "spi": 0.1495,
-      "mp5": 0.4784,
+      "int": 0.3279,
+      "spi": 0.0925,
+      "mp5": 0.2959,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -11163,12 +11647,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1495,
+      "sta": 0.0925,
       "critRating": 0.0695,
       "hitRating": 0.1111,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0075
+      "armor": 0.0046
      },
      "judged": {
       "int": "between sp and spi",
@@ -11178,15 +11662,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.299
+       0.1849
       ],
       "int": [
        0.5814,
-       0.5896
+       0.4637
       ],
       "sta": [
        0.2907,
-       0.299
+       0.1849
       ]
      }
     },
@@ -11196,9 +11680,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.4262,
-      "spi": 0.1562,
-      "mp5": 0.4998,
+      "int": 0.3125,
+      "spi": 0.084,
+      "mp5": 0.2688,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -11209,12 +11693,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1562,
+      "sta": 0.084,
       "critRating": 0.0893,
       "hitRating": 0.1428,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0078
+      "armor": 0.0042
      },
      "judged": {
       "int": "between sp and spi",
@@ -11224,15 +11708,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3124
+       0.168
       ],
       "int": [
        0.5814,
-       0.6027
+       0.4419
       ],
       "sta": [
        0.2907,
-       0.3124
+       0.168
       ]
      }
     },
@@ -11242,9 +11726,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.4407,
-      "spi": 0.1671,
-      "mp5": 0.5346,
+      "int": 0.3039,
+      "spi": 0.0794,
+      "mp5": 0.2541,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -11255,12 +11739,12 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1671,
+      "sta": 0.0794,
       "critRating": 0.1208,
       "hitRating": 0.1932,
       "dmgheal": 1.0,
       "dps": 0.0,
-      "armor": 0.0084
+      "armor": 0.004
      },
      "judged": {
       "int": "between sp and spi",
@@ -11270,22 +11754,45 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3341
+       0.1588
       ],
       "int": [
        0.5814,
-       0.6233
+       0.4298
       ],
       "sta": [
        0.2907,
-       0.3341
+       0.1588
       ]
      }
     }
    ],
    "judgments": [
     "stamina:DRUID/balance"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:DRUID/balance": {
+     "rule": "the other source (two sources, no majority)",
+     "weights": {
+      "sta": [
+       0.2741,
+       0.0932,
+       0.0513,
+       0.0462,
+       0.042,
+       0.0397
+      ],
+      "armor": [
+       0.0137,
+       0.0047,
+       0.0026,
+       0.0023,
+       0.0021,
+       0.002
+      ]
+     }
+    }
+   }
   },
   "DRUID/feral": {
    "family": "energy melee",
@@ -11509,7 +12016,46 @@
    ],
    "judgments": [
     "stamina:DRUID/feral"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:DRUID/feral": {
+     "rule": "majority of all sources",
+     "weights": {
+      "int": [
+       0.196,
+       0.2108,
+       0.2205,
+       0.222,
+       0.2263,
+       0.2276
+      ],
+      "mp5": [
+       0.1225,
+       0.1317,
+       0.1378,
+       0.1387,
+       0.1414,
+       0.1422
+      ],
+      "sta": [
+       0.3919,
+       0.4215,
+       0.441,
+       0.444,
+       0.4526,
+       0.4552
+      ],
+      "armor": [
+       0.0098,
+       0.0105,
+       0.011,
+       0.0111,
+       0.0113,
+       0.0114
+      ]
+     }
+    }
+   }
   },
   "DRUID/restoration": {
    "family": "energy melee",
@@ -11729,7 +12275,13 @@
    ],
    "judgments": [
     "stamina:WARRIOR/arms"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:WARRIOR/arms": {
+     "rule": "majority of all sources",
+     "weights": {}
+    }
+   }
   },
   "WARRIOR/fury": {
    "family": "rage melee",
@@ -11941,7 +12493,13 @@
    ],
    "judgments": [
     "stamina:WARRIOR/fury"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:WARRIOR/fury": {
+     "rule": "majority of all sources",
+     "weights": {}
+    }
+   }
   },
   "WARRIOR/protection": {
    "family": "rage melee",
@@ -12155,7 +12713,13 @@
    ],
    "judgments": [
     "stamina:WARRIOR/arms"
-   ]
+   ],
+   "split_other_side": {
+    "stamina:WARRIOR/arms": {
+     "rule": "majority of all sources",
+     "weights": {}
+    }
+   }
   },
   "ROGUE/assassination": {
    "family": "energy melee",
@@ -12367,7 +12931,8 @@
    ],
    "judgments": [
     "stamina:ROGUE/assassination"
-   ]
+   ],
+   "split_other_side": {}
   },
   "ROGUE/combat": {
    "family": "energy melee",
@@ -12579,7 +13144,8 @@
    ],
    "judgments": [
     "stamina:ROGUE/combat"
-   ]
+   ],
+   "split_other_side": {}
   },
   "ROGUE/subtlety": {
    "family": "energy melee",
@@ -12791,7 +13357,8 @@
    ],
    "judgments": [
     "stamina:ROGUE/subtlety"
-   ]
+   ],
+   "split_other_side": {}
   },
   "HUNTER/beastmastery": {
    "family": "hunter",
@@ -13023,7 +13590,8 @@
     "stamina:HUNTER/beastmastery",
     "hunter_melee_early:HUNTER/beastmastery",
     "hunter_melee:HUNTER/beastmastery"
-   ]
+   ],
+   "split_other_side": {}
   },
   "HUNTER/marksmanship": {
    "family": "hunter",
@@ -13255,7 +13823,8 @@
     "stamina:HUNTER/marksmanship",
     "hunter_melee_early:HUNTER/marksmanship",
     "hunter_melee:HUNTER/marksmanship"
-   ]
+   ],
+   "split_other_side": {}
   },
   "HUNTER/survival": {
    "family": "hunter",
@@ -13487,7 +14056,8 @@
     "stamina:HUNTER/survival",
     "hunter_melee_early:HUNTER/survival",
     "hunter_melee:HUNTER/survival"
-   ]
+   ],
+   "split_other_side": {}
   }
  }
 }

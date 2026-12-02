@@ -94,7 +94,6 @@ KIND = {"PRIEST": "caster", "MAGE": "caster", "WARLOCK": "caster", "DRUID/balanc
         "SHAMAN/elemental": "caster", "SHAMAN/enhancement": "physical", "PALADIN": "physical", "HUNTER": "physical"}
 SIM_BUILD = {"HUNTER/survival": "HUNTER/survival_ranged"}  # Survival levels at range (the simulator's sv.siml)
 SPIRIT_TAP = {"spec": "PRIEST/shadow", "talent_spell": 15270, "aura_spell": 15271}
-LIFE_TAP = 1454
 WAND = {"PRIEST", "MAGE", "WARLOCK"}
 # A physical spec's damage at L against 60, for what 1% crit or hit is worth: the median DPS of the
 # uncommon weapons of its kind a character can use from L-5 to L (data/game-items.json; available level
@@ -159,10 +158,38 @@ def client_inputs(wago: Path) -> dict:
     spirit_tap = {"chance_pct": 100.0, "ranks": st_talent["max"], "spirit_pct": _n(tap["0"]["EffectBasePointsF"]),
                   "casting_pct": _n(tap["1"]["EffectBasePointsF"]),
                   "duration_s": dur[misc[str(SPIRIT_TAP["aura_spell"])]["DurationIndex"]] / 1000}
-    lt = eff[str(LIFE_TAP)]
-    if len(lt) != 1 or lt[0]["Effect"] != "3":
-        raise SystemExit("Life Tap is no longer one dummy effect converting $m1 health into $m1 mana")
-    return {"spenders": spenders, "spirit_tap": spirit_tap, "life_tap": {"mana_per_health": 1.0}}
+    return {"spenders": spenders, "spirit_tap": spirit_tap, "drinks": drinks(wago, eff, misc, dur)}
+
+
+def drinks(wago: Path, eff: dict, misc: dict, dur: dict) -> list:
+    """The water a character can buy: common items with a vendor price whose use is a mana regeneration aura
+    (SpellEffect 6, aura 85 on mana: points per 5 s), by required level."""
+    items = {r["ID"]: r for r in _csv(wago, "ItemSparse")
+             if _n(r["BuyPrice"]) > 0 and r.get("OverallQualityID") == "1"}
+    spell = {r["ID"]: r["SpellID"] for r in _csv(wago, "ItemEffect")}
+    out = []
+    for r in _csv(wago, "ItemXItemEffect"):
+        it, sid = items.get(r["ItemID"]), spell.get(r["ItemEffectID"])
+        es = [e for e in eff.get(sid or "", []) if e["Effect"] == "6" and e["EffectAura"] == "85"
+              and e["EffectMiscValue_0"] == "0"]
+        if it and es and sid in misc and not it["Display_lang"].startswith("Deprecated") and int(r["ItemID"]) < 200000:
+            per5, secs = _n(es[0]["EffectBasePointsF"]), dur.get(misc[sid]["DurationIndex"], 0) / 1000
+            out.append({"item": int(r["ItemID"]), "name": it["Display_lang"], "level": int(it["RequiredLevel"]),
+                        "mana_s": round(per5 / 5, 2), "mana": round(per5 * secs / 5), "secs": secs})
+    # a drink, not an elixir: drunk seated, 30 s at most; a required level
+    return sorted((d for d in out if 0 < d["secs"] <= 30 and d["level"] > 0), key=lambda d: (d["level"], d["item"]))
+
+
+def drink_rate(drinks: list) -> dict:
+    """Mana a second from drinking at L: the usual drink of each required level (the rate most of that
+    level's drinks share, the lower on a tie), the best level the character has reached."""
+    from collections import Counter
+
+    tier = {}
+    for lv in {d["level"] for d in drinks}:
+        c = Counter(d["mana_s"] for d in drinks if d["level"] == lv).most_common()
+        tier[lv] = min(r for r, n in c if n == c[0][1])
+    return {str(L): max(r for lv, r in tier.items() if lv <= L) for L in LEVELS}
 
 
 def sod_inputs(sod: Path) -> dict:
@@ -298,7 +325,17 @@ def compute(inp: dict, shared: dict, judgments: dict) -> dict:
     for b, b0, b1 in zip(br, lo, hi):
         b["outside_5sr_range"] = {k: [b0["weights"][k], b1["weights"][k]] for k in ("spi", "int", "sta")
                                   if b0["weights"][k] != b1["weights"][k]}
-    return {"brackets": br, "judgments": [r["id"] for r in rows]}
+    other = {}
+    for i, r in enumerate(rows):  # a SPLIT row's other source rule, in numbers (the chosen side stays)
+        if "other_side" not in r:
+            continue
+        alt = {**r, **{k: v for k, v in r["other_side"].items() if k in ("ranking", "share")}}
+        ob = le.brackets(inp, shared, RULES, rows[:i] + [alt] + rows[i + 1:], inp["armor"])
+        keys = ["wand"] if r["judgment"] == "wand" else ["int", "spi", "mp5", "sta", "armor"]
+        other[r["id"]] = {"rule": r["other_side"]["rule"],
+                          "weights": {k: [b["weights"][k] for b in ob] for k in keys
+                                      if any(b["weights"][k] != c["weights"][k] for b, c in zip(ob, br, strict=True))}}
+    return {"brackets": br, "judgments": [r["id"] for r in rows], "split_other_side": other}
 
 
 def build(wago: Path, sod: Path) -> dict:
@@ -307,6 +344,8 @@ def build(wago: Path, sod: Path) -> dict:
     sim = json.loads(le.SIM60.read_text(encoding="utf-8"))["specs"]
     client = client_inputs(wago)
     shared = sod_inputs(sod)
+    shared["drink_mana_s"] = drink_rate(client["drinks"])
+    shared["drinks"] = client["drinks"]
     judgments = le.load_judgments()
     inputs, specs = {}, {}
     for spec, decl in levelspecs.DECLARED.items():
