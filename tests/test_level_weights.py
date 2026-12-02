@@ -179,3 +179,16 @@ def test_the_simple_variant_stands_alone(doc):
     b = next(b for b in levelsimple.brackets(doc["inputs"][SPEC], "PRIEST", ex.RULES) if b["from"] == 41)
     w = {**flat, **b["weights"]}
     assert gear.score_with(ref.item(10826), w) > gear.score_with(ref.item(2549), w)
+
+
+def test_the_easy_variant_is_the_simulators_60_weights_carried_down(doc):
+    """Variant 3: the level-60 EP from WoWSims Forever, the mana stats from
+    one line each; at a full share outside the five-second rule, spirit is
+    the guides' 0.625 mp5 (priest: 1/8 mana a second a
+    point against mp5's 1/5)."""
+    from wowstats import leveleasy
+
+    ref = gear.reference()
+    pve = ref.spec_weights("PRIEST", "shadow")["pve"]
+    b = leveleasy.brackets(doc["inputs"][SPEC], pve, ex.RULES, outside=1.0)[4]["weights"]
+    assert abs(b["spi"] / b["mp5"] - 0.625) < 0.01 and b["sta"] == pve["sta"]

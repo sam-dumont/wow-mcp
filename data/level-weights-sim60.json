@@ -1,0 +1,37 @@
+{
+ "about": "WoWSims Forever's own stat weights (core.StatWeights, EP over spell damage) for the Shadow page's preset (ui/specs/priest/dps/defaults.siml) at level 60: tools/level_weights/harness/priest/zz_levelweights_test.go, 12500 iterations, seed 101. stdev: the simulator's EpValuesStdev (per iteration).",
+ "repo": "https://github.com/wowsims/forever",
+ "commit": "d7a4d6760dc44264abc7cc1b43b9f0466c25f14d",
+ "licence": "MIT",
+ "settings": {
+  "iterations": 12500,
+  "seed": 101,
+  "level": 60
+ },
+ "PRIEST/shadow": {
+  "ep": {
+   "sp": 1,
+   "spShadow": 1,
+   "int": 0.2587,
+   "spi": 0.0068,
+   "mp5": 0.0096,
+   "sta": 0,
+   "armor": 0,
+   "crit_pct": 13.8003,
+   "hit_pct": 11.7067,
+   "ranged_dps": 0
+  },
+  "stdev": {
+   "sp": 0.0304,
+   "spShadow": 0.0304,
+   "int": 0.4318,
+   "spi": 0.4772,
+   "mp5": 0.6637,
+   "sta": 0,
+   "armor": 0,
+   "crit_pct": 9.9868,
+   "hit_pct": 34.321,
+   "ranged_dps": 0
+  }
+ }
+}

@@ -220,6 +220,29 @@ Consensus (Warcraft Tavern's Spirit > Spell Power > Intellect > Stamina while wa
 21-30, full gives spirit 2.70 against spell damage 1.16 (spirit first, as the guide); simple 0.72 against 1.16
 (spell damage first). Both put intellect near 0 and stamina at 0, against every guide.
 
+## Variant 3, "easy": the simulator's level-60 weights carried down
+
+`wowstats/leveleasy.py` (74 lines) needs no per-spec code and no player data. The damage stats are WoWSims
+Forever's own stat weights (its `core.StatWeights`, EP over spell damage) for the spec's preset at 60:
+`tools/level_weights/harness/priest/zz_levelweights_test.go`, 12,500 iterations, seed 101, stored in
+`data/level-weights-sim60.json`. Per 1%: crit 13.8, hit 11.7 spell damage; spirit 0.007, mp5 0.01 (a raid
+fight never leaves the five-second rule); wand 0: the preset never wands, so the simulator has nothing to
+weigh, and the variant gives the wand nothing.
+
+Carried to level L, one line each: crit and hit per 1% as at 60 (a same-level creature's 4% miss is above
+the 1% floor at every level without talents); intellect's crit by crit per intellect at L; mana by "mana is
+damage": one mana a second = Mind Blast's (Smite's before 10) damage per mana at L over its coefficient per
+cast second. Spirit: 1/8 mana a second a point x the share of time outside the five-second rule, the one
+assumption (no source; 0.5 in the table, spirit 0 to 0.58 over 0 to 1; at 1 a spirit is 0.625 mp5, the
+guides' own conversion). Intellect's mana: 15 a point, its pool spent once a 40 s kill (Polestar's prior).
+Stamina 0.1 and armour 0 from ForeverDB's raid table, as they are: no formula and no published number exists.
+
+Three-way: Staff of Lore against the Shade at 45: full 57.5-37.0, simple 46.5-37.0, easy 54.1-38.5, today's
+lvl 43.7-49.0. Easy disagrees with ForeverDB's raid table on 3-8% of item pairs (it is that table with the
+mana stats redone), with full on 26-55%. No easy weight moves more than 2x between brackets; full's spirit,
+wand and hit do (the max() of drinking and eating hands the downtime to whichever pool binds; the filler
+changes from wand to Mind Flay at 41).
+
 ## Every class
 
 `wowstats/levelspecs.py` declares all 27 specs: family, resource, pet, the build a healer or tank levels in
