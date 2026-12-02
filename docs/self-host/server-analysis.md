@@ -101,10 +101,16 @@ With the timer on, the line also says when the server's own run comes, and on wh
 - **The facts are prepared once per data change.** The page's builder computes every lane's facts
   with the page's answers and stores them with a hash of their content. A run reads them; it
   never works them out. While new data is being prepared, the timer waits for it (not a try,
-  no 6-hour wait). When the hash is the one the last finished analysis judged, the server calls
-  no model at all: the run is `unchanged`, costs nothing, and isn't a try either.
+  no 6-hour wait). When the hash is the one the last finished analysis judged, and judged the same
+  way (the same prompts, finding rules and models), the server calls no model at all: the run is
+  `unchanged`, costs nothing, and isn't a try either. A release that changes a prompt or the
+  rules, or a changed model setting, reruns each character once, at its next due time. A
+  finding written doesn't make any character's facts stale: they follow the data and the gear
+  choices only.
 - **It runs unattended**: a conversation is done when its hand-in is accepted, not when the
-  model stops talking. A lane whose conversation ends without its hand-in (a question to nobody,
+  model stops talking. The same tool call made again gets the same answer once, said to be a
+  repeat (the run's data doesn't move while it goes); the next identical call ends that
+  conversation as not finished ("repeated the same call"). A lane whose conversation ends without its hand-in (a question to nobody,
   a refusal, a provider error, the budget) is reported missing and the other lanes finish: the
   synthesis is told which lane is missing, and the page ("Not judged in this analysis: Gold,
   training and professions") and `play_analysis` say it. No nudge, no second try in the run.

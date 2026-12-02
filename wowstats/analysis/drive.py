@@ -1649,6 +1649,8 @@ def _submit_synthesis(env, w, run, answer):
                                   for x in run["lanes"] if x.get("error")]},
             # The facts it judged (lanes.digest): the server's runner calls no model on the same pack again.
             "pack": run.get("pack_hash"),
+            # How it was judged (auto.judge_key: the server's texts and models); none from a client.
+            "judge": drv.get("judge"),
             "coverage": {"tables": len(set(run["touched"])), "tables_total": len(w.tables),
                          "untouched": _untouched(w, run), "columns": len(run["columns"]), "columns_total": w.ncols,
                          "sql_calls": run["queries"], "kb_calls": run["kb_calls"]},

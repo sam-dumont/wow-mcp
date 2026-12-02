@@ -84,6 +84,7 @@ class SimpleLab:
 # The lane whose conversation proposes the test's findings (test_analysis.FINDINGS).
 FIND_LANE = "sessions"
 LANE_RE = re.compile(r"one lane of the run: (\w+) \(")
+CHAR_RE = re.compile(r'"char": "([^"]+)"')
 
 
 def lane_brain(lane: str, char_arg: str = CHAR, findings=None):
@@ -147,15 +148,17 @@ class Script:
 
     def next(self, first: str, last_result: str | None, tools_: list[str]):
         key = conversation_of(first)
+        who = CHAR_RE.search(first)
+        conv = (who.group(1) if who else "", key)  # a run per character: each its own conversations
         with self._lock:
             self.calls += 1
             self.per[key] = self.per.get(key, 0) + 1
             self.seen_tools = tools_
-            new = key not in self.gens
+            new = conv not in self.gens
             if new:
                 self.order.append(key)
-                self.gens[key] = self.synthesis() if key == "synthesis" else self.lane(key)
-            gen, n = self.gens[key], self.calls
+                self.gens[conv] = self.synthesis() if key == "synthesis" else self.lane(key)
+            gen, n = self.gens[conv], self.calls
         try:
             if new:
                 return next(gen), n
@@ -307,8 +310,8 @@ def test_the_same_script_records_the_same_findings_through_both_adapters(lab):
     # Shaped like a client's run, marked as the server's, naming the model.
     assert run_a["kind"] == "server" == run_o["kind"]
     assert run_a["driver"] == "anthropic:claude-opus-5-5" and run_o["driver"] == "openai:some-local-model"
-    assert {k: v for k, v in run_a.items() if k not in ("at", "driver", "seconds_total", "run")} == \
-        {k: v for k, v in run_o.items() if k not in ("at", "driver", "seconds_total", "run")}
+    assert {k: v for k, v in run_a.items() if k not in ("at", "driver", "seconds_total", "run", "judge")} == \
+        {k: v for k, v in run_o.items() if k not in ("at", "driver", "seconds_total", "run", "judge")}
     # The page and the MCP read a server run like a client's.
     assert analysis.answer(ea, CHAR, "full")["last_analysis"]["kind"] == "server"
     assert drive.progress(ea, CHAR)["last_analysis"]["kind"] == "server"
@@ -371,7 +374,7 @@ def test_a_run_on_facts_already_judged_calls_nothing(lab, monkeypatch):
     s = service(e, FakeAnthropic(again))
     r = s.run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "unchanged" and again.calls == 0 and r["calls"] == 0 and r["conversations"] == 0, r
-    assert r["why"].startswith("the facts are the ones the last analysis judged (pack ")
+    assert r["why"].startswith("the facts and the judging are the ones of the last analysis (pack ")
     assert files(e) == before and s.spend.this_month()["runs"] == 1  # nothing written, not a run
     assert s.last_try(e)["status"] == "unchanged"
     # Not a stop: the timer doesn't wait RETRY_S after it.
@@ -385,7 +388,7 @@ def test_a_run_on_facts_already_judged_calls_nothing(lab, monkeypatch):
     assert r["status"] == "unchanged" and opened == [] and again.calls == 0
     # The facts change: a run again.
     monkeypatch.setattr(drive, "stored_pack", lambda env, char: {"pack": {}, "hash": "f" * 16})
-    assert auto.unchanged(e, CHAR) == ""
+    assert auto.unchanged(e, CHAR, s.cfg) == ""
 
 
 def test_lanes_finishing_in_any_order_leave_the_same_bytes(lab):
@@ -458,6 +461,129 @@ def test_the_last_try_shows_each_lane_of_the_run(lab, monkeypatch):
     from wowstats import admin
 
     assert admin.last_try_line(s.last_try(e)) == "server analysis finished without lane gold"
+
+
+UNPRICED = {"ANALYSIS_PROVIDER": "openai", "ANALYSIS_MODEL": "some-local-model", "ANALYSIS_BASE_URL": OLLAMA}
+
+
+def repeats(lane_id: str | None = None, times: int = 400):
+    """Lanes as `lane_brain`, but `lane_id` (every lane when None) asks the
+    same play_sql `times` times, spaced differently, and never hands in."""
+    def lane(lid):
+        if lane_id is not None and lid != lane_id:
+            yield from lane_brain(lid)
+            return
+        for i in range(times):
+            yield "play_sql", {"char": CHAR, "query": "SELECT COUNT(*) AS n" + " " * (1 + i % 3) + "FROM levels"}
+    return lane
+
+
+def test_a_lane_that_repeats_the_same_call_is_ended_not_left_to_loop(lab):
+    """The review of #480: on an endpoint with no prices and no token cap, a
+    lane repeated the identical play_sql 400 times and nothing refused it,
+    holding the server's one worker and the character's run. The same call
+    again is answered once with the earlier result, said to be a repeat; the
+    next one ends the lane as missing."""
+    e = lab.env("o", **UNPRICED)
+    script = Script(lane=repeats("gold"))
+    client = FakeOpenAI(script)
+    r = service(e, client).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "done", r
+    gold = next(x for x in r["lanes"] if x["lane"] == "gold")
+    assert (gold["status"], gold["why"], gold["calls"]) == ("failed", "repeated the same call (play_sql)", 3)
+    assert script.per["gold"] == 3
+    last = [q for q in client.requests if conversation_of(first_message(q)) == "gold"][-1]
+    said = [m["content"] for m in last["messages"] if m.get("role") == "tool"]
+    assert said[0].startswith("{") and json.loads(said[1])["repeat"] == auto.REPEAT_NOTE
+    assert json.loads(said[1])["result"] == said[0]
+    assert next(x for x in analysis.answer(e, CHAR, "full")["last_analysis"]["lanes"]["missing"]
+                if x["id"] == "gold")["why"].endswith("repeated the same call (play_sql)")
+
+
+def test_ten_lanes_repeating_themselves_end_and_the_run_stops(lab):
+    e = lab.env("o", **UNPRICED)
+    script = Script(lane=repeats())
+    r = service(e, FakeOpenAI(script)).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "stopped" and r["why"] == "no lane finished: repeated the same call (play_sql)", r
+    assert len(r["lanes"]) == 10 and all(x["status"] == "failed" and x["calls"] == 3 for x in r["lanes"])
+    assert r["calls"] == 30 and "synthesis" not in r and "synthesis" not in script.per
+
+
+def test_a_lane_whose_conversation_cant_be_made_is_counted_and_the_others_finish(lab, monkeypatch):
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script()))
+    made = auto.Config.adapter
+
+    def adapter(cfg, client, tools_, model=None):
+        if threading.current_thread().name.startswith("analysis-lane") and drive.LANE.get() == "gold":
+            raise RuntimeError("no adapter")
+        return made(cfg, client, tools_, model)
+
+    monkeypatch.setattr(auto.Config, "adapter", adapter)
+    r = s.run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "done", r
+    gold = next(x for x in r["lanes"] if x["lane"] == "gold")
+    assert gold["status"] == "failed" and gold["calls"] == 0 and gold["tokens"] == 0 and gold["usd"] == 0.0
+    assert r["tokens"] == sum(x["tokens"] for x in r["lanes"]) + r["synthesis"]["tokens"] > 0
+
+
+@pytest.mark.parametrize("change", ["lane prompt", "system", "finding rules", "model", "lane model"])
+def test_a_change_to_what_judges_runs_again_on_the_same_facts(lab, monkeypatch, change):
+    """"Nothing to do" is the facts and what judges them: after a release that
+    changes a prompt or the rules, or a host that changes a model, the next
+    due run calls the model on the same facts; a restart with nothing
+    changed doesn't."""
+    from wowstats.analysis import passes
+
+    e = lab.env("a")
+    assert service(e, FakeAnthropic(Script())).run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
+    again = Script()
+    assert service(e, FakeAnthropic(again)).run_job(e, lab.ctx(e))["runs"][0]["status"] == "unchanged"
+    assert again.calls == 0
+    if change == "lane prompt":
+        monkeypatch.setattr(auto, "LANE_PROMPT", auto.LANE_PROMPT + " Be brief.")
+    elif change == "system":
+        monkeypatch.setattr(auto, "SYSTEM", auto.SYSTEM + " Be brief.")
+    elif change == "finding rules":
+        monkeypatch.setattr(passes, "FINDING_RULES", passes.FINDING_RULES + " Be brief.")
+    elif change == "model":
+        e = {**e, "ANALYSIS_MODEL": "claude-sonnet-5-5"}
+    else:
+        e = {**e, "ANALYSIS_LANE_MODEL": "claude-haiku-5-5"}
+    drive._WS.clear()
+    moved = Script()
+    r = service(e, FakeAnthropic(moved)).run_job(e, lab.ctx(e))["runs"][0]
+    assert r["status"] == "done" and moved.calls > 0, r
+    assert load_state(e, CHAR)["runs"][-1]["judge"] == auto.judge_key(auto.Config.from_env(e))
+
+
+@pytest.mark.parametrize("order", [(CHAR, "Namekeeper-Fixture"), ("Namekeeper-Fixture", CHAR)])
+def test_two_characters_due_both_run_in_either_order(lab, order):
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script()), chars=order)
+    out = s.run_job(e, lab.ctx(e))
+    assert [(r["char"], r["status"]) for r in out["runs"]] == [(c, "done") for c in order], out
+    assert s.spend.this_month()["runs"] == 2 and s.last_try(e)["status"] == "done"
+
+
+def test_a_character_whose_facts_are_being_prepared_waits_and_is_no_run(lab, monkeypatch):
+    other = "Namekeeper-Fixture"
+    e = lab.env("a")
+    s = service(e, FakeAnthropic(Script()), chars=(CHAR, other))
+    real = drive.stored_pack
+
+    def pending(env, char):
+        if char == other and load_state(env, CHAR).get("runs"):  # the first character's run has written
+            raise drive.FactsPending(f"the server is preparing {char}'s facts")
+        return real(env, char)
+
+    monkeypatch.setattr(drive, "stored_pack", pending)
+    out = s.run_job(e, lab.ctx(e))
+    assert [(r["char"], r["status"]) for r in out["runs"]] == [(CHAR, "done"), (other, "waiting")], out
+    assert s.spend.this_month()["runs"] == 1 and s.last_try(e)["status"] == "done"
+    from wowstats import admin
+
+    assert admin.last_try_line(s.last_try(e)) == ""
 
 
 def test_money_is_counted_from_usage(lab):

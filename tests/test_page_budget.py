@@ -407,3 +407,32 @@ def test_the_builder_stores_the_fact_pack_and_a_run_reads_it_without_computing(b
     assert out["next"]["pass"] == "lane"
     run = json.loads(drive._run_path(app.analysis_env, D.CHAR).read_text())
     assert run["pack_hash"] == stored["hash"] and counted == {"build": 0, "pack": 0}
+
+
+def test_a_kept_analysis_written_leaves_the_facts_served_and_carried(built, monkeypatch):
+    """The review of #480: one character's run writes its analysis, and the
+    next character's facts read as being prepared, so its run didn't start.
+    The facts read the data and the gear choices only: an analysis written
+    leaves them served, and the rebuild it starts carries them without
+    working them out; a gear choice makes them stale."""
+    from pathlib import Path
+
+    from wowstats import gearmode
+    from wowstats.analysis import lanes
+
+    app = built[0]
+    build_whole(app)
+    key = prebuilt.facts_key(D.CHAR)
+    before = prebuilt.facts(app.analysis_env, D.CHAR)
+    kept = Path(app.analysis_env["ANALYSIS_STATE_DIR"]) / "chars" / D.CHAR / "analysis.json"
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text(json.dumps({"char": D.CHAR, "findings": {}, "written": time.time()}))
+    assert app.prebuilt.why_not(None) == "changed"  # the answers that show findings wait for the rebuild
+    assert app.prebuilt.why_not(key) is None and prebuilt.facts(app.analysis_env, D.CHAR)["hash"] == before["hash"]
+    built_ = []
+    real = lanes.build
+    monkeypatch.setattr(lanes, "build", lambda *a, **k: built_.append(1) or real(*a, **k))
+    build_whole(app)
+    assert built_ == [] and prebuilt.facts(app.analysis_env, D.CHAR)["hash"] == before["hash"]
+    gearmode.save_pvp(app.analysis_env, D.CHAR, not gearmode.pvp(app.analysis_env, D.CHAR))
+    assert app.prebuilt.why_not(key) == "changed"

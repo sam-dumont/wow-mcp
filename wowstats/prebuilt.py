@@ -145,6 +145,10 @@ BUILDER = False
 # answers carry their mode and toggle in their key. `facts`: the analysis'
 # fact pack, whose gear facts are scored under the saved mode and toggle.
 CHOICE = ("overview", "dungeons", "plan", "meta", "facts")
+# The state files the analysis' facts read (wowstats.gearmode: the gear mode
+# and PvP toggle the gear advice is scored under): the facts' stamp is these,
+# not the kept analyses or plans (Prebuilt.inputs_now, _stale).
+FACT_INPUTS = ("gear-modes.json",)
 
 # The full views' sets by their person's analysis folder (ANALYSIS_STATE_DIR,
 # resolved): where the analysis reads the fact pack the builder stored with
@@ -353,14 +357,21 @@ class Prebuilt:
         if not d:
             return ""
         root = Path(d)
-        files = [root / "gear-modes.json", root / "plans.json", root / "analysis.json",
-                 *sorted(root.glob("chars/*/analysis.json"))]
-        h = hashlib.sha256()
-        for f in files:
-            with contextlib.suppress(OSError):
-                st = f.stat()
-                h.update(f"{f.relative_to(root)}:{st.st_size}:{st.st_mtime_ns}\n".encode())
-        return h.hexdigest()[:16]
+
+        def digest(files: list[Path]) -> str:
+            h = hashlib.sha256()
+            for f in files:
+                with contextlib.suppress(OSError):
+                    st = f.stat()
+                    h.update(f"{f.relative_to(root)}:{st.st_size}:{st.st_mtime_ns}\n".encode())
+            return h.hexdigest()[:16]
+
+        # Two parts: what the analysis' facts read (the gear modes and PvP
+        # toggles: FACT_INPUTS), then the rest. A kept analysis written
+        # (every finding a run accepts) shapes the answers that show findings,
+        # never the facts they are judged on.
+        return (digest([root / f for f in FACT_INPUTS]) + "."
+                + digest([root / "plans.json", root / "analysis.json", *sorted(root.glob("chars/*/analysis.json"))]))
 
     def hide_now(self) -> str:
         """The names the view hides (the public view's page settings), as a
@@ -386,6 +397,12 @@ class Prebuilt:
             return "new data"
         if hide != now[2]:
             return "changed"
+        if key is not None and kind_of(key) == "facts":
+            # The facts read the gear modes and toggles only: an analysis or a
+            # plan written doesn't make them stale (a gear choice moves its file).
+            if (inputs or "").split(".")[0] != (now[1] or "").split(".")[0]:
+                return "changed"
+            return None
         if (inputs != now[1] or self.dirty) and (key is None or kind_of(key) in CHOICE):
             return "changed"  # dirty: a choice changed() since the last build started, file or not
         return None
@@ -467,7 +484,7 @@ class Prebuilt:
         b = self.build
         return None if b is None else b.answers
 
-    def _source(self, now: tuple) -> tuple[dict | None, tuple | None, bool]:
+    def _source(self, now: tuple, key: str | None = None) -> tuple[dict | None, tuple | None, bool]:
         """Where a page reads from: one generation, never a mix of two.
 
         The set in hand, WHOLE, while nothing a reader can know of has made
@@ -479,8 +496,14 @@ class Prebuilt:
         soon as it is made, and what it hasn't made yet waits for it. With
         neither (a choice changed, no build started yet): the set in hand,
         less the answers the change shapes (_stale). The third value says
-        whether it is the build under way."""
-        if self.answers is not None and not self.replacing and self._stale(self.stamp, None, now) is None:
+        whether it is the build under way.
+
+        The analysis' facts (`key` of kind "facts") are no page answer: the
+        set in hand serves them while their own stamp holds (the same data,
+        the same gear choices), whatever else a kept analysis or a plan
+        made stale meanwhile."""
+        whole = None if key is None or kind_of(key) != "facts" else key
+        if self.answers is not None and not self.replacing and self._stale(self.stamp, whole, now) is None:
             return self.answers, self.stamp, False
         b = self.build  # read once: the builder swaps the record whole
         if b is not None:
@@ -495,7 +518,7 @@ class Prebuilt:
         stores don't answer."""
         self.load()
         now = self.stamp_now()
-        answers, stamp, _ = self._source(now)
+        answers, stamp, _ = self._source(now, key)
         hit = answers.get(key) if answers is not None else None
         if hit is None:
             return None
@@ -521,7 +544,7 @@ class Prebuilt:
         if self.answers is None and self.partial is None:
             return None if self.error else (self.dropped or "first")
         now = self.stamp_now()
-        answers, stamp, under_way = self._source(now)
+        answers, stamp, under_way = self._source(now, key)
         if under_way:
             why = self._stale(stamp, key, now)
             if why is None and (key is None or key not in answers):

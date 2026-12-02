@@ -824,8 +824,39 @@ class Unchanged(Stop):
     called (lanes.digest)."""
 
 
+class Waiting(Stop):
+    """The character's facts are being prepared (new data, a gear choice):
+    the run doesn't start; not a run, not a try."""
+
+
 class Unfinished(Stop):
     """A conversation ended its turn without handing in what it is for."""
+
+
+class Repeated(Unfinished):
+    """A conversation made the same tool call a third time: the run's data
+    is fixed in its workspace, so it can bring nothing new."""
+
+
+# Said with the earlier result when a conversation makes a call it made
+# already (Runner.tool): the second time the same call ends the conversation.
+REPEAT_NOTE = ("You made this exact call earlier in this conversation. The run's data doesn't change while it "
+               "goes, so here is the same result again. The same call once more ends this conversation as not "
+               "finished: ask something else, or hand in what you have.")
+
+
+def call_key(name: str, args: dict) -> str:
+    """A tool call as compared for a repeat: its name and arguments, keys
+    sorted, every string's whitespace collapsed."""
+    def norm(v):
+        if isinstance(v, str):
+            return " ".join(v.split())
+        if isinstance(v, dict):
+            return {k: norm(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [norm(x) for x in v]
+        return v
+    return name + ":" + json.dumps(norm(args), sort_keys=True, ensure_ascii=False, default=str)
 
 
 @dataclass
@@ -840,6 +871,7 @@ class Conversation:
     tokens: int = 0
     usd: float | None = 0.0
     usage: dict = field(default_factory=lambda: {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0})
+    seen: dict = field(default_factory=dict)  # call_key -> [result text, error, repeats]: Runner.tool
 
     @property
     def final(self) -> str:
@@ -884,6 +916,7 @@ class Runner:
         self.lanes: list[dict] = []  # each lane's conversation, in the run's lane order
         self.synthesis: dict | None = None
         self.pack: str | None = None
+        self.judge = judge_key(cfg)  # what judges the facts, from the code's own texts and the models
 
     def conversation(self, lane: str | None) -> Conversation:
         model = self.cfg.lane_model if lane else self.cfg.model
@@ -951,6 +984,23 @@ class Runner:
         spec = T.BY_NAME.get(call.name)
         if spec is not None and "char" in spec.input_schema["properties"]:
             args["char"] = self.char
+        # The same call again brings the same answer: once more it is said so,
+        # with that answer; a second repeat ends the conversation (a model in a
+        # loop held the server's one worker and the character's run otherwise).
+        key = call_key(call.name, args)
+        prev = conv.seen.get(key)
+        if prev is not None:
+            prev[2] += 1
+            if prev[2] >= 2:
+                raise Repeated(f"repeated the same call ({call.name})")
+            return (call.id, json.dumps({"repeat": REPEAT_NOTE, "result": prev[0]}, ensure_ascii=False),
+                    prev[1]), False
+        out_ = self._tool(call, conv, args)
+        conv.seen[key] = [out_[0][1], out_[0][2], 0]
+        return out_
+
+    def _tool(self, call: providers.Call, conv: Conversation, args: dict) -> tuple[tuple[str, str, bool], bool]:
+        T = self.T
         refused = None
         if args.get("restart"):
             refused = "the server's run doesn't restart itself: go on with this one"
@@ -1031,6 +1081,7 @@ class Runner:
         from . import drive, folder_lock, guard
 
         token = drive.DRIVER.set({"kind": "server", "driver": f"{self.cfg.provider}:{self.cfg.label}",
+                                  "judge": self.judge,
                                   "by": "server", "via": self.via})
         status, why = "stopped", ""
         with guard(self.ctx.environ(), self.char) as watch:
@@ -1039,6 +1090,8 @@ class Runner:
                 status = self.drive()
             except Unchanged as e:
                 status, why = "unchanged", str(e)
+            except Waiting as e:
+                status, why = "waiting", str(e)
             except Incomplete as e:
                 status, why = "incomplete", str(e)
             except Stop as e:
@@ -1075,6 +1128,9 @@ class Runner:
         accepted."""
         from . import drive, explored, load_state, prep
 
+        pending = facts_pending(self.ctx.environ(), self.char)
+        if pending:
+            raise Waiting(pending)
         opened = self.call("analysis_brief", section="start")
         if "run" not in opened:
             raise Stop(str(opened.get("why") or "the run couldn't be opened"))
@@ -1082,9 +1138,10 @@ class Runner:
         with drive._LOCK:
             run = drive._load_run(self.ctx.environ(), prep.norm(self.char)) or {}
         self.pack = run.get("pack_hash")
-        last = (explored(state.get("runs") or []) or {}).get("pack")
-        if self.pack and last == self.pack and not run.get("submits") and not run.get("verified"):
-            raise Unchanged(f"the facts are the ones the last analysis judged (pack {self.pack}): no model called")
+        if (self.pack and same_judging(explored(state.get("runs") or []), self.pack, self.judge)
+                and not run.get("submits") and not run.get("verified")):
+            raise Unchanged(f"the facts and the judging are the ones of the last analysis (pack {self.pack}, "
+                            f"judge {self.judge}): no model called")
         shared = {k: opened[k] for k in ("goals", "intro", "finding_rules", "finding_shape", "lane_answer_shape")
                   if k in opened}
         briefs = drive.lane_briefs(self.ctx.environ(), self.char)
@@ -1120,9 +1177,9 @@ class Runner:
             from . import drive
 
             drive.LANE.set(lid)  # this thread's context only (copied per lane below)
-            conv = self.conversation(lid)
-            status, why = "done", ""
+            conv, status, why = None, "done", ""
             try:
+                conv = self.conversation(lid)
                 self.converse(conv, LANE_PROMPT.format(lane=lid, title=briefs[lid].get("title") or lid)
                               + "\n\n" + json.dumps({"char": self.char, **shared, "lane": briefs[lid]},
                                                     ensure_ascii=False))
@@ -1132,6 +1189,8 @@ class Runner:
                 status, why = "failed", str(e)
             except Exception as e:  # noqa: BLE001 - the API or a bug: this lane's line, the others go on
                 status, why = "failed", api_error(e)
+            if conv is None:  # its adapter couldn't be made: no call, nothing spent
+                conv = Conversation(self.cfg.lane_model, None, lid, usd=0.0 if self.cfg.priced else None)
             return {**self.tally(conv, lid), "status": status, "why": why}
 
         with ThreadPoolExecutor(max_workers=len(order), thread_name_prefix="analysis-lane") as pool:
@@ -1197,11 +1256,35 @@ def facts_pending(env: dict, char: str) -> str:
     return ""
 
 
-def unchanged(env: dict, char: str) -> str:
+def judge_key(cfg: Config) -> str:
+    """What judges a run's facts, as a hash: the server's texts a model reads
+    (the system prompt, the lane and synthesis prompts, the repeat note, the
+    analysis' intro, finding rules and tasks) and the provider and models.
+    Worked out from the code's own constants, so a release that changes any
+    of them, or a host that changes a model, judges again once."""
+    import hashlib
+
+    from . import passes
+
+    text = json.dumps({"system": SYSTEM, "lane": LANE_PROMPT, "synthesis": SYNTH_PROMPT, "repeat": REPEAT_NOTE,
+                       "intro": passes.INTRO, "rules": passes.FINDING_RULES, "lane_task": passes.LANE_TASK,
+                       "synthesis_task": passes.SYNTH_TASK, "provider": cfg.provider, "model": cfg.model,
+                       "lane_model": cfg.lane_model}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def same_judging(last: dict | None, pack: str, judge: str) -> bool:
+    """The last finished analysis judged these facts (pack) the way this run
+    would (judge): nothing to do. A run from before the judge was recorded,
+    or the player's own client's, has none: judged again once."""
+    return bool(last) and last.get("pack") == pack and last.get("judge") == judge
+
+
+def unchanged(env: dict, char: str, cfg: Config) -> str:
     """Why the character's run would call no model, or "": the pack the page
-    builder stored has the hash the last finished analysis (the server's or
-    the player's own) judged. Read, never worked out: without a builder, the
-    run checks the same after opening (Runner.drive)."""
+    builder stored has the hash the last finished analysis judged, judged
+    the same way (judge_key). Read, never worked out: without a builder,
+    the run checks the same after opening (Runner.drive)."""
     from . import drive, explored, load_state
 
     try:
@@ -1210,9 +1293,10 @@ def unchanged(env: dict, char: str) -> str:
         return ""
     if got is None:
         return ""
-    last = (explored(load_state(env, char).get("runs") or []) or {}).get("pack")
-    return (f"the facts are the ones the last analysis judged (pack {got['hash']}): no model called"
-            if last == got["hash"] else "")
+    judge = judge_key(cfg)
+    last = explored(load_state(env, char).get("runs") or [])
+    return (f"the facts and the judging are the ones of the last analysis (pack {got['hash']}, judge {judge}): "
+            "no model called" if same_judging(last, got["hash"], judge) else "")
 
 
 def refused_why(e: Exception) -> str:
@@ -1612,14 +1696,20 @@ class Service:
         if not due:
             return {"started": False, "skipped": "; ".join(pending.values())}
         last = self.last_try(env)
-        if (last.get("status") not in ("done", "unchanged")
+        if (last.get("status") not in ("done", "unchanged", "waiting")
                 and (self.clock() - (_epoch(last.get("at")) or 0)) < RETRY_S):
             return {"started": False, "skipped": "the last try stopped recently: " + str(last.get("why") or "")}
         chars = due[:MAX_CHARS]
         via = "auto"
         results = []
         for char in chars:
-            same = unchanged(ctx.environ(), char)
+            # Checked again per character: one run's writes come before the next one's start.
+            pending = facts_pending(ctx.environ(), char)
+            if pending:  # not a run, not a try: the next rebuild's check looks again
+                results.append({"char": char, "status": "waiting", "why": pending, "tokens": 0, "calls": 0,
+                                "conversations": 0, "usd": 0.0 if self.cfg.priced else None, "lanes": []})
+                continue
+            same = unchanged(ctx.environ(), char, self.cfg)
             if same:  # no model call: the facts are the ones the last analysis judged
                 results.append({"char": char, "status": "unchanged", "why": same, "tokens": 0, "calls": 0,
                                 "conversations": 0, "usd": 0.0 if self.cfg.priced else None, "lanes": []})
@@ -1638,7 +1728,7 @@ class Service:
                 r = {"char": char, "status": "stopped", "why": api_error(e), "usd": None, "tokens": 0, "calls": 0,
                      "lanes": []}
             r["seconds"] = round(time.monotonic() - t0)
-            if r["status"] != "unchanged":
+            if r["status"] not in ("unchanged", "waiting"):
                 self.spend.run_done(self.cfg.label, r.get("usd"), r.get("tokens") or 0, r["status"] == "done",
                                     tenant_key(ctx.environ()))
             results.append(r)
@@ -1651,8 +1741,10 @@ class Service:
         # One character done is a refresh; else "incomplete" (the model quit
         # without the synthesis) is said apart from "stopped" (a cap, an error),
         # and "unchanged" (no model called: the same facts) from both.
+        # "waiting" (the facts being prepared) is neither.
         status = next((st for st in ("done", "incomplete") if any(r["status"] == st for r in results)),
-                      "unchanged" if all(r["status"] == "unchanged" for r in results) else "stopped")
+                      "stopped" if any(r["status"] not in ("unchanged", "waiting") for r in results)
+                      else "unchanged" if any(r["status"] == "unchanged" for r in results) else "waiting")
         d = person_dir(env)
         if d is not None:
             _write_json(d / LAST_FILE, {

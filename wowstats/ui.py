@@ -862,7 +862,16 @@ class App:
             raise FullOnly
         from wowstats.analysis import lanes
 
-        return self.cached(prebuilt.facts_key(name), lambda: lanes.build(self.env, name, self.store))
+        key = prebuilt.facts_key(name)
+        building = getattr(self._building, "answers", None)
+        if building is not None and key not in building:
+            # A build for another reason (a kept analysis or a plan written, the
+            # day, the market): the set in hand's facts, while their own stamp
+            # holds (same data, same gear choices), are carried, not built again.
+            kept = self.prebuilt.get(key)
+            if kept is not None and not kept.get("stale"):
+                building[key] = kept
+        return self.cached(key, lambda: lanes.build(self.env, name, self.store))
 
     def loot(self, name: str) -> dict:
         self._full_only()
