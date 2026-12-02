@@ -2099,7 +2099,7 @@ function openCompare(u, anchor, a) {
   const same = (x) => x.item_id === u.item_id && ((x.with && x.with.item_id) || 0) === ((u.with && u.with.item_id) || 0);
   const alts = pick ? [pick.best, ...pick.alts].filter((x) => !same(x)).slice(0, 2) : [];
   const box = compareEl(u, a, alts, (x) => openCompare(x, anchor, a));
-  const lo = leftOutOf(a, u.slot);
+  const lo = leftOutOf(a, u);
   if (lo) box.append(h('p', { class: 'sub leftout', text: lo.detail }));
   if (anchor.tagName === 'LI') box.classList.add('inrow');
   anchor.after(box);
@@ -2497,13 +2497,15 @@ function pairEl(u, a, tag) {
     mine ? h('span', { class: 'pairwhy', text: `Your pick is ${p.says}` }) : null);
 }
 // The better item a reach rule left out of a slot's badge (gear.py left_out), or null.
-function leftOutOf(a, slot) {
-  const sl = (a.slots || []).find((x) => x.slot === slot);
+// Matched by the row's key, not its slot number: two trinkets or rings share
+// a row, and the upgrade can go to the other one of the pair.
+function leftOutOf(a, u) {
+  const sl = (a.slots || []).find((x) => x.left_out && slotKey(x) === slotKey(u));
   return (sl && sl.left_out) || null;
 }
 // Its line in the upgrade table: the item and its own reason (the rule is the caption's).
-function leftOutEl(a, slot) {
-  const lo = leftOutOf(a, slot);
+function leftOutEl(a, u) {
+  const lo = leftOutOf(a, u);
   return lo ? h('div', { class: 'sub leftout', text: lo.says }) : null;
 }
 
@@ -2545,7 +2547,7 @@ function bySlot(a, picks) {
       h('td', { class: 'gain' }, upText(u)),
       h('td', {}, feasEl(u, a.level)),
       h('td', { class: 'srccell' }, s ? h('details', { class: 'srcmore' }, h('summary', { text: srcShort(s) }), sourceEl(s, a.level, ahOf(u))) : '', effortEl(u),
-        leftOutEl(a, u.slot)));
+        leftOutEl(a, u)));
     // The best in slot under the pick only when it is another item, folded:
     // the pick's own badge already says BiS when it is the same.
     let pair = pairEl(u, a, 'td');
@@ -2578,7 +2580,7 @@ function bySlot(a, picks) {
       h('td', { class: 'gain', text: 'nothing better in reach' }),
       h('td'),
       h('td', { class: 'srccell' }, h('details', { class: 'srcmore bismore' }, h('summary', { class: 'bismark', text: 'BiS out of reach' }),
-        ...bisEl(sl.bis, a)), leftOutEl(a, sl.slot))));
+        ...bisEl(sl.bis, a)), leftOutEl(a, sl))));
   }
   return h('div', { class: 'tablewrap' }, h('table', { class: 'byslot' },
     h('thead', {}, h('tr', {}, ['Slot', 'Worn', 'Your pick', 'Gain', 'Opens', 'Source'].map((t) => h('th', { text: t })))),
