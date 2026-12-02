@@ -59,7 +59,8 @@ def data() -> dict | None:
 
 
 def for_items() -> dict[str, dict]:
-    """item id -> what the scorer reads: {"m": {spec: {"stat", "main", "off"}}, "facts", "not_counted"}."""
+    """item id -> what the scorer reads: {"m": {spec: {"stat", "main", "off"}}, "facts", "not_counted",
+    "use": an on-use effect}."""
     d = data()
     if not d:
         return {}
@@ -68,8 +69,9 @@ def for_items() -> dict[str, dict]:
     for iid, e in d["items"].items():
         m = {spec: {"stat": stat[spec], **{h: x["value"] for h, x in hands.items()}}
              for spec, hands in (e.get("measured") or {}).items() if spec in stat}
-        out[iid] = {k: v for k, v in (("m", m), ("facts", e.get("facts")), ("not_counted", e.get("not_counted")))
-                    if v}
+        use = any(k.get("kind") == "use" for k in e.get("effects") or [])
+        out[iid] = {k: v for k, v in (("m", m), ("facts", e.get("facts")), ("not_counted", e.get("not_counted")),
+                                      ("use", use)) if v}
     return out
 
 
@@ -155,13 +157,21 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
     missing: list[str] = []
     m = (eff.get("m") or {}).get(spec)
     measured = _hand(m, as_offhand)
+    simulated = measured is not None  # the simulator values this spec's offensive stats, whatever the sign
+    if measured is not None and measured < 0:
+        # A loss in the simulator is never subtracted (the Forever Leveling BiS addon's table holds no
+        # negative value): not counted, null. Ravager's proc is a 9 s channel with no swings there.
+        missing.append("the simulator measures a loss for this spec" + (
+            ": not pressing it costs nothing" if eff.get("use")
+            else ""))
+        measured = None
     if measured is not None:
         stats[m["stat"]] = stats.get(m["stat"], 0) + measured
         parts.append("simulated" if measured else "simulated at 0")
 
     def add(st: dict, share: float) -> None:
         for k, v in st.items():
-            if measured is not None and k not in DEFENSIVE:
+            if simulated and k not in DEFENSIVE:
                 continue  # the simulator counted it already
             stats[k] = stats.get(k, 0) + v * share
 

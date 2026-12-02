@@ -152,3 +152,21 @@ def test_check_names_what_moved(doc):
     assert any("simulator pin moved" in x and "full rerun" in x for x in lines)
     assert any(x.startswith("WARRIOR/fury's preset") for x in lines)
     assert any(f"examined {now['gear_items']['count'] - 12}" in x for x in lines)
+
+
+def test_a_simulated_loss_is_never_subtracted(fury):
+    """The simulator's Ravager is a 9 s channel with no swings: a loss, not counted (null), so the
+    sword scores from its stats alone; an on-use loss likewise; a positive value is unchanged."""
+    ref = gear.reference()
+    ravager = ref.item(7717)
+    assert ravager["effect"]["m"]["WARRIOR/fury"]["main"] < 0
+    bare = {k: v for k, v in ravager.items() if k != "effect"}
+    assert gear.score_with(ravager, fury) == pytest.approx(gear.score_with(bare, fury))
+    line = gear.effect_note(ravager, fury)["effect"]
+    assert "not counted" in line and "loss" in line
+    use = {"inv": 12, "stats": {}, "effect": {"m": {"WARRIOR/fury": {"stat": "ap", "main": -13}}, "use": True}}
+    assert gear.score_with(use, fury) == 0
+    assert "not pressing it costs nothing" in gear.effect_note(use, fury)["effect"]
+    thrash = ref.item(17705)
+    assert gear.score_with(thrash, fury) == pytest.approx(
+        gear.score_with({**thrash, "effect": None}, fury) + 72.5 * fury["ap"])
