@@ -63,6 +63,7 @@ import sys
 import tempfile
 import threading
 import time
+import weakref
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -141,8 +142,45 @@ BUILDER = False
 # The answers the state folder's choices shape (a plan, the gear mode and
 # PvP toggle, a kept analysis: Prebuilt.inputs_now): served only while the
 # choices they were built from are the saved ones. The gear page's own
-# answers carry their mode and toggle in their key.
-CHOICE = ("overview", "dungeons", "plan", "meta")
+# answers carry their mode and toggle in their key. `facts`: the analysis'
+# fact pack, whose gear facts are scored under the saved mode and toggle.
+CHOICE = ("overview", "dungeons", "plan", "meta", "facts")
+
+# Each full view's set by its person's analysis folder (ANALYSIS_STATE_DIR,
+# resolved): where the analysis reads the fact pack the builder stored with
+# the page's answers (facts). Weak: an App gone takes its entry with it.
+_BY_FOLDER: weakref.WeakValueDictionary = weakref.WeakValueDictionary()
+
+
+def facts_key(char: str) -> str:
+    """The set's key of a character's fact pack (wowstats.ui.App.facts)."""
+    return "facts:" + (char or "").strip().replace(" ", "-")
+
+
+def register(folder: str, s: Prebuilt) -> None:
+    """The full view `s` belongs to keeps the analysis of this folder."""
+    with contextlib.suppress(OSError):
+        _BY_FOLDER[str(Path(folder).resolve())] = s
+
+
+def facts(env: dict, char: str) -> dict | None:
+    """The fact pack the builder stored for this person's character
+    ({"pack", "hash", "generated_at"}), read like any answer of the set:
+    only while what it was built from holds. None when no builder makes this
+    person's set (a script, `wow-stats mcp-stdio`, a test): the caller works
+    it out. With a builder, never worked out here: Rebuilding while its build
+    is due or under way, NotBuilt when the set holds none (its build failed:
+    retried at the builder's next pass)."""
+    d = (env.get("ANALYSIS_STATE_DIR") or "").strip()
+    if not d:
+        return None
+    try:
+        s = _BY_FOLDER.get(str(Path(d).resolve()))
+    except OSError:
+        s = None
+    if s is None or not s.watched:
+        return None
+    return Shelf(s).read(facts_key(char))
 
 
 def kind_of(key: str) -> str:

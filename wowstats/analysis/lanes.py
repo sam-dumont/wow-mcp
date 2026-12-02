@@ -533,6 +533,47 @@ def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
     return {"level": level, "lanes": order(lanes)}
 
 
+def digest(p: dict) -> str:
+    """The pack's hash: sha256 over its content in one stable form (keys
+    sorted, no spaces, the JSON the run file holds), so the same facts hash
+    the same in any process, whatever the dicts' order. Nothing else goes
+    in: no time, no version string. 16 hex characters."""
+    import hashlib
+
+    text = json.dumps(p, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def build(env: dict, char: str, store=None) -> dict:
+    """A character's pack as a run's workspace makes it
+    (wowstats.analysis.drive.Workspace): its events, the gear advice and the
+    auction scans in a prep build, then every lane. No Battle.net: the
+    stores without vm-wow (plan.facts.store_for). {"pack", "hash"}. The page
+    builder calls it once per data change (wowstats.ui.App.facts); a run and
+    the server's runner read what it stored."""
+    from wowstats import eventcache
+    from wowstats.mcp import route
+    from wowstats.plan.facts import store_for
+
+    from . import advice_for, kb, prep, prices_for, semantic
+
+    st = store_for(env, store)
+    c = prep.norm(char)
+    with eventcache.reading():
+        rows = prep.query(st, st.stream, c)
+    if not rows:
+        raise LookupError(f"no events for {c}")
+    db = prep.build(rows, c, route.reference(), map_sizes=kb.shared(env).meta.get("ui_map"),
+                    advice=advice_for(rows, c, env), prices=prices_for(st, env, c))
+    layer, ro = semantic.local(db)
+    try:
+        p = pack(db, layer, ro)
+    finally:
+        ro.con.close()
+        db.close()
+    return {"pack": p, "hash": digest(p)}
+
+
 def order(lanes: list[dict]) -> list[dict]:
     """By the share of its window's time at stake, most first, in the places
     of the lanes that have one; a lane without (gear, gold, a failed one)

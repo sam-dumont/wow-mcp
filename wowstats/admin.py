@@ -340,10 +340,15 @@ def error_text(e: Exception) -> str:
 
 def last_try_line(lt: dict | None) -> str:
     """How the server's last try ended, when it didn't: stopped (a cap, an
-    error) or incomplete (the model quit before the synthesis), with why."""
+    error) or incomplete (the model quit before the synthesis), with why;
+    or finished without a lane whose conversation didn't (its id)."""
     lt = lt or {}
     if lt.get("status") in ("stopped", "incomplete") and lt.get("why"):
         return f"server analysis {lt['status']}: {str(lt['why'])[:160]}"
+    missing = [str(x.get("lane")) for r in lt.get("runs") or [] if r.get("status") == "done"
+               for x in r.get("lanes") or [] if x.get("status") != "done"]
+    if lt.get("status") == "done" and missing:
+        return f"server analysis finished without lane {', '.join(missing)}"
     return ""
 
 

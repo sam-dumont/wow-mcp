@@ -516,6 +516,9 @@ class App:
         # The answers built once per new data (wowstats.prebuilt); the thread
         # building them records into its own dict (page_answers).
         self.prebuilt = prebuilt.Prebuilt(self)
+        if self.analysis_env.get("ANALYSIS_STATE_DIR"):
+            # The analysis reads its fact pack from this set (App.facts).
+            prebuilt.register(self.analysis_env["ANALYSIS_STATE_DIR"], self.prebuilt)
         self._building = threading.local()
         self._unheld = threading.local()  # model3d_answer: its reads never wait for a rebuild
 
@@ -848,6 +851,19 @@ class App:
         history = as_built(self.talents(name))
         return self.cached(fights_key(name, history), lambda: self.views.fights(name, history))
 
+    def facts(self, name: str) -> dict:
+        """The play analysis' fact pack of the character and its hash
+        (analysis.lanes.build), built with the page's answers once per data
+        change and stored in the set (prebuilt.facts_key): a run and the
+        server's runner read it (prebuilt.facts), never work it out. Full
+        view with the analysis on only: no page shows it."""
+        self._full_only()
+        if not self.analysis_env.get("ANALYSIS_STATE_DIR"):
+            raise FullOnly
+        from wowstats.analysis import lanes
+
+        return self.cached(prebuilt.facts_key(name), lambda: lanes.build(self.env, name, self.store))
+
     def loot(self, name: str) -> dict:
         self._full_only()
         return self.cached(f"loot:{name}", lambda: self.views.loot(name))
@@ -1074,7 +1090,8 @@ class App:
         tab (its page, the Overview and what the Overview reads: Fights and
         its talent history, the timeline, the journal, this week's news, the
         plan), then the other characters' first tab, newest first; then
-        each one's other tabs with the saved gear choice; then the gear
+        each one's analysis facts (when the analysis is on) and other tabs
+        with the saved gear choice; then the gear
         page's other specs, modes and PvP toggles, the earlier news weeks
         and the level snapshots. The builder takes one App after another,
         the owner's first (ui.prebuilt_apps). /healthz says which stage
@@ -1145,6 +1162,9 @@ class App:
             specs: dict = {}
             for name in names:  # the other tabs, with the saved gear choice
                 if full:
+                    # The analysis' facts first: a run waits for them, a tab doesn't.
+                    if self.analysis_env.get("ANALYSIS_STATE_DIR"):
+                        ask(self.facts, name)
                     for fn in (self.dungeons, self.loot, self.people, self.meta):
                         ask(fn, name)
                     g = ask(self.gear, name, None) or {}

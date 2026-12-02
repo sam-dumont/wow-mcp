@@ -57,6 +57,10 @@ CLIENT_KINDS = ("client", "server")
 # The MCP caller of this call, opaque (wowstats.mcp.server.caller_of), for the
 # "run opened" line: a run's mcp_call lines join to it. None off the MCP.
 CALLER: contextvars.ContextVar[str | None] = contextvars.ContextVar("analysis_caller", default=None)
+# The lane a call belongs to, when the server's runner drives its lanes in
+# parallel (wowstats.analysis.auto: one conversation per lane, each in its
+# own thread). Unset: the first open lane, as a client hands them in in order.
+LANE: contextvars.ContextVar[str | None] = contextvars.ContextVar("analysis_lane", default=None)
 
 # One database for a whole run, and few reads of the store. The upper bound:
 # a build is replaced sooner when the character's events change (`mark`).
@@ -458,11 +462,14 @@ def _when(at) -> str:
     return f"{str(at or '')[:16].replace('T', ' ')} UTC"
 
 
-def _where(run: dict | None) -> str:
-    """Where a run is, in words: "lane 3 of 10"."""
+def _where(run: dict | None, server: bool = False) -> str:
+    """Where a run is, in words: "lane 3 of 10"; the server's runner, whose
+    lanes go at once: "its lanes, 2 of 10 handed in"."""
     p = (run or {}).get("pass")
     if p == "lanes" and run.get("lanes"):
         done = sum(1 for x in run["lanes"] if x.get("done"))
+        if server:
+            return f"its lanes, {done} of {len(run['lanes'])} handed in"
         return f"lane {min(done + 1, len(run['lanes']))} of {len(run['lanes'])}"
     return {"synthesis": "the synthesis"}.get(p, "its start")
 
@@ -484,7 +491,7 @@ def _holder(env: dict, char: str, run: dict | None) -> dict | None:
     d = (run or {}).get("driver") or {}
     if live is not None:
         # Until its first call the file still holds the run it found.
-        return {"by": "server", **live, "at": _where(run if d.get("kind") == "server" else None)}
+        return {"by": "server", **live, "at": _where(run if d.get("kind") == "server" else None, server=True)}
     if run and run.get("pass") != "done" and d.get("kind") == "client" and not _stale(run):
         return {"by": "client", "via": "client", "since": d.get("since"), "last": d.get("last"), "at": _where(run)}
     return None
@@ -621,7 +628,7 @@ def _judged(run: dict, char: str, finding, got: dict | None, why: str) -> None:
     with _LOCK:
         _FINDINGS[outcome] += 1
     f = finding if isinstance(finding, dict) else {}
-    lane = next((ln["id"] for ln in _open_lanes(run)), None) if run["pass"] == "lanes" else None
+    lane = _lane_now(run) if run["pass"] == "lanes" else None
     say("analysis_run", f"finding {outcome}", run=run["id"], char=char, pass_=run["pass"], lane=lane,
         key=str((got or f).get("key") or "")[:KEY_CHARS] or None,
         title_chars=len(str(f.get("title") or "")), claim_chars=len(str(f.get("claim") or "")),
@@ -701,22 +708,64 @@ def _open_lanes(run: dict) -> list[dict]:
     return [ln for ln in run["lanes"] if not ln.get("done")]
 
 
-def _with_lanes(w: Workspace, run: dict) -> bool:
-    """The run's lanes, from its facts computed once at its start
-    (lanes.pack: what depends only on the prepared data). A lane whose facts
-    failed is handed in already, with its error: one line in the
-    synthesis, and the run goes on. True when the run changed."""
+def _lane_now(run: dict) -> str | None:
+    """The lane this call is about: the server runner's lane (LANE), else
+    the first open one."""
+    return LANE.get() or next((x["id"] for x in _open_lanes(run)), None)
+
+
+class FactsPending(LookupError):
+    """The character's facts aren't in the page's set right now: the builder
+    is making them (new data, a choice changed), or their build failed and
+    is retried at its next pass. A run opens once they are in."""
+
+
+def stored_pack(env: dict, char: str) -> dict | None:
+    """The fact pack the page builder stored for the character with the
+    page's answers ({"pack", "hash"}: wowstats.ui.App.facts, prebuilt.facts),
+    None when no builder makes this person's set (`wow-stats mcp-stdio`, a
+    script). FactsPending while it isn't servable: never worked out here."""
+    from wowstats import prebuilt
+
+    try:
+        got = prebuilt.facts(env, char)
+    except prebuilt.Rebuilding as e:
+        left = e.body.get("expected_s")
+        raise FactsPending(
+            f"the server is preparing {char}'s facts after new data or a changed setting"
+            + (f" (the last build took about {prebuilt.about(left)})" if left else "")
+            + f": call again in about {e.retry} s") from None
+    except prebuilt.NotBuilt:
+        raise FactsPending(f"{char}'s facts couldn't be prepared at the last build; the server tries again at "
+                           f"its next pass (every {prebuilt.CHECK_S} s): call again then") from None
+    return None if got is None else {"pack": got["pack"], "hash": got["hash"]}
+
+
+def _with_lanes(env: dict, w: Workspace, run: dict) -> bool:
+    """The run's lanes, from the facts the page builder stored for the
+    character with the page's answers (stored_pack: once per data change),
+    kept in the run from its start so every lane reads the same facts. Where
+    no builder makes the person's set, worked out here from the workspace
+    (lanes.pack, the same build). A lane whose facts failed is handed in
+    already, with its error: one line in the synthesis, and the run goes on.
+    True when the run changed."""
     from . import lanes
 
     if run.get("pack") is not None:
         return False
     t0 = time.monotonic()
-    run["pack"] = lanes.pack(w.db, w.layer(), w.metrics)
+    got = stored_pack(env, w.char)
+    stored = got is not None
+    if got is None:
+        p = lanes.pack(w.db, w.layer(), w.metrics)
+        got = {"pack": p, "hash": lanes.digest(p)}
+    run["pack"], run["pack_hash"] = got["pack"], got["hash"]
     run["lanes"] = [{"id": ln["id"], "title": ln["title"], "done": "error" in ln,
                      **({"error": ln["error"]} if "error" in ln else {})} for ln in run["pack"]["lanes"]]
     # The log names a failed lane and its error's kind, never the error's words (they may quote data).
     say("analysis_run", "lanes computed", run=run["id"], char=w.char, seconds=round(time.monotonic() - t0, 1),
-        lanes=len(run["lanes"]), failed=[x["id"] for x in run["lanes"] if x.get("error")] or None)
+        lanes=len(run["lanes"]), failed=[x["id"] for x in run["lanes"] if x.get("error")] or None,
+        pack=run["pack_hash"], stored=stored)
     if not _open_lanes(run):
         run["pass"] = "synthesis"
     else:
@@ -880,7 +929,7 @@ def brief(env: dict, char: str, section: str = "start", page: int = 1, goals: st
         return {"char": w.char, **_paged(section, w.text(section), page)}
     with _LOCK:
         run = current(env, w.char)
-        if _with_lanes(w, run):
+        if _with_lanes(env, w, run):
             _save_run(env, w.char, run)
     now = _now_part(run)
     if section == "start":
@@ -1063,7 +1112,8 @@ def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PA
     if cut:
         out["next"] = f"play_sql with page={page + 1} (or aggregate)"
     if run["pass"] == "lanes":
-        out["lane_queries"] = run["lane_queries"]
+        mine = next((x for x in run["lanes"] if x["id"] == LANE.get()), None) if LANE.get() else None
+        out["lane_queries"] = int(mine.get("queries") or 0) if mine is not None else run["lane_queries"]
     return out
 
 
@@ -1112,7 +1162,11 @@ def _count_query(env: dict, w: Workspace, touched: set[tuple[str, str]], query: 
     if not _counts(env, w.char, run):
         return {"pass": None}
     run["queries"] += 1
-    run["lane_queries"] += 1
+    mine = next((x for x in run["lanes"] if x["id"] == LANE.get()), None) if LANE.get() else None
+    if mine is not None:  # a lane of the server's runner counts its own queries
+        mine["queries"] = int(mine.get("queries") or 0) + 1
+    else:
+        run["lane_queries"] += 1
     if err is None:
         run["touched"] = sorted(({*run["touched"], *(t for t, _ in flat)} | passes.tables_in(query, w.tables)) & real)
         run["columns"] = sorted({*run["columns"], *(f"{t}.{c}" for t, c in flat if c and t in real)})
@@ -1148,7 +1202,7 @@ def _store_finding(env: dict, w: Workspace, run: dict, got: dict) -> bool:
     save_state(env, w.char, {**state, "schema": SCHEMA, "char": w.char, "findings": kept, "updated": now,
                              "manifests": manifest.kept(state.get("manifests"), kept, w.manifest),
                              "goals": run.get("goals") or state.get("goals") or ""})
-    lane = next((x["id"] for x in _open_lanes(run)), None)
+    lane = _lane_now(run)
     run["verified"][got["key"]] = {**{k: got.get(k) for k in ("key", "title", "text", "sql", "row", "kb",
                                                               "metric_query", "observation")},
                                    "fact": _fact_id(got), "action": (got.get("action") or {}).get("do"),
@@ -1240,7 +1294,7 @@ def _with_fact(run: dict, finding):
     ids = list(dict.fromkeys(str(x).strip() for x in given if str(x).strip()))
     missing = [x for x in ids if x not in facts]
     if missing or not ids or len(ids) > 4:
-        lane = next((x["id"] for x in _open_lanes(run)), None) if run.get("pass") == "lanes" else None
+        lane = _lane_now(run) if run.get("pass") == "lanes" else None
         known = [f["id"] for f in (_pack_lane(run, lane).get("facts") or [])] if lane else [
             k for k, v in facts.items() if "unknown" not in v]
         what = (f"no fact {', '.join(repr(x) for x in missing)} in this run" if missing
@@ -1403,7 +1457,7 @@ def propose(env: dict, char: str, finding: dict, store=None) -> dict:
     w = workspace(env, char, store)
     with _LOCK:
         run = current(env, w.char)
-        _with_lanes(w, run)
+        _with_lanes(env, w, run)
         got, why, unknown, gone = _judge_in_run(w, run, finding)
         if got is None and why.startswith(_BEFORE):
             _save_run(env, w.char, run)
@@ -1441,7 +1495,7 @@ def submit(env: dict, char: str, pass_: str, answer: dict, store=None) -> dict:
         return {"accepted": False, "why": "answer must be an object (analysis_brief has each pass's answer shape)"}
     with _LOCK:
         run = current(env, w.char)
-        _with_lanes(w, run)
+        _with_lanes(env, w, run)
         want = {"lanes": "lane", "synthesis": "synthesis"}.get(run["pass"])
         if pass_ != want:
             say("analysis_run", "pass handed in", run=run["id"], char=w.char, pass_=pass_ or None, accepted=False,
@@ -1455,24 +1509,30 @@ def submit(env: dict, char: str, pass_: str, answer: dict, store=None) -> dict:
         say("analysis_run", "pass handed in", run=run["id"], char=w.char, pass_=pass_, lane=lane or None,
             accepted=bool(out.get("accepted")), was=at, now=run["pass"], lanes=len(run["lanes"]),
             lanes_left=len(_open_lanes(run)))
-        if pass_ == "lane" and out.get("accepted") and run["pass"] == "lanes":
+        if pass_ == "lane" and out.get("accepted") and run["pass"] == "lanes" and not LANE.get():
             _lane_opened(run, w.char)
         if run["pass"] == "done":
             say("analysis_run", "run finished", run=run["id"], char=w.char, **_tally(run))
         _save_run(env, w.char, run)
-        return {**out, **_now_part(run), "next": next_step(run)}
+        # A lane of the server's runner ends its conversation here: no other lane's brief.
+        return {**out, **({} if LANE.get() else _now_part(run)), "next": next_step(run)}
 
 
 def _submit_lane(env, w, run, answer):
     lid = str(answer.get("lane") or "")
+    mine = LANE.get()
+    if mine and lid != mine:  # a lane of the server's runner hands in its own lane only
+        return {"accepted": False, "why": f"this conversation is lane {mine!r}: hand in {mine!r}, not {lid!r}"}
     ln = next((x for x in run["lanes"] if x["id"] == lid), None)
     if ln is None or ln.get("done"):
         open_ = [x["id"] for x in _open_lanes(run)]
         return {"accepted": False, "why": f"no open lane {lid!r}; open lanes: {', '.join(open_) or 'none'}"}
     named = [k for k in answer.get("findings") or [] if isinstance(k, str)]
     ln.update(done=True, read=str(answer.get("read") or "")[:600],
-              findings=[k for k in named if k in run["verified"]][:20], queries=run["lane_queries"])
-    run["lane_queries"] = 0
+              findings=[k for k in named if k in run["verified"]][:20],
+              queries=int(ln.get("queries") or 0) if mine else run["lane_queries"])
+    if not mine:
+        run["lane_queries"] = 0
     if not _open_lanes(run):
         run["pass"] = "synthesis"
     out = {"accepted": True, "handed_in": lid, "findings": ln["findings"], "lanes_left": len(_open_lanes(run))}
@@ -1583,7 +1643,12 @@ def _submit_synthesis(env, w, run, answer):
             "driver": str(drv.get("driver") or answer.get("driver") or "")[:80] or None,
             "run": run["id"], "manifest": w.manifest["id"], "passes": run["submits"] + 1,
             "lanes": {"total": len(run["lanes"]), "failed": [x["id"] for x in run["lanes"] if x.get("error")],
-                      "with_findings": sum(1 for x in run["lanes"] if x.get("findings"))},
+                      "with_findings": sum(1 for x in run["lanes"] if x.get("findings")),
+                      # Which lane is missing from this analysis, and why: the page and the MCP say it.
+                      "missing": [{"id": x["id"], "title": x["title"], "why": x["error"]}
+                                  for x in run["lanes"] if x.get("error")]},
+            # The facts it judged (lanes.digest): the server's runner calls no model on the same pack again.
+            "pack": run.get("pack_hash"),
             "coverage": {"tables": len(set(run["touched"])), "tables_total": len(w.tables),
                          "untouched": _untouched(w, run), "columns": len(run["columns"]), "columns_total": w.ncols,
                          "sql_calls": run["queries"], "kb_calls": run["kb_calls"]},
@@ -1607,6 +1672,44 @@ def _submit_synthesis(env, w, run, answer):
             "patterns": [{k: p.get(k) for k in ("text", "shareable", "why_not")} for p in out["patterns"]],
             "clashes": clashes, "feasibility": feas, "dropped": out["runs"][-1]["dropped"],
             "retired": retired, "cut": cut, "kept_unlisted": unlisted, "refused": _refusals(run)[-20:]}
+
+
+# ---------------------------------------------------------------- the server's lanes
+
+
+def lane_briefs(env: dict, char: str) -> dict[str, dict]:
+    """Every open lane's brief, by lane, for the server's runner: one
+    conversation each (wowstats.analysis.auto). The run is open already."""
+    from . import prep
+
+    c = prep.norm(char)
+    with _LOCK:
+        run = _load_run(env, c)
+        if run is None or run.get("pass") != "lanes":
+            return {}
+        return {x["id"]: lane_brief(run, x["id"]) for x in _open_lanes(run)}
+
+
+def lane_failed(env: dict, char: str, lid: str, why: str) -> bool:
+    """A lane of the server's runner whose conversation ended without
+    handing it in (a provider error, a refusal, a turn that ended in words):
+    handed in with its error, like a lane whose facts failed, so the
+    synthesis lists it as missing and the run goes on. The log names the
+    lane, never the error's words. False when the lane was no longer open."""
+    from . import prep
+
+    c = prep.norm(char)
+    with _LOCK:
+        run = _load_run(env, c)
+        ln = next((x for x in (run or {}).get("lanes") or [] if x["id"] == lid and not x.get("done")), None)
+        if run is None or ln is None:
+            return False
+        ln.update(done=True, error=f"its conversation didn't finish: {why}"[:400], unfinished=True)
+        if not _open_lanes(run) and run["pass"] == "lanes":
+            run["pass"] = "synthesis"
+        say("analysis_run", "lane not finished", run=run["id"], char=c, lane=lid, lanes_left=len(_open_lanes(run)))
+        _save_run(env, c, run)
+        return True
 
 
 # ---------------------------------------------------------------- progress

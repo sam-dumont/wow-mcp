@@ -65,7 +65,8 @@ With the timer on, the line also says when the server's own run comes, and on wh
   hour covers a chat that died and is picked up again; waiting costs an automatic refresh
   nothing. While the server's run goes, the player's AI is refused on every tool that drives the
   run (`analyse`, `dashboard_refresh`, `analysis_progress`, `analysis_brief`, `analysis_submit`,
-  `propose_finding`): the answer says who runs it, since when and where it is ("lane 3 of 10"),
+  `propose_finding`): the answer says who runs it, since when and where it is ("its lanes, 3 of
+  10 handed in", "the synthesis"),
   and to read `play_analysis` when it is done. `play_sql` and `query_metric` still answer, and
   don't count in the server's run. A run left half-way for an hour is nobody's: whoever goes on
   with it is told what it keeps (the lanes handed in, the verified findings) and
@@ -89,15 +90,38 @@ With the timer on, the line also says when the server's own run comes, and on wh
   refresh is off, while it already runs for them, or while their own assistant is running it.
 - **Only the analysis tools run** (no plans, no Battle.net data), on the player's own data, with
   `char` forced to the character being analysed. Tool results go back as data.
-- **It runs unattended** and finishes in one go: the run is done when its synthesis is accepted,
-  not when the model stops talking. A model that stops to ask something is told nobody will reply and to finish,
-  twice in a row at most; then the run is **incomplete**. A run that doesn't finish, for that or
-  any other reason (budget, a provider error), changes nothing the player sees: their last
-  finished analysis stays. One exception: when the nightly recheck (its own process) or a
-  `wow-stats analyse` by hand wrote to the same character while the run was going, nothing is put back, so their work isn't erased, and the run's reason ends with "not
-  rolled back". The server's partial findings then stay until the next full analysis. Every
-  writer takes a lock on the character's folder and moves a revision kept there, so this holds
-  across processes on one machine (one state directory, not shared over NFS).
+- **One conversation per lane, all at once, then the synthesis.** A run is ten lanes (kill
+  speed, pulls, deaths, gear, talents, route, zones, dungeons, sessions, gold). Each lane gets a
+  fresh conversation with the shared rules and its own brief (its question, the time at stake,
+  its facts by id), and the ten go at the same time. When they are in, one more conversation
+  writes the synthesis from what they handed in. Each conversation stays small: about 14,000
+  tokens a lane in a scripted run on the demo's characters, where the one long conversation it
+  replaces carried every lane's brief into every later call. `ANALYSIS_LANE_MODEL` puts the lanes on a cheaper model of the same provider; the
+  synthesis stays on `ANALYSIS_MODEL`.
+- **The facts are prepared once per data change.** The page's builder computes every lane's facts
+  with the page's answers and stores them with a hash of their content. A run reads them; it
+  never works them out. While new data is being prepared, the timer waits for it (not a try,
+  no 6-hour wait). When the hash is the one the last finished analysis judged, the server calls
+  no model at all: the run is `unchanged`, costs nothing, and isn't a try either.
+- **It runs unattended**: a conversation is done when its hand-in is accepted, not when the
+  model stops talking. A lane whose conversation ends without its hand-in (a question to nobody,
+  a refusal, a provider error, the budget) is reported missing and the other lanes finish: the
+  synthesis is told which lane is missing, and the page ("Not judged in this analysis: Gold,
+  training and professions") and `play_analysis` say it. No nudge, no second try in the run.
+  When no lane finished, there is no synthesis and the run stops. A synthesis that ends without
+  its hand-in makes the run **incomplete**. A run that doesn't finish changes nothing the player
+  sees: their last finished analysis stays. One exception: when the nightly recheck (its own
+  process) or a `wow-stats analyse` by hand wrote to the same character while the run was going,
+  nothing is put back, so their work isn't erased, and the run's reason ends with "not rolled
+  back". The server's partial findings then stay until the next full analysis. Every writer
+  takes a lock on the character's folder and moves a revision kept there, so this holds across
+  processes on one machine (one state directory, not shared over NFS).
+- **The nightly recheck** runs every kept finding again on that night's data. A finding on a
+  lane's fact is read by its id from that night's facts and rendered again, even after a
+  release that changes the prepared data or the semantic model; a finding on its own SQL is
+  marked "to revalidate" then, until the next analysis.
+- **The last try** (/admin, `dashboard_refresh`) lists each run's lanes: status, calls, tokens,
+  cost, and why one didn't finish.
 - **/admin** shows the month's spend for the whole install and, per person, each character's
   play since its last refresh against the threshold ("never refreshed" when it has none), the
   latest refresh and who did it, and their own server runs and cost this month
@@ -157,7 +181,9 @@ container image has both.
 `ANALYSIS_MONTHLY_BUDGET` is in **US dollars**, what the APIs bill in, per calendar month (UTC).
 Default 10. Every response's token usage is priced and added up on the state volume
 (`WOW_STATE_DIR`, else `ANALYSIS_STATE_DIR`). A run that would likely cross the budget doesn't
-start, and a run stops before a call that would cross it.
+start, and a call that would cross it isn't made. The lanes go at once, so the check counts the
+calls in flight at the dearest call of the run so far, and the run's first call goes alone to
+measure one: a run passes the budget by at most what its calls in flight cost beyond that.
 
 - **Anthropic:** prices are built in, from
   [Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing), cache
@@ -171,16 +197,19 @@ start, and a run stops before a call that would cross it.
 - **`ANALYSIS_MONTHLY_TOKENS`** caps tokens instead, or as well: the cap for an endpoint with no
   prices, a local one included if you care about its GPU time.
 
-What the server counts one run at before your install has finished one (`RUN_GUESS_USD` in
-`wowstats/analysis/auto.py`, rounded up from `uv run --extra analysis python
-tools/analysis_cost.py`: the first request and the brief measured on the synthetic test
-character, the rest a model of a run's ~94 calls with prompt caching):
+What the server counts one run at on Anthropic before your install has finished one
+(`RUN_GUESS_USD` in `wowstats/analysis/auto.py`, rounded up from `uv run --extra analysis python
+tools/analysis_cost.py`: the system prompt and each lane's first message measured on the
+synthetic test character, the rest a model of ten lane conversations of about six calls and a
+synthesis of two, with prompt caching). With `ANALYSIS_LANE_MODEL` set, the dearer of the two
+models counts. An OpenAI-compatible endpoint has no guess: its first run is held by the check
+before every call.
 
 | Model | One run | Runs for $50 |
 |---|---|---|
-| `claude-opus-5-5` (default) | $3.50 | 14 |
-| `claude-sonnet-5-5` | $1.80 | 27 |
-| `claude-haiku-5-5` | $0.25 | 200 |
+| `claude-opus-5-5` (default) | $1.60 | 31 |
+| `claude-sonnet-5-5` | $0.80 | 62 |
+| `claude-haiku-5-5` | $0.05 | 1,000 |
 
 A real character with months of play has a bigger database and more to ask about: count on the
 top of that range until /admin shows your own numbers. The server uses its own average per
@@ -201,6 +230,7 @@ Then in the full view's service (`deploy/compose/compose.yaml` already mounts `.
       ANALYSIS_API_KEY_FILE: /run/wow-secrets/analysis-key
       ANALYSIS_MONTHLY_BUDGET: "20"
       # ANALYSIS_MODEL: claude-sonnet-5-5   # half the price of the default
+      # ANALYSIS_LANE_MODEL: claude-sonnet-5-5   # the ten lanes only; the synthesis stays on ANALYSIS_MODEL
 ```
 
 OpenAI instead: add `ANALYSIS_PROVIDER: openai` and `ANALYSIS_MODEL: <a model with tool

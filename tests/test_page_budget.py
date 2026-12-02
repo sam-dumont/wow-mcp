@@ -379,3 +379,30 @@ def test_the_count_sees_a_route_that_works_again(kind, built, run_app_module, mo
     work = Work(monkeypatch)
     assert srv.get(f"/api/loot?name={urllib.parse.quote(D.CHAR)}")[0] == 200
     assert work.done() != NONE, kind
+
+
+def test_the_builder_stores_the_fact_pack_and_a_run_reads_it_without_computing(built, monkeypatch):
+    """The play analysis' facts are built with the page's answers, once per
+    data change, with their hash (lanes.build, prebuilt.facts): a run opens
+    on the stored pack and works none of it out, counted like the page's
+    work above. The workspace a run opens for its own questions (play_sql)
+    is not the pack's and not counted here."""
+    from wowstats.analysis import drive, lanes
+
+    app = built[0]
+    stored = prebuilt.facts(app.analysis_env, D.CHAR)
+    assert stored is not None and stored["hash"] == lanes.digest(stored["pack"])
+    assert len(stored["pack"]["lanes"]) == len(lanes.LANES)
+    counted = {"build": 0, "pack": 0}
+    for name in counted:
+        fn = getattr(lanes, name)
+
+        def count(*a, _n=name, _f=fn, **k):
+            counted[_n] += 1
+            return _f(*a, **k)
+        monkeypatch.setattr(lanes, name, count)
+    drive._WS.clear()
+    out = drive.brief(app.analysis_env, D.CHAR, store=app.store)
+    assert out["next"]["pass"] == "lane"
+    run = json.loads(drive._run_path(app.analysis_env, D.CHAR).read_text())
+    assert run["pack_hash"] == stored["hash"] and counted == {"build": 0, "pack": 0}

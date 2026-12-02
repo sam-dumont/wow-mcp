@@ -62,11 +62,13 @@ The red flags:
   nothing can be read again after an update, nor rebuilt with `--reextract`
   ([The shipper](../shipper.md#stats-only-no-wtf-archive)).
 - **server analysis stopped**: the server's last run for them ended early, with the reason: the
-  budget, the provider refusing the credentials, a model without tool calling, a call limit (300
-  calls a run). The timer waits 6 hours before it tries again.
-- **server analysis incomplete**: the model kept stopping before the end of the run (twice nudged
-  that nobody would reply, then it stopped again), with the pass it was at. A weak or chatty model;
-  try another. The player keeps their last finished analysis, unless the reason ends with "not
+  budget, the provider refusing the credentials, a model without tool calling, no lane finished.
+  The timer waits 6 hours before it tries again. A run that found the same facts as the last
+  analysis (`unchanged`) called no model and isn't listed.
+- **server analysis incomplete**: the synthesis' conversation ended without handing the synthesis
+  in. A weak or chatty model; try another.
+- **server analysis finished without lane gold**: the run finished, but that lane's conversation
+  didn't (its reason is in `dashboard_refresh`'s last try); the analysis says it wasn't judged. The player keeps their last finished analysis, unless the reason ends with "not
   rolled back": their own AI or the nightly recheck wrote to that character during the run, and
   that work was kept.
 
