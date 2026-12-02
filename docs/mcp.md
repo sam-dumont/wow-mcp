@@ -66,13 +66,13 @@ The same list, generated from the server's registry with every argument:
 | `skills` | The how-to skills below, for a client that gives the model tools only: the list (name and description), then a skill's `SKILL.md` or another of its files by `name` and `file`, byte for byte what the Skills extension serves. Reads no player data |
 | `play_analysis` | The character's kept analysis: findings with their SQL, nudges with feasibility, the shared lines, `last_run` (with `build`, the manifest that run read) and the recheck, and `analysis_status` |
 | `analyse` | The `analyse` prompt as a tool (ChatGPT has no prompts): the procedure and where the run stands |
-| `analysis_brief` | The play analysis' brief: `start` (the rules, the ten lanes in order and the lane to do now with its facts), `lane` (that lane again), `synthesis` (every lane distilled, once all are handed in), `schema` (the tables `play_sql` reads, 12,000 characters a page) |
+| `analysis_brief` | The play analysis' brief: `start` (the rules, the ten lanes in order and the lane to do now with its facts), `lane` (that lane again; with `lane: <id>`, that lane whole for a subagent, with the rules and the `run` id), `synthesis` (every lane distilled, once all are handed in), `schema` (the tables `play_sql` reads, 12,000 characters a page) |
 | `play_sql` | One read-only SELECT on that database, paged (40 rows by default, 60 at most, 1,000 deep, 6,000 characters a page). It runs in a child process with 512 MB over the data and the query's timeout: a query past either fails alone, with a plain error, and the server carries on |
 | `list_metrics` | The semantic layer's catalogue ([Semantic layer](reference/semantic-layer.md)). Without arguments an index that fits a client's output limit: each model in one line with its metrics' names, the views per grain, the dimension names and the time grains. With `names`, `model` or `search`: each metric's kind, unit, definition, caveats and dimensions, and the views' columns (40 metrics a call) |
 | `query_metric` | Named metrics grouped, filtered and cut by day, week or month; the server writes the SQL from the model file and returns the rows, that SQL with its bound parameters and each metric's definition. A metric counted in copper also gets a `<metric>_gold` column (16g 72s 10c), so nobody converts by hand |
 | `propose_finding` | The judge: re-runs the finding's evidence (a lane's `fact` by id, a `metric_query` or SQL), checks every number, `expect`, `holds` and KB ids, then stores it for the character or refuses it with the reason |
-| `analysis_submit` | Hands in a lane (its answer brings the next lane, after the last one the synthesis) or the synthesis (which lists in `drop` each finding it leaves out, with why); the server checks it and answers with what comes next |
-| `analysis_progress` | Where the run stands (lanes done, open and failed, queries, proposed, verified, refused with why), the next step, the last run and the nightly recheck. `resumes` says what going on keeps when the run sat for an hour or was another driver's. While the server's own run of the character goes, this and every tool that drives a run answer `refused: "second_driver"` with who runs it, since when and where it is. The other way round, while an assistant drives (its last call under 60 minutes ago), the server's timer waits ([one driver per run](self-host/server-analysis.md)) |
+| `analysis_submit` | Hands in a lane (its answer brings the next lane, after the last one the synthesis) or the synthesis (which lists in `drop` each finding it leaves out, with why); the server checks it and answers with what comes next. With `lane` (and `run`): that lane only, once, and no other lane comes back |
+| `analysis_progress` | Where the run stands (lanes done, open and failed, each lane's state in `lanes.each`: open, handed in or missing with why, its queries and findings; queries, proposed, verified, refused with why), the next step, the last run and the nightly recheck. `resumes` says what going on keeps when the run sat for an hour or was another driver's. While the server's own run of the character goes, this and every tool that drives a run answer `refused: "second_driver"` with who runs it, since when and where it is. The other way round, while an assistant drives (its last call under 60 minutes ago), the server's timer waits ([one driver per run](self-host/server-analysis.md)) |
 | `kb_get`, `kb_lookup` | Knowledge base documents (up to 10) and names (up to 100) by id |
 | `dashboard_refresh` | Refreshes the caller's play analysis on the client: their own model runs it, so it costs the server nothing and starts nothing there ([Server-side analysis](self-host/server-analysis.md)). Picks the character whose analysis is most out of date (or `char`) and returns `analyse`'s answer for it, plus `do` (analysis_brief, the passes, then analysis_submit, which refreshes the dashboard and resets that character's timer) and `then`, the caller's other characters with play since their refresh, one run each. Under `server_automatic_refresh`, the server's automatic refreshes only: each character's play since its refresh against the threshold, the last refresh and who did it, whether an automatic refresh of theirs runs or waits, `last_try` (how the last one ended, each run's lanes with their status, calls, tokens and cost, and why one didn't finish; `unchanged` when the facts were the ones the last analysis judged and no model was called), `budget` (`scope: "install"`: every person's runs this month against the one cap) and `yours` (`scope: "you"`: the caller's own runs, cost and tokens) |
 
@@ -132,7 +132,7 @@ of the character have none: the knowledge base, `list_metrics`, `prices`
 Each tool's annotations say what it does: read-only, except the ones that
 write the character's analysis run or plans. `play_sql`, `query_metric`,
 `kb_search`, `kb_get` and `kb_lookup` are read-only too: they only count the
-call in a run's coverage (with `char`, during a run), bookkeeping you never
+call in a run (with `char`, during a run), bookkeeping you never
 see as a change, so a client doesn't ask you to approve a lookup;
 `analysis_brief` (a new run, `restart`, new goals), `propose_finding`
 (a finding under a kept key), `analysis_submit` and `plan_session` can
@@ -343,6 +343,22 @@ you (the one most out of date) and the server's automatic-refresh timers:
    analysis](self-host/server-analysis.md)): a lane whose conversation
    didn't finish is listed in `last_analysis.lanes.missing` with why, and
    the synthesis is told it is missing.
+
+   A client with subagents can do the same: after `analysis_brief` opens
+   the run, each subagent takes one open lane with
+   `analysis_brief(lane="gear")`, which returns the rules, that lane's
+   brief and the run's id, and passes `lane="gear"` (and `run="<id>"`) on
+   its `play_sql`, `query_metric`, `propose_finding` and `analysis_submit`
+   calls. Each lane counts its own queries and keeps its own findings; a
+   finding key another lane of the run stored is refused. The lanes are
+   handed in in any order, at the same time; under the run's one lock, a
+   lane is handed in once: a second hand-in, or any call for a lane already
+   in, unknown, of another run or of a character with no open run, is
+   refused with the lane's name and why, and changes nothing. When every
+   lane is in, `analysis_brief(section="synthesis")` without a lane brings
+   the synthesis, and its findings are in the run's lane order whatever
+   order the lanes arrived in. A client that never names a lane goes lane by
+   lane, as before.
 2. **synthesis**: the last lane's answer brings every lane distilled (its
    question, the hours at stake, what the model read in it and the findings
    the judge kept from it), never the lanes' transcripts. The synthesis

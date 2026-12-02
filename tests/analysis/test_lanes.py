@@ -537,3 +537,193 @@ def test_a_pulls_fact_without_its_reading_says_so_not_that_no_fight_was_logged()
     for fid in ("pulls.chain_ends", "pulls.by_size", "pulls.area"):
         f = by[fid]
         assert "unknown" not in f or f["unknown"].startswith(f"the {logged} logged fights carry no "), f
+
+
+# ---------------------------------------------------------------- lanes at once, from a client's subagents
+
+
+def _lane_findings(call, brief: dict, lane: str | None = None, run: str | None = None) -> list[str]:
+    """One lane's work: a query, a finding on each known fact; the keys
+    stored. With `lane` (and `run`), every call names them, as a subagent's."""
+    scope = {"lane": lane, **({"run": run} if run else {})} if lane else {}
+    call("play_sql", {"query": "SELECT COUNT(*) AS n FROM levels", **({"lane": lane} if lane else {})})
+    keys = []
+    for f in (x for x in brief["facts"] if "unknown" not in x):
+        col, fmt = first_cell(f)
+        got = call("propose_finding", {"finding": {
+            "key": f["id"].replace(".", "-").replace("_", "-"), "title": f"{col} here",
+            "claim": f"{col} is {{{col}{fmt}}} here.", "fact": f["id"], "relevance": 2, "action": None}, **scope})
+        assert got["stored"], (f["id"], got)
+        keys.append(got["finding"]["key"])
+    return keys
+
+
+def _at_once(work: dict, starts: dict | None = None) -> dict:
+    """Each lane's `work` in a thread of its own, started together (after
+    its delay in `starts`, seconds): {lane: what it returned}."""
+    import threading
+    import time
+
+    go, got, errors = threading.Barrier(len(work)), {}, []
+
+    def one(lid):
+        try:
+            go.wait()
+            time.sleep((starts or {}).get(lid, 0))
+            got[lid] = work[lid]()
+        except Exception as e:  # noqa: BLE001 - the test says which lane failed
+            errors.append((lid, repr(e)))
+
+    threads = [threading.Thread(target=one, args=(lid,)) for lid in work]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(120)
+    assert not errors, errors
+    return got
+
+
+def test_two_lanes_handed_in_out_of_order_at_once(demo):
+    """Analyst PR 3: a client with subagents works two lanes at once, the
+    second lane before the first: each call names its lane, each lane counts
+    its own queries and keeps its own findings, and the run waits for the
+    rest. progress shows each lane's state."""
+    env, call = demo()
+    start = call("analysis_brief", {})
+    order = [x.split(":")[0] for x in start["lanes"]]
+    run = start["run"]["id"]
+    a, b = order[1], order[0]
+
+    def lane(lid):
+        def work():
+            brief = call("analysis_brief", {"lane": lid})
+            assert brief["run"] == run and brief["lane"]["lane"] == lid and brief["finding_rules"]
+            keys = _lane_findings(call, brief["lane"], lid, run)
+            return call("analysis_submit", {"pass": "lane", "lane": lid, "run": run,
+                                            "answer": {"lane": lid, "read": f"read {lid}", "findings": keys}})
+        return work
+
+    got = _at_once({a: lane(a), b: lane(b)}, {a: 0, b: 0.05})
+    for lid in (a, b):
+        assert got[lid]["accepted"] and got[lid]["handed_in"] == lid and "lane" not in got[lid], got[lid]
+        assert got[lid]["next"]["handed_in"] and got[lid]["next"]["lane"] == lid
+    each = {x["lane"]: x for x in call("analysis_progress", {})["run"]["lanes"]["each"]}
+    assert [x for x in each if each[x]["state"] == "handed in"] == [b, a]  # the run's order, whatever came first
+    assert each[a]["queries"] == each[b]["queries"] == 1 and each[a]["findings"] and each[b]["findings"]
+    assert {each[x]["state"] for x in order[2:]} == {"open"}
+    # A client that names no lane goes on as before: the first lane still open.
+    assert call("analysis_brief", {})["next"]["lane"] == order[2]
+
+
+def test_every_lane_at_once_leaves_the_bytes_of_the_run_lane_by_lane(demo, tmp_path, monkeypatch):
+    """All ten lanes from threads, started and handed in shuffled, then the
+    synthesis: the kept analysis and the run file are the bytes of the same
+    work done lane by lane with no lane named (clock values aside; the run
+    file also says `at_once`)."""
+    import random
+
+    from tests.analysis.test_auto import unclocked
+
+    def files(env) -> dict:
+        d = Path(env["ANALYSIS_STATE_DIR"]) / "chars"
+        return {p.name: p.read_bytes() for p in sorted(d.rglob("*.json"))}
+
+    def synthesis(call, keys):
+        return call("analysis_submit", {"pass": "synthesis", "answer": {
+            "keep": keys, "drop": [], "nudges": [], "patterns": [], "clashes": []}})
+
+    env, call = demo()
+    out, kept = call("analysis_brief", {}), []
+    while out["next"]["pass"] == "lane":
+        lid = out["lane"]["lane"]
+        keys = _lane_findings(call, out["lane"])
+        kept += keys
+        out = call("analysis_submit", {"pass": "lane", "answer": {"lane": lid, "read": f"read {lid}", "findings": keys}})
+    done = synthesis(call, kept)
+    one_by_one = (files(env), done)
+
+    env = {**env, "ANALYSIS_STATE_DIR": str(tmp_path / "at-once")}
+    monkeypatch.setenv("ANALYSIS_STATE_DIR", env["ANALYSIS_STATE_DIR"])
+    start = call("analysis_brief", {})
+    order, run = [x.split(":")[0] for x in start["lanes"]], start["run"]["id"]
+    shuffled = order[:]
+    random.Random(4).shuffle(shuffled)
+    arrived = []
+
+    def lane(lid):
+        def work():
+            brief = call("analysis_brief", {"lane": lid})
+            keys = _lane_findings(call, brief["lane"], lid, run)
+            got = call("analysis_submit", {"pass": "lane", "lane": lid, "run": run,
+                                           "answer": {"lane": lid, "read": f"read {lid}", "findings": keys}})
+            arrived.append(lid)
+            return got
+        return work
+
+    got = _at_once({lid: lane(lid) for lid in order}, {lid: 0.03 * i for i, lid in enumerate(shuffled)})
+    assert all(g["accepted"] for g in got.values()) and arrived != order and sorted(arrived) == sorted(order)
+    done = synthesis(call, kept)
+    at_once = (files(env), done)
+    assert at_once[1]["accepted"] and at_once[1] == one_by_one[1]
+    run_file = json.loads(at_once[0]["drive.json"])
+    assert run_file.pop("at_once") is True
+    # The run file is one line: one key a line, to say where they differ.
+    at_once[0]["drive.json"] = json.dumps(run_file, ensure_ascii=False, indent=0).encode()
+    one_by_one[0]["drive.json"] = json.dumps(json.loads(one_by_one[0]["drive.json"]), ensure_ascii=False,
+                                             indent=0).encode()
+    import difflib
+
+    for name in one_by_one[0]:
+        d = list(difflib.unified_diff(unclocked(one_by_one[0][name]).decode().splitlines(),
+                                      unclocked(at_once[0][name]).decode().splitlines(), lineterm="", n=1))
+        assert not d, (name, "\n".join(d[:60]))
+
+
+def test_a_lane_call_that_cannot_go_in_is_refused_and_names_the_lane(demo):
+    """Lanes at once never overwrite each other in silence: a lane handed in
+    twice, a call for a lane handed in or unknown, for another run or a
+    character with no open run, a finding under another lane's key; and of
+    two hand-ins of one lane racing, one is taken whole."""
+    env, call = demo()
+    start = call("analysis_brief", {})
+    order, run = [x.split(":")[0] for x in start["lanes"]], start["run"]["id"]
+    a, b, c = order[:3]
+    brief = call("analysis_brief", {"lane": a})["lane"]
+    keys = _lane_findings(call, brief, a, run)
+    # Two hand-ins of lane a at once: one wins whole, the other changes nothing.
+    got = _at_once({f"{a}-{n}": (lambda n=n: call("analysis_submit", {
+        "pass": "lane", "lane": a, "answer": {"lane": a, "read": f"try {n}", "findings": keys[:n]}})) for n in (0, 1)})
+    won = [k for k, g in got.items() if g["accepted"]]
+    lost = [g for g in got.values() if not g["accepted"]]
+    assert len(won) == 1 and len(lost) == 1 and f"lane {a} is handed in already" in lost[0]["why"]
+    stored = next(x for x in drive.current(env, D.CHAR)["lanes"] if x["id"] == a)
+    n = int(won[0].rsplit("-", 1)[1])
+    assert (stored["read"], stored["findings"]) == (f"try {n}", keys[:n])
+    # Lane a is in: every call for it is refused and names it.
+    again = call("analysis_submit", {"pass": "lane", "lane": a, "answer": {"lane": a, "read": "x", "findings": []}})
+    assert not again["accepted"] and again["lane"] == a and "handed in already" in again["why"]
+    late = call("propose_finding", {"lane": a, "finding": {"key": "late", "title": "t", "claim": "c",
+                                                           "relevance": 1, "action": None}})
+    assert not late["stored"] and f"lane {a} is handed in already" in late["why"]
+    assert f"lane {a} is handed in already" in call("play_sql", {"query": "SELECT 1 AS n", "lane": a})["error"]
+    assert "no lane 'nope'" in call("analysis_brief", {"lane": "nope"})["why"]
+    with pytest.raises(tools.ToolError, match="section lane"):
+        call("analysis_brief", {"lane": b, "section": "start"})
+    # Another run, another character with no run open: refused, nothing opened.
+    other = call("analysis_submit", {"pass": "lane", "lane": b, "run": "20000101T000000Z",
+                                     "answer": {"lane": b, "read": "x", "findings": []}})
+    assert not other["accepted"] and "run 20000101T000000Z" in other["why"] and run in other["why"]
+    stray = tools.call(tools.Ctx(store=FakeStore(), default_char=D.CHAR), "analysis_submit", {
+        "char": "Otherchar-Fixture", "pass": "lane", "lane": b, "answer": {"lane": b, "read": "x", "findings": []}})
+    assert not stray["accepted"] and "lane " + b in stray["why"] and "no open run" in stray["why"]
+    assert drive._load_run(env, "Otherchar-Fixture") is None
+    # Lane b can't store a finding under lane a's key.
+    taken = call("propose_finding", {"lane": b, "finding": {"key": keys[0], "title": "t", "claim": "c",
+                                                            "relevance": 1, "action": None}})
+    assert not taken["stored"] and f"lane {a}'s finding" in taken["why"]
+    # A lane's hand-in names its own lane; the synthesis is the run's.
+    wrong = call("analysis_submit", {"pass": "lane", "lane": b, "answer": {"lane": c, "read": "x", "findings": []}})
+    assert not wrong["accepted"] and f"lane {b!r}" in wrong["why"]
+    assert not call("analysis_submit", {"pass": "synthesis", "lane": b, "answer": {}})["accepted"]
+    each = {x["lane"]: x["state"] for x in call("analysis_progress", {})["run"]["lanes"]["each"]}
+    assert each[a] == "handed in" and each[b] == each[c] == "open"

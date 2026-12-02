@@ -65,7 +65,7 @@ def test_the_tools_drive_a_run(env):
     pr = call("analysis_progress", {})["run"]
     assert pr["queries"] == 1 and pr["proposed"] == 4 and pr["verified"] == 2 and len(pr["refused"]) == 1
     assert pr["fixed_on_retry"] == 1
-    assert pr["kb_calls"] == 1 and "levels" not in pr["untouched"] and pr["untouched"]
+    assert pr["kb_calls"] == 1
     # A run's tools name the character every time: no silent default.
     with pytest.raises(tools.ToolError, match="char is required"):
         call("play_sql", {"query": "SELECT 1"}, char=None)
@@ -77,18 +77,13 @@ def test_the_tools_drive_a_run(env):
 
 
 def test_query_metric_counts_like_play_sql(env):
-    """External review of 0.7.0-rc.5: a table read only through query_metric
-    stayed "untouched" and the call counted as no query at all."""
+    """External review of 0.7.0-rc.5: a query_metric call counted as no
+    query at all."""
     call("analysis_brief", {})
-    before = call("analysis_progress", {})["run"]
-    assert "records" in before["untouched"] and before["queries"] == 0
+    assert call("analysis_progress", {})["run"]["queries"] == 0
     got = call("query_metric", {"metrics": ["deaths"]})
     assert got["rows"] == 1
-    after = call("analysis_progress", {})["run"]
-    assert after["queries"] == 1 and "records" not in after["untouched"]
-    # The view's own columns land on the prep table under it.
-    assert any(c.startswith("records.") for c in drive.current(env, CHAR)["columns"])
-    assert all(not c.startswith("sem_") for c in drive.current(env, CHAR)["columns"])
+    assert call("analysis_progress", {})["run"]["queries"] == 1
     # A refused one counts as a query, like play_sql's, and touches nothing.
     with pytest.raises(tools.ToolError, match="no_such_metric"):  # an error the client sees as one (isError)
         call("query_metric", {"metrics": ["no_such_metric"]})
@@ -339,3 +334,37 @@ def test_a_run_that_sat_with_nothing_handed_in_gives_way_to_a_new_one(env):
                             "opens a new run in its place.")
     b = call("analysis_brief", {})
     assert b["run"]["id"] != "then" and b["run"]["started"] != "2026-11-28T10:00:00+00:00" and "resumed" not in b["run"]
+
+
+def test_a_run_file_with_the_dead_fields_loads_and_goes_on_without_them(env):
+    """A run stored before analyst PR 3 still has `touched` and `columns`
+    (and a run of before the lanes `ask_next`, `picks`, `coverage_done`):
+    it loads, goes on where it was, and its next save drops them."""
+    run_id = call("analysis_brief", {})["run"]["id"]
+    old = json.loads(run_file(env).read_text())
+    old.update(touched=["levels"], columns=["levels.level"], ask_next=[], picks=[], coverage_done=False)
+    run_file(env).write_text(json.dumps(old))
+    assert call("play_sql", {"query": "SELECT 1 AS n"})["result"]
+    now = json.loads(run_file(env).read_text())
+    assert now["id"] == run_id and now["queries"] == 1 and not set(drive.DEAD) & set(now)
+    assert call("analysis_progress", {})["run"]["id"] == run_id
+
+
+def test_a_lane_scope_is_one_call_s_and_never_another_conversation_s():
+    """`lane` on a call makes it that lane's for the call only; inside a
+    lane already (a conversation of the server's runner) another lane's
+    name is refused and its own is the same lane."""
+    with drive.lane_scope("gold"):
+        assert drive.LANE.get() == "gold"
+    assert drive.LANE.get() is None
+    with drive.lane_scope(None):
+        assert drive.LANE.get() is None
+    token = drive.LANE.set("gear")
+    try:
+        with drive.lane_scope("gear"):
+            assert drive.LANE.get() == "gear"
+        with pytest.raises(drive.LaneRefused, match="lane gear's, not lane gold's"), drive.lane_scope("gold"):
+            pass
+        assert drive.LANE.get() == "gear"
+    finally:
+        drive.LANE.reset(token)

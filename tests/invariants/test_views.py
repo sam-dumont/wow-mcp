@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import copy
 import math
-import os
 import warnings
 from pathlib import Path
 
@@ -320,6 +319,3 @@ def test_list_metrics_lists_the_views_and_play_sql_reads_them_first(lab):
     out = call(lab, "play_sql", {"char": D.CHAR, "query": "SELECT level, recorder_coverage FROM per_level "
                                                           "WHERE level = 30"})
     assert out["result"].splitlines() == ["level\trecorder_coverage", "30\t1"]
-    # Read through a view, the tables under it count as read for the run's coverage.
-    run = drive.current(dict(os.environ), prep.norm(D.CHAR))
-    assert {"levels", "records", "timeline", "snapshots"} <= set(run["touched"])
