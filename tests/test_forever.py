@@ -1,7 +1,7 @@
 """Forever's quest and item names and its instances (wowstats.forever,
 data/forever-reference.json), and where the page uses them."""
 
-from wowstats import forever, gear
+from wowstats import forever, gear, questwork
 
 
 def test_quests_forever_only_ids_included():
@@ -91,19 +91,28 @@ def test_an_unplaced_sighting_keeps_a_world_drop_out_of_the_dungeon_loot(tmp_pat
 
 def test_trusted_creature_and_chest_sightings_keep_their_identity_and_effort():
     """A creature and a chest picked from the data, not by id: each upstream release moves
-    single sightings (3184's chest went once ForeverDB measured the item's drops), and a
-    pinned pair blocked the knowledge base's update (#486)."""
+    single sightings (the update to Polestar 0.4.4.2 drops one once ForeverDB has measured its item's drops),
+    and a pinned pair blocked the knowledge base's update (#486). The creature is one the
+    reference places in a zone, and the answer names that zone."""
     ref = gear.reference()
     who = gear.Who(cls="ROGUE", level=40, side=1, race_id=1, professions={}, done=set(), zone=None)
     seen = sorted(((int(item), raw) for item, rows in ref.data["sources"].items() for raw in rows
                    if raw.get("via") == "polestar-recording"), key=lambda p: (p[0], p[1].get("npc") or 0))
+
+    def placed(raw: dict) -> str | None:  # the zone the reference gives the sighting, read apart from gear
+        if raw.get("zone_name") or raw.get("zone"):
+            return raw.get("zone_name") or (forever.area(raw["zone"]) or {}).get("name")
+        return questwork.creature(raw["npc"]).get("zone") if raw.get("npc") else None
+
     for field, kind, name_of in (("npc", "npc", "npc_name"), ("object_id", "object", "name")):
-        picked = next(((item, raw) for item, raw in seen if raw.get(field)), None)
-        assert picked, f"no trusted recorded sighting by {field} left in the gear data"
+        picked = next(((item, raw) for item, raw in seen if raw.get(field) and (field != "npc" or placed(raw))),
+                      None)
+        assert picked, f"no trusted recorded sighting by {field} (a placed one, for a creature) in the gear data"
         item, raw = picked
         source = gear._source(ref, raw, who, ref.item(item))
         name = raw[name_of]
         assert (source.get("boss") or source.get("name")) == name
+        assert source.get("zone") == placed(raw)
         assert name in gear.source_text(source)
         assert gear.source_link(source).endswith(f"/{kind}={raw[field]}")
         assert source["chance_pct"] is None and source["voters"] >= 3

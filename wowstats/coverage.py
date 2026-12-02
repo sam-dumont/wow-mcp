@@ -387,20 +387,43 @@ SETUP_LAYOUT_FIX = ("Your PC's newest combat log is COMBAT_LOG_VERSION {version}
                     "read: update the shipper.")
 STOPPED_FIX = ("Your PC's newest combat log is from {day}, and you played after it: type /combatlog in game to "
                "turn it on again. ForeverDB's Live mode or AutoCombatLogger keep it on (FAQ).")
+# The same stop, from a file whose header had Advanced Combat Logging off:
+# both steps, in the order to type them (review 2026-12-02: the console
+# command alone writes no new file, so the advice never moved).
+STOPPED_ADVANCED_FIX = ("Your PC's newest combat log is from {day}, and you played after it: type /combatlog in game, "
+                        "then /console advancedCombatLogging 1 once. ForeverDB's Live mode or AutoCombatLogger keep "
+                        "it on (FAQ).")
 
 
 def combatlog_setup(cl: dict | None, last_kill: float | None = None) -> tuple[str, str] | None:
     """(state, fix) from the setup report's `combatlog` (missing.setup), or
     None when it says nothing more than COMBATLOG_FIX does: an older shipper
     (no `combatlog`), or a log that looks right. A fact the shipper didn't
-    see is None and decides nothing. The states:
+    see is None and decides nothing. In the order the player must act:
     - no_log: no Logs folder, or no WoWCombatLog*.txt in it;
-    - not_advanced: the newest file's header has Advanced Combat Logging off;
-    - layout: its COMBAT_LOG_VERSION is one the shipper can't read;
     - stopped: the newest file's day is before the day of the Recorder's
-      newest kill (`last_kill`, unix seconds): logging went off since."""
+      newest kill (`last_kill`, unix seconds): logging is off now. That
+      file's header is the past: its layout says nothing of the next file;
+    - stopped_not_advanced: the same, and that file had Advanced Combat
+      Logging off: /combatlog, then the console line, in one line;
+    - not_advanced: the newest file is current and has Advanced Combat
+      Logging off;
+    - layout: the newest file is current, in a COMBAT_LOG_VERSION the
+      shipper can't read."""
     if not isinstance(cl, dict):
         return None
+    if cl.get("folder") is False or cl.get("files") == 0:
+        return "no_log", NO_LOG_FIX
+    day = cl.get("newest")
+    if isinstance(day, str) and last_kill is not None and day < _iso(last_kill)[:10]:
+        if cl.get("advanced") is False:
+            return "stopped_not_advanced", STOPPED_ADVANCED_FIX.format(day=day)
+        return "stopped", STOPPED_FIX.format(day=day)
+    if cl.get("advanced") is False:
+        return "not_advanced", SETUP_ADVANCED_FIX
+    if cl.get("readable") is False:
+        return "layout", SETUP_LAYOUT_FIX.format(version=cl.get("version") if cl.get("version") is not None else "?")
+    return None
     if cl.get("folder") is False or cl.get("files") == 0:
         return "no_log", NO_LOG_FIX
     if cl.get("advanced") is False:

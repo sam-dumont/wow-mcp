@@ -227,8 +227,8 @@ nudges for the shared page.
 
 PROCEDURE = """\
 How a run goes (`next` in every answer says what to do):
-1. lanes: the brief brings the first lane; each analysis_submit(pass="lane") brings the next, most hours at \
-stake first, until all ten are handed in.
+1. lanes: the brief brings the first lane; each analysis_submit(pass="lane") brings the next, kill speed \
+first, then the others by hours at stake, until all ten are handed in.
 2. synthesis: the last lane's answer brings every lane distilled and the synthesis task; hand it in with \
 analysis_submit(pass="synthesis").
 Then tell the player in a few lines what was kept, what the nudges say, and what was refused and why."""
