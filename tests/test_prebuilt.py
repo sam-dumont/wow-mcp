@@ -7,9 +7,12 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 import urllib.parse
+from datetime import datetime
 
 import pytest
+import time_machine
 
 from tests.test_public_view import CHAR, PoisonStore
 from tests.test_tenancy import A_CHAR, B_CHAR, FRIEND, OWNER, env, friend_ready, leaks, vl  # noqa: F401
@@ -87,6 +90,15 @@ def without_clock(d: dict) -> dict:
     return {k: v for k, v in d.items() if k not in ("generated_at", "stale", "error")}
 
 
+def before_a_rested_step(store: CountingStore) -> float:
+    """5 s before the fixture's rested XP takes its next step. Rested XP
+    grows by whole hours away from the last record (plan.facts.rested_after),
+    so a build here and a read 15 s on straddle a step: two answers compared
+    across it differ unless each is worked out at its request's instant."""
+    at = datetime.fromisoformat(store.mark[0]).timestamp()  # the fixture's last record
+    return at + ((time.time() - at) // 3600 + 1) * 3600 - 5
+
+
 def test_a_plain_open_reads_no_store_once_built(full, run_app):
     app, store = full
     assert app.prebuilt.check() == "first build"
@@ -104,20 +116,30 @@ def test_a_plain_open_reads_no_store_once_built(full, run_app):
 
 
 def test_prebuilt_answers_are_the_routes_own(full, run_app, monkeypatch):
-    """Same bytes as the answer worked out when asked (the clock aside)."""
+    """Same bytes as the answer worked out when asked, at the same instant."""
     from wowstats.plan import facts
 
-    app, _ = full
-    app.prebuilt.check()
+    app, store = full
+    t = before_a_rested_step(store)
+    with time_machine.travel(t, tick=False):
+        app.prebuilt.check()
     built = run_app(app)
     live_app = ui.App({"VIEW": "full", "BIND": "127.0.0.1", "MODEL3D": "off"}, store=CountingStore())
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: like)
     live = run_app(live_app)
     assert live_app.prebuilt.answers is None
-    for path in page_open(CHAR) + [f"/api/snapshot?name={CHAR}&level=12"]:
-        if path == "/":
-            continue
-        assert without_clock(body_of(built, path)) == without_clock(body_of(live, path)), path
+    # One instant for both reads, past the step: the kept answer is moved to
+    # it, and the one worked out when asked, from the planner's inputs the
+    # build gathered 15 s before (kept 120 s, plan.CACHE_S), is too.
+    # The live side's first read of each path is the one compared: a second
+    # comes from its own cache, moved to the clock like a kept answer.
+    with time_machine.travel(t + 15, tick=False):
+        for path in page_open(CHAR) + [f"/api/snapshot?name={CHAR}&level=12"]:
+            if path == "/":
+                continue
+            assert without_clock(body_of(built, path)) == without_clock(body_of(live, path)), path
+    basis = body_of(built, f"/api/dungeons?name={CHAR}")["rested_basis"]
+    assert basis["at"] == datetime.fromisoformat(store.mark[0]).timestamp()  # the step the test straddles
 
 
 def test_a_check_without_new_data_builds_nothing(full):
