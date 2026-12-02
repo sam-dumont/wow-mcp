@@ -66,6 +66,8 @@ RULES = {
               "health_per_spirit_s": 0.15, "health_base_s": 1.4, "sitting": 1.5},
     "armor": {"k_base": 400, "k_per_level": 85},
     "reference_kill_s": 40,
+    "reference_session_s": 0.0,
+    "reference_killing_blow_share": 1.0,
 }
 SOURCES = {
     "gcd_s": "client: SpellCooldowns.StartRecoveryTime 1500 on every rotation spell (checked at build)",
@@ -83,6 +85,15 @@ SOURCES = {
                         "(tools/route_reference/trips.mjs, data/route-reference.json rules.kill_s), an "
                         "uncalibrated prior; the reference gap between kills is it less the reference fight "
                         "(no talents, no gear). The player's fights replace it (fight_measures.cycle_s)",
+    "reference_session_s": "a rest session's fixed overhead (sit, start eating and drinking, stand, rebuff, "
+                           "re-pull): no public source gives it and the client gives drinking and eating no global "
+                           "cooldown (SpellCooldowns.StartRecoveryTime 0 on the vendor water and food spells), so "
+                           "the reference counts none; the player's timeline `rest` segments measure it. The data "
+                           "file's `per_session_second` says how each weight moves per second of it",
+    "reference_killing_blow_share": "Spirit Tap fires only on the player's own killing blow (its tooltip: after "
+                                    "killing a target; Warcraft Tavern's priest guide: 'only works if you get the "
+                                    "killing blow'): solo, every kill is the player's own; the combat log's own "
+                                    "damage share per fight measures it in groups",
     "armor": "damage cut armor / (armor + 400 + 85 x attacker level) for attackers below 60 (warcraft.wiki.gg "
              "'Armor')",
 }
@@ -96,6 +107,7 @@ FAMILIES = {"dot": ("Shadow Word: Pain", "shadow", False), "nuke": ("Mind Blast"
 START_RANKS = {"smite": 585, "flay": 15407}
 # The talents the model prices, and what each one's client numbers mean.
 TALENTS = {
+    "Wand Specialization": {"curve": 0},
     "Spirit Tap": {"curve": 0, "extra": {"spell": 15271, "spirit_pct": (0, "base"), "duration_s": "duration"}},
     "Shadow Focus": {"curve": 0},
     "Improved Shadow Word: Pain": {"curve": 0, "scale": 1 / 1000},
@@ -107,11 +119,20 @@ TALENTS = {
     "Shadowform": {"fixed": 1, "extra": {"spell": 15473, "damage_pct": (1, "base"), "physical_taken_pct": (2, "base"),
                                          "mana_pct": (3, "base"), "crit_bonus_pct": (4, "base")}},
 }
+# Talents outside Shadow the reference build may take: Wand Specialization
+# (Discipline's first row), the one the priest guides name for levelling.
+OFF_TREE = {"Wand Specialization"}
 WATER = {"item_ids": [159, 1179, 1205, 1708, 1645, 8766], "aura": 85}  # vendor water, every innkeeper
 FOOD = {"item_ids": [4540, 4541, 4542, 4544, 4601, 8950], "aura": 84}  # vendor bread, every innkeeper
+# The reference wand at level L: the median DPS and speed of the white, green
+# and blue wands Forever's item table has that a character can use from L-5
+# to L (data/game-items.json; wowstats.gear.available_level's rule: the
+# required level, else item level - 5).
+WAND_WINDOW = 5
+WAND_SUBCLASS = 19
 CREATURE_TYPES = {"1", "2", "3", "4", "5", "6", "7", "9", "10"}  # beasts to mechanicals; no critters (8)
 SPEC = "PRIEST/shadow"
-FALLBACK_KEYS = "every other stat (wand, haste, spell penetration...) keeps today's Leveling table"
+FALLBACK_KEYS = "every other stat (haste, spell penetration...) keeps today's Leveling table"
 
 
 # --- reading the sources ---------------------------------------------------------
@@ -181,10 +202,9 @@ def client_inputs(wago: Path) -> dict:
             t["per_rank"] = how["fixed"]
         else:
             pts = sorted(curve[tdep[str(tal[name]["defs"][0])]["CurveID"]])
-            per = pts[0][1]
-            if any(abs(v - per * r) > 1e-6 for r, v in pts):
-                raise SystemExit(f"{name}: its rank curve isn't linear: {pts}")
-            t["per_rank"] = per * how.get("scale", 1)
+            if [int(r) for r, _ in pts] != list(range(1, tal[name]["max"] + 1)):
+                raise SystemExit(f"{name}: its rank curve has no point per rank: {pts}")
+            t["ranks"] = [round(v * how.get("scale", 1), 4) for _, v in pts]
         for k, v in (how.get("extra") or {}).items():
             if k == "spell":
                 continue
@@ -195,8 +215,8 @@ def client_inputs(wago: Path) -> dict:
                 t[k] = _num([r for r in eff[sid] if r["EffectIndex"] == str(v[0])][0]["EffectBasePointsF"])
         talents[name] = t
     # all of the shadow tree, for the talent path's fillers and gates
-    tree = {n: {"max": v["max"], "gate": v["gate"], "needs": v["needs"], "row": v["row"], "col": v["col"]}
-            for n, v in tal.items() if v["tree"] == "Shadow"}
+    tree = {n: {"max": v["max"], "gate": v["gate"], "needs": v["needs"], "row": v["row"], "col": v["col"],
+                "tree": v["tree"]} for n, v in tal.items() if v["tree"] == "Shadow" or n in OFF_TREE}
     # water and food
     sparse = {r["ID"]: r for r in _csv(wago, "ItemSparse")}
     ie = {r["ID"]: r for r in _csv(wago, "ItemEffect")}
@@ -252,11 +272,14 @@ def cmangos_inputs(path: Path) -> dict:
     mob = {L: {"hp": statistics.median(h for h, _ in by[L]),
                "melee_dps": round(statistics.median(d for _, d in by[L]), 2), "n": len(by[L])} for L in LEVELS}
     st = [r for r in dx._rows(txt, "player_levelstats") if r["class"] == "5"]
+    cls = {int(r["level"]): r for r in dx._rows(txt, "player_classlevelstats") if r["class"] == "5"}
     base = {}
     for L in LEVELS:
         rows = [r for r in st if int(r["level"]) == L]
         base[L] = {"int": round(statistics.mean(_num(r["inte"]) for r in rows), 2),
-                   "spi": round(statistics.mean(_num(r["spi"]) for r in rows), 2), "races": len(rows)}
+                   "spi": round(statistics.mean(_num(r["spi"]) for r in rows), 2),
+                   "sta": round(statistics.mean(_num(r["sta"]) for r in rows), 2), "races": len(rows),
+                   "base_mana": _num(cls[L]["basemana"]), "base_hp": _num(cls[L]["basehp"])}
     return {"mob": mob, "base": base}
 
 
@@ -279,14 +302,25 @@ def level_inputs(src: dict, L: int) -> dict:
             "crit": {"per_int": src["sod"]["per_int"][str(L)], "base": src["sod"]["base"]},
             "water": {"mana_per_s": tier(src["client"]["water"])["per_5s"] / 5},
             "food": {"health_per_s": tier(src["client"]["food"])["per_5s"] / 5}}
-    t_kill, _ = lm.fight(lm.Stats(), inp, {}, RULES, "smite")
+    t_kill = lm.fight(lm.Stats(), inp, {}, RULES, "smite")[0]
     inp["gap_s"] = max(0.0, RULES["reference_kill_s"] - t_kill)
+    b = inp["base"]
+    inp["pool"] = {"int": b["int"], "sta": b["sta"], "base_mana": b["base_mana"], "base_hp": b["base_hp"]}
+    wands = src["wands"]
+    near = [w for w in wands if L - WAND_WINDOW <= w["from"] <= L] or [max(
+        (w for w in wands if w["from"] <= L), key=lambda w: w["from"], default={"dps": 0.0, "speed_s": 1.5})]
+    inp["wand"] = {"dps": statistics.median(w["dps"] for w in near)}
+    inp["spells"]["wand"] = {"speed_s": statistics.median(w["speed_s"] for w in near), "school": "wand"}
+    inp["session_s"] = RULES["reference_session_s"]
+    inp["killing_blow_share"] = RULES["reference_killing_blow_share"]
     return inp
 
 
 def _legal(tree: dict, ranks: dict, name: str) -> bool:
+    """A rank can go in: below its max, its tree's gate met (the points in
+    that tree: talentgen's assumption), its arrow's source maxed."""
     t = tree[name]
-    spent = sum(ranks.values())
+    spent = sum(r for n, r in ranks.items() if tree[n]["tree"] == t["tree"])
     return ranks.get(name, 0) < t["max"] and spent >= t["gate"] and (
         not t["needs"] or ranks.get(t["needs"], 0) >= tree[t["needs"]]["max"])
 
@@ -315,12 +349,14 @@ def talent_path(src: dict) -> dict[int, dict]:
                     options.append((now - lm.best(lm.Stats(), inp, try_ranks, RULES).cycle, n))
                 else:
                     dep = next((d for d, t in tree.items() if t["needs"] == n and d in priced), None)
-                    if dep and try_ranks[n] >= tree[n]["max"] and sum(try_ranks.values()) >= tree[dep]["gate"]:
+                    in_tree = dep and sum(r for m, r in try_ranks.items() if tree[m]["tree"] == tree[dep]["tree"])
+                    if dep and try_ranks[n] >= tree[n]["max"] and in_tree >= tree[dep]["gate"]:
                         both = {**try_ranks, dep: 1}
                         options.append(((now - lm.best(lm.Stats(), inp, both, RULES).cycle) / 2, n))
             gain, pick = max(options, default=(0.0, None))
             if pick is None or gain <= 1e-9:
-                pick = min((n for n in tree if _legal(tree, ranks, n) and n not in priced),
+                pick = min((n for n in tree if _legal(tree, ranks, n) and n not in priced
+                            and tree[n]["tree"] == "Shadow"),
                            key=lambda n: (tree[n]["row"], tree[n]["col"]), default=None)
                 if pick is None:
                     break
@@ -330,20 +366,39 @@ def talent_path(src: dict) -> dict[int, dict]:
 
 
 def compute(src: dict) -> dict:
-    """Per level: the talents, the base cycle and the weights; per bracket: the mean."""
+    """Per level: the talents, the base cycle, the weights and their split
+    into kill speed and downtime. Per bracket: each stat's share of the
+    cycle one step saves, averaged over the bracket's levels, over spell
+    damage's (a ratio of means: a level where spell damage saves almost
+    nothing, the wand doing the work, doesn't blow the ratio up); and how
+    each weight moves per second of rest-session overhead
+    (`per_session_second`: with one second of overhead less without)."""
     path = talent_path(src)
-    per = {}
+    per, more = {}, {}
     for L in LEVELS:
         inp = level_inputs(src, L)
         got = lm.weights(lm.Stats(), inp, path[L], RULES)
+        more[L] = lm.weights(lm.Stats(), {**inp, "session_s": inp["session_s"] + 1.0}, path[L], RULES)
         per[str(L)] = {"talents": path[L], "base": {k: (round(v, 4) if isinstance(v, float) else v)
                                                    for k, v in got["base"].items()},
-                       "weights": {k: round(v, 4) for k, v in got["weights"].items()}}
+                       "weights": {k: round(v, 4) for k, v in got["weights"].items()},
+                       "kill": {k: round(v, 4) for k, v in got["kill"].items()},
+                       "share": {k: round(v, 8) for k, v in got["share"].items()},
+                       "share_kill": {k: round(v, 8) for k, v in got["share_kill"].items()}}
     brackets = []
     for lo, hi in BRACKETS:
-        ws = [per[str(L)]["weights"] for L in range(lo, hi + 1)]
-        mean = {k: round(statistics.mean(w[k] for w in ws), 3) for k in lm.STATS}
-        brackets.append({"from": lo, "to": hi, "weights": scorer_keys(mean)})
+        rows = [per[str(L)] for L in range(lo, hi + 1)]
+
+        def ratio(part: str, rs: list) -> dict:
+            m = {k: statistics.mean(r[part][k] for r in rs) for k in lm.STATS}
+            ref = statistics.mean(r["share"]["sp"] for r in rs)
+            return {k: round(v / ref, 3) if ref > 0 else 0.0 for k, v in m.items()}
+
+        w, kill = ratio("share", rows), ratio("share_kill", rows)
+        alt = ratio("share", [{"share": more[L]["share"]} for L in range(lo, hi + 1)])
+        brackets.append({"from": lo, "to": hi, "weights": scorer_keys(w),
+                         "split": {"kill": kill, "downtime": {k: round(w[k] - kill[k], 3) for k in lm.STATS}},
+                         "per_session_second": {k: round(alt[k] - w[k], 3) for k in lm.STATS}})
     return {"levels": per, "brackets": brackets}
 
 
@@ -352,11 +407,22 @@ def scorer_keys(w: dict) -> dict:
     per point, PCT_RATING 14 crit and 10 hit rating to 1%)."""
     return {"sp": 1.0, "dmgheal": 1.0, "spShadow": w["spShadow"], "spHoly": w["spHoly"], "int": w["int"],
             "spi": w["spi"], "mp5": w["mp5"], "critRating": round(w["crit"] / 14, 4),
-            "hitRating": round(w["hit"] / 10, 4), "armor": w["armor"], "sta": w["sta"]}
+            "hitRating": round(w["hit"] / 10, 4), "armor": w["armor"], "sta": w["sta"], "wand": w["wand"]}
+
+
+def wand_inputs() -> list[dict]:
+    from wowstats import gear
+
+    items = json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"]
+    return sorted(({"item": int(k), "name": v["name"], "from": gear.available_level(v), "quality": v["quality"],
+                    "dps": round(v["stats"].get("dps", 0.0), 2), "speed_s": v["speed"] / 1000}
+                   for k, v in items.items() if v.get("class") == 2 and v.get("subclass") == WAND_SUBCLASS
+                   and v.get("quality") in (1, 2, 3) and v["stats"].get("dps")), key=lambda w: (w["from"], w["item"]))
 
 
 def build(wago: Path, cmangos: Path, sod: Path) -> dict:
-    src = {"client": client_inputs(wago), "sod": sod_inputs(sod), "cmangos": cmangos_inputs(cmangos)}
+    src = {"client": client_inputs(wago), "sod": sod_inputs(sod), "cmangos": cmangos_inputs(cmangos),
+           "wands": wand_inputs()}
     src = json.loads(json.dumps(src))  # the stored shape (string keys), so --check computes from the same
     return {
         "schema": SCHEMA,

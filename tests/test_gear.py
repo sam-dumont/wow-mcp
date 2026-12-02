@@ -329,15 +329,17 @@ def suffix_sheet(**kw) -> dict:
 def test_worn_random_suffix_scored_on_its_likely_suffix(ref):
     """No Battle.net stats: the cloak is scored on the median suffix of the
     fixed-stat uncommon cloaks around item level 30 for a Shadow priest,
-    not on its 21 armor alone, so the cheap capes aren't upgrades."""
+    not on its 21 armor alone: a cheap cape is an upgrade only over the guess."""
     a = gear.advise(ref, suffix_sheet(), level=32, every=True)
     back = next(s for s in a["slots"] if s["slot"] == 15)
     cur = back["current"]
     assert cur["random_suffix"] is True and cur["stats"] == {"armor": 21}  # its own stats shown, not the guess
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl")
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 32)
     assert gear.likely_suffix(ref, ref.item(ELDERS_CLOAK), w)
-    assert cur["score"] > 3  # 0.42 on armor alone
-    assert not any(u["item_id"] == WOOLEN_CAPE for u in a["upgrades_all"])
+    armor_only = gear.score_with({"inv": 16, "class": None, "stats": {"armor": 21}}, w, False)
+    assert cur["score"] > armor_only + 0.1  # the likely suffix counts on top of its 21 armor
+    # A cheap cape is an upgrade only over the guess, not over 21 armor (the model prices intellect low).
+    assert all(u["score"] > cur["score"] for u in a["upgrades_all"] if u["item_id"] == WOOLEN_CAPE)
     assert all(u["gain_pct"] is None for u in a["upgrades_all"] if u["slot"] == 15)
 
     # On its base stats alone (before), the cape was an upgrade.
@@ -506,17 +508,18 @@ def test_long_shot_says_its_own_reason(src, why):
 def test_left_out_names_the_better_item_and_its_rule(ref):
     """The slot whose pick isn't the absolute best says which rule left the
     better one out; the badges' words come with the answer."""
-    a = gear.advise(ref, sheet(), level=32)
+    # Level 35: the levelling model's weights (wowstats.levelweights) rank a PvP ring first there.
+    a = gear.advise(ref, sheet(), level=35)
     assert a["badges"]["title"] == gear.reach_words(False)["title"]
     for s in a["slots"]:
         lo = s.get("left_out")
         if lo:
             assert lo["rule"] in ("long_shot", "pvp") and lo["says"] == f"Left out: {lo['name']}, {lo['why']}"
             assert lo["detail"] == f"Left out: {lo['name']} ({lo['score']} points), {lo['why']}."
-    waist = next(s["left_out"] for s in a["slots"] if s["slot"] == 6)
-    assert waist["rule"] == "pvp" and waist["why"] == "a PvP reward"
+    ring = next(s["left_out"] for s in a["slots"] if s["slot"] == 13)
+    assert ring["rule"] == "pvp" and ring["why"] == "a PvP reward"
     # PvP rewards on: nothing left out by that rule, and the words say so.
-    on = gear.advise(ref, sheet(), level=32, pvp=True)
+    on = gear.advise(ref, sheet(), level=35, pvp=True)
     assert all((s.get("left_out") or {}).get("rule") != "pvp" for s in on["slots"])
     assert on["badges"]["title"] == gear.reach_words(True)["title"]
 

@@ -36,7 +36,7 @@ from dataclasses import dataclass, field, replace
 
 # The stats the model prices, and the step one "point" is (a weight is per
 # step: +1 spell damage, +1% crit or hit, +1 armour...).
-STATS = ("sp", "spShadow", "spHoly", "int", "spi", "mp5", "crit", "hit", "armor", "sta")
+STATS = ("sp", "spShadow", "spHoly", "int", "spi", "mp5", "crit", "hit", "armor", "sta", "wand")
 STEP = {"crit": 1.0, "hit": 1.0}
 HORIZON_S = 600.0  # a fight longer than this is not a levelling kill: the timeline stops there
 
@@ -56,6 +56,7 @@ class Stats:
     hit: float = 0.0
     armor: float = 0.0
     sta: float = 0.0
+    wand: float = 0.0  # wand DPS on top of the reference wand's
 
     def plus(self, key: str, d: float) -> Stats:
         return replace(self, **{key: getattr(self, key) + d})
@@ -69,18 +70,22 @@ class Result:
     mana: float
     taken: float
     filler: str
+    t_session: float = 0.0  # session overhead per kill: overhead x sessions per kill
+    sessions: float = 0.0
     cycle: float = field(init=False)
 
     def __post_init__(self):
-        self.cycle = self.t_kill + max(self.t_drink, self.t_eat)
+        self.cycle = self.t_kill + max(self.t_drink, self.t_eat) + self.t_session
 
 
 def talent(inputs: dict, talents: dict, name: str, key: str = "per_rank") -> float:
-    """A talent's value at the character's rank: rank x the per-rank
-    number the client's rank curve gives (stored in the inputs)."""
+    """A talent's value at the character's rank: the client's rank curve's
+    point for that rank (stored in the inputs), or rank x a fixed value."""
     t = inputs["talents"].get(name)
     r = talents.get(name, 0)
-    return (t[key] * r) if t and r else 0.0
+    if not t or not r:
+        return 0.0
+    return t["ranks"][r - 1] if key == "per_rank" and "ranks" in t else t[key] * r
 
 
 def spell_damage(sp: dict, level: int) -> float:
@@ -158,6 +163,10 @@ def timeline(inputs: dict, talents: dict, rules: dict, filler: str) -> list[tupl
             ev.append((t + nuke["cast_s"], "nuke", 1.0, t, t + c, mana_cost(nuke, inputs, talents)))
             ready = t + nuke_cd
             t += c
+        elif fill and filler == "wand":
+            c = fill["speed_s"]
+            ev.append((t + c, "wand", 1.0, t, t + c, 0.0))
+            t += c
         elif fill:
             c = max(fill["cast_s"], gcd)
             n = fill.get("ticks") or 1
@@ -172,7 +181,18 @@ def timeline(inputs: dict, talents: dict, rules: dict, filler: str) -> list[tupl
     return sorted(ev)
 
 
+def wand_dps(st: Stats, inputs: dict, talents: dict, rules: dict) -> float:
+    """The wand's expected damage per second: its DPS (the reference wand's,
+    plus gear) x Wand Specialization x spell hit (a wand's damage is magic,
+    its Shoot a spell). No crit, no spell damage (warcraft.wiki.gg 'Wand')."""
+    w = inputs.get("wand") or {}
+    hit, _, _ = chances(st, inputs, talents, rules, "wand")
+    return (w.get("dps", 0.0) + st.wand) * (1 + talent(inputs, talents, "Wand Specialization") / 100) * hit
+
+
 def event_damage(st: Stats, inputs: dict, talents: dict, rules: dict, key: str, k_tick: int = 0) -> float:
+    if key == "wand":
+        return wand_dps(st, inputs, talents, rules) * inputs["spells"]["wand"]["speed_s"]
     sp = inputs["spells"][key]
     school = sp["school"]
     hit, crit, bonus = chances(st, inputs, talents, rules, school)
@@ -183,10 +203,14 @@ def event_damage(st: Stats, inputs: dict, talents: dict, rules: dict, key: str, 
     return hit * per * multiplier(inputs, talents, school) * crit_part
 
 
-def fight(st: Stats, inputs: dict, talents: dict, rules: dict, filler: str) -> tuple[float, float]:
-    """(seconds to kill, mana spent by then): the expected damage of the
-    events landing at each moment, summed along the timeline and taken as
-    linear between moments, until the creature's health."""
+def fight(st: Stats, inputs: dict, talents: dict, rules: dict, filler: str) -> tuple[float, float, float, float]:
+    """(seconds to kill, mana spent by then, seconds of the fight past the
+    five-second rule, seconds from the last mana spent to the kill): the
+    expected damage of the events landing at each moment, summed along the
+    timeline and taken as linear between moments, until the creature's
+    health. Wand shots spend no mana, so spirit regenerates while wanding
+    once five seconds have passed since the last spell (warcraft.wiki.gg
+    'Mana regeneration': the window counts from the end of the cast)."""
     hp = inputs["mob"]["hp"]
     events = timeline(inputs, talents, rules, filler)
     at: dict[float, float] = {}
@@ -211,7 +235,12 @@ def fight(st: Stats, inputs: dict, talents: dict, rules: dict, filler: str) -> t
         if ms >= kill:
             continue
         mana += m * (1.0 if me <= kill or me == ms else (kill - ms) / (me - ms))
-    return kill, mana
+    five = rules["regen"]["five_second_rule_s"]
+    spends = sorted({min(me, kill) for (_te, _k, _s, ms, me, m) in events if m > 0 and ms < kill})
+    if not spends:
+        return kill, mana, kill, five
+    free = sum(max(0.0, b - a - five) for a, b in zip(spends, [*spends[1:], kill], strict=True))
+    return kill, mana, free, kill - spends[-1]
 
 
 def _spirit_mult(u: float, inputs: dict, talents: dict, rules: dict) -> float:
@@ -219,7 +248,8 @@ def _spirit_mult(u: float, inputs: dict, talents: dict, rules: dict) -> float:
     m = 1.0
     st = inputs["talents"].get("Spirit Tap")
     if st and talents.get("Spirit Tap") and u < st["duration_s"]:
-        m += talent(inputs, talents, "Spirit Tap") / 100 * st["spirit_pct"] / 100
+        m += (talent(inputs, talents, "Spirit Tap") / 100 * inputs.get("killing_blow_share", 1.0)
+              * st["spirit_pct"] / 100)
     di = inputs["talents"].get("Dark Inspiration")
     if di and talents.get("Dark Inspiration") and u < di["duration_s"]:
         m += talent(inputs, talents, "Dark Inspiration") / 100
@@ -255,19 +285,33 @@ def rest_needed(need: float, sit_rate: float, regen, gap: float) -> float:
     return hi
 
 
+def pools(st: Stats, inputs: dict, rules: dict) -> tuple[float, float]:
+    """(max mana, max health): base plus intellect's and stamina's (the first
+    20 points give 1 each, every point past them 15 mana or 10 health:
+    cMaNGOS Unit::GetManaBonusFromIntellect, GetHealthBonusFromStamina)."""
+    p = inputs["pool"]
+    i = p["int"] + st.int
+    s = p["sta"] + st.sta
+    return (p["base_mana"] + min(i, 20) + 15 * max(0.0, i - 20),
+            p["base_hp"] + min(s, 20) + 10 * max(0.0, s - 20))
+
+
 def cycle(st: Stats, inputs: dict, talents: dict, rules: dict, filler: str) -> Result:
     """One kill's cycle. After the kill the character sits (water, food)
     as long as it must, then spends the gap to the next pull (running,
     looting: `gap_s`); spirit regenerates over both, mana only from five
-    seconds after the last cast, health at 1.5x while sitting."""
-    t_kill, mana = fight(st, inputs, talents, rules, filler)
+    seconds after the last cast, health at 1.5x while sitting. Each rest is
+    a session with a fixed overhead (`session_s`); a session refills the
+    pool, so sessions per kill = what sitting restores per kill / the pool."""
+    t_kill, mana, free_s, since = fight(st, inputs, talents, rules, filler)
     spi = inputs["base"]["spi"] + st.spi
     mp5 = st.mp5 / 5
     reg = rules["regen"]
     gap = inputs["gap_s"]
+    five = reg["five_second_rule_s"]
 
     def spirit_mana(u: float) -> float:
-        if u < reg["five_second_rule_s"]:
+        if u + since < five:
             return mp5
         return mp5 + reg["mana_per_spirit_s"] * spi * _spirit_mult(u, inputs, talents, rules) + reg["mana_base_s"]
 
@@ -285,14 +329,23 @@ def cycle(st: Stats, inputs: dict, talents: dict, rules: dict, filler: str) -> R
     taken = inputs["mob"]["melee_dps"] * (1 - armor / (armor + k)) * t_kill
     if talents.get("Shadowform"):
         taken *= 1 + inputs["talents"]["Shadowform"]["physical_taken_pct"] / 100
-    t_drink = rest_needed(mana - mp5 * t_kill, inputs["water"]["mana_per_s"], mana_regen, gap)
-    t_eat = rest_needed(taken, inputs["food"]["health_per_s"], hp_regen, gap)
-    return Result(t_kill, t_drink, t_eat, mana, taken, filler)
+    in_fight = mp5 * t_kill + (reg["mana_per_spirit_s"] * spi + reg["mana_base_s"]) * free_s
+    water, food = inputs["water"]["mana_per_s"], inputs["food"]["health_per_s"]
+    t_drink = rest_needed(mana - in_fight, water, mana_regen, gap)
+    t_eat = rest_needed(taken, food, hp_regen, gap)
+    pool_m, pool_h = pools(st, inputs, rules)
+    sat_m = water * t_drink + integral(spirit_mana, 0.0, t_drink)
+    sat_h = food * t_eat + reg["sitting"] * integral(spirit_hp, 0.0, t_eat)
+    sessions = max(sat_m / pool_m, sat_h / pool_h)
+    return Result(t_kill, t_drink, t_eat, mana, taken, filler, inputs.get("session_s", 0.0) * sessions, sessions)
 
 
 def best(st: Stats, inputs: dict, talents: dict, rules: dict) -> Result:
-    """The cycle with the faster filler of those the character has."""
-    options = [f for f in ("flay", "smite") if f in inputs["spells"] and (f != "flay" or talents.get("Mind Flay"))]
+    """The cycle with the faster filler of those the character has: Mind
+    Flay (talent), Smite, or the wand, which wins when its damage per second
+    beats a spell's once the spell's mana is paid back in drinking."""
+    options = [f for f in ("flay", "smite", "wand")
+               if f in inputs["spells"] and (f != "flay" or talents.get("Mind Flay"))]
     if not options:
         options = ["none"]
     return min((cycle(st, inputs, talents, rules, f) for f in options), key=lambda r: (r.cycle, r.filler))
@@ -300,15 +353,24 @@ def best(st: Stats, inputs: dict, talents: dict, rules: dict) -> Result:
 
 def weights(st: Stats, inputs: dict, talents: dict, rules: dict) -> dict:
     """Seconds per kill one step of each stat saves, over what one point of
-    spell damage saves (the filler held at the base's choice). sp = 1."""
+    spell damage saves (the filler held at the base's choice). sp = 1.
+    Each weight splits into its kill-speed part (the fight's seconds) and
+    its downtime part (rest and sessions): `kill` + `downtime` = the weight."""
     base = best(st, inputs, talents, rules)
     flt = base.filler
 
-    def gain(key: str) -> float:
-        return base.cycle - cycle(st.plus(key, STEP.get(key, 1.0)), inputs, talents, rules, flt).cycle
+    def gain(key: str) -> tuple[float, float]:
+        r = cycle(st.plus(key, STEP.get(key, 1.0)), inputs, talents, rules, flt)
+        return base.cycle - r.cycle, base.t_kill - r.t_kill
 
-    ref = gain("sp")
-    out = {k: (gain(k) / ref if ref > 0 else 0.0) for k in STATS}
-    return {"weights": out, "base": {"t_kill": base.t_kill, "t_drink": base.t_drink, "t_eat": base.t_eat,
-                                     "cycle": base.cycle, "mana": base.mana, "taken": base.taken,
-                                     "filler": base.filler, "sp_gain_s": ref}}
+    raw = {k: gain(k) for k in STATS}
+    ref = raw["sp"][0]
+    out = {k: (g / ref if ref > 0 else 0.0) for k, (g, _) in raw.items()}
+    kill = {k: (gk / ref if ref > 0 else 0.0) for k, (_, gk) in raw.items()}
+    return {"weights": out, "kill": kill, "downtime": {k: out[k] - kill[k] for k in STATS},
+            # the cycle's share one step saves (all, and in the fight): what brackets average
+            "share": {k: g / base.cycle for k, (g, _) in raw.items()},
+            "share_kill": {k: gk / base.cycle for k, (_, gk) in raw.items()},
+            "base": {"t_kill": base.t_kill, "t_drink": base.t_drink, "t_eat": base.t_eat, "t_session": base.t_session,
+                     "sessions": base.sessions, "cycle": base.cycle, "mana": base.mana, "taken": base.taken,
+                     "filler": base.filler, "sp_gain_s": ref}}

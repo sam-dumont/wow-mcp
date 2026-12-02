@@ -73,6 +73,36 @@ def test_spirit_tap_raises_spirit_and_nothing_left_to_drink_prices_it_zero(doc):
     assert levelmodel.weights(levelmodel.Stats(), long_gap, tal, ex.RULES)["weights"]["spi"] == 0
 
 
+def test_spirit_tap_counts_only_on_the_players_killing_blows(doc):
+    inp, tal = _level(doc, 45)
+    solo = levelmodel.weights(levelmodel.Stats(), inp, tal, ex.RULES)["weights"]["spi"]
+    tagged = levelmodel.weights(levelmodel.Stats(), {**inp, "killing_blow_share": 0.0}, tal, ex.RULES)
+    assert ex.RULES["reference_killing_blow_share"] == 1.0 and tagged["weights"]["spi"] < solo
+
+
+def test_a_rest_sessions_overhead_prices_the_pools(doc):
+    """A bigger pool means fewer sessions per kill: with an overhead,
+    stamina or intellect gains; without one (the reference), the pools
+    save nothing."""
+    inp, tal = _level(doc, 45)
+    assert inp["session_s"] == ex.RULES["reference_session_s"] == 0.0
+    none = levelmodel.weights(levelmodel.Stats(), inp, tal, ex.RULES)["weights"]
+    some = levelmodel.weights(levelmodel.Stats(), {**inp, "session_s": 20.0}, tal, ex.RULES)["weights"]
+    assert none["sta"] == 0 and some["sta"] + some["int"] > none["sta"] + none["int"]
+
+
+def test_each_weight_splits_into_kill_speed_and_downtime(doc):
+    for b in doc["specs"][SPEC]["brackets"]:
+        kill, down, w = b["split"]["kill"], b["split"]["downtime"], b["weights"]
+        assert abs(kill["spi"] + down["spi"] - w["spi"]) < 0.002
+        assert kill["spi"] == 0 and kill["mp5"] == 0  # regeneration never shortens a fight
+
+
+def test_the_wand_is_priced_while_it_is_the_filler(doc):
+    br = {(b["from"], b["to"]): b["weights"] for b in doc["specs"][SPEC]["brackets"]}
+    assert br[(21, 30)]["wand"] > 1 and br[(51, 59)]["wand"] == 0
+
+
 def test_hit_is_worth_nothing_at_the_spell_miss_floor(doc):
     inp, tal = _level(doc, 45)
     assert tal.get("Shadow Focus", 0) >= ex.RULES["spell_miss_same_level_pct"] - ex.RULES["spell_miss_floor_pct"]
@@ -86,7 +116,7 @@ def test_leveling_mode_reads_the_model_for_a_covered_level():
     model = levelweights.for_level("PRIEST", "shadow", 45)
     assert info["model"]["levels"] == [41, 50]
     assert all(w[k] == v for k, v in model["weights"].items())
-    assert w["wand"] == flat["wand"]  # a stat the model doesn't price keeps ForeverDB's weight
+    assert w["haste"] == flat["haste"]  # a stat the model doesn't price keeps ForeverDB's weight
     assert gear.score_source(info)["text"].startswith("Weights: our levelling model (levels 41-50")
     assert gear.score_source(info)["url"] == gear.CREDIT["url"]
 
