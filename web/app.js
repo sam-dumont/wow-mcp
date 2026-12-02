@@ -3899,7 +3899,7 @@ function renderAnalysis(a, name) {
   if (todos.length) kids.push(h('ol', { class: 'findings todos' }, todos));
   // A part of the analysis that didn't finish (its facts or its conversation): said, never left out quietly.
   const missing = ((run && run.lanes) || {}).missing || [];
-  if (missing.length) kids.push(h('p', { class: 'cnote missing', text: `Not judged in this analysis: ${missing.map((m) => m.title).join(', ')}. `
+  if (missing.length) kids.push(h('p', { class: 'cnote unjudged', text: `Not judged in this analysis: ${missing.map((m) => m.title).join(', ')}. `
     + `${missing.length === 1 ? 'That part' : 'Those parts'} didn't finish; the next analysis tries again.` }));
   // A finding marked to revalidate: its action waits for the next analysis.
   const held = (a.on_hold || []).filter((x) => x.kind === 'nudge').length;

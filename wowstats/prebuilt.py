@@ -146,10 +146,12 @@ BUILDER = False
 # fact pack, whose gear facts are scored under the saved mode and toggle.
 CHOICE = ("overview", "dungeons", "plan", "meta", "facts")
 
-# Each full view's set by its person's analysis folder (ANALYSIS_STATE_DIR,
+# The full views' sets by their person's analysis folder (ANALYSIS_STATE_DIR,
 # resolved): where the analysis reads the fact pack the builder stored with
-# the page's answers (facts). Weak: an App gone takes its entry with it.
-_BY_FOLDER: weakref.WeakValueDictionary = weakref.WeakValueDictionary()
+# the page's answers (facts). Weak: an App gone takes its entry with it. A
+# set: a second App on the same folder (a restart in one process, a test)
+# doesn't hide the one the builder watches.
+_BY_FOLDER: dict[str, weakref.WeakSet] = {}
 
 
 def facts_key(char: str) -> str:
@@ -160,7 +162,7 @@ def facts_key(char: str) -> str:
 def register(folder: str, s: Prebuilt) -> None:
     """The full view `s` belongs to keeps the analysis of this folder."""
     with contextlib.suppress(OSError):
-        _BY_FOLDER[str(Path(folder).resolve())] = s
+        _BY_FOLDER.setdefault(str(Path(folder).resolve()), weakref.WeakSet()).add(s)
 
 
 def facts(env: dict, char: str) -> dict | None:
@@ -175,11 +177,14 @@ def facts(env: dict, char: str) -> dict | None:
     if not d:
         return None
     try:
-        s = _BY_FOLDER.get(str(Path(d).resolve()))
+        sets = list(_BY_FOLDER.get(str(Path(d).resolve())) or ())
     except OSError:
-        s = None
-    if s is None or not s.watched:
+        sets = []
+    watched = [x for x in sets if x.watched]
+    if not watched:
         return None
+    s = max(watched, key=lambda x: x.built_at)  # two on one folder: the one built last
+
     return Shelf(s).read(facts_key(char))
 
 

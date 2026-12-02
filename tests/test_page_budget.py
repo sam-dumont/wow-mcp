@@ -390,6 +390,7 @@ def test_the_builder_stores_the_fact_pack_and_a_run_reads_it_without_computing(b
     from wowstats.analysis import drive, lanes
 
     app = built[0]
+    build_whole(app)  # the module's earlier tests change choices the pack is built under: brought up to date
     stored = prebuilt.facts(app.analysis_env, D.CHAR)
     assert stored is not None and stored["hash"] == lanes.digest(stored["pack"])
     assert len(stored["pack"]["lanes"]) == len(lanes.LANES)

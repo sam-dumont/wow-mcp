@@ -108,7 +108,7 @@ def test_how_you_play_says_when_and_who(site, pw, engine, kind, who):
         day = {"server": "19 Nov", "client": "20 Nov"}[kind]
         # WebKit on Linux writes "Thu, 19 Nov", on macOS "Thu 19 Nov".
         assert re.fullmatch(rf"As of \w{{3}},? {day}, by {who}\.", text), text
-        missing = pg.locator("#analysis .cnote.missing")
+        missing = pg.locator("#analysis .cnote.unjudged")
         if kind == "server":  # a lane that didn't finish is said, never left out quietly
             assert missing.inner_text() == ("Not judged in this analysis: Gold, training and professions. "
                                             "That part didn't finish; the next analysis tries again.")
