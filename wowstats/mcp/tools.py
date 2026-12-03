@@ -44,6 +44,14 @@ class ToolError(Exception):
     """A bad argument or an empty answer the caller should read as text."""
 
 
+class AnswerBuildingError(ToolError):
+    """A read-only answer will become available when this account's builder publishes it."""
+
+    def __init__(self, message: str, retry: int):
+        super().__init__(f"{message.rstrip('.')}. Try again in {retry} seconds.")
+        self.retry = retry
+
+
 @dataclass
 class Ctx:
     store: Store
