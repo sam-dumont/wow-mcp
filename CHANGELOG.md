@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Empty ForeverDB Helper journals no longer produce a warning on each sync. Analysis formats copper amounts as game currency. Reference rebuilds use pinned upstream revisions.
+
 - Dungeon deaths use the combat log when the Recorder missed the killer. A boss that damaged the player is identified even if trash dealt the final blow. Repeated boss and trash deaths get separate advice.
 - Analysis can share recommendations that mention NPCs. Kill-speed comparisons group simultaneous changes and exclude riding and profession skills.
 - Dungeon experience reads the boss flag from the source table's named column.

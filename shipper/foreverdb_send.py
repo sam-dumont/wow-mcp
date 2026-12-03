@@ -1053,7 +1053,10 @@ def _session_pass(files, hfiles, stamps, cookie, st, sess, log, dry, force, now,
         except (Skip, LuaError, OSError, RecursionError):
             clean = False
     helper = plan_helper(entries)
-    if helper is not None and not helper["empty"] and (force or sess.get("helper", {}).get("hash") != helper["hash"]):
+    if helper is not None and helper["empty"]:
+        counts = ", ".join(f"{k}={v}" for k, v in helper["counts"].items())
+        log(f"foreverdb: helper: nothing to share; {counts}")
+    elif helper is not None and (force or sess.get("helper", {}).get("hash") != helper["hash"]):
         counts = ", ".join(f"{k}={v}" for k, v in helper["counts"].items() if v)
         if dry:
             log(f"foreverdb: helper: would send (logged in) {len(helper['raw'])} bytes JSON, "

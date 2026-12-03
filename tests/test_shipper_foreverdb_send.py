@@ -343,6 +343,15 @@ def sess_run(fs, env, **kw):
     return fs.run(wow, arch, lines.append, session_file=arch / "foreverdb-session", **kw)
 
 
+def test_empty_helper_logs_counts_without_uploading(fs, env):
+    wow, arch, net, lines, _run = env
+    write_acct(wow, "ACCT1")
+    write_acct(wow, "ACCT1", 'ForeverDBHelperDB = { ["share"] = { ["updated"] = 5 } }', file="ForeverDB_Helper.lua")
+    session(arch)
+    assert sess_run(fs, env, now=1000.0) == len(net.posts) == 1
+    assert "foreverdb: helper: nothing to share; runs=0, kills=0, wipes=0, finds=0, tips=0, wish=0, goals=0" in lines
+
+
 def test_session_sends_like_the_logged_in_page(fs, env):
     wow, arch, net, lines, _run = env
     write_acct(wow, "ACCT1")

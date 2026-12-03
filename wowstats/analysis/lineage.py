@@ -97,6 +97,8 @@ def _table(name: str, ctes: dict) -> _Rel:
     if name in TABLES:
         cols = (prep.DICTIONARY.get(name) or ("", {}))[1]
         return _Rel({c: raw_unit(c) for c in cols}, raw=True)
+    if name in semantic.VIEWS:
+        return _Rel({}, raw=True)
     return _Rel(None)
 
 

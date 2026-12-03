@@ -235,7 +235,7 @@ def t_list_metrics(ctx: T.Ctx, args: dict) -> dict:
     return {"metrics": [{k: m[k] for k in ("name", "model", "kind", "unit", "description", "caveats",
                                             *semantic.FIELDS, "group_by")} for m in metrics],
             **({"more": f"{more} more match: narrow with names or model"} if more else {}),
-            "dimensions": [{k: d[k] for k in ("name", "description", "models") if k in d} | (
+            "dimensions": [{k: d[k] for k in ("name", "description", "models", "unit") if d.get(k) is not None} | (
                 {"grains": d["grains"]} if "grains" in d else {}) for d in cat["dimensions"] if d["name"] in dims],
             "grains": cat["grains"], "ops": cat["ops"],
             "views": [{"name": n, "one_row_per": v["entity"], "description": v["description"],

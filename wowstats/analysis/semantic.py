@@ -1047,7 +1047,8 @@ def _listed(s: dict) -> tuple[list[dict], dict]:
         own = cfg.get("dimensions") or {}
         for name, d in own.items():
             e = dims.setdefault(name, {"name": name, "description": d.get("description"), "models": [],
-                                       "entity": bool(d.get("is_entity"))})
+                                       "entity": bool(d.get("is_entity")),
+                                       "unit": (d.get("metadata") or {}).get("unit")})
             e["models"].append(model)
             if d.get("is_time_dimension"):
                 e["grains"] = list(GRAINS)
