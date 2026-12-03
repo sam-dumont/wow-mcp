@@ -220,8 +220,9 @@ class Reference:
                 "weights": dict(CREDIT)}
 
     def spec_weights(self, cls: str, key: str) -> dict | None:
-        """The spec's entry in the weights file: {pve, lvl, pvp, style, role, ...}."""
-        return ((self.weights.get("specs") or {}).get(cls) or {}).get(key)
+        """Archived ForeverDB entry for research comparisons. Gameplay uses weights_for."""
+        archive = self.weights if "specs" in self.weights else (weights_data() or {})
+        return ((archive.get("specs") or {}).get(cls) or {}).get(key)
 
 
 _LOCK = threading.Lock()
@@ -256,7 +257,7 @@ def reference() -> Reference:
                 if levelweights.data() is None:
                     ref = Reference(False, "no gear scoring profiles (data/level-weights.json) in this install")
                     break
-                fdb = weights_data() or {}  # Optional set bonus stats from the item catalogue.
+                fdb = _read_weights(sets_only=True) or {}  # Optional item-set facts.
                 game = game_items()
                 if game is None:
                     ref = Reference(False, "no item data file (data/game-items.json) in this install")
@@ -544,23 +545,29 @@ def game_items() -> dict | None:
         return _GAME[0]
 
 
+def _read_weights(*, sets_only: bool) -> dict | None:
+    for path in WEIGHTS_FILES:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or data.get("schema") != 1:
+            continue
+        if sets_only and isinstance(data.get("sets"), dict):
+            return {"sets": data["sets"]}
+        if not sets_only and data.get("specs"):
+            return data
+    return None
+
+
 _WEIGHTS: list = []
 
 
 def weights_data() -> dict | None:
-    """data/foreverdb-weights.json (tools/foreverdb_weights/), read once."""
+    """The archived tables, loaded only when a comparison asks for them."""
     with _WLOCK:
         if not _WEIGHTS:
-            got = None
-            for p in WEIGHTS_FILES:
-                try:
-                    d = json.loads(p.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                if isinstance(d, dict) and d.get("schema") == 1 and d.get("specs"):
-                    got = d
-                    break
-            _WEIGHTS.append(got)
+            _WEIGHTS.append(_read_weights(sets_only=False))
         return _WEIGHTS[0]
 
 
@@ -650,7 +657,7 @@ def resolve_spec(ref: Reference, cls: str, sheet: dict, override: str | None = N
     return meta.get("default"), "default"
 
 
-# --- weights (ForeverDB.net) ---------------------------------------------------
+# --- level-aware weights ---------------------------------------------------
 
 
 def mode_key(mode) -> str:
@@ -2718,9 +2725,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # Leveling, PvP or PvE (owner, 2026-11-23), and whose weights they are:
         # every score shown credits ForeverDB.net.
         "mode": modes_out(cx.mode, level), "scoring": scoring, "source": score_source(scoring),
-        # Whose weights the scores use: ForeverDB.net's, or our levelling
-        # model's for a spec and level it covers (wowstats.mcp.tools.call
-        # adds ForeverDB.net's credit only where none is set).
+        # The model and bracket that supplied this score.
         "score_source": score_source(scoring),
         # Whether PvP rewards count (the gear page's toggle, the MCP's `pvp`):
         # `forced` in the PvP mode, where they always do.
