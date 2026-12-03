@@ -91,10 +91,14 @@ def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tm
         assert 2 <= int(dict(headers)["Retry-After"]) <= 10
     assert store.reads == []  # at once: no store read, no wait on the builder's lock
     assert srv.get("/api/chars")[0] == 503  # the roster is the set's too
+    app.prebuilt._since = 1000  # an earlier wait, with no poll between the two uploads
+    earlier = app.prebuilt.rebuilding()["since"]
     # The build is in: the answers are the new set's.
     assert app.prebuilt.check() == "new data"
     assert any(k.startswith("fights:") for k in app.prebuilt.answers)  # the builder's own thread never waits
     assert srv.get(f"/api/char?name={CHAR}")[0] == 200
+    upload(store)
+    assert app.prebuilt.rebuilding()["since"] > earlier
 
 
 def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app, built):
