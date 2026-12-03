@@ -47,7 +47,7 @@ def test_check_catches_a_changed_weight(doc, tmp_path):
 
 def test_every_bracket_is_normalised_to_its_reference_stat(doc):
     for spec, inp in doc["inputs"].items():
-        ref = "sp" if inp["kind"] == "caster" or inp["ep"].get("sp") == 1 else (
+        ref = "heal" if inp["kind"] == "healer" else "sp" if inp["kind"] == "caster" or inp["ep"].get("sp") == 1 else (
             "rap" if inp["ep"].get("rap") == 1 else "ap")
         assert all(b["weights"][ref] == 1.0 for b in doc["specs"][spec]["brackets"]), spec
 
@@ -151,25 +151,28 @@ def test_every_judgment_row_is_declared_and_sourced():
 @pytest.mark.parametrize("mode", gear.MODES)
 def test_every_mode_reads_the_model_for_a_covered_level(mode):
     ref = gear.reference()
-    flat, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
     w, info = gear.weights_for(ref, "PRIEST", "shadow", mode, 45)
     model = levelweights.for_level("PRIEST", "shadow", 45)
     assert info["model"]["levels"] == [41, 50]
     assert all(w[k] == v for k, v in model["weights"].items())
-    assert w["haste"] == flat["haste"]  # Shadow uses the same primary-stat scale in both tables.
-    assert gear.score_source(info)["text"].startswith("Weights for levels 41-50: computed from the game simulator")
-    assert "levelling weights" in gear.score_source(info)["name"]
-    assert "ForeverDB.net" in gear.score_source(info)["name"]
     assert gear.score_source(info)["url"] == gear.CREDIT["url"]
 
 
-@pytest.mark.parametrize("cls,key,mode,level", [("PRIEST", "shadow", "lvl", 60), ("PRIEST", "shadow", "pve", 60),
-                                                ("PRIEST", "holy", "lvl", 45), ("PRIEST", "shadow", "lvl", None)])
-def test_everything_else_keeps_foreverdb(cls, key, mode, level):
-    ref = gear.reference()
-    w, info = gear.weights_for(ref, cls, key, mode, level)
-    assert (w, info) == gear.weights_for(ref, cls, key, info["mode"], None)
-    assert "model" not in info and gear.score_source(info) == gear.CREDIT
+def test_all_profiles_score_independently_of_foreverdb(doc):
+    from dataclasses import replace
+
+    from wowstats import gearexport
+    ref = replace(gear.reference(), weights={})
+    for name in doc["specs"]:
+        cls, spec = name.split("/")
+        for level in (1, 10, 11, 40, 59, 60):
+            for mode in gear.MODES:
+                w, info = gear.weights_for(ref, cls, spec, mode, level)
+                assert info["mode"] == gear.mode_at_level(mode, level)
+                assert info["model"]["levels"][0] <= level <= info["model"]["levels"][1]
+                assert {k: v for k, v in w.items() if not k.startswith("_")} == (
+                    gearexport.bracket_weights(cls, spec, mode, level))
+        assert gear.weights_for(ref, cls, spec, "pve", 60)[0] != gear.weights_for(ref, cls, spec, "pvp", 60)[0]
 
 
 def test_saved_endgame_modes_use_levelling_weights_for_every_spec_before_the_cap(doc):
@@ -216,14 +219,11 @@ def test_the_installed_package_reads_its_own_copy(tmp_path):
 
 
 def test_every_spec_says_whether_it_reaches_the_scorer(doc):
-    """27 specs: the 22 the simulator covers score gear below 60, the 5
-    healers keep ForeverDB's table."""
     specs = doc["specs"]
     assert set(specs) == set(levelspecs.DECLARED) and len(specs) == 27
-    st = [s["status"] for s in specs.values()]
-    assert st.count(levelspecs.MODELLED) == 22 and st.count(levelspecs.NOT_YET) == 5
-    assert specs["PRIEST/holy"]["build"] == "PRIEST/shadow" and "brackets" not in specs["PRIEST/holy"]
-    assert levelweights.for_level("PRIEST", "holy", 45) is None and levelweights.for_level("MAGE", "frost", 45)
+    assert all(s["status"] == levelspecs.MODELLED and len(s["brackets"]) == 6 for s in specs.values())
+    for name in ex.HEALERS:
+        assert specs[name]["build"] == name and all(b["weights"]["heal"] == 1 for b in specs[name]["brackets"])
 
 
 def test_the_simulators_60_weights_cover_its_specs():
@@ -321,12 +321,7 @@ def test_the_history_replay_ranks_a_pair_as_the_page_does():
 
 
 @pytest.mark.parametrize("cls,key", [("WARRIOR", "arms"), ("HUNTER", "beastmastery")])
-def test_stats_the_model_does_not_price_come_on_its_scale(cls, key):
-    """Haste and expertise keep ForeverDB's share of its main stat, on the
-    model's scale (gear.on_model_scale)."""
-    ref = gear.reference()
-    fdb = ref.spec_weights(cls, key)["lvl"]
-    w, _ = gear.weights_for(ref, cls, key, "lvl", 35)
-    main = "str" if cls == "WARRIOR" else "agi"
-    assert fdb[main] == 1
-    assert w["haste"] == pytest.approx(fdb["haste"] * w[main], abs=1e-3)
+def test_only_measured_or_judged_stats_are_priced(cls, key):
+    w, _ = gear.weights_for(gear.reference(), cls, key, "lvl", 35)
+    assert "expertise" not in w
+    assert w["haste"] == levelweights.for_level(cls, key, 35)["weights"]["haste"]

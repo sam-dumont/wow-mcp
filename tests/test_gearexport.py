@@ -177,8 +177,8 @@ def test_every_spec_and_mode_exports():
                 # All modes export the same six modelled brackets below 60, then the cap.
                 assert ups == (["10", "20", "30", "40", "50", "59", "60"] if
                                levelweights.for_level(cls, spec, 30) else ["59", "60"]), (cls, spec, mode)
-                assert e["flb"].endswith(";ForeverDB " + gear.MODES[mode])
-                assert e["pawn"].startswith(f'( Pawn: v1: "ForeverDB {gear.MODES[mode]}": Class={cls.title()}, ')
+                assert e["flb"].endswith(";wow-stats " + gear.MODES[mode])
+                assert e["pawn"].startswith(f'( Pawn: v1: "wow-stats {gear.MODES[mode]}": Class={cls.title()}, ')
                 assert len(e["name"]) <= 24 and not set(e["name"]) & set(';|"')
 
 
@@ -186,8 +186,9 @@ def test_worked_example_gordoks_gauntlets():
     it = gear.game_items()["items"]["18367"]
     w = ours("PRIEST", "shadow", "lvl")
     flb = parse_flb(gx.flb_string("PRIEST", "shadow", "lvl"))
-    assert gear.score_with(info(it), w) == pytest.approx(22.0)
-    assert addon_score(it, flb) == pytest.approx(22.0)
+    expected = 14 * w["critRating"] + 10 * w["int"] + 11 * w["dmgheal"]
+    assert gear.score_with(info(it), w) == pytest.approx(expected)
+    assert addon_score(it, flb) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize(("cls", "spec", "mode"), CASES)
@@ -315,7 +316,7 @@ def test_percent_lines_are_per_one_percent():
     """The addon weighs a "+1% crit" line with critPct: ours per point of
     rating times the rating a percent, every spec and mode."""
     for cls, spec, mode, e in every_export():
-        w = gear.weights_data()["specs"][cls][spec]["pvp" if mode == "pvp" else "pve"]
+        w = gx.bracket_weights(cls, spec, mode, 60)
         flb = parse_flb(e["flb"])
         for key, (ours_key, per) in PCT_KEYS.items():
             if key == "rhitPct" and cls != "HUNTER":

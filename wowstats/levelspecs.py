@@ -1,30 +1,8 @@
-"""What each of the 27 specs is to the levelling model, in one place
-(docs/level-weights.md, "Every class"): its family, its resource, its pet,
-the build it levels in, and whether the model covers it yet.
-
-A spec the model covers is "modelled": data/level-weights.json holds its
-brackets and wowstats.gear's Leveling mode reads them. Every other spec is
-"not modelled yet: ForeverDB table": the file says so and the scorer keeps
-ForeverDB's Leveling weights for it, so a partial roll-out reads as one.
-
-Healer and tank specs level in a damage build of their class: solo questing
-is the levelling the model prices (kills per hour), and the class guides
-level them that way (Warcraft Tavern's priest, paladin, druid, shaman and
-warrior levelling guides: Shadow, Retribution, Feral cat, Enhancement, Arms).
-`build` names the spec whose rotation and talents the model uses for them;
-their gear weights then come from that build's fights.
-
-To model a spec: its generator inputs (tools/level_weights/export.py
-SUPPLIES: spells, talents, tree), its model hooks (wowstats.levelmodel
-HOOKS: resource, rotation, fillers, the talents that change the shared
-formulas), then its status here becomes modelled by the build itself.
-"""
+"""Levelling builds for every supported spec. Tanks level in a damage build and healers use dungeon heals."""
 
 from __future__ import annotations
 
 MODELLED = "modelled"
-NOT_YET = "not modelled yet: ForeverDB table"
-# Computed and stored, not read by the scorer until the owner has seen the tables.
 
 
 def _s(family: str, resource: str, pet: bool = False, build: str | None = None, why: str = "") -> dict:
@@ -34,13 +12,13 @@ def _s(family: str, resource: str, pet: bool = False, build: str | None = None, 
     return d
 
 
-_HEAL = "a healer levels in its class's damage build: solo kills are what the model prices"
+_HEAL = "dungeon healing with trained direct heals"
 _TANK = "a tank levels in its class's damage build: solo kills are what the model prices"
 
 DECLARED = {
     "PRIEST/shadow": _s("caster", "mana"),
-    "PRIEST/discipline": _s("caster", "mana", build="PRIEST/shadow", why=_HEAL),
-    "PRIEST/holy": _s("caster", "mana", build="PRIEST/shadow", why=_HEAL),
+    "PRIEST/discipline": _s("healer", "mana", why=_HEAL),
+    "PRIEST/holy": _s("healer", "mana", why=_HEAL),
     "MAGE/arcane": _s("caster", "mana"),
     "MAGE/fire": _s("caster", "mana"),
     "MAGE/frost": _s("caster", "mana"),
@@ -49,14 +27,14 @@ DECLARED = {
     "WARLOCK/destruction": _s("caster", "mana", pet=True),
     "SHAMAN/elemental": _s("caster", "mana"),
     "SHAMAN/enhancement": _s("mana melee", "mana"),
-    "SHAMAN/restoration": _s("mana melee", "mana", build="SHAMAN/enhancement", why=_HEAL),
+    "SHAMAN/restoration": _s("healer", "mana", why=_HEAL),
     "PALADIN/retribution": _s("mana melee", "mana"),
-    "PALADIN/holy": _s("mana melee", "mana", build="PALADIN/retribution", why=_HEAL),
+    "PALADIN/holy": _s("healer", "mana", why=_HEAL),
     "PALADIN/protection": _s("mana melee", "mana", build="PALADIN/retribution", why=_TANK),
     "DRUID/balance": _s("caster", "mana"),
     "DRUID/feral": _s("energy melee", "energy",
                       why="levels in cat form (energy); bear form (rage) for the pulls that need it"),
-    "DRUID/restoration": _s("energy melee", "energy", build="DRUID/feral", why=_HEAL),
+    "DRUID/restoration": _s("healer", "mana", why=_HEAL),
     "WARRIOR/arms": _s("rage melee", "rage"),
     "WARRIOR/fury": _s("rage melee", "rage"),
     "WARRIOR/protection": _s("rage melee", "rage", build="WARRIOR/arms", why=_TANK),

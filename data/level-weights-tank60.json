@@ -1,0 +1,31 @@
+{
+ "engine": "https://github.com/Ltz-lab/forever-engine",
+ "commit": "2b9a52954044456861edb12eb584e296fd44e40b",
+ "seed": 101,
+ "iterations": 1200,
+ "fixtures": {
+  "WARRIOR/protection": "protection-warrior-shield-bash",
+  "PALADIN/protection": "protection-paladin-devotion-aura"
+ },
+ "health_per_stamina": 15,
+ "specs": {
+  "WARRIOR/protection": {
+   "sta": 1.0,
+   "armor": 0.03055,
+   "blockValue": 0.19562,
+   "blockRating": 0.02679,
+   "defense": 0.57605,
+   "dodgeRating": 0.4196,
+   "parryRating": 0.29272
+  },
+  "PALADIN/protection": {
+   "sta": 1.0,
+   "armor": 0.0281,
+   "blockValue": 0.1107,
+   "blockRating": 0.11049,
+   "defense": 0.71025,
+   "dodgeRating": 0.34742,
+   "parryRating": 0.23748
+  }
+ }
+}

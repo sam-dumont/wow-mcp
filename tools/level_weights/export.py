@@ -101,7 +101,13 @@ WAND = {"PRIEST", "MAGE", "WARLOCK"}
 WEAPON_KIND = {"WARRIOR/fury": {13, 21, 22}, "ROGUE": {13, 21, 22}, "HUNTER": {15, 26}}
 TWO_HAND = {17}
 WEAPON_WINDOW = 5
-FALLBACK = "every other stat (spell penetration, expertise, defence...) keeps today's Leveling table"
+# Direct heals available from the starter spell through the trainer's final rank.
+HEALS = {"PRIEST": (["Lesser Heal", "Heal", "Greater Heal"], [2050]),
+         "PALADIN": (["Holy Light"], [635]), "SHAMAN": (["Healing Wave"], [331]),
+         "DRUID": (["Healing Touch"], [5185])}
+HEALERS = {"PRIEST/discipline", "PRIEST/holy", "PALADIN/holy", "SHAMAN/restoration", "DRUID/restoration"}
+
+FALLBACK = "stats outside this model add zero"
 
 
 def _by(spec: str, table: dict, default=None):
@@ -128,12 +134,13 @@ def client_inputs(wago: Path) -> dict:
     power = {r["SpellID"]: r for r in _csv(wago, "SpellPower") if r["OrderIndex"] == "0"}
     ref = json.loads(CLASSREF.read_text(encoding="utf-8"))["classes"]
 
-    def damage_effect(sid: str) -> dict:
-        es = [e for e in eff[sid] if e["Effect"] in ("2", "121")]  # school damage; weapon damage + bonus
+    def spell_effect(sid: str, kinds: tuple) -> dict:
+        es = [e for e in eff[sid] if e["Effect"] in kinds]  # school damage; weapon damage + bonus
         return sorted(es, key=lambda e: e["EffectIndex"])[0]
 
     spenders = {}
-    for key, (names, start) in SPENDERS.items():
+    heals = {}
+    for key, (names, start) in (SPENDERS | {c + "/heal": v for c, v in HEALS.items()}).items():
         cls = key.split("/")[0]
         ranks = sorted((int(lvl), s["id"], names.index(s["name"])) for lvl, rows in ref[cls]["spells"].items()
                        for s in rows if s["name"] in names)
@@ -143,14 +150,18 @@ def client_inputs(wago: Path) -> dict:
         for avail, sid, fam in sorted(ranks):
             if fam == 0 and avail >= first_next and len(names) > 1:
                 continue  # the later family replaces the first once trained
-            e, lv, m, p = damage_effect(str(sid)), levels[str(sid)], misc[str(sid)], power.get(str(sid), {})
+            e = spell_effect(str(sid), ("10",) if key.endswith("/heal") else ("2", "121"))
+            lv, m, p = levels[str(sid)], misc[str(sid)], power.get(str(sid), {})
             out.append({"spell": sid, "name": names[fam], "avail": avail, "base": _n(e["EffectBasePointsF"]),
                         "ppl": round(_n(e["EffectRealPointsPerLevel"]), 4), "base_level": int(lv["BaseLevel"]),
                         "max_level": int(lv["MaxLevel"]), "spell_level": int(lv["SpellLevel"]),
                         "coef": round(_n(e["EffectBonusCoefficient"]), 4),
                         "cast_s": max(0.0, cast.get(m["CastingTimeIndex"], 0)) / 1000,
                         "mana": _n(p.get("ManaCost")), "mana_pct": _n(p.get("PowerCostPct"))})
-        spenders[key] = out
+        if key.endswith("/heal"):
+            heals[cls] = out
+        else:
+            spenders[key] = out
     tap = {e["EffectIndex"]: e for e in eff[str(SPIRIT_TAP["aura_spell"])]}
     if tap["0"]["EffectAura"] != "137" or tap["1"]["EffectAura"] != "134":
         raise SystemExit("Spirit Tap's aura is not +spirit% and regen-while-casting%: read it again")
@@ -158,7 +169,7 @@ def client_inputs(wago: Path) -> dict:
     spirit_tap = {"chance_pct": 100.0, "ranks": st_talent["max"], "spirit_pct": _n(tap["0"]["EffectBasePointsF"]),
                   "casting_pct": _n(tap["1"]["EffectBasePointsF"]),
                   "duration_s": dur[misc[str(SPIRIT_TAP["aura_spell"])]["DurationIndex"]] / 1000}
-    return {"spenders": spenders, "spirit_tap": spirit_tap, "drinks": drinks(wago, eff, misc, dur)}
+    return {"spenders": spenders, "heals": heals, "spirit_tap": spirit_tap, "drinks": drinks(wago, eff, misc, dur)}
 
 
 def drinks(wago: Path, eff: dict, misc: dict, dur: dict) -> list:
@@ -207,8 +218,6 @@ def sod_inputs(sod: Path) -> dict:
 
 
 def spec_inputs(spec: str, client: dict, sim: dict, shared: dict) -> dict:
-    from wowstats import gear
-
     cls = spec.split("/")[0]
     build = _build(spec)
     key = SIM_BUILD.get(build, build)
@@ -218,8 +227,7 @@ def spec_inputs(spec: str, client: dict, sim: dict, shared: dict) -> dict:
     kind = _by(build, KIND, "none")
     inp = {"spec": spec, "build": build, "sim": key, "class": cls, "kind": kind, "ep": ep,
            "ep_nohit": nohit if capped else None,
-           "spender": _by(build, client["spenders"]) if kind != "none" else None,
-           "armor": gear.reference().spec_weights(*build.split("/"))["pve"].get("armor", 0.0)}
+           "spender": _by(build, client["spenders"]) if kind != "none" else None}
     inp["damage_scale"] = damage_scale(inp, s, client, shared)
     if build == SPIRIT_TAP["spec"]:
         inp["spirit_tap"] = client["spirit_tap"]
@@ -293,6 +301,7 @@ def base_attack(sod: Path) -> dict:
         for lv, b in re.findall(r"(\d+): \{(.*?)\n\t\t\}", blk, re.S):
             got = {k: v.strip() for k, v in re.findall(r"stats\.(\w+):\s*([^,]+),", b)}
             pts[int(lv)] = {"str": float(got["Strength"]), "agi": float(got["Agility"]),
+                            "int": float(got["Intellect"]), "spi": float(got["Spirit"]),
                             "ap": got["AttackPower"], "rap": got.get("RangedAttackPower", got["AttackPower"])}
         lvls = sorted(pts)
 
@@ -305,7 +314,8 @@ def base_attack(sod: Path) -> dict:
             m = re.match(r"\s*(\d+)\s*\*\s*(\d+)\s*-\s*(\d+)", pts[lvls[0]][k])
             return max(0.0, int(m.group(2)) * L - int(m.group(3)) if m else float(pts[lvls[0]][k]))
 
-        out[c] = {str(L): {"ap": round(formula("ap", L) + per_str.get(c, 1) * lin("str", L)
+        out[c] = {str(L): {"int": round(lin("int", L), 1), "spi": round(lin("spi", L), 1),
+                           "ap": round(formula("ap", L) + per_str.get(c, 1) * lin("str", L)
                                      + per_agi.get(c, 0) * lin("agi", L), 1),
                            "rap": round(formula("rap", L) + (2 if c == "HUNTER" else 1) * lin("agi", L), 1)}
                   for L in LEVELS}
@@ -319,9 +329,12 @@ def _build(spec: str) -> str:
 
 
 def compute(inp: dict, shared: dict, judgments: dict) -> dict:
+    if inp["kind"] == "healer":
+        return {"brackets": le.healing_brackets(inp, shared, RULES), "judgments": [],
+                "split_other_side": {}}
     rows = [r for r in judgments["rows"] if r.get("spec") == inp["build"]]
-    br = le.brackets(inp, shared, RULES, rows, inp["armor"])
-    lo, hi = (le.brackets(inp, shared, RULES, rows, inp["armor"], outside=o) for o in (0.0, 1.0))
+    br = le.brackets(inp, shared, RULES, rows)
+    lo, hi = (le.brackets(inp, shared, RULES, rows, outside=o) for o in (0.0, 1.0))
     for b, b0, b1 in zip(br, lo, hi, strict=True):
         b["outside_5sr_range"] = {k: [b0["weights"][k], b1["weights"][k]] for k in ("spi", "int", "sta")
                                   if b0["weights"][k] != b1["weights"][k]}
@@ -330,7 +343,7 @@ def compute(inp: dict, shared: dict, judgments: dict) -> dict:
         if "other_side" not in r:
             continue
         alt = {**r, **{k: v for k, v in r["other_side"].items() if k in ("ranking", "share")}}
-        ob = le.brackets(inp, shared, RULES, rows[:i] + [alt] + rows[i + 1:], inp["armor"])
+        ob = le.brackets(inp, shared, RULES, rows[:i] + [alt] + rows[i + 1:])
         keys = ["wand"] if r["judgment"] == "wand" else ["int", "spi", "mp5", "sta", "armor"]
         other[r["id"]] = {"rule": r["other_side"]["rule"],
                           "weights": {k: [b["weights"][k] for b in ob] for k in keys
@@ -350,21 +363,27 @@ def build(wago: Path, sod: Path) -> dict:
     shared["ruleset"] = judgments["ruleset"]
     inputs, specs = {}, {}
     for spec, decl in levelspecs.DECLARED.items():
-        if SIM_BUILD.get(_build(spec), _build(spec)) not in sim or spec != _build(spec) and decl["why"].startswith(
-                "a healer"):
-            specs[spec] = {**decl, "status": levelspecs.NOT_YET}
-            continue
-        inputs[spec] = json.loads(json.dumps(spec_inputs(spec, client, sim, shared)))
+        if spec in HEALERS:
+            cls = spec.split("/")[0]
+            inp = {"spec": spec, "class": cls, "kind": "healer", "build": spec, "spender": client["heals"][cls]}
+            decl = {**decl, "build": spec}
+        else:
+            inp = spec_inputs(spec, client, sim, shared)
+        inputs[spec] = json.loads(json.dumps(inp))
         specs[spec] = {**decl, "status": levelspecs.MODELLED,
                        "mode": "lvl", "estimate": "reference", "fallback": FALLBACK,
                        **compute(inputs[spec], shared, judgments)}
+    from tools.level_weights import cap
+
+    for spec, profiles in cap.build().items():
+        specs[spec]["cap"] = profiles
     return {
         "schema": SCHEMA,
         "about": "Levelling stat weights per spec and level bracket: WoWSims Forever's level-60 weights carried "
                  "down by the game's tables, sourced rules for mana and hit, declared judgments for stamina, the "
                  "wand and hunter melee (wowstats/leveleasy.py; docs/level-weights.md). Built by "
                  "tools/level_weights/export.py; do not edit. A spec with status 'modelled' scores gear below 60; "
-                 "the others keep ForeverDB's table.",
+                 "healing brackets use trained direct heals.",
         "rules": RULES, "rule_sources": SOURCES,
         "source": {"client": {"via": "wago.tools", "product": "wowf", "build": CLIENT_BUILD},
                    "wowsims_forever": {"repo": FOREVER_SIM, "use": "level-60 stat weights, crit per point at 60, "
@@ -392,6 +411,11 @@ def check(path: Path = OUT) -> list[str]:
         bad.append(f"schema {doc.get('schema')} is not {SCHEMA}")
     if doc.get("rules") != json.loads(json.dumps(RULES)):
         bad.append("the stored rules differ from RULES: build again")
+    from tools.level_weights import cap
+
+    for spec, profiles in cap.build().items():
+        if doc["specs"][spec].get("cap") != profiles:
+            bad.append(f"{spec}: cap profiles differ from the measurements and priorities")
     judgments = le.load_judgments()
     bad += ruleset_check(doc.get("shared", {}).get("ruleset"), judgments["ruleset"])
     for spec, inp in (doc.get("inputs") or {}).items():

@@ -1,13 +1,4 @@
-"""Levelling stat weights per spec and level bracket
-(data/level-weights.json, built by tools/level_weights/export.py over
-wowstats/leveleasy.py; method, rules and judgments in docs/level-weights.md).
-
-wowstats.gear.weights_for reads `for_level` in every gear mode: a spec
-and level the file covers gets the model's weights for the stats it
-prices, every other stat keeps the spec's ForeverDB Leveling weight. Level
-60 and every spec not "modelled" (computed but not wired, or not
-modelled yet) keep ForeverDB's table as before.
-"""
+"""Level-aware gear weights built from the game client, simulator runs, and guide research."""
 
 from __future__ import annotations
 
@@ -48,7 +39,7 @@ def data() -> dict | None:
                     got = d
                     break
             if got is None:
-                log.warning("level weights: no usable %s; the scorer keeps ForeverDB's weights",
+                log.warning("level weights: no usable %s; gear scores unavailable",
                             FILES[0].name)
             _DATA.append(got)
         return _DATA[0]
@@ -66,3 +57,24 @@ def for_level(cls: str, key: str, level) -> dict | None:
             return {"weights": dict(b["weights"]), "from": b["from"], "to": b["to"],
                     "estimate": spec.get("estimate"), "fallback": spec.get("fallback")}
     return None
+
+
+def profile(cls: str, key: str, level: int, mode: str) -> dict | None:
+    if level < 60:
+        return for_level(cls, key, level)
+    spec = (data() or {}).get("specs", {}).get(f"{cls}/{key}", {})
+    weights = spec.get("cap", {}).get(mode)
+    if weights:
+        return {"weights": dict(weights), "from": 60, "to": 60,
+                "estimate": "battleground priorities" if mode == "pvp" else "simulator reference"}
+    return None
+
+
+def weapon_style(cls: str, key: str) -> str:
+    if key == "protection":
+        return "shield"
+    if cls == "ROGUE" or key == "fury":
+        return "dw"
+    if key in ("arms", "retribution", "enhancement", "survival"):
+        return "2h"
+    return "any"

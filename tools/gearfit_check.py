@@ -105,7 +105,7 @@ def check(doc: dict, ref: gm.Reference | None = None) -> dict:
                                           "why": "not wearable by the class at that level in our data"})
                     continue
                 mode = bracket_mode(60 if r["bracket"] == "60" else lv)
-                w = gearfit.spec_weights(ref, cls, key, mode)
+                w = gearfit.spec_weights(ref, cls, key, mode, lv)
                 f = gearfit.fit(ref, info, cls, key, "picked", lv, w, mode=mode)
                 n += 1
                 scopes.add(r["scope"])
@@ -131,7 +131,7 @@ def check(doc: dict, ref: gm.Reference | None = None) -> dict:
     for t in doc.get("traps") or []:
         info = ref.item(t["item_id"])
         mode = bracket_mode(t["level"])
-        w = gearfit.spec_weights(ref, t["class"], t["spec"], mode)
+        w = gearfit.spec_weights(ref, t["class"], t["spec"], mode, t["level"])
         f = gearfit.fit(ref, info, t["class"], t["spec"], "picked", t["level"], w, mode=mode)
         # Off-role, mostly wasted, or a lower armour type with the tip that
         # its best wearers roll first.

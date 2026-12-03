@@ -345,7 +345,7 @@ def build(ref: gm.Reference, sheet: dict, turnins: list[dict], loots: list[dict]
     """The anchored replay, the agreement with the first sheet, the shipped
     item names. None without records or a class the weights score."""
     cls = gm.class_token(sheet.get("class"))
-    if not ref.available or not cls or cls not in (ref.weights.get("specs") or {}):
+    if not ref.available or not cls or cls not in (ref.gear.get("CLASSES") or {}):
         return None
     if isinstance(sheets, dict):  # a single anchor from an earlier caller
         sheets = [sheets]
