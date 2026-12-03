@@ -515,7 +515,7 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
                 row = trainer_rank_row(line, mx) or {}
                 note = trainers.unchecked(row)
                 out["train"].append({"rank": tr.get("rank"), "max": mx, "from": frm, "step": st["n"],
-                                     "copper": row.get("price_copper"), "known_cap": cap,
+                                     "copper": trainers.rank_price(line, tr.get("rank"), row), "known_cap": cap,
                                      **({"price_note": note} if note else {})})
         for le in (x for x in goals if x["t"] == "learn"):
             only = (le.get("only") or {}).get("factions")

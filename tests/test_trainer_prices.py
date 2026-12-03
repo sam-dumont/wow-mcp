@@ -67,6 +67,12 @@ def test_the_pinned_rank_prices_are_at_the_repos_client_build():
     assert (pin["build"], pin["upstream"], pin["ranks"]) == (PN.BUILD, PN.UPSTREAM, 31)
 
 
+def test_base_rank_price_applies_only_to_primary_professions():
+    assert trainers.rank_price(197, 4, {}) == 50000
+    assert trainers.rank_price(197, 4, {"price_copper": 45000}) == 45000
+    assert trainers.rank_price(185, 4, {}) is None
+
+
 def test_a_pinned_rank_price_is_flagged_once_the_build_moves(monkeypatch):
     pinned = next(r for p in trainers.data()["professions"].values() for r in p["ranks"].values()
                   if PN.TAG in (r.get("price_scope") or ""))
