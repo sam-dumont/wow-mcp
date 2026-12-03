@@ -38,7 +38,7 @@ def ref():
 
 @pytest.fixture
 def priest_gear(ref):
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
+    w = {"spi": .12, "int": .3, "dmgheal": 1, "sp": 1, "armor": .02}
     worn = gear.worn_from(ref, sheet()["items"], w)
     return w, worn
 
@@ -53,15 +53,10 @@ def test_the_file_is_polestars():
 
 
 def test_leveling_weights(ref):
-    """Shadow's Leveling weights: ForeverDB's rule on the class guide's
-    (Stamina 0.8 x spell power 1, hit 1.2 x 0.7, Spirit 0.2 x 0.6, armour
-    0.02 for cloth, a wand's DPS 1.5), the same at every level."""
-    w, info = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
-    assert info["source"] == "https://foreverdb.net" and info["mode"] == "lvl"
-    assert w["dmgheal"] == 1 and w["sta"] == 0.8 and w["hitRating"] == 0.84 and w["spi"] == 0.12
-    assert w["armor"] == 0.02 and w["wand"] == 1.5 and not w.get("dps")
-    pve, _ = gear.weights_for(ref, "PRIEST", "shadow", "pve", None)
-    assert pve["sta"] == 0.1 and pve["hitRating"] == 1.2 and not pve.get("wand")
+    w, info = gear.weights_for(ref, "PRIEST", "shadow", "pvp", 35)
+    assert info["mode"] == "lvl" and info["model"]["levels"] == [31, 40]
+    assert w["wand"] > 0 and w["spi"] > 0 and w["dmgheal"] == 1
+    assert gear.weights_for(ref, "PRIEST", "shadow", "lvl", 60)[1]["mode"] == "pve"
 
 
 def test_hand_checked_scores(ref, priest_gear):
@@ -97,7 +92,9 @@ def test_don_rings_share_one_slot_in_the_gear_advice(ref):
     julio, rodrigo, other = 19325, 21563, 1116
     assert ref.item(julio)["unique_group"] == ref.item(rodrigo)["unique_group"] == 722
     ids = [julio, rodrigo, other]
-    rings = replace(ref, data={**ref.data, "items": {str(i): ref.item(i) for i in ids}, "sources": {}}, nowhere=[])
+    items = {str(i): ref.item(i) for i in ids}
+    items[str(other)] = {**items[str(other)], "stats": {"sp": 9, "heal": 9}}
+    rings = replace(ref, data={**ref.data, "items": items, "sources": {}}, nowhere=[])
 
     def advice(wearing):
         return gear.advise(rings, sheet(items=wearing), level=60, held={"bags": ids}, every=True)

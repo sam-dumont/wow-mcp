@@ -87,7 +87,7 @@ def test_score_main_and_off_hand(fury):
 
 def test_no_value_counts_nothing_and_says_so(fury):
     info = {"inv": 12, "stats": {"sta": 5}, "effect": {"not_counted": "the simulator has no code for it"}}
-    assert gear.score_with(info, fury) == pytest.approx(5 * fury["sta"])
+    assert gear.score_with(info, fury) == pytest.approx(5 * fury.get("sta", 0))
     line = gear.effect_note(info, fury)["effect"]
     assert "not counted" in line and "no code" in line
 
@@ -133,11 +133,11 @@ def test_on_use_stats_and_mana_need_no_fights():
 
 
 def test_a_stat_the_weights_ignore_is_not_shown_as_scored():
-    """Protection's weights have no attack power: a value in it adds nothing, and the card says so."""
+    """Restoration's healing profile gives attack power zero: a value in it adds nothing, and the card says so."""
     ref = gear.reference()
-    prot = gear.weights_for(ref, "WARRIOR", "protection", gear.DEFAULT_MODE, None)[0]
+    prot = gear.weights_for(ref, "DRUID", "restoration", gear.DEFAULT_MODE, None)[0]
     assert not gear.stat_weight(prot, "ap")
-    info = {"inv": 13, "class": 2, "stats": {}, "effect": {"m": {"WARRIOR/protection": {"stat": "ap", "main": 307}}}}
+    info = {"inv": 13, "class": 2, "stats": {}, "effect": {"m": {"DRUID/restoration": {"stat": "ap", "main": 307}}}}
     assert gear.score_with(info, prot) == 0
     line = gear.effect_note(info, prot)["effect"]
     assert "adds nothing to this spec's score" in line and "scored as" not in line

@@ -1,5 +1,5 @@
 """Checks of the levelling tables (docs/level-weights.md) for every computed spec, against three
-independent references: today's ForeverDB tables, the guides' agreed points, and the Forever Leveling
+independent references: archived ForeverDB tables, the guides' agreed points, and the Forever Leveling
 BiS addon's default tables read as text at run time from an installed copy (never stored; only flags
 and disagreement shares come out). Prints per spec: zero-gaps, the assertions on the 31-40 bracket, the
 share of item pairs ranked differently from the addon per level; writes JSON.
@@ -88,8 +88,11 @@ def norm(w):
 
 
 def fdb(spec, mode):
-    w, _ = gear.weights_for(ref, *spec.split("/"), mode, None)
-    return {k: v for k, v in w.items() if not k.startswith("_")}
+    cls, key = spec.split("/")
+    w = dict((ref.spec_weights(cls, key) or {}).get(mode) or {})
+    if cls == "HUNTER" and "dps" in w:
+        w["rdps"] = w.pop("dps")
+    return w
 
 
 def primaries(w):

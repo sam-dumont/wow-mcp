@@ -50,10 +50,10 @@ def dashboards(tmp_path_factory, demo_clock):
         catalog = Catalog()
         mp.setattr(itemcard, "shared", lambda: catalog)
         mp.setattr(talents, "icon_bytes", lambda *a: JPEG)
-        # Keep a quest path open for this trinket so both characters can
-        # compare its alternative sources, even with no rank recorded. It was
-        # Guardian Talisman (9 stamina), which our levelling weights put
-        # below the list's cut at 46; Evonice's Landin' Pilla is a listed one.
+        # Give the fixture trinket enough spell power to be shown under both characters'
+        # profiles. The comparison below exercises eligibility for its four acquisition paths.
+        item = gear.reference().item(TRINKET)
+        mp.setitem(item, "stats", {**item["stats"], "sp": 50, "heal": 50})
         sources = gear.reference().data["sources"]
         mp.setitem(sources, str(TRINKET), [*sources[str(TRINKET)], {"kind": "pvp", "rank": 3}, {"kind": "pvp", "rank": 5},
                                     {"kind": "reputation", "faction": 2799, "faction_name": "Theramore",

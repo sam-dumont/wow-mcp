@@ -1866,7 +1866,7 @@ function bisCmp(x, y) {
 // number, so the colour is never the only signal. Colours: --bis-* in base.css.
 // Whose weights every score and badge uses (wowstats/gear.py CREDIT): shown
 // wherever a score is, with the link.
-const WEIGHTS_CREDIT = { text: 'Weights: ForeverDB.net', url: 'https://foreverdb.net' };
+const WEIGHTS_CREDIT = { text: 'Weights from wow-stats', url: 'https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md' };
 function creditEl(src, mode) {
   const c = src && src.url ? src : WEIGHTS_CREDIT;
   return h('span', { class: 'wcredit' }, mode ? `${mode} · ` : '',

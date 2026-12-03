@@ -60,7 +60,8 @@ CHECKED_FIXED = {
     "https://www.wowhead.com/forever", "https://www.wowhead.com", "https://claude.ai/new?q=",
     "https://chatgpt.com/?prompt=", "https://www.curseforge.com/download/app", "https://polestar.guide/client",
     "https://docs.astral.sh/uv/",
-    # The weights' credit (web/app.js WEIGHTS_CREDIT): the site tools/foreverdb_weights reads.
+    # Gear-score methodology and item-source attribution.
+    "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md",
     "https://foreverdb.net",
     # The EG Link data credit and its license, checked on 2026-11-26.
     "https://efficient.games", "https://creativecommons.org/licenses/by/4.0/",

@@ -1457,9 +1457,8 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "buy_now": [_gear_item(u, up) for u in buy],
         "auction_house": _ah_summary(a.get("ah")),
         "role": sp.get("role") or "unknown: ask the player to pick a spec in settings",
-        "how": "Our levelling weights below 60 where the spec is modelled, ForeverDB.net's table otherwise and for "
-               "the stats our model doesn't price (`score_source` says which). Leveling through 59, then PvE or "
-               "PvP at 60 (PvE by default). Each stat times its weight, % hit and "
+        "how": "Each spec uses its levelling profile through 59, then PvE or PvP at 60 (PvE by default). "
+               "Each stat times its weight, % hit and "
                "crit lines as ratings (10 and 14 a percent), school "
                "damage on top of spell power, weapon DPS (ranged for hunters), a wand's DPS in Leveling for "
                "priests, mages and warlocks, armour, set bonuses shared over the set's pieces; a proc or on-use "
@@ -1671,7 +1670,7 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
             **({"pace_verdict_why": ov["on_track"].get("verdict_why")} if not ov["on_track"].get("verdict") else {}),
             "checked": nm["checks"], "not_possible_yet": nm["not_possible_yet"],
             "note": "Each point says what it was computed from. Gear gains use our levelling weights below 60, "
-                    "else ForeverDB.net's (credit `score_source`)."}
+                    "PvE or PvP weights at 60 (see `score_source`)."}
 
 
 def t_sanity_check(ctx: Ctx, args: dict) -> dict:
@@ -1871,7 +1870,7 @@ TOOLS: tuple[Tool, ...] = (
          schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
                  "limit": lim(50)}), t_inventory),
     Tool("gear", "Gear upgrades",
-         "Gear advice: our levelling weights below 60, else ForeverDB.net's (credit `score_source`). "
+         "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
          "Per slot the worn item and its standing "
          "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; "
          "then the upgrades, "
@@ -2154,7 +2153,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     # whose tables we reverse-engineered (owner, 2026-11-24): one place, so
     # no tool can forget it.
     if isinstance(out, dict) and "score_source" not in out and gearmod.scored(out):
-        out = {**out, "score_source": dict(gearmod.MIXED_CREDIT)}
+        out = {**out, "score_source": dict(gearmod.CREDIT)}
     # Where an item comes from, from ForeverDB's addon data: its licence's
     # attribution, with the link, wherever one shows (GPL-3.0 section 7(b)).
     if isinstance(out, dict) and "where_source" not in out and gearmod.sources_credited(out):

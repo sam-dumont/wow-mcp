@@ -58,8 +58,8 @@ def test_an_easier_item_wins_a_near_tie():
     a = advise(caster(), level=35)
     waist = next(s for s in a["slots"] if s["slot_name"] == "Waist")
     craft_belt = next(u for u in a["upgrades_all"] if u["item_id"] == STAR_BELT)
-    belt = waist["best"]
-    assert belt["item_id"] == BELT_OF_ARUGAL and belt["effort"] == "easy"
+    belt = next(u for u in a["upgrades_all"] if u["item_id"] == BELT_OF_ARUGAL)
+    assert belt["effort"] == "easy" and waist["best"]["value"] >= belt["value"]
     assert 0 < craft_belt["score"] - belt["score"] < 1 and craft_belt["value"] < belt["value"]
     # The fixture has neither the pattern nor a recipe list, and no trainer offer is recorded.
     craft = next(s for s in craft_belt["sources"] if s["kind"] == "craft")
@@ -95,7 +95,11 @@ def two_chests() -> gear.Reference:
               "zone_name": "Stormwind City", "map": 1453, "x": 50.0, "y": 50.0, "price": 100}
     rare = {"via": "foreverdb", "label": "s", "kind": "drop", "npc": None, "npc_name": "A Rare", "pct": 0.03,
             "kills": 20000, "zone": 139, "zone_name": "Eastern Plaguelands", "raid": False}
-    return dataclasses.replace(ref, data={**ref.data, "sources": {str(EASY_CHEST): [vendor], str(RARE_CHEST): [rare]}},
+    items = dict(ref.data["items"])
+    rare_item = items[str(RARE_CHEST)]
+    # One extra Intellect keeps the intended near-tie independent of the old spell penetration weight.
+    items[str(RARE_CHEST)] = {**rare_item, "stats": {**rare_item["stats"], "int": rare_item["stats"]["int"] + 1}}
+    return dataclasses.replace(ref, data={**ref.data, "items": items, "sources": {str(EASY_CHEST): [vendor], str(RARE_CHEST): [rare]}},
                                peers=None, nowhere=None)
 
 

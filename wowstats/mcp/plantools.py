@@ -241,7 +241,7 @@ def t_gear_options(ctx: T.Ctx, args: dict) -> dict:
                             "from": "the PvP mode" if mode == "pvp" else args.get("pvp_from") or "the default (off)"},
             "slots": slots[:T.limit_arg(args, 8, 20)],
             "kinds": sorted({o["kind"] for s in slots for o in s["options"]}),
-            "note": "Gains use our levelling weights below 60, else ForeverDB.net's (credit `score_source`). "
+            "note": "Gains use our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
                     "bis_pct is the item's share "
                     "of its slot's best at this level (100 = BiS), bis_pct_worn the worn one's (null: an empty slot), "
                     "delta_pct the difference; `line` is the page's words, \"70% → 91% on your chest\": say it as "

@@ -2,11 +2,16 @@
 
 ## Unreleased
 
+- Default MCP character reads come from the account’s prepared answers. Filtered requests and state-changing tools still run on demand.
+- Daily KB checks read new official patch notes and staff posts. Confirmed numeric changes carry their source and effective date.
+
 - Dungeon deaths use the combat log when the Recorder missed the killer. A boss that damaged the player is identified even if trash dealt the final blow. Repeated boss and trash deaths get separate advice.
 - Analysis can share recommendations that mention NPCs. Kill-speed comparisons group simultaneous changes and exclude riding and profession skills.
 - Dungeon experience reads the boss flag from the source table's named column.
 
-- Gear uses the researched levelling brackets through 59 where available. At 60 the default is PvE, with PvP available. Gear advice and addon exports follow the same transition and report the source of the weights.
+- Publishing the same gear repeatedly now reuses a bounded item-fit cache. Retained memory in a 12-publish, three-account test was 145 MiB after collection.
+
+- All 27 specs use their levelling brackets through 59. The five healer specs price trained heals. At 60 the default is PvE, with PvP available. Gear advice and addon exports follow the same transition and report the source of the weights.
 - An oversized analysis brief returns the next call or a page of evidence. A proc based on incoming melee swings reports its sample and lower bound, and hotfix-only gear reports when effect data is unavailable.
 
 - The shipper now sends the bonus IDs on worn items. The server reads their suffix names and stats from the Forever client tables. On an item-level 30 Elder's Cloak, bonus 12746 adds 4 Intellect, 2 Spirit and 2 spell damage and healing. A worn item whose suffix stats are still unknown stays out of the gear score and upgrade rankings, even when the addon sends only its base name. The gear panel marks the slot “Suffix stats unknown.”

@@ -76,6 +76,15 @@ def py_round(x: float) -> float:
     return round(x, 1)
 
 
+def legacy_fixture_weights(ref, cls, key, mode, _level):
+    """Feed the archived weights to the scoring arithmetic for the historical ladder comparisons."""
+    entry = ref.spec_weights(cls, key)
+    w = dict(entry[mode])
+    if cls == "HUNTER":
+        w["rdps"] = w.pop("dps", 0)
+    return w, {"style": entry.get("style")}
+
+
 def test_weights_are_foreverdbs(ref, ladders):
     """Our file's three tables equal the ones ForeverDB scored its ladders
     with (Leveling computed from PvE by the rule, in tools/foreverdb_weights)."""
@@ -95,7 +104,7 @@ def test_every_ladder_score(ref, ladders):
     for slug, (cls, key) in SPECS.items():
         d = ladders[slug]
         for mode in ("pve", "lvl", "pvp"):
-            w, _ = gear.weights_for(ref, cls, key, mode, None)
+            w, _ = legacy_fixture_weights(ref, cls, key, mode, None)
             for entries in d["ladder"][mode].values():
                 for iid, _lv, sc in entries:
                     got = gear.score_with(ours(d["items"][str(iid)]), w)
@@ -135,7 +144,7 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     for slug, (cls, key) in SPECS.items():
         d = ladders[slug]
         for mode in ("pve", "lvl", "pvp"):
-            w, _ = gear.weights_for(ref, cls, key, mode, None)
+            w, _ = legacy_fixture_weights(ref, cls, key, mode, None)
             for entries in d["ladder"][mode].values():
                 for iid, _lv, sc in entries:
                     info = ref.item(iid)
@@ -231,7 +240,7 @@ def available(d: dict, mode: str, slot: str, level: int) -> list:
 
 def ranked(ref, d: dict, cls: str, key: str, mode: str, slot: str, level: int) -> list[tuple[int, float]]:
     """Our order: our score, then the higher item level, then the lower ID."""
-    w, _ = gear.weights_for(ref, cls, key, mode, None)
+    w, _ = legacy_fixture_weights(ref, cls, key, mode, None)
     rows = []
     for iid, _lv, _sc in available(d, mode, slot, level):
         info = ours(d["items"][str(iid)])
@@ -281,7 +290,7 @@ def test_weapon_setups_match_foreverdb(ref, ladders):
         level = int(level)
         cls, key = SPECS[slug]
         d = ladders[slug]
-        w, info = gear.weights_for(ref, cls, key, mode, None)
+        w, info = legacy_fixture_weights(ref, cls, key, mode, None)
         cands, seen = [], set()
         for slot in ("2h", "mh", "oh"):
             for iid, lv, _sc in available(d, mode, slot, level):
@@ -316,7 +325,7 @@ def test_shadow_34_reads_like_foreverdb(ref, ladders):
     Filigreed Shadow Circlet 15.2 and Black Slippers 16.5; Leveling's wand
     weight makes Gravestone Scepter 49.9."""
     d = ladders["priest-shadow"]
-    w = {m: gear.weights_for(ref, "PRIEST", "shadow", m, None)[0] for m in ("pve", "lvl")}
+    w = {m: legacy_fixture_weights(ref, "PRIEST", "shadow", m, None)[0] for m in ("pve", "lvl")}
     by_name = {it["n"]: ours(it) for it in d["items"].values()}
     assert py_round(gear.score_with(by_name["Filigreed Shadow Circlet"], w["pve"])) == 15.2
     assert py_round(gear.score_with(by_name["Black Slippers"], w["pve"])) == 16.5
@@ -352,16 +361,16 @@ def test_weapon_dps_by_class_and_hand(ref):
     sword's; an off-hand weapon at half; a wand by the wand weight."""
     fury, _ = gear.weights_for(ref, "WARRIOR", "fury", "pve", None)
     bm, _ = gear.weights_for(ref, "HUNTER", "beastmastery", "pve", None)
-    shadow, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
+    shadow, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 35)
     sword = {"inv": 13, "class": 2, "subclass": 7, "stats": {"dps": 20}}
     bow = {"inv": 15, "class": 2, "subclass": 2, "stats": {"dps": 20}}
     wand = {"inv": 26, "class": 2, "subclass": 19, "stats": {"dps": 20}}
-    assert gear.score_with(sword, fury) == pytest.approx(100)
-    assert gear.score_with(sword, fury, as_offhand=True) == pytest.approx(50)
+    assert gear.score_with(sword, fury) == pytest.approx(20 * fury["dps"])
+    assert gear.score_with(sword, fury, as_offhand=True) == pytest.approx(20 * fury["ohdps"])
     assert gear.score_with(bow, fury) == 0
-    assert gear.score_with(bow, bm) == pytest.approx(80)
-    assert gear.score_with(sword, bm) == 0
-    assert gear.score_with(wand, shadow) == pytest.approx(30)
+    assert gear.score_with(bow, bm) == pytest.approx(20 * bm["rdps"])
+    assert gear.score_with(sword, bm) == pytest.approx(20 * bm.get("dps", 0))
+    assert gear.score_with(wand, shadow) == pytest.approx(20 * shadow["wand"])
     assert gear.score_with(wand, gear.weights_for(ref, "PRIEST", "shadow", "pve", None)[0]) == 0
 
 

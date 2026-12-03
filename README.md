@@ -15,8 +15,7 @@ over MCP.
 - **Your pace against the route.** Time per level against [Polestar](https://github.com/fitzforge/polestar)'s
   route ("2.0×" is twice its time), and the hours of play to your next level.
 - **Your next upgrade, and where it drops.** Every slot against its best in slot, scored on
-  our levelling weights below 60 where the spec is modelled, ForeverDB.net's table otherwise and for the stats
-  our model doesn't price (`score_source` says which). Each upgrade names the boss, quest or auction listing
+  the spec’s levelling profile through 59 and its PvE or PvP profile at 60. Each upgrade names the boss, quest or auction listing
   that gets you there: "70% → 91% on your chest".
 - **The dungeon worth running.** A whole trip per dungeon: pickups, time inside, hand-ins, the
   drops you'd wear, at your own pace, against your recent XP rate.
@@ -135,7 +134,7 @@ GPL-3.0-only ([LICENSE](LICENSE)). The kit ships route times and gear data
 made from [Polestar](https://github.com/fitzforge/polestar) (GPL-3.0-only) and
 its quest database forever-db (GPL-3.0), so it is GPL too. Thanks to
 fitzforge and Polestar's contributors: the route clock and the gear data
-are theirs. ForeverDB.net supplies the gear weights and additional item sources (GPL-3.0 with an attribution term, [data/foreverdb/](data/foreverdb/README.md)): Data from ForeverDB.net (https://foreverdb.net).
+are theirs. ForeverDB.net supplies set bonus stats and additional item sources (GPL-3.0 with an attribution term, [data/foreverdb/](data/foreverdb/README.md)): Data from ForeverDB.net (https://foreverdb.net).
 
 The images (`/app/LICENSE`) and the installed shipper (`LICENSE` next to it)
 carry the license and the source they were built from.

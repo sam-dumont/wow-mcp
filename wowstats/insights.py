@@ -718,7 +718,7 @@ def overview(data: dict, advice: dict | None, ds: list[dict], ref, who: dict, st
                                 "recorder session and activity records"))
     up_claims = [claim(f"{u['name']}: {gearmod.gain_words(u)}, {_where(s)}.", f"#up-{u.get('slot')}",
                        "gear advice on your worn gear: our levelling weights below 60, "
-                       "else ForeverDB.net's (credit `score_source`)",
+                       "PvE or PvP weights at 60 (see `score_source`)",
                        # A listing's scan time: its "on sale today" moves on per request (prebuilt.on_top).
                        **({k: s.get(k) for k in ("seen_t", "seen_days_ago")} if s.get("kind") == "ah" else {}))
                  for u, s in in_reach(advice, hd.get("level"), dungeon_panel=dungeon_panel)[:3]]
@@ -1214,7 +1214,7 @@ def _purchase_moves(picks: list[tuple[dict, dict]], advice: dict | None, header:
         elif late:
             text = f"{text.rstrip('.')}. It leaves you {_coins(need - (have - price))} short of riding."
         c = _upgrade_claim(u, s, text, "gear advice: our levelling weights below 60, "
-                           "else ForeverDB.net's (credit `score_source`)", level)
+                           "PvE or PvP weights at 60 (see `score_source`)", level)
         # Strictly in the order shown; one that delays riding under riding's move.
         caps = [out[-1]["weight"] - 0.01] if out else []
         if late and riding:

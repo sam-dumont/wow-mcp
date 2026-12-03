@@ -182,7 +182,7 @@ def test_a_crafted_piece_shows_its_real_gate(site, pw, engine):
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
-def test_character_tab_links_wowhead_only(site, pw, engine):
+def test_character_tab_links_item_pages_and_sources(site, pw, engine):
     url, gear = site
     b, pg, seen = open_page(pw, engine, url, 1920)
     try:
@@ -193,15 +193,14 @@ def test_character_tab_links_wowhead_only(site, pw, engine):
         links = pg.locator("#gear a[href], #advice a[href], .cmp a[href]").evaluate_all(
             "els => els.map(a => [a.href, a.target, a.rel, a.getAttribute('referrerpolicy')])")
         assert links, "no outside link at all"
-        # Besides Wowhead, only ForeverDB.net's credit: its licence asks for the
-        # link wherever its data shows (data/foreverdb/LICENSE.txt, GPL-3.0
-        # section 7(b); web/app.js SOURCE_CREDIT, WEIGHTS_CREDIT).
+        method = gear["source"]["url"]
+        assert method in {href for href, *_ in links}
         credits = [h for h, *_ in links if h == FOREVERDB]
         assert credits, "ForeverDB.net's data shows without its credit link"
         for href, target, rel, ref in links:
-            assert WOWHEAD.match(href) or href == FOREVERDB, href
+            assert WOWHEAD.match(href) or href in (FOREVERDB, method), href
             assert target == "_blank" and set(rel.split()) == {"noopener", "noreferrer"} and ref == "no-referrer"
-        kinds = {WOWHEAD.match(h).group(1) for h, *_ in links if h != FOREVERDB}
+        kinds = {WOWHEAD.match(h).group(1) for h, *_ in links if WOWHEAD.match(h)}
         assert {"item", "quest", "npc"} <= kinds, kinds
         assert not [u for u in seen if "wowhead" in u or "foreverdb" in u], "Wowhead and ForeverDB are linked, never loaded"
     finally:
@@ -384,12 +383,12 @@ def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
 def test_weights_copy_for_forever_leveling_bis(site, pw, engine, width):
     """The two copy buttons through the /zogzog/ redactor: each puts its
     string in the box (the clipboard may be refused headless), with where
-    to paste it and ForeverDB.net's credit; nothing wider than the page."""
+    to paste it and the scoring credit; nothing wider than the page."""
     url, gear = site
     b, pg, _ = open_page(pw, engine, url, width)
     try:
         box = pg.locator("#advice .wexport")
-        assert "Data from ForeverDB.net" in box.inner_text() and "/bis" in box.inner_text()
+        assert "Weights from wow-stats" in box.inner_text() and "/bis" in box.inner_text()
         for label, key in (("Copy as Pawn scale", "pawn"), ("Copy for Forever Leveling BiS", "flb")):
             box.locator("button", has_text=label).click()
             assert box.locator("textarea").input_value() == gear["export"][key]

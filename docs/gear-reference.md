@@ -13,12 +13,7 @@ Three sources, kept apart:
   gear data (`data/gear-reference.json`: drops, crafts, quests), plus the
   quest rewards of forever-db, the quest database Polestar bundles
   (`data/forever-reference.json` `gear_quests`).
-- **How much each item is worth**: the community stat weights per spec, in
-  the set [ForeverDB.net](https://foreverdb.net) publishes, with its formula
-  and its Leveling and PvP rules (`data/foreverdb-weights.json`). Every
-  score on the page and in the MCP carries the credit "Weights: ForeverDB.net"
-  with the link. Checked against ForeverDB's own BiS ladders, scoring our
-  item data: 36,674 of 36,746 scores equal (below).
+- **Gear scores** use the class, spec, level and endgame choice. The gear page, MCP and addon exports all read the same generated profiles. [Gear weight calculations](level-weights.md).
 
 A drop names its boss and, for a dungeon, the level range
 (`data/forever-reference.json`, `docs/forever-reference.md`).
@@ -312,23 +307,7 @@ best off hand the character can get.
 ## The stat weights
 
 Below 60, each spec uses its levelling weights even if the player saved an endgame preference.
-For the 22 modelled specs the level bracket supplies the stats it prices. ForeverDB's
-Leveling table supplies the remaining stats and the other specs. At 60 the character switches
-to PvE by default or to PvP if the player picks it. The gear card
-credits both sources when it uses both. [How the brackets are calculated](level-weights.md).
-
-`tools/foreverdb_weights/export.py` reads the addon's `Data/GearFinder.lua`
-(the same GPL download as the item sources, above: the PvE and PvP tables per
-spec, the Leveling rule checked against the addon's own Leveling table) and
-`Data/GearSources.lua` (the set bonus shares), and writes
-`data/foreverdb-weights.json`: per class and spec three tables, with the
-source URLs, the client build and the data version. Moving from the website's
-static files to the addon's (2026-11-24) changed one number: Marksmanship
-PvP mp5, 0.028 to 0.03 (the addon rounds to two decimals); 138 more set
-pieces have a share.
-
-    uv run python tools/foreverdb_weights/export.py --files <download>   # from export.py's download
-    uv run python tools/foreverdb_weights/export.py --check    # offline: the file is well formed and the rules hold
+At 60 the character switches to PvE by default, or PvP if selected. Item source and set-bonus records still credit ForeverDB. [How the profiles are calculated](level-weights.md).
 
 **The endgame mode** is picked per character on the gear page and kept on the
 server (`gearmode.py`: `gear-modes.json` in `ANALYSIS_STATE_DIR`, else
@@ -429,16 +408,7 @@ required level, if higher).
 - The off hand next to a main hand: ForeverDB takes the best full score,
   then halves its weapon part; we take the one worth most once halved.
 
-**Where it differs from Forever Leveling BiS.** That addon (1.x) ranks with
-its own weights, so a list can disagree, mostly on Spirit and Intellect
-pieces. Our scores use the player's chosen ForeverDB.net profile.
-
-**Public origins.** A short search (2026-11-23) found no openly licensed
-source with the same numbers: Icy Veins and Wowhead give priority orders,
-not weights; RankedBoost's Forever calculator uses its own. ForeverDB's
-corrections log says its Marksmanship table follows the WoWSims Forever
-turret weights. When an openly licensed source with these numbers turns up,
-it goes next to ForeverDB in the file and here.
+**Forever Leveling BiS** accepts the generated weights as an import. Its own profiles and treatment of rare drops can produce different picks.
 
 ## How the file is made
 
@@ -454,8 +424,7 @@ it goes next to ForeverDB in the file and here.
    `ItemDB.Sources`, quests by `ItemDB.Quest`, so the file reads the data the
    way the addon does.
 3. The export keeps the items gear advice scores (no shirts, tabards, bags or
-   ammo), their sources, the quests behind them and the class rules. No
-   weights: those are ForeverDB.net's.
+   ammo), their sources, the quests behind them and the class rules. The separate scoring profiles come from `data/level-weights.json`.
 
 Under 3 seconds, the same file byte for byte on every run:
 
@@ -594,8 +563,7 @@ the model, one entry per class and spec; the KB lane
 `data/kb/research/gear-fit.json` holds the facts behind it, each with two
 sources.
 
-**Stats.** Who an item is built for reads each spec's ForeverDB.net weights
-in the mode the scores use (Leveling unless the player picked PvP or PvE):
+**Stats.** Who an item is built for reads the same profile the scorer selected for each spec at this level:
 the same weights as the gain, so the label and the score never disagree. The rules below explain the zeros in them and hold the
 KB citations:
 
@@ -658,6 +626,8 @@ Filigreed Shadow Circlet (+24.4) as the one built for him. At 36 with the cloak
 slot empty, Shadow gets Scarlet Monastery's Library first and Holy gets Razorfen Kraul.
 
 ### Checked against published gear tables
+
+The all-spec model puts 721 of 845 wearable reference picks in its top three for the slot. It labels 728 as fitting the spec or shared gear, and flags all 12 deliberately off-role examples. Shield tanks use measured physical survival and the damage a five-person party gains from the swap. Protection Warrior puts 26 of 30 reference items in its top three, and Protection Paladin puts 26 of 28 there. The table comparisons below record earlier releases.
 
 `tools/gearfit_check.py` scores the model against levelling and pre-raid
 tables for every class and spec (`tests/data/gearfit-refs.json`: item IDs,

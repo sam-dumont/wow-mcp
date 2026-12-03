@@ -29,7 +29,7 @@ def test_edgemasters_handguards_score_their_weapon_damage():
     item = ref.item(14551)
     assert item["stats"]["wpndmg"] == 1
     without = {**item, "stats": {k: v for k, v in item["stats"].items() if k != "wpndmg"}}
-    assert gear.score_with(item, w) - gear.score_with(without, w) == pytest.approx(w["dps"] * 1.5 / 2.4)
+    assert gear.score_with(item, w) - gear.score_with(without, w) == pytest.approx((w["dps"] + w["ohdps"]) / 2.4)
 
 
 def test_the_card_says_when_a_line_works():
