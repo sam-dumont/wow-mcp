@@ -273,7 +273,7 @@ function main() {
     let raw = fillValues(src, fs.readFileSync(path.join(REPO, src), "utf8").replace(/^---\n[\s\S]*?\n---\n/, ""));
     if (src === "site/pages/weights.md") {
       raw += "\n" + execFileSync("uv", ["run", "--no-project", "python", "tools/level_weights/pack.py",
-        "--out", path.join(PUB, "weights-pack.zip"), "--page"], { cwd: REPO, encoding: "utf8" });
+        "--out", path.join(PUB, "downloads", "weights-pack.zip"), "--page"], { cwd: REPO, encoding: "utf8" });
     }
     text.set(src, raw);
     ids.set(src, anchors(raw));
