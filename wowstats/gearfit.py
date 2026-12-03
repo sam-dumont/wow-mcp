@@ -406,6 +406,12 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
     # Generic spell power on caster gear serves damage casters and healers even
     # when another spec gets more out of its Intellect in this level bracket.
     stat_parts = parts(info.get("stats") or {})
+    # Shared attributes on levelling rewards rarely identify an intended class.
+    # A mana user can use a Spirit necklace even if it saves another class more drinking.
+    if level < 60 and stat_parts and set(stat_parts) <= {"str", "agi", "int", "spi", "sta"}:
+        relevant = set(stat_parts) - {"sta"}
+        if relevant and not little and not zeroed(cls, key).keys() & relevant:
+            mine = True
     if role in ("caster", "healer") and stat_parts.get("dmgheal") and set(stat_parts) <= {
             "dmgheal", "int", "spi", "sta", "mp5", "armor"}:
         mine = True

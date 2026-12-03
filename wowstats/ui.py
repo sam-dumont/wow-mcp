@@ -516,6 +516,9 @@ class App:
         self._guard = threading.Lock()
         # The answers built once per new data (wowstats.prebuilt); the thread
         # building them records into its own dict (page_answers).
+        self.mcp_context = (lambda: self.mcp.ctx) if self.mcp else None
+        if self.mcp:
+            self.mcp.ctx.prepared = self.read_mcp
         self.prebuilt = prebuilt.Prebuilt(self)
         if self.analysis_env.get("ANALYSIS_STATE_DIR"):
             # The analysis reads its fact pack from this set (App.facts).
@@ -1102,6 +1105,54 @@ class App:
         # are worked out again each day, whatever the data does.
         return *events, fp, facts, datetime.now(UTC).date().isoformat()
 
+    def read_mcp(self, ctx, tool: str, args: dict) -> dict | None:
+        from wowstats import missing
+        from wowstats.mcp import tools
+
+        if not self.prebuilt.watched:
+            return None
+        shelf = prebuilt.Shelf(self.prebuilt)
+        prefix = tools.stored_prefix(ctx)
+        try:
+            roster = shelf.read(prefix + "roster")
+            char = missing.norm(args.get("char") or "")
+            if char and char not in roster["chars"]:
+                known = ", ".join(roster["chars"][:10]) or "none"
+                raise tools.ToolError(f"unknown character {char!r}: yours are {known}")
+            if not char and tool not in ("news", "prices"):
+                char = roster["default"]
+            row = shelf.read(prefix + tool + ":" + char)
+        except prebuilt.Rebuilding as exc:
+            raise tools.ToolError(f"{exc}. Try again in {exc.retry} seconds.") from None
+        except prebuilt.NotBuilt:
+            if self.prebuilt.answers and prefix + "roster" not in self.prebuilt.answers and not self.prebuilt.dirty:
+                self.prebuilt.changed()  # a restored set predates this consent or account label
+            raise tools.ToolError(f"The stored {tool} answer is unavailable until the next rebuild.") from None
+        except SourceError as exc:
+            raise tools.ToolError(str(exc)) from None
+        if "tool_error" in row:
+            raise tools.ToolError(row["tool_error"])
+        if row.get("stale"):
+            return {**row["answer"], "stale": True, "error": row["error"]}
+        return row["answer"]
+
+    def mcp_answer(self, tool: str, char: str):
+        from dataclasses import replace
+
+        from wowstats.mcp import tools
+
+        ctx = replace(self.mcp_context(), prepared=None)
+
+        def compute():
+            try:
+                return {"answer": tools.call(ctx, tool, {"char": char} if char else {})}
+            except tools.ToolError as exc:
+                if isinstance(exc.__context__, (tools.SourceError, SourceError)):
+                    raise SourceError(str(exc)) from exc
+                return {"tool_error": str(exc)}
+
+        return self.cached(tools.stored_prefix(ctx) + tool + ":" + char, compute)
+
     def page_answers(self, only: str = "", keep: dict | None = None, retry: list | None = None) -> dict:
         """Every answer a plain open of the page asks for (web/app.js loadChar
         and start), the Timeline's, and every choice the page offers (each
@@ -1222,6 +1273,20 @@ class App:
                         ask(self.snapshot, name, lv)
                         if full and self.model3d is not None:
                             ask(self.model3d_answer, name, lv)
+            if full and self.mcp_context:
+                from wowstats import missing
+                from wowstats.mcp import tools
+
+                ctx = self.mcp_context()
+                default = missing.norm(ctx.default_char or (names[0] if names else ""))
+                snapshot = tools._snapshot(ctx)
+                known = set(snapshot["per"]) | set((snapshot.get("setup") or {}).get("off") or {})
+                roster = sorted({missing.norm(n) for n in [*names, *known, default] if n})
+                self.cached(tools.stored_prefix(ctx) + "roster", lambda: {"chars": roster, "default": default})
+                for tool in tools.STORED:
+                    chars = roster + ([""] if not default or tool in ("news", "prices") else [])
+                    for char in chars:
+                        ask(self.mcp_answer, tool, char)
             return out
         finally:
             self._building.answers = None

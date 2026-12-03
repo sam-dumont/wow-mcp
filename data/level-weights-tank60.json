@@ -10,22 +10,32 @@
  "health_per_stamina": 15,
  "specs": {
   "WARRIOR/protection": {
-   "sta": 1.0,
-   "armor": 0.03055,
-   "blockValue": 0.19562,
-   "blockRating": 0.02679,
-   "defense": 0.57605,
-   "dodgeRating": 0.4196,
-   "parryRating": 0.29272
+   "health": 7124.0,
+   "survival": {
+    "sta": 1.0,
+    "str": 0.01321,
+    "agi": 0.42477,
+    "armor": 0.03805,
+    "blockValue": 0.24367,
+    "blockRating": 0.03338,
+    "defense": 0.71757,
+    "dodgeRating": 0.52268,
+    "parryRating": 0.36463
+   }
   },
   "PALADIN/protection": {
-   "sta": 1.0,
-   "armor": 0.0281,
-   "blockValue": 0.1107,
-   "blockRating": 0.11049,
-   "defense": 0.71025,
-   "dodgeRating": 0.34742,
-   "parryRating": 0.23748
+   "health": 6816.0,
+   "survival": {
+    "sta": 1.0,
+    "str": 0.00829,
+    "agi": 0.34584,
+    "armor": 0.0354,
+    "blockValue": 0.13944,
+    "blockRating": 0.13918,
+    "defense": 0.89467,
+    "dodgeRating": 0.43763,
+    "parryRating": 0.29915
+   }
   }
  }
 }

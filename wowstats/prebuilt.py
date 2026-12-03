@@ -144,7 +144,7 @@ BUILDER = False
 # choices they were built from are the saved ones. The gear page's own
 # answers carry their mode and toggle in their key. `facts`: the analysis'
 # fact pack, whose gear facts are scored under the saved mode and toggle.
-CHOICE = ("overview", "dungeons", "plan", "meta", "facts")
+CHOICE = ("overview", "dungeons", "plan", "meta", "facts", "mcp")
 # The state files the analysis' facts read (wowstats.gearmode: the gear mode
 # and PvP toggle the gear advice is scored under): the facts' stamp is these,
 # not the kept analyses or plans (Prebuilt.inputs_now, _stale).

@@ -170,6 +170,15 @@ def test_collect_reads_only_new_forever_items(state):
     assert (news["source_type"], news["max_confidence"], news["date"]) == ("press", "medium", "2026-11-18")
 
 
+def test_daily_collection_reads_only_staff_posts(state):
+    fetch = feeds(state, rss(rss_item(101, "WoW: Forever news", "Forever")), blue_week())
+    got = meta.collect(state, fetch, today="2026-11-23", staff_only=True)
+    assert {item["url"] for item in got["items"]} == {f"{FORUM}/t/5001/254", f"{FORUM}/t/5003/1"}
+    assert not got["baseline"]
+    assert state["meta"]["feeds"][0]["url"] not in fetch.calls
+    assert not any(guide["url"] in fetch.calls for guide in state["meta"]["guides"])
+
+
 def test_a_feed_window_past_the_last_read_says_so(state):
     got = meta.collect(state, feeds(state, rss(rss_item(150, "WoW: Forever news", "Forever")),
                                     blue((5003, "us", "Fri, 20 Nov 2026 03:00:00 -0600"))), today="2026-11-23")

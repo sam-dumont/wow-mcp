@@ -203,7 +203,9 @@ from wowstats.stores import (
 # 37 (#510): a worn random-suffix base is told by the item table, not its name.
 # 38 (#508): ForeverDB's worn items by name; kill speed changes, one per change and window.
 # 39 (#504): death_fights, the combat log's killer and the boss per death.
-PREP_VERSION = 39
+# 40: every spec uses the same level-aware scoring profiles in stored gear and upgrade facts.
+# 41: rebuild the combined scoring and combat evidence when upgrading from either wave.
+PREP_VERSION = 41
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.

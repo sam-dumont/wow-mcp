@@ -437,6 +437,9 @@ def ruleset_check(stored: dict | None, ruleset: dict, kb_path: Path = KB_RULES) 
         bad.append("The ruleset in data/level-weights-judgments.json changed since the tables were built: "
                    "build them again (tools/level_weights/export.py --wago DIR --sod DIR).")
     kb = (json.loads(kb_path.read_text(encoding="utf-8")).get("rules") or {}) if kb_path.exists() else {}
+    official = kb_path.parent / "research" / "game-rules.json"
+    if official.exists():
+        kb.update(json.loads(official.read_text(encoding="utf-8")).get("rules") or {})
     for name, fact in ruleset.items():
         link = fact.get("kb") if isinstance(fact, dict) else None
         rule = kb.get(link["rule"]) if link else None

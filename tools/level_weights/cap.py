@@ -1,5 +1,6 @@
 """Build the two level-60 profiles from simulator measurements and PvP guide priorities."""
 import json
+import statistics
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[2] / "data"
@@ -46,7 +47,7 @@ def healing(profile, metric):
     return {k: v["per_point"] / anchor for k, v in stats.items() if v["per_point"] > 2 * v["se"]}
 
 
-def profiles(sim, healers, effects, tanks):
+def profiles(sim, healers, effects, tanks, hp_per_sta):
     result = {}
     for cls, specs in PRIORITIES.items():
         for key, order in specs.items():
@@ -58,13 +59,22 @@ def profiles(sim, healers, effects, tanks):
                     pvp[k] = pve.get(k, 0)
             else:
                 pve = dict(sim[name]["ep"])
-                if key == "protection":
-                    # Equal item budgets of Stamina and the threat preset's leading
-                    # attribute define the mixed threat/survival reference.
-                    scale = max(pve.get(k, 0) for k in ("str", "agi", "sp"))
-                    for stat, value in tanks[name].items():
-                        pve[stat] = max(pve.get(stat, 0), value * scale)
+                if cls == "HUNTER":
+                    # Generic Attack Power on gear increases both melee and ranged AP.
+                    pve["ap"] = pve.get("ap", 0) + pve.get("rap", 0)
                 pvp = dict(pve)
+                if key == "protection":
+                    # Incoming damage over a fight is proportional to its length.
+                    # At break-even survival, d(effective health)/H = d(party DPS)/party DPS.
+                    # One reference tank, three damage dealers at the median preset and one healer.
+                    dps = [e["base_dps"] for n, e in effects.items()
+                           if n in sim and not n.endswith("/protection")]
+                    party_dps = effects[name]["base_dps"] + 3 * statistics.median(dps)
+                    threat = tanks[name]["health"] * effects[name]["dps_per_point"] / (hp_per_sta * party_dps)
+                    pve = {k: v * threat for k, v in pve.items()}
+                    for stat, slope in tanks[name]["survival"].items():
+                        pve[stat] = pve.get(stat, 0) + slope
+                        pvp[stat] = max(pvp.get(stat, 0), slope)
                 effect = effects[name]
                 # Linear marginal hit below the same-level cap. 10 rating = 1%.
                 pvp["hitRating"] = effect["base_dps"] / effect["dps_per_point"] / 1000
@@ -84,5 +94,6 @@ def profiles(sim, healers, effects, tanks):
 def build():
     def read(name):
         return json.loads((DATA / name).read_text())
+    tanks = read("level-weights-tank60.json")
     return profiles(read("level-weights-sim60.json")["specs"], read("level-weights-heal60.json")["specs"],
-                    read("item-effects.json")["specs"], read("level-weights-tank60.json")["specs"])
+                    read("item-effects.json")["specs"], tanks["specs"], tanks["health_per_stamina"])

@@ -69,6 +69,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+import mechanics  # noqa: E402
+
 import web  # noqa: E402
 from wowstats import news  # noqa: E402
 from wowstats.analysis import kbschema  # noqa: E402
@@ -277,6 +279,9 @@ def fold(tree: dict, day: str, report: dict) -> None:
             s = {k: v for k, v in s.items() if k != "origin"}
             if s.get("class") and not s.get("aspect"):
                 s["aspect"] = "shift"
+            if s.get("mechanic"):
+                mechanics.promote(_lane_doc(tree, CATCH_ALL, day)["rules"], s)
+                s.pop("mechanic")
             old = s.get("supersedes")
             if old in where:
                 lane, _ = where[old]

@@ -227,6 +227,10 @@ SCHEMA = {
     "required": ["statements", "digest", "endgame"],
     "additionalProperties": False,
 }
+SYSTEM += refresh.mechanics.PROMPT
+_numeric = SCHEMA["properties"]["statements"]["items"]
+_numeric["properties"].update(refresh.mechanics.PROPERTIES)
+_numeric["required"].extend(refresh.mechanics.PROPERTIES)
 SCHEMA["properties"]["endgame"] = {
     "type": "array",
     "items": {
@@ -397,13 +401,15 @@ def guide_items(guides: list[dict], fetch) -> tuple[list[dict], list[str], dict]
     return out, notes, baseline
 
 
-def collect(state: dict, fetch, today: str | None = None) -> dict:
+def collect(state: dict, fetch, today: str | None = None, *, staff_only: bool = False) -> dict:
     """Every new item of every meta source, with the source's type and confidence cap on each."""
     today = today or datetime.now(UTC).date().isoformat()
     meta = state["meta"]
     items, notes = [], []
     allow = kbschema.load_allow(KB / "sources.json")
     for feed in meta["feeds"]:
+        if staff_only and feed["kind"] != "blue-tracker":
+            continue
         got, note = (rss_items(feed, fetch) if feed["kind"] == "rss" else blue_items(feed, fetch, today))
         for it in got:
             if it.get("author") == BLUE_AUTHOR:
@@ -413,7 +419,7 @@ def collect(state: dict, fetch, today: str | None = None) -> dict:
                       max_confidence=feed["max_confidence"], date=it["date"] or today)
         items += sorted(got, key=lambda i: i["id"])
         notes += list(note.values())
-    got, gnotes, baseline = guide_items(meta.get("guides") or [], fetch)
+    got, gnotes, baseline = guide_items([] if staff_only else meta.get("guides") or [], fetch)
     for it in got:
         dom = allow.get(kbschema.domain(it["url"]), {})
         it.update(source_type=kbschema.source_type(it["url"], allow) or "guide",
@@ -551,6 +557,7 @@ def to_records(props: list[dict], batch: list[dict], allow: dict, day: str, know
         if errs:
             refused.append({**rec, "why": "; ".join(errs)})
             continue
+        refresh.mechanics.attach(rec, p, it["text"])
         kept.append(rec)
         cid = str(p.get("contradicts") or "").strip()
         if not cid:
@@ -841,11 +848,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--state", default=str(STATE))
     ap.add_argument("--out", default=str(KB / "research"))
     ap.add_argument("--summary", help="propose: write the PR body here")
+    ap.add_argument("--staff-only", action="store_true", help="collect official staff posts only")
     ap.add_argument("--dry-run", action="store_true", help="propose: print the first prompt, call no model")
     a = ap.parse_args(argv)
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if a.step == "collect":
-        got = collect(json.loads(Path(a.state).read_text(encoding="utf-8")), web.Fetcher())
+        got = collect(json.loads(Path(a.state).read_text(encoding="utf-8")), web.Fetcher(), staff_only=a.staff_only)
         Path(a.items).write_text(json.dumps(got, ensure_ascii=False), encoding="utf-8")
         by: dict[str, int] = {}
         for it in got["items"]:
