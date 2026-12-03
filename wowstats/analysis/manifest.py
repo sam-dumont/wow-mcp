@@ -219,11 +219,11 @@ def serving(last: dict | None) -> dict | None:
 # directly or through any view over them (sem_upgrades, sem_gear, per_slot,
 # a metric_query's compiled SQL): semantic.reads resolves which.
 SCORED_TABLES = ("upgrade_candidates", "gear", "ah_upgrades")
-# The scoring's parts a ForeverDB.net data refresh moves (analysis.scoring_for: its item sources' and stat
-# weights' data versions). Kept in the manifest for the record, never a reason "to revalidate" (owner,
+# The scoring's parts a ForeverDB.net data refresh moves (analysis.scoring_for: its item sources and
+# set bonus versions). Kept in the manifest for the record, never a reason "to revalidate" (owner,
 # 2026-12-02): ForeverDB is an optional source, and the nightly recheck runs a finding on the refreshed data
 # anyway (a fact finding on that night's facts), so one whose numbers moved is rendered again or fades.
-FOREVERDB_SCORING = ("item_sources", "weights")
+FOREVERDB_SCORING = ("item_sources", "set_bonuses", "weights")  # weights is the older manifest field
 
 
 def reads_scoring(finding: dict | None) -> bool:

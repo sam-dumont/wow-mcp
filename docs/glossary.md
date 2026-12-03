@@ -48,9 +48,7 @@ is the route's pace, 2.0× twice as long. [Overview and next moves](players/over
 **Next moves.** Up to 3 things to do now, on the Overview: an upgrade and where it drops, a
 dungeon worth a run, a talent point or profession rank to sort out.
 
-**Points.** An item's score for your spec on [ForeverDB.net](https://foreverdb.net)'s weights, in
-the mode you pick on the gear page: Leveling (the default), PvP or PvE. The same scale in every
-slot, so a ring and a helmet compare. Every score links to ForeverDB.net. [Gear and upgrades](players/gear.md#the-upgrades-list).
+**Points.** An item's score for your spec and level. Levels 1–59 use levelling weights. At 60 the default is PvE, or you can pick PvP. All slots use the same profile. [Gear and upgrades](players/gear.md#the-upgrades-list).
 
 **BiS, the badge.** Best in slot: the best item you can get and wear at your level for that slot
 (while you level, long shots aside). The badge on an item's icon says how close it is: BiS (orange), or a share like 84% (orange from 97%, purple

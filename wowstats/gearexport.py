@@ -65,7 +65,7 @@ PAWN_SPECS = {
 
 @dataclass(frozen=True)
 class Map:
-    """One ForeverDB weight key in the addon's terms: `flb` and `pawn` are
+    """One scoring weight key in the addon's terms: `flb` and `pawn` are
     (key, factor) pairs, the weight there being ours times the factor.
     `why`: why it maps so, or why nothing does."""
 

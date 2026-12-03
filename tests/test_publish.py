@@ -407,7 +407,7 @@ ALLOWED = {
                                                      "gear_eg_link_commit", "profession_reviewed",
                                                      "profession_latest_capture_build", "profession_eg_link_commit")),
                *keys("data_versions.kb_statement_reviews.", ("oldest", "newest")),
-               *keys("data_versions.gear_weights.", ("schema", "specs", "client_build")),
+               *keys("data_versions.gear_weights.", ("schema", "specs", "client_build", "revision")),
                *keys("data_versions.foreverdb.", ("data_version", "build", "weights_data_version", "addon_version",
                                                  "fingerprint", "weights_fetched")),
                *keys("data_versions.forever_db.", ("version", "client_build")),

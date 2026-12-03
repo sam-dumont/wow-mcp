@@ -167,7 +167,7 @@ META_PARAGRAPH = {**_keys("class", "spec", "text", "checked", "stale", "soon"),
                   "evidence": [PresentFields({**_keys("source_url", "scope", "confidence", "last_verified"),
                                               "sources": [None]})]}
 
-DATA_VERSIONS = {"gear_weights": {"schema": None, "specs": None, "client_build": None},
+DATA_VERSIONS = {"gear_weights": {"schema": None, "specs": None, "client_build": None, "revision": None},
                  "foreverdb": {}, "forever_db": {}, "polestar": None, "client_build": {},
                  "wowsims": {}, "checked_addons": {}, "checked": None, "watched_client_build": None,
                  "spell_hotfix_push": None, "kb_digest_week": {}, "kb_statement_reviews": {}, "observations": {},

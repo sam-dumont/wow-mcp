@@ -78,8 +78,7 @@ Shade: +21 Shadow damage in Classic, 37 in Forever) and no row at all for
   `rangedHit` for the bow-only kind, which counts for hunters only).
 - **Set bonuses** stay ForeverDB's (`data/foreverdb-weights.json` `sets`):
   the client's ItemSet tables give the same shares on all 416 pieces it
-  lists, but ForeverDB leaves some sets out (Tier 0, Stormcloth), and the
-  score is theirs.
+  lists. ForeverDB leaves some sets out, including Tier 0 and Stormcloth. The active spec profile prices each set stat.
 - **Class masks**: the client's, else Polestar's. The client leaves about
   50 class items open to every class (Tier 3, Atiesh, the Zul'Gurub
   bracers: the server enforces those).

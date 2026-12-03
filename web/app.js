@@ -1567,7 +1567,7 @@ async function loadMeta(name) {
 
 // ------------------------------------------------------------ gear advice
 
-// ForeverDB.net's weights, scored by the server (/api/gear): per slot the
+// The server scores the active profile (/api/gear): per slot the
 // best item at this level and the next one coming, then the upgrades in order.
 
 const specKey = (c) => `wow-gear-spec:${c}`;

@@ -12,7 +12,7 @@ Facts, sourced rules and strategy, reconciled for any character:
   statements are the recent shifts, newest first. Nothing here is an opinion
   of ours; a class or spec the KB says nothing about gets nothing.
 - the character's side is its own data: the talents (Battle.net's API,
-  wowstats.talents), the gear advice (ForeverDB.net's weights and
+  wowstats.talents), the gear advice (the spec's level-aware weights and
   BiS-at-level, wowstats.gear: the stat weights are in its scores) and the
   enchant ids the item links carry.
 
@@ -463,7 +463,7 @@ def talents_part(cls: str, level: int, tal: dict | None, header: dict, spec: str
 
 def gear_part(g: dict | None, level: int) -> dict | None:
     """The gear against the best each slot can hold at this level (the gear
-    advice's BiS at the level, scored with ForeverDB.net's stat weights for the spec): worn points over
+    advice's BiS at the level, scored with that spec's active profile): worn points over
     worn plus each slot's best gain now."""
     if not g or not g.get("available"):
         return None
