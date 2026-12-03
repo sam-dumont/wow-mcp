@@ -3753,7 +3753,7 @@ store_models:
   prices:
     table: sem_prices
     description: "The player's own Auctionator scans (feed wow-prices): one row per item and scan day, its newest revision, with the day's lowest buyout per unit. Nothing from Blizzard's API."
-    columns: {item_key: TEXT, item: TEXT, item_id: INTEGER, t: REAL, price_copper: INTEGER, price_high_copper: INTEGER}
+    columns: {item_key: TEXT, item: TEXT, item_id: INTEGER, t: REAL, scan_day: TEXT, price_copper: INTEGER, price_high_copper: INTEGER}
     dimensions:
       item_key: {expr: _.item_key, description: "The item: its id, else Auctionator's own key."}
       item_id: {expr: _.item_id, description: "Item id (its Wowhead page: item=<id>), NULL for a key Auctionator alone knows."}
@@ -3778,6 +3778,11 @@ store_models:
         description: "The highest buyout per unit on the newest scan day, copper."
         metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: copper,
                    caveats: "NULL when the scan kept only the lowest."}
+      price_latest_day:
+        expr: _.scan_day.argmax(_.t)
+        description: "Auctionator's calendar day for the newest scan."
+        metadata: {kind: simple, aggregation: latest, time_meaning: snapshot_observation, evidence_basis: observed, unit: date,
+                   caveats: "Older records without a scan day use the UTC date of the observation."}
       price_latest_t:
         expr: _.t.max()
         description: "The newest scan day's time, Unix seconds."

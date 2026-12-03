@@ -1,7 +1,7 @@
 """The images' HEALTHCHECK: `python -m wowstats.healthcheck`.
 
 One image runs several modes, so the check reads which one from the
-container's main process (/proc/1/cmdline) and asks that mode's /healthz.
+container's main process (/proc/1/cmdline) and probes its HTTP listener.
 Modes without a port (publish, analyse, zogzog-key...) are healthy while
 they run. Kubernetes ignores HEALTHCHECK and uses its own probes
 (docs/deploy.md); this is for `docker ps` and compose.
@@ -44,7 +44,8 @@ def url(m: str, env: dict[str, str]) -> str | None:
         host = "127.0.0.1"
     if ":" in host:
         host = f"[{host}]"
-    return f"http://{host}:{env.get(var) or default}/healthz"
+    path = "/livez" if m == "ui" else "/healthz"
+    return f"http://{host}:{env.get(var) or default}{path}"
 
 
 def check(target: str) -> int:

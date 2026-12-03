@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A cold analysis build leaves the dashboard’s HTTP probe available. The UI container uses `/livez`. The `/healthz` endpoint reports build and store diagnostics.
+- New uploads interrupt obsolete dashboard builds. The default character’s summary and deaths are prepared ahead of the other tabs, and guide steps reuse the character’s prepared data.
+- Auction prices in MCP show the calendar day Auctionator saved, including when local midnight falls on the previous UTC day.
+- The homepage and gear reference identify the level-aware scoring profiles and distinguish ForeverDB’s archived comparison tables.
+
 ## 0.15.0 (2026-12-03)
 
 - Every release includes a gear weights pack for all 27 specs. The manual has tables and copy buttons for both in-game import formats.

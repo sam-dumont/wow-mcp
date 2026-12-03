@@ -44,6 +44,17 @@ def test_basic_auth_and_healthz(run_app):
     assert code == 200 and json.loads(body)["view"] == "full"
 
 
+def test_liveness_is_independent_of_tenant_and_build_diagnostics(run_app, monkeypatch):
+    def no_diagnostics(*args):
+        pytest.fail("liveness collected tenant diagnostics")
+
+    monkeypatch.setattr(ui, "prebuilt_apps", no_diagnostics)
+    srv = run_app(ui.App({"BIND": "127.0.0.1", "AUTH": "basic", "BASIC_AUTH_USER": "me",
+                          "BASIC_AUTH_PASSWORD": PW}))
+    code, _, body = srv.get("/livez")
+    assert (code, body) == (200, b"ok\n")
+
+
 class FakeVL(BaseHTTPRequestHandler):
     got: list = []
 

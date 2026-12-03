@@ -743,25 +743,23 @@ def t_guide_steps(ctx: Ctx, args: dict) -> dict:
     """Polestar's step records through the semantic layer (records model:
     steps_done, steps_skipped, steps_jumped, step_picks; the time on a step
     from the timeline, step_active_s, the planner's own), on the
-    character's prep database (wowstats.analysis.drive.workspace), never
-    its own reading of the events (owner, 2026-11-22)."""
-    from ..analysis import drive, prep, semantic
+    character's shared semantic copy."""
+    from ..analysis import prep
 
     char = resolve_char(ctx, args)
     start, end = time_range(args, None)
     limit = limit_arg(args, 12, 100)
     want = (args.get("guide") or "").strip().lower()
     out = {"char": char, "guides": [], "slowest_steps": [], "median_step": None, "skipped": []}
-    try:
-        w = drive.workspace(ctx.environ(), char.replace(" ", "-"), ctx.store)
-    except LookupError:
-        return out  # no events yet: nothing to list
+    cp = copy_of(ctx, char)
+    if cp is None:
+        return out
     # The tool's UTC range as the layer's local times (its `time` is local).
     span = {k: t.astimezone(prep.TZ).strftime("%Y-%m-%dT%H:%M:%S") for k, t in (("since", start), ("until", end))
             if t is not None}
 
     def ask(**q) -> list[dict]:
-        return [r for r in semantic.rows(w.layer(), w.metrics, {**q, **span})
+        return [r for r in cp.rows({**q, **span})
                 if not want or want in (r["guide"] or "").lower()]
 
     steps_only = [{"dimension": "kind", "op": "=", "value": "step"}]
@@ -1040,13 +1038,14 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
             char = resolve_char(ctx, args)
         house, rows = ahshared.for_character(ctx.store.events, char, rows) if char else ahshared.one_house(rows, None)
     out = []
-    for key, d in storemodels.prices([{**r, "_time": r.get("t")} for r in rows]).items():
+    scans = [{**r, "_time": r.get("t")} for r in rows]
+    for key, d in storemodels.prices(scans, calendar_day=True).items():
         name = d["price_item"] or f"item {key}"
         if want and want not in name.lower() and want != key:
             continue
         p, hi = opt_num(d["price_latest_copper"]), opt_num(d["price_latest_high_copper"])
         out.append({"item": name, "item_id": opt_num(d["item_id"]), "latest": gold(p), "latest_copper": p,
-                    "latest_high": gold(hi), "latest_day": iso(datetime.fromtimestamp(d["price_latest_t"], UTC))[:10],
+                    "latest_high": gold(hi), "latest_day": d["price_latest_day"],
                     "min": gold(d["price_min_copper"]), "max": gold(d["price_max_copper"]),
                     "scan_days": d["price_scan_days"],
                     # NULL with one scan day (the metric's min_evidence), as it was.

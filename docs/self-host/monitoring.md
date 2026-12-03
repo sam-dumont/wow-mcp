@@ -16,7 +16,7 @@ login, so an uptime checker (Uptime Kuma, Gatus, your router's) can poll it:
 
 | Service | Health check |
 |---|---|
-| The full view (`ui`) | `http://127.0.0.1:8080/healthz`, or `https://wow-full.example.org/healthz` behind the proxy |
+| The full view (`ui`) | `http://127.0.0.1:8080/livez` for liveness and readiness probes. `/healthz` also reports build and store diagnostics. |
 | The static sites (`site`) | `http://127.0.0.1:8081/healthz` |
 | The exporter | `http://127.0.0.1:9464/healthz` inside its container |
 | The renderer | `/healthz` on its port: `200` once Chromium runs |

@@ -122,6 +122,14 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual((i["latest"], i["latest_high"], i["min"], i["scan_days"], i["change_vs_first"]),
                          ("0s 22c", "0s 40c", "0s 15c", 2, "0s 7c"))
 
+    def test_prices_keep_the_scan_day_at_local_midnight(self):
+        row = {"item_key": "4338", "item_id": "4338", "item_name": "Mageweave Cloth", "ruleset": "PvE",
+               "faction": "Alliance", "t": "2026-12-02T23:00:00Z", "price_copper": 500}
+        for field, expected in [({"scan_day": "2026-12-03"}, "2026-12-03"), ({}, "2026-12-02")]:
+            with self.subTest(field=field), mock.patch("wowstats.ahshared.scans", return_value=[row | field]):
+                item = self.call("prices", item="4338", ruleset="PvE", faction="Alliance")["items"][0]
+                self.assertEqual((item["latest_day"], item["latest_copper"]), (expected, 500))
+
     def test_market_is_not_an_mcp_tool(self):
         self.assertNotIn("market", [t.name for t in tools.TOOLS])
         with self.assertRaises(KeyError):

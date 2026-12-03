@@ -124,6 +124,7 @@ TOUCH_S = 60  # the driver's last call is written at most this often
 # with its process is held by nobody.
 _SERVING: dict[str, dict] = {}
 _LOCK = threading.RLock()
+_BUILD_LOCK = threading.Lock()  # bound concurrent cold builds without blocking health or warm reads
 _WS: dict = {}
 # The workspaces the current request opened (tools.call's scope, `holding`):
 # none of them closes before the request ends.
@@ -207,6 +208,7 @@ class Workspace:
         self.judge = ReadOnlyDuck(self.duck, tables=readable | semantic.VIEWS.keys(), worker=self.worker)
         self.metrics = ReadOnlyDuck(self.duck, tables=None, worker=self.worker)
         self._layer = None
+        self._layer_lock = threading.Lock()
         self.tables = tables_of(self.db)[0]
         self.at = time.time()
         self.used = time.monotonic()
@@ -232,7 +234,7 @@ class Workspace:
         """The semantic layer compiled against this copy (once, on first use)."""
         from . import semantic
 
-        with _LOCK:
+        with self._layer_lock:
             if self._layer is None:
                 self._layer = semantic.Layer(self.duck)
             return self._layer
@@ -290,25 +292,42 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
     key = _ws_key(env, char, store)
     _limits[:] = read_limits(env)
     held = _HELD.get()
-    with _LOCK:
-        w = _WS.get(key)
-    # Outside the lock: asking the store can take a request to VictoriaLogs.
-    stale = w if w is not None and not (held and any(x is w for x in held)) and _outdated(w) else None
-    old = None
-    with _LOCK:
-        w = _WS.get(key)
-        if w is None or time.time() - w.at > CACHE_S or (stale is not None and w is stale):
-            old = w
-            t0 = time.monotonic()
-            w = _WS[key] = Workspace(env, char, store)
-            say("analysis_workspace", "opened", char=w.char, seconds=round(time.monotonic() - t0, 1),
-                tables=len(w.tables), replaces="older build" if old is not None else None, open=len(_WS))
+
+    def hold(w):
         w.used = time.monotonic()
         if held is not None and not any(x is w for x in held):
             held.append(w)
             w.users += 1
-    if old is not None:
-        _close(old, "replaced")
+        return w
+
+    def cached():
+        with _LOCK:
+            current = _WS.get(key)
+            if current is None or time.time() - current.at > CACHE_S:
+                return None
+        # The store mark can take a network request. Check the actual candidate,
+        # including one another builder published while this request waited.
+        if not (held and any(x is current for x in held)) and _outdated(current):
+            return None
+        with _LOCK:
+            return hold(current) if _WS.get(key) is current else None
+
+    w = cached()
+    if w is None:
+        with _BUILD_LOCK:
+            # Another caller may have finished this same workspace while we waited.
+            w = cached()
+            if w is None:
+                t0 = time.monotonic()
+                w = Workspace(env, char, store)
+                with _LOCK:
+                    old = _WS.get(key)
+                    _WS[key] = hold(w)
+                    count = len(_WS)
+                say("analysis_workspace", "opened", char=w.char, seconds=round(time.monotonic() - t0, 1),
+                    tables=len(w.tables), replaces="older build" if old is not None else None, open=count)
+                if old is not None:
+                    _close(old, "replaced")
     sweep(keep=key)
     _start_sweeper()
     from wowstats import eventcache

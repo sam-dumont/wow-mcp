@@ -20,12 +20,12 @@ def test_mode(cmdline, mode):
 
 
 def test_url_per_mode():
-    assert hc.url("ui", {"BIND": "0.0.0.0", "PORT": "8080"}) == "http://127.0.0.1:8080/healthz"
+    assert hc.url("ui", {"BIND": "0.0.0.0", "PORT": "8080"}) == "http://127.0.0.1:8080/livez"
     assert hc.url("render", {}) == "http://127.0.0.1:8083/healthz"
     assert hc.url("exporter", {"PORT": "8080"}) == "http://127.0.0.1:9464/healthz"
     assert hc.url("exporter", {"LISTEN_PORT": "9999"}) == "http://127.0.0.1:9999/healthz"
     assert hc.url("static", {"BIND": "::", "PORT": "8081"}) == "http://127.0.0.1:8081/healthz"
-    assert hc.url("ui", {"BIND": "192.0.2.5", "PORT": "8080"}) == "http://192.0.2.5:8080/healthz"
+    assert hc.url("ui", {"BIND": "192.0.2.5", "PORT": "8080"}) == "http://192.0.2.5:8080/livez"
     for m in ("publish", "analyse", "zogzog-key", "mcp-stdio"):
         assert hc.url(m, {}) is None
 
