@@ -363,6 +363,10 @@ records:
   dimensions:
     level: {expr: _.level, is_entity: true, description: "Character level."}
     zone: {expr: _.zone, description: "Zone name."}
+    subzone: {expr: _.subzone, description: "Subzone or building the record places the character in."}
+    record_id: {expr: _.rec_id, description: "Recorder row in this build. Break ties between records with the same record_t."}
+    has_place: {expr: "(_.zone.notnull() | _.subzone.notnull()).cast('int64')", description: "Whether the record places the character in a zone or subzone."}
+    leveling_guide_step: {expr: "((_.kind == 'step') & _.guide.fill_null('').startswith('forever/') & ~_.guide.fill_null('').startswith('forever/professions/') & ~_.guide.fill_null('').startswith('forever/lookup/')).cast('int64')", description: "A step of the Polestar leveling route; profession and lookup guides are excluded."}
     kind: {expr: _.kind, description: "Record kind (record_kinds: kill, death, turnin, accept...)."}
     guide: {expr: _.guide, description: "The Polestar guide a step or skip record names, its id (NULL on other records)."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}

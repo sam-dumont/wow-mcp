@@ -1190,7 +1190,7 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     from wowstats.analysis import rank, routeadvice, standing
 
     st = state or {}
-    coaching_route = routeadvice.context(db, pos, st)
+    coaching_route = routeadvice.context(sem, ref, pos, st)
     findings = rank((st.get("findings") or {}).values())  # judged under today's definitions first, as the page
     dungeons = []
     for aid, a in ((forever.data() or {}).get("areas") or {}).items():

@@ -2230,7 +2230,8 @@ def _route_position(db) -> None:
     tool and play_sql: a model that read the newest step record answered 45
     where next_step said 66 (eval-mcp, route_next_step)."""
     last = db.execute("SELECT guide, step, reason FROM records WHERE kind='step' AND guide LIKE 'forever/%' "
-                      "AND guide NOT LIKE 'forever/professions/%' ORDER BY t DESC, rec_id DESC LIMIT 1").fetchone()
+                      "AND guide NOT LIKE 'forever/professions/%' AND guide NOT LIKE 'forever/lookup/%' "
+                      "ORDER BY t DESC, rec_id DESC LIMIT 1").fetchone()
     if not last:
         return
     guide, step, reason = last

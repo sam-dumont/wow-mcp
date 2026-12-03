@@ -11,9 +11,11 @@ UNVERIFIED = "Historical route advice. The current Polestar step could not be ve
 STEP = re.compile(r"\bstep\s+#?(\d+)\b", re.I)
 
 
-def context(db, position: dict, state: dict) -> dict:
+def context(sem, ref, position: dict, state: dict) -> dict:
     if not position or not position.get("anchor_step"):
         return {}
+    from wowstats.plan.facts import ask, guide_steps
+
     from . import explored
 
     route = {k: position.get(k) for k in ("guide", "guide_title", "anchor_step", "anchor_title", "zone", "subzone")}
@@ -23,30 +25,27 @@ def context(db, position: dict, state: dict) -> dict:
     run = explored(state.get("runs") or []) or {}
     dates = [parse_t(v) for v in (run.get("as_of") or state.get("as_of"), run.get("at")) if v]
     if dates and min(dates).year > 1:
-        cutoff = min(dates).timestamp()
+        cutoff = {"dimension": "record_t", "op": "<=", "value": min(dates).timestamp()}
+
+        def last(fields, flag):
+            rows = ask(sem, metrics=["last_record_t"], group_by=[*fields, "record_id"],
+                       where=[cutoff, {"dimension": flag, "op": "=", "value": 1}],
+                       order_by=["-last_record_t", "-record_id"], limit=1)
+            return rows[0] if rows else {}
+
+        place = last(["zone", "subzone"], "has_place")
+        places = {place.get("zone"), place.get("subzone")}
         # The last record might be at the inn after the quest circuit.
-        # Include subzones visited in that former zone, e.g. Wild Shore
-        # before returning to Booty Bay, once the player has left the zone.
-        rows = db.execute(
-            "WITH last_place AS (SELECT zone, subzone FROM records WHERE (zone IS NOT NULL OR subzone IS NOT NULL) "
-            f"AND t <= {cutoff} ORDER BY t DESC, rec_id DESC LIMIT 1) "
-            "SELECT DISTINCT p.zone, p.subzone, r.subzone FROM last_place p "
-            f"LEFT JOIN records r ON r.zone = p.zone AND r.t <= {cutoff} AND r.subzone IS NOT NULL").fetchall()
-        places = set()
-        if rows:
-            zone, subzone, _ = rows[0]
-            places.update((zone, subzone))
-            if zone != route["zone"]:
-                places.update(r[2] for r in rows)
+        if place.get("zone") and place["zone"] != route["zone"]:
+            visits = ask(sem, metrics=["last_record_t"], group_by=["subzone"],
+                         where=[cutoff, {"dimension": "zone", "op": "=", "value": place["zone"]}])
+            places.update(row["subzone"] for row in visits)
         # A step names its objective even when the last zone record is
         # at the inn: "Wild Shore: kill these as you meet them".
-        step = db.execute(
-            "SELECT r.guide, r.step, s.title FROM records r LEFT JOIN route_steps s "
-            "ON s.guide=r.guide AND s.step=r.step WHERE r.kind='step' AND r.guide LIKE 'forever/%' "
-            f"AND r.guide NOT LIKE 'forever/professions/%' AND r.t <= {cutoff} "
-            "ORDER BY r.t DESC, r.rec_id DESC LIMIT 1").fetchone()
-        if step and step[2] and (step[0], step[1]) != (route["guide"], route["anchor_step"]):
-            places.add(step[2].partition(":")[0].strip())
+        step = last(["guide", "step"], "leveling_guide_step")
+        if step and (step["guide"], step["step"]) != (route["guide"], route["anchor_step"]):
+            title = next((title for n, _, title in guide_steps(ref, step["guide"]) if n == step["step"]), "")
+            places.add(title.partition(":")[0].strip())
         route["previous_places"] = sorted(p for p in places if p)
     return route
 
@@ -97,6 +96,8 @@ def past_finding(finding: dict, route: dict) -> str | None:
 
 
 def live(store, char: str, state: dict) -> dict:
+    from wowstats import eventcache
+    from wowstats.mcp import route
     from wowstats.plan import facts
     from wowstats.stores import SourceError
 
@@ -105,8 +106,9 @@ def live(store, char: str, state: dict) -> dict:
     if store is None:
         return {}
     try:
-        with copies.holding():
-            cp = copies.of(store, char)
-            return context(cp, facts.position(cp, cp.sem), state) if cp is not None else {}
+        # Current route evidence is separate from the kept analysis' as_of.
+        with eventcache.reading(), copies.holding():
+            cp = copies.of(facts.store_for({}, store), char)
+            return context(cp.sem, route.reference(), facts.position(cp, cp.sem), state) if cp is not None else {}
     except SourceError:
         return {"unavailable": True}

@@ -716,7 +716,7 @@ def overview(data: dict, advice: dict | None, ds: list[dict], ref, who: dict, st
     up_claims = [claim(f"{u['name']}: {gearmod.gain_words(u)}, {_where(s)}.", f"#up-{u.get('slot')}",
                        "gear advice on your worn gear: our levelling weights below 60, "
                        "PvE or PvP weights at 60 (see `score_source`)",
-                       # A listing's scan time: its "on sale today" moves on per request (prebuilt.on_top).
+                       # A listing's scan time: its "seen today" moves on per request (prebuilt.on_top).
                        **({k: s.get(k) for k in ("seen_t", "seen_days_ago")} if s.get("kind") == "ah" else {}))
                  for u, s in in_reach(advice, hd.get("level"), dungeon_panel=dungeon_panel)[:3]]
     death_claims = []
@@ -1053,8 +1053,9 @@ def enchant_claims(items: list[dict] | None, profs: list[dict] | None) -> list[d
         mine = [ENCHANTABLE[i["slot"]] for i in bare if need.get(i["slot"], 10**6) <= ench["rank"]]
         later = [f"{ENCHANTABLE[i['slot']]} needs {need[i['slot']]}" for i in bare
                  if need.get(i["slot"], 0) > ench["rank"]]
-        text += f" You're an Enchanter ({ench['rank']})"
-        text += f": {', '.join(mine)} {'is' if len(mine) == 1 else 'are'} yours to do." if mine else "."
+        text += f" You're an Enchanter ({ench['rank']})."
+        if mine:
+            text += f" Check your recipe book for {', '.join(mine)} enchants at your skill."
         if later:
             text += f" Not yet at your skill: {', '.join(later)} at the least."
     return [claim(text, "#gear", "the worn items' enchant ids (Altoholic, ForeverDB or Syndicator), Enchanting's "
