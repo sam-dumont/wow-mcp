@@ -56,15 +56,15 @@
    "dungeon|Scholomance",
    "riding|Riding at level # if not trained yet",
    "upgrade|19019",
-   "upgrade|19289",
-   "upgrade|22659"
+   "upgrade|20521",
+   "upgrade|21205"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
-   "#up-14",
-   "#up-16",
-   "#up-2"
+   "#up-1",
+   "#up-11",
+   "#up-16"
   ],
   "prep": [
    "raids-open-2026-12|prep 1",

@@ -7,12 +7,18 @@ made from the raid table by a fixed rule (stamina at least 0.8 x the main stat, 
 priest in the 40s that priced 15 stamina above 18 spirit and 5 intellect plus 3 more spell damage, so Staff
 of the Shade (+15 stamina, +37 shadow damage) beat Staff of Lore (+40 spell damage, +5 intellect, +18 spirit).
 
-This page is the method behind `data/level-weights.json` (`wowstats/leveleasy.py`, built by
-`tools/level_weights/export.py`, judgments in `data/level-weights-judgments.json`). 22 specs are computed,
-levels 1-59 in six brackets. All 22 score gear in the Leveling mode below 60 (`wowstats.gear.weights_for`,
-the gear card says "computed from the game simulator and the game's tables, ranked from the levelling
-guides"), and the weights sent to the Forever Leveling BiS addon carry the six brackets (below). Level 60
-keeps ForeverDB's table; the five healer specs keep it at every level ("not modelled yet: ForeverDB table").
+All 27 specs have six levelling brackets through 59. At 60 the default is PvE, or PvP if selected. Scores, gear history, fit comparisons and addon exports read one generated file, `data/level-weights.json`. Each stat outside the selected profile contributes zero. Item sources and set bonus stats have their own provenance.
+
+## Healing and level 60
+
+- **Dungeon healing, levels 1–59.** The five healer specs use trained direct-heal ranks from the Forever client. The reference is one point of healing. A two-minute pull spends half its time casting and half outside the five-second rule. The calculation prices extra casts from Intellect and regeneration against the casts time and mana allow. It includes the starting class attributes and ranks learned at each level. Holy and Discipline share Priest's trained direct heals in these brackets. Instant spells, downranking, overhealing and the player's talent choices can change the result.
+- **PvE damage.** The cap profile uses the measured slopes from each spec's WoWSims Forever preset. Survival Hunter uses the melee preset at cap. Below cap its levelling build uses ranged weapon damage. Spell and weapon stats retain their own units. [WoWSims Forever](https://github.com/wowsims/forever).
+- **PvE healing.** We ran 1,200 paired fights per stat and spec with seed 101. The same 180-second preset ran with and without each stat change. The file records effective healing per second, the best ten-second window, and the paired standard error. Positive changes above twice that error count. Discipline uses the 31/20 healing build with Penance. The simulation includes overhealing estimates from dungeon logs. Its fixtures and the current game can differ. [Pinned healing engine](https://github.com/Ltz-lab/forever-engine/tree/2b9a52954044456861edb12eb584e296fd44e40b) · [Priest builds](https://foreverpriests.com/) · [Independent healing simulations](https://swingtimer.com/wow-forever/stat-weights/).
+- **Protection.** Two shield tank fixtures measure the change in incoming damage when adding armour, avoidance, block or defence. We convert the increase in time to live to Stamina at the live 15 health per point. We correct the fixture's health for the live Stamina change. A point of damage reduces fight time by its share of total party DPS. The reference party has the tank, one healer and three damage dealers at the median simulated DPS. A percent shorter fight at break-even survival offsets a percent of effective health. The encounter models physical incoming damage. [Simulator fixtures](https://github.com/Ltz-lab/forever-engine/tree/2b9a52954044456861edb12eb584e296fd44e40b/fixtures/forever-gaps).
+- **PvP.** Each spec has a sourced gear priority. We start Stamina alongside the strongest attribute or spell stat per item-budget point and adjust the listed stats by the smallest squared change that satisfies their order. Weapon DPS retains its per-hand slope. Healers use burst healing for throughput and sustained healing for regeneration. Damage dealers price hit from the damage a landed attack recovers against an equal-level player, below the hit cap. The linear profile cannot tell how much hit a character already has from gear and talents. Enemy resistance, crowd control, dispels and the player's battleground assignment can change the best choice. A tier-list position gives no bonus to an item's score. [All spec priorities](https://foreverbattlegrounds.com/gearing/) · [Character builder method](https://wowforeverinfo.com/character-builder/) · [Player-written PvP guides](https://mobalytics.gg/wow-forever/pvp-class-guides).
+- **Comparison with Forever Leveling BiS.** Its author describes dungeon healing below cap and a raid-healing simulation at 60. We compared methods and rankings. Our files contain measurements from the pinned simulators and calculations from client data. [Addon release notes](https://www.curseforge.com/wow/addons/forever-leveling-bis/files/9971675).
+
+Reproduce the healer and tank measurements with `tools/level_weights/heal60.py` and `tank60.py` against the pinned engine. The exporter's `--check` recomputes all 162 levelling brackets and 54 cap profiles using the committed inputs.
 
 ## What a weight means
 
@@ -247,18 +253,16 @@ re-pin would change only Life Tap's health cost, which the tables do not use.
 
 Other limits:
 
-- **The seam at 60.** Below 60 the score uses this table, at 60 ForeverDB's: two items can swap order at the ding.
+- **The seam at 60.** Below 60 the score uses this table, at 60 the selected endgame profile: two items can swap order at the ding.
 - **Hunter ranged weapon DPS** comes from the simulator's 60 weight per ranged DPS point over its RAP weight
   (`rdps`), carried down like the rest; melee weapons count for hunters only through the melee row.
-- **Five specs are not modelled** (discipline and holy priest, holy paladin, restoration shaman and druid): they
-  keep ForeverDB's Leveling table at every level.
 - **The simulator is pinned before the 1 December 2026 patch** (WoWSims Forever d7a4d67): its level-60 weights
   do not see the patch; the ruleset carries what the tables read.
 
 ## The addon string
 
 The gear page's "copy for Forever Leveling BiS" string (`wowstats.gearexport`) now carries, for a spec our
-table covers in the Leveling mode, its six brackets and ForeverDB's table at 60, in the addon's own bracket
+table covers, in every mode, its six brackets and the selected level-60 profile, in the addon's own bracket
 syntax (`10:...`/`20:...`/.../`59:...`/`60:...`): the addon switches bracket as the character levels. The
 Pawn scale has one set of weights: the character's level's.
 

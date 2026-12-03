@@ -1,22 +1,12 @@
-"""The weights' mode each character's gear is scored in, kept on the server.
+"""The character's saved endgame gear preference and PvP rewards toggle.
 
-Leveling, PvP or PvE (wowstats.gear.MODES), Leveling when nothing is saved.
-The gear page's picker writes it (POST /api/gear-mode); the page, the MCP's
-`gear` tool (unless its `mode` argument says otherwise for that call) and the
-sealed site's gear answer read it. The planner, next_moves, the analysis and
-the public doll's badges stay on Leveling: they rank leveling moves.
+Gear uses the levelling weights through 59. At 60, the saved PvP preference
+selects PvP weights, otherwise the character uses PvE. A legacy Leveling
+preference selects the level-appropriate default.
 
-One file per person, STATE/gear-modes.json, STATE being ANALYSIS_STATE_DIR
-(each person's own folder on a multi-user install, wowstats.tenancy) or
-WOW_STATE_DIR. Without either nothing is kept: every answer is Leveling and
-the page's pick lasts until it is reloaded.
-
-The same file keeps the PvP rewards toggle (owner, 2026-11-25: "PvP should
-be toggable too when leveling"): whether a PvP rank's or a battleground
-reputation's gear counts as a source (wowstats.gear Who.pvp). Off unless the
-page or the MCP turned it on; the PvP mode counts them whatever it says.
-Unlike the mode, it reaches every answer that ranks gear: the page, the
-MCP's gear and gear_options, next_moves, the planner, the analysis.
+Settings live in gear-modes.json under ANALYSIS_STATE_DIR or WOW_STATE_DIR.
+The independent PvP rewards toggle includes rank and battleground rewards
+while levelling. PvP mode at 60 always includes them.
 """
 
 from __future__ import annotations

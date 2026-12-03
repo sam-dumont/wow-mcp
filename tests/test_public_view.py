@@ -152,8 +152,9 @@ def test_public_config_and_payload_shape(run_app):
     assert cfg == {"view": "public", "static": None, "version": __version__}
     # What the bundled data was built from: public sources' versions, no more.
     assert set(versions) <= {
-        "foreverdb", "forever_db", "polestar", "client_build", "wowsims", "checked_addons", "checked",
+        "gear_weights", "foreverdb", "forever_db", "polestar", "client_build", "wowsims", "checked_addons", "checked",
         "watched_client_build", "spell_hotfix_push", "kb_digest_week", "kb_statement_reviews", "observations", "profession_file_versions"} and versions
+    assert set(versions["gear_weights"]) == {"schema", "specs", "client_build", "revision"}
     d = json.loads(srv.get(f"/api/char?name={CHAR}")[2])
     # The card, the climb and the dungeons; nothing else (redact.PUBLIC).
     assert set(d) == {"char", "generated_at", "stale", "route_source", "header", "levels", "dungeons", "gear",

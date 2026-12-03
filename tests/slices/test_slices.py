@@ -154,8 +154,9 @@ def test_each_mode_reads_the_same_on_the_gear_page_and_in_the_mcp(served, mode):
     if not page.get("available"):
         pytest.skip(f"{served.name}: no gear advice")
     mcp = served.mcp("gear", mode=mode)
-    assert page["mode"]["key"] == mode and mcp["mode"] == page["mode"]["label"], served.name
-    assert page["source"]["url"] == mcp["source"]["url"] == "https://foreverdb.net"
+    expected = "lvl" if page["level"] < 60 else ("pvp" if mode == "pvp" else "pve")
+    assert page["mode"]["key"] == expected and mcp["mode"] == page["mode"]["label"], served.name
+    assert page["source"]["url"] == mcp["source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md"
     mine = {s["slot_name"]: ((s.get("best") or {}).get("item_id"), (s.get("standing") or {}).get("label"))
             for s in page.get("slots") or []}
     theirs = {s["slot"]: ((s.get("best_now") or {}).get("item_id"), s.get("worn_standing"))
@@ -179,7 +180,9 @@ def test_the_mode_picked_on_the_page_is_kept_for_the_mcp(served):
 
     if not served.page("gear").get("available"):
         pytest.skip(f"{served.name}: no gear advice")
-    assert served.page("gear")["mode"]["key"] == "lvl"
+    cap = served.page("gear")["level"] >= 60
+    default = "pve" if cap else "lvl"
+    assert served.page("gear")["mode"]["key"] == default
     # JSON only: a cross-site form can't send it without a preflight.
     form = urllib.request.Request(served.base + "/api/gear-mode", method="POST", data=b"name=x&mode=pvp",
                                   headers={"Content-Type": "application/x-www-form-urlencoded"})
@@ -188,16 +191,17 @@ def test_the_mode_picked_on_the_page_is_kept_for_the_mcp(served):
     assert e.value.code == 415
     try:
         assert pick("pvp")["mode"]["key"] == "pvp"
-        assert served.page("gear")["mode"]["key"] == "pvp"
+        assert served.page("gear")["mode"]["key"] == ("pvp" if cap else "lvl")
         served.calls.clear()
         mcp = served.mcp("gear")
-        assert mcp["mode"] == "PvP" and mcp["mode_from"] == "the player's pick on the gear page"
+        assert mcp["mode"] == ("PvP" if cap else "Leveling")
+        assert mcp["mode_from"] == ("the player's pick on the gear page" if cap else "levelling until 60")
         asked = served.mcp("gear", mode="lvl")
-        assert asked["mode"] == "Leveling" and asked["mode_from"] == "asked"
+        assert asked["mode"] == ("PvE" if cap else "Leveling")
     finally:
         pick("lvl")
         served.calls.clear()
-    assert served.page("gear")["mode"]["key"] == "lvl" and served.mcp("gear")["mode_from"] == "the default"
+    assert served.page("gear")["mode"]["key"] == default and served.mcp("gear")["mode_from"] == "the default"
 
 
 def test_the_pvp_toggle_reaches_the_page_and_the_mcp(served):
@@ -226,7 +230,9 @@ def test_the_pvp_toggle_reaches_the_page_and_the_mcp(served):
     finally:
         toggle(False)
         served.calls.clear()
-    assert served.mcp("gear", mode="pvp")["pvp_rewards"] == {"counted": True, "from": "the PvP mode"}
+    expected = ({"counted": True, "from": "the PvP mode"} if served.page("gear")["level"] >= 60
+                else {"counted": False, "from": "the default (off)"})
+    assert served.mcp("gear", mode="pvp")["pvp_rewards"] == expected
     assert served.page("gear")["pvp_rewards"]["on"] is False
 
 

@@ -287,7 +287,7 @@ class Page:
         def advice():
             try:
                 pvp = gearmode.pvp(self._env, name)
-                return self._shelf.read(gear_key(name, None, gearmod.DEFAULT_MODE, pvp))
+                return self._shelf.read(gear_key(name, None, gearmode.saved(self._env, name), pvp))
             except SourceError:
                 return None
 
@@ -496,7 +496,7 @@ class App:
         self.assets = assets.Assets(env, self.model3d.cache) if self.model3d is not None else None
         if self.model3d is not None:
             self.model3d.assets = self.assets
-            self.assets.wanted = lambda: self.model3d.wanted(self)
+            self.assets.wanted = self.model3d_wanted
         # The facts of the items the reference lacks, from the person's own
         # game client (wowstats.itemfacts): read for their answers only.
         self.item_facts = itemfacts.for_env(env)
@@ -771,10 +771,9 @@ class App:
             return None
 
     def standing_advice(self, name: str, pvp: bool) -> dict:
-        """The gear advice the public doll's badges come from: Leveling, under
-        the saved PvP toggle (the key carries it; the advice reads none)."""
-        mode = gearmod.DEFAULT_MODE
-        return self.cached(gear_key(name, None, mode, pvp), lambda: self.views.gear(name, None, mode))
+        """The public doll's badges use the same endgame preference as the gear page."""
+        mode = gearmode.saved(self.env, name)
+        return self.cached(gear_key(name, None, mode, pvp), lambda: self.views.gear(name, None, mode, pvp))
 
     def missing(self, name: str) -> list[dict]:
         """What name's pages can't show yet and the fix (wowstats.missing);
@@ -1051,6 +1050,21 @@ class App:
         self._full_only()
         return self.cached("prices", self.views.prices)
 
+    @contextlib.contextmanager
+    def _model3d_reads(self):
+        # A shipper must be able to supply a new outfit's files while the
+        # dashboard is rebuilding, just as the viewer can request that outfit.
+        previous = getattr(self._unheld, "on", False)
+        self._unheld.on = True
+        try:
+            yield
+        finally:
+            self._unheld.on = previous
+
+    def model3d_wanted(self) -> set[int]:
+        with self._model3d_reads():
+            return self.model3d.wanted(self)
+
     def model3d_answer(self, name: str, level: int | None = None, sex: str = "") -> dict:
         """/api/model3d: the 3D viewer's answer (wowstats.model3d)."""
         # The store's stamp in the key: files that arrive make a recipe
@@ -1058,11 +1072,8 @@ class App:
         def build():
             # The 3D viewer's answer is never in the set, nor what it reads
             # (the character's look): worked out when asked, rebuild or not.
-            self._unheld.on = True
-            try:
+            with self._model3d_reads():
                 return self.model3d.for_char(self, name, level, sex)
-            finally:
-                self._unheld.on = False
 
         return self.cached(f"model3d:{name}:{level or ''}:{sex}:{self.model3d.stamp()}", build)
 
@@ -1095,6 +1106,10 @@ class App:
             fp = fp if fp.endswith(":down") else fp + ":down"
         f = self.item_facts.facts()
         facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
+        from wowstats import itemsuffix
+
+        if suffix_build := itemsuffix.mark(self.env):
+            facts += f":suffixes-{suffix_build}"
         # The day too: what is coming up (news) and the other dated parts
         # are worked out again each day, whatever the data does.
         return *events, fp, facts, datetime.now(UTC).date().isoformat()
@@ -1979,9 +1994,10 @@ def main() -> int:
                   f"{env.get('FRIENDS_RECONCILE_S') or '120'} s)", flush=True)
     # The answers a plain open asks for, built in the background once per new
     # data (wowstats.prebuilt): each person's, the owner first.
-    from wowstats import ahshared
+    from wowstats import ahshared, itemsuffix
 
     def chore():
+        itemsuffix.refresh(env)
         # The shared auction scans keep PRICE_DAYS days (wowstats.ahshared).
         if tenancy is not None and tenancy.friends_vl:
             ahshared.prune_daily(tenancy.friends_vl, (tenancy.env.get("FRIENDS_VL_DELETE_KEY_FILE") or "").strip())

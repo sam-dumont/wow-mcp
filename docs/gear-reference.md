@@ -13,12 +13,7 @@ Three sources, kept apart:
   gear data (`data/gear-reference.json`: drops, crafts, quests), plus the
   quest rewards of forever-db, the quest database Polestar bundles
   (`data/forever-reference.json` `gear_quests`).
-- **How much each item is worth**: the community stat weights per spec, in
-  the set [ForeverDB.net](https://foreverdb.net) publishes, with its formula
-  and its Leveling and PvP rules (`data/foreverdb-weights.json`). Every
-  score on the page and in the MCP carries the credit "Weights: ForeverDB.net"
-  with the link. Checked against ForeverDB's own BiS ladders, scoring our
-  item data: 36,674 of 36,746 scores equal (below).
+- **Gear scores** use the class, spec, level and endgame choice. The gear page, MCP and addon exports all read the same generated profiles. [Gear weight calculations](level-weights.md).
 
 A drop names its boss and, for a dungeon, the level range
 (`data/forever-reference.json`, `docs/forever-reference.md`).
@@ -83,16 +78,14 @@ Shade: +21 Shadow damage in Classic, 37 in Forever) and no row at all for
   `rangedHit` for the bow-only kind, which counts for hunters only).
 - **Set bonuses** stay ForeverDB's (`data/foreverdb-weights.json` `sets`):
   the client's ItemSet tables give the same shares on all 416 pieces it
-  lists, but ForeverDB leaves some sets out (Tier 0, Stormcloth), and the
-  score is theirs.
+  lists. ForeverDB leaves some sets out, including Tier 0 and Stormcloth. The active spec profile prices each set stat.
 - **Class masks**: the client's, else Polestar's. The client leaves about
   50 class items open to every class (Tier 3, Atiesh, the Zul'Gurub
   bracers: the server enforces those).
 - **Required level 1** counts as none, like ForeverDB: Forever's own items
   say 1 where Classic's say 0, and they count from their item level - 5.
 
-What it can't hold: random suffixes ("of the Owl" stats are server data;
-the likely-suffix estimate below stays) and equip spells that add spell
+The base item table omits the roll on random-suffix items (see below) and equip spells that add spell
 power (Briarwood Reed), which ForeverDB doesn't count either.
 
 ```sh
@@ -310,38 +303,18 @@ bases, Era-only rows and placeholder names (`OLD`, `Monster -`, `QATest`...).
 For weapons it's a whole setup: the best two-hander, or a main hand with the
 best off hand the character can get.
 
-## The weights: ForeverDB.net
+## The stat weights
 
-The stat weights are the widely used community weights per class and spec,
-the ones many gear calculators use. We take the set ForeverDB.net publishes,
-with its Leveling and PvP rules, and credit it wherever a score shows. We
-take the weights, the rules and the set bonus shares; not its item database.
+Below 60, each spec uses its levelling weights even if the player saved an endgame preference.
+At 60 the character switches to PvE by default, or PvP if selected. Item source and set-bonus records still credit ForeverDB. [How the profiles are calculated](level-weights.md).
 
-`tools/foreverdb_weights/export.py` reads the addon's `Data/GearFinder.lua`
-(the same GPL download as the item sources, above: the PvE and PvP tables per
-spec, the Leveling rule checked against the addon's own Leveling table) and
-`Data/GearSources.lua` (the set bonus shares), and writes
-`data/foreverdb-weights.json`: per class and spec three tables, with the
-source URLs, the client build and the data version. Moving from the website's
-static files to the addon's (2026-11-24) changed one number: Marksmanship
-PvP mp5, 0.028 to 0.03 (the addon rounds to two decimals); 138 more set
-pieces have a share.
-
-    uv run python tools/foreverdb_weights/export.py --files <download>   # from export.py's download
-    uv run python tools/foreverdb_weights/export.py --check    # offline: the file is well formed and the rules hold
-
-**The three modes**, picked per character on the gear page and kept on the
+**The endgame mode** is picked per character on the gear page and kept on the
 server (`gearmode.py`: `gear-modes.json` in `ANALYSIS_STATE_DIR`, else
 `WOW_STATE_DIR`; an install with neither keeps the pick until the page
 reloads). The MCP `gear` tool reads the same pick; its `mode` argument
-overrides it for one call. The plan, next moves, the analysis and the public
-doll's badges stay on Leveling: they rank levelling moves.
+overrides it for one call at 60.
 
-| Mode | What it values | From |
-| --- | --- | --- |
-| **Leveling** (default) | Staying alive and killing fast while questing: Stamina at least 0.8 of the main stat (Strength, Agility, Intellect or spell power, whichever weighs most), armour at least 0.03 for mail and plate wearers and 0.02 for the rest, hit and expertise at 0.7 of the guide's, Spirit and mp5 at 0.6, a healer's healing at half, and a wand's DPS at 1.5 for priests, mages and warlocks | ForeverDB's rule on the class guide's weights, computed by our generator; the result equals theirs for all 27 specs |
-| **PvP** | Stamina near the main stat, resilience to burst; per spec | ForeverDB's PvP table per spec (all 27 have one; the generator keeps their fallback rule for a spec without: Stamina 0.9 of the main stat, hit 0.8, mp5 0.7, armour at least 0.02) |
-| **PvE** | Raids and dungeons at 60: the class guide's priorities, Stamina at 0.1 | The class guides' weights (a hunter's attack power also counts its ranged attack power) |
+PvP mode includes honor and battleground reputation rewards automatically and uses PvP weights.
 
 **The formula.** Score = the sum of each stat times its weight, with:
 
@@ -434,16 +407,7 @@ required level, if higher).
 - The off hand next to a main hand: ForeverDB takes the best full score,
   then halves its weapon part; we take the one worth most once halved.
 
-**Where it differs from Forever Leveling BiS.** That addon (1.x) ranks with
-its own weights, so a list can disagree, mostly on Spirit and Intellect
-pieces. Our scores use the player's chosen ForeverDB.net profile.
-
-**Public origins.** A short search (2026-11-23) found no openly licensed
-source with the same numbers: Icy Veins and Wowhead give priority orders,
-not weights; RankedBoost's Forever calculator uses its own. ForeverDB's
-corrections log says its Marksmanship table follows the WoWSims Forever
-turret weights. When an openly licensed source with these numbers turns up,
-it goes next to ForeverDB in the file and here.
+**Forever Leveling BiS** accepts the generated weights as an import. Its own profiles and treatment of rare drops can produce different picks.
 
 ## How the file is made
 
@@ -459,8 +423,7 @@ it goes next to ForeverDB in the file and here.
    `ItemDB.Sources`, quests by `ItemDB.Quest`, so the file reads the data the
    way the addon does.
 3. The export keeps the items gear advice scores (no shirts, tabards, bags or
-   ammo), their sources, the quests behind them and the class rules. No
-   weights: those are ForeverDB.net's.
+   ammo), their sources, the quests behind them and the class rules. The separate scoring profiles come from `data/level-weights.json`.
 
 Under 3 seconds, the same file byte for byte on every run:
 
@@ -492,8 +455,7 @@ files; kb-refresh does it on its own when the release passes its checks.
 
 `wowstats/gear.py`, per character, at the level Polestar last saw:
 
-- **Weights.** ForeverDB.net's table for the class, spec and mode (above),
-  as it is. Nothing the player set in Polestar changes it.
+- **Weights.** The weights for the class, spec and level (above). Nothing the player set in Polestar changes it.
 - **Score.** ForeverDB's formula (above).
 - **Usable.** Armor and weapon types the class learns, and at what level
   (Shamans wear mail from 40), the class mask, the level from the
@@ -538,7 +500,7 @@ this level; a worn item is BiS or its percent of BiS's score ("2nd best" beside
 it when one item is above). On the paperdoll that badge takes ForeverLevelingBiS's colours
 (gear.bis_tier): orange from 97%, purple over 85%, blue over 50%, the plain dark band below,
 with a legend under the paperdoll. Rings and trinkets count the best two different items, and the
-hands count whole setups. None for a random-suffix item scored on a guess, a
+hands count whole setups. None for a worn random-suffix item whose roll is unknown, a
 slot with nothing to compare, or no sheet at all. Every item the page and the MCP show carries the same measure (`bis_pct`,
 `bis_pct_worn` and `delta_pct`, `wowstats/gear.py` `bis_badge`): its own
 share of the slot's BiS, as a badge on its icon, and the worn item's share
@@ -600,8 +562,7 @@ the model, one entry per class and spec; the KB lane
 `data/kb/research/gear-fit.json` holds the facts behind it, each with two
 sources.
 
-**Stats.** Who an item is built for reads each spec's ForeverDB.net weights
-in the mode the scores use (Leveling unless the player picked PvP or PvE):
+**Stats.** Who an item is built for reads the same profile the scorer selected for each spec at this level:
 the same weights as the gain, so the label and the score never disagree. The rules below explain the zeros in them and hold the
 KB citations:
 
@@ -660,11 +621,12 @@ options put the on-spec one first; a far bigger gain still wins. Dungeon
 and quest suggestions, the plan's "next upgrade" and the MCP `gear` tool
 (`rank_points`, `fit`) all use it. Testpriest at 32, Leveling: as Shadow,
 the healer's Filigreed Pristine Circlet (+18.4) ranks at 90% and names the
-Filigreed Shadow Circlet (+24.4) as the one built for him. On PvE weights
-the dungeon suggested first is the City of Dalaran as Shadow, Razorfen
-Kraul as Holy.
+Filigreed Shadow Circlet (+24.4) as the one built for him. At 36 with the cloak
+slot empty, Shadow gets Scarlet Monastery's Library first and Holy gets Razorfen Kraul.
 
 ### Checked against published gear tables
+
+The all-spec model puts 721 of 845 wearable reference picks in its top three for the slot. It labels 728 as fitting the spec or shared gear, and flags all 12 deliberately off-role examples. Shield tanks use measured physical survival and the damage a five-person party gains from the swap. Protection Warrior puts 26 of 30 reference items in its top three, and Protection Paladin puts 26 of 28 there. The table comparisons below record earlier releases.
 
 `tools/gearfit_check.py` scores the model against levelling and pre-raid
 tables for every class and spec (`tests/data/gearfit-refs.json`: item IDs,
@@ -718,19 +680,17 @@ The disagreements, decided one by one (no tuning to match a table):
   `wow-bags`. Such an upgrade has one source, the bag or the bank ("equip
   it"), and stays listed past the three-a-slot cap. Something picked up
   since the last logout isn't there yet.
-- **Random-suffix items** ("of the Owl") keep their stats in the item link,
-  which Syndicator saves without them. A worn one scores on the stats
-  Battle.net's armory shows for it (the exporter's
-  `wow_character_equipped_stat`, when the character is on Battle.net and
-  wears the same item as at its last read). Otherwise, and for a
-  random-suffix drop or bag item, it scores on its *likely* suffix: the
-  median, by your weights, of what the fixed-stat items of the same slot,
-  quality and item level (±2) carry beyond armor and damage. Blizzard gives
-  a suffix the same stat budget, so half the suffixes it could roll are
-  worth less to you and half more. Against a guessed worn item the gain
-  shows in points, not percent, and those rows sort after the others. The
-  Auction House never offers a random-suffix item: its price is the
-  cheapest suffix listed, whatever the stats.
+- **Random-suffix items.** For worn gear the server uses Battle.net's stats for the same item
+  or decodes the bonus ID in the addon's item link. On build 1.60.1.71139, ItemBonus list
+  12746 names ItemNameDescription 14326, “of the Elder”. Its stat allocations are 7266 for
+  Intellect, 4106 for Spirit and 3725 for spell damage and healing. An item-level 30 cloak
+  has 6 points in RandPropPoints (Good_2). Multiplying each allocation by 6/10000 and rounding
+  gives 4 Intellect, 2 Spirit and 2 spell damage and healing. The shipper sends the IDs from
+  Syndicator, Altoholic and ForeverDB. The server fetches the tables for the item catalogue's
+  build in the background. With no matching stats the slot says “Suffix stats unknown” and
+  drops out of rankings, gains and the gear score.
+  Drop and bag candidates still use the median of fixed-stat peers of the same slot, quality and
+  item level (±2). Auction advice skips random-suffix items because the listing can be for any roll.
 - **Talent ranks.** Polestar reads ranks that change weights (Mental
   Dexterity, which turns an Enhancement shaman's Intellect into attack
   power); the server only uses points per tree, as of Battle.net's last

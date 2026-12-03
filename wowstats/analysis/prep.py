@@ -19,6 +19,7 @@ import bisect
 import hashlib
 import json
 import math
+import os
 import re
 import sqlite3
 from datetime import UTC, datetime
@@ -199,7 +200,9 @@ from wowstats.stores import (
 # 36 (levelling weights, issue #491): below 60 gear and upgrade_candidates score,
 # share and fit with our levelling table (wowstats.levelweights) for the 22
 # modelled specs, not ForeverDB's one Leveling table.
-PREP_VERSION = 36
+# 37 (#510): a worn random-suffix base is told by the item table, not its name.
+# 40: every spec uses the same level-aware scoring profiles in stored gear and upgrade facts.
+PREP_VERSION = 40
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -522,7 +525,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "first_t": "earliest of turnin_t, loot_t and craft_t (null when no record names the item)",
         "first_level": "the character's level at first_t",
         "scored_for": "the spec the gear advice scores for (the player's WEIGHTS setting, else the talents)",
-        "score": "the item's score for that spec (ForeverDB.net's weights; NULL when the item isn't known)",
+        "score": "the item's score for that spec (the gear score's weights: our levelling profiles below 60, "
+                 "PvE or PvP at 60; NULL when the item isn't known)",
         "bis_pct": "the item's score as a percent of the best the slot can hold at this level for that spec "
                    "(100: the best; NULL when there is nothing to measure against)",
         "fit": "how the item fits that spec: yes (built for it), any (fits every spec), spec (built for another "
@@ -642,11 +646,14 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "spell_id": "the rank's spell", "copper": "its price now, copper; NULL when only an upper bound or nothing",
         "basis_kind": "game price, forever price, estimated, classic table (upper bound) or none",
         "table_copper": "the bundled table's price: Forever's list price, else Classic's; NULL without one"}),
-    "upgrade_candidates": ("Every gear upgrade the player's own gear advice finds (ForeverDB.net's weights for "
-                           "the spec the player chose, Leveling mode, items within 3 levels), one row per item and "
+    "upgrade_candidates": ("Every gear upgrade the player's own gear advice finds (the gear score's weights: ours "
+                           "below 60, PvE or PvP at 60; the spec the player chose, Leveling mode, "
+                           "items within 3 levels), one row per item and "
                            "source. Facts of the advice, no ranking: join on instance or zone to compare places.", {
         "item_id": "item id", "name": "item name", "quality": "0 poor .. 5 legendary",
-        "slot_name": "the slot it would go in", "gain": "score gain over what is worn (ForeverDB.net's weights)",
+        "slot_name": "the slot it would go in",
+        "gain": "score gain over what is worn (the gear score's weights: our levelling profiles below 60, "
+                "PvE or PvP at 60)",
         "gain_share_pct": "the gain as a share of the whole worn gear's score, percent",
         "req_level": "level the item (or its source) needs", "now": "1 when wearable at the current level",
         "fills_empty": "1 when the slot is empty now", "with_item_id": "for a weapon: the item it is paired with",
@@ -3688,7 +3695,12 @@ def catalog_mark() -> str | None:
     had loaded the catalog. Now that copy is built again the first time it
     is read with the catalog there, and again on a new game build."""
     cat = _held_catalog()
-    return None if cat is None else f"{cat.build}:{len(cat.cards)}"
+    from wowstats import itemsuffix
+
+    parts = [f"{cat.build}:{len(cat.cards)}"] if cat is not None else []
+    if build := itemsuffix.mark(os.environ):
+        parts.append(f"suffixes-{build}")
+    return ":".join(parts) or None
 
 
 def _item_values(db, cards) -> None:

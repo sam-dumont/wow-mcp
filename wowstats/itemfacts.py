@@ -363,7 +363,10 @@ class Facts:
                 "IconFileDataID": f.get("icon", 0)}
         cards = itemcard.build_cards([sparse], [item], icons or {}, {}, subclasses or {},
                                      {str(f["id"]): {"stats": self.stats(f)}})
-        return cards.get(f["id"])
+        card = cards.get(f["id"])
+        if card and f["class"] in (2, 4):
+            card["effect"] = "Proc and on-use data unavailable for this hotfix item."
+        return card
 
 
 class Store:

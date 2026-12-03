@@ -313,6 +313,19 @@ def test_wanted_is_every_characters_needs(run_app, tmp_path):
     assert app.assets.wanted() == got
 
 
+def test_shipper_can_get_outfit_files_while_the_dashboard_is_rebuilding(run_app, tmp_path):
+    from wowstats import prebuilt
+
+    w.fill(tmp_path / "assets")
+    app = full(tmp_path)
+    app.prebuilt.watched = True
+    with pytest.raises(prebuilt.Rebuilding):
+        app.chars()
+    assert w.FX.CHAR_M2 in app.assets.wanted()
+    with pytest.raises(prebuilt.Rebuilding):
+        app.chars()
+
+
 def test_the_publisher_reads_each_persons_files_through_the_share_port(several, tmp_path):  # noqa: F811
     """The publisher's pod has no disk of the full view's: it reads one
     person's tables and files from the share port, with its token, under

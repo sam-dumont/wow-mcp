@@ -146,6 +146,7 @@ def test_worn_items_in_the_gear_sheet_shape(shipper, tmp_path):
     assert (head["slot"], head["slot_name"], head["name"], head["enchant_id"]) == (1, "Head", "Fixture Circlet", 1503)
     # An id alone is an item without an enchant: known none, 0.
     assert (chest["slot"], chest["slot_name"], chest["enchant_id"]) == (5, "Chest", 0)
+    assert "bonus_ids" not in chest
     assert main["slot_name"] == "Main hand"
 
 

@@ -7,20 +7,13 @@ its own share string,
     FLB1;CLASS;spec;setup;60:key=value,...;Name
 
 and a Pawn scale tag, ( Pawn: v1: "Name": Class=Priest, Spec=Shadow, ... ).
-This writes both from ForeverDB.net's weights (data/foreverdb-weights.json,
-the ones wowstats.gear scores with), so the addon ranks items the way the
-gear page does. Nothing of the addon is in here: its licence keeps its code
+Both formats read the gear scorer's weights for the same level and spec.
+Nothing of the addon is in here: its licence keeps its code
 and data its own, so only the text format it reads is followed, written from
 what its own exported strings and in-game import say.
 
-Brackets: in the Leveling mode, a spec our levelling table covers
-(wowstats.levelweights, docs/level-weights.md) sends its six brackets
-(1-10 ... 51-59) and ForeverDB's table at 60, in the addon's own bracket
-syntax (`upTo:key=value,...` separated by "/"); the addon picks the
-character's bracket as it levels. Pawn has one scale: the character's
-level's. Every other spec and mode: one bracket up to 60. The
-name keeps "ForeverDB" (its licence's attribution term, GPL-3.0 7(b)); the
-page says "Data from ForeverDB.net" next to the buttons.
+All 27 specs export six levelling brackets and their selected level-60
+profile. Pawn carries one scale for the requested level.
 
 Units. On Forever the gear's hit, crit, expertise, dodge, parry and block
 are flat "+X%" lines. ForeverDB weighs them per point of rating and scores a
@@ -47,7 +40,7 @@ from wowstats import gear, levelweights
 
 FORMATS = ("pawn", "flb")
 MAX_LEVEL = 60
-CREDIT = {"name": "ForeverDB.net", "url": "https://foreverdb.net", "text": "Data from ForeverDB.net"}
+CREDIT = gear.CREDIT
 
 # The addon's weapon setups, by the names its strings carry.
 SETUPS = {"twohand": "Two-hander", "dualwield": "Dual wield", "shield": "One-hander and shield",
@@ -72,7 +65,7 @@ PAWN_SPECS = {
 
 @dataclass(frozen=True)
 class Map:
-    """One ForeverDB weight key in the addon's terms: `flb` and `pawn` are
+    """One scoring weight key in the addon's terms: `flb` and `pawn` are
     (key, factor) pairs, the weight there being ours times the factor.
     `why`: why it maps so, or why nothing does."""
 
@@ -173,44 +166,31 @@ def _fmt(v: float) -> str:
     return "0" if s in ("-0", "") else s
 
 
-def _weights(cls: str, spec: str, mode: str) -> tuple[dict, dict]:
-    data = gear.weights_data() or {}
-    entry = ((data.get("specs") or {}).get(cls) or {}).get(spec)
-    if not entry:
-        raise ExportError(f"no ForeverDB weights for {cls} {spec}")
-    w = entry.get(mode)
-    if not w:
-        raise ExportError(f"no {gear.MODES.get(mode, mode)} weights for {cls} {spec}")
-    return w, entry
-
-
 def bracket_weights(cls: str, spec: str, mode: str, level: int | None) -> dict:
-    """The weights the gear page scores with at `level`, in ForeverDB's keys:
-    ForeverDB's table, with our levelling table's bracket on top in the
-    Leveling mode below 60 for a modelled spec (wowstats.levelweights)."""
-    w, _entry = _weights(cls, spec, mode)
-    model = levelweights.for_level(cls, spec, level) if mode == "lvl" and level else None
-    return gear.on_model_scale(w, model["weights"]) if model else dict(w)
+    level = 60 if level is None else level
+    profile = levelweights.profile(cls, spec, level, gear.mode_at_level(mode, level))
+    if not profile:
+        raise ExportError(f"no gear weights for {cls} {spec}")
+    weights = dict(profile["weights"])
+    if cls == "HUNTER" and level < 60:
+        weights["rdps"] = weights.pop("dps", 0)
+    return weights
 
 
 def level_brackets(cls: str, spec: str, mode: str) -> list[tuple[int, dict]]:
-    """(up to level, weights) for the addon's brackets: our levelling
-    table's six brackets for a modelled spec in the Leveling mode, then
-    ForeverDB's table at 60; ForeverDB's alone otherwise."""
+    """Six levelling brackets followed by the chosen level-60 profile."""
     d = levelweights.data() or {}
     s = (d.get("specs") or {}).get(f"{cls}/{spec}") or {}
-    out = []
-    if mode == "lvl" and s.get("status") == "modelled":
-        out = [(b["to"], bracket_weights(cls, spec, mode, b["to"])) for b in s.get("brackets") or []]
-    return out + [(MAX_LEVEL, bracket_weights(cls, spec, mode, None))]
+    limits = [b["to"] for b in s.get("brackets") or []] or [MAX_LEVEL - 1]
+    return [(limit, bracket_weights(cls, spec, mode, limit)) for limit in [*limits, MAX_LEVEL]]
 
 
 def addon_weights(cls: str, spec: str, mode: str, w: dict | None = None) -> tuple[dict, dict, list[str]]:
-    """Our weights (`w`, else ForeverDB's table) in the addon's terms ->
+    """Our weights (`w`, else the cap profile) in the addon's terms ->
     (flb {key: value}, pawn {name: value}, notes). Keys come out in
     MAPPING's order."""
     if w is None:
-        w, _entry = _weights(cls, spec, mode)
+        w = bracket_weights(cls, spec, mode, None)
     hunter = cls == "HUNTER"
     flb: dict[str, float] = {}
     pawn: dict[str, float] = {}
@@ -224,11 +204,6 @@ def addon_weights(cls: str, spec: str, mode: str, w: dict | None = None) -> tupl
         v = w.get(key) or 0
         if not v:
             continue
-        if key == "dps" and hunter:
-            # ForeverDB's dps is a hunter's ranged weapon (wowstats.gear weights_for: rdps).
-            put(flb, (("rangedDps", 1),), v)
-            put(pawn, (("RangedDps", 1),), v)
-            continue
         if key == "dmgheal":
             put(flb, m.flb, v)
             pawn["SpellPower"] = v - (w.get("sp") or 0) - (w.get("heal") or 0)
@@ -237,26 +212,30 @@ def addon_weights(cls: str, spec: str, mode: str, w: dict | None = None) -> tupl
         put(pawn, m.pawn, v)
         if m.note and m.note not in notes:
             notes.append(m.note)
+    if "rdps" in w:
+        flb["rangedDps"] = pawn["RangedDps"] = w["rdps"]
+    if "ohdps" in w:
+        flb["ohDps"] = w["ohdps"]
+        pawn["OffHandDps"] = w["ohdps"] - w.get("dps", 0)
     if hunter and w.get("hitRating"):
         put(flb, RANGED_HIT.flb, w["hitRating"])
         notes.append(RANGED_HIT.note)
-    unknown = sorted(k for k in w if k not in MAPPING)
+    unknown = sorted(k for k in w if k not in MAPPING and k not in ("ohdps", "rdps"))
     if unknown:  # tests/test_gearexport.py keeps this empty
-        raise ExportError("no mapping for ForeverDB weight " + ", ".join(unknown))
-    return ({k: v for k, v in flb.items() if v}, {k: v for k, v in pawn.items() if v}, notes)
+        raise ExportError("no addon mapping for gear weight " + ", ".join(unknown))
+    flb = {k: v for k, v in flb.items() if v or (k == "ohDps" and w.get("dps"))}
+    return flb, {k: v for k, v in pawn.items() if v}, notes
 
 
 def default_setup(cls: str, spec: str) -> str:
-    """The setup the string names: ForeverDB's style for the spec (casters,
+    """The setup the string names: the model's weapon style (casters,
     healers and hunters: a two-hander, as the addon shows first for them)."""
-    _w, entry = _weights(cls, spec, gear.DEFAULT_MODE)
-    return STYLE_SETUP.get(entry.get("style") or "any", "twohand")
+    return STYLE_SETUP[levelweights.weapon_style(cls, spec)]
 
 
 def profile_name(mode: str) -> str:
-    """ "ForeverDB Leveling": the credit stays in the name (the addon keeps
-    24 characters and refuses ; | and ")."""
-    return f"ForeverDB {gear.MODES[mode]}"
+    """Profile label for the addon import dialog."""
+    return f"wow-stats {gear.MODES[mode]}"
 
 
 def flb_string(cls: str, spec: str, mode: str, setup: str | None = None) -> str:
@@ -276,7 +255,7 @@ def flb_string(cls: str, spec: str, mode: str, setup: str | None = None) -> str:
 def pawn_string(cls: str, spec: str, mode: str, level: int | None = None) -> str:
     """One scale (Pawn has no levels): the weights for `level`."""
     mode = gear.mode_key(mode)
-    _flb, pawn, _notes = addon_weights(cls, spec, mode, bracket_weights(cls, spec, mode, level))
+    _flb, pawn, _notes = addon_weights(cls, spec, mode, bracket_weights(cls, spec, mode, level or MAX_LEVEL))
     head = [f"Class={cls[:1]}{cls[1:].lower()}"]
     if PAWN_SPECS.get(cls, {}).get(spec):
         head.append(f"Spec={PAWN_SPECS[cls][spec]}")

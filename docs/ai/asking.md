@@ -63,9 +63,7 @@ terms keep it 30 days at most, and a chat keeps a tool's answer as long as the c
 that's your call. Anything no addon records, the tools call "not known" instead of guessing.
 Whatever the assistant reads, your AI provider receives: it's in your chat.
 
-Gear answers score in the mode picked on your gear page (Leveling unless you changed it), on
-[ForeverDB.net](https://foreverdb.net)'s weights. Ask "and for PvP?" and that one answer uses
-PvP weights (the `gear` tool's `mode`); the page keeps its pick. It also hands you the same
+The AI scores gear with the same profile as your gear page. Through level 59 it uses your spec's levelling bracket. At 60 it uses PvE by default. Ask "and for PvP?" to see the level-60 battleground comparison for that call. It also hands you the same
 Forever Leveling BiS or Pawn string as the gear page's copy buttons
 ([Gear and upgrades](../players/gear.md)).
 

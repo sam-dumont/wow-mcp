@@ -131,9 +131,8 @@ pace. [Overview and next moves](players/overview.md).
 
 ### What are "points" in the upgrades?
 
-An item's score for your spec on [ForeverDB.net](https://foreverdb.net)'s stat weights, the
-number that compares a helmet with a ring. The **Weights** pick on the gear page sets what they
-value: Leveling (the default: Stamina, armour and a caster's wand count for more), PvP or PvE.
+Points measure what an item's stats contribute to your spec. The gear page uses your levelling bracket
+through 59. At 60 it uses PvE unless you select PvP.
 The page turns them into the slot's BiS: the badge on an item's icon is its share of the best
 item you can get for that slot at your level, and "70% → 91% on your head" is that share for what you wear
 now, then with the item ("empty → 91%" when nothing is there). An item with nothing to
@@ -141,7 +140,7 @@ measure against keeps its points ("+4.3 points"). [Gear and upgrades](players/ge
 
 ### I changed my weights in Polestar and nothing moved
 
-On purpose: the scores use ForeverDB.net's weights only. Polestar's Adjust weights, its Stat
+On purpose: the scores use the spec’s levelling profile through 59 and its PvE or PvP profile at 60. Polestar's Adjust weights, its Stat
 weights spec and its smallest upgrade are not read. Pick the spec and the mode on the gear
 page instead; your AI's `gear` answers follow the same pick.
 

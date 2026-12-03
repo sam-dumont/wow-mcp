@@ -310,21 +310,30 @@ function httpError(r, body) {
   e.status = r.status;
   return e;
 }
-async function getJSON(url) {
+async function getJSON(url, { current, waiting } = {}) {
   if (SEALED) return JSON.parse(new TextDecoder().decode(await fetchSealed(url)));
   const release = hold();
   try {
-    const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-    let body = null;
-    try { body = await r.json(); } catch (e) { body = null; }
-    if (!r.ok) {
+    let delay = 0;
+    for (;;) {
+      const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      let body = null;
+      try { body = await r.json(); } catch (e) { body = null; }
+      if (r.ok) return body;
+      if (current && r.status === 503 && body?.rebuilding) {
+        if (!current()) return null;
+        if (waiting) waiting(body.line);
+        delay = Math.max(Number(r.headers.get('Retry-After')) || 5, Math.min(30, delay * 2));
+        await new Promise(resolve => setTimeout(resolve, Math.max(1, delay) * 1000));
+        if (!current()) return null;
+        continue;
+      }
       // A login in front (reverse proxy, OIDC) answers a lapsed session with a
       // redirect fetch can't follow across origins: reload so the browser logs in.
       if (r.type === 'opaqueredirect' || r.status === 0) location.reload();
-      if (r.status === 503 && body && body.rebuilding) rebuilding(body, r);
+      if (r.status === 503 && body && body.rebuilding) rebuilding(body, r, url);
       throw httpError(r, body);
     }
-    return body;
   } finally {
     release();
   }
@@ -335,8 +344,9 @@ window.wowGetJSON = getJSON;
 // a 503 with Retry-After): one placeholder in place of the tabs' content,
 // the server's own line, asked again after Retry-After, and the page drawn
 // again once the answers are in. The header and the tabs stay.
-const rebuild = { el: null, timer: null, release: null };
-function rebuilding(body, r) {
+const rebuild = { el: null, timer: null, release: null, pending: new Set() };
+function rebuilding(body, r, url) {
+  rebuild.pending.add(url);
   if (!rebuild.el) {
     rebuild.el = h('section', { id: 'rebuilding', class: 'plate banner rebuildbox', role: 'status', 'aria-live': 'polite' });
     const first = $('#home') || $('#main');
@@ -346,22 +356,28 @@ function rebuilding(body, r) {
   document.body.classList.add('rebuilding');
   const since = body.since ? ` Started at ${timeFmt.format(new Date(body.since))}.` : '';
   fill(rebuild.el, h('h1', { text: 'Rebuilding' }), h('p', { text: body.line + since }));
-  clearTimeout(rebuild.timer);
   const wait = Math.max(1, Number(r.headers.get('Retry-After')) || 5);
-  rebuild.timer = setTimeout(rebuildCheck, wait * 1000);
+  if (rebuild.timer === null) rebuild.timer = setTimeout(rebuildCheck, wait * 1000);
 }
 async function rebuildCheck() {
   let r = null;
   let body = null;
+  // The saved spec, character and other panels can finish at different
+  // stages. Only a response for the URL that failed clears that wait.
+  const url = rebuild.pending.values().next().value;
   try {
-    // The character's own answer (the roster isn't held while the set builds).
-    const url = state.char ? api('char', { name: state.char }) : api('chars');
     r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     try { body = await r.json(); } catch (e) { body = null; }
   } catch (e) { r = null; }
-  if (r && r.status === 503 && body && body.rebuilding) return rebuilding(body, r);
+  rebuild.timer = null;
+  if (r && r.status === 503 && body && body.rebuilding) return rebuilding(body, r, url);
   if (!r || !r.ok) {  // offline, or the server's own failure: asked again, the page says the rest
     rebuild.timer = setTimeout(rebuildCheck, 5000);
+    return;
+  }
+  rebuild.pending.delete(url);
+  if (rebuild.pending.size) {
+    rebuild.timer = setTimeout(rebuildCheck, 0);
     return;
   }
   rebuild.el.remove();
@@ -1560,14 +1576,14 @@ function renderMetaFull(a) {
 async function loadMeta(name) {
   const current = latestRequest('meta');
   try {
-    const a = await getJSON(api('meta', { name }));
+    const a = await getJSON(api('meta', { name }), { current });
     if (current()) renderMetaFull(a);
   } catch (e) { /* the paragraph stays */ }
 }
 
 // ------------------------------------------------------------ gear advice
 
-// ForeverDB.net's weights, scored by the server (/api/gear): per slot the
+// The server scores the active profile (/api/gear): per slot the
 // best item at this level and the next one coming, then the upgrades in order.
 
 const specKey = (c) => `wow-gear-spec:${c}`;
@@ -1866,7 +1882,7 @@ function bisCmp(x, y) {
 // number, so the colour is never the only signal. Colours: --bis-* in base.css.
 // Whose weights every score and badge uses (wowstats/gear.py CREDIT): shown
 // wherever a score is, with the link.
-const WEIGHTS_CREDIT = { text: 'Weights: ForeverDB.net', url: 'https://foreverdb.net' };
+const WEIGHTS_CREDIT = { text: 'Weights from wow-stats', url: 'https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md' };
 function creditEl(src, mode) {
   const c = src && src.url ? src : WEIGHTS_CREDIT;
   return h('span', { class: 'wcredit' }, mode ? `${mode} · ` : '',
@@ -2122,6 +2138,9 @@ function dollBadges(slots, src, mode, badges) {
     const li = document.querySelector(`#gear .slot[data-slot="${sl.slot}"]`);
     const st = sl.standing;
     const frame = li && li.querySelector('.ifr');
+    if (sl.current?.random_suffix && sl.current.score == null && frame) {
+      li.querySelector('.imeta').after(h('span', { class: 'ibis ibisline', text: 'Suffix stats unknown' }));
+    }
     // Nothing for the slot matters much (gear.py mark_negligible): no badge,
     // the plain line under the item unless the slot's best already says it.
     if (st && st.negligible && li && !sl.best && !li.classList.contains('empty')) {
@@ -2160,7 +2179,7 @@ function scoringControls(a) {
   const md = a.mode || { key: 'lvl', label: 'Leveling', choices: [] };
   if (STATIC) {
     return [h('span', { class: 'specpick', text: `Scored for ${a.spec.label}` }),
-      h('span', { class: 'specpick', text: `${md.label} weights` })];
+      h('span', { class: 'specpick', text: `${md.label} mode` })];
   }
   // "Automatic" drops the page's own choice: Polestar's setting, the
   // player's pick or the class default decide again.
@@ -2173,8 +2192,8 @@ function scoringControls(a) {
     saveSpec(a.char, sel.value);
     loadAdvice(a.char);
   });
-  // Leveling (the default), PvP or PvE: ForeverDB's three weight tables.
-  const msel = h('select', { id: 'gearmode', 'aria-label': 'Weights for' },
+  // The server exposes Leveling during the climb and the two endgame modes at 60.
+  const msel = h('select', { id: 'gearmode', 'aria-label': 'Gear mode' },
     (md.choices || []).map((c) => h('option', { value: c.key, text: c.label, selected: c.key === md.key })));
   msel.addEventListener('change', async () => {
     if (state.char !== a.char) return;
@@ -2183,7 +2202,7 @@ function scoringControls(a) {
     if (current()) loadAdvice(a.char);
   });
   // PvP rewards (honor rank and battleground reputation gear): counted or
-  // not; always counted in the PvP weights, so the box is ticked and locked there.
+  // not; always counted in PvP mode, so the box is ticked and locked there.
   const pr = a.pvp_rewards || { on: false, forced: false };
   const pbox = h('input', { type: 'checkbox', id: 'gearpvp', checked: !!pr.on, disabled: !!pr.forced });
   pbox.addEventListener('change', async () => {
@@ -2194,10 +2213,11 @@ function scoringControls(a) {
   });
   const pvpPick = h('label', {
     class: 'specpick pvppick',
-    title: pr.forced ? 'PvP weights: PvP rewards always count, and they are easy' : 'Honor rank and battleground reputation gear',
+    title: pr.forced ? 'PvP mode: PvP rewards always count, and they are easy' : 'Honor rank and battleground reputation gear',
   }, pbox, h('span', { text: 'PvP rewards' }));
   return [h('label', { class: 'specpick' }, h('span', { text: 'Scored for' }), sel),
-    h('label', { class: 'specpick' }, h('span', { text: 'Weights' }), msel), pvpPick];
+    md.choices?.length === 1 ? h('span', { class: 'specpick', text: md.label }) :
+      h('label', { class: 'specpick' }, h('span', { text: 'Mode' }), msel), pvpPick];
 }
 
 // One short line for where an upgrade comes from: the kind, the place, and
@@ -2279,7 +2299,8 @@ function renderAdvice(a) {
     const row = body.querySelector(`[data-up="${p.best.slot}-${p.best.item_id}"]`);
     if (row && !body.querySelector('#' + id)) row.id = id;
   }
-  const none = a.slots.filter((sl) => !sl.best && !sl.next && sl.current).map((sl) => sl.slot_name);
+  const none = a.slots.filter((sl) => !sl.best && !sl.next && sl.current &&
+    !(sl.current.random_suffix && sl.current.score == null)).map((sl) => sl.slot_name);
   // The BiS counts gear nobody says where to get (wowstats/gear.py
   // unsourced; owner 2026-11-24), and gear only a reputation or a PvP rank
   // gives out of reach, and long shots (item_effort): listed apart, with its source or "where: unknown", never
@@ -2600,7 +2621,12 @@ async function loadAdvice(name) {
   const mode = unsavedMode.get(name) || '';
   const pvp = unsavedPvp.has(name) ? (unsavedPvp.get(name) ? '1' : '0') : '';
   try {
-    const a = await getJSON(api('gear', STATIC ? { name } : { name, spec, mode, pvp }));
+    const a = await getJSON(api('gear', STATIC ? { name } : { name, spec, mode, pvp }), {
+      current, waiting: line => {
+        const box = $('#advice');
+        if (box) fill(box, h('p', { role: 'status', text: line }));
+      },
+    });
     if (current()) renderAdvice(a);
   } catch (e) {
     const box = $('#advice');
@@ -5437,8 +5463,10 @@ function renderSourceVersions(config) {
   add('ForeverDB.net item sources', v.foreverdb?.data_version);
   add('ForeverDB.net addon', v.foreverdb?.addon_version);
   add('ForeverDB.net client', v.foreverdb?.build);
-  add('ForeverDB.net stat weights', v.foreverdb?.weights_data_version);
-  add('Stat weights fetched', v.foreverdb?.weights_fetched);
+  add('Gear model · client build', v.gear_weights?.client_build);
+  add('Gear model · specs', v.gear_weights?.specs);
+  add('ForeverDB.net set bonuses', v.foreverdb?.weights_data_version);
+  add('Set bonuses fetched', v.foreverdb?.weights_fetched);
   add('ForeverDB.net fingerprint', v.foreverdb?.fingerprint);
   add('Oldest KB statement review', v.kb_statement_reviews?.oldest);
   add('Newest KB statement review', v.kb_statement_reviews?.newest);
@@ -5545,9 +5573,10 @@ async function newsCheck() {
   const release = hold();
   try {
     // Its own fetch, not getJSON: a lapsed login must not reload the page.
-    const r = await fetch(api('char', { name }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const url = api('char', { name });
+    const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     const d = r.ok || r.status === 503 ? await r.json() : null;
-    if (r.status === 503 && d && d.rebuilding) rebuilding(d, r);  // new data: the page waits for its rebuild
+    if (r.status === 503 && d && d.rebuilding) rebuilding(d, r, url);  // new data: the page waits for its rebuild
     else if (r.ok && d && current() && news.shown && newsSig(d) !== news.shown) newsShow();
   } catch (e) { /* offline or logged out: the next check asks again */ }
   release();

@@ -87,7 +87,7 @@ def test_score_main_and_off_hand(fury):
 
 def test_no_value_counts_nothing_and_says_so(fury):
     info = {"inv": 12, "stats": {"sta": 5}, "effect": {"not_counted": "the simulator has no code for it"}}
-    assert gear.score_with(info, fury) == pytest.approx(5 * fury["sta"])
+    assert gear.score_with(info, fury) == pytest.approx(5 * fury.get("sta", 0))
     line = gear.effect_note(info, fury)["effect"]
     assert "not counted" in line and "no code" in line
 
@@ -133,14 +133,16 @@ def test_on_use_stats_and_mana_need_no_fights():
 
 
 def test_a_stat_the_weights_ignore_is_not_shown_as_scored():
-    """Protection's weights have no attack power: a value in it adds nothing, and the card says so."""
+    """Restoration's healing profile gives attack power zero: a value in it adds nothing, and the card says so."""
     ref = gear.reference()
-    prot = gear.weights_for(ref, "WARRIOR", "protection", gear.DEFAULT_MODE, None)[0]
+    prot = gear.weights_for(ref, "DRUID", "restoration", gear.DEFAULT_MODE, None)[0]
     assert not gear.stat_weight(prot, "ap")
-    info = {"inv": 13, "class": 2, "stats": {}, "effect": {"m": {"WARRIOR/protection": {"stat": "ap", "main": 307}}}}
+    info = {"inv": 13, "class": 2, "stats": {}, "effect": {"m": {"DRUID/restoration": {"stat": "ap", "main": 307}}}}
     assert gear.score_with(info, prot) == 0
     line = gear.effect_note(info, prot)["effect"]
     assert "adds nothing to this spec's score" in line and "scored as" not in line
+    detail = {"stats": {"ap": 307}, "parts": ["simulated"], "missing": ["needs your combat log"]}
+    assert "needs your combat log" in itemeffects.note(detail, lambda _: 0)
 
 
 def test_the_card_shows_the_hand_it_is_scored_in(fury):
@@ -176,7 +178,19 @@ def test_measures_from_a_prepared_copy():
     assert itemeffects.measures(None) is None
     eff = {"facts": [{"type": "when_struck", "trigger_spell": 1, "chance": 0.05, "icd_s": 0,
                       "rate_source": "client", "lands": "health", "health": 100}]}
-    assert "3 fights at level 10" in itemeffects.note(itemeffects.value(eff, None, False, m))
+    note = itemeffects.note(itemeffects.value(eff, None, False, m))
+    assert "lower bound from melee swings" in note and "3 fights at level 10" in note
+
+    # Ding in the same login. The old level's last gap never becomes the new level's first interval.
+    rows += [rec(95, "level", level=11)]
+    for t in (110, 140):
+        rows.append(fight(t, 10, [creature(1, 11, 1000, 9.0)], taken=[melee]))
+    cp = copies.build(rows, CHAR)
+    try:
+        newest = itemeffects.measures(cp)
+        assert (newest["level"], newest["fights"], newest["cycle_s"]) == (11, 2, 20.0)
+    finally:
+        cp.close()
 
 
 def test_check_names_what_moved(doc):

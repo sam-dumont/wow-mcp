@@ -1,5 +1,4 @@
-"""Gear advice: ForeverDB.net's scoring, on the server, over the game's own
-item data.
+"""Gear advice using the game's item data and the generated per-spec profiles.
 
 What each slot holds now, the best item the character can get at its level
 (and the next one coming within a few levels), the gain in percent, and where
@@ -14,22 +13,18 @@ by tools/gear_reference/: where gear comes from (its quests, drops and
 crafts; Polestar's release Codex) and the class rules (who wears what); its own item table
 isn't read. The quest rewards it leaves out come from forever-db
 (data/forever-reference.json `gear_quests`). data/foreverdb-weights.json,
-written by tools/foreverdb_weights/: the stat weights per class, spec and
-mode (Leveling, PvP, PvE) and each set piece's share of its set's bonuses,
-from ForeverDB.net (credited wherever a score shows: CREDIT).
+supplies optional set bonus stats. data/level-weights.json supplies all scoring profiles.
 GEAR_REFERENCE_FILE points at another gear file; `off` turns gear advice off.
 
-The score is ForeverDB's (score_with): each stat times its weight, "% hit"
+The score (score_with) sums each stat times its weight, "% hit"
 and "% crit" lines as ratings (PCT_RATING), school damage on top of spell
 power, weapon DPS for the hands (ranged for hunters), a wand's DPS where the
 mode weighs it, armour, the set share; a proc or on-use effect as the stat
 wowstats.itemeffects prices it (WoWSims Forever's level-60 value, or the
 client tables' facts), never a guess: one it can't value counts zero and
 says so.
-tests/test_gear_foreverdb.py checks it against ForeverDB's own scores. What
-the server can't see stays out: no weapon skills (every weapon the class can
-train counts), no random "of the Owl" suffix stats (the client's
-C_Item.GetItemStats has them, the item table does not). The bags and the bank
+The archived ForeverDB comparison has its own test. Every trainable weapon counts.
+Worn random suffixes use the exact roll from the item link when available. The bags and the bank
 come from the shipper's wow-bags (Syndicator): an item held there is a
 candidate, its only source the bag or the bank (`held`), since getting it
 again is no errand.
@@ -57,6 +52,7 @@ from wowstats import (
     endgame,
     forever,
     itemeffects,
+    itemsuffix,
     levelweights,
     quests,
     questwork,
@@ -97,7 +93,8 @@ PCT_RATING = {"hit": ("hitRating", 10), "spellHit": ("hitRating", 10), "crit": (
 MODES = {"lvl": "Leveling", "pvp": "PvP", "pve": "PvE"}
 DEFAULT_MODE = "lvl"
 MODE_NAMES = {"lvl": "lvl", "leveling": "lvl", "levelling": "lvl", "pvp": "pvp", "pve": "pve", "raid": "pve"}
-CREDIT = {"name": "ForeverDB.net", "url": "https://foreverdb.net", "text": "Weights: ForeverDB.net"}
+CREDIT = {"name": "wow-stats gear weights", "url": "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md",
+          "text": "Weights from wow-stats"}
 # Where an item comes from, when ForeverDB's data says it (every source with
 # `via: foreverdb`): the licence's attribution, with its link, wherever one
 # shows (wowstats.mcp.tools.call adds it as `where_source`; web/app.js
@@ -216,14 +213,14 @@ class Reference:
 
     def meta(self) -> dict:
         d = self.data
-        src = (self.weights or {}).get("source") or {}
         return {"polestar": (d.get("polestar") or {}).get("version"), "tag": (d.get("polestar") or {}).get("tag"),
                 "leveling": d.get("leveling"), "item_stats": d.get("item_stats"),
-                "weights": {k: src.get(k) for k in ("name", "url", "build", "fetched")}}
+                "weights": dict(CREDIT)}
 
     def spec_weights(self, cls: str, key: str) -> dict | None:
-        """The spec's entry in the weights file: {pve, lvl, pvp, style, role, ...}."""
-        return ((self.weights.get("specs") or {}).get(cls) or {}).get(key)
+        """Archived ForeverDB entry for research comparisons. Gameplay uses weights_for."""
+        archive = self.weights if "specs" in self.weights else (weights_data() or {})
+        return ((archive.get("specs") or {}).get(cls) or {}).get(key)
 
 
 _LOCK = threading.Lock()
@@ -255,10 +252,10 @@ def reference() -> Reference:
             except (OSError, ValueError):
                 continue
             if isinstance(data, dict) and data.get("schema") == 1 and data.get("items"):
-                fdb = weights_data()
-                if fdb is None:
-                    ref = Reference(False, "no stat weights file (data/foreverdb-weights.json) in this install")
+                if levelweights.data() is None:
+                    ref = Reference(False, "no gear scoring profiles (data/level-weights.json) in this install")
                     break
+                fdb = _read_weights(sets_only=True) or {}  # Optional item-set facts.
                 game = game_items()
                 if game is None:
                     ref = Reference(False, "no item data file (data/game-items.json) in this install")
@@ -546,23 +543,29 @@ def game_items() -> dict | None:
         return _GAME[0]
 
 
+def _read_weights(*, sets_only: bool) -> dict | None:
+    for path in WEIGHTS_FILES:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or data.get("schema") != 1:
+            continue
+        if sets_only and isinstance(data.get("sets"), dict):
+            return {"sets": data["sets"]}
+        if not sets_only and data.get("specs"):
+            return data
+    return None
+
+
 _WEIGHTS: list = []
 
 
 def weights_data() -> dict | None:
-    """data/foreverdb-weights.json (tools/foreverdb_weights/), read once."""
+    """The archived tables, loaded only when a comparison asks for them."""
     with _WLOCK:
         if not _WEIGHTS:
-            got = None
-            for p in WEIGHTS_FILES:
-                try:
-                    d = json.loads(p.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                if isinstance(d, dict) and d.get("schema") == 1 and d.get("specs"):
-                    got = d
-                    break
-            _WEIGHTS.append(got)
+            _WEIGHTS.append(_read_weights(sets_only=False))
         return _WEIGHTS[0]
 
 
@@ -652,7 +655,7 @@ def resolve_spec(ref: Reference, cls: str, sheet: dict, override: str | None = N
     return meta.get("default"), "default"
 
 
-# --- weights (ForeverDB.net) ---------------------------------------------------
+# --- level-aware weights ---------------------------------------------------
 
 
 def mode_key(mode) -> str:
@@ -661,70 +664,51 @@ def mode_key(mode) -> str:
     return MODE_NAMES.get(str(mode or "").strip().lower(), DEFAULT_MODE)
 
 
-def modes_out(mode: str) -> dict:
+def mode_at_level(mode: str | None, level: int | None) -> str:
+    """Without a character level, reference readers may request a specific flat table."""
+    mode = mode_key(mode)
+    if level is None:
+        return mode
+    if level < 60:
+        return "lvl"
+    return "pvp" if mode == "pvp" else "pve"
+
+
+def modes_out(mode: str, level: int | None = None) -> dict:
     """The mode as an answer carries it: its key, its name and the choices."""
-    return {"key": mode, "label": MODES[mode], "choices": [{"key": k, "label": v} for k, v in MODES.items()]}
+    selected = mode_at_level(mode, level)
+    choices = MODES if level is None else ("lvl",) if level < 60 else ("pve", "pvp")
+    return {"key": selected, "label": MODES[selected], "choices": [{"key": k, "label": MODES[k]} for k in choices]}
 
 
 def weights_for(ref: Reference, cls: str, key: str, mode: str,
                 level: int | None) -> tuple[dict | None, dict | None]:
-    """The spec's weights in this mode, ready for score_with: weapon DPS
-    counts on ranged weapons for hunters and on melee weapons for everyone
-    else (`rdps` / `dps`). `level` is required (None: the table at 60) so
-    no caller scores below 60 with the wrong table. ForeverDB's table,
-    except in the Leveling mode for a spec and level our own model covers
-    (wowstats.levelweights, docs/level-weights.md): its weights for the
-    stats it prices, ForeverDB's for the rest; `model` in the info says
-    which bracket. -> weights, where they come from."""
-    spec = ref.spec_weights(cls, key)
-    mode = mode_key(mode)
-    if not spec or not spec.get(mode):
+    """The same profile used by gear advice, history, fit, and addon exports."""
+    level = 60 if level is None else level
+    mode = mode_at_level(mode, level)
+    model = levelweights.profile(cls, key, level, mode)
+    if not model:
         return None, None
-    w = dict(spec[mode])
-    model = levelweights.for_level(cls, key, level) if mode == "lvl" and level else None
-    if model:
-        w = on_model_scale(w, model["weights"])
-    if cls == "HUNTER":
+    w = dict(model["weights"])
+    if cls == "HUNTER" and level < 60:
         w["rdps"] = w.pop("dps", 0)
-    w["_spec"] = f"{cls}/{key}"  # whose effect values score_with reads (wowstats.itemeffects)
-    info = {"mode": mode, "label": f"{MODES[mode]} weights", "source": CREDIT["url"], "style": spec.get("style"),
-            "note": "ForeverDB.net's " + ("class-guide weights" if mode == "pve" else
-                                         "Leveling weights, made from the class guide's by its rule" if mode == "lvl"
-                                         else "PvP-guide weights")}
-    if model:
-        info["note"] = (f"our levelling weights for levels {model['from']}-{model['to']}: computed from the game "
-                        "simulator and the game's own tables, ranked from the levelling guides where no formula "
-                        f"applies (docs/level-weights.md); {model['fallback']}")
-        info["model"] = {"levels": [model["from"], model["to"]], "estimate": model["estimate"],
-                         "stats": sorted(model["weights"])}
+    w["_spec"] = f"{cls}/{key}"
+    info = {"mode": mode, "label": f"{MODES[mode]} weights", "source": CREDIT["url"],
+            "style": levelweights.weapon_style(cls, key),
+            "model": {"levels": [model["from"], model["to"]], "estimate": model["estimate"],
+                      "stats": sorted(model["weights"])}}
+    info["note"] = score_source(info)["text"]
     return w, info
 
 
-MAIN_STATS = ("str", "agi", "int", "sp")
-
-
-def on_model_scale(table: dict, model: dict) -> dict:
-    """ForeverDB's table with our model's weights over it. The stats the model
-    doesn't price (haste, expertise, spell penetration) keep ForeverDB's
-    value, carried to the model's scale by the main stat's ratio: the main
-    stat is ForeverDB's highest of strength, agility, intellect and spell
-    damage, and a leftover keeps its share of it."""
-    main = max(MAIN_STATS, key=lambda k: table.get(k) or 0)
-    f = (model.get(main) or 0) / table[main] if table.get(main) and model.get(main) else 1.0
-    return {**{k: round(v * f, 4) for k, v in table.items() if k not in model}, **model}
-
-
 def score_source(scoring: dict | None) -> dict:
-    """Whose weights a score uses, as answers carry it (`score_source`):
-    ForeverDB.net's, or our levelling model's with ForeverDB.net's for the
-    stats it doesn't price."""
-    m = (scoring or {}).get("model")
-    if not m:
+    model = (scoring or {}).get("model")
+    if not model:
         return dict(CREDIT)
-    lo, hi = m["levels"]
-    return {**CREDIT, "model": dict(m),
-            "text": f"Weights for levels {lo}-{hi}: computed from the game simulator and the game's tables, "
-                    "ranked from the levelling guides; the other stats ForeverDB.net"}
+    lo, hi = model["levels"]
+    label = f"levels {lo}–{hi}" if lo != hi else f"level {lo}"
+    return {**CREDIT, "model": dict(model),
+            "text": f"{MODES[scoring['mode']]} weights for {label} ({model['estimate']})"}
 
 
 # --- scoring (ForeverDB's formula) --------------------------------------------
@@ -754,12 +738,12 @@ WEAPON_DAMAGE_SPEED, WEAPON_DAMAGE_RANGED_SPEED = 2.4, 2.8
 
 def weapon_damage_weight(w: dict) -> float:
     """The weight of +1 Weapon Damage with these weights (see above)."""
-    return ((w.get("dps") or 0) * (1 + OFFHAND_DPS) / WEAPON_DAMAGE_SPEED
+    return (((w.get("dps") or 0) + w.get("ohdps", (w.get("dps") or 0) * OFFHAND_DPS)) / WEAPON_DAMAGE_SPEED
             + (w.get("rdps") or 0) / WEAPON_DAMAGE_RANGED_SPEED)
 
 
 def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
-    """ForeverDB's score: each stat times its weight. Weapon DPS on the
+    """Score each stat with the selected profile. Weapon DPS on the
     weapons the weights say (ranged for hunters, `rdps`; melee for the
     rest, `dps`), an off-hand weapon's at half; a wand's DPS times the wand
     weight. "+X damage and healing" (spell power equal to healing in the
@@ -785,7 +769,7 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
             elif info["inv"] in RANGED_INV:
                 s += (w.get("rdps") or 0) * v
             elif info["inv"] in MELEE_INV:
-                s += (w.get("dps") or 0) * v * (OFFHAND_DPS if as_offhand else 1)
+                s += (w.get("ohdps", (w.get("dps") or 0) * OFFHAND_DPS) if as_offhand else (w.get("dps") or 0)) * v
         elif k in ("sp", "heal") and sp == heal:
             continue
         elif k == "wpndmg":
@@ -918,29 +902,37 @@ class Worn:
     def score(self, slot: int) -> float:
         return self.scores.get(slot, 0)
 
+    def unranked(self, slot: int) -> bool:
+        # Weapon upgrades compare the two hands as one setup.
+        return bool(self.unknown & {MAIN, OFF}) if slot in (MAIN, OFF) else slot in self.unknown
+
 
 def worn_from(ref: Reference, items: list[dict], w: dict, real: dict | None = None) -> Worn:
     """real: {slot: {"item_id", "stats"}}, what Battle.net's equipment
     answer says each worn item really has (worn_stats()); a random-suffix
-    item is scored on those when they're for the same item, else on its
-    likely suffix (likely_suffix) and its slot is in `unknown`."""
+    item is scored only when its roll is known."""
     worn = Worn()
     for it in items:
         slot = it.get("slot")
         if slot not in EQUIPPED_SLOTS or not it.get("item_id"):
             continue
         info = ref.item(int(it["item_id"]))
-        if random_suffix(it.get("name"), info):
+        if random_suffix(it.get("name"), info) or suffix_base(ref, int(it["item_id"]), info):
             got = (real or {}).get(slot) or {}
             if got.get("item_id") == int(it["item_id"]) and set(got.get("stats") or {}) - _FIXED:
                 extra = {k: v for k, v in got["stats"].items() if k not in _FIXED}
                 info = {**info, "stats": {**info["stats"], **extra}, "suffix": "real"}
+            elif roll := itemsuffix.resolve((ref.data.get("item_stats") or {}).get("build"), info, it.get("bonus_ids")):
+                suffix_name, extra = roll
+                base = (ref.data.get("names") or {}).get(str(it["item_id"])) or forever.item_name(it["item_id"])
+                name = f"{base} {suffix_name}" if base else it.get("name")
+                info = {**info, "stats": {**info["stats"], **extra}, "suffix": "real", "name": name}
             else:
-                info = with_likely_suffix(ref, info, w)
                 worn.unknown.add(slot)
         worn.ids[slot] = int(it["item_id"])
         worn.infos[slot] = info
-        worn.scores[slot] = score_with(info, w, slot == OFF) if info else 0
+        if slot not in worn.unknown:
+            worn.scores[slot] = score_with(info, w, slot == OFF) if info else 0
     return worn
 
 
@@ -1027,8 +1019,7 @@ def armory_worn(store, char: str) -> dict:
         return {}
 
 
-WORN_UNREAD = ("Battle.net's equipment didn't answer: a worn random-suffix item is scored on its likely "
-               "suffix, its slot without a standing.")
+WORN_UNREAD = "Battle.net's equipment didn't answer. Worn items with unknown suffix stats have no score."
 
 
 def worn_read(bnet: dict, worn: dict) -> dict:
@@ -1155,7 +1146,7 @@ def options(info: dict, item_id: int, worn: Worn, w: dict, dual: bool, every_slo
             elif b not in worn.ids:
                 slot = b
             else:
-                slot = b if worn.score(b) < worn.score(a) else a
+                slot = min(slots, key=lambda s: (s in worn.unknown, worn.score(s)))
             opt(slot, worn.score(slot), score, slot not in worn.ids)
     elif inv == 17:
         opt(MAIN, worn.score(MAIN) + worn.score(OFF), score, MAIN not in worn.ids and OFF not in worn.ids)
@@ -1194,13 +1185,15 @@ def compare(info: dict, item_id: int, worn: Worn, w: dict, dual: bool) -> dict:
     for o in options(info, item_id, worn, w, dual):
         if best is None or o["delta"] > best["delta"]:
             best = o
+    if worn.unranked(best["slot"]):
+        return {**best, "old": None, "delta": None, "pct": None, "equipped": False}
     return {**best, "equipped": False}
 
 
 def is_upgrade(r: dict, min_level: int, level: int, min_upgrade: float) -> bool:
     """Gear.lua Gear.IsUpgrade: wearable now and at least minUpgrade percent
     better (any gain fills an empty slot)."""
-    if r.get("equipped"):
+    if r.get("equipped") or r["delta"] is None:
         return False
     up = r["delta"] > 0 and min_level <= level
     if up and r.get("pct") is not None:
@@ -1887,9 +1880,12 @@ def foreverdb_gear_row(r: dict) -> dict:
             name, quality = None, None
         ench = _num(x[2]) if len(x) > 2 else None
         ilvl = _num(x[3]) if len(x) > 3 else None
+        details = x[4] if len(x) > 4 and isinstance(x[4], dict) else {}
         items.append({"slot": slot, "slot_name": SLOT_NAMES.get(slot), "item_id": iid,
-                      "name": name or forever.item_name(iid), "quality": quality if quality is not None
-                      else info.get("quality"), "item_level": ilvl or info.get("ilvl"), "req_level": info.get("req"),
+                      **({"bonus_ids": details["bonus_ids"]} if isinstance(details.get("bonus_ids"), list) else {}),
+                      "name": details.get("name") or name or forever.item_name(iid),
+                      "quality": quality if quality is not None else info.get("quality"),
+                      "item_level": ilvl or info.get("ilvl"), "req_level": info.get("req"),
                       "enchant_id": ench if isinstance(ench, int) else None})
     rated = [i["item_level"] for i in items if i["slot"] not in (4, 19) and i["item_level"]]
     return {k: r[k] for k in ("_time", "_t", "at_basis", "source_id", "char") if k in r} | {
@@ -2031,13 +2027,13 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
     if not ref.available:
         raise GearError(ref.why)
     cls = class_token(sheet.get("class"))
-    if not cls or cls not in (ref.weights.get("specs") or {}):
+    if not cls or cls not in (ref.gear.get("CLASSES") or {}):
         raise GearError("no class on the character sheet yet" if not cls else f"no stat weights for {cls}")
     if not level:
         raise GearError("no level for this character yet")
     level = int(level)
     key, how = resolve_spec(ref, cls, sheet, spec, weights)
-    mode = mode_key(mode)
+    mode = mode_at_level(mode, level)
     w, scoring = weights_for(ref, cls, key, mode, level)
     if w is None:
         raise GearError(f"no stat weights for {cls} {key}")
@@ -2065,7 +2061,7 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
 
     items = [i for i in sheet.get("items") or [] if isinstance(i, dict)]
     worn = worn_from(ref, items, w, sheet.get("worn_stats"))
-    worn_names = {i.get("slot"): i.get("name") for i in items}
+    worn_names = {i.get("slot"): (worn.infos.get(i.get("slot")) or {}).get("name") or i.get("name") for i in items}
     return _Ctx(cls, level, key, how, w, scoring, dual, who, worn, worn_names, points, mode,
                 (scoring or {}).get("style") or "any")
 
@@ -2343,7 +2339,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             cands.append({"id": item_id, "info": info, "at": min_level, "sources": srcs,
                           "effort": item_effort(srcs), "here": False})
 
-    gear_score = sum(worn.score(sl) for sl in EQUIPPED_SLOTS)
+    gear_score = sum(worn.scores.values())
     from wowstats import gearfit
 
     fits: dict[int, dict] = {}
@@ -2398,7 +2394,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         if c["info"]["inv"] in WEAPON_INV:
             continue
         for o in options(c["info"], c["id"], worn, w, dual, every_slot=True):
-            if worn.ids.get(o["slot"]) == c["id"]:
+            if o["slot"] in worn.unknown or worn.ids.get(o["slot"]) == c["id"]:
                 continue
             bucket = "now" if c["at"] <= level else "soon"
             slot = per_slot.setdefault(o["slot"], {"now": [], "soon": []})
@@ -2420,7 +2416,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             continue
         c = {"id": item_id, "info": info, "at": at, "sources": srcs, "here": False}
         for o in options(info, item_id, worn, w, dual, every_slot=True):
-            if worn.ids.get(o["slot"]) != item_id:
+            if o["slot"] not in worn.unknown and worn.ids.get(o["slot"]) != item_id:
                 per_slot.setdefault(o["slot"], {"now": [], "soon": []}).setdefault("unknown", []).append(
                     (o["delta"], -item_id, c, o))
 
@@ -2463,7 +2459,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             # Never the ring the other hand already wears: compare() calls it
             # equipped, and _pair's BiS leaves it out (the doll offered the
             # worn trinket again for an empty trinket slot).
-            weak = a if a not in worn.ids else b if b not in worn.ids else (b if worn.score(b) < worn.score(a) else a)
+            weak = min((a, b), key=lambda s: (s in worn.ids, s in worn.unknown, worn.score(s)))
             strong = b if weak == a else a
             on = frozenset(worn.ids[x] for x in (a, b) if x in worn.ids)
             pw = picks[(weak, bucket)] = pick(weak, bucket, on)
@@ -2564,7 +2560,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                 "score": _r(p["score"], 2),
                 "have": held_in or "get", "level": p["c"]["at"], "sources": [] if held_in else srcs[:2]}
 
-    kinds = setups.by_kind(level)
+    kinds = {} if worn.unranked(MAIN) else setups.by_kind(level)
     weapon_setups = []
     if "two" in kinds:
         weapon_setups.append({"setup": "two-hander", "score": _r(kinds["two"][0], 2), "worn": setups.worn_two,
@@ -2577,7 +2573,9 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     for slot in EQUIPPED_SLOTS:
         cur_id = worn.ids.get(slot)
         cur_info = worn.infos.get(slot)
-        if slot in (MAIN, OFF):
+        if worn.unranked(slot):
+            best = nxt = None
+        elif slot in (MAIN, OFF):
             now, soon = weapon_rows["now"], weapon_rows["soon"]
             best = now if now and now["slot"] == slot else None
             nxt = soon if soon and soon["slot"] == slot and (
@@ -2588,7 +2586,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             # The next one counts when it beats both what is worn and the best now.
             nxt = soon if soon and soon[3]["delta"] > 0 and (not now or soon[3]["new"] > now[3]["new"]) else None
             nxt = out(nxt[2], nxt[3]) if nxt else None
-        bis = bis_rows.get(slot)
+        bis = None if worn.unranked(slot) else bis_rows.get(slot)
         # Nothing for the slot matters much (mark_negligible): no BiS and no
         # pick against it, the slot's line instead; best/next keep their points.
         negligible = (stand.get(slot) or {}).get("negligible")
@@ -2609,19 +2607,21 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                                             if o["slot"] == slot]),
             # The slot's BiS when it is gear nobody says where to get: shown
             # with "where": "unknown", never as an upgrade (unsourced).
-            "bis_unknown": (None if negligible else hands_unknown if slot == MAIN
+            "bis_unknown": (None if negligible or worn.unranked(slot) else hands_unknown if slot == MAIN
                             else None if slot == OFF
                             else _unknown_bis(ref, per_slot.get(slot), slot, worn, picks.get((slot, "now")))),
             "slot": slot, "slot_name": SLOT_NAMES[slot], "negligible": negligible,
             "standing": standing_out(stand.get(slot)) if cur_id else None,
             "current": ({**_item_out(ref, cur_id, cur_info, worn_names.get(slot), w=w, as_offhand=slot == OFF),
-                         "score": _r(worn.score(slot), 2), "known": cur_info is not None,
+                         "score": _r(worn.scores.get(slot), 2),
+                         "known": slot not in worn.unknown and cur_info is not None,
                          "random_suffix": slot in worn.unknown,
+                         **({"stats": "unknown"} if slot in worn.unknown else {}),
                          # How the worn item fits the spec it's scored for, the
                          # same label an upgrade carries: a Shadow circlet on a
                          # Holy priest says so (seeded evaluation, wrong_spec_gear).
                          "fit": gearfit.fit(ref, cur_info, cls, key, how, level, w, [], cx.points, cx.mode)
-                         if cur_info else None} if cur_id else None),
+                         if cur_info and slot not in worn.unknown else None} if cur_id else None),
             "best": best, "next": nxt})
 
     # Next upgrades: Polestar's compare per item, one pick per quest's reward
@@ -2633,7 +2633,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             r = setups.compare(c)
         else:
             r = compare(c["info"], c["id"], worn, w, dual)
-        if r is None or r.get("equipped") or r["delta"] <= 0:
+        if r is None or worn.unranked(r["slot"]) or r.get("equipped") or r["delta"] <= 0:
             continue
         if c["at"] <= level and not is_upgrade(r, c["at"], level, min_upgrade):
             continue
@@ -2722,10 +2722,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         "export": _export(cls, key, cx.mode, level),
         # Leveling, PvP or PvE (owner, 2026-11-23), and whose weights they are:
         # every score shown credits ForeverDB.net.
-        "mode": modes_out(cx.mode), "scoring": scoring, "source": score_source(scoring),
-        # Whose weights the scores use: ForeverDB.net's, or our levelling
-        # model's for a spec and level it covers (wowstats.mcp.tools.call
-        # adds ForeverDB.net's credit only where none is set).
+        "mode": modes_out(cx.mode, level), "scoring": scoring, "source": score_source(scoring),
+        # The model and bracket that supplied this score.
         "score_source": score_source(scoring),
         # Whether PvP rewards count (the gear page's toggle, the MCP's `pvp`):
         # `forced` in the PvP mode, where they always do.
@@ -2737,7 +2735,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # Each setup's best on its own, wearable now: what a BiS list per
         # setup shows next to the one best setup the upgrades rank.
         "weapon_setups": weapon_setups,
-        "gear_score": _r(gear_score, 2),
+        "gear_score": None if worn.unknown and not worn.scores else _r(gear_score, 2),
         # What each slot's BiS scores, for rows scored elsewhere
         # (instance_loot): the same badge as the advice's.
         "bis_by_slot": bis_by_slot(stand),
@@ -2982,7 +2980,7 @@ def reach_words(pvp_on: bool, forced: bool = False) -> dict:
     block's, with where to switch PvP rewards on."""
     drops = f"drops under {DROP_HARD:g}% (under {DROP_SOME:g}% when only Classic's rate is known)"
     if pvp_on:
-        head = "Best you can get at your level, PvP rewards included" + (" (PvP weights)" if forced else "")
+        head = "Best you can get at your level, PvP rewards included" + (" (PvP mode)" if forced else "")
         return {"title": f"{head}. Left out: {drops}.", "caption": f"{head}. Left out: {drops}."}
     head = "Best you can get at your level"
     return {"title": f"{head}. Left out: {drops}, PvP rewards.",
@@ -3859,7 +3857,6 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
             continue
         r = compare(info, item_id, cx.worn, cx.w, cx.dual)
         at = max([min_level] + [_source_level({"kind": "quest", **q}) for d in by_area.values() for q in d["quests"]])
-        vs = {r["slot"]} | ({OFF} if info["inv"] == 17 else set())
         # A dungeon item its quests don't give is a group drop: the factor
         # for an item others usually roll for first (wowstats.gearfit).
         group = [{"kind": "drop", "dungeon": True}] if not any(d["quests"] for d in by_area.values()) else \
@@ -3867,12 +3864,15 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
         f = gearfit.fit(ref, info, cx.cls, cx.key, cx.how, cx.level, cx.w, group, cx.points, cx.mode)
         # A two-hander is a whole setup; any other weapon alone isn't one.
         rb = {**r, "setup_score": r["new"]} if info["inv"] == 17 else r
-        badge = dict(NO_BADGE) if vs & cx.worn.unknown else bis_badge((bis or {}).get(str(r["slot"])), rb)
+        unknown = cx.worn.unranked(r["slot"])
+        badge = dict(NO_BADGE) if unknown else bis_badge((bis or {}).get(str(r["slot"])), rb)
         row = {**_item_out(ref, item_id, info, w=cx.w, as_offhand=r["slot"] == OFF), "level": at,
                "slot": r["slot"], **badge,
-               "slot_name": SLOT_NAMES.get(r["slot"]), "score": _r(r["score"], 2), "gain": _r(r["delta"], 2),
-               "gain_pct": None if vs & cx.worn.unknown else _r(r.get("pct")), "fills_empty": bool(r["empty"]),
-               "equipped": bool(r.get("equipped")), "fit": f, "value": _r(r["delta"] * f["factor"], 2)}
+               "slot_name": SLOT_NAMES.get(r["slot"]), "score": _r(r["score"], 2),
+               "gain": None if unknown else _r(r["delta"], 2),
+               "gain_pct": None if unknown else _r(r.get("pct")), "fills_empty": bool(r["empty"]),
+               "equipped": bool(r.get("equipped")), "fit": f,
+               "value": None if unknown else _r(r["delta"] * f["factor"], 2)}
         for area_id, d in by_area.items():
             d["drops"].sort(key=lambda x: -(x["chance_pct"] or 0))
             out.setdefault(area_id, []).append({**row, **d})

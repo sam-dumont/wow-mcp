@@ -1234,8 +1234,8 @@ def _gear_export(a: dict, char: str, fmt: str, setup: str | None, mode_from: str
             **({"setup": e["setup_label"]} if fmt == "flb" else {}),
             "how": e["how"] + " Weights only: the addon keeps its own item list.",
             "notes": e["notes"] + (e.get("pawn_notes") or []),
-            # ForeverDB.net's weights (GPL-3.0 with an attribution term): credit it wherever the text goes.
-            "source": e["credit"],
+            # Give the addon export the same scoring provenance as the page.
+            "source": a["source"], "score_source": a["source"],
             "say": "Give `text` in a code block, as is, with `how`, and credit `source` with its link."}
 
 
@@ -1305,6 +1305,12 @@ def _gear_inputs(ctx: Ctx, char: str) -> dict:
     return {"early": None, **gi}
 
 
+def _gear_mode_from(requested: str, selected: str, source: str) -> str:
+    if gearmod.mode_key(requested) == selected or source == "the default":
+        return source
+    return "levelling until 60" if selected == "lvl" else "level 60 default"
+
+
 def t_gear(ctx: Ctx, args: dict) -> dict:
     if truthy(args.get("options")) and args.get("spec"):
         raise ToolError("spec works without options: options score the spec set in the player's settings")
@@ -1365,6 +1371,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                            limit=(lim := limit_arg(args, 10, 40)), mode=mode, **{**gear_args(g), "pvp": pvp})
     except gearmod.GearError as e:
         raise ToolError(str(e)) from None
+    mode_from = _gear_mode_from(mode, a["mode"]["key"], mode_from)
     if args.get("export"):
         return _gear_export(a, char, str(args["export"]).strip().lower(), args.get("setup"), mode_from)
     # advise() adds the current zone's upgrades and the held ones past the
@@ -1407,11 +1414,11 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "gear_score": a.get("gear_score") if worn_from is not None else None,
         # Whether Battle.net's read of the worn items' real stats stood behind
         # the scores (wowstats.coverage states): without it a worn
-        # random-suffix item is scored on its likely suffix and its slot
-        # shows no standing.
+        # random-suffix item can lack the stats needed to rank it.
         "worn_stats": g["worn_stats"],
         "slots": [{"slot": x["slot_name"],
                    "worn": (x["current"] or {}).get("name") if x["current"] else None,
+                   **({"stats": "unknown", "random_suffix": True} if (x["current"] or {}).get("random_suffix") else {}),
                    # "BiS" or "N% of BiS" (", 2nd best" beside it when so); null when
                    # nothing to measure against or when the slot is negligible.
                    "worn_standing": (x.get("standing") or {}).get("label"),
@@ -1442,14 +1449,15 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "pvp_rewards": {"counted": a["pvp_rewards"]["on"],
                         "from": "the PvP mode" if a["pvp_rewards"]["forced"] else pvp_from},
         "weights_from": {k: (a.get("scoring") or {}).get(k) for k in ("label", "note", "source")},
-        # The weights are ForeverDB.net's: credit it with the link whenever a score is shown.
+        # Carry the scorer's credit with every score.
         "source": a["source"],
+        "score_source": a["source"],
         # On the auction house now: the most gain for the gold first.
         "buy_now": [_gear_item(u, up) for u in buy],
         "auction_house": _ah_summary(a.get("ah")),
         "role": sp.get("role") or "unknown: ask the player to pick a spec in settings",
-        "how": "ForeverDB.net's stat weights and formula, in the mode asked (`mode`), else the one the player "
-               "picked on the gear page (Leveling when none; PvP, PvE): each stat times its weight, % hit and "
+        "how": "Each spec uses its levelling profile through 59, then PvE or PvP at 60 (PvE by default). "
+               "Each stat times its weight, % hit and "
                "crit lines as ratings (10 and 14 a percent), school "
                "damage on top of spell power, weapon DPS (ranged for hunters), a wand's DPS in Leveling for "
                "priests, mages and warlocks, armour, set bonuses shared over the set's pieces; a proc or on-use "
@@ -1478,15 +1486,15 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "hand, e.g. an off hand already in the bags, is in together_with). weapon_setups: the best "
                "two-hander and the best main hand + off hand pair wearable now, each on its own, as levelling BiS "
                "lists rank them apart; say which setup is worn and that switching is the gain. weights_from: "
-               "which of ForeverDB's tables scored it. Another list (Forever Leveling BiS, its own weights) can "
+               "which weights scored it. Another list (Forever Leveling BiS, its own weights) can "
                "rank a piece differently: say so when the player compares. A craft's line says what "
                "making one takes (the recipe and where it comes from, the skill-ups on Polestar's route, the mats "
                "against the bags and bank, the gold) or its auction house price; professions has the detail. "
                "Quests the Recorder "
                "saw handed in are left out. An item "
                "already in the bags or the bank has that as its only `where` (equip it; the bank: take it out "
-               "first), as of the shipper's last wow-bags. A random-suffix item is scored on its likely suffix "
-               "(the median of fixed items of its slot and level), a worn one on Battle.net's stats when known. "
+               "first), as of the shipper's last wow-bags. Worn random-suffix items need known stats to rank. "
+               "Other random-suffix candidates use the median of fixed items of their slot and level. "
                "bis on each slot: the item that scores most at this level whatever it takes (effort, odds as "
                "expected runs, cost: its auction house price against the gold and the riding goal, with one "
                "action); worn true when the character wears it. pick: the slot's best_now against it, same_as_bis "
@@ -1660,8 +1668,8 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
             "pace_verdict": ov["on_track"].get("verdict"),
             **({"pace_verdict_why": ov["on_track"].get("verdict_why")} if not ov["on_track"].get("verdict") else {}),
             "checked": nm["checks"], "not_possible_yet": nm["not_possible_yet"],
-            "note": "Each point says what it was computed from. Gains are gear points from ForeverDB.net's "
-                    "stat weights."}
+            "note": "Each point says what it was computed from. Gear gains use our levelling weights below 60, "
+                    "PvE or PvP weights at 60 (see `score_source`)."}
 
 
 def t_sanity_check(ctx: Ctx, args: dict) -> dict:
@@ -1798,7 +1806,7 @@ TOOLS: tuple[Tool, ...] = (
                  "full: play.kill_speed for every level and dated change, each with its mix and like-for-like index"}}),
          t_character_summary),
     Tool("data_status", "Version and data sources",
-         "The running wow-stats version and bundled source revisions, client builds, ForeverDB weights fetch date "
+         "The running wow-stats version and bundled source revisions, client builds, gear model coverage "
          "and knowledge-base digest weeks. checked is the date of the last accepted watch change. No character needed.",
          schema({}), t_data_status),
     Tool("levels", "Time per level",
@@ -1861,15 +1869,16 @@ TOOLS: tuple[Tool, ...] = (
          schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
                  "limit": lim(50)}), t_inventory),
     Tool("gear", "Gear upgrades",
-         "Gear advice on ForeverDB.net's weights (credit `source`): per slot the worn item and its standing "
+         "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
+         "Per slot the worn item and its standing "
          "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; "
          "then the upgrades, "
          "held or in this zone first. Say each `line` as is. `spec`: another spec; `mode`: lvl, pvp or pve. "
          "`options`: all ways to upgrade. `export`: the weights as text for the Forever Leveling BiS addon.",
          schema({"char": CHAR, "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},
                  "mode": {"type": "string", "enum": ["lvl", "pvp", "pve"],
-                          "description": "The weights: lvl (Leveling), pvp or pve (raids and dungeons at 60). "
-                                         "Default: the mode picked on the gear page, else Leveling."},
+                          "description": "Leveling through level 59. At 60: pve (default) or pvp. "
+                                         "Without a choice, use the saved endgame mode."},
                  "pvp": {"type": "boolean",
                          "description": "Count PvP rewards (honor rank and battleground reputation gear) as "
                                         "sources. Default: the toggle on the gear page, else off. Always on with "
@@ -2074,7 +2083,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     allowed = set(tool.input_schema["properties"])
     extra = sorted(set(args) - allowed)
     if extra:
-        raise ToolError(f"unknown argument(s): {', '.join(extra)}")
+        raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
     if name in ("data_status", "skills"):  # No account data or character-store dependency.
         return tool.fn(ctx, args)
     from wowstats import eventcache, itemfacts
@@ -2121,16 +2130,19 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         out = fit(out)  # footnotes over their share: the whole answer still stays under KB_CHARS
     if name in OUTSIDER_TEXT_TOOLS and isinstance(out, dict):
         out = {OUTSIDER_FIELD: OUTSIDER_NOTE, **out}
-    # Every gear score, standing or BiS an answer shows links ForeverDB.net,
-    # whose tables we reverse-engineered (owner, 2026-11-24): one place, so
-    # no tool can forget it.
+    # Attach the shared scoring model to every answer that shows a score.
     if isinstance(out, dict) and "score_source" not in out and gearmod.scored(out):
         out = {**out, "score_source": dict(gearmod.CREDIT)}
     # Where an item comes from, from ForeverDB's addon data: its licence's
     # attribution, with the link, wherever one shows (GPL-3.0 section 7(b)).
     if isinstance(out, dict) and "where_source" not in out and gearmod.sources_credited(out):
         out = {**out, "where_source": dict(gearmod.SOURCE_CREDIT)}
-    return strip_invisible(name, out)
+    out = strip_invisible(name, out)
+    if name == "analysis_brief":
+        from .analysistools import bounded_brief
+
+        return bounded_brief(out, args)
+    return out
 
 
 def strip_invisible(name: str, out):

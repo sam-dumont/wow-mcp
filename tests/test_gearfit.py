@@ -21,7 +21,7 @@ def ref():
 
 
 def w(ref, cls, key, level, mode="lvl"):
-    return gearfit.spec_weights(ref, cls, key, mode)
+    return gearfit.spec_weights(ref, cls, key, mode, level)
 
 
 def score(ref, stats, cls, key, level, inv=7):
@@ -41,7 +41,6 @@ def label(ref, item_id, cls, key, level, how="picked", sources=None, mode="lvl")
 
 
 @pytest.mark.parametrize("cls,key,stat", [
-    ("WARRIOR", "fury", "spi"), ("WARRIOR", "arms", "spi"), ("ROGUE", "combat", "spi"),
     ("WARRIOR", "fury", "int"), ("MAGE", "frost", "heal"), ("ROGUE", "combat", "heal"),
     ("PRIEST", "shadow", "heal"), ("DRUID", "restoration", "ap"),
 ])
@@ -54,13 +53,13 @@ def test_a_stat_the_spec_cant_use_is_worth_nothing(ref, cls, key, stat):
     ("HUNTER", "beastmastery", "agi"), ("SHAMAN", "enhancement", "str"), ("DRUID", "feral", "agi"),
 ])
 def test_a_stat_the_spec_uses_keeps_its_weight(ref, cls, key, stat):
-    assert w(ref, cls, key, 45)[stat] == gear.weights_for(ref, cls, key, "lvl", None)[0][stat] > 0
+    assert w(ref, cls, key, 45)[stat] == gear.weights_for(ref, cls, key, "lvl", 45)[0][stat] > 0
 
 
 def test_healing_power_counts_for_healers_only(ref):
     healing = {"heal": 22}
-    # Leveling weighs a healer's healing at half the guide's.
-    assert score(ref, healing, "PRIEST", "holy", 45) == pytest.approx(11)
+    # Healing power is the reference stat for dungeon healing.
+    assert score(ref, healing, "PRIEST", "holy", 45) == pytest.approx(22)
     for cls, key in (("PRIEST", "shadow"), ("MAGE", "frost"), ("WARLOCK", "affliction"), ("WARRIOR", "fury")):
         assert score(ref, healing, cls, key, 30) == 0, (cls, key)
 
@@ -70,7 +69,7 @@ def test_damage_and_healing_is_one_stat(ref):
     both = {"sp": 14, "heal": 14}
     assert score(ref, both, "MAGE", "frost", 38) == pytest.approx(14)
     assert score(ref, both, "PRIEST", "holy", 38) == pytest.approx(14)
-    assert score(ref, both, "PALADIN", "retribution", 38) == pytest.approx(14 * 0.3)
+    assert score(ref, both, "PALADIN", "retribution", 38) == pytest.approx(14 * w(ref, "PALADIN", "retribution", 38)["dmgheal"])
 
 
 def test_school_damage_counts_for_the_schools_a_spec_casts(ref):
@@ -80,14 +79,13 @@ def test_school_damage_counts_for_the_schools_a_spec_casts(ref):
         assert score(ref, frost, cls, key, 50) == 0, (cls, key)
 
 
-def test_the_advice_scores_with_the_mode(ref):
-    """The page's scores and its fit labels use the mode's weights
-    (Leveling by default)."""
+def test_the_advice_uses_one_score_in_each_mode(ref):
     a = gear.advise(ref, sheet(), level=32)
     # Our levelling table at 31-40: shadow stamina from the guides' majority, times 1.5 for 15 health a point.
     assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == 0.4953
     pve = gear.advise(ref, sheet(), level=32, mode="pve")
-    assert pve["mode"]["key"] == "pve" and pve["weights"]["sta"] == 0.1
+    assert pve["mode"]["key"] == "lvl" and pve["weights"] == a["weights"]
+    assert pve["gear_score"] == a["gear_score"]
 
 
 # --- who it's built for --------------------------------------------------------
@@ -106,7 +104,8 @@ def test_the_engineering_goggles_keep_their_spec_fit(ref, iid):
     from wowstats.plan import kbloot
 
     f = label(ref, iid, "MAGE", "frost", 60)
-    assert (f["built_for"], f["factor"]) == ("healers", gearfit.CLASS)
+    assert f["factor"] == gearfit.CLASS
+    assert label(ref, iid, "PRIEST", "holy", 60)["for_you"] == "yes"
     assert kbloot.stat_fit(ref.item(iid), "PRIEST", "holy", 60) is True
     assert kbloot.stat_fit(ref.item(iid), "MAGE", "frost", 60) is False
 
@@ -141,9 +140,8 @@ def test_school_damage_gloves_belong_to_that_school(ref):
     f = label(ref, 254097, "WARLOCK", "affliction", 50)  # Frothing Gloves: Frost damage
     assert f["for_you"] == "class" and f["built_for"] == "mages"
     assert "About half its stats do little for an Affliction warlock" in f["notes"]
-    # In PvE (the guide's weights), the Frost damage is all that's lost.
     pve = label(ref, 254097, "WARLOCK", "affliction", 50, mode="pve")
-    assert "About a third of its stats do nothing for an Affliction warlock" in pve["notes"]
+    assert pve == f
     assert label(ref, 254097, "MAGE", "fire", 50)["for_you"] == "yes"
 
 
@@ -151,21 +149,21 @@ def test_lower_armour_is_said_and_the_wearers_roll_first(ref):
     f = label(ref, 15064, "HUNTER", "marksmanship", 50)  # Warbear Harness: leather Agility
     assert f["armor"] == {"item": "leather", "best": "mail"}
     assert "Leather: you can wear mail" in f["notes"]
-    assert f["tip"] == "In a group, rogues and Feral druids usually get first pick"
+    assert f["tip"] == "In a group, Feral druids usually get first pick"
     rogue = label(ref, 15064, "ROGUE", "subtlety", 50)
     assert rogue["for_you"] == "yes" and rogue["tip"] is None and rogue["armor"] is None
 
 
 def test_agility_mail_goes_to_hunters_before_a_warrior(ref):
     f = label(ref, 15076, "WARRIOR", "fury", 48)  # Heavy Scorpid Vest
-    assert f["tip"] == "In a group, hunters usually get first pick"
+    assert f["tip"] == "In a group, Enhancement shamans and hunters usually get first pick"
     assert "Mail: you can wear plate" in f["notes"]
 
 
 def test_wasted_stats_on_a_fury_warrior(ref):
     f = label(ref, 250601, "WARRIOR", "fury", 56)  # Breastplate of Salvation
     assert f["for_you"] == "class" and f["label"] == "Made for Holy paladins, not for a warrior"
-    assert "Most of its stats do nothing for a Fury warrior" in f["notes"]
+    assert "About half its stats do nothing for a Fury warrior" in f["notes"]
     assert "gear-fit:no-mana" in f["kb"] and "gear-fit:class-no-heals" in f["kb"]
     # The same plate for a Retribution paladin: his class's, not his spec's.
     assert label(ref, 250601, "PALADIN", "retribution", 56)["for_you"] == "spec"
@@ -175,7 +173,7 @@ def test_an_arms_warrior_wears_a_rogues_agility_piece(ref):
     """Role first: a melee Agility item is built for a warrior too, and the
     tip says who usually rolls first."""
     f = label(ref, 15064, "WARRIOR", "arms", 50)
-    assert f["for_you"] == "yes" and f["tip"] == "In a group, rogues and Feral druids usually get first pick"
+    assert f["for_you"] == "yes" and f["tip"] == "In a group, Feral druids usually get first pick"
 
 
 def test_stamina_alone_fits_anyone(ref):
@@ -230,7 +228,8 @@ def test_close_options_rank_the_on_spec_one_first(ref):
     assert shadow["fit"]["for_you"] == "yes" and shadow["value"] == shadow["gain"]
     assert healer["fit"]["for_you"] == "spec" and healer["value"] == pytest.approx(0.9 * healer["gain"], abs=0.01)
     alt = healer["fit"]["alternative"]
-    assert alt["item_id"] == shadow_id and alt["sources"][0]["kind"] == "bags"
+    assert alt["item_id"] != pristine_id and alt["sources"]
+    assert ref.item(alt["item_id"])["inv"] == ref.item(shadow_id)["inv"]
     holy = gear.advise(ref, sheet(), level=32, spec="holy", held=held)
     hu = next(u for u in holy["upgrades"] if u["item_id"] == pristine_id)
     assert hu["fit"]["for_you"] == "yes" and hu["value"] == hu["gain"]
@@ -250,14 +249,14 @@ def test_same_gain_different_fit_different_order():
 
 
 def test_the_suggested_dungeon_follows_the_spec(ref):
-    """The same character at 32 on PvE weights: Shadow is sent to the City
-    of Dalaran first; Holy to Razorfen Kraul's healer drops first. Since the
-    item data reads a caster weapon's spell power (2026-12-01), Dalaran's
-    staves heal too and come second for Holy."""
+    """At 36 the same gear gives Shadow and Holy different first dungeons."""
     def first(spec):
-        a = gear.advise(ref, sheet(), level=32, spec=spec, every=True, mode="pve")
-        return [c["title"] for c in insights.dungeon_claims(32, [(u, {}) for u in a["upgrades_all"] if u["now"]])]
-    assert first("shadow")[0] == "City of Dalaran"
+        # Leave the cloak free so the healer's cloak drops can be compared.
+        s = sheet()
+        s["items"] = [i for i in s["items"] if i["slot"] != 15]
+        a = gear.advise(ref, s, level=36, spec=spec, every=True, mode="pve")
+        return [c["title"] for c in insights.dungeon_claims(36, [(u, {}) for u in a["upgrades_all"] if u["now"]])]
+    assert first("shadow")[0] == "Scarlet Monastery: Library"
     assert first("holy")[0] == "Razorfen Kraul"
 
 
@@ -268,3 +267,13 @@ def test_a_dungeon_of_someone_elses_drops_ranks_below_one_of_mine():
                 {})
     reach = [up("healer robe", "Healer Hall", gearfit.OTHER * gearfit.GROUP), up("my robe", "My Hall", 1.0)]
     assert [c["title"] for c in insights.dungeon_claims(25, reach)] == ["My Hall", "Healer Hall"]
+
+
+def test_fit_reuses_copied_items_and_honours_class_restrictions(ref):
+    it = ref.item(10009)
+    original = gearfit.built_for(ref, it, 38)
+    assert gearfit.built_for(ref, dict(it), 38) is original
+    mage = gearfit.built_for(ref, {**it, "allow": 128}, 38)
+    assert mage and {row["cls"] for row in mage} == {"MAGE"}
+    cache = gearfit._cache(ref)["built_for"]
+    assert cache.cache_info().maxsize == 8192

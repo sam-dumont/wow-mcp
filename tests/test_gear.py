@@ -9,6 +9,7 @@ item). The character is a level 32 Gnome Priest, Shadow, Leveling weights,
 wearing a two-handed staff and one trinket."""
 
 import json
+import os
 import re
 import time
 from dataclasses import replace
@@ -37,7 +38,7 @@ def ref():
 
 @pytest.fixture
 def priest_gear(ref):
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
+    w = {"spi": .12, "int": .3, "dmgheal": 1, "sp": 1, "armor": .02}
     worn = gear.worn_from(ref, sheet()["items"], w)
     return w, worn
 
@@ -52,15 +53,10 @@ def test_the_file_is_polestars():
 
 
 def test_leveling_weights(ref):
-    """Shadow's Leveling weights: ForeverDB's rule on the class guide's
-    (Stamina 0.8 x spell power 1, hit 1.2 x 0.7, Spirit 0.2 x 0.6, armour
-    0.02 for cloth, a wand's DPS 1.5), the same at every level."""
-    w, info = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
-    assert info["source"] == "https://foreverdb.net" and info["mode"] == "lvl"
-    assert w["dmgheal"] == 1 and w["sta"] == 0.8 and w["hitRating"] == 0.84 and w["spi"] == 0.12
-    assert w["armor"] == 0.02 and w["wand"] == 1.5 and not w.get("dps")
-    pve, _ = gear.weights_for(ref, "PRIEST", "shadow", "pve", None)
-    assert pve["sta"] == 0.1 and pve["hitRating"] == 1.2 and not pve.get("wand")
+    w, info = gear.weights_for(ref, "PRIEST", "shadow", "pvp", 35)
+    assert info["mode"] == "lvl" and info["model"]["levels"] == [31, 40]
+    assert w["wand"] > 0 and w["spi"] > 0 and w["dmgheal"] == 1
+    assert gear.weights_for(ref, "PRIEST", "shadow", "lvl", 60)[1]["mode"] == "pve"
 
 
 def test_hand_checked_scores(ref, priest_gear):
@@ -96,7 +92,9 @@ def test_don_rings_share_one_slot_in_the_gear_advice(ref):
     julio, rodrigo, other = 19325, 21563, 1116
     assert ref.item(julio)["unique_group"] == ref.item(rodrigo)["unique_group"] == 722
     ids = [julio, rodrigo, other]
-    rings = replace(ref, data={**ref.data, "items": {str(i): ref.item(i) for i in ids}, "sources": {}}, nowhere=[])
+    items = {str(i): ref.item(i) for i in ids}
+    items[str(other)] = {**items[str(other)], "stats": {"sp": 9, "heal": 9}}
+    rings = replace(ref, data={**ref.data, "items": items, "sources": {}}, nowhere=[])
 
     def advice(wearing):
         return gear.advise(rings, sheet(items=wearing), level=60, held={"bags": ids}, every=True)
@@ -326,23 +324,51 @@ def suffix_sheet(**kw) -> dict:
     return s
 
 
-def test_worn_random_suffix_scored_on_its_likely_suffix(ref):
-    """No Battle.net stats: the cloak is scored on the median suffix of the
-    fixed-stat uncommon cloaks around item level 30 for a Shadow priest,
-    not on its 21 armor alone, so the cheap capes aren't upgrades."""
-    a = gear.advise(ref, suffix_sheet(), level=32, every=True)
+@pytest.mark.parametrize("make_sheet", [sheet, suffix_sheet])
+def test_worn_random_suffix_told_by_the_item_table_not_its_name(ref, make_sheet):
+    a = gear.advise(ref, make_sheet(), level=32, every=True)
     back = next(s for s in a["slots"] if s["slot"] == 15)
     cur = back["current"]
-    assert cur["random_suffix"] is True and cur["stats"] == {"armor": 21}  # its own stats shown, not the guess
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 32)
-    assert gear.likely_suffix(ref, ref.item(ELDERS_CLOAK), w)
-    assert cur["score"] > 3  # 0.69 on armor alone
-    assert not any(u["item_id"] == WOOLEN_CAPE for u in a["upgrades_all"])
-    assert all(u["gain_pct"] is None for u in a["upgrades_all"] if u["slot"] == 15)
+    assert cur["random_suffix"] and cur["stats"] == "unknown" and cur["score"] is None
+    assert back["standing"] is back["best"] is back["next"] is None
+    assert all(u["slot"] != 15 for u in a["upgrades_all"])
 
-    # On its base stats alone (before), the cape was an upgrade.
-    before = gear.advise(ref, sheet(), level=32, every=True)
-    assert any(u["item_id"] == WOOLEN_CAPE for u in before["upgrades_all"])
+
+def test_a_fixed_stat_uncommon_is_not_a_suffix_base(ref):
+    a = gear.advise(ref, sheet(items=[{"slot": 15, "item_id": WOOLEN_CAPE}]), level=32)
+    cur = next(s["current"] for s in a["slots"] if s["slot"] == 15)
+    assert not cur["random_suffix"] and cur["score"] > 0 and cur["stats"]["spi"] == 1
+
+
+def test_worn_bonus_resolves_from_the_game_tables_cache(ref, tmp_path, monkeypatch):
+    from wowstats import itemsuffix, upstream
+    from wowstats.views import build_gear
+
+    # Forever 1.60.1.71139, ItemBonus list 12746. Elder's Cloak uses Good_2 at ilvl 30 (6 points).
+    tables = {"ItemBonus": "ParentItemBonusListID,Type,Value_0,Value_1\n12746,2,5,7266\n12746,2,6,4106\n"
+                           "12746,2,45,3725\n12746,5,14326,0\n",
+              "ItemNameDescription": "ID,Description_lang\n14326,of the Elder\n",
+              "RandPropPoints": "ID," + ",".join(f"{q}_{n}" for q in ("Good", "Superior", "Epic") for n in range(5))
+                                + "\n30,11,8,6,5,3,17,12,9,7,5,23,18,13,10,7\n"}
+    for k in ("KB_GAME_TABLES", "WOW_ITEMS"):
+        monkeypatch.setenv(k, "on")
+    monkeypatch.setenv("MODEL3D_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(upstream, "fetch", lambda url, timeout: tables[url.split("/")[-2]].encode())
+    itemsuffix.refresh(dict(os.environ))
+    monkeypatch.setattr(upstream, "fetch", lambda *a, **kw: pytest.fail("gear made a network request"))
+
+    def advice(bonus):
+        got = build_gear({"items": [{"slot": 15, "item_id": ELDERS_CLOAK, "bonus_ids": [bonus]}]})
+        a = gear.advise(ref, sheet(items=got["items"]), level=32, every=True)
+        return next(s["current"] for s in a["slots"] if s["slot"] == 15), a["upgrades_all"]
+
+    cur, upgrades = advice(12746)
+    assert cur["name"] == "Elder's Cloak of the Elder"
+    assert cur["stats"] == {"armor": 21, "int": 4, "spi": 2, "sp": 2, "heal": 2} and cur["score"] > 3
+    assert all(u["item_id"] != WOOLEN_CAPE for u in upgrades)
+    assert advice(999999)[0]["score"] is None
+    monkeypatch.setenv("KB_GAME_TABLES", "off")
+    assert advice(12746)[0]["stats"] == "unknown"
 
 
 def test_worn_random_suffix_scored_on_battlenet_stats(ref):
@@ -487,7 +513,7 @@ def test_badge_words_name_the_rules_with_their_values():
                               "only Classic's rate is known), PvP rewards (the PvP rewards switch adds them).")
     assert "switch" not in off["title"] and off["title"].endswith(", PvP rewards.")
     assert on["title"].startswith("Best you can get at your level, PvP rewards included.")
-    assert "Left out: PvP" not in on["caption"] and "PvP weights" in forced["title"]
+    assert "Left out: PvP" not in on["caption"] and "PvP mode" in forced["title"]
     assert [x["tier"] for x in gear.BADGE_LEGEND] == ["bis", "epic", "rare"]
     assert gear.BADGE_LEGEND[0]["says"] == "the best you can get, or within 3% of it"
     assert [x["label"] for x in gear.BADGE_LEGEND] == ["BiS 97%+", "85%+", "50%+"]

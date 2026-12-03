@@ -48,6 +48,36 @@ def demo_app():
         vl.close()
 
 
+def test_rebuilding_gear_and_meta_retry_in_place():
+    from collections import Counter
+    from urllib.parse import urlsplit
+
+    with demo_app() as (_app, url), sync_api.sync_playwright() as p:
+        b = p.chromium.launch()
+        try:
+            page = b.new_page()
+            counts = Counter()
+
+            def responses(route):
+                path = urlsplit(route.request.url).path
+                counts[path] += 1
+                if path in {"/api/gear", "/api/meta"} and counts[path] <= 2:
+                    route.fulfill(status=503, headers={"Retry-After": "1"},
+                                  json={"rebuilding": True, "line": "Building the selected answer."})
+                else:
+                    route.continue_()
+
+            page.route("**/api/**", responses)
+            page.goto(url + "&tab=overview", wait_until="domcontentloaded")
+            page.get_by_text("Building the selected answer.", exact=True).wait_for()
+            assert page.locator("#rebuilding").count() == 0
+            page.get_by_text("Building the selected answer.", exact=True).wait_for(state="detached", timeout=60000)
+            assert counts["/api/gear"] == 3 and counts["/api/meta"] == 3
+            assert counts["/api/chars"] == 1 and counts["/api/char"] == 1
+        finally:
+            b.close()
+
+
 def test_the_page_waits_for_its_rebuild_then_draws_without_a_reload():
     """At phone width (two builds of the demo character: 25 to 50 s, so one width)."""
     from wowstats import eventstore

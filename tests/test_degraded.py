@@ -435,7 +435,7 @@ def test_every_mcp_tool_answers(stack, sc):
         assert out, f"{sc}: {t.name} answered nothing"
         if G.scored({k: v for k, v in out.items() if k != "score_source"}):
             seen.append(t.name)
-            assert out["score_source"]["url"] == "https://foreverdb.net", f"{sc}: {t.name}"
+            assert out["score_source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md", f"{sc}: {t.name}"
         # Where an item comes from, when ForeverDB's data says it, links it too.
         if G.sources_credited(out):
             assert out["where_source"]["url"] == "https://foreverdb.net", f"{sc}: {t.name}"
@@ -443,7 +443,7 @@ def test_every_mcp_tool_answers(stack, sc):
         assert {"gear", "next_moves", "plan_session"} <= set(seen), seen
     g = s.app.gear(D.CHAR, None)
     if g.get("available"):
-        assert g["source"]["url"] == "https://foreverdb.net"
+        assert g["source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md"
     assert not s.vl.unsupported, s.vl.unsupported
 
 

@@ -113,7 +113,8 @@ def test_own_characters_talents_and_gear_and_nothing_else(shipper, tmp_path):
     tal, gear = evs
     assert (tal["talents"], tal["layout"], tal["class"], tal["level"]) == (OLD, "1a2b3c", "PRIEST", 40)
     assert tal["_time"].startswith("2026-11-27T07:58:08")  # the capture's own time
-    assert gear["items"] == [[1, 253981, None, 30], [16, 2549, 1900, 28]]  # slot 14 empty
+    assert gear["items"] == [[1, 253981, None, 30, {"bonus_ids": [], "name": "Hat"}],
+                             [16, 2549, 1900, 28, {"bonus_ids": [], "name": "Staff"}]]  # slot 14 empty
     body = json.dumps(evs)
     assert MARK not in body and not any(k in body for k in FORBIDDEN)
     # Read only: the addon's folder as it was, no file added (no ack file).

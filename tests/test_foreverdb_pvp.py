@@ -151,7 +151,7 @@ def test_a_partial_logout_snapshot_sends_no_kill_count_and_no_level(shipper, tmp
         assert (got.get("foreverdb_hk"), got.get("partial")) == ((None, "logout") if not legacy else (2, None))
         gear_part, why = shipper._fdb_gear(shipper.read_sv(acct / "SavedVariables" / "ForeverDB.lua")
                                            ["ForeverDB_DB"]["armory"]["Player-6945-00000009"])
-        assert why is None and gear_part["items"] == [[16, 900016, None, 40]]
+        assert why is None and gear_part["items"] == [[16, 900016, None, 40, {"bonus_ids": [], "name": "Made Up Staff"}]]
         assert (gear_part["level"], gear_part.get("partial")) == ((None, "logout") if not legacy else (42, None))
         sent += run(shipper, acct, state)
     # One reading, the whole one's: a partial logout with the same rank and honor is no news.

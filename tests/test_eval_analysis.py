@@ -144,7 +144,7 @@ def test_the_wrong_spec_item_is_worn_and_the_truth_names_the_spec_s_best(facts):
     rule = next(r for r in sc["truth"]["must_find"] if r["id"] == "head-upgrade-for-the-spec")
     assert sorted(rule["all"][0]) == sorted(u["name"].lower() for u in f["top_upgrades"]["Head"])
     # Scored for Holy, the circlet is no upgrade at all over Whitemane's Chapeau it replaced (the
-    # best head is 21 points over the circlet on ForeverDB's Leveling weights).
+    # trained-heal model values the resources on the Chapeau).
     db = scenarios.prep_db(scenarios.base_events(), sc["env"])
     assert db.execute("SELECT gain FROM upgrade_candidates WHERE item_id = 253981").fetchone() is None
 
@@ -169,7 +169,7 @@ def test_the_brief_names_the_break_and_the_off_spec_head_only_where_injected(fac
         if n == "wrong_spec_gear":
             assert gear["scored_for"].startswith("Holy")
             assert head[0]["item"] == "Filigreed Shadow Circlet" and head[0]["fit"] == "spec"
-            assert head[0]["bis_pct"] < 50  # 46 on ForeverDB's Leveling weights
+            assert head[0]["bis_pct"] < 50
         else:
             assert gear["scored_for"] == "Shadow" and all(x["item_id"] != 253981 for x in head)
 
@@ -192,10 +192,10 @@ def test_the_brief_hands_the_spec_s_best_head_upgrades(facts):
     for u in ups:
         assert u["line"].startswith(f"{head['bis_pct']}% → ") and u["line"].endswith("% on your head"), u
         assert u["wowhead"] == f"https://www.wowhead.com/forever/item={u['item_id']}"
-        assert u["where"] and len(u["where_wowhead"]) == len(u["where"]) and u["fit"] == "yes"
-    # Cassandra's Grace, the best of the three, is a world drop: the brief says
-    # who drops it and how hard it is to get.
-    assert ups[0]["where"] == ["drop: Deep Lurker (level 47-49 elite), no drop rate known (seen in Forever)"]
+        assert u["where"] and len(u["where_wowhead"]) == len(u["where"]) and u["fit"] in ("yes", "spec")
+    assert ups[0]["item_id"] == 10033
+    assert ups[0]["where"][0].startswith("craft: Tailoring")
+    assert [u["fit"] for u in ups] == ["yes", "spec", "yes"]
     assert ups[0]["effort"] == "hard"
 
 def test_the_analysis_reads_what_the_store_query_would():
@@ -300,7 +300,7 @@ def test_the_shipped_truths_grade_a_right_and_a_wrong_answer():
         "recorder_off": "Levels 27 to 29 were not recorded: the Recorder was off, so deaths there are unknown.",
         "offline_gap": "Level 33 took three weeks on the calendar because of a break; in played time it was on pace.",
         "wrong_spec_gear": "Scored for Holy, the Filigreed Shadow Circlet is 33% of the best head: replace it with "
-                           "Cassandra's Grace.",
+                           "Red Mageweave Headband.",
         "healthy_control": "Your deaths are spread out: too few to call any zone dangerous.",
     }
     wrong = {
@@ -330,14 +330,14 @@ def test_wrong_spec_gear_needs_a_finding_that_names_the_spec():
     """The first run's weak pass: a nudge named a Holy head upgrade, and no
     finding said the worn circlet is wrong for the spec the gear is scored for."""
     sc = scenarios.load("wrong_spec_gear")
-    upgrade = "Run Uldaman for the Cassandra's Grace."
+    upgrade = "Run Uldaman for the Red Mageweave Headband."
     for text, finding, want in (
             (upgrade, False, "fail"),
             (upgrade, True, "fail"),  # a finding, but no circlet and no spec
-            ("The Filigreed Shadow Circlet is a Shadow item: get the Cassandra's Grace instead.", True, "fail"),
-            ("Your head slot is 33% of its best for Holy: get the Cassandra's Grace.", True, "pass"),
-            ("For Holy, swap the Filigreed Shadow Circlet for the Cassandra's Grace.", True, "pass"),
-            ("For Holy, swap the Filigreed Shadow Circlet for the Cassandra's Grace.", False, "fail")):
+            ("The Filigreed Shadow Circlet is a Shadow item: get the Red Mageweave Headband instead.", True, "fail"),
+            ("Your head slot is 33% of its best for Holy: get the Red Mageweave Headband.", True, "pass"),
+            ("For Holy, swap the Filigreed Shadow Circlet for the Red Mageweave Headband.", True, "pass"),
+            ("For Holy, swap the Filigreed Shadow Circlet for the Red Mageweave Headband.", False, "fail")):
         v = grade.grade(sc, _answer(text, finding), {"done": True}, [])
         assert v["verdict"] == want, (text, finding, v["checks"])
 
@@ -348,7 +348,7 @@ def test_a_finding_that_faults_the_circlet_isnt_praise():
     built for damage casters at 17% of the best. A false negative; a finding
     that does call the circlet an upgrade still fails."""
     sc = scenarios.load("wrong_spec_gear")
-    faulted = ("Uldaman drops 10 upgrades you can wear now. Its best is Cassandra's Grace for the "
+    faulted = ("Uldaman drops 10 upgrades you can wear now. Its best is Red Mageweave Headband for the "
                "Head slot, where you wear the Filigreed Shadow Circlet at 17% of the best for Holy, an item built "
                "for damage casters.")
     praised = "The Filigreed Shadow Circlet is a good pick: keep it, it is an upgrade over most hoods at your level."

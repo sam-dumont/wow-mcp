@@ -429,7 +429,7 @@ the newer time.
   `polestar_spec` (Polestar's Stat weights setting), `gear_adjust` (the
   edits in its Adjust weights window) and `min_upgrade` (its smallest
   upgrade worth showing): still stored, read by nothing. The gear scores are
-  ForeverDB.net's weights only (docs/gear-reference.md).
+  the spec’s levelling profile through 59 and its PvE or PvP profile at 60 (docs/gear-reference.md).
 - No talents. They come from the whole build an addon read
   (`wow-foreverdb` kind `talents`, then `wow-talents`) and from Battle.net's API
   (the exporter's `/specializations`, below): the newest read is in force, and a

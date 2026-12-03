@@ -50,10 +50,10 @@ def dashboards(tmp_path_factory, demo_clock):
         catalog = Catalog()
         mp.setattr(itemcard, "shared", lambda: catalog)
         mp.setattr(talents, "icon_bytes", lambda *a: JPEG)
-        # Keep a quest path open for this trinket so both characters can
-        # compare its alternative sources, even with no rank recorded. It was
-        # Guardian Talisman (9 stamina), which our levelling weights put
-        # below the list's cut at 46; Evonice's Landin' Pilla is a listed one.
+        # Give the fixture trinket enough spell power to be shown under both characters'
+        # profiles. The comparison below exercises eligibility for its four acquisition paths.
+        item = gear.reference().item(TRINKET)
+        mp.setitem(item, "stats", {**item["stats"], "sp": 50, "heal": 50})
         sources = gear.reference().data["sources"]
         mp.setitem(sources, str(TRINKET), [*sources[str(TRINKET)], {"kind": "pvp", "rank": 3}, {"kind": "pvp", "rank": 5},
                                     {"kind": "reputation", "faction": 2799, "faction_name": "Theramore",
@@ -179,7 +179,7 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
                 else:
                     assert not gear.locator("#gearspec, #gearmode, #gearpvp").count()
                     assert "Scored for Shadow" in gear.locator(".specpicks").inner_text()
-                    assert "Leveling weights" in gear.locator(".specpicks").inner_text()
+                    assert "Leveling mode" in gear.locator(".specpicks").inner_text()
             page.locator("#tab-timeline").click()
             page.locator(".snapbody[data-level]").wait_for()
             settled(page, 60)

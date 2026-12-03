@@ -73,10 +73,12 @@ def test_level_15_slots_say_one_plain_line(ref):
 
 
 def test_the_share_decides(ref):
-    """Gear score 183.81, best helm 0.05 (0.03%): under 1%. With a lower
+    """Best helm 0.05 (0.03% of scored gear): under 1%. With a lower
     share the same slot reads "empty → 100%" and BiS again."""
     a = advise(ref, 15)
-    assert a["gear_score"] == 183.81
+    # The fixture has no roll for Elder's Cloak. Its base armour contributes nothing to this total.
+    assert slot(a, 15)["current"]["score"] is None
+    assert a["gear_score"] == 183.25
     with mock.patch.object(gear, "NEGLIGIBLE_SHARE", 0.0001):
         b = advise(ref, 15)
     helm = slot(b, 1)

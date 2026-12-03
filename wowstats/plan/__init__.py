@@ -65,8 +65,11 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
     # character's saved toggle), in the key like the mode.
     from wowstats import gearmode
 
+    character = char or env.get("DEFAULT_CHAR") or ""
+    if mode is None:
+        mode = gearmode.saved(env, character)
     if pvp is None:
-        pvp = gearmode.pvp(env, char or env.get("DEFAULT_CHAR") or "")
+        pvp = gearmode.pvp(env, character)
     # The events' location first: the write generation below counts per
     # location, so two stores of one process (the tests' demo stand-ins, a
     # degraded copy beside the full one) each hold a generation 1, and a

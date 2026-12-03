@@ -225,13 +225,13 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
                 saved = hit * h * x["duration_s"] if hit else None
             else:
                 add(x["stats"], min(1.0, r * x["duration_s"]))
-                parts.append(f"when struck, by the melee swings taken in your {sample(fights)}")
+                parts.append(f"when struck, lower bound from melee swings in your {sample(fights)}")
                 continue
             if saved is None:
                 missing.append(NEEDS_LOG)
                 continue
             stats["sta"] = stats.get("sta", 0) + per_pull * saved / health_per_sta()
-            parts.append(f"when struck, by the melee swings taken in your {sample(fights)}")
+            parts.append(f"when struck, lower bound from melee swings in your {sample(fights)}")
     if not parts and not missing:
         missing.append(eff.get("not_counted") or ("no value for this spec" if eff.get("m") else
                                                  "the simulator has no code for it"))
@@ -254,15 +254,13 @@ def note(v: dict | None, weight=None) -> str | None:
     if not v["stats"]:
         return "Proc or on-use: effect not counted (" + "; ".join(dict.fromkeys(v["missing"])) + ")."
     counted = {k: x for k, x in v["stats"].items() if weight is None or weight(k)}
+    omitted = " Part not counted: " + "; ".join(dict.fromkeys(v["missing"])) + "." if v["missing"] else ""
     if not counted:
         unweighted = " and ".join(dict.fromkeys(STAT_WORDS.get(k, k) for k in v["stats"]))
         return (f"Proc or on-use: adds nothing to this spec's score under these weights (they give "
-                f"{unweighted} no weight).")
+                f"{unweighted} no weight)." + omitted)
     worth = ", ".join(f"{round(x, 1):g} {STAT_WORDS.get(k, k)}"
                       for k, x in sorted(counted.items(), key=lambda kv: -kv[1]))
     how = ", ".join(dict.fromkeys("the simulator's level-60 value, used at every level" if p == "simulated" else p
                                   for p in v["parts"] if p != "simulated at 0"))
-    out = f"Proc or on-use: scored as {worth} ({how})."
-    if v["missing"]:
-        out += " Part not counted: " + "; ".join(dict.fromkeys(v["missing"])) + "."
-    return out
+    return f"Proc or on-use: scored as {worth} ({how})." + omitted
