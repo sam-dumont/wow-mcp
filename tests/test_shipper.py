@@ -128,6 +128,59 @@ def test_auctionator_prices(shipper, wow, tmp_path):
     json.dumps(got)  # every value is JSON
 
 
+def test_auctionator_prices_saved_in_chunks(shipper, wow, tmp_path):
+    acct = tmp_path / "acct"
+    wool = {"2592": {"l": {"2508": 35}, "h": {"2508": 40}, "a": {"2508": 120}}}
+    silk = {"4306": {"h": {"2512": 99}, "a": {"2512": 7}}}
+    realm = "Fixture Realm"
+
+    def price_rows():
+        rows = []
+        out = shipper.Out(dry=True)
+        out.emit = rows.append
+        shipper.extract_auctionator(acct, "Hero-Test", {}, out)
+        return sorted(rows, key=lambda row: row["source_id"])
+
+    write_auctionator_realms(acct, {realm: cbor(wool | silk)})
+    expected = shipper.auctionator_db(acct)
+    rows = price_rows()
+    assert len(rows) == 2 and all(row["feed"] == "wow-prices" for row in rows)
+
+    # Chunk 10 wins the duplicate even though it appears first in the Lua file.
+    chunks = {10: cbor(silk), 2: cbor(wool | {"4306": {"h": {"2511": 80}}})}
+    write_auctionator_realms(acct, {realm: chunks})
+    assert shipper.auctionator_db(acct) == expected
+    assert price_rows() == rows
+
+
+def test_auctionator_one_string_still_reads(shipper, wow, tmp_path):
+    acct = tmp_path / "acct"
+    rec = {"h": {"2508": 40}, "a": {"2508": 3}}
+    write_auctionator_realms(acct, {"Fixture Realm": cbor({"2592": rec})})
+    assert shipper.auctionator_db(acct) == {"Fixture Realm": {"2592": {**rec, "l": {"2508": 40}}}}
+
+
+def test_auctionator_bad_chunk_keeps_other_chunks(shipper, wow, tmp_path, monkeypatch):
+    acct = tmp_path / "acct"
+    rec = {"h": {"2508": 40}}
+    chunks = {1: b"\xa1", 2: cbor({"2592": rec})}
+    write_auctionator_realms(acct, {"Fixture Realm": chunks})
+    logs = []
+    monkeypatch.setattr(shipper, "log", logs.append)
+    assert shipper.auctionator_db(acct) == {"Fixture Realm": {"2592": {**rec, "l": rec["h"], "a": {}}}}
+    assert logs == ["auctionator: cannot decode Fixture Realm chunk 1: truncated"]
+
+
+def test_auctionator_empty_realm_from_a_non_empty_value_is_logged(shipper, wow, tmp_path, monkeypatch):
+    acct = tmp_path / "acct"
+    write_auctionator_realms(acct, {"Fixture Realm": {1: b"hello", 2: b"world"}, "Empty Realm": {}})
+    logs = []
+    monkeypatch.setattr(shipper, "log", logs.append)
+    assert shipper.auctionator_db(acct) == {"Fixture Realm": {}, "Empty Realm": {}}
+    assert [line for line in logs if "gave 0 items" in line] == [
+        "auctionator: Fixture Realm gave 0 items from a non-empty value (dict)"]
+
+
 @pytest.mark.skipif(not hasattr(time, "tzset"), reason="host does not support switching local timezones")
 @pytest.mark.parametrize("zones", [("UTC", "Europe/Brussels"), ("Europe/Brussels", "UTC")])
 def test_auctionator_days_follow_the_clients_epoch_in_either_order(shipper, wow, tmp_path, monkeypatch, zones):
@@ -151,10 +204,15 @@ def test_auctionator_days_follow_the_clients_epoch_in_either_order(shipper, wow,
         time.tzset()
 
 
-def write_auctionator_realms(acct, realms: dict[str, bytes]):
+def write_auctionator_realms(acct, realms: dict[str, bytes | dict[int, bytes]]):
     sv = acct / "SavedVariables"
     sv.mkdir(parents=True, exist_ok=True)
-    body = b"".join(b'["' + r.encode() + b'"] = ' + lua_bytes(blob) + b",\n" for r, blob in realms.items())
+    def saved_value(blob):
+        if isinstance(blob, bytes):
+            return lua_bytes(blob)
+        return b"{" + b", ".join(b"[%d] = " % key + lua_bytes(chunk) for key, chunk in blob.items()) + b"}"
+
+    body = b"".join(b'["' + r.encode() + b'"] = ' + saved_value(blob) + b",\n" for r, blob in realms.items())
     (sv / "Auctionator.lua").write_bytes(b'AUCTIONATOR_PRICE_DATABASE = {\n["__dbversion"] = 8,\n' + body + b"}\n")
 
 

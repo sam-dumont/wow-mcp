@@ -3325,11 +3325,32 @@ def _plain(v):
     return _text(v) if isinstance(v, bytes) else v
 
 
+def _auctionator_realm(blob, realm: str):
+    """A realm is a Lua item table, one CBOR map, or numbered chunks of CBOR."""
+    if isinstance(blob, bytes):
+        try:
+            return cbor_decode(blob)
+        except (CborError, TypeError) as e:
+            log(f"auctionator: cannot decode {realm}: {e}")
+            return None
+    if isinstance(blob, dict) and all(isinstance(v, bytes) for v in blob.values()):
+        data = {}
+        # Numbered chunks precede any named keys in an unfamiliar Lua table.
+        for key in sorted(blob, key=lambda k: (0, k) if isinstance(k, (int, float)) else (1, _text(k))):
+            try:
+                chunk = cbor_decode(blob[key])
+            except (CborError, TypeError) as e:
+                log(f"auctionator: cannot decode {realm} chunk {_text(key)}: {e}")
+                continue
+            if isinstance(chunk, dict):
+                data.update(chunk)
+        return data
+    return _plain(blob)
+
+
 def auctionator_db(acct: Path) -> dict[str, dict]:
     """realm key -> {item key -> {"l": {day: copper}, "h": ..., "a": ..., "m": copper}},
-    merged over Auctionator.lua and its .bak. The realm the player was on is
-    left as a table when the client didn't get to serialize it; the others are
-    CBOR strings."""
+    merged over Auctionator.lua and its .bak."""
     merged: dict[str, dict] = {}
     for db in reversed(read_sv_versions(acct / "SavedVariables" / "Auctionator.lua", raw=True)):
         prices = db.get("AUCTIONATOR_PRICE_DATABASE")
@@ -3339,14 +3360,9 @@ def auctionator_db(acct: Path) -> dict[str, dict]:
             realm = _text(key)
             if realm == "__dbversion":
                 continue
-            if isinstance(blob, bytes):
-                try:
-                    data = cbor_decode(blob)
-                except CborError as e:
-                    log(f"auctionator: cannot decode {realm}: {e}")
-                    continue
-            else:
-                data = _plain(blob)
+            data = _auctionator_realm(blob, realm)
+            if blob and (not isinstance(data, dict) or not any(isinstance(v, dict) for v in data.values())):
+                log(f"auctionator: {realm} gave 0 items from a non-empty value ({type(blob).__name__})")
             if not isinstance(data, dict):
                 continue
             items = merged.setdefault(realm, {})
