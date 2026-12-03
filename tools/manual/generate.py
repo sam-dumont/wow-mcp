@@ -412,6 +412,8 @@ ENDPOINTS = [
           "the 3D view (its frame, and the game files your shipper sent, by id), "
           "the character's picture (our still of the 3D model), the item icons"),
          (["/full/"], "login", "`FULL_DOOR_PATH`: a redirect to `/`, through your login. Empty: off"),
+         (["/livez"], "public", "lightweight liveness and readiness probe. GET and HEAD return `200` "
+          "as soon as the UI can serve requests, including during a cold build"),
          (["/healthz"], "public", "health check: `200` with `{\"status\": \"ok\", \"semantic\": \"ok\", "
           "\"store\": \"ok\", ...}`, no login. `semantic` is `\"failing\"` while the page's numbers can't be "
           "computed, `store` while the event store (VictoriaLogs or the SQLite files) doesn't answer "

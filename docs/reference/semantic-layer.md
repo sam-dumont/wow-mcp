@@ -1422,6 +1422,7 @@ Read by the tools that fetch their rows from the store for one answer (players, 
 | `price_item` | prices | name | The item's name on its newest scan. | latest; time: snapshot_observation; observed. |
 | `price_latest_copper` | prices | copper | The lowest buyout per unit on the newest scan day, copper. | latest; time: snapshot_observation; observed. |
 | `price_latest_high_copper` | prices | copper | The highest buyout per unit on the newest scan day, copper. | latest; time: snapshot_observation; observed. |
+| `price_latest_day` | prices | date | Auctionator's calendar day for the newest scan. | latest; time: snapshot_observation; observed. |
 | `price_latest_t` | prices | unix seconds | The newest scan day's time, Unix seconds. | max; time: snapshot_observation; observed. |
 | `price_min_copper` | prices | copper | The lowest of the days' lowest buyouts, copper. | min; time: snapshot_observation; observed. |
 | `price_max_copper` | prices | copper | The highest of the days' lowest buyouts, copper. | max; time: snapshot_observation; observed. |
