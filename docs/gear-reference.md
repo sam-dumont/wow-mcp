@@ -705,13 +705,15 @@ The disagreements, decided one by one (no tuning to match a table):
 
 ## Checked against ForeverDB.net
 
+This comparison records the archived ForeverDB model used in November 2026.
+
 `tests/test_gear_foreverdb.py` runs in the normal suite against two
 committed fixtures made by `export.py --fixtures`: five specs' ladders
 (Shadow and Holy priest, Fury and Protection warrior, Beast Mastery hunter)
 in all three modes, ForeverDB's items and scores (`tests/data/foreverdb-ladders.json.gz`),
 and 75 cases of their picks per slot and level (`tests/data/foreverdb-picks.json`).
 
-- Weights: our three tables equal theirs, all 27 specs.
+- The archived fixtures reproduce ForeverDB’s three weight tables for all 27 specs. The current scorer uses the levelling brackets and level-60 profiles described above.
 - Scores: 36,674 of 36,746 ladder entries equal to the tenth, scored from
   our own item data (2026-11-24; 36,690 on ForeverDB's item data). Off: 18
   entries of 3 items only Classic Era describes (Grand Marshal's Warhammer,

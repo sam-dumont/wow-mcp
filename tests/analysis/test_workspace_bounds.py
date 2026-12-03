@@ -10,6 +10,7 @@ import json
 import threading
 import time
 import weakref
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,34 @@ def answers(w) -> list:
 
 def child_of(w):
     return w.worker._cell[0]
+
+
+def test_cold_build_leaves_health_available_and_builds_the_workspace_once(env, monkeypatch, run_app):
+    from wowstats import ui
+
+    entered, finish = threading.Event(), threading.Event()
+    real = drive.Workspace
+    builds = []
+
+    def paused(*args):
+        builds.append(1)
+        entered.set()
+        assert finish.wait(10)
+        return real(*args)
+
+    monkeypatch.setattr(drive, "Workspace", paused)
+    srv = run_app(ui.App({"BIND": "127.0.0.1"}))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        first = pool.submit(drive.workspace, env, CHAR)
+        assert entered.wait(5)
+        try:
+            second = pool.submit(drive.workspace, env, CHAR)
+            assert pool.submit(srv.get, "/healthz").result(timeout=2)[0] == 200
+            assert pool.submit(srv.get, "/livez").result(timeout=2)[0] == 200
+        finally:
+            finish.set()
+        assert first.result() is second.result()
+        assert len(builds) == 1
 
 
 def test_an_idle_workspace_closes_and_comes_back_with_the_same_answers(env):

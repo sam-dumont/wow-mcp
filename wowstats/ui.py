@@ -1166,7 +1166,7 @@ class App:
 
         return self.cached(tools.stored_prefix(ctx) + tool + ":" + char, compute)
 
-    def build_mcp_answers(self, names, ask):
+    def mcp_requests(self, names):
         from wowstats import missing
         from wowstats.mcp import tools
 
@@ -1176,10 +1176,11 @@ class App:
         known = set(snapshot["per"]) | set((snapshot.get("setup") or {}).get("off") or {})
         roster = sorted({missing.norm(n) for n in [*names, *known, default] if n})
         self.cached(tools.stored_prefix(ctx) + "roster", lambda: {"chars": roster, "default": default})
-        for tool in tools.STORED:
-            chars = roster + ([""] if not default or tool in ("news", "prices") else [])
-            for char in chars:
-                ask(self.mcp_answer, tool, char)
+        # These common character reads can serve from the partial set before the other tabs build.
+        first = [(tool, default) for tool in ("character_summary", "deaths") if default and tool in tools.STORED]
+        rest = [(tool, char) for char in dict.fromkeys([default, *roster, ""]) for tool in tools.STORED
+                if (char or not default or tool in ("news", "prices")) and (tool, char) not in first]
+        return first, rest
 
     def page_answers(self, only: str = "", keep: dict | None = None, retry: list | None = None) -> dict:
         """Every answer a plain open of the page asks for (web/app.js loadChar
@@ -1193,10 +1194,10 @@ class App:
         is an error naming its key (prebuilt.NotBuilt), never worked out.
 
         The order is the reader's (each answer is served as soon as it is
-        in, Prebuilt.get): the roster; then the default character's first
+        in, Prebuilt.get): the roster and default MCP summary and deaths, then the default character's first
         tab (its page, the Overview and what the Overview reads: Fights and
         its talent history, the timeline, the journal, this week's news, the
-        plan), then the other characters' first tab, newest first, the default MCP reads, then
+        plan), then the other characters' first tab, newest first, the remaining stored MCP reads, then
         each one's analysis facts (when the analysis is on) and other tabs
         with the saved gear choice; then the gear
         page's other specs, modes and PvP toggles, the earlier news weeks
@@ -1215,6 +1216,8 @@ class App:
         def ask(what, *a):
             from wowstats.analysis import copies
 
+            if record and record.stamp[0] != self.generation():
+                raise prebuilt.Superseded
             try:
                 with copies.holding():  # the copies one answer reads stay open until it's built
                     return what(*a)
@@ -1248,8 +1251,12 @@ class App:
             names = [n for n in names if isinstance(n, str) and self.valid_char(n) and n not in self.hidden()]
             first = self.settings.default_char
             names.sort(key=lambda n: n != first)  # the default character first, then newest first
+            first_mcp, other_mcp = self.mcp_requests(names) if full and self.mcp_context else ([], [])
+            for tool, char in first_mcp:
+                ask(self.mcp_answer, tool, char)
             if self.mcp_only:
-                self.build_mcp_answers(names, ask)
+                for tool, char in other_mcp:
+                    ask(self.mcp_answer, tool, char)
                 for name in names:
                     if self.analysis_env.get("ANALYSIS_STATE_DIR"):
                         ask(self.facts, name)
@@ -1272,8 +1279,8 @@ class App:
                 ask(self.prices)
             if record is not None:
                 record.stage = "first tab"  # every character's (/healthz answers_stage)
-            if full and self.mcp_context:
-                self.build_mcp_answers(names, ask)
+            for tool, char in other_mcp:
+                ask(self.mcp_answer, tool, char)
             specs: dict = {}
             for name in names:  # the other tabs, with the saved gear choice
                 if full:
@@ -1549,6 +1556,8 @@ def make_handler(root: App, tenancy=None):
             app = root
             full = app.view == "full"
             try:
+                if path == "/livez" and self.command in ("GET", "HEAD"):
+                    return self.send(200, b"ok\n", "text/plain")
                 if path == "/healthz" and self.command in ("GET", "HEAD"):
                     # 200 while the process serves: a failing semantic layer
                     # or a store that doesn't answer leaves the last good

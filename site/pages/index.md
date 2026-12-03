@@ -44,7 +44,7 @@
 <div>
 <p class="eyebrow">Gear</p>
 <h3>Gear you can get at your level</h3>
-<p>Find a drop by dungeon, check a craft's recipe and materials, or compare auction listings by price and scan date. Each upgrade shows what you'd gain in that slot. Gear scores use <a href="https://foreverdb.net">ForeverDB.net</a>'s levelling, PvP or PvE weights.</p>
+<p>Find a drop by dungeon, check a craft's recipe and materials, or compare auction listings by price and scan date. Each upgrade shows what you'd gain in that slot. Gear scores follow your spec and level through 59. At 60, choose PvE or PvP weights.</p>
 <p><a href="../../docs/players/gear.md">Gear and upgrades →</a></p>
 </div>
 </div>
@@ -110,6 +110,6 @@ Why a levelling log grew an MCP server and signed releases in six days:
 
 <p class="fineprint">The software is licensed under GPL-3.0-only.
 <a href="https://github.com/fitzforge/polestar">Polestar</a> supplies the route times.
-Gear weights and additional item sources: Data from <a href="https://foreverdb.net">ForeverDB.net</a>.
+<a href="https://foreverdb.net">ForeverDB.net</a> supplies additional item sources and set information.
 Blizzard Entertainment owns the artwork in the separate 3D demo. World of Warcraft is its trademark.
 This is an independent project. <a href="../../THIRD_PARTY.md">Third-party credits and licences</a>.</p>

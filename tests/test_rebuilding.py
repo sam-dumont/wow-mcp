@@ -470,6 +470,14 @@ def test_a_second_upload_during_a_build_is_not_served_the_first_build_s_answer(t
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
     meta, seen = app.meta, []
+    gear, obsolete = app.gear, []
+
+    def expensive_gear(*args):
+        if seen:
+            obsolete.append(args)
+        return gear(*args)
+
+    monkeypatch.setattr(app, "gear", expensive_gear)
 
     def during(name):
         out = meta(name)
@@ -482,7 +490,13 @@ def test_a_second_upload_during_a_build_is_not_served_the_first_build_s_answer(t
     upload(store)
     app.prebuilt.check()
     assert seen == [503]
+    assert not obsolete, "a superseded build continued preparing unservable gear variants"
     assert srv.get(f"/api/char?name={CHAR}")[0] == 503
+    store.down = True
+    assert app.prebuilt.check() is None
+    status, _, body = srv.get(f"/api/char?name={CHAR}")
+    assert status == 200 and json.loads(body)["stale"] is True
+    store.down = False
     monkeypatch.setattr(app, "meta", meta)
     assert app.prebuilt.check() == "new data"
     assert srv.get(f"/api/char?name={CHAR}")[0] == 200

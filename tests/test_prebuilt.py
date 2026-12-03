@@ -101,6 +101,7 @@ def before_a_rested_step(store: CountingStore) -> float:
 
 @pytest.mark.parametrize("mcp_only", [False, True])
 def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch, tmp_path, mcp_only):
+    from concurrent.futures import ThreadPoolExecutor
     from dataclasses import replace
 
     from tests.mcp import fakes
@@ -119,12 +120,27 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
         ctx = tools.Ctx(store=Store(vl_url=upstream.url), default_char=CHAR, bnet=False, who="fixture",
                         env=app.env, prepared=app.read_mcp)
         app.mcp_context = lambda: ctx
-        monkeypatch.setattr(tools, "STORED", ("levels", "gear"))
+        monkeypatch.setattr(tools, "STORED", ("levels", "gear", "deaths", "character_summary"))
+        mcp_answer = app.mcp_answer
+        during_build = []
+
+        def observe(tool, char):
+            if tool == "levels" and char == CHAR:
+                with monkeypatch.context() as reader, ThreadPoolExecutor(max_workers=1) as request:
+                    reader.setattr(ctx.store, "logs", lambda *a, **kw: pytest.fail("a prepared read queried events"))
+                    for early in ("character_summary", "deaths"):
+                        during_build.append((early, request.submit(tools.call, ctx, early, {}).result(timeout=5)))
+            return mcp_answer(tool, char)
+
+        monkeypatch.setattr(app, "mcp_answer", observe)
         app.prebuilt.watched = True
         with pytest.raises(tools.ToolError, match="Building"):
             tools.call(ctx, "levels", {})
         assert app.prebuilt.check() == "first build"
         assert any(k.startswith("overview:") for k in app.prebuilt.answers) is (not mcp_only)
+        assert [tool for tool, _ in during_build] == ["character_summary", "deaths"]
+        for tool, answer in during_build:
+            assert answer == tools.call(ctx, tool, {})
         expected = tools.call(replace(ctx, prepared=None), "levels", {"char": CHAR})
         page_store.reads.clear()
         monkeypatch.setattr(ctx.store, "logs", lambda *a, **kw: pytest.fail("an MCP call read events"))

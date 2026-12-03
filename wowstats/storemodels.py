@@ -13,6 +13,7 @@ included. Nothing is kept: the relation lives for the call (read).
 from __future__ import annotations
 
 import json
+from datetime import UTC
 
 from wowstats.stores import SESSION_GAP_S, num, opt_num, parse_t
 
@@ -200,7 +201,7 @@ def players(days: list[dict], info: list[dict], keep) -> dict[str, dict]:
 # ---------------------------------------------------------------- prices
 
 
-def prices(rows: list[dict]) -> dict[str, dict]:
+def prices(rows: list[dict], *, calendar_day: bool = False) -> dict[str, dict]:
     """Per item (the `prices` model) over the scans `rows` (one per item and
     scan day, the caller's newest revision: _time, item_key, item_name,
     item_id, price_copper, price_high_copper; a row without a price left
@@ -213,12 +214,15 @@ def prices(rows: list[dict]) -> dict[str, dict]:
         p = opt_num(r.get("price_copper"))
         if not key or p is None:
             continue
+        observed = parse_t(r.get("_time"))
         rel.append({"item_key": key, "item": r.get("item_name"), "item_id": opt_num(r.get("item_id")),
-                    "t": parse_t(r.get("_time")).timestamp(), "price_copper": p,
+                    "scan_day": r.get("scan_day") or observed.astimezone(UTC).date().isoformat(),
+                    "t": observed.timestamp(), "price_copper": p,
                     "price_high_copper": opt_num(r.get("price_high_copper"))})
     return {r["item_key"]: r for r in _read("prices", rel, {
         "metrics": ["price_item", "price_scan_days", "price_latest_copper", "price_latest_high_copper",
-                    "price_latest_t", "price_min_copper", "price_max_copper", "price_change_copper"],
+                    "price_latest_day" if calendar_day else "price_latest_t", "price_min_copper",
+                    "price_max_copper", "price_change_copper"],
         "group_by": ["item_key", "item_id"]})}
 
 

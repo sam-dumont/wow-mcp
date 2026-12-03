@@ -259,6 +259,10 @@ def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "prebuilt:", *a, flush=True)
 
 
+class Superseded(Exception):
+    """An upload arrived after this build started. Its remaining work cannot be served."""
+
+
 class Build:
     """One build under way, as one record swapped in one assignment: its
     answers so far (each served as soon as it is in, ui.App.page_answers),
@@ -727,7 +731,10 @@ class Prebuilt:
                 else:
                     self.build = Build(stamp, BUILD_LINE.get(why, "changed"), why)  # one assignment: a new record
                     with timebounds.windows() as edge:
-                        self.answers = self.app.page_answers()
+                        answers = self.app.page_answers()
+                    if gen != self.app.generation():
+                        raise Superseded
+                    self.answers = answers
                     self.mark, self.built_at, self.gen, self.inputs, self.hide = mark, now, gen, inputs, hide
                     self.stamp, self.expected = stamp, len(self.answers)
                     self._since = None  # the next upload starts its own wait, even if nobody polled this set
@@ -735,6 +742,10 @@ class Prebuilt:
                     # The next UTC day too: news' coming-up days and the other
                     # dated parts (data_mark carries the day).
                     self.until = min(edge[0], (now // 86400 + 1) * 86400)
+            except Superseded:
+                self.build, self.replacing, self.error = None, None, None
+                WAKE.set()
+                return why
             except Exception as e:
                 # A store down mid-build (or a bug): the last set stays, marked
                 # stale, and the page stops waiting for this build (rebuilding).
