@@ -1234,7 +1234,7 @@ def _gear_export(a: dict, char: str, fmt: str, setup: str | None, mode_from: str
             **({"setup": e["setup_label"]} if fmt == "flb" else {}),
             "how": e["how"] + " Weights only: the addon keeps its own item list.",
             "notes": e["notes"] + (e.get("pawn_notes") or []),
-            # ForeverDB.net's weights (GPL-3.0 with an attribution term): credit it wherever the text goes.
+            # Give the addon export the same scoring provenance as the page.
             "source": a["source"], "score_source": a["source"],
             "say": "Give `text` in a code block, as is, with `how`, and credit `source` with its link."}
 

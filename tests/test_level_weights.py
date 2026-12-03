@@ -331,4 +331,6 @@ def test_the_active_reference_and_status_identify_the_model():
 
     assert "specs" not in gear.reference().weights
     status = dataversions.build(ROOT / "data")
-    assert status["gear_weights"] == {"schema": 1, "specs": 27, "client_build": "1.60.1.71139"}
+    model = status["gear_weights"].copy()
+    assert len(model.pop("revision")) == 16
+    assert model == {"schema": 1, "specs": 27, "client_build": "1.60.1.71139"}

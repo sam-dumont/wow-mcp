@@ -180,8 +180,8 @@ scale** copy the weights shown (the spec and mode picked above) as text, for the
 Leveling BiS addon. The text also shows in a box under the buttons, in case the browser
 refuses the clipboard. To use it in the game: type `/bis`, click **Stat weights** at the top
 right of the window, then **Import**, paste, check the spec and weapon setup, and click
-**Import**. The addon picks the new profile ("ForeverDB Leveling", "ForeverDB PvP" or
-"ForeverDB PvE") for that spec and setup.
+**Import**. The addon picks the new profile ("wow-stats Leveling", "wow-stats PvP" or
+"wow-stats PvE") for that spec and setup.
 
 It's weights only. The addon already sticks to your level, faction, race and professions, but
 it ranks on score alone: drop chances and effort mean nothing to it, and it scores each
@@ -194,8 +194,7 @@ and adds what it knows on top (item effects, racial weapon bonuses, set bonuses 
 items still rank differently there. Take the Forever Leveling BiS string when you can: it is exact. The Pawn
 scale has no ranged-only hit (hunters' "+% hit with ranged weapons" items score lower), and the
 addon rescales a Pawn scale on import (same order, other numbers). Your AI gets the same text
-from `gear` with `export: flb` or `export: pawn`. Data from
-[ForeverDB.net](https://foreverdb.net).
+from `gear` with `export: flb` or `export: pawn`. [How the profiles are calculated](../level-weights.md).
 
 ## What to do with it
 
