@@ -121,6 +121,7 @@ const SECTIONS = [
   { dir: "game-data", label: "Game data", pages: [
     { src: "docs/reference/addons.md", label: "Addons it reads" },
     { src: "docs/gear-reference.md", label: "Gear upgrades" },
+    { src: "site/pages/weights.md", label: "Gear weights and imports" },
     { src: "docs/level-weights.md", label: "Levelling stat weights" },
     { src: "docs/gear-source-review.md", label: "Gear source review" },
     { src: "docs/recipe-acquisition-audit.md", label: "Recipe acquisition audit" },
@@ -269,7 +270,11 @@ function main() {
   const text = new Map();
   const ids = new Map();
   for (const src of placed.keys()) {
-    const raw = fillValues(src, fs.readFileSync(path.join(REPO, src), "utf8").replace(/^---\n[\s\S]*?\n---\n/, ""));
+    let raw = fillValues(src, fs.readFileSync(path.join(REPO, src), "utf8").replace(/^---\n[\s\S]*?\n---\n/, ""));
+    if (src === "site/pages/weights.md") {
+      raw += "\n" + execFileSync("uv", ["run", "--no-project", "python", "tools/level_weights/pack.py",
+        "--out", path.join(PUB, "downloads", "weights-pack.zip"), "--page"], { cwd: REPO, encoding: "utf8" });
+    }
     text.set(src, raw);
     ids.set(src, anchors(raw));
   }

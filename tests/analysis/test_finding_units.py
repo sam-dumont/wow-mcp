@@ -92,3 +92,39 @@ def test_a_count_or_an_unknown_unit_gets_no_pct(env):  # noqa: F811
     got = propose({"key": "units-unknown", "claim": "Your biggest level took {n:dur}.", "sql": sql,
                    "expect": {"n": int(one(sql)["n"])}})
     assert not got["stored"] and "can't tell" in got["why"], got
+
+
+def test_every_copper_name_declares_copper():
+    from wowstats.analysis import semantic
+
+    cat = semantic.catalogue()
+    for column in cat["metrics"] + cat["dimensions"]:
+        if column["name"].endswith("_copper"):
+            assert column["unit"] == "copper", column["name"]
+
+
+def test_gold_on_a_copper_dimension_stands(env):  # noqa: F811
+    from wowstats.mcp.tools import gold
+
+    q = {"metrics": ["spells_trainable_now"], "group_by": ["spell_id", "training_rank_copper"],
+         "where": [{"dimension": "training_rank_copper", "op": ">", "value": 0}], "order_by": ["spell_id"], "limit": 1}
+    head, first = call("query_metric", q)["result"].splitlines()[:2]
+    row = dict(zip(head.split("\t"), first.split("\t"), strict=True))
+    expected = {"training_rank_copper": int(row["training_rank_copper"])}
+    for field, ok in (("training_rank_copper:gold", True), ("spell_id:gold", False), ("training_rank_copper:dur", False)):
+        got = propose({"claim": "This rank costs {" + field + "}.", "expect": expected}, metric_query=q)
+        assert got["stored"] is ok, got
+        if ok:
+            assert gold(expected["training_rank_copper"]) in got["finding"]["text"]
+        else:
+            assert field in got["why"]
+
+
+def test_gold_on_a_sem_view_copper_column_stands(env):  # noqa: F811
+    from tests.analysis.test_drive import CHAR
+    from wowstats.analysis import drive
+
+    sql = "SELECT cost_copper FROM sem_class_spells WHERE cost_copper > 0 ORDER BY spell_id LIMIT 1"
+    row = drive.workspace(env, CHAR).judge.first_row(sql)
+    got = propose({"claim": "Training costs {cost_copper:gold}.", "sql": sql, "expect": row})
+    assert got["stored"], got

@@ -203,7 +203,8 @@ class Workspace:
         # the prep's tables; the model views (sem_*) stay query_metric's.
         readable = {*TABLES, *semantic.views()}
         self.ro = ReadOnlyDuck(self.duck, tables=readable, worker=self.worker)
-        self.judge = ReadOnlyDuck(self.duck, tables=readable, worker=self.worker)
+        # A finding can cite the generated SQL of a metric, which reads a named semantic view.
+        self.judge = ReadOnlyDuck(self.duck, tables=readable | semantic.VIEWS.keys(), worker=self.worker)
         self.metrics = ReadOnlyDuck(self.duck, tables=None, worker=self.worker)
         self._layer = None
         self.tables = tables_of(self.db)[0]

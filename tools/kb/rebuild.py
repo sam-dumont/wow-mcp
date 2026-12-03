@@ -117,8 +117,8 @@ EXPORTS: tuple[Export, ...] = (
            (*PY, "tools/dungeon_wings/export.py", "--cmangos", "{cmangos}", "--polestar", "{latest}"),
            ("data/dungeons/wings.json",), ("polestar", "forever-db"), "docs/dungeon-xp.md", needs=("cmangos",),
            reads=("data/forever-reference.json", "data/route-reference.json")),
-    Export("wowsims-talents", (*PY, "tools/wowsims_talents.py", "{wowsims}"),
-           ("data/wowsims-talents.json",), ("addons",), "docs/reference/addons.md", needs=("wowsims",)),
+    Export("wowsims-talents", (*PY, "tools/wowsims_talents.py", "{wowsims}", "{sim}"),
+           ("data/wowsims-talents.json",), ("addons",), "docs/reference/addons.md", needs=("wowsims", "sim")),
     Export("foreverdb-sources", (*PY, "-I", "tools/foreverdb_sources/export.py", "--files", "{files}"),
            ("data/foreverdb/item-sources.json",), ("foreverdb",), "data/foreverdb/README.md"),
     Export("foreverdb-weights", (*PY, "-I", "tools/foreverdb_weights/export.py", "--files", "{files}"),
@@ -187,6 +187,20 @@ def fetch_wowsims(work: Path) -> Path:
     return out
 
 
+def fetch_sim(work: Path) -> Path:
+    """Fetch the exact revision used by the item-effect and talent exporters."""
+    pin = (ROOT / "tools/item_effects/wowsims-forever-commit").read_text().strip()
+    out = work / f"forever-{pin}"
+    if not out.exists():
+        with tempfile.TemporaryDirectory(dir=work) as tmp:
+            repo = Path(tmp) / "sim"
+            subprocess.run(["git", "init", "-q", "--bare", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "fetch", "-q", "--depth=1",
+                            "https://github.com/wowsims/forever.git", pin], check=True)
+            repo.rename(out)
+    return out
+
+
 def fetch_notes(work: Path) -> Path:
     """Polestar's guide packs at tools/polestar_notes.py's pinned tag, checked against their SHA-256s."""
     sys.path.insert(0, str(ROOT / "tools"))
@@ -203,7 +217,8 @@ def fetch_codex(work: Path) -> Path:
     return polestar_codex.fetch(work)
 
 
-FETCH = {"cmangos": fetch_cmangos, "wowsims": fetch_wowsims, "notes": fetch_notes, "codex": fetch_codex}
+FETCH = {"sim": fetch_sim, "cmangos": fetch_cmangos, "wowsims": fetch_wowsims,
+         "notes": fetch_notes, "codex": fetch_codex}
 
 
 def command(e: Export, values: dict[str, str]) -> list[str]:

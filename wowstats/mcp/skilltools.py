@@ -7,7 +7,7 @@ its model answered how-to questions without the method. The
 `skills` tool hands the same files over a tool call: the list first (name
 and description, so the model picks one), a skill's file only when asked.
 
-One provider serves both ways (PROVIDER: the server adds it, the tool reads
+One provider serves both ways (provider(): the server adds it, the tool reads
 its catalog), so the tool's bytes are the extension's bytes, never a copy.
 FastMCP's ResourcesAsTools would also reach the files, as a generic
 list_resources and read_resource over every resource the server has: a
@@ -20,22 +20,28 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from pathlib import Path
 
-from fastmcp.skills.provider import SkillsDirectoryProvider
-
 SKILLS_DIR = Path(__file__).with_name("skills")
-PROVIDER = SkillsDirectoryProvider(SKILLS_DIR)
 
 HOW = ("Call again with `name` for a skill's SKILL.md, and with `file` for one of its other files. Load the one "
        "that matches the question before answering it, and follow it.")
+
+
+@cache
+def provider():
+    """Only callers serving skills need the optional MCP transport package."""
+    from fastmcp.skills.provider import SkillsDirectoryProvider
+
+    return SkillsDirectoryProvider(SKILLS_DIR)
 
 
 def catalog() -> dict:
     """The skills the extension serves, by name: the provider's own catalog."""
 
     async def load():
-        return dict(await PROVIDER.load_skills())
+        return dict(await provider().load_skills())
 
     try:
         asyncio.get_running_loop()

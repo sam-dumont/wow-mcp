@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Every release includes a gear weights pack for all 27 specs. The manual has tables and copy buttons for both in-game import formats.
+
+- Empty ForeverDB Helper journals no longer produce a warning on each sync. Analysis formats copper amounts as game currency. Reference rebuilds use pinned upstream revisions.
 - Default MCP character reads come from the account’s prepared answers. Filtered requests and state-changing tools still run on demand.
 - Daily KB checks read new official patch notes and staff posts. Confirmed numeric changes carry their source and effective date.
 

@@ -495,7 +495,7 @@ def _mcp(url: str, base: str, st: dict, links: str) -> str:
     sub = lambda s: str(s or "").replace("{base}", base)  # noqa: E731
     trouble = "".join(_qa(t, sub) for t in st.get("troubleshooting") or [] if _part_of(t) == "mcp")
     return f"""<section class='hsec' id='ai' tabindex='-1'><h2 class='hh2'>Your AI</h2>
-<p>Connect Claude, ChatGPT or another AI app once, then ask it about your play.</p>
+<p>Ask your AI about your character.</p>
 <div class='hfield'><span class='hlabel'>Its address</span>{_snip(url)}</div>
 <label class='hpick'><span class='hlabel'>Your app</span><select data-sel='client'><option value=''>Pick yours</option>
 {opts}<option value='other'>Another app</option></select></label>
