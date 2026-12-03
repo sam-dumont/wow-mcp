@@ -325,3 +325,10 @@ def test_only_measured_or_judged_stats_are_priced(cls, key):
     w, _ = gear.weights_for(gear.reference(), cls, key, "lvl", 35)
     assert "expertise" not in w
     assert w["haste"] == levelweights.for_level(cls, key, 35)["weights"]["haste"]
+
+def test_the_active_reference_and_status_identify_the_model():
+    from wowstats import dataversions
+
+    assert "specs" not in gear.reference().weights
+    status = dataversions.build(ROOT / "data")
+    assert status["gear_weights"] == {"schema": 1, "specs": 27, "client_build": "1.60.1.71139"}

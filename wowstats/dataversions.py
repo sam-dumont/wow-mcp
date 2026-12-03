@@ -56,9 +56,10 @@ def _get(d: dict, *keys: str):
     return d if isinstance(d, (str, int)) else None
 
 
-FILES = ("foreverdb/item-sources.json", "foreverdb-weights.json", "forever-reference.json", "route-reference.json",
-         "class-reference.json", "game-items.json", "craft-reference.json", "wowsims-talents.json",
-         "kb/watch.json", "kb/news.json", "kb/community.json", "kb/professions/learning.json", "dungeons/kill-xp.json")
+FILES = ("level-weights.json", "foreverdb/item-sources.json", "foreverdb-weights.json", "forever-reference.json",
+         "route-reference.json", "class-reference.json", "game-items.json", "craft-reference.json",
+         "wowsims-talents.json", "kb/watch.json", "kb/news.json", "kb/community.json", "kb/professions/learning.json",
+         "dungeons/kill-xp.json")
 
 
 def _research_files(data: Path) -> list[Path]:
@@ -77,6 +78,10 @@ def build(data: Path) -> dict:
     wowsims = _read(data / "wowsims-talents.json")
     watch = _read(data / "kb" / "watch.json")
     out: dict = {}
+    model = _read(data / "level-weights.json")
+    if model.get("specs"):
+        out["gear_weights"] = {"schema": model["schema"], "specs": len(model["specs"]),
+                               "client_build": _get(model, "source", "client", "build")}
     fdb = {k: v for k, v in (("data_version", _get(src, "data_version")), ("build", _get(src, "build")),
                              ("weights_data_version", _get(weights, "data_version")),
                              ("addon_version", _get(src, "addon_version")),

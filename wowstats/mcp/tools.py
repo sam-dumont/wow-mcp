@@ -1806,7 +1806,7 @@ TOOLS: tuple[Tool, ...] = (
                  "full: play.kill_speed for every level and dated change, each with its mix and like-for-like index"}}),
          t_character_summary),
     Tool("data_status", "Version and data sources",
-         "The running wow-stats version and bundled source revisions, client builds, ForeverDB weights fetch date "
+         "The running wow-stats version and bundled source revisions, client builds, gear model coverage "
          "and knowledge-base digest weeks. checked is the date of the last accepted watch change. No character needed.",
          schema({}), t_data_status),
     Tool("levels", "Time per level",
@@ -2130,9 +2130,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         out = fit(out)  # footnotes over their share: the whole answer still stays under KB_CHARS
     if name in OUTSIDER_TEXT_TOOLS and isinstance(out, dict):
         out = {OUTSIDER_FIELD: OUTSIDER_NOTE, **out}
-    # Every gear score, standing or BiS an answer shows links ForeverDB.net,
-    # whose tables we reverse-engineered (owner, 2026-11-24): one place, so
-    # no tool can forget it.
+    # Attach the shared scoring model to every answer that shows a score.
     if isinstance(out, dict) and "score_source" not in out and gearmod.scored(out):
         out = {**out, "score_source": dict(gearmod.CREDIT)}
     # Where an item comes from, from ForeverDB's addon data: its licence's

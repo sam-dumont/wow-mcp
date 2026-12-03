@@ -5442,8 +5442,10 @@ function renderSourceVersions(config) {
   add('ForeverDB.net item sources', v.foreverdb?.data_version);
   add('ForeverDB.net addon', v.foreverdb?.addon_version);
   add('ForeverDB.net client', v.foreverdb?.build);
-  add('ForeverDB.net stat weights', v.foreverdb?.weights_data_version);
-  add('Stat weights fetched', v.foreverdb?.weights_fetched);
+  add('Gear model · client build', v.gear_weights?.client_build);
+  add('Gear model · specs', v.gear_weights?.specs);
+  add('ForeverDB.net set bonuses', v.foreverdb?.weights_data_version);
+  add('Set bonuses fetched', v.foreverdb?.weights_fetched);
   add('ForeverDB.net fingerprint', v.foreverdb?.fingerprint);
   add('Oldest KB statement review', v.kb_statement_reviews?.oldest);
   add('Newest KB statement review', v.kb_statement_reviews?.newest);
