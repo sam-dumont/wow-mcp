@@ -20,10 +20,8 @@ your class/role' or 'this is maybe not the best for you'"):
      gear-fit:capstone-at-40) the labels say such an item is fine while
      levelling.
 
-The scores are ForeverDB's weights as they are (wowstats.gear.weights_for):
-this model only labels. Who an item is built for compares the specs'
-weights in the mode the character scores in (Leveling by default, PvP or
-PvE): the same weights as the scores, never Polestar's (owner, 2026-11-24).
+Fit compares the same generated profiles used by gear.weights_for, at the
+character's level and with its level-60 PvE or PvP selection.
 
 From it, per item:
 

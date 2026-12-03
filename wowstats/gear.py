@@ -23,10 +23,8 @@ mode weighs it, armour, the set share; a proc or on-use effect as the stat
 wowstats.itemeffects prices it (WoWSims Forever's level-60 value, or the
 client tables' facts), never a guess: one it can't value counts zero and
 says so.
-tests/test_gear_foreverdb.py checks it against ForeverDB's own scores. What
-the server can't see stays out: no weapon skills (every weapon the class can
-train counts), no random "of the Owl" suffix stats (the client's
-C_Item.GetItemStats has them, the item table does not). The bags and the bank
+The archived ForeverDB comparison has its own test. Every trainable weapon counts.
+Worn random suffixes use the exact roll from the item link when available. The bags and the bank
 come from the shipper's wow-bags (Syndicator): an item held there is a
 candidate, its only source the bag or the bank (`held`), since getting it
 again is no errand.
@@ -745,7 +743,7 @@ def weapon_damage_weight(w: dict) -> float:
 
 
 def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
-    """ForeverDB's score: each stat times its weight. Weapon DPS on the
+    """Score each stat with the selected profile. Weapon DPS on the
     weapons the weights say (ranged for hunters, `rdps`; melee for the
     rest, `dps`), an off-hand weapon's at half; a wand's DPS times the wand
     weight. "+X damage and healing" (spell power equal to healing in the

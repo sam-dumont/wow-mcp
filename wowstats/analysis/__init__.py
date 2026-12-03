@@ -615,7 +615,8 @@ def scoring_for(advice: dict | None) -> dict:
     client = versions.get("client_build", {})
     return {"spec": advice["spec"]["key"], "mode": (advice.get("mode") or {}).get("key"),
             "pvp_rewards": advice["pvp_rewards"]["on"],
-            "item_sources": fdb.get("data_version"), "weights": fdb.get("weights_data_version"),
+            "gear_model": versions.get("gear_weights", {}).get("revision"),
+            "item_sources": fdb.get("data_version"), "set_bonuses": fdb.get("weights_data_version"),
             "client_items": client.get("items"), "client_crafting": client.get("crafting")}
 
 
