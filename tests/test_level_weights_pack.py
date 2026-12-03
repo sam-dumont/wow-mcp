@@ -40,3 +40,6 @@ def test_release_pack_covers_every_spec_and_import(tmp_path):
         assert len(archive.read("imports.txt").split(b"FLB1;")) - 1 == 54
         assert b'["DRUID/feral"]=' in archive.read("weights.lua")
         assert b"Judgment table" in archive.read("METHOD.md")
+        assert json.loads(archive.read("recipe/data/level-weights.json"))["rules"] == doc["rules"]
+        baselines = json.loads(archive.read("recipe/damage-baselines.json"))
+        assert baselines and all(row["base_dps"] > 0 and row["dps_per_point"] for row in baselines.values())

@@ -70,6 +70,7 @@ def pack():
         imports[name] = flb
     return {"schema": SCHEMA, "version": __version__, "license": "GPL-3.0-only", "sources": sources,
             "judgments": rows, "ruleset": judgments["ruleset"], "inputs": data["source"],
+            "rules": data["rules"], "rule_sources": data["rule_sources"],
             "specs": specs, "flb": imports}
 
 
@@ -121,11 +122,22 @@ def write(target, doc):
               "or pvp. Each stats entry gives score per point, kind (computed, ranked or judged), and source keys "
               "resolved in sources or judgments. A missing stat adds zero. Rating weights are per rating, weapon "
               "weights per DPS. flb holds two multi-bracket imports per spec. Each profile has its own Pawn string. "
-              "ruleset records the patch facts and dates. Original pack content is GPL-3.0-only. See LICENSE and "
+              "ruleset records the patch facts and dates. weights.lua returns a table with schema and specs. "
+              "recipe contains the captured inputs, simulator measurements, judgments and generation code. "
+              "Original pack content is GPL-3.0-only. See LICENSE and "
               "THIRD_PARTY.md for the simulator and game-data notices.\n")
     files = {"weights.json": data, "weights.lua": "return " + lua({"schema": SCHEMA, "specs": tables}) + "\n",
              "imports.txt": "\n".join(imports), "METHOD.md": method, "README.txt": schema,
              "LICENSE": (ROOT / "LICENSE").read_text(), "THIRD_PARTY.md": (ROOT / "THIRD_PARTY.md").read_text()}
+    recipe = ["data/level-weights.json", "data/level-weights-sim60.json", "data/level-weights-heal60.json",
+              "data/level-weights-tank60.json", "data/level-weights-judgments.json", "wowstats/leveleasy.py",
+              "wowstats/levelspecs.py", "tools/level_weights/export.py", "tools/level_weights/cap.py",
+              "tools/level_weights/heal60.py", "tools/level_weights/tank60.py"]
+    files.update({"recipe/" + name: (ROOT / name).read_text() for name in recipe})
+    effects = read("item-effects.json")["specs"]
+    files["recipe/damage-baselines.json"] = json.dumps({
+        name: {k: profile[k] for k in ("base_dps", "dps_per_point")} for name, profile in effects.items()
+    }, indent=1) + "\n"
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(target, "w") as archive:
         for name, content in files.items():
