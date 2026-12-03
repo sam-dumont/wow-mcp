@@ -533,7 +533,7 @@ def build_server(who: Who, *, auth=None) -> FastMCP:
     # opt in; every client also sees the files as skill:// resources, and a
     # client with tools only gets them from the `skills` tool (skilltools),
     # which reads this same provider.
-    mcp.add_provider(skilltools.PROVIDER)
+    mcp.add_provider(skilltools.provider())
     return mcp
 
 
