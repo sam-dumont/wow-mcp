@@ -543,7 +543,7 @@ ZOGZOG: dict[str, dict] = {
     "items": PUBLIC["items"],
     # The play analysis: the nudges the pipeline screened (wowstats.analysis
     # .verify.shareable_action: actions with where, what blocks them and the
-    # next step; no player, creature, time, date or where the character is
+    # next step; no player, time, date or where the character is
     # now) and the time per level. Pattern lines describe: never here.
     # The talent history as the full view tells it (views.talent_history):
     # the stored sources and Battle.net's readings of the last 3 weeks, read

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Dungeon deaths use the combat log when the Recorder missed the killer. A boss that damaged the player is identified even if trash dealt the final blow. Repeated boss and trash deaths get separate advice.
+- Analysis can share recommendations that mention NPCs. Kill-speed comparisons group simultaneous changes and exclude riding and profession skills.
+- Dungeon experience reads the boss flag from the source table's named column.
+
 - Gear uses the researched levelling brackets through 59 where available. At 60 the default is PvE, with PvP available. Gear advice and addon exports follow the same transition and report the source of the weights.
 - An oversized analysis brief returns the next call or a page of evidence. A proc based on incoming melee swings reports its sample and lower bound, and hotfix-only gear reports when effect data is unavailable.
 

@@ -14,6 +14,7 @@ the coach can quote its source.
 from __future__ import annotations
 
 import bisect
+import json
 import math
 import re
 from collections import defaultdict
@@ -269,7 +270,7 @@ def unnamed_creature(classification: str | None) -> str:
     return f"{rank} creature" if rank else "an unnamed creature"
 
 
-def fight_before(death: dict, rows: list[dict], level: int | None) -> dict:
+def fight_before(death: dict, rows: list[dict], level: int | None, logged: dict | None = None) -> dict:
     """The likely killer of one death, from Polestar_Recorder alone (no
     combat log): the death record's own npc_id/npc_level (the last hostile
     creature that targeted the player within 10 s), else the hostile unit
@@ -292,7 +293,12 @@ def fight_before(death: dict, rows: list[dict], level: int | None) -> dict:
     npc_level = opt_num(death.get("npc_level"))
     name = death.get("npc_name")
     how = "the recorder's own pick: the last hostile creature that targeted you within 10 s"
-    if not npc and hostile:
+    logged = logged or {}
+    confirmed = not npc and logged.get("last_kind") == "creature" and logged.get("last_npc_id")
+    if confirmed:
+        npc, npc_level, name = logged["last_npc_id"], logged.get("last_level"), logged.get("last_name")
+        how = "the combat log's last hit"
+    elif not npc and hostile:
         last = hostile[-1]
         npc, npc_level, name = opt_num(last.get("npc_id")), opt_num(last.get("level")), last.get("npc_name")
         how = "the last hostile creature seen before the death"
@@ -308,13 +314,19 @@ def fight_before(death: dict, rows: list[dict], level: int | None) -> dict:
     out = {
         "t": death.get("_time"), "zone": death.get("zone"), "level": level,
         "killer": ({"npc_id": npc, "name": name or unnamed_creature(rank), "named": bool(name), "level": npc_level,
-                    "likely": True, "how": how} if npc else None),
-        "attackers": len(attackers) or None,
+                    "likely": not confirmed, "how": how} if npc else None),
+        "attackers": max(len(attackers), logged.get("attackers") or 0) or None,
         "fight_s": int((t - start).total_seconds()) if start else None,
         "killed_in_fight": len(killed),
         "level_gap": (npc_level - level) if (npc_level and level) else None,
         "in_dungeon": bool(death.get("instance")),
     }
+    if logged.get("fight_kind"):
+        out["in_dungeon"] = True
+        out["zone"] = (forever.area(logged["dungeon_area"]) or {}).get("name") or out["zone"]
+        out["fight"] = {"kind": logged["fight_kind"], "creatures": out["attackers"],
+                        "boss": {"npc_id": logged["boss_npc_id"], "name": logged["boss_name"]}
+                        if logged.get("boss_name") else None}
     return out
 
 
@@ -329,12 +341,13 @@ def death_levels(ask: Ask) -> dict[float, int]:
 
 
 def deaths(q: Q, cf: str, ask: Ask) -> list[dict]:
-    """Every death with its likely killer (marked likely: no combat log),
-    at the level the semantic layer places it (death_levels)."""
+    """Every death at its recorded level, with the best available evidence for the killer."""
     rows = _sorted(q(f"{rec(cf)} kind:=death | fields _time, kind, zone, level, npc_id, npc_level, "
                      f"npc_name, source_id"))
     ds = [r for r in rows if r.get("kind") == "death"]
     at = death_levels(ask)
+    logged = {round(float(r["death_t"]), 3): json.loads(r["death_detail"]) for r in
+              ask(metrics=["cl_deaths"], group_by=["death_t", "death_detail"]) if r.get("death_detail")} if ds else {}
     out = []
     # One read of the fights for every death, each cut to its window with
     # the bounds `_time:[lo, hi]` gives (logsql): a read per death walked
@@ -347,7 +360,8 @@ def deaths(q: Q, cf: str, ask: Ask) -> list[dict]:
         lo, hi = iso(t - timedelta(seconds=COMBAT_S)), iso(t + timedelta(seconds=1))
         window = logsql.parse(f"_time:[{lo}, {hi}]").where
         fight = _dedupe(every[bisect.bisect_left(times, window.lo):bisect.bisect_right(times, window.hi)])
-        out.append(fight_before(d, fight, at.get(round(t.timestamp(), 3))))
+        key = round(t.timestamp(), 3)
+        out.append(fight_before(d, fight, at.get(key), logged.get(key)))
     return out
 
 
@@ -377,6 +391,14 @@ def death_clusters(ask: Ask, ds: list[dict]) -> list[dict]:
             first.setdefault(("npc", d["killer"]["npc_id"], d.get("zone")), i)
     names = {d["killer"]["npc_id"]: d["killer"]["name"] for d in reversed(ds) if d.get("killer")}
     out = []
+    packs = defaultdict(int)
+    for d in ds:
+        f = d.get("fight") or {}
+        if f.get("kind") in ("boss", "trash"):
+            packs[d.get("zone"), (f.get("boss") or {}).get("name")] += 1
+    for (zone, boss), n in packs.items():
+        if n >= CLUSTER_MIN:
+            out.append({"zone": zone, "n": n, **({"by": "boss", "boss": boss} if boss else {"by": "pack"})})
     zones = [r for r in ask(metrics=["deaths"], group_by=["zone"], where=[DEATH]) if r["zone"]]
     for r in sorted(zones, key=lambda r: (-r["deaths"], first.get(("zone", r["zone"]), len(ds)))):
         if r["deaths"] >= CLUSTER_MIN:
@@ -1291,6 +1313,24 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
             z = deaths_zone_claim(c["zone"], [d for d in ds if d.get("zone") == c["zone"]], level, ask)
             if z:
                 found.append(z)
+        elif c["by"] in ("boss", "pack"):
+            zone = c["zone"]
+            boss = c.get("boss")
+            subject = boss or f"trash packs in {zone}"
+            action = f"Pull fewer at a time in {zone}."
+            cite = "the combat log and the dungeon's encounter list"
+            if boss:
+                docs = kb.shared().search(boss, limit=1)
+                doc = docs[0] if docs else {}
+                snippet = (doc.get("snippet") or "").replace("[", "").replace("]", "")
+                if boss.casefold() in snippet.casefold() and doc.get("url"):
+                    action = f"{boss}: {snippet}"
+                    cite = f"{cite}; {doc['title']} ({doc['url']})"
+                else:
+                    action = f"No mechanic in the knowledge base for {boss}."
+            found.append(claim(f"{c['n']} deaths fighting {subject}. {action}", "#deaths", cite,
+                               kind=f"deaths_{c['by']}", title=f"{c['n']} deaths fighting {subject}",
+                               weight=1.5 + c["n"] / 3, action=action))
         elif c["by"] == "creature":
             mine = [d for d in ds if (d.get("killer") or {}).get("npc_id") == c["npc_id"]]
             why, todo, _ = death_steps(death_counts(ask, {"dimension": "npc_id", "op": "=", "value": c["npc_id"]}),

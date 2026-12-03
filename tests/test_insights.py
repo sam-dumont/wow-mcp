@@ -89,6 +89,30 @@ def test_death_clusters():
     assert by["zone"]["n"] == 3 and by["creature"]["n"] == 2 and by["level gap"]["gap"] == 4
 
 
+def test_dungeon_deaths_cluster_by_boss_or_pack(monkeypatch):
+    zone, boss = "Blackfathom Deeps", "Ghamoo-ra"
+    ds = [{"zone": zone, "level": 30, "attackers": 3,
+           "fight": {"kind": kind, "boss": {"name": boss} if kind == "boss" else None}}
+          for kind in ["boss"] * 3 + ["trash"] * 3 + ["unknown"] * 3]
+    ask = layer(ds)
+    clusters = insights.death_clusters(ask, ds)
+    assert {"by": "boss", "zone": zone, "boss": boss, "n": 3} in clusters
+    assert {"by": "pack", "zone": zone, "n": 3} in clusters
+
+    class BossKB:
+        def search(self, name, limit):
+            assert name == boss and limit == 1
+            return [{"title": "Fixture encounter guide", "snippet": "[Ghamoo]-[ra] uses a shield.",
+                     "url": "https://example.org/encounter"}]
+
+    monkeypatch.setattr(insights.kb, "shared", BossKB)
+    checks = insights.sanity_check(30, ds, {}, {}, None, [], {}, [], ask=ask)["findings"]
+    boss_claim = next(c for c in checks if c["kind"] == "deaths_boss")
+    assert "uses a shield" in boss_claim["action"] and "https://example.org/encounter" in boss_claim["cite"]
+    assert any("Pull fewer at a time in Blackfathom Deeps" in c["action"]
+               for c in checks if c["kind"] == "deaths_pack")
+
+
 def test_profession_capped_at_its_tier():
     """Where to train, for the character's side, what it needs and costs,
     from Polestar's guides: never invented. The cap is the game's skill list

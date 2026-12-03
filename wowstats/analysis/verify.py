@@ -540,8 +540,9 @@ def column_units(metric_query, sql: str) -> dict[str, str | None]:
     from . import lineage, semantic
 
     if isinstance(metric_query, dict):
-        units = {m["name"]: m.get("unit") for m in semantic.catalogue()["metrics"]}
-        out = {}
+        cat = semantic.catalogue()
+        units = {m["name"]: m.get("unit") for m in cat["metrics"]}
+        out = {d["name"]: d["unit"] for d in cat["dimensions"] if d["name"] in (metric_query.get("group_by") or [])}
         for n in metric_query.get("metrics") or []:
             out[n] = units.get(semantic.kept_name(n))  # a kept finding's column keeps its stored name
             out[f"{n}_evidence"] = "observations"
@@ -917,7 +918,8 @@ def banned_names(db, kb=None, extra: set[str] | None = None) -> set[str]:
     """Zones, subzones, creatures and dungeons named in this character's
     records, and other players' names (passed in: they never enter the
     database)."""
-    out = banned_people(db, kb, extra)
+    players, creatures = banned_people(db, kb, extra)
+    out = players | creatures
     for (z,) in db.execute("SELECT DISTINCT zone FROM records UNION SELECT DISTINCT subzone FROM records "
                            "UNION SELECT DISTINCT name FROM dungeon_runs UNION SELECT DISTINCT zone FROM positions"):
         if z:
@@ -925,16 +927,14 @@ def banned_names(db, kb=None, extra: set[str] | None = None) -> set[str]:
     return out
 
 
-def banned_people(db, kb=None, extra: set[str] | None = None) -> set[str]:
-    """Other players' names (passed in: they never enter the database) and
-    the creatures named in this character's records: what /zogzog/ never
-    shows (its killers among them). Places are allowed there."""
-    out = set(extra or ())
+def banned_people(db, kb=None, extra: set[str] | None = None) -> tuple[set[str], set[str]]:
+    """Keep other players' names separate from the game creatures in the records."""
+    creatures = set()
     if kb is not None:
         ids = [f"npc:{i}" for (i,) in db.execute("SELECT DISTINCT npc_id FROM records WHERE npc_id IS NOT NULL")]
         for i in range(0, len(ids), 10):
-            out.update(d["title"] for d in kb.get(ids[i:i + 10], cap=10) if d.get("title"))
-    return out
+            creatures.update(d["title"] for d in kb.get(ids[i:i + 10], cap=10) if d.get("title"))
+    return set(extra or ()), creatures
 
 
 # "You are in Duskwood", "currently at the inn": where the character is now,
@@ -943,11 +943,11 @@ NOW_AT = re.compile(r"\b(you are|you're|currently|right now|at the moment|still)
 SHARED_NUDGE = ("text", "where", "blocked_by", "next_step", "verdict", "at_level")
 
 
-def shareable_action(n: dict, banned: set[str]) -> tuple[bool, str]:
+def shareable_action(n: dict, players: set[str], creatures: set[str]) -> tuple[bool, str]:
     """Whether a nudge may go on the shared (/zogzog/) page as an action:
     what to do, where, what blocks it, the next step. Zones, dungeons, items
     and levels are allowed there (the tier shows them); clock times, dates,
-    he or she, other players, creatures from the records, where the
+    he or she, other players, where the
     character is now, and a number above 100 typed by hand are not."""
     if _words(str(n.get("next_step") or "")) < 3:
         return False, "no next step"
@@ -964,10 +964,11 @@ def shareable_action(n: dict, banned: set[str]) -> tuple[bool, str]:
         if NOW_AT.search(t):
             return False, f"{part}: where the character is now"
         low = t.lower()
-        for name in banned:
+        # A player can have an NPC's name. Every player match stays private.
+        for name in sorted(players):
             nm = name.strip().lower()
-            if len(nm) >= 4 and re.search(r"(?<!\w)" + re.escape(nm) + r"(?!\w)", low):
-                return False, f"{part}: a player or creature name"
+            if nm and re.search(r"(?<!\w)" + re.escape(nm) + r"(?!\w)", low):
+                return False, f"{part}: the name {name!r} (a player)"
     return True, ""
 
 

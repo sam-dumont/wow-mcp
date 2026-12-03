@@ -144,6 +144,11 @@ def seconds_per_kill(kind: str) -> float | None:
     return sum(r["inside_s"] for r in runs) / kills if runs and kills else None
 
 
+def _boss_column(e: dict) -> int:
+    layout = "spawns" if e["basis"] == "spawns" else "logged_runs"
+    return _load()[0]["mob_columns"][layout].index("boss")
+
+
 def dalaran_kills(e: dict) -> float | None:
     """Every kill of the reference runs: the placed trash once, the bosses in
     each run."""
@@ -152,8 +157,9 @@ def dalaran_kills(e: dict) -> float | None:
         return None
     mobs = e.get("mobs") or []
     runs = len((e.get("reference") or {}).get("runs") or [])
-    trash = sum(placed.get(m[0], 0) for m in mobs if not m[4])
-    bosses = sum(1 for m in mobs if m[4])
+    boss = _boss_column(e)
+    trash = sum(placed.get(m[0], 0) for m in mobs if not m[boss])
+    bosses = sum(1 for m in mobs if m[boss])
     return trash + bosses * runs
 
 
@@ -243,5 +249,6 @@ def full_clear(name: str, level: int, party: int = PARTY, rule: dict | None = No
 def bosses_xp(name: str, level: int, rule: dict | None = None) -> float:
     """The bosses of one run at `level`, by the formula."""
     rule = rule or G.kill_rule()
-    dname, e = entry(name)
-    return sum(per_kill(level, m[2], m[3], True, rule) for m in e.get("mobs") or [] if m[4])
+    _, e = entry(name)
+    boss = _boss_column(e)
+    return sum(per_kill(level, m[2], m[3], True, rule) for m in e.get("mobs") or [] if m[boss])

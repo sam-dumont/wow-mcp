@@ -188,18 +188,20 @@ def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
     for c in k["changes"]:
         b, a = c["before"], c["after"]
         ch_rows.append({"change": c["change"], "kind": c["kind"], "what": c["what"], "level": c["level"],
-                        "fights_before": b["fights"], "fights_after": a["fights"],
+                        "changes": c.get("changes", 1), "fights_before": b["fights"], "fights_after": a["fights"],
                         "s_per_kill_before": b["s_per_kill"], "s_per_kill_after": a["s_per_kill"],
                         "dps_before": b["dps"], "dps_after": a["dps"],
                         "level_gap_before": b["mix"].get("level_gap"), "level_gap_after": a["mix"].get("level_gap"),
                         **lfl(c["like_for_like"], a["mix"])})
-    cu = {"s_per_kill_before": "seconds", "s_per_kill_after": "seconds", "dps_before": "damage/second",
-          "dps_after": "damage/second", "level_gap_before": "levels", "level_gap_after": "levels",
+    cu = {"changes": "changes", "s_per_kill_before": "seconds", "s_per_kill_after": "seconds",
+          "dps_before": "damage/second", "dps_after": "damage/second", "level_gap_before": "levels",
+          "level_gap_after": "levels",
           "fights_before": "fights", "fights_after": "fights", "index": "index", "dps_index": "index",
           "fights_used_before": "fights", "fights_used_after": "fights"}
     facts.append(fact("kill_speed.changes", "the newest dated changes with fights on both sides at their level: "
-                      "each side's speed and the like-for-like index", ch_rows, cu, n=k["changes_with_fights"],
-                      n_of="changes with fights on both sides", source=k["source"],
+                      "each side's speed and the like-for-like index. Changes inside one window are one row: "
+                      "the index can't tell them apart", ch_rows, cu, n=k["changes_with_fights"],
+                      n_of="changes with fights on both sides (one row per window)", source=k["source"],
                       basis="the fights at the change's level before its window and after it", reads=reads,
                       empty="no dated change has logged fights on both sides at its level"))
     stake = sum(lv["s_per_kill"] * lv["kills"] for lv in k["by_level"] if lv["s_per_kill"] and lv["kills"]) or None

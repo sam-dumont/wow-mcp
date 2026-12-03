@@ -329,7 +329,7 @@ def fetch_analysis(env: dict) -> dict | None:
     if not isinstance(a, dict) or a.get("available") is not True or not isinstance(a.get("chars"), dict):
         return None
     keep = lambda xs: [{k: n.get(k) for k in verify.SHARED_NUDGE} for n in xs or []  # noqa: E731
-                       if isinstance(n, dict) and verify.shareable_action(n, set())[0]][:4]
+                       if isinstance(n, dict) and verify.shareable_action(n, set(), set())[0]][:4]
     chars = {c: {**{k: v for k, v in x.items() if k != "patterns"}, "nudges": keep(x.get("nudges"))}
              for c, x in a["chars"].items() if isinstance(x, dict) and x.get("available") and x.get("char") == c}
     return {"available": bool(chars), "chars": chars}

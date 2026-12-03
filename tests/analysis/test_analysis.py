@@ -232,7 +232,7 @@ NUDGE = {"text": "Run The Deadmines for the Smelting Pants", "where": "Westfall,
     ({}, True),  # zones, dungeons, items and levels are fine on /zogzog/
     ({"next_step": ""}, False),
     ({"where": "Westfall, with Someoneelse"}, False),  # another player
-    ({"text": "Kill Defias Pillager in Westfall"}, False),  # a creature from the records
+    ({"text": "Kill Defias Pillager in Westfall"}, True),  # a creature from the records
     ({"where": "You are in Westfall already"}, False),  # where the character is now
     ({"next_step": "Log in at 21:30 and go to Westfall"}, False),
     ({"next_step": "Go on Friday to Sentinel Hill"}, False),
@@ -240,7 +240,19 @@ NUDGE = {"text": "Run The Deadmines for the Smelting Pants", "where": "Westfall,
     ({"blocked_by": "1250 gold"}, False),  # a number above 100 typed by hand
 ])
 def test_shareable_actions(change, ok):
-    assert verify.shareable_action({**NUDGE, **change}, {"Defias Pillager", "Someoneelse"})[0] is ok
+    assert verify.shareable_action({**NUDGE, **change}, {"Someoneelse"}, {"Defias Pillager"})[0] is ok
+
+
+def test_a_refusal_names_the_word():
+    n = {**NUDGE, "where": "Westfall, with Someoneelse"}
+    assert verify.shareable_action(n, {"Someoneelse"}, set()) == (False, "where: the name 'Someoneelse' (a player)")
+
+
+def test_a_quest_giver_and_a_trainer_can_be_shared():
+    n = {**NUDGE, "text": "Talk to Gryan Stoutmantle", "where": "Train with Dink in Ironforge"}
+    creatures = {"Gryan Stoutmantle", "Dink"}
+    assert verify.shareable_action(n, set(), creatures) == (True, "")
+    assert verify.shareable_action(n, {"Dink"}, creatures) == (False, "where: the name 'Dink' (a player)")
 
 
 def test_banned_names_come_from_the_records(db, knowledge):

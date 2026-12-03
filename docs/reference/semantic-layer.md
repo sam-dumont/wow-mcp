@@ -504,7 +504,7 @@ Every Recorder record except positions: kills, deaths, quests, loot and the rest
 | `flights` | simple | flights | Flight paths taken (taxi records). | Counted at the take-off; their time in the air is taxi_s. | sum; time: event; observed. |
 | `quests_abandoned` | simple | quests | Quests abandoned (abandon records). | Only what the player abandoned; a failed quest is a fail record. | sum; time: event; observed. |
 | `quest_money_copper` | simple | copper | Money quest hand-ins paid, copper. | Quest rewards only; loot, sales and costs are not in it (see gold_delta_copper). | sum; time: event; observed. |
-| `deaths_above` | simple | deaths | Deaths to a likely killer 3 or more levels above the character (death records: npc_level minus the record's level). | The killer is Polestar_Recorder's pick, likely, not certain (no combat log). A death with no pick or no level isn't counted. | sum; time: event; inferred. |
+| `deaths_above` | simple | deaths | Deaths to a likely killer 3 or more levels above the character (death records: npc_level minus the record's level). | The Recorder's pick, or the combat log's fatal creature hit if matched. A death without a killer level isn't counted. | sum; time: event; inferred. |
 | `level_gap_max` | simple | levels | The largest level gap between a death's likely killer and the character: npc_level minus the record's level. | Not additive: over several deaths it is the largest of them. NULL when no death of the group has a killer and a level. | max; time: event; inferred. |
 | `come_back_level` | simple | level | The highest level among the likely killers 3 or more levels above the character: the level to come back at. | Not additive: the largest of the group. NULL when no death of the group was to a creature 3+ levels above. | max; time: event; inferred. |
 | `skill_rank` | simple | rank | The highest rank the skill records saw: group or filter by skill_id (Riding is 762). | Only ranks the Recorder saw change: a skill learned before it ran and never raised since has no record. NULL without a skill record. | max; time: event; observed. |
@@ -899,6 +899,16 @@ The Recorder's level records: one row per ding, with the game's /played total th
 
 Group or filter by: `character`, `class`, `level`, `session_id`, `time`, `week`, `zone`.
 
+### death_fights
+
+Recorder deaths matched to combat-log deaths within five seconds, nearest pairs first.
+
+| Metric | Kind | Unit | Definition | Caveats | Read as |
+|---|---|---|---|---|---|
+| `cl_deaths` | simple | deaths | Recorder deaths with a matched combat-log death. | No combat log or no clock match leaves a death out. | sum; time: event; observed. |
+
+Group or filter by: `attackers`, `attackers_10s`, `boss_name`, `boss_npc_id`, `cl_t`, `death_detail`, `death_t`, `dungeon_area`, `fight_kind`, `fight_t`, `last_kind`, `last_level`, `last_name`, `last_npc_id`, `time`.
+
 ### revives
 
 Each death to its revive (the prep's dead spans): how the character came back and the time it took, with the run back as a ghost.
@@ -1218,7 +1228,7 @@ Before and after a dated change, from the Recorder alone (the required addons): 
 | `change_s_per_kill_before` | ratio | seconds | Combat seconds per paid kill before the change. At its character level, outside instances. Unknown (NULL) when a paid kill falls inside the change's window, with under 10 paid kills on either side, or when the level has kills on one side only. | One change's: group by change_id (per_change). The Recorder's combat time, runs between pulls included: it understates a damage change (kill_speed_combat_s). The same character level each side, not the same mobs: change_creature_level_min_before to change_elite_kills_after say what was killed on each side. A change is no cause by itself: another change in the same hours shares the credit. | ratio_of_sums; time: event; reconstructed. Rows: Changes with no paid kill inside their window and 10 or more on each side. One `change_id`'s value: group by it or filter on one (refused otherwise). |
 | `change_s_per_kill_after` | ratio | seconds | Combat seconds per paid kill after the change. At its character level, outside instances. Unknown (NULL) as change_s_per_kill_before. | As change_s_per_kill_before. | ratio_of_sums; time: event; reconstructed. Rows: Changes with no paid kill inside their window and 10 or more on each side. One `change_id`'s value: group by it or filter on one (refused otherwise). |
 
-Group or filter by: `change_id`, `change_kind`, `change_source`, `change_t`, `change_text`, `change_what`, `change_window_s`, `character`, `class`, `comparable`, `level`, `time`, `week`.
+Group or filter by: `change_id`, `change_key`, `change_kind`, `change_new`, `change_source`, `change_t`, `change_text`, `change_what`, `change_window_s`, `character`, `class`, `comparable`, `level`, `time`, `week`.
 
 ### change_fights
 
@@ -1465,10 +1475,13 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 |---|---|---|
 | `achievement_id` | achievements | Achievement id (its Wowhead page: achievement=<id>). |
 | `aoe_pull` | fights | 1 when half or more of the player's own damage hit 2 or more units at one instant; NULL: older reader or no own damage. |
-| `attackers` | records, fights | The pull's size. On a logged fight: the most creatures and players attacking the player at once (combat log). On a death record: the hostile creatures the Recorder saw in the 15 s before it plus its likely killer (seen around, not measured attacking); NULL on every other record. |
+| `attackers` | records, death_fights, fights | The pull's size. On a logged fight: the most creatures and players attacking the player at once (combat log). On a death record: the hostile creatures the Recorder saw in the 15 s before it plus its likely killer (seen around, not measured attacking); NULL on every other record. |
+| `attackers_10s` | death_fights | Distinct creature ids in the last ten seconds of incoming damage. |
 | `attunement` | attunements | What the chain unlocks. |
 | `band` | quest_kill_pace | floor(level / 5): 7 is levels 35-39, 8 is 40-44. |
 | `basis` | state, state_changes | How the change into the value is bounded: event (the change itself, to the second), reads (the previous stored read of the same source), first_seen (that previous read is the only one that showed the old value: wide), open_start (already held at the source's first read), approx (a read dated only by an archive commit). |
+| `boss_name` | death_fights | Name from the dungeon's encounter list. |
+| `boss_npc_id` | death_fights | Dungeon boss that hit the player. |
 | `bracket` | dungeon_trips | guides (lookup guide steps bracket it) or instance (enter and leave only). |
 | `built_for` | worn | Who the item's stats are made for, in words (healers, damage casters...). |
 | `chain_end_why` | fights | A chain's last fight: died, low health, low power (under what the level's chained pulls started with), ready, end of the login span; NULL elsewhere or unknown. |
@@ -1478,8 +1491,10 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `chain_step` | attunements | The quest's place in the chain, from 1 (each after the quests it needs). |
 | `change` | state_changes | 'old -> new' in words: '(absent)' for a value not held, '(unknown)' before an event source's first record. |
 | `change_id` | change_kills, change_fights | One change of a spell, the gear or the talents (state_changes), numbered in time order: group by it. |
+| `change_key` | change_kills | The changed key: a spell id, a gear slot, a talent. |
 | `change_kind` | change_kills, change_fights | What kind of state changed: spell, gear, talent or talent_spec. |
 | `change_mob` | change_fights | One change and one creature level, as '<change_id>:<creature level>': the row a before and after is read on. |
+| `change_new` | change_kills | The value after: an item id for gear. |
 | `change_source` | change_kills, change_fights | Who saw the change (state_source): the Recorder dates it to the second, a snapshot source to a window. |
 | `change_t` | change_kills, change_fights | When the change was seen, unix seconds. |
 | `change_text` | change_kills, change_fights | The old value -> the new one, in words. |
@@ -1487,6 +1502,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `change_window_s` | change_kills, change_fights | Seconds between the last read without the change and the read with it: 0 for a change dated to the second. |
 | `character` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character (one per query: the char argument). |
 | `chosen` | quest_rewards | For a choice: 1 picked at the hand-in, 0 another one picked, NULL not handed in or the pick unknown; NULL for a reward. |
+| `cl_t` | death_fights | Combat-log death time, unix seconds. |
 | `class` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character's class, from its latest session record. |
 | `comparable` | change_kills, change_fights | 1 when both sides of the change can be read (nothing inside its window, enough on each side), else 0: its before and after are then NULL. |
 | `creature_id` | fight_kills | The creature's NPC id (its Wowhead page: npc=<id>). |
@@ -1497,7 +1513,8 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `damage_source_id` | damage_sources | The creature's NPC id (its Wowhead page: npc=<id>); NULL for a player. |
 | `damage_source_kind` | damage_sources | creature or player. |
 | `damage_spell` | damage_sources | The spell or attack that hit, by name. |
-| `death_t` | records, xp_sources, revives | One death, named by when its death record was written (unix seconds); NULL on every other record. Group by it to list the deaths one by one (per_death). |
+| `death_detail` | death_fights | The matched death as JSON, for reading every field together. |
+| `death_t` | records, xp_sources, death_fights, revives | One death, named by when its death record was written (unix seconds); NULL on every other record. Group by it to list the deaths one by one (per_death). |
 | `ding_t` | levels | When the level ended, unix seconds (UTC): the Recorder's ding, else the split's own time (for a split still growing, its last update). NULL for the level in play without a split. Group by it to place a level in time. |
 | `dings` | gold_moves | Level-ups between the two snapshots: 0 for a move inside one level. |
 | `done` | attunements | 1 when quests_done has the quest, else 0. |
@@ -1506,6 +1523,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `drop_chance_pct` | upgrades | The drop's chance a kill, in percent (ForeverDB.net), NULL when unknown or not a drop. |
 | `drop_kills` | upgrades | The kills that drop chance was measured over (its sample size), NULL when the source doesn't say. |
 | `dungeon` | timeline, dungeon_runs, dungeon_trips | Dungeon name while inside a dungeon run, else NULL. |
+| `dungeon_area` | death_fights | Dungeon area id from the game client. |
 | `dungeon_quest` | records, xp_sources, quests | The dungeon (instance map, as dungeon_runs' dungeon_id) the record's quest belongs to in Forever's data (data/dungeons/quests.json: forever-db's zone, Polestar's journal and dungeon runs), wherever it is picked up or handed in; NULL for a quest of no dungeon and records without a quest. |
 | `dungeon_trip` | records, xp_sources | The dungeon trip the record falls in (dungeon_trips), NULL outside one: filter is null for play outside dungeons. |
 | `effort` | upgrades | How hard this source is: easy (a quest, a vendor, the auction house, a craft you make, a drop of 25% or more), some effort (a drop of 8-25%, a reputation within reach), hard (a rarer drop, a world drop, a raid), long shot (a drop under 1%, a PvP rank you don't hold). Long shots are upgrades at level 60 only. |
@@ -1516,9 +1534,10 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `faction` | attunements | Alliance or Horde: the character's side, both when it isn't known. |
 | `faction_id` | reputation | The game's faction id (its Wowhead page: faction=<id>). Its name: the KB's Faction table is a follow-up, so look the id up for now. |
 | `fight_context` | fights | One fight's context as JSON (the columns wowstats.fightmix reads): group by it with fight_t to read the mix of any set of fights. |
+| `fight_kind` | death_fights | Boss, trash or unknown, NULL outside a dungeon. |
 | `fight_spell` | fight_spells | The spell or attack, by name. |
 | `fight_spell_id` | fight_spells | Its spell id (its Wowhead page: spell=<id>). |
-| `fight_t` | fights, fight_kills, damage_sources, fight_spells, fight_players | One fight, named by its first damage (unix seconds): group by it to list the fights one by one. |
+| `fight_t` | death_fights, fights, fight_kills, damage_sources, fight_spells, fight_players | Fight start, if any. |
 | `fills_empty` | upgrades | 1 when the slot is empty now. |
 | `fit` | upgrades, worn, ah_upgrades | How the item fits the scored spec: yes (built for it), any, spec (built for another spec of the class), class (made for another class), unknown. |
 | `group_size` | timeline | The group then, from the session's last group record: 0 solo, 1-4 the other party members, or a raid's size with the character. NULL before the session's first group record: unknown, never solo. |
@@ -1547,6 +1566,10 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `kill_speed_basis` | kill_speed | combatlog: fights from the combat log (fight seconds over their kills). recorder: no fight in that span and level, the Recorder's seconds in combat over the kills that paid XP (paid_kills), both outside instances, which understates a damage change. |
 | `kind` | records, xp_sources | Record kind (record_kinds: kill, death, turnin, accept...). |
 | `known_now` | flight_nodes | 1 when the newest flight map of the node's continent lists it, else 0 (a flight map lists its own continent's nodes only). |
+| `last_kind` | death_fights | Source of the fatal hit. |
+| `last_level` | death_fights | Level of the creature that dealt the fatal hit. |
+| `last_name` | death_fights | Recorded name of the fatal hit's source. |
+| `last_npc_id` | death_fights | Creature that dealt the fatal hit. |
 | `level` | levels, timeline, records, xp_sources, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, rested, loot, xp, progress, sheets, dings, revives, zone_levels, offers, quest_loot, loot_value, reputation, achievements, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, fight_kills, pulls, damage_sources, fight_spells, fight_players, state, state_changes | Character level. |
 | `level_accepted` | quests | Level at the accept (NULL for untimed). |
 | `level_end` | sessions | Level at the end of the span (its last record with one). |
@@ -1640,7 +1663,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `target_level_vs_char` | fights | target_level less the character's level then: -3 is mobs three levels below. |
 | `tier` | riding | The KB rule of the tier: riding.apprentice (level 40) or riding.journeyman (level 60). |
 | `tier_level` | riding | The level the tier is trained from. |
-| `time` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, trainer_prices, rested, loot, xp, progress, sheets, done_quests, dings, revives, zone_levels, offers, quest_loot, loot_value, flight_nodes, reputation, achievements, char_stats, quest_kill_pace, fights, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | When the level ended (the ding), local time. NULL while the level is in play. Grains: day, week, month. |
+| `time` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_spend, trainer_prices, rested, loot, xp, progress, sheets, done_quests, dings, death_fights, revives, zone_levels, offers, quest_loot, loot_value, flight_nodes, reputation, achievements, char_stats, quest_kill_pace, fights, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | When the level ended (the ding), local time. NULL while the level is in play. Grains: day, week, month. |
 | `trainer_price_source` | trainer_prices | Who saw the price: foreverdb (the addon's saved table, one per account and class, kept when it follows this character's own visit) or recorder (its trainer record). |
 | `trainer_spell_id` | trainer_prices | The spell the trainer sells. |
 | `training_cost_from` | class_spells | What a rank's price rests on, the chain gold_spend uses (spend_basis): game price (what this character's own trainer window asked), forever price (Forever's list price, at the share its windows asked of the list when one was seen), estimated (Classic's table price times what its measured visits paid of Classic's) or classic table (upper bound) (no price counted). NULL without a price. |

@@ -38,7 +38,7 @@ where it is the only source; no Wowhead, Icy Veins, Reddit or armory pages.
 
 Where it shows: public, nothing. /zogzog/: the nudges, whole (what, where,
 what blocks it, the next step), that pass verify.shareable_action (no clock
-time, date, he or she, player or creature from the records, or where the
+time, date, he or she, player from the records, or where the
 character is now) and time per level; pattern lines describe and stay in
 the full view,
 served by the full view on ANALYSIS_SHARE_PORT (that and nothing else) to
@@ -115,7 +115,7 @@ TABLES = {
     "lockouts": "game",
     # A fight's detail. Some of its columns are other players' names (prep.NAME_COLUMNS).
     "fight_spells": "game", "fight_damage_sources": "game", "fight_creatures": "game", "fight_players": "game",
-    "fight_auras": "game", "fight_deaths": "game",
+    "fight_auras": "game", "fight_deaths": "game", "death_fights": "game",
     "quest_text": "text", "item_values": "reference",
     "inventory": "game", "ah_prices": "game", "ah_upgrades": "game", "agg_session": "game",
     "agg_level": "game", "agg_zone": "game", "agg_hour": "game", "dictionary": "doc", "record_kinds": "doc",
@@ -914,14 +914,14 @@ def finish(env: dict, char: str, state: dict, kept: dict, nudges: list, patterns
     # Owner, 2026-11-18: everything shown is actionable. A pattern line
     # describes; it stays in the full view and the MCP. /zogzog/ gets the
     # nudges, whole (what, where, what blocks it, the next step), screened
-    # for the tier: places are allowed there, players, creatures, clock
+    # for the tier: places and NPCs are allowed there, players, clock
     # times, dates and where the character is now are not.
     people = verify.banned_people(db, knowledge, players)
     for line in patterns:
         line["shareable"], line["why_not"] = False, "a description, not an action: full view only"
     for n in nudges:
-        n["shareable"], n["why_not"] = verify.shareable_action(n, people)
-        # Screened against this character's players and creatures, which
+        n["shareable"], n["why_not"] = verify.shareable_action(n, *people)
+        # Screened against this character's other players, which
         # the share port can't do again: a state from before (a gist
         # screened as a line) is never shared until a run screens it so.
         n["screen"] = "action"
@@ -1274,7 +1274,7 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
         return {"available": True, "char": s.get("char"),
                 "nudges": [{k: n.get(k) for k in verify.SHARED_NUDGE} for n in nudges
                            if n.get("shareable") and n.get("screen") == "action"
-                           and verify.shareable_action(n, set())[0]][:4],
+                           and verify.shareable_action(n, set(), set())[0]][:4],
                 "time_budget": [{k: r.get(k) for k in ("level", "online_s", "instance_s", "taxi_s", "dead_s",
                                                        "afk_s", "planned_s")} for r in s.get("time_budget") or []]}
     explored_run = explored(runs)

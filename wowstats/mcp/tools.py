@@ -1682,15 +1682,15 @@ def t_sanity_check(ctx: Ctx, args: dict) -> dict:
 
     char, ov = _overview(ctx, args)
     sc = ov["sanity_check"]
-    deaths = [{k: d.get(k) for k in ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap")}
-              for d in ov["deaths_detail"]]
+    fields = ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap", "fight")
+    deaths = [{k: d[k] for k in fields if k in d} for d in ov["deaths_detail"]]
     fights, kills = combatlog_rows(metrics(ctx, char))
     log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char), setup=setup_combatlog(ctx))
     times = [parse_t(d["t"]).timestamp() for d in deaths if d.get("t")]
     inside = sum(any(a - coverage.KILL_BEFORE_S <= t <= b + coverage.KILL_AFTER_S for a, b, *_ in fights)
                  for t in times)
-    note = ("Killers are likely, not certain: Polestar_Recorder's death record (the last hostile creature that "
-            "targeted the player within 10 s) and the units and combat before it. ")
+    note = ("Killers come from the Recorder's pick, or the combat log's last hit where the Recorder had none. "
+            "Without either, the last hostile creature seen is a likely killer. ")
     if fights:
         note += (f"The combat log holds {len(fights)} fight{'s' if len(fights) != 1 else ''} for this character "
                  f"(coverage {log['state']}); {inside} of the {len(times)} deaths listed "

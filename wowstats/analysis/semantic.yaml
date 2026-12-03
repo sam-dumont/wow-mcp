@@ -441,7 +441,7 @@ records:
       expr: _.rec_id.count(where=(_.kind == 'death') & ((_.npc_level - _.level) >= 3))
       description: "Deaths to a likely killer 3 or more levels above the character (death records: npc_level minus the record's level)."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: inferred, unit: deaths,
-                 caveats: "The killer is Polestar_Recorder's pick, likely, not certain (no combat log). A death with no pick or no level isn't counted."}
+                 caveats: "The Recorder's pick, or the combat log's fatal creature hit if matched. A death without a killer level isn't counted."}
     level_gap_max:
       expr: (_.npc_level - _.level).max(where=_.kind == 'death')
       description: "The largest level gap between a death's likely killer and the character: npc_level minus the record's level."
@@ -1741,6 +1741,32 @@ dings:
       metadata: {kind: simple, aggregation: latest, time_meaning: event, evidence_basis: observed, unit: seconds,
                  caveats: "A point, not a sum: over several levels it is the newest ding's. NULL when the level record carries no played time. Then the total comes from Altoholic's /played, which character_summary carries forward with the level splits: install Altoholic and log in once."}
 
+death_fights:
+  table: sem_death_fights
+  description: "Recorder deaths matched to combat-log deaths within five seconds, nearest pairs first."
+  dimensions:
+    death_t: {expr: _.rec_t, description: "Recorder death time, unix seconds."}
+    cl_t: {expr: _.cl_t, description: "Combat-log death time, unix seconds."}
+    fight_t: {expr: _.fight_t, description: "Fight start, if any."}
+    last_kind: {expr: _.last_kind, description: "Source of the fatal hit."}
+    last_npc_id: {expr: _.last_npc_id, description: "Creature that dealt the fatal hit."}
+    last_name: {expr: _.last_name, description: "Recorded name of the fatal hit's source."}
+    last_level: {expr: _.last_level, description: "Level of the creature that dealt the fatal hit."}
+    attackers: {expr: _.attackers, description: "Distinct creature ids that hit the character in the fight."}
+    attackers_10s: {expr: _.attackers_10s, description: "Distinct creature ids in the last ten seconds of incoming damage."}
+    dungeon_area: {expr: _.dungeon_area, description: "Dungeon area id from the game client."}
+    boss_npc_id: {expr: _.boss_npc_id, description: "Dungeon boss that hit the player."}
+    boss_name: {expr: _.boss_name, description: "Name from the dungeon's encounter list."}
+    fight_kind: {expr: _.fight_kind, description: "Boss, trash or unknown, NULL outside a dungeon."}
+    death_detail: {expr: _.death_detail, description: "The matched death as JSON, for reading every field together."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY, description: "Recorder death time."}
+  measures:
+    cl_deaths:
+      expr: _.rec_t.count()
+      description: "Recorder deaths with a matched combat-log death."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: deaths,
+                 caveats: "No combat log or no clock match leaves a death out."}
+
 revives:
   table: sem_revives
   description: "Each death to its revive (the prep's dead spans): how the character came back and the time it took, with the run back as a ghost."
@@ -2736,6 +2762,8 @@ change_kills:
   dimensions:
     change_id: {expr: _.change_id, is_entity: true, description: "One change of a spell, the gear or the talents (state_changes), numbered in time order: group by it."}
     change_kind: {expr: _.kind, description: "What kind of state changed: spell, gear, talent or talent_spec."}
+    change_key: {expr: _.key, description: "The changed key: a spell id, a gear slot, a talent."}
+    change_new: {expr: _.new, description: "The value after: an item id for gear."}
     change_what: {expr: _.key_label, description: "What changed: the spell's or the talent's name, the gear slot."}
     change_text: {expr: _.change_text, description: "The old value -> the new one, in words."}
     change_source: {expr: _.source, description: "Who saw the change (state_source): the Recorder dates it to the second, a snapshot source to a window."}
