@@ -63,7 +63,7 @@ another number). Your AI never starts one of those runs:
 **Battle.net data, optional.** With your own Battle.net API client, the server also fetches,
 every 2 hours, your character's look, talents and worn gear (the 3D view and your character's picture use
 the look; the rest fills what the addons didn't send) and the WoW Token price; never
-the auction house, whose prices come from your own Auctionator scans. Blizzard's terms cap that data at 30 days, so it lives in its own store with a 23-day
+the auction house, whose prices come from Auctionator scans for your ruleset and faction. Blizzard's terms cap that data at 30 days, so it lives in its own store with a 23-day
 retention. [Battle.net data](../self-host/battlenet.md).
 
 ## Where to go next

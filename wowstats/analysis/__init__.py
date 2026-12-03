@@ -848,7 +848,7 @@ def held_on(line: dict, findings: dict) -> list[str]:
     return [k for k in keys if k not in findings or findings[k].get("revalidate") or findings[k].get("doubtful")]
 
 
-def standing(state: dict) -> dict:
+def standing(state: dict, route: dict | None = None) -> dict:
     """The kept lines every reader shows, by one rule (held_on): `nudges`
     and `patterns` that stand on findings judged under today's definitions,
     and `on_hold`, the others ({kind, text, waits_on}), which come back
@@ -856,7 +856,10 @@ def standing(state: dict) -> dict:
     the findings as they are now: a state saved before a finding was marked
     shows no held line either. The page, the MCP's play_analysis and
     whats_new, the plan's facts and the /zogzog/ bundle all go through it."""
+    from . import routeadvice
+
     findings = state.get("findings") or {}
+    past = {k for k, f in findings.items() if routeadvice.past_finding(f, route or {})}
     out: dict = {"nudges": [], "patterns": [], "on_hold": []}
     for kind, lines in (("nudge", state.get("nudges")), ("pattern", state.get("patterns"))):
         for line in lines or []:
@@ -865,6 +868,11 @@ def standing(state: dict) -> dict:
             waits = held_on(line, findings)
             if waits:
                 out["on_hold"].append({"kind": kind, "text": line.get("text"), "waits_on": waits})
+            elif kind == "nudge" and (routeadvice.superseded(line, route or {})
+                                      or past.intersection(line.get("findings") or [])):
+                out["on_hold"].append({"kind": kind, "text": line.get("text"),
+                                       "reason": "route unavailable" if route.get("unavailable") else "earlier route",
+                                       "current_route": routeadvice.current(route)})
             else:
                 out[kind + "s"].append({k: v for k, v in line.items() if k != "on_hold"})
     return out
@@ -940,6 +948,8 @@ def finish(env: dict, char: str, state: dict, kept: dict, nudges: list, patterns
         else:
             line.pop("on_hold", None)
     newest = db.execute("SELECT value FROM meta WHERE key='last_record'").fetchone()[0]
+    if as_of:
+        info["as_of"] = as_of
     runs = (state.get("runs") or [])[-29:] + [info]
     from . import manifest
 
@@ -1251,15 +1261,27 @@ def _now_or_past(f: dict, level: int | None) -> dict:
     return f
 
 
-def answer(env: dict, char: str, tier: str = "full") -> dict:
+def answer(env: dict, char: str, tier: str = "full", *, route_for=None) -> dict:
     """GET /api/analysis: one character's kept state for the full view, or
     the shareable lines only (tier "zogzog")."""
-    from . import verify
+    from . import routeadvice, verify
 
     s = load_state(env, char) if char else {}
     if not s:
         return {"available": False, "why": "no analysis yet" if state_dir(env) else "analysis off"}
-    findings = [_now_or_past(f, s.get("level")) for f in rank((s.get("findings") or {}).values())]
+    route = (route_for(s) or {}) if route_for and s.get("findings") else {}
+    if tier == "zogzog" and not route:
+        # The share port reads saved text alone. Only share actionable
+        # directions when their guide position can be checked.
+        route = {"unavailable": True}
+    findings = []
+    past_route = False
+    for f in rank((s.get("findings") or {}).values()):
+        f = _now_or_past(f, s.get("level"))
+        if why := routeadvice.past_finding(f, route):
+            past_route = True
+            f = {**f, "action": None, "observation": True, "past": why}
+        findings.append(f)
     runs = s.get("runs") or []
     last = runs[-1] if runs else {}
     # Pattern lines describe: never shared (a state kept by an older run
@@ -1268,7 +1290,7 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
     # a short gist) stops being shared without a rerun.
     # A line resting on a finding that awaits revalidation (or is doubtful,
     # or gone) is held on every tier, from the findings as they are now.
-    lines = standing(s)
+    lines = standing(s, route)
     patterns = [{**p, "shareable": False} for p in lines["patterns"]]
     nudges = lines["nudges"]
     if tier == "zogzog":
@@ -1289,6 +1311,9 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
         return note if any(named.get(k) for k in line.get("findings") or []) else {}
 
     return {**note, "available": True, "char": s.get("char"), "updated": s.get("updated"),
+            **({"current_route": routeadvice.current(route),
+                "route_changed": past_route or any(n.get("reason") == "earlier route" for n in lines["on_hold"])}
+               if route else {}),
             **({"as_of": s["as_of"]} if s.get("as_of") else {}),
             "newest_event": s.get("newest_event"),
             "findings": [named[f.get("key")] |

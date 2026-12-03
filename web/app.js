@@ -1655,6 +1655,14 @@ function feasible(u, level) {
   // The recipe: a pattern in the bags to learn, or one still to find.
   const rc = gates.find((g) => ['trainer_recipe', 'learn', 'recipe', 'check_recipe'].includes(g.kind));
   const labels = { trainer_recipe: 'Visit trainer', learn: 'Learn pattern', recipe: 'Recipe needed', check_recipe: 'Check recipe' };
+  const action = u.acquisition?.kind === 'ah' && !ahOf(u) ? { kind: 'plan' } : u.acquisition;
+  if (!lv && action?.kind === 'pair') {
+    return { now: false, text: 'Needs both items', title: `The displayed gain also needs ${action.requires_item || 'the other hand'}.` };
+  }
+  if (!lv && action?.immediate) return { now: true, text: 'Now', title: 'The current gear and acquisition records cover this upgrade.' };
+  if (!lv && !sk && !rc && action?.kind === 'plan') {
+    return { now: true, text: 'To acquire', title: 'Wearable at your level. Check the source and its requirements.' };
+  }
   if (!lv && !sk && !rc) {
     return { now: true, text: 'Now', title: buy ? `Made by ${professionRank(buy.profession, buy.need)}: buy it from a crafter or the auction house.` : 'You can get and wear it now.' };
   }
@@ -1668,7 +1676,7 @@ function feasible(u, level) {
 }
 function feasEl(u, level) {
   const f = feasible(u, level);
-  return h('span', { class: 'pill' + (f.now ? ' now' : ''), text: f.text, title: f.title });
+  return h('span', { class: 'pill' + (f.text === 'Now' ? ' now' : ''), text: f.text, title: f.title });
 }
 
 // Where an item comes from, as a group: what you already hold, one dungeon
@@ -1679,10 +1687,11 @@ const HELD = { bags: 'In your bags: equip it', bank: 'In your bank: take it out 
 // yesterday. An item with no fresher listing has no "ah" source at all.
 // A page built a while ago counts the days again: older than yesterday, not shown.
 const ahAge = (s) => (s.seen_day ? Math.floor((Date.now() - new Date(`${s.seen_day}T00:00:00`).getTime()) / 864e5) : s.seen_days_ago);
-const ahOf = (u) => ((u && u.sources) || []).find((s) => s.kind === 'ah' && ahAge(s) <= 1) || null;
+const recentListing = (s) => [0, 1].includes(ahAge(s));
+const ahOf = (u) => ((u && u.sources) || []).find((s) => s.kind === 'ah' && recentListing(s)) || null;
 function primarySource(u) {
-  // Gear puts the selected route first. A saved page can outlive its listing.
-  return (u.sources || []).find((s) => s.kind !== 'ah' || ahAge(s) <= 1) || null;
+  const sources = (u.sources || []).filter((s) => s.kind !== 'ah' || recentListing(s));
+  return sources.find((s) => s.kind === u.acquisition?.kind) || sources[0] || null;
 }
 function sourceGroup(s) {
   if (!s) return { key: 'other', title: 'Elsewhere', kind: 'other' };
@@ -1708,7 +1717,7 @@ function priceText(copper) {
   const g = Math.floor(copper / 10000), sv = Math.floor((copper % 10000) / 100), c = copper % 100;
   return [g ? `${fmtNum(g)}g` : '', sv ? `${sv}s` : '', c && !g ? `${c}c` : ''].filter(Boolean).join(' ') || '0c';
 }
-const SEEN = ['on sale today', 'on sale yesterday'];
+const SEEN = ['seen today', 'seen yesterday'];
 // The price, its share of your gold, when it was listed, and "cheap" when
 // it costs at most what you net in a level.
 function ahEl(sr) {
@@ -1717,8 +1726,8 @@ function ahEl(sr) {
   const share = sr.gold_share_pct !== null && sr.gold_share_pct !== undefined
     ? ` (${sr.gold_share_pct < 1 ? '<1' : Math.round(sr.gold_share_pct)}% of your gold)` : '';
   const mount = sr.mount_share_pct ? `${sr.mount_share_pct < 1 ? 'Under 1' : Math.round(sr.mount_share_pct)}% of the gold your riding training still needs` : null;
-  return h('span', { class: 'src' }, 'Auction House, ', h('b', { class: 'ahprice', text: priceText(sr.price_copper), title: mount }), share,
-    `, ${SEEN[ahAge(sr)] || 'on sale'}${sr.seen_day ? ' (' + sr.seen_day + ')' : ''}`, sr.cheap ? h('span', { class: 'pill cheap', text: 'cheap' }) : null,
+  return h('span', { class: 'src' }, 'Auction House, ', h('b', { class: 'ahprice', text: priceText(sr.price_copper), title: ['Lowest unit buyout observed that day', mount].filter(Boolean).join('. ') }), share,
+    `, ${SEEN[ahAge(sr)] || 'seen in a scan'}${sr.seen_day ? ' (' + sr.seen_day + ')' : ''}`, sr.cheap ? h('span', { class: 'pill cheap', text: 'cheap' }) : null,
     sr.affordable === false ? h('span', { class: 'sub', text: ' (more than you have)' }) : null);
 }
 
@@ -1784,7 +1793,7 @@ function craftPlan(sr) {
 
 function sourceEl(sr, level, ah) {
   if (HELD[sr.kind]) return h('span', { class: 'src', text: HELD[sr.kind] });
-  if (sr.kind === 'ah') return ahAge(sr) <= 1 ? ahEl(sr) : h('span', { class: 'src', text: 'Auction House listing expired' });
+  if (sr.kind === 'ah') return recentListing(sr) ? ahEl(sr) : h('span', { class: 'src', text: 'Auction House listing expired' });
   if (sr.kind === 'quest') {
     const chain = sr.part && sr.part.length === 2 && sr.part[1] > 1 ? ` · ${sr.part[0]} of ${sr.part[1]}` : '';
     // What the quest really takes (wowstats/questwork.py says): the route's
@@ -1979,7 +1988,8 @@ function choose(a) {
   }
   const out = new Map();
   for (const [k, list] of by) {
-    list.sort((x, y) => (feasible(y, a.level).now - feasible(x, a.level).now) || bisCmp(x, y) || (rankOf(y) - rankOf(x)));
+    const actionable = (u) => Boolean(u.acquisition?.immediate && (u.acquisition.kind !== 'ah' || ahOf(u)));
+    list.sort((x, y) => actionable(y) - actionable(x) || (feasible(y, a.level).now - feasible(x, a.level).now) || bisCmp(x, y) || (rankOf(y) - rankOf(x)));
     const best = list[0];
     const sig = (u) => {
       const s = primarySource(u) || {};
@@ -2074,7 +2084,7 @@ function compareEl(u, a, alts, onPick) {
   const kids = [
     h('div', { class: 'cmphead' },
       h('h3', {}, h('span', { class: 'gainbig', text: upText(u) })),
-      h('span', { class: 'pill' + (f.now ? ' now' : ''), text: f.now ? 'Now' : f.text, title: f.title }),
+      h('span', { class: 'pill' + (f.text === 'Now' ? ' now' : ''), text: f.text, title: f.title }),
       creditEl(a.source, a.mode && a.mode.label),
       h('button', { type: 'button', class: 'cmpclose', 'aria-label': 'Close the comparison', text: '×' })),
     pairEl(u, a),
@@ -2494,7 +2504,7 @@ const pairSlot = (a, u) => a.slots.find((sl) => sl.slot === (slotKey(u) === 'Wea
 // and on the auction house its price against your gold and one action.
 function bisEl(b, a) {
   const s = primarySource(b);
-  const cost = b.cost ? h('span', { class: 'bcost' }, b.cost.says, ' ', h('b', { text: b.cost.action })) : null;
+  const cost = b.cost && ahOf(b) ? h('span', { class: 'bcost' }, b.cost.says, ' ', h('b', { text: b.cost.action })) : null;
   const partner = b.with && b.with.item_id ? h('span', { class: 'sub', text: `with ${b.with.name || 'item ' + b.with.item_id} (${(b.with.slot_name || '').toLowerCase()})` }) : null;
   return [itemChip(b), partner, effortEl(b),
     s && s.kind !== 'ah' ? sourceEl(s, a.level) : null,
@@ -3919,6 +3929,7 @@ function renderAnalysis(a, name) {
   const run = a.last_analysis;
   const kids = [...head];
   if (!st) { const old = staleLine(a.age); if (old) kids.push(old); }
+  if (a.current_route) kids.push(h('p', { class: 'cnote', text: `Current Polestar route: ${a.current_route}.` }));
   const ns = a.nudges || [];
   // A finding about a level already left (`past`) is an observation, whatever its action.
   const heldF = (a.findings || []).filter((f) => f.action && !f.past && heldText(f));
@@ -3941,7 +3952,7 @@ function renderAnalysis(a, name) {
   if (missing.length) kids.push(h('p', { class: 'cnote unjudged', text: `Not judged in this analysis: ${missing.map((m) => m.title).join(', ')}. `
     + `${missing.length === 1 ? 'That part' : 'Those parts'} didn't finish; the next analysis tries again.` }));
   // A finding marked to revalidate: its action waits for the next analysis.
-  const held = (a.on_hold || []).filter((x) => x.kind === 'nudge').length;
+  const held = (a.on_hold || []).filter((x) => x.kind === 'nudge' && !x.reason).length;
   if (heldF.length || held) {
     kids.push(h('h3', { text: 'On hold until the next analysis' }),
       heldF.length ? h('ol', { class: 'findings held todos' }, heldF.map((f) => card({ held: true, title: f.title,
@@ -4171,7 +4182,7 @@ function renderPrices(p, err) {
   const el = $('#prices');
   if (!el) return;
   el.hidden = false;
-  if (err) { fill(el, h('p', { class: 'note', text: `Your Auctionator scans are unavailable: ${err}.` })); return; }
+  if (err) { fill(el, h('p', { class: 'note', text: `Auctionator scans are unavailable: ${err}.` })); return; }
   if (!p || !p.total) {
     fill(el, h('p', { class: 'note', text: 'No prices yet. Scan the auction house with Auctionator, then /reload.' }));
     return;
@@ -4190,7 +4201,7 @@ function renderPrices(p, err) {
   };
   search.addEventListener('input', show);
   fill(el, h('details', { class: 'm ahbox' },
-    h('summary', {}, h('span', { class: 'ahsum', text: `Your Auctionator scans: ${fmtNum(p.total)} items, last scan ${day(p.last_scan + 'T12:00:00')}` })),
+    h('summary', {}, h('span', { class: 'ahsum', text: `Auctionator scans: ${fmtNum(p.total)} items, last scan ${day(p.last_scan + 'T12:00:00')}` })),
     search, list));
   show();
 }
@@ -4450,9 +4461,11 @@ const MOVE_KIND = {
 function analysisMoves(an) {
   if (!an || !Array.isArray(an.nudges)) return [];
   const at = an.last_analysis && an.last_analysis.at;
-  return an.nudges.map((n) => ({ kind: 'analysis', link: '#analysis', title: n.text,
+  const route = an.route_changed && an.current_route
+    ? [{ kind: 'analysis', link: '#analysis', title: `Continue Polestar at ${an.current_route}.` }] : [];
+  return route.concat(an.nudges.map((n) => ({ kind: 'analysis', link: '#analysis', title: n.text,
     detail: [n.where ? `Where: ${n.where}.` : null, n.blocked_by ? `Blocked by: ${n.blocked_by}.` : null].filter(Boolean).join(' ') || null,
-    action: n.next_step || null, from: at ? `from your analysis, ${day(at)}` : 'from your analysis' }));
+    action: n.next_step || null, from: at ? `from your analysis, ${day(at)}` : 'from your analysis' })));
 }
 function sourceLine(src) {
   if (!src) return null;
@@ -4543,7 +4556,7 @@ function moveEl(mv, nowZone) {
     // The meta's enchant for each bare slot (wowstats/classmeta.py), when it names one.
     const ens = (mv.enchants || []).filter((e) => e.name);
     why = [h('span', { class: 'mitems' }, ...(mv.items || []).flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
-      ens.length ? h('span', {}, ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name])) : null,
+      ens.length ? h('span', {}, ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name, e.note ? ` (${e.note})` : ''])) : null,
       mv.action ? h('span', { class: 'mact', text: mv.action }) : null];
   } else if (mv.kind === 'prep') {
     // Before an event (wowstats/news.py): what, where (the first quest),
@@ -4706,7 +4719,7 @@ function sessionMove(mv, nowZone) {
     // The bare slots' items, and the meta's enchant for each when it names one (as moveEl).
     const ens = (mv.enchants || []).filter((e) => e.name);
     where = h('span', {}, h('span', {}, ...mv.items.flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
-      ens.length ? h('span', { class: 'sub' }, '. ', ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name])) : null);
+      ens.length ? h('span', { class: 'sub' }, '. ', ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name, e.note ? ` (${e.note})` : ''])) : null);
   }
   const title = mv.kind === 'upgrade' && mv.item ? itemWithLink(mv.item) : h('span', { class: 'mtitle', text: mv.title || mv.text });
   return h('li', { class: 'smove k-' + mv.kind },

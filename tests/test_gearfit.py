@@ -205,6 +205,12 @@ def test_role_unknown_asks_for_it(ref):
 # --- the ranking ---------------------------------------------------------------
 
 
+def test_personal_quest_reward_has_no_group_loot_priority(ref):
+    f = label(ref, 744, "MAGE", "frost", 45, sources=[{"kind": "quest"}])  # Thunderbrew's Boot Flask
+    assert f["for_you"] == "yes" and ["MAGE", "frost"] in f["built_for_specs"]
+    assert f["tip"] is None and "gear-fit:group-loot" not in f["kb"]
+
+
 def test_group_drops_for_someone_else_come_after(ref):
     drop = label(ref, 9407, "MAGE", "frost", 37, sources=[{"kind": "drop", "dungeon": True}])
     quest = label(ref, 9407, "MAGE", "frost", 37, sources=[{"kind": "quest"}])

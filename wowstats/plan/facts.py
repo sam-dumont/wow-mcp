@@ -927,15 +927,6 @@ def owned(db, worn_ids: list[int], bags: dict | None, sem=None) -> dict:
 
 
 QUEST_SIDE = re.compile(r"\bside (alliance|horde|both)\b", re.I)
-QUEST_WHO = re.compile(r"(NPC|object|item) (\d+) ([^;.]+)")
-
-
-def _quest_who(body: str, label: str) -> list[dict]:
-    """"Starts: NPC 234 Gryan Stoutmantle; item 2874 An Unsent Letter." ->
-    [{kind, id, name}], as tools/kb/export.py writes forever-db's quests."""
-    m = re.search(label + r": (.*?)\.(?: [A-Z][a-z]+:|$)", body)
-    return [{"kind": k.lower(), "id": int(i), "name": n.strip()} for k, i, n in QUEST_WHO.findall(m.group(1))] \
-        if m else []
 
 
 def dungeon_quests(knowledge, side: str | None, runs: dict) -> dict[str, dict]:
@@ -993,7 +984,8 @@ def dungeon_quests(knowledge, side: str | None, runs: dict) -> dict[str, dict]:
         lock = getattr(knowledge, "lock", None) or contextlib.nullcontext()
         with lock:
             fetch("quest", ids, docs)
-            starters = sorted({w["id"] for b in docs.values() for w in _quest_who(b, "Starts") if w["kind"] == "item"})
+            starters = sorted({w["id"] for b in docs.values() for w in forever.quest_who(b, "Starts")
+                               if w["kind"] == "item"})
             fetch("item", starters, item_docs)
 
     def how(qid: int) -> dict:
@@ -1002,13 +994,12 @@ def dungeon_quests(knowledge, side: str | None, runs: dict) -> dict[str, dict]:
         the objects in the world that hold it ("found": a journal on the
         ground, often named like the item, so it can't read as dropping
         from itself)."""
-        starts = _quest_who(docs.get(qid, ""), "Starts")
+        starts = forever.quest_who(docs.get(qid, ""), "Starts")
         drops, found = [], []
         for w in starts:
             if w["kind"] == "item":
-                m = re.search(r"Sources: (.*?)(?:\. [A-Z][a-z]+:|$)", item_docs.get(w["id"], ""))
-                for k, i, n in re.findall(r"(NPC|object) (\d+) ([^;]+?) \d+(?:\.\d+)?%", m.group(1)) if m else []:
-                    (drops if k == "NPC" else found).append({"kind": k.lower(), "id": int(i), "name": n.strip()})
+                for source in forever.starter_sources(item_docs.get(w["id"], "")):
+                    (drops if source["kind"] == "npc" else found).append(source)
         return {"starts": starts, "drops": drops, "found": found}
     out: dict[str, dict] = {}
     for aid, qs in want.items():
@@ -1029,7 +1020,7 @@ def dungeon_quests(knowledge, side: str | None, runs: dict) -> dict[str, dict]:
                          "min_level": fq.get("min_level"), "zone": fq.get("zone"),
                          "side": sd, "xp": int(xp.group(1)) if xp else None,
                          "money_copper": int(mn.group(1)) if mn else None,
-                         "starts": _quest_who(body, "Starts"), "ends": _quest_who(body, "Ends"),
+                         "starts": forever.quest_who(body, "Starts"), "ends": forever.quest_who(body, "Ends"),
                          "route": note, "pre": {str(p): how(p) for p in prereqs(qid)}})
         if rows or other:
             out[aid] = {"quests": _one_per_title(rows), "other_side": other}
@@ -1196,9 +1187,10 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     ups = upgrades(sem, (advice or {}).get("upgrades_all") or [])
     for u in ups:
         u["ah_copper"] = (scans.get(u.get("item_id")) or {}).get("copper")
-    from wowstats.analysis import rank, standing
+    from wowstats.analysis import rank, routeadvice, standing
 
     st = state or {}
+    coaching_route = routeadvice.context(db, pos, st)
     findings = rank((st.get("findings") or {}).values())  # judged under today's definitions first, as the page
     dungeons = []
     for aid, a in ((forever.data() or {}).get("areas") or {}).items():
@@ -1226,6 +1218,7 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
         "zone": (pos or {}).get("zone") or (snap[5] if snap else None), "subzone": (pos or {}).get("subzone"),
         "bind": snap[6] if snap else None, "gold_copper": snap[4] if snap else None,
         "professions": profs, "profession_rate": prof_rate,
+        "coaching_route": coaching_route,
         "open_quests": oq, "position": pos, "last_position": last_position(db, sem), "route_ahead": ahead,
         "step_history": hist,
         "levels": levels, "xp_table": {str(k): v for k, v in xp_table.items()},
@@ -1258,9 +1251,10 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
         # What the plan acts on: findings judged under today's definitions
         # and the nudges standing on them (analysis.standing, review 6).
         "findings": [{"key": f.get("key"), "title": f.get("title"), "text": f.get("text")}
-                     for f in [f for f in findings if not f.get("doubtful") and not f.get("revalidate")][:10]],
+                     for f in [f for f in findings if not f.get("doubtful") and not f.get("revalidate")
+                               and not routeadvice.past_finding(f, coaching_route)][:10]],
         "nudges": [{"text": n.get("text"), "verdict": n.get("verdict"), "at_level": n.get("at_level")}
-                   for n in standing(st)["nudges"]],
+                   for n in standing(st, coaching_route)["nudges"]],
         "analysis_updated": st.get("updated"),
         "calibration": reviews or {"factor": 1.0, "n": 0},
         # The pace the "Next level in" tile shows (the layer's xp_per_hour over

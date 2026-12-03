@@ -380,8 +380,10 @@ def test_plan_and_dungeon_drops_use_gears_values(priest, derived):
         assert (u["gain"], u["value"], u["fit"]) == tuple(originals[u["name"]][k] for k in ("gain", "value", "fit"))
     e = E.estimate({**priest, "upgrades": rows}, 2)
     assert e["gear_mode"] == gear["mode"] and e["gear_spec"] == gear["spec"]["label"]
-    assert [(u["item"], u["value"]) for u in e["gear_now"]] == sorted(
-        [(n, u["value"]) for n, u in originals.items()], key=lambda pair: -pair[1])
+    # Both gains are weapon setups with an unowned mate. They stay dungeon targets,
+    # and are absent from immediate gear until the character can make the swap.
+    assert all(E.partner_to_get(u) for u in rows)
+    assert e["gear_now"] == []
     drops = [d for b in dungeonview.build(priest)["dungeons"] for d in b["drops"] if d["name"] in pair]
     assert {d["name"] for d in drops} == pair
     assert all(d["value"] == originals[d["name"]]["value"] for d in drops)
@@ -420,3 +422,17 @@ def test_level_cap_with_empty_route_and_measured_history(priest):
     assert plan["supported"] and plan["end"]["level"] == 60 and plan["end"]["xp_gained"] == 100
     gains = [b["gain"] for b in dungeonview.build(almost)["dungeons"]]
     assert max(g["xp"] or 0 for g in gains) == 100
+
+
+def test_abandon_keeps_the_quests_the_dungeon_trip_counts(priest):
+    base = {"zone": "Elsewhere", "level": 32, "xp_full": 100, "last_in_zone_t": 1}
+    inp = {**priest, "open_quests": [{**base, "quest_id": 2864, "name": "Tran'rek"},
+                                     {**base, "quest_id": 4129, "name": "The Knife Revealed"},
+                                     {**base, "quest_id": 2941, "name": "The Borrower"},
+                                     {**base, "quest_id": 999999, "name": "Other errand"}],
+           "quests_done": []}
+    trips = [{"fits_now": True, "gain": {"handins": [{"quest_id": 2864, "prerequisite": True}]}}]
+    assert [a["quest_id"] for a in E.abandons(inp, E.pace(inp), trips)] == [999999]
+    # The Knife Revealed -> Psychometric Reading, The Borrower -> The Super Snapper FX.
+    inp["quests_done"] = [4130, 2944]
+    assert {a["quest_id"] for a in E.abandons(inp, E.pace(inp), trips)} == {4129, 2941, 999999}

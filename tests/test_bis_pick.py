@@ -25,7 +25,11 @@ def test_same_item_shows_once():
     assert same, "no slot whose pick is its BiS on the fixture"
     for s in same:
         assert s["bis"]["item_id"] == s["best"]["item_id"]
-        assert s["pick"]["behind_bis_pct"] == 0 and s["pick"]["reasons"] == []
+        assert s["pick"]["behind_bis_pct"] == 0
+        if gear.needs_partner(s["best"]):
+            assert not s["pick"]["within_reach"] and s["best"]["with"]["name"] in s["pick"]["says"]
+            continue
+        assert s["pick"]["reasons"] == []
         if s["bis"]["effort"] in ("easy", "some effort") and not (s["bis"].get("cost") or {}).get("short_copper"):
             assert s["pick"]["within_reach"] and s["pick"]["says"] == "BiS, and within reach."
 

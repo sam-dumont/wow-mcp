@@ -597,17 +597,19 @@ damage is a healer item. Only Stamina, armour or weapon damage: fits anyone.
 **The labels**, one line under the item:
 
 - "Built for your spec"
+- "Useful stats for your spec" (a levelling item with shared attributes
+  such as Intellect and Spirit that also help your spec)
 - "Fits any spec"
 - "Not made for your spec. Fine while levelling" (built for another spec of
   your class, before your 31-point talent; after it: "Not made for your
-  spec: maybe not the best for you"), with "In a group, don't roll Need if
-  someone it's made for is there"
+  spec: maybe not the best for you"). When every source is a group drop, the
+  tip adds "In a group, don't roll Need if someone it's made for is there".
 - "Made for healers, not for a mage" (made for other classes)
 - "Role unknown: pick your role in settings" (no spec chosen anywhere and
   the class has more than one role; a mage is always a caster)
 
 then what it costs you: "Leather: you can wear mail", "Most of its stats do
-nothing for a Fury warrior", and who rolls first in a group: the specs it's
+nothing for a Fury warrior", and, for items available only as group drops, who rolls first: the specs it's
 built for among those who wear its armour type as their best ("In a group,
 hunters usually get first pick" on a mail Agility piece; "Healer item: in a
 group, let the healer roll first"). An off-spec upgrade names the best one

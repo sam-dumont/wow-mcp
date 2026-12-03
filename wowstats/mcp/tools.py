@@ -1178,6 +1178,13 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
     links = [_src_link(s) for s in u.get("sources") or []]
     if any(links):
         out["where_wowhead"] = links  # one per `where` entry, null where the source has no page
+    if u.get("acquisition"):
+        out["acquisition"] = u["acquisition"]
+    craft = next((s for s in u.get("sources") or [] if s.get("kind") == "craft" and s.get("plan")), None)
+    if craft:
+        plan = craft["plan"]
+        out["craft_or_buy"] = {k: plan.get(k) for k in ("can_make", "skill", "recipe", "materials", "cost_complete",
+                                                        "craft_copper", "buy_copper", "unpriced", "action")}
     if u.get("with"):
         out["together_with"] = _with_text(u["with"])
     f = u.get("fit")
@@ -1385,9 +1392,10 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
     # advise() adds the current zone's upgrades and the held ones past the
     # limit, for the page's order; here those held go first (an equip away),
     # then the zone, and the limit holds.
-    ups = sorted(a["upgrades"], key=lambda u: (not gearmod.is_held(u), not u["here"]))[:lim]
+    ups = sorted(a["upgrades"], key=lambda u: (gearmod.action_order(u), not u["here"]))[:lim]
     sp = a["spec"]
-    buy = sorted((u for u in a["upgrades"] if gearmod.on_sale(u) and u.get("now")),
+    buy = sorted((u for u in a["upgrades"] if u.get("now") and not gearmod.needs_partner(u)
+                  and gearmod.affordable_listing(u)),
                  key=lambda u: -(next(s for s in u["sources"] if s["kind"] == "ah").get("gain_per_gold") or 0))[:5]
     worn, up = gear_facts(a, char, ups + buy + [x.get(k) for x in a["slots"] for k in ("best", "next")],
                           copy_of(ctx, char))
@@ -1507,12 +1515,13 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "expected runs, cost: its auction house price against the gold and the riding goal, with one "
                "action); worn true when the character wears it. pick: the slot's best_now against it, same_as_bis "
                "or how far behind BiS it scores and why it wins (why: facts, say them as given). Lead with the "
-               "pair: 'BiS is X; your pick is Y because ...'. "
+               "action that realizes the gain. A setup with acquisition.kind=pair needs both items first. "
                "auction_house on an upgrade: "
-               "it was listed in the player's own newest Auctionator scan, today or yesterday (auctions last 24 h "
-               "at most), at that price; cheap means at most the average net per level gained over the last 30 days. "
+               "Auctionator observed the item for this ruleset and faction. Shared installs pool scans of the same "
+               "house. price_copper is the lowest unit buyout seen that day. listed is the largest quantity seen.  "
+               "Check current listings before buying. cheap uses average net gold per level over the last 30 days. "
                "buy_now: the "
-               "upgrades on sale the character can wear now, the most gain per gold first.",
+               "affordable listings with a positive gain using gear already owned, most gain per gold first.",
     }
 
 
@@ -1728,7 +1737,10 @@ def t_play_analysis(ctx: Ctx, args: dict) -> dict:
     from wowstats import analysis
 
     char = resolve_char(ctx, args).replace(" ", "-")
-    a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full")
+    from wowstats.analysis import routeadvice
+
+    a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full",
+                        route_for=lambda state: routeadvice.live(ctx.store, char, state))
     a.pop("runs", None)
     if a.get("last_analysis"):
         a["age"] = analysis_age(ctx, char)
@@ -1903,7 +1915,7 @@ TOOLS: tuple[Tool, ...] = (
                  "options": {"type": "boolean",
                              "description": "Instead of the advice, per slot every way to an upgrade with its "
                                             "cost: quest (on the route or not), dungeon drop (trip time at the "
-                                            "drop chance), world drop (luck, the player's own AH price), craft; "
+                                            "drop chance), world drop (luck, observed AH price), craft; "
                                             "`in_current_zone` marks the ones in `zone`."}}), t_gear),
     Tool("next_moves", "What to do now",
          "Answers 'besides following Polestar, what should I do now?': upgrades in reach (\"70% → 91% on "
@@ -1939,7 +1951,7 @@ TOOLS: tuple[Tool, ...] = (
 # callable, whatever the env (tests/route/test_market_gating.py).
 MARKET = Tool("market", "WoW Token and rulesets (API)",
               "From Blizzard's API (30-day store): the Retail WoW Token price and its change over 7 days, and "
-              "whether each Forever ruleset is up. No auction house prices here: `prices` has the player's own "
+              "whether each Forever ruleset is up. For auction prices, `prices` reads ruleset and faction "
               "Auctionator scans.",
               schema({}), t_market)
 

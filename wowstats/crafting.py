@@ -184,12 +184,8 @@ ENCHANT_SLOT = {"Necklace": 2, "Chest": 5, "Boots": 8, "Bracer": 9, "Gloves": 10
                 "2H Weapon": 16, "Shield": 17, "Off-Hand": 17}
 
 
-def enchant_skill() -> dict[int, int]:
-    """{slot: the lowest Enchanting skill at which a recipe for that slot can
-    be learned}: the trainer's skill for it (the guide's, or one a player's
-    trainer showed), 1 for a recipe known from the start, a formula's own
-    required skill. A recipe with no known way to learn it says nothing; a
-    slot with none isn't in the answer (unknown, never 0)."""
+def enchant_requirements() -> dict[str, int]:
+    """Lowest recorded skill for each enchant spell, from trainers, formulas and starting recipes."""
     data = reference()
     learn: dict[str, int] = {}
 
@@ -203,11 +199,24 @@ def enchant_skill() -> dict[int, int]:
         at(s, r.get("skill"))
     for spell, req in (data.get("patterns") or {}).values():
         at(spell, req)
-    out: dict[int, int] = {}
     for s, r in (data.get("recipes") or {}).items():
+        if r.get("auto") and r.get("p") == 333:
+            at(s, 1)
+    return learn
+
+
+def enchant_skill() -> dict[int, int]:
+    """{slot: the lowest Enchanting skill at which a recipe for that slot can
+    be learned}: the trainer's skill for it (the guide's, or one a player's
+    trainer showed), 1 for a recipe known from the start, a formula's own
+    required skill. A recipe with no known way to learn it says nothing; a
+    slot with none isn't in the answer (unknown, never 0)."""
+    learn = enchant_requirements()
+    out: dict[int, int] = {}
+    for s, r in (reference().get("recipes") or {}).items():
         name = str(r.get("name") or "")
         slot = ENCHANT_SLOT.get(name.split(" - ")[0][8:]) if r.get("p") == 333 and name.startswith("Enchant ") else None
-        need = 1 if r.get("auto") else learn.get(s)
+        need = learn.get(s)
         if slot is not None and need is not None:
             out[slot] = min(out.get(slot, need), need)
     return out

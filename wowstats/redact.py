@@ -382,6 +382,7 @@ UPGRADE = {**ADVICE_ITEM, **_keys("level", "slot", "slot_name", "gain", "gain_pc
            "sources": [SOURCE],
            "bis": _keys("from_pct", "to_pct"),
            "gates": [_keys("kind", "profession", "need", "have")], "fit": FIT}
+UPGRADE["acquisition"] = _keys("kind", "immediate", "cost_copper", "requires_item", "requires_item_id")
 UPGRADE_PAIR = {**UPGRADE, "with": {**UPGRADE, "kind": None}}
 # A slot's BiS and the pick against it (wowstats.gear pair_why, ah_cost):
 # the item, how hard it is, and on the auction house its price against his

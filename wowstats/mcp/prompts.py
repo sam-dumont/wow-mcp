@@ -42,7 +42,8 @@ Look at what holds each one up; skip it only if no later step needs it.
 (class_guide's `train`: the ranks the character lacks now and next, each with its cost and whose price it is).
 - Hearth or fly: say which, from where to where, and why.
 - Gear: the quest rewards to take and the drops or crafts worth a detour, from `gear` with `options` (at most \
-3; skip anything under 5% unless it fills an empty slot), and `buy_now`, the upgrades on sale in their own scan.
+3; skip anything under 5% unless it fills an empty slot), and `buy_now`, the upgrades seen in recent scans \
+of their auction house. Check the listing before spending.
 - One thing to watch: the pattern most likely to slow them down again (deaths in a zone, a step they keep \
 redoing).
 

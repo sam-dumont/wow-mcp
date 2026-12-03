@@ -6,7 +6,7 @@ description: 'What levelling a WoW Forever profession costs this character, from
 # Professions: what it costs to level
 
 The `professions` tool answers this alone, from Polestar's profession guide (the route), the recipes the
-character knows, its bags and bank, and its own auction house scans. Don't search the web for a levelling
+character knows, its bags and bank, and scans of its auction house. Don't search the web for a levelling
 guide and don't write SQL for it.
 
 1. `professions` with `profession` (e.g. Tailoring) and `target` (the skill to reach; default the next

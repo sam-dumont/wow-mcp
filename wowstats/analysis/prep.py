@@ -205,7 +205,8 @@ from wowstats.stores import (
 # 39 (#504): death_fights, the combat log's killer and the boss per death.
 # 40: every spec uses the same level-aware scoring profiles in stored gear and upgrade facts.
 # 41: rebuild the combined scoring and combat evidence when upgrading from either wave.
-PREP_VERSION = 41
+# 42: AH shopping gains use only partners the character already holds.
+PREP_VERSION = 42
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -3839,14 +3840,19 @@ def _ah(db, prices: list[dict], faction: str | None, ruleset: str | None, now: d
     sale = ahsource.on_sale(recent, faction, t_now, ruleset=ruleset)["items"]
     rank = {e: i for i, e in enumerate(gear.EFFORT)}
     ups: dict[tuple, dict] = {}
-    for (iid, name, slot, slot_name, now_, fit, gain, share, bis, bis_worn, effort, src) in db.execute(
-            "SELECT item_id, name, slot, slot_name, now, fit, gain, gain_share_pct, bis_pct, bis_pct_worn, effort, "
-            "source_text FROM upgrade_candidates WHERE source_kind IS NOT 'ah' ORDER BY item_id, slot"):
+    # A hypothetical pair stays in upgrade_candidates. Buying one part realizes only the gain
+    # of the highest scoring setup whose mate is worn or already in the character's inventory.
+    for (iid, name, slot, slot_name, now_, fit, gain, share, bis, bis_worn, kind, effort, src) in db.execute(
+            "SELECT item_id, name, slot, slot_name, now, fit, gain, gain_share_pct, bis_pct, bis_pct_worn, "
+            "source_kind, effort, source_text FROM upgrade_candidates WHERE with_item_id IS NULL "
+            "OR with_item_id IN (SELECT item_id FROM gear UNION SELECT item_id FROM inventory) "
+            "ORDER BY item_id, slot, gain DESC"):
         if iid not in by_item:
             continue
         u = ups.setdefault((iid, slot), {"row": (iid, name, slot, slot_name, now_, fit, gain, share, bis, bis_worn),
                                          "effort": None, "src": None})
-        if effort is not None and (u["effort"] is None or rank.get(effort, 9) < rank.get(u["effort"], 9)):
+        if (kind != "ah" and effort is not None
+                and (u["effort"] is None or rank.get(effort, 9) < rank.get(u["effort"], 9))):
             u["effort"], u["src"] = effort, src
     rows = []
     for (iid, _slot), u in ups.items():
