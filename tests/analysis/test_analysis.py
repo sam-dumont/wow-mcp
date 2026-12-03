@@ -451,14 +451,6 @@ def test_a_recheck_on_the_same_data_adds_no_support(driven, rows, knowledge):
     assert same["findings"]["sessions-online"]["weight"] == grown["findings"]["sessions-online"]["weight"]
 
 
-def test_a_run_survives_a_new_chat(driven):
-    """Progress says where it stands; the brief and a lane fit a small
-    context; the schema comes in pages; play_sql pages and truncates."""
-    env, drive = driven
-    b = drive.brief(env, CHAR, goals="Level fast, gear up.")
-    # The 16,991 characters measured on the auction fixture were the whole start brief.
-    assert b["goals"] == "Level fast, gear up." and len(json.dumps(b)) <= auto.RESULT_CHARS
-    assert len(json.dumps(b["lane"])) <= 8000
 def test_oversized_briefs_keep_whole_facts_and_named_lane(monkeypatch):
     from wowstats.mcp import analysistools, tools
 
@@ -485,6 +477,14 @@ def test_oversized_briefs_keep_whole_facts_and_named_lane(monkeypatch):
     assert analysistools.bounded_brief(large, args)["lane"]["facts"][0]["query"] == "q"
 
 
+def test_a_run_survives_a_new_chat(driven):
+    """Progress says where it stands; the brief and a lane fit a small
+    context; the schema comes in pages; play_sql pages and truncates."""
+    env, drive = driven
+    b = drive.brief(env, CHAR, goals="Level fast, gear up.")
+    # The 16,991 characters measured on the auction fixture were the whole start brief.
+    assert b["goals"] == "Level fast, gear up." and len(json.dumps(b)) <= auto.RESULT_CHARS
+    assert len(json.dumps(b["lane"])) <= 8000
     s1 = drive.brief(env, CHAR, "schema")
     pages = [drive.brief(env, CHAR, "schema", p) for p in range(1, s1["pages"] + 1)]
     assert all(len(p["text"]) <= drive.PAGE_CHARS for p in pages) and (s1["pages"] == 1 or "next_page" in s1)
