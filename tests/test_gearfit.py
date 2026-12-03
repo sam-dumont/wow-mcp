@@ -255,7 +255,10 @@ def test_the_suggested_dungeon_follows_the_spec(ref):
     item data reads a caster weapon's spell power (2026-12-01), Dalaran's
     staves heal too and come second for Holy."""
     def first(spec):
-        a = gear.advise(ref, sheet(), level=32, spec=spec, every=True, mode="pve")
+        # Leave the cloak free so the healer's cloak drops can be compared.
+        s = sheet()
+        s["items"] = [i for i in s["items"] if i["slot"] != 15]
+        a = gear.advise(ref, s, level=32, spec=spec, every=True, mode="pve")
         return [c["title"] for c in insights.dungeon_claims(32, [(u, {}) for u in a["upgrades_all"] if u["now"]])]
     assert first("shadow")[0] == "City of Dalaran"
     assert first("holy")[0] == "Razorfen Kraul"
