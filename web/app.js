@@ -310,21 +310,30 @@ function httpError(r, body) {
   e.status = r.status;
   return e;
 }
-async function getJSON(url) {
+async function getJSON(url, { current, waiting } = {}) {
   if (SEALED) return JSON.parse(new TextDecoder().decode(await fetchSealed(url)));
   const release = hold();
   try {
-    const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-    let body = null;
-    try { body = await r.json(); } catch (e) { body = null; }
-    if (!r.ok) {
+    let delay = 0;
+    for (;;) {
+      const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      let body = null;
+      try { body = await r.json(); } catch (e) { body = null; }
+      if (r.ok) return body;
+      if (current && r.status === 503 && body?.rebuilding) {
+        if (!current()) return null;
+        if (waiting) waiting(body.line);
+        delay = Math.max(Number(r.headers.get('Retry-After')) || 5, Math.min(30, delay * 2));
+        await new Promise(resolve => setTimeout(resolve, Math.max(1, delay) * 1000));
+        if (!current()) return null;
+        continue;
+      }
       // A login in front (reverse proxy, OIDC) answers a lapsed session with a
       // redirect fetch can't follow across origins: reload so the browser logs in.
       if (r.type === 'opaqueredirect' || r.status === 0) location.reload();
-      if (r.status === 503 && body && body.rebuilding) rebuilding(body, r);
+      if (r.status === 503 && body && body.rebuilding) rebuilding(body, r, url);
       throw httpError(r, body);
     }
-    return body;
   } finally {
     release();
   }
@@ -335,8 +344,9 @@ window.wowGetJSON = getJSON;
 // a 503 with Retry-After): one placeholder in place of the tabs' content,
 // the server's own line, asked again after Retry-After, and the page drawn
 // again once the answers are in. The header and the tabs stay.
-const rebuild = { el: null, timer: null, release: null };
-function rebuilding(body, r) {
+const rebuild = { el: null, timer: null, release: null, pending: new Set() };
+function rebuilding(body, r, url) {
+  rebuild.pending.add(url);
   if (!rebuild.el) {
     rebuild.el = h('section', { id: 'rebuilding', class: 'plate banner rebuildbox', role: 'status', 'aria-live': 'polite' });
     const first = $('#home') || $('#main');
@@ -346,22 +356,28 @@ function rebuilding(body, r) {
   document.body.classList.add('rebuilding');
   const since = body.since ? ` Started at ${timeFmt.format(new Date(body.since))}.` : '';
   fill(rebuild.el, h('h1', { text: 'Rebuilding' }), h('p', { text: body.line + since }));
-  clearTimeout(rebuild.timer);
   const wait = Math.max(1, Number(r.headers.get('Retry-After')) || 5);
-  rebuild.timer = setTimeout(rebuildCheck, wait * 1000);
+  if (rebuild.timer === null) rebuild.timer = setTimeout(rebuildCheck, wait * 1000);
 }
 async function rebuildCheck() {
   let r = null;
   let body = null;
+  // The saved spec, character and other panels can finish at different
+  // stages. Only a response for the URL that failed clears that wait.
+  const url = rebuild.pending.values().next().value;
   try {
-    // The character's own answer (the roster isn't held while the set builds).
-    const url = state.char ? api('char', { name: state.char }) : api('chars');
     r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     try { body = await r.json(); } catch (e) { body = null; }
   } catch (e) { r = null; }
-  if (r && r.status === 503 && body && body.rebuilding) return rebuilding(body, r);
+  rebuild.timer = null;
+  if (r && r.status === 503 && body && body.rebuilding) return rebuilding(body, r, url);
   if (!r || !r.ok) {  // offline, or the server's own failure: asked again, the page says the rest
     rebuild.timer = setTimeout(rebuildCheck, 5000);
+    return;
+  }
+  rebuild.pending.delete(url);
+  if (rebuild.pending.size) {
+    rebuild.timer = setTimeout(rebuildCheck, 0);
     return;
   }
   rebuild.el.remove();
@@ -1560,7 +1576,7 @@ function renderMetaFull(a) {
 async function loadMeta(name) {
   const current = latestRequest('meta');
   try {
-    const a = await getJSON(api('meta', { name }));
+    const a = await getJSON(api('meta', { name }), { current });
     if (current()) renderMetaFull(a);
   } catch (e) { /* the paragraph stays */ }
 }
@@ -2605,7 +2621,12 @@ async function loadAdvice(name) {
   const mode = unsavedMode.get(name) || '';
   const pvp = unsavedPvp.has(name) ? (unsavedPvp.get(name) ? '1' : '0') : '';
   try {
-    const a = await getJSON(api('gear', STATIC ? { name } : { name, spec, mode, pvp }));
+    const a = await getJSON(api('gear', STATIC ? { name } : { name, spec, mode, pvp }), {
+      current, waiting: line => {
+        const box = $('#advice');
+        if (box) fill(box, h('p', { role: 'status', text: line }));
+      },
+    });
     if (current()) renderAdvice(a);
   } catch (e) {
     const box = $('#advice');
@@ -5552,9 +5573,10 @@ async function newsCheck() {
   const release = hold();
   try {
     // Its own fetch, not getJSON: a lapsed login must not reload the page.
-    const r = await fetch(api('char', { name }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const url = api('char', { name });
+    const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     const d = r.ok || r.status === 503 ? await r.json() : null;
-    if (r.status === 503 && d && d.rebuilding) rebuilding(d, r);  // new data: the page waits for its rebuild
+    if (r.status === 503 && d && d.rebuilding) rebuilding(d, r, url);  // new data: the page waits for its rebuild
     else if (r.ok && d && current() && news.shown && newsSig(d) !== news.shown) newsShow();
   } catch (e) { /* offline or logged out: the next check asks again */ }
   release();

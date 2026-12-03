@@ -878,8 +878,9 @@ def training_price(ref: dict | None, rank_no: int) -> tuple[int | None, str | No
 
 
 def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[int, dict],
-                      header: dict | None = None) -> list[dict]:
-    """A profession at its cap: the next rank, who trains it for the
+                      header: dict | None = None, *, nearby: bool = False) -> list[dict]:
+    """A profession near its cap, or trainable in the owner's current zone
+    with nearby enabled: the next rank, who trains it for the
     character's side and where, what it needs (each requirement met or not)
     and what it costs, with whose price it is. The cap is the game's skill
     list (DataStore_Crafts) or the Recorder's record, else the trainer tier
@@ -887,7 +888,9 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
     the character has now: the Recorder misses a training it didn't see and
     a tier cap is a floor, so those moves say "if" and what they last saw."""
     out = []
-    faction = (header or {}).get("faction")
+    header = header or {}
+    faction = header.get("faction")
+    zone = header.get("zone") if nearby and trainers.side(faction) else None
     profs = {int(p["skill_id"]): p for p in gear_profs or [] if p.get("skill_id")}
     tiers = next_tiers()
     for sid, p in profs.items():
@@ -895,7 +898,7 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
         rank, cap, src = profcaps.cap_of(opt_num(p.get("rank")), rec, p)
         stale = src != "game"
         tier = tiers.get(cap)
-        if not tier or level is None or rank < cap - 5:
+        if not tier or level is None or (rank < cap - 5 and not zone):
             continue
         rank_no, name, need_level, need_rank = tier
         ref = trainers.rank(sid, rank_no)
@@ -903,19 +906,29 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
             need_level = ref["level"]
         prof = p.get("name") or PRIMARY.get(sid) or SECONDARY.get(sid) or f"skill {sid}"
         ts = trainers.for_side((ref or {}).get("trainers") or [], faction)
-        cost, scope = training_price(ref, rank_no)
         level_ok, skill_ok = level >= (need_level or 0), rank >= need_rank
+        local = [t for t in ts if zone and t["zone"]["name"] == zone and level_ok and skill_ok]
+        if rank < cap - 5 and not local:
+            continue
+        cost, scope = training_price(ref, rank_no)
         needs = (f"needs level {need_level} ({'met' if level_ok else f'you are {level}'})" if need_level
                  else "needs no character level")
-        where = _trainer_text(ts) if ts else "trainer location not in our data"
+        where = _trainer_text(local or ts) if ts else "trainer location not in our data"
         seen = parse_t((rec or {}).get("t")) if src == "recorder" else None
         seen = seen if seen and seen.year > 2000 else None
-        head = (f"Capped at {cap}: skill-ups are wasted until you train {name} {prof}." if not stale
+        head = (f"Capped at {cap}: skill-ups are wasted until you train {name} {prof}." if not stale and rank >= cap
+                else f"{prof} is at {rank}/{cap}. Skill-ups stop at {cap} until you train {name}." if not stale
                 else f"{prof} {rank}/{cap} when Polestar Recorder last saw it ({seen:%-d %b}): if you haven't "
                      f"trained {name} since, skill-ups stop at {cap} until you do." if seen
                 else f"{prof} {rank}/{cap} if you haven't trained {name} yet: skill-ups stop at {cap} until you do.")
         text = (f"{head} {where}; {needs}"
                 + (f"; {_coins(cost)} ({scope})" if cost else "; price not in our data") + ".")
+        money = opt_num(header.get("money_copper")) if local else None
+        if local:
+            text += " The trainer is in your current zone."
+            if cost and money is not None:
+                text += (f" You need {_coins(cost - money)} more at the base price." if money < cost
+                         else " You have enough to pay the base price.")
         refresh = (f"Trained {name} already? With Altoholic installed the cap is read at each login; else it "
                    f"shows at your next {prof} skill-up.") if stale else None
         out.append(claim(text + (f" {refresh}" if refresh else ""), "#gear",
@@ -925,10 +938,11 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
                          "Polestar's profession guides (data/trainers-reference.json)",
                          kind="profession", title=f"Train {name} {prof}" + (", if not done yet" if stale else ""),
                          weight=3 if level_ok else 1.5, skill_id=sid, action=refresh, detail=head if stale else None,
+                         **({"owner_only": True} if local else {}),
                          skill={"skill_id": sid, "name": prof, "rank": rank, "max_rank": cap, "next": name,
                                 "need_level": need_level, "level_ok": level_ok, "need_skill": need_rank,
                                 "skill_ok": skill_ok, "cost_copper": cost, "cost_scope": scope, "trainers": ts,
-                                "may_be_stale": stale,
+                                "may_be_stale": stale, **({"money_copper": money} if money is not None else {}),
                                 "search_url": None if ts else trainers.search_url(f"{name} {prof} trainer")}))
     return out
 
@@ -1236,7 +1250,7 @@ def next_moves(level: int | None, advice: dict | None, header: dict, track: dict
     for u, s in sorted(reach, key=lambda us: us[1].get("kind") not in HELD_WHERE):
         best.setdefault(u.get("slot"), (u, s))
     moves = _purchase_moves(list(best.values()), advice, header, riding, level)
-    moves += profession_claims(level, gear_profs, skills, header)
+    moves += profession_claims(level, gear_profs, skills, header, nearby=True)
     moves += riding
     moves += dungeon_claims(level, reach, dungeon_panel)
     rested = opt_num(header.get("rested_xp"))

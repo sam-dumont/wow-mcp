@@ -138,6 +138,38 @@ def test_profession_capped_at_its_tier():
     assert [t["name"] for t in horde[0]["skill"]["trainers"]] == ["Hgarth"]
 
 
+def test_artisan_tailoring_while_in_the_trainers_zone():
+    from wowstats import redact
+
+    hd = {"faction": "Alliance", "zone": "Dustwallow Marsh", "money_copper": 27312}
+    p = {"skill_id": 197, "name": "Tailoring", "rank": 208, "cap": 225}
+
+    def moves(level=47, prof=p, header=hd):
+        return insights.next_moves(level, None, header, {}, {}, [prof], {})
+
+    nm = moves()
+    move, = nm["moves"]
+    assert "Timothy Worthington" in move["text"] and "2 gold 26 silver 88 copper more" in move["text"]
+    assert move["skill"]["cost_copper"] == 50000 and move["skill"]["money_copper"] == 27312
+    assert "Capped" not in move["text"]
+    assert "enough to pay" in moves(header={**hd, "money_copper": 50000})["moves"][0]["text"]
+    assert "money_copper" not in moves(header={**hd, "money_copper": None})["moves"][0]["skill"]
+    for level, prof, header in [(34, p, hd), (47, {**p, "rank": 199}, hd), (47, {**p, "cap": 300}, hd),
+                                (47, p, {**hd, "faction": "Horde"}), (47, p, {**hd, "faction": None}),
+                                (47, p, {**hd, "zone": "Stranglethorn Vale"})]:
+        assert not moves(level, prof, header)["moves"]
+    for rank in [208, 220, 225]:
+        prof = {**p, "rank": rank}
+        sc = {"findings": insights.profession_claims(47, [prof], {}, hd)}
+        def shared(header):
+            nm = moves(prof=prof, header=header)
+            return redact.zogzog("overview", {"moves": insights.overview_moves(nm, sc),
+                                              "next_moves": nm, "sanity_check": sc})
+        here = shared(hd)
+        assert here == shared({**hd, "zone": "Stormwind City"})
+        assert bool(here["moves"]) == (rank >= 220)
+
+
 def test_profession_cap_from_the_tiers_hedges():
     """No Recorder record of the skill: the cap is the trainer tier over the
     rank, a floor (at 150 the character may have trained Expert already), so
