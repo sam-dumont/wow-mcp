@@ -334,7 +334,8 @@ class Prebuilt:
         env = self.app.env
         d = (env.get("ANALYSIS_STATE_DIR") or env.get("WOW_STATE_DIR") or "").strip()
         account = getattr(self.app.store, "account_id", 0) or 0
-        return Path(d) / f"answers-{self.app.view}-{account}.json" if d else None
+        view = "mcp" if getattr(self.app, "mcp_only", False) else self.app.view
+        return Path(d) / f"answers-{view}-{account}.json" if d else None
 
     def version(self) -> list:
         """What a set read back must have been built with: the release, the

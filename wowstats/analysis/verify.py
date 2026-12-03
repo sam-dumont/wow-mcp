@@ -542,7 +542,8 @@ def column_units(metric_query, sql: str) -> dict[str, str | None]:
     if isinstance(metric_query, dict):
         cat = semantic.catalogue()
         units = {m["name"]: m.get("unit") for m in cat["metrics"]}
-        out = {d["name"]: d["unit"] for d in cat["dimensions"] if d["name"] in (metric_query.get("group_by") or [])}
+        grouped = metric_query.get("group_by") or []
+        out = {d["name"]: d.get("unit") for d in cat["dimensions"] if d["name"] in grouped}
         for n in metric_query.get("metrics") or []:
             out[n] = units.get(semantic.kept_name(n))  # a kept finding's column keeps its stored name
             out[f"{n}_evidence"] = "observations"

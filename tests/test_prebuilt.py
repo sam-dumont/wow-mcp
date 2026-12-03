@@ -99,7 +99,8 @@ def before_a_rested_step(store: CountingStore) -> float:
     return at + ((time.time() - at) // 3600 + 1) * 3600 - 5
 
 
-def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch):
+@pytest.mark.parametrize("mcp_only", [False, True])
+def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch, tmp_path, mcp_only):
     from dataclasses import replace
 
     from tests.mcp import fakes
@@ -108,6 +109,10 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
     from wowstats.plan import facts
 
     app, page_store = full
+    app.mcp_only = mcp_only
+    with monkeypatch.context() as patch:
+        patch.setitem(app.env, "ANALYSIS_STATE_DIR", str(tmp_path))
+        assert app.prebuilt.path().name == ("answers-mcp-0.json" if mcp_only else "answers-full-0.json")
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: page_store)
     upstream = fakes.FakeStores()
     try:
@@ -119,6 +124,7 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
         with pytest.raises(tools.ToolError, match="Building"):
             tools.call(ctx, "levels", {})
         assert app.prebuilt.check() == "first build"
+        assert any(k.startswith("overview:") for k in app.prebuilt.answers) is (not mcp_only)
         expected = tools.call(replace(ctx, prepared=None), "levels", {"char": CHAR})
         page_store.reads.clear()
         monkeypatch.setattr(ctx.store, "logs", lambda *a, **kw: pytest.fail("an MCP call read events"))
