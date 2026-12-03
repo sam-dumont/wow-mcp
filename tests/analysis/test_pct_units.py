@@ -80,7 +80,7 @@ def test_the_lorekeepers_ring_finding_says_1_5_percent(lorekeeper):
         "claim": "{item} adds {upgrade_gain_share_pct:pct} to the worn gear score.",
         "expect": {"upgrade_gain_share_pct": 1.5}, "relevance": 1, "action": None, "sql": ""},
         "metric_query": RING})
-    assert got["stored"], got
+    assert got.get("stored"), got
     assert got["finding"]["text"] == "Lorekeeper's Ring adds 1.5% to the worn gear score."
     assert got["finding"]["title"] == "Lorekeeper's Ring: 1.5%"
     kept = load_state(lorekeeper, CHAR)["findings"]["lorekeeper-ring"]

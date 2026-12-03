@@ -1123,7 +1123,7 @@ class App:
                 char = roster["default"]
             row = shelf.read(prefix + tool + ":" + char)
         except prebuilt.Rebuilding as exc:
-            raise tools.ToolError(f"{exc}. Try again in {exc.retry} seconds.") from None
+            raise tools.AnswerBuildingError(str(exc), exc.retry) from None
         except prebuilt.NotBuilt:
             if self.prebuilt.answers and prefix + "roster" not in self.prebuilt.answers and not self.prebuilt.dirty:
                 self.prebuilt.changed()  # a restored set predates this consent or account label
@@ -1168,7 +1168,7 @@ class App:
         in, Prebuilt.get): the roster; then the default character's first
         tab (its page, the Overview and what the Overview reads: Fights and
         its talent history, the timeline, the journal, this week's news, the
-        plan), then the other characters' first tab, newest first; then
+        plan), then the other characters' first tab, newest first, the default MCP reads, then
         each one's analysis facts (when the analysis is on) and other tabs
         with the saved gear choice; then the gear
         page's other specs, modes and PvP toggles, the earlier news weeks
@@ -1238,6 +1238,20 @@ class App:
                 ask(self.prices)
             if record is not None:
                 record.stage = "first tab"  # every character's (/healthz answers_stage)
+            if full and self.mcp_context:
+                from wowstats import missing
+                from wowstats.mcp import tools
+
+                ctx = self.mcp_context()
+                default = missing.norm(ctx.default_char or (names[0] if names else ""))
+                snapshot = tools._snapshot(ctx)
+                known = set(snapshot["per"]) | set((snapshot.get("setup") or {}).get("off") or {})
+                roster = sorted({missing.norm(n) for n in [*names, *known, default] if n})
+                self.cached(tools.stored_prefix(ctx) + "roster", lambda: {"chars": roster, "default": default})
+                for tool in tools.STORED:
+                    chars = roster + ([""] if not default or tool in ("news", "prices") else [])
+                    for char in chars:
+                        ask(self.mcp_answer, tool, char)
             specs: dict = {}
             for name in names:  # the other tabs, with the saved gear choice
                 if full:
@@ -1273,20 +1287,6 @@ class App:
                         ask(self.snapshot, name, lv)
                         if full and self.model3d is not None:
                             ask(self.model3d_answer, name, lv)
-            if full and self.mcp_context:
-                from wowstats import missing
-                from wowstats.mcp import tools
-
-                ctx = self.mcp_context()
-                default = missing.norm(ctx.default_char or (names[0] if names else ""))
-                snapshot = tools._snapshot(ctx)
-                known = set(snapshot["per"]) | set((snapshot.get("setup") or {}).get("off") or {})
-                roster = sorted({missing.norm(n) for n in [*names, *known, default] if n})
-                self.cached(tools.stored_prefix(ctx) + "roster", lambda: {"chars": roster, "default": default})
-                for tool in tools.STORED:
-                    chars = roster + ([""] if not default or tool in ("news", "prices") else [])
-                    for char in chars:
-                        ask(self.mcp_answer, tool, char)
             return out
         finally:
             self._building.answers = None
