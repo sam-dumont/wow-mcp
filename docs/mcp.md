@@ -808,3 +808,7 @@ such setting and never serves it. The server's own analysis has no
 Battle.net source. Older shared accounts also start with sharing off after the upgrade.
 Turning it off takes effect on the next MCP call. Your AI provider can keep earlier answers.
 The `prices` tool reads Auctionator scans with either setting.
+
+### Default answers on the hosted and local endpoints
+
+The background builder prepares character summaries, levels, gear, professions and the other default character reads with the page. A request using only the character reads that account’s stored answer. During a rebuild it can report a retry time. Filters, explicit SQL, plans that write state and active analysis calls run when requested. A change to Battle.net sharing selects a fresh set for that account.

@@ -64,6 +64,7 @@ class Ctx:
     # landed on another account of the owner's and only heard "is the shipper
     # sending?" (2026-11-21).
     who: str = ""
+    prepared: Callable | None = None  # bound only to the full view of this account
 
     def environ(self) -> dict:
         return dict(os.environ) if self.env is None else dict(self.env)
@@ -2072,6 +2073,20 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
     return clip(out) if _size(out) > cap else out
 
 
+# Default reads that depend on the character or account. Explicit filters and writes stay live.
+STORED = (
+    "character_summary", "levels", "sessions", "zones", "guide_steps", "deaths", "dungeons", "players",
+    "prices", "inventory", "gear", "next_moves", "sanity_check", "route_reference", "play_analysis",
+    "how_did_my_plan_go", "next_step", "mount_goal", "whats_new", "class_guide", "class_meta",
+    "talent_changes", "news", "professions",
+)
+
+
+def stored_prefix(ctx: Ctx) -> str:
+    # Each account already has its own Shelf. A changed consent or login label also selects new entries.
+    return "mcp:" + json.dumps([ctx.bnet, ctx.who], separators=(",", ":")) + ":"
+
+
 def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TOOLS) -> dict:
     """Run a tool of `registry` (default: the MCP's TOOLS, which never hold
     `market`); an unknown name is a KeyError."""
@@ -2085,6 +2100,10 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     extra = sorted(set(args) - allowed)
     if extra:
         raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
+    if ctx.prepared and name in STORED and args.keys() <= {"char"}:
+        saved = ctx.prepared(ctx, name, args)
+        if saved is not None:
+            return saved
     if name in ("data_status", "skills"):  # No account data or character-store dependency.
         return tool.fn(ctx, args)
     from wowstats import eventcache, itemfacts

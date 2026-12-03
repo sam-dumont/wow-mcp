@@ -766,6 +766,8 @@ class Tenancy:
                 env = self.env_for(u)
                 Path(env["ANALYSIS_STATE_DIR"]).mkdir(parents=True, exist_ok=True)
                 app = self._apps[u.sub] = ui.App(env)
+                if self.env.get("MCP_PUBLIC_URL") or self.env.get("MCP_AUTH") == "none":
+                    app.mcp_context = lambda: self.ctx_for(u)
                 app.render_site = lambda sub=u.sub: self.render_site(sub)
                 # Read live: a change in Settings needs no restart.
                 app.models_default = lambda sub=u.sub: getattr(self.registry.get(sub), "models", None)
@@ -795,7 +797,9 @@ class Tenancy:
         live = self.registry.get(u.sub)
         # Read live too: a first login gives the slug after the context was made.
         slug = (live.slug if live else "") or u.slug
-        return replace(ctx, bnet=live.bnet_to_model if live else False,
+        app = self._apps.get(u.sub)
+        return replace(ctx, prepared=app.read_mcp if app else None, title=app.title if app else ctx.title,
+                       bnet=live.bnet_to_model if live else False,
                        who=slug or f"an account with no name yet (tenant {u.account_id})")
 
     def forget(self, sub: str) -> None:

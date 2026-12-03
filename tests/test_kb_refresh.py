@@ -973,3 +973,23 @@ def test_red_kinds_only_counts_issues_left_open():
     did = {"polestar": "opened", "addons": "none", "official": "closed", "client-build": "edited"}
     assert watch.red_kinds(did) == ["polestar", "client-build"]
     assert watch.red_kinds(did, landed=["polestar"]) == ["client-build"]
+
+def test_only_confirmed_official_changes_become_dated_rules():
+    import mechanics
+
+    text = "Each point of stamina above 20 grants 15 health."
+    rec = {"source_type": "official", "confidence": "high", "text": text, "source_url": "https://news.blizzard.com/",
+           "last_verified": "2026-12-03"}
+    fact = {"mechanic": "stats.health_per_stamina.health_per_point", "effective": "2026-12-01", "amount": 15}
+    mechanics.attach(rec, fact, text)
+    rules = {}
+    mechanics.promote(rules, rec)
+    assert rules["stats.health_per_stamina"]["value"] == {"health_per_point": 15}
+    assert rules["stats.health_per_stamina"]["date"] == "2026-12-01"
+    old = {**rec, "mechanic": {**rec["mechanic"], "value": 10, "effective": "2026-11-30"}}
+    mechanics.promote(rules, old)
+    assert rules["stats.health_per_stamina"]["value"]["health_per_point"] == 15
+    wrong = {k: v for k, v in rec.items() if k != "mechanic"} | {"text": "Outdoor creature health rose by 20%."}
+    mechanics.attach(wrong, {"mechanic": "creature.health.open_world", "effective": "2026-12-01", "amount": 1.2},
+                     "Outdoor creature damage rose by 20%. Health potions now heal for 25% more.")
+    assert "mechanic" not in wrong
