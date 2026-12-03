@@ -6,7 +6,7 @@ API client, and you know what its data may and may not be used for.
 
 Optional. Everything else works without it: the game's own files give the climb, the gear,
 the journal and your own Auctionator prices. The exporter never reads Blizzard's Auction House
-API: auction prices come only from your own Auctionator scans. The exporter adds:
+API: auction prices come from Auctionator scans for the character’s ruleset and faction. The exporter adds:
 
 - the WoW Token price and the Forever ruleset's status, in your full view and on the sealed
   friends' site;

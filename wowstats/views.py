@@ -607,7 +607,8 @@ class Views:
             "played": sub(vl, f'{st} feed:="wow-character" {cf} kind:=played | fields _time, played_total_s, '
                               f"played_level_s, level | sort by (_time desc) | limit 50"),
             "gear": sub(gearmod.sheet_rows, own, cf, "_time, at_basis, source_id, items, ammo_item_id, item_level, "
-                                                   "professions, wanted, spec, spec_from, class, race, faction"),
+                                                   "professions, recipes, wanted, spec, spec_from, class, race, "
+                                                   "faction"),
             # The Recorder's skill records: each profession's cap (wowstats.profcaps).
             "skills": sub(vl, f"{rec} kind:=skill | fields _time, skill_id, rank, max_rank"),
             # Time per zone from the records' own times (stores.zone_time).
@@ -1934,8 +1935,12 @@ def build_gear(row: dict) -> dict | None:
              for p in jlist(row.get("professions")) if isinstance(p, dict)]
     wanted = [clean(w, ("item_id", "item_level", "req_level", "level"), ("slot_name", "name"))
               for w in jlist(row.get("wanted")) if isinstance(w, dict)]
+    from wowstats import crafting
+
+    known = crafting.who_from({"recipes": jlist(row.get("recipes"))}, None, None).known.get(333)
     ammo = opt_num(row.get("ammo_item_id"))
     return {"at": row.get("_time"), "items": sorted(items, key=lambda i: i["slot"] or 0),
+            **({"known_enchants": sorted(known)} if known is not None else {}),
             **({"ammo_item_id": ammo} if isinstance(ammo, int) and ammo > 0 else {}),
             "item_level": opt_num(row.get("item_level")), "professions": profs, "wanted": wanted,
             "spec": row.get("spec") or None,

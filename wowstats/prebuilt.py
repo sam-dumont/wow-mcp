@@ -870,7 +870,7 @@ def _rested(d: dict, now: float) -> dict:
 
 def _ages(x, now: float):
     """Every auction house "days ago" in `x` from its scan time (`seen_t`),
-    and the words made from it: "on sale today", "(yesterday)". A new object
+    and the words made from it: "seen today", "(yesterday)". A new object
     where something moved, `x` itself where nothing did."""
     from wowstats import ahsource, crafting
 
@@ -896,6 +896,12 @@ def _ages(x, now: float):
                     for f, v in out.items():
                         if isinstance(v, str) and words(old) in v:
                             out[f] = v.replace(words(old), words(age))
+    # An Overview move quotes the listing in its text and keeps the scan timestamp in its source.
+    source = x.get("source")
+    if (isinstance(source, dict) and source.get("kind") == "ah" and out["source"] is not source
+            and isinstance(out.get("text"), str) and "seen_days_ago" in source):
+        out["text"] = out["text"].replace(ahsource.seen_text(source["seen_days_ago"]),
+                                          ahsource.seen_text(out["source"]["seen_days_ago"]))
     # A craft's plan (crafting.gear_plan): its "buy it" quote and its line.
     for q in ("buy", "estimate"):
         was, now_q = x.get(q), out.get(q)

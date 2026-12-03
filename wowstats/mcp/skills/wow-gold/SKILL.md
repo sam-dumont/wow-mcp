@@ -1,11 +1,11 @@
 ---
 name: wow-gold
-description: 'Gold and the auction house for a WoW Forever character from the wow-stats tools: item prices from the player''s own Auctionator scans, what is in the bags and bank, gold per hour, and the riding goal. Use when the player asks what something costs, whether to buy or sell, how to make gold, or when they can afford their mount.'
+description: 'Gold and the auction house for a WoW Forever character from the wow-stats tools: item prices from Auctionator scans for the character''s auction house, what is in the bags and bank, gold per hour, and the riding goal. Use when the player asks what something costs, whether to buy or sell, how to make gold, or when they can afford their mount.'
 ---
 
 # Gold and the auction house
 
-Prices come from the player's own Auctionator scans of their ruleset and faction, never from the web.
+Use Auctionator scans for the character's ruleset and faction. Shared installs pool these observations. Quote the scan day and the lowest observed unit buyout. The highest quantity seen that day is historical stock.
 
 1. A price: `prices` with `item` (part of a name or an id): latest, min and max over the range, change since
    the first scan. No scan for it: say so, and that a scan at the auction house fills it.

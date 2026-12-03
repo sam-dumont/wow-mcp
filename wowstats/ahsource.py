@@ -288,8 +288,8 @@ def with_scan_notice(out: dict, scan: dict | None) -> dict:
     if scan is None:
         out["notice"] = notice_none()
     elif (scan.get("days_ago") or 0) > FRESH_DAYS:
-        out["notice"] = (f"Scan the Auction House with Auctionator again to see what's for sale: your last scan "
-                         f"is {scan['days_ago']} days old.")
+        out["notice"] = ("Scan the Auction House with Auctionator for updated prices. "
+                         f"The last scan for this house is {scan['days_ago']} days old.")
     return out
 
 
@@ -334,4 +334,6 @@ def price_text(copper: int) -> str:
 
 
 def seen_text(days_ago: int | None) -> str:
-    return {0: "on sale today", 1: "on sale yesterday"}.get(days_ago, f"on sale {days_ago} days ago")
+    if days_ago is None:
+        return "seen in a scan"
+    return {0: "seen today", 1: "seen yesterday"}.get(days_ago, f"seen {days_ago} days ago")

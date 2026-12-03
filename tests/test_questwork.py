@@ -193,3 +193,21 @@ def test_a_new_dungeons_quest_is_a_dungeon_quest(ref):
     s = next(x for x in _sources(ref, 279883, _who()) if x["kind"] == "quest")  # Mutinous Cuffs
     assert s["effort"] == "some effort" and s["work"]["dungeon"] == "The Drowned City"
     assert "a dungeon quest: The Drowned City" in gear.source_text(s)
+
+
+def test_evonices_pillow_item_starter_uses_the_shipped_database_and_recorded_inventory():
+    from wowstats import gear
+
+    for bags, bank, expected in (([], [], "missing"), ([], None, "unknown"), ([18950], None, "bags"),
+                                 ([], [18950], "bank")):
+        pos = questwork.Position(level=47, inventory={"bags": bags, "bank": bank})
+        work = questwork.facts(7704, pos)
+        starter, = work["starters"]
+        assert (starter["id"], starter["name"], starter["state"]) == (
+            18950, "Chambermaid Pillaclencher's Pillow", expected)
+        assert starter["sources"] == [{"kind": "object", "id": 179832, "name": "Pillaclencher's Ornate Pillow"}]
+        assert starter["name"] in questwork.says(work, 47)
+        assert (gear.action_source([{"kind": "quest", "work": work}], 47) is not None) == (expected in gear.HELD)
+    for state in ({"log": {7704}}, {"done": {7704}}):
+        work = questwork.facts(7704, questwork.Position(level=47, **state))
+        assert "starters" not in work

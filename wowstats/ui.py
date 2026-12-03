@@ -1840,7 +1840,14 @@ def make_handler(root: App, tenancy=None):
                     name = (qs.get("name", [""])[0] or "").replace(" ", "-")
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
-                    a = analysis.answer(app.analysis_env, name, "full")
+                    def coaching_route(_state):
+                        try:
+                            return app.page().plan(name).get("coaching_route") or {"unavailable": True}
+                        except (prebuilt.NotBuilt, prebuilt.Rebuilding, SourceError):
+                            # Saved observations are readable while the current plan is being built.
+                            return {"unavailable": True}
+
+                    a = analysis.answer(app.analysis_env, name, "full", route_for=coaching_route)
                     if a.get("last_analysis"):  # how old it is (auto.Service.age): the page marks it out of date
                         a["age"] = app.analysis_age(name)
                     # Where it stands, in every state, and the ways to refresh it.

@@ -237,7 +237,11 @@ def test_each_upgrade_says_who_it_is_built_for(site, pw, engine, scheme):
         assert rows.count() and rows.count() == pg.locator("#advice li.cand .fit").count()
         shroud = pg.locator(f"#advice li.cand[data-up='{off['slot']}-{off['item_id']}']").first
         line = shroud.locator(".fit").inner_text()
-        assert line.startswith("Not made for your spec. Fine while levelling") and "don't roll Need" in line, line
+        assert line.startswith("Not made for your spec. Fine while levelling"), line
+        contested = bool(off["sources"]) and all(
+            s.get("kind") == "drop" and (s.get("instance") or s.get("dungeon")) for s in off["sources"]
+        )
+        assert ("don't roll Need" in line) == contested, (line, off["sources"])
         assert pg.locator("#advice li.cand .fit.yes", has_text="Built for your spec").count() >= 10
         # Readable in both schemes: the label isn't the page's own colour.
         col = shroud.locator(".fitlabel").evaluate("e => getComputedStyle(e).color")
@@ -462,6 +466,15 @@ def test_published_and_owner_show_the_same_acquisition_at_phone_width(tmp_path, 
                 assert not details.get_attribute("open")
                 details.locator("summary").click()
                 assert "Riding at level" in details.inner_text() and "×" in details.inner_text()
+                # Repaint the same saved answer two days later. The fallback source replaces the AH offer.
+                pg.clock.set_fixed_time(f"{(date.today() + timedelta(days=2)).isoformat()}T12:00:00Z")
+                pg.locator("#advice .order button", has_text="By slot").click()
+                pg.locator("#advice .order button", has_text="By where you get it").click()
+                pg.locator("#advice details.upmore").evaluate_all("els => els.forEach(el => el.open = true)")
+                unfold(pg)
+                band = pg.locator('#advice .cand[data-up$="-1980"]').first
+                assert "To acquire" in band.inner_text()
+                assert day not in band.inner_text()
                 assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 pg.close()
         finally:

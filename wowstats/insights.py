@@ -159,6 +159,9 @@ def blocker(s: dict, level: int | None) -> str | None:
         need = s.get("req_level")
         if need and need > level:
             return f"the quest needs level {need}"
+        starters = (s.get("work") or {}).get("starters") or []
+        if starters and not any(w["state"] in gearmod.HELD for w in starters):
+            return "the quest starts from " + " or ".join(w["name"] for w in starters)
         chain = (s.get("work") or {}).get("chain") or {}
         left = (chain.get("before") or 0) - (chain.get("done") or 0)
         if left > 0:
@@ -188,19 +191,15 @@ def in_reach(advice: dict | None, level: int | None, *, dungeon_panel: dict | No
     for u in (advice or {}).get("upgrades") or []:
         if not u.get("now") or u.get("vs_unknown"):
             continue
-        s = source(u.get("sources") or [])
-        # A weapon setup is in reach when its other hand is too.
-        w = u.get("with") or {}
-        if w.get("kind") == "get":
-            sources = w.get("sources") or []
-            other = source(sources)
-            if other is None:
-                continue
-            if other is not sources[0]:
-                u = {**u, "with": {**w, "sources": [other, *(x for x in sources if x is not other)]}}
+        acquisition = u.get("acquisition") or gearmod.acquisition(u, level)
+        if acquisition["kind"] == "pair":
+            continue
+        sources = u.get("sources") or []
+        s = (next((s for s in sources if s["kind"] == acquisition["kind"]), None)
+             if acquisition["immediate"] else source(sources))
         if s is not None:
             out.append((u, s))
-    return out
+    return sorted(out, key=lambda us: gearmod.action_order(us[0]))
 
 
 def dur(s) -> str | None:
@@ -717,7 +716,7 @@ def overview(data: dict, advice: dict | None, ds: list[dict], ref, who: dict, st
     up_claims = [claim(f"{u['name']}: {gearmod.gain_words(u)}, {_where(s)}.", f"#up-{u.get('slot')}",
                        "gear advice on your worn gear: our levelling weights below 60, "
                        "PvE or PvP weights at 60 (see `score_source`)",
-                       # A listing's scan time: its "on sale today" moves on per request (prebuilt.on_top).
+                       # A listing's scan time: its "seen today" moves on per request (prebuilt.on_top).
                        **({k: s.get(k) for k in ("seen_t", "seen_days_ago")} if s.get("kind") == "ah" else {}))
                  for u, s in in_reach(advice, hd.get("level"), dungeon_panel=dungeon_panel)[:3]]
     death_claims = []
@@ -770,7 +769,8 @@ def _where(s: dict) -> str:
     if s.get("kind") in HELD_WHERE:
         return HELD_WHERE[s["kind"]]
     if s.get("kind") == "quest":
-        return f"quest {s.get('name')}" + (f" ({s['zone']})" if s.get("zone") else "")
+        return gearmod.source_text(s) if (s.get("work") or {}).get("starters") else (
+            f"quest {s.get('name')}" + (f" ({s['zone']})" if s.get("zone") else ""))
     basis = f" ({s['basis']})" if s.get("basis") else ""
     if s.get("kind") == "drop":
         chance = f", {gearmod.chance_words(s)}" if s.get("chance_pct") else ""
@@ -1053,8 +1053,9 @@ def enchant_claims(items: list[dict] | None, profs: list[dict] | None) -> list[d
         mine = [ENCHANTABLE[i["slot"]] for i in bare if need.get(i["slot"], 10**6) <= ench["rank"]]
         later = [f"{ENCHANTABLE[i['slot']]} needs {need[i['slot']]}" for i in bare
                  if need.get(i["slot"], 0) > ench["rank"]]
-        text += f" You're an Enchanter ({ench['rank']})"
-        text += f": {', '.join(mine)} {'is' if len(mine) == 1 else 'are'} yours to do." if mine else "."
+        text += f" You're an Enchanter ({ench['rank']})."
+        if mine:
+            text += f" Check your recipe book for {', '.join(mine)} enchants at your skill."
         if later:
             text += f" Not yet at your skill: {', '.join(later)} at the least."
     return [claim(text, "#gear", "the worn items' enchant ids (Altoholic, ForeverDB or Syndicator), Enchanting's "
@@ -1176,7 +1177,7 @@ def _price(u: dict, s: dict) -> int:
     other hand of its setup; 0 for what is held, a quest's or a drop."""
     w = u.get("with") or {}
     other = next(iter(w.get("sources") or []), {}) if w.get("kind") == "get" else {}
-    return sum(int(x.get("price_copper") or 0) for x in (s, other) if x.get("kind") == "ah")
+    return sum(int(x.get("price_copper") or 0) for x in (s, other) if x.get("kind") in ("ah", "vendor"))
 
 
 def _purchase_moves(picks: list[tuple[dict, dict]], advice: dict | None, header: dict, riding: list[dict],
@@ -1198,7 +1199,7 @@ def _purchase_moves(picks: list[tuple[dict, dict]], advice: dict | None, header:
         u, s = us
         price = _price(u, s)
         gain = u.get("gain") or 0
-        return (delays(price), price > 0, s.get("kind") not in HELD_WHERE,
+        return (delays(price), gearmod.action_order(u), price > 0, s.get("kind") not in HELD_WHERE,
                 -(gain / price if price else gain))
 
     out: list[dict] = []

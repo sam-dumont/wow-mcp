@@ -1563,6 +1563,9 @@ def action_source(sources: list[dict], level: int | None) -> dict | None:
         if kind == "ah" and (not s.get("price_copper") or s.get("affordable") is False
                              or s.get("seen_days_ago") not in (0, 1)):
             continue
+        starters = (s.get("work") or {}).get("starters") or []
+        if starters and not any(w["state"] in HELD for w in starters):
+            continue
         if kind == "craft" and not s.get("can_make"):
             continue
         if kind in ("reputation", "pvp") and s.get("met") is not True or kind == "vendor" and gated:
@@ -2170,6 +2173,67 @@ def on_sale(u: dict) -> bool:
     return any(s.get("kind") == "ah" for s in u.get("sources") or [])
 
 
+def needs_partner(u: dict) -> bool:
+    """The displayed weapon gain requires another item absent from recorded holdings."""
+    w = u.get("with") or {}
+    return w.get("kind") == "get" and not any(s.get("kind") in HELD for s in w.get("sources") or ())
+
+
+def affordable_listing(u: dict) -> dict | None:
+    return next((s for s in u.get("sources") or () if s.get("kind") == "ah" and s.get("price_copper")
+                 and s.get("affordable") is True and s.get("seen_days_ago") in (0, 1)), None)
+
+
+def acquisition(u: dict, level: int | None, money: int | None = None) -> dict:
+    """What realizes the displayed gain. Wear level and the score of a possible setup stay separate."""
+    if u.get("now") is False or (level is not None and (u.get("level") or 0) > level):
+        return {"kind": "level", "immediate": False}
+    if needs_partner(u):
+        return {"kind": "pair", "immediate": False, "requires_item": u["with"].get("name"),
+                "requires_item_id": u["with"].get("item_id")}
+    sources = u.get("sources") or []
+    if is_held(u):
+        return {"kind": sources[0]["kind"], "immediate": True}
+    for s in sources:
+        if s.get("kind") == "craft" and s.get("can_make"):
+            p = s.get("plan") or {}
+            mats = p.get("materials") or {}
+            if mats.get("counts_known") and mats.get("items") and mats["covered"] == mats["items"]:
+                return {"kind": "craft", "immediate": True, "cost_copper": 0}
+    priced = []
+    if listing := affordable_listing(u):
+        priced.append((listing["price_copper"], "ah"))
+    if money is not None and not any(s.get("kind") in ("pvp", "reputation") and s.get("met") is not True
+                                     for s in sources):
+        priced.extend((s["price_copper"], "vendor") for s in sources if s.get("kind") == "vendor"
+                      and s.get("price_copper") and s["price_copper"] <= money and source_effort(s) <= SOME)
+    if priced:
+        price, kind = min(priced)
+        return {"kind": kind, "immediate": True, "cost_copper": price}
+    return {"kind": "plan", "immediate": False}
+
+
+def label_acquisition(u: dict, level: int, money: int | None) -> None:
+    u["acquisition"] = acquisition(u, level, money)
+    if needs_partner(u):
+        # The listing pays for one part. The other part's points cannot be bought at that price.
+        for s in u.get("sources") or ():
+            if s.get("kind") == "ah":
+                s["gain_per_gold"] = None
+
+
+def action_order(u: dict) -> tuple:
+    """Owned upgrades first. For immediate acquisitions, compare gain per copper spent."""
+    a = u.get("acquisition") or acquisition(u, None)
+    if a["kind"] in HELD:
+        return (0, -(u.get("gain") or 0))
+    if a["immediate"]:
+        price = a.get("cost_copper") or 0
+        gain = u.get("gain") or 0
+        return (1, bool(price), -(gain / price if price else gain), -gain)
+    return (3,) if a["kind"] in ("pair", "level") else (2,)
+
+
 def held_where(held: dict | None) -> dict[int, str]:
     """item ID -> "bags" or "bank" from a wow-bags event's lists
     (wowstats.plan.facts.newest_bags' shape); the bags win when both hold it."""
@@ -2241,6 +2305,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     gated: list[tuple[int, dict, list]] = []
     holding = held_where(held)
     who.bags = {i for i, where in holding.items() if where == "bags"}
+    who.pos.inventory = held
     sale = (market or {}).get("items") or {}
     money = (market or {}).get("money_copper")
     # What each craft takes, priced (wowstats.crafting): the recipe, the
@@ -2546,7 +2611,9 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     bis_rows[OFF] = None
     for row in bis_rows.values():
         if row and not row.get("worn"):
-            row["cost"] = ah_cost(row.get("sources"), market)
+            label_acquisition(row, level, money)
+            row["cost"] = ah_cost(row.get("sources"), market,
+                                  mate=(row.get("with") or {}).get("name") if needs_partner(row) else None)
 
     def part_out(p: dict | None) -> dict | None:
         if p is None:
@@ -2586,6 +2653,9 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             # The next one counts when it beats both what is worn and the best now.
             nxt = soon if soon and soon[3]["delta"] > 0 and (not now or soon[3]["new"] > now[3]["new"]) else None
             nxt = out(nxt[2], nxt[3]) if nxt else None
+        for row in (best, nxt):
+            if row is not None:
+                label_acquisition(row, level, money)
         bis = None if worn.unranked(slot) else bis_rows.get(slot)
         # Nothing for the slot matters much (mark_negligible): no BiS and no
         # pick against it, the slot's line instead; best/next keep their points.
@@ -2594,7 +2664,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             bis = None
         pick_row = (weapon_rows["now"] if slot == MAIN else None) if slot in (MAIN, OFF) else best
         if pick_row is not None and not pick_row.get("cost"):
-            pick_row["cost"] = ah_cost(pick_row.get("sources"), market)
+            mate = (pick_row.get("with") or {}).get("name") if needs_partner(pick_row) else None
+            pick_row["cost"] = ah_cost(pick_row.get("sources"), market, mate=mate)
         slots_out.append({
             # The slot's BiS (the most points at this level, whatever it
             # takes) and the pick against it (pair_why); weapons on the main
@@ -2631,15 +2702,22 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     for c in cands:
         if c["info"]["inv"] in WEAPON_INV:
             r = setups.compare(c)
+            rows = [r]
+            if (r and setups.worn_two and (r["lead"] is not c or not _held_part(r.get("with_part")))
+                    and acquisition(c, level, money)["immediate"]):
+                # What this purchase actually adds with items already owned. Keep the two-piece
+                # project as a separate setup, with its own partner and score.
+                rows.append(setups.compare(c, owned_partner=True))
         else:
-            r = compare(c["info"], c["id"], worn, w, dual)
-        if r is None or worn.unranked(r["slot"]) or r.get("equipped") or r["delta"] <= 0:
-            continue
-        if c["at"] <= level and not is_upgrade(r, c["at"], level, min_upgrade):
-            continue
-        if c["at"] > level and r.get("pct") is not None and r["pct"] < min_upgrade:
-            continue
-        ups.append((c, r))
+            rows = [compare(c["info"], c["id"], worn, w, dual)]
+        for r in rows:
+            if r is None or worn.unranked(r["slot"]) or r.get("equipped") or r["delta"] <= 0:
+                continue
+            if c["at"] <= level and not is_upgrade(r, c["at"], level, min_upgrade):
+                continue
+            if c["at"] > level and r.get("pct") is not None and r["pct"] < min_upgrade:
+                continue
+            ups.append((c, r))
     best_of_quest: dict[int, tuple] = {}
     for c, r in ups:
         for s in c["sources"]:
@@ -2678,6 +2756,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             if pair in shown_setups:
                 continue
             shown_setups.add(pair)
+        label_acquisition(u, level, money)
         upgrades.append(u)
     # By the share of BiS (owner, 2026-11-21): the slot furthest from its
     # best first (bis_order); in a slot, and for slots with no BiS to measure
@@ -2693,15 +2772,19 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     seen: dict[str, int] = {}
     capped = []
     bought: set[str] = set()
+    immediate_slots: set[str] = set()
     # One already in the bags or the bank stays whatever the cap: it is the
     # quickest way to that gain. So does the best one on sale a slot: a
     # purchase away, often below the drops in points.
     for u in upgrades:
         k = SLOT_NAMES.get(u["slot"], "")
         sale_here = on_sale(u) and k not in bought
-        if is_held(u) or seen.get(k, 0) < PER_SLOT or sale_here:
+        immediate = u["acquisition"]["immediate"] and k not in immediate_slots
+        if is_held(u) or seen.get(k, 0) < PER_SLOT or sale_here or immediate:
             seen[k] = seen.get(k, 0) + 1
             capped.append(u)
+            if immediate:
+                immediate_slots.add(k)
             if on_sale(u):
                 bought.add(k)
 
@@ -2742,7 +2825,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         "slots": slots_out,
         # The top `limit`, plus whatever is in the current zone, already in
         # the bags or bank, or on sale below that: the page can put those first.
-        "upgrades": capped[:limit] + [u for u in capped[limit:] if u["here"] or is_held(u) or on_sale(u)],
+        "upgrades": capped[:limit] + [u for u in capped[limit:]
+                                      if u["here"] or u["acquisition"]["immediate"] or on_sale(u)],
         "upgrades_total": len(capped),
         "data": ref.meta(),
     }
@@ -2768,7 +2852,7 @@ def odds(u: dict) -> dict | None:
     return {"chance_pct": s.get("chance_pct"), "runs": s["expected_runs"]} if s and s.get("expected_runs") else None
 
 
-def ah_cost(srcs: list[dict] | None, market: dict | None) -> dict | None:
+def ah_cost(srcs: list[dict] | None, market: dict | None, *, mate: str | None = None) -> dict | None:
     """An auction house listing against the character's gold and the next
     gold goal (the riding training, ahsource.mount_left): the facts and one
     action, the same words on the page and in the MCP. None without a listing."""
@@ -2784,7 +2868,11 @@ def ah_cost(srcs: list[dict] | None, market: dict | None) -> dict | None:
         says += f": you have {ahsource.price_text(money)}"
     if goal and goal.get("need_copper"):
         says += f"; riding at {goal['level']} needs {ahsource.price_text(goal['need_copper'])}"
-    if not short:
+    if mate:
+        action = f"The listed price covers this item. You also need {mate} for the displayed gain."
+    elif short is None:
+        action = "Check your gold and the current listing."
+    elif not short:
         action = "Buy it at the auction house."
     else:
         action = f"Save {ahsource.price_text(short)} more, then buy it at the auction house."
@@ -2817,6 +2905,11 @@ def pair_why(bis: dict | None, pick: dict | None, level: int) -> dict | None:
     if not bis or bis.get("worn") or pick is None:
         return None
     blocked = bool((bis.get("cost") or {}).get("short_copper")) or bis.get("effort") in ("hard", "long shot")
+    if needs_partner(pick):
+        mate = pick["with"].get("name") or f"item {pick['with'].get('item_id')}"
+        return {"item_id": pick["item_id"], "name": pick.get("name"), "same": _same_item(bis, pick),
+                "behind_bis_pct": behind_pct(_setup_score(bis), _setup_score(pick)), "within_reach": False,
+                "reasons": [f"also needs {mate}"], "says": f"The full gain also needs {mate}."}
     if _same_item(bis, pick):
         return {"item_id": pick["item_id"], "name": pick.get("name"), "same": True, "behind_bis_pct": 0,
                 "within_reach": not blocked,
@@ -3644,7 +3737,7 @@ class WeaponSetups:
         row["setup_score"] = _r(best["total"], 2)
         return row
 
-    def _partner(self, p: dict) -> dict | None:
+    def _partner(self, p: dict, owned_only: bool) -> dict | None:
         """The other hand for a one-hand part p. Beside a worn one-hander
         (or nothing in the hands) it is what the other hand holds now: an
         off hand is scored with the main hand worn, never with the best main
@@ -3656,9 +3749,12 @@ class WeaponSetups:
         if not self.worn_two:
             kept = self.kept.get(other)
             return kept if kept and kept["id"] != p["c"]["id"] else None
+        if owned_only:
+            held = (w for w in self._pool(other, self.level, exclude=p["c"]["id"]) if _held_part(w))
+            return max(held, key=lambda w: w["score"], default=None)
         return self._best(other, self.level, exclude=p["c"]["id"])
 
-    def compare(self, c: dict) -> dict | None:
+    def compare(self, c: dict, *, owned_partner: bool = False) -> dict | None:
         """compare() for one weapon: the best setup it is part of, against
         what is worn in both hands."""
         best = None
@@ -3668,7 +3764,9 @@ class WeaponSetups:
             if p["role"] == "two":
                 total, partner = p["score"], None
             else:
-                partner = self._partner(p)
+                partner = self._partner(p, owned_partner)
+                if self.worn_two and p["role"] == "off" and partner is None:
+                    continue
                 total = p["score"] + (partner["score"] if partner else 0)
             if best is None or total > best[0]:
                 best = (total, p, partner)

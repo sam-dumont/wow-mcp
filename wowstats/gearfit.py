@@ -406,7 +406,8 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
     stat_parts = parts(info.get("stats") or {})
     # Shared attributes on levelling rewards rarely identify an intended class.
     # A mana user can use a Spirit necklace even if it saves another class more drinking.
-    if level < 60 and stat_parts and set(stat_parts) <= {"str", "agi", "int", "spi", "sta"}:
+    shared_attributes = level < 60 and bool(stat_parts) and set(stat_parts) <= {"str", "agi", "int", "spi", "sta"}
+    if shared_attributes:
         relevant = set(stat_parts) - {"sta"}
         if relevant and not little and not zeroed(cls, key).keys() & relevant:
             mine = True
@@ -417,6 +418,9 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
     armor = armor_of(info)
     best = best_armor((ref.gear.get("PROFICIENCY") or {}).get(cls), level)
     lower = {"item": ARMOR[armor], "best": ARMOR[best]} if armor and best and armor < best else None
+    shared_fit = bool(rows and role and mine and shared_attributes and not among(rows))
+    if shared_fit:
+        rows = [*rows, {"cls": cls, "key": key, "role": role}]
     who = who_words(ref, rows, by_role=True) if rows else None
     kb = []
     if role is None:
@@ -437,7 +441,7 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
     if for_you == "unknown":
         label = "Role unknown: pick your role in settings"
     elif for_you == "yes":
-        label = "Built for your spec"
+        label = "Useful stats for your spec" if shared_fit else "Built for your spec"
     elif for_you == "any":
         label = "Fits any spec"
     elif for_you == "spec":
@@ -462,17 +466,20 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
     tip = None
     first = bool(prio) and not among(prio) and not (for_you == "yes" and not lower and not
                                                      {r["role"] for r in prio} - ({role} if role else set()))
-    if for_you == "spec":
+    # A caller comparing an item in isolation can ask for hypothetical group
+    # etiquette. With actual sources, it belongs only on contested drops.
+    contested = sources is None or group_drop(sources)
+    if contested and for_you == "spec":
         first = True
         tip = "In a group, don't roll Need if someone it's made for is there"
         kb.append("gear-fit:group-loot")
-    elif first:
+    elif contested and first:
         lead = {r["role"] for r in prio} == {"healer"}
         tip = ("Healer item: in a group, let the healer roll first" if lead
                else f"In a group, {who_words(ref, prio)} usually get first pick")
         kb.append("gear-fit:group-loot")
     factor = {"spec": OTHER, "class": CLASS}.get(for_you, 1.0)
-    if first and group_drop(sources or []):
+    if first and sources and contested:
         factor *= GROUP
     return {"for_you": for_you, "label": label, "notes": notes, "built_for": who,
             "built_for_specs": [[r["cls"], r["key"]] for r in rows], "wasted_pct": wasted,

@@ -164,7 +164,8 @@ def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_
              for t in m["tiers"]]
     gr = (inp.get("gold_rate") or {})
     last = revs[-1] if revs else None
-    return {"available": True, "char": inp["who"]["char"], "gold": est_mod.fgold(m["gold_copper"]),
+    return {"available": True, "char": inp["who"]["char"], "coaching_route": inp.get("coaching_route") or {},
+            "gold": est_mod.fgold(m["gold_copper"]),
             "gold_rate": (est_mod.fgold(gr["copper_per_hour"]) + "/h") if gr.get("copper_per_hour") is not None
             else None, "gold_rate_n": gr.get("n"), "gold_rate_window": gr.get("window_text"),
             "gold_rate_all_time": rate_all(gr), "gold_income_rate": rate_of(gr.get("recent") or gr.get("all_time"),

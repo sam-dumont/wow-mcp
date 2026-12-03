@@ -249,7 +249,7 @@ def t_gear_options(ctx: T.Ctx, args: dict) -> dict:
                     "measure against. `zone` is where the character is now (character_summary's and gear's); "
                     "`in_current_zone` marks an option whose source is there. Each option says what it "
                     "costs: time (a quest on the route, dungeon trips at the drop chance), luck (a world drop: a "
-                    "bonus, never a plan step; the player's own AH price when they scanned it) or a craft. " + CITE}
+                    "bonus, never a plan step; the observed AH price for the character's house) or a craft. " + CITE}
 
 
 def _dungeon_links(name: str | None) -> dict:
@@ -372,10 +372,15 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
     if not s:
         return {"answer": None, "why": "no play analysis yet for this character (the analyse tool runs one)"}
     since = (datetime.now(UTC) - timedelta(days=days)).isoformat(timespec="seconds")
+    from wowstats.analysis import routeadvice
+
+    route = routeadvice.live(ctx.store, char, s)
     fs = [f for f in (s.get("findings") or {}).values() if not f.get("doubtful")]
     pick = ("key", "title", "text", "first_seen", "last_confirmed", "confirmations")
     def one(f: dict) -> dict:  # as_of: the data it last held on, absent when never recorded
-        return {k: f.get(k) for k in pick} | ({"as_of": f["as_of"]} if f.get("as_of") else {})
+        row = {k: f.get(k) for k in pick} | ({"as_of": f["as_of"]} if f.get("as_of") else {})
+        past = routeadvice.past_finding(f, route)
+        return {**row, "past": past} if past else row
 
     new = [one(f) for f in fs if (f.get("first_seen") or "") >= since]
     still = [one(f) for f in fs if (f.get("first_seen") or "") < since <=
@@ -386,7 +391,8 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
     return {**({"as_of": s["as_of"]} if s.get("as_of") else {}), "since": since, "new": new,
             "confirmed_again": still[:10], "dropped": dropped[:10],
             # Held lines (on findings to revalidate) apart: analysis.standing.
-            "nudges": (lines := analysis.standing(s))["nudges"], "on_hold": lines["on_hold"],
+            "nudges": (lines := analysis.standing(s, route))["nudges"], "on_hold": lines["on_hold"],
+            **({"current_route": routeadvice.current(route)} if route else {}),
             "updated": s.get("updated"), "age": T.analysis_age(ctx, char),
             "note": "Each night every kept finding's SQL runs again on the latest data and its numbers are recomputed, "
                     "except one marked to revalidate: the next analysis judges it again, or retires it."}
