@@ -89,7 +89,7 @@ MENTION = re.compile(r"@(?=[A-Za-z0-9_-])")
 NAME = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 KIND = re.compile(r"[a-z][a-z-]{0,30}")
 SHA = re.compile(r"[0-9a-f]{40}")
-MODES = ("watch", "review", "refresh", "sweep")
+MODES = ("watch", "official", "review", "refresh", "sweep")
 TEXT = re.compile(r"[^\w .,:;()'/#+=-]")  # a subject or a title: no markup, no backticks, no newlines
 ISSUE_KINDS = ("sweep", "budget")  # the issues a build job may keep (web.keep_issue, KB_ISSUES_OUT)
 LABEL = "kb-watch"

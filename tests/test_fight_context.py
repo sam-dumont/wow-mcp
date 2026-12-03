@@ -301,6 +301,57 @@ def test_a_change_carries_its_matched_kill_speed_each_side():
     assert row["change_matched_s_per_kill_after_evidence"] == 4 and row["change_grouped_kills_after"] == 0
 
 
+def _speed_with(events):
+    from wowstats.analysis import copies
+    from wowstats.mcp import playstyle
+    from wowstats.mcp import tools as T
+
+    fights = [fight(t, [creature(500, 1000, level=32)], **STATE) for t in (100, 550, 1200)]
+    cp = copies.build([rec(0, "session", 0, level=32, **{"class": "PRIEST"}), *fights, *events], CHAR)
+    return playstyle.kill_speed(T.Metrics(cp.layer, cp.ro, cp))
+
+
+def _gear_read(t, source, items):
+    from wowstats import forever
+    from wowstats.analysis.state import SLOT_NAMES
+
+    row = {**rec(t, "gear", t), "source_id": f"{source}:{t}", "source": source, "feed": "wow-gear"}
+    if source == "foreverdb":
+        return {**row, "feed": "wow-foreverdb", "items": [[slot, iid, 0, 0] for slot, iid in items]}
+    return {**row, "items": [{"slot": slot, "slot_name": SLOT_NAMES[slot], "item_id": iid,
+                               "name": forever.item_name(iid)} for slot, iid in items]}
+
+
+def test_one_swap_seen_by_three_addons_is_one_change():
+    from tests.test_fight_detail import T0
+
+    reads = [_gear_read(t, source, [(16, iid)]) for source, start, end in
+             (("syndicator", 300, 900), ("altoholic", 590, 750), ("foreverdb", 400, 850))
+             for t, iid in ((start, 1317), (end, 1155))]
+    result = _speed_with(reads)
+    [swap] = result["changes"]
+    assert swap["changes"] == result["changes_with_fights"] == 1
+    assert swap["t"] == T0 + 750 and swap["before"]["fights"] == 2 and "item " not in swap["change"]
+
+
+def test_swaps_with_the_same_fights_share_one_comparison():
+    old = [(15, 7356), (2, 12019), (7, 12987)]
+    new = [(15, 6424), (2, 12022), (7, 12965)]
+    result = _speed_with([_gear_read(300, "syndicator", old), _gear_read(500, "syndicator", new)])
+    [one] = result["changes"]
+    assert one["changes"] == 3 and one["kind"] == "gear" and len(one["what"].split(", ")) == 3
+    result = _speed_with([_gear_read(300, "syndicator", old), _gear_read(500, "syndicator", [new[0], *old[1:]]),
+                          _gear_read(600, "syndicator", [new[0], *old[1:]]), _gear_read(900, "syndicator", new)])
+    assert [c["changes"] for c in result["changes"]] == [2, 1]
+
+
+def test_a_riding_spell_and_an_unknown_item_are_dropped():
+    result = _speed_with([rec(700, "learn", 1, spell_id=990002), _gear_read(300, "foreverdb", [(16, 1317)]),
+                          _gear_read(500, "foreverdb", [(16, 98765432)])])
+    assert result["changes"] == [] and result["changes_with_fights"] == 0
+    assert result["unnamed_dropped"] == 1
+
+
 def test_the_index_is_computed_once_per_copy_of_the_events(monkeypatch):
     """kill_speed (character_summary's play) and fight_builds (talent_changes)
     are functions of the store: a second answer on an unchanged copy computes
@@ -311,7 +362,8 @@ def test_the_index_is_computed_once_per_copy_of_the_events(monkeypatch):
     from wowstats.mcp import tools as T
 
     one = {**STATE, "damage": 1400, "active_s": 14.0}
-    rows = [rec(0, "session", 0, level=32), rec(1, "group", 1, size=0), rec(1000, "learn", 2, spell_id=990001),
+    rows = [rec(0, "session", 0, level=32, **{"class": "PRIEST"}), rec(1, "group", 1, size=0),
+            rec(1000, "learn", 2, spell_id=591), rec(1010, "learn", 3, spell_id=990002),
             *(fight(100 + 40 * i, [creature(500 + i, 1000, level=32)], **one, duration_s=15.0) for i in range(6)),
             *(fight(1100 + 40 * i, [creature(600 + i, 1000, level=32)], **one, duration_s=12.0) for i in range(6))]
     cp = copies.build(rows, CHAR)
@@ -321,7 +373,8 @@ def test_the_index_is_computed_once_per_copy_of_the_events(monkeypatch):
     m = T.Metrics(cp.layer, cp.ro, cp)
     first = playstyle.kill_speed(m)
     n = len(calls)
-    assert n and first["changes"]
+    assert n and first["changes_with_fights"] == 1
+    assert first["changes"][0]["what"] == "Smite" and first["changes"][0]["changes"] == 1
     second = playstyle.kill_speed(m)
     assert len(calls) == n and second == first
     brief = playstyle.kill_speed_brief(second)

@@ -825,7 +825,10 @@ def set_settings(t: T.Tenancy, u: T.User, body: dict, chars: list[str]) -> T.Use
         upd["zogzog_gen"] = u.zogzog_gen + 1
     if not upd:
         raise T.TenancyError("nothing to change")
-    return t.registry.update(u.sub, **upd)
+    updated = t.registry.update(u.sub, **upd)
+    if u.bnet_to_model != updated.bnet_to_model:
+        t.app_for(updated).prebuilt.changed()
+    return updated
 
 
 def curl(url: str) -> str:

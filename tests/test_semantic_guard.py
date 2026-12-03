@@ -60,7 +60,7 @@ FUNCTIONS = {
     "wowstats/analysis/drive.py:Workspace.__init__": "play_sql's workspace: the copy and its read-only runners",
     "wowstats/analysis/verify.py:banned_names": "privacy: the places and creatures a public text must never "
                                                 "name, a vocabulary rather than a fact",
-    "wowstats/analysis/verify.py:banned_people": "privacy: the creatures a public text must never name",
+    "wowstats/analysis/verify.py:banned_people": "privacy: keep player and game creature names separate",
     "wowstats/mcp/plantools.py:t_kb_topics": "the knowledge base's documents, not play data",
     "wowstats/plan/facts.py:header": "the build's header (character, class, race, faction): the meta rows the "
                                      "layer's character and class columns read too",

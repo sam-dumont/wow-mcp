@@ -371,7 +371,7 @@ class Page:
 class App:
     """Everything one server process needs, read from the environment once."""
 
-    def __init__(self, env: dict | None = None, store: Store | None = None):
+    def __init__(self, env: dict | None = None, store: Store | None = None, *, mcp_only: bool = False):
         env = dict(os.environ if env is None else env)
         self.env = env
         self.bind = env.get("BIND", "127.0.0.1")
@@ -516,6 +516,10 @@ class App:
         self._guard = threading.Lock()
         # The answers built once per new data (wowstats.prebuilt); the thread
         # building them records into its own dict (page_answers).
+        self.mcp_only = mcp_only
+        self.mcp_context = (lambda: self.mcp.ctx) if self.mcp else None
+        if self.mcp:
+            self.mcp.ctx.prepared = self.read_mcp
         self.prebuilt = prebuilt.Prebuilt(self)
         if self.analysis_env.get("ANALYSIS_STATE_DIR"):
             # The analysis reads its fact pack from this set (App.facts).
@@ -1114,6 +1118,69 @@ class App:
         # are worked out again each day, whatever the data does.
         return *events, fp, facts, datetime.now(UTC).date().isoformat()
 
+    def read_mcp(self, ctx, tool: str, args: dict) -> dict | None:
+        from wowstats import missing
+        from wowstats.mcp import tools
+
+        if not self.prebuilt.watched:
+            return None
+        shelf = prebuilt.Shelf(self.prebuilt)
+        prefix = tools.stored_prefix(ctx)
+        try:
+            roster = shelf.read(prefix + "roster")
+            char = missing.norm(args.get("char") or "")
+            if char and char not in roster["chars"]:
+                known = ", ".join(roster["chars"][:10]) or "none"
+                raise tools.ToolError(f"unknown character {char!r}: yours are {known}")
+            if not char and tool not in ("news", "prices"):
+                char = roster["default"]
+            row = shelf.read(prefix + tool + ":" + char)
+        except prebuilt.Rebuilding as exc:
+            raise tools.AnswerBuildingError(str(exc), exc.retry) from None
+        except prebuilt.NotBuilt:
+            if self.prebuilt.answers and prefix + "roster" not in self.prebuilt.answers and not self.prebuilt.dirty:
+                self.prebuilt.changed()  # a restored set predates this consent or account label
+            raise tools.ToolError(f"The stored {tool} answer is unavailable until the next rebuild.") from None
+        except SourceError as exc:
+            raise tools.ToolError(str(exc)) from None
+        if "tool_error" in row:
+            raise tools.ToolError(row["tool_error"])
+        if row.get("stale"):
+            return {**row["answer"], "stale": True, "error": row["error"]}
+        return row["answer"]
+
+    def mcp_answer(self, tool: str, char: str):
+        from dataclasses import replace
+
+        from wowstats.mcp import tools
+
+        ctx = replace(self.mcp_context(), prepared=None)
+
+        def compute():
+            try:
+                return {"answer": tools.call(ctx, tool, {"char": char} if char else {})}
+            except tools.ToolError as exc:
+                if isinstance(exc.__context__, (tools.SourceError, SourceError)):
+                    raise SourceError(str(exc)) from exc
+                return {"tool_error": str(exc)}
+
+        return self.cached(tools.stored_prefix(ctx) + tool + ":" + char, compute)
+
+    def build_mcp_answers(self, names, ask):
+        from wowstats import missing
+        from wowstats.mcp import tools
+
+        ctx = self.mcp_context()
+        default = missing.norm(ctx.default_char or (names[0] if names else ""))
+        snapshot = tools._snapshot(ctx)
+        known = set(snapshot["per"]) | set((snapshot.get("setup") or {}).get("off") or {})
+        roster = sorted({missing.norm(n) for n in [*names, *known, default] if n})
+        self.cached(tools.stored_prefix(ctx) + "roster", lambda: {"chars": roster, "default": default})
+        for tool in tools.STORED:
+            chars = roster + ([""] if not default or tool in ("news", "prices") else [])
+            for char in chars:
+                ask(self.mcp_answer, tool, char)
+
     def page_answers(self, only: str = "", keep: dict | None = None, retry: list | None = None) -> dict:
         """Every answer a plain open of the page asks for (web/app.js loadChar
         and start), the Timeline's, and every choice the page offers (each
@@ -1129,7 +1196,7 @@ class App:
         in, Prebuilt.get): the roster; then the default character's first
         tab (its page, the Overview and what the Overview reads: Fights and
         its talent history, the timeline, the journal, this week's news, the
-        plan), then the other characters' first tab, newest first; then
+        plan), then the other characters' first tab, newest first, the default MCP reads, then
         each one's analysis facts (when the analysis is on) and other tabs
         with the saved gear choice; then the gear
         page's other specs, modes and PvP toggles, the earlier news weeks
@@ -1170,7 +1237,7 @@ class App:
                         ask(getattr(self, name), *a)
                 return out
             full = self.view == "full"
-            if full:
+            if full and not self.mcp_only:
                 ask(self.market)
             if only:
                 return out
@@ -1181,6 +1248,12 @@ class App:
             names = [n for n in names if isinstance(n, str) and self.valid_char(n) and n not in self.hidden()]
             first = self.settings.default_char
             names.sort(key=lambda n: n != first)  # the default character first, then newest first
+            if self.mcp_only:
+                self.build_mcp_answers(names, ask)
+                for name in names:
+                    if self.analysis_env.get("ANALYSIS_STATE_DIR"):
+                        ask(self.facts, name)
+                return out
             if full:
                 ask(self.news, None)  # the page with no character: this week
             timelines = {}
@@ -1199,6 +1272,8 @@ class App:
                 ask(self.prices)
             if record is not None:
                 record.stage = "first tab"  # every character's (/healthz answers_stage)
+            if full and self.mcp_context:
+                self.build_mcp_answers(names, ask)
             specs: dict = {}
             for name in names:  # the other tabs, with the saved gear choice
                 if full:

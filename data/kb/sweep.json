@@ -1,0 +1,3793 @@
+{
+ "swept": "2026-12-02",
+ "urls": {
+  "https://allthings.how/?p=349483": {
+   "hash": "85ddfae8aed455d63b3f75f60ef6215955a2d46affa6634e36d1a3007f78c004",
+   "status": 200
+  },
+  "https://allthings.how/wow-forever-hyjal-summit/": {
+   "hash": "08666fdfd109629aa0538ad7508565410a3574f094116ce2f14ae9bdbd4017dc",
+   "status": 200
+  },
+  "https://allthings.how/wow-forever-legacy-points/": {
+   "hash": "f2df48487864598ae580f18a99c16a62671681bca28b70b967d5c7198f5d958f",
+   "status": 200
+  },
+  "https://blizzardwatch.com/2019/06/14/cost-get-riding-wow-classic/": {
+   "hash": "5a933c5fa33da49cb34d866572c227685cf4a1a1f65c15587e2e9b03de912183",
+   "status": 200
+  },
+  "https://blizzardwatch.com/2026/09/21/every-new-enchant-world-warcraft-forever/": {
+   "hash": "495ef797b07122d1c196a0d6e4c41b7d3666dbb0f987b00232a78d7d4b9b434b",
+   "status": 200
+  },
+  "https://blizzardwatch.com/2026/10/16/first-aid-getting-new-recipes-updates-world-warcraft-forever/": {
+   "hash": "9b99b2311c335518c44e1711116d86b401ddd6d87a52038e509c9cd448d09a40",
+   "status": 200
+  },
+  "https://boostroom.com/blog/wow-forever-economy-guide-auction-house-gold-materials-and-trading": {
+   "hash": "b669b36cecc6ee793e7860c95cd36f30c2545b982e00ba1c78cdd5cb4d487b78",
+   "status": 200
+  },
+  "https://boostroom.com/blog/wow-forever-pre-raid-bis-guide-best-gear-before-raiding": {
+   "hash": "b669b36cecc6ee793e7860c95cd36f30c2545b982e00ba1c78cdd5cb4d487b78",
+   "status": 200
+  },
+  "https://classicdb.ch/?quest=8430": {
+   "hash": "46069458e94202629055f317730d95ec048e6aa22ba849ec9e3ed74bf188ee99",
+   "status": 200
+  },
+  "https://classicdb.ch/?quest=8438": {
+   "hash": "0411fa178a690d1b071dfe6cdecbb5ebacf5035bd68b764022ad20f662578a1b",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-alcaz-prison-guide/": {
+   "hash": "b31e0950b782c4e33fd6c9507490e697d1929473d216cb575ebc5c9fc390786c",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-attunements/": {
+   "hash": "e5d0877a0315f837c88ad39f7a2ad92a6b7615ff3af9324e90498784de16aa7a",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-auction-house/": {
+   "hash": "f79e26df9f9dda2f37382cbcfedd7ce445ebd941a7e5da4ef545edb9924297be",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-best-enchants/": {
+   "hash": "6849b0c32083f3e7a74e49548febe22c5b97ba4802bf36bc6975e72b17547fba",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-black-market-auction-house/": {
+   "hash": "53fbbdc1b14ca0b326a48382d720f9d0cee914fdc17163d25a7a480edceafb94",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-blackmaw-hold-guide/": {
+   "hash": "546b0bc30c6f3f98c092bf799f19312cfc09357dd53e8ca5fbb7f9fc7ddcf35f",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-blackrock-depths-guide/": {
+   "hash": "b0cdfae2cc0360094023d786f08a96d3a4341d3d5dd58a99199a12261ae32e5e",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-class-quests/": {
+   "hash": "cedfc2984465d08b9a851ce0dfd909031f2a174420749de218dc55acc7186e3e",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-class-weapon-quests/": {
+   "hash": "05e1a09550ffeaf85d0b86a71e4a79d092989a005778cac6948a912c939a743f",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-dire-maul-guide/": {
+   "hash": "f9e2e9366b8721b7c8fffd37eb2c2276c9901458bb2fdb3ea47bbb7192f62ddd",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-dungeon-leveling/": {
+   "hash": "f18e0c8cdb818a59151ed33d4ab8051a63167654557a25adc49e70a91540f8fa",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-dungeon-sets/": {
+   "hash": "0dadcad0b511621a188a362b6bcb204ad4105256dcbe8217d2ff76f93b065322",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-leveling/": {
+   "hash": "8e509ce9a2135318f1b31c807c93c96639c9bc769516b7dc78ffcb95c6a1a2b4",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-lower-blackrock-spire-guide/": {
+   "hash": "7eb9fcbf19fa83b76059ce0b80630bc6abe2faf37567d93aed1b91551ebf159a",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-maraudon-guide/": {
+   "hash": "b1f0fbce3a0de1f9c2f9b5cd56161de295d60956fdde6b11aa999dc013357270",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-onyxia-attunement/": {
+   "hash": "8ff9ce1b393933ceffca36268a3d075771344664ec1f795f54c802e743d2d195",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-pvp-gear-costs/": {
+   "hash": "89d1e2b2bc9d89d7c30675c63c7fbc257a89e84104d5b945c21fd0bd1a1950de",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-pvp-legacy-points/": {
+   "hash": "0f91f597527c670829bc9280ed12207981cb8b966ea557f910d6713b7911ac1d",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-pvp-ranks/": {
+   "hash": "d4e653991dfb7e682b63484cb7f6f7560ee1ac39d225755e0660fbdfd2d5a125",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-razorfen-downs-guide/": {
+   "hash": "a681c6d30b188725f6ce1584b52ae98db2c015feb353ac906d17cc0808eba544",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-scarlet-monastery-guide/": {
+   "hash": "8b93a9f8fed9c55671a961353a366f7e187bbaee8e26180127c08134d2ba9f0b",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-scholomance-guide/": {
+   "hash": "37f4e590f6e899aed54898166877dc8be7f059c0a5fd59ba651f52f4d7390ae0",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-shapers-terrace-guide/": {
+   "hash": "8bbb211a959379a2565b94b9ab679f5e64b3b3b837c3f8b53cfefc80ccf35e81",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-stratholme-guide/": {
+   "hash": "10696f5fa5258938759b71a336914a199bc2f60270cd4dd62503615fe3730aab",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-sunken-temple-guide/": {
+   "hash": "f449334643c03c98bb37094e4281aaaa905500c1b659e5403aac2946f7114a4a",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-uldaman-guide/": {
+   "hash": "2286c355f817182e0cb69653aa672ab52654cbcf63ea663326c8fe25aeff18e7",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-upper-blackrock-spire-guide/": {
+   "hash": "dd03684f2c60a7ee332c8551790a0c0b9ca653bc71329e5cc4f43f916344e07a",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-weekly-quest/": {
+   "hash": "81a99b171171db82833091cdaaa7716bb77752cca7c41e53d94e9edd25403cc3",
+   "status": 200
+  },
+  "https://conquestcapped.com/guides/wow-forever/wow-forever-zulfarrak-guide/": {
+   "hash": "be173f8bc9b9875a4733a93e6126eccb711d1f3b7e1502b155b57a1a7e5048b3",
+   "status": 200
+  },
+  "https://devtrackers.gg/warcraft/p/d331a9aa-classic-era-pvp-update-december-5": {
+   "hash": "78b55826b6da9ab1cae8c9b29fdd99b2e7d62254b4687573d210568cc8e726b9",
+   "status": 200
+  },
+  "https://dotesports.com/wow/news/wow-classic-officially-removes-instance-cap-for-tbc-and-pre-patch": {
+   "hash": null,
+   "status": 403
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/631316/6": {
+   "hash": "5db07359cd735a14ef194277f627a2b8034cce77529aa41a3184ada0fcb41212",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/631316/7": {
+   "hash": "272193f5ce0fd718d6465d036e46e85d876a1aab756a9deafd09872f02bdcd5a",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/631316/9": {
+   "hash": null,
+   "status": 503
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/635761/1": {
+   "hash": "bbdd6fbb88b7be68d807a4d51601e9418bf1c14e2fe3f1d59a6711998e7f0e10",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/635761/6": {
+   "hash": "98d8c4f73458c44769e16b8834265ca4711825ac8e2ae764a5cd92bb4411b012",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/639885/1": {
+   "hash": "b46a408267fb9b42b679ccf8054e721da4ff78923ed0ad04ea4776b5d657ca80",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/639885/10": {
+   "hash": "205283cf2626a94ccaac648e8eb22fb5fa4fae30242ce1ad12e4c5f1643717f1",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/639885/5": {
+   "hash": "cfc58c1b2bab2fa8d3ff75e025a7839901dc94071e9e289d783fc162ca847e3f",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/639885/9": {
+   "hash": "2b8dcec980120ddec9945560cb85aa4f7a8a1747a5c1b979d7c073ca173e64c4",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/643840/233": {
+   "hash": "1f08abd5fd386fb7c4a085eaa1c99532cc2ac49a19593ba517a5dfc13f4bd546",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/battleground-honor-rank-honor-points-broken-major-bug-hundreds-of-players-affected/643840": {
+   "hash": "3d6f5ef9efda2ad5c85876132654ecbcc2084d899949a7bf8716f63135f6b8dc",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/class-tuning-incoming-10-november/640100/1": {
+   "hash": "a93d5ebe4358d809d2e1e9527948b93a1b7f9acf1ef6b1db39e4c0c07c081c52",
+   "status": 200
+  },
+  "https://eu.forums.blizzard.com/en/wow/t/vendor-price-reputation-discount-in-classic/92044": {
+   "hash": "04afb229ab8cf202c8a7a45f6df75ca84e4a721f6d0e1b64a4ff948fc7cccf62",
+   "status": 200
+  },
+  "https://expcarry.com/pristine-leather-farming-wow-forever": {
+   "hash": "aa3e5008b41b52cb4e881d463952617f904c7e480084dd47c1f5e622aa07d999",
+   "status": 200
+  },
+  "https://expcarry.com/wow-forever-hyjal-summit-raid-guide": {
+   "hash": "aa3e5008b41b52cb4e881d463952617f904c7e480084dd47c1f5e622aa07d999",
+   "status": 200
+  },
+  "https://expcarry.com/wow-forever-kirin-tor-reputation-guide": {
+   "hash": "aa3e5008b41b52cb4e881d463952617f904c7e480084dd47c1f5e622aa07d999",
+   "status": 200
+  },
+  "https://expcarry.com/wow-forever-professions-guide": {
+   "hash": "aa3e5008b41b52cb4e881d463952617f904c7e480084dd47c1f5e622aa07d999",
+   "status": 200
+  },
+  "https://expcarry.com/wow-forever-reputations-guide": {
+   "hash": "aa3e5008b41b52cb4e881d463952617f904c7e480084dd47c1f5e622aa07d999",
+   "status": 200
+  },
+  "https://forever.chronicleclassic.com/instances/H4lYrO8i0CfsxFft": {
+   "hash": "609c4e3dede7d193d0d2eb0b241de2c4da57fb043741c7ef71255c7ae27ebb0a",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Druid/pve": {
+   "hash": "73761e78369b32756b5985766c9b388a69189816b3775cebc479e0bf2096d77b",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Druid/talents": {
+   "hash": "1b66af6aa7243dcd44daf0ef955460ab85f98b2e78f69980e41ad9666e916db3",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Mage/pve": {
+   "hash": "e7718f5b902eb3f0ef6517a02d2390d0f60ea25489489872cab00313f2be1a60",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Mage/talents": {
+   "hash": "513679442c4942fdba3d58b5190333c4fbc0fc28c9980a28dcfd30b51e051eb4",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Paladin/talents": {
+   "hash": "f84faeb6d85358088017a74c3c8783c2a4558a5a5866c00185f90f72c22501ab",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Priest/pve": {
+   "hash": "55f098e47b83d7455cb4f459b486b7d99f6aebb79e7cde592da37c022900cae8",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Priest/talents": {
+   "hash": "eb027f8d8c0444fa5271f3bd204c8302346c22dae2c12f83ca5b3a23273c66ff",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Rogue/pve": {
+   "hash": "ef6babb85c2769698ded503ddf7729c20a3df4c3e5d503c21f33e39cf9913de9",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Shaman/pve": {
+   "hash": "0a1cdbc5308dcb91df72ad4d6fa980a7037f09115112691ea66f99b086b0bc40",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Shaman/talents": {
+   "hash": "92073df86ff54cf1a906e1c44eaac2a3586164a1ab5a8070e876302522d33dda",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Warlock/pve": {
+   "hash": "9c89f5f1a1a3ab732702df56a5d37ef0bb67fc158de9d544911e6edccf76bbf0",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Warlock/talents": {
+   "hash": "9725b9f008f85570ec0bc8ea5ae48f5cfe1c410a2cd69a93e5ef99d302759f14",
+   "status": 200
+  },
+  "https://foreverdb.net/class/Warrior/pve": {
+   "hash": "29f7e810cacee0f3c0e01c8b42a666ffb6a0a0d6ea0be465b5109d932169ce0a",
+   "status": 200
+  },
+  "https://foreverdb.net/dungeon/2959-city-of-dalaran": {
+   "hash": "541d3ebff19ad7282bfc8d6e260fdfaca17e8ae12893d56e27340a1235bce637",
+   "status": 200
+  },
+  "https://foreverdb.net/dungeon/2998-excavation-site-wetlands": {
+   "hash": "fb12e2b2dfe9eed74eff9833fd8ef7f3aec1618ee1d38ef4a3d45b1fd64045b5",
+   "status": 200
+  },
+  "https://foreverdb.net/dungeon/2999-ruins-of-lordaeron": {
+   "hash": "513e2095b871015e7e685eac77ef485eacea34047191d4861bcd93abc8855514",
+   "status": 200
+  },
+  "https://foreverdb.net/dungeon/3065-the-hall-of-thanes": {
+   "hash": "e79307e712de55d286cea616608937f5bb29653d6fe950e677c405cc3dbf0127",
+   "status": 200
+  },
+  "https://foreverdb.net/dungeons": {
+   "hash": "3a8ea2d84d04e23f817e8ecd3e92eb5e3b6a802d1ea02a8e3111abd9a90570aa",
+   "status": 200
+  },
+  "https://foreverdb.net/guide/leveling-hunter": {
+   "hash": "a5545b7848f2e0fc5a4ab352175b2d8f3b1dbf693316c477ba4d5f853c3a914f",
+   "status": 200
+  },
+  "https://foreverdb.net/guide/leveling-rogue": {
+   "hash": "39ed482f4332db557a6cc9308337a6ceb56258e31b85793ce28c655e97a4fda0",
+   "status": 200
+  },
+  "https://foreverdb.net/guide/leveling-warrior": {
+   "hash": "0d2d573dd2d584f377038af7ad29399586d0fd1f7804f05e3a23b04dc7ca4db3",
+   "status": 200
+  },
+  "https://foreverdb.net/professions/best": {
+   "hash": "f6c8c9e757cbd1d40f927329c4b66ad16102ddcbe6ebf5572f7aecb08665aa72",
+   "status": 200
+  },
+  "https://forg.gg/en/forever/legacy": {
+   "hash": "082929affda2e4b84bcb47321ac0f06a6b77b58a9e4d35eaebbde52f73ea12de",
+   "status": 200
+  },
+  "https://gamerant.com/wow-forever-roadmap-future-updates-release-date/": {
+   "hash": "07ca3ab3e8b825c6dac0cadcef9e08d5364dcd3ce17180131e66128422980d7c",
+   "status": 200
+  },
+  "https://github.com/ClassicWoWCommunity/forever-bugs/issues/555#issuecomment-7055074792": {
+   "hash": "f704e83414da6d97537ad92efd4383bc76d56afc29b29804adf6d98fb39120a9",
+   "status": 200
+  },
+  "https://github.com/ClassicWoWCommunity/forever-bugs/issues/555#issuecomment-7156293559": {
+   "hash": "f704e83414da6d97537ad92efd4383bc76d56afc29b29804adf6d98fb39120a9",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar": {
+   "hash": "89e83ceb7607388a636b334f1f0118912fed2e816b8d0ad6fea5d416a665d334",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/c85dd863d1628c8d6b5e7d233428710334cd72d6/addon/Polestar/Alts/Snapshot.lua": {
+   "hash": "c3ceadf9783134b148ced51b7d47265fd8c4c8bbbf752afe78e4ce1f69d93f17",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/c85dd863d1628c8d6b5e7d233428710334cd72d6/docs/forge/model.md": {
+   "hash": "c14def505eb56bc8ef97334a55310471cd6f34950a672d83d384cf925eaa2676",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/c85dd863d1628c8d6b5e7d233428710334cd72d6/guides/forever/collectibles/mounts/alliance/mechanostrider.guide": {
+   "hash": "37d0e9ef71bcd9f8c30f34e2e9b178f78baea05c285a4cd2111acefc28cab7bf",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.1/talents/forever/druid.json": {
+   "hash": "4630db1dba195bec155241913582bb131d688dc852dbe0d0ed05362423155593",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.1/talents/forever/hunter.json": {
+   "hash": "b08c369292124343444fc7d0ed0a36703124aebdb85db90ab7dbf5f35d8d3991",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.1/talents/forever/mage.json": {
+   "hash": "70fc86d423e0bde28edf703bfed7ad1f74bcceefcdf3e2acdd4a85d578940121",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.1/talents/forever/paladin.json": {
+   "hash": "819a5ab84edaf99d8a1be94a21d612e87855827c01b956c3fe74691f760f556c",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.1/talents/forever/priest.json": {
+   "hash": "e5d407fff0d5f5ce6d576ee62b4b174aea1d3b676a33a7f219585cc243c91726",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.1/talents/forever/rogue.json": {
+   "hash": "a5369889c8a2ff3c295058ea573ffc42e7f91ff926ae75c7d8435136906adfa9",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.1/talents/forever/shaman.json": {
+   "hash": "bb77c0ee8d5517580e3a6be5aae3c9a3de4aa89d81a746a0f72094bf24ac69c2",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.1/talents/forever/warlock.json": {
+   "hash": "0a5be223b24dabb8691c5c7e1bd34b688148e5932165fa62e85460cf309b69cc",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.1/talents/forever/warrior.json": {
+   "hash": "fe78b9f57b076fa784225542660b7e7def1779b8b69ab24510c8ec4b961b23ca",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.2.2/guides/forever/collectibles/mounts/alliance/paladin-warhorse.guide": {
+   "hash": "570bc9288d979ba7c2f18085a20ca5352f13a06395fd420e6b924e064ffe6e61",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/blob/v0.4.2.2/guides/forever/collectibles/mounts/neutral/warlock-felsteed.guide": {
+   "hash": "bcff6acc311e698208a9c40ccd1128d078a86832a0052ee595816ea31fd7fed2",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/releases/tag/data-v2026.11.2": {
+   "hash": "999878b8ccfdb6f62609346b0d83f34e87d304ebdf3e9b562ea641f5d48a41e5",
+   "status": 200
+  },
+  "https://github.com/fitzforge/polestar/releases/tag/v0.4.2.2": {
+   "hash": "859036b662a707c1ec01e70cfc3b58d5e27fb35494678ba711ffdeeea1606bfb",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/donjons-raids-wow-forever/": {
+   "hash": "d357103f6a60dbdedfb0dd9816c4ae78cfe077d25cd8c5decba180ac277db4fd",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/le-temple-englouti-wow-forever/": {
+   "hash": "97260c433f8fbe28ddab8cbedad1bc000887e032024dc2ef1e4487fcdd96b37a",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/monastere-ecarlate-wow-forever/": {
+   "hash": "9fcd7a231b0697106422d64261a14cfdff496068dc66c6cfd70d9602116db9ed",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/pic-blackrock-wow-forever/": {
+   "hash": "c53156f3bd24c0f3875867974787ee4742b2487a9b3799d1825e4dfa24a2ef43",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/tier-list-wow-forever/": {
+   "hash": "1275d324a715e91892afee36873e5d2e01dfe81ef118bb709f43f1368bc9c879",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/vallee-d-alterac-wow-forever/": {
+   "hash": "f45cdcda901f80574f3745b827e9b9bd87fd3f049152314b555fc50bff194fd2",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/beta-wow-forever-xp-donjons-coupee/": {
+   "hash": "7aabce576771674ef7e2f4abf7602b7b3564a5be7313f7177871549b14490bc6",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-chaman-amelioration-leveling-wow-forever/": {
+   "hash": "e66225a78f1c8accdec8496af2373e6ab83faedb8d0247707dc741fb6a6e4232",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-chasseur-maitrise-des-betes-leveling-wow-forever/": {
+   "hash": "c311de8cea4696bbe96f3a3d4fdd88e11ca0db147e6643baa424472a1a870f6e",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-demoniste-affliction-leveling-wow-forever/": {
+   "hash": "ad9a12244d9818395ed759930c61bfac8739d0a03437845eec5567a88409b19f",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-druide-farouche-leveling-wow-forever/": {
+   "hash": "a259d99eb5dcfa1ab257bf6d8032c5f0f91b153800886dbe27dde4b992c0454c",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-guerrier-armes-leveling-wow-forever/": {
+   "hash": "0b0d480343083be7719071b7b8a37bdb5bbeeb883f869dd367171d33ab141325",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-guerrier-fureur-leveling-wow-forever/": {
+   "hash": "e525a3b86a999ea8a6995628bc7329cc11ac5878b563e6755311cd9aa075b14b",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-mage-givre-leveling-wow-forever/": {
+   "hash": "058de023c7af7388fe572bbe8bbb7fb7bc88b064aa956a7fe09d9d5dbc6a98df",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-paladin-vindicte-leveling-wow-forever/": {
+   "hash": "f5ae2242c2508655cf9251273cbd4a1cc73f88ae430d1af87d7562c54b2ca291",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-pretre-discipline-leveling-wow-forever/": {
+   "hash": "84d9ff3e7a2ee3a0d51df349d1cb1f88c8a01400098ee7af14299e3c88fbd1b7",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-pretre-ombre-leveling-wow-forever/": {
+   "hash": "e63c839c5131c5a34758e0d569afb26e16767786fc42cb5393a05e74aab271af",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/build-voleur-combat-leveling-wow-forever/": {
+   "hash": "ec5c7c87b9f9d39d8f7d54225b1a48a3a1d50299fefa1c3c6b1c1e4d82a090a2",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/combien-de-temps-monter-niveau-60-wow-forever/": {
+   "hash": "78d2069b8ce289e34e5a67cf44170c2613f98540ac9deebdfa6495e8ce13618d",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/donjons-wow-forever-xp-monstres-50/": {
+   "hash": "3f73dfc0b7c97a7226bced1ff95eff6f809e25955233edf5be0a80321c8d73b4",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/druide-wow-forever-sorts-et-talents-modifies/": {
+   "hash": "5c8111937ffc8cac0597b3287ef753ed1767dc16d161cba5b3c4045e1ef4cdf0",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/guerrier-wow-forever-sorts-et-talents-modifies/": {
+   "hash": "1abaebdf53f90cc8a2254138f9bcfe088ef42d473a1fb5ad104f3009170fe7b3",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/mise-a-jour-restedxp-wow-forever/": {
+   "hash": "05148dbc5fcb1a3af7f530a0db6bff60cd39c53491f95368c0e543d5802a9018",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/or-des-quetes-niveau-60-wow-forever/": {
+   "hash": "a6e2a78e181ae3450ef4d1b0e2d1c0180671e4dcd9c8e92c98c7d1734944672d",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/patch-notes-2-novembre-notes-de-lancement/": {
+   "hash": "fe3d46ed04181887fd472e3dccc4d19b7f95c82e8483ab2f14e0490fa7cdc286",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/podcast-wow-forever-episode-2-classes/": {
+   "hash": "e24a848e9f1a93c8fe2caf69ebf67927bb9dbf25a593b147b7b6c0641ea5ea54",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/pretre-wow-forever-leveling-baguette/": {
+   "hash": "1d99a25d1bda1ac9ff1034b24833181bea7c455648fd601ddcfcdf8bd7165490",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/quelle-classe-choisir-wow-forever/": {
+   "hash": "1935c7d8c0ded3a1708ec3ef206826454dd2c6b2a5d34d697bbe62ddbebaebac",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/world-buffs-raids-wow-forever/": {
+   "hash": "d29296c381d94056fabba2ba7ca193aad3a9251c368b03a328d0efc32a322da4",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/wow-forever-17-reputations-fuitees/": {
+   "hash": "63319c26afaab196c1446592843a02b26322d30cede7e11a20c1d02894e546e9",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/wow-forever-chaman-quete-arme-niveau-30/": {
+   "hash": "ed417ba68184e43fdc38f6ad2b847a00da9ce5f5d6c53c22cff2eb794bf7e329",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/wow-forever-datamine-pvp-rang-grand-marechal/": {
+   "hash": "c9c4ed17dc104a245750d3e1a88a81679d1e4ae1aa7de3d1c8692b45dde5bab8",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/wow-forever-farming-aoe-mage-nerfs/": {
+   "hash": "0f5a57aa0d7cc594370bef9213cacbe1079d9e8f5eea4762a1d6550b6ab8c261",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/wow-forever-niveau-40-monture-double-specialisation/": {
+   "hash": "2f8a7885367c24d83ea7c56ea92320642f2f59a73d68cb1fbd4c4557699216db",
+   "status": 200
+  },
+  "https://kami-labs.fr/en/wow-forever/wow-forever-tenues-raid-hyjal/": {
+   "hash": "4acb4e9ab08daa4a3dce3ea637c6305cdc0036d5c2cbb413a49504bdc5ea2d42",
+   "status": 200
+  },
+  "https://kotaku.com/new-things-learned-world-of-warcraft-forever-2000734005": {
+   "hash": "255da85386c700a3e72c1b9fb0a93c8fb15b3b20f34f434995ac4a0a2ccdb6b9",
+   "status": 200
+  },
+  "https://leprestore.com/guides/world-of-warcraft-forever/raiding-in-forever-will-not-be-what-you-expect/": {
+   "hash": "7c3f9c7305fd0d0bc2f780c2a10a05065c6123bb215c9fe1d053ddc95d141e25",
+   "status": 200
+  },
+  "https://leprestore.com/guides/world-of-warcraft-forever/wow-forever-class-weapon-quests/": {
+   "hash": "4b6f7426ce7687030a26cadf648c13736c31653fbd92acae2a83f2ccf4feba5d",
+   "status": 200
+  },
+  "https://leprestore.com/guides/world-of-warcraft-forever/wow-forever-dungeons-guide/": {
+   "hash": "c4f59a5f2298209d86003ac44c1c310bf8e50ca32f6c9fa81ae719bedbf6dc0c",
+   "status": 200
+  },
+  "https://lfcarry.com/guides/wow-forever-alterac-valley": {
+   "hash": "52424ee6832337d749c4d8031b634888bc54dfa9c375dbb8ac2dacaeff711000",
+   "status": 200
+  },
+  "https://lfcarry.com/guides/wow-forever-barrow-deeps": {
+   "hash": "22b8b8783da2adfec866d94476858f8e9c5711968bfafd053e37cab963d33dc8",
+   "status": 200
+  },
+  "https://lfcarry.com/guides/wow-forever-leveling": {
+   "hash": "ee9536850a64f71f716a27e5d3b170e56684e08910d8487a691924312cd5086c",
+   "status": 200
+  },
+  "https://lfcarry.com/guides/wow-forever-pvp-set": {
+   "hash": "584df161933f56ee69b2401f08053f50590decae942b5eb7430d309dc5746640",
+   "status": 200
+  },
+  "https://lfcarry.com/guides/wow-forever-reputation": {
+   "hash": "593bed8d32f8c6a8bd0bdf60b90e23e3639adf5a14665bc33f9c51c2685c52d8",
+   "status": 200
+  },
+  "https://lfcarry.com/guides/wow-forever-respec-cost": {
+   "hash": "b28ce95474698cb2b965e5b237e06e59174cd5563cb5c4e7b2d23ba726396078",
+   "status": 200
+  },
+  "https://lfcarry.com/guides/wow-forever-zones-by-level": {
+   "hash": "8c52deefd6efa5b701a44c3bd38df1725831c521fb9504c5c8ed50741225d550",
+   "status": 200
+  },
+  "https://mein-mmo.de/en/wow-classic-how-to-choose-the-best-profession-for-each-class,381683": {
+   "hash": "77293e989bd2eff0dc71ad65f34ddc12d7bfd2982a16229f8b25d207f0f6de25",
+   "status": 200
+  },
+  "https://mein-mmo.de/en/wow-forever-150-gold-at-level-40-are-you-prepared-for-the-most-expensive-milestone-in-leveling": {
+   "hash": null,
+   "status": 404
+  },
+  "https://mein-mmo.de/en/wow-forever-150-gold-at-level-40-are-you-prepared-for-the-most-expensive-milestone-in-leveling,1595760/": {
+   "hash": "05b2bc6ccd725346f3311a5ca34ac12894cb51ec707f607d8455edc508cb7395",
+   "status": 200
+  },
+  "https://mein-mmo.de/en/wow-forever-beginners-guide-46-tips-to-make-your-start-noticeably-easier": {
+   "hash": null,
+   "status": 404
+  },
+  "https://mein-mmo.de/en/wow-forever-class-tier-list-our-expert-gives-insight-into-the-best-tanks-healers-and-damage-dealers,1594198/": {
+   "hash": "8fda6ca236ec6b1ec29945114cdb12bf4f6a618cf1d90315b29e38581cdea7b4",
+   "status": 200
+  },
+  "https://mein-mmo.de/en/wow-forever-gold-guide-how-to-farm-quickly-for-the-mount-and-expensive-purchases,1594663/": {
+   "hash": "958522c69adcdc6873687ba37192d8e19ed38bbc642f5c9615e3d2f2a42d39d1",
+   "status": 200
+  },
+  "https://mein-mmo.de/en/wow-forever-hotfixes-from-november-10-2026-patch-notes-with-adjustments-for-classes-and-dungeons": {
+   "hash": null,
+   "status": 404
+  },
+  "https://mein-mmo.de/en/wow-forever-how-the-server-selection-works": {
+   "hash": null,
+   "status": 404
+  },
+  "https://mein-mmo.de/en/wow-forever-level-guide-all-important-information-for-the-path-to-level-60": {
+   "hash": null,
+   "status": 404
+  },
+  "https://mein-mmo.de/en/wow-forever-professions-the-best-for-all-classes-in-pve-and-pvp": {
+   "hash": null,
+   "status": 404
+  },
+  "https://metabot.gg/en/wow-forever/battlegrounds": {
+   "hash": "95aa6e0c7ecb6582e65eb00685d804dde0c56c1a5dac988ab7d28c62e076b481",
+   "status": 200
+  },
+  "https://metabot.gg/en/wow-forever/legacy": {
+   "hash": "46a51c8889e6bac5b0650e432f5ae27cae147afb47b164a3f7f4668f6302f8df",
+   "status": 200
+  },
+  "https://metabot.gg/en/wow-forever/xp-table": {
+   "hash": "325b3b8ef38538659fe2f7b2cfb66e60901acaa764c9a8c881495c2d0c35e2f2",
+   "status": 200
+  },
+  "https://mmonster.co/wow-forever/guides/pvp/battlegrounds": {
+   "hash": "30070242fd58cd8cddb53dff4771de05f5fb8c53ed713eb06184aa7f36566576",
+   "status": 200
+  },
+  "https://mmonster.co/wow-forever/guides/raids/molten-core": {
+   "hash": "488ec5c7257d6aec34476103ba10fec551d263d1ae222751f2e78680abc2342d",
+   "status": 200
+  },
+  "https://mmonster.co/wow-forever/guides/raids/the-barrow-deeps": {
+   "hash": "f5123464ee534952b7911536fa056ad52be2d2c264408e011c61e37c921012ec",
+   "status": 200
+  },
+  "https://mobalytics.gg/wow-forever/guides/legacy-system-guide": {
+   "hash": null,
+   "status": 403
+  },
+  "https://news.blizzard.com/de-de/article/24302070": {
+   "hash": "c50d86659e7759312c2db82a5117b3c9abf75b9179afe297690ef419ef6eb749",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/23221132/pvp": {
+   "hash": "1fb804314dd43aed8cc9b2e0d6a176ffcbc414773bfd32755103f49e39fb54cd",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/23988663/adventures-in-classic-hardcore-whats-playing": {
+   "hash": "08916afcf1937a2421210633cd25c1b0dc0ff1b74e8211844566668f32bf906b",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24301455": {
+   "hash": "b6bcccf63d1eff56085ff15f77fb89def6fa7b8bc0c108ccddb13ad7b3d81cb0",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24301508/pre-purchase-world-of-warcraft-forever-upgrades-and-begin-your-next-journey-in-azeroth": {
+   "hash": "fb71d04febeedf71f51bf9624f098de3133ff4bd0f926aec951cb9f00504f6d5",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24301514": {
+   "hash": "cc7b1f675c0ae2fedb4d6971353b44a41bafebd0141e159321114160541d7483",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24301515/": {
+   "hash": "003f1f1b8e061ea06ee2f89baf9d1396d3283508db1eb86da3cd00ee87fd8912",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24301516": {
+   "hash": "64987b5dc426823a31a23de6e777065508d8e3c485489e0107d83e1cf404df7d",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24302070/updated-10-22-choose-your-ruleset-in-world-of-warcraft-forever": {
+   "hash": "c1f8b7f055d2bc58b8e201f0ea685ab91ad7e50ac3468dac7e978830d8d03d7c",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24302071/wow": {
+   "hash": "c3ffa26d700604d4bddf6cf23a3c91f1c78921401e0f84a8fff9fd23be3a9003",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24302093/carve-a-new-path-with-world-of-warcraft-forever": {
+   "hash": "f447613d2dcc401569029c13e28d68d6dcab6d2f522a1b2de4e2ec2ad3d0bfc3",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24302097": {
+   "hash": "60d0fb131be053dd12623c5a0bca0c68223efffd4af5753d04498ab879186873",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24302099": {
+   "hash": "cb5e22d16b71798aedeae9cc846cced6a65e84aeb477e191548c8e19f7b5a49f",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24302099/world-of-warcraft-forever-class-deep-dives-paladin": {
+   "hash": "cb5e22d16b71798aedeae9cc846cced6a65e84aeb477e191548c8e19f7b5a49f",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24303313": {
+   "hash": "762132e40d082eebcc2a2f31aa074fd1c9dd569cdcb279d3e47d54300d1a3586",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24303313/world-of-warcraft-forever-deep-dive-panel-recap": {
+   "hash": "762132e40d082eebcc2a2f31aa074fd1c9dd569cdcb279d3e47d54300d1a3586",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24303316": {
+   "hash": "3b61130b23c76b8381d716997a093e90d5b6f97f96e1ed9c3d822005b7f31964",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24303316/how-pvp-progression-in-world-of-warcraft-forever-works": {
+   "hash": "3b61130b23c76b8381d716997a093e90d5b6f97f96e1ed9c3d822005b7f31964",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24303862": {
+   "hash": "4aa4fc917f40b8facb8dfb18136551b44a11e3a647d1210d0f3f546447769b25",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24303862/world-of-warcraft-forever-whats-next-panel-recap": {
+   "hash": "4aa4fc917f40b8facb8dfb18136551b44a11e3a647d1210d0f3f546447769b25",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24303866/claim-your-world-of-warcraft-forever-character-names": {
+   "hash": "cbf085ab2a677f1385d7d4ffc1213dbc9a0da05d8c187d5ece6dea361168fb4f",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24304071": {
+   "hash": "fe93b5331fcfbe6a5eae635e73c19b292eead568cd3f800a7851940fa2e41a70",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24304075": {
+   "hash": "b19a6dadca3debd4d8fd0c4be370c6d9e8ed8cdc1cbfc8badfd312f4c849031b",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24307383/": {
+   "hash": "d453f700c37a660e09895b6c82d913ed1a27cb9edb2485944f551e10f6445feb",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24310968": {
+   "hash": "9a36dd6292373ba13c182cf794299fe97fe09f4f0e091bbb1b6416c044fcf824",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24315281": {
+   "hash": null,
+   "status": 308
+  },
+  "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-november-17-2026": {
+   "hash": "c93863e8cd81e7f7a18f61d73a21030564166c5d5b0ea996cfde5c1db48025ef",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24315820/world-of-warcraft-forever-goes-live-globally-november-4": {
+   "hash": "12194218dd6a381ac48fd0f68b06e724fc7034c2ca6fb970e0b0929986b52ce3",
+   "status": 200
+  },
+  "https://news.blizzard.com/en-us/article/24315821/wow-foreverwhats-new-and-what-feels-familiar": {
+   "hash": "a9a83cf2cb91544dab292f2702c6a558fd73a16553994923fb5941b47a8171df",
+   "status": 200
+  },
+  "https://overgear.com/games/wow-forever/dungeon-legacy-challenges": {
+   "hash": "5d5141e7ac2096687e2e3aba48972478f5774a89f45e9612ef977952c0a49856",
+   "status": 200
+  },
+  "https://overgear.com/games/wow-forever/reins-of-the-spectral-bear": {
+   "hash": "a77ddac4d2a7d6ad8e5cf927d8e0fd9e8989b6bcd55e269321bf8e1618d5ca33",
+   "status": 200
+  },
+  "https://overgear.com/guides/wow-forever/azeroth-commerce-authority-reputation/": {
+   "hash": "e4c7659543547103fa969727352f65370d26b3502285964953eafa0747c6c710",
+   "status": 200
+  },
+  "https://polestar.guide/docs/players/how-routes-are-made": {
+   "hash": "71ed42e4b99a2abaeea35a1f215ed9be4f3f482cd399b5d484ec3db5d96527eb",
+   "status": 200
+  },
+  "https://rankedboost.com/world-of-warcraft/forever/buffs/consumables/": {
+   "hash": "87af56ebff3ea748115bbcd9fb71909b15755f841ea89eab0e0d98741a47c761",
+   "status": 200
+  },
+  "https://rankedboost.com/world-of-warcraft/forever/buffs/pvp/": {
+   "hash": "7eaa29a439bfc5e722e67bbfcbddc1ccc8179081ea7c3f9ef82f21b29c52dcde",
+   "status": 200
+  },
+  "https://rankedboost.com/world-of-warcraft/forever/professions/": {
+   "hash": "8ff046d26ab5c463db50ea7563a214f949f60958e7e3f8d7aa9a7198c7276637",
+   "status": 200
+  },
+  "https://rankedboost.com/world-of-warcraft/forever/professions/alchemy-leveling/": {
+   "hash": "0246d5fb6a3cfdd3f3888a790314ff031ca87cccc3a168df814c1df90fec3bfc",
+   "status": 200
+  },
+  "https://rankedboost.com/world-of-warcraft/forever/professions/best-professions/": {
+   "hash": "94444166f1d9f8a6eabea8472f755b6ef7d9db263e26b8195f5752fa7f97dc90",
+   "status": 200
+  },
+  "https://rankedboost.com/world-of-warcraft/forever/professions/blacksmithing-leveling/": {
+   "hash": "6d4a43d28d7ee5249dd5c6f441ad1846fbfbb9708b81f9363181d8272d7daece",
+   "status": 200
+  },
+  "https://rankedboost.com/world-of-warcraft/forever/professions/enchanting-leveling/": {
+   "hash": "e28f5aa1921ae4d170ff4bf78cad495dc22b1c4eeb5a7ba848cb0f33c6438cff",
+   "status": 200
+  },
+  "https://rankedboost.com/world-of-warcraft/forever/professions/leatherworking-leveling/": {
+   "hash": "e3b577e0b77d9bb387b8f23b5b0529e121d21a371abb64c467898ea1453adef3",
+   "status": 200
+  },
+  "https://rankedboost.com/world-of-warcraft/forever/whats-new/": {
+   "hash": "0771821744b7bcbbc557e4d91a39a519de405229610f036c9ed9d130a6476afb",
+   "status": 200
+  },
+  "https://timesaver.gg/blog/wow-forever-dungeon-leveling-vs-questing": {
+   "hash": "380ca313c4eaa76fe694caff4f58d585ad8bb695ecf133ec52da52e505603381",
+   "status": 200
+  },
+  "https://timesaver.gg/blog/wow-forever-leveling-explained-beta": {
+   "hash": "f4e2a7369a40f7332b335ca396aec53704b365ffa6a79543ecd26fa5881d0a49",
+   "status": 200
+  },
+  "https://timesaver.gg/blog/wow-forever-mount-cost-gold-to-save": {
+   "hash": "1570e4c13886431cc58eda7d9daadaa6971e30093986225b0e05ef06f1da4f09",
+   "status": 200
+  },
+  "https://timesaver.gg/blog/wow-forever-raid-stockpile": {
+   "hash": "85720588a26b58396c47f25c5c243c8b0b6cf18c065745d2c9e58a2474bc0bcd",
+   "status": 200
+  },
+  "https://timesaver.gg/blog/wow-forever-riverglades-zone-guide": {
+   "hash": "8ce36ccc8287556fac093b56e95827247721c82ed4aa277f493942dff5db8432",
+   "status": 200
+  },
+  "https://timesaver.gg/tools/wow-forever/leveling-gear/warrior/{arms": {
+   "hash": null,
+   "status": 404
+  },
+  "https://us.forums.blizzard.com/en/wow/p/30831545": {
+   "hash": "6fd4f49a30969a677b1964fa8fb19fac69dfec1ca29c1df737de40b8ae9d55fd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/1726478/1": {
+   "hash": "888e9b9d9a1daf32d70a11e5fc28a0888de3473e8b92c17fc079a4a3c1ed8645",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2349672/1": {
+   "hash": "d053b2bbb7b698e5a1f266f16f7dc53379a66d6bbfda8cc39a5f2d5526646f62",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2350326/1": {
+   "hash": "b0618f0c16f248161a8da2e59b669aaf6eb34a2e1410a870acad07250aeb60ed",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2360696/1": {
+   "hash": "39409c4c763dadb3f1594841fd4a270f24ecd6681fc10555629210935090cf83",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2360696/4": {
+   "hash": "554bc53998d6450dab4c220934ff91efd6ddc36c1908cdf22190cb583b102257",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2360696/5": {
+   "hash": "a455579170e8f16b7c49196cd1414d29e4d98a1a550eecb3beef53ad33eb2a80",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2360696/6": {
+   "hash": "b7662044f5d2d2567854ac048ee8891fc3222b98a70838e526a8b616c97bf0cd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2360696/7": {
+   "hash": "23199b0b8d861108cac95bbf1aea4eb33a806a2afef6f9955d0f37bf9275ec5b",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2360696/8": {
+   "hash": "ff22e90cf5f0383dc30b35b522cab0a345be65dc4dba7788569edc014f3bbc66",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2360696/9": {
+   "hash": "0017b6e4a5a8f5a7010156a320f3b0fe3e8797057f275c8db35c61be41f51908",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2368705/1": {
+   "hash": "5fc8876ebea03186d4340e96b62b0c437114916ac9d46b74b8684851dd9208fa",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2389502/1": {
+   "hash": "8c8ea020666616cd533d488d9c000491270a57690b0b0ec12549d94e929115ac",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2402363/1": {
+   "hash": "748e9566b23c9cbf843ad7648209ae91a8028bc09704a37d4694de1a14c769a7",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/1": {
+   "hash": "7c18105a8974169ca323b21d20daaba0fde1bead23dfc458b2afa45d6f33266d",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/10": {
+   "hash": "d18bc4a8a5b53ca7dfc5abe3638a5421c41b19430889c5f7778835516af02a9b",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/11": {
+   "hash": "3f4371c9c9830b14f5883fd08cffade0f639bc79019dcd74d9306a3ff072c555",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/12": {
+   "hash": "386f4a334b7ab13c0dab5069696ae4dbf1ecc382ed544b780cdfc6fc9df82b6c",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/13": {
+   "hash": "a633595f27e77ec4ec59a83986bdfeb78a825a19cd883b3e74d3c0b7e5e87e3b",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/14": {
+   "hash": "f0d2e24471da34948d80b7ecd4dd5ab2011d20711a5e610019d14f5887d69d1d",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/15": {
+   "hash": "db0463983154d704de7b82f776e50eda03e41586585cb301e2bba8d2539003a7",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/16": {
+   "hash": "65d68a1c79732c7a80300e46ca7078a1ffa555645b76638ba2e1798403039afd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/4": {
+   "hash": "3d841c40abdb13d4af6cf106e1b6cbdbe02979159c6809e7428ce8d5cd1d18b2",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/5": {
+   "hash": "6fd4f49a30969a677b1964fa8fb19fac69dfec1ca29c1df737de40b8ae9d55fd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/6": {
+   "hash": "87ae39a8bd4a1a3d8abafb20cdb9548b13a34b26724360871509df8c9403c90e",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/7": {
+   "hash": "1b77a4f4b2bbbfde4fc29e383f74cf5b3b41495f4d37aca02d651e7f772f86a9",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/8": {
+   "hash": "568fecb48706679343c2c34bf7a987e75ab65f976ce43c371ab67c8ed38013dd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/9": {
+   "hash": "50e8eb417b98401bddf5f453dc068f833e36dcad7cdf48035a0334c056e49f43",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2408781/1": {
+   "hash": "cb660e54f640305ebd02c2db357e81f464e64c50119e28c20fae588b2d59ddd5",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2416343/1": {
+   "hash": "3a52ee822c7d6fbac9c160aaa382bba16093e009c6348a7946cab8b7af8b50fa",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2426335/4": {
+   "hash": "d9721c56ac80f880e7867a5b949192895d914e3258fc5238ecbf1f9378da2db4",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2429007/1": {
+   "hash": "4b437294fe3c105901a610a6fb96fcd45b3cc1366187ff9069e7ab463aab7450",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2429074/1": {
+   "hash": "f82cbe87a94cb86a87dfd5550c09b3bdc111e8b24deae38d69f8e4c01960b357",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/actions-for-blackmaw-hold-abuse-november-17/2419757/1": {
+   "hash": "3beffe58ea763eea4989424062eabd7cba21bf55669ccf2973af2b2f16f33258",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/best-gold-making-professions-while-leveling/374330": {
+   "hash": "2ff40a4cd1c7cb0280348a1c52703d4d37aa549f57344a3a8eb443734344fc28",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/classic-wow-instance-lockout-cap/2062595": {
+   "hash": "adbd08c1f496f1dfcd2a76700c340c947ac86bed7763abd05373cb282145a692",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/do-bgs-in-wow-forever-give-xp/2386147": {
+   "hash": "e51fa76858d3907989c05bca4cd0bc931281a82de7d41c251b626f78e20d6f15",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/dungeon-enemy-xp-increased-november-8/2406595/1": {
+   "hash": "eb8cbfa4e12991f4cb4c39db030ce2d76010bbaf88a036d769e6a4a10f630f46",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/farming-saving-for-level-40-mount/192434?page=3": {
+   "hash": "80a33d628dbb1748b3693390cb2979da8487a02d2a6d40d5e804be3226110781",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/forever-beta-development-notes/2360696/1": {
+   "hash": "39409c4c763dadb3f1594841fd4a270f24ecd6681fc10555629210935090cf83",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/forever-beta-development-notes/2360696/4": {
+   "hash": "554bc53998d6450dab4c220934ff91efd6ddc36c1908cdf22190cb583b102257",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/forever-beta-development-notes/2360696/5": {
+   "hash": "a455579170e8f16b7c49196cd1414d29e4d98a1a550eecb3beef53ad33eb2a80",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/forever-beta-development-notes/2360696/6": {
+   "hash": "b7662044f5d2d2567854ac048ee8891fc3222b98a70838e526a8b616c97bf0cd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/forever-beta-development-notes/2360696/7": {
+   "hash": "23199b0b8d861108cac95bbf1aea4eb33a806a2afef6f9955d0f37bf9275ec5b",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/forever-beta-development-notes/2360696/9": {
+   "hash": "0017b6e4a5a8f5a7010156a320f3b0fe3e8797057f275c8db35c61be41f51908",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/heads-up-wow-forever-stress-test-on-october-21/2387920/1": {
+   "hash": "a7634a7676901b5815bff690268382270de11c35c10dbf2ded380a74263dc9b1",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/honor-grind-for-pvprank/2413435": {
+   "hash": "8b7822be9b4300c2e028a89dddb948977b060fbc8fdc393de5d698d346cd3f34",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/how-are-people-getting-mount-right-at-40/287540?page=3": {
+   "hash": "abd5d6c3a68f51d8148740c47ed628aaaa421ac7ddba8917ddf56a8387be1c47",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/hunter-skills-and-gold/266973": {
+   "hash": "cb5bbccb03762b24f7e0d6fe39963602280e06d43a0847359ea0eb4740b175e9",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/krol%E2%80%99dok-stronghold/2349672/1": {
+   "hash": "d053b2bbb7b698e5a1f266f16f7dc53379a66d6bbfda8cc39a5f2d5526646f62",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/levelling-in-classic-is-so-much-easier-than-people-make-it-out-to-be-if-you-do-it-correctly/339661": {
+   "hash": "1f55a50419b207bfde199952cf8019c73779369d557c8bc287b2b8f1e3d5f952",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/loot-priority-in-classic-leveling-dungeons/287634": {
+   "hash": "299db94c7d208f5b0fcaefa071b86257ef0bd87b60a7528cc47f0c6871ffa33e",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/new-instance-limit-in-wow-classic/556616/1": {
+   "hash": "11ffc24a7bcf4b2960a855ee130f362e6c66564f73dbe88f965ab1c5676dc728",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/player-level-dungeon-xp-adjustment-november-14/2416343/1": {
+   "hash": "3a52ee822c7d6fbac9c160aaa382bba16093e009c6348a7946cab8b7af8b50fa",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/pvp-vender-in-org-where-are-they-in-wow-forever/2409784": {
+   "hash": "b4c8245b6aba16ecccd2239427fe11aa11f07982212fbf0d41b4c639edd2634c",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/temporary-economy-holds-for-rmt/2381433/1": {
+   "hash": "8ef4d8405739042824517bc221139bbd2d7b0ef263b83eda13d1e11ef4223111",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/the-roleplay-pvp-ruleset-is-coming-to-wow-forever/2389502/1": {
+   "hash": "8c8ea020666616cd533d488d9c000491270a57690b0b0ec12549d94e929115ac",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-classic-era-1144-development-notes/1621723/1": {
+   "hash": "aa27f6bfc7313a11a43439333a5bf04319bea21944a2c69ddb6b10717234419d",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-classic-era-version-1144-patch-notes/1656146/1": {
+   "hash": "341642dc5a7511668f4f70b9f4ea8dbe91c8b2fe2c3374e15966caccf39d6a1e",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes/2360696/1": {
+   "hash": "39409c4c763dadb3f1594841fd4a270f24ecd6681fc10555629210935090cf83",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes/2360696/4": {
+   "hash": "554bc53998d6450dab4c220934ff91efd6ddc36c1908cdf22190cb583b102257",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes/2360696/5": {
+   "hash": "a455579170e8f16b7c49196cd1414d29e4d98a1a550eecb3beef53ad33eb2a80",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes/2360696/6": {
+   "hash": "b7662044f5d2d2567854ac048ee8891fc3222b98a70838e526a8b616c97bf0cd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-beta-development-notes/2360696/9": {
+   "hash": "0017b6e4a5a8f5a7010156a320f3b0fe3e8797057f275c8db35c61be41f51908",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-exp-eliminator/2406791": {
+   "hash": "e6c65cd2dd1f517b110faaa418fad12ce8807c9fe32303735c4c169f8ebf6aec",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-10-2026/2403040/6": {
+   "hash": "87ae39a8bd4a1a3d8abafb20cdb9548b13a34b26724360871509df8c9403c90e",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-10-2026/2403040/7": {
+   "hash": "1b77a4f4b2bbbfde4fc29e383f74cf5b3b41495f4d37aca02d651e7f772f86a9",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-11-2026/2403040/8": {
+   "hash": "568fecb48706679343c2c34bf7a987e75ab65f976ce43c371ab67c8ed38013dd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/10": {
+   "hash": "d18bc4a8a5b53ca7dfc5abe3638a5421c41b19430889c5f7778835516af02a9b",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/11": {
+   "hash": "3f4371c9c9830b14f5883fd08cffade0f639bc79019dcd74d9306a3ff072c555",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/12": {
+   "hash": "386f4a334b7ab13c0dab5069696ae4dbf1ecc382ed544b780cdfc6fc9df82b6c",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/13": {
+   "hash": "a633595f27e77ec4ec59a83986bdfeb78a825a19cd883b3e74d3c0b7e5e87e3b",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/4": {
+   "hash": "3d841c40abdb13d4af6cf106e1b6cbdbe02979159c6809e7428ce8d5cd1d18b2",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/5": {
+   "hash": "6fd4f49a30969a677b1964fa8fb19fac69dfec1ca29c1df737de40b8ae9d55fd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/6": {
+   "hash": "87ae39a8bd4a1a3d8abafb20cdb9548b13a34b26724360871509df8c9403c90e",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/8": {
+   "hash": "568fecb48706679343c2c34bf7a987e75ab65f976ce43c371ab67c8ed38013dd",
+   "status": 200
+  },
+  "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/9": {
+   "hash": "50e8eb417b98401bddf5f453dc068f833e36dcad7cdf48035a0334c056e49f43",
+   "status": 200
+  },
+  "https://wago.tools/db2/GroupFinderActivity": {
+   "hash": "44b24d415ac1d68bd78f6b1bcbbbd83f4478f96dc6a16ad09a708d428f29dee8",
+   "status": 200
+  },
+  "https://wago.tools/db2/GroupFinderActivity?build=1.60.1.71091": {
+   "hash": "44b24d415ac1d68bd78f6b1bcbbbd83f4478f96dc6a16ad09a708d428f29dee8",
+   "status": 200
+  },
+  "https://wago.tools/db2/ItemSparse?build=1.60.1.70959": {
+   "hash": "61ec2a0cd9fac18ef99f5002478e83943040a1fcb1134fc5d22258fe37599af5",
+   "status": 200
+  },
+  "https://wago.tools/db2/Map?build=1.60.1.71091": {
+   "hash": "df4cd7115a662b8584bf7a6322b2ded6558583b3506c9fb6e79aa2db2dae7ef8",
+   "status": 200
+  },
+  "https://wago.tools/db2/PlayerCondition?build=1.60.1.71091&filter%5BID%5D=157535": {
+   "hash": "0c108e377c84728d95c069ec0a810c4c43e00f7344502075eac8e83bb4c7f0de",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/A_Lesson_in_Divinity": {
+   "hash": "1f78566cbdaf55df93dc29e1d5d5f03a2163d828c2ff05c1bcc6ddeac0930331",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Alcaz_Prison": {
+   "hash": "84b7ffc81c2dc78e6cc36f9a9e5f7296c65972c00d50dfdd2851fe8a20c0a146",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/An_Alarming_Request": {
+   "hash": "45593f6c7d59dcbab6374552d1eb109fc47811dd8795ad3b65bf88be442a77ab",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Arathi_Basin": {
+   "hash": "568e38ec8766b866549be19951f23505a6d4a6aefa7c7cd25f462c6ce91d3567",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Attack_power": {
+   "hash": "f8fce7718dc23611d9d801a91e34d2a312ee0dfd618460799815089acbc84cbe",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Auction_House": {
+   "hash": "cded02982a9362e430b1e8f64d73d0a72f82f55b7da83dafef4f0a10cb9f9246",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Battlegear_of_Valor": {
+   "hash": "8b556dfa6f5fe6fdde62c85b21d6e5c9d48532f381817e6ebefde6a1a5c7e1aa",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Battleground": {
+   "hash": "80bbe61a91be5cd459984c1ca0a11368bb4cfae13a4127e50f5a681b2a66a8d6",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Blackmaw_Hold_(instance": {
+   "hash": "9697e7a53094fb63e5d72575e916a18a217e3c446e904b2e0823d3fd7be00d57",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Blackrock_Mountain": {
+   "hash": "b7e6af22b5e8dae4ed1ba053341eb37747cc6b716419e52bf1d167b46c676f70",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Blood_Moon_(Season_of_Discovery": {
+   "hash": "1cacb565d4bbf454112ccded8dfb8040610b4cc2963f2358f10245313935e6f2",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Camp_Mojache": {
+   "hash": "a98deea0dca8c6612cb5aa5088c27194c48edfd1d47e635e6e8b4d7af1083386",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Cerulean_Dye": {
+   "hash": "bf1e89db99d3e159c271f76bf6980e4fbc6bd25127ee434959772ae69b21b3cf",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/City_of_Dalaran": {
+   "hash": "997c2b517709047a78558462c23279661767a910327c5ce9b407be6f9f5ae7cf",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Class_trainer": {
+   "hash": "9bcb31e5976849241b495ad68db55096f90f79cea5f56828ab3db56cb9881e3b",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Classic_alchemy_recipes": {
+   "hash": "3000bab2512a1370df194d3b6c8a134a828514fc7364d42c5279a97c4803605d",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Classic_blacksmithing_plans": {
+   "hash": "39df2d82bf330f2963f0d4de6ed4944b00e2a59da6534b1f448798472ea5dd8d",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Classic_enchanting_formulas": {
+   "hash": "4a2b6cde2fefa4e9da4d538e534d5ce2d0968abb6b1d3f7243fc5ee442b2812a",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Classic_engineering_schematics": {
+   "hash": "7cecd5c5c42bb968ddf6453dc41289bbdd64d13033a98fe7517a5aa0c2fc5265",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Conqueror_of_the_Deeps": {
+   "hash": "c979af0a47cb6ef0a76e59695e5050dd5b3c74c3c3a09a5c993bbe360921720b",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Conqueror_of_the_Lair": {
+   "hash": "4d4628d2a80002a7547af61f55ea5c12b2d2e32e8e2f425581afffda1a4c11d4",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Conqueror_of_the_Wilds": {
+   "hash": "333f9183a035ea4be618c494ed3cc8503b58ca90e5da096aea2ead686b5d05d9",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Darkspear_Islands_(battleground": {
+   "hash": "ebbe86f0682fe4b5c35fa695cb891af6231dea5a8047394906b1d90c64daa8ee",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Death_(gameplay": {
+   "hash": "c69b5a9b4a9e84a992e397abb55f8a0f8b5b00a2885e44205e4746f7edc9ca83",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Death_(gameplay)": {
+   "hash": "c69b5a9b4a9e84a992e397abb55f8a0f8b5b00a2885e44205e4746f7edc9ca83",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Deserter_(debuff": {
+   "hash": "d75d4e39b55aa6f1d9f72e0ad14c867da3a8435b03d710ab99f51b5481a5dd4f",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Dire_Maul": {
+   "hash": "8cdd62ea7801b609821a41c380bef160397a5051611f05c2ab52e7d4177ed6c1",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Disenchant": {
+   "hash": "76c3e1c2bcbf18133526afdd40e44aea24b7acb0083831522947bf9d4b197acb",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Disenchanting": {
+   "hash": "541bbe75328a76ebeb29c8c1be4513a241deb3a75222d67a98d4268e92665385",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Disenchanting_tables": {
+   "hash": "f7bc0179c8f4254b7b4bf07dd5e7e7a44f26bf1bf0f45d9913a471ac7ba779d1",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Eastern_Plaguelands_(Classic": {
+   "hash": "3fa331ae68b5aa071c20e0338c6fd5e1d0bf8b31d09c15d5041e770769e202ae",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Engineering_schematics": {
+   "hash": "c9f9eb53096dead01a90f27ffa97c660f4b2a78c58c47088a03b9aa4b72caafe",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Excavation_Site:_Wetlands": {
+   "hash": "05400c3210c4877828782dd7e96b001c7eb991766384177850713f5502a087c3",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Experience": {
+   "hash": "e0d74e337e25cbe84ac0fb4970ede1237988cb41da3693d9f3614dca4696e348",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Experience_point": {
+   "hash": "67b8d946ae7bbb94ae402e3768e65b7cffee2a02a15df724b65d7e034f5086c9",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Experience_to_level": {
+   "hash": "cc57147de846c51cfc1360164f1ce71ae3509c36c6f6ba95e10cb0f2cbb082ab",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Expert_Cookbook": {
+   "hash": "910b01c47998c6f59197c27caebe94d7b131462051e4bed4426e253e9549b1ec",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Expert_First_Aid_-_Under_Wraps": {
+   "hash": "cb0e7436c599ad797b3eda184ca71517778eea7aa20851a02940fdc24820ef75",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Expert_Fishing_-_The_Bass_and_You": {
+   "hash": "6b790730a2d66d11a08f9ba27bbf93f99d7dde4532590a300a7facc685ae1d2c",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Flight_path": {
+   "hash": "5fa600d9055f1d12920a571722d1e4c1f411e281c05092e67734c504461859a5",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Forever_blacksmithing_plans": {
+   "hash": "64c34adec73513527dc4bf8c9dddb302dd4f640e4b0ff3de94e11c32dcb8c90d",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Forever_fishing_techniques": {
+   "hash": "b56f170de6da863d4a692330c4ca2bd0f84c3b41607e488f14eb7b3218dcfacc",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Forever_herbalism_techniques": {
+   "hash": "a0567823900b79399c578b9dd3373ceb0fd68a62b14dc96258ccbe76b7f8f609",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Forever_leatherworking_patterns": {
+   "hash": "c1adb075508ff56d5e60787a4f651b6d37f6dd0f5f59299b037f4d1664600e70",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Forever_mining_techniques": {
+   "hash": "88db98d7731c2db57752af0f3148dcdc5e57c25dd851987fcad360df51546d0a",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Forever_skinning_techniques": {
+   "hash": "55e374c8fdc7883d8884f27cb2ed6bf8119f1f8750b0d656e0814c56edab5389",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Frilled_Lichen": {
+   "hash": "50d57a679b614973e01d1a13ff3320befd6440e9a40f561d266b45547e39d53c",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Game_Guide/Classic_Reputation": {
+   "hash": "7b834641ed6d387fcdaf41513d064fb59f267248fa2985a893efdb45cb1c1605",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Guide_to_making_money": {
+   "hash": "876d43946f1b3f6063518dc6c293c8da53d17e2ee289d63e1e95c30a0e7ae0dd",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Hall_of_Thanes_(instance": {
+   "hash": "0a14c95937fc6c37cccdfd4fa908b6d8af4c2ab1344851b06e68f99a9ecd4bcf",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Hearthstone": {
+   "hash": "40c5a2c438ceff46080af8a5523c3bb532e6a7d008a05ca4d80d7b071f2b30b7",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Honor_system_(Classic": {
+   "hash": "7900ed9f0cca2f5b0a9a1ab1ee2b7fd04703ec8f0c35a0dbe75dd6e2f5da7d34",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Honor_system_(pre-2.0": {
+   "hash": "6226c7351c00535599e3bb05a9265d69892608f7c65700b4557a1ca005bbaa43",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Honor_system_(pre-2.0_formulas": {
+   "hash": "3f1c98a7c00e7d165abbe8944796538758878009b26b211d75b2e2970cb7fb93",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Instance": {
+   "hash": "e75de9b87c2e87d4dfd71e83d3e72a5f2cad72acd9f97b1e81ae848010496cc3",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Krol": {
+   "hash": "66ef6817bad21bed3dd769c065b341ee068f05778965924af1fe060062913d9f",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Legacy_Challenges": {
+   "hash": "3df9dd698b442f37d28b7fc3150f212ba9ceea1c32ab7168e5069c42ad3027b3",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Legacy_System": {
+   "hash": "cd22a4e7b392f18e4588347397cf2456eca88b7d59d3ea18f8e6f4256c3a9173",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Light%27s_Hope_Chapel": {
+   "hash": "c05baf5935e3280d273926b332836fee82bf50b6bb695d0a3d4bfe71fad2871e",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Linen_Cloth": {
+   "hash": "313f41e622863442724ae90f370eff2a8094af8781a2f55342731e859d2fb5bf",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Mageweave_Cloth": {
+   "hash": "ed62a1e98252eb1ee9c8041718bdcb6ce593d73c1f5d522eee9eb7147352f893",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Mail_armor": {
+   "hash": "46d433724a4f49e6961a8a2235f8d0a2efd6f48e3db11a6eb3ba233deb0e6f60",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Maraudon": {
+   "hash": "38eed7a526b15ee03858feedac65715055ae11b89660be65e51f2d762f9ea03d",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Mark_of_Honor_(old": {
+   "hash": "a362cb636547e2076f630cc4e47ce1557ec08967f67bc4861fd3feacd2f3efab",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Master_Spelunker": {
+   "hash": "aa2d502833d15c3fcc10aae3f7b21de48eb6809982dc33c568a924851118604a",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Merchant's_Favor": {
+   "hash": "add6f1ea60612c5ada792d976d4643beb261220d6cc35a3d646cb06cd3e4b371",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Mob_experience": {
+   "hash": "c71ca070e8ad7956eca0470905d6094535821e083c37b7bb0be7f84fb28e43ce",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Mount_Hyjal_(Forever": {
+   "hash": "1911aa059055179c91adecf89902283584b9dcf21d29c9c5abc29e27553bcf29",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Need_before_Greed": {
+   "hash": "103fef0c821adef8f01f40cb095ce01c94a5e67e781526ac7e1e0023b34c518c",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Novice_Spelunker": {
+   "hash": "2931681ab480437dc79cde40a0d63b095209cc475b94f29bd3125e13da0240a1",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/PVP_token": {
+   "hash": "bddd9b8da18ad42949c88ea467b6ef247eb90dd17892b9ba8f75a3f21847f19a",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Patch_1.60": {
+   "hash": "049bd67e78dc877ef956e47f6b916d2865cd6e4667c61767370020a5ce43741a",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Patch_1.60.1": {
+   "hash": "e3da2405c16ea6442236e15912a8e00a8f51c11cf68e66c90ba7fc3a72d0bbea",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Patch_1.60.1/API_changes": {
+   "hash": "017695c0a3249a890c6075a2cfcd96c5832cac1528322d07bde1cb4c0773805f",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Pristine_Leather": {
+   "hash": "87c12ee4ae7315016e37fbefb1e65f1850ab78ff1deefc9168bc4b1d594d38e0",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Pristine_Scale": {
+   "hash": "2d098e6b01bc701e4fcbee7091e0515c90066894578dae8788f8b98b38efdcfe",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/PvP-Epic": {
+   "hash": "42b68675265385c27ffbb85b3d505a0239be84a5dd21d3be41328ddfcc6a0f99",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/PvP-Rare": {
+   "hash": "6c00427a500dff38abb3742f882bfe338df4322e7a314c1f4134ed6cc1a8cf66",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Pyrite_(Forever": {
+   "hash": "83fffa164826789997d3e5c6971cd51e50befe07cdfc655cb4327fee4e6442a9",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Pyrite_(Forever)": {
+   "hash": "83fffa164826789997d3e5c6971cd51e50befe07cdfc655cb4327fee4e6442a9",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Raid_lockout": {
+   "hash": "e141b6f26ee4bb44aebd443857ea8e5f6a7b0466bc00032e9e9a17c481e70079",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Raid_timer": {
+   "hash": "67b8ade2bdb931896387f47e6736afff787a729120f37bd7fe4c43b19ab95df8",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Rest": {
+   "hash": "3f5900a22391aed725b701a6576f520009aee792eb07f9d59902e79495b3d60c",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Resurrection_sickness": {
+   "hash": "9dc3a3d30eaef7a6006992b6e73db55bf77b12dc5c46e3c2e749a6113b1ff50f",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Riding": {
+   "hash": "949d085e211f2bd0b701d182b966cc5666e7e55d7b77a78a766429e41ba3a199",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Riverglades": {
+   "hash": "56230611b9d138dc7cf56ebf252ae3dd00fe270399cc09b1ff236b4d30413d26",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Ruins_of_Lordaeron_(instance": {
+   "hash": "5ac272005e0060867b1fe24f87461173f9161f64570fc912d7de1fa5865c8036",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Runecloth": {
+   "hash": "f640ff104de81a9dc77187daedd5dc7b943ba9fbb626d5d0984c4911814ca346",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Scarlet_Monastery_Armory": {
+   "hash": "268c802a16b27256642337259b1837fdb7273439878ea88fad842d3ec63b6068",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Scarlet_Monastery_Cathedral": {
+   "hash": "1263e3311ae336e7cef73b25ff7de1adef1842220863efbaacf808334850f729",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Scarlet_Monastery_Graveyard": {
+   "hash": "9b7d7c6cd39decaea2df305f084d1e2134621faac362f73c108cfb2587a42381",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Scarlet_Monastery_Library": {
+   "hash": "2c880680fc80b1039f46b3397da5fd21ac5dd9431576c0913549876d698969ef",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Scholomance_(Classic": {
+   "hash": "f89e71cf6f692a3b4b526dda424f228f7232c51d8411ee91346dcd30ec4e4dfe",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Shen": {
+   "hash": null,
+   "status": 404
+  },
+  "https://warcraft.wiki.gg/wiki/Silithyst": {
+   "hash": "dbc0317b5cc47ff08fe370b303fc382ae1b632ec531e7500015879f40c057018",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Silk_Cloth": {
+   "hash": "f4df75791c32284be0580a856a80bead507349ebea7279cdebceadac33cb91df",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Spirit_(statistic)": {
+   "hash": "1a8a8d44c6c563ac8ed8e290e28da5ef6bf6edf42f9dbdae64e0edfc1534fcb9",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Spirit_Healer": {
+   "hash": "2daf46a669141d779991b18aad07cc25b58de9749141091d7078c4f3106d4e2c",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Stratholme_(Classic": {
+   "hash": "04d96ad1115fcddf963b72b76adcfc847d7cc1b6e80ea03323b47988c1070bf6",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Teleport:_Dalaran_(Forever": {
+   "hash": "584e8ace16279a26c889802dc48372bede8c0bd015d5a274ad015ee18bfd3f71",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/The_Drowned_City": {
+   "hash": "aaa8cf7900fbc4dded216a6924afa7216a2eaa8de830d9d4b2169c7e3dea1b58",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/The_Man_in_the_Iron_Chains": {
+   "hash": "fda9db6d2bc7c6ccef964257a2d30ff0d1dd42bbf2cbe29ef1611837915d522e",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/The_Shaper%27s_Terrace_(quest": {
+   "hash": "22cf773f4504e9ae88f16a165e13082bb4d7a70133f58de3e7d430c3be351ea9",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Thorium_Point": {
+   "hash": "eabacefb1be184f5a3408141ebf82d797df1516af37e6b4fc067d5fa97682758",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Upper_Blackrock_Spire_(Classic": {
+   "hash": "2a7d83a03eefa16be75feb11cd76d587c669b455cb4bba4f15b48ca344b7405e",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Weapon_skill": {
+   "hash": "8181e0e08cb7179b15fd9b1b513a4f6ff3181ad2d9ce6b64a5e89bb8850b4560",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Wool_Cloth": {
+   "hash": "686410cf58f1ab8c3689b6d627a47d2d444f4dda26791028102ca2478abbb602",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/World_PvP": {
+   "hash": "a321fa3d87a0c4e9e4caebcfcddb4cc3f3d044fd9cfd4a823f380225bc2bed84",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/World_of_Warcraft:_Forever": {
+   "hash": "5d9cd7f4f6b74101fa69c1361ebca1ac0f27b9c8259de0250a3a95dc7a611353",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Zephras_Isle": {
+   "hash": "418a3d5cbf91cc4d38a03bd3bd70674ce3617fc0466f2ea4f1cbec554712c826",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Zones_by_level_(Classic": {
+   "hash": "a6ef1fe8cfeabbd76009891137cfd0200c0643fbabe6c53c931e01e8c2f6dd1b",
+   "status": 200
+  },
+  "https://warcraft.wiki.gg/wiki/Zul%27Gurub_enchantment": {
+   "hash": "05397cb5ababbb3bb4cc00fc994c08d47f05422ec12db41183f0450abd7b8831",
+   "status": 200
+  },
+  "https://warcrafttavern.com/forever/news/more-gold-from-quests-above-level-48-in-wow-forever/": {
+   "hash": "1b8d31aa0f59052644ddf563d4c9866094642f05d02498f9890a588cd7e886aa",
+   "status": 200
+  },
+  "https://warcrafttavern.com/guides/hunter-leveling-guide": {
+   "hash": "4c3da21b36f192323f454303387a8e5a77cf29183f0c02d11184baac8d1ce368",
+   "status": 200
+  },
+  "https://warcrafttavern.com/guides/rogue-leveling-guide": {
+   "hash": "08ee2ebdfebe3030ee5ed74428b9e8c9e9a9de4d170d65588e463e9b043b16bd",
+   "status": 200
+  },
+  "https://warcrafttavern.com/guides/warrior-leveling-guide": {
+   "hash": "8079ea64d34e47ee39425035a59bbf16b20c2c593ec8e62221932110d17333d3",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/ashenvale-pvp-event-guide": {
+   "hash": "5b97078582150b21f90a887fb57866716e753226baab6ba8c52b6163fb556588",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/blackfathom-deeps": {
+   "hash": "054a333c2b745a447cdbba674098b24b34cc2ea649b610d3f81e9383f8e062eb",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/deadmines": {
+   "hash": "be36d807e771ccd5710faba3df16533e6dc68d01853349de864c879fdfb2717a",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/dungeon-leveling-guide-wow-classic": {
+   "hash": "6fe2eba9ba77c5faf07d874c0483c87bc6366c5b8ac1bb056f1ffa3dc9e124b1",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/gnomeregan": {
+   "hash": "61107f96b57eeae14a6a872e3d7f016e71d2936be61ed1d386e9fb44b4aec2d9",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/gold": {
+   "hash": "1dfab066ad952e14a915abb52a85841f2d1810439cc603274eed89644990b59a",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/horde-leveling-guide": {
+   "hash": "6cf4e0598d2a219a429df115293ad9d4ab2bdf1d58e26f9f0d2c3a19963954ce",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/leatherworking-specializations": {
+   "hash": "f7adf1d103a20f07d85a4dbd75b4aaaf12306a0b15726fbed0626538fd601129",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/mounts": {
+   "hash": "847bddfaf9680d98598caed5f0433ce2c02763a364bd3bd27f8fc8dbacf5e401",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/priest-leveling-guide": {
+   "hash": "5352b3175a044f94ec369520cbefa21c2ac4a455df2c61334054ae0537b4d3ac",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/ragefire-chasm": {
+   "hash": "4c3f281e509e77b5c0db044524ce63d3d547630f5d1d27236f06f7b1f35ddbf8",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/razorfen-kraul": {
+   "hash": "6b3a224a998d99fa029f4c343261dac6061529fa66449d46e413c239dbfc64ef",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/shadowfang-keep": {
+   "hash": "d258c6892842d830157075c9c4fd7972e0900bfbccb58c2ed1b3a57907c596b2",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/stockade": {
+   "hash": "5b43cfd9140cef989c21d34a8ddcba99c746b257acffb5925d25bcdd45e3ef38",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/guides/wailing-caverns": {
+   "hash": "e8f1ae1f7cacbb7c6ca5c9ee8f300067f2459c73ab097d9a52d3922469423f74",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/news/marks-of-honor-cant-be-restored-and-will-be-purged-for-phase-2": {
+   "hash": "b410534fa9a867fdbe7c099387ecdaac851ae831f9a0871c8e99fd6b4ca9ef62",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/news/official-hardcore-rules-explained": {
+   "hash": "0530969d37b39c4c8af35a161cfb56270224c69bd4f2f8e45a10f1f8a48b0cba",
+   "status": 200
+  },
+  "https://warcrafttavern.com/wow-classic/news/season-of-discovery-hotfixes-for-september-30-warsong-gulch-and-arathi-basin-changes-reverted": {
+   "hash": "36b3bd3b4478846a0e55a2cb2725d8a19121f338684d2be2ad0fa4baef0ace26",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/23237900/wow-classic-warsong-gulch-and-alterac-valley-now-live": {
+   "hash": "c1dc5409764c21332389e710d7803c92e7fdb19ca11bdf2b526cb2a6095891b8",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24301455": {
+   "hash": "20fc19f48f3355dd8b7e25a86d7719df6b5f3e8ba28969fc7796c7ca43bd301c",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24301515": {
+   "hash": "6bcefffe7bca37cc4d0bf8d9dd663eecd64ebf11bf81f4a9253a18cc431f471d",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24302070": {
+   "hash": "bd67171c4e98e90ad62f9cb2c96317f8668b86e1f4952b2a7c33db615af0ba1c",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24303009": {
+   "hash": "85f7eb62e78203eabae04736087e8633d758da903626c9689947138515d12335",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24307308": {
+   "hash": "483fdc1df2edf0e4cdf98c2c1401911977da56337ca7abb31d301ffaa04c312e",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24315281": {
+   "hash": "189c91c9c80fe5ed848bf924f1fce9b16ad5afca48df0187c987589781268ba4",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24315643": {
+   "hash": "b1dcca9957316b1f699b84d68848fd18bb691508a4bfa8276155fb09366a6639",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24315820": {
+   "hash": "0d086e074c25ee75d6dc79fcdcdecca3ce5daf1f670ee91e63012ab791b9483c",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24315821": {
+   "hash": "c1a6442d9ad764ddc34a17dcd1b40abd35df3b5ecc744414653641357484e61f",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/en-us/news/24315821/wow-forever-whats-new-and-what-feels-familiar": {
+   "hash": "c1a6442d9ad764ddc34a17dcd1b40abd35df3b5ecc744414653641357484e61f",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/23973734/": {
+   "hash": "7361f202f39fbdabd99666e9784a3c74a6bbeea473ae1875197fcd8645000adf",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24301455": {
+   "hash": "20fc19f48f3355dd8b7e25a86d7719df6b5f3e8ba28969fc7796c7ca43bd301c",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24301514": {
+   "hash": "b6c8e75edc5f6560431cf52521829f5e256bad7499abecb05d9348c3ced8232f",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24301515": {
+   "hash": "6bcefffe7bca37cc4d0bf8d9dd663eecd64ebf11bf81f4a9253a18cc431f471d",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24302097": {
+   "hash": "d84b02ecb0a09fad775bc1b68adb1670ecc6b007ef5f015933caa7c6b950fb64",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24303009": {
+   "hash": "85f7eb62e78203eabae04736087e8633d758da903626c9689947138515d12335",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24303313": {
+   "hash": "1d1a2413223d111a8e53125cdd4549b5ec202ced2125a30411b71054a34aaa4b",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24304161": {
+   "hash": "13f641482188dd4bcefa1c8bc551a02792968bf2353664147436e304f540b863",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24307383/": {
+   "hash": "adfa2371b704cd31e97746c81aed5415f78e7f7fef99f007f23db389808b7906",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24310968": {
+   "hash": "83218b14d4320ab946753f0f205d0d006749a1c2b9979e2ab2ed3a0c5dc3cb89",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24315281": {
+   "hash": "189c91c9c80fe5ed848bf924f1fce9b16ad5afca48df0187c987589781268ba4",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24315820": {
+   "hash": "0d086e074c25ee75d6dc79fcdcdecca3ce5daf1f670ee91e63012ab791b9483c",
+   "status": 200
+  },
+  "https://worldofwarcraft.blizzard.com/news/24315821": {
+   "hash": "c1a6442d9ad764ddc34a17dcd1b40abd35df3b5ecc744414653641357484e61f",
+   "status": 200
+  },
+  "https://wow.allakhazam.com/wiki/Resurrection_Sickness_(WoW": {
+   "hash": "bc9ecfdd5be715c116c53b495abd31a0f319fed83d647763facb74f4fa369344",
+   "status": 200
+  },
+  "https://wow.gg/guides/hunter-beast-mastery-forever-overview": {
+   "hash": "1778976cda9d9274cd7e20c6828e24a228513e231f322e465c50c2826d4736a1",
+   "status": 200
+  },
+  "https://wow.gg/guides/kroldok-stronghold": {
+   "hash": "1b5b87d94e3f6eee0f5a51b00a31c27d10b05fba8d667e346ff15e8be12c6149",
+   "status": 200
+  },
+  "https://wow.gg/guides/rogue-combat-forever-overview": {
+   "hash": "9e58136e5d617c335b30434240efd5fbb625d1d878958907bc74211834dc71d0",
+   "status": 200
+  },
+  "https://wow.gg/guides/warrior-arms-forever-overview": {
+   "hash": "987f42adce1c192d2c6b9ce9acb6235e03baffdcf1f7baf39ae51b22df28894e",
+   "status": 200
+  },
+  "https://wow.gg/guides/wow-forever-dual-specialization": {
+   "hash": "7f4b90b22d3db65dc545083221356954ee7084a88083dc1d98df4c3d47812231",
+   "status": 200
+  },
+  "https://wow.gg/guides/wow-forever-dungeon-xp-08-11-26": {
+   "hash": "82a8e1a58ba8ca646912f481113b316c588585a4050c9a5b3716ee3723f4a834",
+   "status": 200
+  },
+  "https://wow.gg/meta/forever": {
+   "hash": "330bf7e5311679f872c2b5a1dd807483e100ddc9da92e51fd261f8ef34d9bfcc",
+   "status": 200
+  },
+  "https://wowforever.judgehype.com/article/tier-list-dps-tank-et-soigneurs-raids-wow-forever/": {
+   "hash": "fc7e9b416be8a8128ab166e2ab4ecafa72edcc841e3103257f3ec5f1139655a4",
+   "status": 200
+  },
+  "https://wowforever.judgehype.com/news/blizzard-parle-des-classes-de-l-itemisation-du-pvp-des-voleurs-des-druides-equilibre-des-guerriers-armes-186894/": {
+   "hash": "560e220ade26d565881fa9a41f41734e20172c12d9c24cfdadd15ef6c6f808a6",
+   "status": 200
+  },
+  "https://wowforever.judgehype.com/news/blizzard-partage-de-nouvelles-statistiques-de-lancement-pour-world-of-warcraft-forever-186872/": {
+   "hash": "bba435a4b45e7e12f4dd55061f59c2ac1c402b4deab3f89dca9c34e6dca8ed47",
+   "status": 200
+  },
+  "https://wowforevertierlist.com/leveling/battleground-leveling": {
+   "hash": "c59ad1b600800412c306e756d0aea0911ca1e99fb59fd328731e7accbccc2893",
+   "status": 200
+  },
+  "https://wowforevertierlist.com/pvp/battlegrounds": {
+   "hash": "aa358338137589636e5a114e9a5d8610edf2469f34b7e5b1ba86caacc3cfa52b",
+   "status": 200
+  },
+  "https://wowforevertierlist.com/pvp/battlegrounds/alterac-valley": {
+   "hash": "002a566f9cc82b4b2b0a9f4b90e52890c7c7fd62f7a9814ce2c4453bc66a1f68",
+   "status": 200
+  },
+  "https://wowforevertierlist.com/pvp/consumables": {
+   "hash": "e2ddb55fec4084003585a46f7a8f4b3d91928e449b214469a15942e3952cf099",
+   "status": 200
+  },
+  "https://wowforevertierlist.com/pvp/honor": {
+   "hash": "7b40e54134621da62eda8d68b59e46cc21d5901d0b171df99d32044944f79bc8",
+   "status": 200
+  },
+  "https://wowforevertierlist.com/pvp/world-pvp": {
+   "hash": "893d300d3cde4817291c1f3674447426fdbb3a89da15b6b02b285f71d6110ec4",
+   "status": 200
+  },
+  "https://wowforevertierlist.com/travel": {
+   "hash": "c8365a5012163f7647e87fe6b16f616df6cf3298b521ae0ad310ae2480586970",
+   "status": 200
+  },
+  "https://wowtbc.gg/warcraftforever/bis-list/": {
+   "hash": "e6bf68e6c79e1310c28d2c1edf9bf9cf43b549c1de907bbe95601b4a74a35dc8",
+   "status": 200
+  },
+  "https://wowtbc.gg/warcraftforever/bis-list/{spec}/": {
+   "hash": null,
+   "status": 404
+  },
+  "https://wowtbc.gg/warcraftforever/loot-tables/dungeons/scarlet-monastery-graveyard/": {
+   "hash": "dc613adb924161f92408e468f383bc507c382f97941ed8d350f7dd5abed3f909",
+   "status": 200
+  },
+  "https://wp-prod.icy-veins.com/every-gathering-node-in-wow-forever-can-drop-a-scarce-material-youll-want/": {
+   "hash": "058bd7c542b98270579ac221bc5274d6afc6547e544b430b6c6a6528558e7fdc",
+   "status": 200
+  },
+  "https://wp-prod.icy-veins.com/new-professions-that-could-be-coming-to-wow-forever/": {
+   "hash": "0f57aa9eec63ed244a4fc71cbeabc5b5ba840b51018058cd90711e73f415584d",
+   "status": 200
+  },
+  "https://www.curseforge.com/wow/addons/polestar-guides": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.engadget.com/2006-03-21-the-rising-cost-of-respecs.html": {
+   "hash": "77f24c9ac036768a995ec70256536ba35917fccaa4c4866371ed3d5d03831cd3",
+   "status": 200
+  },
+  "https://www.gfinityesports.com/article/the-best-profession-pairings-for-every-class-in-world-of-warcraft-forever": {
+   "hash": "4fe7723b5bf0f4fd8e6efe621b5334dc53757b400bfce05d0d0d2ab1c0866e43",
+   "status": 200
+  },
+  "https://www.gfinityesports.com/article/world-of-warcraft-forever-leatherworking-guide-1-300-leveling-trainers": {
+   "hash": "acd39c355e5e8724422688ae5fdd08dfa2a5e8caa408947582986bb4606b2733",
+   "status": 200
+  },
+  "https://www.gfinityesports.com/article/world-of-warcraft-forever-roadmap-guide": {
+   "hash": "b14c5b81193e9a30af0f80e3c36444cce3711e1776fa5ae24e56e7c4fe4bd466",
+   "status": 200
+  },
+  "https://www.gfinityesports.com/article/world-of-warcraft-forever-tailoring-guide-1-300-leveling-trainers": {
+   "hash": "ecabfdde88f86fc721a574904c4271436a2b153206da8cdaeab54dbd790742ad",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-classic/pvp-honor-warrior-rare-sets-alliance-and-horde": {
+   "hash": "0afdc615681b1b0f779b1d5c1d438122c1015f057899f8e2035dac1b5553c4ac",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/affliction-warlock-leveling": {
+   "hash": "f133866279812d36f9ff6343e63c0cd16ecdb21f7bf0ea8265ed498edb85f3e4",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/affliction-warlock-ranged-dps-pve-stat-priority": {
+   "hash": "5a78e97244b220348bc55965a37a82d26d785a809a9c772c38b84f7e523173fd",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/arcane-mage-ranged-dps-pve-stat-priority": {
+   "hash": "bd6c1b804290664e80a9e45bb22e4bd9e80d93df8cc8064f239eda473eb9f3de",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/arms-warrior-melee-dps-pve-stat-priority": {
+   "hash": "b347fc4eb19d93edc04ab616db3d26aab9317340375d31a924d0ad0c83c678ce",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/assassination-rogue-melee-dps-pve-stat-priority": {
+   "hash": "23968697aec80c161383b835b4f20860f440495d432a122ce86fdd4d1e4716b1",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/balance-druid-ranged-dps-pve-stat-priority": {
+   "hash": "7a41e1e941ca1487fae52382bc8e3a0ac5f28d61426a6a486d96f81030be8a2b",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/beast-mastery-hunter-ranged-dps-pve-stat-priority": {
+   "hash": "be2b96f1c115e0944ee66d2b7f8226ca34c29b28a0c04cc98479ba338c6c2a14",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/demonology-warlock-ranged-dps-pve-stat-priority": {
+   "hash": "0ab9a52ba0f8f767cee5939476168e809243dc269ebd83e36573934155b9236c",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/destruction-warlock-ranged-dps-pve-stat-priority": {
+   "hash": "85f5b83e4f9641d94b60de3c9e35460382b08b3823763b9ef96cb03e877e5910",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/discipline-priest-healer-pve-stat-priority": {
+   "hash": "93a59f534e0a35d3374900f815d768fee3f0502c2b4c6fde646cec3d42d503ac",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/elemental-shaman-ranged-dps-pve-stat-priority": {
+   "hash": "44fc919ba673b163af3b3b4573ef31a6738f4441feb7195111a3941a2378e154",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/enhancement-shaman-leveling": {
+   "hash": "6c630ec302b08b8e488d3ac57d3ceb8cead5451d2cbd0967b45cd8b030403db3",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/enhancement-shaman-melee-dps-pve-stat-priority": {
+   "hash": "809b55aaaeddb742aed544a43ef252dcc473d59e02bc660f4f84d5809c6123a8",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/feral-druid-leveling": {
+   "hash": "01d8ad737b181b9a6f89b583c77ea8b812fdd9cadff39b5e5c9bad4d071b3690",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/feral-druid-melee-dps-and-tank-pve-stat-priority": {
+   "hash": "5efc9986786058808cb48057fe728c04e9606f0ba9a11279d3c905b673ebb0f6",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/fire-mage-ranged-dps-pve-stat-priority": {
+   "hash": "2e3e4bab7f12e62b5c2105f1702faabd1823307dc3294a2e38bbf65db87a93d9",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/frost-mage-leveling": {
+   "hash": "0025ea06b69aac914eba68da96e811e0a339ea1b1c328ad4ad4e70465762bc20",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/frost-mage-ranged-dps-pve-stat-priority": {
+   "hash": "a8c4c270ab096f982ec6416e44ac6f928af2f0fba0d5c4976d3d349bc2b3ffb5",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/fury-warrior-melee-dps-pve-stat-priority": {
+   "hash": "80363b6d0d57bb44c1c19dacf1914becfa9c6eca33fda1ea5f14b201d0f39544",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/holy-paladin-healer-pve-stat-priority": {
+   "hash": "15dada06d4853b38c1545778452b71160e17920bdc4526631df726e6c40cfe8f",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/holy-priest-healer-pve-stat-priority": {
+   "hash": "42176c05b4c4f231d5ed8bef1a6b901d9157a685c3554a81eb00dc417919d54a",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/marksmanship-hunter-ranged-dps-pve-stat-priority": {
+   "hash": "b6f0e81486bd1ef406440f421e7b9333b9b4bf27329bb723aa4dd29505ad8a83",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/news/blizzard-reveals-an-interesting-stat-about-wow-forevers-average-leveling-speed/": {
+   "hash": "56db5ef9f5059cd86d70577b2ffba6ae4a0c3210cbd2a38df1378009fdefd7e9",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/news/blizzard-reveals-how-leveling-will-work-in-wow-forever/": {
+   "hash": null,
+   "status": 404
+  },
+  "https://www.icy-veins.com/wow-forever/news/nerfed-experience-gains-from-low-level-mobs-in-wow-forever/": {
+   "hash": "367ff5212ec4bf375a39d4e6973a2d4960849db1d96ce0e739b0b4990b1c3cf3",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/news/ranks-honor-rewards-how-revamped-pvp-works-in-wow-forever/": {
+   "hash": "815a81984b6d95ec561e4589e3b80f43d2f0a01ba8e91c0907aaf5a96ef502a5",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/news/stop-wasting-silver-early-in-wow-forever-if-you-want-your-level-40-mount/": {
+   "hash": "6859f84e15f9aadead70446cc84ef2cc03d659ad986a185327e993243bf348f3",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/news/wow-forever-is-turning-scarlet-monastery-junk-loot-into-real-gear/": {
+   "hash": "99ed83022b2a79df62c5b3c92a302aca3be0cf2858292d70ee576938c38fb6d7",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/news/wow-forever-players-say-layering-is-interrupting-quests-and-pvp/": {
+   "hash": "95d9b679ce4bc83575b6c2c194557e88681b6a99fa7fb7150a131f11b469a83d",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/protection-paladin-tank-pve-stat-priority": {
+   "hash": "9655a2c37f8f3feebd9e565ab794434390fc3307532dd3b48765c3ee7210657e",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/protection-warrior-tank-pve-stat-priority": {
+   "hash": "f818485586ef046094b6de7df989fec29aae248f51f7371307ad4730d44dbe6b",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/pvp-overview": {
+   "hash": "586d24bc07a146ba9bf43b2db2b901e8187642745df0d7f5c7f693ba38a29b6b",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/restoration-druid-healer-pve-stat-priority": {
+   "hash": "e0138692cbfbe2ab6d014fc85027d8bc3c1becec27f8320691435329f443e027",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/restoration-shaman-healer-pve-stat-priority": {
+   "hash": "b126d2ba21b4edb095022fb17e964a05b925447e1df702421d835c96a2167e90",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/retribution-paladin-leveling": {
+   "hash": "987f4f63e3e8810f5be63dbe12f2252021763f4ec6fee1794d0f270becf2d7f7",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/retribution-paladin-melee-dps-pve-stat-priority": {
+   "hash": "93a4dc8784a03bc1090e2694744c85138c2b865e29b826cf6aea53d4979323d4",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/shadow-priest-leveling": {
+   "hash": "98902b1dee881a929ff5fb88184a6de839cd39a604cda7d714960014ac1152fe",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/shadow-priest-ranged-dps-pve-stat-priority": {
+   "hash": "2faa7c17a05b59a82f6d993c1489a672d4e4c9705d69729196d08a660bbb9dd0",
+   "status": 200
+  },
+  "https://www.icy-veins.com/wow-forever/survival-hunter-melee-dps-pve-stat-priority": {
+   "hash": "74d0de30d1c625eaa3d3198401f50fc3080cd0feea1c5b3339af17355895dc03",
+   "status": 200
+  },
+  "https://www.iggm.com/news/wow-forever-auction-house-changes-delayed": {
+   "hash": "f41179a50e1a4d41ecb433f14feeb5798d0c2475b90f60a293be2febc2c1ad3e",
+   "status": 200
+  },
+  "https://www.iggm.com/news/wow-forever-dungeon-xp-changes-and-debate": {
+   "hash": "55ed74594b0ddb8d551d07408cb7ff82a8e19e29326f407b0901ad97e90cdb4d",
+   "status": 200
+  },
+  "https://www.magicgameworld.com/?p=149403": {
+   "hash": null,
+   "status": 0
+  },
+  "https://www.magicgameworld.com/?p=149466": {
+   "hash": null,
+   "status": 0
+  },
+  "https://www.magicgameworld.com/?p=149974": {
+   "hash": null,
+   "status": 0
+  },
+  "https://www.magicgameworld.com/wow-classic-important-enchanting-formulas-sold-by-vendors/": {
+   "hash": "2657c7a0139fb0dffbaddbac3d34a45d108e0f21fe173bc80ded9b3bff05f8f0",
+   "status": 200
+  },
+  "https://www.method.gg/wow-classic/list-of-all-wow-classic-consumables-enchants-and-world-buffs": {
+   "hash": "0f42402f0cc3aea97bff2646e716ff4266bc66ecca1e3c77ba47734c63eebb41",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/all-class-spells/druid": {
+   "hash": "f0240d0800fcdf2457092c1f62417c3042d877ef58153c4095b1eddb8c46c898",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/all-class-spells/hunter": {
+   "hash": "5c8b91ac82b85da4d5adf52baaef125f26012b24cfb78f738733f3df5304a8f2",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/all-class-spells/mage": {
+   "hash": "ec60f1f78d13f04c43482dcb85e5b3f6b7b99a3ae2041120c1531d68ad6fa10a",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/all-class-spells/shaman": {
+   "hash": "a80bc8fc92282c65e6d889a1578c93e307818a7855e668d37de755be289aa5a2",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/all-travel-routes-in-wow-forever-boats-zeppelins": {
+   "hash": "bdaa64b5de39efe7b4a75364a376d047cabaf7862e913c24e34ae92a99a7f8d0",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/affliction-warlock/bis-gear-and-stats": {
+   "hash": "84ba8fa57dab72bc4198bb219632def787da72a82ff5e75d61e0529d57b4fd91",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/affliction-warlock/enchants-and-consumables": {
+   "hash": "84f85ccec0624d6956b67fa727294194cd17ee05c4a1debe0137b4a4c9e2b415",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/arcane-mage/bis-gear-and-stats": {
+   "hash": "162205ed11e3c769879d348323e571d224b37de7172b53d364d4adb16f483d3b",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/arms-warrior/bis-gear-and-stats": {
+   "hash": "cc2af490e5c00afe70a290ab84fde42f750f6e009b5e5ce913a0a5bf2bb72d80",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/arms-warrior/enchants-and-consumables": {
+   "hash": "40b3302302d50ffc6ca468f2b5090b264cc4caf41fdbc7d922afdb89113a9066",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/assassination-rogue/bis-gear-and-stats": {
+   "hash": "da9c19df71b51563566154e387ee4dd624de49cd3364112fa3d916329c43d906",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/assassination-rogue/enchants-and-consumables": {
+   "hash": "7d4942f6f63b341cefe9c9681334e751fc019c4741c463c940019b1a21102853",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/balance-druid/bis-gear-and-stats": {
+   "hash": "2ff4c7cf77bb109b4e1e857b083f65aa3bb1fa1d469a6fc364d65133e53bf7a4",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/balance-druid/enchants-and-consumables": {
+   "hash": "91eba118f9ba9cc6fa755b63d96c5119203ed5b2b6e640ccbb9058b07f089d43",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/beast-mastery-hunter/bis-gear-and-stats": {
+   "hash": "557fee26e5ab1fb51d894d6178c5d76dccd4285058a092659c2ff73a4e1858ac",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/beast-mastery-hunter/enchants-and-consumables": {
+   "hash": "8475195d001156a7af910d555e6ac2bdaae914a7eb457a808fd115ec317f5222",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/combat-rogue/enchants-and-consumables": {
+   "hash": "b69ee81662b4cb6bfe9eb086da4da49b11abeef8ec228277746717cdbebf11d4",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/demonology-warlock/bis-gear-and-stats": {
+   "hash": "ca8fe5abebc40ff407d07627bce8f8d5a49f4ec605d795a205d6301631caf6b8",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/demonology-warlock/enchants-and-consumables": {
+   "hash": "017f658cd7a6463061d60b6d3f1fa5dc7d7a148b2e72aad635f31c3ddc9ab098",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/destruction-warlock/bis-gear-and-stats": {
+   "hash": "9b11acc0e31d0d722170451b1e9c16ce7aa547055486c956c683dcaf0a4150b5",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/destruction-warlock/enchants-and-consumables": {
+   "hash": "ac1874dd5476541458900f4a4e7188d4903cb1aaef36fc3efa291962753edd98",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/elemental-shaman/bis-gear-and-stats": {
+   "hash": "43113f3ee36c09c696e95f458095db042403ea1ca0ba8278ddad3f323992ccaa",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/enhancement-shaman/bis-gear-and-stats": {
+   "hash": "b04fb46baf8109e6d1997e9a8cde4802885ca2c0dfa17ab24d399af4e4a3d885",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/enhancement-shaman/enchants-and-consumables": {
+   "hash": "35e23288d188c8a65af420aafc7d9b7a4b33d4d124a33f5a06aa9a1d910fb010",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/feral-dps-druid": {
+   "hash": "e9c16eaa9ea4a1a348d11cf2b0eebee9e0f054a4c873ab972c4451b093b790bc",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/feral-dps-druid/enchants-and-consumables": {
+   "hash": "c20d8e18063992675392344bd2843edacd7dba3e4699270403508dd7f487d94c",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/feral-tank-druid/enchants-and-consumables": {
+   "hash": "467b8f9539eeb0064a4ee268bcae7112f59e4ec8a07b24317e2c7708b0ffc22c",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/fire-mage/bis-gear-and-stats": {
+   "hash": "10f5085cfddec8cce4eaf4002744a0c30805a301a154eb9483b88a1017a552b9",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/frost-mage/bis-gear-and-stats": {
+   "hash": "920a96e2465cd7ae619ff2fabaebfb5b3f2389ce4d1844b008dddf811743debf",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/fury-warrior/bis-gear-and-stats": {
+   "hash": "aac00b22033e243d06dc53ec53acb6a73ac224e9df44fcb6f4a91966896399be",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/holy-paladin/bis-gear-and-stats": {
+   "hash": "1a34872b6281373b671f6deb7f87b863014f00d98f1c80fc5931503a927c5975",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/holy-priest/bis-gear-and-stats": {
+   "hash": "eb7ce5dc305750b5529c8e041d05be69576c084d37311434cbd142554a06576c",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/marksmanship-hunter/bis-gear-and-stats": {
+   "hash": "800639c2de0544e8e602caf9886ddc9d7a161fdc46ad7fe014ebeea08845e6d7",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/protection-paladin/bis-gear-and-stats": {
+   "hash": "db1911cbdd56019cb841a0fcccd39c6813358efea17d3d357456fa93768158a9",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/protection-paladin/enchants-and-consumables": {
+   "hash": "9dc3a0220549c41a2157a5680b9d83d797edca583d2541d03abbeffa94bd606d",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/protection-warrior/bis-gear-and-stats": {
+   "hash": "269fce486152c2ae7c649f6381fcf6c0cd50c15eef399066f26000b67230ec2a",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/restoration-druid/enchants-and-consumables": {
+   "hash": "e3010635fe715c8413eae1cfc719bdb5fe977b3124def8a621799f193d48e136",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/restoration-shaman/bis-gear-and-stats": {
+   "hash": "8285528abd58460c2d9926d0b2a4858dbb182da15f193663d5d39c9c9fd4fec5",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/restoration-shaman/enchants-and-consumables": {
+   "hash": "dd6aed81f3d0819a05277490633f2e1ac9e46ac4c4a8df47edf0dbe8b2e4eb93",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/retribution-paladin/bis-gear-and-stats": {
+   "hash": "563eef46d503dcb354bab6a37111c1f57d234ec0d3f1c26964e1b294eb51d885",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/retribution-paladin/enchants-and-consumables": {
+   "hash": "3c8c70bb11e4c4db7bc68763cea0963e6b7f4f5829c2a73c12e804a7bc638260",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/shadow-priest/bis-gear-and-stats": {
+   "hash": "13d66f6a0affa1fb45a51c8ccecdea4c5e4c6a30454c16e0b8ee51a3de16737d",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/subtlety-rogue/enchants-and-consumables": {
+   "hash": "89cf0adb4cda6f574ff5f725289db6efaac7b3efa4aab288f33545c8bf3bb912",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/class-guides/survival-hunter/bis-gear-and-stats": {
+   "hash": "40db40e73dc0f3e67a4b571906b29b8edc0c488137b5d3958bc68de46441bb38",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/blackfathom-deeps": {
+   "hash": "6973872eb54b21441c414905ebee683d1e667e2a26b87fba831ea2c1b3b00a7c",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/city-of-dalaran": {
+   "hash": "9068fe7a4cd1f22e6ed163c3d2494e49c95655bcf529d72f6a6b0794cf18cb9d",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/excavation-site-wetlands": {
+   "hash": "c0248d3820556d1379e9c79e099c130f49905394a76b5df7508dfd818043f835",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/gnomeregan": {
+   "hash": "479bd535aaf64990930ba8a189b51ebd0fead362032c16815a0594f04dfb8428",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/hall-of-thanes": {
+   "hash": "d34015cb0c906845b3fa62af344bdaecfcb281d4a8f7970654412c03e319ca0e",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/kroldok-stronghold": {
+   "hash": "f03080d89154e10626ed8033b3b7dce08dd3e38a77721903acd039aa3d9a100a",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/ragefire-chasm": {
+   "hash": "87ec5685ba40c7887bf3ad909940f58e8f1cf6f8dd3fc44428eee8bea288c736",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/razorfen-kraul": {
+   "hash": "d4d358a06c7e2a03d437e56f640a488bbdedebec5ac2b5680a9c7d9111383ab8",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/ruins-of-lordaeron": {
+   "hash": "2646473ca24095832cb42a184e699b2d12c20aba827d49bbae691c7bd0077316",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/shadowfang-keep": {
+   "hash": "600db7b55d3ffe29e6929aeea0c7ab02c6674135bcc51225129fd74b7c0f08f1",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/the-deadmines": {
+   "hash": "0b1b61429bcc877a6dd6300b6349eaf5146c7945921e2fb4223aed57d6d2ecfd",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/the-drowned-city": {
+   "hash": "db9b97fa18837f22d6c7ddcced627e50284b7bb0f5ac7f3fcdccc63572fa4699",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/the-stockade": {
+   "hash": "bd5348aac243040e2688d9d9c5756d3365013e92c3f28d3ade0f6aca231dd208",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/dungeons/wailing-caverns": {
+   "hash": "ecea7ae7c724cf071ca24debd973a606b449e9f94dd383c4059818ef4d91b416",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/how-to-get-a-mount-in-wow-forever-cost-requirement-and-mount-options": {
+   "hash": "3a4119c65c83f6712545caba0be33fe170caae5b38e0f9bd7ac7b20c03a6bc7c",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/how-to-get-waylaid-crates-and-merchants-favor-in-wow-forever": {
+   "hash": "237c68e9716ebfe0578c92c49cd494901e2c4d38030ec26a5bbafa66075b928c",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/itemization-updates-in-world-of-warcraft-forever-expertise-spell-damage-more": {
+   "hash": "c39a994501678e047e0bb0f2638f8748dc17ed7842d5d6709f00cc3085827bdf",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/list-of-all-consumables-and-enchants-in-wow-forever": {
+   "hash": "fb9d9a8ab9d8a9f81af9b70d7a9e665acbbe7c81a976c259249eda976f24fb96",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/new-pvp-ranking-system-explained-in-world-of-warcraft-forever": {
+   "hash": "66308f84919bf46b08a4314ee15a404a90eba88604233a0b7abcac2905e51dc4",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/no-ptrs-and-new-datamining-restrictions-coming-to-world-of-warcraft-forever": {
+   "hash": "8084ed5027192b6b76b9bbb8994f4c0fed6b9847f0331773fb3919a2816add91",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/the-best-way-to-spend-your-legacy-points-in-wow-forever-best-legacy-talent-builds": {
+   "hash": "747bbe1f755becf20789ec822d87114e74d390849768594e7992f1dcc498aed9",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/the-best-weapons-in-wow-forever-from-levels-1-30": {
+   "hash": "f18c70f24b6c990703671807615bd71730aa34a61aae42c79164cecaf3445ea6",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/the-fastest-way-to-get-legacy-points-in-wow-forever": {
+   "hash": "b64be65eb5da202992ffd9a8142d635ebf3a79c9fd0f8ccd3ae4c9118f9ba962",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-druid-leveling-guide-and-talents": {
+   "hash": "74622959484435cc52e84e402ea388895c51ed289d701284b7069cd212676296",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-dungeon-xp-explained-and-all-dungeons-by-level": {
+   "hash": "a0a11ecd55c0ce09f05aaae7cffcc36066387fc8fc74f0deec62f34666988cf3",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-hunter-leveling-guide-and-talents": {
+   "hash": "31f86ebbed40ec534dffe29a58f7e73c842e0ddf9834528408ba64a2e11fdc31",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-mage-leveling-guide-and-talents": {
+   "hash": "df4dd20af513f88d5dc774bb8b5f76abbae5e0bf3d777f5c2c0274a1d1850e0b",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-paladin-leveling-guide-and-talents": {
+   "hash": "645c04f3e116b0dafb0824a4ed2c22b46b092c4252b53948fc5030ce2107cc24",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-priest-leveling-guide-and-talents": {
+   "hash": "6c5ab2d32916e5011baf64b55313f10f6cc779b95864fea8e551717a055ef310",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-raids-a-look-at-barrow-deeps-hyjal-summit-and-onyxias-lair": {
+   "hash": "7429ca29eda786db5097c95678e7052b5e9c4d8db5f09be173f48003e368a3b1",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-rogue-leveling-guide-and-talents": {
+   "hash": "82c9feccfce00f9d183d99e77f03f1ff403ed506abc80ab0ca52c9a770d1e293",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-shaman-leveling-guide-and-talents": {
+   "hash": "72ff948b3c71b636385e2fdd545be8d19a6fc71b4cfdda8cfd76b11ce4ac3dd9",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-warlock-leveling-guide-and-talents": {
+   "hash": "85715a8ab75e146f11bb298b6af0e57d9c917e0731b92f1585e9e03befe0e3c1",
+   "status": 200
+  },
+  "https://www.method.gg/wow-forever/wow-forever-warrior-leveling-guide-and-talents": {
+   "hash": "092770a84b65ee1a080bc2368a1ea8d3107e8cb9dc9a7d2d665674becc53f458",
+   "status": 200
+  },
+  "https://www.pcgames.de/World-of-Warcraft-Spiel-42971/News/WoW-Forever-Schwarzmarkt-Auktionshaus-1554643/": {
+   "hash": "79ad465bb82eb96fe4b74a03ab6be8ec905adef73e013a9313b70d023978adec",
+   "status": 200
+  },
+  "https://www.pcgames.de/World-of-Warcraft-Spiel-42971/News/WoW-Forever-neues-Loot-System-1555032/": {
+   "hash": "3fd0f8abccd78ba402641f71c6497a331123a08bcce59ad6d471b469cc83f790",
+   "status": 200
+  },
+  "https://www.pcgames.de/World-of-Warcraft-Spiel-42971/Tipps/Zauberheilung-fuer-Heiler-Classic-Vergleich-1554926/": {
+   "hash": "dc8b67b05f53fae3b73dc2d13dfa0954009eec7f93d5c3eddf5a47a7b951fd40",
+   "status": 200
+  },
+  "https://www.reddit.com/r/wowforever/comments/1xvzhj7/xp_hotfix_also_apply_for_all_group_in_the/": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/": {
+   "hash": "2e613acfe422b5adfc2accd50322dd7a067335ca4bfe2143149a8444259f9450",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/arms-warrior-pvp-guide/talents/": {
+   "hash": "7ce20b11ff3c7c884d0915f55c8542da9ef01e8bb3e2fcb2f5ff091d76d1dd7c",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/demonology-warlock-pvp-guide/talents/": {
+   "hash": "79f605165ea001d345c8e9e7588b31b5daae4c80c5a5d07fd8b5483ff07b0cff",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/discipline-priest-pvp-guide/talents/": {
+   "hash": "b10a7d9d9a58ce8fd1340c2254410756f9cacdf16ffe8c19d37556e68d5daf44",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/enhancement-shaman-pvp-guide/talents/": {
+   "hash": "ff1dff49182d2281096f87068e796546d8f5b1e17c0118fd96b95f34d181d89c",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/feral-druid-pvp-guide/talents/": {
+   "hash": "ab92b19281d9be17c734cee807d71d908ca765e0cb9ffc1a6cf8d63be3e02cfc",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/frost-mage-pvp-guide/talents/": {
+   "hash": "3b32cb08022160749713da5943d8a1bccf162d5c008c6f41948bf9aef0c414dd",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/holy-paladin-pvp-guide/": {
+   "hash": "bc0cd18d196f5f8e6b3222c79490d4812e1b9af1ef7743c1d287e55ac7e82b36",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/restoration-druid-pvp-guide/": {
+   "hash": "3aece196fd50d889c4b520772d8bb454bed19ed32cc84539b30b2d466d85dfea",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/retribution-paladin-pvp-guide/talents/": {
+   "hash": "56e97a6e0c0d97285315040c26183bff43a62625673d879a52ed0fd7fb31510d",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/shadow-priest-pvp-guide/talents/": {
+   "hash": "45bb405addecf89bf57a8eb9cd4520aef3fc1b45d66e683fd0e7dbebbc42d12d",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/subtlety-rogue-pvp-guide/talents/": {
+   "hash": "8e5589c6da3c2ddb0a0d28c730da0340046bf8233a5f0f96b3a8f0e1bc0bb4c6",
+   "status": 200
+  },
+  "https://www.skill-capped.com/wowarticles/forever/guides/survival-hunter-pvp-guide/talents/": {
+   "hash": "7f62a2fb3dc7ebbe0208d548a9d6cec619837f75f3785da18090296d335ea3b4",
+   "status": 200
+  },
+  "https://www.tentonhammer.com/guides/auctioneer-guide-page-2": {
+   "hash": "0ac9368aa45d512ac41bace608c1b461b72b12b65c6196a6d074ad306891e959",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/content/wow-classic/blizzard-sets-max-instances-that-can-be-entered-per-day/": {
+   "hash": "59cd9065b3b8e2dcc8011891088287165d30128124514295a6522915a9014cb1",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/content/wow-classic/wow-classic-1-60-grinding-guide/": {
+   "hash": "26dc596e10075ed3e6fbeb97e7c27f3c6f898677a3e90922a2be0d35e418311d",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/": {
+   "hash": "c58ec5300a30420a9d75ade1b89008e4c0b051b7517892be0256fa6c8483bc9a",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/affliction-warlock/": {
+   "hash": "ec0d03e8f103bd53b15db9eb39884132f317eec280afc059f56b1d62860431ae",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/alcaz-island-prison/": {
+   "hash": "c33de4879e7695984fd8d437674d5bb648129ba33cad4dff3eb5389f9e690c8b",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/alchemy/": {
+   "hash": "a462cbf58197621b01649f0c54ce1bff9b98eb8c4a38d09fad76b6a0368d4235",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/arcane-mage/": {
+   "hash": "da4b0a462f683c6888e20fd9160d09689959385d0787dbdfa7e165eb504bc43c",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/arms-warrior/": {
+   "hash": "0a8517990e3f8dff58e1902f51512eaac1b95bbe747f347b5ad522b7466812e7",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/assassination-rogue/": {
+   "hash": "c8dfbb60e33deac6d5a9d486656c1104494eb444c2bdfe70e814c4e7b666659c",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/balance-druid/": {
+   "hash": "934d3afd75aba50dab289ae7d7ef5cb74f2f50489f568de018c0fbb4da5efbd0",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/beast-mastery-hunter/": {
+   "hash": "fe674b8a93222dad3ee3c5d3eab9e42e4fe81eca4ed728e95441719579ff22f2",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/best-hunter-pets/": {
+   "hash": "9d4c1ca3a044c9700fafecdabdd1e0e8d8ab335532dadee2b1d8dd9dd5085cbf",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/blackfathom-deeps-quests/": {
+   "hash": "76d4de18ae659bbbfee8d1db1153cddde3ae4985ca58c2fad1c3023d6ed58337",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/": {
+   "hash": "23cd673991d01981010db7b071fc283613c69fdb7a609f5d2e228675923541b3",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/blackrock-depths/": {
+   "hash": "b0b33e8574aa265263158f8d75e52633d6abd4211a6cee97951bbe554ec79cca",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/blacksmithing/": {
+   "hash": "1975f8b3e313078b1ee460097fbec5177a15a53f8c0d9ba0a2620a64886f6b95",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/camping-objects-buffs/": {
+   "hash": "5a5a6dd8cf7fd7f690c660661754e6e6f181fea8a962f824b0187727beba2e2c",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/camping/": {
+   "hash": "fb24a6be733d40ada4cd511746a9753dcdf640550fba05d08aca1568ed4711c5",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/city-of-dalaran-quests/": {
+   "hash": "54b5a1a468a463270385cc1edf61b01a1c0ffc7b9e4bb959f2250dde40be249e",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/city-of-dalaran/": {
+   "hash": "cd764b8c5fe469d09ecdc70d66de2dfb36594b8cd744ca6f82b8f4c3e6f6bdf3",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/classes/": {
+   "hash": "09ca03976c2c135f75cf09496d234e286fdec33fd1b8860779a84ac741c692e5",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/combat-rogue/": {
+   "hash": "bc3fd53a3d6831c40d8b9b181e0c4e35391a9a108bd8191c56cae278729fbb21",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/cooking/": {
+   "hash": "edde60ba68f48dbe59c0fefa91c35ac8a1b7d311307232b534b80e4e37a907ec",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/cozy-sleeping-bag/": {
+   "hash": "e72f664786c69b6e65277f0c40665125bf05b01ac249163ddcfa64c4572ea2da",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/demonology-warlock/": {
+   "hash": "1b9129bd9e766d961c4ddf9543aea625e2f160168dde02aac641621a272bce1f",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/destruction-warlock/": {
+   "hash": "c359056977c7030e4dc20758a2be181b506aaddac13796d84c9c1e4cf71420cb",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/dire-maul-north/": {
+   "hash": "9542ae97b365f7edc3e42464456cdddf34ed978afda85cff0b7ea984d881c9ce",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/discipline-priest/": {
+   "hash": "40371de68f6c1ad442ec635f001fc4861803511510726e75e845c5e5b63ed9e6",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/druid-leveling/": {
+   "hash": "a8977f9b04eb3e0d37097f87ba48d590ee90e2a4a66423b197a217c26743d6b1",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/dungeons/": {
+   "hash": "d45d1827c9207d2beefab63d6fc5635c3b59f2b8a226c8501f2f0c076255bb3e",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/elemental-shaman/": {
+   "hash": "2843052ce8360b29533f971cfd426734689f247150dd25fac21060a17c70597e",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/enchanting/": {
+   "hash": "bfaa25086ebf24d9029ec4bc07a1dc7b7face573eafe874b354dc39d24aaefa6",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/engineering-specializations/": {
+   "hash": "490e92fee5ba22f80aab7aeee8d5d8c181b078119549c1bdb1e14068e44e6ebf",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/engineering/": {
+   "hash": "1339ef393128ae3a3397d8cbb819161744d5525e08e3eb9a2380fd91d0ac3fe9",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/enhancement-shaman/": {
+   "hash": "dee397381185f2666eafec588aaf37816654e5820b20c198683d178c20e93489",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/excavation-site-wetlands/": {
+   "hash": "26e8d7db6a8e96ea1a6009e59676611de1d8fae801eadef81ce5114899759cd6",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/experience/": {
+   "hash": "dc6ac40bd8148645cbf768e73e6a12d6f308d3a5002a6c2b86f04ef5cebcbb5a",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/feral-druid/": {
+   "hash": "1649c64011f23c88d8b2b5c6e2f2dd55489eecd6b6aaba4f7d295515588f1423",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/fire-mage/": {
+   "hash": "fe3191b8549738219dfb081202c435c7fa50f8367f48a7d65cb8d94c1213c8f7",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/fishing/": {
+   "hash": "50219f05145bb38145d124c5e4875a2e0eef74fd598fcaf18314cb57449be29d",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/frost-mage/": {
+   "hash": "7f72a3259f6ecfaadf705949227b44ec1b85d3b2bcd8619fcca1239fd293c28b",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/fury-warrior/": {
+   "hash": "6a4193828a4417042d3516e94ffddd390f16ff5826c2ea59040fbe601e6e7228",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/gnomeregan-quests/": {
+   "hash": "342f00b4d996372d4288c705f4a6264511fc65171a3cbbeee6428c46d37d3d99",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/herbalism/": {
+   "hash": "4f9e553457c80426044838eb09beb1e1771d83fee68b755590c8be808d93ec3f",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/holy-paladin/": {
+   "hash": "8266c5ab2931f455a1a46f54456176e3569c69378c3f527580907ca1a38706ec",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/holy-priest/": {
+   "hash": "12c8326f409ead5599d5b22ff8399678ca09963d572cb6962837f5811d087298",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/how-to-get-to-the-riverglades/": {
+   "hash": "2a6eb9ced5737baa61b859fcaa41e41fd393fe38d0ed566901353cf02a44ea84",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/hunter-leveling/": {
+   "hash": "2034aa9678cca5a25b3b3300329d5f49ed35fe833df239613a1c9261cf15c0a0",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/hunter-pet-families/": {
+   "hash": "f9e578ade772b28a6c25479f5fdd233dae2e08d41a3a9cd2da672a1c7a3a1b25",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/kroldok-stronghold/": {
+   "hash": "3a362865db9db19112dab02e94a5f2d524499a2a7fe3f74238ca4b75e21d05e3",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/legacy/": {
+   "hash": "863b70413209de4908b390ef44b72bace91194f03c90748144d3b33730c22db9",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/mage-leveling/": {
+   "hash": "3ffc3f38f801020c3b5faea17df5b43a00fe166693049bac9b858ced7a5995d5",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/mage-portals/": {
+   "hash": "ebe4d4f8e101c7510979fe80abb2980dd91a49491adf24689f6048d7241ecadf",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/maraudon-quests/": {
+   "hash": "d731b50b8053c0f44b32c9ed7ecb890f19f776f99602e7a6b8ae5065e6a26b14",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/marksmanship-hunter/": {
+   "hash": "29d99ddab5bd92078e955fcf65c6078072c3995729ff57f7b961f508c03b2b89",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/mining/": {
+   "hash": "149b52017b1ea4674a500c25514da9e9ea5ce682c3583dcd89842d75cf526c73",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/paladin-leveling/": {
+   "hash": "0475a8a03556f592ae2ab50b44288d05db996efff998ae6a8dbfa3a0d954c7e3",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/poisons/": {
+   "hash": "547be07f436c436f09c8243cb7f1e978ad7b352caa5b8363ac8ea090aa74a39b",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/priest-leveling/": {
+   "hash": "a633913b3a2e13208e8d2bf51ae6a430e6840a08a57237e9b15c350e740363c4",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/priest/": {
+   "hash": "ea3574256fcde1d2fa4ca2b6f1823cdee5b1c7fab94381a99d92ea20eaefddbf",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/profession-trainers/": {
+   "hash": "e55c4a95a31e643872123717d7672b658305553cac8d1b877b8b8597cf178c0a",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/professions/": {
+   "hash": "781dfb2042751eb448e724b1123ce6a4519030a4789e2287e06fac0758d2133f",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/protection-paladin/": {
+   "hash": "5fc21775107f0e6a8c55117c075ed3c5f0cf70e126aa2111d24d2213f6f47bc4",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/protection-warrior/": {
+   "hash": "dc26a5ad32de706452e2a7fc58ef2d2b330ac81b8f8ac661ac7be489c471fcd3",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/pvp-vendors/": {
+   "hash": "2ca68b1c0c99f0a20b4efae76289e227d306053343de2d28665159d9ff2029a6",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/ragefire-chasm-quests/": {
+   "hash": "9ef9d698d3d1dc90b800fba8b11f2a70fc6f339e2189c46bf0232f1e0724efd8",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/raids/": {
+   "hash": "e23db5e3b1c262c3351abccee27288c3cdf26110b91b4e42dcb401d478de4fa0",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/razorfen-downs-quests/": {
+   "hash": "79d8e25c53f67f5ee3e39da1eafa72911635adb38ec1bc3a58a7fd8ecac99f58",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/razorfen-kraul-quests/": {
+   "hash": "75081c9eb8878117ddcb06ac6e56281fa895354dd8c6b12122ddde0fe21a7708",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/restoration-druid/": {
+   "hash": "2df96da2cac552083b1805b1117141664fd628265353f1ce959ac87d654056af",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/restoration-shaman/": {
+   "hash": "dcfd743d9de65115764c12b35c2ac581e502addace8db62adc8c8b02790290ac",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/retribution-paladin/": {
+   "hash": "9730c594d4339122688cace2f45625dcef40a3d0076d7c99d327f4dcf5f9a8ba",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/riding/": {
+   "hash": "6e3112b8cdfcde5c8c13fcedc60d8b1531440be1c825cd2df699b6f0c07e6e45",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/rogue-leveling/": {
+   "hash": "6abbf0c7ab354ee0f73efee90cf9e56d553e1a36f8440cfb4de79a1244c986d6",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-quests/": {
+   "hash": "6557d8a2a542a7acbd70034e95ed003f7bb3c9b3a24d38824f48ee114ad1e8fe",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/scholomance/": {
+   "hash": "32d0b11e51494349cb0143fb4f3274abe6ed9f0b17f24c41e38cb8acd0aa1033",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/shadow-priest/": {
+   "hash": "f5ccb7a1d384f2a1bfa79035f22f346bb93957aebd3d8c773d71343d0a00d9ec",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/shadowfang-keep-quests/": {
+   "hash": "ee3de5ba18958a59ee9244805e2845111df5aa5e7eb49ab5bb32de8fd3721431",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/shaman-leveling/": {
+   "hash": "7ddc9b05bbf1baeb547a7832a2166b2a17f5e99cd75cbd774cf182f1e547f9c6",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/shapers-terrace/": {
+   "hash": "4be26dd6b055b816216f86fb6714665d6ba99fbe1db62711f1163fc10bb3bf0d",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/skinning/": {
+   "hash": "da8d141cd2ace38fdda4d7ad489f8833a6efdb1a857288c5fd4fbc044f21ccc9",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/skyborne/": {
+   "hash": "db9627cb67ba556d1e3fded6866de54ade4881de3b0bb8e367dafc29809290c0",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/stratholme/": {
+   "hash": "e9c15b67ec8082a5f928fd89dcd2abd56b6948f16c31fb47e5498d48d117a5d2",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/subtlety-rogue/": {
+   "hash": "f416a72274d6421f91d7634f37b4bf8aa88aa806c4c597985d9707be8b18e429",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/sunken-temple-quests/": {
+   "hash": "d2850465f9fde0d57a0a65475814b5a19bca83330d7aca28d12db27f41ae029f",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/survival-hunter/": {
+   "hash": "9f8772986080802988447135dc4f962f0ae5c9c3da075c6c669c5afb43d2e4ce",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/tailoring/": {
+   "hash": "e4cbdf7283a55228396ce8ec38d8d955e7672546c60f61ae81983a14a5b9a6bf",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/the-deadmines-quests/": {
+   "hash": "2dea45421dc5d2038cd26ea1e9d567060264a0ebb17b66690f534aa1f8e80c20",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/the-drowned-city/": {
+   "hash": "18e9f13a2eb6e1db6586f11f2bf5b2a98f07ac740b680f074afd71afb3924be8",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/the-ruins-of-lordaeron/": {
+   "hash": "19ea8398f03fdde39ddafa2072766220c216ae45a685da0040d935a246a426f6",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/the-stockade-dungeon-map-location-bosses/": {
+   "hash": "85031f98568ad067b5eabc3d05a6b9bd63ada7c9b2be23ef1a0b3a36f44ba152",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/the-stockade-quests/": {
+   "hash": "1f09b2ae9f4ff3775a77507268fadc81f99cfc06f0fe652e428a1a47ce35701b",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/uldaman-quests/": {
+   "hash": "6fa3344f907636d226c75db62f3e7a595341a5704466077c461202bb8ac9814a",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/undead-paladin/": {
+   "hash": "e9a7e6931242e0d3aefa56b0625e26ac82d097938002f0c858a2c06621877682",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/wailing-caverns-quests/": {
+   "hash": "81fe890cb92f3f46fc0db1daba983a22ce2eca0b5dc3acb8f601d6bfda86ba31",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/warlock-leveling/": {
+   "hash": "4c2d767304ab685375766ded72789fbe67cb049542868e4ff12f10ca4ddcc167",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/warrior-leveling/": {
+   "hash": "a498907c9a01d17d5451b69f6d00e6fd6c1d0181d0cc2a5fd2c22e82baa5dbf7",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/warrior/": {
+   "hash": "f1c086c8da683c0b985a9f09a09361925e2f4609e84cf465754fb886d3ebfd65",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/weapon-trainers/": {
+   "hash": "9a1c13343a5f0bcf71c09c74515ec7dc04e9e6ebada6a216040fc209ed4dc8d9",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/guides/zulfarrak-quests/": {
+   "hash": "352f4a11f54979acfc436e8a1c5d53165c17faaec6b4d8a7ec0dfcde991f26d0",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/all-changes-to-paladins-in-wow-forever/": {
+   "hash": "f20a82a7ef2a21ef1e1e0f3843de88db68720e3332653e11225753c4160bb791",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/blizzard-intensifies-their-battle-against-gold-buying-in-wow-forever/": {
+   "hash": "da1c3b4af04cebb1f81e2f433bab56b2ef3540610886a748e4aa05470ca0f8af",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/class-economy-changes-wow-forever-hotfixes-for-november-10/": {
+   "hash": "22af86461846717c8fb914aae6134e7de98739ccb38b701d101de0287598892b",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/cooked-food-provides-an-xp-buff-in-world-of-warcraft-forever": {
+   "hash": "c422f866a8160b9eb73d577c17be5742e0fd726a6c6ee07ea8c7dd9d8d44b5cb",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/dungeon-kill-experience-changed-again-in-wow-forever/": {
+   "hash": "ef1fca7281b989709cc5f24bf848440c0bfc09701537eb8cc90e458bc5b06e80",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/dungeon-mob-xp-drastically-lowered-in-wow-forever/": {
+   "hash": "48674c28d55862dd3a168ca046cded4b58f5f3c5e1a859f207d36c6b88faeef6",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/experience-from-dungeon-kills-is-going-up-in-the-wow-forever-beta/": {
+   "hash": "21d582e45f70b667d3af473dbb0b59283585100846cc6ba653a8e475a780c7f8",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/flying-mounts-wont-exist-in-wow-forever/": {
+   "hash": "a87f103aa9520aafe5e174b7987f0f8b5c179fa371318dbfe6a46d5ed79a8e23",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/forever-world-buffs-now-provided-in-razor-hill-goldshire-lakeshire-sentinel-hill/": {
+   "hash": "4526b5917df18402b0b70e232b378b3b951913dc8beb31a1ca859e00abb4f876",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/help-build-a-better-database-for-wow-forever-with-the-lexicon-client/": {
+   "hash": "65694e5fed79bb3641dbbef1443c6c515ed2f2b75892c2a89c166a7a6ad388a2",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/kroldok-stronghold-dungeon-level-range-corrected/": {
+   "hash": "f4f39f7058cf186d201682f004d26c9f377c4b44f245f46990e90bfd164c0c55",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/legacy-tree-rewards-in-world-of-warcraft-forever": {
+   "hash": "a2591a10b3b80e792890c45c9b282d8e895f40fc125e66b71d8ae8f78b5f199e",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/mount-names-datamined-in-wow-forever/": {
+   "hash": "d7fc6db960f918163d8baf542d7aa0104d623b7c135bb7879d13f2b5a97209cb",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/new-blacksmithing-plans-for-world-of-warcraft-forever/": {
+   "hash": "848a1539c29288bf32c47408f361e2eaa883b41fb56b560ba49b64da183cae50",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/new-tailoring-patterns-for-world-of-warcraft-forever/": {
+   "hash": "3b5c87e11ab2b5aae6b5ae766bc72c8d7a795d56cabf1f1725b2201d2cff5800",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/no-group-finder-or-summoning-stones-in-wow-forever/": {
+   "hash": "5b4bc103ed90ef55533f60c873fc1ea3d84d9510708b20dcdf7c692c0ccb03b1",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/onyxias-lair-raid-will-still-require-attunement-in-wow-forever/": {
+   "hash": "5bf825b0f8e14981de07b408ef2d3822342ae3a44029cd23f3aa4ed1691b4c9a",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/powershifting-is-back-sort-of-hunter-druid-deep-dive-for-wow-forever/": {
+   "hash": "79b13e7897b26b83901ff1cea81a34ec67c7fd3971e3535869b6205c9b5055d1",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/pvp-progression-in-wow-forever-ranks-honor-seasons/": {
+   "hash": "3db8492cb022e55af308986f71ae9b75c387c1e2511faa84fa492f233fff598e",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/racial-class-ability-changes-in-the-wow-forever-beta/": {
+   "hash": "d3b3deaa2c6bf32271a7b3c17ebe8dd877e5c73582867c2a00dda76038a037c5",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/riverglades-mob-nerfs-wow-forever-hotfixes-for-november-11/": {
+   "hash": "10a789d0abbeb199e0e91f953c33de1aa71d46d853e93a83474a9731a4927a2d",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/three-new-raids-coming-to-world-of-warcraft-forever/": {
+   "hash": "239e485fea2f07e2da82da2bcba8ea98b9886cdd3ac3c7943c50a44f0f955524",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/titles-datamined-for-professions-pvp-ranks-in-wow-forever/": {
+   "hash": "23096a4e2e3a8f72cb8550792072433d2621a05c55e79f9f3db23c8bc8ce0e9b",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/undead-paladins-other-race-class-combos-in-world-of-warcraft-forever/": {
+   "hash": "bbcc7ad7091f1a6764f40900395925ab1f23f6d2f1ffbee832b9586180be1428",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/voidwalker-health-increased-wow-forever-hotfixes-for-november-6/": {
+   "hash": "854d44374fa63d314f2a5f6e15892b26250ac8ac2cc614d4b39f021bc505f012",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/weapon-skills-in-world-of-warcraft-forever/": {
+   "hash": "174912d9cdbcf20eaa9de44ec57f039f20c09f98f1ef1a3f5c605f722aeca296",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/world-first-level-60s-in-wow-forever-paladin-shaman-3-mages/": {
+   "hash": "f9ddf0070ca816d39e9b6adc2be1b6b853c8ebf274e4b88984e9a590f291e75c",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/world-of-warcraft-forever-is-now-live/": {
+   "hash": "7d825614631ba443486fd1cf7432d2b7fabe0e49f9844420fcba643197c6f68e",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/wow-forever-developer-qa-elf-races-character-models-gdkp/": {
+   "hash": "924093cfb3293646d3e287ff8f1e164f1e55ed88e634c78ca387402c218a316a",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/wow-forever-players-reporting-dungeons-giving-no-exp-after-recent-change/": {
+   "hash": "e199bdfd6694a160edfb0c1a6d64aaf591a1c2a7b526e20be0410d507a65e4a6",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/forever/news/wow-forever-pre-launch-class-changes-bug-fixes/": {
+   "hash": "3a178f749bd80625fb74a0bb6fb6707318b59d7959c8be214a529f17c9abaf2b",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/guides/blacksmithing-1-300/": {
+   "hash": "6616de5d68712f668ca5c8d361b21a0b0cc325330d2c20f0f0358d82b1e410c1",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/guides/busteas-classic-wow-horde-leveling-guide/": {
+   "hash": "6cf4e0598d2a219a429df115293ad9d4ab2bdf1d58e26f9f0d2c3a19963954ce",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/guides/engineering-1-300/": {
+   "hash": "ff582ae73ffc987abb75df63fc51754b1e2a14937f22551c6c5d56e6b918ff48",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/guides/wow-classic-cloth-farming-guide/": {
+   "hash": "9ced44805f2eba9e5bd31cd849b99faf96f459244291fae8e83b5760f4611a3a",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/guides/wow-classic-mage-leveling-guide/": {
+   "hash": "352d87630e9fa22cb90773ded0590eca803db5d3aa0cc912cb423ac5084527ed",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/guides/wow-classic-pvp-overview/": {
+   "hash": "737a32417c12a6793c075ca5901c72347660886cebdbc9864caf773c9dbf4824",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/alchemy-1-to-300/": {
+   "hash": "a2c5a379ccde938c301e1c8840b3cf73b8b8e22d89a055b24e10284d42689bb0",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/attunements/": {
+   "hash": "8c1b286eca5d34f540069000b41d4cf92388d038412ec12ede38cb241dca98d5",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/druid-leveling-guide/": {
+   "hash": "e3cc011ab09d34a49045976d65eff8c0c0af5c15cf486def24b5c22481aad43e",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/dungeons-instances/": {
+   "hash": "639d8a1aba79af017089e16a2fae549a8fd5f08893d37443fdf0d43e085e8f12",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/gold-and-trading-guide/": {
+   "hash": "1c2e424b47c57066a20619bc4a40c17c5c861e3c335ee44463defe0dd84c9cb4",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/leatherworking-1-300/": {
+   "hash": "5bbfc39020a4a4ed0d796e07d30f5f6d8863442ca578bc2fccb62a440dd5be9f",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/paladin-leveling-guide/": {
+   "hash": "3053ad25d5852898c6cba03bdef3a14554f1adaadfb17368ed25b741a7c5723c",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/shaman-leveling-guide/": {
+   "hash": "237c34d11b3a546f9f191fa4ffe5a66a90859e270f63b3d2c0f41e8fab3c98e4",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/tailoring-1-300/": {
+   "hash": "cb9c4e01a0b34fd54114d35c6e11eac368b0083c2068c78fc444736aaa967248",
+   "status": 200
+  },
+  "https://www.warcrafttavern.com/wow-classic/guides/warlock-leveling-guide/": {
+   "hash": "6932dbaed6003a6b2fb3f23b1483315f3f26ca64040b37e3b71d241546a7d446",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/armorsmith-specialization": {
+   "hash": "3b12c45c9beea9d0544a2bf8b10a3662ee4b25d59fed80e4b22104d038d47d0b",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/cooking-leveling-guide": {
+   "hash": "888e816ed1988924c7ac58cab2bdaa250d15d5ed88b94555348825973ff49d3f",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/cooking-trainers": {
+   "hash": "b9bc59c49a485c1757be449e68731b10999a52bc42d4444b81030c31c2e20b63",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/first-aid-leveling-guide": {
+   "hash": "000d67d5987e9782eca51f3296057ce672b46b26ee41fe0d021c4b61dab27ea6",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/first-aid-trainers": {
+   "hash": "b31e5d5f54a2ac58cb5966a6ca10e58f45bcb7e360d637aed945e3978977fd32",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/fishing-leveling-guide": {
+   "hash": "6e10c66446a1e1e7140765406615a6b0b13a755decc53ec17dd56bcd11e58213",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/fishing-trainers": {
+   "hash": "73ca727a9a5ce34c410a65a47abd9e28aa729f50e501eb2691b3f62c2904ae84",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/herbalism-changes": {
+   "hash": "3c9c76d4f6979be89ea112993fa5b4923c5865ce974f1947205e8b7ed662c3ee",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/herbalism-leveling-guide": {
+   "hash": "0e14347fc6c45cc904bbfa8cbb2a4b3bace29c82e06694f283b8390ce73838de",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/herbalism-trainers": {
+   "hash": "a0f651ca42fb03cb41d91c400bc962afd94e67d248dfeef2147435a321bce45e",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/leatherworking-leveling-guide": {
+   "hash": "f63fbc9ebf78535f6a79a7035d5835b8a789ad4b9f373c1eb8442a2d5311d3d8",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/mining-changes": {
+   "hash": "6702614ed2657673a8cdaf4ecec9160ea78dc4d5535f896f6ac4f4836c2345b6",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/mining-leveling-guide": {
+   "hash": "96f01fd7433f54dcecdc89fe76c1d86973098a48c7d6bb7585fe29a6d2e46d04",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/mining-trainers": {
+   "hash": "2588dcedb3ef876e3ee9f4bec3baa67304683fbd4201d9df282113a0d9781d81",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/skinning-leveling-guide": {
+   "hash": "4a535e3769f1f624c7d078ca40ba83d570008aff9a03b483ec7ace0353ea2fad",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/skinning-trainers": {
+   "hash": "c4004bbef8e89f730e1434c42e538d37a539446b4ea387c23747fadd4c337327",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/tailoring-trainers": {
+   "hash": "2112c938746025487bc7c4069877d0e711091e68a58b3c5975931752ba68366f",
+   "status": 200
+  },
+  "https://www.wow-professions.com/forever/weaponsmith-specialization": {
+   "hash": "9470dd548818f1a5a2eef270bb289ad2b249a580d4cc297c571956369238f587",
+   "status": 200
+  },
+  "https://www.wowhead.com/classic/guide/classic-auction-house-economy": {
+   "hash": "4d51272b804d532ffba6df8914c8be59fd8292b38fab1d78f568d495a6d800ac",
+   "status": 200
+  },
+  "https://www.wowhead.com/classic/news/wow-classic-battleground-holiday-schedule-311590": {
+   "hash": "b3b160920f1e9afcbaa7ac5d5d10653992f82e6322df3e366a6a40cdb6295319",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever": {
+   "hash": "91205b47c4515be8eba019a9d3460cf76f861b6d1ddab03ec5f7fe9284861402",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/blue-tracker/news/eu/24303313": {
+   "hash": "0984fb8d647c0585c390c2008d9bfd763461a65b3eba8c3fcd47ff6f118c44a2",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/faction=529/argent-dawn": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/guide/classes/druid/balance/enchants-consumables-pve-dps": {
+   "hash": "3e0aa487ddd321ac944f6c22d7b9efd0b6a96c612d135c3570a4391ff77e3826",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/druid/balance/overview-pve-dps": {
+   "hash": "fec586275d818c06d93f382b5117b55c13f387fab8e48266282a0e0274ba4f2d",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/druid/balance/stat-priority-pve-dps": {
+   "hash": "bd34ac8633dc94ace5333f6183d8628866a423e351f6e3e12e2130a54a136215",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/druid/feral/enchants-consumables-pve-dps": {
+   "hash": "c7ce231183e50e52d90d3af7c9ee3acfbc3adcbe2d5395be132de8606ab02e79",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/druid/feral/enchants-consumables-pve-tank": {
+   "hash": "555235cf46ef1f70ba0c839f5c623ed8f1b08666614b4045dd9c0e4c9cb7abca",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/druid/feral/stat-priority-pve-dps": {
+   "hash": "c1701bbb8f99765d7f84ee2bc016f8fa8fa1969e9cf5f0e20af7adc38ef2d0ff",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/druid/feral/stat-priority-pve-tank": {
+   "hash": "dfd5ea9f666fdc3a77fc6b52c1e70232deacd4eea32552045901b0e0806539c9",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/druid/restoration/enchants-consumables-pve-healer": {
+   "hash": "bfa5f44db57d254924554396a6a805e17201b289187c5d17e50143c314276c4c",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/druid/restoration/stat-priority-pve-healer": {
+   "hash": "b24949f6d38d42d8faac749dea7eecf3bff03b334101003c99411871fc7d2d3c",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/hunter/beast-mastery/enchants-consumables-pve-dps": {
+   "hash": "90f19f16d006dab9d96195946bd5f75e26f190e268e4d23b145b96ce3409f199",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/hunter/beast-mastery/overview-pve-dps": {
+   "hash": "cbcbc65ea642f9306a9f604099dd0a7a6f6f5e12d0e7814c5a199791d1e00902",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/hunter/beast-mastery/stat-priority-pve-dps": {
+   "hash": "7c84c103121d07e46babcfe8e464a51bff2aedf34d74b17391029fd9c8f6a548",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/hunter/marksmanship/enchants-consumables-pve-dps": {
+   "hash": "b7b678eb3b54b7a6409fbd443644702e070d48cfd1c6f747a6ec167164893a5d",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/hunter/marksmanship/overview-pve-dps": {
+   "hash": "5057b71f6c387eee77a226283d59c91eba39abf9bb846fe148ca40d6052c39f9",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/hunter/marksmanship/stat-priority-pve-dps": {
+   "hash": "229f2e63aa611de2800edebf9c9c18ae951a261656e83f21fe173d3ea54b04c2",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/hunter/survival/enchants-consumables-pve-dps": {
+   "hash": "0c9d2aaed72b5b7585723b79b015223352990de0cea66270204b9b276db7ffe9",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/hunter/survival/stat-priority-pve-dps": {
+   "hash": "6816ab647c85da0fa0143dcdb6a8a8046fbee587c96b75fc910cb950ea522763",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/mage/arcane/enchants-consumables-pve-dps": {
+   "hash": "31554dd137513ef3a1bd7a2b5fc1e832b0eb096bfd8d870ebc47cc3d92d51159",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/mage/arcane/overview-pve-dps": {
+   "hash": "b77c472f4d8a7aa043df0d13da7fbd5f418be20ff65a4f8558204cea60367b86",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/mage/arcane/stat-priority-pve-dps": {
+   "hash": "4f3f17cf8069af8146680da43a64800f8a02e5ce8d5ddc83c94766e2f7ab47ec",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/mage/fire/enchants-consumables-pve-dps": {
+   "hash": "d6a4ef5816245cf970d73688b862b92f5b73979f9021ed7f7eedb11565c9fbdc",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/mage/fire/overview-pve-dps": {
+   "hash": "abc3ae103ed3dd1e823824e437cec7cb39d31e3533b1c7f8a0be2064a7bbe38b",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/mage/fire/stat-priority-pve-dps": {
+   "hash": "96255561f1d7e30ec5d3d534758f2df6ecd9290437319ec4227e946ff84d849e",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/mage/frost/enchants-consumables-pve-dps": {
+   "hash": "56bf9cd9fd57dedcefeef2cfa7ceeca9c0875bfdef32f695dcade4ecbaf7aa36",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/mage/frost/stat-priority-pve-dps": {
+   "hash": "887ab349431f10d734527f77a515cb669148db54f5b4c933ab16a0e4f0fe97aa",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/paladin/holy/enchants-consumables-pve-healer": {
+   "hash": "8b8f5071988b2f794971ba1432eee2a93b610ee3477c74aff0284835b7266bf7",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/paladin/holy/overview-pve-healer": {
+   "hash": "9c4308f25fee59abb46954235353672b418a4ab339512d2ae8e7c80b86b99b75",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/paladin/holy/stat-priority-pve-healer": {
+   "hash": "aad23998946347f23a3a62806a208354d3b7db443f7b80c2212eddec687ec1fc",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/paladin/protection/enchants-consumables-pve-tank": {
+   "hash": "1639e4fc6016887c9e47af852ff7082bebaeee0d094b14c72b6c5571d453b725",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/paladin/protection/overview-pve-tank": {
+   "hash": "686285762d5f4d72252c19c0fc0cf5dd1e099f582bfb73ac7397b56a9d3d5c50",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/paladin/protection/stat-priority-pve-tank": {
+   "hash": "53bac0c6d4262661fe750d3658a1f2579791eace00ec6cf2cfb8af90e45aafda",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/paladin/retribution/enchants-consumables-pve-dps": {
+   "hash": "9e8f4afec13cbf60d2ecdab1446f2fbf633e34650bf9095cef83ccf5d117ca77",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/paladin/retribution/stat-priority-pve-dps": {
+   "hash": "94d87a1fd23cde76fe69afea2b496fe9e545c19a12f7856f8778120257404c43",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/priest/discipline/enchants-consumables-pve-healer": {
+   "hash": "9b9e78528f1109cc9c46bb63ca071d461efac08210abdf66dcaf98fcea7bff67",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/priest/discipline/overview-pve-healer": {
+   "hash": "fb35622b5c54e432dea6b43826d52dda0cc3833d22a5953aefc95e7de713f327",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/priest/discipline/stat-priority-pve-healer": {
+   "hash": "ffbd6bee1219fcfa75a15b3261f49903f50fade91d90ea9e452f51ca344fc602",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/priest/holy/enchants-consumables-pve-healer": {
+   "hash": "5fd5e55efe95720972d8f8d3706793fe6b8bfa3976e967f74525c22e30657fe4",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/priest/holy/overview-pve-healer": {
+   "hash": "b9f457cd24a0dde8a77678bb2aec5fc56809e76f36baa8dea1262bef7e48214d",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/priest/holy/stat-priority-pve-healer": {
+   "hash": "0c8a12a74cc8ba69723fe2b036cad5f94e94bd750610a686d899b84e2dcbb51a",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/priest/shadow/enchants-consumables-pve-dps": {
+   "hash": "9a50c7fb2e0aaae539b7c8c7f417f4d9773dede1aa30603ff2854a9ad742a36a",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/priest/shadow/overview-pve-dps": {
+   "hash": "5c96e3d3c36793d6e3dfd80c9d8b6ea28b4a7386d312b09d937bcc52e3cb634a",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/priest/shadow/stat-priority-pve-dps": {
+   "hash": "ade2109c6aaebca6020a40c01193c37937e56b897f1cc5c5180827e2b32f4992",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/rogue/assassination/enchants-consumables-pve-dps": {
+   "hash": "8d5b5934b9871fa71937939b2fbb769a1b29e15c64ac2bb6182a0e739ac50f26",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/rogue/assassination/overview-pve-dps": {
+   "hash": "9b4eb0595db102931cc73042551596ec773b7dde85a3cb9c39429c3f96f68b50",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/rogue/assassination/stat-priority-pve-dps": {
+   "hash": "9c64e288807af271d83ff3ce54c916731c4e0f7ef6343dc023b9ff97be44fef5",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/rogue/combat/enchants-consumables-pve-dps": {
+   "hash": "46718f9b5723a6388a97a7cb24cc5dff567885108babeef8a0f9ae60335de36c",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/rogue/combat/stat-priority-pve-dps": {
+   "hash": "c8355886f6b7e50c13551f6598c22bfd219beb87323ced43f3f88fe28bb18bb5",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/rogue/subtlety/enchants-consumables-pve-dps": {
+   "hash": "2107e918ddc78064958f5529f33c5204fc9eadc061346425fba1248afe262598",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/rogue/subtlety/stat-priority-pve-dps": {
+   "hash": "9cbdbab50d03884d56215e06498c48e8fa677bb0901dfc7d9f91c34298ab0703",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/shaman/elemental/enchants-consumables-pve-dps": {
+   "hash": "d711d5f8ce91bf6c263da116390179095a3954358213b166a4dc5b62f5cf6e18",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/shaman/elemental/overview-pve-dps": {
+   "hash": "6c193a7dde1771257827e3dbcac2b41ab0159382291a5e695983ed96a7f45e8d",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/shaman/elemental/stat-priority-pve-dps": {
+   "hash": "5b9dc7f4c41ffae78f77c16379c18304ee517aeceef3139aaff8d6c523785076",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/shaman/enhancement/enchants-consumables-pve-dps": {
+   "hash": "656df41a847d2daa82bfd060de0ed80792801d23e1ee909e03cdb6c4cdf9e256",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/shaman/enhancement/overview-pve-dps": {
+   "hash": "694698ed25ee668ddff183faeaa11f9c84a584ffa9b91cfd2a21fc615fc69a25",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/shaman/enhancement/stat-priority-pve-dps": {
+   "hash": "b605d63cbee152b77f76a3239f31704ae2fe40b09c802b8af56a41ddd5d72668",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/shaman/restoration/enchants-consumables-pve-healer": {
+   "hash": "37a84158ea95727137408e59d083b21990ed07f29121f3cb37d81dc6d51e4223",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/shaman/restoration/overview-pve-healer": {
+   "hash": "6d1488d3561f21385b9f23617ede8371f5bc9ffa6e8a4eb1cc4d966b8e96ece6",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/shaman/restoration/stat-priority-pve-healer": {
+   "hash": "1c84bc3b0842358d6f99fe98c38e80a112146a932ceeba2f8410ebdfb24742a2",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/tier-lists/dps-pve-rankings": {
+   "hash": "6fdeee413619c2ce385e534e2b8d6987c281bc3a2104c6539603dd9dbc167197",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/tier-lists/healer-pve-rankings": {
+   "hash": "c1790857498e99f01a15bfa75194a895c25086b346f273b000da85ac9d20681b",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/tier-lists/tank-pve-rankings": {
+   "hash": "5e274d6745ba0505ad6aff2f2644cfda23736ee9bea176739346e7ac73e3a4b4",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warlock/affliction/enchants-consumables-pve-dps": {
+   "hash": "54bdb17dd62ba635001c160728f8d1d32693980a86f96a59fe58cb1193177ea8",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warlock/affliction/overview-pve-dps": {
+   "hash": "8a26fef5deafc18d170116809b29c247d6965804df6d1a05c919d43f44d59061",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warlock/affliction/stat-priority-pve-dps": {
+   "hash": "021188f4311474c315f17f2287f482e1b147750a000ea3058706bc41d3dad84e",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warlock/demonology/enchants-consumables-pve-dps": {
+   "hash": "4774af9601cb212b2cfe7f64e397c52eaa085ed111756ba7cf4c34bc92b223e3",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warlock/demonology/overview-pve-dps": {
+   "hash": "0c2eb13b1ba8011a8024409d3b6d840ad09f6e3e7cb3a79cd3f2a3196347b82d",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warlock/demonology/stat-priority-pve-dps": {
+   "hash": "5e4d8024863e6e9fd03a3672d6703fd68264575a538bd6737a62eb45bcddcba9",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warlock/destruction/enchants-consumables-pve-dps": {
+   "hash": "66286feb09675b9e424f57bed54ab15e40e63cd27b1948ba0f78b206dc725857",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warlock/destruction/overview-pve-dps": {
+   "hash": "edad96523272df89e036a9d4cb1efd910cf7aae65cd3ad85c595f1880dbfd960",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warlock/destruction/stat-priority-pve-dps": {
+   "hash": "d4c22d0ca24be8d3097789afaab92539aab5bda807aff04152ef5d0b5cbd11d8",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warrior/arms/enchants-consumables-pve-dps": {
+   "hash": "af106cf08921819f080f6d923eec624fcf590eecd211473908647c9ff5d15238",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warrior/arms/stat-priority-pve-dps": {
+   "hash": "ac68a3a9dbc1c3ddddd15f89262927478dd8779eac530c26ca834b029da227f2",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warrior/fury/enchants-consumables-pve-dps": {
+   "hash": "3b37526d0cd8d124210151e27ab48491799bee6dc6e05ef3572f255251a68c10",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warrior/fury/overview-pve-dps": {
+   "hash": "bcad1f3926832a77d024147b1dcf005737ebd6ed83d7d2f5111fb840d26b3775",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warrior/fury/stat-priority-pve-dps": {
+   "hash": "d1ae5dfe38818850e5d0c2de80cee91dad6ff72d056a7c28a3624b415dc924f6",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warrior/protection/enchants-consumables-pve-tank": {
+   "hash": "785dff36f14ecc8fc376e6a819efe55d634b38905cf532eb7731f0b3d5548c2b",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/classes/warrior/protection/stat-priority-pve-tank": {
+   "hash": "ee06ab3e5cad7667842b5d086caac7172004c2259b06622f6dce78be7ee6ac13",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/guide/dungeons-overview-locations-details": {
+   "hash": "22ba5f724b1fd7171ca328e0363c29f3a64612fc79b3aba8cec2d4c12d79b3db",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/item=249427": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/news/auction-house-minimum-deposit-reduced-to-1-copper-in-wow-forever-383917": {
+   "hash": "c998fd92768007536dfa9146e9ce21681112c894176c3df2b4af5687b659a7ff",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/news/blizzard-confirms-no-current-plans-for-rp-pvp-ruleset-in-wow-forever-383431": {
+   "hash": "d439244e7ec4929899b8926225a3b7da90b86829918130be8d1b0d0333316d6d",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/news/blizzard-to-lower-alterac-valley-honor-and-increase-all-other-battlegrounds-383433": {
+   "hash": "37d831b981b5c2ae652a616e055dfcccb3f4039be85a73a7fa3df42f4ae86be3",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/profession-leveling-guides/alchemy": {
+   "hash": "d59c539adbe151819fb1b86c465ab6a55cf7feb8449526a13c78de8886da93a1",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/profession-leveling-guides/blacksmithing": {
+   "hash": "8178b858eeba776feb07a6cfb1575d4122b4472b75cd61da0b384ac9cb909ff7",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/profession-leveling-guides/enchanting": {
+   "hash": "b3814288588ce643bbfdfa8e84a68e3fc1e8b59c846376080182384c5e81dd06",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/profession-leveling-guides/engineering": {
+   "hash": "bae28751fff85e454e5aa489ea5544f29492c88c4ddddd2f974600a89fd9f0b5",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/profession-leveling-guides/first-aid": {
+   "hash": "3bc48da9ca41fc3a1ae397df8c372bbf8e01d12b90f6dd9b1b7cc50173b7d5ff",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/profession-leveling-guides/leatherworking": {
+   "hash": "286f0d1fccaba356bf4514a44c532704f7c3bc05419413187f9dfefdb4b85f6b",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/profession-leveling-guides/tailoring": {
+   "hash": "7769d7276c6454991a937684b9e72bdd945f834d63299609281848fc5d0156f9",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/quest=166/the-defias-brotherhood": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/quest=93680": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/quest=95775": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/quest=97074": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/quest=98889": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/quest=98895": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/quest=98906/the-battle-for-darkspear-islands": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/spell=783/travel-form": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/spell=8690/hearthstone": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/forever/tw/guide/dungeons-overview-locations-details": {
+   "hash": "a8db165ca6bdf5c5200e9a0f4a223486b0f1562c2abd61b707d5e15ea0e17484",
+   "status": 200
+  },
+  "https://www.wowhead.com/forever/zones/battlegrounds": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.wowhead.com/news=383806/should-wow-forever-dungeons-let-players-complete-quests-in-one-run": {
+   "hash": "fb6e47d58e8c933033e13aab7ad05f8cf92a306c82647226cf04fd2eac307349",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383818/catch-up-mechanics-and-the-economy-in-wow-forever-but-why-tho-interview": {
+   "hash": "36bcd72d05ce4c1dbad787c28f9c8087c40cdd28f994200557a3b831d8682aa4",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383842/loot-ocarina-of-time-boots-from-drowned-city-in-wow-forever": {
+   "hash": "687571c3d25dd449f714866d61b1924aa83a0a4f13aac99545d4014acc183967",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383845/save-gold-and-gain-bag-space-by-earning-quest-rewards-in-wow-forever": {
+   "hash": "d025895c4e13b0e5a795fdcd021617cec9c7f6ce082da7d4ab12924ff68a7a39",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383846/new-max-level-weekly-quest-rewards-up-to-100-gold-in-wow-forever": {
+   "hash": "d321f5f9fd999fc7d71778393d9e5dc25fe0177d700a1238e9d6b35c4c3fefd8",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383849/riverglades-is-one-of-the-best-leveling-zones-in-wow-forever": {
+   "hash": "c702841518af791ed00ed84e196947ccddff235e8eeadb2ebca9b5146f8bbc2e",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383854/start-making-other-arrangements-josh-greenfield-expands-on-pvp-ruleset-character": {
+   "hash": "94162e1e1072b4d0e4e05066605b9c2ceee76a94714792a1b421085803d37a7a",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383855/season-of-discoverys-scarlet-enclave-raid-to-return-in-wow-forever": {
+   "hash": "96591d90280c5a83825c35977e763abff7f68650190bba1c2a4b2a2fd0a275cb",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383857/might-of-stormwind-world-buff-returns-in-wow-forever": {
+   "hash": "dc6b781d4ed671217a0e4e10b94323357a2ee6f01ce154b19f2303e4496a7fc0",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383858/enhancement-shaman-class-changes-now-live": {
+   "hash": "a44c68db3e6b39a19cff0210ea323dcc8b519748a5994257af1a2b86dc0954d6",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383859/secret-disguise-toy-found-wow-forever": {
+   "hash": "fe98e44b9b4fea23d2032e2aed17fd98ede79cc9d6e48401356fbe7a770c1ab5",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383860/new-high-level-battle-mage-weapon-discovered-in-wow-forever": {
+   "hash": "95ed855403c67312ff8467b1f04f472eb09b787c1ea75ae855309ac77aa2db5b",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383861/new-dungeon-set-transforms-players-into-an-ogre-in-wow-forever": {
+   "hash": "323e3f808b38e2a55d091c57aab45426e0fc0c83dfed22abbe958ae1766488f1",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383862/dual-spec-bug-causes-empty-action-bars-after-logging-out": {
+   "hash": "eaab4ce6fbd7f59240bd3db3e72a19f7a6e464f20144257230716580dcef35fe",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383871/infiltrate-kroldok-stronghold-new-dungeon-in-wow-forever": {
+   "hash": "bfa1e11f1233a4031ef1adbb94d604dd2212926b63c7bb032edab0b60afaa910",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383873/skyborne-dont-have-reputation-discount-for-mounts-in-wow-forever": {
+   "hash": "063b2d53f5c34754942cb92fb77d33635110c4601f9e2b6aab9c2b3c9258be7e",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383876/many-fixes-to-dungeons-quests-enemies-and-classes-wow-forever-hotfixes-for": {
+   "hash": "67ced833a7c389339aea5865d338a20401af79f161d0e79aee104e8f373a45a2",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383880/dungeon-mobs-grant-zero-experience-if-trivial-to-anyone-in-party": {
+   "hash": "62cf23f23c763cda3dddc63126870d80fe80874b99bbb65c88c87e41540e9a90",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383900/more-classes-quest-and-item-changes-wow-forever-hotfixes-for-november-16-2026": {
+   "hash": "dfc14b6c116ed69d5f0f7a019fd281ee2a6c816a3d26e8f0a31bd8a4e5f6583e",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383909/spell-power-added-to-soulforge-paladin-armor-item-hotfixes-in-wow-forever": {
+   "hash": "2e698aaf5f781f172575f69796b32a02989537d93e34ea157e8227ba9014fdf8",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383910/blizzard-applying-account-suspensions-to-significant-abusers-of-blackmaw-hold": {
+   "hash": "bb363bb94efde8157b74c48f2868adf2ad5293bac285b33542d81211e4aeea10",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383912/wow-forever-continuing-to-break-records-with-over-15-million-characters-created": {
+   "hash": "6ac61414cd0a919af385714ff68c2bd77af008a4869177c6d2af5e0e446dac62",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383914/ubrs-damage-and-health-increases-and-shendralas-improvements-wow-forever": {
+   "hash": "bcbf0cb74f76945efbbb9fdc86c9e9685b9896cd711dad9739fcaca7f3ccf7cb",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383917/auction-house-minimum-deposit-reduced-to-1-copper-in-wow-forever": {
+   "hash": "c998fd92768007536dfa9146e9ce21681112c894176c3df2b4af5687b659a7ff",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383918/wow-forever-pvp-overview-video-honor-rewards-and-battlegrounds": {
+   "hash": "77d740eead1e8d8826c9d03e069e221d8bf472d5ebe84013fc830b5d2b1c8e0e",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383919/weekly-gold-quest-requires-blackrock-spire-and-blackrock-depths-in-wow-forever": {
+   "hash": "45bb765fad347505564d98ee05c2246f52bda50e741029df88bb8f3504bdf28a",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383924/turn-on-in-game-quest-objective-markers-for-easier-navigation-in-wow-forever": {
+   "hash": "ab65dc0cdcc1f836c55db1f0010dd43e179f8532a82f564b503eede045a39227",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383928/blizzard-addresses-spell-power-gear-shortage-in-wow-forever": {
+   "hash": "4a5f829c4fd578e148b88a1c9dfb458bf6faf767d52f0866a85aba8f7c7fbe91",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383931/blizzard-wants-to-get-rid-of-bis-in-wow-forever": {
+   "hash": "d98417641618fd89b3607cd2d69cfa0679682877fd72e7e1e83762ae017a7fa3",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383933/every-quest-for-level-30-to-40-dungeons-in-wow-forever": {
+   "hash": "620eab18916ad407ccf42be95b8524ba9ee99f01c364acc289580d5659b4e91a",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383934/all-quests-for-new-alcaz-prison-dungeon-in-wow-forever": {
+   "hash": "c4e9adc8581a97029293f944d2c94bf592ccc2bfdc43bad21bc1ae510eff5c5e",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383935/motes-of-unstable-magic-now-soulbound-in-wow-forever-gold-strategy-nerfed": {
+   "hash": "1b9299a1d231cf4406da29b926b8855ea8311e9cb84e0d32ceeff3605d8f754b",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383937/some-eu-players-reporting-issues-with-pvp-queues-and-honor-gains-in-wow-forever": {
+   "hash": "95674f6e5460e28095fdc442d53432a76e5ae1ba8b4c06056e5b2101225f2938",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383938/blizzard-investigating-several-bugged-quests-in-wow-forever": {
+   "hash": "e0b508a6badaf2234197fd7d1b89a823d547dda4565d3f030ab321bcb5cc65f1",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383939/ret-paladin-bug-fix-and-seed-hybridizer-available-again-wow-forever-hotfixes-for": {
+   "hash": "59a2183a397b7774dfef65512edf2b201f5b45c2d34929626ab0d36dba6b4c88",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383940/skyborne-now-get-reputation-discount-for-mounts-in-wow-forever-but-youll-need-a": {
+   "hash": "4e519a5872d6a7f12269b9e8b1166595f116e591e7b3bc572d85bcfc210b9058",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383943/layer-swap-and-other-targeted-layering-addons-will-be-disabled-soon-in-wow": {
+   "hash": "93a75ebf3f0c7681c1007eacc555c51ef7f833cabbf7277c090b0c905a60e639",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383946/itemization-of-crafted-tier-sets-revealed-in-wow-forevers-first-raid-tier": {
+   "hash": "c69d8073a1accbb3ecdf29edb922b495970a582217e3e30f553546aa3f03e532",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383949/lfg-bug-fix-causes-players-to-see-more-groups-wow-forever-hotfixes-for-november": {
+   "hash": "2f0885737d8e78dfafd58d4c9b21ffcac24f882b3d02a9fbc5caf6e19df50103",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383950/maximum-dungeons-per-hour-reduced-in-wow-forever-hotfix-solo-gold-farming-nerf": {
+   "hash": "602c8b395248cd1c64508ba4f25c2995356b336db31cfb8d2251937ee593ba58",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383954/world-buffs-removed-on-any-loading-screen-in-wow-forever": {
+   "hash": "b84cb5f7d8bf1ea09c4c28d9db5c6b819e25a67deebd0c19eac7405f901adae8",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383961/all-tier-3-blueprint-sources-for-crafting-in-wow-forever": {
+   "hash": "339ee3bc95369f956d499dda2803f4fe87918096bc8b06556ba28a1ef4224659",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383968/uldaman-boss-drops-loot-again-but-item-vendor-price-nerfed": {
+   "hash": "c4ff85cfd616a3607662b95394d219882c7b81536d3e005ec5c72ec02582ed93",
+   "status": 200
+  },
+  "https://www.wowhead.com/news=383979/take-advantage-of-profession-cooldowns-for-goldmaking-in-wow-forever": {
+   "hash": "aa65d8af146576662dca6729cbba4111f1fae40b871f11889bc3572c982fe60f",
+   "status": 200
+  },
+  "https://www.wowisclassic.com/en/dungeon-guide/blackrock-depths": {
+   "hash": "caec5d040f5d1a0aaeb667d85a8b83e183ea6aa6f38fe64c76e5312edc824e80",
+   "status": 200
+  },
+  "https://www.zockify.com/classic/professions/mining/": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.zockify.com/classic/professions/tailoring/": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.zockify.com/forever/dungeons/": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.zockify.com/forever/legacy-system/": {
+   "hash": null,
+   "status": 403
+  },
+  "https://www.zockify.com/forever/professions/": {
+   "hash": null,
+   "status": 403
+  },
+  "https://zygorguides.com/blog/?p=2574": {
+   "hash": "9de87ab1bf1db00d088c3f3539177e9982d2edff2180ed29d5db4748c451b458",
+   "status": 200
+  }
+ }
+}

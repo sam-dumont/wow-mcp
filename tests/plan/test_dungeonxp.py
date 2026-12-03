@@ -160,6 +160,15 @@ def test_the_stockade_full_clear_within_ten_percent():
     assert abs(model / ((2738 + 2850) / 2) - 1) <= 0.10, model
 
 
+def test_stockade_boss_xp_excludes_elite_trash():
+    bosses = {"Dextren Ward", "Kam Deepfury", "Targorr the Dread", "Bazil Thredd", "Hamhock"}
+    mobs = MAIN["dungeons"]["The Stockade"]["mobs"]
+    assert next(m for m in mobs if m[1] == "Defias Prisoner")[4:6] == [1, 0]
+    expected = sum(D.per_kill(28, m[2], m[3], True, RULE) for m in mobs if m[1] in bosses)
+    assert round(expected) == 343
+    assert D.bosses_xp("The Stockade", 28, RULE) == pytest.approx(expected)
+
+
 def test_dalaran_reference_within_ten_percent_of_its_runs():
     # Two runs at 32: every boss in each, the trash once across both. So
     # every placed creature once is both runs' kill XP minus one set of bosses.

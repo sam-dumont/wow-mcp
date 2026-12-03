@@ -970,7 +970,7 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
 
     stored, bad = ingest.parse(json.dumps(named_fight()).encode(), datetime(2026, 11, 20, tzinfo=UTC))
     assert bad == 0
-    rows = [rec(0, "session", 0, level=32), json.loads(stored[0])]
+    rows = [rec(0, "session", 0, level=32), rec(140, "death", 1), json.loads(stored[0])]
     db = prep.build([dict(r) for r in rows], CHAR, None)
 
     def names_in(v) -> bool:

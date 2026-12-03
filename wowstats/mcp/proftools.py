@@ -99,7 +99,8 @@ def _trainers(line: int, side: str | None) -> list[dict]:
         r = trainers.rank(line, n)
         if r:
             note = trainers.unchecked(r)
-            out.append({"rank": n, "name": r.get("name"), "cap": r.get("max"), "copper": r.get("price_copper"),
+            out.append({"rank": n, "name": r.get("name"), "cap": r.get("max"),
+                        "copper": trainers.rank_price(line, n, r),
                         **({"price_note": note} if note else {}),
                         "trainers": [{"name": t["name"], "npc_id": t["npc"], "wowhead": t["url"]}
                                      for t in trainers.for_side(r.get("trainers") or [], side)][:4]})

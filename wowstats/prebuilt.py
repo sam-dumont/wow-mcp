@@ -144,7 +144,7 @@ BUILDER = False
 # choices they were built from are the saved ones. The gear page's own
 # answers carry their mode and toggle in their key. `facts`: the analysis'
 # fact pack, whose gear facts are scored under the saved mode and toggle.
-CHOICE = ("overview", "dungeons", "plan", "meta", "facts")
+CHOICE = ("overview", "dungeons", "plan", "meta", "facts", "mcp")
 # The state files the analysis' facts read (wowstats.gearmode: the gear mode
 # and PvP toggle the gear advice is scored under): the facts' stamp is these,
 # not the kept analyses or plans (Prebuilt.inputs_now, _stale).
@@ -334,7 +334,8 @@ class Prebuilt:
         env = self.app.env
         d = (env.get("ANALYSIS_STATE_DIR") or env.get("WOW_STATE_DIR") or "").strip()
         account = getattr(self.app.store, "account_id", 0) or 0
-        return Path(d) / f"answers-{self.app.view}-{account}.json" if d else None
+        view = "mcp" if getattr(self.app, "mcp_only", False) else self.app.view
+        return Path(d) / f"answers-{view}-{account}.json" if d else None
 
     def version(self) -> list:
         """What a set read back must have been built with: the release, the

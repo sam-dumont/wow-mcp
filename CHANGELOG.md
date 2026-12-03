@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Default MCP character reads come from the account’s prepared answers. Filtered requests and state-changing tools still run on demand.
+- Daily KB checks read new official patch notes and staff posts. Confirmed numeric changes carry their source and effective date.
+
+- Dungeon deaths use the combat log when the Recorder missed the killer. A boss that damaged the player is identified even if trash dealt the final blow. Repeated boss and trash deaths get separate advice.
+- Analysis can share recommendations that mention NPCs. Kill-speed comparisons group simultaneous changes and exclude riding and profession skills.
+- Dungeon experience reads the boss flag from the source table's named column.
+
 - Publishing the same gear repeatedly now reuses a bounded item-fit cache. Retained memory in a 12-publish, three-account test was 145 MiB after collection.
 
 - All 27 specs use their levelling brackets through 59. The five healer specs price trained heals. At 60 the default is PvE, with PvP available. Gear advice and addon exports follow the same transition and report the source of the weights.

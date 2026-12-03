@@ -44,6 +44,14 @@ class ToolError(Exception):
     """A bad argument or an empty answer the caller should read as text."""
 
 
+class AnswerBuildingError(ToolError):
+    """A read-only answer will become available when this account's builder publishes it."""
+
+    def __init__(self, message: str, retry: int):
+        super().__init__(f"{message.rstrip('.')}. Try again in {retry} seconds.")
+        self.retry = retry
+
+
 @dataclass
 class Ctx:
     store: Store
@@ -64,6 +72,7 @@ class Ctx:
     # landed on another account of the owner's and only heard "is the shipper
     # sending?" (2026-11-21).
     who: str = ""
+    prepared: Callable | None = None  # bound only to the full view of this account
 
     def environ(self) -> dict:
         return dict(os.environ) if self.env is None else dict(self.env)
@@ -1681,15 +1690,15 @@ def t_sanity_check(ctx: Ctx, args: dict) -> dict:
 
     char, ov = _overview(ctx, args)
     sc = ov["sanity_check"]
-    deaths = [{k: d.get(k) for k in ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap")}
-              for d in ov["deaths_detail"]]
+    fields = ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap", "fight")
+    deaths = [{k: d[k] for k in fields if k in d} for d in ov["deaths_detail"]]
     fights, kills = combatlog_rows(metrics(ctx, char))
     log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char), setup=setup_combatlog(ctx))
     times = [parse_t(d["t"]).timestamp() for d in deaths if d.get("t")]
     inside = sum(any(a - coverage.KILL_BEFORE_S <= t <= b + coverage.KILL_AFTER_S for a, b, *_ in fights)
                  for t in times)
-    note = ("Killers are likely, not certain: Polestar_Recorder's death record (the last hostile creature that "
-            "targeted the player within 10 s) and the units and combat before it. ")
+    note = ("Killers come from the Recorder's pick, or the combat log's last hit where the Recorder had none. "
+            "Without either, the last hostile creature seen is a likely killer. ")
     if fights:
         note += (f"The combat log holds {len(fights)} fight{'s' if len(fights) != 1 else ''} for this character "
                  f"(coverage {log['state']}); {inside} of the {len(times)} deaths listed "
@@ -2071,6 +2080,20 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
     return clip(out) if _size(out) > cap else out
 
 
+# Default reads that depend on the character or account. Explicit filters and writes stay live.
+STORED = (
+    "character_summary", "levels", "sessions", "zones", "guide_steps", "deaths", "dungeons", "players",
+    "prices", "inventory", "gear", "next_moves", "sanity_check", "route_reference", "play_analysis",
+    "how_did_my_plan_go", "next_step", "mount_goal", "whats_new", "class_guide", "class_meta",
+    "talent_changes", "news", "professions",
+)
+
+
+def stored_prefix(ctx: Ctx) -> str:
+    # Each account already has its own Shelf. A changed consent or login label also selects new entries.
+    return "mcp:" + json.dumps([ctx.bnet, ctx.who], separators=(",", ":")) + ":"
+
+
 def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TOOLS) -> dict:
     """Run a tool of `registry` (default: the MCP's TOOLS, which never hold
     `market`); an unknown name is a KeyError."""
@@ -2084,6 +2107,10 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     extra = sorted(set(args) - allowed)
     if extra:
         raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
+    if ctx.prepared and name in STORED and args.keys() <= {"char"}:
+        saved = ctx.prepared(ctx, name, args)
+        if saved is not None:
+            return saved
     if name in ("data_status", "skills"):  # No account data or character-store dependency.
         return tool.fn(ctx, args)
     from wowstats import eventcache, itemfacts

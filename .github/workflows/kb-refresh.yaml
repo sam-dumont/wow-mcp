@@ -316,7 +316,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.base.outcome == 'success'
         with:
-          name: kb-candidate
+          name: kb-candidate-watch
           path: ${{ runner.temp }}/candidate/
           retention-days: 1
           if-no-files-found: ignore
@@ -328,7 +328,7 @@ jobs:
   run:
     needs: reconcile
     # After reconcile, red or not: what this run does is its own.
-    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode != 'watch'
+    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -347,8 +347,8 @@ jobs:
       # The model pass's spend cap per run, in USD (tools/kb/refresh.py).
       KB_REFRESH_MAX_USD: "3"
       # `meta`, the weekly review's old name, runs as `review`.
-      MODE: ${{ inputs.mode == 'meta' && 'review' || inputs.mode }}
-      BRANCH: kb-${{ inputs.mode == 'meta' && 'review' || inputs.mode }}
+      MODE: ${{ inputs.mode == 'watch' && 'official' || inputs.mode == 'meta' && 'review' || inputs.mode }}
+      BRANCH: kb-${{ inputs.mode == 'watch' && 'official' || inputs.mode == 'meta' && 'review' || inputs.mode }}
       # Where the branch, the PR and the issues go: gh reads GH_REPO, the
       # tools KB_REPO.
       KB_REPO: sam-dumont/wow-mcp
@@ -398,12 +398,12 @@ jobs:
       # Free: versions in watch mode, the official pages' hashes in review mode.
       - name: Watch
         id: watch
-        if: env.MODE == 'review'
+        if: (env.MODE == 'official' || env.MODE == 'review')
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run --frozen python tools/kb/watch.py --kinds official
       - name: Nothing new while the last PR is open
-        if: env.MODE == 'review' && steps.open.outputs.pr != ''
+        if: (env.MODE == 'official' || env.MODE == 'review') && steps.open.outputs.pr != ''
         env:
           KINDS: ${{ steps.watch.outputs.kinds }}
           PR: ${{ steps.open.outputs.pr }}
@@ -415,7 +415,7 @@ jobs:
       # --- The model passes.
       - name: Pages for the model pass
         id: pages
-        if: (env.MODE == 'review' || env.MODE == 'refresh') && steps.open.outputs.pr == ''
+        if: (env.MODE == 'official' || env.MODE == 'review' || env.MODE == 'refresh') && steps.open.outputs.pr == ''
         env:
           CHANGED: ${{ steps.watch.outputs.changed_official }}
           ASKED: ${{ inputs.pages }}
@@ -426,8 +426,19 @@ jobs:
 
       - name: Meta, what's new (no model)
         id: collect
-        if: env.MODE == 'review' && steps.open.outputs.pr == ''
-        run: uv run --frozen python tools/kb/meta.py collect --items "$RUNNER_TEMP/meta-items.json"
+        if: (env.MODE == 'official' || env.MODE == 'review') && steps.open.outputs.pr == ''
+        run: |
+          args=()
+          if [ "$MODE" = official ]; then args+=(--staff-only); fi
+          uv run --frozen python tools/kb/meta.py collect "${args[@]}" --items "$RUNNER_TEMP/meta-items.json"
+      - name: Daily official source summary
+        if: env.MODE == 'official'
+        env:
+          PAGES: ${{ steps.watch.outputs.changed_official }}
+          POSTS: ${{ steps.collect.outputs.new }}
+        run: |
+          echo "Official pages flagged: ${PAGES:-[]}" >> "$GITHUB_STEP_SUMMARY"
+          echo "New Blizzard staff posts: ${POSTS:-0}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: No model pass here (the ANTHROPIC_* variables aren't set)
         if: vars.ANTHROPIC_FEDERATION_RULE_ID == '' && (steps.pages.outputs.keys != '' || steps.collect.outputs.new > 0)
@@ -499,6 +510,20 @@ jobs:
       - name: Check the meta pass's records
         if: steps.meta.outcome == 'success'
         run: uv run --frozen python tools/kb/vet.py --dropped "$RUNNER_TEMP/kb-dropped.md"
+      - name: Fold new staff statements
+        if: env.MODE == 'official' && steps.meta.outcome == 'success'
+        run: uv run --frozen python tools/kb/lifecycle.py --no-fetch --summary "$RUNNER_TEMP/meta-summary.md"
+      - name: Report what the daily pass accepted
+        if: always() && env.MODE == 'official'
+        env:
+          READ: ${{ steps.refresh.outputs.read }}
+          FOUND: ${{ steps.refresh.outputs.statements }}
+          STAFF: ${{ steps.meta.outcome }}
+        run: |
+          echo "Official pages read: ${READ:-none}. Statements proposed: ${FOUND:-0}. Staff pass: ${STAFF:-skipped}." >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/meta-items.json" ]; then
+            jq -r '.items[] | "- " + .url' "$RUNNER_TEMP/meta-items.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
       # Forum titles only, no Reddit, without the ANTHROPIC_* variables.
       - name: Community, what players are saying
         id: community
@@ -554,6 +579,9 @@ jobs:
           day=$(date -u +%F)
           body="$RUNNER_TEMP/pr-body.md"
           case "$MODE" in
+            official)
+              title="KB daily official $day: Blizzard pages and staff posts"
+              { echo "Official pages read: ${READ:-none}"; cat "$RUNNER_TEMP/refresh-summary.md" "$RUNNER_TEMP/meta-summary.md" 2>/dev/null || true; } > "$body" ;;
             review)
               title="KB review $day: official pages, news, blue posts and guides, and the lifecycle"
               {
@@ -601,7 +629,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.base.outcome == 'success'
         with:
-          name: kb-candidate
+          name: kb-candidate-${{ env.MODE }}
           path: ${{ runner.temp }}/candidate/
           retention-days: 1
           if-no-files-found: ignore
@@ -615,6 +643,11 @@ jobs:
   land:
     needs: [run, build]
     if: github.repository_id == '1465633168' && (always() && github.ref == 'refs/heads/main' && !contains(needs.*.result, 'cancelled') && (needs.run.result != 'skipped' || needs.build.result != 'skipped'))
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: ${{ fromJSON(inputs.mode == 'watch' && '["watch","official"]' || inputs.mode == 'meta' && '["review"]' || format('["{0}"]', inputs.mode)) }}
     runs-on: ubuntu-24.04
     environment: main-only
     # The licence checks again (a release zip or two), the gates after a
@@ -624,12 +657,12 @@ jobs:
     permissions:
       contents: read
     env:
-      MODE: ${{ inputs.mode == 'meta' && 'review' || inputs.mode }}
-      BRANCH: kb-${{ inputs.mode == 'meta' && 'review' || inputs.mode }}
+      MODE: ${{ matrix.mode }}
+      BRANCH: kb-${{ matrix.mode }}
       KB_REPO: sam-dumont/wow-mcp
       GH_REPO: sam-dumont/wow-mcp
       # The build job of this mode: `build` for watch, `run` for the others.
-      BUILT: ${{ inputs.mode == 'watch' && needs.build.result || needs.run.result }}
+      BUILT: ${{ matrix.mode == 'watch' && needs.build.result || needs.run.result }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
         with:
@@ -652,7 +685,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
-          name: kb-candidate
+          name: kb-candidate-${{ matrix.mode }}
           path: ${{ runner.temp }}/candidate
       # tools/kb/apply.py (module doc): every member read into memory, every
       # path and line against tools/kb/allowed.py, the shrink guard, the
@@ -766,7 +799,7 @@ jobs:
           permission-issues: write
           permission-pull-requests: write
       - name: Issues
-        if: always() && (env.MODE == 'watch' || env.MODE == 'review')
+        if: always() && (env.MODE == 'watch' || env.MODE == 'official' || env.MODE == 'review')
         env:
           GH_TOKEN: ${{ steps.token_issues.outputs.token }}
           BASE: ${{ steps.apply.outputs.base }}
@@ -786,7 +819,7 @@ jobs:
       # scheduler waits for it). 2026-11-22: Polestar v0.4.2.1 sat in an issue
       # nobody read.
       - name: Red when a change waits for a person
-        if: (env.MODE == 'watch' || env.MODE == 'review') && steps.land.outcome == 'success'
+        if: (env.MODE == 'watch' || env.MODE == 'official' || env.MODE == 'review') && steps.land.outcome == 'success'
         run: |
           set -eu
           # tools/kb/watch.py `red_kinds`: a kind this run landed that only
@@ -815,7 +848,7 @@ jobs:
             exit 1
           fi
       - name: Red when the model pass failed
-        if: needs.run.outputs.refresh == 'failure'
+        if: env.MODE != 'watch' && needs.run.outputs.refresh == 'failure'
         run: |
           echo "::error::The model pass failed; the rest landed, and the official issue says so."
           exit 1
