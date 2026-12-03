@@ -199,7 +199,8 @@ from wowstats.stores import (
 # 36 (levelling weights, issue #491): below 60 gear and upgrade_candidates score,
 # share and fit with our levelling table (wowstats.levelweights) for the 22
 # modelled specs, not ForeverDB's one Leveling table.
-PREP_VERSION = 36
+# 37 (#510): a worn random-suffix base is told by the item table, not its name.
+PREP_VERSION = 37
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.

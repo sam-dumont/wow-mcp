@@ -1407,11 +1407,11 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "gear_score": a.get("gear_score") if worn_from is not None else None,
         # Whether Battle.net's read of the worn items' real stats stood behind
         # the scores (wowstats.coverage states): without it a worn
-        # random-suffix item is scored on its likely suffix and its slot
-        # shows no standing.
+        # random-suffix item can lack the stats needed to rank it.
         "worn_stats": g["worn_stats"],
         "slots": [{"slot": x["slot_name"],
                    "worn": (x["current"] or {}).get("name") if x["current"] else None,
+                   **({"stats": "unknown", "random_suffix": True} if (x["current"] or {}).get("random_suffix") else {}),
                    # "BiS" or "N% of BiS" (", 2nd best" beside it when so); null when
                    # nothing to measure against or when the slot is negligible.
                    "worn_standing": (x.get("standing") or {}).get("label"),
@@ -1485,8 +1485,8 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "Quests the Recorder "
                "saw handed in are left out. An item "
                "already in the bags or the bank has that as its only `where` (equip it; the bank: take it out "
-               "first), as of the shipper's last wow-bags. A random-suffix item is scored on its likely suffix "
-               "(the median of fixed items of its slot and level), a worn one on Battle.net's stats when known. "
+               "first), as of the shipper's last wow-bags. Worn random-suffix items need known stats to rank. "
+               "Other random-suffix candidates use the median of fixed items of their slot and level. "
                "bis on each slot: the item that scores most at this level whatever it takes (effort, odds as "
                "expected runs, cost: its auction house price against the gold and the riding goal, with one "
                "action); worn true when the character wears it. pick: the slot's best_now against it, same_as_bis "

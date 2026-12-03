@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A worn random-suffix item with unknown stats now stays out of the gear score and upgrade rankings, even when the addon sends only its base name. The gear panel marks the slot “Suffix stats unknown.”
+
 - Parallel analysis lanes now accept the run ID on all five calls a client makes. A call for a previous run names both runs and leaves the current lane's counts alone.
 
 - The shipper now reads auction prices when Auctionator splits a realm's scans into chunks. The first run after updating sends the missing prices still in the file. No new scan is needed.

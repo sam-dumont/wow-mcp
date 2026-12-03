@@ -326,23 +326,20 @@ def suffix_sheet(**kw) -> dict:
     return s
 
 
-def test_worn_random_suffix_scored_on_its_likely_suffix(ref):
-    """No Battle.net stats: the cloak is scored on the median suffix of the
-    fixed-stat uncommon cloaks around item level 30 for a Shadow priest,
-    not on its 21 armor alone, so the cheap capes aren't upgrades."""
-    a = gear.advise(ref, suffix_sheet(), level=32, every=True)
+@pytest.mark.parametrize("make_sheet", [sheet, suffix_sheet])
+def test_worn_random_suffix_told_by_the_item_table_not_its_name(ref, make_sheet):
+    a = gear.advise(ref, make_sheet(), level=32, every=True)
     back = next(s for s in a["slots"] if s["slot"] == 15)
     cur = back["current"]
-    assert cur["random_suffix"] is True and cur["stats"] == {"armor": 21}  # its own stats shown, not the guess
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 32)
-    assert gear.likely_suffix(ref, ref.item(ELDERS_CLOAK), w)
-    assert cur["score"] > 3  # 0.69 on armor alone
-    assert not any(u["item_id"] == WOOLEN_CAPE for u in a["upgrades_all"])
-    assert all(u["gain_pct"] is None for u in a["upgrades_all"] if u["slot"] == 15)
+    assert cur["random_suffix"] and cur["stats"] == "unknown" and cur["score"] is None
+    assert back["standing"] is back["best"] is back["next"] is None
+    assert all(u["slot"] != 15 for u in a["upgrades_all"])
 
-    # On its base stats alone (before), the cape was an upgrade.
-    before = gear.advise(ref, sheet(), level=32, every=True)
-    assert any(u["item_id"] == WOOLEN_CAPE for u in before["upgrades_all"])
+
+def test_a_fixed_stat_uncommon_is_not_a_suffix_base(ref):
+    a = gear.advise(ref, sheet(items=[{"slot": 15, "item_id": WOOLEN_CAPE}]), level=32)
+    cur = next(s["current"] for s in a["slots"] if s["slot"] == 15)
+    assert not cur["random_suffix"] and cur["score"] > 0 and cur["stats"]["spi"] == 1
 
 
 def test_worn_random_suffix_scored_on_battlenet_stats(ref):

@@ -2122,6 +2122,9 @@ function dollBadges(slots, src, mode, badges) {
     const li = document.querySelector(`#gear .slot[data-slot="${sl.slot}"]`);
     const st = sl.standing;
     const frame = li && li.querySelector('.ifr');
+    if (sl.current?.random_suffix && sl.current.score == null && frame) {
+      li.querySelector('.imeta').after(h('span', { class: 'ibis ibisline', text: 'Suffix stats unknown' }));
+    }
     // Nothing for the slot matters much (gear.py mark_negligible): no badge,
     // the plain line under the item unless the slot's best already says it.
     if (st && st.negligible && li && !sl.best && !li.classList.contains('empty')) {
@@ -2279,7 +2282,8 @@ function renderAdvice(a) {
     const row = body.querySelector(`[data-up="${p.best.slot}-${p.best.item_id}"]`);
     if (row && !body.querySelector('#' + id)) row.id = id;
   }
-  const none = a.slots.filter((sl) => !sl.best && !sl.next && sl.current).map((sl) => sl.slot_name);
+  const none = a.slots.filter((sl) => !sl.best && !sl.next && sl.current &&
+    !(sl.current.random_suffix && sl.current.score == null)).map((sl) => sl.slot_name);
   // The BiS counts gear nobody says where to get (wowstats/gear.py
   // unsourced; owner 2026-11-24), and gear only a reputation or a PvP rank
   // gives out of reach, and long shots (item_effort): listed apart, with its source or "where: unknown", never

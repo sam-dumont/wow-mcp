@@ -918,29 +918,32 @@ class Worn:
     def score(self, slot: int) -> float:
         return self.scores.get(slot, 0)
 
+    def unranked(self, slot: int) -> bool:
+        # Weapon upgrades compare the two hands as one setup.
+        return bool(self.unknown & {MAIN, OFF}) if slot in (MAIN, OFF) else slot in self.unknown
+
 
 def worn_from(ref: Reference, items: list[dict], w: dict, real: dict | None = None) -> Worn:
     """real: {slot: {"item_id", "stats"}}, what Battle.net's equipment
     answer says each worn item really has (worn_stats()); a random-suffix
-    item is scored on those when they're for the same item, else on its
-    likely suffix (likely_suffix) and its slot is in `unknown`."""
+    item is scored only when its roll is known."""
     worn = Worn()
     for it in items:
         slot = it.get("slot")
         if slot not in EQUIPPED_SLOTS or not it.get("item_id"):
             continue
         info = ref.item(int(it["item_id"]))
-        if random_suffix(it.get("name"), info):
+        if random_suffix(it.get("name"), info) or suffix_base(ref, int(it["item_id"]), info):
             got = (real or {}).get(slot) or {}
             if got.get("item_id") == int(it["item_id"]) and set(got.get("stats") or {}) - _FIXED:
                 extra = {k: v for k, v in got["stats"].items() if k not in _FIXED}
                 info = {**info, "stats": {**info["stats"], **extra}, "suffix": "real"}
             else:
-                info = with_likely_suffix(ref, info, w)
                 worn.unknown.add(slot)
         worn.ids[slot] = int(it["item_id"])
         worn.infos[slot] = info
-        worn.scores[slot] = score_with(info, w, slot == OFF) if info else 0
+        if slot not in worn.unknown:
+            worn.scores[slot] = score_with(info, w, slot == OFF) if info else 0
     return worn
 
 
@@ -1027,8 +1030,7 @@ def armory_worn(store, char: str) -> dict:
         return {}
 
 
-WORN_UNREAD = ("Battle.net's equipment didn't answer: a worn random-suffix item is scored on its likely "
-               "suffix, its slot without a standing.")
+WORN_UNREAD = "Battle.net's equipment didn't answer. Worn items with unknown suffix stats have no score."
 
 
 def worn_read(bnet: dict, worn: dict) -> dict:
@@ -1155,7 +1157,7 @@ def options(info: dict, item_id: int, worn: Worn, w: dict, dual: bool, every_slo
             elif b not in worn.ids:
                 slot = b
             else:
-                slot = b if worn.score(b) < worn.score(a) else a
+                slot = min(slots, key=lambda s: (s in worn.unknown, worn.score(s)))
             opt(slot, worn.score(slot), score, slot not in worn.ids)
     elif inv == 17:
         opt(MAIN, worn.score(MAIN) + worn.score(OFF), score, MAIN not in worn.ids and OFF not in worn.ids)
@@ -1194,13 +1196,15 @@ def compare(info: dict, item_id: int, worn: Worn, w: dict, dual: bool) -> dict:
     for o in options(info, item_id, worn, w, dual):
         if best is None or o["delta"] > best["delta"]:
             best = o
+    if worn.unranked(best["slot"]):
+        return {**best, "old": None, "delta": None, "pct": None, "equipped": False}
     return {**best, "equipped": False}
 
 
 def is_upgrade(r: dict, min_level: int, level: int, min_upgrade: float) -> bool:
     """Gear.lua Gear.IsUpgrade: wearable now and at least minUpgrade percent
     better (any gain fills an empty slot)."""
-    if r.get("equipped"):
+    if r.get("equipped") or r["delta"] is None:
         return False
     up = r["delta"] > 0 and min_level <= level
     if up and r.get("pct") is not None:
@@ -2343,7 +2347,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             cands.append({"id": item_id, "info": info, "at": min_level, "sources": srcs,
                           "effort": item_effort(srcs), "here": False})
 
-    gear_score = sum(worn.score(sl) for sl in EQUIPPED_SLOTS)
+    gear_score = sum(worn.scores.values())
     from wowstats import gearfit
 
     fits: dict[int, dict] = {}
@@ -2398,7 +2402,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         if c["info"]["inv"] in WEAPON_INV:
             continue
         for o in options(c["info"], c["id"], worn, w, dual, every_slot=True):
-            if worn.ids.get(o["slot"]) == c["id"]:
+            if o["slot"] in worn.unknown or worn.ids.get(o["slot"]) == c["id"]:
                 continue
             bucket = "now" if c["at"] <= level else "soon"
             slot = per_slot.setdefault(o["slot"], {"now": [], "soon": []})
@@ -2420,7 +2424,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             continue
         c = {"id": item_id, "info": info, "at": at, "sources": srcs, "here": False}
         for o in options(info, item_id, worn, w, dual, every_slot=True):
-            if worn.ids.get(o["slot"]) != item_id:
+            if o["slot"] not in worn.unknown and worn.ids.get(o["slot"]) != item_id:
                 per_slot.setdefault(o["slot"], {"now": [], "soon": []}).setdefault("unknown", []).append(
                     (o["delta"], -item_id, c, o))
 
@@ -2463,7 +2467,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             # Never the ring the other hand already wears: compare() calls it
             # equipped, and _pair's BiS leaves it out (the doll offered the
             # worn trinket again for an empty trinket slot).
-            weak = a if a not in worn.ids else b if b not in worn.ids else (b if worn.score(b) < worn.score(a) else a)
+            weak = min((a, b), key=lambda s: (s in worn.ids, s in worn.unknown, worn.score(s)))
             strong = b if weak == a else a
             on = frozenset(worn.ids[x] for x in (a, b) if x in worn.ids)
             pw = picks[(weak, bucket)] = pick(weak, bucket, on)
@@ -2564,7 +2568,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                 "score": _r(p["score"], 2),
                 "have": held_in or "get", "level": p["c"]["at"], "sources": [] if held_in else srcs[:2]}
 
-    kinds = setups.by_kind(level)
+    kinds = {} if worn.unranked(MAIN) else setups.by_kind(level)
     weapon_setups = []
     if "two" in kinds:
         weapon_setups.append({"setup": "two-hander", "score": _r(kinds["two"][0], 2), "worn": setups.worn_two,
@@ -2577,7 +2581,9 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     for slot in EQUIPPED_SLOTS:
         cur_id = worn.ids.get(slot)
         cur_info = worn.infos.get(slot)
-        if slot in (MAIN, OFF):
+        if worn.unranked(slot):
+            best = nxt = None
+        elif slot in (MAIN, OFF):
             now, soon = weapon_rows["now"], weapon_rows["soon"]
             best = now if now and now["slot"] == slot else None
             nxt = soon if soon and soon["slot"] == slot and (
@@ -2588,7 +2594,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             # The next one counts when it beats both what is worn and the best now.
             nxt = soon if soon and soon[3]["delta"] > 0 and (not now or soon[3]["new"] > now[3]["new"]) else None
             nxt = out(nxt[2], nxt[3]) if nxt else None
-        bis = bis_rows.get(slot)
+        bis = None if worn.unranked(slot) else bis_rows.get(slot)
         # Nothing for the slot matters much (mark_negligible): no BiS and no
         # pick against it, the slot's line instead; best/next keep their points.
         negligible = (stand.get(slot) or {}).get("negligible")
@@ -2609,19 +2615,21 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                                             if o["slot"] == slot]),
             # The slot's BiS when it is gear nobody says where to get: shown
             # with "where": "unknown", never as an upgrade (unsourced).
-            "bis_unknown": (None if negligible else hands_unknown if slot == MAIN
+            "bis_unknown": (None if negligible or worn.unranked(slot) else hands_unknown if slot == MAIN
                             else None if slot == OFF
                             else _unknown_bis(ref, per_slot.get(slot), slot, worn, picks.get((slot, "now")))),
             "slot": slot, "slot_name": SLOT_NAMES[slot], "negligible": negligible,
             "standing": standing_out(stand.get(slot)) if cur_id else None,
             "current": ({**_item_out(ref, cur_id, cur_info, worn_names.get(slot), w=w, as_offhand=slot == OFF),
-                         "score": _r(worn.score(slot), 2), "known": cur_info is not None,
+                         "score": _r(worn.scores.get(slot), 2),
+                         "known": slot not in worn.unknown and cur_info is not None,
                          "random_suffix": slot in worn.unknown,
+                         **({"stats": "unknown"} if slot in worn.unknown else {}),
                          # How the worn item fits the spec it's scored for, the
                          # same label an upgrade carries: a Shadow circlet on a
                          # Holy priest says so (seeded evaluation, wrong_spec_gear).
                          "fit": gearfit.fit(ref, cur_info, cls, key, how, level, w, [], cx.points, cx.mode)
-                         if cur_info else None} if cur_id else None),
+                         if cur_info and slot not in worn.unknown else None} if cur_id else None),
             "best": best, "next": nxt})
 
     # Next upgrades: Polestar's compare per item, one pick per quest's reward
@@ -2633,7 +2641,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             r = setups.compare(c)
         else:
             r = compare(c["info"], c["id"], worn, w, dual)
-        if r is None or r.get("equipped") or r["delta"] <= 0:
+        if r is None or worn.unranked(r["slot"]) or r.get("equipped") or r["delta"] <= 0:
             continue
         if c["at"] <= level and not is_upgrade(r, c["at"], level, min_upgrade):
             continue
@@ -2737,7 +2745,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # Each setup's best on its own, wearable now: what a BiS list per
         # setup shows next to the one best setup the upgrades rank.
         "weapon_setups": weapon_setups,
-        "gear_score": _r(gear_score, 2),
+        "gear_score": None if worn.unknown and not worn.scores else _r(gear_score, 2),
         # What each slot's BiS scores, for rows scored elsewhere
         # (instance_loot): the same badge as the advice's.
         "bis_by_slot": bis_by_slot(stand),
@@ -3859,7 +3867,6 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
             continue
         r = compare(info, item_id, cx.worn, cx.w, cx.dual)
         at = max([min_level] + [_source_level({"kind": "quest", **q}) for d in by_area.values() for q in d["quests"]])
-        vs = {r["slot"]} | ({OFF} if info["inv"] == 17 else set())
         # A dungeon item its quests don't give is a group drop: the factor
         # for an item others usually roll for first (wowstats.gearfit).
         group = [{"kind": "drop", "dungeon": True}] if not any(d["quests"] for d in by_area.values()) else \
@@ -3867,12 +3874,15 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
         f = gearfit.fit(ref, info, cx.cls, cx.key, cx.how, cx.level, cx.w, group, cx.points, cx.mode)
         # A two-hander is a whole setup; any other weapon alone isn't one.
         rb = {**r, "setup_score": r["new"]} if info["inv"] == 17 else r
-        badge = dict(NO_BADGE) if vs & cx.worn.unknown else bis_badge((bis or {}).get(str(r["slot"])), rb)
+        unknown = cx.worn.unranked(r["slot"])
+        badge = dict(NO_BADGE) if unknown else bis_badge((bis or {}).get(str(r["slot"])), rb)
         row = {**_item_out(ref, item_id, info, w=cx.w, as_offhand=r["slot"] == OFF), "level": at,
                "slot": r["slot"], **badge,
-               "slot_name": SLOT_NAMES.get(r["slot"]), "score": _r(r["score"], 2), "gain": _r(r["delta"], 2),
-               "gain_pct": None if vs & cx.worn.unknown else _r(r.get("pct")), "fills_empty": bool(r["empty"]),
-               "equipped": bool(r.get("equipped")), "fit": f, "value": _r(r["delta"] * f["factor"], 2)}
+               "slot_name": SLOT_NAMES.get(r["slot"]), "score": _r(r["score"], 2),
+               "gain": None if unknown else _r(r["delta"], 2),
+               "gain_pct": None if unknown else _r(r.get("pct")), "fills_empty": bool(r["empty"]),
+               "equipped": bool(r.get("equipped")), "fit": f,
+               "value": None if unknown else _r(r["delta"] * f["factor"], 2)}
         for area_id, d in by_area.items():
             d["drops"].sort(key=lambda x: -(x["chance_pct"] or 0))
             out.setdefault(area_id, []).append({**row, **d})
