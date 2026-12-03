@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.2 (2026-12-03)
+
 - Shopping and quest advice accounts for missing weapon partners, recipe skills, quest starters, and dungeon prerequisites. Personal quest rewards no longer carry group-loot instructions.
 - The Overview and MCP check saved route advice against the character’s current guide step. Auction prices identify the last observed day and the shared house they came from.
 
