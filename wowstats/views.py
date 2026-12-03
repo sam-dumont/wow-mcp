@@ -1195,11 +1195,13 @@ class Views:
         """Gear advice (wowstats.gear): per slot what is worn, the best item
         at this level and the next one coming, and the upgrades in order.
         spec: the page's choice, else Polestar's setting or the player's pick.
-        mode: the weights' mode (Leveling, PvP, PvE), Leveling by default.
+        mode: the endgame preference. Leveling applies through 59.
         pvp: whether PvP rewards count, else the character's saved toggle."""
         gi = self.gear_inputs(char)
         if not gi["available"]:
             return gi
+        if mode is None:
+            mode = gearmode.saved(self.settings.state, char)
         if pvp is not None:
             gi = {**gi, "pvp": pvp}
         try:

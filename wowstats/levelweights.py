@@ -2,7 +2,7 @@
 (data/level-weights.json, built by tools/level_weights/export.py over
 wowstats/leveleasy.py; method, rules and judgments in docs/level-weights.md).
 
-wowstats.gear.weights_for reads `for_level` in the Leveling mode: a spec
+wowstats.gear.weights_for reads `for_level` in every gear mode: a spec
 and level the file covers gets the model's weights for the stats it
 prices, every other stat keeps the spec's ForeverDB Leveling weight. Level
 60 and every spec not "modelled" (computed but not wired, or not
@@ -48,7 +48,7 @@ def data() -> dict | None:
                     got = d
                     break
             if got is None:
-                log.warning("level weights: no usable %s; the Leveling mode keeps ForeverDB's weights",
+                log.warning("level weights: no usable %s; the scorer keeps ForeverDB's weights",
                             FILES[0].name)
             _DATA.append(got)
         return _DATA[0]

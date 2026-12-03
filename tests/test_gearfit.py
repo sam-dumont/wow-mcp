@@ -80,14 +80,13 @@ def test_school_damage_counts_for_the_schools_a_spec_casts(ref):
         assert score(ref, frost, cls, key, 50) == 0, (cls, key)
 
 
-def test_the_advice_scores_with_the_mode(ref):
-    """The page's scores and its fit labels use the mode's weights
-    (Leveling by default)."""
+def test_the_advice_uses_one_score_in_each_mode(ref):
     a = gear.advise(ref, sheet(), level=32)
     # Our levelling table at 31-40: shadow stamina from the guides' majority, times 1.5 for 15 health a point.
     assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == 0.4953
     pve = gear.advise(ref, sheet(), level=32, mode="pve")
-    assert pve["mode"]["key"] == "pve" and pve["weights"]["sta"] == 0.1
+    assert pve["mode"]["key"] == "lvl" and pve["weights"] == a["weights"]
+    assert pve["gear_score"] == a["gear_score"]
 
 
 # --- who it's built for --------------------------------------------------------
@@ -141,7 +140,6 @@ def test_school_damage_gloves_belong_to_that_school(ref):
     f = label(ref, 254097, "WARLOCK", "affliction", 50)  # Frothing Gloves: Frost damage
     assert f["for_you"] == "class" and f["built_for"] == "mages"
     assert "About half its stats do little for an Affliction warlock" in f["notes"]
-    # In PvE (the guide's weights), the Frost damage is all that's lost.
     pve = label(ref, 254097, "WARLOCK", "affliction", 50, mode="pve")
     assert "About a third of its stats do nothing for an Affliction warlock" in pve["notes"]
     assert label(ref, 254097, "MAGE", "fire", 50)["for_you"] == "yes"
@@ -250,17 +248,14 @@ def test_same_gain_different_fit_different_order():
 
 
 def test_the_suggested_dungeon_follows_the_spec(ref):
-    """The same character at 32 on PvE weights: Shadow is sent to the City
-    of Dalaran first; Holy to Razorfen Kraul's healer drops first. Since the
-    item data reads a caster weapon's spell power (2026-12-01), Dalaran's
-    staves heal too and come second for Holy."""
+    """At 36 the same gear gives Shadow and Holy different first dungeons."""
     def first(spec):
         # Leave the cloak free so the healer's cloak drops can be compared.
         s = sheet()
         s["items"] = [i for i in s["items"] if i["slot"] != 15]
-        a = gear.advise(ref, s, level=32, spec=spec, every=True, mode="pve")
-        return [c["title"] for c in insights.dungeon_claims(32, [(u, {}) for u in a["upgrades_all"] if u["now"]])]
-    assert first("shadow")[0] == "City of Dalaran"
+        a = gear.advise(ref, s, level=36, spec=spec, every=True, mode="pve")
+        return [c["title"] for c in insights.dungeon_claims(36, [(u, {}) for u in a["upgrades_all"] if u["now"]])]
+    assert first("shadow")[0] == "Scarlet Monastery: Library"
     assert first("holy")[0] == "Razorfen Kraul"
 
 

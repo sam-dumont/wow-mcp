@@ -141,7 +141,7 @@ measure against keeps its points ("+4.3 points"). [Gear and upgrades](players/ge
 
 ### I changed my weights in Polestar and nothing moved
 
-On purpose: the scores use ForeverDB.net's weights only. Polestar's Adjust weights, its Stat
+On purpose: the scores use our levelling weights below 60 where the spec is modelled, ForeverDB.net's table otherwise and for the stats our model doesn't price (`score_source` says which). Polestar's Adjust weights, its Stat
 weights spec and its smallest upgrade are not read. Pick the spec and the mode on the gear
 page instead; your AI's `gear` answers follow the same pick.
 

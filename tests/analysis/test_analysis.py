@@ -456,13 +456,35 @@ def test_a_run_survives_a_new_chat(driven):
     context; the schema comes in pages; play_sql pages and truncates."""
     env, drive = driven
     b = drive.brief(env, CHAR, goals="Level fast, gear up.")
-    # The brief's characters and its lane's: text sent to a model. Owner's
-    # decision, 2026-12-02: the brief is held to the server's own tool-result
-    # cap (auto.RESULT_CHARS), since it carries the first lane whole and kill
-    # speed's, first since that day, is the largest (16,991 in
-    # test_ah_prices.py); the lane to 8,000. 11,696 and 2,919 here that day.
+    # The 16,991 characters measured on the auction fixture were the whole start brief.
     assert b["goals"] == "Level fast, gear up." and len(json.dumps(b)) <= auto.RESULT_CHARS
     assert len(json.dumps(b["lane"])) <= 8000
+def test_oversized_briefs_keep_whole_facts_and_named_lane(monkeypatch):
+    from wowstats.mcp import analysistools, tools
+
+    monkeypatch.setattr(auto, "RESULT_CHARS", 1100)
+    facts = [{"id": str(i), "rows": ["abc" * 100]} for i in range(8)]
+    lane = {"lane": "kill_speed", "facts": facts}
+    start = {"char": CHAR, "run": {"id": "r1"}, "intro": "instructions", "lane": lane}
+    header = analysistools.bounded_brief(start, {"restart": True})
+    assert header["intro"] == "instructions" and "lane" not in header
+    assert header["read_section"]["arguments"] == {"char": CHAR, "section": "lane"}
+    sub = {"char": CHAR, "run": "r1", "lane": lane}
+    args = {"char": CHAR, "lane": "kill_speed", "run": "r1", "section": "lane"}
+    read = []
+    while True:
+        page = analysistools.bounded_brief(sub, args)
+        assert tools._size(page) <= auto.RESULT_CHARS
+        read.extend(page["lane"]["facts"])
+        if "next_page" not in page:
+            break
+        args = page["next_page"]["arguments"]
+        assert args["run"] == "r1" and args["lane"] == "kill_speed"
+    assert read == facts
+    large = {"lane": {"facts": [{"id": "x", "rows": ["z" * 2000], "query": "q"}]}}
+    assert analysistools.bounded_brief(large, args)["lane"]["facts"][0]["query"] == "q"
+
+
     s1 = drive.brief(env, CHAR, "schema")
     pages = [drive.brief(env, CHAR, "schema", p) for p in range(1, s1["pages"] + 1)]
     assert all(len(p["text"]) <= drive.PAGE_CHARS for p in pages) and (s1["pages"] == 1 or "next_page" in s1)

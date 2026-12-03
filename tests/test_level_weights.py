@@ -148,25 +148,50 @@ def test_every_judgment_row_is_declared_and_sourced():
         assert all("Hardcore" not in s["version"] for s in r["sources"]), r["id"]
 
 
-def test_leveling_mode_reads_the_model_for_a_covered_level():
+@pytest.mark.parametrize("mode", gear.MODES)
+def test_every_mode_reads_the_model_for_a_covered_level(mode):
     ref = gear.reference()
     flat, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
-    w, info = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 45)
+    w, info = gear.weights_for(ref, "PRIEST", "shadow", mode, 45)
     model = levelweights.for_level("PRIEST", "shadow", 45)
     assert info["model"]["levels"] == [41, 50]
     assert all(w[k] == v for k, v in model["weights"].items())
-    assert w["haste"] == flat["haste"]  # a stat the model doesn't price keeps ForeverDB's weight
+    assert w["haste"] == flat["haste"]  # Shadow uses the same primary-stat scale in both tables.
     assert gear.score_source(info)["text"].startswith("Weights for levels 41-50: computed from the game simulator")
+    assert "levelling weights" in gear.score_source(info)["name"]
+    assert "ForeverDB.net" in gear.score_source(info)["name"]
     assert gear.score_source(info)["url"] == gear.CREDIT["url"]
 
 
-@pytest.mark.parametrize("cls,key,mode,level", [("PRIEST", "shadow", "lvl", 60), ("PRIEST", "shadow", "pve", 45),
+@pytest.mark.parametrize("cls,key,mode,level", [("PRIEST", "shadow", "lvl", 60), ("PRIEST", "shadow", "pve", 60),
                                                 ("PRIEST", "holy", "lvl", 45), ("PRIEST", "shadow", "lvl", None)])
 def test_everything_else_keeps_foreverdb(cls, key, mode, level):
     ref = gear.reference()
     w, info = gear.weights_for(ref, cls, key, mode, level)
-    assert (w, info) == gear.weights_for(ref, cls, key, mode, None)
+    assert (w, info) == gear.weights_for(ref, cls, key, info["mode"], None)
     assert "model" not in info and gear.score_source(info) == gear.CREDIT
+
+
+def test_saved_endgame_modes_use_levelling_weights_for_every_spec_before_the_cap(doc):
+    ref = gear.reference()
+    for pair in doc["specs"]:
+        cls, key = pair.split("/")
+        for level in (1, 15, 25, 35, 45, 59):
+            expected, info = gear.weights_for(ref, cls, key, "lvl", level)
+            for mode in ("pvp", "pve"):
+                weights, actual = gear.weights_for(ref, cls, key, mode, level)
+                assert weights == expected and gear.score_source(actual) == gear.score_source(info), (pair, mode, level)
+
+
+def test_at_sixty_the_default_is_pve_and_pvp_is_a_separate_choice():
+    ref = gear.reference()
+    pve = gear.weights_for(ref, "PRIEST", "shadow", "pve", 60)
+    pvp = gear.weights_for(ref, "PRIEST", "shadow", "pvp", 60)
+    assert gear.weights_for(ref, "PRIEST", "shadow", "lvl", 60) == pve
+    assert pve[0] != pvp[0]
+    assert gear.modes_out("pvp", 59) == {"key": "lvl", "label": "Leveling",
+                                         "choices": [{"key": "lvl", "label": "Leveling"}]}
+    assert [v["key"] for v in gear.modes_out("lvl", 60)["choices"]] == ["pve", "pvp"]
 
 
 def test_the_staves_in_the_forties():

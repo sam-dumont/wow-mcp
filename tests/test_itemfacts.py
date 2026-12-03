@@ -268,6 +268,7 @@ def test_allocations_become_the_tooltips_numbers(shipper, tmp_path):
     card = f.card(AXE, {777001: "inv_axe_made_up"}, {(2, 0): "Axe"})
     assert card["n"] == "Bloodslash Axe" and card["i"] == "inv_axe_made_up" and card["t"] == "Axe"
     assert card["w"] == ["+5 Strength", "+5 Stamina"] and card["il"] == 39 and card["s"] == "One-Hand"
+    assert "Proc and on-use data unavailable" in card["effect"]
     assert f.card(CROWN)["i"] == "inv_misc_questionmark"  # no icon of its own: the game's question mark
 
 

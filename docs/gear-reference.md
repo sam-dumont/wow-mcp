@@ -309,12 +309,13 @@ bases, Era-only rows and placeholder names (`OLD`, `Monster -`, `QATest`...).
 For weapons it's a whole setup: the best two-hander, or a main hand with the
 best off hand the character can get.
 
-## The weights: ForeverDB.net
+## The stat weights
 
-The stat weights are the widely used community weights per class and spec,
-the ones many gear calculators use. We take the set ForeverDB.net publishes,
-with its Leveling and PvP rules, and credit it wherever a score shows. We
-take the weights, the rules and the set bonus shares; not its item database.
+Below 60, each spec uses its levelling weights even if the player saved an endgame preference.
+For the 22 modelled specs the level bracket supplies the stats it prices. ForeverDB's
+Leveling table supplies the remaining stats and the other specs. At 60 the character switches
+to PvE by default or to PvP if the player picks it. The gear card
+credits both sources when it uses both. [How the brackets are calculated](level-weights.md).
 
 `tools/foreverdb_weights/export.py` reads the addon's `Data/GearFinder.lua`
 (the same GPL download as the item sources, above: the PvE and PvP tables per
@@ -329,18 +330,13 @@ pieces have a share.
     uv run python tools/foreverdb_weights/export.py --files <download>   # from export.py's download
     uv run python tools/foreverdb_weights/export.py --check    # offline: the file is well formed and the rules hold
 
-**The three modes**, picked per character on the gear page and kept on the
+**The endgame mode** is picked per character on the gear page and kept on the
 server (`gearmode.py`: `gear-modes.json` in `ANALYSIS_STATE_DIR`, else
 `WOW_STATE_DIR`; an install with neither keeps the pick until the page
 reloads). The MCP `gear` tool reads the same pick; its `mode` argument
-overrides it for one call. The plan, next moves, the analysis and the public
-doll's badges stay on Leveling: they rank levelling moves.
+overrides it for one call at 60.
 
-| Mode | What it values | From |
-| --- | --- | --- |
-| **Leveling** (default) | Staying alive and killing fast while questing: Stamina at least 0.8 of the main stat (Strength, Agility, Intellect or spell power, whichever weighs most), armour at least 0.03 for mail and plate wearers and 0.02 for the rest, hit and expertise at 0.7 of the guide's, Spirit and mp5 at 0.6, a healer's healing at half, and a wand's DPS at 1.5 for priests, mages and warlocks | ForeverDB's rule on the class guide's weights, computed by our generator; the result equals theirs for all 27 specs |
-| **PvP** | Stamina near the main stat, resilience to burst; per spec | ForeverDB's PvP table per spec (all 27 have one; the generator keeps their fallback rule for a spec without: Stamina 0.9 of the main stat, hit 0.8, mp5 0.7, armour at least 0.02) |
-| **PvE** | Raids and dungeons at 60: the class guide's priorities, Stamina at 0.1 | The class guides' weights (a hunter's attack power also counts its ranged attack power) |
+PvP mode includes honor and battleground reputation rewards automatically and uses PvP weights.
 
 **The formula.** Score = the sum of each stat times its weight, with:
 
@@ -491,8 +487,7 @@ files; kb-refresh does it on its own when the release passes its checks.
 
 `wowstats/gear.py`, per character, at the level Polestar last saw:
 
-- **Weights.** ForeverDB.net's table for the class, spec and mode (above),
-  as it is. Nothing the player set in Polestar changes it.
+- **Weights.** The weights for the class, spec and level (above). Nothing the player set in Polestar changes it.
 - **Score.** ForeverDB's formula (above).
 - **Usable.** Armor and weapon types the class learns, and at what level
   (Shamans wear mail from 40), the class mask, the level from the
@@ -659,9 +654,8 @@ options put the on-spec one first; a far bigger gain still wins. Dungeon
 and quest suggestions, the plan's "next upgrade" and the MCP `gear` tool
 (`rank_points`, `fit`) all use it. Testpriest at 32, Leveling: as Shadow,
 the healer's Filigreed Pristine Circlet (+18.4) ranks at 90% and names the
-Filigreed Shadow Circlet (+24.4) as the one built for him. On PvE weights
-the dungeon suggested first is the City of Dalaran as Shadow, Razorfen
-Kraul as Holy.
+Filigreed Shadow Circlet (+24.4) as the one built for him. At 36 with the cloak
+slot empty, Shadow gets Scarlet Monastery's Library first and Holy gets Razorfen Kraul.
 
 ### Checked against published gear tables
 

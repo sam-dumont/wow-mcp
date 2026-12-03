@@ -576,7 +576,8 @@ def advice_for(rows: list[dict], char: str, env: dict) -> dict | None:
 
     try:
         # The PvP rewards toggle the page and the MCP keep (wowstats.gearmode).
-        return gear.advise_rows(rows, weights_for(env, char), pvp=gearmode.pvp(env, char))
+        return gear.advise_rows(rows, weights_for(env, char), mode=gearmode.saved(env, char),
+                               pvp=gearmode.pvp(env, char))
     except gear.GearError as e:
         log(f"no gear advice for the prep: {e}")
         return None
@@ -612,7 +613,8 @@ def scoring_for(advice: dict | None) -> dict:
     versions = dataversions.versions()
     fdb = versions.get("foreverdb", {})
     client = versions.get("client_build", {})
-    return {"spec": advice["spec"]["key"], "pvp_rewards": advice["pvp_rewards"]["on"],
+    return {"spec": advice["spec"]["key"], "mode": (advice.get("mode") or {}).get("key"),
+            "pvp_rewards": advice["pvp_rewards"]["on"],
             "item_sources": fdb.get("data_version"), "weights": fdb.get("weights_data_version"),
             "client_items": client.get("items"), "client_crafting": client.get("crafting")}
 

@@ -13,9 +13,9 @@ from wowstats import gear
 from wowstats.mcp import tools as T
 
 
-def chest(level, mkt=None):
+def chest(level, mkt=None, mode=None):
     ref = two_chests()
-    a = gear.advise(ref, caster(), level=level, every=True, held={"bags": [], "bank": []}, market=mkt)
+    a = gear.advise(ref, caster(), level=level, mode=mode, every=True, held={"bags": [], "bank": []}, market=mkt)
     return next(s for s in a["slots"] if s["slot_name"] == "Chest")
 
 
@@ -75,7 +75,8 @@ def test_auction_house_bis_against_the_gold_and_riding():
 
 
 def test_at_60_the_pick_is_bis():
-    s = chest(60)
+    assert chest(60)["bis"]["item_id"] == EASY_CHEST  # PvE at cap
+    s = chest(60, mode="pvp")
     assert s["bis"]["item_id"] == RARE_CHEST and s["pick"]["same"]
     # A long shot: the pick, its odds shown, not "within reach".
     assert not s["pick"]["within_reach"] and s["pick"]["says"] == "BiS, and your pick."
@@ -105,7 +106,7 @@ def test_gear_nobody_says_where_to_get_is_never_bis():
     unknown source is no open content)."""
     s = chest(60)
     assert s["bis_unknown"] and s["bis_unknown"]["item_id"] != RARE_CHEST
-    assert s["bis"]["item_id"] == RARE_CHEST and s["bis"]["sources"]
+    assert s["bis"]["item_id"] == EASY_CHEST and s["bis"]["sources"]
 
 
 def test_the_overview_names_the_bis_beside_the_pick():

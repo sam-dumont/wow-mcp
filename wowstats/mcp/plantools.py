@@ -40,8 +40,7 @@ def _inputs(ctx: T.Ctx, args: dict) -> dict:
 
     char = T.resolve_char(ctx, args).replace(" ", "-")
     # The weights' mode (gear's `mode`); Leveling is the cache's plain entry.
-    mode = gearmod.mode_key(args.get("mode"))
-    mode = None if mode == gearmod.DEFAULT_MODE else mode
+    mode = gearmod.mode_key(args["mode"]) if args.get("mode") else None
     # PvP rewards: gear's `pvp` when asked, else the saved toggle (plan.inputs).
     pvp = T.truthy(args["pvp"]) if args.get("pvp") is not None else None
     worn = T.bnet_worn(ctx, char) if T.bnet_vm_url(ctx) else None
@@ -232,15 +231,18 @@ def t_gear_options(ctx: T.Ctx, args: dict) -> dict:
     m = E.mounts(inp, p)
     dl = E.dungeons(inp, p, m)
     zone = T.current_zone(ctx, T.resolve_char(ctx, args))
+    requested = mode
+    mode = gearmod.mode_at_level(requested, inp["level"])
+    mode_from = T._gear_mode_from(requested, mode, mode_from)
     slots = E.gear_options(inp, p, dl, m, zone=zone)
     return {"char": inp["who"]["char"], "level": inp["level"], "zone": zone, "spec": inp.get("gear_spec"),
-            "mode": gearmod.modes_out(mode), "mode_from": mode_from,
+            "mode": gearmod.modes_out(mode, inp["level"]), "mode_from": mode_from,
             "pvp_rewards": {"counted": bool(args.get("pvp")) or mode == "pvp",
                             "from": "the PvP mode" if mode == "pvp" else args.get("pvp_from") or "the default (off)"},
             "slots": slots[:T.limit_arg(args, 8, 20)],
             "kinds": sorted({o["kind"] for s in slots for o in s["options"]}),
-            "note": "Gains are gear points from ForeverDB.net's stat weights (credit `score_source`) for this "
-                    "character's class, spec and `mode`. bis_pct is the item's share "
+            "note": "Gains use our levelling weights below 60, else ForeverDB.net's (credit `score_source`). "
+                    "bis_pct is the item's share "
                     "of its slot's best at this level (100 = BiS), bis_pct_worn the worn one's (null: an empty slot), "
                     "delta_pct the difference; `line` is the page's words, \"70% → 91% on your chest\": say it as "
                     "is, never \"+21%\" (that reads as 21% more stats). All null when there's nothing to "

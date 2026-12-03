@@ -179,7 +179,7 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
                 else:
                     assert not gear.locator("#gearspec, #gearmode, #gearpvp").count()
                     assert "Scored for Shadow" in gear.locator(".specpicks").inner_text()
-                    assert "Leveling weights" in gear.locator(".specpicks").inner_text()
+                    assert "Leveling mode" in gear.locator(".specpicks").inner_text()
             page.locator("#tab-timeline").click()
             page.locator(".snapbody[data-level]").wait_for()
             settled(page, 60)

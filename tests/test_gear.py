@@ -516,7 +516,7 @@ def test_badge_words_name_the_rules_with_their_values():
                               "only Classic's rate is known), PvP rewards (the PvP rewards switch adds them).")
     assert "switch" not in off["title"] and off["title"].endswith(", PvP rewards.")
     assert on["title"].startswith("Best you can get at your level, PvP rewards included.")
-    assert "Left out: PvP" not in on["caption"] and "PvP weights" in forced["title"]
+    assert "Left out: PvP" not in on["caption"] and "PvP mode" in forced["title"]
     assert [x["tier"] for x in gear.BADGE_LEGEND] == ["bis", "epic", "rare"]
     assert gear.BADGE_LEGEND[0]["says"] == "the best you can get, or within 3% of it"
     assert [x["label"] for x in gear.BADGE_LEGEND] == ["BiS 97%+", "85%+", "50%+"]

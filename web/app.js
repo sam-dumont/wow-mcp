@@ -2163,7 +2163,7 @@ function scoringControls(a) {
   const md = a.mode || { key: 'lvl', label: 'Leveling', choices: [] };
   if (STATIC) {
     return [h('span', { class: 'specpick', text: `Scored for ${a.spec.label}` }),
-      h('span', { class: 'specpick', text: `${md.label} weights` })];
+      h('span', { class: 'specpick', text: `${md.label} mode` })];
   }
   // "Automatic" drops the page's own choice: Polestar's setting, the
   // player's pick or the class default decide again.
@@ -2176,8 +2176,8 @@ function scoringControls(a) {
     saveSpec(a.char, sel.value);
     loadAdvice(a.char);
   });
-  // Leveling (the default), PvP or PvE: ForeverDB's three weight tables.
-  const msel = h('select', { id: 'gearmode', 'aria-label': 'Weights for' },
+  // The server exposes Leveling during the climb and the two endgame modes at 60.
+  const msel = h('select', { id: 'gearmode', 'aria-label': 'Gear mode' },
     (md.choices || []).map((c) => h('option', { value: c.key, text: c.label, selected: c.key === md.key })));
   msel.addEventListener('change', async () => {
     if (state.char !== a.char) return;
@@ -2186,7 +2186,7 @@ function scoringControls(a) {
     if (current()) loadAdvice(a.char);
   });
   // PvP rewards (honor rank and battleground reputation gear): counted or
-  // not; always counted in the PvP weights, so the box is ticked and locked there.
+  // not; always counted in PvP mode, so the box is ticked and locked there.
   const pr = a.pvp_rewards || { on: false, forced: false };
   const pbox = h('input', { type: 'checkbox', id: 'gearpvp', checked: !!pr.on, disabled: !!pr.forced });
   pbox.addEventListener('change', async () => {
@@ -2197,10 +2197,11 @@ function scoringControls(a) {
   });
   const pvpPick = h('label', {
     class: 'specpick pvppick',
-    title: pr.forced ? 'PvP weights: PvP rewards always count, and they are easy' : 'Honor rank and battleground reputation gear',
+    title: pr.forced ? 'PvP mode: PvP rewards always count, and they are easy' : 'Honor rank and battleground reputation gear',
   }, pbox, h('span', { text: 'PvP rewards' }));
   return [h('label', { class: 'specpick' }, h('span', { text: 'Scored for' }), sel),
-    h('label', { class: 'specpick' }, h('span', { text: 'Weights' }), msel), pvpPick];
+    md.choices?.length === 1 ? h('span', { class: 'specpick', text: md.label }) :
+      h('label', { class: 'specpick' }, h('span', { text: 'Mode' }), msel), pvpPick];
 }
 
 // One short line for where an upgrade comes from: the kind, the place, and

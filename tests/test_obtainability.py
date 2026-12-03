@@ -108,8 +108,8 @@ def test_at_60_the_score_alone_decides():
     upgrade, its odds on it."""
     ref = two_chests()
 
-    def chest(level):
-        a = gear.advise(ref, caster(), level=level, every=True, held={"bags": [], "bank": []})
+    def chest(level, mode=None):
+        a = gear.advise(ref, caster(), level=level, mode=mode, every=True, held={"bags": [], "bank": []})
         return a, next(s for s in a["slots"] if s["slot_name"] == "Chest")
 
     a, s = chest(59)
@@ -118,7 +118,8 @@ def test_at_60_the_score_alone_decides():
     assert s["bis_unknown"]["item_id"] != RARE_CHEST and not s["bis_unknown"]["sources"]
     assert RARE_CHEST not in {u["item_id"] for u in a["upgrades_all"]}
 
-    a, s = chest(60)
+    assert chest(60)[1]["best"]["item_id"] == EASY_CHEST
+    a, s = chest(60, mode="pvp")
     assert s["best"]["item_id"] == RARE_CHEST and s["best"]["effort"] == "long shot"
     rare = next(u for u in a["upgrades_all"] if u["item_id"] == RARE_CHEST)
     easy = next(u for u in a["upgrades_all"] if u["item_id"] == EASY_CHEST)

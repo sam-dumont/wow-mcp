@@ -9,10 +9,10 @@ of the Shade (+15 stamina, +37 shadow damage) beat Staff of Lore (+40 spell dama
 
 This page is the method behind `data/level-weights.json` (`wowstats/leveleasy.py`, built by
 `tools/level_weights/export.py`, judgments in `data/level-weights-judgments.json`). 22 specs are computed,
-levels 1-59 in six brackets. All 22 score gear in the Leveling mode below 60 (`wowstats.gear.weights_for`,
+levels 1-59 in six brackets. Below 60, Leveling is the only mode (`wowstats.gear.weights_for`,
 the gear card says "computed from the game simulator and the game's tables, ranked from the levelling
 guides"), and the weights sent to the Forever Leveling BiS addon carry the six brackets (below). Level 60
-keeps ForeverDB's table; the five healer specs keep it at every level ("not modelled yet: ForeverDB table").
+switches to PvE by default or PvP if chosen. The five healer specs use the fallback table below 60.
 
 ## What a weight means
 
@@ -251,14 +251,14 @@ Other limits:
 - **Hunter ranged weapon DPS** comes from the simulator's 60 weight per ranged DPS point over its RAP weight
   (`rdps`), carried down like the rest; melee weapons count for hunters only through the melee row.
 - **Five specs are not modelled** (discipline and holy priest, holy paladin, restoration shaman and druid): they
-  keep ForeverDB's Leveling table at every level.
+  use the fallback Leveling table through level 59.
 - **The simulator is pinned before the 1 December 2026 patch** (WoWSims Forever d7a4d67): its level-60 weights
   do not see the patch; the ruleset carries what the tables read.
 
 ## The addon string
 
 The gear page's "copy for Forever Leveling BiS" string (`wowstats.gearexport`) now carries, for a spec our
-table covers in the Leveling mode, its six brackets and ForeverDB's table at 60, in the addon's own bracket
+table covers, in every mode, its six brackets and ForeverDB's table at 60, in the addon's own bracket
 syntax (`10:...`/`20:...`/.../`59:...`/`60:...`): the addon switches bracket as the character levels. The
 Pawn scale has one set of weights: the character's level's.
 

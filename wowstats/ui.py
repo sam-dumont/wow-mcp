@@ -287,7 +287,7 @@ class Page:
         def advice():
             try:
                 pvp = gearmode.pvp(self._env, name)
-                return self._shelf.read(gear_key(name, None, gearmod.DEFAULT_MODE, pvp))
+                return self._shelf.read(gear_key(name, None, gearmode.saved(self._env, name), pvp))
             except SourceError:
                 return None
 
@@ -771,10 +771,9 @@ class App:
             return None
 
     def standing_advice(self, name: str, pvp: bool) -> dict:
-        """The gear advice the public doll's badges come from: Leveling, under
-        the saved PvP toggle (the key carries it; the advice reads none)."""
-        mode = gearmod.DEFAULT_MODE
-        return self.cached(gear_key(name, None, mode, pvp), lambda: self.views.gear(name, None, mode))
+        """The public doll's badges use the same endgame preference as the gear page."""
+        mode = gearmode.saved(self.env, name)
+        return self.cached(gear_key(name, None, mode, pvp), lambda: self.views.gear(name, None, mode, pvp))
 
     def missing(self, name: str) -> list[dict]:
         """What name's pages can't show yet and the fix (wowstats.missing);

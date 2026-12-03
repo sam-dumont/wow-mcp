@@ -345,7 +345,7 @@ def test_settings_only_edit_rebuilds_sealed_gear(site, tmp_path):
 
     assert publish.publish(env)["built"]
     g = gear()
-    assert (g["spec"]["key"], g["mode"]["key"], g["pvp_rewards"]["on"]) == ("holy", "pve", False)
+    assert (g["spec"]["key"], g["mode"]["key"], g["pvp_rewards"]["on"]) == ("holy", "lvl", False)
     gearmode.save_pvp(owner, "Hero-Test", True)
     assert publish.publish(env)["built"] and gear()["pvp_rewards"]["on"]
     assert not publish.publish(env)["built"]

@@ -5,7 +5,7 @@ description: 'Gear advice for a WoW Forever character from the wow-stats tools: 
 
 # Gear: what to upgrade and how
 
-The `gear` tool scores the worn gear with ForeverDB.net's weights and knows every source. Use it before
+The `gear` tool scores the worn gear with our levelling weights below 60 (ForeverDB.net's table otherwise; credit `source`) and knows every source. Use it before
 anything else; don't search the web for BiS lists and don't write SQL for gear.
 
 1. `gear`: per slot the worn item, its standing (BiS or % of BiS, against what you can get: say which rule left a better item out when it says so) and the best item now and within

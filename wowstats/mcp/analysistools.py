@@ -67,6 +67,62 @@ def t_analysis_brief(ctx: T.Ctx, args: dict) -> dict:
         raise T.ToolError(str(e)) from None
 
 
+def bounded_brief(out: dict, args: dict) -> dict:
+    """Page complete facts or synthesis lanes after the tool attaches its footnotes."""
+    from wowstats.analysis.auto import RESULT_CHARS
+
+    if T._size(out) <= RESULT_CHARS:
+        return out
+    section = "lane" if "lane" in out else "synthesis"
+    field = "facts" if section == "lane" else "lanes"
+    part = out.get(section) or {}
+    rows = part.get(field) or []
+    call = {k: args[k] for k in ("char", "lane", "run") if args.get(k)}
+    call.setdefault("char", out.get("char"))
+    call["section"] = section
+    if isinstance(out.get("run"), str) and call.get("lane"):
+        call["run"] = out["run"]
+    # Start includes both the common instructions and the lane. Send them separately
+    # when the section by itself would fit, preserving the original facts.
+    if args.get("section", "start") == "start" and not args.get("lane") and section in out:
+        intro = {k: v for k, v in out.items() if k != section}
+        intro["read_section"] = {"tool": "analysis_brief", "arguments": call}
+        if T._size(intro) <= RESULT_CHARS:
+            return intro
+
+    error = {"error": "brief_too_large", "section": section,
+             "why": "One part exceeds the tool result limit. Read its evidence with query_metric or play_sql."}
+    if not rows:
+        return error
+    header = {**out, section: {k: v for k, v in part.items() if k != field}}
+    # Reserve the exact envelope cost, including the widest possible page number.
+    max_pages = len(rows)
+    envelope = {**header, section: {**header[section], field: []}, "page": max_pages, "pages": max_pages,
+                "next_page": {"tool": "analysis_brief", "arguments": {**call, "page": max_pages}}}
+    capacity = RESULT_CHARS - T._size(envelope)
+    pages, batch, used = [], [], 0
+    for row in rows:
+        size = T._size(row)
+        if size > capacity:
+            # One fact can itself carry a huge measurement. Preserve its evidence query.
+            row = {k: row[k] for k in ("id", "lane", "query") if k in row}
+            row["why"] = error["why"]
+            size = T._size(row)
+            if size > capacity:
+                return error
+        if batch and used + 2 + size > capacity:
+            pages.append(batch)
+            batch, used = [], 0
+        used += size + (2 if batch else 0)
+        batch.append(row)
+    pages.append(batch)
+    page = max(1, min(int(args.get("page") or 1), len(pages)))
+    result = {**header, section: {**header[section], field: pages[page - 1]}, "page": page, "pages": len(pages)}
+    if page < len(pages):
+        result["next_page"] = {"tool": "analysis_brief", "arguments": {**call, "page": page + 1}}
+    return result
+
+
 def t_play_sql(ctx: T.Ctx, args: dict) -> dict:
     from wowstats.analysis import drive
 
@@ -375,12 +431,13 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            "The play analysis' brief: start (the rules, the ten lanes in order, and the lane to do now: its "
            "question, the time at stake and the facts the server measured, each with an id to cite), lane (that "
            "lane again), synthesis (every lane distilled, after the last), schema (the tables play_sql reads, "
-           "paged). The first call opens a run; `restart` starts a new one.",
+           "paged). Oversized briefs return read_section or next_page with the next call. "
+           "The first call opens a run; `restart` starts a new one.",
            S({"char": CHAR, "section": {"type": "string", "enum": ["start", "lane", "synthesis", "schema"],
                                     "description": "Which part of the brief: start, then whatever `next` says."},
               "lane": BRIEF_LANE, "run": RUN,
-              "page": {"type": "integer", "minimum": 1, "maximum": 50,
-                       "description": "schema only: which page (12,000 characters a page)."}, "goals": GOALS,
+              "page": {"type": "integer", "minimum": 1,
+                       "description": "The page of the schema, lane facts or synthesis."}, "goals": GOALS,
               "restart": {"type": "boolean", "description": "Drop the open run and start a new one."}}),
            _guard(t_analysis_brief), writes="replaces", task=True),
     T.Tool("play_sql", "Query the play database",

@@ -662,9 +662,27 @@ def mode_key(mode) -> str:
     return MODE_NAMES.get(str(mode or "").strip().lower(), DEFAULT_MODE)
 
 
-def modes_out(mode: str) -> dict:
+def mode_at_level(mode: str | None, level: int | None) -> str:
+    """Without a character level, reference readers may request a specific flat table."""
+    mode = mode_key(mode)
+    if level is None:
+        return mode
+    if level < 60:
+        return "lvl"
+    return "pvp" if mode == "pvp" else "pve"
+
+
+def modes_out(mode: str, level: int | None = None) -> dict:
     """The mode as an answer carries it: its key, its name and the choices."""
-    return {"key": mode, "label": MODES[mode], "choices": [{"key": k, "label": v} for k, v in MODES.items()]}
+    selected = mode_at_level(mode, level)
+    choices = MODES if level is None else ("lvl",) if level < 60 else ("pve", "pvp")
+    return {"key": selected, "label": MODES[selected], "choices": [{"key": k, "label": MODES[k]} for k in choices]}
+
+
+def weights_at_level(cls: str, key: str, level: int | None, table: dict) -> tuple[dict, dict | None]:
+    """Raw weights for both the scorer and addon exports, before translating weapon keys."""
+    model = levelweights.for_level(cls, key, level) if level else None
+    return (on_model_scale(table, model["weights"]) if model else dict(table)), model
 
 
 def weights_for(ref: Reference, cls: str, key: str, mode: str,
@@ -673,25 +691,21 @@ def weights_for(ref: Reference, cls: str, key: str, mode: str,
     counts on ranged weapons for hunters and on melee weapons for everyone
     else (`rdps` / `dps`). `level` is required (None: the table at 60) so
     no caller scores below 60 with the wrong table. ForeverDB's table,
-    except in the Leveling mode for a spec and level our own model covers
+    except for a spec and level our own model covers
     (wowstats.levelweights, docs/level-weights.md): its weights for the
     stats it prices, ForeverDB's for the rest; `model` in the info says
     which bracket. -> weights, where they come from."""
     spec = ref.spec_weights(cls, key)
-    mode = mode_key(mode)
+    mode = mode_at_level(mode, level)
     if not spec or not spec.get(mode):
         return None, None
-    w = dict(spec[mode])
-    model = levelweights.for_level(cls, key, level) if mode == "lvl" and level else None
-    if model:
-        w = on_model_scale(w, model["weights"])
+    w, model = weights_at_level(cls, key, level, spec[mode])
     if cls == "HUNTER":
         w["rdps"] = w.pop("dps", 0)
     w["_spec"] = f"{cls}/{key}"  # whose effect values score_with reads (wowstats.itemeffects)
-    info = {"mode": mode, "label": f"{MODES[mode]} weights", "source": CREDIT["url"], "style": spec.get("style"),
-            "note": "ForeverDB.net's " + ("class-guide weights" if mode == "pve" else
-                                         "Leveling weights, made from the class guide's by its rule" if mode == "lvl"
-                                         else "PvP-guide weights")}
+    info = {"mode": mode, "label": "Levelling weights" if model else f"{MODES[mode]} weights",
+            "source": CREDIT["url"], "style": spec.get("style"),
+            "note": f"ForeverDB.net's {MODES[mode]} table"}
     if model:
         info["note"] = (f"our levelling weights for levels {model['from']}-{model['to']}: computed from the game "
                         "simulator and the game's own tables, ranked from the levelling guides where no formula "
@@ -715,6 +729,10 @@ def on_model_scale(table: dict, model: dict) -> dict:
     return {**{k: round(v * f, 4) for k, v in table.items() if k not in model}, **model}
 
 
+MIXED_CREDIT = {"name": "ForeverDB.net, or wow-stats levelling weights below 60", "url": CREDIT["url"],
+                "text": "Weights: ForeverDB.net; below 60, our levelling weights where the spec is modelled"}
+
+
 def score_source(scoring: dict | None) -> dict:
     """Whose weights a score uses, as answers carry it (`score_source`):
     ForeverDB.net's, or our levelling model's with ForeverDB.net's for the
@@ -723,7 +741,7 @@ def score_source(scoring: dict | None) -> dict:
     if not m:
         return dict(CREDIT)
     lo, hi = m["levels"]
-    return {**CREDIT, "model": dict(m),
+    return {**CREDIT, "name": "wow-stats levelling weights, with ForeverDB.net", "model": dict(m),
             "text": f"Weights for levels {lo}-{hi}: computed from the game simulator and the game's tables, "
                     "ranked from the levelling guides; the other stats ForeverDB.net"}
 
@@ -2050,7 +2068,7 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
         raise GearError("no level for this character yet")
     level = int(level)
     key, how = resolve_spec(ref, cls, sheet, spec, weights)
-    mode = mode_key(mode)
+    mode = mode_at_level(mode, level)
     w, scoring = weights_for(ref, cls, key, mode, level)
     if w is None:
         raise GearError(f"no stat weights for {cls} {key}")
@@ -2739,7 +2757,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         "export": _export(cls, key, cx.mode, level),
         # Leveling, PvP or PvE (owner, 2026-11-23), and whose weights they are:
         # every score shown credits ForeverDB.net.
-        "mode": modes_out(cx.mode), "scoring": scoring, "source": score_source(scoring),
+        "mode": modes_out(cx.mode, level), "scoring": scoring, "source": score_source(scoring),
         # Whose weights the scores use: ForeverDB.net's, or our levelling
         # model's for a spec and level it covers (wowstats.mcp.tools.call
         # adds ForeverDB.net's credit only where none is set).
@@ -2999,7 +3017,7 @@ def reach_words(pvp_on: bool, forced: bool = False) -> dict:
     block's, with where to switch PvP rewards on."""
     drops = f"drops under {DROP_HARD:g}% (under {DROP_SOME:g}% when only Classic's rate is known)"
     if pvp_on:
-        head = "Best you can get at your level, PvP rewards included" + (" (PvP weights)" if forced else "")
+        head = "Best you can get at your level, PvP rewards included" + (" (PvP mode)" if forced else "")
         return {"title": f"{head}. Left out: {drops}.", "caption": f"{head}. Left out: {drops}."}
     head = "Best you can get at your level"
     return {"title": f"{head}. Left out: {drops}, PvP rewards.",

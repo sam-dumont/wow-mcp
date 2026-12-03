@@ -147,7 +147,7 @@ def items_for(cls: str) -> list[dict]:
 
 def ours(cls: str, spec: str, mode: str) -> dict:
     ref = type("R", (), {"spec_weights": staticmethod(lambda c, k: gear.weights_data()["specs"][c][k])})()
-    w, _ = gear.weights_for(ref, cls, spec, mode, None)
+    w, _ = gear.weights_for(ref, cls, spec, mode, 60)
     return w
 
 
@@ -174,9 +174,9 @@ def test_every_spec_and_mode_exports():
                 e = gx.export(cls, spec, mode)
                 assert e["flb"].startswith(f"FLB1;{cls};{spec};{e['setup']};")
                 ups = [b.split(":", 1)[0] for b in e["flb"].split(";")[4].split("/")]
-                # our levelling table's six brackets below 60 for a modelled spec in the Leveling mode, then 60
-                assert ups == (["10", "20", "30", "40", "50", "59", "60"] if mode == "lvl" and
-                               levelweights.for_level(cls, spec, 30) else ["60"]), (cls, spec, mode)
+                # All modes export the same six modelled brackets below 60, then the cap.
+                assert ups == (["10", "20", "30", "40", "50", "59", "60"] if
+                               levelweights.for_level(cls, spec, 30) else ["59", "60"]), (cls, spec, mode)
                 assert e["flb"].endswith(";ForeverDB " + gear.MODES[mode])
                 assert e["pawn"].startswith(f'( Pawn: v1: "ForeverDB {gear.MODES[mode]}": Class={cls.title()}, ')
                 assert len(e["name"]) <= 24 and not set(e["name"]) & set(';|"')
@@ -186,8 +186,8 @@ def test_worked_example_gordoks_gauntlets():
     it = gear.game_items()["items"]["18367"]
     w = ours("PRIEST", "shadow", "lvl")
     flb = parse_flb(gx.flb_string("PRIEST", "shadow", "lvl"))
-    assert gear.score_with(info(it), w) == pytest.approx(33.42)
-    assert addon_score(it, flb) == pytest.approx(33.42)
+    assert gear.score_with(info(it), w) == pytest.approx(22.0)
+    assert addon_score(it, flb) == pytest.approx(22.0)
 
 
 @pytest.mark.parametrize(("cls", "spec", "mode"), CASES)
@@ -202,13 +202,13 @@ def test_flb_scores_items_as_we_do(cls, spec, mode):
                 gear.score_with(info(it), w, as_offhand=True), abs=1e-6), it["name"]
 
 
-@pytest.mark.parametrize(("cls", "spec", "mode"), [c for c in CASES if c[2] == "lvl"])
+@pytest.mark.parametrize(("cls", "spec", "mode"), CASES)
 def test_every_flb_bracket_scores_items_as_the_page_does_at_its_level(cls, spec, mode):
     """Each exported bracket against gear.weights_for at its top level."""
     ref = gear.reference()
     items = items_for(cls)
     for up_to, flb in parse_flb_brackets(gx.flb_string(cls, spec, mode, "dualwield")).items():
-        w, _ = gear.weights_for(ref, cls, spec, mode, None if up_to >= 60 else up_to)
+        w, _ = gear.weights_for(ref, cls, spec, mode, up_to)
         for it in items:
             # The string carries three decimals (gx._fmt), so each weight is off
             # by at most 0.0005 and the score by that much per stat point.
@@ -241,10 +241,8 @@ def test_owner_strings():
     assert e["setup"] == "twohand"
     # Our levelling table's six brackets first (1-10 ... 51-59), then ForeverDB's table at 60 as before.
     assert e["flb"].startswith("FLB1;PRIEST;shadow;twohand;10:") and e["flb"].count("/") == 6
-    assert e["flb"].split("/")[-1] == ("60:sta=0.8,int=0.3,spi=0.12,armor=0.02,armorbonus=0.02,"
-                        "critPct=7,critstrkrtng=0.5,hitPct=8.4,hitrtng=0.84,hastertng=0.8,splpen=0.6,spldmg=1,"
-                        "splpwr=1,shasplpwr=1,rangedDps=1.5;ForeverDB Leveling")
-    assert "SpellDamage=1" in e["pawn"] and "ShadowSpellDamage=1" in e["pawn"] and "RangedDps=1.5" in e["pawn"]
+    assert parse_flb(e["flb"]) == parse_flb(gx.flb_string("PRIEST", "shadow", "pve"))
+    assert "SpellDamage=1" in e["pawn"] and "ShadowSpellDamage=1" in e["pawn"]
 
 
 def test_bad_setup_refused():
@@ -317,7 +315,7 @@ def test_percent_lines_are_per_one_percent():
     """The addon weighs a "+1% crit" line with critPct: ours per point of
     rating times the rating a percent, every spec and mode."""
     for cls, spec, mode, e in every_export():
-        w = gear.weights_data()["specs"][cls][spec][mode]
+        w = gear.weights_data()["specs"][cls][spec]["pvp" if mode == "pvp" else "pve"]
         flb = parse_flb(e["flb"])
         for key, (ours_key, per) in PCT_KEYS.items():
             if key == "rhitPct" and cls != "HUNTER":

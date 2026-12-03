@@ -195,6 +195,11 @@ class GearToolTest(unittest.TestCase):
     def test_gear(self):
         out = tools.call(self.ctx, "gear", {"char": fakes.CHAR})
         self.assertEqual((out["level"], out["class"], out["spec"]), (14, "PRIEST", "Shadow"))
+        self.assertIn("levelling weights", out["source"]["name"])
+        for mode in ("pve", "pvp"):
+            result = tools.call(self.ctx, "gear", {"char": fakes.CHAR, "mode": mode})
+            self.assertEqual(result["source"], out["source"])
+            self.assertEqual(result["score_source"], result["source"])
         self.assertIn("because you picked Shadow in", out["spec_from"])
         self.assertEqual(len(out["slots"]), 17)
         chest = next(s for s in out["slots"] if s["slot"] == "Chest")

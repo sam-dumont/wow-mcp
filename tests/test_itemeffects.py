@@ -141,6 +141,8 @@ def test_a_stat_the_weights_ignore_is_not_shown_as_scored():
     assert gear.score_with(info, prot) == 0
     line = gear.effect_note(info, prot)["effect"]
     assert "adds nothing to this spec's score" in line and "scored as" not in line
+    detail = {"stats": {"ap": 307}, "parts": ["simulated"], "missing": ["needs your combat log"]}
+    assert "needs your combat log" in itemeffects.note(detail, lambda _: 0)
 
 
 def test_the_card_shows_the_hand_it_is_scored_in(fury):
@@ -176,7 +178,19 @@ def test_measures_from_a_prepared_copy():
     assert itemeffects.measures(None) is None
     eff = {"facts": [{"type": "when_struck", "trigger_spell": 1, "chance": 0.05, "icd_s": 0,
                       "rate_source": "client", "lands": "health", "health": 100}]}
-    assert "3 fights at level 10" in itemeffects.note(itemeffects.value(eff, None, False, m))
+    note = itemeffects.note(itemeffects.value(eff, None, False, m))
+    assert "lower bound from melee swings" in note and "3 fights at level 10" in note
+
+    # Ding in the same login. The old level's last gap never becomes the new level's first interval.
+    rows += [rec(95, "level", level=11)]
+    for t in (110, 140):
+        rows.append(fight(t, 10, [creature(1, 11, 1000, 9.0)], taken=[melee]))
+    cp = copies.build(rows, CHAR)
+    try:
+        newest = itemeffects.measures(cp)
+        assert (newest["level"], newest["fights"], newest["cycle_s"]) == (11, 2, 20.0)
+    finally:
+        cp.close()
 
 
 def test_check_names_what_moved(doc):
