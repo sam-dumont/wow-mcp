@@ -408,16 +408,17 @@
 	// (a skinned model wearing the character's composite; the body skin when
 	// that type has none, as wow.export's apply_skinned_model_textures does).
 	async function bind_textures(renderer, textures, materials) {
+		let ready = true;
 		for (const [type, v] of entries(textures)) {
 			if (typeof v === 'string' && v.startsWith('material:')) {
 				const mt = Number(v.slice('material:'.length));
 				const mat = materials.get(mt) || materials.get(1);
 				if (mat)
 					renderer.overrideTextureTypeWithMaterial(type, mat);
-			} else {
-				await renderer.overrideTextureType(type, v);
-			}
+			} else if (!await renderer.overrideTextureType(type, v))
+				ready = false;
 		}
+		return ready;
 	}
 
 	const skip_for = (textures) => new Set(entries(textures).map(([k]) => k));
@@ -496,7 +497,12 @@
 			const item = await load_model(ctx, a.model, files, skip_for(a.textures));
 			if (!item)
 				return null;
-			await bind_textures(item, a.textures, scene.materials);
+			// A newly worn attachment can arrive before its skin. Drawing it
+			// with the fallback texture paints the equipment solid blue.
+			if (!await bind_textures(item, a.textures, scene.materials)) {
+				item.dispose();
+				return null;
+			}
 			await item.playAnimationById(0);
 			// An effect goes on one of the item model's own attachment
 			// points; one the model lacks shows nothing, as in game (the

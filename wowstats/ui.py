@@ -496,7 +496,7 @@ class App:
         self.assets = assets.Assets(env, self.model3d.cache) if self.model3d is not None else None
         if self.model3d is not None:
             self.model3d.assets = self.assets
-            self.assets.wanted = lambda: self.model3d.wanted(self)
+            self.assets.wanted = self.model3d_wanted
         # The facts of the items the reference lacks, from the person's own
         # game client (wowstats.itemfacts): read for their answers only.
         self.item_facts = itemfacts.for_env(env)
@@ -1054,6 +1054,21 @@ class App:
         self._full_only()
         return self.cached("prices", self.views.prices)
 
+    @contextlib.contextmanager
+    def _model3d_reads(self):
+        # A shipper must be able to supply a new outfit's files while the
+        # dashboard is rebuilding, just as the viewer can request that outfit.
+        previous = getattr(self._unheld, "on", False)
+        self._unheld.on = True
+        try:
+            yield
+        finally:
+            self._unheld.on = previous
+
+    def model3d_wanted(self) -> set[int]:
+        with self._model3d_reads():
+            return self.model3d.wanted(self)
+
     def model3d_answer(self, name: str, level: int | None = None, sex: str = "") -> dict:
         """/api/model3d: the 3D viewer's answer (wowstats.model3d)."""
         # The store's stamp in the key: files that arrive make a recipe
@@ -1061,11 +1076,8 @@ class App:
         def build():
             # The 3D viewer's answer is never in the set, nor what it reads
             # (the character's look): worked out when asked, rebuild or not.
-            self._unheld.on = True
-            try:
+            with self._model3d_reads():
                 return self.model3d.for_char(self, name, level, sex)
-            finally:
-                self._unheld.on = False
 
         return self.cached(f"model3d:{name}:{level or ''}:{sex}:{self.model3d.stamp()}", build)
 

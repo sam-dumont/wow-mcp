@@ -128,7 +128,8 @@ def test_auctionator_prices(shipper, wow, tmp_path):
     json.dumps(got)  # every value is JSON
 
 
-def test_auctionator_prices_saved_in_chunks(shipper, wow, tmp_path):
+@pytest.mark.parametrize("serialized", [True, False])
+def test_auctionator_prices_saved_in_chunks(shipper, wow, tmp_path, serialized):
     acct = tmp_path / "acct"
     wool = {"2592": {"l": {"2508": 35}, "h": {"2508": 40}, "a": {"2508": 120}}}
     silk = {"4306": {"h": {"2512": 99}, "a": {"2512": 7}}}
@@ -148,7 +149,7 @@ def test_auctionator_prices_saved_in_chunks(shipper, wow, tmp_path):
 
     # Chunk 10 wins the duplicate even though it appears first in the Lua file.
     chunks = {10: cbor(silk), 2: cbor(wool | {"4306": {"h": {"2511": 80}}})}
-    write_auctionator_realms(acct, {realm: chunks})
+    write_auctionator_realms(acct, {realm: chunks}, serialized=serialized)
     assert shipper.auctionator_db(acct) == expected
     assert price_rows() == rows
 
@@ -204,13 +205,16 @@ def test_auctionator_days_follow_the_clients_epoch_in_either_order(shipper, wow,
         time.tzset()
 
 
-def write_auctionator_realms(acct, realms: dict[str, bytes | dict[int, bytes]]):
+def write_auctionator_realms(acct, realms: dict[str, bytes | dict[int, bytes]], *, serialized=False):
     sv = acct / "SavedVariables"
     sv.mkdir(parents=True, exist_ok=True)
     def saved_value(blob):
         if isinstance(blob, bytes):
             return lua_bytes(blob)
-        return b"{" + b", ".join(b"[%d] = " % key + lua_bytes(chunk) for key, chunk in blob.items()) + b"}"
+        parts = [b"[%d] = " % key + lua_bytes(chunk) for key, chunk in blob.items()]
+        if serialized:
+            parts.append(b'["serialized"] = true')
+        return b"{" + b", ".join(parts) + b"}"
 
     body = b"".join(b'["' + r.encode() + b'"] = ' + saved_value(blob) + b",\n" for r, blob in realms.items())
     (sv / "Auctionator.lua").write_bytes(b'AUCTIONATOR_PRICE_DATABASE = {\n["__dbversion"] = 8,\n' + body + b"}\n")
