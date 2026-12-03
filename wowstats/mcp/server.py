@@ -391,7 +391,8 @@ class WowTool(Tool):
                 return await self._call_once(arguments, caller)
             except tools.AnswerBuildingError as exc:
                 if time.monotonic() + exc.retry >= deadline:
-                    return (ToolResult(content=[TextContent(type="text", text=str(exc))], is_error=True),
+                    return (ToolResult(content=[TextContent(type="text", text=str(exc))], is_error=True,
+                                       meta={"retry_after_seconds": exc.retry}),
                             "tool_error", type(exc).__name__)
                 # Release the worker while the builder runs. Resolve the caller's consent again on retry.
                 await anyio.sleep(exc.retry)

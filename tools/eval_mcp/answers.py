@@ -21,6 +21,7 @@ import json
 import re
 import sys
 import tempfile
+import time
 from collections import Counter
 from collections.abc import Callable
 from datetime import timedelta
@@ -126,8 +127,13 @@ class Tools:
 
     def raw(self, name: str, args: dict) -> tuple[bool, str]:
         """(is_error, text) of one call."""
-        r = self._run(self.client.call_tool(name, dict(args), raise_on_error=False))
-        return bool(r.is_error), "".join(getattr(x, "text", "") for x in r.content)
+        deadline = time.monotonic() + 240
+        while True:
+            r = self._run(self.client.call_tool(name, dict(args), raise_on_error=False))
+            retry = (r.meta or {}).get("retry_after_seconds")
+            if not r.is_error or not isinstance(retry, int) or retry <= 0 or time.monotonic() + retry >= deadline:
+                return bool(r.is_error), "".join(getattr(x, "text", "") for x in r.content)
+            time.sleep(retry)
 
     def __call__(self, name: str, **args) -> dict:
         err, text = self.raw(name, args)

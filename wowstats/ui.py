@@ -371,7 +371,7 @@ class Page:
 class App:
     """Everything one server process needs, read from the environment once."""
 
-    def __init__(self, env: dict | None = None, store: Store | None = None):
+    def __init__(self, env: dict | None = None, store: Store | None = None, *, mcp_only: bool = False):
         env = dict(os.environ if env is None else env)
         self.env = env
         self.bind = env.get("BIND", "127.0.0.1")
@@ -516,6 +516,7 @@ class App:
         self._guard = threading.Lock()
         # The answers built once per new data (wowstats.prebuilt); the thread
         # building them records into its own dict (page_answers).
+        self.mcp_only = mcp_only
         self.mcp_context = (lambda: self.mcp.ctx) if self.mcp else None
         if self.mcp:
             self.mcp.ctx.prepared = self.read_mcp
@@ -1153,6 +1154,21 @@ class App:
 
         return self.cached(tools.stored_prefix(ctx) + tool + ":" + char, compute)
 
+    def build_mcp_answers(self, names, ask):
+        from wowstats import missing
+        from wowstats.mcp import tools
+
+        ctx = self.mcp_context()
+        default = missing.norm(ctx.default_char or (names[0] if names else ""))
+        snapshot = tools._snapshot(ctx)
+        known = set(snapshot["per"]) | set((snapshot.get("setup") or {}).get("off") or {})
+        roster = sorted({missing.norm(n) for n in [*names, *known, default] if n})
+        self.cached(tools.stored_prefix(ctx) + "roster", lambda: {"chars": roster, "default": default})
+        for tool in tools.STORED:
+            chars = roster + ([""] if not default or tool in ("news", "prices") else [])
+            for char in chars:
+                ask(self.mcp_answer, tool, char)
+
     def page_answers(self, only: str = "", keep: dict | None = None, retry: list | None = None) -> dict:
         """Every answer a plain open of the page asks for (web/app.js loadChar
         and start), the Timeline's, and every choice the page offers (each
@@ -1209,7 +1225,7 @@ class App:
                         ask(getattr(self, name), *a)
                 return out
             full = self.view == "full"
-            if full:
+            if full and not self.mcp_only:
                 ask(self.market)
             if only:
                 return out
@@ -1220,6 +1236,12 @@ class App:
             names = [n for n in names if isinstance(n, str) and self.valid_char(n) and n not in self.hidden()]
             first = self.settings.default_char
             names.sort(key=lambda n: n != first)  # the default character first, then newest first
+            if self.mcp_only:
+                self.build_mcp_answers(names, ask)
+                for name in names:
+                    if self.analysis_env.get("ANALYSIS_STATE_DIR"):
+                        ask(self.facts, name)
+                return out
             if full:
                 ask(self.news, None)  # the page with no character: this week
             timelines = {}
@@ -1239,19 +1261,7 @@ class App:
             if record is not None:
                 record.stage = "first tab"  # every character's (/healthz answers_stage)
             if full and self.mcp_context:
-                from wowstats import missing
-                from wowstats.mcp import tools
-
-                ctx = self.mcp_context()
-                default = missing.norm(ctx.default_char or (names[0] if names else ""))
-                snapshot = tools._snapshot(ctx)
-                known = set(snapshot["per"]) | set((snapshot.get("setup") or {}).get("off") or {})
-                roster = sorted({missing.norm(n) for n in [*names, *known, default] if n})
-                self.cached(tools.stored_prefix(ctx) + "roster", lambda: {"chars": roster, "default": default})
-                for tool in tools.STORED:
-                    chars = roster + ([""] if not default or tool in ("news", "prices") else [])
-                    for char in chars:
-                        ask(self.mcp_answer, tool, char)
+                self.build_mcp_answers(names, ask)
             specs: dict = {}
             for name in names:  # the other tabs, with the saved gear choice
                 if full:
