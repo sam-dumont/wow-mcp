@@ -293,6 +293,19 @@ def test_recorder_quest_names_and_login(shipper, wow):
     assert got == []
 
 
+def test_syndicator_worn_bonus_ids(shipper, wow, tmp_path):
+    sv = tmp_path / "SavedVariables"
+    sv.mkdir()
+    link = "|Hitem:7356::::::::32:256:::1:12746::::::|h[Elder's Cloak of the Elder]|h"
+    (sv / "Syndicator.lua").write_text(
+        'SYNDICATOR_DATA = { Characters = { ["Hero Test-PvE"] = { details = {character = "Hero Test"},'
+        'equipped = { [16] = { itemID = 7356, itemLink = "' + link + '" } } } } }')
+    cloak, = shipper.gear_of(tmp_path, tmp_path, "Hero-Test")["items"]
+    assert cloak["bonus_ids"] == [12746]
+    assert shipper.link_bonuses(link.replace("1:12746", "2:12746")) == {}
+    assert shipper.link_bonuses(link.replace("1:12746", "2:12746:12747")) == {"bonus_ids": [12746, 12747]}
+
+
 def test_gear_snapshot_on_change(shipper, wow, tmp_path, monkeypatch):
     """wow-gear: equipped items from Syndicator (index = slot + 1), item
     levels from Polestar_ItemDB, skill ranks from Polestar, tracked upgrades
@@ -367,6 +380,7 @@ def test_gear_snapshot_on_change(shipper, wow, tmp_path, monkeypatch):
     # The enchant from the link's second field: 66 on the mantle, an empty
     # field (the shirt) is none, a link without one (the staff) unknown.
     assert [i["enchant_id"] for i in g["items"]] == [66, 0, None]
+    assert [i.get("bonus_ids") for i in g["items"]] == [[], [], None]
     assert g["ammo_item_id"] == 18042
     assert g["item_level"] == 29.5  # shirt and ammunition do not contribute
     # Polestar's ranks, with DataStore_Crafts' cap where it has one;

@@ -57,6 +57,7 @@ from wowstats import (
     endgame,
     forever,
     itemeffects,
+    itemsuffix,
     levelweights,
     quests,
     questwork,
@@ -938,6 +939,11 @@ def worn_from(ref: Reference, items: list[dict], w: dict, real: dict | None = No
             if got.get("item_id") == int(it["item_id"]) and set(got.get("stats") or {}) - _FIXED:
                 extra = {k: v for k, v in got["stats"].items() if k not in _FIXED}
                 info = {**info, "stats": {**info["stats"], **extra}, "suffix": "real"}
+            elif roll := itemsuffix.resolve((ref.data.get("item_stats") or {}).get("build"), info, it.get("bonus_ids")):
+                suffix_name, extra = roll
+                base = (ref.data.get("names") or {}).get(str(it["item_id"])) or forever.item_name(it["item_id"])
+                name = f"{base} {suffix_name}" if base else it.get("name")
+                info = {**info, "stats": {**info["stats"], **extra}, "suffix": "real", "name": name}
             else:
                 worn.unknown.add(slot)
         worn.ids[slot] = int(it["item_id"])
@@ -1891,9 +1897,12 @@ def foreverdb_gear_row(r: dict) -> dict:
             name, quality = None, None
         ench = _num(x[2]) if len(x) > 2 else None
         ilvl = _num(x[3]) if len(x) > 3 else None
+        details = x[4] if len(x) > 4 and isinstance(x[4], dict) else {}
         items.append({"slot": slot, "slot_name": SLOT_NAMES.get(slot), "item_id": iid,
-                      "name": name or forever.item_name(iid), "quality": quality if quality is not None
-                      else info.get("quality"), "item_level": ilvl or info.get("ilvl"), "req_level": info.get("req"),
+                      **({"bonus_ids": details["bonus_ids"]} if isinstance(details.get("bonus_ids"), list) else {}),
+                      "name": details.get("name") or name or forever.item_name(iid),
+                      "quality": quality if quality is not None else info.get("quality"),
+                      "item_level": ilvl or info.get("ilvl"), "req_level": info.get("req"),
                       "enchant_id": ench if isinstance(ench, int) else None})
     rated = [i["item_level"] for i in items if i["slot"] not in (4, 19) and i["item_level"]]
     return {k: r[k] for k in ("_time", "_t", "at_basis", "source_id", "char") if k in r} | {
@@ -2069,7 +2078,7 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
 
     items = [i for i in sheet.get("items") or [] if isinstance(i, dict)]
     worn = worn_from(ref, items, w, sheet.get("worn_stats"))
-    worn_names = {i.get("slot"): i.get("name") for i in items}
+    worn_names = {i.get("slot"): (worn.infos.get(i.get("slot")) or {}).get("name") or i.get("name") for i in items}
     return _Ctx(cls, level, key, how, w, scoring, dual, who, worn, worn_names, points, mode,
                 (scoring or {}).get("style") or "any")
 

@@ -9,6 +9,7 @@ item). The character is a level 32 Gnome Priest, Shadow, Leveling weights,
 wearing a two-handed staff and one trinket."""
 
 import json
+import os
 import re
 import time
 from dataclasses import replace
@@ -340,6 +341,37 @@ def test_a_fixed_stat_uncommon_is_not_a_suffix_base(ref):
     a = gear.advise(ref, sheet(items=[{"slot": 15, "item_id": WOOLEN_CAPE}]), level=32)
     cur = next(s["current"] for s in a["slots"] if s["slot"] == 15)
     assert not cur["random_suffix"] and cur["score"] > 0 and cur["stats"]["spi"] == 1
+
+
+def test_worn_bonus_resolves_from_the_game_tables_cache(ref, tmp_path, monkeypatch):
+    from wowstats import itemsuffix, upstream
+    from wowstats.views import build_gear
+
+    # Forever 1.60.1.71139, ItemBonus list 12746. Elder's Cloak uses Good_2 at ilvl 30 (6 points).
+    tables = {"ItemBonus": "ParentItemBonusListID,Type,Value_0,Value_1\n12746,2,5,7266\n12746,2,6,4106\n"
+                           "12746,2,45,3725\n12746,5,14326,0\n",
+              "ItemNameDescription": "ID,Description_lang\n14326,of the Elder\n",
+              "RandPropPoints": "ID," + ",".join(f"{q}_{n}" for q in ("Good", "Superior", "Epic") for n in range(5))
+                                + "\n30,11,8,6,5,3,17,12,9,7,5,23,18,13,10,7\n"}
+    for k in ("KB_GAME_TABLES", "WOW_ITEMS"):
+        monkeypatch.setenv(k, "on")
+    monkeypatch.setenv("MODEL3D_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(upstream, "fetch", lambda url, timeout: tables[url.split("/")[-2]].encode())
+    itemsuffix.refresh(dict(os.environ))
+    monkeypatch.setattr(upstream, "fetch", lambda *a, **kw: pytest.fail("gear made a network request"))
+
+    def advice(bonus):
+        got = build_gear({"items": [{"slot": 15, "item_id": ELDERS_CLOAK, "bonus_ids": [bonus]}]})
+        a = gear.advise(ref, sheet(items=got["items"]), level=32, every=True)
+        return next(s["current"] for s in a["slots"] if s["slot"] == 15), a["upgrades_all"]
+
+    cur, upgrades = advice(12746)
+    assert cur["name"] == "Elder's Cloak of the Elder"
+    assert cur["stats"] == {"armor": 21, "int": 4, "spi": 2, "sp": 2, "heal": 2} and cur["score"] > 3
+    assert all(u["item_id"] != WOOLEN_CAPE for u in upgrades)
+    assert advice(999999)[0]["score"] is None
+    monkeypatch.setenv("KB_GAME_TABLES", "off")
+    assert advice(12746)[0]["stats"] == "unknown"
 
 
 def test_worn_random_suffix_scored_on_battlenet_stats(ref):

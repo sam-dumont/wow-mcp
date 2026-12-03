@@ -19,6 +19,7 @@ import bisect
 import hashlib
 import json
 import math
+import os
 import re
 import sqlite3
 from datetime import UTC, datetime
@@ -3689,7 +3690,12 @@ def catalog_mark() -> str | None:
     had loaded the catalog. Now that copy is built again the first time it
     is read with the catalog there, and again on a new game build."""
     cat = _held_catalog()
-    return None if cat is None else f"{cat.build}:{len(cat.cards)}"
+    from wowstats import itemsuffix
+
+    parts = [f"{cat.build}:{len(cat.cards)}"] if cat is not None else []
+    if build := itemsuffix.mark(os.environ):
+        parts.append(f"suffixes-{build}")
+    return ":".join(parts) or None
 
 
 def _item_values(db, cards) -> None:

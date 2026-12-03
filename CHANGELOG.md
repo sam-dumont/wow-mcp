@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A worn random-suffix item with unknown stats now stays out of the gear score and upgrade rankings, even when the addon sends only its base name. The gear panel marks the slot “Suffix stats unknown.”
+- The shipper now sends the bonus IDs on worn items. The server reads their suffix names and stats from the Forever client tables. On an item-level 30 Elder's Cloak, bonus 12746 adds 4 Intellect, 2 Spirit and 2 spell damage and healing. A worn item whose suffix stats are still unknown stays out of the gear score and upgrade rankings, even when the addon sends only its base name. The gear panel marks the slot “Suffix stats unknown.”
 
 - Parallel analysis lanes now accept the run ID on all five calls a client makes. A call for a previous run names both runs and leaves the current lane's counts alone.
 

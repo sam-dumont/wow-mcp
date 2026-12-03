@@ -1307,6 +1307,26 @@ def link_enchant(link) -> int | None:
     if not m:
         return None
     return int(m.group(2)) if m.group(2).lstrip("-").isdigit() and int(m.group(2)) > 0 else 0
+
+
+def link_bonuses(link) -> dict:
+    """The count at field 13 and the IDs after it. A missing or truncated link gives no evidence."""
+    m = _LINK_ITEM.search(link) if isinstance(link, str) else None
+    if not m:
+        return {}
+    fields = link[m.start(1):].partition("|")[0].split(":")
+    count = fields[12] if len(fields) > 12 else ""
+    if count in ("", "0"):
+        return {"bonus_ids": []}
+    ids = fields[13:]
+    if not count.isascii() or not count.isdigit() or len(count) > 3 or len(ids) < int(count):
+        return {}
+    ids = ids[:int(count)]
+    if not all(v.isascii() and v.isdigit() and 0 < len(v) <= 10 for v in ids):
+        return {}
+    return {"bonus_ids": [int(v) for v in ids]}
+
+
 ITEMDB: dict[str, dict] = {}
 
 
@@ -1375,7 +1395,7 @@ def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
         items.append({"slot": slot, "slot_name": SLOTS[slot], **info,
                       "quality": it.get("quality") if isinstance(it.get("quality"), int) else None,
                       # Since 0.2.2; the server reads a missing key as "unknown".
-                      "enchant_id": link_enchant(it.get("itemLink"))})
+                      "enchant_id": link_enchant(it.get("itemLink")), **link_bonuses(it.get("itemLink"))})
     items.sort(key=lambda i: i["slot"])
 
     profs: dict[int, dict] = {}
@@ -1981,7 +2001,7 @@ def altoholic_worn(acct: Path, names: dict[int, str]) -> dict[str, dict]:
                 continue
             nm = _LINK_NAME.search(link or "")
             items.append({"slot": slot, "slot_name": SLOTS[slot], **item_info(iid, nm.group(1) if nm else None),
-                          "enchant_id": link_enchant(link) if link else 0})
+                          "enchant_id": link_enchant(link) if link else 0, **link_bonuses(link)})
         if not items:
             continue
         rated = [i["item_level"] for i in items if i["slot"] not in NO_ITEM_LEVEL and i["item_level"]]
@@ -2857,7 +2877,7 @@ def _fdb_talents(cap, snap: dict) -> tuple[dict | None, str | None]:
 
 def _fdb_gear(snap: dict) -> tuple[dict | None, str | None]:
     """(the worn items part, None) from the armory snapshot: [[slot, item,
-    enchant, ilvl]]; (None, why) when the shape is not this reader's. A
+    enchant, ilvl, link details]]; (None, why) when the shape is not this reader's. A
     partial snapshot (_fdb_partial) gives its items, right on every real
     one checked, but no level: `partial` says why."""
     gear, at = snap.get("gear"), snap.get("time")
@@ -2872,7 +2892,11 @@ def _fdb_gear(snap: dict) -> tuple[dict | None, str | None]:
         m = FDB_LINK.search(it.get("link")) if isinstance(it, dict) and isinstance(it.get("link"), str) else None
         if _int_in(slot, 1, 19) is None or not m or (it.get("ilvl") is not None and _int_in(it["ilvl"], 0, 1000) is None):
             return None, "gear"
-        items.append([slot, int(m.group(1)), int(m.group(2)) if m.group(2) else None, it.get("ilvl")])
+        link = it["link"]
+        details = link_bonuses(link)
+        if nm := _LINK_NAME.search(link):
+            details["name"] = nm.group(1)
+        items.append([slot, int(m.group(1)), int(m.group(2)) if m.group(2) else None, it.get("ilvl"), details])
     if not items:
         return None, None
     items.sort()

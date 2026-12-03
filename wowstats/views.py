@@ -1913,7 +1913,9 @@ def build_gear(row: dict) -> dict | None:
     def clean(r: dict, nums: tuple, texts: tuple) -> dict:
         return {**{k: opt_num(r.get(k)) for k in nums}, **{k: r.get(k) for k in texts}}
 
-    items = [clean(i, ("slot", "item_id", "quality", "item_level", "req_level", "enchant_id"), ("slot_name", "name"))
+    nums = ("slot", "item_id", "quality", "item_level", "req_level", "enchant_id")
+    items = [{**clean(i, nums, ("slot_name", "name")),
+              **({"bonus_ids": i["bonus_ids"]} if isinstance(i.get("bonus_ids"), list) else {})}
              for i in jlist(row.get("items")) if isinstance(i, dict)]
     # The enchant from the item's link (shipper 0.2.2 on): 0 none, a number
     # the enchant, absent (an older shipper) unknown. Named from Forever's

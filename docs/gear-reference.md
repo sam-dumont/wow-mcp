@@ -91,8 +91,7 @@ Shade: +21 Shadow damage in Classic, 37 in Forever) and no row at all for
 - **Required level 1** counts as none, like ForeverDB: Forever's own items
   say 1 where Classic's say 0, and they count from their item level - 5.
 
-What it can't hold: random suffixes ("of the Owl" stats are server data;
-the likely-suffix estimate below stays) and equip spells that add spell
+The base item table omits the roll on random-suffix items (see below) and equip spells that add spell
 power (Briarwood Reed), which ForeverDB doesn't count either.
 
 ```sh
@@ -538,7 +537,7 @@ this level; a worn item is BiS or its percent of BiS's score ("2nd best" beside
 it when one item is above). On the paperdoll that badge takes ForeverLevelingBiS's colours
 (gear.bis_tier): orange from 97%, purple over 85%, blue over 50%, the plain dark band below,
 with a legend under the paperdoll. Rings and trinkets count the best two different items, and the
-hands count whole setups. None for a random-suffix item scored on a guess, a
+hands count whole setups. None for a worn random-suffix item whose roll is unknown, a
 slot with nothing to compare, or no sheet at all. Every item the page and the MCP show carries the same measure (`bis_pct`,
 `bis_pct_worn` and `delta_pct`, `wowstats/gear.py` `bis_badge`): its own
 share of the slot's BiS, as a badge on its icon, and the worn item's share
@@ -718,19 +717,17 @@ The disagreements, decided one by one (no tuning to match a table):
   `wow-bags`. Such an upgrade has one source, the bag or the bank ("equip
   it"), and stays listed past the three-a-slot cap. Something picked up
   since the last logout isn't there yet.
-- **Random-suffix items** ("of the Owl") keep their stats in the item link,
-  which Syndicator saves without them. A worn one scores on the stats
-  Battle.net's armory shows for it (the exporter's
-  `wow_character_equipped_stat`, when the character is on Battle.net and
-  wears the same item as at its last read). Otherwise, and for a
-  random-suffix drop or bag item, it scores on its *likely* suffix: the
-  median, by your weights, of what the fixed-stat items of the same slot,
-  quality and item level (±2) carry beyond armor and damage. Blizzard gives
-  a suffix the same stat budget, so half the suffixes it could roll are
-  worth less to you and half more. Against a guessed worn item the gain
-  shows in points, not percent, and those rows sort after the others. The
-  Auction House never offers a random-suffix item: its price is the
-  cheapest suffix listed, whatever the stats.
+- **Random-suffix items.** For worn gear the server uses Battle.net's stats for the same item
+  or decodes the bonus ID in the addon's item link. On build 1.60.1.71139, ItemBonus list
+  12746 names ItemNameDescription 14326, “of the Elder”. Its stat allocations are 7266 for
+  Intellect, 4106 for Spirit and 3725 for spell damage and healing. An item-level 30 cloak
+  has 6 points in RandPropPoints (Good_2). Multiplying each allocation by 6/10000 and rounding
+  gives 4 Intellect, 2 Spirit and 2 spell damage and healing. The shipper sends the IDs from
+  Syndicator, Altoholic and ForeverDB. The server fetches the tables for the item catalogue's
+  build in the background. With no matching stats the slot says “Suffix stats unknown” and
+  drops out of rankings, gains and the gear score.
+  Drop and bag candidates still use the median of fixed-stat peers of the same slot, quality and
+  item level (±2). Auction advice skips random-suffix items because the listing can be for any roll.
 - **Talent ranks.** Polestar reads ranks that change weights (Mental
   Dexterity, which turns an Enhancement shaman's Intellect into attack
   power); the server only uses points per tree, as of Battle.net's last

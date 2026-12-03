@@ -75,6 +75,7 @@ from wowstats import (
     forever,
     gearmode,
     itemcard,
+    itemsuffix,
     names,
     notice,
     pictures,
@@ -768,7 +769,7 @@ def publish(env: dict | None = None, force: bool = False, *, zz_key: bytes | Non
     page_id = hashlib.sha256(json.dumps([dataversions.status(), stats, zz_path, public, sorted(hide_public),
                                          sorted(hide_zogzog), canonical, pics.on, full_app.model3d is not None,
                                          env.get("MODEL3D_MODELS", ""),
-                                         full_app.settings.weights, env[gearmode.PUBLISHED]],
+                                         full_app.settings.weights, env[gearmode.PUBLISHED], itemsuffix.mark(env)],
                                         sort_keys=True).encode()).hexdigest()[:12]
 
     state_f = out / "state.json"
@@ -1212,6 +1213,7 @@ def main(argv: list[str]) -> int:
     interval = int(os.environ.get("PUBLISH_INTERVAL", "600"))
     while True:
         try:
+            itemsuffix.refresh(os.environ)
             if os.environ.get("USERS_URL", "").strip():
                 for r in publish_all(force=force):
                     if not r["built"]:

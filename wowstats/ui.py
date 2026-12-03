@@ -1095,6 +1095,10 @@ class App:
             fp = fp if fp.endswith(":down") else fp + ":down"
         f = self.item_facts.facts()
         facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
+        from wowstats import itemsuffix
+
+        if suffix_build := itemsuffix.mark(self.env):
+            facts += f":suffixes-{suffix_build}"
         # The day too: what is coming up (news) and the other dated parts
         # are worked out again each day, whatever the data does.
         return *events, fp, facts, datetime.now(UTC).date().isoformat()
@@ -1979,9 +1983,10 @@ def main() -> int:
                   f"{env.get('FRIENDS_RECONCILE_S') or '120'} s)", flush=True)
     # The answers a plain open asks for, built in the background once per new
     # data (wowstats.prebuilt): each person's, the owner first.
-    from wowstats import ahshared
+    from wowstats import ahshared, itemsuffix
 
     def chore():
+        itemsuffix.refresh(env)
         # The shared auction scans keep PRICE_DAYS days (wowstats.ahshared).
         if tenancy is not None and tenancy.friends_vl:
             ahshared.prune_daily(tenancy.friends_vl, (tenancy.env.get("FRIENDS_VL_DELETE_KEY_FILE") or "").strip())
