@@ -3357,6 +3357,10 @@ def _auctionator_realm(blob, realm: str):
         except (CborError, TypeError) as e:
             log(f"auctionator: cannot decode {realm}: {e}")
             return None
+    if isinstance(blob, dict) and blob.get(b"serialized") is True:
+        # Auctionator's PartsSerialize sets this marker beside the numbered
+        # CBOR strings. It is metadata, not a price chunk.
+        blob = {k: v for k, v in blob.items() if isinstance(k, int) and k > 0}
     if isinstance(blob, dict) and all(isinstance(v, bytes) for v in blob.values()):
         data = {}
         # Numbered chunks precede any named keys in an unfamiliar Lua table.
