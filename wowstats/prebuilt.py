@@ -730,6 +730,7 @@ class Prebuilt:
                         self.answers = self.app.page_answers()
                     self.mark, self.built_at, self.gen, self.inputs, self.hide = mark, now, gen, inputs, hide
                     self.stamp, self.expected = stamp, len(self.answers)
+                    self._since = None  # the next upload starts its own wait, even if nobody polled this set
                     self.build = None  # the set is in: served from here
                     # The next UTC day too: news' coming-up days and the other
                     # dated parts (data_mark carries the day).
