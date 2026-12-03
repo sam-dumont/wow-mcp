@@ -92,6 +92,7 @@ UPSTREAMS = {
     "warcrafttavern.com", "method.gg", "conquestcapped.com", "kami-labs.fr", "wow-professions.com",
     "mein-mmo.de", "rankedboost.com", "wow.gg", "lfcarry.com", "allthings.how", "expcarry.com", "timesaver.gg",
     "wowforevertierlist.com", "wowtbc.gg", "skill-capped.com", "metabot.gg", "blizzardwatch.com",
+    "foreverpriests.com", "swingtimer.com", "foreverbattlegrounds.com", "wowforeverinfo.com",
     "gfinityesports.com", "zockify.com", "icy-veins.com", "leprestore.com", "mmonster.co", "magicgameworld.com",
     "gamerant.com", "iggm.com", "tentonhammer.com", "forg.gg", "zygorguides.com", "overgear.com",
     "devtrackers.gg", "boostroom.com", "wowforevertalents.com", "wowisclassic.com", "pcgames.de", "engadget.com",

@@ -627,6 +627,8 @@ slot empty, Shadow gets Scarlet Monastery's Library first and Holy gets Razorfen
 
 ### Checked against published gear tables
 
+The all-spec model puts 721 of 845 wearable reference picks in its top three for the slot. It labels 728 as fitting the spec or shared gear, and flags all 12 deliberately off-role examples. Shield tanks use measured physical survival and the damage a five-person party gains from the swap. Protection Warrior puts 26 of 30 reference items in its top three, and Protection Paladin puts 26 of 28 there. The table comparisons below record earlier releases.
+
 `tools/gearfit_check.py` scores the model against levelling and pre-raid
 tables for every class and spec (`tests/data/gearfit-refs.json`: item IDs,
 ranks and source URLs only), and `tests/test_gearfit_refs.py` runs it

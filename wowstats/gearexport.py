@@ -222,13 +222,13 @@ def addon_weights(cls: str, spec: str, mode: str, w: dict | None = None) -> tupl
         notes.append(RANGED_HIT.note)
     unknown = sorted(k for k in w if k not in MAPPING and k not in ("ohdps", "rdps"))
     if unknown:  # tests/test_gearexport.py keeps this empty
-        raise ExportError("no mapping for ForeverDB weight " + ", ".join(unknown))
+        raise ExportError("no addon mapping for gear weight " + ", ".join(unknown))
     flb = {k: v for k, v in flb.items() if v or (k == "ohDps" and w.get("dps"))}
     return flb, {k: v for k, v in pawn.items() if v}, notes
 
 
 def default_setup(cls: str, spec: str) -> str:
-    """The setup the string names: ForeverDB's style for the spec (casters,
+    """The setup the string names: the model's weapon style (casters,
     healers and hunters: a two-hander, as the addon shows first for them)."""
     return STYLE_SETUP[levelweights.weapon_style(cls, spec)]
 

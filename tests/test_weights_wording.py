@@ -5,7 +5,7 @@ from wowstats.analysis import prep, semantic
 from wowstats.mcp import tools
 
 
-def test_no_text_says_the_score_is_foreverdbs_alone():
+def test_scoring_provenance_never_names_the_retired_weights():
     catalog = semantic.catalogue()
     texts = [(tool.name, tool.description) for tool in tools.TOOLS]
     texts.extend((row["name"], row.get("description") or "") for kind in ("metrics", "dimensions")
@@ -16,5 +16,4 @@ def test_no_text_says_the_score_is_foreverdbs_alone():
     skills = Path(tools.__file__).parent / "skills"
     texts.extend((str(path), line) for path in skills.glob("*/SKILL.md") for line in path.read_text().splitlines())
     for source, text in texts:
-        if re.search(r"ForeverDB(?:\.net)?'s (?:stat )?weights", text):
-            assert "levelling weights" in text or "below 60" in text, (source, text)
+        assert not re.search(r"ForeverDB(?:\.net)?'s (?:stat )?weights", text), (source, text)

@@ -10,7 +10,7 @@ from heal60 import ENGINE, ITERATIONS, REVISION
 
 FIXTURES = {"WARRIOR/protection": "protection-warrior-shield-bash",
             "PALADIN/protection": "protection-paladin-devotion-aura"}
-STATS = {"armor": (30, 200), "blockValue": (27, 30), "blockRating": (26, 15),
+STATS = {"str": (0, 30), "agi": (1, 30), "armor": (30, 200), "blockValue": (27, 30), "blockRating": (26, 15),
          "defense": (25, 20), "dodgeRating": (28, 24), "parryRating": (29, 30)}
 DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -30,7 +30,9 @@ def measure(checkout, fixture, work, hp_per_sta):
         sim = run("sim", "--gate")
         return sim["result"]["raidMetrics"]["parties"][0]["players"][0]["dtps"]["allValues"]
 
-    health = run("prepare")["player"]["stats"]["Health"]
+    prepared = run("prepare")["player"]["stats"]
+    # The pinned engine still uses 10 health above the first 20 Stamina.
+    health = prepared["Health"] + (hp_per_sta - 10) * max(0, prepared["Stamina"] - 20)
     baseline = dtps()
     result = {"sta": 1.0}
     for stat, (index, step) in STATS.items():
@@ -42,7 +44,7 @@ def measure(checkout, fixture, work, hp_per_sta):
         after = dtps()
         change = (statistics.mean(baseline) / statistics.mean(after) - 1) * health
         result[stat] = round(max(0, change / (step * hp_per_sta)), 5)
-    return result
+    return {"health": health, "survival": result}
 
 
 def main(checkout):

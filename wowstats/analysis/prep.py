@@ -201,7 +201,8 @@ from wowstats.stores import (
 # share and fit with our levelling table (wowstats.levelweights) for the 22
 # modelled specs, not ForeverDB's one Leveling table.
 # 37 (#510): a worn random-suffix base is told by the item table, not its name.
-PREP_VERSION = 37
+# 40: every spec uses the same level-aware scoring profiles in stored gear and upgrade facts.
+PREP_VERSION = 40
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
