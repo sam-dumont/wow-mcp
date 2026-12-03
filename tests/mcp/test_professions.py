@@ -29,6 +29,8 @@ def test_the_skill_up_follows_polestars_guide_and_says_what_it_lacks(ctx):
     assert crafts[-1]["skill_to"] == 100
     # Journeyman (cap 150) at 75, from the trainers data.
     assert [(t["rank"], t["copper"]) for t in p["route"]["train"]] == [(2, 500)]
+    artisan = next(r for r in p["trainer_ranks"] if r["rank"] == 4)
+    assert artisan["copper"] == 50000
     assert p["recipes_known"] is None and p["recipes_unlock"]
     assert out["inventory"]["counts_known"] is False and out["inventory"]["unlock"]
     assert out["auction_house"]["prices_known"] is False

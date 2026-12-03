@@ -16,6 +16,8 @@ from .links import WOWHEAD_BASE, wowhead_url
 
 _HERE = Path(__file__).resolve().parent
 BUNDLED = (_HERE / "data" / "trainers-reference.json", _HERE.parent / "data" / "trainers-reference.json")
+PRIMARY = {164: "Blacksmithing", 165: "Leatherworking", 171: "Alchemy", 182: "Herbalism", 186: "Mining",
+           197: "Tailoring", 202: "Engineering", 333: "Enchanting", 393: "Skinning", 755: "Jewelcrafting"}
 SIDES = {"alliance": "A", "horde": "H"}
 # The riding reminder's keys: the race's token without spaces.
 RACE_KEYS = {"Night Elf": "NightElf", "Undead": "Scourge", "Forsaken": "Scourge"}
@@ -61,6 +63,22 @@ def rank(skill_id: int, rank_no: int) -> dict | None:
     """{name, max, level, price_copper, price_scope, trainers} of a rank, or
     None when the guides have no trainer for it."""
     return ((data().get("professions") or {}).get(str(skill_id)) or {}).get("ranks", {}).get(str(rank_no))
+
+
+def rank_price(skill_id: int, rank_no: int | None, row: dict | None) -> int | None:
+    """Base copper from the Forever guide, then the primary-profession rule,
+    then the guide's Classic estimate. Secondary skills have their own prices."""
+    from .analysis import kb
+
+    row = row or {}
+    price = row.get("price_copper")
+    if price and "Classic" not in str(row.get("price_scope") or ""):
+        return price
+    if skill_id in PRIMARY:
+        costs = (kb.static_rule("profession.training_cost") or {}).get("value") or {}
+        if str(rank_no) in costs:
+            return int(costs[str(rank_no)])
+    return price
 
 
 def unchecked(row: dict | None) -> str | None:

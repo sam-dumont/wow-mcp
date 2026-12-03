@@ -71,8 +71,6 @@ RIDING_SKILL = 762
 # levels above the character: an item it could wear now from a level-42
 # quest is no move for a level 32.
 REACH_LEVELS = 3
-PRIMARY = {164: "Blacksmithing", 165: "Leatherworking", 171: "Alchemy", 182: "Herbalism", 186: "Mining",
-           197: "Tailoring", 202: "Engineering", 333: "Enchanting", 393: "Skinning", 755: "Jewelcrafting"}
 SECONDARY = {129: "First Aid", 185: "Cooking", 356: "Fishing"}
 
 
@@ -863,20 +861,6 @@ def next_tiers() -> dict[int, tuple[int, str, int | None, int]]:
             for a, b in zip(ts, ts[1:], strict=False)}
 
 
-def training_price(ref: dict | None, rank_no: int) -> tuple[int | None, str | None]:
-    """(copper, how to read it) for a rank: the guide's own Forever price
-    first, then the KB's profession.training_cost, then the guide's Classic
-    Era fallback."""
-    if ref and ref.get("price_copper") and "Classic" not in str(ref.get("price_scope") or ""):
-        return ref["price_copper"], PRICE_NOTE
-    cost = ((kb.static_rule("profession.training_cost") or {}).get("value") or {}).get(str(rank_no))
-    if cost:
-        return int(cost), PRICE_NOTE
-    if ref and ref.get("price_copper"):
-        return ref["price_copper"], PRICE_NOTE
-    return None, None
-
-
 def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[int, dict],
                       header: dict | None = None, *, nearby: bool = False) -> list[dict]:
     """A profession near its cap, or trainable in the owner's current zone
@@ -904,13 +888,14 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
         ref = trainers.rank(sid, rank_no)
         if ref and ref.get("level") is not None:
             need_level = ref["level"]
-        prof = p.get("name") or PRIMARY.get(sid) or SECONDARY.get(sid) or f"skill {sid}"
+        prof = p.get("name") or trainers.PRIMARY.get(sid) or SECONDARY.get(sid) or f"skill {sid}"
         ts = trainers.for_side((ref or {}).get("trainers") or [], faction)
         level_ok, skill_ok = level >= (need_level or 0), rank >= need_rank
         local = [t for t in ts if zone and t["zone"]["name"] == zone and level_ok and skill_ok]
         if rank < cap - 5 and not local:
             continue
-        cost, scope = training_price(ref, rank_no)
+        cost = trainers.rank_price(sid, rank_no, ref)
+        scope = PRICE_NOTE if cost else None
         needs = (f"needs level {need_level} ({'met' if level_ok else f'you are {level}'})" if need_level
                  else "needs no character level")
         where = _trainer_text(local or ts) if ts else "trainer location not in our data"
@@ -1597,9 +1582,9 @@ def timeline(data: dict, ds: list[dict], runs: list[dict], sess: list[dict], gea
     last: dict = {}
     for r in skill_rows:
         sid, rank = opt_num(r.get("skill_id")), int(num(r.get("rank")))
-        if sid not in PRIMARY and sid not in SECONDARY:
+        if sid not in trainers.PRIMARY and sid not in SECONDARY:
             continue
-        name = PRIMARY.get(sid) or SECONDARY.get(sid)
+        name = trainers.PRIMARY.get(sid) or SECONDARY.get(sid)
         if sid in last and rank // 25 > last[sid] // 25:
             ev.append({"t": r["_time"], "type": "profession", "text": f"{name} {rank}", "link": "#advice"})
         last[sid] = rank
