@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.0 (2026-12-03)
+
 - Every release includes a gear weights pack for all 27 specs. The manual has tables and copy buttons for both in-game import formats.
 
 - Empty ForeverDB Helper journals no longer produce a warning on each sync. Analysis formats copper amounts as game currency. Reference rebuilds use pinned upstream revisions.
