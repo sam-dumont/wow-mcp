@@ -1,5 +1,4 @@
-"""Gear advice: ForeverDB.net's scoring, on the server, over the game's own
-item data.
+"""Gear advice using the game's item data and the generated per-spec profiles.
 
 What each slot holds now, the best item the character can get at its level
 (and the next one coming within a few levels), the gain in percent, and where
@@ -14,12 +13,10 @@ by tools/gear_reference/: where gear comes from (its quests, drops and
 crafts; Polestar's release Codex) and the class rules (who wears what); its own item table
 isn't read. The quest rewards it leaves out come from forever-db
 (data/forever-reference.json `gear_quests`). data/foreverdb-weights.json,
-written by tools/foreverdb_weights/: the stat weights per class, spec and
-mode (Leveling, PvP, PvE) and each set piece's share of its set's bonuses,
-from ForeverDB.net (credited wherever a score shows: CREDIT).
+supplies optional set bonus stats. data/level-weights.json supplies all scoring profiles.
 GEAR_REFERENCE_FILE points at another gear file; `off` turns gear advice off.
 
-The score is ForeverDB's (score_with): each stat times its weight, "% hit"
+The score (score_with) sums each stat times its weight, "% hit"
 and "% crit" lines as ratings (PCT_RATING), school damage on top of spell
 power, weapon DPS for the hands (ranged for hunters), a wand's DPS where the
 mode weighs it, armour, the set share; a proc or on-use effect as the stat
@@ -98,7 +95,8 @@ PCT_RATING = {"hit": ("hitRating", 10), "spellHit": ("hitRating", 10), "crit": (
 MODES = {"lvl": "Leveling", "pvp": "PvP", "pve": "PvE"}
 DEFAULT_MODE = "lvl"
 MODE_NAMES = {"lvl": "lvl", "leveling": "lvl", "levelling": "lvl", "pvp": "pvp", "pve": "pve", "raid": "pve"}
-CREDIT = {"name": "ForeverDB.net", "url": "https://foreverdb.net", "text": "Weights: ForeverDB.net"}
+CREDIT = {"name": "wow-stats gear weights", "url": "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md",
+          "text": "Weights from wow-stats"}
 # Where an item comes from, when ForeverDB's data says it (every source with
 # `via: foreverdb`): the licence's attribution, with its link, wherever one
 # shows (wowstats.mcp.tools.call adds it as `where_source`; web/app.js
@@ -217,10 +215,9 @@ class Reference:
 
     def meta(self) -> dict:
         d = self.data
-        src = (self.weights or {}).get("source") or {}
         return {"polestar": (d.get("polestar") or {}).get("version"), "tag": (d.get("polestar") or {}).get("tag"),
                 "leveling": d.get("leveling"), "item_stats": d.get("item_stats"),
-                "weights": {k: src.get(k) for k in ("name", "url", "build", "fetched")}}
+                "weights": dict(CREDIT)}
 
     def spec_weights(self, cls: str, key: str) -> dict | None:
         """The spec's entry in the weights file: {pve, lvl, pvp, style, role, ...}."""
@@ -256,10 +253,10 @@ def reference() -> Reference:
             except (OSError, ValueError):
                 continue
             if isinstance(data, dict) and data.get("schema") == 1 and data.get("items"):
-                fdb = weights_data()
-                if fdb is None:
-                    ref = Reference(False, "no stat weights file (data/foreverdb-weights.json) in this install")
+                if levelweights.data() is None:
+                    ref = Reference(False, "no gear scoring profiles (data/level-weights.json) in this install")
                     break
+                fdb = weights_data() or {}  # Optional set bonus stats from the item catalogue.
                 game = game_items()
                 if game is None:
                     ref = Reference(False, "no item data file (data/game-items.json) in this install")
@@ -679,71 +676,34 @@ def modes_out(mode: str, level: int | None = None) -> dict:
     return {"key": selected, "label": MODES[selected], "choices": [{"key": k, "label": MODES[k]} for k in choices]}
 
 
-def weights_at_level(cls: str, key: str, level: int | None, table: dict) -> tuple[dict, dict | None]:
-    """Raw weights for both the scorer and addon exports, before translating weapon keys."""
-    model = levelweights.for_level(cls, key, level) if level else None
-    return (on_model_scale(table, model["weights"]) if model else dict(table)), model
-
-
 def weights_for(ref: Reference, cls: str, key: str, mode: str,
                 level: int | None) -> tuple[dict | None, dict | None]:
-    """The spec's weights in this mode, ready for score_with: weapon DPS
-    counts on ranged weapons for hunters and on melee weapons for everyone
-    else (`rdps` / `dps`). `level` is required (None: the table at 60) so
-    no caller scores below 60 with the wrong table. ForeverDB's table,
-    except for a spec and level our own model covers
-    (wowstats.levelweights, docs/level-weights.md): its weights for the
-    stats it prices, ForeverDB's for the rest; `model` in the info says
-    which bracket. -> weights, where they come from."""
-    spec = ref.spec_weights(cls, key)
+    """The same profile used by gear advice, history, fit, and addon exports."""
+    level = 60 if level is None else level
     mode = mode_at_level(mode, level)
-    if not spec or not spec.get(mode):
+    model = levelweights.profile(cls, key, level, mode)
+    if not model:
         return None, None
-    w, model = weights_at_level(cls, key, level, spec[mode])
-    if cls == "HUNTER":
+    w = dict(model["weights"])
+    if cls == "HUNTER" and level < 60:
         w["rdps"] = w.pop("dps", 0)
-    w["_spec"] = f"{cls}/{key}"  # whose effect values score_with reads (wowstats.itemeffects)
-    info = {"mode": mode, "label": "Levelling weights" if model else f"{MODES[mode]} weights",
-            "source": CREDIT["url"], "style": spec.get("style"),
-            "note": f"ForeverDB.net's {MODES[mode]} table"}
-    if model:
-        info["note"] = (f"our levelling weights for levels {model['from']}-{model['to']}: computed from the game "
-                        "simulator and the game's own tables, ranked from the levelling guides where no formula "
-                        f"applies (docs/level-weights.md); {model['fallback']}")
-        info["model"] = {"levels": [model["from"], model["to"]], "estimate": model["estimate"],
-                         "stats": sorted(model["weights"])}
+    w["_spec"] = f"{cls}/{key}"
+    info = {"mode": mode, "label": f"{MODES[mode]} weights", "source": CREDIT["url"],
+            "style": levelweights.weapon_style(cls, key),
+            "model": {"levels": [model["from"], model["to"]], "estimate": model["estimate"],
+                      "stats": sorted(model["weights"])}}
+    info["note"] = score_source(info)["text"]
     return w, info
 
 
-MAIN_STATS = ("str", "agi", "int", "sp")
-
-
-def on_model_scale(table: dict, model: dict) -> dict:
-    """ForeverDB's table with our model's weights over it. The stats the model
-    doesn't price (haste, expertise, spell penetration) keep ForeverDB's
-    value, carried to the model's scale by the main stat's ratio: the main
-    stat is ForeverDB's highest of strength, agility, intellect and spell
-    damage, and a leftover keeps its share of it."""
-    main = max(MAIN_STATS, key=lambda k: table.get(k) or 0)
-    f = (model.get(main) or 0) / table[main] if table.get(main) and model.get(main) else 1.0
-    return {**{k: round(v * f, 4) for k, v in table.items() if k not in model}, **model}
-
-
-MIXED_CREDIT = {"name": "ForeverDB.net, or wow-stats levelling weights below 60", "url": CREDIT["url"],
-                "text": "Weights: ForeverDB.net; below 60, our levelling weights where the spec is modelled"}
-
-
 def score_source(scoring: dict | None) -> dict:
-    """Whose weights a score uses, as answers carry it (`score_source`):
-    ForeverDB.net's, or our levelling model's with ForeverDB.net's for the
-    stats it doesn't price."""
-    m = (scoring or {}).get("model")
-    if not m:
+    model = (scoring or {}).get("model")
+    if not model:
         return dict(CREDIT)
-    lo, hi = m["levels"]
-    return {**CREDIT, "name": "wow-stats levelling weights, with ForeverDB.net", "model": dict(m),
-            "text": f"Weights for levels {lo}-{hi}: computed from the game simulator and the game's tables, "
-                    "ranked from the levelling guides; the other stats ForeverDB.net"}
+    lo, hi = model["levels"]
+    label = f"levels {lo}–{hi}" if lo != hi else f"level {lo}"
+    return {**CREDIT, "model": dict(model),
+            "text": f"{MODES[scoring['mode']]} weights for {label} ({model['estimate']})"}
 
 
 # --- scoring (ForeverDB's formula) --------------------------------------------
@@ -773,7 +733,7 @@ WEAPON_DAMAGE_SPEED, WEAPON_DAMAGE_RANGED_SPEED = 2.4, 2.8
 
 def weapon_damage_weight(w: dict) -> float:
     """The weight of +1 Weapon Damage with these weights (see above)."""
-    return ((w.get("dps") or 0) * (1 + OFFHAND_DPS) / WEAPON_DAMAGE_SPEED
+    return (((w.get("dps") or 0) + w.get("ohdps", (w.get("dps") or 0) * OFFHAND_DPS)) / WEAPON_DAMAGE_SPEED
             + (w.get("rdps") or 0) / WEAPON_DAMAGE_RANGED_SPEED)
 
 
@@ -804,7 +764,7 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
             elif info["inv"] in RANGED_INV:
                 s += (w.get("rdps") or 0) * v
             elif info["inv"] in MELEE_INV:
-                s += (w.get("dps") or 0) * v * (OFFHAND_DPS if as_offhand else 1)
+                s += (w.get("ohdps", (w.get("dps") or 0) * OFFHAND_DPS) if as_offhand else (w.get("dps") or 0)) * v
         elif k in ("sp", "heal") and sp == heal:
             continue
         elif k == "wpndmg":
@@ -2062,7 +2022,7 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
     if not ref.available:
         raise GearError(ref.why)
     cls = class_token(sheet.get("class"))
-    if not cls or cls not in (ref.weights.get("specs") or {}):
+    if not cls or cls not in (ref.gear.get("CLASSES") or {}):
         raise GearError("no class on the character sheet yet" if not cls else f"no stat weights for {cls}")
     if not level:
         raise GearError("no level for this character yet")

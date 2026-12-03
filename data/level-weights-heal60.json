@@ -1,0 +1,288 @@
+{
+ "engine": "https://github.com/Ltz-lab/forever-engine",
+ "commit": "2b9a52954044456861edb12eb584e296fd44e40b",
+ "seed": 101,
+ "iterations": 1200,
+ "specs": {
+  "DRUID/restoration": {
+   "fixture": "healers/restoration-druid",
+   "talents": "05002001--5050035153113051",
+   "hps": {
+    "heal": {
+     "per_point": 0.241282,
+     "se": 0.000342
+    },
+    "int": {
+     "per_point": 0.265457,
+     "se": 0.020023
+    },
+    "spi": {
+     "per_point": -0.026189,
+     "se": 0.018028
+    },
+    "mp5": {
+     "per_point": 0.180605,
+     "se": 0.033535
+    },
+    "critRating": {
+     "per_point": 0.127622,
+     "se": 0.003343
+    },
+    "haste": {
+     "per_point": -0.320882,
+     "se": 0.025602
+    }
+   },
+   "burstHps": {
+    "heal": {
+     "per_point": 0.761706,
+     "se": 0.001346
+    },
+    "int": {
+     "per_point": 0.147531,
+     "se": 0.021877
+    },
+    "spi": {
+     "per_point": 0.0,
+     "se": 0.0
+    },
+    "mp5": {
+     "per_point": 0.0,
+     "se": 0.0
+    },
+    "critRating": {
+     "per_point": 0.56199,
+     "se": 0.035155
+    },
+    "haste": {
+     "per_point": 0.80804,
+     "se": 0.20682
+    }
+   }
+  },
+  "PALADIN/holy": {
+   "fixture": "mage/prepared-v2/holy-paladin-healing",
+   "talents": "25320213225131051-50323",
+   "hps": {
+    "heal": {
+     "per_point": 0.210046,
+     "se": 0.000321
+    },
+    "int": {
+     "per_point": 0.357599,
+     "se": 0.012043
+    },
+    "spi": {
+     "per_point": 0.105668,
+     "se": 0.012173
+    },
+    "mp5": {
+     "per_point": 0.500574,
+     "se": 0.026099
+    },
+    "critRating": {
+     "per_point": 0.201119,
+     "se": 0.008899
+    },
+    "haste": {
+     "per_point": 0.062683,
+     "se": 0.00987
+    }
+   },
+   "burstHps": {
+    "heal": {
+     "per_point": 0.397047,
+     "se": 0.000986
+    },
+    "int": {
+     "per_point": 0.317257,
+     "se": 0.034204
+    },
+    "spi": {
+     "per_point": -0.004364,
+     "se": 0.030932
+    },
+    "mp5": {
+     "per_point": 0.074784,
+     "se": 0.067313
+    },
+    "critRating": {
+     "per_point": 0.490717,
+     "se": 0.035414
+    },
+    "haste": {
+     "per_point": 0.003763,
+     "se": 0.014028
+    }
+   }
+  },
+  "PRIEST/discipline": {
+   "fixture": "healers/holy-priest",
+   "talents": "005005031330011531-0350501303",
+   "hps": {
+    "heal": {
+     "per_point": 0.077761,
+     "se": 8.6e-05
+    },
+    "int": {
+     "per_point": 0.330745,
+     "se": 0.003671
+    },
+    "spi": {
+     "per_point": 0.302792,
+     "se": 0.005631
+    },
+    "mp5": {
+     "per_point": 0.66518,
+     "se": 0.010372
+    },
+    "critRating": {
+     "per_point": 0.069857,
+     "se": 0.002295
+    },
+    "haste": {
+     "per_point": 0.055568,
+     "se": 0.00785
+    }
+   },
+   "burstHps": {
+    "heal": {
+     "per_point": 0.145671,
+     "se": 0.000697
+    },
+    "int": {
+     "per_point": 0.024319,
+     "se": 0.006684
+    },
+    "spi": {
+     "per_point": 0.0,
+     "se": 0.0
+    },
+    "mp5": {
+     "per_point": 0.0,
+     "se": 0.0
+    },
+    "critRating": {
+     "per_point": 0.090478,
+     "se": 0.010954
+    },
+    "haste": {
+     "per_point": 2.614302,
+     "se": 0.036953
+    }
+   }
+  },
+  "PRIEST/holy": {
+   "fixture": "healers/holy-priest",
+   "talents": "00520101133-33505003030121531",
+   "hps": {
+    "heal": {
+     "per_point": 0.28337,
+     "se": 0.000536
+    },
+    "int": {
+     "per_point": 0.222552,
+     "se": 0.017715
+    },
+    "spi": {
+     "per_point": 0.295042,
+     "se": 0.016456
+    },
+    "mp5": {
+     "per_point": 0.586428,
+     "se": 0.034821
+    },
+    "critRating": {
+     "per_point": 0.141457,
+     "se": 0.003692
+    },
+    "haste": {
+     "per_point": -0.040694,
+     "se": 0.02871
+    }
+   },
+   "burstHps": {
+    "heal": {
+     "per_point": 0.606714,
+     "se": 0.002505
+    },
+    "int": {
+     "per_point": 0.345332,
+     "se": 0.053765
+    },
+    "spi": {
+     "per_point": 0.40719,
+     "se": 0.049499
+    },
+    "mp5": {
+     "per_point": 0.478798,
+     "se": 0.098873
+    },
+    "critRating": {
+     "per_point": 0.476544,
+     "se": 0.033717
+    },
+    "haste": {
+     "per_point": 0.348283,
+     "se": 0.175055
+    }
+   }
+  },
+  "SHAMAN/restoration": {
+   "fixture": "healers/restoration-shaman",
+   "talents": "-055-5530500015513151",
+   "hps": {
+    "heal": {
+     "per_point": 0.242107,
+     "se": 0.00024
+    },
+    "int": {
+     "per_point": 0.29835,
+     "se": 0.008632
+    },
+    "spi": {
+     "per_point": -0.042498,
+     "se": 0.009617
+    },
+    "mp5": {
+     "per_point": 0.872398,
+     "se": 0.01886
+    },
+    "critRating": {
+     "per_point": 0.137232,
+     "se": 0.002871
+    },
+    "haste": {
+     "per_point": 0.171639,
+     "se": 0.012973
+    }
+   },
+   "burstHps": {
+    "heal": {
+     "per_point": 0.654327,
+     "se": 0.00134
+    },
+    "int": {
+     "per_point": 0.128014,
+     "se": 0.022002
+    },
+    "spi": {
+     "per_point": -0.0,
+     "se": 0.0
+    },
+    "mp5": {
+     "per_point": -0.0,
+     "se": 0.0
+    },
+    "critRating": {
+     "per_point": 0.434068,
+     "se": 0.033991
+    },
+    "haste": {
+     "per_point": 0.654703,
+     "se": 0.180446
+    }
+   }
+  }
+ }
+}

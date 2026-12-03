@@ -312,21 +312,19 @@ def _share(row: dict, L: int) -> float:
     return next((s["share"] for s in row["share"] if s["from"] <= L <= s["to"]), 0.0)
 
 
-def scorer_keys(w: dict, inp: dict, armor: float) -> dict:
+def scorer_keys(w: dict, inp: dict) -> dict:
     """In the gear scorer's keys (wowstats.gear): ratings per point (14 crit,
     10 hit rating to 1%), `dmgheal` with spell damage, a hunter's ranged
-    weapon as `dps` (weights_for moves it to `rdps`); armor ForeverDB's.
-    Haste stays ForeverDB's (levelling gear has next to none)."""
+    weapon as `dps` (weights_for moves it to `rdps`); armour follows the guide judgment."""
     out = {k: round(w.get(k, 0.0), 4) for k in ("str", "agi", "int", "spi", "mp5", "sp", *SCHOOLS, "ap", "rap",
-                                                  "wand", "sta")}
+                                                  "wand", "sta", "haste", "armor")}
     out["critRating"], out["hitRating"] = round(w["crit"] / 14, 4), round(w["hit"] / 10, 4)
     out["dmgheal"] = out["sp"]
     out["dps"] = round(w["rdps"] if inp["class"] == "HUNTER" else w["dps"], 4)
-    out["armor"] = round(w["armor"], 4) if "armor" in w else armor
     return out
 
 
-def brackets(inp: dict, shared: dict, rules: dict, rows: list, armor: float, outside: float = OUTSIDE_5SR) -> list:
+def brackets(inp: dict, shared: dict, rules: dict, rows: list, outside: float = OUTSIDE_5SR) -> list:
     """Per bracket: the mean of each level's computed weights, then the
     judgments (which read the bracket's values), in scorer keys."""
     out = []
@@ -334,7 +332,45 @@ def brackets(inp: dict, shared: dict, rules: dict, rows: list, armor: float, out
         ws = [weights_at(inp, shared, rules, L, outside) for L in range(lo, hi + 1)]
         m = {k: sum(w.get(k, 0.0) for w in ws) / len(ws) for k in ws[0]}
         j, how = apply_judgments(m, inp, rows, lo, hi, shared["ruleset"])
-        out.append({"from": lo, "to": hi, "weights": scorer_keys(j, inp, armor), "judged": how})
+        out.append({"from": lo, "to": hi, "weights": scorer_keys(j, inp), "judged": how})
+    return out
+
+
+def healing_brackets(inp: dict, shared: dict, rules: dict) -> list:
+    """Marginal healing in a two-minute dungeon pull on the starting mana pool.
+    While mana-limited, fifteen mana buys 15/cost more casts and one MP5
+    buys 24/cost. Once cast time binds, surplus mana buys no healing.
+    Healing crit adds half the base heal. Normalise to +1 healing.
+    """
+    cls = inp["class"]
+    duration = 120
+    out = []
+    for lo, hi in BRACKETS:
+        levels = []
+        for level in range(lo, hi + 1):
+            rank = _rank(inp["spender"], level)
+            cost = _mana(rank, level, shared["base_mana"][cls])
+            casts = duration * (1 - OUTSIDE_5SR) / max(rules["gcd_s"], rank["cast_s"])
+            base = shared["base_attack"][cls][str(level)]
+            intellect = base["int"]
+            mana = (shared["base_mana"][cls][str(level)] + min(intellect, 20) + 15 * max(0, intellect - 20)
+                    + duration * OUTSIDE_5SR * (6.25 + base["spi"] * SPIRIT_MANA_S))
+            pen = rules["low_level_penalty"]
+            coef = rank["coef"] * (1 - max(0, pen["below"] - rank["spell_level"]) * pen["per_level"])
+            healing = _damage(rank, level)
+            budget = min(casts, mana / cost)
+            scale = budget * coef
+            def extra_mana(points):
+                return (min(casts, (mana + points) / cost) - budget) * healing / scale
+            crit = healing * 0.005 / coef
+            curve = shared["crit"]["spell"][cls]
+            int_crit = shared["crit"]["per_int_60"][cls] * curve[str(level)] / curve["60"]
+            int_value = extra_mana(15 if intellect >= 20 else 1) + int_crit * crit
+            levels.append({"heal": 1.0, "dmgheal": 1.0, "int": int_value,
+                           "mp5": extra_mana(duration / 5), "critRating": crit / 14,
+                           "spi": extra_mana(duration * OUTSIDE_5SR * SPIRIT_MANA_S)})
+        weights = {k: round(sum(row[k] for row in levels) / len(levels), 4) for k in levels[0]}
+        out.append({"from": lo, "to": hi, "weights": weights})
     return out
 
 

@@ -49,6 +49,9 @@ fit names the statements it rests on (`kb`).
 
 from __future__ import annotations
 
+from functools import lru_cache
+from functools import partial as bind
+
 from wowstats import gear as gm
 
 ROLES = {
@@ -258,17 +261,13 @@ def _cache(ref: gm.Reference) -> dict:
     return c
 
 
-def spec_weights(ref: gm.Reference, cls: str, key: str, mode: str) -> dict | None:
-    """A spec's ForeverDB weights in the mode (gear.weights_for with no
-    level): what its gear is made for. Built-for compares every spec's share
-    of an item, and five specs (the healers) have no levelling table: one
-    table for all keeps them on one scale. The character's own fit reads his
-    weights at his level (fit's `w`)."""
+def spec_weights(ref: gm.Reference, cls: str, key: str, mode: str, level: int) -> dict | None:
+    """Compare every spec at the same level with the weights used on its own page."""
     c = _cache(ref)
     mode = gm.mode_key(mode)
-    k = ("w", cls, key, mode)
+    k = ("w", cls, key, mode, level)
     if k not in c:
-        c[k] = gm.weights_for(ref, cls, key, mode, None)[0]
+        c[k] = gm.weights_for(ref, cls, key, mode, level)[0]
     return c[k]
 
 
@@ -286,14 +285,19 @@ def built_for(ref: gm.Reference, info: dict, level: int, armour: bool = True,
     (who its stats are made for). [] when the item has no stat a spec could
     prefer (only Stamina, armour or damage: fits anyone). mode: the weights'
     mode (gear.mode_key), the one the character scores in."""
-    c = _cache(ref)
-    mode = gm.mode_key(mode)
-    k = ("b", id(info), info.get("ilvl"), tuple(sorted((info.get("stats") or {}).items())), level, armour, mode)
-    if k in c:
-        return c[k]
+    cache = _cache(ref)
+    if "built_for" not in cache:
+        cache["built_for"] = lru_cache(maxsize=8192)(bind(_built_for, ref))
+    fields = tuple(info.get(k) for k in ("class", "subclass", "inv", "ilvl", "req", "allow"))
+    return cache["built_for"](fields, bool(info.get("quest_supply")), tuple(sorted((info.get("stats") or {}).items())),
+                              level, armour, gm.mode_at_level(mode, level))
+
+
+def _built_for(ref, fields, quest_supply, stats, level, armour, mode):
+    info = dict(zip(("class", "subclass", "inv", "ilvl", "req", "allow"), fields, strict=True))
+    info.update(stats=dict(stats), quest_supply=quest_supply)
     ps = parts(info.get("stats") or {})
     if not ps or set(ps) <= {"sta"}:
-        c[k] = []
         return []
     armor = armor_of(info)
     rows = []
@@ -301,7 +305,7 @@ def built_for(ref: gm.Reference, info: dict, level: int, armour: bool = True,
         usable, _, min_level = gm.usability(ref, info, cls, level)
         if not usable or min_level > max(level, info.get("req") or 0):
             continue
-        w = spec_weights(ref, cls, key, mode)
+        w = spec_weights(ref, cls, key, mode, level)
         if not w:
             continue
         share = use(w, info.get("stats") or {})[0]
@@ -321,7 +325,6 @@ def built_for(ref: gm.Reference, info: dict, level: int, armour: bool = True,
     # Every role gets full use out of it: it's built for anyone.
     if out and {r["role"] for r in out} >= set(ROLE_WORDS):
         out = []
-    c[k] = out
     return out
 
 
@@ -400,6 +403,12 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
     # Built for this spec: it's among those the stats are made for, or in
     # the same role as one of them and nearly as well served.
     mine = among(rows) or bool(role and any(r["role"] in KIN[role] for r in rows) and own >= ROLE_NEAR * top)
+    # Generic spell power on caster gear serves damage casters and healers even
+    # when another spec gets more out of its Intellect in this level bracket.
+    stat_parts = parts(info.get("stats") or {})
+    if role in ("caster", "healer") and stat_parts.get("dmgheal") and set(stat_parts) <= {
+            "dmgheal", "int", "spi", "sta", "mp5", "armor"}:
+        mine = True
     wasted = round(lost * 100)
     armor = armor_of(info)
     best = best_armor((ref.gear.get("PROFICIENCY") or {}).get(cls), level)
