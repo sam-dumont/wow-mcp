@@ -12,6 +12,8 @@ import time
 import weakref
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -77,6 +79,53 @@ def test_cold_build_leaves_health_available_and_builds_the_workspace_once(env, m
             finish.set()
         assert first.result() is second.result()
         assert len(builds) == 1
+
+
+def test_same_key_cold_waiter_checks_uploaded_generation(monkeypatch):
+    first_started = threading.Event()
+    release_first = threading.Event()
+    waiter_blocked = threading.Event()
+    generation = [1]
+    built = []
+
+    class ObservedLock:
+        def __init__(self):
+            self.lock = threading.Lock()
+
+        def __enter__(self):
+            if self.lock.locked():
+                waiter_blocked.set()
+            self.lock.acquire()
+
+        def __exit__(self, *exc):
+            self.lock.release()
+
+    def build(env, char, store):
+        snapshot = generation[0]
+        built.append(snapshot)
+        if snapshot == 1:
+            first_started.set()
+            assert release_first.wait(5)
+        return SimpleNamespace(mark=snapshot, used=time.monotonic(), at=time.time(), users=0,
+                               tables=[], char=char, as_of=None, worker=Mock())
+
+    monkeypatch.setattr(drive, "_WS", {})
+    monkeypatch.setattr(drive, "Workspace", build)
+    monkeypatch.setattr(drive, "_BUILD_LOCK", ObservedLock())
+    monkeypatch.setattr(drive, "_outdated", lambda w: w.mark != generation[0])
+    monkeypatch.setattr(drive, "_start_sweeper", lambda: None)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(drive.workspace, {}, "Fixture")
+        try:
+            assert first_started.wait(5)
+            generation[0] = 2
+            second = pool.submit(drive.workspace, {}, "Fixture")
+            assert waiter_blocked.wait(5)
+        finally:
+            release_first.set()
+        assert first.result().mark == 1
+        assert second.result().mark == 2
+    assert built == [1, 2]
 
 
 def test_an_idle_workspace_closes_and_comes_back_with_the_same_answers(env):

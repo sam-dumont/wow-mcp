@@ -292,10 +292,6 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
     key = _ws_key(env, char, store)
     _limits[:] = read_limits(env)
     held = _HELD.get()
-    with _LOCK:
-        w = _WS.get(key)
-    # Outside the lock: asking the store can take a request to VictoriaLogs.
-    stale = w if w is not None and not (held and any(x is w for x in held)) and _outdated(w) else None
 
     def hold(w):
         w.used = time.monotonic()
@@ -307,9 +303,14 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
     def cached():
         with _LOCK:
             current = _WS.get(key)
-            if current is None or current is stale or time.time() - current.at > CACHE_S:
+            if current is None or time.time() - current.at > CACHE_S:
                 return None
-            return hold(current)
+        # The store mark can take a network request. Check the actual candidate,
+        # including one another builder published while this request waited.
+        if not (held and any(x is current for x in held)) and _outdated(current):
+            return None
+        with _LOCK:
+            return hold(current) if _WS.get(key) is current else None
 
     w = cached()
     if w is None:
