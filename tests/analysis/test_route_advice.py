@@ -17,14 +17,17 @@ def test_saved_route_yields_to_the_current_pointer(monkeypatch, old_zone, old_su
     db = sqlite3.connect(":memory:")
     db.execute("CREATE TABLE records(t REAL, rec_id INT, zone TEXT, subzone TEXT, kind TEXT, guide TEXT, step INT)")
     db.execute("CREATE TABLE route_steps(guide TEXT, step INT, title TEXT)")
-    db.execute("INSERT INTO route_steps VALUES (?,?,?)", ("forever/alliance/old", 61, f"{old_subzone}: quest here"))
+    guide = "forever/alliance/current"
+    old_guide = guide if old_zone == new_zone else "forever/alliance/old"
+    db.execute("INSERT INTO route_steps VALUES (?,?,?)", (old_guide, 61, f"{old_subzone}: quest here"))
     db.executemany("INSERT INTO records VALUES (?,?,?,?,?,?,?)", [
-        (1, 1, old_zone, None, "step", "forever/alliance/old", 61),
+        (1, 1, old_zone, None, "step", old_guide, 61),
         (2, 2, old_zone, "Inn", "zone", None, None), (4, 3, new_zone, "Camp", "zone", None, None)])
-    position = {"guide": "forever/alliance/route", "guide_title": new_zone, "anchor_step": step, "anchor_title": title,
+    position = {"guide": guide, "guide_title": new_zone, "anchor_step": step, "anchor_title": title,
                 "zone": new_zone, "subzone": "Camp"}
     state = {"as_of": "1970-01-01T00:00:04Z", "runs": [{"kind": "client", "at": "1970-01-01T00:00:03Z"}],
-             "findings": {"old": {"key": "old", "text": "Recorded evidence", "action": {"where": old_direction}},
+             "findings": {"old": {"key": "old", "text": "Recorded evidence",
+                                  "action": {"next_step" if old_zone == new_zone else "where": old_direction}},
                           "train": {"key": "train", "action": {"where": "Visit a trainer in Ironforge."}}},
              "nudges": [{"text": "Follow this route", "where": old_direction, "findings": ["old"]},
                         {"text": "Train in town", "findings": ["train"]}]}

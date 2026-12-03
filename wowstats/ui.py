@@ -1842,7 +1842,7 @@ def make_handler(root: App, tenancy=None):
                         return self.json(400, {"error": "bad character name"})
                     def coaching_route(_state):
                         try:
-                            return app.page().plan(name).get("coaching_route")
+                            return app.page().plan(name).get("coaching_route") or {"unavailable": True}
                         except (prebuilt.NotBuilt, prebuilt.Rebuilding, SourceError):
                             # Saved observations are readable while the current plan is being built.
                             return {"unavailable": True}
