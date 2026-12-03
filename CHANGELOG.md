@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Parallel analysis lanes now accept the run ID on all five calls a client makes. A call for a previous run names both runs and leaves the current lane's counts alone.
+
 - The shipper now reads auction prices when Auctionator splits a realm's scans into chunks. The first run after updating sends the missing prices still in the file. No new scan is needed.
 
 ## 0.14.0 (2026-12-02)

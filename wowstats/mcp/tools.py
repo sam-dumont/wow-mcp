@@ -2074,7 +2074,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     allowed = set(tool.input_schema["properties"])
     extra = sorted(set(args) - allowed)
     if extra:
-        raise ToolError(f"unknown argument(s): {', '.join(extra)}")
+        raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
     if name in ("data_status", "skills"):  # No account data or character-store dependency.
         return tool.fn(ctx, args)
     from wowstats import eventcache, itemfacts
