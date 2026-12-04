@@ -939,12 +939,26 @@ function gearDrawn(gear) {
 
 function renderProfessions(d) {
   const profs = (d.gear?.professions || []).map((p) => {
-    const max = p.max_rank || 300;
+    const max = p.max_rank;
+    const goal = p.next_rank;
+    const craft = p.next_craft;
+    const recipes = p.known_recipes;
+    const inferred = p.max_rank_from === 'tiers';
     return h('li', { class: 'prof' },
-      h('span', { class: 'pn', text: p.name }),
-      h('span', { class: 'pr', text: p.max_rank ? `${p.rank} / ${p.max_rank}` : String(p.rank ?? '?') }),
-      h('span', { class: 'track', role: 'img', 'aria-label': `${p.name} ${p.rank} of ${max}` },
-        h('i', { 'width%': Math.min(100, ((p.rank || 0) / max) * 100) })));
+      h('strong', { class: 'pn', text: p.name }),
+      h('span', { class: 'pr', text: max ? `${p.rank ?? '?'} / ${max}${inferred ? ' (inferred cap)' : ''}` : String(p.rank ?? '?') }),
+      max && p.rank != null ? h('span', { class: 'track', role: 'img', 'aria-label': `${p.name} ${p.rank} of ${max}` },
+        h('i', { 'width%': Math.min(100, p.rank / max * 100) })) : null,
+      craft && h('p', { class: 'prof-detail', text: `Guide to skill ${craft.to} · about ${craft.crafts} × ${craft.name}`
+        + (craft.known === false ? ' (learn the recipe first)' : '') }),
+      goal && h('p', { class: 'prof-detail sub', text: `${inferred ? 'If this cap is current, next' : 'Next rank'} · ${goal.name} at skill ${goal.need_skill}`
+        + (goal.need_level ? `, character level ${goal.need_level}` : '') }),
+      p.last_skill?.at && p.last_skill.rank > 0 && h('p', { class: 'prof-detail sub', text: `Last skill reading · ${p.last_skill.rank} on ${day(p.last_skill.at)}` }),
+      p.recipes_unscanned && h('p', { class: 'prof-detail sub', text: 'Open this profession in game with Altoholic enabled, then /reload to save its recipes.' }),
+      Array.isArray(recipes) && (recipes.length ? h('details', { class: 'prof-detail' },
+        h('summary', { text: `Known recipes (${recipes.length})` }),
+        h('ul', { class: 'recipe-book' }, recipes.map(name => h('li', { text: name }))))
+        : h('p', { class: 'prof-detail sub', text: 'No recipes in the saved book.' })));
   });
   fill($('#professions'), h('h2', { class: 'rule-title', text: 'Professions' }),
     profs.length ? h('ul', { class: 'profs', 'aria-label': 'Professions' }, profs)
@@ -2758,54 +2772,6 @@ function timeUse(d, level) {
       h('span', { class: 'mval sub', text: typ[k] != null ? `typical ${dur(typ[k])}` : '' })))),
     legend([['mk c1', `level ${level}`], ['tick', `your typical level (median of ${plural(tu.typical_n || 0, 'level')})`]]));
 }
-// Gold per level (wowstats.analysis.pages.level_gold): what came in above
-// the line, what went out below, the net in the tooltip; a level without
-// a figure shows a dash and the server's why.
-function goldColumns(rows) {
-  return (W) => {
-    const got = rows.filter((r) => r.gold && r.gold.net_copper != null);
-    if (!got.length) return null;
-    const H = 170;
-    const m = { l: 44, r: 6, t: 10, b: 22 };
-    const up = Math.max(...got.map((r) => r.gold.income_copper || 0), 1);
-    const dn = Math.max(...got.map((r) => r.gold.spent_copper || 0), 1);
-    const span = up + dn;
-    const y0 = m.t + (H - m.t - m.b) * (up / span);
-    const k = (H - m.t - m.b) / span;
-    const band = (W - m.l - m.r) / rows.length;
-    const bw = Math.max(3, Math.min(20, band - 2));
-    const svg = svgOf(W, H, 'Gold in and out per level');
-    const { wrap, bind } = plot(svg, W);
-    const g1 = roundBelow(up / 10000);
-    const g2 = roundBelow(dn / 10000);
-    for (const [v, yy] of [[g1, y0 - g1 * 10000 * k], [0, y0], [g2, y0 + g2 * 10000 * k]]) {
-      if (v === 0 && yy !== y0) continue;
-      svg.append(s('line', { class: yy === y0 ? 'baseline' : 'grid-line', x1: m.l, x2: W - m.r, y1: yy, y2: yy }),
-        s('text', { class: 'axis', x: m.l - 6, y: yy + 4, 'text-anchor': 'end', text: yy === y0 ? '0' : `${yy < y0 ? '+' : '−'}${v}g` }));
-    }
-    const every = Math.max(1, Math.ceil(26 / band));
-    rows.forEach((r, i) => {
-      const gd = r.gold || {};
-      const cx = m.l + band * (i + 0.5);
-      const g = s('g', { class: 'col' }, s('rect', { class: 'hit', x: cx - band / 2, y: m.t, width: band, height: H - m.t - m.b }));
-      if (gd.net_copper != null) {
-        // Gold in the series colour, spending muted: blue and red mean ahead and behind (pace).
-        g.append(s('path', { class: 'mk c1', d: colPath(cx - bw / 2, bw, y0 - 1, y0 - 1 - (gd.income_copper || 0) * k) }),
-          s('path', { class: 'mk c0', d: colPath(cx - bw / 2, bw, y0 + 1, y0 + 1 + (gd.spent_copper || 0) * k) }));
-        bind(g, [`Level ${r.level}: ${gd.net_copper < 0 ? '−' : '+'}${coinText(Math.abs(gd.net_copper))} net`,
-          `in ${coinText(gd.income_copper || 0)}, out ${coinText(gd.spent_copper || 0)}`,
-          gd.to_level ? `counted to level ${gd.to_level}` : null], cx);
-      } else {
-        g.append(s('text', { class: 'axis', x: cx, y: y0 + 4, 'text-anchor': 'middle', text: '–' }));
-        bind(g, [`Level ${r.level}: no figure`, gd.why || 'no purse reading'], cx);
-      }
-      if ((rows.length - 1 - i) % every === 0) g.append(s('text', { class: 'axis', x: cx, y: H - 5, 'text-anchor': 'middle', text: r.level }));
-      svg.append(g);
-    });
-    return wrap;
-  };
-}
-
 function renderLevels(d) {
   const body = $('#levels .body');
   const lv = d.levels;
@@ -2856,8 +2822,7 @@ function renderLevels(d) {
     legend([...tones.map(([tone, words]) => [`mk ${TONE[tone]}`, cap(words)]), lv.some((l) => l.route_s) ? ['tick', 'Polestar’s route time'] : null,
       lv.some((l) => l.partial) ? ['mk partial', 'partly recorded'] : null]),
     tuHost,
-    goldOn ? [h('h3', { text: 'Gold per level' }), chartHost('gold', goldColumns(lv.filter((l) => l.seconds > 0 || l.gold))),
-      legend([['mk c1', 'came in'], ['mk c0', 'spent on training']])] : null,
+    goldOn ? [h('h3', { text: 'Purse change per level' }), chartHost('gold', goldNet(lv))] : null,
     more(h('h3', { text: 'Every level' }), table),
     sourcesLine('Time played per level from Polestar’s splits; a striped column was only partly recorded (tracking started during it). The tick is Polestar’s route time for the level; the colour and its words are the pace against it, as on the Overview.',
       tu ? `Where the time went: the Recorder’s online time at that level, split by what it records (in a dungeon; outside one: fighting, dead, flights and boats, AFK). Questing, moving, town: ${(tu.why || {}).rest_s || ''}.${Object.values(tu.levels || {}).some((t) => t.parts.unrecorded_s > 0) ? ` Not recorded: ${(tu.why || {}).unrecorded_s || ''}.` : ''} The parts add up to the level’s played time.` : null,
@@ -4865,12 +4830,13 @@ function goldNet(rows) {
   return (W) => {
     const H = 80;
     const m = { l: 34, r: 4, t: 8, b: 16 };
-    const got = rows.filter((r) => r.gold.net_copper != null);
+    const got = rows.filter((r) => r.gold?.net_copper != null);
     const max = Math.max(...got.map((r) => Math.abs(r.gold.net_copper)), 1);
     const y0 = m.t + (H - m.t - m.b) / 2;
     const k = (H - m.t - m.b) / 2 / max;
     const band = (W - m.l - m.r) / rows.length;
-    const bw = Math.max(4, Math.min(22, band - 6));
+    const bw = Math.max(1, Math.min(22, band * .7));
+    const every = Math.max(1, Math.ceil(24 / band));
     const svg = svgOf(W, H, `Net gold over the last ${rows.length} levels`);
     const { wrap, bind } = plot(svg, W);
     // The scale: 0 and a round amount of gold each way.
@@ -4885,10 +4851,10 @@ function goldNet(rows) {
       }
     }
     rows.forEach((r, i) => {
-      const g = r.gold;
+      const g = r.gold || {};
       const cx = m.l + band * (i + 0.5);
       const el = s('g', { class: 'col' }, s('rect', { class: 'hit', x: cx - band / 2, y: 0, width: band, height: H }),
-        s('text', { class: 'axis', x: cx, y: H - 3, 'text-anchor': 'middle', text: r.level }));
+        s('text', { class: 'axis', x: cx, y: H - 3, 'text-anchor': 'middle', text: i % every === 0 ? r.level : '' }));
       if (g.net_copper == null) {
         // No figure for that level: a visible gap, the server's why on hover.
         el.append(s('text', { class: 'axis', x: cx, y: y0 + 4, 'text-anchor': 'middle', text: '–' }));
@@ -4897,14 +4863,39 @@ function goldNet(rows) {
         const up = g.net_copper >= 0;
         el.append(s('path', { class: `mk ${up ? 'c1' : 'c0'}`, d: colPath(cx - bw / 2, bw, y0, y0 - g.net_copper * k) }));
         bind(el, [`Level ${r.level}: ${up ? '+' : '−'}${coinText(Math.abs(g.net_copper))} net`,
-          g.income_copper != null ? `${coinText(g.income_copper)} in, ${coinText(g.spent_copper || 0)} on training` : null], cx);
+          g.to_level ? `Purse readings through level ${g.to_level}` : null], cx);
       }
       svg.append(el);
     });
     return wrap;
   };
 }
-function goldCard(s, hd) {
+function goldActivity(rows) {
+  const sources = { measured: 'Share of trainer visit', 'game price': 'Trainer quote', 'forever price': 'Server price',
+    estimated: 'Estimated price', 'quest turn-in': 'Reward received' };
+  const names = { flight: 'Flight', recipe: 'Recipe', 'other learned': 'Spell', 'quest reward': 'Quest' };
+  function entry(row) {
+    const reward = row.kind === 'quest reward';
+    const fallback = names[row.kind] || cap(row.kind);
+    return h('li', {},
+      h('strong', { text: row.name || (row.ref_id ? `${fallback} #${row.ref_id}` : fallback) }),
+      h('span', { class: 'amount', text: row.copper == null ? 'Price unknown' : (reward ? '+' : '−') + coinText(row.copper) }),
+      h('small', { text: `${when(row.at)} · ${row.kind}` }),
+      row.copper != null && h('small', { class: 'amount', text: sources[row.basis] || row.basis }));
+  }
+  const spending = rows.filter(row => row.kind !== 'quest reward');
+  const rewards = rows.filter(row => row.kind === 'quest reward');
+  return h('div', { class: 'gold-activity' }, h('h3', { text: 'Recent training and travel' }),
+    spending.length ? h('ol', {}, spending.slice(0, 5).map(entry)) : h('p', { class: 'sub', text: 'No training or travel recorded yet.' }),
+    spending.length > 5 && h('details', {}, h('summary', { text: `Earlier activity (${spending.length - 5})` }),
+      h('ol', {}, spending.slice(5).map(entry))),
+    rewards.length > 0 && h('details', {}, h('summary', { text: `Recent quest rewards (${rewards.length})` }),
+      h('ol', {}, rewards.map(entry))),
+    h('p', { class: 'cnote', text: 'Quest turn-ins record the reward. Training costs use the source beside each amount. Vendor and auction purchases, repairs and mail have no receipts in these saves.' }));
+}
+
+function goldCard(s, data) {
+  const hd = data?.header;
   const host = $('#economy-evidence');
   if (!host) return;
   const el = h('section', { class: 'block ovcard ovgold', 'aria-label': 'Gold' });
@@ -4913,6 +4904,7 @@ function goldCard(s, hd) {
   const purse = hd && 'money_copper' in hd ? coins(hd.money_copper) : s && s.gold ? s.gold : null;
   kids.push(h('dl', { class: 'kpis small' }, h('div', { title: hd?.money_at ? `Purse saved ${when(hd.money_at)}` : null }, h('dt', { text: 'in your bags' }), h('dd', {}, purse || 'unknown')),
     s && s.gold_rate ? kpi(s.gold_rate, 'net', s.gold_rate_window ? `over ${s.gold_rate_window}` : null) : null));
+  if (Array.isArray(data?.gold_activity)) kids.push(goldActivity(data.gold_activity));
   const t = s && s.available ? (s.tiers || []).find((x) => !x.bought) : null;
   if (t && !t.quest) {
     kids.push(h('div', { class: 'goal' },
@@ -4923,8 +4915,8 @@ function goldCard(s, hd) {
     kids.push(h('p', { class: 'cnote', text: s.why ? `No mount goal yet: ${s.why}.` : 'No mount goal yet.' }));
   }
   // Gold per level (the char answer's levels[].gold, server-made): the net of
-  // the last levels as small bars, income and spending in the hover.
-  const lv = ((state.data && state.data.char === state.char && state.data.levels) || [])
+  // the last levels as small bars.
+  const lv = (data?.levels || [])
     .filter((l) => l.gold).slice(-8);
   if (lv.filter((l) => l.gold.net_copper != null).length >= 2) {
     kids.push(h('p', { class: 'kline', text: `Net gold, the last ${lv.length} levels` }),
@@ -5365,7 +5357,7 @@ async function loadPlan(name) {
   if (!current()) return;
   box.hidden = false;
   state.plan = s;
-  goldCard(s, state.data?.header);
+  goldCard(s, state.data?.char === name ? state.data : null);
   if (!s || !s.available) {
     fill(out, h('p', { class: 'sub', text: s && s.why ? `No plan data yet: ${s.why}.` : 'No plan data yet.' }));
     return;
@@ -5786,7 +5778,7 @@ function drawCategory(quiet) {
       draw('professions', renderProfessions);
       break;
     case 'economy':
-      draw('purse', d => goldCard(state.plan, d.header));
+      draw('purse', d => goldCard(state.plan, d));
       if (feat('market')) once('market', () => loadMarket());
       if (feat('prices')) once('prices', () => loadPrices());
       if (feat('plan')) once('plan', () => loadPlan(name));

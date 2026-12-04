@@ -395,7 +395,10 @@ SPEC = {**_keys("key", "label", "source", "why", "role"), "choices": [_keys("key
 GEAR_SHEET = {**_keys("at", "item_level", "guild", "spec", "class", "race", "faction", "sex", "armory_item_level",
                       "armory_item_level_source", "items_from", "items_note"),
               "render": _keys("ext", "pending"),
-              "items": [ITEM], "professions": [PROFESSION],
+              "items": [ITEM], "professions": [PresentFields({**PROFESSION, "known_recipes": [None],
+                  "recipes_unscanned": None,
+                  "last_skill": _keys("at", "rank"), "next_rank": _keys("name", "need_skill", "need_level"),
+                  "next_craft": _keys("name", "from", "to", "crafts", "known")})],
               "wanted": [_keys("item_id", "name", "item_level", "req_level", "slot_name", "level")]}
 # per_level: the ratio and how many levels it read, not which ones (which
 # levels the Recorder saw whole is coverage's to say: COVERAGE_Z below).
@@ -452,6 +455,7 @@ ZOGZOG: dict[str, dict] = {
     "char": {
         **_keys("char", "generated_at", "stale", "route_source"),
         "header": HEADER_Z,
+        "gold_activity": [_keys("at", "kind", "name", "ref_id", "copper", "basis")],
         "levels": [{**LEVEL_SPLIT, **_keys("xp", "quests", "kills", "at", "xp_per_hour")}],
         "climb": [_keys("level", "t")],
         "zones": [_keys("zone", "secs", "visits")],
