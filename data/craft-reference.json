@@ -2,8 +2,8 @@
  "schema": 1,
  "source": {
   "polestar": {
-   "tag": "v0.4.4.1",
-   "commit": "202e66e7a81d5be3673a336c432609aac722e036",
+   "tag": "v0.4.4.2",
+   "commit": "5c8ae36b4b91d464b1492b80314ba8ea98f2e59f",
    "licence": "GPL-3.0",
    "files": [
     "addon/Polestar_Guides/Guides.lua"
@@ -11,8 +11,8 @@
    "note": "profession guides: the route, trainer recipes and prices, vendor goods"
   },
   "polestar_codex": {
-   "tag": "v0.4.4.1",
-   "file": "Polestar-0.4.4.1.zip",
+   "tag": "v0.4.4.2",
+   "file": "Polestar-0.4.4.2.zip",
    "licence": "GPL-3.0",
    "notice": "Polestar_Codex/LICENSE-DATA.txt",
    "files": [
@@ -20350,27 +20350,27 @@
   "6057": {
    "skill": 190,
    "copper": 2000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "6325": {
    "skill": 1,
    "copper": 40,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "6326": {
    "skill": 1,
    "copper": 40,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "6328": {
    "skill": 50,
    "copper": 400,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "6330": {
    "skill": 100,
    "copper": 1200,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "7089": {
    "skill": 140,
@@ -20380,22 +20380,22 @@
   "8385": {
    "skill": 180,
    "copper": 3500,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "12163": {
    "skill": 155,
    "copper": 4400,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "12164": {
    "skill": 160,
    "copper": 4400,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "12228": {
    "skill": 175,
    "copper": 5000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "12819": {
    "skill": 250,
@@ -20410,102 +20410,102 @@
   "13310": {
    "skill": 180,
    "copper": 2000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "13478": {
    "skill": 265,
    "copper": 13000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "13939": {
    "skill": 225,
    "copper": 16000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "13941": {
    "skill": 225,
    "copper": 16000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "13945": {
    "skill": 250,
    "copper": 20000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "14481": {
    "skill": 230,
    "copper": 16000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "15725": {
    "skill": 235,
    "copper": 12000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "15756": {
    "skill": 265,
    "copper": 22000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "16042": {
    "skill": 260,
    "copper": 12000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "16047": {
    "skill": 275,
    "copper": 16000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "16112": {
    "skill": 180,
    "copper": 2200,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "16113": {
    "skill": 210,
    "copper": 5000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "16217": {
    "skill": 265,
    "copper": 12000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "16243": {
    "skill": 290,
    "copper": 22000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "17062": {
    "skill": 175,
    "copper": 2200,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "20752": {
    "skill": 150,
    "copper": 3000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "20753": {
    "skill": 200,
    "copper": 4000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "20754": {
    "skill": 250,
    "copper": 10000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "20755": {
    "skill": 275,
    "copper": 20000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   },
   "254124": {
    "skill": 250,
    "copper": 100000,
-   "source": "Polestar v0.4.4.1 Codex"
+   "source": "Polestar v0.4.4.2 Codex"
   }
  },
  "vendor": {
