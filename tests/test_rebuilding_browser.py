@@ -68,14 +68,14 @@ def test_rebuilding_gear_and_meta_retry_in_place():
                     route.continue_()
 
             page.route("**/api/**", responses)
-            page.goto(url + "&tab=overview", wait_until="domcontentloaded")
+            page.goto(url + "&tab=overview&category=upgrades", wait_until="domcontentloaded")
             page.get_by_text("Building the selected answer.", exact=True).wait_for()
             assert page.locator("#rebuilding").count() == 0
             page.get_by_text("Building the selected answer.", exact=True).wait_for(state="detached", timeout=60000)
             assert counts["/api/gear"] == 3 and counts["/api/meta"] == 0
-            page.click("#cat-talents")
-            page.get_by_text("Building the selected answer.", exact=True).wait_for()
-            page.get_by_text("Building the selected answer.", exact=True).wait_for(state="detached", timeout=60000)
+            with page.expect_response(lambda r: urlsplit(r.url).path == "/api/meta" and r.ok):
+                page.click("#cat-talents")
+            assert page.locator("#rebuilding").count() == 0
             assert counts["/api/meta"] == 3
             assert counts["/api/chars"] == 1 and counts["/api/char"] == 1
         finally:
@@ -105,7 +105,7 @@ def test_the_page_waits_for_its_rebuild_then_draws_without_a_reload():
         pg.evaluate("window.notReloaded = true")
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")  # phone width: no sideways scroll
         assert app.prebuilt.check() == "new data"  # the held build, now
-        pg.locator("#home .ovcards > .ovcard").first.wait_for(timeout=30000)  # the Overview's cards (#467)
+        pg.locator("#home .progression h1").wait_for(timeout=30000)
         assert pg.locator("#rebuilding").count() == 0
         assert pg.evaluate("window.notReloaded === true")
         b.close()

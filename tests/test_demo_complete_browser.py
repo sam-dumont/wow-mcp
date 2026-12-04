@@ -168,7 +168,7 @@ ICONS_JS = """async () => {
     await settle();
     await new Promise((r) => setTimeout(r, 250));
     const busy = [...document.querySelectorAll('button.itm[aria-label]:not([aria-label=""]) .ifr:not(.has-icon)')].filter(vis).length
-      + [...document.images].filter((i) => !i.complete).length;
+      + [...document.images].filter(i => !i.complete || (vis(i) && !i.naturalWidth)).length;
     if (!busy) break;
   }
   const name = (e) => ((e.closest('[aria-label]') || {}).ariaLabel || e.closest('li, div')?.innerText || '')
@@ -532,9 +532,9 @@ def test_all_equipped_items_and_talent_nodes_show_their_own_jpeg(browser, base, 
         select.locator("option").nth(8).wait_for(state="attached")
         page.get_by_role("tab", name="Character", exact=True).click()
         for name in ROSTER:
+            page.locator("#cat-equipment").click()
             select.select_option(name)
             page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True).wait_for()
-            page.locator("#cat-equipment").click()
             page.locator("#gear .slot:not(.empty) .ifr").first.wait_for()
             page.locator("#cat-talents").click()
             page.locator("#talents .tface").first.wait_for(state="attached")
@@ -653,6 +653,19 @@ def test_each_demo_character_draws(browser, base, demo_dir, name, width, which):
 
 
 
+def dashboard_sections(page, tabs, *, timeout=30):
+    """Open each tab and each category it exposes at this sharing level."""
+    for tab in tabs:
+        page.click(f"#{tab}")
+        settled(page, timeout=timeout)
+        categories = page.locator('.categories:visible [role="tab"]').evaluate_all("els => els.map(e => e.id)")
+        for section in categories or [tab]:
+            if categories:
+                page.click(f"#{section}")
+                settled(page, timeout=timeout)
+            yield section
+
+
 @pytest.mark.parametrize("width", WIDTHS)
 @pytest.mark.parametrize("which", ["public", "friends"])
 def test_demo_has_no_gap(browser, base, which, width):
@@ -670,36 +683,29 @@ def test_demo_has_no_gap(browser, base, which, width):
     found: dict[str, list[str]] = {}
     tabs = page.eval_on_selector_all(".tabs [role=tab]", "els => els.map(e => e.id)")
     assert tabs
-    for tab in tabs:
-        page.click(f"#{tab}")
-        settled(page)
-        categories = page.locator('.categories:visible [role="tab"]').evaluate_all("els => els.map(e => e.id)")
-        for section in categories or [tab]:
-            if categories:
-                page.click(f"#{section}")
-                settled(page)
-            with_still = page.eval_on_selector_all(".still", "els => els.filter(e => e.offsetParent !== null).length")
-            if with_still:
-                with contextlib.suppress(sync_api.TimeoutError):  # gaps() names it
+    for section in dashboard_sections(page, tabs):
+        with_still = page.eval_on_selector_all(".still", "els => els.filter(e => e.offsetParent !== null).length")
+        if with_still:
+            with contextlib.suppress(sync_api.TimeoutError):  # gaps() names it
+                wait_stills(page)
+        got = gaps(page) + icon_gaps(page)
+        # Back in time: every level, its picture and its numbers.
+        slider = page.locator("input[type=range][aria-label=Level]")
+        if slider.count() and slider.first.is_visible():
+            hi = int(slider.first.get_attribute("max"))
+            for i in range(hi + 1):
+                slider.first.fill(str(i))
+                level = int(page.locator(".snapctl output").inner_text().split()[-1])
+                page.locator(f".snapbody[data-level='{level}']").wait_for(timeout=30000)
+                with contextlib.suppress(sync_api.TimeoutError):
                     wait_stills(page)
-            got = gaps(page) + icon_gaps(page)
-            # Back in time: every level, its picture and its numbers.
-            slider = page.locator("input[type=range][aria-label=Level]")
-            if slider.count() and slider.first.is_visible():
-                hi = int(slider.first.get_attribute("max"))
-                for i in range(hi + 1):
-                    slider.first.fill(str(i))
-                    level = int(page.locator(".snapctl output").inner_text().split()[-1])
-                    page.locator(f".snapbody[data-level='{level}']").wait_for(timeout=30000)
-                    with contextlib.suppress(sync_api.TimeoutError):
-                        wait_stills(page)
-                    got += [f"level {level}: {g}" for g in gaps(page) + icon_gaps(page)]
-            for i in range(page.locator("button.m3dtoggle:visible").count()):
-                state = open_3d(page, i)
-                if not state.startswith("drawn"):
-                    got.append(f"3D: {state[:160]}")
-            if got:
-                found[section] = sorted(set(got))
+                got += [f"level {level}: {g}" for g in gaps(page) + icon_gaps(page)]
+        for i in range(page.locator("button.m3dtoggle:visible").count()):
+            state = open_3d(page, i)
+            if not state.startswith("drawn"):
+                got.append(f"3D: {state[:160]}")
+        if got:
+            found[section] = sorted(set(got))
     ctx.close()
     assert not errors, errors
     assert not found, found
@@ -758,7 +764,7 @@ def test_items_carry_the_bis_badge(browser, base, width):
     (the same number and colours) and its change as the slot's BiS share
     from what's worn to the item, "70% → 91% on your chest" (owner,
     2026-11-21: "+21%" read as 21% more stats), never "points (n% of your
-    gear)": the Overview's upgrade and dungeon cards, and the Dungeons
+    gear)": the Session tab's upgrade and dungeon cards, and the Dungeons
     panel's drops."""
     ctx = browser.new_context(viewport={"width": width, "height": 844 if width < 600 else 900})
     page = ctx.new_page()
@@ -782,8 +788,7 @@ def test_items_carry_the_bis_badge(browser, base, width):
             text = shown.nth(i).inner_text()
             assert re.search(r"(empty|\d+%) → \d+%\s+(of best in slot )?on your ", text) and "of your gear" not in text, text
             assert not re.search(r"[+−]\d+% on your ", text), text
-    show(page)
-    page.locator("#cat-dungeons").click()
+    show(page, "leveling", category="dungeons")
     page.wait_for_selector(".dg .dgdrop")
     settled(page)
     drops = badges(page, ".dg .dgdrop")

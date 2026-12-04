@@ -53,8 +53,8 @@ const tour = (mode: Mode): Scene[] => {
 	return [
 		{frames: TITLE, el: <Title mode={mode} title="Your page" subtitle="Where you stand against Polestar's route, what to do next, and everything you played." frames={TITLE} />},
 		cut(mode, 'tour', Math.max(0, m.overview - 0.4), m.end, [
-			{at: 0, text: 'Overview: your pace against the route, and the next level'},
-			{at: m.moves, text: 'Next moves: what to do now, where, and what blocks it'},
+			{at: 0, text: 'Overview shows your XP and the guide step to resume'},
+			{at: m.moves, text: 'Session suggestions show where to go and what you need'},
 			{at: m.moves + 2.8, text: 'Each item says how close it takes the slot to its best, before and after'},
 			{at: m.character, text: 'Character: your gear, and how close each slot is to its BiS'},
 			{at: m.upgrades, text: 'Upgrades: compare auction prices, dungeon drops and world drops'},

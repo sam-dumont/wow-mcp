@@ -4309,7 +4309,7 @@ const TABS = Object.fromEntries([...document.querySelectorAll('.tabs [role="tab"
 const HOME = 'home';
 const categoryMemory = new Map();
 
-function setTab(tab, first = false, category, replace = false, section = '') {
+function setTab(tab, { category, first = false, replace = false, section = '' } = {}) {
   if (!Object.hasOwn(TABS, tab)) tab = HOME;
   const panel = $(TABS[tab]);
   if (!panel) return;
@@ -4365,14 +4365,14 @@ function goTo(link, settled = false) {
   if (link === '#moves') link = '#sessionmoves';
   const dest = destination(link);
   if (!dest) return;
-  if (!settled) setTab(dest[0], false, dest[1], false, Object.hasOwn(TABS, link.slice(1)) ? '' : link);
+  if (!settled) setTab(dest[0], { category: dest[1], section: Object.hasOwn(TABS, link.slice(1)) ? '' : link });
   if (state.tab !== dest[0] || (dest[1] && dest[1] !== state.category)) return;
   if (Object.hasOwn(TABS, link.slice(1))) { window.scrollTo({ top: 0 }); return; }
   const el = document.getElementById(link.slice(1));
   if (!el || el.closest('[hidden]')) {
     if (!settled && state.drawn) {
-      const name = state.char;
-      state.drawn.then(() => { if (state.char === name) goTo(link, true); });
+      const address = location.href;
+      state.drawn.then(() => { if (location.href === address) goTo(link, true); });
     } else if (link.startsWith('#up-')) goTo('#advice');
     return;
   }
@@ -4387,7 +4387,7 @@ function bindTabList(list) {
   const buttons = [...list.querySelectorAll('[role="tab"]')];
   for (const button of buttons) {
     button.addEventListener('click', () => {
-      if (button.id.startsWith('cat-')) setTab(state.tab, false, button.id.slice(4));
+      if (button.id.startsWith('cat-')) setTab(state.tab, { category: button.id.slice(4) });
       else setTab(button.id.slice(4));
     });
     button.addEventListener('keydown', e => {
@@ -4467,15 +4467,15 @@ const MOVE_KIND = {
   deaths_zone: ['Deaths', 'See deaths'], deaths_creature: ['Deaths', 'See deaths'], deaths_level_gap: ['Deaths', 'See deaths'],
   slow_steps: ['Guide', 'See guide steps'], talents: ['Talents', 'See talents'], enchant: ['Enchants', 'See the gear'],
   slow_level: ['Pace', 'See the climb'], prep: ['Prepare', 'See what’s coming'],
-  analysis: ['Your play', 'See how you play'],
+  analysis: ['Your play', 'See how you play'], route: ['Guide', 'Open route & travel'],
 };
 // The play analysis' to-dos as moves (its nudges: what, where, what blocks
 // it, the next step), marked as the analysis' with its date.
-function analysisMoves(an) {
+function analysisMoves(an, currentRoute) {
   if (!an || !Array.isArray(an.nudges)) return [];
   const at = an.last_analysis && an.last_analysis.at;
-  const route = an.route_changed && an.current_route
-    ? [{ kind: 'analysis', link: '#analysis', title: `Continue Polestar at ${an.current_route}.` }] : [];
+  const route = an.route_changed && currentRoute?.anchor_step
+    ? [{ kind: 'route', link: '#route-current', title: routeHeading(currentRoute), action: currentRoute.anchor_title }] : [];
   return route.concat(an.nudges.map((n) => ({ kind: 'analysis', link: '#analysis', title: n.text,
     detail: [n.where ? `Where: ${n.where}.` : null, n.blocked_by ? `Blocked by: ${n.blocked_by}.` : null].filter(Boolean).join(' ') || null,
     action: n.next_step || null, from: at ? `from your analysis, ${day(at)}` : 'from your analysis' })));
@@ -4691,17 +4691,19 @@ function xpBar(hd) {
   if (hd.at_level_cap) return h('p', { class: 'xpline', text: 'Level cap reached' });
   const pctv = hd.xp_max > 0 && hd.xp != null ? Math.max(0, Math.min(1, hd.xp / hd.xp_max)) : null;
   const rested = hd.rested_xp && pctv !== null ? Math.min(hd.rested_xp, hd.xp_max - (hd.xp || 0)) : 0;
+  const exact = pctv !== null ? `${fmtNum(hd.xp)} / ${fmtNum(hd.xp_max)} XP` : null;
+  const percent = pctv > 0 && pctv < 0.01 ? '<1%' : `${Math.floor(pctv * 100)}%`;
   const fillEl = h('i', { class: 'fill', 'width%': pctv === null ? 0 : pctv * 100 });
   const rest = rested > 0 ? h('i', { class: 'rest', 'width%': Math.min(100, (pctv || 0) * 100 + (rested / hd.xp_max) * 100),
     title: `${fmtNum(hd.rested_xp)} rested XP: kills give double until it runs out` }) : null;
   const rt = restedTile(hd, hd.rested_xp && hd.xp_max ? hd.rested_xp / hd.xp_max : null);
   return h('div', { class: 'xpwrap ovxp' },
     h('div', { class: 'xpline' },
-      h('span', {}, pctv !== null ? h('strong', { text: `${Math.floor(pctv * 100)}%` }) : 'No XP reading yet',
+      h('span', {}, pctv !== null ? h('strong', { text: percent, title: exact }) : 'No XP reading yet',
         pctv !== null ? ` of level ${hd.level}` : null),
       hd.eta_s ? h('span', {}, 'level ', h('strong', { text: hd.level + 1 }), ` in ${dur(hd.eta_s)} of play`) : null),
     pctv !== null ? h('div', { class: 'xpbar' + (rested > 0 ? ' rested' : ''), role: 'progressbar', 'aria-label': 'Experience this level',
-      'aria-valuemin': 0, 'aria-valuemax': hd.xp_max || 0, 'aria-valuenow': hd.xp || 0 }, rest, fillEl, h('i', { class: 'ticks' })) : null,
+      'aria-valuemin': 0, 'aria-valuemax': hd.xp_max || 0, 'aria-valuenow': hd.xp, 'aria-valuetext': exact, title: exact }, rest, fillEl, h('i', { class: 'ticks' })) : null,
     hd.rested_state || hd.rested_xp != null ? h('p', { class: 'xpline sub', title: rt.sub,
       text: rested > 0 ? `${fmtNum(hd.rested_xp)} rested XP`
         : rt.value === 'none' ? (hd.resting ? 'Resting · no banked XP yet' : 'No rested XP') : `Rested XP: ${rt.value}` }) : null);
@@ -5003,26 +5005,18 @@ function renderOverview(ov, err) {
 
 async function loadSession(name, overview) {
   const current = latestRequest('session');
-  const news = $('#ovnews');
-  if (!STATIC && news && !news.firstChild) {
-    const host = h('section', { class: 'block ovnews', id: 'news', 'aria-label': 'This week on Forever', hidden: true });
-    fill(news, host);
-  }
-  const tasks = [overview, loadAnalysis(name)];
-  if (!STATIC) tasks.push(loadNudge(name));
-  if (feat('plan')) tasks.push(loadPlan(name));
-  if (news?.firstChild) tasks.push(loadNews(news.firstChild, null));
-  const analysis = await getAnalysis(name);
-  await Promise.all(tasks);
-  if (!current() || name !== state.char) return;
   const host = $('#sessionmoves');
+  if (!host.firstChild) fill(host, h('p', { class: 'loading', text: 'Reading session suggestions…' }));
+  const [analysis] = await Promise.all([getAnalysis(name), overview]);
+  if (!current() || name !== state.char) return;
   const ov = state.overview;
   if (!ov) {
     fill(host, h('p', { class: 'empty', text: 'Session suggestions could not be read.' }));
     return;
   }
   const served = availableMoves(ov);
-  const mine = analysisMoves(analysis?.available && (!analysis.char || analysis.char === name) ? analysis : null);
+  const mine = analysisMoves(analysis?.available && (!analysis.char || analysis.char === name) ? analysis : null,
+    ov.header?.at_level_cap ? null : ov.current_route);
   const moves = [...served.slice(0, 2), ...mine.slice(0, 1), ...served.slice(2), ...mine.slice(1)];
   const zone = (ov.now || []).find(c => c.zone)?.zone?.name;
   fill(host, h('section', { class: 'block ovmoves', 'aria-label': 'Session suggestions' }, h('h2', { text: 'Session suggestions' }),
@@ -5039,6 +5033,12 @@ async function loadSession(name, overview) {
 // away. Dates and actions only: the sources stay in the data and the MCP.
 const NEWS_CAT = { opening: 'Opening', phase: 'Phase', event: 'Event', patch: 'Patch', hotfix: 'Hotfix', class: 'Class',
   meta: 'Meta', 'known-issue': 'Known issue', pvp: 'PvP', economy: 'Economy', announcement: 'Coming' };
+function loadSessionNews() {
+  const box = $('#ovnews');
+  const host = box.firstElementChild || h('section', { class: 'block ovnews', id: 'news', 'aria-label': 'This week on Forever', hidden: true });
+  if (!host.parentNode) box.append(host);
+  return loadNews(host, null);
+}
 async function loadNews(host, week) {
   const name = state.char;
   const current = latestRequest('news');
@@ -5753,6 +5753,12 @@ function drawCategory(quiet) {
   } else if (state.tab === 'session') {
     once('overview', () => loadOverview(quiet));
     once('session', () => loadSession(name, jobs.get('overview')));
+    once('analysis', () => loadAnalysis(name));
+    if (feat('plan')) once('plan', () => loadPlan(name));
+    if (!STATIC) {
+      once('nudge', () => loadNudge(name));
+      once('news', loadSessionNews);
+    }
   } else if (state.tab === 'timeline') once('timeline', () => loadTimeline());
   else if (state.tab === 'journal') once('journal', () => loadJournal(quiet));
   else switch (state.category) {
@@ -5921,7 +5927,9 @@ async function start() {
     }
     const link = SEALED ? '#' + (u.searchParams.get('section') || '') : u.hash;
     const dest = link && destination(link);
-    setTab(dest ? dest[0] : u.searchParams.get('tab') || HOME, false, dest ? dest[1] : u.searchParams.get('category'), true, dest ? link : '');
+    setTab(dest ? dest[0] : u.searchParams.get('tab') || HOME, {
+      category: dest ? dest[1] : u.searchParams.get('category'), replace: true, section: dest ? link : '',
+    });
     if (change) loadChar(name).then(() => { if (dest) goTo(link); });
     else if (dest) goTo(link);
   });
@@ -5992,7 +6000,9 @@ async function openChars() {
   if (PUBLIC) $('#tab-timeline').textContent = 'Level by level';
   const link = SEALED ? '#' + (params.get('section') || '') : location.hash;
   const dest = link && destination(link);
-  setTab(dest ? dest[0] : params.get('tab') || HOME, true, dest ? dest[1] : params.get('category'), true, dest ? link : '');
+  setTab(dest ? dest[0] : params.get('tab') || HOME, {
+    category: dest ? dest[1] : params.get('category'), first: true, section: dest ? link : '',
+  });
   await loadChar(state.char);
   if (dest) goTo(link);
   if (!STATIC) newsWatch();

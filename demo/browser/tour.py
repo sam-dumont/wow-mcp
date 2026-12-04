@@ -1,6 +1,6 @@
 """A tour of a friend's page after six evenings of play (demo/record.sh):
-the Overview, the Character tab (sheet, upgrades, dungeons, a plan for the
-next two hours), the Timeline back in time, the Journal.
+the Overview, session suggestions, equipment, upgrades, dungeons, a plan
+for the next two hours, the Timeline back in time and the Journal.
 
 Env: DEMO_STATE, DEMO_THEME, DEMO_URL (the friend's full view).
 """
@@ -14,11 +14,13 @@ url = os.environ["DEMO_URL"].rstrip("/")
 with Take("tour") as t:
     page = t.page
     page.goto(url + "/")
-    page.wait_for_selector(".ovmoves")
+    page.wait_for_selector("#ovtop .ovbanner")
     t.pause(1.0)
     t.mark("overview")
     t.pause(4.0)
-    t.scroll_to(".ovmoves", 90)
+    page.click("#tab-session")
+    page.wait_for_selector("#sessionmoves .ovmoves")
+    t.scroll_to("#sessionmoves", 90)
     t.mark("moves")
     t.pause(5.0)
     t.scroll_y(0)
@@ -29,21 +31,20 @@ with Take("tour") as t:
     t.pause(4.0)
     t.scroll_to("#gear", 20)
     t.pause(1.5)
-    # The Upgrades heading itself: "text=Upgrades" is a case-insensitive
-    # substring and matched "Drops 2 upgrades..." on the hidden Overview.
-    upgrades = page.locator("#advice h3.adv-h:text-is('Upgrades')").first
-    if upgrades.count():
-        t.scroll_y(page.evaluate("(e) => e.getBoundingClientRect().top + scrollY - 80", upgrades.element_handle()))
+    page.click("#cat-upgrades")
+    page.wait_for_selector("#advice .adv-head")
+    t.scroll_to("#advice", 80)
     t.mark("upgrades")
     t.pause(4.5)
     t.scroll_y(0, 20)
-    page.click("#tab-leveling")  # the climb, Fights, How you play and Dungeons
+    page.click("#tab-leveling")
+    page.click("#cat-dungeons")
     page.wait_for_selector("#dungeons .dg")
     t.scroll_to("#dungeons", 60, 30)
     t.mark("dungeons")
     t.pause(5.5)
     t.scroll_y(0, 20)
-    page.click("#tab-home")  # the plan box sits under the Overview's next moves
+    page.click("#tab-session")
     page.wait_for_selector("#planbox:not([hidden])")
     t.scroll_to("#planbox", 60, 30)
     t.mark("plan")
