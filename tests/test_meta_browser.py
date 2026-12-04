@@ -164,18 +164,18 @@ def test_full_view_shows_the_score_gaps_and_the_meta_in_full(site, pw, engine, w
 def test_session_shows_this_week_on_forever(site, pw, engine, width):
     b, pg, errors = open_page(pw, engine, site["full"], width)
     try:
-        pg.get_by_role("tab", name="Session", exact=True).click()
+        with pg.expect_response(lambda r: "/api/news?" in r.url) as reply:
+            pg.get_by_role("tab", name="Session", exact=True).click()
+        items = reply.value.json()["items"]
         wait_count(pg, "#news .nwitem")
         panel = pg.locator("#news")
         assert "This week on Forever" in panel.locator("h2").inner_text()
-        items = panel.locator(".nwitem")
-        assert items.count() >= 3
-        # What concerns this priest first: the "for you" lines lead.
-        # One read of one render: item by item, a second render of the
-        # Session (its own loadNews) could land between two reads and mix
-        # two lists (flaky under the parallel browser suite).
-        flags = panel.evaluate("e => [...e.querySelectorAll('.nwitem')].map((li) => !!li.querySelector('.pill'))")
-        assert flags[0] and flags == sorted(flags, reverse=True)
+        # A week can have just general news for this priest. Check every title
+        # and badge against the served digest, including the folded rows.
+        expected = sorted(items, key=lambda it: not it["for_you"])
+        rows = panel.locator(".nwitem").evaluate_all(
+            "rows => rows.map(li => [li.querySelector('.mtitle').textContent, !!li.querySelector('.pill')])")
+        assert rows == [[it["title"], bool(it["for_you"])] for it in expected]
         assert no_side_scroll(pg) and not errors
     finally:
         b.close()

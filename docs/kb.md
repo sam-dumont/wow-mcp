@@ -87,7 +87,9 @@ gets the credit and you can check the claim.
 A Blizzard forum citation counts as official when Discourse marks the
 cited post as staff. `data/kb/forum-staff.json` holds the verified post
 numbers for each host and topic. The refresh records those numbers from
-the public post JSON and cites the numbered reply. Topic links and unverified replies
+the public post JSON and cites the numbered reply. Before merging an addition, the publishing job
+looks up that numbered reply on Blizzard again and checks its staff flag, topic and post number.
+Topic links and unverified replies
 count as community evidence, capped at medium when they are the only source.
 
 - **Statements and the digest:** one fact each, own words, with

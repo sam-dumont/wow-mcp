@@ -131,7 +131,7 @@ def feeds(state, wowhead: bytes, posts: bytes, priest: bytes = b"<article>" + b"
     # 5003: a staff hotfix post today. 5001: a player's thread a community
     # manager answered, after an older staff reply and a player post the
     # forum tracks too. 4999: read last week.
-    forum(pages, 5003, (1, "2026-11-20T09:00:00.000Z", True))
+    forum(pages, 5003, (1, "2026-11-19T23:59:00.000Z", True))
     forum(pages, 5001, (40, "2026-11-12T09:00:00.000Z", True), (254, "2026-11-19T18:00:00.000Z", True),
           (255, "2026-11-19T18:05:00.000Z", False))
     forum(pages, 4999, (1, "2026-11-18T09:00:00.000Z", True))
@@ -162,6 +162,7 @@ def test_collect_reads_only_new_forever_items(state):
     # post the forum tracks, the player quoted and every name stay out.
     reply = next(i for i in got["items"] if i["url"].endswith("/5001/254"))
     assert (reply["author"], reply["date"], reply["source_type"]) == ("Blizzard staff", "2026-11-19", "official")
+    assert next(i for i in got["items"] if i["url"].endswith("/5003/1"))["date"] == "2026-11-19"
     assert reply["text"] == " ".join((BODY * 2).split()) and reply["id"] == 1795111200
     assert STAFF not in json.dumps(got) and PLAYER not in json.dumps(got) and "change it back" not in json.dumps(got)
     priest = next(i for i in got["items"] if i["source"] == "guides")

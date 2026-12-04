@@ -894,7 +894,8 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
                    11: 6414, 12: 13097, 13: 274152, 14: 273298, 15: 6314, 16: 1976, 17: None, 18: 274092}
     # Ranged: Sharpened Cutlery's "+1 Weapon Damage" counts at the DPS weights over a usual
     # speed, as the addon counts it (2026-12-02); before, Double-barreled Shotgun (2098), Dull Sawblade (285292) now.
-    assert best == {1: 250498, 2: 20442, 3: 4835, 5: 2870, 6: 271201, 7: 250523, 8: 271211, 9: 4438, 10: 6906,
+    # Windsong Cinch is a guaranteed Horde quest reward at 25. Witherfang’s girdle is now a 22.22% drop.
+    assert best == {1: 250498, 2: 20442, 3: 4835, 5: 2870, 6: 15469, 7: 250523, 8: 271211, 9: 4438, 10: 6906,
                     11: 6414, 12: 13097, 13: 274152, 14: 273298, 15: 6314, 16: 273817, 17: None, 18: 285292}
     # The weapons as setups, an off hand at half its DPS weight.
     setups = {x["setup"]: x for x in a["weapon_setups"]}

@@ -1,7 +1,7 @@
 ForeverDB - where each part of this addon comes from, and under which terms
 =========================================================================
 
-The licence is in LICENSE.txt (GPL-3.0 with an attribution term) and the GPL's
+The license is in LICENSE.txt (GPL-3.0 with an attribution term) and the GPL's
 full text in COPYING.txt. In short: you may reuse this addon and its data, but
 keep the notices in the files, and credit "Data from ForeverDB.net
 (https://foreverdb.net)" where your work lists its credits and sources.
@@ -13,7 +13,7 @@ keep the notices in the files, and credit "Data from ForeverDB.net
 2. ForeverDB.net's data (Data/*.lua)
    Every data file starts with the line
      -- Data: ForeverDB.net (https://foreverdb.net), build <client build>. ...
-   The data is labelled by where it comes from, in the files and in the addon:
+   The data is labeled by where it comes from, in the files and in the addon:
    - Seen in Forever: what ForeverDB players' addons recorded in WoW Forever and
      uploaded to ForeverDB.net: drop rates measured over players' kills, where
      items dropped and where players looted them, vendors, their stock and their
@@ -43,7 +43,7 @@ keep the notices in the files, and credit "Data from ForeverDB.net
      Data/QuestGuide.lua, Data/QuestXP.lua, Data/Items.lua, Data/NPCs.lua,
      Data/Collections.lua, Data/GearSources.lua, Data/Supplies.lua,
      Data/Zones.lua and Data/Travel.lua contain entries derived from it,
-     labelled Classic (c, k or "Classic data" in each file's legend), next to
+     labeled Classic (c, k or "Classic data" in each file's legend), next to
      Forever data.
    ForeverDB.net converts it with its own generator scripts (build_addon_quests.py,
    build_addon_questxp.py, build_addon_gathering.py, build_addon_loot.py,
@@ -64,11 +64,11 @@ keep the notices in the files, and credit "Data from ForeverDB.net
    affiliated with or endorsed by Blizzard Entertainment.
 
 6. The foreverdb.net website and the ForeverDB API
-   Not covered by this addon's licence. The API's terms
+   Not covered by this addon's license. The API's terms
    (https://foreverdb.net/developers): credit ForeverDB.net, with a visible link
    to https://foreverdb.net, wherever you show the data.
 
-7. OpenMap (MIT licence)
+7. OpenMap (MIT license)
    Upstream: https://github.com/openmap-world/openmap. Thank you to the OpenMap
    contributors. ForeverDB's world map works inside Blizzard's own map by
    OpenMap's method, and adapts its code:
@@ -79,7 +79,7 @@ keep the notices in the files, and credit "Data from ForeverDB.net
    - MapView.lua is adapted from OpenMap/Map/Extras.lua and docs/api.md (the
      pins of the zones in view placed on the one canvas, lifted above the art).
    No OpenMap pictures or libraries are included: the art is ForeverDB's own,
-   from the game's own tiles. OpenMap's licence:
+   from the game's own tiles. OpenMap's license:
 
    MIT License
 
@@ -114,7 +114,7 @@ keep the notices in the files, and credit "Data from ForeverDB.net
      objectives. It wins over Classic data (CMaNGOS) where they differ and fills
      what is empty; it never replaces the Forever client's data or our players'
      recordings. Every row is
-     labelled "Source: QuestieDB (GPL-3.0)" in the addon, and all of it can be
+     labeled "Source: QuestieDB (GPL-3.0)" in the addon, and all of it can be
      switched off together in the registry (tools/data/source_registry.json).
    - We take facts (numbers, names, positions), not Questie's wording or logo.
      Questie's name and logo are not ours to use and are not used.
@@ -122,7 +122,7 @@ keep the notices in the files, and credit "Data from ForeverDB.net
      inherited fixes in Forever coordinates, the trace corrections and the
      hand-written Forever fixes. We leave out its "generated" layer, which was
      built from another website's pages.
-   - Licence caveat, in QuestieDB's own words (LICENSE.md): its content was
+   - License caveat, in QuestieDB's own words (LICENSE.md): its content was
      imported from Questie, which "historically never had a proper license"; a
      list of contributors has agreed to GPLv3, and the team is "alright with
      others forking the repository or copying code from it under the GPLv3
@@ -137,20 +137,20 @@ keep the notices in the files, and credit "Data from ForeverDB.net
 9. Other players' drop counts from Drop Tables (CC BY-SA 4.0)
    Upstream: https://github.com/valcheffnet/DropTables. Credit: "Drop Tables contributors,
    https://github.com/valcheffnet/DropTables". The drop counts are licensed under the
-   Creative Commons Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0,
+   Creative Commons Attribution-ShareAlike 4.0 International license (CC BY-SA 4.0,
    https://creativecommons.org/licenses/by-sa/4.0/).
    - Data/LootCommunity.lua is derived from it. ForeverDB.net adds the counts of each
      creature and item up itself (Drop Tables players, Blackthornes Farmer, EG Link
      output and Everloot), caps one install at 300 kills of a
      creature, and works the chance out with its own formula
      (looted share of kills x drops / corpses opened). It is shown only for creatures
-     ForeverDB players have fewer than 30 kills of, labelled "Other players' counts
+     ForeverDB players have fewer than 30 kills of, labeled "Other players' counts
      (Drop Tables contributors, CC BY-SA 4.0)", and never added to ForeverDB's own counts.
      As CC BY-SA 4.0 section 3(b) allows, ForeverDB.net shares these adapted counts under
-     GPL-3.0, a BY-SA compatible licence.
+     GPL-3.0, a BY-SA compatible license.
    - Part of the counts were not sent in by Drop Tables players:
      * Blackthornes Farmer (https://github.com/Blackthornes/Blackthornes_Farmer, commit
-       43bc5ee7dada13896b358b33e6533182c36dbff0), under the MIT licence:
+       43bc5ee7dada13896b358b33e6533182c36dbff0), under the MIT license:
 
        MIT License
 
@@ -184,20 +184,20 @@ keep the notices in the files, and credit "Data from ForeverDB.net
        4.0: "Data from Everloot (https://everloot.app), CC BY-SA 4.0." Drop Tables kept
        only the loot and skinning windows of creatures on the live servers and left out
        quest items; ForeverDB.net added them up again with the other counts and shares
-       the changed counts under the same licence (GPL-3.0 is BY-SA compatible).
+       the changed counts under the same license (GPL-3.0 is BY-SA compatible).
    ForeverDB.net converts it with its own generator scripts (fetch_sources.py,
    droptables_build.py, build_sources.py, build_addon_lootcommunity.py). The generated Lua
    file is the source we distribute; the generator scripts are available on request at
    https://foreverdb.net/contact.
 
-10. Community data from AllTheThings (MIT licence)
+10. Community data from AllTheThings (MIT license)
    Upstream: https://github.com/ATTWoWAddon/AllTheThings (its WoW Forever database).
    Thank you to the AllTheThings contributors.
    - Data/QuestAtt.lua holds the few quests no other source gives a giver for (who
-     gives them, where they stand, their minimum level), labelled "Source:
+     gives them, where they stand, their minimum level), labeled "Source:
      AllTheThings (MIT)". ForeverDB.net also compares its quest data with it and lists the
      disagreements for review; nothing else of it is shipped.
-   AllTheThings' licence:
+   AllTheThings' license:
 
    MIT License
 
@@ -231,7 +231,7 @@ keep the notices in the files, and credit "Data from ForeverDB.net
    and contributors, licensed under the GNU General Public License v3.0 or later. Thank
    you to its author.
    - Data/TravelCommunity.lua is derived from its boat and zeppelin timetables, portals
-     and teleports, labelled "Source: Shortest Path Forever (GPL-3.0-or-later)". Only
+     and teleports, labeled "Source: Shortest Path Forever (GPL-3.0-or-later)". Only
      what ForeverDB's own travel data lacks is added, and the times keep their source
      (a period from the game's client or CMaNGOS, never a measured Forever time).
    - Its walkable-cell meshes and road edges are not used.

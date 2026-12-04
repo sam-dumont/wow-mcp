@@ -118,10 +118,9 @@ def test_verdicts_weigh_more_than_xp(priest):
         assert b["value"] in ("high", "some", "none") and b["verdict"] and b["why"]
         assert "questing" not in b["verdict"]
     bfd = v["Blackfathom Deeps"]
-    # Its drops no longer weigh enough for a loop of their own since the
-    # worn Dreamstaff counts its spell power (2026-12-01): the gear score
-    # rose, 3.3 points a clear is under HIGH_GAIN_SHARE of it.
-    assert bfd["verdict"] == "only if a group is going" and "missing drop upgrade" in bfd["why"]
+    # The current drop rates give this priest 6.8 expected points per clear.
+    assert bfd["gain"]["known_gain_per_clear"] >= priest["gear_score"] * V.HIGH_GAIN_SHARE / 100
+    assert bfd["verdict"] == "worth a loop for gear" and "missing drop upgrade" in bfd["why"]
     # Nothing left: the plain "done".
     g = copy.deepcopy(priest)
     g["dungeon_loot"] = {}
@@ -198,8 +197,8 @@ def test_places_come_from_the_guides_not_a_guess(priest):
     # Gershala Nightwhisper in Auberdine (the Darkshore guide's point): the
     # Felwood map's rectangle holds that spot too, and isn't the answer.
     assert q["starts"][0]["zone"] == "Darkshore"
-    # Only if a group is going (test_verdicts_weigh_more_than_xp): join one, at the guides' entrance.
-    assert bfd["next"] == {"do": "join", "where": "Ashenvale"}
+    # Gear makes the trip worthwhile. Pick up the open quest before entering.
+    assert bfd["next"] == {"do": "pickup", "quest_id": q["quest_id"], "name": q["name"]}
 
 
 def test_unmet_prerequisites_block_a_quest(priest):
