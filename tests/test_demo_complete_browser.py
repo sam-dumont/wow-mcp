@@ -168,7 +168,7 @@ ICONS_JS = """async () => {
     await settle();
     await new Promise((r) => setTimeout(r, 250));
     const busy = [...document.querySelectorAll('button.itm[aria-label]:not([aria-label=""]) .ifr:not(.has-icon)')].filter(vis).length
-      + [...document.images].filter((i) => !i.complete).length;
+      + [...document.images].filter(i => !i.complete || (vis(i) && !i.naturalWidth)).length;
     if (!busy) break;
   }
   const name = (e) => ((e.closest('[aria-label]') || {}).ariaLabel || e.closest('li, div')?.innerText || '')
@@ -395,13 +395,13 @@ def test_switching_a_published_character_reads_its_file_once(browser, base):
         page = ctx.new_page()
         page.clock.install()
         page.goto(base)
-        page.locator("#hero").get_by_role("heading", name="Nibbet", exact=True).wait_for()
+        page.locator("#ovtop").get_by_role("heading", name="Nibbet", exact=True).wait_for()
         name = "Flintwick-Bearhide"
         path = page.evaluate("name => new URL(window.wowApi('char', {name}), document.baseURI).href", name)
         requests = []
         page.on("request", lambda request: requests.append(request.url) if request.url == path else None)
         page.get_by_role("combobox", name="Character", exact=True).select_option(name)
-        page.locator("#hero").get_by_role("heading", name="Flintwick", exact=True).wait_for()
+        page.locator("#ovtop").get_by_role("heading", name="Flintwick", exact=True).wait_for()
         page.clock.run_for(3 * 60 * 1000 + 1000)
         assert requests == [path]
         assert not page.locator(".newspill:visible").count()
@@ -420,7 +420,7 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
             # The card sits on Character; after the first one the test reads from Leveling.
             page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True,
                                               include_hidden=True).wait_for(state="attached")
-            # The climb's key figures (Leveling; the public page has no such tab: one page).
+            # The public and friends pages both put the climb in Leveling.
             show(page)
             climb = page.locator("#levels dl.kpis").first
             climb.filter(has_text=re.compile(r"played since level \d+")).wait_for(state="attached")
@@ -474,6 +474,7 @@ def test_the_talents_say_who_read_them(browser, base, which):
         page = ctx.new_page()
         page.goto(base + ("friends/" if which == "friends" else ""))
         page.get_by_role("tab", name="Character", exact=True).click()
+        page.locator("#cat-talents").click()
         page.locator("#talents .tsource").wait_for(timeout=30000)
         said = page.locator("#talents .tsource").inner_text()
         # The public page names the source, never when it read.
@@ -517,6 +518,9 @@ def test_an_icon_whose_first_load_fails_still_shows(browser, base):
                                    ".every(f => f.classList.contains('has-icon'))", timeout=20000)
         assert failed
         assert not icon_gaps(page)
+        page.locator("#cat-talents").click()
+        settled(page)
+        assert not icon_gaps(page)
 
 
 @pytest.mark.parametrize("which", ["public", "friends"])
@@ -528,9 +532,14 @@ def test_all_equipped_items_and_talent_nodes_show_their_own_jpeg(browser, base, 
         select.locator("option").nth(8).wait_for(state="attached")
         page.get_by_role("tab", name="Character", exact=True).click()
         for name in ROSTER:
+            page.locator("#cat-equipment").click()
             select.select_option(name)
             page.locator("#hero").get_by_role("heading", name=name.split("-")[0], exact=True).wait_for()
-            # The heading is ready before the friends' page finishes decrypting its icons.
+            page.locator("#gear .slot:not(.empty) .ifr").first.wait_for()
+            page.locator("#cat-talents").click()
+            page.locator("#talents .tface").first.wait_for(state="attached")
+            settled(page)
+            # Both categories have loaded for this character before checking their icon bytes.
             page.wait_for_function("""() => {
                 const faces = [...document.querySelectorAll('#talents .tface, #gear .slot:not(.empty) .ifr')];
                 return faces.length && faces.every(f => f.querySelector('img'));
@@ -644,6 +653,19 @@ def test_each_demo_character_draws(browser, base, demo_dir, name, width, which):
 
 
 
+def dashboard_sections(page, tabs, *, timeout=30):
+    """Open each tab and each category it exposes at this sharing level."""
+    for tab in tabs:
+        page.click(f"#{tab}")
+        settled(page, timeout=timeout)
+        categories = page.locator('.categories:visible [role="tab"]').evaluate_all("els => els.map(e => e.id)")
+        for section in categories or [tab]:
+            if categories:
+                page.click(f"#{section}")
+                settled(page, timeout=timeout)
+            yield section
+
+
 @pytest.mark.parametrize("width", WIDTHS)
 @pytest.mark.parametrize("which", ["public", "friends"])
 def test_demo_has_no_gap(browser, base, which, width):
@@ -661,9 +683,7 @@ def test_demo_has_no_gap(browser, base, which, width):
     found: dict[str, list[str]] = {}
     tabs = page.eval_on_selector_all(".tabs [role=tab]", "els => els.map(e => e.id)")
     assert tabs
-    for tab in tabs:
-        page.click(f"#{tab}")
-        settled(page)
+    for section in dashboard_sections(page, tabs):
         with_still = page.eval_on_selector_all(".still", "els => els.filter(e => e.offsetParent !== null).length")
         if with_still:
             with contextlib.suppress(sync_api.TimeoutError):  # gaps() names it
@@ -685,7 +705,7 @@ def test_demo_has_no_gap(browser, base, which, width):
             if not state.startswith("drawn"):
                 got.append(f"3D: {state[:160]}")
         if got:
-            found[tab] = sorted(set(got))
+            found[section] = sorted(set(got))
     ctx.close()
     assert not errors, errors
     assert not found, found
@@ -744,16 +764,18 @@ def test_items_carry_the_bis_badge(browser, base, width):
     (the same number and colours) and its change as the slot's BiS share
     from what's worn to the item, "70% → 91% on your chest" (owner,
     2026-11-21: "+21%" read as 21% more stats), never "points (n% of your
-    gear)": the Overview's upgrade and dungeon cards, and the Dungeons
+    gear)": the Session tab's upgrade and dungeon cards, and the Dungeons
     panel's drops."""
     ctx = browser.new_context(viewport={"width": width, "height": 844 if width < 600 else 900})
     page = ctx.new_page()
     page.goto(base + "friends/")
-    page.wait_for_selector("#home .k-upgrade")
+    page.locator("#tab-session").click()
+    page.wait_for_selector("#sessionmoves .k-upgrade", state="attached")
+    page.locator("#sessionmoves details").evaluate_all("els => els.forEach(el => {el.open = true})")
     settled(page)
     for kind in ("upgrade", "dungeon"):
         # The next session's moves (.smove) and the ones after (.move).
-        card = f"#home .k-{kind}"
+        card = f"#sessionmoves .k-{kind}"
         got = badges(page, card)
         assert got, f"no badge on a {kind} card"
         for b in got:
@@ -766,7 +788,7 @@ def test_items_carry_the_bis_badge(browser, base, width):
             text = shown.nth(i).inner_text()
             assert re.search(r"(empty|\d+%) → \d+%\s+(of best in slot )?on your ", text) and "of your gear" not in text, text
             assert not re.search(r"[+−]\d+% on your ", text), text
-    show(page)
+    show(page, "leveling", category="dungeons")
     page.wait_for_selector(".dg .dgdrop")
     settled(page)
     drops = badges(page, ".dg .dgdrop")
@@ -833,5 +855,5 @@ def test_public_doll_shows_the_bis_badges(browser, base, width):
     assert page.locator("#gear .bislegend").is_visible()
     assert page.locator("#gear .bislegend .bischip").all_text_contents() == ["BiS 97%+", "85%+", "50%+"]
     assert not page.locator("#gear .slot .iup").count()
-    assert not page.locator("#advice").inner_text().strip()
+    assert page.locator("#cat-upgrades, #advice").count() == 0
     ctx.close()

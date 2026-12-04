@@ -68,12 +68,50 @@ def test_rebuilding_gear_and_meta_retry_in_place():
                     route.continue_()
 
             page.route("**/api/**", responses)
-            page.goto(url + "&tab=overview", wait_until="domcontentloaded")
+            page.goto(url + "&tab=overview&category=upgrades", wait_until="domcontentloaded")
             page.get_by_text("Building the selected answer.", exact=True).wait_for()
             assert page.locator("#rebuilding").count() == 0
             page.get_by_text("Building the selected answer.", exact=True).wait_for(state="detached", timeout=60000)
-            assert counts["/api/gear"] == 3 and counts["/api/meta"] == 3
+            assert counts["/api/gear"] == 3 and counts["/api/meta"] == 0
+            with page.expect_response(lambda r: urlsplit(r.url).path == "/api/meta" and r.ok):
+                page.click("#cat-talents")
+            assert page.locator("#rebuilding").count() == 0
+            assert counts["/api/meta"] == 3
             assert counts["/api/chars"] == 1 and counts["/api/char"] == 1
+        finally:
+            b.close()
+
+
+def test_submitted_plan_stays_visible_while_its_status_rebuilds():
+    with demo_app() as (_app, url), sync_api.sync_playwright() as p:
+        b = p.chromium.launch()
+        try:
+            page = b.new_page()
+            reads = []
+            saved = []
+
+            def plan(route):
+                if route.request.method == "POST":
+                    saved.append(route.request.post_data_json["hours"])
+                    route.fulfill(json={"markdown": "## Return to the guide"})
+                    return
+                reads.append(route.request.url)
+                if len(reads) == 2:
+                    route.fulfill(status=503, headers={"Retry-After": "1"},
+                                  json={"rebuilding": True, "line": "Updating your last plan."})
+                else:
+                    route.fulfill(json={"available": False, "why": f"Status read {len(reads)}"})
+
+            page.route("**/api/plan*", plan)
+            page.goto(url + "&tab=session", wait_until="domcontentloaded")
+            page.get_by_text("No plan data yet: Status read 1.").wait_for()
+            page.select_option("#planhours", "2")
+            page.click("#planbtn")
+            page.get_by_text("Updating your last plan.", exact=True).wait_for()
+            result = page.locator("#planout").get_by_role("heading", name="Return to the guide")
+            assert result.is_visible() and page.locator("#rebuilding").count() == 0
+            page.get_by_text("No plan data yet: Status read 3.").wait_for()
+            assert saved == [2] and result.is_visible()
         finally:
             b.close()
 
@@ -101,7 +139,7 @@ def test_the_page_waits_for_its_rebuild_then_draws_without_a_reload():
         pg.evaluate("window.notReloaded = true")
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")  # phone width: no sideways scroll
         assert app.prebuilt.check() == "new data"  # the held build, now
-        pg.locator("#home .ovcards > .ovcard").first.wait_for(timeout=30000)  # the Overview's cards (#467)
+        pg.locator("#home .progression h1").wait_for(timeout=30000)
         assert pg.locator("#rebuilding").count() == 0
         assert pg.evaluate("window.notReloaded === true")
         b.close()

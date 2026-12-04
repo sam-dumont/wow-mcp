@@ -84,14 +84,16 @@ def _open(browser, site, tab, width):
     pg.goto(f"{site.base}/?char={D.CHAR}", wait_until="domcontentloaded")
     settled(pg, timeout=60, folds=True)
     pg.click(f"#tab-{tab}")
-    pg.wait_for_selector("#fights .body > *", timeout=60000) if tab == "leveling" else None
+    if tab == "leveling":
+        pg.click("#cat-combat")
+        pg.wait_for_selector("#fights .body > *", timeout=60000)
     settled(pg, timeout=60, folds=True)
     return pg, errors
 
 
 RULES = """() => {
   const out = [];
-  for (const box of document.querySelectorAll('#main section')) {
+  for (const box of document.querySelectorAll('#main section, #leveling section')) {
     if (box.hidden || !box.offsetParent) continue;
     const id = box.id || box.className;
     for (const f of box.querySelectorAll('.figures, dl.kpis')) {
@@ -122,7 +124,7 @@ def test_every_block_follows_the_three_rules(site, browser, tab, width):
         # The tab split: the Leveling blocks show in Leveling only.
         shown = pg.evaluate(f"{list(LEVELING)}.filter((id) => {{ const e = document.getElementById(id);"
                             " return e && !e.hidden && e.offsetParent; })")
-        assert shown == (list(LEVELING) if tab == "leveling" else [])
+        assert shown == (["fights"] if tab == "leveling" else [])
         assert not errors, errors
     finally:
         pg.close()
@@ -175,15 +177,14 @@ def test_fights_without_a_combat_log_say_the_recorders_basis(site_no_log, browse
         pg.close()
 
 
-def test_the_overview_leads_with_the_next_session_and_the_kill_speed_card(site, browser):
-    """Owner, 1 Dec 2026: the top of the page is the few things to do next
-    session, each with one number; kill speed is a card under it."""
-    pg, errors = _open(browser, site, "home", 1280)
+def test_session_suggestions_and_combat_speed_have_separate_destinations(site, browser):
+    pg, errors = _open(browser, site, "session", 1280)
     try:
-        pg.wait_for_selector(".ovkill dl.kpis", timeout=60000)
-        assert pg.locator(".ovbanner .session h2").inner_text().startswith("Next session")
-        assert 1 <= pg.locator(".ovbanner .smoves > li").count() <= 3
-        assert pg.locator(".ovkill h2").inner_text() == "Kill speed"
+        assert 1 <= pg.locator("#sessionmoves .smoves > li").count() <= 3
+        assert not pg.locator("#session .ovkill").count()
+        pg.click("#tab-leveling")
+        pg.click("#cat-combat")
+        assert pg.locator("#combat-evidence .ovkill h2").inner_text() == "Kill speed"
         assert not errors, errors
     finally:
         pg.close()
@@ -232,8 +233,9 @@ def test_kill_speed_leads_with_all_fights_and_says_the_mix(site, browser, lf):
     try:
         pg.goto(f"{site.base}/?char={D.CHAR}", wait_until="domcontentloaded")
         settled(pg, timeout=60, folds=True)
-        tile = pg.locator(".ovkill").inner_text()
         pg.click("#tab-leveling")
+        pg.click("#cat-combat")
+        tile = pg.locator(".ovkill").inner_text()
         settled(pg, timeout=60, folds=True)
         box = pg.locator("#fights")
         figs, labels = _kpis(box)
@@ -288,8 +290,9 @@ def test_fights_with_their_context_say_what_the_server_answered(site, browser, w
     try:
         pg.goto(f"{site.base}/?char={D.CHAR}", wait_until="domcontentloaded")
         settled(pg, timeout=60, folds=True)
-        tile = pg.locator(".ovkill").inner_text()
         pg.click("#tab-leveling")
+        pg.click("#cat-combat")
+        tile = pg.locator(".ovkill").inner_text()
         settled(pg, timeout=60, folds=True)
         box = pg.locator("#fights")
         figs, labels = _kpis(box)

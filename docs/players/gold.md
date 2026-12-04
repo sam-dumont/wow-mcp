@@ -3,7 +3,7 @@
 **For:** players with a wow-stats page saving for riding. **At the end:** you know what the gold
 rate counts and why there are several.
 
-The plan box on the Overview shows your gold, your rate, and how much play each riding tier
+The plan in **Session** shows your gold, your rate, and how much play each riding tier
 still needs at that rate.
 
 ## What the rate counts

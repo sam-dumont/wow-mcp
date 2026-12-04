@@ -135,7 +135,7 @@ def test_no_line_when_the_data_is_there(live, pw, engine, monkeypatch):
         pytest.skip(f"no {engine}: {e}")
     try:
         pg = b.new_page(viewport={"width": 1920, "height": 1000})
-        pg.goto(f"{r.base}/?char={CHAR}&tab=overview")
+        pg.goto(f"{r.base}/?char={CHAR}&tab=leveling&category=progress")
         wait_count(pg, "#levels .body > *")  # and settled: nothing more to draw
         assert pg.locator("p.missing").count() == 0
         assert pg.locator(".has-missing").count() == 0

@@ -131,7 +131,7 @@ def test_public_bundle_has_no_full_data(built):
     assert res["built"] and res["public_files"] > 10
     pub = files(cur / "public")
     assert "index.html" in pub and "data/config.json" in pub
-    assert not any(p.startswith(("data/people/", "data/market", "data/prices")) for p in pub)
+    assert not any(p.startswith(("data/people/", "data/market", "data/prices", "data/overview/")) for p in pub)
     for path, body in pub.items():
         for s in SECRETS:
             assert s.encode() not in body, f"{path} leaks {s}"
@@ -247,7 +247,17 @@ def test_zogzog_has_no_other_players_and_no_location_now(built):
     ov = json.loads(plain[next(p for p in plain if p.startswith("data/overview/"))])
     assert set(ov["next_moves"]) == {"checks", "not_possible_yet"}
     assert all(m["kind"] in ZOGZOG_MOVE_KINDS for m in ov["moves"])
-    assert "now" not in ov and "deaths" not in ov and "current" not in ov["guide"]
+    assert {"now", "deaths", "current_route", "last_session"}.isdisjoint(ov) and "current" not in ov["guide"]
+
+
+def test_current_guide_and_last_session_stay_on_the_owner_overview():
+    from wowstats import redact
+
+    owner = {"current_route": {"guide": "test", "guide_title": "Test guide", "anchor_step": 7,
+                               "anchor_title": "Turn in the quest"},
+             "last_session": {"end": "2026-11-12T14:04:00Z", "seconds": 240}}
+    assert set(owner).isdisjoint(redact.zogzog("overview", owner))
+    assert "overview" not in redact.PUBLIC and "overview" not in publish.FILES["public"]
 
 
 def test_zogzog_bundle_holds_only_its_allowlist(built):

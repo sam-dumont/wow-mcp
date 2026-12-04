@@ -344,10 +344,11 @@ def guide_sequence(ref, side: str, level: int) -> list[str]:
 
 # The position model's metrics (semantic.yaml `position`) under the names
 # the planner reads them by.
-POSITION = {"route_guide": "guide", "route_guide_title": "guide_title", "route_shown_step": "shown_step",
+ANCHOR = {"route_guide": "guide", "route_guide_title": "guide_title",
+          "route_next_step": "anchor_step", "route_next_title": "anchor_title"}
+POSITION = {**ANCHOR, "route_shown_step": "shown_step",
             "route_shown_title": "shown_title", "route_reason": "reason", "route_furthest_step": "furthest_step",
-            "route_next_step": "anchor_step", "route_next_title": "anchor_title", "route_next_why": "anchor_why",
-            "route_subzone": "subzone", "route_zone": "zone"}
+            "route_next_why": "anchor_why", "route_subzone": "subzone", "route_zone": "zone"}
 
 
 def position(db, sem=None) -> dict:

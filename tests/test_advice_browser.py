@@ -90,6 +90,7 @@ def test_at_most_three_candidates_in_view_per_slot(site, pw, engine, width):
     slot_picks = [u for sl in gear["slots"] for u in (sl["best"], sl["next"]) if u]
     expected = {f"{u['slot']}-{u['item_id']}" for u in [*gear["upgrades"], *slot_picks]}
     try:
+        pg.click("#cat-upgrades")
         for view in ("By where you get it", "By slot"):
             pg.locator("#advice .order button", has_text=view).click()
             wait_count(pg, "#advice .cand")
@@ -125,6 +126,7 @@ def test_slot_click_opens_the_comparison(site, pw, engine, width):
     try:
         worn = set(pg.locator("#gear .slot:has(button.itm)").evaluate_all("els => els.map(e => +e.dataset.slot)"))
         slot = next(s for s in gear["slots"] if s["best"] and s["slot"] in worn)
+        pg.click("#cat-equipment")
         pg.locator(f'#gear .slot[data-slot="{slot["slot"]}"] button.itm').first.click()
         wait_count(pg, ".cmp", 1)
         cmp = pg.locator(".cmp")
@@ -148,6 +150,7 @@ def test_slot_click_opens_the_comparison(site, pw, engine, width):
             assert best not in alts, f"{best} offered as its own alternative: {alts}"
         pg.locator(".cmp .cmpclose").click()
         wait_count(pg, ".cmp", 0)
+        pg.click("#cat-equipment")
         pg.locator(f'#gear .slot[data-slot="{slot["slot"]}"] button.itm').first.click()
         wait_count(pg, ".cmp", 1)
         cmp.locator(".cmpclose").click()
@@ -164,6 +167,7 @@ def test_a_crafted_piece_shows_its_real_gate(site, pw, engine):
     assert sk["need"] == 150
     b, pg, _ = open_page(pw, engine, url, 1920)
     try:
+        pg.click("#cat-upgrades")
         pg.locator("#advice .order button", has_text="By where you get it").click()
         pg.evaluate("() => document.querySelectorAll('#advice details').forEach((d) => { d.open = true; })")
         row = pg.locator("#advice .cand", has_text=slippers["name"])
@@ -186,8 +190,10 @@ def test_character_tab_links_item_pages_and_sources(site, pw, engine):
     url, gear = site
     b, pg, seen = open_page(pw, engine, url, 1920)
     try:
+        pg.click("#cat-upgrades")
         pg.locator("#advice details.upmore summary").first.click()
         slot = next(s for s in gear["slots"] if s["best"])
+        pg.click("#cat-equipment")
         pg.locator(f'#gear .slot[data-slot="{slot["slot"]}"]').first.click()
         wait_count(pg, ".cmp", 1)
         links = pg.locator("#gear a[href], #advice a[href], .cmp a[href]").evaluate_all(
@@ -228,6 +234,7 @@ def test_each_upgrade_says_who_it_is_built_for(site, pw, engine, scheme):
         pg.locator(".tabs button", has_text="Character").first.click()
         wait_count(pg, "#advice .cand")
         # The fit lines are the list's ("By where you get it"); the default view is by slot.
+        pg.click("#cat-upgrades")
         pg.locator("#advice .order button", has_text="By where you get it").click()
         wait_count(pg, "#advice li.cand")
         # The first such piece can sit past the top rows, in the section's Details fold
@@ -277,6 +284,7 @@ def test_every_upgrade_row_says_how_hard_it_is(site, pw, engine, width):
         want[f"{u['slot']}-{u['item_id']}"] = effort
     b, pg, _ = open_page(pw, engine, url, width)
     try:
+        pg.click("#cat-upgrades")
         for view in ("By where you get it", "By slot"):
             pg.locator("#advice .order button", has_text=view).click()
             wait_count(pg, "#advice .cand")
@@ -306,6 +314,7 @@ def test_a_left_out_item_is_in_its_slot_detail_and_row_never_on_the_doll(site, p
     assert los, "the fixture has no left-out item"
     b, pg, _ = open_page(pw, engine, url, width)
     try:
+        pg.click("#cat-equipment")
         assert "Left out:" not in pg.locator("#gear .doll").inner_text()
         assert pg.locator("#gear .biscaption").inner_text() == gear["badges"]["caption"]
         for sl in los.values():
@@ -315,10 +324,12 @@ def test_a_left_out_item_is_in_its_slot_detail_and_row_never_on_the_doll(site, p
         on_doll = [(k, v) for k, v in los.items() if k in filled]
         if on_doll:  # the doll's slot: its comparison, or its tooltip when nothing better is in reach
             slot, sl = on_doll[0]
+            pg.click("#cat-equipment")
             pg.locator(f"#gear .slot[data-slot='{slot}'] .itm").first.click()
             where = ".cmp .leftout" if sl.get("best") else "#wowtip"
         else:  # the fixture's doll wears none of them: the same comparison, from the slot's row
             slot, sl = next((k, v) for k, v in los.items() if v.get("pick"))
+            pg.click("#cat-upgrades")
             pg.locator(f"#advice .byslot tr.cand[data-up^='{slot}-'] .best .itm").first.click()
             where = ".cmp .leftout"
         pg.locator(where, has_text=sl["left_out"]["detail"]).first.wait_for(state="visible", timeout=10000)
@@ -336,6 +347,7 @@ def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
     url, gear = site
     b, pg, _ = open_page(pw, engine, url, width)
     try:
+        pg.click("#cat-equipment")
         want = {}
         for s in gear["slots"]:
             st = s.get("standing")
@@ -362,6 +374,7 @@ def test_the_doll_says_where_each_item_stands(site, pw, engine, width):
         # The upgrades carry the same badge on their icons, and their gain
         # as the slot's BiS share from what's worn to the item ("70% → 91%",
         # owner 2026-11-21), never "+21%" or "% of your gear".
+        pg.click("#cat-upgrades")
         assert pg.locator("#advice .cand .itm .ifr .ibis:visible").count() > 0
         assert "of your gear" not in pg.locator("#advice").inner_text()
         gains = pg.locator("#advice .cand:has(.ifr .ibis) .candmeta .gain").all_text_contents()
@@ -391,6 +404,7 @@ def test_weights_copy_for_forever_leveling_bis(site, pw, engine, width):
     url, gear = site
     b, pg, _ = open_page(pw, engine, url, width)
     try:
+        pg.click("#cat-upgrades")
         box = pg.locator("#advice .wexport")
         assert "Weights from wow-stats" in box.inner_text() and "/bis" in box.inner_text()
         for label, key in (("Copy as Pawn scale", "pawn"), ("Copy for Forever Leveling BiS", "flb")):
@@ -449,10 +463,12 @@ def test_published_and_owner_show_the_same_acquisition_at_phone_width(tmp_path, 
                         f"http://wow.localhost:{friends.server_address[1]}/zogzog/?char={CHAR}#{key}"):
                 pg = browser.new_page(viewport={"width": 390, "height": 844})
                 pg.goto(url)
-                move = pg.locator("#home .k-upgrade", has_text="Underworld Band").first
+                pg.click("#tab-session")
+                move = pg.locator("#session .k-upgrade", has_text="Underworld Band").first
                 move.wait_for()
                 assert "24g 55s" in move.inner_text() and day in move.inner_text()
                 pg.locator(".tabs button", has_text="Character").first.click()
+                pg.click("#cat-upgrades")
                 wait_count(pg, "#advice .cand")
                 pg.locator("#advice .order button", has_text="By where you get it").click()
                 pg.locator("#advice details.upmore").evaluate_all("els => els.forEach(el => el.open = true)")

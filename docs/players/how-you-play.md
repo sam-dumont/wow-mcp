@@ -4,8 +4,7 @@
 tell whether it's current, and refresh it.
 
 How you play is an analysis of your recorded play: what slows you, each finding with what it
-measured and what to do. It sits in the Leveling tab; its to-dos also show among the Overview's
-next moves, marked as coming from your analysis.
+measured and what to do. Open **Session → How you play**. Actions from your analysis are labelled in the session suggestions.
 
 ## Is it current?
 

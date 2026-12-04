@@ -93,7 +93,7 @@ def open_live(pw, engine, base, width=1280):
         route.fulfill(response=resp, body=json.dumps(d))
 
     pg.route("**/api/char?*", char)
-    pg.goto(f"{base}/?char={CHAR}&tab=overview")
+    pg.goto(f"{base}/?char={CHAR}&tab=overview&category=upgrades")
     wait_count(pg, "#advice .cand")
     wait_count(pg, "#advice details.upmore")
     # The first load done, the dungeon cards' item icons (/api/items) too: a
@@ -129,7 +129,7 @@ def until(ok, timeout=10.0):
 
 
 def level(pg):
-    return pg.locator("#hero").inner_text()
+    return pg.locator("#hero").text_content()
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])

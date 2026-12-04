@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.15.4 (2026-12-04)
+
+- The character dashboard opens on progression and the next step. Category tabs hold the details, and the saved plan stays visible while the dashboard rebuilds.
+- Gear and dungeon advice uses the December 4 item sources and encounter placements. The knowledge base includes the December 1 and 3 hotfixes, verifies new staff replies with Blizzard, and dates each citation from the original post.
+- The docs site updates DOMPurify to 3.5.1.
+
+## 0.15.3 (2026-12-04)
+
+### Knowledge base
+
+- Knowledge base refresh (#521 watch): Polestar v0.4.4.1 to v0.4.4.2; addons Questie, WoWSims Exporter; data rebuilt: dungeon-quests, route-reference, gear-reference, kb-reference, class-reference, trainers, craft-reference, dungeon-wings, wowsims-talents.
+
 ## 0.15.2 (2026-12-03)
 
 - Shopping and quest advice accounts for missing weapon partners, recipe skills, quest starters, and dungeon prerequisites. Personal quest rewards no longer carry group-loot instructions.

@@ -3,8 +3,6 @@
 **For:** players with data on a wow-stats page. **At the end:** you know where everything is,
 and what Settings changes.
 
-![The Overview tab of the demo character Nibbet: the pace line, four numbers, the next moves and time per level](../images/overview.webp)
-
 <!-- generated:player-page -->
 <!-- From docs/videos/steps.json: edit it there, then run tools/manual/generate.py. -->
 
@@ -12,24 +10,25 @@ Your next upgrade and where it drops, the dungeon worth running, your pace per l
 
 The tabs at a glance:
 
-- **Overview**: your pace, hours to next level, next 3 moves, a session plan.
-- **Character**: gear and upgrades, talents, training, your class's meta.
-- **Leveling**: your climb, kill speed, how you play, dungeons, the records.
-- **Timeline and Journal**: every level, death and session, and your look at each level.
-- **Settings**: top right: hide a character, share your zogzog link, turn on your public page.
+- **Overview**: XP, last session and next step.
+- **Character**: gear, talents, professions and economy.
+- **Leveling**: pace, fights, dungeons, travel and loot.
+- **Session**: suggestions, planning, How you play and news.
+- **Timeline and Journal**: sessions, milestones and past outfits.
+- **Settings**: hide characters, share your zogzog link or publish your page.
 
 ## Leveling
 
 *How fast you go, and what slows you.*
 
-The third tab, made of the climb, your fights, How you play, dungeons and the records.
+Choose Progress, Combat & deaths, Dungeons, Route & travel, or Loot & people.
 
 <details>
-<summary>The climb, Fights, How you play, Records</summary>
+<summary>The climb, Fights, Dungeons, Records</summary>
 
 - **The climb**: time per level, yours against the route.
 - **Fights**: your kill speed, from WoW's combat log. It's off by default: type /combatlog in game each session, or let ForeverDB's Live mode or AutoCombatLogger keep it on, and type /console advancedCombatLogging 1 once for the damage numbers.
-- **How you play**: what slows you, with what to do about it. A line under the title says how current it is.
+- **Dungeons**: dungeons in your level range, the gear you could use and your recorded runs.
 - **Records**: hours per zone, the guide steps that took longest, where you died, what dropped, the players you keep running into, where you flew.
 
 </details>
@@ -38,7 +37,7 @@ The third tab, made of the climb, your fights, How you play, dungeons and the re
 
 *What slows you, and when to refresh it.*
 
-In the Leveling tab. An analysis of your recorded play: each finding says what it measured and what to do. A line under the title says where it stands: current, getting old, out of date, or made on older analysis data.
+Open Session, then How you play. Each finding says what it measured and what you can do. The line under the title tells you when it was made and whether newer play has changed the evidence.
 
 To refresh it, paste the prompt the block shows into your own AI: it costs the server nothing. When the host turned it on, the server also refreshes it by itself after enough play, and the line says when. One analysis runs at a time per character: while your AI runs one, the server waits.
 

@@ -86,7 +86,7 @@ def test_unbound_numbers_say_to_revalidate_and_each_finding_says_when_checked(ur
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     try:
         pg.goto(url)
-        show(pg)
+        show(pg, "session")
         pg.wait_for_selector("#analysis:not([hidden]) ol.todos", timeout=30000)
         # The finding still judged is a to-do; the held ones wait apart (analysis.rank).
         bound = pg.locator("#analysis ol.todos:not(.held) > li").first.inner_text()
@@ -119,7 +119,7 @@ def test_unbound_numbers_say_to_revalidate_and_each_finding_says_when_checked(ur
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_a_tab_clicked_while_the_page_loads_stays_open(url, pw, engine):
     """The 0.7.0 release gate: on a loaded runner the test above clicked
-    Character before the page's config came back, when the tabs had no
+    Session before the page's config came back, when the tabs had no
     click handler yet, and the page stayed on Overview. The config is held
     here so the click always lands first."""
     try:
@@ -133,10 +133,10 @@ def test_a_tab_clicked_while_the_page_loads_stays_open(url, pw, engine):
         pg.goto(url)
         while not held:
             pg.wait_for_timeout(50)
-        pg.click("#tab-leveling")
+        pg.click("#tab-session")
         held[0].continue_()
         pg.wait_for_selector("#analysis:not([hidden]) ol.todos", state="attached", timeout=15000)
-        assert pg.locator("#tab-leveling").get_attribute("aria-selected") == "true"
+        assert pg.locator("#tab-session").get_attribute("aria-selected") == "true"
         assert pg.locator("#home").is_hidden()
     finally:
         b.close()

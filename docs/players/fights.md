@@ -34,8 +34,7 @@ Kill speed is fight seconds per kill, from the combat log. Without the log, the 
 AI fall back to the Recorder's time in combat per kill and say so: that one counts the runs
 between pulls too, so it reads slower and hides a damage change.
 
-The Fights block sits in the Leveling tab, and Kill speed is one of the Overview's four
-numbers.
+Open **Leveling → Combat & deaths** for your kill speed and the fights behind it.
 
 ## The Fights block
 

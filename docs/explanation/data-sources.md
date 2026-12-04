@@ -115,6 +115,40 @@ as a whole set, never slot by slot: an addon's read with items lists every slot 
 empty slot there is really empty. Professions have no Classic profile endpoint, so they stay
 the addon's.
 
+## What the dashboard can tell you
+
+The full dashboard and your two share links answer different questions. “Shared” below means the secret
+zogzog link. The public page has a separate list of fields. Both links show the last published snapshot.
+
+| What you want to know | Evidence on your full dashboard | What travels with a share link |
+|---|---|---|
+| How far through this level am I? | The last XP bar gives current XP, maximum XP and XP remaining. The ETA uses recent played time. Rested XP has its own reading and can be unknown after a level-up. At 60 the next-level ETA no longer applies. | Shared has XP, ETA and rested state. Public has the XP bar, played time and level splits. |
+| What changed last session? | Journal has session boundaries, XP, levels, quest hand-ins, deaths and dungeon runs. It labels estimated sessions. The weekly summary can also group recorded play, XP, quests, deaths and gear changes. Unrecorded time leaves gaps. | Shared has session summaries and purse changes. Public has the climb and dated dungeon runs. |
+| Where did my XP and time go? | Recorded kills, quest hand-ins and exploration have separate XP totals. The XP bar gives the overall change. Travel, combat and AFK time can explain a slow level when Recorder was on. | Shared has historical zone totals, level pace and time budgets. Public has played time per level and the route benchmark. |
+| Where do I resume? | The planner reconciles Polestar's displayed step with the furthest recorded step. Quest hand-ins, completed flags and uniquely identified rewards establish progress. A missing earlier hand-in leaves uncertainty about a prerequisite. | Shared has selected next moves and historical guide records. The current position and next guide step stay on the full dashboard. Public has no next moves. |
+| Which flight paths have I unlocked? | The last flight map the Recorder saw identifies known nodes on that map. Leveling lists journeys actually taken. A route the player never flew can still be unlocked, and an unopened flight map leaves nodes unobserved. | Shared has historical flights and their durations. Public has no flight log. |
+| Can I wear the upgrade now? | Character shows the worn slot, score gain and acquisition route. A two-piece weapon setup can depend on a missing partner. Bag and bank reads have separate dates. The level slider distinguishes a saved outfit from a reconstructed one. | Shared has upgrade details. Public has worn gear, its standing and historical outfits. |
+| Can I afford it? | Purse snapshots show cash on hand. Auctionator gives observed prices for the character's house. Neither tells you whether a listing still exists, whether your auction sold or when the mail will arrive. | Shared has purse values, prices and price history. Public has none of these. |
+| Can I craft or train it? | A profession rank, its cap, a learned recipe and sufficient materials are separate facts. With an older inventory save, an item ID can be known while its stack count is unknown. A named trainer or pattern supplies a route even when you cannot craft the item yet. | Shared has upgrade and crafting estimates. Public has profession ranks and class training reference information. |
+| Which spell or riding rank is missing? | Altoholic can supply the spellbook. Recorder learns and spell casts provide partial evidence. A missed trainer visit leaves older ranks uncertain. Riding combines skill and learned-spell evidence with the next tier's price. | Shared has class information and selected training or riding moves. Public has class reference spells and trainers. |
+| Did this build help? | Character and Timeline show talent readings and changes. Fights can compare damage on comparable pulls when both builds have enough logged fights. Recorder alone can estimate seconds per kill. It cannot supply damage per spell. | Both links have talent history. Detailed fights and damage stay on the full dashboard. |
+| What killed me, and who was there? | Recorder times a death. A nearby combat-log fight can identify a likely killer. Sightings record encounters with players and do not establish group membership or a kill. | Shared has death counts by zone and anonymous dungeon history. Public has dungeon name, level and date. Player sightings and killer identities stay private. |
+| Which dungeon or raid can I progress? | Leveling has completed runs and dungeon options. The planner can combine quest prerequisites, pickups, travel and possible rewards. Attunement steps are also queryable. Altoholic can supply a lockout ID and reset time. A Recorder boss kill alone supports only an estimated save. | Shared has dungeon forecasts and quest or drop options. Public has completed runs. The full view keeps the detailed lockout evidence. |
+| Which reputation or PvP reward is in reach? | Recorded standing changes support points to the next tier and, where a gain rate exists, a time estimate. PvP rank gates use the latest rank observation. Lifetime honorable kills and ruleset-wide news cannot establish a personal rank. | Shared gear can name reward requirements. Personal standing and current PvP rank stay off the public card. |
+| Is this achievement progress complete? | The profile can report Legacy points earned. Recorder knows the achievement events it saw. Legacy points spent and a complete pre-tracking achievement timeline are unavailable. | Both links can show the Legacy information on the character card. |
+
+Two useful Overview questions need no new addon. **What changed last session?** can use the same totals
+as Journal. **What is the next obstacle?** can use the planner's current step below 60, or a specific
+gear requirement, attunement quest or measured reputation target at 60. Each answer needs the date
+and coverage of the record that supports it. A publication timestamp only dates the page.
+
+The measures define the totals and their observation windows. Each published output has an explicit
+field list. [Semantic measures](../../wowstats/analysis/semantic.yaml) · [Sharing rules](../../wowstats/redact.py).
+
+The regression fixtures cover XP attribution, missing readings, upgrade feasibility and the contents
+of each published page. [XP sources](../../tests/test_xp_sources.py) · [Missing data](../../tests/test_coverage.py) ·
+[Gear acquisition](../../tests/test_advice_truth.py) · [Published pages](../../tests/test_publish.py).
+
 ## The MCP
 
 Your AI assistant gets the same current talents and talent changes (`talent_changes`) as the page: every source side by

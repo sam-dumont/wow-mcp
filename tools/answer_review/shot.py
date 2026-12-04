@@ -40,11 +40,11 @@ def main(argv: list[str]) -> int:
         pg.on("console", lambda m: console.append(f"{m.type}: {m.text}"))
         pg.goto(info["page"])
         pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=30000)
-        # "How you play" is on the Leveling tab.
-        pg.click("#tab-leveling")
-        pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=30000)
-        pg.wait_for_timeout(1500)
+        pg.locator("#ovtop .ovbanner").wait_for(timeout=30000)
         pg.screenshot(path=str(cap / f"{name}-page.png"))
+        pg.click("#tab-session")
+        pg.locator("#sessionmoves .ovmoves").wait_for(timeout=30000)
+        pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=30000)
         sec = pg.locator("#analysis")
         if sec.is_visible():
             sec.screenshot(path=str(cap / f"{name}-analysis.png"))

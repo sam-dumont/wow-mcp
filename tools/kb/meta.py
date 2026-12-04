@@ -59,6 +59,7 @@ import math
 import os
 import re
 import sys
+import textwrap
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -298,7 +299,7 @@ def rss_items(feed: dict, fetch) -> tuple[list[dict], dict]:
     return out, note
 
 
-def tracked_posts(feed: dict, fetch, topic: int, after: datetime) -> tuple[list[tuple[int, str]], str]:
+def tracked_posts(feed: dict, fetch, topic: int, after: datetime) -> tuple[list[tuple[int, str, str]], str]:
     """The new, verified staff replies by post number. A deleted topic or post (404/410) has nothing to read;
     any other failure means the topic wasn't read."""
     status, body = fetch.get(f"{feed['forum']}/t/{topic}.json")
@@ -324,11 +325,12 @@ def tracked_posts(feed: dict, fetch, topic: int, after: datetime) -> tuple[list[
             return [], f"topic {topic} post {n}: " + (f"HTTP {status}" if status != 200 else "not JSON")
         if post.get("staff") is not True or not post.get("created_at"):
             continue
-        if datetime.fromisoformat(post["created_at"].replace("Z", "+00:00")) <= after:
+        created = datetime.fromisoformat(post["created_at"].replace("Z", "+00:00"))
+        if created <= after:
             continue
         text = web.staff_text(post)
         if text:
-            posts.append((n, text))
+            posts.append((n, created.astimezone(UTC).date().isoformat(), text))
     return posts, ""
 
 
@@ -366,11 +368,11 @@ def blue_items(feed: dict, fetch, today: str) -> tuple[list[dict], dict]:
         if why:
             failed.append((stamp, why))
             continue
-        for n, text in posts:
+        for n, posted, text in posts:
             if len(text) >= 80:
                 out.append({"source": feed["key"], "id": stamp, "url": f"{feed['forum']}/t/{topic}/{n}",
                             "title": " ".join((it.findtext("title") or "").split()), "author": BLUE_AUTHOR,
-                            "date": when.date().isoformat(), "text": text[:MAX_ITEM]})
+                            "date": posted, "text": text[:MAX_ITEM]})
     note = {}
     if failed:
         stop, why = min(failed)
@@ -614,7 +616,7 @@ def to_digest(props: list[dict], batch: list[dict], allow: dict, day: str, known
             refused.append({"text": str(p.get("text") or "")[:200], "why": f"digest names item {n!r}"})
             continue
         it = batch[n - 1]
-        text = " ".join(str(p.get("text") or "").split())[:280]
+        text = textwrap.shorten(str(p.get("text") or ""), width=280, placeholder="…")
         title = " ".join(str(p.get("title") or "").split())[:80]
         if not text or p.get("category") not in CATEGORIES:
             refused.append({"text": text[:200], "why": "digest entry without text or category"})
