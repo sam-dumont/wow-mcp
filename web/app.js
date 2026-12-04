@@ -5595,7 +5595,7 @@ function renderFoot(d, err) {
   if (d && d.sources && d.sources.archive === 'unreachable') {
     kids.push(h('p', { class: 'warn', text: `History older than ${d.sources.archive_after_days} days is missing: the archive VictoriaLogs didn’t answer.` }));
   }
-  if (d) kids.push(h('p', { text: STATIC ? `Character view as of ${day(d.generated_at)} ${timeFmt.format(new Date(d.generated_at))}.`
+  if (d?.generated_at) kids.push(h('p', { text: STATIC ? `Character view as of ${day(d.generated_at)} ${timeFmt.format(new Date(d.generated_at))}.`
     : `Dashboard updated ${when(d.generated_at)}.` }));
   const sources = characterSourceTimes(d);
   if (sources) kids.push(sources);
