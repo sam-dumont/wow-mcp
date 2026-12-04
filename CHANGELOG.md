@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.15.3 (2026-12-04)
+
+### Knowledge base
+
+- Knowledge base refresh (#521 watch): Polestar v0.4.4.1 to v0.4.4.2; addons Questie, WoWSims Exporter; data rebuilt: dungeon-quests, route-reference, gear-reference, kb-reference, class-reference, trainers, craft-reference, dungeon-wings, wowsims-talents.
+
 ## 0.15.2 (2026-12-03)
 
 - Shopping and quest advice accounts for missing weapon partners, recipe skills, quest starters, and dungeon prerequisites. Personal quest rewards no longer carry group-loot instructions.
