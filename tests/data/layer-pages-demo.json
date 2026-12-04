@@ -925,7 +925,7 @@
     "level": 29,
     "partial": false,
     "quests": 16,
-    "route_s": 5089,
+    "route_s": 5056,
     "seconds": 7441,
     "xp": 44300,
     "xp_per_hour": 21433
@@ -943,7 +943,7 @@
     "level": 30,
     "partial": false,
     "quests": 14,
-    "route_s": 5074,
+    "route_s": 5044,
     "seconds": 8953,
     "xp": 47400,
     "xp_per_hour": 19060
@@ -1177,7 +1177,7 @@
     "level": 43,
     "partial": false,
     "quests": 4,
-    "route_s": 15101,
+    "route_s": 15100,
     "seconds": 9239,
     "xp": 106300,
     "xp_per_hour": 41420
@@ -1195,7 +1195,7 @@
     "level": 44,
     "partial": false,
     "quests": 1,
-    "route_s": 5240,
+    "route_s": 5241,
     "seconds": 5446,
     "xp": 111800,
     "xp_per_hour": 73904
@@ -1769,7 +1769,7 @@
    "verdict_tone": "good",
    "verdict_why": null
   },
-  "route_source": "Polestar 0.4.4.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.4.4.2 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "sources": {
    "archive": "off",
    "archive_after_days": 89
@@ -2725,7 +2725,7 @@
       "unrecorded_s": 0
      },
      "played_s": 7441,
-     "ratio": 1.46,
+     "ratio": 1.47,
      "tone": "mid",
      "verdict": "slower than Polestar's route"
     },
@@ -2740,7 +2740,7 @@
       "unrecorded_s": 0
      },
      "played_s": 8953,
-     "ratio": 1.76,
+     "ratio": 1.77,
      "tone": "bad",
      "verdict": "behind Polestar's route"
     },
@@ -7034,7 +7034,7 @@
     {
      "level": 43,
      "ratio": 0.61,
-     "route_s": 15101,
+     "route_s": 15100,
      "seconds": 9239,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
@@ -7042,7 +7042,7 @@
     {
      "level": 44,
      "ratio": 1.04,
-     "route_s": 5240,
+     "route_s": 5241,
      "seconds": 5446,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
@@ -7071,7 +7071,7 @@
    "verdict_why": null
   },
   "roster_note": "Who was in the group comes from ForeverDB_Helper (optional, from ForeverDB.net), whose journal names each groupmate once a day, and from the combat log when it was on. Without either, no addon the kit reads saves names: Polestar_Recorder keeps the party size, Polestar's instance runs the dungeon and the time. \"N of M names known\": the Recorder counted more players than were named. A groupmate's level, class, race, role and `guildmate` come from ForeverDB_Helper alone: null when only the combat log named them, a level null when the game hadn't loaded the unit, `guildmate` null when the journal doesn't give both guilds.",
-  "route_source": "Polestar 0.4.4.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.4.4.2 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "runs": [
    {
     "bosses": 7,
@@ -8322,7 +8322,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5089,
+  "route_s": 5056,
   "seconds": 7441,
   "to": "2026-10-24T18:30:48Z",
   "zones": [
@@ -8381,7 +8381,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5074,
+  "route_s": 5044,
   "seconds": 8953,
   "to": "2026-10-25T17:35:23Z",
   "zones": [
@@ -9475,7 +9475,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 15101,
+  "route_s": 15100,
   "seconds": 9239,
   "to": "2026-11-15T19:25:50Z",
   "zones": [
@@ -9546,7 +9546,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5240,
+  "route_s": 5241,
   "seconds": 5446,
   "to": "2026-11-15T20:56:36Z",
   "zones": [
@@ -10828,13 +10828,13 @@
    {
     "level": 29,
     "partial": false,
-    "route_s": 5089,
+    "route_s": 5056,
     "seconds": 7441
    },
    {
     "level": 30,
     "partial": false,
-    "route_s": 5074,
+    "route_s": 5044,
     "seconds": 8953
    },
    {
@@ -10912,13 +10912,13 @@
    {
     "level": 43,
     "partial": false,
-    "route_s": 15101,
+    "route_s": 15100,
     "seconds": 9239
    },
    {
     "level": 44,
     "partial": false,
-    "route_s": 5240,
+    "route_s": 5241,
     "seconds": 5446
    },
    {
@@ -10928,7 +10928,7 @@
     "seconds": 12385
    }
   ],
-  "route_source": "Polestar 0.4.4.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.4.4.2 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "spec": {
    "name": "Shadow",
    "points": [
