@@ -527,7 +527,7 @@ Every Recorder record except positions: kills, deaths, quests, loot and the rest
 | `kills_without_xp` | simple | kills | Kill records with no XP line matched to them (no xp_reward): kill_xp counts them 0. | The Recorder writes a kill's XP only from the game's XP line for it. No line comes for a creature another player tapped first (no XP) or one grey to the character; inside an instance a kill the group made may have none; and a line the Recorder couldn't match to the kill (another name, too late) leaves its kill without one, so kill_xp and the rates built on it undercount by that much. A count, not an amount: the XP bar (xp_gained) has the total. | sum; time: event; observed. |
 | `deaths_per_100_kills` | ratio | deaths/100 paid kill_records | Deaths per 100 kills that paid XP (paid_kills). | NULL without a paid kill; a death to a fall or drowning counts too. Reads high in groups (paid_kills undercounts there). | ratio_of_sums; time: event; observed. Rows: Every record of the group: deaths and kills are counted on the same records. |
 
-Group or filter by: `attackers`, `character`, `class`, `death_t`, `dungeon_quest`, `dungeon_trip`, `elite`, `guide`, `has_place`, `hour`, `item_id`, `kind`, `level`, `leveling_guide_step`, `npc_id`, `npc_level`, `record_id`, `record_t`, `run`, `session_id`, `skill_id`, `step`, `subzone`, `time`, `trip_quest`, `week`, `zone`.
+Group or filter by: `attackers`, `character`, `class`, `death_t`, `dungeon_quest`, `dungeon_trip`, `elite`, `guide`, `has_place`, `hour`, `item_id`, `kind`, `level`, `leveling_guide_step`, `npc_id`, `npc_level`, `quest_id`, `quest_name`, `record_id`, `record_money_copper`, `record_t`, `run`, `session_id`, `skill_id`, `step`, `subzone`, `time`, `trip_quest`, `week`, `zone`.
 
 ### xp_sources
 
@@ -685,7 +685,7 @@ Money spent, as far as a record shows it: what the Recorder saw learned (a class
 | `spend_records` | simple | records | Spend records: things learned, and flights. | Only what the Recorder saw: a training with it off has no row. | sum; time: event; observed. |
 | `spend_unpriced` | simple | records | Spend records with no amount. | A flight's fare isn't in the bundled data; a recipe may be a trainer's the guides don't list, or a pattern bought, looted or mailed; a thing learned with only Classic's table price and no measured trainer visit to scale it. | sum; time: event; observed. |
 
-Group or filter by: `character`, `class`, `level`, `session_id`, `spend_basis`, `spend_kind`, `spend_name`, `spend_table_copper`, `time`, `week`.
+Group or filter by: `character`, `class`, `level`, `record_id`, `record_t`, `session_id`, `spend_basis`, `spend_kind`, `spend_name`, `spend_ref_id`, `spend_table_copper`, `time`, `week`.
 
 ### trainer_prices
 
@@ -1606,14 +1606,16 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `pull_band` | fights | Creatures fought: 1, 2, 3-4, 5-9, 10+. |
 | `pull_creatures` | fights | Creatures in the fight: the ones the player or a pet damaged or that attacked the player. 3 against 1 is another fight. |
 | `quest` | quests | Quest title (the records' own; "Quest <id>" when none names it). Two quests with one title group together: add quest_id. |
-| `quest_id` | quests, done_quests, offers, quest_rewards, quest_loot, attunements | Quest id. |
+| `quest_id` | records, quests, done_quests, offers, quest_rewards, quest_loot, attunements | Quest id. |
+| `quest_name` | records | Quest title as recorded, when available. |
 | `rank` | class_spells | The rank (1 for a spell with one). |
 | `rank_now` | upgrades | The item's place in its slot among the upgrades wearable now, by gain: 1 is the biggest. NULL for an item not wearable yet. Filter rank_now <= 3 for each slot's top three. |
 | `reaction` | reputation | The tier after the change: 1 hated .. 4 neutral, 5 friendly, 6 honored, 7 revered, 8 exalted. |
 | `reading` | progress | One reading of the series, numbered from 1 in time order within its source: group by it (with source) to list the series point by point. |
 | `ready_stop` | fights | 1 when the chain ended ready and stopped before the span's next fight (travel or a choice); 0 another chain end. |
-| `record_id` | records | Recorder row in this build. Break ties between records with the same record_t. |
-| `record_t` | records, xp_sources | One record, named by when it was written (unix seconds): group by it to list the records one by one. |
+| `record_id` | records, gold_spend | Recorder row in this build. Break ties between records with the same record_t. |
+| `record_money_copper` | records | Amount on the record. Filter positive turn-in amounts to list quest payouts. |
+| `record_t` | records, xp_sources, gold_spend | One record, named by when it was written (unix seconds): group by it to list the records one by one. |
 | `rep_source` | reputation | recorder: a rep record (each change, as it happened). altoholic: Altoholic's snapshot at a logout (every faction, even of a character the Recorder never saw). |
 | `reward_kind` | quest_rewards | choice (one of several to pick) or reward (given with the quest). |
 | `ride_route` | timeline | During a boat, zeppelin or tram ride: the route, Polestar's TravelData id (boat-menethil-southshore, tram-stormwind-ironforge). NULL outside a ride: filter is not null with ride_s or rides to name each route. |
@@ -1651,6 +1653,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `spend_basis` | gold_spend | What the amount rests on: measured (the purse fell between two readings with this trainer visit alone in between), game price (what the trainer's window asked this character for the spell, its reputation discount included: trainer_prices), forever price (Forever's list price: a class spell's from the bundled class lists, times the share this character's window asked of the list on other ranks when one was seen; a recipe; riding), estimated (only Classic's table prices it: that price times what the measured visits paid of Classic's), classic table (upper bound) (nothing counted) or none. |
 | `spend_kind` | gold_spend | What was paid for: class training, recipe, profession rank, riding, flight or other learned. |
 | `spend_name` | gold_spend | The spell or the rank learned, when a table names it. |
+| `spend_ref_id` | gold_spend | Spell or skill ID behind the event, when available. |
 | `spend_table_copper` | gold_spend | The bundled table's price of the thing learned, copper: Forever's list price for a class spell the bundled class lists have, a recipe or riding, before a reputation discount; Classic's for a profession rank and a class spell the lists lack (an upper bound on Forever's). NULL without one. |
 | `start_hour` | sessions | Hour of the start, local time. |
 | `start_t` | sessions | When the span began, unix seconds (UTC): its first record. |

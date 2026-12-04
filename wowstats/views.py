@@ -703,7 +703,7 @@ class Views:
             "header": header,
             "levels": levels,
             "route_pace": pace or None,
-            "gold_activity": recent_gold_activity(res["layer"]),
+            "gold_activity": layer["gold_activity"],
             # Where each level's time went (wowstats.leveltime): the climb's slow levels explained.
             "time_use": leveltime.time_use(pages.asker(char, res["layer"]), levels) if res.get("layer") is not None
             else None,
@@ -1917,25 +1917,6 @@ def played_total(snaps: list[dict], levels: list[dict], header: dict) -> dict:
         return {"played_total_s": int(total - in_level + after), "played_total_from": "altoholic",
                 "played_total_at": r.get("_time")}
     return {}
-
-
-def recent_gold_activity(layer) -> list[dict]:
-    """Recorded events and their price evidence. A purse change alone has no item attached."""
-    if layer is None:
-        return []
-    rows = layer.execute("""
-        WITH spending AS (
-            SELECT t, rec_id, kind, name, ref_id, copper, basis_kind FROM gold_spend
-            ORDER BY t DESC, rec_id DESC LIMIT 25
-        ), rewards AS (
-            SELECT t, rec_id, 'quest reward', quest_name, quest_id, money_copper, 'quest turn-in'
-            FROM records WHERE kind = 'turnin' AND money_copper > 0
-            ORDER BY t DESC, rec_id DESC LIMIT 25
-        )
-        SELECT * FROM spending UNION ALL SELECT * FROM rewards ORDER BY t DESC, rec_id DESC
-    """).fetchall()
-    return [{"at": _utc(t), "kind": kind, "name": name, "ref_id": ref, "copper": copper, "basis": basis}
-            for t, _, kind, name, ref, copper, basis in rows]
 
 
 def build_gear(row: dict) -> dict | None:

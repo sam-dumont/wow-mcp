@@ -365,6 +365,9 @@ records:
     zone: {expr: _.zone, description: "Zone name."}
     subzone: {expr: _.subzone, description: "Subzone or building the record places the character in."}
     record_id: {expr: _.rec_id, description: "Recorder row in this build. Break ties between records with the same record_t."}
+    quest_id: {expr: _.quest_id, description: "Quest id."}
+    quest_name: {expr: _.quest_name, description: "Quest title as recorded, when available."}
+    record_money_copper: {expr: _.money_copper, metadata: {unit: copper}, description: "Amount on the record. Filter positive turn-in amounts to list quest payouts."}
     has_place: {expr: "(_.zone.notnull() | _.subzone.notnull()).cast('int64')", description: "Whether the record places the character in a zone or subzone."}
     leveling_guide_step: {expr: "((_.kind == 'step') & _.guide.fill_null('').startswith('forever/') & ~_.guide.fill_null('').startswith('forever/professions/') & ~_.guide.fill_null('').startswith('forever/lookup/')).cast('int64')", description: "A step of the Polestar leveling route; profession and lookup guides are excluded."}
     kind: {expr: _.kind, description: "Record kind (record_kinds: kill, death, turnin, accept...)."}
@@ -1098,6 +1101,9 @@ gold_spend:
   table: sem_gold_spend
   description: "Money spent, as far as a record shows it: what the Recorder saw learned (a class spell, a recipe, a profession rank, a riding tier) and each flight, unpriced. The amount is the purse's own fall around a trainer visit (measured), else what the trainer's window asked the character (game price), else Forever's list price (forever price), else for what only Classic's table prices, that price times what the measured visits paid of Classic's (estimated); a Classic price alone is an upper bound and is never counted."
   dimensions:
+    record_id: {expr: _.rec_id, description: "Recorder row behind this spending event. Breaks ties at the same record_t."}
+    record_t: {expr: _.t, description: "Time of the spending event in Unix seconds."}
+    spend_ref_id: {expr: _.ref_id, description: "Spell or skill ID behind the event, when available."}
     spend_kind: {expr: _.kind, description: "What was paid for: class training, recipe, profession rank, riding, flight or other learned."}
     spend_name: {expr: _.name, description: "The spell or the rank learned, when a table names it."}
     spend_basis: {expr: _.basis_kind, description: "What the amount rests on: measured (the purse fell between two readings with this trainer visit alone in between), game price (what the trainer's window asked this character for the spell, its reputation discount included: trainer_prices), forever price (Forever's list price: a class spell's from the bundled class lists, times the share this character's window asked of the list on other ranks when one was seen; a recipe; riding), estimated (only Classic's table prices it: that price times what the measured visits paid of Classic's), classic table (upper bound) (nothing counted) or none."}
