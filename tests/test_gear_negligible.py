@@ -4,8 +4,12 @@ levelling trinket scores 0-1 points and the best of almost nothing read
 "BiS", "empty → 100%" and "BiS, and within reach" (Lookie's Spyglass, a
 healer trinket, on a level 37 Shadow priest). Under gear.NEGLIGIBLE_SHARE of
 the worn gear's score a slot shows one plain line instead, the same on every
-view, decided in one place (gear.mark_negligible). Real items: the test
-priest wears Lookie's Spyglass and has a trinket slot free."""
+view, decided in one place (gear.mark_negligible). Real items at the real 1%:
+the test priest at 15 wears Lookie's Spyglass (1 spirit) and no helm, and
+the best helm in reach is Red Winter Hat (0.05 points). Our levelling
+weights price spirit, so the 6-spirit trinkets of the 20s and 30s matter
+(Roogug's Severed Head: 2.5% of the gear at 33) and are no longer the
+example."""
 
 from __future__ import annotations
 
@@ -19,9 +23,10 @@ from wowstats import gear, redact
 from wowstats.mcp import tools
 
 LOOKIES_SPYGLASS = 273298  # healer trinket, worn in slot 13 by tests/test_gear.py's priest
-ROOGUGS_HEAD = 274152  # the best trinket a level 33 priest can get: 0.72 points
-GUARDIAN_TALISMAN = 1490  # a trinket with stats: 7.2 points for the test priest
-LINE = "No trinket matters much at your level: +0.7 points at best."
+RED_WINTER_HAT = 21524  # the best helm a level 15 priest can get: 0.05 points
+WORGENBANE = 273643  # 2 mp5, from 21: a trinket that matters (1.3%)
+HELM = "No helm matters much at your level: +0.1 points at best."
+TRINKET = "No trinket matters much at your level: +0.5 points at best."
 
 
 @pytest.fixture(scope="module")
@@ -40,62 +45,66 @@ def trinkets(a: dict) -> tuple[dict, dict]:
     return t[0], t[1]
 
 
-def test_level_33_trinkets_say_one_plain_line(ref):
-    a = advise(ref, 33)
-    worn, empty = trinkets(a)
-    assert worn["current"]["item_id"] == LOOKIES_SPYGLASS and empty["current"] is None
-    for s in (worn, empty):
-        assert s["negligible"] == LINE
+def slot(a: dict, n: int) -> dict:
+    return next(s for s in a["slots"] if s["slot"] == n)
+
+
+def test_level_15_slots_say_one_plain_line(ref):
+    a = advise(ref, 15)
+    helm, worn, empty = slot(a, 1), slot(a, 13), slot(a, 14)
+    assert helm["current"] is None and worn["current"]["item_id"] == LOOKIES_SPYGLASS
+    assert (helm["negligible"], worn["negligible"]) == (HELM, TRINKET)
+    for s in (helm, worn):
         # No BiS, no pick against it, no "best possible" either.
         assert s["bis"] is None and s["pick"] is None and s["bis_unknown"] is None
     # The worn one keeps its numbers, without the "BiS" label (no doll badge).
-    assert worn["standing"] == {"rank": 1, "pct": 100, "label": None, "negligible": LINE}
-    best = empty["best"]
-    assert best["item_id"] == ROOGUGS_HEAD and best["gain"] == 0.72
+    assert worn["standing"] == {"rank": None, "pct": None, "label": None, "negligible": TRINKET}
+    best = helm["best"]
+    assert best["item_id"] == RED_WINTER_HAT and best["gain"] == 0.05
     assert (best["bis_pct"], best["bis_pct_worn"], best["delta_pct"], best["bis"]) == (None, None, None, None)
-    assert best["negligible"] == LINE
-    assert gear.gain_words(best) == "+0.7 points, no trinket matters much at your level"
+    assert best["negligible"] == HELM
+    assert gear.gain_words(best) == "+0.1 points, no helm matters much at your level"
+    # Nothing in reach for the other trinket slot: nothing to say there.
+    assert empty["negligible"] is None and empty["best"] is None
     # Rows scored elsewhere (dungeon loot) read the same flag.
-    assert a["bis_by_slot"]["13"]["negligible"] == LINE == a["bis_by_slot"]["14"]["negligible"]
-    assert gear.bis_badge(a["bis_by_slot"]["14"], {"slot": 14, "new": 0.72, "empty": True})["bis_pct"] is None
+    assert a["bis_by_slot"]["1"]["negligible"] == HELM and a["bis_by_slot"]["13"]["negligible"] == TRINKET
     # Every other slot keeps its badges.
-    assert [s["slot_name"] for s in a["slots"] if s["negligible"]] == ["Trinket", "Trinket"]
+    assert sorted(s["slot"] for s in a["slots"] if s["negligible"]) == [1, 13]
 
 
 def test_the_share_decides(ref):
-    """Gear score 118.92, best trinket 0.72 (0.61%): under 1%. With a lower
-    share the same slots read BiS and "empty → 100%" again."""
-    a = advise(ref, 33)
-    assert a["gear_score"] == 118.92
-    with mock.patch.object(gear, "NEGLIGIBLE_SHARE", 0.001):
-        b = advise(ref, 33)
-    worn, empty = trinkets(b)
-    assert not worn["negligible"] and worn["standing"]["label"] == "BiS"
-    assert gear.gain_words(empty["best"]) == "empty → 100% on your trinket"
-    assert empty["pick"]["says"] == "BiS, and within reach."
+    """Best helm 0.05 (0.03% of scored gear): under 1%. With a lower
+    share the same slot reads "empty → 100%" and BiS again."""
+    a = advise(ref, 15)
+    # The fixture has no roll for Elder's Cloak. Its base armour contributes nothing to this total.
+    assert slot(a, 15)["current"]["score"] is None
+    assert a["gear_score"] == 183.25
+    with mock.patch.object(gear, "NEGLIGIBLE_SHARE", 0.0001):
+        b = advise(ref, 15)
+    helm = slot(b, 1)
+    assert not helm["negligible"]
+    assert gear.gain_words(helm["best"]) == "empty → 100% on your head"
+    assert helm["pick"]["says"] == "BiS, and within reach."
 
 
 def test_a_worn_trinket_with_nothing_to_measure_against_is_not_bis(ref):
     """At 20 no trinket is in reach: the BiS row named the worn Spyglass BiS."""
     worn, empty = trinkets(advise(ref, 20))
-    assert worn["negligible"] == "No trinket matters much at your level: +0.1 points at best."
+    assert worn["negligible"] == TRINKET
     assert worn["bis"] is None and worn["standing"]["label"] is None
     # Nothing in reach for the empty one: nothing to say there.
     assert empty["negligible"] is None and empty["bis"] is None and empty["best"] is None
 
 
 def test_a_real_trinket_keeps_its_badge_next_to_a_negligible_slot(ref):
-    """A trinket with stats worn (Guardian Talisman, 7.2 points) and the
-    other slot's best a 0.72-point one: the worn one stays BiS, the empty
-    one says no OTHER trinket matters (the demo between 35 and 44)."""
-    s = sheet()
-    s["items"] = [{**i, "item_id": GUARDIAN_TALISMAN} if i["slot"] == 13 else i for i in s["items"]]
-    a = gear.advise(ref, s, level=33, every=True, held={"bags": [], "bank": []})
+    """At 21 Worgenbane Talisman (2 mp5) comes in reach for the empty slot
+    and matters (1.3%): it keeps its badge, and the worn Spyglass's slot
+    says no OTHER trinket matters (the demo between 35 and 44)."""
+    a = advise(ref, 21)
     worn, empty = trinkets(a)
-    assert not worn["negligible"] and worn["standing"]["label"] == "BiS"
-    assert empty["negligible"] == "No other trinket matters much at your level: +0.7 points at best."
-    assert empty["best"]["item_id"] == ROOGUGS_HEAD and empty["bis"] is None and empty["pick"] is None
-    assert gear.gain_words(empty["best"]) == "+0.7 points, no other trinket matters much at your level"
+    assert not empty["negligible"] and empty["best"]["item_id"] == WORGENBANE and empty["bis"] is not None
+    assert worn["negligible"] == "No other trinket matters much at your level: +0.5 points at best."
+    assert worn["bis"] is None and worn["pick"] is None
 
 
 @pytest.mark.parametrize("level", [45, 60])
@@ -114,7 +123,7 @@ def test_the_demo_has_nothing_negligible():
 
 def test_the_mcp_marks_the_slot(ref):
     real = gear.advise
-    with mock.patch.object(gear, "advise", lambda r, _s, level, **kw: real(r, sheet(), level=33, **kw)):
+    with mock.patch.object(gear, "advise", lambda r, _s, level, **kw: real(r, sheet(), level=15, **kw)):
         from tests.mcp import fakes
         from wowstats.mcp.store import Store
 
@@ -123,27 +132,28 @@ def test_the_mcp_marks_the_slot(ref):
             out = tools.call(tools.Ctx(store=Store(vl_url=fake.url)), "gear", {"char": fakes.CHAR, "limit": 40})
         finally:
             fake.close()
-    worn, empty = (s for s in out["slots"] if s["slot"] == "Trinket")
-    for s in (worn, empty):
-        assert s["negligible"] is True and s["negligible_why"] == LINE
-        assert s["bis"] is None and s["pick"] is None
+    helm = next(s for s in out["slots"] if s["slot"] == "Head")
+    worn = next(s for s in out["slots"] if s["slot"] == "Trinket" and s.get("negligible"))
+    assert helm["negligible"] is True and helm["negligible_why"] == HELM
+    assert worn["negligible"] is True and worn["negligible_why"] == TRINKET
     assert worn["worn"] == f"worn {LOOKIES_SPYGLASS}" and worn["worn_standing"] is None
-    best = empty["best_now"]
-    assert best["item_id"] == ROOGUGS_HEAD and best["negligible"] is True and best["gain_points"] == 0.72
-    assert "bis_pct" not in best and best["line"] == "+0.7 points, no trinket matters much at your level"
+    best = helm["best_now"]
+    assert best["item_id"] == RED_WINTER_HAT and best["negligible"] is True and best["gain_points"] == 0.05
+    assert "bis_pct" not in best and best["line"] == "+0.1 points, no helm matters much at your level"
     assert "negligible_why" in out["how"]
     # The other slots carry no flag.
-    assert all("negligible" not in s for s in out["slots"] if s["slot"] != "Trinket")
+    assert all("negligible" not in s for s in out["slots"] if s["slot"] not in ("Trinket", "Head"))
 
 
 def test_zogzog_says_it_and_the_public_doll_shows_no_badge(ref):
-    a = advise(ref, 33)
+    a = advise(ref, 15)
     z = redact.zogzog("gear", {"char": "Priest-Fixture", "available": True, **a})
-    worn, empty = (s for s in z["slots"] if s["slot"] in (13, 14))
-    assert worn["negligible"] == LINE and worn["standing"]["negligible"] == LINE and worn["standing"]["label"] is None
-    assert empty["best"]["negligible"] == LINE
+    helm, worn = (next(s for s in z["slots"] if s["slot"] == n) for n in (1, 13))
+    assert worn["negligible"] == TRINKET and worn["standing"]["negligible"] == TRINKET
+    assert worn["standing"]["label"] is None
+    assert helm["best"]["negligible"] == HELM
     pub = {x["slot"]: x for x in redact.worn_standing(a)}
-    assert pub[13] == {"slot": 13, "rank": 1, "pct": 100, "label": None, "badge": None, "tier": None}
+    assert pub[13] == {"slot": 13, "rank": None, "pct": None, "label": None, "badge": None, "tier": None}
 
 
 def test_the_page_says_the_same_item_line():
@@ -152,6 +162,6 @@ def test_the_page_says_the_same_item_line():
 
     if NODE is None:
         pytest.skip("node is not installed")
-    u = {"slot_name": "Trinket", "slot": 14, "gain": 0.72, "bis_pct": None, "bis_pct_worn": None,
-         "delta_pct": None, "negligible": LINE}
-    assert words([u]) == [("+0.7", gear.gain_words(u))]
+    u = {"slot_name": "Head", "slot": 1, "gain": 0.05, "bis_pct": None, "bis_pct_worn": None,
+         "delta_pct": None, "negligible": HELM}
+    assert words([u]) == [("+0.1", gear.gain_words(u))]

@@ -46,6 +46,9 @@ no chain here (parked 2026-11-30 for professions).
 
 from __future__ import annotations
 
+import re
+from collections import defaultdict
+
 from wowstats import fightmix
 
 OFF = "(/psrec on, then /reload; an old Recorder: update it)"
@@ -361,6 +364,77 @@ def _speed_side(fights: list[dict]) -> dict:
             "dps": round(sum(f["damage"] for f in hit) / active, 1) if active else None, "mix": fightmix.mix(fights)}
 
 
+def _fight_changes(m, levels):
+    """Resolve repeated observations, then compare each distinct pair of fight samples once."""
+    from wowstats import talents
+    from wowstats.analysis import state
+
+    metrics = ["change_kills_before"]
+    labels = m.every("change_id", metrics=metrics, group_by=["change_id", "change_kind", "change_what",
+                                                            "change_text", "change_key", "change_new"])
+    times = m.every("change_id", metrics=metrics, group_by=["change_id", "change_t", "change_window_s", "level",
+                                                           "change_source", "class"])
+    by_id = {r["change_id"]: r for r in labels}
+    copies = defaultdict(list)
+    missing_spells = False
+    for time in times:
+        c = {**by_id[time["change_id"]], **time}
+        kind, key = c["change_kind"], c["change_key"]
+        if kind == "spell":
+            spells = state.spell_names(talents.class_token(c.get("class")) or "")
+            missing_spells |= not spells
+            if not str(key).isdecimal() or int(key) not in spells:
+                continue
+        c["end"] = float(c["change_t"])
+        c["start"] = c["end"] - float(c["change_window_s"] or 0)
+        copies[kind, key, c["change_new"], c["level"]].append(c)
+
+    def preference(c):
+        source = c["change_source"]
+        return c["end"] - c["start"], state.CADENCE.index(state.SOURCES[source][0]), source, c["change_id"]
+
+    windows = defaultdict(list)
+    sides = {}
+    dropped = 0
+    for observations in copies.values():
+        clusters = []
+        end = float("-inf")
+        for c in sorted(observations, key=lambda row: row["start"]):
+            if c["start"] > end:
+                clusters.append([])
+            end = max(end, c["end"])
+            clusters[-1].append(c)
+        for cluster in clusters:
+            named = [c for c in cluster if c["change_kind"] != "gear"
+                     or not re.search(r"\bitem \d+\b", f"{c['change_what']} {c['change_text']}")]
+            if not named:
+                dropped += 1
+                continue
+            c = min(named, key=preference)
+            at = levels.get(c["level"], [])
+            before = [f for f in at if f["t_end"] < c["start"]]
+            after = [f for f in at if f["t"] > c["end"]]
+            if before and after:
+                window = c["level"], len(before), len(after)
+                windows[window].append(c)
+                sides[window] = before, after
+
+    changes = []
+    kinds = ("gear", "talent", "talent_spec", "spell")
+    for window, group in windows.items():
+        group.sort(key=lambda c: (kinds.index(c["change_kind"]), c["change_id"]))
+        before, after = sides[window]
+        changes.append({"change_id": group[0]["change_id"], "changes": len(group),
+                        "kind": "+".join(dict.fromkeys(c["change_kind"] for c in group)),
+                        "what": ", ".join(c["change_what"] for c in group),
+                        "change": "; ".join(c["change_text"] for c in group),
+                        "t": max(c["end"] for c in group), "level": window[0],
+                        "before": _speed_side(before), "after": _speed_side(after),
+                        "like_for_like": fightmix.like_for_like(before, after)})
+    changes.sort(key=lambda c: (-c["t"], c["change_id"]))
+    return changes, dropped, missing_spells
+
+
 def _kill_speed(m) -> dict:
     """Kill speed by level and around each dated change (a spell, the gear,
     the talents), every logged fight in it, each with its mix and, against
@@ -389,29 +463,15 @@ def _kill_speed(m) -> dict:
                          "like_for_like": fightmix.like_for_like(prev[1], levels[lv]) if prev else None,
                          "against": prev[0] if prev else None})
         prev = (lv, levels[lv])
-    changes = []
-    said = {r["change_id"]: r for r in m.every("change_id", metrics=["change_kills_before"],
-                                               group_by=["change_id", "change_kind", "change_what", "change_text"])}
-    for c in m.every("change_id", metrics=["change_kills_before"],
-                     group_by=["change_id", "change_t", "change_window_s", "level"]):
-        c = {**said.get(c["change_id"], {}), **c}
-        w1 = float(c["change_t"])
-        w0 = w1 - float(c["change_window_s"] or 0)
-        at = levels.get(int(c["level"])) if c["level"] is not None else None
-        before = [f for f in at or [] if f["t_end"] < w0]
-        after = [f for f in at or [] if f["t"] > w1]
-        if before and after:
-            changes.append({"change_id": c["change_id"], "kind": c["change_kind"], "what": c["change_what"],
-                            "change": c["change_text"], "t": w1, "level": c["level"],
-                            "before": _speed_side(before), "after": _speed_side(after),
-                            "like_for_like": fightmix.like_for_like(before, after)})
-    changes.sort(key=lambda c: -c["t"])
+    changes, dropped, missing_spells = _fight_changes(m, levels)
     return {"by_level": by_level, "changes": changes[:CHANGES_SHOWN], "changes_with_fights": len(changes),
-            "how": SPEED_HOW, "n": len(fights), "n_of": "logged fights", "source": COMBATLOG,
+            "unnamed_dropped": dropped, "how": SPEED_HOW, "n": len(fights), "n_of": "logged fights",
+            "source": COMBATLOG,
             "basis": "fight seconds over kills, every logged fight; a change's sides: the fights at its level "
                      "before its window and after it",
             "cannot_see": "the fights before combat logging was on (kill_speed_combat_s: the Recorder's, no mix of "
-                          "pulls)",
+                          "pulls)" + ("; spell changes: the class reference has no spells for this class"
+                                     if missing_spells else ""),
             "metrics": [*names, "change_id"]}
 
 

@@ -1038,7 +1038,10 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0):
     # then the drops nobody knows the chance of.
     small = [quest_bit if handins else None, ups if n_miss else None]
     small = [x for x in small if x]
-    if handins or n_miss > (gain.get("unknown_drop_rates") or 0):
+    # A long shot (gear.action_source: under the level's chance floor, a
+    # 0.01% drop) is said but never makes the verdict.
+    n_reach = sum(1 for d in attainable if d.get("state") == "missing")
+    if handins or min(n_miss, n_reach) > (gain.get("unknown_drop_rates") or 0):
         return ("only if a group is going", " and ".join(small) + ": not worth a trip of its own",
                 "some", ["group_only"])
     for q in quests:

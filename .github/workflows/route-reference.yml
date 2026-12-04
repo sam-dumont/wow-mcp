@@ -23,6 +23,7 @@ on:
       - tools/class_reference/**
       - tools/trainers/**
       - tools/craft_reference/**
+      - tools/item_effects/wowsims-forever-commit
       - tools/wowsims_talents.py
       - tools/kb/export.py
       - tools/kb/rebuild.py
@@ -51,6 +52,7 @@ on:
       - tools/class_reference/**
       - tools/trainers/**
       - tools/craft_reference/**
+      - tools/item_effects/wowsims-forever-commit
       - tools/wowsims_talents.py
       - tools/kb/export.py
       - tools/kb/rebuild.py

@@ -89,6 +89,30 @@ def test_death_clusters():
     assert by["zone"]["n"] == 3 and by["creature"]["n"] == 2 and by["level gap"]["gap"] == 4
 
 
+def test_dungeon_deaths_cluster_by_boss_or_pack(monkeypatch):
+    zone, boss = "Blackfathom Deeps", "Ghamoo-ra"
+    ds = [{"zone": zone, "level": 30, "attackers": 3,
+           "fight": {"kind": kind, "boss": {"name": boss} if kind == "boss" else None}}
+          for kind in ["boss"] * 3 + ["trash"] * 3 + ["unknown"] * 3]
+    ask = layer(ds)
+    clusters = insights.death_clusters(ask, ds)
+    assert {"by": "boss", "zone": zone, "boss": boss, "n": 3} in clusters
+    assert {"by": "pack", "zone": zone, "n": 3} in clusters
+
+    class BossKB:
+        def search(self, name, limit):
+            assert name == boss and limit == 1
+            return [{"title": "Fixture encounter guide", "snippet": "[Ghamoo]-[ra] uses a shield.",
+                     "url": "https://example.org/encounter"}]
+
+    monkeypatch.setattr(insights.kb, "shared", BossKB)
+    checks = insights.sanity_check(30, ds, {}, {}, None, [], {}, [], ask=ask)["findings"]
+    boss_claim = next(c for c in checks if c["kind"] == "deaths_boss")
+    assert "uses a shield" in boss_claim["action"] and "https://example.org/encounter" in boss_claim["cite"]
+    assert any("Pull fewer at a time in Blackfathom Deeps" in c["action"]
+               for c in checks if c["kind"] == "deaths_pack")
+
+
 def test_profession_capped_at_its_tier():
     """Where to train, for the character's side, what it needs and costs,
     from Polestar's guides: never invented. The cap is the game's skill list
@@ -112,6 +136,38 @@ def test_profession_capped_at_its_tier():
     assert c[0]["detail"] is None
     horde = insights.profession_claims(32, [{"skill_id": 333, "rank": 150}], skills, {"faction": "Horde"})
     assert [t["name"] for t in horde[0]["skill"]["trainers"]] == ["Hgarth"]
+
+
+def test_artisan_tailoring_while_in_the_trainers_zone():
+    from wowstats import redact
+
+    hd = {"faction": "Alliance", "zone": "Dustwallow Marsh", "money_copper": 27312}
+    p = {"skill_id": 197, "name": "Tailoring", "rank": 208, "cap": 225}
+
+    def moves(level=47, prof=p, header=hd):
+        return insights.next_moves(level, None, header, {}, {}, [prof], {})
+
+    nm = moves()
+    move, = nm["moves"]
+    assert "Timothy Worthington" in move["text"] and "2 gold 26 silver 88 copper more" in move["text"]
+    assert move["skill"]["cost_copper"] == 50000 and move["skill"]["money_copper"] == 27312
+    assert "Capped" not in move["text"]
+    assert "enough to pay" in moves(header={**hd, "money_copper": 50000})["moves"][0]["text"]
+    assert "money_copper" not in moves(header={**hd, "money_copper": None})["moves"][0]["skill"]
+    for level, prof, header in [(34, p, hd), (47, {**p, "rank": 199}, hd), (47, {**p, "cap": 300}, hd),
+                                (47, p, {**hd, "faction": "Horde"}), (47, p, {**hd, "faction": None}),
+                                (47, p, {**hd, "zone": "Stranglethorn Vale"})]:
+        assert not moves(level, prof, header)["moves"]
+    for rank in [208, 220, 225]:
+        prof = {**p, "rank": rank}
+        sc = {"findings": insights.profession_claims(47, [prof], {}, hd)}
+        def shared(header):
+            nm = moves(prof=prof, header=header)
+            return redact.zogzog("overview", {"moves": insights.overview_moves(nm, sc),
+                                              "next_moves": nm, "sanity_check": sc})
+        here = shared(hd)
+        assert here == shared({**hd, "zone": "Stormwind City"})
+        assert bool(here["moves"]) == (rank >= 220)
 
 
 def test_profession_cap_from_the_tiers_hedges():

@@ -44,9 +44,18 @@ def files(here: Path = _HERE) -> tuple[Path, Path]:
 FILES = files()
 SCHEMA = 1
 DEFENSIVE = {"sta", "armor", "dodgeRating", "parryRating", "blockRating", "defense", "blockValue"}
-# A point of stamina is 10 health (Classic's rule, Wowpedia "Stamina": "each point of Stamina
-# grants 10 health"), so health an effect gives or saves each pull is worth health / 10 stamina.
-HEALTH_PER_STA = 10
+CLASSIC_HEALTH_PER_STA = 10  # Wowpedia "Stamina": "each point of Stamina grants 10 health"
+
+
+def health_per_sta() -> float:
+    """Health a point of stamina gives, from the levelling weights' ruleset
+    (data/level-weights-judgments.json `ruleset`, 15 since Forever's 1 December
+    2026 patch), Classic's 10 when the install has no weights file: health an
+    effect gives or saves each pull is worth health / this in stamina."""
+    from wowstats import levelweights
+
+    rs = ((levelweights.data() or {}).get("shared") or {}).get("ruleset") or {}
+    return (rs.get("health_per_stamina") or {}).get("value", CLASSIC_HEALTH_PER_STA)
 NEEDS_LOG = "needs your combat log"
 
 _LOCK = threading.Lock()
@@ -196,7 +205,7 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
                 missing.append(NEEDS_LOG)
                 continue
             per_pull = x["health"] * uses_per_pull(x["cooldown_s"], fights["fight_s"], fights["cycle_s"])
-            stats["sta"] = stats.get("sta", 0) + per_pull / HEALTH_PER_STA
+            stats["sta"] = stats.get("sta", 0) + per_pull / health_per_sta()
             parts.append(f"{x['how']} on use, from your {sample(fights)}")
         elif t == "when_struck":
             h = (fights or {}).get("melee_hits_per_s")
@@ -216,13 +225,13 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
                 saved = hit * h * x["duration_s"] if hit else None
             else:
                 add(x["stats"], min(1.0, r * x["duration_s"]))
-                parts.append(f"when struck, by the melee swings taken in your {sample(fights)}")
+                parts.append(f"when struck, lower bound from melee swings in your {sample(fights)}")
                 continue
             if saved is None:
                 missing.append(NEEDS_LOG)
                 continue
-            stats["sta"] = stats.get("sta", 0) + per_pull * saved / HEALTH_PER_STA
-            parts.append(f"when struck, by the melee swings taken in your {sample(fights)}")
+            stats["sta"] = stats.get("sta", 0) + per_pull * saved / health_per_sta()
+            parts.append(f"when struck, lower bound from melee swings in your {sample(fights)}")
     if not parts and not missing:
         missing.append(eff.get("not_counted") or ("no value for this spec" if eff.get("m") else
                                                  "the simulator has no code for it"))
@@ -245,15 +254,13 @@ def note(v: dict | None, weight=None) -> str | None:
     if not v["stats"]:
         return "Proc or on-use: effect not counted (" + "; ".join(dict.fromkeys(v["missing"])) + ")."
     counted = {k: x for k, x in v["stats"].items() if weight is None or weight(k)}
+    omitted = " Part not counted: " + "; ".join(dict.fromkeys(v["missing"])) + "." if v["missing"] else ""
     if not counted:
         unweighted = " and ".join(dict.fromkeys(STAT_WORDS.get(k, k) for k in v["stats"]))
         return (f"Proc or on-use: adds nothing to this spec's score under these weights (they give "
-                f"{unweighted} no weight).")
+                f"{unweighted} no weight)." + omitted)
     worth = ", ".join(f"{round(x, 1):g} {STAT_WORDS.get(k, k)}"
                       for k, x in sorted(counted.items(), key=lambda kv: -kv[1]))
     how = ", ".join(dict.fromkeys("the simulator's level-60 value, used at every level" if p == "simulated" else p
                                   for p in v["parts"] if p != "simulated at 0"))
-    out = f"Proc or on-use: scored as {worth} ({how})."
-    if v["missing"]:
-        out += " Part not counted: " + "; ".join(dict.fromkeys(v["missing"])) + "."
-    return out
+    return f"Proc or on-use: scored as {worth} ({how})." + omitted

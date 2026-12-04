@@ -196,6 +196,26 @@ def test_the_score_is_the_weighted_parts(lane):
     assert ench["enchants"][0]["name"] == "Minor Speed" and ench["items"][0]["slot_name"] == "Feet"
 
 
+def test_enchant_actions_check_rank_and_learned_recipes(monkeypatch):
+    from wowstats import views
+
+    recs = [{"slot": "Back", "enchant": "Greater Defense", "spell_id": 13746},
+            {"slot": "Chest", "enchant": "Inferior Stamina", "spell_id": 7420}]
+    monkeypatch.setattr(cm, "statements", lambda *args: recs)
+    sheet = {"items": [{"slot": 15, "item_id": 100, "enchant_id": 0},
+                       {"slot": 5, "item_id": 101, "enchant_id": 0}],
+             "professions": [{"skill_id": 333, "rank": 151}]}
+    for recipe_data, expected in (([], "Check your recipe book"),
+                                  ([{"profession": "Enchanting", "known": []}], "Recipe not learned"),
+                                  ([{"profession": "Enchanting", "known": [7420]}], "Recipe learned")):
+        gear = views.build_gear({**sheet, "recipes": recipe_data})
+        gap = cm.enchants_part("PRIEST", "Shadow", 48, gear["items"], gear["professions"],
+                               gear.get("known_enchants"))["gaps"][0]
+        rows = {e["slot"]: e for e in gap["enchants"]}
+        assert rows["Back"]["requires_skill"] == 205 and "you have 151" in rows["Back"]["note"]
+        assert rows["Chest"]["note"] == expected
+
+
 def test_one_different_point_is_a_comparison_not_a_respec_instruction(lane):
     ranks = dict(build_ranks("MAGE", 30))
     ranks[next(iter(ranks))] -= 1

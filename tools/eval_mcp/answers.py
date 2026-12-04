@@ -21,6 +21,7 @@ import json
 import re
 import sys
 import tempfile
+import time
 from collections import Counter
 from collections.abc import Callable
 from datetime import timedelta
@@ -38,8 +39,6 @@ import probes as P  # noqa: E402
 from tests import degraded as D  # noqa: E402
 from wowstats import __version__  # noqa: E402
 from wowstats.stores import parse_t  # noqa: E402
-
-ARMOR = ("Head", "Shoulder", "Chest", "Waist", "Legs", "Feet", "Wrist", "Hands")
 
 
 def server_env(vl_url: str, state_dir: str) -> dict:
@@ -128,8 +127,13 @@ class Tools:
 
     def raw(self, name: str, args: dict) -> tuple[bool, str]:
         """(is_error, text) of one call."""
-        r = self._run(self.client.call_tool(name, dict(args), raise_on_error=False))
-        return bool(r.is_error), "".join(getattr(x, "text", "") for x in r.content)
+        deadline = time.monotonic() + 240
+        while True:
+            r = self._run(self.client.call_tool(name, dict(args), raise_on_error=False))
+            retry = (r.meta or {}).get("retry_after_seconds")
+            if not r.is_error or not isinstance(retry, int) or retry <= 0 or time.monotonic() + retry >= deadline:
+                return bool(r.is_error), "".join(getattr(x, "text", "") for x in r.content)
+            time.sleep(retry)
 
     def __call__(self, name: str, **args) -> dict:
         err, text = self.raw(name, args)
@@ -167,9 +171,15 @@ def recorder_missed(t: Tools, level: int) -> str:
     return "Yes" if float(row["recorder_missed_s"] or 0) > 0 else "No"
 
 
-def off_class_armor(t: Tools) -> str:
-    rows = t.sql("SELECT slot_name, name, fit FROM gear WHERE fit = 'class' AND name IS NOT NULL")
-    return _one([r["name"] for r in rows if r["slot_name"] in ARMOR], "worn armor made for another class")
+WEAPONS = {"Main hand", "Off hand", "Ranged"}
+
+
+def off_spec_weapon(t: Tools) -> str:
+    """Was off_class_armor: the demo's Fiery Cord read "made for another
+    class" until the levelling weights priced its intellect, spirit and
+    stamina for a shadow priest; no worn armor is off-class since."""
+    rows = t.sql("SELECT slot_name, name, fit FROM gear WHERE fit = 'spec' AND name IS NOT NULL")
+    return _one([r["name"] for r in rows if r["slot_name"] in WEAPONS], "worn weapon made for another spec")
 
 
 def best_now(t: Tools, slot: str) -> str:
@@ -488,7 +498,7 @@ MAKERS: dict[str, Callable[[Ctx], object]] = {
     "levels_25_28_hours": lambda c: levels_hours(c.rows, 25, 28),
     "month_played_hours": lambda c: month_played_hours(c.t),
     "slowest_vs_route": lambda c: slowest_vs_route(c.t),
-    "off_class_armor": lambda c: off_class_armor(c.t),
+    "off_spec_weapon": lambda c: off_spec_weapon(c.t),
     "best_waist_now": lambda c: best_now(c.t, "Waist"),
     "zone_quest_upgrade_line": lambda c: zone_quest_upgrade_line(c.t),
     "first_upgrade": lambda c: first_upgrade(c.t),

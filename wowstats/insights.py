@@ -14,6 +14,7 @@ the coach can quote its source.
 from __future__ import annotations
 
 import bisect
+import json
 import math
 import re
 from collections import defaultdict
@@ -70,8 +71,6 @@ RIDING_SKILL = 762
 # levels above the character: an item it could wear now from a level-42
 # quest is no move for a level 32.
 REACH_LEVELS = 3
-PRIMARY = {164: "Blacksmithing", 165: "Leatherworking", 171: "Alchemy", 182: "Herbalism", 186: "Mining",
-           197: "Tailoring", 202: "Engineering", 333: "Enchanting", 393: "Skinning", 755: "Jewelcrafting"}
 SECONDARY = {129: "First Aid", 185: "Cooking", 356: "Fishing"}
 
 
@@ -160,6 +159,9 @@ def blocker(s: dict, level: int | None) -> str | None:
         need = s.get("req_level")
         if need and need > level:
             return f"the quest needs level {need}"
+        starters = (s.get("work") or {}).get("starters") or []
+        if starters and not any(w["state"] in gearmod.HELD for w in starters):
+            return "the quest starts from " + " or ".join(w["name"] for w in starters)
         chain = (s.get("work") or {}).get("chain") or {}
         left = (chain.get("before") or 0) - (chain.get("done") or 0)
         if left > 0:
@@ -189,19 +191,15 @@ def in_reach(advice: dict | None, level: int | None, *, dungeon_panel: dict | No
     for u in (advice or {}).get("upgrades") or []:
         if not u.get("now") or u.get("vs_unknown"):
             continue
-        s = source(u.get("sources") or [])
-        # A weapon setup is in reach when its other hand is too.
-        w = u.get("with") or {}
-        if w.get("kind") == "get":
-            sources = w.get("sources") or []
-            other = source(sources)
-            if other is None:
-                continue
-            if other is not sources[0]:
-                u = {**u, "with": {**w, "sources": [other, *(x for x in sources if x is not other)]}}
+        acquisition = u.get("acquisition") or gearmod.acquisition(u, level)
+        if acquisition["kind"] == "pair":
+            continue
+        sources = u.get("sources") or []
+        s = (next((s for s in sources if s["kind"] == acquisition["kind"]), None)
+             if acquisition["immediate"] else source(sources))
         if s is not None:
             out.append((u, s))
-    return out
+    return sorted(out, key=lambda us: gearmod.action_order(us[0]))
 
 
 def dur(s) -> str | None:
@@ -269,7 +267,7 @@ def unnamed_creature(classification: str | None) -> str:
     return f"{rank} creature" if rank else "an unnamed creature"
 
 
-def fight_before(death: dict, rows: list[dict], level: int | None) -> dict:
+def fight_before(death: dict, rows: list[dict], level: int | None, logged: dict | None = None) -> dict:
     """The likely killer of one death, from Polestar_Recorder alone (no
     combat log): the death record's own npc_id/npc_level (the last hostile
     creature that targeted the player within 10 s), else the hostile unit
@@ -292,7 +290,12 @@ def fight_before(death: dict, rows: list[dict], level: int | None) -> dict:
     npc_level = opt_num(death.get("npc_level"))
     name = death.get("npc_name")
     how = "the recorder's own pick: the last hostile creature that targeted you within 10 s"
-    if not npc and hostile:
+    logged = logged or {}
+    confirmed = not npc and logged.get("last_kind") == "creature" and logged.get("last_npc_id")
+    if confirmed:
+        npc, npc_level, name = logged["last_npc_id"], logged.get("last_level"), logged.get("last_name")
+        how = "the combat log's last hit"
+    elif not npc and hostile:
         last = hostile[-1]
         npc, npc_level, name = opt_num(last.get("npc_id")), opt_num(last.get("level")), last.get("npc_name")
         how = "the last hostile creature seen before the death"
@@ -308,13 +311,19 @@ def fight_before(death: dict, rows: list[dict], level: int | None) -> dict:
     out = {
         "t": death.get("_time"), "zone": death.get("zone"), "level": level,
         "killer": ({"npc_id": npc, "name": name or unnamed_creature(rank), "named": bool(name), "level": npc_level,
-                    "likely": True, "how": how} if npc else None),
-        "attackers": len(attackers) or None,
+                    "likely": not confirmed, "how": how} if npc else None),
+        "attackers": max(len(attackers), logged.get("attackers") or 0) or None,
         "fight_s": int((t - start).total_seconds()) if start else None,
         "killed_in_fight": len(killed),
         "level_gap": (npc_level - level) if (npc_level and level) else None,
         "in_dungeon": bool(death.get("instance")),
     }
+    if logged.get("fight_kind"):
+        out["in_dungeon"] = True
+        out["zone"] = (forever.area(logged["dungeon_area"]) or {}).get("name") or out["zone"]
+        out["fight"] = {"kind": logged["fight_kind"], "creatures": out["attackers"],
+                        "boss": {"npc_id": logged["boss_npc_id"], "name": logged["boss_name"]}
+                        if logged.get("boss_name") else None}
     return out
 
 
@@ -329,12 +338,13 @@ def death_levels(ask: Ask) -> dict[float, int]:
 
 
 def deaths(q: Q, cf: str, ask: Ask) -> list[dict]:
-    """Every death with its likely killer (marked likely: no combat log),
-    at the level the semantic layer places it (death_levels)."""
+    """Every death at its recorded level, with the best available evidence for the killer."""
     rows = _sorted(q(f"{rec(cf)} kind:=death | fields _time, kind, zone, level, npc_id, npc_level, "
                      f"npc_name, source_id"))
     ds = [r for r in rows if r.get("kind") == "death"]
     at = death_levels(ask)
+    logged = {round(float(r["death_t"]), 3): json.loads(r["death_detail"]) for r in
+              ask(metrics=["cl_deaths"], group_by=["death_t", "death_detail"]) if r.get("death_detail")} if ds else {}
     out = []
     # One read of the fights for every death, each cut to its window with
     # the bounds `_time:[lo, hi]` gives (logsql): a read per death walked
@@ -347,7 +357,8 @@ def deaths(q: Q, cf: str, ask: Ask) -> list[dict]:
         lo, hi = iso(t - timedelta(seconds=COMBAT_S)), iso(t + timedelta(seconds=1))
         window = logsql.parse(f"_time:[{lo}, {hi}]").where
         fight = _dedupe(every[bisect.bisect_left(times, window.lo):bisect.bisect_right(times, window.hi)])
-        out.append(fight_before(d, fight, at.get(round(t.timestamp(), 3))))
+        key = round(t.timestamp(), 3)
+        out.append(fight_before(d, fight, at.get(key), logged.get(key)))
     return out
 
 
@@ -377,6 +388,14 @@ def death_clusters(ask: Ask, ds: list[dict]) -> list[dict]:
             first.setdefault(("npc", d["killer"]["npc_id"], d.get("zone")), i)
     names = {d["killer"]["npc_id"]: d["killer"]["name"] for d in reversed(ds) if d.get("killer")}
     out = []
+    packs = defaultdict(int)
+    for d in ds:
+        f = d.get("fight") or {}
+        if f.get("kind") in ("boss", "trash"):
+            packs[d.get("zone"), (f.get("boss") or {}).get("name")] += 1
+    for (zone, boss), n in packs.items():
+        if n >= CLUSTER_MIN:
+            out.append({"zone": zone, "n": n, **({"by": "boss", "boss": boss} if boss else {"by": "pack"})})
     zones = [r for r in ask(metrics=["deaths"], group_by=["zone"], where=[DEATH]) if r["zone"]]
     for r in sorted(zones, key=lambda r: (-r["deaths"], first.get(("zone", r["zone"]), len(ds)))):
         if r["deaths"] >= CLUSTER_MIN:
@@ -695,8 +714,9 @@ def overview(data: dict, advice: dict | None, ds: list[dict], ref, who: dict, st
         now_claims.append(claim(f"Last session: {dur(s['seconds'])}, {s['when']}.", "#timeline",
                                 "recorder session and activity records"))
     up_claims = [claim(f"{u['name']}: {gearmod.gain_words(u)}, {_where(s)}.", f"#up-{u.get('slot')}",
-                       "gear advice (ForeverDB.net's weights) on your worn gear",
-                       # A listing's scan time: its "on sale today" moves on per request (prebuilt.on_top).
+                       "gear advice on your worn gear: our levelling weights below 60, "
+                       "PvE or PvP weights at 60 (see `score_source`)",
+                       # A listing's scan time: its "seen today" moves on per request (prebuilt.on_top).
                        **({k: s.get(k) for k in ("seen_t", "seen_days_ago")} if s.get("kind") == "ah" else {}))
                  for u, s in in_reach(advice, hd.get("level"), dungeon_panel=dungeon_panel)[:3]]
     death_claims = []
@@ -749,7 +769,8 @@ def _where(s: dict) -> str:
     if s.get("kind") in HELD_WHERE:
         return HELD_WHERE[s["kind"]]
     if s.get("kind") == "quest":
-        return f"quest {s.get('name')}" + (f" ({s['zone']})" if s.get("zone") else "")
+        return gearmod.source_text(s) if (s.get("work") or {}).get("starters") else (
+            f"quest {s.get('name')}" + (f" ({s['zone']})" if s.get("zone") else ""))
     basis = f" ({s['basis']})" if s.get("basis") else ""
     if s.get("kind") == "drop":
         chance = f", {gearmod.chance_words(s)}" if s.get("chance_pct") else ""
@@ -840,23 +861,10 @@ def next_tiers() -> dict[int, tuple[int, str, int | None, int]]:
             for a, b in zip(ts, ts[1:], strict=False)}
 
 
-def training_price(ref: dict | None, rank_no: int) -> tuple[int | None, str | None]:
-    """(copper, how to read it) for a rank: the guide's own Forever price
-    first, then the KB's profession.training_cost, then the guide's Classic
-    Era fallback."""
-    if ref and ref.get("price_copper") and "Classic" not in str(ref.get("price_scope") or ""):
-        return ref["price_copper"], PRICE_NOTE
-    cost = ((kb.static_rule("profession.training_cost") or {}).get("value") or {}).get(str(rank_no))
-    if cost:
-        return int(cost), PRICE_NOTE
-    if ref and ref.get("price_copper"):
-        return ref["price_copper"], PRICE_NOTE
-    return None, None
-
-
 def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[int, dict],
-                      header: dict | None = None) -> list[dict]:
-    """A profession at its cap: the next rank, who trains it for the
+                      header: dict | None = None, *, nearby: bool = False) -> list[dict]:
+    """A profession near its cap, or trainable in the owner's current zone
+    with nearby enabled: the next rank, who trains it for the
     character's side and where, what it needs (each requirement met or not)
     and what it costs, with whose price it is. The cap is the game's skill
     list (DataStore_Crafts) or the Recorder's record, else the trainer tier
@@ -864,7 +872,9 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
     the character has now: the Recorder misses a training it didn't see and
     a tier cap is a floor, so those moves say "if" and what they last saw."""
     out = []
-    faction = (header or {}).get("faction")
+    header = header or {}
+    faction = header.get("faction")
+    zone = header.get("zone") if nearby and trainers.side(faction) else None
     profs = {int(p["skill_id"]): p for p in gear_profs or [] if p.get("skill_id")}
     tiers = next_tiers()
     for sid, p in profs.items():
@@ -872,27 +882,38 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
         rank, cap, src = profcaps.cap_of(opt_num(p.get("rank")), rec, p)
         stale = src != "game"
         tier = tiers.get(cap)
-        if not tier or level is None or rank < cap - 5:
+        if not tier or level is None or (rank < cap - 5 and not zone):
             continue
         rank_no, name, need_level, need_rank = tier
         ref = trainers.rank(sid, rank_no)
         if ref and ref.get("level") is not None:
             need_level = ref["level"]
-        prof = p.get("name") or PRIMARY.get(sid) or SECONDARY.get(sid) or f"skill {sid}"
+        prof = p.get("name") or trainers.PRIMARY.get(sid) or SECONDARY.get(sid) or f"skill {sid}"
         ts = trainers.for_side((ref or {}).get("trainers") or [], faction)
-        cost, scope = training_price(ref, rank_no)
         level_ok, skill_ok = level >= (need_level or 0), rank >= need_rank
+        local = [t for t in ts if zone and t["zone"]["name"] == zone and level_ok and skill_ok]
+        if rank < cap - 5 and not local:
+            continue
+        cost = trainers.rank_price(sid, rank_no, ref)
+        scope = PRICE_NOTE if cost else None
         needs = (f"needs level {need_level} ({'met' if level_ok else f'you are {level}'})" if need_level
                  else "needs no character level")
-        where = _trainer_text(ts) if ts else "trainer location not in our data"
+        where = _trainer_text(local or ts) if ts else "trainer location not in our data"
         seen = parse_t((rec or {}).get("t")) if src == "recorder" else None
         seen = seen if seen and seen.year > 2000 else None
-        head = (f"Capped at {cap}: skill-ups are wasted until you train {name} {prof}." if not stale
+        head = (f"Capped at {cap}: skill-ups are wasted until you train {name} {prof}." if not stale and rank >= cap
+                else f"{prof} is at {rank}/{cap}. Skill-ups stop at {cap} until you train {name}." if not stale
                 else f"{prof} {rank}/{cap} when Polestar Recorder last saw it ({seen:%-d %b}): if you haven't "
                      f"trained {name} since, skill-ups stop at {cap} until you do." if seen
                 else f"{prof} {rank}/{cap} if you haven't trained {name} yet: skill-ups stop at {cap} until you do.")
         text = (f"{head} {where}; {needs}"
                 + (f"; {_coins(cost)} ({scope})" if cost else "; price not in our data") + ".")
+        money = opt_num(header.get("money_copper")) if local else None
+        if local:
+            text += " The trainer is in your current zone."
+            if cost and money is not None:
+                text += (f" You need {_coins(cost - money)} more at the base price." if money < cost
+                         else " You have enough to pay the base price.")
         refresh = (f"Trained {name} already? With Altoholic installed the cap is read at each login; else it "
                    f"shows at your next {prof} skill-up.") if stale else None
         out.append(claim(text + (f" {refresh}" if refresh else ""), "#gear",
@@ -902,10 +923,11 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
                          "Polestar's profession guides (data/trainers-reference.json)",
                          kind="profession", title=f"Train {name} {prof}" + (", if not done yet" if stale else ""),
                          weight=3 if level_ok else 1.5, skill_id=sid, action=refresh, detail=head if stale else None,
+                         **({"owner_only": True} if local else {}),
                          skill={"skill_id": sid, "name": prof, "rank": rank, "max_rank": cap, "next": name,
                                 "need_level": need_level, "level_ok": level_ok, "need_skill": need_rank,
                                 "skill_ok": skill_ok, "cost_copper": cost, "cost_scope": scope, "trainers": ts,
-                                "may_be_stale": stale,
+                                "may_be_stale": stale, **({"money_copper": money} if money is not None else {}),
                                 "search_url": None if ts else trainers.search_url(f"{name} {prof} trainer")}))
     return out
 
@@ -1031,8 +1053,9 @@ def enchant_claims(items: list[dict] | None, profs: list[dict] | None) -> list[d
         mine = [ENCHANTABLE[i["slot"]] for i in bare if need.get(i["slot"], 10**6) <= ench["rank"]]
         later = [f"{ENCHANTABLE[i['slot']]} needs {need[i['slot']]}" for i in bare
                  if need.get(i["slot"], 0) > ench["rank"]]
-        text += f" You're an Enchanter ({ench['rank']})"
-        text += f": {', '.join(mine)} {'is' if len(mine) == 1 else 'are'} yours to do." if mine else "."
+        text += f" You're an Enchanter ({ench['rank']})."
+        if mine:
+            text += f" Check your recipe book for {', '.join(mine)} enchants at your skill."
         if later:
             text += f" Not yet at your skill: {', '.join(later)} at the least."
     return [claim(text, "#gear", "the worn items' enchant ids (Altoholic, ForeverDB or Syndicator), Enchanting's "
@@ -1154,7 +1177,7 @@ def _price(u: dict, s: dict) -> int:
     other hand of its setup; 0 for what is held, a quest's or a drop."""
     w = u.get("with") or {}
     other = next(iter(w.get("sources") or []), {}) if w.get("kind") == "get" else {}
-    return sum(int(x.get("price_copper") or 0) for x in (s, other) if x.get("kind") == "ah")
+    return sum(int(x.get("price_copper") or 0) for x in (s, other) if x.get("kind") in ("ah", "vendor"))
 
 
 def _purchase_moves(picks: list[tuple[dict, dict]], advice: dict | None, header: dict, riding: list[dict],
@@ -1176,7 +1199,7 @@ def _purchase_moves(picks: list[tuple[dict, dict]], advice: dict | None, header:
         u, s = us
         price = _price(u, s)
         gain = u.get("gain") or 0
-        return (delays(price), price > 0, s.get("kind") not in HELD_WHERE,
+        return (delays(price), gearmod.action_order(u), price > 0, s.get("kind") not in HELD_WHERE,
                 -(gain / price if price else gain))
 
     out: list[dict] = []
@@ -1190,7 +1213,8 @@ def _purchase_moves(picks: list[tuple[dict, dict]], advice: dict | None, header:
             text = f"{text.rstrip('.')}. It {uses}; riding is {_coins(need - have)} away."
         elif late:
             text = f"{text.rstrip('.')}. It leaves you {_coins(need - (have - price))} short of riding."
-        c = _upgrade_claim(u, s, text, "gear advice (ForeverDB.net's weights)", level)
+        c = _upgrade_claim(u, s, text, "gear advice: our levelling weights below 60, "
+                           "PvE or PvP weights at 60 (see `score_source`)", level)
         # Strictly in the order shown; one that delays riding under riding's move.
         caps = [out[-1]["weight"] - 0.01] if out else []
         if late and riding:
@@ -1212,7 +1236,7 @@ def next_moves(level: int | None, advice: dict | None, header: dict, track: dict
     for u, s in sorted(reach, key=lambda us: us[1].get("kind") not in HELD_WHERE):
         best.setdefault(u.get("slot"), (u, s))
     moves = _purchase_moves(list(best.values()), advice, header, riding, level)
-    moves += profession_claims(level, gear_profs, skills, header)
+    moves += profession_claims(level, gear_profs, skills, header, nearby=True)
     moves += riding
     moves += dungeon_claims(level, reach, dungeon_panel)
     rested = opt_num(header.get("rested_xp"))
@@ -1289,6 +1313,24 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
             z = deaths_zone_claim(c["zone"], [d for d in ds if d.get("zone") == c["zone"]], level, ask)
             if z:
                 found.append(z)
+        elif c["by"] in ("boss", "pack"):
+            zone = c["zone"]
+            boss = c.get("boss")
+            subject = boss or f"trash packs in {zone}"
+            action = f"Pull fewer at a time in {zone}."
+            cite = "the combat log and the dungeon's encounter list"
+            if boss:
+                docs = kb.shared().search(boss, limit=1)
+                doc = docs[0] if docs else {}
+                snippet = (doc.get("snippet") or "").replace("[", "").replace("]", "")
+                if boss.casefold() in snippet.casefold() and doc.get("url"):
+                    action = f"{boss}: {snippet}"
+                    cite = f"{cite}; {doc['title']} ({doc['url']})"
+                else:
+                    action = f"No mechanic in the knowledge base for {boss}."
+            found.append(claim(f"{c['n']} deaths fighting {subject}. {action}", "#deaths", cite,
+                               kind=f"deaths_{c['by']}", title=f"{c['n']} deaths fighting {subject}",
+                               weight=1.5 + c["n"] / 3, action=action))
         elif c["by"] == "creature":
             mine = [d for d in ds if (d.get("killer") or {}).get("npc_id") == c["npc_id"]]
             why, todo, _ = death_steps(death_counts(ask, {"dimension": "npc_id", "op": "=", "value": c["npc_id"]}),
@@ -1541,9 +1583,9 @@ def timeline(data: dict, ds: list[dict], runs: list[dict], sess: list[dict], gea
     last: dict = {}
     for r in skill_rows:
         sid, rank = opt_num(r.get("skill_id")), int(num(r.get("rank")))
-        if sid not in PRIMARY and sid not in SECONDARY:
+        if sid not in trainers.PRIMARY and sid not in SECONDARY:
             continue
-        name = PRIMARY.get(sid) or SECONDARY.get(sid)
+        name = trainers.PRIMARY.get(sid) or SECONDARY.get(sid)
         if sid in last and rank // 25 > last[sid] // 25:
             ev.append({"t": r["_time"], "type": "profession", "text": f"{name} {rank}", "link": "#advice"})
         last[sid] = rank

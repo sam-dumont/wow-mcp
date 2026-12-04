@@ -161,11 +161,12 @@ def _reference() -> dict:
 
 
 @functools.cache
-def spell_names() -> dict[int, str]:
-    """Spell id -> name: every class's trainer ranks and talents
+def spell_names(token: str | None = None) -> dict[int, str]:
+    """Spell id -> name: the class's trainer ranks and talents (all classes if unspecified)
     (data/class-reference.json, bundled: prep never fetches)."""
     out: dict[int, str] = {}
-    for c in (_reference().get("classes") or {}).values():
+    classes = _reference().get("classes") or {}
+    for c in (classes.values() if token is None else [classes.get(token, {})]):
         for ranks in (c.get("spells") or {}).values():
             for s in ranks:
                 if s.get("id") and s.get("name"):
@@ -322,8 +323,8 @@ def _foreverdb(r: dict) -> list:
         return _talents(r, "foreverdb")
     if kind == "gear":
         items = [x for x in prep._json_list(r.get("items")) if isinstance(x, list) and len(x) >= 2]
-        worn = {str(s): _atom(SLOT_NAMES.get(s, f"Slot {s}"), iid, f"item {iid}") for x in items
-                if (s := prep._int(x[0])) is not None and (iid := prep._int(x[1])) is not None}
+        worn = {str(s): _atom(SLOT_NAMES.get(s, f"Slot {s}"), iid, forever.item_name(iid) or f"item {iid}")
+                for x in items if (s := prep._int(x[0])) is not None and (iid := prep._int(x[1])) is not None}
         return [("gear", "foreverdb", "items", True, worn)] if worn else []
     return []
 

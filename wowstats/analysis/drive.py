@@ -124,6 +124,7 @@ TOUCH_S = 60  # the driver's last call is written at most this often
 # with its process is held by nobody.
 _SERVING: dict[str, dict] = {}
 _LOCK = threading.RLock()
+_BUILD_LOCK = threading.Lock()  # bound concurrent cold builds without blocking health or warm reads
 _WS: dict = {}
 # The workspaces the current request opened (tools.call's scope, `holding`):
 # none of them closes before the request ends.
@@ -203,9 +204,11 @@ class Workspace:
         # the prep's tables; the model views (sem_*) stay query_metric's.
         readable = {*TABLES, *semantic.views()}
         self.ro = ReadOnlyDuck(self.duck, tables=readable, worker=self.worker)
-        self.judge = ReadOnlyDuck(self.duck, tables=readable, worker=self.worker)
+        # A finding can cite the generated SQL of a metric, which reads a named semantic view.
+        self.judge = ReadOnlyDuck(self.duck, tables=readable | semantic.VIEWS.keys(), worker=self.worker)
         self.metrics = ReadOnlyDuck(self.duck, tables=None, worker=self.worker)
         self._layer = None
+        self._layer_lock = threading.Lock()
         self.tables = tables_of(self.db)[0]
         self.at = time.time()
         self.used = time.monotonic()
@@ -231,7 +234,7 @@ class Workspace:
         """The semantic layer compiled against this copy (once, on first use)."""
         from . import semantic
 
-        with _LOCK:
+        with self._layer_lock:
             if self._layer is None:
                 self._layer = semantic.Layer(self.duck)
             return self._layer
@@ -289,25 +292,42 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
     key = _ws_key(env, char, store)
     _limits[:] = read_limits(env)
     held = _HELD.get()
-    with _LOCK:
-        w = _WS.get(key)
-    # Outside the lock: asking the store can take a request to VictoriaLogs.
-    stale = w if w is not None and not (held and any(x is w for x in held)) and _outdated(w) else None
-    old = None
-    with _LOCK:
-        w = _WS.get(key)
-        if w is None or time.time() - w.at > CACHE_S or (stale is not None and w is stale):
-            old = w
-            t0 = time.monotonic()
-            w = _WS[key] = Workspace(env, char, store)
-            say("analysis_workspace", "opened", char=w.char, seconds=round(time.monotonic() - t0, 1),
-                tables=len(w.tables), replaces="older build" if old is not None else None, open=len(_WS))
+
+    def hold(w):
         w.used = time.monotonic()
         if held is not None and not any(x is w for x in held):
             held.append(w)
             w.users += 1
-    if old is not None:
-        _close(old, "replaced")
+        return w
+
+    def cached():
+        with _LOCK:
+            current = _WS.get(key)
+            if current is None or time.time() - current.at > CACHE_S:
+                return None
+        # The store mark can take a network request. Check the actual candidate,
+        # including one another builder published while this request waited.
+        if not (held and any(x is current for x in held)) and _outdated(current):
+            return None
+        with _LOCK:
+            return hold(current) if _WS.get(key) is current else None
+
+    w = cached()
+    if w is None:
+        with _BUILD_LOCK:
+            # Another caller may have finished this same workspace while we waited.
+            w = cached()
+            if w is None:
+                t0 = time.monotonic()
+                w = Workspace(env, char, store)
+                with _LOCK:
+                    old = _WS.get(key)
+                    _WS[key] = hold(w)
+                    count = len(_WS)
+                say("analysis_workspace", "opened", char=w.char, seconds=round(time.monotonic() - t0, 1),
+                    tables=len(w.tables), replaces="older build" if old is not None else None, open=count)
+                if old is not None:
+                    _close(old, "replaced")
     sweep(keep=key)
     _start_sweeper()
     from wowstats import eventcache
@@ -1061,25 +1081,26 @@ SECTIONS = {
 
 
 def brief(env: dict, char: str, section: str | None = "start", page: int = 1, goals: str | None = None,
-          restart: bool = False, store=None) -> dict:
+          restart: bool = False, store=None, *, run_id: str | None = None) -> dict:
     lid = LANE.get()
     if lid and str(section or "lane").strip().lower() not in ("lane", "schema"):
         raise ValueError(f"with a lane, the brief is section lane (or schema): {section} is the whole run's, "
                          "asked without a lane")
     _gate(env, char)
     w = workspace(env, char, store)
-    run = current(env, w.char, goals, restart)
     section = (section or ("lane" if lid else "start")).strip().lower()
     if section not in SECTIONS:
         raise ValueError(f"unknown section {section!r}: {', '.join(SECTIONS)}")
-    if section == "schema":
-        return {"char": w.char, **_paged(section, w.text(section), page)}
     with _LOCK:
-        run = current(env, w.char)
+        if lid and run_id and (shut := _lane_refusal(env, w.char, run_id)):
+            raise LaneRefused(shut)
+        run = current(env, w.char, goals, restart)
+        if section == "schema":
+            return {"char": w.char, **_paged(section, w.text(section), page)}
         if _with_lanes(env, w, run):
             _save_run(env, w.char, run)
         if lid:
-            shut = _lane_shut(run, w.char)
+            shut = _lane_shut(run, w.char, run_id)
             if shut:
                 raise LaneRefused(shut)
             # One lane, whole, for a conversation of its own (a subagent): what
@@ -1231,7 +1252,8 @@ def gear_fit(layer, ro) -> tuple[str | None, list[dict], dict | None]:
 # ---------------------------------------------------------------- SQL
 
 
-def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PAGE, store=None) -> dict:
+def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PAGE, store=None,
+        *, run_id: str | None = None) -> dict:
     from .sql import QueryError, as_text_cut
 
     w = workspace(env, char, store)
@@ -1241,7 +1263,7 @@ def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PA
     if skip + size > SQL_MAX_ROWS:
         return {"error": f"past row {SQL_MAX_ROWS}: aggregate or add a WHERE instead of paging further"}
     with _LOCK:
-        shut = _lane_refusal(env, w.char)
+        shut = _lane_refusal(env, w.char, run_id)
     if shut:
         return {"error": shut}
     # The query outside the run's lock: lanes at once wait for no one's query
@@ -1253,6 +1275,8 @@ def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PA
         cols, rows, cut, err = [], [], False, str(e)
     read = _read_by(w.ro)
     with _LOCK:
+        if run_id and (shut := _lane_refusal(env, w.char, run_id)):
+            return {"error": shut}
         run = _count_query(env, w)
     if err is not None:
         return {"error": err}
@@ -1309,7 +1333,7 @@ def _count_query(env: dict, w: Workspace) -> dict:
     return run
 
 
-def _lane_refusal(env: dict, char: str) -> str | None:
+def _lane_refusal(env: dict, char: str, run_id: str | None = None) -> str | None:
     """Why the lane this call names can't take it (_lane_shut), None when
     the call names none or its lane is open. Call with _LOCK held."""
     if not LANE.get():
@@ -1318,7 +1342,7 @@ def _lane_refusal(env: dict, char: str) -> str | None:
     if run is None or run.get("pass") == "done":
         return (f"lane {LANE.get()}: {char} has no open run (the last one is finished); analysis_brief without "
                 "a lane opens a new one")
-    return _lane_shut(run, char)
+    return _lane_shut(run, char, run_id)
 
 
 def note_kb(env: dict, char: str) -> None:
@@ -1541,16 +1565,16 @@ def with_gold(cols: list[str], rows: list[tuple], definitions: dict) -> tuple[li
                                                        for r in rows]
 
 
-def metric(env: dict, char: str, query: dict, store=None) -> dict:
+def metric(env: dict, char: str, query: dict, store=None, *, run_id: str | None = None) -> dict:
     """query_metric: the semantic layer's answer, with its SQL and definitions."""
     from . import semantic
     from .sql import QueryError, as_text_cut
 
     w = workspace(env, char, store)
     with _LOCK:
-        shut = _lane_refusal(env, w.char)
+        shut = _lane_refusal(env, w.char, run_id)
     if shut:
-        return {"error": shut}
+        return {"error": shut, "refused": "lane"}
     try:  # outside the run's lock, as play_sql's
         got = semantic.run(w.layer(), w.metrics, query)
         err = None
@@ -1558,6 +1582,8 @@ def metric(env: dict, char: str, query: dict, store=None) -> dict:
         got, err = None, str(e)
     read = _read_by(w.metrics)
     with _LOCK:
+        if run_id and (shut := _lane_refusal(env, w.char, run_id)):
+            return {"error": shut, "refused": "lane"}
         _count_query(env, w)
     if err is not None:
         return {"error": err}

@@ -58,7 +58,7 @@ def site(tmp_path_factory):
     vl = D.VL(D.rows_for("full"))
     tmp = tmp_path_factory.mktemp("asof")
     kind = {"v": "server"}
-    mp.setattr(analysis, "answer", lambda env, name, tier: _analysis(kind["v"]))
+    mp.setattr(analysis, "answer", lambda env, name, tier, **kwargs: kind.get("answer") or _analysis(kind["v"]))
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp / "a"),
            "WOW_ITEMS": "off", "MODEL3D_CACHE_DIR": str(tmp / "c")}
@@ -178,4 +178,26 @@ def test_a_nudge_on_a_finding_to_revalidate_waits_in_one_line(site, pw, engine):
             "1 step is on hold until the next analysis judges its finding again.")
         assert not errors, errors
     finally:
+        b.close()
+
+
+def test_overview_and_analysis_show_the_current_route_when_saved_advice_is_historical(site, pw):
+    url, state = site
+    current = "Riverglades, step 76 (Gronok's Key)"
+    earlier = "Open the Riverglades guide at step 61."
+    state["answer"] = {**_analysis("client"), "current_route": current, "route_changed": True, "nudges": [],
+                       "findings": [{"key": "current-route", "title": "Earlier guide position", "text": earlier,
+                                     "action": None, "past": f"Earlier route advice. Polestar now points to {current}."}],
+                       "on_hold": [{"kind": "nudge", "reason": "earlier route", "text": earlier}]}
+    b, pg, errors = open_page(pw, "chromium", url, 1280)
+    try:
+        pg.get_by_text(f"Continue Polestar at {current}.").wait_for(timeout=30000)
+        assert earlier not in pg.locator("#home").inner_text()
+        show(pg)
+        assert pg.get_by_text(f"Current Polestar route: {current}.").is_visible()
+        assert earlier in pg.locator("#analysis .obslist").inner_text()
+        assert all(earlier not in text for text in pg.locator("#analysis .todos").all_text_contents())
+        assert not errors, errors
+    finally:
+        state.pop("answer")
         b.close()

@@ -58,6 +58,7 @@ class Position:
     step: int | None = None
     done: set = field(default_factory=set)
     log: set = field(default_factory=set)
+    inventory: dict | None = None  # bags and bank item IDs, None for each unread container
 
 
 def _route():
@@ -230,7 +231,12 @@ def facts(qid: int, pos: Position, *, level=None, dungeon: str | None = None, re
         sg = side_guide(qid, pos, ref)
         if sg:
             out["side_guide"] = sg
-    if qid not in pos.log:
+    if qid not in pos.log and qid not in pos.done:
+        containers = pos.inventory or {}
+        for item in forever.item_starters(qid):
+            where = next((k for k in ("bags", "bank") if item["id"] in (containers.get(k) or ())), None)
+            state = where or ("missing" if all(containers.get(k) is not None for k in ("bags", "bank")) else "unknown")
+            out.setdefault("starters", []).append({**item, "state": state})
         c = chain(qid, pos)
         if c["before"]:
             out["chain"] = c
@@ -265,10 +271,12 @@ def effort(f: dict, level: int) -> int:
     hard; an item to bring no creature or object gives is some effort. A
     route that gets there later than SOON_LEVELS makes doing it now at
     least some effort (a trip off the route)."""
+    starters = f.get("starters") or []
+    starter_effort = SOME if starters and not any(s["state"] in ("bags", "bank") for s in starters) else EASY
     r = f.get("route")
     if r and (r.get("level") or 0) <= level + SOON_LEVELS:
-        return SOME if r.get("group") else EASY
-    e = _foe_effort(f, level)
+        return SOME if r.get("group") else starter_effort
+    e = max(starter_effort, _foe_effort(f, level))
     left = 0
     if f.get("chain"):
         left += f["chain"]["before"] - f["chain"]["done"]
@@ -335,6 +343,11 @@ def says(f: dict, level: int) -> str:
             if nxt.get("in_log"):
                 part += " (in your log)"
         parts.append(part)
+    for item in f.get("starters") or []:
+        have = {"bags": "in your bags", "bank": "in your bank", "missing": "missing from your bags and bank",
+                "unknown": "ownership unconfirmed"}[item["state"]]
+        places = [s["name"] for s in item["sources"][:2]]
+        parts.append(f"starts from {item['name']} ({have})" + (f", from {', '.join(places)}" if places else ""))
     if f.get("dungeon"):
         parts.append(f"a dungeon quest: {f['dungeon']}")
     elif f.get("type") == GROUP and not (r and r.get("group")):

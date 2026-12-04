@@ -119,7 +119,12 @@ def run(env: dict, rows: list[dict], char: str, transcript: Path, spend_file: Pa
             return turn
 
         def tool(self, call, conv):
-            out = super().tool(call, conv)
+            try:
+                out = super().tool(call, conv)
+            except Exception:
+                # The repeat guard can stop a lane here, after the provider billed its turn.
+                line({"conversation": conv.lane or "synthesis", "tool": call.name, "error": True})
+                raise
             line({"conversation": conv.lane or "synthesis", "tool": call.name, "error": out[0][2]})
             return out
 

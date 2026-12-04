@@ -214,6 +214,16 @@ def test_draws_textured_with_geosets_and_attachments(draw):
     assert not [m for m in d.logs if "Refused" in m or "Content Security Policy" in m], d.logs
 
 
+def test_an_attached_item_waits_for_its_texture(draw):
+    recipe = dict(SCENE["recipe"])
+    item = next(a for a in recipe["attachments"] if a["model"] == FX.ITEM_M2)
+    recipe["attachments"] = [{**item, "textures": {"2": FX.MISSING_LAYER}}]
+    d = draw(recipe)
+    d.at(0)
+    assert FX.MISSING_LAYER in d.handle("missing")
+    assert not check(d, [((0.08, 0.7, 0.78), None, "no untextured mesh at the hand")])
+
+
 def test_material_layers_land_in_their_sections(draw):
     d = draw()
     m = SCENE["expect"]["material"]

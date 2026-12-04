@@ -168,5 +168,12 @@ def stdio(env=os.environ) -> int:
     from .server import Who, build_server
 
     server.LOG_TO[0] = sys.stderr  # stdout is the protocol's: the call log goes beside it
-    build_server(Who(base=context(env)), auth=None).run(transport="stdio", show_banner=False)
+    from wowstats import prebuilt, ui
+
+    app = ui.App({**env, "MCP_PUBLIC_URL": "", "MCP_AUTH": ""}, mcp_only=True)
+    ctx = context(env)
+    ctx.title, ctx.prepared = app.title, app.read_mcp
+    app.mcp_context = lambda: ctx
+    prebuilt.start(lambda: [app])
+    build_server(Who(base=ctx), auth=None).run(transport="stdio", show_banner=False)
     return 0

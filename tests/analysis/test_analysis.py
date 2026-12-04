@@ -232,7 +232,7 @@ NUDGE = {"text": "Run The Deadmines for the Smelting Pants", "where": "Westfall,
     ({}, True),  # zones, dungeons, items and levels are fine on /zogzog/
     ({"next_step": ""}, False),
     ({"where": "Westfall, with Someoneelse"}, False),  # another player
-    ({"text": "Kill Defias Pillager in Westfall"}, False),  # a creature from the records
+    ({"text": "Kill Defias Pillager in Westfall"}, True),  # a creature from the records
     ({"where": "You are in Westfall already"}, False),  # where the character is now
     ({"next_step": "Log in at 21:30 and go to Westfall"}, False),
     ({"next_step": "Go on Friday to Sentinel Hill"}, False),
@@ -240,7 +240,19 @@ NUDGE = {"text": "Run The Deadmines for the Smelting Pants", "where": "Westfall,
     ({"blocked_by": "1250 gold"}, False),  # a number above 100 typed by hand
 ])
 def test_shareable_actions(change, ok):
-    assert verify.shareable_action({**NUDGE, **change}, {"Defias Pillager", "Someoneelse"})[0] is ok
+    assert verify.shareable_action({**NUDGE, **change}, {"Someoneelse"}, {"Defias Pillager"})[0] is ok
+
+
+def test_a_refusal_names_the_word():
+    n = {**NUDGE, "where": "Westfall, with Someoneelse"}
+    assert verify.shareable_action(n, {"Someoneelse"}, set()) == (False, "where: the name 'Someoneelse' (a player)")
+
+
+def test_a_quest_giver_and_a_trainer_can_be_shared():
+    n = {**NUDGE, "text": "Talk to Gryan Stoutmantle", "where": "Train with Dink in Ironforge"}
+    creatures = {"Gryan Stoutmantle", "Dink"}
+    assert verify.shareable_action(n, set(), creatures) == (True, "")
+    assert verify.shareable_action(n, {"Dink"}, creatures) == (False, "where: the name 'Dink' (a player)")
 
 
 def test_banned_names_come_from_the_records(db, knowledge):
@@ -451,16 +463,38 @@ def test_a_recheck_on_the_same_data_adds_no_support(driven, rows, knowledge):
     assert same["findings"]["sessions-online"]["weight"] == grown["findings"]["sessions-online"]["weight"]
 
 
+def test_oversized_briefs_keep_whole_facts_and_named_lane(monkeypatch):
+    from wowstats.mcp import analysistools, tools
+
+    monkeypatch.setattr(auto, "RESULT_CHARS", 1100)
+    facts = [{"id": str(i), "rows": ["abc" * 100]} for i in range(8)]
+    lane = {"lane": "kill_speed", "facts": facts}
+    start = {"char": CHAR, "run": {"id": "r1"}, "intro": "instructions", "lane": lane}
+    header = analysistools.bounded_brief(start, {"restart": True})
+    assert header["intro"] == "instructions" and "lane" not in header
+    assert header["read_section"]["arguments"] == {"char": CHAR, "section": "lane"}
+    sub = {"char": CHAR, "run": "r1", "lane": lane}
+    args = {"char": CHAR, "lane": "kill_speed", "run": "r1", "section": "lane"}
+    read = []
+    while True:
+        page = analysistools.bounded_brief(sub, args)
+        assert tools._size(page) <= auto.RESULT_CHARS
+        read.extend(page["lane"]["facts"])
+        if "next_page" not in page:
+            break
+        args = page["next_page"]["arguments"]
+        assert args["run"] == "r1" and args["lane"] == "kill_speed"
+    assert read == facts
+    large = {"lane": {"facts": [{"id": "x", "rows": ["z" * 2000], "query": "q"}]}}
+    assert analysistools.bounded_brief(large, args)["lane"]["facts"][0]["query"] == "q"
+
+
 def test_a_run_survives_a_new_chat(driven):
     """Progress says where it stands; the brief and a lane fit a small
     context; the schema comes in pages; play_sql pages and truncates."""
     env, drive = driven
     b = drive.brief(env, CHAR, goals="Level fast, gear up.")
-    # The brief's characters and its lane's: text sent to a model. Owner's
-    # decision, 2026-12-02: the brief is held to the server's own tool-result
-    # cap (auto.RESULT_CHARS), since it carries the first lane whole and kill
-    # speed's, first since that day, is the largest (16,991 in
-    # test_ah_prices.py); the lane to 8,000. 11,696 and 2,919 here that day.
+    # The 16,991 characters measured on the auction fixture were the whole start brief.
     assert b["goals"] == "Level fast, gear up." and len(json.dumps(b)) <= auto.RESULT_CHARS
     assert len(json.dumps(b["lane"])) <= 8000
     s1 = drive.brief(env, CHAR, "schema")

@@ -7,15 +7,15 @@ maps to Forever's TraitDefinition IDs in Flavors/Forever/Talents.lua
 (between its GENERATED markers). The shipper's talent events carry that
 string; the server reads it back to talents with this table.
 
-Usage: uv run python tools/wowsims_talents.py <path to a wowsims/exporter checkout>
-Rewrites data/wowsims-talents.json. Rerun it when the addon's table moves
-(its "Source: wowsims/forever@..." line changes): a string saved by a newer
-addon whose trees grew is read up to what this table knows, and a digit past
-the end makes the reading unreadable rather than wrong (wowstats.wowsims).
+Usage: python tools/wowsims_talents.py EXPORTER SIM [--check]
+
+Read the trees at the repository's simulator pin. Check their positional IDs
+against the exporter's actual encoder before accepting a new table.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import subprocess
@@ -36,21 +36,41 @@ def parse(lua: str) -> tuple[str, dict[str, list[list[int]]]]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print(__doc__)
-        return 2
-    repo = Path(argv[1])
-    source, classes = parse((repo / "Flavors" / "Forever" / "Talents.lua").read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("exporter", type=Path)
+    parser.add_argument("sim", type=Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv[1:])
+    repo = args.exporter
+    _, encoded = parse((repo / "Flavors" / "Forever" / "Talents.lua").read_text(encoding="utf-8"))
+    pin = (OUT.parents[1] / "tools/item_effects/wowsims-forever-commit").read_text().strip()
+    if not re.fullmatch(r"[a-f0-9]{40}", pin):
+        raise ValueError("invalid WoWSims Forever pin")
+    source = f"wowsims/forever@{pin[:12]}"
+    classes = {}
+    for cls in encoded:
+        path = f"ui/sim/talents/trees/{cls.lower()}.json"
+        data = subprocess.check_output(["git", "-C", str(args.sim), "show", f"{pin}:{path}"])
+        classes[cls] = [[t["definitionId"] for t in tree["talents"]] for tree in json.loads(data)]
+        if classes[cls] != encoded[cls]:
+            print(f"{cls}: simulator and exporter disagree on talent positions", file=sys.stderr)
+            return 1
     commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short=12", "HEAD"], capture_output=True,
                             text=True, check=False).stdout.strip() or "unknown"
     if len(classes) != 9 or any(len(t) != 3 for t in classes.values()):
         print(f"unexpected table: {sorted(classes)}", file=sys.stderr)
         return 1
-    OUT.write_text(json.dumps({"about": "WowSimsExporter's Forever talent order (Flavors/Forever/Talents.lua): "
-                                        "class -> three trees -> TraitDefinition IDs, digit order of its "
-                                        "talent string. MIT, THIRD_PARTY.md.",
-                               "exporter": f"wowsims/exporter@{commit}", "sim": source, "classes": classes},
-                              indent=1) + "\n", encoding="utf-8")
+    doc = {"about": "WowSimsExporter's Forever talent order (Flavors/Forever/Talents.lua): "
+                    "class -> three trees -> TraitDefinition IDs, digit order of its talent string. "
+                    "MIT, THIRD_PARTY.md.",
+           "exporter": f"wowsims/exporter@{commit}", "sim": source, "classes": classes}
+    output = json.dumps(doc, indent=1) + "\n"
+    if args.check:
+        if OUT.read_text(encoding="utf-8") != output:
+            print(f"{OUT} differs from the pinned talent trees", file=sys.stderr)
+            return 1
+    else:
+        OUT.write_text(output, encoding="utf-8")
     print(f"{OUT}: {sum(len(r) for t in classes.values() for r in t)} talents, {source}")
     return 0
 

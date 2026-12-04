@@ -99,6 +99,66 @@ def before_a_rested_step(store: CountingStore) -> float:
     return at + ((time.time() - at) // 3600 + 1) * 3600 - 5
 
 
+@pytest.mark.parametrize("mcp_only", [False, True])
+def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch, tmp_path, mcp_only):
+    from concurrent.futures import ThreadPoolExecutor
+    from dataclasses import replace
+
+    from tests.mcp import fakes
+    from wowstats.mcp import tools
+    from wowstats.mcp.store import Store
+    from wowstats.plan import facts
+
+    app, page_store = full
+    app.mcp_only = mcp_only
+    with monkeypatch.context() as patch:
+        patch.setitem(app.env, "ANALYSIS_STATE_DIR", str(tmp_path))
+        assert app.prebuilt.path().name == ("answers-mcp-0.json" if mcp_only else "answers-full-0.json")
+    monkeypatch.setattr(facts, "store_for", lambda _env, like=None: page_store)
+    upstream = fakes.FakeStores()
+    try:
+        ctx = tools.Ctx(store=Store(vl_url=upstream.url), default_char=CHAR, bnet=False, who="fixture",
+                        env=app.env, prepared=app.read_mcp)
+        app.mcp_context = lambda: ctx
+        monkeypatch.setattr(tools, "STORED", ("levels", "gear", "deaths", "character_summary"))
+        mcp_answer = app.mcp_answer
+        during_build = []
+
+        def observe(tool, char):
+            if tool == "levels" and char == CHAR:
+                with monkeypatch.context() as reader, ThreadPoolExecutor(max_workers=1) as request:
+                    reader.setattr(ctx.store, "logs", lambda *a, **kw: pytest.fail("a prepared read queried events"))
+                    for early in ("character_summary", "deaths"):
+                        during_build.append((early, request.submit(tools.call, ctx, early, {}).result(timeout=5)))
+            return mcp_answer(tool, char)
+
+        monkeypatch.setattr(app, "mcp_answer", observe)
+        app.prebuilt.watched = True
+        with pytest.raises(tools.ToolError, match="Building"):
+            tools.call(ctx, "levels", {})
+        assert app.prebuilt.check() == "first build"
+        assert any(k.startswith("overview:") for k in app.prebuilt.answers) is (not mcp_only)
+        assert [tool for tool, _ in during_build] == ["character_summary", "deaths"]
+        for tool, answer in during_build:
+            assert answer == tools.call(ctx, tool, {})
+        expected = tools.call(replace(ctx, prepared=None), "levels", {"char": CHAR})
+        page_store.reads.clear()
+        monkeypatch.setattr(ctx.store, "logs", lambda *a, **kw: pytest.fail("an MCP call read events"))
+        assert tools.call(ctx, "levels", {}) == expected
+        assert tools.call(ctx, "levels", {"char": CHAR}) == expected
+        assert tools.call(ctx, "gear", {"char": CHAR})
+        with pytest.raises(tools.ToolError, match="unknown character"):
+            tools.call(ctx, "levels", {"char": "Wrong-Realm"})
+        with pytest.raises(tools.ToolError, match="rebuild"):
+            tools.call(replace(ctx, bnet=True), "levels", {})
+        assert not page_store.reads
+        app.prebuilt.changed()
+        with pytest.raises(tools.ToolError, match="Rebuilding"):
+            tools.call(ctx, "levels", {})
+    finally:
+        upstream.close()
+
+
 def test_a_plain_open_reads_no_store_once_built(full, run_app):
     app, store = full
     assert app.prebuilt.check() == "first build"

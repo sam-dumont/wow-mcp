@@ -589,7 +589,7 @@ def _lane_findings(call, brief: dict, lane: str | None = None, run: str | None =
     """One lane's work: a query, a finding on each known fact; the keys
     stored. With `lane` (and `run`), every call names them, as a subagent's."""
     scope = {"lane": lane, **({"run": run} if run else {})} if lane else {}
-    call("play_sql", {"query": "SELECT COUNT(*) AS n FROM levels", **({"lane": lane} if lane else {})})
+    assert "error" not in call("play_sql", {"query": "SELECT COUNT(*) AS n FROM levels", **scope})
     keys = []
     for f in (x for x in brief["facts"] if "unknown" not in x):
         col, fmt = first_cell(f)
@@ -656,6 +656,47 @@ def test_two_lanes_handed_in_out_of_order_at_once(demo):
     assert {each[x]["state"] for x in order[2:]} == {"open"}
     # A client that names no lane goes on as before: the first lane still open.
     assert call("analysis_brief", {})["next"]["lane"] == order[2]
+
+
+def test_lanes_driven_as_the_skill_says_through_the_tool_schemas(demo):
+    from jsonschema import Draft202012Validator
+
+    _, invoke = demo()
+
+    def call(name, args):
+        Draft202012Validator(tools.BY_NAME[name].input_schema).validate({"char": D.CHAR, **args})
+        return invoke(name, args)
+
+    start = call("analysis_brief", {})
+    run = start["run"]["id"]
+    lids = [x.split(":")[0] for x in start["lanes"][:2]]
+
+    def work(lid):
+        scope = {"lane": lid, "run": run}
+        brief = call("analysis_brief", {"section": "lane", **scope})["lane"]
+        assert "result" in call("query_metric", {"metrics": ["deaths"], **scope})
+        keys = _lane_findings(call, brief, lid, run)
+        assert keys
+        return call("analysis_submit", {"pass": "lane", "answer": {
+            "lane": lid, "read": f"read {lid}", "findings": keys}, **scope})
+
+    results = _at_once({lid: lambda lid=lid: work(lid) for lid in lids})
+    assert all(results[lid]["accepted"] for lid in lids)
+    each = call("analysis_progress", {})["run"]["lanes"]["each"]
+    assert [row["lane"] for row in each if row["state"] == "handed in"] == lids
+
+
+def test_a_lane_call_for_another_run_is_refused_and_names_both_runs(demo):
+    _, call = demo()
+    start = call("analysis_brief", {})
+    scope = {"lane": start["next"]["lane"], "run": "20000101T000000Z"}
+    before = call("analysis_progress", {})["run"]["lanes"]
+    why = call("analysis_brief", {"section": "lane", **scope})["why"]
+    assert scope["run"] in why and start["run"]["id"] in why
+    assert call("analysis_brief", {"section": "schema", **scope})["why"] == why
+    assert call("play_sql", {"query": "SELECT 1", **scope})["error"] == why
+    assert call("query_metric", {"metrics": ["deaths"], **scope})["error"] == why
+    assert call("analysis_progress", {})["run"]["lanes"] == before
 
 
 def test_every_lane_at_once_leaves_the_bytes_of_the_run_lane_by_lane(demo, tmp_path, monkeypatch):

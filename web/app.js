@@ -310,21 +310,30 @@ function httpError(r, body) {
   e.status = r.status;
   return e;
 }
-async function getJSON(url) {
+async function getJSON(url, { current, waiting } = {}) {
   if (SEALED) return JSON.parse(new TextDecoder().decode(await fetchSealed(url)));
   const release = hold();
   try {
-    const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-    let body = null;
-    try { body = await r.json(); } catch (e) { body = null; }
-    if (!r.ok) {
+    let delay = 0;
+    for (;;) {
+      const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      let body = null;
+      try { body = await r.json(); } catch (e) { body = null; }
+      if (r.ok) return body;
+      if (current && r.status === 503 && body?.rebuilding) {
+        if (!current()) return null;
+        if (waiting) waiting(body.line);
+        delay = Math.max(Number(r.headers.get('Retry-After')) || 5, Math.min(30, delay * 2));
+        await new Promise(resolve => setTimeout(resolve, Math.max(1, delay) * 1000));
+        if (!current()) return null;
+        continue;
+      }
       // A login in front (reverse proxy, OIDC) answers a lapsed session with a
       // redirect fetch can't follow across origins: reload so the browser logs in.
       if (r.type === 'opaqueredirect' || r.status === 0) location.reload();
-      if (r.status === 503 && body && body.rebuilding) rebuilding(body, r);
+      if (r.status === 503 && body && body.rebuilding) rebuilding(body, r, url);
       throw httpError(r, body);
     }
-    return body;
   } finally {
     release();
   }
@@ -335,8 +344,9 @@ window.wowGetJSON = getJSON;
 // a 503 with Retry-After): one placeholder in place of the tabs' content,
 // the server's own line, asked again after Retry-After, and the page drawn
 // again once the answers are in. The header and the tabs stay.
-const rebuild = { el: null, timer: null, release: null };
-function rebuilding(body, r) {
+const rebuild = { el: null, timer: null, release: null, pending: new Set() };
+function rebuilding(body, r, url) {
+  rebuild.pending.add(url);
   if (!rebuild.el) {
     rebuild.el = h('section', { id: 'rebuilding', class: 'plate banner rebuildbox', role: 'status', 'aria-live': 'polite' });
     const first = $('#home') || $('#main');
@@ -346,22 +356,28 @@ function rebuilding(body, r) {
   document.body.classList.add('rebuilding');
   const since = body.since ? ` Started at ${timeFmt.format(new Date(body.since))}.` : '';
   fill(rebuild.el, h('h1', { text: 'Rebuilding' }), h('p', { text: body.line + since }));
-  clearTimeout(rebuild.timer);
   const wait = Math.max(1, Number(r.headers.get('Retry-After')) || 5);
-  rebuild.timer = setTimeout(rebuildCheck, wait * 1000);
+  if (rebuild.timer === null) rebuild.timer = setTimeout(rebuildCheck, wait * 1000);
 }
 async function rebuildCheck() {
   let r = null;
   let body = null;
+  // The saved spec, character and other panels can finish at different
+  // stages. Only a response for the URL that failed clears that wait.
+  const url = rebuild.pending.values().next().value;
   try {
-    // The character's own answer (the roster isn't held while the set builds).
-    const url = state.char ? api('char', { name: state.char }) : api('chars');
     r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     try { body = await r.json(); } catch (e) { body = null; }
   } catch (e) { r = null; }
-  if (r && r.status === 503 && body && body.rebuilding) return rebuilding(body, r);
+  rebuild.timer = null;
+  if (r && r.status === 503 && body && body.rebuilding) return rebuilding(body, r, url);
   if (!r || !r.ok) {  // offline, or the server's own failure: asked again, the page says the rest
     rebuild.timer = setTimeout(rebuildCheck, 5000);
+    return;
+  }
+  rebuild.pending.delete(url);
+  if (rebuild.pending.size) {
+    rebuild.timer = setTimeout(rebuildCheck, 0);
     return;
   }
   rebuild.el.remove();
@@ -1560,14 +1576,14 @@ function renderMetaFull(a) {
 async function loadMeta(name) {
   const current = latestRequest('meta');
   try {
-    const a = await getJSON(api('meta', { name }));
+    const a = await getJSON(api('meta', { name }), { current });
     if (current()) renderMetaFull(a);
   } catch (e) { /* the paragraph stays */ }
 }
 
 // ------------------------------------------------------------ gear advice
 
-// ForeverDB.net's weights, scored by the server (/api/gear): per slot the
+// The server scores the active profile (/api/gear): per slot the
 // best item at this level and the next one coming, then the upgrades in order.
 
 const specKey = (c) => `wow-gear-spec:${c}`;
@@ -1639,6 +1655,14 @@ function feasible(u, level) {
   // The recipe: a pattern in the bags to learn, or one still to find.
   const rc = gates.find((g) => ['trainer_recipe', 'learn', 'recipe', 'check_recipe'].includes(g.kind));
   const labels = { trainer_recipe: 'Visit trainer', learn: 'Learn pattern', recipe: 'Recipe needed', check_recipe: 'Check recipe' };
+  const action = u.acquisition?.kind === 'ah' && !ahOf(u) ? { kind: 'plan' } : u.acquisition;
+  if (!lv && action?.kind === 'pair') {
+    return { now: false, text: 'Needs both items', title: `The displayed gain also needs ${action.requires_item || 'the other hand'}.` };
+  }
+  if (!lv && action?.immediate) return { now: true, text: 'Now', title: 'The current gear and acquisition records cover this upgrade.' };
+  if (!lv && !sk && !rc && action?.kind === 'plan') {
+    return { now: true, text: 'To acquire', title: 'Wearable at your level. Check the source and its requirements.' };
+  }
   if (!lv && !sk && !rc) {
     return { now: true, text: 'Now', title: buy ? `Made by ${professionRank(buy.profession, buy.need)}: buy it from a crafter or the auction house.` : 'You can get and wear it now.' };
   }
@@ -1652,7 +1676,7 @@ function feasible(u, level) {
 }
 function feasEl(u, level) {
   const f = feasible(u, level);
-  return h('span', { class: 'pill' + (f.now ? ' now' : ''), text: f.text, title: f.title });
+  return h('span', { class: 'pill' + (f.text === 'Now' ? ' now' : ''), text: f.text, title: f.title });
 }
 
 // Where an item comes from, as a group: what you already hold, one dungeon
@@ -1663,10 +1687,11 @@ const HELD = { bags: 'In your bags: equip it', bank: 'In your bank: take it out 
 // yesterday. An item with no fresher listing has no "ah" source at all.
 // A page built a while ago counts the days again: older than yesterday, not shown.
 const ahAge = (s) => (s.seen_day ? Math.floor((Date.now() - new Date(`${s.seen_day}T00:00:00`).getTime()) / 864e5) : s.seen_days_ago);
-const ahOf = (u) => ((u && u.sources) || []).find((s) => s.kind === 'ah' && ahAge(s) <= 1) || null;
+const recentListing = (s) => [0, 1].includes(ahAge(s));
+const ahOf = (u) => ((u && u.sources) || []).find((s) => s.kind === 'ah' && recentListing(s)) || null;
 function primarySource(u) {
-  // Gear puts the selected route first. A saved page can outlive its listing.
-  return (u.sources || []).find((s) => s.kind !== 'ah' || ahAge(s) <= 1) || null;
+  const sources = (u.sources || []).filter((s) => s.kind !== 'ah' || recentListing(s));
+  return sources.find((s) => s.kind === u.acquisition?.kind) || sources[0] || null;
 }
 function sourceGroup(s) {
   if (!s) return { key: 'other', title: 'Elsewhere', kind: 'other' };
@@ -1692,7 +1717,7 @@ function priceText(copper) {
   const g = Math.floor(copper / 10000), sv = Math.floor((copper % 10000) / 100), c = copper % 100;
   return [g ? `${fmtNum(g)}g` : '', sv ? `${sv}s` : '', c && !g ? `${c}c` : ''].filter(Boolean).join(' ') || '0c';
 }
-const SEEN = ['on sale today', 'on sale yesterday'];
+const SEEN = ['seen today', 'seen yesterday'];
 // The price, its share of your gold, when it was listed, and "cheap" when
 // it costs at most what you net in a level.
 function ahEl(sr) {
@@ -1701,8 +1726,8 @@ function ahEl(sr) {
   const share = sr.gold_share_pct !== null && sr.gold_share_pct !== undefined
     ? ` (${sr.gold_share_pct < 1 ? '<1' : Math.round(sr.gold_share_pct)}% of your gold)` : '';
   const mount = sr.mount_share_pct ? `${sr.mount_share_pct < 1 ? 'Under 1' : Math.round(sr.mount_share_pct)}% of the gold your riding training still needs` : null;
-  return h('span', { class: 'src' }, 'Auction House, ', h('b', { class: 'ahprice', text: priceText(sr.price_copper), title: mount }), share,
-    `, ${SEEN[ahAge(sr)] || 'on sale'}${sr.seen_day ? ' (' + sr.seen_day + ')' : ''}`, sr.cheap ? h('span', { class: 'pill cheap', text: 'cheap' }) : null,
+  return h('span', { class: 'src' }, 'Auction House, ', h('b', { class: 'ahprice', text: priceText(sr.price_copper), title: ['Lowest unit buyout observed that day', mount].filter(Boolean).join('. ') }), share,
+    `, ${SEEN[ahAge(sr)] || 'seen in a scan'}${sr.seen_day ? ' (' + sr.seen_day + ')' : ''}`, sr.cheap ? h('span', { class: 'pill cheap', text: 'cheap' }) : null,
     sr.affordable === false ? h('span', { class: 'sub', text: ' (more than you have)' }) : null);
 }
 
@@ -1768,7 +1793,7 @@ function craftPlan(sr) {
 
 function sourceEl(sr, level, ah) {
   if (HELD[sr.kind]) return h('span', { class: 'src', text: HELD[sr.kind] });
-  if (sr.kind === 'ah') return ahAge(sr) <= 1 ? ahEl(sr) : h('span', { class: 'src', text: 'Auction House listing expired' });
+  if (sr.kind === 'ah') return recentListing(sr) ? ahEl(sr) : h('span', { class: 'src', text: 'Auction House listing expired' });
   if (sr.kind === 'quest') {
     const chain = sr.part && sr.part.length === 2 && sr.part[1] > 1 ? ` · ${sr.part[0]} of ${sr.part[1]}` : '';
     // What the quest really takes (wowstats/questwork.py says): the route's
@@ -1866,7 +1891,7 @@ function bisCmp(x, y) {
 // number, so the colour is never the only signal. Colours: --bis-* in base.css.
 // Whose weights every score and badge uses (wowstats/gear.py CREDIT): shown
 // wherever a score is, with the link.
-const WEIGHTS_CREDIT = { text: 'Weights: ForeverDB.net', url: 'https://foreverdb.net' };
+const WEIGHTS_CREDIT = { text: 'Weights from wow-stats', url: 'https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md' };
 function creditEl(src, mode) {
   const c = src && src.url ? src : WEIGHTS_CREDIT;
   return h('span', { class: 'wcredit' }, mode ? `${mode} · ` : '',
@@ -1963,7 +1988,8 @@ function choose(a) {
   }
   const out = new Map();
   for (const [k, list] of by) {
-    list.sort((x, y) => (feasible(y, a.level).now - feasible(x, a.level).now) || bisCmp(x, y) || (rankOf(y) - rankOf(x)));
+    const actionable = (u) => Boolean(u.acquisition?.immediate && (u.acquisition.kind !== 'ah' || ahOf(u)));
+    list.sort((x, y) => actionable(y) - actionable(x) || (feasible(y, a.level).now - feasible(x, a.level).now) || bisCmp(x, y) || (rankOf(y) - rankOf(x)));
     const best = list[0];
     const sig = (u) => {
       const s = primarySource(u) || {};
@@ -2058,7 +2084,7 @@ function compareEl(u, a, alts, onPick) {
   const kids = [
     h('div', { class: 'cmphead' },
       h('h3', {}, h('span', { class: 'gainbig', text: upText(u) })),
-      h('span', { class: 'pill' + (f.now ? ' now' : ''), text: f.now ? 'Now' : f.text, title: f.title }),
+      h('span', { class: 'pill' + (f.text === 'Now' ? ' now' : ''), text: f.text, title: f.title }),
       creditEl(a.source, a.mode && a.mode.label),
       h('button', { type: 'button', class: 'cmpclose', 'aria-label': 'Close the comparison', text: '×' })),
     pairEl(u, a),
@@ -2099,7 +2125,7 @@ function openCompare(u, anchor, a) {
   const same = (x) => x.item_id === u.item_id && ((x.with && x.with.item_id) || 0) === ((u.with && u.with.item_id) || 0);
   const alts = pick ? [pick.best, ...pick.alts].filter((x) => !same(x)).slice(0, 2) : [];
   const box = compareEl(u, a, alts, (x) => openCompare(x, anchor, a));
-  const lo = leftOutOf(a, u.slot);
+  const lo = leftOutOf(a, u);
   if (lo) box.append(h('p', { class: 'sub leftout', text: lo.detail }));
   if (anchor.tagName === 'LI') box.classList.add('inrow');
   anchor.after(box);
@@ -2122,6 +2148,9 @@ function dollBadges(slots, src, mode, badges) {
     const li = document.querySelector(`#gear .slot[data-slot="${sl.slot}"]`);
     const st = sl.standing;
     const frame = li && li.querySelector('.ifr');
+    if (sl.current?.random_suffix && sl.current.score == null && frame) {
+      li.querySelector('.imeta').after(h('span', { class: 'ibis ibisline', text: 'Suffix stats unknown' }));
+    }
     // Nothing for the slot matters much (gear.py mark_negligible): no badge,
     // the plain line under the item unless the slot's best already says it.
     if (st && st.negligible && li && !sl.best && !li.classList.contains('empty')) {
@@ -2160,7 +2189,7 @@ function scoringControls(a) {
   const md = a.mode || { key: 'lvl', label: 'Leveling', choices: [] };
   if (STATIC) {
     return [h('span', { class: 'specpick', text: `Scored for ${a.spec.label}` }),
-      h('span', { class: 'specpick', text: `${md.label} weights` })];
+      h('span', { class: 'specpick', text: `${md.label} mode` })];
   }
   // "Automatic" drops the page's own choice: Polestar's setting, the
   // player's pick or the class default decide again.
@@ -2173,8 +2202,8 @@ function scoringControls(a) {
     saveSpec(a.char, sel.value);
     loadAdvice(a.char);
   });
-  // Leveling (the default), PvP or PvE: ForeverDB's three weight tables.
-  const msel = h('select', { id: 'gearmode', 'aria-label': 'Weights for' },
+  // The server exposes Leveling during the climb and the two endgame modes at 60.
+  const msel = h('select', { id: 'gearmode', 'aria-label': 'Gear mode' },
     (md.choices || []).map((c) => h('option', { value: c.key, text: c.label, selected: c.key === md.key })));
   msel.addEventListener('change', async () => {
     if (state.char !== a.char) return;
@@ -2183,7 +2212,7 @@ function scoringControls(a) {
     if (current()) loadAdvice(a.char);
   });
   // PvP rewards (honor rank and battleground reputation gear): counted or
-  // not; always counted in the PvP weights, so the box is ticked and locked there.
+  // not; always counted in PvP mode, so the box is ticked and locked there.
   const pr = a.pvp_rewards || { on: false, forced: false };
   const pbox = h('input', { type: 'checkbox', id: 'gearpvp', checked: !!pr.on, disabled: !!pr.forced });
   pbox.addEventListener('change', async () => {
@@ -2194,10 +2223,11 @@ function scoringControls(a) {
   });
   const pvpPick = h('label', {
     class: 'specpick pvppick',
-    title: pr.forced ? 'PvP weights: PvP rewards always count, and they are easy' : 'Honor rank and battleground reputation gear',
+    title: pr.forced ? 'PvP mode: PvP rewards always count, and they are easy' : 'Honor rank and battleground reputation gear',
   }, pbox, h('span', { text: 'PvP rewards' }));
   return [h('label', { class: 'specpick' }, h('span', { text: 'Scored for' }), sel),
-    h('label', { class: 'specpick' }, h('span', { text: 'Weights' }), msel), pvpPick];
+    md.choices?.length === 1 ? h('span', { class: 'specpick', text: md.label }) :
+      h('label', { class: 'specpick' }, h('span', { text: 'Mode' }), msel), pvpPick];
 }
 
 // One short line for where an upgrade comes from: the kind, the place, and
@@ -2279,7 +2309,8 @@ function renderAdvice(a) {
     const row = body.querySelector(`[data-up="${p.best.slot}-${p.best.item_id}"]`);
     if (row && !body.querySelector('#' + id)) row.id = id;
   }
-  const none = a.slots.filter((sl) => !sl.best && !sl.next && sl.current).map((sl) => sl.slot_name);
+  const none = a.slots.filter((sl) => !sl.best && !sl.next && sl.current &&
+    !(sl.current.random_suffix && sl.current.score == null)).map((sl) => sl.slot_name);
   // The BiS counts gear nobody says where to get (wowstats/gear.py
   // unsourced; owner 2026-11-24), and gear only a reputation or a PvP rank
   // gives out of reach, and long shots (item_effort): listed apart, with its source or "where: unknown", never
@@ -2473,7 +2504,7 @@ const pairSlot = (a, u) => a.slots.find((sl) => sl.slot === (slotKey(u) === 'Wea
 // and on the auction house its price against your gold and one action.
 function bisEl(b, a) {
   const s = primarySource(b);
-  const cost = b.cost ? h('span', { class: 'bcost' }, b.cost.says, ' ', h('b', { text: b.cost.action })) : null;
+  const cost = b.cost && ahOf(b) ? h('span', { class: 'bcost' }, b.cost.says, ' ', h('b', { text: b.cost.action })) : null;
   const partner = b.with && b.with.item_id ? h('span', { class: 'sub', text: `with ${b.with.name || 'item ' + b.with.item_id} (${(b.with.slot_name || '').toLowerCase()})` }) : null;
   return [itemChip(b), partner, effortEl(b),
     s && s.kind !== 'ah' ? sourceEl(s, a.level) : null,
@@ -2497,13 +2528,15 @@ function pairEl(u, a, tag) {
     mine ? h('span', { class: 'pairwhy', text: `Your pick is ${p.says}` }) : null);
 }
 // The better item a reach rule left out of a slot's badge (gear.py left_out), or null.
-function leftOutOf(a, slot) {
-  const sl = (a.slots || []).find((x) => x.slot === slot);
+// Matched by the row's key, not its slot number: two trinkets or rings share
+// a row, and the upgrade can go to the other one of the pair.
+function leftOutOf(a, u) {
+  const sl = (a.slots || []).find((x) => x.left_out && slotKey(x) === slotKey(u));
   return (sl && sl.left_out) || null;
 }
 // Its line in the upgrade table: the item and its own reason (the rule is the caption's).
-function leftOutEl(a, slot) {
-  const lo = leftOutOf(a, slot);
+function leftOutEl(a, u) {
+  const lo = leftOutOf(a, u);
   return lo ? h('div', { class: 'sub leftout', text: lo.says }) : null;
 }
 
@@ -2545,7 +2578,7 @@ function bySlot(a, picks) {
       h('td', { class: 'gain' }, upText(u)),
       h('td', {}, feasEl(u, a.level)),
       h('td', { class: 'srccell' }, s ? h('details', { class: 'srcmore' }, h('summary', { text: srcShort(s) }), sourceEl(s, a.level, ahOf(u))) : '', effortEl(u),
-        leftOutEl(a, u.slot)));
+        leftOutEl(a, u)));
     // The best in slot under the pick only when it is another item, folded:
     // the pick's own badge already says BiS when it is the same.
     let pair = pairEl(u, a, 'td');
@@ -2578,7 +2611,7 @@ function bySlot(a, picks) {
       h('td', { class: 'gain', text: 'nothing better in reach' }),
       h('td'),
       h('td', { class: 'srccell' }, h('details', { class: 'srcmore bismore' }, h('summary', { class: 'bismark', text: 'BiS out of reach' }),
-        ...bisEl(sl.bis, a)), leftOutEl(a, sl.slot))));
+        ...bisEl(sl.bis, a)), leftOutEl(a, sl))));
   }
   return h('div', { class: 'tablewrap' }, h('table', { class: 'byslot' },
     h('thead', {}, h('tr', {}, ['Slot', 'Worn', 'Your pick', 'Gain', 'Opens', 'Source'].map((t) => h('th', { text: t })))),
@@ -2598,7 +2631,12 @@ async function loadAdvice(name) {
   const mode = unsavedMode.get(name) || '';
   const pvp = unsavedPvp.has(name) ? (unsavedPvp.get(name) ? '1' : '0') : '';
   try {
-    const a = await getJSON(api('gear', STATIC ? { name } : { name, spec, mode, pvp }));
+    const a = await getJSON(api('gear', STATIC ? { name } : { name, spec, mode, pvp }), {
+      current, waiting: line => {
+        const box = $('#advice');
+        if (box) fill(box, h('p', { role: 'status', text: line }));
+      },
+    });
     if (current()) renderAdvice(a);
   } catch (e) {
     const box = $('#advice');
@@ -3891,6 +3929,7 @@ function renderAnalysis(a, name) {
   const run = a.last_analysis;
   const kids = [...head];
   if (!st) { const old = staleLine(a.age); if (old) kids.push(old); }
+  if (a.current_route) kids.push(h('p', { class: 'cnote', text: `Current Polestar route: ${a.current_route}.` }));
   const ns = a.nudges || [];
   // A finding about a level already left (`past`) is an observation, whatever its action.
   const heldF = (a.findings || []).filter((f) => f.action && !f.past && heldText(f));
@@ -3913,7 +3952,7 @@ function renderAnalysis(a, name) {
   if (missing.length) kids.push(h('p', { class: 'cnote unjudged', text: `Not judged in this analysis: ${missing.map((m) => m.title).join(', ')}. `
     + `${missing.length === 1 ? 'That part' : 'Those parts'} didn't finish; the next analysis tries again.` }));
   // A finding marked to revalidate: its action waits for the next analysis.
-  const held = (a.on_hold || []).filter((x) => x.kind === 'nudge').length;
+  const held = (a.on_hold || []).filter((x) => x.kind === 'nudge' && !x.reason).length;
   if (heldF.length || held) {
     kids.push(h('h3', { text: 'On hold until the next analysis' }),
       heldF.length ? h('ol', { class: 'findings held todos' }, heldF.map((f) => card({ held: true, title: f.title,
@@ -4143,7 +4182,7 @@ function renderPrices(p, err) {
   const el = $('#prices');
   if (!el) return;
   el.hidden = false;
-  if (err) { fill(el, h('p', { class: 'note', text: `Your Auctionator scans are unavailable: ${err}.` })); return; }
+  if (err) { fill(el, h('p', { class: 'note', text: `Auctionator scans are unavailable: ${err}.` })); return; }
   if (!p || !p.total) {
     fill(el, h('p', { class: 'note', text: 'No prices yet. Scan the auction house with Auctionator, then /reload.' }));
     return;
@@ -4162,7 +4201,7 @@ function renderPrices(p, err) {
   };
   search.addEventListener('input', show);
   fill(el, h('details', { class: 'm ahbox' },
-    h('summary', {}, h('span', { class: 'ahsum', text: `Your Auctionator scans: ${fmtNum(p.total)} items, last scan ${day(p.last_scan + 'T12:00:00')}` })),
+    h('summary', {}, h('span', { class: 'ahsum', text: `Auctionator scans: ${fmtNum(p.total)} items, last scan ${day(p.last_scan + 'T12:00:00')}` })),
     search, list));
   show();
 }
@@ -4422,9 +4461,11 @@ const MOVE_KIND = {
 function analysisMoves(an) {
   if (!an || !Array.isArray(an.nudges)) return [];
   const at = an.last_analysis && an.last_analysis.at;
-  return an.nudges.map((n) => ({ kind: 'analysis', link: '#analysis', title: n.text,
+  const route = an.route_changed && an.current_route
+    ? [{ kind: 'analysis', link: '#analysis', title: `Continue Polestar at ${an.current_route}.` }] : [];
+  return route.concat(an.nudges.map((n) => ({ kind: 'analysis', link: '#analysis', title: n.text,
     detail: [n.where ? `Where: ${n.where}.` : null, n.blocked_by ? `Blocked by: ${n.blocked_by}.` : null].filter(Boolean).join(' ') || null,
-    action: n.next_step || null, from: at ? `from your analysis, ${day(at)}` : 'from your analysis' }));
+    action: n.next_step || null, from: at ? `from your analysis, ${day(at)}` : 'from your analysis' })));
 }
 function sourceLine(src) {
   if (!src) return null;
@@ -4515,7 +4556,7 @@ function moveEl(mv, nowZone) {
     // The meta's enchant for each bare slot (wowstats/classmeta.py), when it names one.
     const ens = (mv.enchants || []).filter((e) => e.name);
     why = [h('span', { class: 'mitems' }, ...(mv.items || []).flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
-      ens.length ? h('span', {}, ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name])) : null,
+      ens.length ? h('span', {}, ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name, e.note ? ` (${e.note})` : ''])) : null,
       mv.action ? h('span', { class: 'mact', text: mv.action }) : null];
   } else if (mv.kind === 'prep') {
     // Before an event (wowstats/news.py): what, where (the first quest),
@@ -4678,7 +4719,7 @@ function sessionMove(mv, nowZone) {
     // The bare slots' items, and the meta's enchant for each when it names one (as moveEl).
     const ens = (mv.enchants || []).filter((e) => e.name);
     where = h('span', {}, h('span', {}, ...mv.items.flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
-      ens.length ? h('span', { class: 'sub' }, '. ', ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name])) : null);
+      ens.length ? h('span', { class: 'sub' }, '. ', ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name, e.note ? ` (${e.note})` : ''])) : null);
   }
   const title = mv.kind === 'upgrade' && mv.item ? itemWithLink(mv.item) : h('span', { class: 'mtitle', text: mv.title || mv.text });
   return h('li', { class: 'smove k-' + mv.kind },
@@ -5435,8 +5476,10 @@ function renderSourceVersions(config) {
   add('ForeverDB.net item sources', v.foreverdb?.data_version);
   add('ForeverDB.net addon', v.foreverdb?.addon_version);
   add('ForeverDB.net client', v.foreverdb?.build);
-  add('ForeverDB.net stat weights', v.foreverdb?.weights_data_version);
-  add('Stat weights fetched', v.foreverdb?.weights_fetched);
+  add('Gear model · client build', v.gear_weights?.client_build);
+  add('Gear model · specs', v.gear_weights?.specs);
+  add('ForeverDB.net set bonuses', v.foreverdb?.weights_data_version);
+  add('Set bonuses fetched', v.foreverdb?.weights_fetched);
   add('ForeverDB.net fingerprint', v.foreverdb?.fingerprint);
   add('Oldest KB statement review', v.kb_statement_reviews?.oldest);
   add('Newest KB statement review', v.kb_statement_reviews?.newest);
@@ -5543,9 +5586,10 @@ async function newsCheck() {
   const release = hold();
   try {
     // Its own fetch, not getJSON: a lapsed login must not reload the page.
-    const r = await fetch(api('char', { name }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const url = api('char', { name });
+    const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     const d = r.ok || r.status === 503 ? await r.json() : null;
-    if (r.status === 503 && d && d.rebuilding) rebuilding(d, r);  // new data: the page waits for its rebuild
+    if (r.status === 503 && d && d.rebuilding) rebuilding(d, r, url);  // new data: the page waits for its rebuild
     else if (r.ok && d && current() && news.shown && newsSig(d) !== news.shown) newsShow();
   } catch (e) { /* offline or logged out: the next check asks again */ }
   release();

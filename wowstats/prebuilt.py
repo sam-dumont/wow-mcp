@@ -144,7 +144,7 @@ BUILDER = False
 # choices they were built from are the saved ones. The gear page's own
 # answers carry their mode and toggle in their key. `facts`: the analysis'
 # fact pack, whose gear facts are scored under the saved mode and toggle.
-CHOICE = ("overview", "dungeons", "plan", "meta", "facts")
+CHOICE = ("overview", "dungeons", "plan", "meta", "facts", "mcp")
 # The state files the analysis' facts read (wowstats.gearmode: the gear mode
 # and PvP toggle the gear advice is scored under): the facts' stamp is these,
 # not the kept analyses or plans (Prebuilt.inputs_now, _stale).
@@ -259,6 +259,10 @@ def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "prebuilt:", *a, flush=True)
 
 
+class Superseded(Exception):
+    """An upload arrived after this build started. Its remaining work cannot be served."""
+
+
 class Build:
     """One build under way, as one record swapped in one assignment: its
     answers so far (each served as soon as it is in, ui.App.page_answers),
@@ -334,7 +338,8 @@ class Prebuilt:
         env = self.app.env
         d = (env.get("ANALYSIS_STATE_DIR") or env.get("WOW_STATE_DIR") or "").strip()
         account = getattr(self.app.store, "account_id", 0) or 0
-        return Path(d) / f"answers-{self.app.view}-{account}.json" if d else None
+        view = "mcp" if getattr(self.app, "mcp_only", False) else self.app.view
+        return Path(d) / f"answers-{view}-{account}.json" if d else None
 
     def version(self) -> list:
         """What a set read back must have been built with: the release, the
@@ -726,13 +731,21 @@ class Prebuilt:
                 else:
                     self.build = Build(stamp, BUILD_LINE.get(why, "changed"), why)  # one assignment: a new record
                     with timebounds.windows() as edge:
-                        self.answers = self.app.page_answers()
+                        answers = self.app.page_answers()
+                    if gen != self.app.generation():
+                        raise Superseded
+                    self.answers = answers
                     self.mark, self.built_at, self.gen, self.inputs, self.hide = mark, now, gen, inputs, hide
                     self.stamp, self.expected = stamp, len(self.answers)
+                    self._since = None  # the next upload starts its own wait, even if nobody polled this set
                     self.build = None  # the set is in: served from here
                     # The next UTC day too: news' coming-up days and the other
                     # dated parts (data_mark carries the day).
                     self.until = min(edge[0], (now // 86400 + 1) * 86400)
+            except Superseded:
+                self.build, self.replacing, self.error = None, None, None
+                WAKE.set()
+                return why
             except Exception as e:
                 # A store down mid-build (or a bug): the last set stays, marked
                 # stale, and the page stops waiting for this build (rebuilding).
@@ -857,7 +870,7 @@ def _rested(d: dict, now: float) -> dict:
 
 def _ages(x, now: float):
     """Every auction house "days ago" in `x` from its scan time (`seen_t`),
-    and the words made from it: "on sale today", "(yesterday)". A new object
+    and the words made from it: "seen today", "(yesterday)". A new object
     where something moved, `x` itself where nothing did."""
     from wowstats import ahsource, crafting
 
@@ -883,6 +896,12 @@ def _ages(x, now: float):
                     for f, v in out.items():
                         if isinstance(v, str) and words(old) in v:
                             out[f] = v.replace(words(old), words(age))
+    # An Overview move quotes the listing in its text and keeps the scan timestamp in its source.
+    source = x.get("source")
+    if (isinstance(source, dict) and source.get("kind") == "ah" and out["source"] is not source
+            and isinstance(out.get("text"), str) and "seen_days_ago" in source):
+        out["text"] = out["text"].replace(ahsource.seen_text(source["seen_days_ago"]),
+                                          ahsource.seen_text(out["source"]["seen_days_ago"]))
     # A craft's plan (crafting.gear_plan): its "buy it" quote and its line.
     for q in ("buy", "estimate"):
         was, now_q = x.get(q), out.get(q)

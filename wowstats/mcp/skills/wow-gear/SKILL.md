@@ -5,7 +5,7 @@ description: 'Gear advice for a WoW Forever character from the wow-stats tools: 
 
 # Gear: what to upgrade and how
 
-The `gear` tool scores the worn gear with ForeverDB.net's weights and knows every source. Use it before
+The `gear` tool scores the worn gear with our levelling weights below 60 and PvE or PvP weights at 60 (see `source`) and knows every source. Use it before
 anything else; don't search the web for BiS lists and don't write SQL for gear.
 
 1. `gear`: per slot the worn item, its standing (BiS or % of BiS, against what you can get: say which rule left a better item out when it says so) and the best item now and within
@@ -15,8 +15,8 @@ anything else; don't search the web for BiS lists and don't write SQL for gear.
    a quest (on the route or not), a dungeon drop (trip time at the drop chance), a craft, a world drop
    (luck). `in_current_zone` marks the ones in the zone the character is in. Lead with the slot furthest
    from BiS, at most five slots.
-3. Buy or farm: `buy_now` in `gear`'s answer lists the upgrades on sale in the player's newest scan, most
-   gain per gold first. `prices` with `item` for an auction house price from the player's own scans,
+3. Buy or farm: `buy_now` in `gear`'s answer lists the upgrades on sale in recent scans of the character's auction house, most
+   gain per gold first. `prices` with `item` for an auction house price from scans for the character's ruleset and faction,
    `inventory` for what is already in the bags or bank. Gold against the mount: `mount_goal`.
 4. The dungeon behind a drop: `dungeons` with `options` set to true (see the wow-dungeons skill).
 5. Stat weights for the Forever Leveling BiS addon: `gear` with `export` (`flb` or `pawn`), pasted in game

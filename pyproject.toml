@@ -1,6 +1,6 @@
 [project]
 name = "wow-stats"
-version = "0.13.9"
+version = "0.15.2"
 description = "A WoW Forever leveling log: the shipper's events in a web page, with a public view for friends"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
@@ -105,6 +105,9 @@ packages = ["wowstats"]
 # What each proc or on-use effect is worth (WoWSims Forever, MIT, and client tables as facts:
 # tools/item_effects/export.py), read by wowstats/itemeffects.py.
 "data/item-effects.json" = "wowstats/data/item-effects.json"
+# Levelling stat weights per spec and level bracket from our own model (client tables, wowsims/sod MIT, cMaNGOS
+# classic-db GPL-3.0 as facts: tools/level_weights/export.py, docs/level-weights.md), read by wowstats/levelweights.py.
+"data/level-weights.json" = "wowstats/data/level-weights.json"
 # Where gear comes from, ForeverDB.net's addon data (GPL-3.0 with an attribution term), with its LICENSE, NOTICE and
 # COPYING: docs/gear-reference.md; read by wowstats/gear.py.
 "data/foreverdb" = "wowstats/data/foreverdb"

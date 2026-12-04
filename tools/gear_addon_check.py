@@ -7,7 +7,7 @@ installed copy, never run and never copied into this repository: its item
 list (Data/Items.lua), its effect values (Data/ItemEffects.lua) and its
 manual fixes (Data/Overrides.lua). Its scoring formula is restated below
 from Scoring.lua and Weights.lua, with the weights our gear page exports to
-it (wowstats.gearexport: ForeverDB's Leveling weights in its keys), the way a
+it (wowstats.gearexport: our level-60 PvE profile in its keys), the way a
 player who imports them sees the scores:
 
     score = sum(stat x weight)                                  Scoring.lua 784-797 StatScore
@@ -18,7 +18,7 @@ player who imports them sees the scores:
     speed term = (speed - reference) x 10 x speed weight         Weights.lua 204-215 SpeedScore
     dagger term = the hand's dagger weight                      Scoring.lua 823-832
 
-ForeverDB's weights carry no speed or dagger weight, so those terms are 0
+Our profiles carry no speed or dagger weight, so those terms are 0
 on both sides. Each (item, spec) pair is compared per term; a
 term mismatches when the two sides differ by more than 0.005 points.
 
@@ -136,7 +136,7 @@ RANGED_INV = {15, 25, 26}
 def addon_weights(cls: str, spec: str) -> dict:
     from wowstats import gearexport
 
-    return gearexport.addon_weights(cls, spec, "lvl")[0]
+    return gearexport.addon_weights(cls, spec, "pve")[0]
 
 
 def addon_weapon_damage_weight(cls: str, spec: str, aw: dict) -> float:
@@ -216,7 +216,7 @@ TO_ADDON = {"ap": "atkpwr", "rap": "rgdatkpwr", "mp5": "manargn", "sp": "spldmg"
 
 
 def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_from: Path | None = None) -> dict:
-    from wowstats import gear
+    from wowstats import gear, levelweights
 
     ref = gear.reference()
     game = json.loads((game_items or ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))
@@ -232,7 +232,7 @@ def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_fro
     counts = {t: collections.Counter() for t in TERMS}
     pairs = items_n = 0
     rows: list[dict] = []
-    specs = [(cls, key) for cls, ss in (ref.weights.get("specs") or {}).items() for key in ss]
+    specs = [spec.split("/") for spec in (levelweights.data() or {}).get("specs", {})]
     for iid, a in items.items():
         info = ours_items.get(str(iid))
         if info is None:
@@ -244,7 +244,7 @@ def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_fro
         cond = {k: float(v) for k, v in (conditional.get(str(iid)) or {}).items()}
         cond_keys = {TO_ADDON.get(k, k) for k in cond}
         for cls, key in specs:
-            w, _ = gear.weights_for(ref, cls, key, "lvl")
+            w, _ = gear.weights_for(ref, cls, key, "pve", 60)
             if w is None:
                 continue
             pairs += 1

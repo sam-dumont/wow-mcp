@@ -122,6 +122,14 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual((i["latest"], i["latest_high"], i["min"], i["scan_days"], i["change_vs_first"]),
                          ("0s 22c", "0s 40c", "0s 15c", 2, "0s 7c"))
 
+    def test_prices_keep_the_scan_day_at_local_midnight(self):
+        row = {"item_key": "4338", "item_id": "4338", "item_name": "Mageweave Cloth", "ruleset": "PvE",
+               "faction": "Alliance", "t": "2026-12-02T23:00:00Z", "price_copper": 500}
+        for field, expected in [({"scan_day": "2026-12-03"}, "2026-12-03"), ({}, "2026-12-02")]:
+            with self.subTest(field=field), mock.patch("wowstats.ahshared.scans", return_value=[row | field]):
+                item = self.call("prices", item="4338", ruleset="PvE", faction="Alliance")["items"][0]
+                self.assertEqual((item["latest_day"], item["latest_copper"]), (expected, 500))
+
     def test_market_is_not_an_mcp_tool(self):
         self.assertNotIn("market", [t.name for t in tools.TOOLS])
         with self.assertRaises(KeyError):
@@ -195,6 +203,11 @@ class GearToolTest(unittest.TestCase):
     def test_gear(self):
         out = tools.call(self.ctx, "gear", {"char": fakes.CHAR})
         self.assertEqual((out["level"], out["class"], out["spec"]), (14, "PRIEST", "Shadow"))
+        self.assertEqual(out["source"]["name"], "wow-stats gear weights")
+        for mode in ("pve", "pvp"):
+            result = tools.call(self.ctx, "gear", {"char": fakes.CHAR, "mode": mode})
+            self.assertEqual(result["source"], out["source"])
+            self.assertEqual(result["score_source"], result["source"])
         self.assertIn("because you picked Shadow in", out["spec_from"])
         self.assertEqual(len(out["slots"]), 17)
         chest = next(s for s in out["slots"] if s["slot"] == "Chest")
@@ -360,8 +373,9 @@ def test_gear_scores_a_worn_random_suffix_on_battlenet_stats_like_the_page():
     assert mcp["worn_stats"]["state"] == "complete"
     on_page = next(x for x in page["slots"] if x["slot"] == 5)
     assert chest["worn_standing"] == (on_page.get("standing") or {}).get("label")
-    assert chest["best_now"]["item_id"] == on_page["best"]["item_id"]
-    assert chest["best_now"]["gain_points"] == round(on_page["best"]["gain"], 2)
+    # The levelling weights price the robe's 9 intellect and 9 spirit: nothing
+    # in reach beats it, on either side.
+    assert chest["best_now"] is None and on_page["best"] is None
 
 
 def test_route_reference_is_per_class_without_a_level():

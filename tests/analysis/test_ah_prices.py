@@ -149,3 +149,27 @@ def test_without_scans_the_tables_are_empty_and_the_line_says_so():
     assert db.execute("SELECT (SELECT COUNT(*) FROM ah_prices) + (SELECT COUNT(*) FROM ah_upgrades)").fetchone() == (0,)
     ah = lanes.facts_of(lanes.pack(db, *semantic.local(db)))["gear.auction_house"]
     assert ah["unknown"].startswith("no Auctionator scan")
+
+
+def test_a_weapon_listings_gain_is_only_what_the_purchase_adds_with_equipment_already_owned():
+    from datetime import UTC, datetime
+
+    from tests.test_ahsource import NOW, day, price
+
+    orb = {"item_id": 287016, "name": "Shadow-Seer Orb", "slot": 17, "slot_name": "Off hand", "now": True,
+           "sources": [{"kind": "ah", "price_copper": 17999}], "gain": 13.8,
+           "with": {"kind": "get", "item_id": 7714}}
+    headband = {"item_id": 10033, "name": "Red Mageweave Headband", "slot": 1, "slot_name": "Head", "now": True,
+                "gain": 22.85, "sources": [{"kind": "ah", "price_copper": 8574}]}
+    for has_blade in (False, True):
+        db = prep.advice_db({}, "Fixture", "PRIEST", [orb, headband])
+        try:
+            if has_blade:
+                db.execute("INSERT INTO inventory (item_id, bank) VALUES (7714, 1)")
+            costs = [dict(price(i, 0, copper), scan_day=day(0)) for i, copper in ((287016, 17999), (10033, 8574))]
+            prep._ah(db, costs, "Alliance", None, datetime.fromtimestamp(NOW, UTC))
+            priced = dict(db.execute("SELECT item_id, gain_per_gold FROM ah_upgrades"))
+            assert priced.get(287016) == (round(13.8 / 1.7999, 2) if has_blade else None)
+            assert priced[10033] == round(22.85 / 0.8574, 2)
+        finally:
+            db.close()

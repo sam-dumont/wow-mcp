@@ -72,7 +72,7 @@ def test_stale_prices_are_never_shown():
     got = ahsource.on_sale([*scans((2, 300)), price(1, 2, 500)], None, NOW)
     assert got["items"] == {}
     s = ahsource.summary({**got, "money_copper": 10000}, [])
-    assert "your last scan is 2 days old" in s["notice"]
+    assert "last scan for this house is 2 days old" in s["notice"]
 
 
 def test_no_scan_at_all_is_one_line_to_scan():
@@ -202,7 +202,7 @@ def test_mcp_gear_carries_the_auction_house():
         fake.close()
     vest = next(u for u in out["buy_now"] if u["item_id"] == SPELLBINDER_VEST)
     ah = vest["auction_house"]
-    assert ah["price"] == "31s" and ah["price_copper"] == 3100 and ah["on_sale"] == "on sale today"
+    assert ah["price"] == "31s" and ah["price_copper"] == 3100 and ah["on_sale"] == "seen today"
     assert ah["share_of_your_gold_pct"] == pytest.approx(2.5) and ah["affordable"] is True
     assert ah["gain_per_gold"] == pytest.approx(vest["gain_points"] / 0.31, abs=0.01)
     assert {"cheap", "listed", "seen_day", "share_of_next_riding_left_pct"} <= set(ah)

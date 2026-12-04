@@ -804,12 +804,13 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
             # pve_shoulder, 2026-11-24: Green Silken Shoulders, Tailoring 141
             # of 165, said "available": "now").
             craft_wait = s["kind"] == "craft" and not s.get("can_make")
-            now = bool(u.get("now")) and not craft_wait
+            pair_wait = gearmod.needs_partner(u)
+            now = bool(u.get("now")) and not craft_wait and not pair_wait
             row = {"item": u.get("name"), "item_id": u.get("item_id"), "gain": round(u.get("gain") or 0, 1),
                    **gearmod.badge_of(u), "line": gearmod.gain_words(u), "req_level": u.get("level"),
                    "now": now,
                    "available": "now" if now else f"at {u.get('level')}" if not u.get("now")
-                   else "once you can make it",
+                   else f"once you also have {with_text(u)}" if pair_wait else "once you can make it",
                    # The ranking's value and who it's built for (wowstats.gearfit).
                    "value": u.get("value", u.get("gain")) or 0,
                    "fit": gearfit.text(u.get("fit")), "in_current_zone": gearmod.in_zone(s, zone)}
@@ -1018,7 +1019,7 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
                   "position": inp.get("position")},
         "pace": p, "budget_s": round(budget), "play_s": round(play), "stops_s": round(budget) - round(play),
         "blocks": blocks, "town_stop": town, "checkpoints": checkpoints, "end": end, "buffer_s": round(buffer),
-        "skip": skips(inp, p, long_ahead), "abandon": abandons(inp, p), "mount": mount,
+        "skip": skips(inp, p, long_ahead), "abandon": abandons(inp, p, dl), "mount": mount,
         "dungeons": [d for i, d in enumerate(dl) if i < 6 or d.get("redo")],
         "branch": None if cons.get("no_dungeons") or group_mode else branch(fitting_trips),
         # A dungeon loop isn't a gold option for a player who ruled dungeons out.
@@ -1356,7 +1357,7 @@ def skips(inp: dict, p: dict, long_ahead: list[dict]) -> list[dict]:
     return out
 
 
-def abandons(inp: dict, p: dict) -> list[dict]:
+def abandons(inp: dict, p: dict, dungeons: list[dict]) -> list[dict]:
     """Open quests from zones he left a while ago that pay little now, or
     want a group he doesn't have: what each is still worth in his minutes."""
     xph = rate(p, "questing")
@@ -1364,8 +1365,22 @@ def abandons(inp: dict, p: dict) -> list[dict]:
     zone = inp.get("zone")
     last_t = inp.get("data_until_t") or inp["now_t"]
     out = []
-    for o in inp.get("open_quests") or []:
-        if o.get("zone") == zone or o.get("complete"):
+    # The trip's hand-ins include its outdoor prerequisites (e.g. Tran'rek
+    # before Zul'Farrak). Cheap XP alone says nothing about what they open.
+    protected = {q["quest_id"] for d in dungeons if d["fits_now"] or d.get("opens_at")
+                 for q in (d.get("gain") or {}).get("handins") or []}
+    open_quests = inp.get("open_quests") or []
+    # A low-XP breadcrumb can also open a quest outside an instance that
+    # isn't in the log yet. Do not send the player back to pick it up again.
+    done = set(inp.get("quests_done") or [])
+    open_ids = {o["quest_id"] for o in open_quests}
+    for child, (required, alternatives) in (forever.data().get("pre") or {}).items():
+        if int(child) not in done:
+            protected.update(open_ids.intersection(required))
+            if not done.intersection(alternatives):
+                protected.update(open_ids.intersection(alternatives))
+    for o in open_quests:
+        if o["quest_id"] in protected or o.get("zone") == zone or o.get("complete"):
             continue
         away = last_t - (o.get("last_in_zone_t") or 0)
         sh = share(inp, level, o.get("level"))
@@ -1420,7 +1435,7 @@ def gold_options(inp: dict, mount: dict, dl: list[dict], blocks: list[dict] | No
         where = ah_where(blocks or [])
         out.append({"what": "sell the cloth and trade goods you loot on the AH", "copper_per_hour": lv["ah_per_hour"],
                     "items": [i["name"] for i in lv.get("ah_items") or []][:3],
-                    "from": "your loot over the last 14 days at your own Auctionator scan prices",
+                    "from": "your loot over the last 14 days at prices observed in your auction house",
                     **({"where": where} if where else {})})
     for d in dl:
         lp = (d.get("redo") or {}).get("loop")
@@ -1471,22 +1486,26 @@ def logout(inp: dict, blocks: list[dict]) -> dict:
 
 def gear_now(inp: dict) -> list[dict]:
     rows = []
-    for u in inp.get("upgrades") or []:
-        if not u.get("now"):
+    for u in sorted(inp.get("upgrades") or [], key=lambda u: (gearmod.action_order(u),
+                                                               -(u.get("value", u.get("gain")) or 0))):
+        if not u.get("now") or gearmod.needs_partner(u):
             continue
         srcs = u.get("sources") or []
+        action = u.get("acquisition") or gearmod.acquisition(u, inp.get("level"))
+        src = (next((s for s in srcs if s.get("kind") == action["kind"]), None) if action["immediate"]
+               else gearmod.action_source(srcs, inp.get("level")))
+        if src is None:
+            continue
         rows.append({"item": u.get("name"), "slot": u.get("slot_name"), "gain": round(u.get("gain") or 0, 1),
                      "line": gearmod.gain_words(u),
-                     "where": src_text(srcs[0]) if srcs else None, "worn_with": with_text(u),
+                     "acquisition": action, "where": src_text(src), "worn_with": with_text(u),
                      "fit": gearfit.text(u.get("fit")), "value": u.get("value", u.get("gain")) or 0})
-    rows.sort(key=lambda r: -r["value"])
     return rows[:5]
 
 
 def partner_to_get(u: dict) -> bool:
     """A weapon setup whose other hand the character doesn't have yet."""
-    w = u.get("with") or {}
-    return w.get("kind") == "get" and any(s.get("kind") not in ("bags", "bank") for s in w.get("sources") or [])
+    return gearmod.needs_partner(u)
 
 
 def with_text(u: dict) -> str | None:

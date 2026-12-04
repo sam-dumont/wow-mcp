@@ -5,7 +5,8 @@ server's data is. Dashboards, snapshots and MCP all read status().
 Bundled revisions come from their files. The watch date advances when a
 change is accepted. It cannot establish when an upstream last changed.
 
-- `foreverdb`: ForeverDB.net's addon data (item sources, stat weights): its
+- `gear_weights`: the generated profiles, their client build and content revision.
+- `foreverdb`: ForeverDB.net's addon data (item sources, set bonuses): its
   data version, addon version, manifest fingerprint and client build;
 - `forever_db`: Polestar's quest database release and the client build it
   was made from;
@@ -25,6 +26,7 @@ A file that is missing or unreadable leaves its field out.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import threading
 from pathlib import Path
@@ -56,9 +58,10 @@ def _get(d: dict, *keys: str):
     return d if isinstance(d, (str, int)) else None
 
 
-FILES = ("foreverdb/item-sources.json", "foreverdb-weights.json", "forever-reference.json", "route-reference.json",
-         "class-reference.json", "game-items.json", "craft-reference.json", "wowsims-talents.json",
-         "kb/watch.json", "kb/news.json", "kb/community.json", "kb/professions/learning.json", "dungeons/kill-xp.json")
+FILES = ("level-weights.json", "foreverdb/item-sources.json", "foreverdb-weights.json", "forever-reference.json",
+         "route-reference.json", "class-reference.json", "game-items.json", "craft-reference.json",
+         "wowsims-talents.json", "kb/watch.json", "kb/news.json", "kb/community.json", "kb/professions/learning.json",
+         "dungeons/kill-xp.json")
 
 
 def _research_files(data: Path) -> list[Path]:
@@ -77,6 +80,12 @@ def build(data: Path) -> dict:
     wowsims = _read(data / "wowsims-talents.json")
     watch = _read(data / "kb" / "watch.json")
     out: dict = {}
+    model = _read(data / "level-weights.json")
+    if model.get("specs"):
+        encoded = json.dumps(model["specs"], sort_keys=True, separators=(",", ":")).encode()
+        out["gear_weights"] = {"schema": model["schema"], "specs": len(model["specs"]),
+                               "revision": hashlib.sha256(encoded).hexdigest()[:16],
+                               "client_build": _get(model, "source", "client", "build")}
     fdb = {k: v for k, v in (("data_version", _get(src, "data_version")), ("build", _get(src, "build")),
                              ("weights_data_version", _get(weights, "data_version")),
                              ("addon_version", _get(src, "addon_version")),

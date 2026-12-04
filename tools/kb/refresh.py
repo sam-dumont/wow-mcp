@@ -41,6 +41,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+import mechanics  # noqa: E402
+
 import web  # noqa: E402
 from wowstats.analysis import kbschema, verbatim  # noqa: E402
 
@@ -100,6 +102,11 @@ SCHEMA = {
     "required": ["statements"],
     "additionalProperties": False,
 }
+
+SYSTEM += mechanics.PROMPT
+_numeric = SCHEMA["properties"]["statements"]["items"]
+_numeric["properties"].update(mechanics.PROPERTIES)
+_numeric["required"].extend(mechanics.PROPERTIES)
 
 
 REWORD_SYSTEM = """You rewrite knowledge-base statements about World of Warcraft: Forever that repeat their \
@@ -310,7 +317,11 @@ def to_records(props: list[dict], page_url: str, page_key: str, allow: dict, day
         if why:
             refused.append({**rec, "why": f"copies its source: {why}", "copy": True, "prop": p})
             continue
-        (refused.append({**rec, "why": "; ".join(errs)}) if errs else kept.append(rec))
+        if errs:
+            refused.append({**rec, "why": "; ".join(errs)})
+        else:
+            mechanics.attach(rec, p, evidence)
+            kept.append(rec)
     return kept, refused
 
 

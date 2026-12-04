@@ -132,8 +132,13 @@ def test_an_off_hand_is_scored_with_the_main_hand_worn():
                              "slot_name": "Main hand"}, u
         # Nothing in the off hand: the gain is the off hand's own score.
         assert u["gain"] == pytest.approx(u["score"], abs=0.02), u
-    # A better main hand the list knows of (Swinetusk Shank) never rides along.
-    assert max(u["gain"] for u in offs) < 25
+    # A better main hand the list knows of (Swinetusk Shank) never rides along:
+    # every off hand's score is the item alone at the page's weights (a fixed-stat one; a random
+    # suffix scores on its likely suffix).
+    ref = gear.reference()
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 33)
+    for u in [u for u in offs if ref.item(u["item_id"])["stats"]]:
+        assert u["score"] == pytest.approx(gear.score_with(ref.item(u["item_id"]), w, True), abs=0.02), u
     # The Overview's move names the worn main hand, not one to get.
     reach = insights.in_reach({"upgrades": offs}, 33)
     assert reach
@@ -161,11 +166,14 @@ def test_the_mcp_gear_tool_scores_off_hands_with_the_main_hand_worn():
     finally:
         fake.close()
     assert out["level"] == 33
+    w, _ = gear.weights_for(gear.reference(), "PRIEST", "shadow", "lvl", 33)
     offs = [u for u in out["next_upgrades"] + out.get("buy_now", []) if u["slot"] == "Off hand"]
     assert offs
     for u in offs:
         assert u["together_with"] == "Buzzer Blade (main hand), which you wear", u
-        assert u["gain_points"] < 25, u
+        it = gear.reference().item(u["item_id"])
+        if it["stats"]:
+            assert u["gain_points"] == pytest.approx(gear.score_with(it, w, True), abs=0.02), u
 
 
 # ---------------------------------------------------------------- 2. crafts
@@ -286,7 +294,7 @@ def test_each_weapon_setup_comes_on_its_own():
     worn = sum((s["current"] or {}).get("score") or 0 for s in a["slots"] if s["slot"] in (16, 17))
     weapon_ups = [u for u in a["upgrades_all"] if u["slot"] in (16, 17) and u["now"]]
     assert max(u["gain"] for u in weapon_ups) == pytest.approx(best - worn, abs=0.05)
-    assert a["source"]["url"] == "https://foreverdb.net"  # where the weights come from travels with the advice
+    assert a["source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md"  # where the weights come from travels with the advice
 
 
 # ---------------------------------------------------------------- 4. the rest of the plan
@@ -324,3 +332,49 @@ def test_a_profession_trainer_is_no_class_training():
             {"feed": "wow-gear", "_time": "2026-11-17T12:00:00Z", "class_train_level": "30"}]
     assert facts.class_train_level(rows) == 32
     assert facts.class_train_level([{"feed": "wow-gear", "_time": "2026-11-18T12:00:00Z"}]) is None
+
+
+def test_affordable_headband_beats_a_quest_reward_requiring_a_dungeon_weapon():
+    from tests.test_ahsource import market, sale
+    from wowstats.mcp.tools import _gear_item
+
+    sheet = {"class": "MAGE", "race": "Gnome", "faction": "Alliance", "spec": "Frost",
+             "items": [{"slot": 16, "item_id": 273040}]}  # Spine of the Devourer
+    a = gear.advise(gear.reference(), sheet, level=45, held={"bags": [], "bank": []},
+                    market=market({10033: sale(8574)}), every=True)
+    head = next(u for u in a["upgrades_all"] if u["item_id"] == 10033)
+    orb = next(u for u in a["upgrades_all"] if u["item_id"] == 7515)
+    assert orb["with"]["item_id"] == 274647 and orb["gain"] > head["gain"]
+    assert orb["acquisition"] == {"kind": "pair", "immediate": False,
+                                  "requires_item": "Farraki Kris", "requires_item_id": 274647}
+    assert head["acquisition"] == {"kind": "ah", "immediate": True, "cost_copper": 8574}
+    assert insights.in_reach(a, 45)[0][0]["item_id"] == 10033
+    got = _gear_item(head)
+    assert got["auction_house"]["price_copper"] == got["craft_or_buy"]["buy_copper"] == 8574
+    assert "recipe" in got["craft_or_buy"] and "cost_complete" in got["craft_or_buy"]
+    targets = {"upgrades": [orb, head], "level": 45}
+    assert [u["item"] for u in E.gear_now(targets)] == ["Red Mageweave Headband"]
+    options = [r for s in E.gear_options(targets, {}, [], {}) for r in s["options"]]
+    assert all(not r["now"] and "Farraki Kris" in r["available"] for r in options if r["item_id"] == 7515)
+
+
+def test_an_affordable_orb_is_a_shopping_upgrade_only_with_an_owned_compatible_weapon():
+    from tests.test_ahsource import market, sale
+
+    sheet = {"class": "PRIEST", "spec": "Shadow", "race": "Gnome", "faction": "Alliance",
+             "items": [{"slot": 16, "item_id": 10826}]}  # Staff of Lore
+    def replay(bank):
+        a = gear.advise(gear.reference(), sheet, level=47, held={"bags": [], "bank": bank},
+                        market=market({287016: sale(17999)}), every=True)
+        return [u for u in a["upgrades_all"] if u["item_id"] == 287016]
+
+    missing, = replay([])
+    assert missing["gain"] > 0 and missing["acquisition"]["requires_item_id"] == 7714
+    assert gear.affordable_listing(missing)["gain_per_gold"] is None and gear.needs_partner(missing)
+    # Even if the other half was seen for sale, a one-item purchase cannot realize both items' gain.
+    both_listed = {**missing, "with": {**missing["with"], "sources": missing["sources"]}}
+    assert gear.acquisition(both_listed, 47, 100000)["kind"] == "pair"
+    held = next(u for u in replay([7714]) if (u.get("with") or {}).get("item_id") == 7714)
+    assert not gear.needs_partner(held)
+    assert held["acquisition"] == {"kind": "ah", "immediate": True, "cost_copper": 17999}
+    assert held["gain"] == missing["gain"]

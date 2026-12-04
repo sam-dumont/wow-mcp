@@ -30,9 +30,9 @@ First check whether a typed tool already answers it: `levels`, `zones`, `session
 4. `analysis_submit` hands in a lane and brings the next; after the last, the synthesis.
 
 With subagents, the lanes can go at once and the run takes as long as its slowest lane. After step 1,
-give each open lane to a subagent. Each one calls `analysis_brief(lane=<id>)` (the rules, its facts and
-the `run` id), passes the same `lane` and `run` on `play_sql`, `query_metric`, `propose_finding` and
-`analysis_submit`, and stops at its hand-in. A lane is handed in once; a call for a lane already in is
+give each open lane to a subagent. Every call a lane's subagent makes passes the same `lane` and `run`:
+`analysis_brief`, `play_sql`, `query_metric`, `propose_finding`, `analysis_submit`. Each subagent stops
+at its hand-in. A lane is handed in once; a call for a lane already in is
 refused and names it. A subagent that can't finish its lane (it stopped, an error) hands it in with
 `missing` and why: the lane is then named as missing. One that found nothing worth saying hands it in
 with `findings: []`. When `analysis_progress` shows every lane handed in or missing, call

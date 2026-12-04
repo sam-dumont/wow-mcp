@@ -238,6 +238,48 @@ def area_id(name: str | None) -> int | None:
     return _by_name.get(name) or (_by_name.get(name.split(":", 1)[0].strip()) if ":" in name else None)
 
 
+QUEST_WHO = re.compile(r"(NPC|object|item) (\d+) ([^;.]+)")
+
+
+def quest_who(body: str, label: str) -> list[dict]:
+    """"Starts: NPC 234 Gryan Stoutmantle; item 2874 An Unsent Letter." ->
+    [{kind, id, name}], as tools/kb/export.py writes forever-db's quests."""
+    m = re.search(label + r": (.*?)\.(?: [A-Z][a-z]+:|$)", body)
+    return [{"kind": k.lower(), "id": int(i), "name": n.strip()} for k, i, n in QUEST_WHO.findall(m.group(1))] \
+        if m else []
+
+
+def starter_sources(body: str) -> list[dict]:
+    """The creatures and objects the bundled item document lists as sources."""
+    m = re.search(r"Sources: (.*?)(?:\. [A-Z][a-z]+:|$)", body)
+    sources = re.findall(r"(NPC|object) (\d+) ([^;]+?) \d+(?:\.\d+)?%", m.group(1)) if m else []
+    return [{"kind": kind.lower(), "id": int(i), "name": name.strip()} for kind, i, name in sources]
+
+
+_starters: dict | None = None
+
+
+def item_starters(qid: int) -> list[dict]:
+    """Quests started exclusively by items, with the objects or creatures supplying them."""
+    global _starters
+    with _lock:
+        if _starters is None:
+            from wowstats.analysis.kb import packaged
+
+            docs, _ = packaged()
+            items = {d["id"]: d["body"] for d in docs if d.get("kind") == "item"}
+            result = {}
+            for d in docs:
+                if d.get("kind") != "quest":
+                    continue
+                starts = quest_who(d.get("body") or "", "Starts")
+                if starts and all(w["kind"] == "item" for w in starts):
+                    result[int(d["id"][6:])] = [
+                        {**w, "sources": starter_sources(items.get(f"item:{w['id']}", ""))} for w in starts]
+            _starters = result
+    return _starters.get(qid, [])
+
+
 _npcs: dict[int, str] | None = None
 
 

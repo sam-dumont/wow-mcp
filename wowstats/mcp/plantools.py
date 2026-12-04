@@ -40,8 +40,7 @@ def _inputs(ctx: T.Ctx, args: dict) -> dict:
 
     char = T.resolve_char(ctx, args).replace(" ", "-")
     # The weights' mode (gear's `mode`); Leveling is the cache's plain entry.
-    mode = gearmod.mode_key(args.get("mode"))
-    mode = None if mode == gearmod.DEFAULT_MODE else mode
+    mode = gearmod.mode_key(args["mode"]) if args.get("mode") else None
     # PvP rewards: gear's `pvp` when asked, else the saved toggle (plan.inputs).
     pvp = T.truthy(args["pvp"]) if args.get("pvp") is not None else None
     worn = T.bnet_worn(ctx, char) if T.bnet_vm_url(ctx) else None
@@ -232,22 +231,25 @@ def t_gear_options(ctx: T.Ctx, args: dict) -> dict:
     m = E.mounts(inp, p)
     dl = E.dungeons(inp, p, m)
     zone = T.current_zone(ctx, T.resolve_char(ctx, args))
+    requested = mode
+    mode = gearmod.mode_at_level(requested, inp["level"])
+    mode_from = T._gear_mode_from(requested, mode, mode_from)
     slots = E.gear_options(inp, p, dl, m, zone=zone)
     return {"char": inp["who"]["char"], "level": inp["level"], "zone": zone, "spec": inp.get("gear_spec"),
-            "mode": gearmod.modes_out(mode), "mode_from": mode_from,
+            "mode": gearmod.modes_out(mode, inp["level"]), "mode_from": mode_from,
             "pvp_rewards": {"counted": bool(args.get("pvp")) or mode == "pvp",
                             "from": "the PvP mode" if mode == "pvp" else args.get("pvp_from") or "the default (off)"},
             "slots": slots[:T.limit_arg(args, 8, 20)],
             "kinds": sorted({o["kind"] for s in slots for o in s["options"]}),
-            "note": "Gains are gear points from ForeverDB.net's stat weights (credit `score_source`) for this "
-                    "character's class, spec and `mode`. bis_pct is the item's share "
+            "note": "Gains use our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
+                    "bis_pct is the item's share "
                     "of its slot's best at this level (100 = BiS), bis_pct_worn the worn one's (null: an empty slot), "
                     "delta_pct the difference; `line` is the page's words, \"70% → 91% on your chest\": say it as "
                     "is, never \"+21%\" (that reads as 21% more stats). All null when there's nothing to "
                     "measure against. `zone` is where the character is now (character_summary's and gear's); "
                     "`in_current_zone` marks an option whose source is there. Each option says what it "
                     "costs: time (a quest on the route, dungeon trips at the drop chance), luck (a world drop: a "
-                    "bonus, never a plan step; the player's own AH price when they scanned it) or a craft. " + CITE}
+                    "bonus, never a plan step; the observed AH price for the character's house) or a craft. " + CITE}
 
 
 def _dungeon_links(name: str | None) -> dict:
@@ -370,10 +372,15 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
     if not s:
         return {"answer": None, "why": "no play analysis yet for this character (the analyse tool runs one)"}
     since = (datetime.now(UTC) - timedelta(days=days)).isoformat(timespec="seconds")
+    from wowstats.analysis import routeadvice
+
+    route = routeadvice.live(ctx.store, char, s)
     fs = [f for f in (s.get("findings") or {}).values() if not f.get("doubtful")]
     pick = ("key", "title", "text", "first_seen", "last_confirmed", "confirmations")
     def one(f: dict) -> dict:  # as_of: the data it last held on, absent when never recorded
-        return {k: f.get(k) for k in pick} | ({"as_of": f["as_of"]} if f.get("as_of") else {})
+        row = {k: f.get(k) for k in pick} | ({"as_of": f["as_of"]} if f.get("as_of") else {})
+        past = routeadvice.past_finding(f, route)
+        return {**row, "past": past} if past else row
 
     new = [one(f) for f in fs if (f.get("first_seen") or "") >= since]
     still = [one(f) for f in fs if (f.get("first_seen") or "") < since <=
@@ -384,7 +391,8 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
     return {**({"as_of": s["as_of"]} if s.get("as_of") else {}), "since": since, "new": new,
             "confirmed_again": still[:10], "dropped": dropped[:10],
             # Held lines (on findings to revalidate) apart: analysis.standing.
-            "nudges": (lines := analysis.standing(s))["nudges"], "on_hold": lines["on_hold"],
+            "nudges": (lines := analysis.standing(s, route))["nudges"], "on_hold": lines["on_hold"],
+            **({"current_route": routeadvice.current(route)} if route else {}),
             "updated": s.get("updated"), "age": T.analysis_age(ctx, char),
             "note": "Each night every kept finding's SQL runs again on the latest data and its numbers are recomputed, "
                     "except one marked to revalidate: the next analysis judges it again, or retires it."}

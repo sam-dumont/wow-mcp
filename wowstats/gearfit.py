@@ -20,10 +20,8 @@ your class/role' or 'this is maybe not the best for you'"):
      gear-fit:capstone-at-40) the labels say such an item is fine while
      levelling.
 
-The scores are ForeverDB's weights as they are (wowstats.gear.weights_for):
-this model only labels. Who an item is built for compares the specs'
-weights in the mode the character scores in (Leveling by default, PvP or
-PvE): the same weights as the scores, never Polestar's (owner, 2026-11-24).
+Fit compares the same generated profiles used by gear.weights_for, at the
+character's level and with its level-60 PvE or PvP selection.
 
 From it, per item:
 
@@ -48,6 +46,9 @@ fit names the statements it rests on (`kb`).
 """
 
 from __future__ import annotations
+
+from functools import lru_cache
+from functools import partial as bind
 
 from wowstats import gear as gm
 
@@ -258,13 +259,13 @@ def _cache(ref: gm.Reference) -> dict:
     return c
 
 
-def spec_weights(ref: gm.Reference, cls: str, key: str, mode: str = gm.DEFAULT_MODE) -> dict | None:
-    """A spec's ForeverDB weights in the mode: what its gear is made for."""
+def spec_weights(ref: gm.Reference, cls: str, key: str, mode: str, level: int) -> dict | None:
+    """Compare every spec at the same level with the weights used on its own page."""
     c = _cache(ref)
     mode = gm.mode_key(mode)
-    k = ("w", cls, key, mode)
+    k = ("w", cls, key, mode, level)
     if k not in c:
-        c[k] = gm.weights_for(ref, cls, key, mode)[0]
+        c[k] = gm.weights_for(ref, cls, key, mode, level)[0]
     return c[k]
 
 
@@ -282,14 +283,19 @@ def built_for(ref: gm.Reference, info: dict, level: int, armour: bool = True,
     (who its stats are made for). [] when the item has no stat a spec could
     prefer (only Stamina, armour or damage: fits anyone). mode: the weights'
     mode (gear.mode_key), the one the character scores in."""
-    c = _cache(ref)
-    mode = gm.mode_key(mode)
-    k = ("b", id(info), info.get("ilvl"), tuple(sorted((info.get("stats") or {}).items())), level, armour, mode)
-    if k in c:
-        return c[k]
+    cache = _cache(ref)
+    if "built_for" not in cache:
+        cache["built_for"] = lru_cache(maxsize=8192)(bind(_built_for, ref))
+    fields = tuple(info.get(k) for k in ("class", "subclass", "inv", "ilvl", "req", "allow"))
+    return cache["built_for"](fields, bool(info.get("quest_supply")), tuple(sorted((info.get("stats") or {}).items())),
+                              level, armour, gm.mode_at_level(mode, level))
+
+
+def _built_for(ref, fields, quest_supply, stats, level, armour, mode):
+    info = dict(zip(("class", "subclass", "inv", "ilvl", "req", "allow"), fields, strict=True))
+    info.update(stats=dict(stats), quest_supply=quest_supply)
     ps = parts(info.get("stats") or {})
     if not ps or set(ps) <= {"sta"}:
-        c[k] = []
         return []
     armor = armor_of(info)
     rows = []
@@ -297,7 +303,7 @@ def built_for(ref: gm.Reference, info: dict, level: int, armour: bool = True,
         usable, _, min_level = gm.usability(ref, info, cls, level)
         if not usable or min_level > max(level, info.get("req") or 0):
             continue
-        w = spec_weights(ref, cls, key, mode)
+        w = spec_weights(ref, cls, key, mode, level)
         if not w:
             continue
         share = use(w, info.get("stats") or {})[0]
@@ -317,7 +323,6 @@ def built_for(ref: gm.Reference, info: dict, level: int, armour: bool = True,
     # Every role gets full use out of it: it's built for anyone.
     if out and {r["role"] for r in out} >= set(ROLE_WORDS):
         out = []
-    c[k] = out
     return out
 
 
@@ -396,10 +401,26 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
     # Built for this spec: it's among those the stats are made for, or in
     # the same role as one of them and nearly as well served.
     mine = among(rows) or bool(role and any(r["role"] in KIN[role] for r in rows) and own >= ROLE_NEAR * top)
+    # Generic spell power on caster gear serves damage casters and healers even
+    # when another spec gets more out of its Intellect in this level bracket.
+    stat_parts = parts(info.get("stats") or {})
+    # Shared attributes on levelling rewards rarely identify an intended class.
+    # A mana user can use a Spirit necklace even if it saves another class more drinking.
+    shared_attributes = level < 60 and bool(stat_parts) and set(stat_parts) <= {"str", "agi", "int", "spi", "sta"}
+    if shared_attributes:
+        relevant = set(stat_parts) - {"sta"}
+        if relevant and not little and not zeroed(cls, key).keys() & relevant:
+            mine = True
+    if role in ("caster", "healer") and stat_parts.get("dmgheal") and set(stat_parts) <= {
+            "dmgheal", "int", "spi", "sta", "mp5", "armor"}:
+        mine = True
     wasted = round(lost * 100)
     armor = armor_of(info)
     best = best_armor((ref.gear.get("PROFICIENCY") or {}).get(cls), level)
     lower = {"item": ARMOR[armor], "best": ARMOR[best]} if armor and best and armor < best else None
+    shared_fit = bool(rows and role and mine and shared_attributes and not among(rows))
+    if shared_fit:
+        rows = [*rows, {"cls": cls, "key": key, "role": role}]
     who = who_words(ref, rows, by_role=True) if rows else None
     kb = []
     if role is None:
@@ -420,7 +441,7 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
     if for_you == "unknown":
         label = "Role unknown: pick your role in settings"
     elif for_you == "yes":
-        label = "Built for your spec"
+        label = "Useful stats for your spec" if shared_fit else "Built for your spec"
     elif for_you == "any":
         label = "Fits any spec"
     elif for_you == "spec":
@@ -445,17 +466,20 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
     tip = None
     first = bool(prio) and not among(prio) and not (for_you == "yes" and not lower and not
                                                      {r["role"] for r in prio} - ({role} if role else set()))
-    if for_you == "spec":
+    # A caller comparing an item in isolation can ask for hypothetical group
+    # etiquette. With actual sources, it belongs only on contested drops.
+    contested = sources is None or group_drop(sources)
+    if contested and for_you == "spec":
         first = True
         tip = "In a group, don't roll Need if someone it's made for is there"
         kb.append("gear-fit:group-loot")
-    elif first:
+    elif contested and first:
         lead = {r["role"] for r in prio} == {"healer"}
         tip = ("Healer item: in a group, let the healer roll first" if lead
                else f"In a group, {who_words(ref, prio)} usually get first pick")
         kb.append("gear-fit:group-loot")
     factor = {"spec": OTHER, "class": CLASS}.get(for_you, 1.0)
-    if first and group_drop(sources or []):
+    if first and sources and contested:
         factor *= GROUP
     return {"for_you": for_you, "label": label, "notes": notes, "built_for": who,
             "built_for_specs": [[r["cls"], r["key"]] for r in rows], "wasted_pct": wasted,

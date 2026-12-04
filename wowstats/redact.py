@@ -167,7 +167,8 @@ META_PARAGRAPH = {**_keys("class", "spec", "text", "checked", "stale", "soon"),
                   "evidence": [PresentFields({**_keys("source_url", "scope", "confidence", "last_verified"),
                                               "sources": [None]})]}
 
-DATA_VERSIONS = {"foreverdb": {}, "forever_db": {}, "polestar": None, "client_build": {},
+DATA_VERSIONS = {"gear_weights": {"schema": None, "specs": None, "client_build": None, "revision": None},
+                 "foreverdb": {}, "forever_db": {}, "polestar": None, "client_build": {},
                  "wowsims": {}, "checked_addons": {}, "checked": None, "watched_client_build": None,
                  "spell_hotfix_push": None, "kb_digest_week": {}, "kb_statement_reviews": {}, "observations": {},
                  "profession_file_versions": {}}
@@ -381,6 +382,7 @@ UPGRADE = {**ADVICE_ITEM, **_keys("level", "slot", "slot_name", "gain", "gain_pc
            "sources": [SOURCE],
            "bis": _keys("from_pct", "to_pct"),
            "gates": [_keys("kind", "profession", "need", "have")], "fit": FIT}
+UPGRADE["acquisition"] = _keys("kind", "immediate", "cost_copper", "requires_item", "requires_item_id")
 UPGRADE_PAIR = {**UPGRADE, "with": {**UPGRADE, "kind": None}}
 # A slot's BiS and the pick against it (wowstats.gear pair_why, ah_cost):
 # the item, how hard it is, and on the auction house its price against his
@@ -480,8 +482,12 @@ ZOGZOG: dict[str, dict] = {
         # The weights' mode and whose they are: the page credits ForeverDB.net.
         "mode": {**_keys("key", "label"), "choices": [_keys("key", "label")]},
         "pvp_rewards": _keys("on", "forced"),
-        "scoring": _keys("mode", "label", "note", "source", "style"),
+        "scoring": {**_keys("mode", "label", "note", "source", "style"),
+                    "model": {**_keys("estimate"), "levels": [None], "stats": [None]}},
         "source": _keys("name", "url", "text"),
+        # Whose weights the scores use (wowstats.gear.score_source).
+        "score_source": {**_keys("name", "url", "text"),
+                         "model": {**_keys("estimate"), "levels": [None], "stats": [None]}},
         "spec": SPEC, "weights": {}, "talents": [{}],
         # The weights as text for Forever Leveling BiS (wowstats.gearexport):
         # the same numbers as `weights`, nothing of the character's.
@@ -539,7 +545,7 @@ ZOGZOG: dict[str, dict] = {
     "items": PUBLIC["items"],
     # The play analysis: the nudges the pipeline screened (wowstats.analysis
     # .verify.shareable_action: actions with where, what blocks them and the
-    # next step; no player, creature, time, date or where the character is
+    # next step; no player, time, date or where the character is
     # now) and the time per level. Pattern lines describe: never here.
     # The talent history as the full view tells it (views.talent_history):
     # the stored sources and Battle.net's readings of the last 3 weeks, read
@@ -605,8 +611,18 @@ def zogzog(what: str, value: dict) -> dict:
     elif what == "snapshot" and isinstance(value.get("deaths"), list):
         value = {**value, "deaths": len(value["deaths"])}
     elif what == "overview":
-        value = {**value, "moves": [m for m in value.get("moves") or []
-                                    if isinstance(m, dict) and m.get("kind") in ZOGZOG_MOVE_KINDS]}
+        moves = [m for m in value.get("moves") or [] if isinstance(m, dict)]
+        if any(m.get("owner_only") for m in moves):
+            from .insights import overview_moves
+
+            # Rank the shared list without current-zone suggestions. A normal
+            # near-cap reminder from the sanity check still belongs here.
+            if "next_moves" in value and "sanity_check" in value:
+                shared = [m for m in value["next_moves"].get("moves", []) if not m.get("owner_only")]
+                moves = overview_moves({"moves": shared}, value["sanity_check"])
+            else:
+                moves = [m for m in moves if not m.get("owner_only")]
+        value = {**value, "moves": [m for m in moves if m.get("kind") in ZOGZOG_MOVE_KINDS]}
     return shape(value, ZOGZOG[what])
 
 

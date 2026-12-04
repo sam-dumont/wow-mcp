@@ -44,6 +44,14 @@ class ToolError(Exception):
     """A bad argument or an empty answer the caller should read as text."""
 
 
+class AnswerBuildingError(ToolError):
+    """A read-only answer will become available when this account's builder publishes it."""
+
+    def __init__(self, message: str, retry: int):
+        super().__init__(f"{message.rstrip('.')}. Try again in {retry} seconds.")
+        self.retry = retry
+
+
 @dataclass
 class Ctx:
     store: Store
@@ -64,6 +72,7 @@ class Ctx:
     # landed on another account of the owner's and only heard "is the shipper
     # sending?" (2026-11-21).
     who: str = ""
+    prepared: Callable | None = None  # bound only to the full view of this account
 
     def environ(self) -> dict:
         return dict(os.environ) if self.env is None else dict(self.env)
@@ -734,25 +743,23 @@ def t_guide_steps(ctx: Ctx, args: dict) -> dict:
     """Polestar's step records through the semantic layer (records model:
     steps_done, steps_skipped, steps_jumped, step_picks; the time on a step
     from the timeline, step_active_s, the planner's own), on the
-    character's prep database (wowstats.analysis.drive.workspace), never
-    its own reading of the events (owner, 2026-11-22)."""
-    from ..analysis import drive, prep, semantic
+    character's shared semantic copy."""
+    from ..analysis import prep
 
     char = resolve_char(ctx, args)
     start, end = time_range(args, None)
     limit = limit_arg(args, 12, 100)
     want = (args.get("guide") or "").strip().lower()
     out = {"char": char, "guides": [], "slowest_steps": [], "median_step": None, "skipped": []}
-    try:
-        w = drive.workspace(ctx.environ(), char.replace(" ", "-"), ctx.store)
-    except LookupError:
-        return out  # no events yet: nothing to list
+    cp = copy_of(ctx, char)
+    if cp is None:
+        return out
     # The tool's UTC range as the layer's local times (its `time` is local).
     span = {k: t.astimezone(prep.TZ).strftime("%Y-%m-%dT%H:%M:%S") for k, t in (("since", start), ("until", end))
             if t is not None}
 
     def ask(**q) -> list[dict]:
-        return [r for r in semantic.rows(w.layer(), w.metrics, {**q, **span})
+        return [r for r in cp.rows({**q, **span})
                 if not want or want in (r["guide"] or "").lower()]
 
     steps_only = [{"dimension": "kind", "op": "=", "value": "step"}]
@@ -1031,13 +1038,14 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
             char = resolve_char(ctx, args)
         house, rows = ahshared.for_character(ctx.store.events, char, rows) if char else ahshared.one_house(rows, None)
     out = []
-    for key, d in storemodels.prices([{**r, "_time": r.get("t")} for r in rows]).items():
+    scans = [{**r, "_time": r.get("t")} for r in rows]
+    for key, d in storemodels.prices(scans, calendar_day=True).items():
         name = d["price_item"] or f"item {key}"
         if want and want not in name.lower() and want != key:
             continue
         p, hi = opt_num(d["price_latest_copper"]), opt_num(d["price_latest_high_copper"])
         out.append({"item": name, "item_id": opt_num(d["item_id"]), "latest": gold(p), "latest_copper": p,
-                    "latest_high": gold(hi), "latest_day": iso(datetime.fromtimestamp(d["price_latest_t"], UTC))[:10],
+                    "latest_high": gold(hi), "latest_day": d["price_latest_day"],
                     "min": gold(d["price_min_copper"]), "max": gold(d["price_max_copper"]),
                     "scan_days": d["price_scan_days"],
                     # NULL with one scan day (the metric's min_evidence), as it was.
@@ -1170,6 +1178,13 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
     links = [_src_link(s) for s in u.get("sources") or []]
     if any(links):
         out["where_wowhead"] = links  # one per `where` entry, null where the source has no page
+    if u.get("acquisition"):
+        out["acquisition"] = u["acquisition"]
+    craft = next((s for s in u.get("sources") or [] if s.get("kind") == "craft" and s.get("plan")), None)
+    if craft:
+        plan = craft["plan"]
+        out["craft_or_buy"] = {k: plan.get(k) for k in ("can_make", "skill", "recipe", "materials", "cost_complete",
+                                                        "craft_copper", "buy_copper", "unpriced", "action")}
     if u.get("with"):
         out["together_with"] = _with_text(u["with"])
     f = u.get("fit")
@@ -1226,7 +1241,7 @@ def _gear_export(a: dict, char: str, fmt: str, setup: str | None, mode_from: str
     from wowstats import gearexport
 
     try:
-        e = gearexport.export(a["class"], a["spec"]["key"], a["mode"]["key"], fmt, setup)
+        e = gearexport.export(a["class"], a["spec"]["key"], a["mode"]["key"], fmt, setup, level=a.get("level"))
     except gearexport.ExportError as err:
         raise ToolError(str(err)) from None
     return {"char": char, "class": e["class"], "spec": a["spec"]["label"], "mode": a["mode"]["label"],
@@ -1234,8 +1249,8 @@ def _gear_export(a: dict, char: str, fmt: str, setup: str | None, mode_from: str
             **({"setup": e["setup_label"]} if fmt == "flb" else {}),
             "how": e["how"] + " Weights only: the addon keeps its own item list.",
             "notes": e["notes"] + (e.get("pawn_notes") or []),
-            # ForeverDB.net's weights (GPL-3.0 with an attribution term): credit it wherever the text goes.
-            "source": e["credit"],
+            # Give the addon export the same scoring provenance as the page.
+            "source": a["source"], "score_source": a["source"],
             "say": "Give `text` in a code block, as is, with `how`, and credit `source` with its link."}
 
 
@@ -1305,6 +1320,12 @@ def _gear_inputs(ctx: Ctx, char: str) -> dict:
     return {"early": None, **gi}
 
 
+def _gear_mode_from(requested: str, selected: str, source: str) -> str:
+    if gearmod.mode_key(requested) == selected or source == "the default":
+        return source
+    return "levelling until 60" if selected == "lvl" else "level 60 default"
+
+
 def t_gear(ctx: Ctx, args: dict) -> dict:
     if truthy(args.get("options")) and args.get("spec"):
         raise ToolError("spec works without options: options score the spec set in the player's settings")
@@ -1365,14 +1386,16 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                            limit=(lim := limit_arg(args, 10, 40)), mode=mode, **{**gear_args(g), "pvp": pvp})
     except gearmod.GearError as e:
         raise ToolError(str(e)) from None
+    mode_from = _gear_mode_from(mode, a["mode"]["key"], mode_from)
     if args.get("export"):
         return _gear_export(a, char, str(args["export"]).strip().lower(), args.get("setup"), mode_from)
     # advise() adds the current zone's upgrades and the held ones past the
     # limit, for the page's order; here those held go first (an equip away),
     # then the zone, and the limit holds.
-    ups = sorted(a["upgrades"], key=lambda u: (not gearmod.is_held(u), not u["here"]))[:lim]
+    ups = sorted(a["upgrades"], key=lambda u: (gearmod.action_order(u), not u["here"]))[:lim]
     sp = a["spec"]
-    buy = sorted((u for u in a["upgrades"] if gearmod.on_sale(u) and u.get("now")),
+    buy = sorted((u for u in a["upgrades"] if u.get("now") and not gearmod.needs_partner(u)
+                  and gearmod.affordable_listing(u)),
                  key=lambda u: -(next(s for s in u["sources"] if s["kind"] == "ah").get("gain_per_gold") or 0))[:5]
     worn, up = gear_facts(a, char, ups + buy + [x.get(k) for x in a["slots"] for k in ("best", "next")],
                           copy_of(ctx, char))
@@ -1407,11 +1430,11 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "gear_score": a.get("gear_score") if worn_from is not None else None,
         # Whether Battle.net's read of the worn items' real stats stood behind
         # the scores (wowstats.coverage states): without it a worn
-        # random-suffix item is scored on its likely suffix and its slot
-        # shows no standing.
+        # random-suffix item can lack the stats needed to rank it.
         "worn_stats": g["worn_stats"],
         "slots": [{"slot": x["slot_name"],
                    "worn": (x["current"] or {}).get("name") if x["current"] else None,
+                   **({"stats": "unknown", "random_suffix": True} if (x["current"] or {}).get("random_suffix") else {}),
                    # "BiS" or "N% of BiS" (", 2nd best" beside it when so); null when
                    # nothing to measure against or when the slot is negligible.
                    "worn_standing": (x.get("standing") or {}).get("label"),
@@ -1442,14 +1465,15 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "pvp_rewards": {"counted": a["pvp_rewards"]["on"],
                         "from": "the PvP mode" if a["pvp_rewards"]["forced"] else pvp_from},
         "weights_from": {k: (a.get("scoring") or {}).get(k) for k in ("label", "note", "source")},
-        # The weights are ForeverDB.net's: credit it with the link whenever a score is shown.
+        # Carry the scorer's credit with every score.
         "source": a["source"],
+        "score_source": a["source"],
         # On the auction house now: the most gain for the gold first.
         "buy_now": [_gear_item(u, up) for u in buy],
         "auction_house": _ah_summary(a.get("ah")),
         "role": sp.get("role") or "unknown: ask the player to pick a spec in settings",
-        "how": "ForeverDB.net's stat weights and formula, in the mode asked (`mode`), else the one the player "
-               "picked on the gear page (Leveling when none; PvP, PvE): each stat times its weight, % hit and "
+        "how": "Each spec uses its levelling profile through 59, then PvE or PvP at 60 (PvE by default). "
+               "Each stat times its weight, % hit and "
                "crit lines as ratings (10 and 14 a percent), school "
                "damage on top of spell power, weapon DPS (ranged for hunters), a wand's DPS in Leveling for "
                "priests, mages and warlocks, armour, set bonuses shared over the set's pieces; a proc or on-use "
@@ -1478,25 +1502,26 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "hand, e.g. an off hand already in the bags, is in together_with). weapon_setups: the best "
                "two-hander and the best main hand + off hand pair wearable now, each on its own, as levelling BiS "
                "lists rank them apart; say which setup is worn and that switching is the gain. weights_from: "
-               "which of ForeverDB's tables scored it. Another list (Forever Leveling BiS, its own weights) can "
+               "which weights scored it. Another list (Forever Leveling BiS, its own weights) can "
                "rank a piece differently: say so when the player compares. A craft's line says what "
                "making one takes (the recipe and where it comes from, the skill-ups on Polestar's route, the mats "
                "against the bags and bank, the gold) or its auction house price; professions has the detail. "
                "Quests the Recorder "
                "saw handed in are left out. An item "
                "already in the bags or the bank has that as its only `where` (equip it; the bank: take it out "
-               "first), as of the shipper's last wow-bags. A random-suffix item is scored on its likely suffix "
-               "(the median of fixed items of its slot and level), a worn one on Battle.net's stats when known. "
+               "first), as of the shipper's last wow-bags. Worn random-suffix items need known stats to rank. "
+               "Other random-suffix candidates use the median of fixed items of their slot and level. "
                "bis on each slot: the item that scores most at this level whatever it takes (effort, odds as "
                "expected runs, cost: its auction house price against the gold and the riding goal, with one "
                "action); worn true when the character wears it. pick: the slot's best_now against it, same_as_bis "
                "or how far behind BiS it scores and why it wins (why: facts, say them as given). Lead with the "
-               "pair: 'BiS is X; your pick is Y because ...'. "
+               "action that realizes the gain. A setup with acquisition.kind=pair needs both items first. "
                "auction_house on an upgrade: "
-               "it was listed in the player's own newest Auctionator scan, today or yesterday (auctions last 24 h "
-               "at most), at that price; cheap means at most the average net per level gained over the last 30 days. "
+               "Auctionator observed the item for this ruleset and faction. Shared installs pool scans of the same "
+               "house. price_copper is the lowest unit buyout seen that day. listed is the largest quantity seen.  "
+               "Check current listings before buying. cheap uses average net gold per level over the last 30 days. "
                "buy_now: the "
-               "upgrades on sale the character can wear now, the most gain per gold first.",
+               "affordable listings with a positive gain using gear already owned, most gain per gold first.",
     }
 
 
@@ -1660,8 +1685,8 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
             "pace_verdict": ov["on_track"].get("verdict"),
             **({"pace_verdict_why": ov["on_track"].get("verdict_why")} if not ov["on_track"].get("verdict") else {}),
             "checked": nm["checks"], "not_possible_yet": nm["not_possible_yet"],
-            "note": "Each point says what it was computed from. Gains are gear points from ForeverDB.net's "
-                    "stat weights."}
+            "note": "Each point says what it was computed from. Gear gains use our levelling weights below 60, "
+                    "PvE or PvP weights at 60 (see `score_source`)."}
 
 
 def t_sanity_check(ctx: Ctx, args: dict) -> dict:
@@ -1673,15 +1698,15 @@ def t_sanity_check(ctx: Ctx, args: dict) -> dict:
 
     char, ov = _overview(ctx, args)
     sc = ov["sanity_check"]
-    deaths = [{k: d.get(k) for k in ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap")}
-              for d in ov["deaths_detail"]]
+    fields = ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap", "fight")
+    deaths = [{k: d[k] for k in fields if k in d} for d in ov["deaths_detail"]]
     fights, kills = combatlog_rows(metrics(ctx, char))
     log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char), setup=setup_combatlog(ctx))
     times = [parse_t(d["t"]).timestamp() for d in deaths if d.get("t")]
     inside = sum(any(a - coverage.KILL_BEFORE_S <= t <= b + coverage.KILL_AFTER_S for a, b, *_ in fights)
                  for t in times)
-    note = ("Killers are likely, not certain: Polestar_Recorder's death record (the last hostile creature that "
-            "targeted the player within 10 s) and the units and combat before it. ")
+    note = ("Killers come from the Recorder's pick, or the combat log's last hit where the Recorder had none. "
+            "Without either, the last hostile creature seen is a likely killer. ")
     if fights:
         note += (f"The combat log holds {len(fights)} fight{'s' if len(fights) != 1 else ''} for this character "
                  f"(coverage {log['state']}); {inside} of the {len(times)} deaths listed "
@@ -1712,7 +1737,10 @@ def t_play_analysis(ctx: Ctx, args: dict) -> dict:
     from wowstats import analysis
 
     char = resolve_char(ctx, args).replace(" ", "-")
-    a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full")
+    from wowstats.analysis import routeadvice
+
+    a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full",
+                        route_for=lambda state: routeadvice.live(ctx.store, char, state))
     a.pop("runs", None)
     if a.get("last_analysis"):
         a["age"] = analysis_age(ctx, char)
@@ -1798,7 +1826,7 @@ TOOLS: tuple[Tool, ...] = (
                  "full: play.kill_speed for every level and dated change, each with its mix and like-for-like index"}}),
          t_character_summary),
     Tool("data_status", "Version and data sources",
-         "The running wow-stats version and bundled source revisions, client builds, ForeverDB weights fetch date "
+         "The running wow-stats version and bundled source revisions, client builds, gear model coverage "
          "and knowledge-base digest weeks. checked is the date of the last accepted watch change. No character needed.",
          schema({}), t_data_status),
     Tool("levels", "Time per level",
@@ -1861,15 +1889,16 @@ TOOLS: tuple[Tool, ...] = (
          schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
                  "limit": lim(50)}), t_inventory),
     Tool("gear", "Gear upgrades",
-         "Gear advice on ForeverDB.net's weights (credit `source`): per slot the worn item and its standing "
+         "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
+         "Per slot the worn item and its standing "
          "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; "
          "then the upgrades, "
          "held or in this zone first. Say each `line` as is. `spec`: another spec; `mode`: lvl, pvp or pve. "
          "`options`: all ways to upgrade. `export`: the weights as text for the Forever Leveling BiS addon.",
          schema({"char": CHAR, "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},
                  "mode": {"type": "string", "enum": ["lvl", "pvp", "pve"],
-                          "description": "The weights: lvl (Leveling), pvp or pve (raids and dungeons at 60). "
-                                         "Default: the mode picked on the gear page, else Leveling."},
+                          "description": "Leveling through level 59. At 60: pve (default) or pvp. "
+                                         "Without a choice, use the saved endgame mode."},
                  "pvp": {"type": "boolean",
                          "description": "Count PvP rewards (honor rank and battleground reputation gear) as "
                                         "sources. Default: the toggle on the gear page, else off. Always on with "
@@ -1886,7 +1915,7 @@ TOOLS: tuple[Tool, ...] = (
                  "options": {"type": "boolean",
                              "description": "Instead of the advice, per slot every way to an upgrade with its "
                                             "cost: quest (on the route or not), dungeon drop (trip time at the "
-                                            "drop chance), world drop (luck, the player's own AH price), craft; "
+                                            "drop chance), world drop (luck, observed AH price), craft; "
                                             "`in_current_zone` marks the ones in `zone`."}}), t_gear),
     Tool("next_moves", "What to do now",
          "Answers 'besides following Polestar, what should I do now?': upgrades in reach (\"70% → 91% on "
@@ -1922,7 +1951,7 @@ TOOLS: tuple[Tool, ...] = (
 # callable, whatever the env (tests/route/test_market_gating.py).
 MARKET = Tool("market", "WoW Token and rulesets (API)",
               "From Blizzard's API (30-day store): the Retail WoW Token price and its change over 7 days, and "
-              "whether each Forever ruleset is up. No auction house prices here: `prices` has the player's own "
+              "whether each Forever ruleset is up. For auction prices, `prices` reads ruleset and faction "
               "Auctionator scans.",
               schema({}), t_market)
 
@@ -2062,6 +2091,20 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
     return clip(out) if _size(out) > cap else out
 
 
+# Default reads that depend on the character or account. Explicit filters and writes stay live.
+STORED = (
+    "character_summary", "levels", "sessions", "zones", "guide_steps", "deaths", "dungeons", "players",
+    "prices", "inventory", "gear", "next_moves", "sanity_check", "route_reference", "play_analysis",
+    "how_did_my_plan_go", "next_step", "mount_goal", "whats_new", "class_guide", "class_meta",
+    "talent_changes", "news", "professions",
+)
+
+
+def stored_prefix(ctx: Ctx) -> str:
+    # Each account already has its own Shelf. A changed consent or login label also selects new entries.
+    return "mcp:" + json.dumps([ctx.bnet, ctx.who], separators=(",", ":")) + ":"
+
+
 def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TOOLS) -> dict:
     """Run a tool of `registry` (default: the MCP's TOOLS, which never hold
     `market`); an unknown name is a KeyError."""
@@ -2074,7 +2117,11 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     allowed = set(tool.input_schema["properties"])
     extra = sorted(set(args) - allowed)
     if extra:
-        raise ToolError(f"unknown argument(s): {', '.join(extra)}")
+        raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
+    if ctx.prepared and name in STORED and args.keys() <= {"char"}:
+        saved = ctx.prepared(ctx, name, args)
+        if saved is not None:
+            return saved
     if name in ("data_status", "skills"):  # No account data or character-store dependency.
         return tool.fn(ctx, args)
     from wowstats import eventcache, itemfacts
@@ -2121,16 +2168,19 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         out = fit(out)  # footnotes over their share: the whole answer still stays under KB_CHARS
     if name in OUTSIDER_TEXT_TOOLS and isinstance(out, dict):
         out = {OUTSIDER_FIELD: OUTSIDER_NOTE, **out}
-    # Every gear score, standing or BiS an answer shows links ForeverDB.net,
-    # whose tables we reverse-engineered (owner, 2026-11-24): one place, so
-    # no tool can forget it.
+    # Attach the shared scoring model to every answer that shows a score.
     if isinstance(out, dict) and "score_source" not in out and gearmod.scored(out):
         out = {**out, "score_source": dict(gearmod.CREDIT)}
     # Where an item comes from, from ForeverDB's addon data: its licence's
     # attribution, with the link, wherever one shows (GPL-3.0 section 7(b)).
     if isinstance(out, dict) and "where_source" not in out and gearmod.sources_credited(out):
         out = {**out, "where_source": dict(gearmod.SOURCE_CREDIT)}
-    return strip_invisible(name, out)
+    out = strip_invisible(name, out)
+    if name == "analysis_brief":
+        from .analysistools import bounded_brief
+
+        return bounded_brief(out, args)
+    return out
 
 
 def strip_invisible(name: str, out):

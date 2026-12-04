@@ -12,7 +12,7 @@ Facts, sourced rules and strategy, reconciled for any character:
   statements are the recent shifts, newest first. Nothing here is an opinion
   of ours; a class or spec the KB says nothing about gets nothing.
 - the character's side is its own data: the talents (Battle.net's API,
-  wowstats.talents), the gear advice (ForeverDB.net's weights and
+  wowstats.talents), the gear advice (the spec's level-aware weights and
   BiS-at-level, wowstats.gear: the stat weights are in its scores) and the
   enchant ids the item links carry.
 
@@ -463,7 +463,7 @@ def talents_part(cls: str, level: int, tal: dict | None, header: dict, spec: str
 
 def gear_part(g: dict | None, level: int) -> dict | None:
     """The gear against the best each slot can hold at this level (the gear
-    advice's BiS at the level, scored with ForeverDB.net's stat weights for the spec): worn points over
+    advice's BiS at the level, scored with that spec's active profile): worn points over
     worn plus each slot's best gain now."""
     if not g or not g.get("available"):
         return None
@@ -498,7 +498,7 @@ def gear_part(g: dict | None, level: int) -> dict | None:
 
 
 def enchants_part(cls: str, spec: str | None, level: int, items: list[dict] | None,
-                  profs: list[dict] | None) -> dict | None:
+                  profs: list[dict] | None, known: list[int] | None = None) -> dict | None:
     """The enchantable slots the meta names an enchant for at this level,
     enchanted or not. Only from a sheet whose item links say (enchant_id 0
     is none; an older shipper sends no id at all, which proves nothing)."""
@@ -514,17 +514,35 @@ def enchants_part(cls: str, spec: str | None, level: int, items: list[dict] | No
     ench = next((p for p in profs or [] if p.get("skill_id") == 333 and p.get("rank")), None)
     gaps = []
     if bare:
-        who = (f"You're an Enchanter ({ench['rank']}): these are yours to do." if ench
-               else "An Enchanter puts it on: ask in a capital's Trade channel and bring the materials.")
+        from . import crafting
+
+        requirements = crafting.enchant_requirements() if ench else {}
+        enchants = []
+        for item in bare:
+            slot = ENCHANT_SLOTS[item["slot"]]
+            rec = recs[slot]
+            spell = rec.get("spell_id")
+            need = requirements.get(str(spell))
+            note = None
+            if ench:
+                if need and ench["rank"] < need:
+                    note = f"Needs Enchanting {need} (you have {ench['rank']})"
+                elif known is not None and spell:
+                    note = "Recipe learned" if spell in known else "Recipe not learned"
+                else:
+                    note = "Check your recipe book"
+            enchants.append({"slot": slot, "name": rec.get("enchant") or rec.get("title"), **_links(rec),
+                             **({"requires_skill": need} if need else {}), **({"note": note} if note else {})})
+        who = (f"Your Enchanting is {ench['rank']}. For a recipe you cannot cast, ask another enchanter."
+               if ench else "Ask an enchanter in Trade chat and bring the materials.")
+        who += " Enchant the piece you plan to keep."
         gaps.append({
             "kind": "enchant", "link": "#gear", "weight": 2,
             "title": f"No enchant on {len(bare)} slot{'s' if len(bare) != 1 else ''} the meta enchants",
             "items": [{**{k: i.get(k) for k in ("item_id", "name", "quality", "slot")},
                        "slot_name": ENCHANT_SLOTS[i["slot"]], "url": wowhead_url("item", i["item_id"])}
                       for i in bare],
-            "enchants": [{"slot": ENCHANT_SLOTS[i["slot"]], "name": recs[ENCHANT_SLOTS[i["slot"]]].get("enchant")
-                          or recs[ENCHANT_SLOTS[i["slot"]]].get("title"),
-                          **_links(recs[ENCHANT_SLOTS[i["slot"]]])} for i in bare],
+            "enchants": enchants,
             "action": who})
     return {"key": "enchants", "score": round((len(worn) - len(bare)) / len(worn), 3), "known": True,
             "have": len(worn) - len(bare), "of": len(worn), "gaps": gaps}
@@ -552,7 +570,8 @@ def adherence(char: dict, gear: dict | None, today: date | None = None, cov: dic
     told = meta_spec(cls, spec)
     sheet = char.get("gear") or {}
     parts = [p for p in (talents_part(cls, level, char.get("talents"), hd, spec, cov), gear_part(gear, level),
-                         enchants_part(cls, told, level, sheet.get("items"), sheet.get("professions"))) if p]
+                         enchants_part(cls, told, level, sheet.get("items"), sheet.get("professions"),
+                                       sheet.get("known_enchants"))) if p]
     scored = [p for p in parts if p.get("score") is not None]
     # Getting ready for what is coming (wowstats.news): advice, never part of
     # the score (owner, 2026-11-20).

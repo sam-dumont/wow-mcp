@@ -20,7 +20,7 @@ records say what the character got and when:
 (World.lua vendorItems), so they never count.
 
 The replay walks those in time order with the character's class, level at
-the time and the gear advice's weights (ForeverDB.net's, wowstats.gear): an item it could wear
+the time and that level's gear profile (wowstats.gear): an item it could wear
 that scores above what the slot holds is "probably equipped" from then.
 Then it is anchored on the first real sheet: per slot the replay's last item
 is compared with the sheet's, and where they disagree the sheet wins and is
@@ -141,20 +141,23 @@ class Replay:
 
 
 class Scorer:
-    """The gear advice's score (ForeverDB's Leveling weights) for one class
-    and spec. The weights are the same at every level; `level` stays in the
-    signature for the replay."""
+    """The gear advice's score for one class and spec at each level: the
+    page's weights (gear.weights_for), so the replay picks what the page
+    would at that level."""
 
     def __init__(self, ref: gm.Reference, cls: str, key: str, mode: str = gm.DEFAULT_MODE):
-        self.ref, self.cls = ref, cls
-        self.w = gm.weights_for(ref, cls, key, mode)[0]
+        self.ref, self.cls, self.key, self.mode = ref, cls, key, mode
+        self._w: dict = {}
 
     def weights(self, level: int) -> dict | None:
-        return self.w
+        if level not in self._w:
+            self._w[level] = gm.weights_for(self.ref, self.cls, self.key, self.mode, level)[0]
+        return self._w[level]
 
     def score(self, item_id: int | None, level: int, slot: int) -> float:
         info = self.ref.item(item_id) if item_id else None
-        return gm.score_with(info, self.w, slot == gm.OFF) if info and self.w else 0.0
+        w = self.weights(level)
+        return gm.score_with(info, w, slot == gm.OFF) if info and w else 0.0
 
 
 def wearable_from(ref: gm.Reference, cls: str, info: dict, since: datetime, dings: list,
@@ -342,7 +345,7 @@ def build(ref: gm.Reference, sheet: dict, turnins: list[dict], loots: list[dict]
     """The anchored replay, the agreement with the first sheet, the shipped
     item names. None without records or a class the weights score."""
     cls = gm.class_token(sheet.get("class"))
-    if not ref.available or not cls or cls not in (ref.weights.get("specs") or {}):
+    if not ref.available or not cls or cls not in (ref.gear.get("CLASSES") or {}):
         return None
     if isinstance(sheets, dict):  # a single anchor from an earlier caller
         sheets = [sheets]

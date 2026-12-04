@@ -287,7 +287,7 @@ class Page:
         def advice():
             try:
                 pvp = gearmode.pvp(self._env, name)
-                return self._shelf.read(gear_key(name, None, gearmod.DEFAULT_MODE, pvp))
+                return self._shelf.read(gear_key(name, None, gearmode.saved(self._env, name), pvp))
             except SourceError:
                 return None
 
@@ -371,7 +371,7 @@ class Page:
 class App:
     """Everything one server process needs, read from the environment once."""
 
-    def __init__(self, env: dict | None = None, store: Store | None = None):
+    def __init__(self, env: dict | None = None, store: Store | None = None, *, mcp_only: bool = False):
         env = dict(os.environ if env is None else env)
         self.env = env
         self.bind = env.get("BIND", "127.0.0.1")
@@ -496,7 +496,7 @@ class App:
         self.assets = assets.Assets(env, self.model3d.cache) if self.model3d is not None else None
         if self.model3d is not None:
             self.model3d.assets = self.assets
-            self.assets.wanted = lambda: self.model3d.wanted(self)
+            self.assets.wanted = self.model3d_wanted
         # The facts of the items the reference lacks, from the person's own
         # game client (wowstats.itemfacts): read for their answers only.
         self.item_facts = itemfacts.for_env(env)
@@ -516,6 +516,10 @@ class App:
         self._guard = threading.Lock()
         # The answers built once per new data (wowstats.prebuilt); the thread
         # building them records into its own dict (page_answers).
+        self.mcp_only = mcp_only
+        self.mcp_context = (lambda: self.mcp.ctx) if self.mcp else None
+        if self.mcp:
+            self.mcp.ctx.prepared = self.read_mcp
         self.prebuilt = prebuilt.Prebuilt(self)
         if self.analysis_env.get("ANALYSIS_STATE_DIR"):
             # The analysis reads its fact pack from this set (App.facts).
@@ -771,10 +775,9 @@ class App:
             return None
 
     def standing_advice(self, name: str, pvp: bool) -> dict:
-        """The gear advice the public doll's badges come from: Leveling, under
-        the saved PvP toggle (the key carries it; the advice reads none)."""
-        mode = gearmod.DEFAULT_MODE
-        return self.cached(gear_key(name, None, mode, pvp), lambda: self.views.gear(name, None, mode))
+        """The public doll's badges use the same endgame preference as the gear page."""
+        mode = gearmode.saved(self.env, name)
+        return self.cached(gear_key(name, None, mode, pvp), lambda: self.views.gear(name, None, mode, pvp))
 
     def missing(self, name: str) -> list[dict]:
         """What name's pages can't show yet and the fix (wowstats.missing);
@@ -1051,6 +1054,21 @@ class App:
         self._full_only()
         return self.cached("prices", self.views.prices)
 
+    @contextlib.contextmanager
+    def _model3d_reads(self):
+        # A shipper must be able to supply a new outfit's files while the
+        # dashboard is rebuilding, just as the viewer can request that outfit.
+        previous = getattr(self._unheld, "on", False)
+        self._unheld.on = True
+        try:
+            yield
+        finally:
+            self._unheld.on = previous
+
+    def model3d_wanted(self) -> set[int]:
+        with self._model3d_reads():
+            return self.model3d.wanted(self)
+
     def model3d_answer(self, name: str, level: int | None = None, sex: str = "") -> dict:
         """/api/model3d: the 3D viewer's answer (wowstats.model3d)."""
         # The store's stamp in the key: files that arrive make a recipe
@@ -1058,11 +1076,8 @@ class App:
         def build():
             # The 3D viewer's answer is never in the set, nor what it reads
             # (the character's look): worked out when asked, rebuild or not.
-            self._unheld.on = True
-            try:
+            with self._model3d_reads():
                 return self.model3d.for_char(self, name, level, sex)
-            finally:
-                self._unheld.on = False
 
         return self.cached(f"model3d:{name}:{level or ''}:{sex}:{self.model3d.stamp()}", build)
 
@@ -1095,9 +1110,77 @@ class App:
             fp = fp if fp.endswith(":down") else fp + ":down"
         f = self.item_facts.facts()
         facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
+        from wowstats import itemsuffix
+
+        if suffix_build := itemsuffix.mark(self.env):
+            facts += f":suffixes-{suffix_build}"
         # The day too: what is coming up (news) and the other dated parts
         # are worked out again each day, whatever the data does.
         return *events, fp, facts, datetime.now(UTC).date().isoformat()
+
+    def read_mcp(self, ctx, tool: str, args: dict) -> dict | None:
+        from wowstats import missing
+        from wowstats.mcp import tools
+
+        if not self.prebuilt.watched:
+            return None
+        shelf = prebuilt.Shelf(self.prebuilt)
+        prefix = tools.stored_prefix(ctx)
+        try:
+            roster = shelf.read(prefix + "roster")
+            char = missing.norm(args.get("char") or "")
+            if char and char not in roster["chars"]:
+                known = ", ".join(roster["chars"][:10]) or "none"
+                raise tools.ToolError(f"unknown character {char!r}: yours are {known}")
+            if not char and tool not in ("news", "prices"):
+                char = roster["default"]
+            row = shelf.read(prefix + tool + ":" + char)
+        except prebuilt.Rebuilding as exc:
+            raise tools.AnswerBuildingError(str(exc), exc.retry) from None
+        except prebuilt.NotBuilt:
+            if self.prebuilt.answers and prefix + "roster" not in self.prebuilt.answers and not self.prebuilt.dirty:
+                self.prebuilt.changed()  # a restored set predates this consent or account label
+            raise tools.ToolError(f"The stored {tool} answer is unavailable until the next rebuild.") from None
+        except SourceError as exc:
+            raise tools.ToolError(str(exc)) from None
+        if "tool_error" in row:
+            raise tools.ToolError(row["tool_error"])
+        if row.get("stale"):
+            return {**row["answer"], "stale": True, "error": row["error"]}
+        return row["answer"]
+
+    def mcp_answer(self, tool: str, char: str):
+        from dataclasses import replace
+
+        from wowstats.mcp import tools
+
+        ctx = replace(self.mcp_context(), prepared=None)
+
+        def compute():
+            try:
+                return {"answer": tools.call(ctx, tool, {"char": char} if char else {})}
+            except tools.ToolError as exc:
+                if isinstance(exc.__context__, (tools.SourceError, SourceError)):
+                    raise SourceError(str(exc)) from exc
+                return {"tool_error": str(exc)}
+
+        return self.cached(tools.stored_prefix(ctx) + tool + ":" + char, compute)
+
+    def mcp_requests(self, names):
+        from wowstats import missing
+        from wowstats.mcp import tools
+
+        ctx = self.mcp_context()
+        default = missing.norm(ctx.default_char or (names[0] if names else ""))
+        snapshot = tools._snapshot(ctx)
+        known = set(snapshot["per"]) | set((snapshot.get("setup") or {}).get("off") or {})
+        roster = sorted({missing.norm(n) for n in [*names, *known, default] if n})
+        self.cached(tools.stored_prefix(ctx) + "roster", lambda: {"chars": roster, "default": default})
+        # These common character reads can serve from the partial set before the other tabs build.
+        first = [(tool, default) for tool in ("character_summary", "deaths") if default and tool in tools.STORED]
+        rest = [(tool, char) for char in dict.fromkeys([default, *roster, ""]) for tool in tools.STORED
+                if (char or not default or tool in ("news", "prices")) and (tool, char) not in first]
+        return first, rest
 
     def page_answers(self, only: str = "", keep: dict | None = None, retry: list | None = None) -> dict:
         """Every answer a plain open of the page asks for (web/app.js loadChar
@@ -1111,10 +1194,10 @@ class App:
         is an error naming its key (prebuilt.NotBuilt), never worked out.
 
         The order is the reader's (each answer is served as soon as it is
-        in, Prebuilt.get): the roster; then the default character's first
+        in, Prebuilt.get): the roster and default MCP summary and deaths, then the default character's first
         tab (its page, the Overview and what the Overview reads: Fights and
         its talent history, the timeline, the journal, this week's news, the
-        plan), then the other characters' first tab, newest first; then
+        plan), then the other characters' first tab, newest first, the remaining stored MCP reads, then
         each one's analysis facts (when the analysis is on) and other tabs
         with the saved gear choice; then the gear
         page's other specs, modes and PvP toggles, the earlier news weeks
@@ -1133,6 +1216,8 @@ class App:
         def ask(what, *a):
             from wowstats.analysis import copies
 
+            if record and record.stamp[0] != self.generation():
+                raise prebuilt.Superseded
             try:
                 with copies.holding():  # the copies one answer reads stay open until it's built
                     return what(*a)
@@ -1155,7 +1240,7 @@ class App:
                         ask(getattr(self, name), *a)
                 return out
             full = self.view == "full"
-            if full:
+            if full and not self.mcp_only:
                 ask(self.market)
             if only:
                 return out
@@ -1166,6 +1251,16 @@ class App:
             names = [n for n in names if isinstance(n, str) and self.valid_char(n) and n not in self.hidden()]
             first = self.settings.default_char
             names.sort(key=lambda n: n != first)  # the default character first, then newest first
+            first_mcp, other_mcp = self.mcp_requests(names) if full and self.mcp_context else ([], [])
+            for tool, char in first_mcp:
+                ask(self.mcp_answer, tool, char)
+            if self.mcp_only:
+                for tool, char in other_mcp:
+                    ask(self.mcp_answer, tool, char)
+                for name in names:
+                    if self.analysis_env.get("ANALYSIS_STATE_DIR"):
+                        ask(self.facts, name)
+                return out
             if full:
                 ask(self.news, None)  # the page with no character: this week
             timelines = {}
@@ -1184,6 +1279,8 @@ class App:
                 ask(self.prices)
             if record is not None:
                 record.stage = "first tab"  # every character's (/healthz answers_stage)
+            for tool, char in other_mcp:
+                ask(self.mcp_answer, tool, char)
             specs: dict = {}
             for name in names:  # the other tabs, with the saved gear choice
                 if full:
@@ -1459,6 +1556,8 @@ def make_handler(root: App, tenancy=None):
             app = root
             full = app.view == "full"
             try:
+                if path == "/livez" and self.command in ("GET", "HEAD"):
+                    return self.send(200, b"ok\n", "text/plain")
                 if path == "/healthz" and self.command in ("GET", "HEAD"):
                     # 200 while the process serves: a failing semantic layer
                     # or a store that doesn't answer leaves the last good
@@ -1741,7 +1840,14 @@ def make_handler(root: App, tenancy=None):
                     name = (qs.get("name", [""])[0] or "").replace(" ", "-")
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
-                    a = analysis.answer(app.analysis_env, name, "full")
+                    def coaching_route(_state):
+                        try:
+                            return app.page().plan(name).get("coaching_route") or {"unavailable": True}
+                        except (prebuilt.NotBuilt, prebuilt.Rebuilding, SourceError):
+                            # Saved observations are readable while the current plan is being built.
+                            return {"unavailable": True}
+
+                    a = analysis.answer(app.analysis_env, name, "full", route_for=coaching_route)
                     if a.get("last_analysis"):  # how old it is (auto.Service.age): the page marks it out of date
                         a["age"] = app.analysis_age(name)
                     # Where it stands, in every state, and the ways to refresh it.
@@ -1979,9 +2085,10 @@ def main() -> int:
                   f"{env.get('FRIENDS_RECONCILE_S') or '120'} s)", flush=True)
     # The answers a plain open asks for, built in the background once per new
     # data (wowstats.prebuilt): each person's, the owner first.
-    from wowstats import ahshared
+    from wowstats import ahshared, itemsuffix
 
     def chore():
+        itemsuffix.refresh(env)
         # The shared auction scans keep PRICE_DAYS days (wowstats.ahshared).
         if tenancy is not None and tenancy.friends_vl:
             ahshared.prune_daily(tenancy.friends_vl, (tenancy.env.get("FRIENDS_VL_DELETE_KEY_FILE") or "").strip())

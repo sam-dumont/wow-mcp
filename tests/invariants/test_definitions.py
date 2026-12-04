@@ -234,7 +234,11 @@ def test_scored_findings_track_effective_pvp_and_not_a_foreverdb_refresh(rows, t
     del base["settings"]["scoring"]["pvp_rewards"]
     assert manifest.changed(base, pvp, scored) == ["scoring pvp_rewards None -> True"]
     versions = dataversions.versions()
-    for key, label in (("data_version", "item_sources"), ("weights_data_version", "weights")):
+    revision = {**versions, "gear_weights": {**versions["gear_weights"], "revision": "next"}}
+    monkeypatch.setattr(dataversions, "versions", lambda: revision)
+    assert any("gear_model" in line for line in manifest.changed(pvp, build(after), scored))
+    assert manifest.changed(pvp, build(after), finding()) == []
+    for key, label in (("data_version", "item_sources"), ("weights_data_version", "set_bonuses")):
         revision = {**versions, "foreverdb": {**versions["foreverdb"], key: "next"}}
         monkeypatch.setattr(dataversions, "versions", lambda revision=revision: revision)
         updated = build(after)

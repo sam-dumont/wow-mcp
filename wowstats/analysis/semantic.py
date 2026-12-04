@@ -55,7 +55,8 @@ _WHO = ("(SELECT value FROM meta WHERE key = 'char') AS character, "
 # The dated changes a kill time is compared across: a spell learned, the gear
 # worn, the talents. w0 to w1 is the window the change fell in (one instant
 # for a change the Recorder dated). change_id numbers them in time order.
-_CHANGES = ("SELECT ROW_NUMBER() OVER (ORDER BY seen_t, kind, key, source, new) AS change_id, kind, key, key_label, "
+_CHANGES = ("SELECT ROW_NUMBER() OVER (ORDER BY seen_t, kind, key, source, new) AS change_id, "
+            "kind, key, new, key_label, "
             "CASE WHEN op = 'first' THEN '(unknown)' ELSE COALESCE(old_label, '(absent)') END || ' -> ' || "
             "COALESCE(new_label, '(absent)') AS change_text, source, window_start_t AS w0, seen_t AS w1, window_s, "
             "level, session_id, zone FROM state_changes WHERE kind IN ('spell', 'gear', 'talent', 'talent_spec') "
@@ -98,7 +99,8 @@ VIEWS = {
                     "AS at_guide, "
                     "CASE WHEN r.kind IN ('step', 'skip') THEN r.step WHEN r.t <= tl.t1 THEN tl.step END AS at_step, "
                     "COALESCE(j.jump, 0) AS step_jump, CASE WHEN r.t <= tl.t1 THEN tl.instance END AS instance, "
-                    "da.death_attackers, {ts:r.t} AS at_local, {who} FROM records r "
+                    "greatest(da.death_attackers, df.attackers) AS death_attackers, {ts:r.t} AS at_local, "
+                    "{who} FROM records r "
                     "LEFT JOIN levels l ON l.level = r.level "
                     "ASOF LEFT JOIN timeline tl ON r.t > tl.t0 "
                     "LEFT JOIN (SELECT rec_id, CASE WHEN COALESCE(reason, '') <> 'pick' AND d BETWEEN 2 AND 25 "
@@ -115,7 +117,9 @@ VIEWS = {
                     "SELECT d.rec_id, u.npc_id AS npc FROM records d JOIN records u ON u.kind = 'unit' AND "
                     "u.t BETWEEN d.t - 15 AND d.t AND json_extract_string(u.extra, '$.reaction') IN ('h', 'n') "
                     "WHERE d.kind = 'death' UNION ALL SELECT rec_id, npc_id FROM records WHERE kind = 'death') "
-                    "GROUP BY rec_id HAVING COUNT(DISTINCT npc) > 0) da ON da.rec_id = r.rec_id"),
+                    "GROUP BY rec_id HAVING COUNT(DISTINCT npc) > 0) da ON da.rec_id = r.rec_id "
+                    "LEFT JOIN (SELECT rec_t, MAX(attackers) AS attackers FROM death_fights GROUP BY rec_t) df "
+                    "ON r.kind='death' AND r.t=df.rec_t"),
     # The XP bar's readings with the guide step of the interval each closes.
     "sem_xp": ("SELECT x.*, CASE WHEN x.t <= tl.t1 THEN tl.guide END AS guide, "
                "CASE WHEN x.t <= tl.t1 THEN tl.step END AS step, {ts:x.t} AS at_local, {who} FROM xp x "
@@ -260,6 +264,8 @@ VIEWS = {
     # from the death to the revive): a death at a logout keeps its span open
     # across the break, and its wall clock read 358,032 s for one death
     # (audit 2026-11-28).
+    "sem_death_fights": ("SELECT d.*, to_json(d)::VARCHAR AS death_detail, {ts:d.rec_t} AS at_local, {who} "
+                         "FROM death_fights d"),
     "sem_revives": ("SELECT s.t0 AS death_t, s.t1 AS revive_t, COALESCE(o.online_s, 0) AS revive_s, "
                     "s.detail AS how, s.session_id, "
                     "d.level, d.zone, COALESCE(g.ghost_s, 0) AS ghost_s, {ts:s.t0} AS at_local, {who} FROM spans s "
@@ -1041,7 +1047,8 @@ def _listed(s: dict) -> tuple[list[dict], dict]:
         own = cfg.get("dimensions") or {}
         for name, d in own.items():
             e = dims.setdefault(name, {"name": name, "description": d.get("description"), "models": [],
-                                       "entity": bool(d.get("is_entity"))})
+                                       "entity": bool(d.get("is_entity")),
+                                       "unit": (d.get("metadata") or {}).get("unit")})
             e["models"].append(model)
             if d.get("is_time_dimension"):
                 e["grains"] = list(GRAINS)

@@ -199,18 +199,20 @@ issues (#212, #171) stayed open a day after their PRs merged. Only the same
 mode's next run ever looked again (a day away for watch, a week for review),
 and only the run that opened a PR could make it again.
 
-**Deterministic work never calls a model; the model reads prose once a
-week, and only what a free check flagged as changed** (owner, 2026-11-22).
+**Deterministic work never calls a model; official changes are read daily, community sources weekly,
+and only when a free check flags new text** (owner, 2026-11-22).
 Before, the daily watch also ran the model on the official pages, and
 re-sent the same ~50K tokens of known statements uncached on every page:
 about 1.4M tokens and 7 euros in one week.
 
 | Mode | When | Model | What |
 |---|---|---|---|
-| `watch` | daily (05:40 UTC) | never | `tools/kb/watch.py --kinds versions`: the upstream versions, like Dependabot: client build (wago.tools), Polestar's release, forever-db's own release, the addons that publish on GitHub (Questie, WoWSims Exporter), ForeverDB.net's addon data (its manifest). Each change kind is handled in the run (below); then every daily export of `tools/kb/rebuild.py` reruns on the pinned inputs (the daily rebuild, below). It all lands in the PR `kb-watch`. A day where nothing moved commits nothing, runs no gates and opens no PR. |
+| `watch` | daily (05:40 UTC) | changed official text only | Upstream versions and pinned exports go through the token-free build to `kb-watch`. A separate read-only job hashes the four official pages and checks new Blizzard staff posts. It sends changed pages and new posts through the same review gates to `kb-official`. A quiet day makes zero model calls. The job summary lists the changed sources. |
 | `review` | Mondays | on what changed | The free checks first: `watch.py --kinds official` (the official hotfix and patch-note pages: text hash, forum threads by post count) and `meta.py collect` (news, blue posts, guides new since last week). Then the model on what they flagged: the changed official pages (a thread's new posts only), the new items, the Community corner's new threads, and the lifecycle (below), whose re-verification asks only about pages changed since they last held. A quiet week makes no model call. PR `kb-review`. `meta`, its old name, still works. |
 | `refresh` | by hand | yes | `tools/kb/refresh.py <page keys>`: the model pass alone, folded and gated like a review. |
 | `sweep` | the 2nd of the month | never | `tools/kb/sweep.py`: every cited URL fetched once. Gone (404/410), changed since last month, and statements not checked for 120 days go to one issue (a list to look at, not a refusal); the new `sweep.json` lands in the PR. A 403 or 429 is "unreadable", not gone. |
+
+The lifecycle folds a high-confidence official numeric change into the game-rules lane when its value is present in the cited text and the accepted statement. Each field keeps its patch date and source. The offline gear-weight check compares these rules with the model inputs.
 
 Every step of the three scheduled modes, and which side it is on:
 
@@ -831,7 +833,7 @@ it in the fork itself:
    for instance a cron line on a machine you own:
 
    ```sh
-   gh workflow run kb-refresh.yaml -R <owner>/<repo> -f mode=watch   # daily, no model
+   gh workflow run kb-refresh.yaml -R <owner>/<repo> -f mode=watch   # daily, model only for new official text
    gh workflow run kb-refresh.yaml -R <owner>/<repo> -f mode=review  # weekly, the model
    gh workflow run kb-refresh.yaml -R <owner>/<repo> -f mode=sweep   # monthly
    ```

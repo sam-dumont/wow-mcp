@@ -38,7 +38,7 @@ where it is the only source; no Wowhead, Icy Veins, Reddit or armory pages.
 
 Where it shows: public, nothing. /zogzog/: the nudges, whole (what, where,
 what blocks it, the next step), that pass verify.shareable_action (no clock
-time, date, he or she, player or creature from the records, or where the
+time, date, he or she, player from the records, or where the
 character is now) and time per level; pattern lines describe and stay in
 the full view,
 served by the full view on ANALYSIS_SHARE_PORT (that and nothing else) to
@@ -115,7 +115,7 @@ TABLES = {
     "lockouts": "game",
     # A fight's detail. Some of its columns are other players' names (prep.NAME_COLUMNS).
     "fight_spells": "game", "fight_damage_sources": "game", "fight_creatures": "game", "fight_players": "game",
-    "fight_auras": "game", "fight_deaths": "game",
+    "fight_auras": "game", "fight_deaths": "game", "death_fights": "game",
     "quest_text": "text", "item_values": "reference",
     "inventory": "game", "ah_prices": "game", "ah_upgrades": "game", "agg_session": "game",
     "agg_level": "game", "agg_zone": "game", "agg_hour": "game", "dictionary": "doc", "record_kinds": "doc",
@@ -576,7 +576,8 @@ def advice_for(rows: list[dict], char: str, env: dict) -> dict | None:
 
     try:
         # The PvP rewards toggle the page and the MCP keep (wowstats.gearmode).
-        return gear.advise_rows(rows, weights_for(env, char), pvp=gearmode.pvp(env, char))
+        return gear.advise_rows(rows, weights_for(env, char), mode=gearmode.saved(env, char),
+                               pvp=gearmode.pvp(env, char))
     except gear.GearError as e:
         log(f"no gear advice for the prep: {e}")
         return None
@@ -612,8 +613,10 @@ def scoring_for(advice: dict | None) -> dict:
     versions = dataversions.versions()
     fdb = versions.get("foreverdb", {})
     client = versions.get("client_build", {})
-    return {"spec": advice["spec"]["key"], "pvp_rewards": advice["pvp_rewards"]["on"],
-            "item_sources": fdb.get("data_version"), "weights": fdb.get("weights_data_version"),
+    return {"spec": advice["spec"]["key"], "mode": (advice.get("mode") or {}).get("key"),
+            "pvp_rewards": advice["pvp_rewards"]["on"],
+            "gear_model": versions.get("gear_weights", {}).get("revision"),
+            "item_sources": fdb.get("data_version"), "set_bonuses": fdb.get("weights_data_version"),
             "client_items": client.get("items"), "client_crafting": client.get("crafting")}
 
 
@@ -845,7 +848,7 @@ def held_on(line: dict, findings: dict) -> list[str]:
     return [k for k in keys if k not in findings or findings[k].get("revalidate") or findings[k].get("doubtful")]
 
 
-def standing(state: dict) -> dict:
+def standing(state: dict, route: dict | None = None) -> dict:
     """The kept lines every reader shows, by one rule (held_on): `nudges`
     and `patterns` that stand on findings judged under today's definitions,
     and `on_hold`, the others ({kind, text, waits_on}), which come back
@@ -853,7 +856,10 @@ def standing(state: dict) -> dict:
     the findings as they are now: a state saved before a finding was marked
     shows no held line either. The page, the MCP's play_analysis and
     whats_new, the plan's facts and the /zogzog/ bundle all go through it."""
+    from . import routeadvice
+
     findings = state.get("findings") or {}
+    past = {k for k, f in findings.items() if routeadvice.past_finding(f, route or {})}
     out: dict = {"nudges": [], "patterns": [], "on_hold": []}
     for kind, lines in (("nudge", state.get("nudges")), ("pattern", state.get("patterns"))):
         for line in lines or []:
@@ -862,6 +868,11 @@ def standing(state: dict) -> dict:
             waits = held_on(line, findings)
             if waits:
                 out["on_hold"].append({"kind": kind, "text": line.get("text"), "waits_on": waits})
+            elif kind == "nudge" and (routeadvice.superseded(line, route or {})
+                                      or past.intersection(line.get("findings") or [])):
+                out["on_hold"].append({"kind": kind, "text": line.get("text"),
+                                       "reason": "route unavailable" if route.get("unavailable") else "earlier route",
+                                       "current_route": routeadvice.current(route)})
             else:
                 out[kind + "s"].append({k: v for k, v in line.items() if k != "on_hold"})
     return out
@@ -912,14 +923,14 @@ def finish(env: dict, char: str, state: dict, kept: dict, nudges: list, patterns
     # Owner, 2026-11-18: everything shown is actionable. A pattern line
     # describes; it stays in the full view and the MCP. /zogzog/ gets the
     # nudges, whole (what, where, what blocks it, the next step), screened
-    # for the tier: places are allowed there, players, creatures, clock
+    # for the tier: places and NPCs are allowed there, players, clock
     # times, dates and where the character is now are not.
     people = verify.banned_people(db, knowledge, players)
     for line in patterns:
         line["shareable"], line["why_not"] = False, "a description, not an action: full view only"
     for n in nudges:
-        n["shareable"], n["why_not"] = verify.shareable_action(n, people)
-        # Screened against this character's players and creatures, which
+        n["shareable"], n["why_not"] = verify.shareable_action(n, *people)
+        # Screened against this character's other players, which
         # the share port can't do again: a state from before (a gist
         # screened as a line) is never shared until a run screens it so.
         n["screen"] = "action"
@@ -937,6 +948,8 @@ def finish(env: dict, char: str, state: dict, kept: dict, nudges: list, patterns
         else:
             line.pop("on_hold", None)
     newest = db.execute("SELECT value FROM meta WHERE key='last_record'").fetchone()[0]
+    if as_of:
+        info["as_of"] = as_of
     runs = (state.get("runs") or [])[-29:] + [info]
     from . import manifest
 
@@ -1248,15 +1261,27 @@ def _now_or_past(f: dict, level: int | None) -> dict:
     return f
 
 
-def answer(env: dict, char: str, tier: str = "full") -> dict:
+def answer(env: dict, char: str, tier: str = "full", *, route_for=None) -> dict:
     """GET /api/analysis: one character's kept state for the full view, or
     the shareable lines only (tier "zogzog")."""
-    from . import verify
+    from . import routeadvice, verify
 
     s = load_state(env, char) if char else {}
     if not s:
         return {"available": False, "why": "no analysis yet" if state_dir(env) else "analysis off"}
-    findings = [_now_or_past(f, s.get("level")) for f in rank((s.get("findings") or {}).values())]
+    route = (route_for(s) or {}) if route_for and s.get("findings") else {}
+    if tier == "zogzog" and not route:
+        # The share port reads saved text alone. Only share actionable
+        # directions when their guide position can be checked.
+        route = {"unavailable": True}
+    findings = []
+    past_route = False
+    for f in rank((s.get("findings") or {}).values()):
+        f = _now_or_past(f, s.get("level"))
+        if why := routeadvice.past_finding(f, route):
+            past_route = True
+            f = {**f, "action": None, "observation": True, "past": why}
+        findings.append(f)
     runs = s.get("runs") or []
     last = runs[-1] if runs else {}
     # Pattern lines describe: never shared (a state kept by an older run
@@ -1265,14 +1290,14 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
     # a short gist) stops being shared without a rerun.
     # A line resting on a finding that awaits revalidation (or is doubtful,
     # or gone) is held on every tier, from the findings as they are now.
-    lines = standing(s)
+    lines = standing(s, route)
     patterns = [{**p, "shareable": False} for p in lines["patterns"]]
     nudges = lines["nudges"]
     if tier == "zogzog":
         return {"available": True, "char": s.get("char"),
                 "nudges": [{k: n.get(k) for k in verify.SHARED_NUDGE} for n in nudges
                            if n.get("shareable") and n.get("screen") == "action"
-                           and verify.shareable_action(n, set())[0]][:4],
+                           and verify.shareable_action(n, set(), set())[0]][:4],
                 "time_budget": [{k: r.get(k) for k in ("level", "online_s", "instance_s", "taxi_s", "dead_s",
                                                        "afk_s", "planned_s")} for r in s.get("time_budget") or []]}
     explored_run = explored(runs)
@@ -1286,6 +1311,9 @@ def answer(env: dict, char: str, tier: str = "full") -> dict:
         return note if any(named.get(k) for k in line.get("findings") or []) else {}
 
     return {**note, "available": True, "char": s.get("char"), "updated": s.get("updated"),
+            **({"current_route": routeadvice.current(route),
+                "route_changed": past_route or any(n.get("reason") == "earlier route" for n in lines["on_hold"])}
+               if route else {}),
             **({"as_of": s["as_of"]} if s.get("as_of") else {}),
             "newest_event": s.get("newest_event"),
             "findings": [named[f.get("key")] |

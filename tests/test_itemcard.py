@@ -259,11 +259,11 @@ def test_enchant_advice_names_bare_enchantable_slots():
     assert len(cs) == 1
     t = cs[0]["text"]
     assert "Neck (Medallion)" in t and "Feet (Boots)" in t and "You're an Enchanter (150)" in t
-    # Yours to do only where the skill reaches the slot's lowest recipe: boots from 125, the neck from 210.
-    assert "Feet is yours to do." in t and "Not yet at your skill: Neck needs 210 at the least." in t
+    # Boots recipes start at 125. Knowing a recipe is separate from having the skill to learn one.
+    assert "Check your recipe book for Feet" in t and "Not yet at your skill: Neck needs 210 at the least." in t
     assert [i["enchanting_needed"] for i in cs[0]["items"]] == [210, 125]
     high = insights.enchant_claims(GEAR, [{"skill_id": 333, "rank": 225, "name": "Enchanting"}])[0]["text"]
-    assert "Neck, Feet are yours to do." in high and "Not yet" not in high
+    assert "Check your recipe book for Neck, Feet" in high and "Not yet" not in high
     assert "Ring" not in t and "Wand" not in t and "Robes" not in t  # no recipe for them / already done
     assert cs[0]["kind"] == "enchant" and cs[0]["title"] == "No enchant on 2 slots that can take one"
     assert [i["slot_name"] for i in cs[0]["items"]] == ["Neck", "Feet"]

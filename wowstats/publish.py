@@ -75,6 +75,7 @@ from wowstats import (
     forever,
     gearmode,
     itemcard,
+    itemsuffix,
     names,
     notice,
     pictures,
@@ -328,7 +329,7 @@ def fetch_analysis(env: dict) -> dict | None:
     if not isinstance(a, dict) or a.get("available") is not True or not isinstance(a.get("chars"), dict):
         return None
     keep = lambda xs: [{k: n.get(k) for k in verify.SHARED_NUDGE} for n in xs or []  # noqa: E731
-                       if isinstance(n, dict) and verify.shareable_action(n, set())[0]][:4]
+                       if isinstance(n, dict) and verify.shareable_action(n, set(), set())[0]][:4]
     chars = {c: {**{k: v for k, v in x.items() if k != "patterns"}, "nudges": keep(x.get("nudges"))}
              for c, x in a["chars"].items() if isinstance(x, dict) and x.get("available") and x.get("char") == c}
     return {"available": bool(chars), "chars": chars}
@@ -768,7 +769,7 @@ def publish(env: dict | None = None, force: bool = False, *, zz_key: bytes | Non
     page_id = hashlib.sha256(json.dumps([dataversions.status(), stats, zz_path, public, sorted(hide_public),
                                          sorted(hide_zogzog), canonical, pics.on, full_app.model3d is not None,
                                          env.get("MODEL3D_MODELS", ""),
-                                         full_app.settings.weights, env[gearmode.PUBLISHED]],
+                                         full_app.settings.weights, env[gearmode.PUBLISHED], itemsuffix.mark(env)],
                                         sort_keys=True).encode()).hexdigest()[:12]
 
     state_f = out / "state.json"
@@ -1212,6 +1213,7 @@ def main(argv: list[str]) -> int:
     interval = int(os.environ.get("PUBLISH_INTERVAL", "600"))
     while True:
         try:
+            itemsuffix.refresh(os.environ)
             if os.environ.get("USERS_URL", "").strip():
                 for r in publish_all(force=force):
                     if not r["built"]:

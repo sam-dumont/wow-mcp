@@ -385,6 +385,19 @@ class WowTool(Tool):
     async def _call(self, arguments: dict[str, Any], caller: str) -> tuple[ToolResult, str, str | None]:
         """The result, its outcome for the call log (RESULTS) and, for an
         error, the exception's class name."""
+        deadline = time.monotonic() + 55
+        while True:
+            try:
+                return await self._call_once(arguments, caller)
+            except tools.AnswerBuildingError as exc:
+                if time.monotonic() + exc.retry >= deadline:
+                    return (ToolResult(content=[TextContent(type="text", text=str(exc))], is_error=True,
+                                       meta={"retry_after_seconds": exc.retry}),
+                            "tool_error", type(exc).__name__)
+                # Release the worker while the builder runs. Resolve the caller's consent again on retry.
+                await anyio.sleep(exc.retry)
+
+    async def _call_once(self, arguments: dict[str, Any], caller: str) -> tuple[ToolResult, str, str | None]:
         sub = _sub()
         try:
             ctx = self._who.ctx(sub)
@@ -411,6 +424,8 @@ class WowTool(Tool):
             # finishes its query (5 s at most, wowstats.analysis.duck) and
             # its answer is dropped. Inline, the call waits for it as before.
             out, notice = await anyio.to_thread.run_sync(go, abandon_on_cancel=tasks.in_task())
+        except tools.AnswerBuildingError:
+            raise
         except tools.ToolError as e:
             return (ToolResult(content=[TextContent(type="text", text=str(e))], is_error=True), "tool_error",
                     type(e).__name__)
@@ -519,7 +534,7 @@ def build_server(who: Who, *, auth=None) -> FastMCP:
     # opt in; every client also sees the files as skill:// resources, and a
     # client with tools only gets them from the `skills` tool (skilltools),
     # which reads this same provider.
-    mcp.add_provider(skilltools.PROVIDER)
+    mcp.add_provider(skilltools.provider())
     return mcp
 
 

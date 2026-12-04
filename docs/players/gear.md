@@ -118,17 +118,15 @@ are in reach.
 **Scored for**, at the top, picks the spec ("Automatic" follows your talents): pick another to
 see the upgrades for a respec.
 
-**Weights** picks what the scores value: **Leveling** (the default: Stamina, armour and a
-caster's wand count for more), **PvP** or **PvE** (raids and dungeons at 60). The weights are
-[ForeverDB.net](https://foreverdb.net)'s, and every score links there so you can check it.
-Your pick is kept on the server for that character, so your AI's `gear` answers use it too.
-Next moves and the plan always score on Leveling.
+**Mode** follows your level. Through 59 you get Leveling. At 60 you get PvE by default,
+and you can switch to PvP. The gear page saves the choice for your character, and the
+AI's `gear` tool reads it too. The score names the weights it used.
 
 **PvP rewards**, next to it, says whether honor rank gear and battleground reputation gear
 (Talisman of Arathor, the Silverwing Sentinels' rings...) count as a way to an item. Off by
 default: if you never queue, a 72s trinket you can only buy after a few Arathi Basin games is
 no upgrade. Tick it and they come back, everywhere: this page, next moves, the plan and your
-AI. In the PvP weights they always count, and they're **easy** (you get them by playing PvP,
+AI. In PvP mode they always count, and they're **easy** (you get them by playing PvP,
 which is the point of that mode).
 
 Reputation gear is your side's only. Theramore's seals (Volunteer's Lucky Seal, Enriched
@@ -158,7 +156,7 @@ Every upgrade says how hard it is to get, from its easiest source, next to where
 | **hard** | a drop of 1-8%, a drop seen in Forever with no rate, a world drop, a raid drop, a craft whose recipe we can't say where to get, a reputation above Honored you don't hold |
 | **long shot** | a drop under 1%, a rate known only from Classic, a PvP rank you don't hold (or that nothing recorded) |
 
-In the PvP weights, rank and battleground reputation gear is easy.
+In PvP mode, rank and battleground reputation gear is easy.
 
 A rate known only from Classic counts one step harder; an auction house listing makes any item
 easy, with its price, as long as you have the gold. While you level, a harder item wins a slot only when it scores 5.3% more
@@ -182,8 +180,8 @@ scale** copy the weights shown (the spec and mode picked above) as text, for the
 Leveling BiS addon. The text also shows in a box under the buttons, in case the browser
 refuses the clipboard. To use it in the game: type `/bis`, click **Stat weights** at the top
 right of the window, then **Import**, paste, check the spec and weapon setup, and click
-**Import**. The addon picks the new profile ("ForeverDB Leveling", "ForeverDB PvP" or
-"ForeverDB PvE") for that spec and setup.
+**Import**. The addon picks the new profile ("wow-stats Leveling", "wow-stats PvP" or
+"wow-stats PvE") for that spec and setup.
 
 It's weights only. The addon already sticks to your level, faction, race and professions, but
 it ranks on score alone: drop chances and effort mean nothing to it, and it scores each
@@ -196,8 +194,7 @@ and adds what it knows on top (item effects, racial weapon bonuses, set bonuses 
 items still rank differently there. Take the Forever Leveling BiS string when you can: it is exact. The Pawn
 scale has no ranged-only hit (hunters' "+% hit with ranged weapons" items score lower), and the
 addon rescales a Pawn scale on import (same order, other numbers). Your AI gets the same text
-from `gear` with `export: flb` or `export: pawn`. Data from
-[ForeverDB.net](https://foreverdb.net).
+from `gear` with `export: flb` or `export: pawn`. [How the profiles are calculated](../level-weights.md).
 
 ## What to do with it
 

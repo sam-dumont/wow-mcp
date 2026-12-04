@@ -62,9 +62,65 @@ def t_analysis_brief(ctx: T.Ctx, args: dict) -> dict:
         with drive.lane_scope(args.get("lane")):
             return drive.brief(_env(ctx), _char(ctx, args), str(args.get("section") or "") or None,
                                int(args.get("page") or 1), str(args.get("goals") or "") or None,
-                               bool(args.get("restart")), ctx.store)
+                               bool(args.get("restart")), ctx.store, run_id=_run_id(args))
     except ValueError as e:
         raise T.ToolError(str(e)) from None
+
+
+def bounded_brief(out: dict, args: dict) -> dict:
+    """Page complete facts or synthesis lanes after the tool attaches its footnotes."""
+    from wowstats.analysis.auto import RESULT_CHARS
+
+    if T._size(out) <= RESULT_CHARS:
+        return out
+    section = "lane" if "lane" in out else "synthesis"
+    field = "facts" if section == "lane" else "lanes"
+    part = out.get(section) or {}
+    rows = part.get(field) or []
+    call = {k: args[k] for k in ("char", "lane", "run") if args.get(k)}
+    call.setdefault("char", out.get("char"))
+    call["section"] = section
+    if isinstance(out.get("run"), str) and call.get("lane"):
+        call["run"] = out["run"]
+    # Start includes both the common instructions and the lane. Send them separately
+    # when the section by itself would fit, preserving the original facts.
+    if args.get("section", "start") == "start" and not args.get("lane") and section in out:
+        intro = {k: v for k, v in out.items() if k != section}
+        intro["read_section"] = {"tool": "analysis_brief", "arguments": call}
+        if T._size(intro) <= RESULT_CHARS:
+            return intro
+
+    error = {"error": "brief_too_large", "section": section,
+             "why": "One part exceeds the tool result limit. Read its evidence with query_metric or play_sql."}
+    if not rows:
+        return error
+    header = {**out, section: {k: v for k, v in part.items() if k != field}}
+    # Reserve the exact envelope cost, including the widest possible page number.
+    max_pages = len(rows)
+    envelope = {**header, section: {**header[section], field: []}, "page": max_pages, "pages": max_pages,
+                "next_page": {"tool": "analysis_brief", "arguments": {**call, "page": max_pages}}}
+    capacity = RESULT_CHARS - T._size(envelope)
+    pages, batch, used = [], [], 0
+    for row in rows:
+        size = T._size(row)
+        if size > capacity:
+            # One fact can itself carry a huge measurement. Preserve its evidence query.
+            row = {k: row[k] for k in ("id", "lane", "query") if k in row}
+            row["why"] = error["why"]
+            size = T._size(row)
+            if size > capacity:
+                return error
+        if batch and used + 2 + size > capacity:
+            pages.append(batch)
+            batch, used = [], 0
+        used += size + (2 if batch else 0)
+        batch.append(row)
+    pages.append(batch)
+    page = max(1, min(int(args.get("page") or 1), len(pages)))
+    result = {**header, section: {**header[section], field: pages[page - 1]}, "page": page, "pages": len(pages)}
+    if page < len(pages):
+        result["next_page"] = {"tool": "analysis_brief", "arguments": {**call, "page": page + 1}}
+    return result
 
 
 def t_play_sql(ctx: T.Ctx, args: dict) -> dict:
@@ -75,7 +131,7 @@ def t_play_sql(ctx: T.Ctx, args: dict) -> dict:
         raise T.ToolError("query is required")
     char, page = _run_char(ctx, args), int(args.get("page") or 1)
     with drive.lane_scope(args.get("lane")):
-        out = drive.sql(_env(ctx), char, q, page, int(args.get("page_size") or 40), ctx.store)
+        out = drive.sql(_env(ctx), char, q, page, int(args.get("page_size") or 40), ctx.store, run_id=_run_id(args))
     if page == 1 and "error" not in out:  # once per query, not on every page
         # What every other answer on this character carries (tools.coverage_for):
         # one coverage, so query_metric, play_sql and the rest never disagree.
@@ -179,7 +235,7 @@ def t_list_metrics(ctx: T.Ctx, args: dict) -> dict:
     return {"metrics": [{k: m[k] for k in ("name", "model", "kind", "unit", "description", "caveats",
                                             *semantic.FIELDS, "group_by")} for m in metrics],
             **({"more": f"{more} more match: narrow with names or model"} if more else {}),
-            "dimensions": [{k: d[k] for k in ("name", "description", "models") if k in d} | (
+            "dimensions": [{k: d[k] for k in ("name", "description", "models", "unit") if d.get(k) is not None} | (
                 {"grains": d["grains"]} if "grains" in d else {}) for d in cat["dimensions"] if d["name"] in dims],
             "grains": cat["grains"], "ops": cat["ops"],
             "views": [{"name": n, "one_row_per": v["entity"], "description": v["description"],
@@ -198,7 +254,9 @@ def t_query_metric(ctx: T.Ctx, args: dict) -> dict:
     q = {k: _obj(args[k]) if k in ("where",) else args[k] for k in
          ("metrics", "group_by", "where", "grain", "since", "until", "order_by", "limit") if k in args}
     with drive.lane_scope(args.get("lane")):
-        out = drive.metric(_env(ctx), _run_char(ctx, args), q, ctx.store)
+        out = drive.metric(_env(ctx), _run_char(ctx, args), q, ctx.store, run_id=_run_id(args))
+    if out.get("refused") == "lane":
+        return {"error": out["error"]}
     if "error" in out:  # an unknown metric, a bad filter: the call failed, so it says so (isError)
         raise T.ToolError(out["error"])
     return {**out, "coverage": T.coverage_for(ctx, out["char"])}
@@ -344,14 +402,15 @@ LANE = {"type": "string",
         "description": "Only when lanes run at once, one subagent each: the id of the lane this call is for. "
                        "Leave it out to go lane by lane."}
 RUN = {"type": "string",
-       "description": "With lane: the run id the lane's brief gave (`run`); a call for another run is refused."}
+       "description": "With lane: the run id the lane's brief gave (`run`). Every call that names a lane may name it; "
+                      "a call for another run is refused and says which run is open."}
 # Said where only a client reads it: in the arguments below, which the server's
 # own lane conversations never get (CLIENT_ONLY, auto.tool_defs). They already
 # run inside one lane each.
 BRIEF_LANE = {**LANE, "description": LANE["description"] + (
-    " With subagents, the lanes can go at once: after start, give each open lane to a subagent that calls "
-    "analysis_brief(lane=<id>) (that lane whole, with the rules and the run id) and passes the same `lane` and "
-    "`run` on play_sql, query_metric, propose_finding and analysis_submit; when every lane is handed in or "
+    " With subagents, the lanes can go at once: after start, give each open lane to a subagent. "
+    "Every call a lane's subagent makes passes the same `lane` and `run`: `analysis_brief`, `play_sql`, "
+    "`query_metric`, `propose_finding`, `analysis_submit`. When every lane is handed in or "
     "missing, analysis_brief(section=\"synthesis\") without a lane.")}
 SUBMIT_LANE = {**LANE, "description": LANE["description"] + (
     " The call hands in that lane only, once, and no other lane comes back.")}
@@ -372,12 +431,13 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            "The play analysis' brief: start (the rules, the ten lanes in order, and the lane to do now: its "
            "question, the time at stake and the facts the server measured, each with an id to cite), lane (that "
            "lane again), synthesis (every lane distilled, after the last), schema (the tables play_sql reads, "
-           "paged). The first call opens a run; `restart` starts a new one.",
+           "paged). Oversized briefs return read_section or next_page with the next call. "
+           "The first call opens a run; `restart` starts a new one.",
            S({"char": CHAR, "section": {"type": "string", "enum": ["start", "lane", "synthesis", "schema"],
                                     "description": "Which part of the brief: start, then whatever `next` says."},
-              "lane": BRIEF_LANE,
-              "page": {"type": "integer", "minimum": 1, "maximum": 50,
-                       "description": "schema only: which page (12,000 characters a page)."}, "goals": GOALS,
+              "lane": BRIEF_LANE, "run": RUN,
+              "page": {"type": "integer", "minimum": 1,
+                       "description": "The page of the schema, lane facts or synthesis."}, "goals": GOALS,
               "restart": {"type": "boolean", "description": "Drop the open run and start a new one."}}),
            _guard(t_analysis_brief), writes="replaces", task=True),
     T.Tool("play_sql", "Query the play database",
@@ -391,7 +451,8 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "page": {"type": "integer", "minimum": 1, "maximum": 25,
                        "description": "Which page of the result."},
               "page_size": {"type": "integer", "minimum": 1, "maximum": 60,
-                            "description": "Rows per page (default 40)."}, "lane": LANE}, ("char", "query")),
+                            "description": "Rows per page (default 40)."}, "lane": LANE, "run": RUN},
+             ("char", "query")),
            _guard(t_play_sql), writes="counts", task=True),
     T.Tool("list_metrics", "Metric catalogue",
            "The semantic layer's catalogue. Without arguments: an index (each model in one line with its "
@@ -424,7 +485,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "order_by": {"type": "array", "items": {"type": "string"}, "maxItems": 4,
                            "description": "Output names; prefix with - for descending, e.g. [\"-deaths\"]."},
               "limit": {"type": "integer", "minimum": 1, "maximum": 500,
-                        "description": "Rows at most (default 50)."}, "lane": LANE}, ("char", "metrics")),
+                        "description": "Rows at most (default 50)."}, "lane": LANE, "run": RUN}, ("char", "metrics")),
            _guard(t_query_metric), writes="counts", task=True),
     T.Tool("propose_finding", "Propose a finding",
            "Hand one finding to the judge: its evidence is a lane's fact (`fact`: its id; the server fills the "
