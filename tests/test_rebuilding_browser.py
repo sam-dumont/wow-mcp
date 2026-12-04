@@ -82,6 +82,40 @@ def test_rebuilding_gear_and_meta_retry_in_place():
             b.close()
 
 
+def test_submitted_plan_stays_visible_while_its_status_rebuilds():
+    with demo_app() as (_app, url), sync_api.sync_playwright() as p:
+        b = p.chromium.launch()
+        try:
+            page = b.new_page()
+            reads = []
+            saved = []
+
+            def plan(route):
+                if route.request.method == "POST":
+                    saved.append(route.request.post_data_json["hours"])
+                    route.fulfill(json={"markdown": "## Return to the guide"})
+                    return
+                reads.append(route.request.url)
+                if len(reads) == 2:
+                    route.fulfill(status=503, headers={"Retry-After": "1"},
+                                  json={"rebuilding": True, "line": "Updating your last plan."})
+                else:
+                    route.fulfill(json={"available": False, "why": f"Status read {len(reads)}"})
+
+            page.route("**/api/plan*", plan)
+            page.goto(url + "&tab=session", wait_until="domcontentloaded")
+            page.get_by_text("No plan data yet: Status read 1.").wait_for()
+            page.select_option("#planhours", "2")
+            page.click("#planbtn")
+            page.get_by_text("Updating your last plan.", exact=True).wait_for()
+            result = page.locator("#planout").get_by_role("heading", name="Return to the guide")
+            assert result.is_visible() and page.locator("#rebuilding").count() == 0
+            page.get_by_text("No plan data yet: Status read 3.").wait_for()
+            assert saved == [2] and result.is_visible()
+        finally:
+            b.close()
+
+
 def test_the_page_waits_for_its_rebuild_then_draws_without_a_reload():
     """At phone width (two builds of the demo character: 25 to 50 s, so one width)."""
     from wowstats import eventstore

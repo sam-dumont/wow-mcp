@@ -486,3 +486,15 @@ def test_public_overview_uses_the_published_character_only(dashboards, browser):
         assert not page.locator("#tab-session, #tab-journal, #cat-economy, #cat-upgrades").count()
         data = [path for path in calls if "/data/" in path]
         assert {path.rsplit("/data/", 1)[1] for path in data} == {"config.json", "chars.json", f"char/{D.CHAR}.json"}
+
+
+@pytest.mark.parametrize("tier", ["owner", "friends"])
+def test_economy_uses_the_recorded_purse(dashboards, browser, tier):
+    with browser.new_context() as ctx:
+        page = ctx.new_page()
+        open_char(page, dashboards, tier)
+        purse = page.locator("#hero .facts .coins").get_attribute("aria-label")
+        assert purse
+        show(page, "overview", category="economy")
+        shown = page.locator("#economy-evidence .coins")
+        assert shown.is_visible() and shown.get_attribute("aria-label") == purse

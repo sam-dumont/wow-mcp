@@ -4906,12 +4906,12 @@ function goldNet(rows) {
 }
 function goldCard(s, hd) {
   const host = $('#economy-evidence');
-  if (!host || STATIC) return;
+  if (!host) return;
   const el = h('section', { class: 'block ovcard ovgold', 'aria-label': 'Gold' });
   fill(host, el);
   const kids = [h('h2', { text: 'Gold' })];
   const purse = hd && 'money_copper' in hd ? coins(hd.money_copper) : s && s.gold ? s.gold : null;
-  kids.push(h('dl', { class: 'kpis small' }, h('div', {}, h('dt', { text: 'in your bags' }), h('dd', {}, purse || 'unknown')),
+  kids.push(h('dl', { class: 'kpis small' }, h('div', { title: hd?.money_at ? `Purse saved ${when(hd.money_at)}` : null }, h('dt', { text: 'in your bags' }), h('dd', {}, purse || 'unknown')),
     s && s.gold_rate ? kpi(s.gold_rate, 'net', s.gold_rate_window ? `over ${s.gold_rate_window}` : null) : null));
   const t = s && s.available ? (s.tiers || []).find((x) => !x.bought) : null;
   if (t && !t.quest) {
@@ -5354,13 +5354,18 @@ async function loadPlan(name) {
   const current = latestRequest('plan');
   const box = $('#planbox');
   if (!box) return;
+  const out = $('#planstatus');
   let s = null;
-  try { s = await getJSON(api('plan', { char: name })); } catch (e) { s = null; }
+  try {
+    s = await getJSON(api('plan', { char: name }), { current, waiting: (line) => {
+      box.hidden = false;
+      fill(out, h('p', { class: 'sub', text: line || 'Updating plan status…' }));
+    } });
+  } catch (e) { s = null; }
   if (!current()) return;
   box.hidden = false;
   state.plan = s;
-  goldCard(s, (state.overview || {}).header);
-  const out = $('#planstatus');
+  goldCard(s, state.data?.header);
   if (!s || !s.available) {
     fill(out, h('p', { class: 'sub', text: s && s.why ? `No plan data yet: ${s.why}.` : 'No plan data yet.' }));
     return;
@@ -5781,6 +5786,7 @@ function drawCategory(quiet) {
       draw('professions', renderProfessions);
       break;
     case 'economy':
+      draw('purse', d => goldCard(state.plan, d.header));
       if (feat('market')) once('market', () => loadMarket());
       if (feat('prices')) once('prices', () => loadPrices());
       if (feat('plan')) once('plan', () => loadPlan(name));
