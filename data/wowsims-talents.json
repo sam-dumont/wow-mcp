@@ -1,6 +1,6 @@
 {
  "about": "WowSimsExporter's Forever talent order (Flavors/Forever/Talents.lua): class -> three trees -> TraitDefinition IDs, digit order of its talent string. MIT, THIRD_PARTY.md.",
- "exporter": "wowsims/exporter@4516087052bb",
+ "exporter": "wowsims/exporter@9725cba1d669",
  "sim": "wowsims/forever@d7a4d6760dc4",
  "classes": {
   "DRUID": [
