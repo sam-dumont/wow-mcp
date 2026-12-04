@@ -6483,6 +6483,12 @@
     "n": 4
    }
   ],
+  "current_route": {
+   "anchor_step": 29,
+   "anchor_title": "Caliph Scorpidsting",
+   "guide": "forever/alliance/40-50/04-tanaris",
+   "guide_title": "Tanaris"
+  },
   "deaths": [
    {
     "cite": "Polestar_Recorder death record and the fight before it",
@@ -6907,6 +6913,10 @@
    "xp_max": 123200,
    "xp_per_hour": 44631,
    "zone": "Stormwind City"
+  },
+  "last_session": {
+   "end": "2026-11-18T20:50:14Z",
+   "seconds": 8414
   },
   "levels_seen": 24,
   "now": [
