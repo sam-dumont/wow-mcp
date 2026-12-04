@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.5 (2026-12-04)
+
 - Professions shows the next guide craft, training requirements, and the recipes in your saved book. Economy names recent quest rewards and training, labels the source of each price, and charts the change in your purse.
 
 ## 0.15.4 (2026-12-04)
