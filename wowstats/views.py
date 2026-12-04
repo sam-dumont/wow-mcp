@@ -40,6 +40,7 @@ from wowstats import (
 )
 from wowstats import gear as gearmod
 from wowstats.analysis import pages, prep
+from wowstats.plan import facts as planfacts
 from wowstats.stores import (
     FLIGHT_RECORDS,
     HISTORY_START,
@@ -1406,6 +1407,11 @@ class Views:
         ov["roster_note"] = insights.ROSTER_NOTE
         ov["char"] = char
         ov["header"] = with_rested_estimate(hd, dungeon_panel)
+        route = ask(metrics=list(planfacts.ANCHOR))[0] if hd.get("at_level_cap") is False else {}
+        ov["current_route"] = ({key: route[metric] for metric, key in planfacts.ANCHOR.items()}
+                               if route.get("route_guide") and route.get("route_next_step") else None)
+        last = next(iter(x["sessions"]), None)
+        ov["last_session"] = {k: last[k] for k in ("end", "seconds")} if last else None
         ov["route_source"] = ref.source if ref and ref.available else None
         return ov
 

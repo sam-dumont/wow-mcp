@@ -5,7 +5,7 @@ plan for tonight's session and you know how to change it.
 
 The planner turns "I have two hours" into a list: which guide steps, in what order, where to
 stop in town, what to look at or skip, and where to log out, at your own pace from your last sessions.
-It's on your own page, on the Overview under your next moves. Without a Polestar guide it plans
+Open **Session** on your own page and choose **Plan it**. Without a Polestar guide it plans
 by level.
 
 ## Make a plan

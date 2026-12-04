@@ -2,7 +2,7 @@
 and 1280) on the demo character (owner, 2026-11-23): one "Kill XP a run"
 fact per dungeon block, after the quests and the gear, said as measured, an
 estimate or not enough data yet, with no source named; the panel's one note
-that Forever's dungeons are for their quests and gear; and the Overview's
+that Forever's dungeons are for their quests and gear; and the Session tab's
 dungeon move saying the panel's own line, time included.
 
 Needs the `browser` group."""
@@ -27,9 +27,9 @@ def test_kill_xp_row_after_quests_and_gear(site, pw, engine, width):  # noqa: F8
     b, pg, errors = open_page(pw, engine, site, width)
     try:
         open_moves(pg)
-        pg.wait_for_selector("#home .move.k-dungeon", timeout=30000)
-        move_gain = pg.locator("#home .move.k-dungeon .mgain").first.text_content()
-        show(pg)
+        pg.wait_for_selector("#session .move.k-dungeon", timeout=30000)
+        move_gain = pg.locator("#session .move.k-dungeon .mgain").first.text_content()
+        show(pg, category="dungeons")
         pg.wait_for_selector(".dg .dgfacts", timeout=30000)
         note = pg.locator("#dungeons .dgnote").text_content()
         assert note == "Forever's dungeons are worth it for their quests and gear, not for running the same one " \
@@ -54,7 +54,7 @@ def test_kill_xp_row_after_quests_and_gear(site, pw, engine, width):  # noqa: F8
         kinds = {("estimate" if "estimate" in r["kill"] else "measured" if "measured" in r["kill"] else "none")
                  for r in killed}
         assert {"estimate", "measured", "none"} <= kinds, kinds
-        # The Overview's move says the panel's line, word for word, time included.
+        # The Session tab's move says the panel's line, word for word, time included.
         assert move_gain in [r["gain"] for r in rows], (move_gain, [r["gain"] for r in rows])
         over = pg.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
         assert over <= 1, f"{over}px sideways at {width}"

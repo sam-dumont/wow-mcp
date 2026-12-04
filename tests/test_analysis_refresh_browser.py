@@ -98,7 +98,7 @@ def open_page(pw, engine, url, width, scheme="dark"):
     errors = []
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(url)
-    pg.click("#tab-leveling")  # How you play sits in the Leveling tab
+    pg.get_by_role("tab", name="Session", exact=True).click()
     # "Current" sits in the closed Sources and method line: attached, not visible.
     pg.wait_for_selector("#analysis:not([hidden]) [data-state]", state="attached", timeout=30000)
     settled(pg, folds=True)

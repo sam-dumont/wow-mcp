@@ -158,6 +158,8 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
             assert "Whitemane's Chapeau" in worn
             assert {Catalog().card(i)["n"] for i in (2576, 5976)} <= set(worn)
             show(page, "overview")
+            if tier != "public":
+                show(page, "overview", category="upgrades")
             gear = page.locator("#advice")
             if tier == "owner":
                 common.update(splits=values, worn=worn)
@@ -165,7 +167,7 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
             else:
                 assert values == common["splits"] and worn == common["worn"]
             if tier == "public":
-                assert not page.locator("#tab-home, #tab-journal, #market, #people, .adv-head").count()
+                assert not page.locator("#tab-session, #tab-journal, #market, #people, .adv-head").count()
                 assert not page.locator("#levels .dot.k, #levels .dot.q").count()
             else:
                 assert gear.locator(".adv-h").inner_text() == "Upgrades"
@@ -210,6 +212,7 @@ def test_same_climb_and_gear_from_live_public_and_sealed(dashboards, browser, wi
             assert "thin bar" not in page.locator("#levels details.srcs").inner_text()
             show(page, "overview")
             if tier != "public":
+                show(page, "overview", category="upgrades")
                 assert gear.locator(".adv-h").inner_text() == "Gear for your level"
                 assert "equipped items are unknown" in gear.locator(".adv-head").inner_text()
                 page.locator("#char").select_option(UNKNOWN)
@@ -260,16 +263,17 @@ def test_published_footer_with_an_older_page_and_no_character_data(dashboards, b
         page.route("**/index.html*", old_page)
         page.route("**/data/chars.json", lambda r: r.fulfill(json={"chars": []}), times=1)
         page.goto(dashboards["public"] + "index.html?char=" + ESTIMATE)
-        assert page.locator("#hero .nochars h1").inner_text() == "No character yet"
+        assert page.locator("#home .nochars h1").inner_text() == "No character yet"
         assert "Data sources" in page.locator("#foot-sources summary").inner_text()
         assert page.locator("#foot-status").inner_text() == ""
 
         page.route("**/" + publish.data_path("char", ESTIMATE), lambda r: r.fulfill(status=503, json={"error": "offline"}))
         page.reload()
-        assert ESTIMATE in page.locator("#hero .err").inner_text()
+        assert ESTIMATE in page.locator("#home .err").inner_text()
         assert "offline" in page.locator("#foot-status .warn").inner_text()
         page.locator("#foot-sources summary").click()
         page.locator("#char").select_option(D.CHAR)
+        show(page, "leveling", category="progress")
         page.locator("#levels .chart.climb path.mk").first.wait_for(state="attached")
         settled(page, 60)
         assert "Character view as of" in page.locator("#foot-status").inner_text()
@@ -307,6 +311,7 @@ def test_a_late_character_cannot_replace_the_selection(dashboards, browser, back
         with page.expect_request(re.compile(r"/api/char\?name=" + D.CHAR + "$")):
             page.goto(dashboards["owner"] + "?tab=overview&char=" + D.CHAR, wait_until="domcontentloaded")
         page.locator("#char").select_option(ESTIMATE)
+        page.click("#cat-upgrades")
         page.locator("#advice .adv-h", has_text="Gear for your level").wait_for()
         if back_to_first:
             page.locator("#char").select_option(D.CHAR)
@@ -321,11 +326,13 @@ def test_a_late_character_cannot_replace_the_selection(dashboards, browser, back
         expect = D.CHAR if back_to_first else ESTIMATE
         assert page.locator("#char").input_value() == expect
         assert expect.split("-")[0] in page.locator("#hero").inner_text()
+        show(page, "leveling", category="progress")
         assert len(splits(page)) == (24 if back_to_first else 2)
         assert page.locator("#advice .adv-h").inner_text() == ("Upgrades" if back_to_first else "Gear for your level")
 
 
 def compare_sources(page, item_id):
+    page.click("#cat-upgrades")
     # The list's rows are the "where" view's (the default is by slot).
     page.locator("#advice .order button", has_text="By where you get it").click()
     candidate = page.locator(f'#advice [data-up$="-{item_id}"]').first
@@ -384,15 +391,19 @@ def test_late_panel_answers_cannot_redraw_a_new_selection(dashboards, browser):
         }""")
         page.goto(dashboards["owner"] + "?tab=overview&char=" + D.CHAR, wait_until="domcontentloaded")
         page.locator("#gear .doll").wait_for()
-        for tab in ("leveling", "home", "timeline", "journal"):
-            page.locator("#tab-" + tab).click()
+        def visit_panels():
+            for control in ("tab-overview", "cat-talents", "tab-leveling", "cat-loot", "cat-dungeons",
+                            "tab-home", "tab-session", "tab-timeline", "tab-journal"):
+                page.click("#" + control)
+
+        visit_panels()
         page.locator(f'html[data-held="{len(panels)}"]').wait_for(state="attached", timeout=60000)
         assert set(page.evaluate("Array.from(held.keys())")) == panels
         page.locator("#char").select_option(ESTIMATE)
         page.locator("#tab-overview").click()  # the held answers keep the page busy
+        page.click("#cat-upgrades")
         page.locator("#advice .adv-h", has_text="Gear for your level").wait_for()
-        for tab in ("leveling", "home", "timeline", "journal"):
-            page.locator("#tab-" + tab).click()
+        visit_panels()
         page.locator(".snapbody[data-level]").wait_for(state="attached")
         page.wait_for_load_state("networkidle")
         selector = "#home, #advice, #timeline, #journal, #loot, #people-runs, #dungeons, #talents, #planstatus"
@@ -417,8 +428,61 @@ def test_private_plan_panel_shows_dungeon_forecast_errors(dashboards, browser):
         page.route("**/api/plan?*", lambda r: r.fulfill(json={"available": True, "dungeon_forecasts": report,
                                                            "gold": "2g", "tiers": []}))
         open_char(page, dashboards, "owner")
+        show(page, "session")
         text = page.locator("#planstatus").text_content()
         assert "Modeled: 2 matched trips. Mean absolute error 3m and 800 XP." in text
         assert "Personal runs: 1 matched trip. Mean absolute error 1m and 250 XP." in text
         assert "1 pending, 2 incomplete, 0 ambiguous, 1 abandoned." in text
         assert "Modeled: 1 held, 0 reversed, 0 tied" in text
+
+
+def test_categories_load_the_selected_answers_and_keep_the_address(dashboards, browser):
+    with browser.new_context(viewport={"width": 390, "height": 844}) as ctx:
+        page = ctx.new_page()
+        calls = []
+        page.on("request", lambda r: calls.append(urlsplit(r.url).path))
+        page.goto(dashboards["owner"] + "?char=" + D.CHAR)
+        settled(page, 60)
+        assert page.locator("#tab-home").get_attribute("aria-selected") == "true"
+        assert not {"/api/gear", "/api/market", "/api/prices", "/api/fights", "/api/analysis", "/api/plan"} & set(calls)
+
+        page.click("#tab-leveling")
+        page.locator("#cat-progress").focus()
+        page.keyboard.press("ArrowRight")
+        settled(page, 60)
+        assert page.locator("#fights").is_visible()
+        assert page.locator("#cat-combat").get_attribute("tabindex") == "0"
+        assert "category=combat" in page.url and "/api/fights" in calls
+        assert not page.locator("#levels").is_visible()
+        assert "/api/prices" not in calls
+        page.click("#tab-overview")
+        page.click("#cat-economy")
+        settled(page, 60)
+        assert page.locator("#prices").is_visible() and "/api/prices" in calls
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        page.go_back()
+        assert page.locator("#cat-equipment").get_attribute("aria-selected") == "true"
+        page.go_back()
+        assert page.locator("#cat-combat").get_attribute("aria-selected") == "true"
+        page.reload()
+        settled(page, 60)
+        assert page.locator("#fights").is_visible()
+        page.goto(dashboards["owner"] + "?char=" + D.CHAR + "#professions")
+        settled(page, 60)
+        assert page.locator("#professions").is_visible()
+        assert "category=professions" in page.url
+
+
+def test_public_overview_uses_the_published_character_only(dashboards, browser):
+    with browser.new_context() as ctx:
+        page = ctx.new_page()
+        calls = []
+        page.on("request", lambda r: calls.append(urlsplit(r.url).path))
+        page.goto(dashboards["public"] + "?char=" + D.CHAR)
+        settled(page, 60)
+        assert page.locator("#home h1").inner_text() == D.CHAR.split("-")[0]
+        assert page.locator("#home .lvring, #home .xpbar").count() == 2
+        assert not page.locator("#tab-session, #tab-journal, #cat-economy, #cat-upgrades").count()
+        data = [path for path in calls if "/data/" in path]
+        assert {path.rsplit("/data/", 1)[1] for path in data} == {"config.json", "chars.json", f"char/{D.CHAR}.json"}

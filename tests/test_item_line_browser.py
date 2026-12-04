@@ -133,7 +133,7 @@ def test_upgrades_list_says_the_line(site, pw, engine, width):
     url, _gear = site
     b, pg, errors = open_page(pw, engine, url, width)
     try:
-        show(pg, "overview")
+        show(pg, "overview", category="upgrades")
         pg.wait_for_selector("#advice .cand .gain", timeout=30000)
         for view in ("By where you get it", "By slot"):
             pg.get_by_role("button", name=view).click()

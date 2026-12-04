@@ -72,7 +72,11 @@ def test_rebuilding_gear_and_meta_retry_in_place():
             page.get_by_text("Building the selected answer.", exact=True).wait_for()
             assert page.locator("#rebuilding").count() == 0
             page.get_by_text("Building the selected answer.", exact=True).wait_for(state="detached", timeout=60000)
-            assert counts["/api/gear"] == 3 and counts["/api/meta"] == 3
+            assert counts["/api/gear"] == 3 and counts["/api/meta"] == 0
+            page.click("#cat-talents")
+            page.get_by_text("Building the selected answer.", exact=True).wait_for()
+            page.get_by_text("Building the selected answer.", exact=True).wait_for(state="detached", timeout=60000)
+            assert counts["/api/meta"] == 3
             assert counts["/api/chars"] == 1 and counts["/api/char"] == 1
         finally:
             b.close()

@@ -139,8 +139,7 @@ document.addEventListener('click', (ev) => {
   const href = a.getAttribute('href');
   if (href.length < 2) return;
   ev.preventDefault();  // never followed: see above
-  if (document.getElementById(href.slice(1))) goTo(href);
-  else if (!SEALED) location.hash = href;
+  if (destination(href)) goTo(href);
 });
 // ------------------------------------------------------------ settled
 
@@ -701,11 +700,10 @@ function publicFacts(d) {
       h('span', { class: 'sub', text: r.n ? `Polestar’s time, over ${r.n} level${r.n === 1 ? '' : 's'}` : 'needs a finished level' }))));
 }
 
-function renderHero(d) {
+function renderHero(d, hero = $('#hero')) {
   const hd = d.header;
-  const hero = $('#hero');
-  const pct = hd.xp_max ? Math.max(0, Math.min(1, (hd.xp || 0) / hd.xp_max)) : null;
-  const rested = hd.rested_xp && hd.xp_max ? Math.min(hd.rested_xp, hd.xp_max - (hd.xp || 0)) : 0;
+  const pct = hd.xp_max > 0 && hd.xp != null ? Math.max(0, Math.min(1, hd.xp / hd.xp_max)) : null;
+  const rested = hd.rested_xp && pct !== null ? Math.min(hd.rested_xp, hd.xp_max - (hd.xp || 0)) : 0;
   const colour = classColour(hd.class);
   if (colour) hero.style.setProperty('--class', colour); else hero.style.removeProperty('--class');
 
@@ -749,7 +747,7 @@ function renderHero(d) {
         where.length ? h('p', { class: 'where', text: where.join(', ') + (hd.resting ? '. Logged out resting.' : '') }) : null),
       h('p', { class: 'lvring', 'aria-label': `Level ${hd.level ?? 'unknown'}` },
         h('b', { text: hd.level ?? '?' }), h('small', { text: 'Level' }))),
-    hd.at_level_cap ? h('p', { class: 'xpline', text: 'Level cap reached' }) : h('div', { class: 'xpwrap' }, bar,
+    hd.at_level_cap ? h('p', { class: 'xpline', text: 'Level cap reached' }) : h('div', { class: 'xpwrap' }, pct !== null ? bar : null,
       h('div', { class: 'xpline' },
         h('span', {}, pct !== null ? [h('strong', { text: fmtNum(hd.xp) }), ` / ${fmtNum(hd.xp_max)} XP`] : 'No XP reading yet',
           rested > 0 ? h('span', { class: 'restnote', text: `, ${fmtNum(hd.rested_xp)} rested` }) : null),
@@ -939,6 +937,31 @@ function gearDrawn(gear) {
   document.dispatchEvent(new CustomEvent('wow:gear', { detail: { char: state.char, gear } }));
 }
 
+function renderProfessions(d) {
+  const profs = (d.gear?.professions || []).map((p) => {
+    const max = p.max_rank || 300;
+    return h('li', { class: 'prof' },
+      h('span', { class: 'pn', text: p.name }),
+      h('span', { class: 'pr', text: p.max_rank ? `${p.rank} / ${p.max_rank}` : String(p.rank ?? '?') }),
+      h('span', { class: 'track', role: 'img', 'aria-label': `${p.name} ${p.rank} of ${max}` },
+        h('i', { 'width%': Math.min(100, ((p.rank || 0) / max) * 100) })));
+  });
+  fill($('#professions'), h('h2', { class: 'rule-title', text: 'Professions' }),
+    profs.length ? h('ul', { class: 'profs', 'aria-label': 'Professions' }, profs)
+      : h('p', { class: 'empty', text: 'No professions saved for this character yet.' }));
+}
+
+function renderTrackedUpgrades(d) {
+  const box = $('#tracked-upgrades');
+  if (!box) return;
+  const g = d.gear || {};
+  const wanted = (g.wanted || []).map((w) => {
+    const q = w.quality ?? null;
+    return h('li', {}, `${w.slot_name}: `, itemChip({ ...w, quality: q }), w.level ? ` at level ${w.level}` : '');
+  });
+  fill(box, wanted.length ? h('div', { class: 'block wanted' }, h('h2', { text: 'Tracked upgrades' }), h('ul', {}, wanted)) : null);
+}
+
 function renderGear(d) {
   const box = $('#gear');
   const g = d.gear;
@@ -951,8 +974,6 @@ function renderGear(d) {
         ? h('p', { class: 'empty' }, g.items_note)
         : h('p', { class: 'empty' }, h('strong', { text: 'No equipment saved yet.' }), ' ',
           'Turn Altoholic on in AddOns, log in with ' + d.header.name + ', then /reload.'));
-    // The advice still comes: Battle.net's worn items, or the best for the level.
-    if (!PUBLIC) box.append(h('div', { id: 'advice', class: 'advice', 'aria-live': 'polite' }));
     gearDrawn(null);
     return;
   }
@@ -967,18 +988,6 @@ function renderGear(d) {
   }
   const by = Object.fromEntries((g.items || []).map((i) => [i.slot, i]));
   const col = (slots, cls) => h('ul', { class: 'slots ' + cls }, slots.map((sl) => slotRow(sl, by[sl])));
-  const profs = (g.professions || []).map((p) => {
-    const max = p.max_rank || 300;
-    return h('li', { class: 'prof' },
-      h('span', { class: 'pn', text: p.name }),
-      h('span', { class: 'pr', text: p.max_rank ? `${p.rank} / ${p.max_rank}` : String(p.rank ?? '?') }),
-      h('span', { class: 'track', role: 'img', 'aria-label': `${p.name} ${p.rank} of ${max}` },
-        h('i', { 'width%': Math.min(100, ((p.rank || 0) / max) * 100) })));
-  });
-  const wanted = (g.wanted || []).map((w) => {
-    const q = w.quality ?? null;
-    return h('li', {}, `${w.slot_name}: `, itemChip({ ...w, quality: q }), w.level ? ` at level ${w.level}` : '');
-  });
   // One number, said plainly: the average item level of what is worn. The
   // armory's figure (every slot, an empty one 0) stood above it until
   // 2026-11-19, "23 item level" over "27.6 average": its empty slots are
@@ -1010,10 +1019,7 @@ function renderGear(d) {
       // Two addons' newest worn items differ on a slot (wowstats/gear.py items_differ): both, never one hidden.
       (g.items_differ || []).length ? h('p', { class: 'sub covnote gdiffer', text: 'The addons differ now: '
         + g.items_differ.map((x) => `${x.slot_name || 'slot ' + x.slot} (${x.values.map((v) => `${v.name} ${v.item || (v.item_id ? 'item ' + v.item_id : 'empty')}`).join(', ')})`).join('; ') + '.' }) : null,
-      ilvl,
-      profs.length ? h('ul', { class: 'profs', 'aria-label': 'Professions' }, profs) : null,
-      wanted.length ? h('div', { class: 'wanted' }, h('h3', { text: 'Tracked upgrades' }), h('ul', {}, wanted)) : null),
-    h('div', { id: 'advice', class: 'advice', 'aria-live': 'polite' }));
+      ilvl));
   gearDrawn(g);
   if (state.advice && state.advice.char === d.char) renderAdvice(state.advice);
   if (PUBLIC) publicBadges(g);
@@ -1188,13 +1194,7 @@ function talentSource(t) {
 }
 
 function renderTalents(d) {
-  let box = $('#talents');
-  if (!box) {
-    const gear = $('#gear');
-    if (!gear) return;
-    box = h('section', { id: 'talents', class: 'plate talents', 'aria-label': 'Talents and Legacy points' });
-    gear.after(box);
-  }
+  const box = $('#talents');
   let t = d.talents;
   if (!t) { box.hidden = true; return; }
   box.hidden = false;
@@ -1418,14 +1418,8 @@ function cgTalent(p) {
     p.now ? h('span', { class: 'pill now', text: 'spend now' }) : null);
 }
 function renderClassGuide(d) {
-  let box = $('#classguide');
+  const box = $('#classguide');
   const g = d.class_guide;
-  if (!box) {
-    const after = $('#talents') || $('#gear');
-    if (!after || !g) return;
-    box = h('section', { id: 'classguide', class: 'plate classguide', 'aria-label': 'Your class at this level' });
-    after.after(box);
-  }
   if (!g) { box.hidden = true; return; }
   box.hidden = false;
   const tr = g.train || {};
@@ -3747,7 +3741,6 @@ async function loadAnalysis(name) {
   if (!box) return;
   const a = await getAnalysis(name);
   if (!current()) return;
-  const link = document.querySelector('.sections a[href="#analysis"]');
   // No analysis yet has its line only where the viewer can act on it: an
   // assistant to ask (the MCP is on) or the server's own timer that will run
   // one. With neither the section stays absent, as it always was (ruling of
@@ -3760,7 +3753,6 @@ async function loadAnalysis(name) {
   // The nudge card (loadNudge) keeps the block shown on its own.
   const card = $('#nudgebox');
   box.hidden = !ok && !(card && !card.hidden);
-  if (link) link.hidden = box.hidden;
   if (ok) renderAnalysis(a, name);
   if (ok && st) setAsk(st.refresh && st.refresh.assistant);
   // The card that says "ask your own assistant" goes while a run of this
@@ -4311,62 +4303,104 @@ async function loadJournal(quiet) {
   }
 }
 
-// The tabs this page has: the public one has Character and the level slider.
-// Character and Leveling share <main>: the sheet (the card, the gear, the
-// talents, the class and the meta) or the levelling blocks (the climb, the
-// fights, the analysis, the dungeons, the record). The public page has no
-// Leveling tab: its <main> shows its four blocks on one page.
-const TABS = Object.fromEntries(Object.entries({ home: '#home', overview: '#main', leveling: '#main', timeline: '#timeline', journal: '#journal' })
-  .filter(([k]) => document.getElementById('tab-' + k)));
-const HOME = Object.hasOwn(TABS, 'home') ? 'home' : 'overview';
-const SPLIT = Object.hasOwn(TABS, 'leveling');
-function setTab(tab, first) {
+if (PUBLIC) $('#ovtop').classList.add('plate', 'banner');
+const TABS = Object.fromEntries([...document.querySelectorAll('.tabs [role="tab"]')]
+  .map(el => [el.id.slice(4), '#' + el.getAttribute('aria-controls')]));
+const HOME = 'home';
+const categoryMemory = new Map();
+
+function setTab(tab, first = false, category, replace = false, section = '') {
   if (!Object.hasOwn(TABS, tab)) tab = HOME;
-  state.tab = tab;
-  for (const sel of new Set(Object.values(TABS))) $(sel).hidden = sel !== TABS[tab];
-  for (const k of Object.keys(TABS)) $('#tab-' + k).setAttribute('aria-selected', String(k === tab));
-  if (SPLIT) $('#main').dataset.panel = tab === 'leveling' ? 'leveling' : 'sheet';
-  const u = new URL(location.href);
-  if (tab !== HOME) u.searchParams.set('tab', tab); else u.searchParams.delete('tab');
-  history.replaceState(null, '', u);
-  const due = state.tabLoads ? state.tabLoads.get(tab) : null;
-  if (due) {
-    state.tabLoads.delete(tab);
-    state.drawn = Promise.allSettled([state.drawn, ...due.map((job) => job())]);
+  const panel = $(TABS[tab]);
+  if (!panel) return;
+  for (const [k, sel] of Object.entries(TABS)) {
+    const on = k === tab;
+    const host = $(sel);
+    if (host) host.hidden = !on;
+    const button = $('#tab-' + k);
+    button.setAttribute('aria-selected', String(on));
+    button.tabIndex = on ? 0 : -1;
   }
-  if (first) return;  // the first load (loadChar) asks for the tab's answers itself, once
-  if (tab === 'journal' && state.char) loadJournal();
-  if (tab === 'timeline' && state.char) loadTimeline();
-  if (tab === 'home' && state.char) loadOverview();
+  const buttons = [...panel.querySelectorAll('.categories [role="tab"]')];
+  const wanted = category || categoryMemory.get(tab);
+  const chosen = buttons.find(el => el.id === 'cat-' + wanted) || buttons[0];
+  for (const button of buttons) {
+    const on = button === chosen;
+    button.setAttribute('aria-selected', String(on));
+    button.tabIndex = on ? 0 : -1;
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !on;
+  }
+  state.tab = tab;
+  state.category = chosen ? chosen.id.slice(4) : null;
+  if (state.category) categoryMemory.set(tab, state.category);
+  const u = new URL(location.href);
+  if (tab === HOME) u.searchParams.delete('tab'); else u.searchParams.set('tab', tab);
+  if (state.category) u.searchParams.set('category', state.category); else u.searchParams.delete('category');
+  if (SEALED && section) u.searchParams.set('section', section.slice(1)); else u.searchParams.delete('section');
+  if (!SEALED) u.hash = section;
+  if (u.href !== location.href) history[first || replace ? 'replaceState' : 'pushState'](null, '', u);
+  if (!first && state.data) drawCategory();
 }
 
-// The tab a section lives on: the Overview's own, the Leveling blocks, else the sheet.
-function tabOf(el) {
-  if (el && el.closest('#home')) return 'home';
-  return SPLIT && el && el.closest('#leveling') ? 'leveling' : 'overview';
+// A move can name an upgrade row before the selected character's gear has loaded.
+function destination(link) {
+  const id = link.slice(1);
+  if (Object.hasOwn(TABS, id)) return [id];
+  const el = document.getElementById(id);
+  const host = el && el.closest('.category-page, #main, #home, #session, #journal, #timeline');
+  if (host) {
+    const category = el.closest('[id^="panel-"]');
+    return [host.id === 'main' ? 'overview' : host.id, category?.id.slice(6)];
+  }
+  if (!PUBLIC && /^up-\d+$/.test(id)) return ['overview', 'upgrades'];
+  if (id === 'meta') return ['overview', 'talents'];
+  if (id === 'records') return PUBLIC ? null : ['leveling', 'route'];
+  if (id === 'news' || id === 'moves') return PUBLIC ? null : ['session'];
+  return null;
 }
 
-// A section of the Character tab (or another tab): opened, scrolled to and
-// marked for a moment. An upgrade's card (#up-<slot>) appears once the gear
-// advice is in: a missing one waits for it, then falls back to #advice.
-function goTo(link, tries = 0) {
-  if (link === '#timeline') { setTab('timeline'); window.scrollTo({ top: 0 }); return; }
-  if (link === '#journal') { setTab('journal'); window.scrollTo({ top: 0 }); return; }
-  const el = document.querySelector(link);
-  setTab(tabOf(el));
-  if (!el) {
-    // Its tab's answers were asked for just now (setTab): look again once they are in.
-    if (!tries && state.drawn) { state.drawn.then(() => goTo(link, 1)); return; }
-    if (link.startsWith('#up-')) {
-      if (tries < 20) setTimeout(() => goTo(link, tries + 1), 150); else goTo('#advice');
-    }
+function goTo(link, settled = false) {
+  if (!link || link[0] !== '#') return;
+  if (link === '#records') link = '#zones';
+  if (link === '#moves') link = '#sessionmoves';
+  const dest = destination(link);
+  if (!dest) return;
+  if (!settled) setTab(dest[0], false, dest[1], false, Object.hasOwn(TABS, link.slice(1)) ? '' : link);
+  if (state.tab !== dest[0] || (dest[1] && dest[1] !== state.category)) return;
+  if (Object.hasOwn(TABS, link.slice(1))) { window.scrollTo({ top: 0 }); return; }
+  const el = document.getElementById(link.slice(1));
+  if (!el || el.closest('[hidden]')) {
+    if (!settled && state.drawn) {
+      const name = state.char;
+      state.drawn.then(() => { if (state.char === name) goTo(link, true); });
+    } else if (link.startsWith('#up-')) goTo('#advice');
     return;
   }
   jumpTo(el, link.startsWith('#up-') ? 'center' : 'start');
   el.classList.remove('lit');
-  void el.offsetWidth;  // restart the mark if it was already lit
+  void el.offsetWidth;
   el.classList.add('lit');
   setTimeout(() => el.classList.remove('lit'), 2400);
+}
+
+function bindTabList(list) {
+  const buttons = [...list.querySelectorAll('[role="tab"]')];
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      if (button.id.startsWith('cat-')) setTab(state.tab, false, button.id.slice(4));
+      else setTab(button.id.slice(4));
+    });
+    button.addEventListener('keydown', e => {
+      const i = buttons.indexOf(button);
+      const positions = { ArrowRight: (i + 1) % buttons.length, ArrowLeft: (i + buttons.length - 1) % buttons.length,
+        Home: 0, End: buttons.length - 1 };
+      if (!Object.hasOwn(positions, e.key)) return;
+      e.preventDefault();
+      const next = buttons[positions[e.key]];
+      next.focus();
+      next.click();
+    });
+  }
 }
 
 // ------------------------------------------------------------ overview (home)
@@ -4401,34 +4435,13 @@ async function loadOverview(quiet) {
   const current = latestRequest('overview');
   const name = state.char;
   try {
-    const [ov, an] = await Promise.all([getJSON(api('overview', { name })), getAnalysis(name)]);
-    // Only the last one asked draws: an earlier answer landing after it
-    // would redraw the Overview, news and all, from nothing.
+    const ov = await getJSON(api('overview', { name }));
     if (!current()) return;
     state.overview = ov;
-    renderOverview(ov, null, an && an.available && (!an.char || an.char === name) ? an : null);
+    renderOverview(ov);
   } catch (e) {
     if (current() && (!quiet || !state.overview)) renderOverview(null, e.message);
   }
-}
-
-// The headline: the pace against Polestar's route and the next level, in
-// one sentence. The verdict's words and its dot are the server's
-// (insights.pace_verdict): they name the route and the band.
-function verdictLine(ov, noEta) {
-  const hd = ov.header || {};
-  const tr = ov.on_track || {};
-  const n = (tr.route_levels || []).length;
-  if (tr.route_ratio && tr.verdict) {
-    return [tr.verdict_tone || '',
-      `${cap(tr.verdict)}: the last ${n === 1 ? 'level' : n + ' levels'} took ${fmtX(tr.route_ratio)} its time`
-      + (!noEta && tr.eta_s && hd.level ? `, and level ${hd.level + 1} is about ${dur(tr.eta_s)} of play away.` : '.')];
-  }
-  // No pace: the server's reason (insights.no_pace_why), the one next_moves gives.
-  if (hd.level && tr.verdict_why) return [hd.at_level_cap ? 'good' : '', `Level ${hd.level}. ${cap(tr.verdict_why)}.`];
-  if (hd.at_level_cap) return ['good', `Level ${hd.level}. Level cap reached.`];
-  if (hd.level) return ['', `Level ${hd.level}. Finish a level with Polestar on to see your pace against its route.`];
-  return ['', 'Nothing recorded yet. ' + RECORDER_ON];
 }
 
 // The Rested tile by what the Recorder read (wowstats/views.py rested_state):
@@ -4574,8 +4587,9 @@ function moveEl(mv, nowZone) {
       (mv.trainers || []).length ? trainersEl(mv.trainers, nowZone) : null,
       mv.action ? h('span', { class: 'mact', text: mv.action }) : null];
   }
-  const a = h('a', { class: 'mgo', href: mv.link, text: go });
-  a.addEventListener('click', (ev) => { ev.preventDefault(); goTo(mv.link); });
+  const target = mv.kind === 'profession' && mv.link === '#gear' ? '#professions' : mv.link;
+  const a = h('a', { class: 'mgo', href: target, text: go });
+  a.addEventListener('click', (ev) => { ev.preventDefault(); goTo(target); });
   return h('li', { class: 'move k-' + mv.kind },
     h('span', { class: 'mk', text: label }),
     h('div', { class: 'mbody' }, h('div', { class: 'mwhat' }, what, mv.from ? h('span', { class: 'pill', text: mv.from }) : null),
@@ -4673,17 +4687,10 @@ function capped(items, shown, more, cls) {
   return h('div', {}, list, rest, b);
 }
 
-// The Overview (owner, 1 Dec 2026: "make it useful"): on the plate, the
-// level in play as an XP bar with its rested run and the time to the next
-// ding, then the next session, a few things to do, each led by the one
-// number the server gave it (insights.move_figure). Under the plate the
-// evidence, as pictures: the pace against the route per level, the kill
-// speed with its mix and the build index, the gold against the mount goal.
-// The rest of the moves follow in full; the planner and the news close it.
 function xpBar(hd) {
   if (hd.at_level_cap) return h('p', { class: 'xpline', text: 'Level cap reached' });
-  const pctv = hd.xp_max ? Math.max(0, Math.min(1, (hd.xp || 0) / hd.xp_max)) : null;
-  const rested = hd.rested_xp && hd.xp_max ? Math.min(hd.rested_xp, hd.xp_max - (hd.xp || 0)) : 0;
+  const pctv = hd.xp_max > 0 && hd.xp != null ? Math.max(0, Math.min(1, hd.xp / hd.xp_max)) : null;
+  const rested = hd.rested_xp && pctv !== null ? Math.min(hd.rested_xp, hd.xp_max - (hd.xp || 0)) : 0;
   const fillEl = h('i', { class: 'fill', 'width%': pctv === null ? 0 : pctv * 100 });
   const rest = rested > 0 ? h('i', { class: 'rest', 'width%': Math.min(100, (pctv || 0) * 100 + (rested / hd.xp_max) * 100),
     title: `${fmtNum(hd.rested_xp)} rested XP: kills give double until it runs out` }) : null;
@@ -4693,19 +4700,19 @@ function xpBar(hd) {
       h('span', {}, pctv !== null ? h('strong', { text: `${Math.floor(pctv * 100)}%` }) : 'No XP reading yet',
         pctv !== null ? ` of level ${hd.level}` : null),
       hd.eta_s ? h('span', {}, 'level ', h('strong', { text: hd.level + 1 }), ` in ${dur(hd.eta_s)} of play`) : null),
-    h('div', { class: 'xpbar' + (rested > 0 ? ' rested' : ''), role: 'progressbar', 'aria-label': 'Experience this level',
-      'aria-valuemin': 0, 'aria-valuemax': hd.xp_max || 0, 'aria-valuenow': hd.xp || 0 }, rest, fillEl, h('i', { class: 'ticks' })),
-    h('div', { class: 'xpline sub' },
-      h('span', { text: rested > 0 ? `Rested: ${rt.value}, ${rt.sub}` : rt.value === 'none'
-        ? (hd.resting ? 'No rested XP yet: you are resting now' : 'No rested XP: log out in an inn or a city to bank some') : `Rested: ${rt.value}, ${rt.sub}` }),
-      hd.xp_per_hour ? h('span', { text: `${fmtNum(hd.xp_per_hour)} XP an hour` }) : null));
+    pctv !== null ? h('div', { class: 'xpbar' + (rested > 0 ? ' rested' : ''), role: 'progressbar', 'aria-label': 'Experience this level',
+      'aria-valuemin': 0, 'aria-valuemax': hd.xp_max || 0, 'aria-valuenow': hd.xp || 0 }, rest, fillEl, h('i', { class: 'ticks' })) : null,
+    hd.rested_state || hd.rested_xp != null ? h('p', { class: 'xpline sub', title: rt.sub,
+      text: rested > 0 ? `${fmtNum(hd.rested_xp)} rested XP`
+        : rt.value === 'none' ? (hd.resting ? 'Resting · no banked XP yet' : 'No rested XP') : `Rested XP: ${rt.value}` }) : null);
 }
 // One thing to do in the next session: its number, what, where, and the link.
 function sessionMove(mv, nowZone) {
   const [label, go] = MOVE_KIND[mv.kind] || ['Note', 'See it'];
   const fg = mv.figure;
-  const a = h('a', { class: 'mgo', href: mv.link, text: go });
-  a.addEventListener('click', (ev) => { ev.preventDefault(); goTo(mv.link); });
+  const target = mv.kind === 'profession' && mv.link === '#gear' ? '#professions' : mv.link;
+  const a = h('a', { class: 'mgo', href: target, text: go });
+  a.addEventListener('click', (ev) => { ev.preventDefault(); goTo(target); });
   let where = null;
   if (mv.kind === 'upgrade' && mv.source) where = sourceLine(mv.source);
   else if ((mv.kind === 'riding' || mv.kind === 'profession') && (mv.skill?.trainers || []).length) {
@@ -4847,8 +4854,8 @@ function killPair(pair, word) {
   };
 }
 function overviewKill(f) {
-  const el = document.querySelector('#home .ovkill');
-  if (el) fill(el, ...killCard(f));
+  const el = $('#combat-evidence');
+  if (el && !STATIC) fill(el, h('section', { class: 'block ovcard ovkill', 'aria-label': 'Kill speed' }, ...killCard(f)));
 }
 // Gold against the mount goal (/api/plan tiers, wowstats/plan): the purse
 // and the share saved, the time to it at the measured rate.
@@ -4896,17 +4903,16 @@ function goldNet(rows) {
   };
 }
 function goldCard(s, hd) {
-  const el = document.querySelector('#home .ovgold');
-  if (!el) return;
+  const host = $('#economy-evidence');
+  if (!host || STATIC) return;
+  const el = h('section', { class: 'block ovcard ovgold', 'aria-label': 'Gold' });
+  fill(host, el);
   const kids = [h('h2', { text: 'Gold' })];
   const purse = hd && 'money_copper' in hd ? coins(hd.money_copper) : s && s.gold ? s.gold : null;
   kids.push(h('dl', { class: 'kpis small' }, h('div', {}, h('dt', { text: 'in your bags' }), h('dd', {}, purse || 'unknown')),
     s && s.gold_rate ? kpi(s.gold_rate, 'net', s.gold_rate_window ? `over ${s.gold_rate_window}` : null) : null));
   const t = s && s.available ? (s.tiers || []).find((x) => !x.bought) : null;
-  // Riding once on the Overview: when a move carries it (its
-  // gold to save, its trainer), the card leaves it out.
-  const onPlate = !!document.querySelector('#home .k-riding');
-  if (t && !t.quest && !onPlate) {
+  if (t && !t.quest) {
     kids.push(h('div', { class: 'goal' },
       h('p', { class: 'goalline' }, h('b', { text: `Riding at ${t.level}` }), `: ${t.need} needed, `, h('b', { text: t.left }), ' to go'),
       t.pct != null ? meter(t.pct / 100, 'c1', `${t.pct}% saved`) : null,
@@ -4925,57 +4931,105 @@ function goldCard(s, hd) {
   fill(el, ...kids);
 }
 
-function renderOverview(ov, err, an) {
-  // The Overview's own top (index.html #ovtop); the plan and the news sit under it.
+// A saved Overview can outlive an auction scan. The same age check applies
+// to the landing suggestion and the longer Session list.
+function availableMoves(ov) {
+  return (ov.moves || []).filter(mv =>
+    (mv.source?.kind !== 'ah' || recentListing(mv.source)) &&
+    (!mv.item?.with?.price_copper || recentListing(mv.item.with)));
+}
+
+function overviewLink(target, label) {
+  const link = h('a', { class: 'mgo', href: target, text: label });
+  link.addEventListener('click', ev => { ev.preventDefault(); goTo(target); });
+  return link;
+}
+
+function routeHeading(route) {
+  return [route.guide_title || route.guide, `Step ${route.anchor_step}`].filter(Boolean).join(' · ');
+}
+
+function renderOverview(ov, err) {
   const el = $('#ovtop');
   if (err) { fill(el, h('p', { class: 'err', text: `Couldn’t read the overview: ${err}.` })); return; }
   const hd = ov.header || {};
-  const tr = ov.on_track || {};
-  const [, verdict] = verdictLine(ov, true);
-  const played = hd.played_total_s ? `${dur(hd.played_total_s)} played` : hd.played_s ? `${dur(hd.played_s)} played since level ${hd.first_level}` : null;
-  const nowZone = (ov.now || []).find((c) => c.zone);
-  const colour = classColour(hd.class);
-  // No "observations" here (owner, 2026-11-18: everything shown is
-  // actionable): the analysis' to-dos join the moves, its descriptions stay
-  // in How you play.
-  const served = (ov.moves || []).filter((mv) =>
-    (mv.source?.kind !== 'ah' || ahAge(mv.source) <= 1) &&
-    (!mv.item?.with?.price_copper || ahAge(mv.item.with) <= 1));
-  const mine = analysisMoves(an);
-  const moves = [...served.slice(0, 2), ...mine.slice(0, 1), ...served.slice(2), ...mine.slice(1)];
-  const top = moves.slice(0, 3);
-  const rest = moves.slice(3);
-  const banner = h('section', { class: 'plate banner ovbanner' },
-    h('div', { class: 'ovident' },
-      h('h1', { text: hd.name || state.char.replace(/-.*$/, '') }),
-      h('p', { class: 'line' }, hd.level ? `Level ${hd.level}` : null, hd.race ? ` ${hd.race}` : null,
-        hd.class ? [' ', h('b', { text: hd.class })] : null,
-        played ? h('span', { class: 'muted', text: `, ${played}` }) : null,
-        nowZone ? h('span', { class: 'muted' }, ', in ', whRef(nowZone.zone)) : null)),
-    xpBar(hd),
-    h('section', { class: 'session ovmoves', 'aria-label': 'Next session' },
-      h('h2', { class: 'shead', text: 'Next session' }),
-      top.length ? h('ol', { class: 'smoves' }, top.map((mv) => sessionMove(mv, nowZone && nowZone.zone && nowZone.zone.name)))
-        : h('p', { class: 'empty', text: (ov.levels_seen || 0) ? `Follow Polestar: nothing to add right now. ${verdict}`
-          : 'Nothing to suggest yet. Play with Polestar and Polestar Recorder on, then /reload.' })));
-  // Through the CSSOM: the page's CSP refuses style attributes.
-  if (colour) banner.style.setProperty('--class', colour);
-  const evidence = h('div', { class: 'ovcards' },
-    paceCard(ov),
-    STATIC ? null : h('section', { class: 'block ovcard ovkill', 'aria-label': 'Kill speed' },
-      ...killCard(state.fights && state.fights.char === state.char ? state.fights : undefined)),
-    STATIC ? null : h('section', { class: 'block ovcard ovgold', 'aria-label': 'Gold' }, h('h2', { text: 'Gold' }),
-      h('p', { class: 'empty', text: 'Reading the purse…' })));
-  const kids = [banner, evidence];
-  if (rest.length) {
-    kids.push(h('section', { class: 'block ovmore', 'aria-label': 'More to do' }, h('h2', { text: 'Also worth doing' }),
-      capped(rest.map((mv) => moveEl(mv, nowZone && nowZone.zone && nowZone.zone.name)), 2, (n) => `${n} more`, 'moves')));
+  const name = hd.name || (state.char || '').split('-')[0];
+  const zone = (ov.now || []).find(c => c.zone)?.zone;
+  const moves = availableMoves(ov);
+  const route = !hd.at_level_cap && ov.current_route?.anchor_step ? ov.current_route : null;
+  const guideHost = $('#route-current');
+  if (guideHost) {
+    guideHost.hidden = !route;
+    if (route) fill(guideHost, h('section', { class: 'block' }, h('h2', { text: 'Current guide step' }),
+      h('p', { class: 'headline', text: routeHeading(route) }), route.anchor_title && h('p', { text: route.anchor_title })));
   }
-  const newsHost = h('section', { class: 'block ovnews', id: 'news', 'aria-label': 'This week on Forever', hidden: true });
-  if (!PUBLIC && !STATIC) fill($('#ovnews'), newsHost);
-  fill(el, ...kids);
-  if (state.plan !== undefined) goldCard(state.plan, hd);
-  if (!PUBLIC && !STATIC) loadNews(newsHost, null);
+  const next = h('section', { class: 'ovnext ovmoves', 'aria-label': 'Next step' },
+    h('h2', { text: route ? 'Resume your guide' : 'Next step' }));
+  if (route) {
+    next.append(h('p', { class: 'routestep', text: routeHeading(route) }));
+    if (route.anchor_title) next.append(h('p', { class: 'routetitle', text: route.anchor_title }));
+    next.append(overviewLink('#route-current', 'Open route & travel'));
+  } else {
+    const action = moves.find(mv => ['upgrade', 'profession', 'talents', 'enchant', 'riding', 'dungeon', 'prep'].includes(mv.kind));
+    if (action) next.append(h('ol', { class: 'smoves' }, sessionMove(action, zone?.name)));
+    else next.append(h('p', { text: hd.at_level_cap ? 'Review your equipped gear and choose a PvE or PvP goal.'
+      : hd.level ? 'No confirmed guide step or upgrade in this save.' : 'No character progress recorded yet. Play with Polestar Recorder on, then /reload.' }));
+    if (!action && hd.at_level_cap) next.append(overviewLink('#gear', 'Review equipment'));
+  }
+  const last = ov.last_session;
+  const identity = [hd.level ? `Level ${hd.level}` : null, [hd.race, hd.spec, hd.class].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  const status = h('div', { class: 'ovident' }, h('h1', { text: name }), h('p', { class: 'line', text: identity }),
+    zone || hd.zone ? h('p', { class: 'ovzone' }, zone ? whRef(zone) : hd.zone) : null,
+    xpBar(hd), h('div', { class: 'ovstamp' },
+      hd.seen ? h('time', { datetime: hd.seen, title: when(hd.seen), text: `Last recorded ${ago(hd.seen)}` }) : null,
+      last?.seconds > 0 ? h('span', { title: when(last.end), text: `Last session ${dur(last.seconds)}` }) : null));
+  const banner = h('section', { class: 'plate banner ovbanner progression' }, status, next);
+  const colour = classColour(hd.class);
+  if (colour) banner.style.setProperty('--class', colour);
+  const links = h('nav', { class: 'ovlinks', 'aria-label': 'Character shortcuts' }, feat('plan') ? overviewLink('#planbox', 'Plan a session') : overviewLink('#session', 'Session suggestions'));
+  if (route) {
+    const upgrade = moves.find(mv => mv.kind === 'upgrade' && mv.item?.name);
+    if (upgrade) {
+      const source = upgrade.source;
+      links.append(h('span', { class: 'ovupgrade' }, overviewLink(upgrade.link || '#advice', `Upgrade: ${upgrade.item.name}`),
+        source?.kind === 'ah' && source.price_copper != null ? h('small', {
+          text: `${coinText(source.price_copper)} · ${SEEN[ahAge(source)] || 'last scan'}`, title: source.seen_day }) : null));
+    }
+  }
+  fill(el, banner, links);
+  const progress = $('#progress-evidence');
+  if (progress) fill(progress, paceCard(ov));
+}
+
+async function loadSession(name, overview) {
+  const current = latestRequest('session');
+  const news = $('#ovnews');
+  if (!STATIC && news && !news.firstChild) {
+    const host = h('section', { class: 'block ovnews', id: 'news', 'aria-label': 'This week on Forever', hidden: true });
+    fill(news, host);
+  }
+  const tasks = [overview, loadAnalysis(name)];
+  if (!STATIC) tasks.push(loadNudge(name));
+  if (feat('plan')) tasks.push(loadPlan(name));
+  if (news?.firstChild) tasks.push(loadNews(news.firstChild, null));
+  const analysis = await getAnalysis(name);
+  await Promise.all(tasks);
+  if (!current() || name !== state.char) return;
+  const host = $('#sessionmoves');
+  const ov = state.overview;
+  if (!ov) {
+    fill(host, h('p', { class: 'empty', text: 'Session suggestions could not be read.' }));
+    return;
+  }
+  const served = availableMoves(ov);
+  const mine = analysisMoves(analysis?.available && (!analysis.char || analysis.char === name) ? analysis : null);
+  const moves = [...served.slice(0, 2), ...mine.slice(0, 1), ...served.slice(2), ...mine.slice(1)];
+  const zone = (ov.now || []).find(c => c.zone)?.zone?.name;
+  fill(host, h('section', { class: 'block ovmoves', 'aria-label': 'Session suggestions' }, h('h2', { text: 'Session suggestions' }),
+    moves.length ? h('ol', { class: 'smoves' }, moves.slice(0, 3).map(mv => sessionMove(mv, zone)))
+      : h('p', { class: 'empty', text: 'No suggestions in this save.' }),
+    moves.length > 3 ? h('details', { class: 'ovmore' }, h('summary', { text: `Also worth doing (${moves.length - 3})` }),
+      h('ul', { class: 'moves' }, moves.slice(3).map(mv => moveEl(mv, zone)))) : null));
 }
 
 // ------------------------------------------------------------ this week on Forever
@@ -5537,7 +5591,7 @@ function renderFoot(d, err) {
     kids.push(h('p', { class: 'warn', text: `History older than ${d.sources.archive_after_days} days is missing: the archive VictoriaLogs didn’t answer.` }));
   }
   if (d) kids.push(h('p', { text: STATIC ? `Character view as of ${day(d.generated_at)} ${timeFmt.format(new Date(d.generated_at))}.`
-    : `As of ${timeFmt.format(new Date(d.generated_at))}.` }));
+    : `Dashboard updated ${when(d.generated_at)}.` }));
   const sources = characterSourceTimes(d);
   if (sources) kids.push(sources);
   fill($('#foot-status'), ...kids);
@@ -5677,37 +5731,105 @@ async function newsApply() {
 
 // ------------------------------------------------------------ flow
 
-function renderAll(d) {
-  renderHero(d);
-  // A section the page doesn't have (the public one has four) isn't drawn.
-  const where = { renderZones: '#zones', renderGuide: '#guide', renderDeaths: '#deaths', renderPeople: '#people', renderFlights: '#flights' };
-  for (const fn of [renderGear, renderTalents, renderClassGuide, renderMeta, renderLevels, renderZones, renderGuide, renderDungeons, renderDeaths, renderPeople, renderFlights]) {
-    if (where[fn.name] && !$(where[fn.name])) continue;
-    try { fn(d); } catch (e) { console.error(fn.name, e); }
+// A category draws from the character answer already on hand. Other answers
+// (including the full auction scan) are requested only by the panels that use them.
+function drawCategory(quiet) {
+  const d = state.data;
+  if (!d) return;
+  const jobs = state.categoryJobs;
+  const name = state.char;
+  const work = [];
+  function once(key, fn) {
+    if (!jobs.has(key)) {
+      // Defer until synchronous renderers can install their panel first.
+      jobs.set(key, Promise.resolve().then(() => state.data === d && fn()));
+    }
+    work.push(jobs.get(key));
   }
-  // No People in /zogzog/ (other players: the live full view only).
-  if ($('#people') && !feat('people')) {
-    $('#people').hidden = true;
-    const a = document.querySelector('.sections a[href="#people"]');
-    if (a) a.hidden = true;
+  function draw(key, fn) { once(key, () => fn(d)); }
+  if (state.tab === 'home') {
+    if (PUBLIC) once('public-home', () => renderHero(d, $('#ovtop')));
+    else once('overview', () => loadOverview(quiet));
+  } else if (state.tab === 'session') {
+    once('overview', () => loadOverview(quiet));
+    once('session', () => loadSession(name, jobs.get('overview')));
+  } else if (state.tab === 'timeline') once('timeline', () => loadTimeline());
+  else if (state.tab === 'journal') once('journal', () => loadJournal(quiet));
+  else switch (state.category) {
+    case 'equipment':
+      draw('gear-doll', renderGear);
+      if (!PUBLIC) once('advice', () => loadAdvice(name));
+      break;
+    case 'upgrades':
+      draw('tracked', renderTrackedUpgrades);
+      once('advice', () => loadAdvice(name));
+      break;
+    case 'talents':
+      draw('talent-frame', renderTalents);
+      draw('class-guide', renderClassGuide);
+      draw('meta-card', renderMeta);
+      once('talent-history', () => loadTalentHistory(name));
+      if (!PUBLIC && !STATIC) once('meta', () => loadMeta(name));
+      break;
+    case 'professions':
+      draw('professions', renderProfessions);
+      break;
+    case 'economy':
+      if (feat('market')) once('market', () => loadMarket());
+      if (feat('prices')) once('prices', () => loadPrices());
+      if (feat('plan')) once('plan', () => loadPlan(name));
+      break;
+    case 'progress':
+      draw('levels', renderLevels);
+      if (!PUBLIC) once('overview', () => loadOverview(true));
+      break;
+    case 'combat':
+      draw('deaths', renderDeaths);
+      if (!STATIC) once('fights', () => loadFights(name));
+      break;
+    case 'dungeons':
+      draw('dungeon-record', renderDungeons);
+      if (!PUBLIC) once('dungeon-advice', () => loadDungeons(name));
+      break;
+    case 'route':
+      if (!state.overview) once('overview', () => loadOverview(true));
+      draw('guide', renderGuide);
+      draw('zones', renderZones);
+      draw('flights', renderFlights);
+      break;
+    case 'loot':
+      if (feat('loot')) once('loot', () => loadLoot(name));
+      if (feat('people')) {
+        draw('people', renderPeople);
+        once('people-record', () => loadPeople(name));
+      } else $('#people').hidden = true;
+      break;
   }
-  const c = state.chars.find((x) => x.char === state.char);
-  $('#demo').hidden = !(c && c.demo);
-  document.title = `${d.header.name} ${d.header.level ?? ''}`.trim() + (d.header.title ? ` · ${d.header.title}` : '');
+  state.drawn = Promise.allSettled(work);
+}
+
+async function loadMarket() {
+  const current = latestRequest('market');
+  try {
+    const m = await getJSON(api('market'));
+    if (current()) renderMarket(m, null);
+  } catch (e) {
+    if (current()) renderMarket(null, e.message);
+  }
 }
 
 function selectChar(name) {
   requests.clear();
   news.shown = null;  // Compare the new character only after its own answer is on screen.
   Object.assign(state, { char: name, data: null, advice: null, dungeons: null, thist: null,
-    journal: null, overview: null, timeline: null, snapLevel: null });
+    journal: null, overview: null, session: null, plan: undefined, fights: null, timeline: null, snapLevel: null, categoryJobs: new Map() });
   analysisMemo = { name: null, at: 0, p: null };
   // While the new character loads (or if it fails), its tabs cannot show
   // the previous character's content or leave their controls clickable.
   for (const el of document.querySelectorAll('#gear, #talents, #classguide, #meta, #analysis, #nudgebox, #askbox, #planbox, #loot')) {
     el.hidden = true;
   }
-  for (const el of document.querySelectorAll('#main .body, #journal-list, #planout, #foot-status')) el.replaceChildren();
+  for (const el of document.querySelectorAll('#main .body, #leveling .body, #analysis .body, #journal-list, #planout, #foot-status, #advice, #prices, #market, #professions, #tracked-upgrades, #progress-evidence, #combat-evidence, #economy-evidence, #sessionmoves, #route-current')) el.replaceChildren();
   if ($('#ovnews')) $('#ovnews').replaceChildren();
   for (const el of document.querySelectorAll('#hero, #ovtop, #timeline, #journal-lede')) {
     fill(el, h('span', { class: 'loading', text: `Reading the logs for ${name.split('-')[0]}` }));
@@ -5718,51 +5840,22 @@ function selectChar(name) {
 async function loadChar(name, quiet) {
   const current = latestRequest('char');
   try {
-    const jobs = [getJSON(api('char', { name }))];
-    if (feat('market')) jobs.push(getJSON(api('market')));
-    const [d, m] = await Promise.allSettled(jobs);
+    const d = await getJSON(api('char', { name }));
     if (!current()) return;
-    if (d.status === 'rejected') throw d.reason;
-    state.data = d.value;
-    renderAll(d.value);
-    if (state.plan !== undefined) goldCard(state.plan, (state.overview || {}).header);
-    if (m) renderMarket(m.status === 'fulfilled' ? m.value : null, m.status === 'rejected' ? m.reason.message : null);
-    renderFoot(d.value, null);
-    news.shown = newsSig(d.value);
-    // The sections drawn after this answer: "Show" puts the reader back
-    // only once they are all in.
-    // A section on a tab not shown asks for its answer when that tab opens
-    // (tabLoads): a first screen waits for its own answers only.
-    const more = [];
-    const sheet = 'overview';
-    const lv = SPLIT ? 'leveling' : sheet;
-    state.tabLoads = new Map();
-    const on = (tab, job) => {
-      if (tab === state.tab) more.push(job());
-      else if (state.tabLoads.has(tab)) state.tabLoads.get(tab).push(job);
-      else state.tabLoads.set(tab, [job]);
-    };
-    if (!PUBLIC) on(sheet, () => loadAdvice(name));
-    // The whole price list (900 KB on a real account) only for its own
-    // section, on the Character tab: no other screen reads it.
-    if (feat('prices')) on(sheet, () => loadPrices());
-    if (feat('loot')) on(lv, () => loadLoot(name));
-    if (!PUBLIC) more.push(loadAnalysis(name));  // the Overview's moves read it too
-    if (!PUBLIC) on(lv, () => loadDungeons(name));
-    if (!PUBLIC && !STATIC) more.push(loadFights(name));  // the Overview's Kill speed tile reads it too
-    if (!PUBLIC && !STATIC) on(sheet, () => loadMeta(name));
-    on(sheet, () => loadTalentHistory(name));
-    if (!PUBLIC && feat('plan')) more.push(loadPlan(name));
-    if (!PUBLIC && !STATIC) more.push(loadNudge(name));
-    if (state.tab === 'journal') more.push(loadJournal(quiet));
-    if (state.tab === 'home') more.push(loadOverview(quiet));
-    if (state.tab === 'timeline' && !quiet) more.push(loadTimeline());
-    if (feat('people')) on(lv, () => loadPeople(name));
-    state.drawn = Promise.allSettled(more);
+    state.data = d;
+    state.categoryJobs = new Map();
+    renderHero(d);
+    const c = state.chars.find(x => x.char === name);
+    $('#demo').hidden = !(c && c.demo);
+    document.title = `${d.header.name} ${d.header.level ?? ''}`.trim() + (d.header.title ? ' · ' + d.header.title : '');
+    renderFoot(d, null);
+    news.shown = newsSig(d);
+    drawCategory(quiet);
   } catch (e) {
     if (!current()) return;
     if (!quiet || !state.data) {
-      fill($('#hero'), h('p', { class: 'err', text: `Couldn’t load ${name}: ${e.message}.` }));
+      const host = state.tab === 'home' ? $('#ovtop') : $('#hero');
+      fill(host, h('p', { class: 'err', text: `Couldn’t load ${name}: ${e.message}.` }));
     }
     renderFoot(state.data, e.message);
   }
@@ -5794,10 +5887,7 @@ async function renderNoChars() {
     next = [h('p', { text: 'Install the shipper on the computer you play on and point it at this server (the start page, /start, walks you through it). Then play a few minutes with Polestar and Polestar Recorder on and /reload.' })];
   }
   const panel = h('div', { class: 'who nochars' }, h('h1', { text: 'No character yet' }), ...next);
-  for (const sel of ['.sections', '.grid', '.tabs']) {
-    const el = document.querySelector(sel);
-    if (el) el.hidden = true;
-  }
+  $('.tabs').hidden = true;
   const home = $('#home');
   if (home) {
     // The full view opens on the Overview: the panel goes there.
@@ -5808,7 +5898,7 @@ async function renderNoChars() {
     $('#main').hidden = false;
     fill($('#hero'), panel);
   }
-  for (const id of ['#timeline', '#journal']) {
+  for (const id of ['#leveling', '#session', '#timeline', '#journal']) {
     const el = $(id);
     if (el) el.hidden = true;
   }
@@ -5819,7 +5909,22 @@ async function start() {
   // the config is on its way was lost, and the page stayed on its first tab
   // (the 0.7.0 release gate, on a loaded runner). setTab keeps the choice in
   // the address, which the first draw below reads.
-  for (const k of Object.keys(TABS)) $('#tab-' + k).addEventListener('click', () => setTab(k));
+  for (const list of document.querySelectorAll('[role="tablist"]')) bindTabList(list);
+  window.addEventListener('popstate', () => {
+    const u = new URL(location.href);
+    const name = u.searchParams.get('char') || state.chars[0]?.char;
+    const change = name !== state.char && state.chars.some(c => c.char === name);
+    if (change) {
+      selectChar(name);
+      $('#char').value = name;
+      newsHide();
+    }
+    const link = SEALED ? '#' + (u.searchParams.get('section') || '') : u.hash;
+    const dest = link && destination(link);
+    setTab(dest ? dest[0] : u.searchParams.get('tab') || HOME, false, dest ? dest[1] : u.searchParams.get('category'), true, dest ? link : '');
+    if (change) loadChar(name).then(() => { if (dest) goTo(link); });
+    else if (dest) goTo(link);
+  });
   // The bar's home link (wowstats/bar.py): the first tab, without leaving
   // the page. On /zogzog/ following ./ would drop the key in the fragment.
   $('.bar-home').addEventListener('click', (ev) => {
@@ -5837,6 +5942,8 @@ async function start() {
       state.config = { view: 'public' };
     }
   }
+  if (STATIC && $('#cat-combat')) $('#cat-combat').textContent = 'Deaths';
+  if ($('#cat-loot') && !feat('people')) $('#cat-loot').textContent = 'Loot';
   renderSourceVersions(state.config);
   if (!PUBLIC && feat('plan')) initPlan();
   initDebug();
@@ -5852,7 +5959,7 @@ async function openChars() {
   try {
     chars = (await getJSON(api('chars'))).chars;
   } catch (e) {
-    fill($('#hero'), h('p', { class: 'err', text: `Couldn’t reach the logs: ${e.message}.` }));
+    fill($('#ovtop'), h('p', { class: 'err', text: `Couldn’t reach the logs: ${e.message}.` }));
     return;
   }
   const sel = $('#char');
@@ -5883,8 +5990,11 @@ async function openChars() {
     loadChar(state.char);
   });
   if (PUBLIC) $('#tab-timeline').textContent = 'Level by level';
-  setTab(params.get('tab') || HOME, true);
+  const link = SEALED ? '#' + (params.get('section') || '') : location.hash;
+  const dest = link && destination(link);
+  setTab(dest ? dest[0] : params.get('tab') || HOME, true, dest ? dest[1] : params.get('category'), true, dest ? link : '');
   await loadChar(state.char);
+  if (dest) goTo(link);
   if (!STATIC) newsWatch();
 }
 

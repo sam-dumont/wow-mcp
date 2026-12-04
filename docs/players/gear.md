@@ -3,7 +3,7 @@
 **For:** players with a wow-stats page. **At the end:** you know which item to chase next,
 where it comes from, and whether to buy it instead.
 
-Everything here is in the Character tab: your gear at the top, the upgrades under it.
+Open **Character → Equipment** to inspect what you wear. **Upgrades & BiS** shows what could replace it.
 
 ## Your gear
 

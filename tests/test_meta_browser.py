@@ -96,7 +96,8 @@ def open_page(pw, engine, url, width):
     # WebKit reports a benign ResizeObserver loop as a page error on any page.
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(url)
-    pg.locator(".tabs button", has_text="Character").first.click()
+    pg.get_by_role("tab", name="Character", exact=True).click()
+    pg.get_by_role("tab", name="Talents & class", exact=True).click()
     wait_count(pg, "#meta .metatext")
     settled(pg, 60)  # every answer in, every fold open
     return b, pg, errors
@@ -160,10 +161,10 @@ def test_full_view_shows_the_score_gaps_and_the_meta_in_full(site, pw, engine, w
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 @pytest.mark.parametrize("width", [1280, 390])
-def test_home_shows_this_week_on_forever(site, pw, engine, width):
+def test_session_shows_this_week_on_forever(site, pw, engine, width):
     b, pg, errors = open_page(pw, engine, site["full"], width)
     try:
-        pg.locator(".tabs button", has_text="Overview").first.click()
+        pg.get_by_role("tab", name="Session", exact=True).click()
         wait_count(pg, "#news .nwitem")
         panel = pg.locator("#news")
         assert "This week on Forever" in panel.locator("h2").inner_text()
@@ -171,7 +172,7 @@ def test_home_shows_this_week_on_forever(site, pw, engine, width):
         assert items.count() >= 3
         # What concerns this priest first: the "for you" lines lead.
         # One read of one render: item by item, a second render of the
-        # Overview (its own loadNews) could land between two reads and mix
+        # Session (its own loadNews) could land between two reads and mix
         # two lists (flaky under the parallel browser suite).
         flags = panel.evaluate("e => [...e.querySelectorAll('.nwitem')].map((li) => !!li.querySelector('.pill'))")
         assert flags[0] and flags == sorted(flags, reverse=True)
@@ -182,10 +183,10 @@ def test_home_shows_this_week_on_forever(site, pw, engine, width):
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 @pytest.mark.parametrize("width", [1280, 390])
-def test_home_shows_what_players_are_saying_apart(site, pw, engine, width):
+def test_session_shows_what_players_are_saying_apart(site, pw, engine, width):
     b, pg, errors = open_page(pw, engine, site["full"], width)
     try:
-        pg.locator(".tabs button", has_text="Overview").first.click()
+        pg.get_by_role("tab", name="Session", exact=True).click()
         wait_count(pg, "#news .nwsaid")
         settled(pg, 60)
         block = pg.locator("#news .nwcommunity")

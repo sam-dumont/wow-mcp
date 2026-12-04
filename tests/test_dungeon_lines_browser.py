@@ -1,7 +1,7 @@
 """The live full view's Dungeons panel in a real browser (Chromium and
 WebKit) on the demo character (tests/degraded.py's VictoriaLogs stand-in,
 Battle.net's talents in vm-wow), after the rc.6 live check (owner,
-2026-11-21): its drops and quest rewards say the Overview's item line,
+2026-11-21): its drops and quest rewards say the Session tab's item line,
 "59% → 100% on your wrist", starting from the doll's badge, with no slot
 chip and no points.
 
@@ -52,25 +52,10 @@ def pw():
         yield p
 
 
-def drawn(pg):
-    """The page has drawn everything it asked for. It draws the Overview
-    twice on load: when the tab opens, and again once the character's answer
-    is in (app.js loadChar, with every other section). The second draw
-    rebuilds #home, so what a test opened or found in the first one is gone:
-    closed again, or detached. The second batch is asked while the first is
-    still answering, so the network is quiet only once both are drawn."""
-    pg.wait_for_load_state("networkidle", timeout=30000)
-
-
 def open_moves(pg):
-    """What a reader does: dungeons are an opt-in suggestion listed after the
-    other moves (owner, 2026-11-28), so the card sits behind "N more"."""
-    drawn(pg)
-    pg.wait_for_selector("#home .smoves", timeout=30000)
-    # "Also worth doing" shows two; the rest behind "N more" when there is a rest.
-    btn = pg.locator("#home .ovmore > div > .morebtn")
-    if btn.count() and btn.first.get_attribute("aria-expanded") == "false":
-        btn.first.click()
+    """Additional session suggestions, including optional dungeons, start folded."""
+    show(pg, "session")
+    pg.locator("#session details.ovmore > summary").click()
 
 
 def open_page(pw, engine, url, width):
@@ -89,23 +74,23 @@ def open_page(pw, engine, url, width):
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 @pytest.mark.parametrize("width", [1280, 390])
-def test_dungeon_item_lines_are_the_overviews(site, pw, engine, width):
+def test_dungeon_item_lines_match_the_session(site, pw, engine, width):
     url = site
     b, pg, errors = open_page(pw, engine, url, width)
     try:
         open_moves(pg)
-        pg.wait_for_selector("#home .move.k-dungeon", timeout=30000)
-        # The Overview's dungeon card says the line the panel says.
+        pg.wait_for_selector("#session .move.k-dungeon", timeout=30000)
+        # The Session tab's dungeon card says the line the panel says.
         # A card that names an item says the line; one that only counts its
         # drop upgrades ("+ 1 drop upgrade (33% a run)") has none to say.
-        cards = pg.locator("#home .move.k-dungeon").filter(has=pg.locator(".itm .ifr .ibis"))
+        cards = pg.locator("#session .move.k-dungeon").filter(has=pg.locator(".itm .ifr .ibis"))
         assert cards.count(), "no dungeon card shows an item"
         card = cards.first.text_content()
         assert re.search(r"(empty|\d+%) → \d+% on your ", card), card
         show(pg, "overview")  # the doll is the Character tab's, asked for when the tab opens
         pg.wait_for_selector("#gear .slot .ifr .ibis", state="attached", timeout=30000)
         doll = doll_badges(pg)
-        show(pg)
+        show(pg, category="dungeons")
         pg.wait_for_selector(".dg .dgdrop.missing .dgmeta .gain", timeout=30000)
         lines = pg.eval_on_selector_all(".dg .dgdrop.missing:has(.ifr .ibis) .dgmeta .gain",
                                         "els => els.map(e => e.textContent)")
@@ -137,17 +122,17 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
             assert details.locator("li a").count() == n
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
 
-        home = page.locator("#home")
+        session = page.locator("#session")
         open_moves(page)
-        # The Overview suggests the dungeons worth a run now (Razorfen Downs
+        # Session suggests the dungeons worth a run now (Razorfen Downs
         # and Uldaman for this character); Zul'Farrak is in the panel.
-        inspect_handins(home, "14 hand-ins this trip (47,160 XP)", 14,
+        inspect_handins(session, "14 hand-ins this trip (47,160 XP)", 14,
                         "Prerequisites (9), 24,020 XP", "Dungeon quests (5), 23,140 XP")
-        pickup = home.locator(".mquests li").filter(has_text="A Host of Evil")
+        pickup = session.locator(".mquests li").filter(has_text="A Host of Evil")
         if not pickup.is_visible():
             pickup.locator("xpath=ancestor::details").locator("summary").click()
         assert re.search(r"A Host of Evil from Myriam Moonsinger.*4,100 XP", pickup.inner_text())
-        show(page)  # the dungeons sit in the Leveling tab, each card's rest behind its Details
+        show(page, category="dungeons")
         zf = page.locator(".dg").filter(has=page.get_by_role("heading", name="Zul'Farrak", exact=True))
         inspect_handins(zf, "12 hand-ins this trip (91,031 XP)", 12,
                         "Prerequisites (5), 11,200 XP", "Dungeon quests (7), 79,831 XP")
@@ -157,7 +142,7 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         armory = page.locator(".dg").filter(has=page.get_by_role("heading", name="Scarlet Monastery: Armory"))
         assert "kill Herod" in armory.locator(".dgverdict").inner_text()
         assert "Down the Scarlet Path" in armory.locator(".dgnext").inner_text()
-        show(page, "overview")
+        show(page, "overview", category="upgrades")
         page.get_by_role("button", name="By where you get it").click()
         unfold(page)
         mask = page.locator("#advice .srcgroup .cand[data-up='1-9470']").first
