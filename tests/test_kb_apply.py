@@ -393,3 +393,39 @@ def test_a_land_step_that_crashes_keeps_the_one_stop_issue(monkeypatch, capsys):
     assert land.main(["--mode", "watch", "--branch", "kb-watch", "--base", "HEAD"]) == 1
     assert [c[:2] for c in calls] == [(land.STOP_KIND, land.STOP_TITLE)]
     assert "OSError: gh: not found" in calls[0][2] and "::error::" in capsys.readouterr().out
+
+
+def test_publisher_verifies_added_staff_replies_and_preserves_existing_ones(repo, tmp_path, monkeypatch):
+    from tools.kb import web
+
+    host = "us.forums.blizzard.com"
+    path = "data/kb/forum-staff.json"
+    old = json.dumps({host: {"2403040": [17]}})
+    new = json.dumps({host: {"2403040": [17, 18]}})
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text(old)
+    _git(repo, "add", path)
+    _git(repo, "commit", "-qm", "known staff post")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    cand = candidate(repo, tmp_path, [("new verified reply", {path: new})])
+    post = {"topic_id": 2403040, "post_number": 18, "staff": True}
+    urls = []
+
+    def fetch(self, url):
+        urls.append(url)
+        return 200, json.dumps(post).encode()
+
+    monkeypatch.setattr(web.Fetcher, "get", fetch)
+    assert not run(repo, tmp_path, cand)["stopped"]
+    assert (repo / path).read_text() == new
+    assert set(urls) == {f"https://{host}/en/wow/posts/by_number/2403040/18.json"}
+    for changed in ({"staff": False}, {"topic_id": 7}, {"post_number": 17}):
+        with monkeypatch.context() as ctx:
+            for k, v in changed.items():
+                ctx.setitem(post, k, v)
+            assert apply.content_problems(path, old.encode(), new.encode())
+    for bad in ({"example.com": {"1": [2]}}, {host: {"2403040": [True]}}, {host: {"2403040": [18]}}):
+        assert apply.content_problems(path, old.encode(), json.dumps(bad).encode())
+    assert allowed.staff_problems(path, old, None)
+    monkeypatch.setattr(web.Fetcher, "get", lambda self, url: (503, b""))
+    assert apply.content_problems(path, old.encode(), new.encode())

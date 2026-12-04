@@ -225,7 +225,7 @@ def manifest(blobs: dict[str, bytes], mode: str, main: str) -> dict:
             raise Refused(f"commit {i} of the manifest is malformed")
         for p in c["files"] + c["deleted"]:
             p = safe_path(p)
-            if not (allowed.is_data(p) or p in allowed.LINES or p in allowed.VERSION_LINES or p in allowed.JSON_KEYS):
+            if not (allowed.is_data(p) or p in allowed.LINES or p in allowed.VERSION_LINES or p in allowed.JSON_RULES):
                 raise Refused(f"`{allowed.SAFE.sub('', p)}`: not on the list the job may merge alone "
                               "(tools/kb/allowed.py)")
         for p in c["deleted"]:
@@ -243,12 +243,12 @@ def manifest(blobs: dict[str, bytes], mode: str, main: str) -> dict:
 
 def content_problems(path: str, old: bytes | None, new: bytes) -> list[str]:
     """What's wrong with one file's new bytes, against main's code's rules."""
-    if path in allowed.JSON_KEYS or path in allowed.LINES or path in allowed.VERSION_LINES:
+    if path in allowed.JSON_RULES or path in allowed.LINES or path in allowed.VERSION_LINES:
         try:
             a, b = (x.decode("utf-8") if x is not None else None for x in (old, new))
         except UnicodeDecodeError:
             return [f"`{path}` isn't UTF-8 text"]
-        rule = allowed.json_problems if path in allowed.JSON_KEYS else allowed.line_problems
+        rule = allowed.JSON_RULES.get(path, allowed.line_problems)
         return rule(path, a, b)
     if path.endswith(".gz"):
         try:

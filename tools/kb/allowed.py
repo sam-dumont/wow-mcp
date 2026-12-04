@@ -14,6 +14,8 @@ job runs writes only into it. Two kinds of entry:
   text) judge the content, and the PR's CI runs the whole suite on it.
 - JSON_KEYS: data/kb/watch.json, where only the values the job accepted
   (`known`, `taken`, `checked`) may move, never where it fetches from.
+- data/kb/forum-staff.json: new post numbers only, verified directly against
+  the numbered post on the Blizzard forum.
 - LINES: files that are code, docs or pins, where the job only moves a
   version. Each changed line must match the file's pattern before and
   after, and differ only in the pattern's version group(s); a line added,
@@ -40,6 +42,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
 # Read as data. Exact paths, then globs whose suffix is a data format.
 DATA = (
@@ -173,6 +176,56 @@ def json_problems(path: str, old: str | None, new: str | None) -> list[str]:
     return [f"`{path}`: {SAFE.sub('', where)[:120]} (only {', '.join(sorted(keys))} may move)"] if where else []
 
 
+STAFF_REGISTRY = "data/kb/forum-staff.json"
+
+
+def _staff_entries(registry: dict) -> set[tuple[str, str, int]]:
+    from wowstats.analysis.kbschema import FORUMS
+
+    if not isinstance(registry, dict) or set(registry) - FORUMS:
+        raise ValueError("unexpected forum")
+    entries = set()
+    for host, topics in registry.items():
+        if not isinstance(topics, dict) or not topics:
+            raise ValueError("expected topics")
+        for topic, numbers in topics.items():
+            if not re.fullmatch(r"[1-9][0-9]{0,9}", topic) or not isinstance(numbers, list) or not numbers:
+                raise ValueError("invalid topic or empty post list")
+            if any(type(n) is not int or not 1 <= n <= 2**31 - 1 for n in numbers) or numbers != sorted(set(numbers)):
+                raise ValueError("expected ordered, distinct post numbers")
+            entries.update((host, topic, n) for n in numbers)
+    return entries
+
+
+def staff_problems(path: str, old: str | None, new: str | None) -> list[str]:
+    """The build may suggest new staff posts. The trusted job checks their authorship itself."""
+    from tools.kb.web import Fetcher
+
+    try:
+        before, after = (_staff_entries(json.loads(s or "")) for s in (old, new))
+    except ValueError as exc:
+        return [f"`{path}`: invalid staff registry ({exc})"]
+    if before - after:
+        return [f"`{path}`: verified posts cannot be removed by the refresh"]
+    added = after - before
+    if len(added) > 100:
+        return [f"`{path}`: over 100 new staff posts in one change"]
+    fetch = Fetcher()
+    for host, topic, n in sorted(added):
+        status, body = fetch.get(f"https://{host}/en/wow/posts/by_number/{topic}/{n}.json")
+        try:
+            post = json.loads(body) if status == 200 else None
+        except ValueError:
+            post = None
+        if not (isinstance(post, dict) and post.get("staff") is True
+                and post.get("topic_id") == int(topic) and post.get("post_number") == n):
+            return [f"`{path}`: Blizzard did not verify {host} topic {topic} post {n} as staff (HTTP {status})"]
+    return []
+
+
+JSON_RULES = {**dict.fromkeys(JSON_KEYS, json_problems), STAFF_REGISTRY: staff_problems}
+
+
 def _git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
 
@@ -229,8 +282,8 @@ def problems(base: str, head: str | None = None) -> list[str]:
             continue
         if is_data(p):
             continue
-        if p in JSON_KEYS:
-            out += json_problems(p, _text(base, p), _text(head, p))
+        if p in JSON_RULES:
+            out += JSON_RULES[p](p, _text(base, p), _text(head, p))
             continue
         if p in LINES or p in VERSION_LINES:
             out += line_problems(p, _text(base, p), _text(head, p))
