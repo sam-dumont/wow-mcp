@@ -32,7 +32,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.conftest import Running  # noqa: E402
-from tests.test_browser import settled, wait_count  # noqa: E402
+from tests.test_browser import settled, show, wait_count  # noqa: E402
 from tests.test_coverage_static import Built, gap_rows, stale_read  # noqa: E402
 from wowstats import coverage, static, ui  # noqa: E402
 from wowstats import gear as gearmod  # noqa: E402
@@ -88,10 +88,9 @@ def _page(engine, width, scheme="light"):
             b.close()
 
 
-def _open_live(pg, server, tab):
-    pg.goto(f"{server.base}/?char={D.CHAR}&tab={tab}", wait_until="domcontentloaded")
-    # The coverage line can appear while the cold planner and dungeon panel
-    # still hold data-busy. Allow the same 60 s as Running.get for that work.
+def _open_live(pg, server, tab, category=None):
+    url = f"{server.base}/?char={D.CHAR}&tab={tab}"
+    pg.goto(f"{url}&category={category}" if category else url, wait_until="domcontentloaded")
     settled(pg, timeout=60)
 
 
@@ -116,19 +115,20 @@ def _shot(pg, sel: str, name: str, until: str | None = None) -> None:
 @pytest.mark.parametrize("scheme", ["light", "dark"] if SHOTS else ["light"])
 def test_the_lines_where_they_change_the_meaning(gap, engine, width, scheme):
     for pg in _page(engine, width, scheme):
-        _open_live(pg, gap, "overview")
+        _open_live(pg, gap, "leveling", "combat")
         wait_count(pg, "#deaths p.covnote", 1)
         assert pg.locator("#deaths p.covnote").inner_text().startswith("The Recorder missed about 1h 1")
         assert "(level 28)" in pg.locator("#deaths p.covnote").inner_text()
         # Per level over the levels the Recorder saw whole: 28 out of both sides (review 6).
         per = pg.locator("#deaths .perlevel").inner_text()  # in the block's Sources and method
         assert per == "0.9 a level, over 22 levels recorded whole by Polestar Recorder.", per
+        tag = f"{engine}-{width}-{scheme}"
+        _shot(pg, "#deaths", f"deaths-{tag}")
+        show(pg, "overview", category="equipment")
         wait_count(pg, "#gear p.covnote", 1)
         assert pg.locator("#gear p.covnote").inner_text() == "Equipment last read 5 h ago: what you wear now may differ."
         over = pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         assert over <= 0, over
-        tag = f"{engine}-{width}-{scheme}"
-        _shot(pg, "#deaths", f"deaths-{tag}")
         _shot(pg, "#gear", f"equipment-{tag}", until="#gear .dollfoot")
         _open_live(pg, gap, "journal")
         wait_count(pg, "#journal .jentry", None)
@@ -147,8 +147,9 @@ def test_the_lines_where_they_change_the_meaning(gap, engine, width, scheme):
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 def test_no_line_with_nothing_missed(full, engine):
     for pg in _page(engine, 1280):
-        _open_live(pg, full, "overview")
+        _open_live(pg, full, "leveling", "combat")
         wait_count(pg, "#deaths .body > *")
+        show(pg, "overview", category="equipment")
         wait_count(pg, "#gear .dollfoot")  # and settled: nothing more to draw
         assert pg.locator("p.covnote").count() == 0
         _open_live(pg, full, "journal")
@@ -174,10 +175,17 @@ def sites(tmp_path_factory):
     b.close()
 
 
-def _lines(pg) -> dict[str, str]:
+def _lines(pg, shot_tag=None) -> dict[str, str]:
+    show(pg, "leveling", category="combat")
     wait_count(pg, "#deaths p.covnote", 1)
+    deaths = pg.locator("#deaths p.covnote").inner_text()
+    if shot_tag:
+        _shot(pg, "#deaths", f"zogzog-deaths-{shot_tag}")
+    show(pg, "overview", category="equipment")
     wait_count(pg, "#gear p.covnote", 1)
-    return {s: pg.locator(f"{s} p.covnote").inner_text() for s in ("#deaths", "#gear")}
+    if shot_tag:
+        _shot(pg, "#gear", f"zogzog-equipment-{shot_tag}", until="#gear .dollfoot")
+    return {"#deaths": deaths, "#gear": pg.locator("#gear p.covnote").inner_text()}
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
@@ -191,12 +199,9 @@ def test_zogzog_says_the_full_views_lines(gap, sites, engine, width, scheme):
         # its process (another origin, or another query before the same #key).
         pg = pg.context.browser.new_page(viewport={"width": width, "height": 1000}, color_scheme=scheme)
         pg.goto(sites["zogzog"], wait_until="domcontentloaded")
-        zz = _lines(pg)
+        zz = _lines(pg, f"{engine}-{width}-{scheme}")
         assert zz == full and "(level 28)" in zz["#deaths"] and "5 h ago" in zz["#gear"], zz
         assert pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth") <= 0
-        tag = f"{engine}-{width}-{scheme}"
-        _shot(pg, "#deaths", f"zogzog-deaths-{tag}")
-        _shot(pg, "#gear", f"zogzog-equipment-{tag}", until="#gear .dollfoot")
         # The journal's line, on the same session as the full view's.
         pg = pg.context.browser.new_page(viewport={"width": width, "height": 1000}, color_scheme=scheme)
         pg.goto(sites["zogzog"].replace("tab=overview", "tab=journal"), wait_until="domcontentloaded")
@@ -214,11 +219,14 @@ def test_public_says_it_without_a_time(sites, engine, width, scheme):
     for pg in _page(engine, width, scheme):
         # wait_count waits for the gear and the app's final draw, including fonts.
         pg.goto(sites["public"], wait_until="domcontentloaded")
+        show(pg, "overview", category="equipment")
         wait_count(pg, "#gear p.covnote", 1)
         assert pg.locator("p.covnote").all_inner_texts() == ["Equipment may be out of date."]
         assert pg.locator("#deaths").count() == 0 and pg.locator("#journal").count() == 0
         text = pg.locator("body").inner_text()
         assert not re.search(r"\bago\b|last read|missed", text), text
+        _shot(pg, "#gear", f"public-equipment-{engine}-{width}-{scheme}", until="#gear .dollfoot")
+        show(pg, "overview", category="talents")
         # The Recorder is named only as a source of the talent changes (its name and state, each
         # change's source: owner, 2026-11-30), never for what it recorded or missed.
         wait_count(pg, "#talents .thistory .tsources", 1)
@@ -226,4 +234,3 @@ def test_public_says_it_without_a_time(sites, engine, width, scheme):
         assert pg.locator("body").inner_text().count("Recorder") == talents.count("Recorder"), text
         assert not re.search(r"\b\d{1,2}:\d{2}\b|\bago\b|last read|missed|Shows ", talents), talents
         assert pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth") <= 0
-        _shot(pg, "#gear", f"public-equipment-{engine}-{width}-{scheme}", until="#gear .dollfoot")

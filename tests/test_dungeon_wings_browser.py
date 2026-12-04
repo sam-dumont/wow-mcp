@@ -4,7 +4,7 @@ people do different parts"): Scarlet Monastery shows as its wings, each
 its own block named "Scarlet Monastery: Graveyard" with the same layout as
 any dungeon (verdict, the trip's line, Kill XP a run once open), never the whole
 dungeon; the line counts quest upgrades before drop upgrades; and the
-Overview's dungeon move says a panel line word for word.
+Session tab's dungeon move says a panel line word for word.
 
 WINGS_SHOTS=<dir> saves the first wing block and the move.
 
@@ -33,11 +33,11 @@ def test_a_wing_is_its_own_dungeon(site, pw, engine, width):  # noqa: F811
     shot = os.environ.get("WINGS_SHOTS")
     try:
         open_moves(pg)
-        pg.wait_for_selector("#home .move.k-dungeon .mgain", timeout=30000)
-        move = pg.locator("#home .move.k-dungeon .mgain").first.text_content()
+        pg.wait_for_selector("#session .move.k-dungeon .mgain", timeout=30000)
+        move = pg.locator("#session .move.k-dungeon .mgain").first.text_content()
         if shot:
-            pg.locator("#home .move.k-dungeon").first.screenshot(path=f"{shot}/wings-after-move-{engine}-{width}.png")
-        show(pg)
+            pg.locator("#session .move.k-dungeon").first.screenshot(path=f"{shot}/wings-after-move-{engine}-{width}.png")
+        show(pg, category="dungeons")
         pg.wait_for_selector(".dg .dggain", timeout=30000)
         rows = pg.eval_on_selector_all(
             ".dg", """els => els.map(e => ({
@@ -60,7 +60,7 @@ def test_a_wing_is_its_own_dungeon(site, pw, engine, width):  # noqa: F811
             if "quest upgrade" in g and "drop upgrade" in g:
                 assert g.index("quest upgrade") < g.index("drop upgrade"), g
         assert any("drop upgrade" in (r["gain"] or "") for r in wings), wings
-        # The Overview's move says a panel line word for word.
+        # The Session tab's move says a panel line word for word.
         assert move in [r["gain"] for r in rows], (move, [r["gain"] for r in rows])
         if shot:
             i = names.index(wings[0]["name"])

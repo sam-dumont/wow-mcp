@@ -74,7 +74,7 @@ def open_page(pw, engine, url, width, scheme="light"):
     errors = []
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(url)
-    show(pg)
+    show(pg, "session")
     return b, pg, errors
 
 
@@ -119,7 +119,7 @@ def test_dismissed_for_the_session(site, pw, engine):
         pg.click("#nudgebox .nudgeclose")
         assert pg.locator("#nudgebox").is_hidden()
         pg.reload()
-        show(pg)
+        show(pg, "session")
         pg.wait_for_selector("#askbox:not([hidden]), #planbox:not([hidden])", state="attached", timeout=30000)
         settled(pg)  # the nudge's answer in too
         assert pg.locator("#nudgebox").is_hidden()
@@ -142,7 +142,7 @@ def test_no_card_below_the_threshold_and_the_first_one_said_apart(site, pw, engi
         assert pg.locator("#analysis").is_hidden() and pg.locator("#analysis [data-state]").count() == 0
         state["n"] = nudge(never_refreshed=True, played_since_s=15 * H, server_in_s=0, you_pay=True)
         pg.reload()
-        show(pg)
+        show(pg, "session")
         pg.wait_for_selector("#nudgebox:not([hidden])", timeout=30000)
         text = pg.locator("#nudgebox").inner_text()
         assert "15h of play and no analysis yet." in text

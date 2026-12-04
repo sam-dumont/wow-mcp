@@ -86,7 +86,7 @@ def open_page(pw, engine, url, width):
     errors = []
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(url)
-    show(pg)
+    show(pg, "session")
     pg.wait_for_selector("#analysis:not([hidden]) .asof", timeout=30000)
     settled(pg)
     return b, pg, errors

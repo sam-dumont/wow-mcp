@@ -72,6 +72,7 @@ def test_the_comparison_is_legible(site, pw, engine, scheme):  # noqa: F811
             wait_count(pg, ".cmp", 1)
             legible(pg, ".cmp", f"comparison of slot {sl['slot']} from the doll", least=12)
         # From a row of the list, and from the by-slot table.
+        pg.click("#cat-upgrades")
         pg.locator("#advice .order button", has_text="By where you get it").click()
         pg.locator("#advice .cand:visible .candmain .itm").first.click()
         wait_count(pg, ".cmp.inrow", 1)
@@ -95,7 +96,7 @@ def test_the_other_panels_are_legible(site, pw, engine, scheme):  # noqa: F811
         tooltip(pg, pg.locator("#gear .slotitm:visible").first)
         legible(pg, "#wowtip", "tooltip on the doll", least=3)
         pg.mouse.move(0, 0)
-        show(pg)  # the dungeons sit on Leveling since the page rework
+        show(pg, category="dungeons")
         pg.evaluate("() => document.querySelectorAll('.dg details').forEach((d) => { d.open = true; })")
         legible(pg, ".dg", "dungeon cards", least=20)
         show(pg, "overview")
@@ -109,6 +110,7 @@ def test_the_other_panels_are_legible(site, pw, engine, scheme):  # noqa: F811
         pg.evaluate("() => document.querySelectorAll('.jentry details, details.jentry').forEach((d) => { d.open = true; })")
         legible(pg, ".jentry", "journal entries", least=20)
         pg.goto(public)
+        pg.click("#tab-overview")
         tooltip(pg, pg.locator(".slotitm:visible").first)
         legible(pg, "#wowtip", "tooltip on the public page", least=3)
     finally:

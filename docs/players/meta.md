@@ -59,7 +59,7 @@ Your AI gets the same list from `class_guide` (`train.now`), with `cost_from` pe
 
 ## This week on Forever
 
-The Overview tab has a **This week on Forever** panel: the week's patches, hotfixes, class
+**Session → This week on Forever** shows the week's patches, hotfixes, class
 changes and openings, one line each, yours first. **What players are saying**, under it, is
 the week's busiest threads: opinion, not news.
 

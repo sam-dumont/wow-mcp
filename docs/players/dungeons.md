@@ -3,16 +3,15 @@
 **For:** players with a wow-stats page. **At the end:** you know which dungeon to run at your
 level, what to do before you go, and what to expect from one run.
 
-The Dungeons section is in the Leveling tab. A dungeon worth a run now gets a card; every
+Open **Leveling → Dungeons**. A dungeon worth a run now gets a card; every
 other dungeon around your level is one line with why not yet ("only if a group is going",
-"opens at 46"), and the line opens to the same details. The one worth running now is also the
-Overview's Dungeon move.
+"opens at 46"), and the line opens to the same details. A dungeon suggestion in **Session** links to its card.
 
 ![Razorfen Downs, worth a run for its 14 hand-ins: its quests, a drop for Nibbet and the party from the last run. Uldaman is worth a run for its quests too.](../images/dungeons.webp)
 
 ## What to do with it
 
-1. Start with the dungeon of the Overview's Dungeon move. Comparing two cards: take the one
+1. Start with the dungeon suggested in Session. Comparing two cards: take the one
    with more upgrades and the higher "× your recent XP rate".
 2. Do its **Next** line first: the quests picked up before you go add their XP and rewards
    to the same run.

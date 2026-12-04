@@ -171,6 +171,7 @@ def open_page(pw, engine, url, width, scheme="dark"):
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(url)
     pg.locator(".tabs button", has_text="Character").first.click()
+    pg.click("#cat-talents")
     wait_count(pg, "#talents .tframe")
     settled(pg, 60)  # every answer in, every fold open
     return b, pg, errors
@@ -324,6 +325,7 @@ def to_talents(pg, url):
     pg.wait_for_selector("#talents, .tabs button", state="attached")
     if tab.count() and tab.first.is_visible():
         tab.first.click()
+        pg.click("#cat-talents")
     settled(pg, 60)  # every answer in, every fold open
 
 

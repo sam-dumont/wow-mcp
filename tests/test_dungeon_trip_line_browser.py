@@ -1,5 +1,5 @@
 """The dungeon trip's line in a real browser (Chromium and WebKit, phone and
-desktop width) on the demo character: the Overview's dungeon move and the
+desktop width) on the demo character: the Session tab's dungeon move and the
 Dungeons panel say the same one line, the trip's time bold, then its XP,
 its pace against questing and its parts (owner, 2026-11-23: "~1h55 trip for
 ~58k XP + 4 quest upgrades, at least one of 9 drop upgrades drops: 88% a run, 2.1× your
@@ -36,15 +36,15 @@ def test_the_trip_line(site, pw, engine, width):  # noqa: F811
     b, pg, errors = open_page(pw, engine, site, width)
     try:
         open_moves(pg)
-        pg.wait_for_selector("#home .move.k-dungeon .mgain", timeout=30000)
-        move = pg.locator("#home .move.k-dungeon .mgain").first
+        pg.wait_for_selector("#session .move.k-dungeon .mgain", timeout=30000)
+        move = pg.locator("#session .move.k-dungeon .mgain").first
         text = move.text_content()
         assert LINE.match(text), text
         assert re.match(r"^~(\d+m|\d+h(?: \d\dm)?) trip$", move.locator("b").text_content())
         shot = os.environ.get("TRIP_SHOTS")
         if shot:
-            pg.locator("#home .move.k-dungeon").first.screenshot(path=f"{shot}/trip-after-move-{engine}-{width}.png")
-        show(pg)
+            pg.locator("#session .move.k-dungeon").first.screenshot(path=f"{shot}/trip-after-move-{engine}-{width}.png")
+        show(pg, category="dungeons")
         pg.wait_for_selector(".dg .dggain", timeout=30000)
         panel = pg.eval_on_selector_all(".dg .dggain", """els => els.map(e => ({
             line: e.textContent,

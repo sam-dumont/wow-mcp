@@ -209,12 +209,11 @@ BUSY = "html[data-busy]"
 FOLDS = "details.more, details.srcs, details.dgline, .srcgroup.later > details, details.nwcommunity"
 
 
-def show(pg, tab="leveling", timeout=60.0):
-    """A tab as a test reads it: the tab clicked, every answer in and drawn,
-    and every fold open, so what used to show on the page shows again. The
-    public page has no Leveling tab: its blocks are all on one page."""
-    if pg.locator(f"#tab-{tab}").count():
-        pg.click(f"#tab-{tab}")
+def show(pg, tab="leveling", timeout=60.0, *, category=None):
+    """Select a page and optional category, wait for their answers, then open the details."""
+    pg.click(f"#tab-{tab}")
+    if category:
+        pg.click(f"#cat-{category}")
     settled(pg, timeout)
     unfold(pg)
 
@@ -281,6 +280,7 @@ def test_plausible_sees_the_path_and_never_the_key(served, browser, bundle):
     # A query and a fragment like a shared link's: the key, a tab, a name.
     url = f"{base}{path}?char=Hero-Test&tab=gear" + (f"#{key}" if bundle == "zogzog" else "#gear")
     pg.goto(url)
+    to_gear(pg)
     wait_count(pg, ".slotitm")  # the data opened (on /zogzog/, decrypted)
     pg.wait_for_timeout(500)
     views = [e for e in events if e["body"].get("n") == "pageview"]
@@ -322,8 +322,8 @@ def test_every_slot_shows_its_icon(served, browser, bundle):
     base, key = served
     c, pg, _, _ = page_with_plausible(browser, viewport={"width": 1280, "height": 900})
     pg.goto(f"{base}/{'' if bundle == 'public' else 'zogzog/'}#{key if bundle == 'zogzog' else ''}")
-    wait_count(pg, ".slotitm")
     to_gear(pg)
+    wait_count(pg, ".slotitm")
     n = pg.locator(".slotitm").count()
     # The fixture's item whose icon the catalog can't name keeps its glyph, titled.
     wait_count(pg, ".slotitm .ifr.has-icon, .slotitm .ifr[title]", n)
@@ -341,8 +341,8 @@ def test_phone_tap_opens_the_tooltip_as_a_bottom_panel(served, browser):
     c, pg, _, _ = page_with_plausible(browser, viewport={"width": 390, "height": 844}, has_touch=True,
                                       is_mobile=True, device_scale_factor=3)
     pg.goto(f"{base}/zogzog/#{key}")
-    wait_count(pg, ".slotitm")
     to_gear(pg)
+    wait_count(pg, ".slotitm")
     first = pg.locator(".slotitm").first
     first.scroll_into_view_if_needed()
     first.locator(".ifr.has-icon, .ifr[title]").wait_for(state="visible")
@@ -363,7 +363,8 @@ def test_phone_tap_opens_the_tooltip_as_a_bottom_panel(served, browser):
     first.tap()
     # Another item (a list's 36 px chip) swaps it: one tooltip at a time.
     # The Character tab's: the Overview, before it, has chips of its own.
-    second = pg.locator("#main .itm:not(.slotitm)").first
+    pg.click("#cat-upgrades")
+    second = pg.locator("#tracked-upgrades .itm:visible").first
     name = second.get_attribute("aria-label")
     second.scroll_into_view_if_needed()
     second.tap()
@@ -380,6 +381,7 @@ def test_keyboard_opens_and_escape_closes(served, browser):
     base, _ = served
     c, pg, _, _ = page_with_plausible(browser, viewport={"width": 1280, "height": 900})
     pg.goto(f"{base}/")
+    to_gear(pg)
     wait_count(pg, ".slotitm")
     first = pg.locator(".slotitm").first
     first.focus()
@@ -402,8 +404,8 @@ def test_the_paperdoll_shows_our_still(served, browser, bundle):
     base, key = served
     c, pg, seen, _ = page_with_plausible(browser, viewport={"width": 1280, "height": 900})
     pg.goto(f"{base}/{'' if bundle == 'public' else 'zogzog/'}#{key if bundle == 'zogzog' else ''}")
-    wait_count(pg, ".slotitm")
     to_gear(pg)
+    wait_count(pg, ".slotitm")
     wait_count(pg, ".stage .still.has-render img.render", 1)
     img = pg.locator(".stage .still.has-render img.render")
     assert img.evaluate("i => i.naturalWidth") > 0
@@ -464,8 +466,8 @@ def test_no_item_shows_without_its_image(served, pw, engine, bundle, width):
         errors.clear()
         pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
         pg.goto(f"{base}/{'' if bundle == 'public' else 'zogzog/'}#{key if bundle == 'zogzog' else ''}")
-        wait_count(pg, ".slotitm")
         to_gear(pg)
+        wait_count(pg, ".slotitm")
         pg.evaluate("() => document.querySelectorAll('details').forEach((d) => { d.open = true; })")
         got = frames_drawn(pg, f"{engine} {bundle} {width} character")
         if bundle == "public":
@@ -474,6 +476,7 @@ def test_no_item_shows_without_its_image(served, pw, engine, bundle, width):
             # An icon the catalog can't name: its glyph, not the game's red question mark.
             assert q and all(not f["img"] and f["none"] == "Icon not known" for f in q), q
         if bundle == "zogzog":
+            pg.click("#cat-upgrades")
             wait_count(pg, "#advice .cand .itm")
             pg.locator(".tabs button", has_text="Journal").first.click()
             wait_count(pg, "#journal .jentry")
@@ -608,8 +611,8 @@ def test_without_our_still_the_paperdoll_shows_no_image(served, browser, case):
     else:
         c.route(re.compile(r".*/data/render/.*"), lambda r: r.fulfill(status=404, body="not found"))
     pg.goto(f"{base}/")
-    wait_count(pg, ".slotitm")
     to_gear(pg)
+    wait_count(pg, ".slotitm")
     wait_count(pg, ".stage .still .figure", 1)
     if case == "pending":
         wait_count(pg, ".stage .still.pending .stillnote", 1)
@@ -639,8 +642,8 @@ def test_render_fills_the_stage_like_the_3d_model(served, pw, engine, bundle, wi
                       has_touch=phone)
     pg = c.new_page()
     pg.goto(f"{base}/{'' if bundle == 'public' else 'zogzog/'}#{key if bundle == 'zogzog' else ''}")
-    wait_count(pg, ".slotitm")
     to_gear(pg)
+    wait_count(pg, ".slotitm")
     wait_count(pg, ".stage .still.framed img.render", 1)
     st = pg.locator(".doll > .stage").bounding_box()
     im = pg.locator(".stage .still.framed img.render").bounding_box()
@@ -676,22 +679,24 @@ def test_overview_names_its_moves_and_leads_to_them(served, pw, engine, width):
     pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     pg.goto(f"{base}/zogzog/#{key}")
     # The pace card only: Kill speed and Gold are the full view's (no bundle carries fights or the plan).
-    wait_count(pg, "#home .ovcards > .ovcard", 1)
+    show(pg, "leveling", category="progress")
+    wait_count(pg, "#progress-evidence .ovpace", 1)
     # The pace verdict or, with no route, the server's reason: the Pace card says one.
-    assert pg.locator("#home .ovpace").locator(".kpis, .empty").first.inner_text().strip()
-    wait_count(pg, "#home .smoves > li")
-    assert pg.locator("#home .smoves > li").count() <= 3
-    links = pg.locator("#home a.wh")
+    assert pg.locator("#progress-evidence .ovpace").locator(".kpis, .empty").first.inner_text().strip()
+    show(pg, "session")
+    wait_count(pg, "#session .smoves > li")
+    assert pg.locator("#session .smoves > li").count() <= 3
+    links = pg.locator("#session a.wh")
     assert links.count() > 0
     for i in range(links.count()):
         a = links.nth(i)
         assert a.get_attribute("href").startswith("https://www.wowhead.com/forever/")
         assert a.get_attribute("target") == "_blank" and a.get_attribute("referrerpolicy") == "no-referrer"
         assert set(a.get_attribute("rel").split()) == {"noopener", "noreferrer"}
-    text = pg.locator("#home").inner_text()
+    text = pg.locator("#session").inner_text()
     assert "undefined" not in text and "null" not in text and "NaN" not in text
     assert pg.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
-    up = pg.locator("#home .k-upgrade .mgo")
+    up = pg.locator("#session .k-upgrade .mgo")
     if up.count():
         target = up.first.get_attribute("href")
         up.first.click()
@@ -715,6 +720,7 @@ def test_an_item_no_source_names_shows_its_slot(served, pw):
     c = b.new_context(viewport={"width": 1280, "height": 900})
     pg = c.new_page()
     pg.goto(f"{base}/")
+    to_gear(pg)
     wait_count(pg, ".slotitm")
     pg.evaluate("""() => {
       const chip = window.wowItem({ item_id: 211500, slot_name: 'Head' });
@@ -746,7 +752,8 @@ def test_zogzog_section_links_keep_the_key(served, pw, engine):
         pytest.skip(f"no {engine}: {e}")
     pg = b.new_page(viewport={"width": 1280, "height": 900})
     pg.goto(f"{base}/zogzog/#{key}")
-    go = pg.locator("#home .k-upgrade .mgo").first
+    pg.click("#tab-session")
+    go = pg.locator("#session .k-upgrade .mgo").first
     go.wait_for()
     target = go.get_attribute("href")
     go.click()
@@ -781,7 +788,8 @@ def test_zogzog_section_link_lands_when_the_advice_comes_late(served, pw, engine
     pg = c.new_page()
     pg.route(f"**/zogzog/{gear}", lambda r: held.append(r))
     pg.goto(f"{base}/zogzog/#{key}")
-    go = pg.locator("#home .k-upgrade .mgo").first
+    pg.click("#tab-session")
+    go = pg.locator("#session .k-upgrade .mgo").first
     go.wait_for()
     target = go.get_attribute("href")
     go.click()  # Character opens and asks for the advice, held

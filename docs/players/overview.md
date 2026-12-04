@@ -1,29 +1,28 @@
 # Overview and next moves
 
-**For:** players with a wow-stats page. **At the end:** you can read the four numbers at the
-top of your page and you know which move to do first.
+**For:** players picking up a character after a break. **At the end:** you know which guide step
+to resume and where to find the evidence behind a session suggestion.
 
-The Overview is the first tab: open it before you log in. The line at the top says how your last
-levels compare with Polestar's route: at or ahead of it (green), slower than it (up to 1.5× its
-time, amber), behind it (up to 3×) or well behind it (red). Then how much play the next level takes.
+Open **Overview** before you log in. It shows your character's level, last recorded location, XP bar
+and when the character was last seen. The last session is timed from the Recorder's first and last
+events in that session. A later gear upload can update your sheet without adding any play.
 
-![Nibbet at level 46, at or ahead of Polestar's route: the last five levels took 0.7× its time. Level 47 is 1h 45m away, with 0.04 levels of rested XP.](../images/overview.webp)
+Below level 60, **Resume your guide** shows the Polestar guide and step to pick up next.
+Polestar can reopen an earlier unfinished step when you log in. The Overview and planner use the
+same recorded progress to pick the step. **Open route & travel** takes you to the detail.
 
-*Nibbet, the made-up priest of the [live demo](../../site/pages/demo.md).*
+Without a recorded guide step, the Overview looks for a useful action such as a gear upgrade or
+a profession rank. At 60, open **Character → Upgrades & BiS** to compare PvE or PvP gear.
 
-## The four numbers
+## Reading your progress
 
-- **Pace**: your played time per level against Polestar's route, over your last 5 levels.
-  1.0× is the route's pace, 2.0× twice as long. Above 1.5×, the line under it says where the
-  time went.
-- **Next level**: hours of play to the next level at your XP per hour.
-- **Kill speed**: fight seconds per kill over your logged fights, from the combat log. With two
-  talent builds or more, the line under it says how your damage on like fights compares with the
-  build before, in plain words ("0.99× the build before: flat"). Without the combat log it falls
-  back to the Recorder's time in combat per kill and says so. [Fights](fights.md) has the detail.
-- **Rested**: your banked rested XP. "none" means the Recorder read your bar and nothing is banked. "unknown" means
-  it has not read your bar since your last level (it says since which), and then the planner's estimate is shown, labelled as one.
-  Logging out in an inn or a city banks it; if you are resting there already, the tile says so.
+- **Overview** shows your XP this level and, when there is enough recorded play, XP per hour and
+  an estimate for the next level. The rested portion of the bar shows banked XP. At level 60 the
+  bar gives way to the level cap.
+- **Leveling → Progress** compares your played time per level with Polestar's route. A ratio of
+  1.0× means you matched the route. At 2.0×, that level took twice as long.
+- **Leveling → Combat & deaths** shows fight seconds per kill. Without a combat log, the page
+  uses the Recorder's time in combat per kill and labels the source. [Fights](fights.md)
 
 When a source missed something, the number it feeds says so in a grey line under it: "The
 Recorder missed about 2h 10m of play (level 31): deaths from then aren't counted." or
@@ -35,12 +34,11 @@ At the bottom of any dashboard, open **Data sources** to check the wow-stats ver
 the Polestar release and the client build used for items and recipes. A shared page
 shows the versions used when it was published.
 
-## Next moves
+## Session suggestions
 
-![Nibbet’s next session: equip Illusionary Rod (68% to 80% on the weapons), save the last 77g 20s for riding at level 40, and look at the 9 guide steps that took over 3× their plan.](../images/next-moves.webp)
-
-Up to 3 things to do now, the most useful first, each with what, where and what blocks it. The
-usual ones:
+Choose **Plan a session** on Overview, or open **Session**. The first three suggestions appear
+together. Open **Also worth doing** for the rest. A suggestion can tell you where to go,
+what you need and what could block it.
 
 - **Upgrade**: the best item for one slot, what it does to that slot ("70% → 91% on your
   chest": the slot's share of its best item, now and with this one) and the boss or quest it
@@ -54,8 +52,8 @@ usual ones:
   addons didn't see the training, the riding move says "if not trained yet" and shows what was last
   seen and when: already trained, skip it. [Why](../faq.md#why-does-a-move-say-if-not-done-yet).
 
-Do the first one. "See the upgrade" or "See the drops" jumps to the details in the Character
-or Leveling tab.
+A suggestion links to its evidence, such as **Character → Upgrades & BiS** or
+**Leveling → Dungeons**.
 
 <details>
 <summary>Time per level</summary>

@@ -102,7 +102,7 @@ def test_how_you_play_says_when_and_who(site, pw, engine, kind, who):
     state["v"] = kind
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
-        show(pg)
+        show(pg, "session")
         pg.wait_for_selector("#analysis:not([hidden]) .asof", timeout=30000)
         text = pg.locator("#analysis .asof").inner_text()
         day = {"server": "19 Nov", "client": "20 Nov"}[kind]
@@ -127,7 +127,7 @@ def test_a_finding_to_revalidate_says_so_and_has_no_seen_count(site, pw, engine)
     state["v"] = "client"
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
-        show(pg)
+        show(pg, "session")
         pg.wait_for_selector("#analysis:not([hidden]) ol.todos", timeout=30000)
         assert pg.locator("#analysis li.todo:not(.nudge) .ftitle").first.inner_text().endswith("seen 3×")
         # Held apart: the server's marker in the player's words, its reason (the version tags) in the hover only.
@@ -151,7 +151,7 @@ def test_a_carried_over_finding_says_so_in_one_line(site, pw, engine):
     state["v"] = "client"
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
-        show(pg)
+        show(pg, "session")
         pg.wait_for_selector("#analysis:not([hidden]) ol.todos", timeout=30000)
         notes = pg.locator("#analysis li.todo .carried")
         assert notes.count() == 1
@@ -170,7 +170,7 @@ def test_a_nudge_on_a_finding_to_revalidate_waits_in_one_line(site, pw, engine):
     state["v"] = "client"
     b, pg, errors = open_page(pw, engine, url, 1280)
     try:
-        show(pg)
+        show(pg, "session")
         pg.wait_for_selector("#analysis:not([hidden]) li.todo.nudge", timeout=30000)
         assert pg.locator("#analysis li.todo.nudge").all_inner_texts()[0].startswith("Train before the next zone.")
         assert "Keep the long sessions." not in pg.locator("#analysis ol.todos:not(.held)").inner_text()
@@ -191,9 +191,13 @@ def test_overview_and_analysis_show_the_current_route_when_saved_advice_is_histo
                        "on_hold": [{"kind": "nudge", "reason": "earlier route", "text": earlier}]}
     b, pg, errors = open_page(pw, "chromium", url, 1280)
     try:
-        pg.get_by_text(f"Continue Polestar at {current}.").wait_for(timeout=30000)
-        assert earlier not in pg.locator("#home").inner_text()
-        show(pg)
+        # The landing reads the canonical route from Overview. Saved analysis
+        # can describe a different historical step without replacing that route.
+        home = pg.locator("#home")
+        home.get_by_role("heading", name="Resume your guide").wait_for(timeout=30000)
+        landing = home.inner_text()
+        assert earlier not in landing and "step 61" not in landing
+        show(pg, "session")
         assert pg.get_by_text(f"Current Polestar route: {current}.").is_visible()
         assert earlier in pg.locator("#analysis .obslist").inner_text()
         assert all(earlier not in text for text in pg.locator("#analysis .todos").all_text_contents())

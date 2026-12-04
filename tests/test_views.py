@@ -206,7 +206,41 @@ def test_overview_without_a_snapshot_or_any_level(monkeypatch, tmp_path):
     bare = [r for r in rows if r.get("feed") != "wow-level" and r.get("kind") != "level"]
     header, ov = overview(bare)
     assert header["level"] is None and ov
+    assert ov["current_route"] is None
     assert "None" not in json.dumps([c.get("text") for c in ov.get("now") or []])
+
+
+@pytest.mark.parametrize(("level", "steps", "expected_step", "duration"), [
+    (45, (76, 61), 76, 4 * 60),
+    (60, (76,), None, 0),
+    (45, (), None, None),
+])
+def test_owner_overview_uses_the_planner_anchor_and_the_last_recorded_session(
+        tmp_path, run_app, level, steps, expected_step, duration):
+    import json
+
+    from wowstats import eventstore, ui
+
+    name = "Hero-Test"
+    guide = "forever/alliance/40-50/01b-riverglades"
+    loc = f"sqlite:{tmp_path}/events"
+    rows = [{"char": name, "_time": "2026-11-12T15:00:00Z", "feed": "wow-character",
+             "level": level, "source_id": "character:hero:1"}]
+    for i, step in enumerate(steps):
+        rows.append({"char": name, "feed": "wow-recorder", "kind": "step", "guide": guide, "step": step,
+                     "reason": "next" if i == 0 else "login", "source_id": f"rec:hero:1:{i + 1}",
+                     "_time": f"2026-11-12T14:{4 * i:02}:00Z"})
+    eventstore.get(loc).append(0, rows)
+    owner = run_app(ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "EVENTS_STORE": loc,
+                            "MODEL3D": "off", "DEFAULT_CHAR": name, "HOME": str(tmp_path)}))
+    status, _, body = owner.get(f"/api/overview?name={name}")
+    assert status == 200
+    overview = json.loads(body)
+    route = ({"guide": guide, "guide_title": "Riverglades", "anchor_step": expected_step, "anchor_title": "Gronok's Key"}
+             if expected_step else None)
+    assert overview["current_route"] == route
+    expected_end = rows[-1]["_time"]
+    assert overview["last_session"] == ({"end": expected_end, "seconds": duration} if duration is not None else None)
 
 
 def _sheets(ids):

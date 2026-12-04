@@ -24,7 +24,7 @@ from tests.test_dungeon_lines_browser import open_page, pw, site  # noqa: E402, 
 def test_the_party_under_each_run(site, pw, engine, width):  # noqa: F811
     b, pg, errors = open_page(pw, engine, site, width)
     try:
-        show(pg)
+        show(pg, category="dungeons")
         pg.wait_for_selector(".dghist .party", state="attached", timeout=30000)
         hist = pg.locator(".dghist:has(.party)").first
         hist.locator("summary").click()
@@ -50,7 +50,7 @@ def test_people_says_who_came_back_and_what_named_them(site, pw, engine, width):
     and no row: "shows nothing ???")."""
     b, pg, errors = open_page(pw, engine, site, width)
     try:
-        show(pg)
+        show(pg, category="loot")
         pg.wait_for_selector("#people .headline", timeout=30000)
         lede = pg.locator("#people .headline").text_content()
         back = re.search(r"players crossed your path\. (\d+) of them more than once", lede)

@@ -402,11 +402,12 @@
       ]
     },
     "tabs": [
-      ["Overview", "your pace, hours to next level, next 3 moves, a session plan."],
-      ["Character", "gear and upgrades, talents, training, your class's meta."],
-      ["Leveling", "your climb, kill speed, how you play, dungeons, the records."],
-      ["Timeline and Journal", "every level, death and session, and your look at each level."],
-      ["Settings", "top right: hide a character, share your zogzog link, turn on your public page."]
+      ["Overview", "XP, last session and next step."],
+      ["Character", "gear, talents, professions and economy."],
+      ["Leveling", "pace, fights, dungeons, travel and loot."],
+      ["Session", "suggestions, planning, How you play and news."],
+      ["Timeline and Journal", "sessions, milestones and past outfits."],
+      ["Settings", "hide characters, share your zogzog link or publish your page."]
     ],
     "status": {
       "id": "status",
@@ -435,33 +436,33 @@
         "title": "Overview",
         "caption": "Open it before you log in.",
         "body": [
-          "The first tab. The line at the top says where you stand against Polestar's route and how much play the next level needs. Below it, the four numbers, your next moves (the ones from your analysis say so) and the plan box.",
-          "Do the first next move. When something blocks it (your level, your gold), the move says what, and how far you are."
+          "Check your XP bar and when your character was last recorded. Below level 60, resume the Polestar guide step your character reached. If there is no recorded step, the page looks for a useful action you can take.",
+          "Open Session for suggestions and a plan. At 60, choose a PvE or PvP gear goal in Character."
         ],
         "points": [
           [
+            "XP",
+            "your current XP and how much the level needs, when your addons saved the bar."
+          ],
+          [
+            "Last session",
+            "how long you played between the first and last Recorder records in the most recent session."
+          ],
+          [
+            "Guide step",
+            "the step the planner resumes, even when Polestar reopens an earlier unfinished step on login."
+          ],
+          [
             "Pace",
-            "your time per level against Polestar's route, over the last 5 levels. 1.0x is the route's pace, 2.0x twice as long."
+            "open Leveling, then Progress to compare your last five levels with the route."
           ],
           [
-            "Next level",
-            "hours of play to the next level, at your XP per hour."
-          ],
-          [
-            "Kill speed",
-            "seconds per kill over your last fights, from the combat log. Without it, the Recorder's time in combat per kill, and the tile says so."
-          ],
-          [
-            "Rested",
-            "the rested XP you have banked. Log out in an inn or a city and it grows."
-          ],
-          [
-            "Next moves",
-            "up to 3 things to do now: an upgrade and where it drops, a dungeon and the drops you'd wear, a profession rank or riding with its trainer and price. \"1 more\" opens the rest."
+            "Session suggestions",
+            "open Session to see an upgrade, dungeon or training backed by your records."
           ],
           [
             "Time per level",
-            "bars are your played time per level, dashes the route's."
+            "open Leveling, then Progress for your time at each level."
           ]
         ],
         "media": "tour.mp4"
@@ -471,7 +472,7 @@
         "title": "Character",
         "caption": "Your gear, your build, what to change.",
         "body": [
-          "The second tab, six blocks: the character card, equipment (gear, item level, professions), upgrades, talents, the class guide and your class's meta. Hover or tap an item for its card; the Wowhead link opens its page.",
+          "Choose Equipment to inspect a worn item, or Upgrades & BiS for its alternatives. Talents & class has your build and training. Professions has your skills, and Economy has prices.",
           "Each block shows what matters closed. Details opens the rest; how it was counted sits in one closed line at its foot."
         ],
         "points": [
@@ -494,7 +495,7 @@
         "title": "Leveling",
         "caption": "How fast you go, and what slows you.",
         "body": [
-          "The third tab, made of the climb, your fights, How you play, dungeons and the records."
+          "Choose Progress, Combat & deaths, Dungeons, Route & travel, or Loot & people."
         ],
         "points": [
           [
@@ -506,8 +507,8 @@
             "your kill speed, from WoW's combat log. It's off by default: type /combatlog in game each session, or let ForeverDB's Live mode or AutoCombatLogger keep it on, and type /console advancedCombatLogging 1 once for the damage numbers."
           ],
           [
-            "How you play",
-            "what slows you, with what to do about it. A line under the title says how current it is."
+            "Dungeons",
+            "dungeons in your level range, the gear you could use and your recorded runs."
           ],
           [
             "Records",
@@ -520,7 +521,7 @@
         "title": "How you play",
         "caption": "What slows you, and when to refresh it.",
         "body": [
-          "In the Leveling tab. An analysis of your recorded play: each finding says what it measured and what to do. A line under the title says where it stands: current, getting old, out of date, or made on older analysis data.",
+          "Open Session, then How you play. Each finding says what it measured and what you can do. The line under the title tells you when it was made and whether newer play has changed the evidence.",
           "To refresh it, paste the prompt the block shows into your own AI: it costs the server nothing. When the host turned it on, the server also refreshes it by itself after enough play, and the line says when. One analysis runs at a time per character: while your AI runs one, the server waits.",
           "A finding marked \"to revalidate\" rests on data that changed since. The next analysis checks it again, and drops it when it doesn't find it again."
         ]
@@ -531,7 +532,7 @@
         "caption": "Which dungeon is worth it, and what it drops for you.",
         "body": [
           "In the Leveling tab. Each dungeon for your level shows its level range, the drops that are upgrades for you (slot and points) and your runs: when, at what level, how long. A drop you already have says so, and whether to equip it.",
-          "Pick the one with the most upgrades you'd wear. The Overview's next moves already do: the dungeon there is that one."
+          "Pick the dungeon with upgrades you would wear. A Session suggestion can take you straight to its drops."
         ]
       },
       {
@@ -539,7 +540,7 @@
         "title": "Plan your next hours",
         "caption": "Pick the hours, get the plan.",
         "body": [
-          "On the Overview, under your next moves: pick 1 to 6 hours, add what you don't want (\"no dungeons\") and click Plan it. The plan follows your Polestar guide at your own pace: the steps to do, your level at the end, the steps worth skipping, a dungeon if you find a group, where to log out.",
+          "Open Session. Pick 1 to 6 hours, add what you want to skip (such as dungeons) and click Plan it. The plan follows your Polestar guide at your pace and shows where you could finish.",
           "A character that never followed a guide gets a plan by level instead. The same box shows the gold you have toward riding and how many hours of play it takes at your rate.",
           "To have it explained or changed, ask your AI (the Your AI part of this page)."
         ]

@@ -25,7 +25,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 from tests import degraded as D  # noqa: E402
 from tests.conftest import answers_at  # noqa: E402
 from tests.test_browser import settled  # noqa: E402
-from tests.test_demo_complete_browser import ENGINES, FALLBACK, WIDTHS, gaps, icon_gaps  # noqa: E402
+from tests.test_demo_complete_browser import ENGINES, FALLBACK, WIDTHS, dashboard_sections, gaps, icon_gaps  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "demo-password-only"
@@ -141,16 +141,14 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
     found: dict[str, list[str]] = {}
     tabs = page.eval_on_selector_all(".tabs [role=tab]", "els => els.map(e => e.id)")
     assert len(tabs) >= 4, tabs
-    for tab in tabs:
-        page.click(f"#{tab}")
-        settled(page, timeout=90)
+    for section in dashboard_sections(page, tabs, timeout=90):
         # The live UI loads its first item icons on demand.
         end = time.monotonic() + 90
         while (icons := icon_gaps(page)) and time.monotonic() < end:
             page.wait_for_timeout(2000)
         got = kit_gaps(page) + icons
         if got:
-            found[tab] = sorted(set(got))
+            found[section] = sorted(set(got))
     ctx.close()
     assert not errors, errors
     assert not found, found

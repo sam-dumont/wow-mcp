@@ -105,6 +105,7 @@ def open_page(browser, base, width=1280, height=900, answers=None, path="/"):
     page = ctx.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(base + path, wait_until="domcontentloaded")
+    page.click("#tab-overview")
     return ctx, page, asked, outside, errors
 
 
