@@ -718,6 +718,408 @@
    ],
    "total_s": 5270
   },
+  "gold_activity": [
+   {
+    "at": "2026-11-18T20:48:46Z",
+    "basis": "forever price",
+    "copper": 100,
+    "kind": "class training",
+    "name": "Smite",
+    "ref_id": 591
+   },
+   {
+    "at": "2026-11-18T20:46:16Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-18T20:42:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-18T18:56:13Z",
+    "basis": "quest turn-in",
+    "copper": 13000,
+    "kind": "quest reward",
+    "name": "Ship Schedules",
+    "ref_id": 2876
+   },
+   {
+    "at": "2026-11-17T18:58:22Z",
+    "basis": "quest turn-in",
+    "copper": 19500,
+    "kind": "quest reward",
+    "name": "Troll Temper",
+    "ref_id": 3042
+   },
+   {
+    "at": "2026-11-16T19:59:53Z",
+    "basis": "quest turn-in",
+    "copper": 3500,
+    "kind": "quest reward",
+    "name": "Gadgetzan Water Survey",
+    "ref_id": 992
+   },
+   {
+    "at": "2026-11-16T18:45:46Z",
+    "basis": "quest turn-in",
+    "copper": 6000,
+    "kind": "quest reward",
+    "name": "Wastewander Justice",
+    "ref_id": 1690
+   },
+   {
+    "at": "2026-11-16T17:55:58Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-16T17:46:43Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "profession rank",
+    "name": "Enchanting to 300",
+    "ref_id": 333
+   },
+   {
+    "at": "2026-11-16T17:44:37Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-16T17:40:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-15T18:05:18Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-15T18:00:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-14T18:45:17Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-14T17:52:05Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-14T17:50:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-13T15:58:09Z",
+    "basis": "quest turn-in",
+    "copper": 4000,
+    "kind": "quest reward",
+    "name": "The Stone of the Tides",
+    "ref_id": 578
+   },
+   {
+    "at": "2026-11-13T14:00:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-12T14:12:47Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-12T13:31:28Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-10T20:54:40Z",
+    "basis": "forever price",
+    "copper": 100,
+    "kind": "class training",
+    "name": "Smite",
+    "ref_id": 591
+   },
+   {
+    "at": "2026-11-10T20:51:25Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-10T20:49:50Z",
+    "basis": "quest turn-in",
+    "copper": 3500,
+    "kind": "quest reward",
+    "name": "Jarl Needs a Blade",
+    "ref_id": 1203
+   },
+   {
+    "at": "2026-11-10T18:00:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-09T18:05:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-08T19:19:06Z",
+    "basis": "quest turn-in",
+    "copper": 4000,
+    "kind": "quest reward",
+    "name": "Water Elementals",
+    "ref_id": 601
+   },
+   {
+    "at": "2026-11-08T18:15:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-07T18:50:20Z",
+    "basis": "quest turn-in",
+    "copper": 400,
+    "kind": "quest reward",
+    "name": "Find Agmond",
+    "ref_id": 738
+   },
+   {
+    "at": "2026-11-07T18:02:02Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-07T18:02:02Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "profession rank",
+    "name": "Tailoring to 225",
+    "ref_id": 197
+   },
+   {
+    "at": "2026-11-07T18:02:02Z",
+    "basis": "classic table (upper bound)",
+    "copper": null,
+    "kind": "profession rank",
+    "name": "Enchanting to 225",
+    "ref_id": 333
+   },
+   {
+    "at": "2026-11-07T18:00:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-06T13:10:00Z",
+    "basis": "none",
+    "copper": null,
+    "kind": "flight",
+    "name": null,
+    "ref_id": null
+   },
+   {
+    "at": "2026-11-04T17:25:32Z",
+    "basis": "quest turn-in",
+    "copper": 7500,
+    "kind": "quest reward",
+    "name": "Worth Its Weight in Gold",
+    "ref_id": 691
+   },
+   {
+    "at": "2026-11-01T17:09:41Z",
+    "basis": "quest turn-in",
+    "copper": 3000,
+    "kind": "quest reward",
+    "name": "Soothing Turtle Bisque",
+    "ref_id": 555
+   },
+   {
+    "at": "2026-10-29T17:38:04Z",
+    "basis": "quest turn-in",
+    "copper": 1900,
+    "kind": "quest reward",
+    "name": "The Cursed Crew",
+    "ref_id": 289
+   },
+   {
+    "at": "2026-10-28T17:03:07Z",
+    "basis": "quest turn-in",
+    "copper": 5500,
+    "kind": "quest reward",
+    "name": "MacKreel's Moonshine",
+    "ref_id": 647
+   },
+   {
+    "at": "2026-10-26T17:38:13Z",
+    "basis": "quest turn-in",
+    "copper": 4000,
+    "kind": "quest reward",
+    "name": "The Color of Blood",
+    "ref_id": 388
+   },
+   {
+    "at": "2026-10-26T17:38:13Z",
+    "basis": "quest turn-in",
+    "copper": 4000,
+    "kind": "quest reward",
+    "name": "Quell the Uprising",
+    "ref_id": 387
+   },
+   {
+    "at": "2026-10-26T17:38:13Z",
+    "basis": "quest turn-in",
+    "copper": 2500,
+    "kind": "quest reward",
+    "name": "The Stockade Riots",
+    "ref_id": 391
+   },
+   {
+    "at": "2026-10-25T17:19:24Z",
+    "basis": "quest turn-in",
+    "copper": 1900,
+    "kind": "quest reward",
+    "name": "Worgen in the Woods",
+    "ref_id": 221
+   },
+   {
+    "at": "2026-10-24T19:50:25Z",
+    "basis": "quest turn-in",
+    "copper": 2500,
+    "kind": "quest reward",
+    "name": "A Noble Brew",
+    "ref_id": 336
+   },
+   {
+    "at": "2026-10-24T18:39:06Z",
+    "basis": "quest turn-in",
+    "copper": 2500,
+    "kind": "quest reward",
+    "name": "The Howling Vale",
+    "ref_id": 1022
+   },
+   {
+    "at": "2026-10-24T17:17:09Z",
+    "basis": "quest turn-in",
+    "copper": 1800,
+    "kind": "quest reward",
+    "name": "Culling the Threat",
+    "ref_id": 1054
+   },
+   {
+    "at": "2026-10-23T18:55:30Z",
+    "basis": "quest turn-in",
+    "copper": 2500,
+    "kind": "quest reward",
+    "name": "The Dark Iron War",
+    "ref_id": 303
+   },
+   {
+    "at": "2026-10-23T18:34:02Z",
+    "basis": "quest turn-in",
+    "copper": 2500,
+    "kind": "quest reward",
+    "name": "War Banners",
+    "ref_id": 464
+   },
+   {
+    "at": "2026-10-22T14:00:00Z",
+    "basis": "quest turn-in",
+    "copper": 800,
+    "kind": "quest reward",
+    "name": "Deliveries to Sven",
+    "ref_id": 164
+   },
+   {
+    "at": "2026-10-21T18:32:54Z",
+    "basis": "quest turn-in",
+    "copper": 1500,
+    "kind": "quest reward",
+    "name": "Solomon's Law",
+    "ref_id": 91
+   },
+   {
+    "at": "2026-10-21T18:14:57Z",
+    "basis": "quest turn-in",
+    "copper": 3000,
+    "kind": "quest reward",
+    "name": "Shadow Magic",
+    "ref_id": 115
+   },
+   {
+    "at": "2026-10-21T18:07:08Z",
+    "basis": "quest turn-in",
+    "copper": 1800,
+    "kind": "quest reward",
+    "name": "Blackrock Bounty",
+    "ref_id": 128
+   }
+  ],
   "header": {
    "at_level_cap": false,
    "avg_level_s": 7107,

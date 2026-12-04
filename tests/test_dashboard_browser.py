@@ -26,6 +26,9 @@ TRINKET = 18951  # Evonice's Landin' Pilla, a quest trinket in the demo priest's
 def dashboards(tmp_path_factory, demo_clock):
     tmp = tmp_path_factory.mktemp("dashboards")
     rows = D.base_rows()
+    for r in rows:
+        if r["feed"] == "wow-gear" and r["char"] == D.CHAR and r.get("source") not in gear.ITEMS_ONLY:
+            r["recipes"] = json.dumps([{"profession": "Tailoring", "known": [12048]}])
     # These splits fall outside the test route. One alt has a logout but
     # no worn items; the other has only splits, so its class is unknown.
     for name in (ESTIMATE, UNKNOWN):
@@ -496,5 +499,16 @@ def test_economy_uses_the_recorded_purse(dashboards, browser, tier):
         purse = page.locator("#hero .facts .coins").get_attribute("aria-label")
         assert purse
         show(page, "overview", category="economy")
-        shown = page.locator("#economy-evidence .coins")
+        shown = page.locator("#economy-evidence .kpis .coins")
         assert shown.is_visible() and shown.get_attribute("aria-label") == purse
+
+        activity = page.locator("#economy-evidence .gold-activity")
+        assert activity.get_by_text("Reward received", exact=True).first.count()
+        assert "no receipts" in activity.inner_text()
+        show(page, "overview", category="professions")
+        tailor = page.locator("#professions .prof").filter(has=page.get_by_text("Tailoring", exact=True))
+        assert "Guide to skill" in tailor.inner_text()
+        book = tailor.locator("details")
+        if not book.evaluate("e => e.open"):
+            book.locator("summary").click()
+        assert book.get_by_text("Black Mageweave Vest", exact=True).is_visible()

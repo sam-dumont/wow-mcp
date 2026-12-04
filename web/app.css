@@ -261,6 +261,16 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
 .prof { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; font-size: 15px; }
 .prof .pn { font-weight: 700; }
 .prof .pr { color: var(--muted); }
+.prof + .prof { margin-top: .75rem; }
+.prof-detail { grid-column: 1 / -1; margin: .15rem 0; }
+.prof-detail summary { cursor: pointer; }
+.recipe-book { columns: 12rem; margin-block: .5rem; padding-left: 1.4rem; }
+.recipe-book li { break-inside: avoid; }
+.gold-activity ol { list-style: none; padding: 0; }
+.gold-activity li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .75rem;
+  padding: .5rem 0; border-bottom: 1px solid var(--rule); }
+.gold-activity small { color: var(--muted); }
+.gold-activity .amount { text-align: right; font-variant-numeric: tabular-nums; }
 .prof .track {
   grid-column: 1 / -1; height: 9px; border-radius: 2px; background: #0B0806;
   box-shadow: 0 0 0 1px #000, 0 0 0 2px #3E2F1F;

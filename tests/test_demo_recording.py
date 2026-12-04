@@ -45,7 +45,6 @@ case "$*" in
   "python find >=3.11") echo {python};;
   "run --frozen python demo/stack/fake_wow.py "*) mkdir -p "$5/WTF";;
   "run --frozen python wizard.py")
-    echo http://fixture/install > "$DEMO_STATE/install-url"
     exec {python} {shlex.quote(str(tmp_path / "waiter.py"))} wizard;;
   "run --no-project python "*"seed_friend.py "*) test -s "${{@: -2:1}}";;
   "run --no-project python -"*) shift 3; exec {python} "$@";;
@@ -74,9 +73,12 @@ name = sys.argv[1]
 signal.alarm(30)
 if name.endswith("-child"):
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
-else:
-    subprocess.Popen([sys.executable, __file__, name + "-child"], start_new_session=True)
 (base / name).write_text(str(os.getpid()))
+if name == "wizard-child":
+    # The failed tape can exit as soon as the URL appears. Both test PIDs must exist first.
+    (Path(os.environ["DEMO_STATE"]) / "install-url").write_text("http://fixture/install")
+elif not name.endswith("-child"):
+    subprocess.Popen([sys.executable, __file__, name + "-child"], start_new_session=True)
 time.sleep(30)
 """)
     return root, fake, env

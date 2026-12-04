@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Professions shows the next guide craft, training requirements, and the recipes in your saved book. Economy names recent quest rewards and training, labels the source of each price, and charts the change in your purse.
+
 ## 0.15.4 (2026-12-04)
 
 - The character dashboard opens on progression and the next step. Category tabs hold the details, and the saved plan stays visible while the dashboard rebuilds.

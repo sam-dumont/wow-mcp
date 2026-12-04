@@ -649,14 +649,19 @@ class Views:
             # Nothing of the Recorder, which is what counts deaths: unknown,
             # never 0 (the MCP's deaths says the same).
             deaths["total"] = None
-        gear = build_gear(gearmod.pick_sheet(res["gear"]))
+        sheet = gearmod.pick_sheet(res["gear"]) or {}
+        gear = build_gear(sheet)
         if not (gear and gear["items"]):
             # Syndicator's items win; without them (no gear event, or one
             # with the professions only), Battle.net's whole set.
             gear = with_battlenet_items(gear, gearmod.armory_worn(self.store, char),
                                         bool(getattr(self.store, "profile_vm_url", "")))
         if gear:
-            gear["professions"] = profcaps.fill(gear["professions"], profcaps.newest_skills(res["skills"]))
+            skills = profcaps.newest_skills(res["skills"])
+            gear["professions"] = profcaps.fill(gear["professions"], skills)
+            from wowstats import crafting
+
+            crafting.describe_professions(gear, jlist(sheet.get("recipes")), skills)
             try:  # vm-wow down or absent: the item level computed, the silhouette
                 arm = self.store.character_armory(char)
             except Exception:  # noqa: BLE001
@@ -698,6 +703,7 @@ class Views:
             "header": header,
             "levels": levels,
             "route_pace": pace or None,
+            "gold_activity": layer["gold_activity"],
             # Where each level's time went (wowstats.leveltime): the climb's slow levels explained.
             "time_use": leveltime.time_use(pages.asker(char, res["layer"]), levels) if res.get("layer") is not None
             else None,

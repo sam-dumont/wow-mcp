@@ -395,6 +395,32 @@ def guide(line: int) -> dict | None:
     return (reference().get("guides") or {}).get(str(line))
 
 
+def describe_professions(gear: dict, books: list, skills: dict) -> None:
+    """Enrich the character tab from the same sheet and guide the profession planner uses."""
+    from wowstats import insights, trainers
+
+    who = who_from({**gear, "recipes": books}, None, None)
+    tiers = insights.next_tiers()
+    for prof in gear["professions"]:
+        line, rank, cap = prof.get("skill_id"), prof.get("rank"), prof.get("max_rank")
+        if seen := skills.get(line):
+            prof["last_skill"] = {"at": seen.get("t"), "rank": seen.get("rank")}
+        if line in who.known:
+            prof["known_recipes"] = sorted(((recipe(spell) or {}).get("name") or f"Spell {spell}"
+                                             for spell in who.known[line]), key=str.casefold)
+        elif line in NAMES:
+            prof["recipes_unscanned"] = True
+        tier = tiers.get(cap)
+        if tier and (row := trainers.rank(line, tier[0])):
+            prof["next_rank"] = {"name": tier[1], "need_skill": tier[3], "need_level": row.get("level", tier[2])}
+        if rank is None or not guide(line):
+            continue
+        target = min(rank + 5, who.caps.get(line) or 300)
+        steps = route(line, rank, target, who)["steps"]
+        if steps:
+            prof["next_craft"] = {k: steps[0][k] for k in ("name", "from", "to", "crafts", "known")}
+
+
 def trainer_rank_row(line: int, max_rank: int) -> dict | None:
     from wowstats import trainers
 

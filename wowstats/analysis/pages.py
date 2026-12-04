@@ -120,7 +120,7 @@ def asker(char: str, cp):
     def ask(**q) -> list[dict]:
         try:
             got = (cp or _empty()).run({"limit": semantic.MAX_LIMIT, **q})
-            if got["more"]:  # never a cut list: the caller would count a part as the whole
+            if got["more"] and "limit" not in q:  # an explicit top-N is allowed to have more matches
                 raise RuntimeError(f"more than {semantic.MAX_LIMIT} rows for {q.get('group_by')}")
         except SemanticError:
             raise
@@ -180,7 +180,28 @@ def _compute(ask) -> dict:
             "step_s": step_s,
             "in_level_s": in_level(ask),
             "avg_level_s": one("avg_level_s", done[-5:]), "avg_levels": len(done[-5:]),
-            "pace_xp_per_hour": pace_xp_per_hour(ask, levels), "gold": level_gold(ask)}
+            "pace_xp_per_hour": pace_xp_per_hour(ask, levels), "gold": level_gold(ask),
+            "gold_activity": recent_gold_activity(ask)}
+
+
+def recent_gold_activity(ask) -> list[dict]:
+    """The newest 25 events of each kind, so questing cannot displace training."""
+    order = [{"name": k, "dir": "desc"} for k in ("record_t", "record_id")]
+    spends = ask(metrics=["spend_copper"], group_by=["record_t", "record_id", "spend_kind", "spend_name",
+                                                     "spend_ref_id", "spend_basis"], order_by=order, limit=25)
+    rewards = ask(metrics=["quest_money_copper"], group_by=["record_t", "record_id", "quest_id", "quest_name"],
+                  where=[{"dimension": "kind", "op": "=", "value": "turnin"},
+                         {"dimension": "record_money_copper", "op": ">", "value": 0}], order_by=order, limit=25)
+    events = []
+    for row in sorted(spends + rewards, key=lambda r: (r["record_t"], r["record_id"]), reverse=True):
+        at = iso(datetime.fromtimestamp(row["record_t"], UTC))
+        if "spend_kind" in row:
+            events.append({"at": at, "kind": row["spend_kind"], "name": row["spend_name"],
+                           "ref_id": row["spend_ref_id"], "copper": row["spend_copper"], "basis": row["spend_basis"]})
+        else:
+            events.append({"at": at, "kind": "quest reward", "name": row["quest_name"], "ref_id": row["quest_id"],
+                           "copper": row["quest_money_copper"], "basis": "quest turn-in"})
+    return events
 
 
 def level_gold(ask) -> dict:
