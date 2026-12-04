@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.4 (2026-12-04)
+
 - The character dashboard opens on progression and the next step. Category tabs hold the details, and the saved plan stays visible while the dashboard rebuilds.
 - Gear and dungeon advice uses the December 4 item sources and encounter placements. The knowledge base includes the December 1 and 3 hotfixes, verifies new staff replies with Blizzard, and dates each citation from the original post.
 - The docs site updates DOMPurify to 3.5.1.
