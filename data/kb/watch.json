@@ -1,6 +1,6 @@
 {
   "about": "What the knowledge base was last checked against (tools/kb/watch.py). A value here that no longer matches today's opens one issue per kind (label kb-watch). The refresh job moves it in the PR that brings the KB up to date (`tools/kb/watch.py --accept <kind>`); an addon's `contract` is what tools/kb/bump.py checks is unchanged before taking a release.",
-  "checked": "2026-12-01",
+  "checked": "2026-12-04",
   "client_build": {
     "url": "https://wago.tools/api/builds/wowf/latest",
     "page": "https://wago.tools/builds",
@@ -37,7 +37,7 @@
   ],
   "polestar": {
     "repo": "fitzforge/polestar",
-    "known": "v0.4.4.1"
+    "known": "v0.4.4.2"
   },
   "forever_db": {
     "repo": "fitzforge/polestar",
@@ -49,7 +49,7 @@
     {
       "name": "Questie",
       "repo": "Questie/Questie",
-      "known": "bundle/v12.16.0+v1.1.7",
+      "known": "bundle/v12.18.0+v1.1.10",
       "contract": {
         "toc": "Questie_Forever.toc",
         "files": {
@@ -77,7 +77,7 @@
     {
       "name": "WoWSims Exporter",
       "repo": "wowsims/exporter",
-      "known": "v3.2.20",
+      "known": "v3.2.21",
       "contract": {
         "toc": "WowSimsExporter.toc",
         "files": {
