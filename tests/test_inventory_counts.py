@@ -171,6 +171,10 @@ def test_the_tool_answers_counts_and_says_when_the_bank_is_old():
     assert tools.inventory_answer(held, now=datetime(2026, 11, 12, tzinfo=UTC))["note"] is None
     assert [r["item_id"] for r in tools.inventory_answer(held, "cloth")["items"]] == [LINEN, SILK]
     assert [r["item_id"] for r in tools.inventory_answer(held, str(SILK))["items"]] == [SILK]
+    first = tools.inventory_answer(held, "cloth", limit=1)
+    last = tools.inventory_answer(held, "cloth", limit=1, offset=first["next_offset"])
+    assert first["total_items"] == last["total"] == 2 and last["next_offset"] is None
+    assert [r["item_id"] for r in first["items"] + last["items"]] == [LINEN, SILK]
 
 
 def test_the_tool_without_counts_says_how_to_get_them():

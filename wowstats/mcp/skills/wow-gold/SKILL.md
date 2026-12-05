@@ -8,7 +8,11 @@ description: 'Gold and the auction house for a WoW Forever character from the wo
 Use Auctionator scans for the character's ruleset and faction. Shared installs pool these observations. Quote the scan day and the lowest observed unit buyout. The highest quantity seen that day is historical stock.
 
 1. A price: `prices` with `item` (part of a name or an id): latest, min and max over the range, change since
-   the first scan. No scan for it: say so, and that a scan at the auction house fills it.
+   the first scan. For a family such as Mageweave bags, search the family and check the item names.
+   If `next_offset` is set, narrow by name or ID, or follow it with the same filters. For a highest or
+   lowest ask use `sort: highest_price` or `lowest_price`; the server ranks every match before paging.
+   A null total means the house has no scan available in the window. Zero means its scans had no match.
+   An ask is evidence of a listing. For craft margins and material costs, use `professions` with `compare_sales`.
 2. What the character already has: `inventory` with `item`. The bank is as of the last time it was opened;
    `note` says when that is old.
 3. The mount: `mount_goal`: per riding tier the gold needed, gold now, net gold per hour over the recent
