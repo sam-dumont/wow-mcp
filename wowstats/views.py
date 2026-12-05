@@ -8,6 +8,7 @@ Views instance too: docs/architecture.md describes the methods they can use.
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import contextvars
 import json
 import logging
@@ -40,6 +41,7 @@ from wowstats import (
 )
 from wowstats import gear as gearmod
 from wowstats.analysis import pages, prep
+from wowstats.eventstore import generation_of
 from wowstats.plan import facts as planfacts
 from wowstats.stores import (
     FLIGHT_RECORDS,
@@ -155,6 +157,12 @@ def card_title(cls, spec: dict | None) -> str | None:
         if key != w["key"]:
             out += f" (levelling {str(w['label']).split(' (')[0]})"
     return out
+
+
+# The build under way in this context (Views.build_scope): its one read of
+# the scans and its gear_inputs per character. The pool's tasks see it too
+# (ContextPool copies the context); a request in another thread never does.
+_BUILD: contextvars.ContextVar[dict | None] = contextvars.ContextVar("views_build", default=None)
 
 
 class ContextPool(concurrent.futures.ThreadPoolExecutor):
@@ -563,23 +571,64 @@ class Views:
         out.sort(key=lambda r: (r["char"] != dc, -parse_t(r["last_seen"]).timestamp()))
         return out
 
+    @contextlib.contextmanager
+    def build_scope(self):
+        """One build of the page's answers (wowstats.ui.App.page_answers):
+        inside, each Views the build reads through (the page's, and the
+        MCP's for the stored tool answers) reads the scans (price_rows)
+        once and works out each character's gear_inputs once, for every
+        answer and gear variant of the build, while the events' write
+        generation stays the one it read at. All of it is let go when the
+        build ends: nothing stays held between builds (memory profile,
+        2026-12-05: the scans read 26 times a build and kept at idle,
+        gear_inputs worked out again for each of the 50 gear variants)."""
+        if _BUILD.get() is not None:  # already inside one: that build's
+            yield
+            return
+        hold: dict = {}
+        tok = _BUILD.set(hold)
+        try:
+            yield
+        finally:
+            _BUILD.reset(tok)
+            hold.clear()
+
+    def _hold(self) -> dict | None:
+        """This Views' reads in the build under way in this context
+        (build_scope), started again when an upload moved the events."""
+        hold = _BUILD.get()
+        if hold is None:
+            return None
+        gen = generation_of(self.store)
+        mine = hold.get(self)
+        if mine is None or mine["gen"] != gen:
+            mine = hold[self] = {"gen": gen, "prices": None, "gear": {}}
+        return mine
+
     def price_rows(self) -> list[dict]:
         """The Auctionator scans (wow-prices), one row per item, auction
         house (ruleset, faction) and scan day over price_days, at least the
         Auction House source's window: the price list and the gear advice
-        share this one read per eventcache.FRESH_S (prices are the
-        account's, not one character's, so not in the event cache). With
-        several people on the install, the shared scans of this person's
-        own houses (wowstats.ahshared): anyone's newest scan counts."""
+        share this one read per eventcache.FRESH_S, or per build inside
+        build_scope (prices are the account's, not one character's, so not
+        in the event cache). With several people on the install, the shared
+        scans of this person's own houses (wowstats.ahshared): anyone's
+        newest scan counts."""
         from wowstats.eventcache import FRESH_S
 
         with self._prices_lock:
-            if self._prices and time.monotonic() - self._prices[0] < FRESH_S:
+            hold = self._hold()
+            if hold is not None and hold["prices"] is not None:
+                return hold["prices"]
+            if hold is None and self._prices and time.monotonic() - self._prices[0] < FRESH_S:
                 return self._prices[1]
             days = max(self.settings.price_days, ahsource.WINDOW_DAYS)
             rows = ahshared.price_rows(self.store, self.settings.ah_shared,
                                        start=datetime.now(UTC) - timedelta(days=days))
-            self._prices = (time.monotonic(), rows)
+            if hold is not None:
+                hold["prices"] = rows  # the build's: let go with it, not kept in _prices
+            else:
+                self._prices = (time.monotonic(), rows)
             return rows
 
     def character_price_rows(self, char: str) -> list[dict]:
@@ -1221,6 +1270,22 @@ class Views:
                 **({} if gi["worn_from"] == "sheet" else gearmod.unknown_worn(gi["worn_from"]))}
 
     def gear_inputs(self, char: str) -> dict:
+        """_gear_inputs, once per character in a build (build_scope): every
+        gear variant (spec, mode, PvP) and the planner score from the same
+        inputs. A reuse records the reads of the first again
+        (eventcache.computed), so each answer says the data it stands on.
+        Outside a build, worked out each time as before."""
+        hold = self._hold()
+        if hold is None:
+            return self._gear_inputs(char)
+        hit = hold["gear"].get(char)
+        if hit is None:
+            hit = hold["gear"][char] = eventcache.computed(lambda: self._gear_inputs(char))
+            return hit[0]
+        eventcache.replay(hit[1])
+        return hit[0]
+
+    def _gear_inputs(self, char: str) -> dict:
         """What the doll's advice is scored from: the newest sheet with
         Battle.net's talents and worn stats, the level, the quests done, the
         bags and the auction house. The planner scores the Dungeons panel and
