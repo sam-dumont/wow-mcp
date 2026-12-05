@@ -164,6 +164,20 @@ class Copy:
                 for t in SCORED:
                     duck.replace(self.con, t, self._own[t])
 
+    def memory(self) -> int:
+        """The bytes DuckDB's buffer manager holds for this copy
+        (duckdb_memory()), for the memory report; 0 while a reader holds it:
+        the report never waits for a question."""
+        if not self.lock.acquire(blocking=False):
+            return 0
+        try:
+            if self.closed:
+                return 0
+            got = self.con.cursor().execute("SELECT sum(memory_usage_bytes) FROM duckdb_memory()").fetchone()
+            return int(got[0] or 0) if got else 0
+        finally:
+            self.lock.release()
+
     def close(self) -> None:
         """Close now (waits for a question running on it)."""
         with self.lock:

@@ -110,8 +110,11 @@ def test_a_copy_in_use_is_not_waited_for():
 
     con = duckdb.connect()
     con.execute("CREATE TABLE t AS SELECT range AS x FROM range(100000)")
-    cp = type("Cp", (), {"lock": threading.RLock(), "closed": False, "con": con})()
-    assert memreport._duckdb(cp) > 0
+    from wowstats.analysis.copies import Copy
+
+    cp = Copy.__new__(Copy)
+    cp.lock, cp.closed, cp.con = threading.RLock(), False, con
+    assert cp.memory() > 0
     held = threading.Event()
     done = threading.Event()
 
@@ -124,7 +127,7 @@ def test_a_copy_in_use_is_not_waited_for():
     t.start()
     held.wait(5)
     try:
-        assert memreport._duckdb(cp) == 0
+        assert cp.memory() == 0
     finally:
         done.set()
         t.join()
