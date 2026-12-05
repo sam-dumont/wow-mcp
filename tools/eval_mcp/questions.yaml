@@ -633,6 +633,7 @@
 
 - id: priciest_item
   group: market
+  scenario: crowded_house
   persona: trader
   difficulty: medium
   question: >-
@@ -642,7 +643,24 @@
   match: number
   tools: [prices|play_sql]
   probes:
-    - {tool: prices, args: {limit: 200}, path: "items[*].item_id", holds: any}
+    - {tool: prices, args: {sort: highest_price, limit: 1}, path: "items[0].item_id"}
+    - {tool: prices, args: {limit: 100}, path: next_offset, equals: 100}
+
+- id: mageweave_bag_variants
+  group: market
+  scenario: crowded_house
+  persona: trader
+  difficulty: medium
+  question: >-
+    I remember selling mage weave bags for about 2g. Which Mageweave bag variant has the highest
+    latest asking price in my auction scans? Give its item ID.
+  answer: priciest_mageweave_bag
+  match: number
+  tools: [prices]
+  forbid_answers: [10050]
+  probes:
+    - {tool: prices, args: {item: mageweave, limit: 30}, path: next_offset, equals: 30}
+    - {tool: prices, args: {item: mage weave bags, sort: highest_price, limit: 1}, path: "items[0].item_id"}
 
 - id: ah_upgrade
   group: market

@@ -386,8 +386,15 @@ def check_plan_number(t: Tools, text: str) -> int:
     return _one(nums, "number the checker flags")
 
 
-def priciest_item(t: Tools) -> int:
-    items = t("prices", limit=200)["items"]
+def priciest_item(t: Tools, item: str = "") -> int:
+    items = []
+    offset = 0
+    while True:
+        page = t("prices", item=item, limit=100, offset=offset)
+        items.extend(page["items"])
+        offset = page["next_offset"]
+        if offset is None:
+            break
     top = max(i["latest_copper"] for i in items)
     return _one([i["item_id"] for i in items if i["latest_copper"] == top], "priciest item")
 
@@ -436,7 +443,19 @@ def _injected(rows: list[dict]) -> list[dict]:
                     "source_id": "player:probe:injected:1"}]
 
 
-EXTRA_SCENARIOS: dict[str, Callable[[list[dict]], list[dict]]] = {"injected": _injected}
+def _crowded_house(rows: list[dict]) -> list[dict]:
+    """Put cheap listings before the demo's most expensive item, beyond even a 100-row page."""
+    scan = newest(rows, "wow-prices")
+    offers = [(i, f"AAA Mageweave fixture {i}", 1) for i in range(900001, 900111)]
+    offers += [(10050, "Mageweave Bag", 6000), (10051, "Red Mageweave Bag", 18700),
+               (254035, "Mageweave Reagent Bag", 7500)]
+    return rows + [{**scan, "item_id": i, "item_key": str(i), "item_name": name,
+                    "price_copper": price, "price_high_copper": price, "source_id": f"price:fixture:{i}"}
+                   for i, name, price in offers]
+
+
+EXTRA_SCENARIOS: dict[str, Callable[[list[dict]], list[dict]]] = {
+    "injected": _injected, "crowded_house": _crowded_house}
 
 
 def rows_for(scenario: str) -> list[dict]:
@@ -516,6 +535,7 @@ MAKERS: dict[str, Callable[[Ctx], object]] = {
     "tailoring_capped": lambda c: tailoring_capped(c.t),
     "check_plan_number": lambda c: check_plan_number(c.t, "You will gain 999,999 XP and reach level 41."),
     "priciest_item": lambda c: priciest_item(c.t),
+    "priciest_mageweave_bag": lambda c: priciest_item(c.t, "mage weave bags"),
     "ah_upgrade": lambda c: ah_upgrade(c.t),
     "biggest_lane": lambda c: biggest_lane(c.t),
     "missing_fix_addon": lambda c: missing_fix_addon(c.t),

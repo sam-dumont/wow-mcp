@@ -63,3 +63,41 @@ def test_kb_text_comes_labelled_as_data(ctx):
         assert listed[name].description.endswith(tools.KB_TEXT_LINE), name
     # The player's own data isn't KB text: no label there.
     assert not listed["levels"].description.endswith(tools.KB_TEXT_LINE)
+
+
+def test_recipe_sources_are_searchable_without_a_character_sheet(ctx):
+    result = tools.call(ctx, "kb_search", {"query": "Runecloth Bag", "kind": "recipe"})
+    bag = result["results"][0]
+    assert bag["id"] == "recipe:18405"
+    assert bag["scope"] == "forever" and bag["source_type"] == "Forever client tables"
+    docs = tools.call(ctx, "kb_get", {"ids": ["item:14046", bag["id"], "recipe:1257465", "favor:254080"]})["documents"]
+    assert bag["id"] in docs[0]["body"]
+    assert all(fact in docs[1]["body"] for fact in ("Yellow at 230, grey at 260", "requires Tailoring 215", "Magenta Dye"))
+    assert docs[3]["id"] in docs[2]["body"]
+    assert all(fact in docs[3]["body"] for fact in ("Mivin Shadowweave", "60 Merchant's Favor", "Jim'bek"))
+    assert docs[3]["url"].startswith("https://foreverdb.net/")
+
+
+def test_kb_search_pages_all_its_matches_without_switching_to_any_word_at_the_end(ctx):
+    args = {"query": "Tailoring reagents", "kind": "recipe", "limit": 25}
+    seen = []
+    offset = 0
+    while True:
+        page = tools.call(ctx, "kb_search", {**args, "offset": offset})
+        seen.extend(x["id"] for x in page["results"])
+        assert page["matched_terms"] == "all" and page["returned"] == len(page["results"])
+        if page["next_offset"] is None:
+            break
+        assert page["returned"] == 25 and page["next_offset"] == len(seen)
+        offset = page["next_offset"]
+    assert len(set(seen)) == len(seen) == page["total"] > 25
+    beyond = tools.call(ctx, "kb_search", {**args, "offset": len(seen)})
+    assert beyond["matched_terms"] == "all" and beyond["results"] == []
+    fallback = tools.call(ctx, "kb_search", {**args, "query": "tailoring nonexistentxyz"})
+    assert fallback["matched_terms"] == "any" and fallback["total"]
+
+
+def test_a_byte_trimmed_search_resumes_from_its_actual_last_source():
+    out = {"results": [{"id": str(i), "snippet": "x" * 800} for i in range(25)], **tools.page_info(0, 25, 25)}
+    clipped = tools.fit(out, 5000)
+    assert 0 < clipped["returned"] == len(clipped["results"]) == clipped["next_offset"] < 25

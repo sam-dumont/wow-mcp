@@ -19,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
-from .. import ahsource, gearfit, storemodels
+from .. import ahsource, forever, gearfit, storemodels
 from .. import gear as gearmod
 from ..eventstore import generation_of
 from ..stores import (
@@ -147,6 +147,32 @@ def limit_arg(args: dict, default: int, cap: int = 200) -> int:
     except (TypeError, ValueError):
         raise ToolError("limit must be a whole number") from None
     return max(1, min(n, cap))
+
+
+OFFSET = {"type": "integer", "minimum": 0, "description": "Continue the same search from next_offset."}
+
+
+def offset_arg(args: dict) -> int:
+    offset = args.get("offset", 0)
+    if type(offset) is not int or offset < 0 or offset > 2**63 - 1:
+        raise ToolError("offset must be a non-negative whole number within the supported range")
+    return offset
+
+
+def page_info(offset: int, returned: int, total: int | None) -> dict:
+    end = offset + returned
+    more = total is not None and end < total
+    info = {"offset": offset, "returned": returned, "total": total, "next_offset": end if more else None}
+    if more:
+        info["page_note"] = (f"Showing matches {offset + 1}–{end} of {total}. Continue with offset {end} "
+                             "and the same filters to check the remaining matches.")
+    return info
+
+
+def item_terms(query: str) -> list[str]:
+    """Word fragments for item labels. A player asking for bags also wants items named Bag."""
+    return [word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+            for word in query.casefold().split()]
 
 
 def time_range(args: dict, default_days: int | None) -> tuple[datetime | None, datetime | None]:
@@ -1008,8 +1034,12 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     player's own, or on a shared install anyone's scans of the character's
     ruleset and faction (wowstats.ahshared). Nothing from Blizzard's API."""
     start, end = time_range(args, 30)
-    limit = limit_arg(args, 20, 100)
     want = (args.get("item") or "").strip().lower()
+    limit = limit_arg(args, 100 if want else 20, 100)
+    offset = offset_arg(args)
+    order = args.get("sort", "name")
+    if order not in ("name", "highest_price", "lowest_price"):
+        raise ToolError("sort must be name, highest_price or lowest_price")
     # One row per item, house and scan day, like the page's price list
     # (views.price_rows): within a day the shipper only sends wider numbers
     # (rev+1), so min/max over every rev is the newest rev's. Raw events
@@ -1037,12 +1067,30 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
         if rows or args.get("char") or ctx.default_char:
             char = resolve_char(ctx, args)
         house, rows = ahshared.for_character(ctx.store.events, char, rows) if char else ahshared.one_house(rows, None)
+    # Keep every day for each matching key, even if an old shipper omitted the name.
+    # A full house has tens of thousands of suffix keys. A bag query needs only the matching histories.
+    def key_of(row):
+        return str(row.get("item_id") or row.get("item_key") or "")
+
+    histories = rows
+    if want:
+        words = item_terms(want)
+        if want.isdecimal():
+            matches = {want}
+        else:
+            matches = set()
+            for row in rows:
+                key = key_of(row)
+                if key in matches:
+                    continue
+                label = row.get("item_name") or (forever.item_name(key) if key.isdecimal() else None) or f"item {key}"
+                if all(w in label.lower() for w in words):
+                    matches.add(key)
+        histories = [row for row in rows if key_of(row) in matches]
     out = []
-    scans = [{**r, "_time": r.get("t")} for r in rows]
+    scans = [{**r, "_time": r.get("t")} for r in histories]
     for key, d in storemodels.prices(scans, calendar_day=True).items():
-        name = d["price_item"] or f"item {key}"
-        if want and want not in name.lower() and want != key:
-            continue
+        name = d["price_item"] or forever.item_name(key) or f"item {key}"
         p, hi = opt_num(d["price_latest_copper"]), opt_num(d["price_latest_high_copper"])
         out.append({"item": name, "item_id": opt_num(d["item_id"]), "latest": gold(p), "latest_copper": p,
                     "latest_high": gold(hi), "latest_day": d["price_latest_day"],
@@ -1051,11 +1099,18 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
                     # NULL with one scan day (the metric's min_evidence), as it was.
                     "change_vs_first": gold(d["price_change_copper"]) if d["price_change_copper"] is not None
                     else None})
-    out.sort(key=lambda d: d["item"])
-    note = None if out else "No matching Auctionator prices. Select a ruleset and faction to query a specific house."
+    out.sort(key=lambda d: (d["item"].lower() != want, d["item"].lower(), d["item_id"] or 0))
+    if order != "name":
+        out.sort(key=lambda d: d["latest_copper"], reverse=order == "highest_price")
+    note = None
+    if not rows:
+        note = "No scan available for the selected house and time range. Check the house or widen the dates."
+    elif not out:
+        note = "This house has scans in the requested range. No item matched the search in those scans."
     # No scan of the house at all: the count is unknown, never 0 (a scan with nothing matching is 0).
-    return {"char": char, "items": out[:limit], "total": len(out) if rows else None, "note": note,
-            "house": house or None,
+    page = out[offset:offset + limit]
+    return {"char": char, **page_info(offset, len(page), len(out) if rows else None),
+            "items": page, "note": note, "sort": order, "house": house or None,
             "prices": "lowest minimum buyout seen that day, per unit"}
 
 
@@ -1261,19 +1316,23 @@ COUNTS_UNLOCK = ("Counts come with a newer shipper: it updates itself within 2 h
                  "line on your start page.")
 
 
-def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: datetime | None = None) -> dict:
+def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: datetime | None = None,
+                     offset: int = 0) -> dict:
     """The inventory tool's answer from gear.newest_bags' read: one row per
     item (gear.held_items) matching `want` (part of a name, or an id), when
     each container was read, and what to do when the counts or the bank are
     missing or old."""
     if held is None:
-        return {"items": [], "total_items": None, "counts_known": False, "bags_at": None, "bank_at": None,
+        return {**page_info(offset, 0, None), "items": [], "total_items": None,
+                "counts_known": False, "bags_at": None, "bank_at": None,
                 "note": "no bags read yet (feed wow-bags, from Altoholic or Syndicator): unknown, not 0",
                 "unlock": gearmod.SHEET_UNLOCK}
     want = (want or "").strip().lower()
+    terms = item_terms(want)
     rows = [r for r in gearmod.held_items(held)
-            if not want or want == str(r["item_id"]) or want in (r["name"] or "").lower()]
-    rows.sort(key=lambda r: ((r["name"] or "~").lower(), r["item_id"]))
+            if (want == str(r["item_id"]) if want.isdecimal() else all(w in (r["name"] or "").casefold()
+                                                                       for w in terms))]
+    rows.sort(key=lambda r: ((r["name"] or "").casefold() != want, (r["name"] or "~").casefold(), r["item_id"]))
     for r in rows:
         r["name"] = r["name"] or f"item {r['item_id']}"
     at = held.get("at") or {}
@@ -1288,7 +1347,8 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
                      "open the bank in game to check them")
     if not rows:
         notes.append(f"nothing matching {want!r} in the bags or the bank" if want else "the bags and bank are empty")
-    out = {"items": rows[:limit], "total_items": len(rows), "counts_known": known,
+    page = rows[offset:offset + limit]
+    out = {**page_info(offset, len(page), len(rows)), "items": page, "total_items": len(rows), "counts_known": known,
            # Each container's own read; `as_of` (the newest event read) the server adds.
            "bags_at": iso(when["bags"]) if when["bags"] else None,
            "bank_at": iso(when["bank"]) if when["bank"] else None,
@@ -1303,7 +1363,8 @@ def t_inventory(ctx: Ctx, args: dict) -> dict:
     gear.held_rows), with counts from a shipper that sends them."""
     char = resolve_char(ctx, args)
     held = gearmod.newest_bags(gearmod.held_rows(one_row(ctx.store), cf(char)))
-    return {"char": char, **inventory_answer(held, args.get("item") or "", limit_arg(args, 50, 200))}
+    return {"char": char, **inventory_answer(held, args.get("item") or "", limit_arg(args, 50, 200),
+                                             offset=offset_arg(args))}
 
 
 def _gear_inputs(ctx: Ctx, char: str) -> dict:
@@ -1875,19 +1936,24 @@ TOOLS: tuple[Tool, ...] = (
          t_players),
     Tool("prices", "Auction scans",
          "Prices from Auctionator scans of the character's ruleset and faction (the player's own, or on a shared "
-         "server anyone's): latest, min and max over the range, change since the first scan.",
+         "server anyone's): latest, min and max over the range, change since the first scan. For the most or least "
+         "expensive matches, sort the whole search by price. Follow next_offset to inspect further variants.",
          schema({"char": CHAR, "ruleset": {"type": "string", "description": "Auction ruleset for an explicit house."},
                  "faction": {"type": "string", "enum": ["Alliance", "Horde", "Neutral", "Unknown"],
                              "description": "Auction house on the selected ruleset."},
                  "item": {"type": "string", "description": "Part of an item name, or an item id."},
-                 "since": SINCE, "until": UNTIL, "limit": lim(20, 100)}), t_prices),
+                 "sort": {"type": "string", "enum": ["name", "highest_price", "lowest_price"],
+                          "description": "Order all matches by name or latest unit buyout before paging."},
+                 "since": SINCE, "until": UNTIL,
+                 "limit": {**lim(20, 100), "description": "Rows per page. Default 100 with an item filter, else 20."},
+                 "offset": OFFSET}), t_prices),
     Tool("inventory", "Bags and bank",
          "What the character holds in its bags and bank, with counts: per item the count in the bags, in the bank "
          "and the total, and when each container's contents were observed in the save (`note` "
          "says when that is old). `counts_known` false: the IDs only, `unlock` says how to get counts. For 'do I "
          "have X', 'how many X', 'what's in my bank'.",
          schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
-                 "limit": lim(50)}), t_inventory),
+                 "limit": lim(50), "offset": OFFSET}), t_inventory),
     Tool("gear", "Gear upgrades",
          "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
          "Per slot the worn item and its standing "
@@ -2080,6 +2146,9 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
         keep = max(1, len(big) - max(1, len(big) // 4))
         cut[path] = cut.get(path, 0) + len(big) - keep
         del big[keep:]
+        # A clipped KB search page must resume at the first unsent source.
+        if path == "results" and "next_offset" in out:
+            out.update(page_info(out["offset"], keep, out["total"]))
 
     def clip(v):
         if isinstance(v, dict):

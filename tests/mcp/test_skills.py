@@ -35,6 +35,9 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "party", "next", "note", "constants", "pve", "pvp", "flb", "pawn", "level",
           # professions
           "gold", "unpriced", "route", "why_incomplete", "mats", "trainer_ranks", "crafted_gear", "unlock",
+          "margin_after_cut_copper", "cash_for_materials_copper", "unverified_access", "matches",
+          # pagination
+          "next_offset",
           # gear, class_guide, analysis_progress
           "buy_now", "train", "cost_from", "cost_basis", "resumes"}
 

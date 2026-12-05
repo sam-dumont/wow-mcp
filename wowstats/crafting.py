@@ -63,6 +63,16 @@ def reference() -> dict:
                 pats.setdefault(int(spell), []).append(int(item))
             obs = p.parent / "kb" / "professions" / "learning.json" if p else None
             _ref["_observations"] = json.loads(obs.read_text()) if obs and obs.exists() else {}
+            favor = obs.with_name("favor.json") if obs else None
+            merchants = {}
+            if favor and favor.exists():
+                offers = json.loads(favor.read_text())
+                for vendor in offers["vendors"]:
+                    for item, cost in vendor["offers"].items():
+                        merchants[int(item), vendor["side"]] = {
+                            **{k: vendor[k] for k in ("npc_id", "npc", "area", "x", "y")},
+                            "price": f"{cost} Merchant's Favor", "source": offers["source"], "via": "foreverdb"}
+            _ref["_favor"] = merchants
             _ref["_teaches"] = pats
             _ref["_bop"] = set(_ref.get("bop") or [])
         return _ref
@@ -120,6 +130,7 @@ class Who:
     listings: dict = field(default_factory=dict)  # current items from ahsource.on_sale
     money: int | None = None
     goal: dict | None = None  # ahsource.mount_left
+    auction_faction: str | None = None
 
     def knows(self, line: int, spell) -> bool | None:
         got = self.known.get(line)
@@ -175,7 +186,7 @@ def who_from(sheet: dict, held: dict | None, market: dict | None) -> Who:
                bank_days=bank_days, ids=ids, ids_by_place=ids_by_place, prices=mk.get("latest"),
                listings=mk.get("items") or {},
                money=mk.get("money_copper"),
-               goal=mk.get("mount"))
+               goal=mk.get("mount"), auction_faction=(mk.get("scan") or {}).get("faction"))
 
 
 # The slot an Enchanting recipe enchants, as its own name says it ("Enchant
@@ -357,6 +368,74 @@ def mats_summary(rows: list[dict], who: Who) -> dict:
     return {"cost_copper": cost, "items": len(rows), "covered": covered,
             "counts_known": all(r["buy"] is not None for r in rows),
             "unpriced": [r["name"] for r in unpriced], "oldest_price_days": max(ages) if ages else None}
+
+
+def _material_quotes(reagents, who: Who) -> tuple[list[dict], int | None]:
+    mats = []
+    for iid, qty in reagents:
+        unit = unit_price(iid, who) or {}
+        mats.append({"item_id": iid, "item": name(iid), "count": qty, "unit_copper": unit.get("copper"),
+                     "total_copper": qty * unit["copper"] if unit else None, "source": unit.get("from"),
+                     "seen_day": unit.get("seen_day")})
+    amounts = [m["total_copper"] for m in mats]
+    return mats, sum(amounts) if amounts and None not in amounts else None
+
+
+def _subcraft_quotes(r: dict, who: Who, mats: list[dict]) -> tuple[list[dict], int | None]:
+    """Make cheaper intermediates with known recipes. Price whole batches, with no credit for surplus."""
+    cheaper = {}
+    needed = dict(r["r"])
+    for spell in who.known.get(r["p"]) or ():
+        sub = recipe(spell) or {}
+        material = sub.get("i")
+        if material not in needed or material == r["i"]:
+            continue
+        batches = math.ceil(needed[material] / sub["n"])
+        inputs, cost = _material_quotes([(i, n * batches) for i, n in sub["r"]], who)
+        if cost is not None and (material not in cheaper or cost < cheaper[material]["cost_copper"]):
+            cheaper[material] = {"item_id": material, "spell_id": spell, "crafts": batches, "materials": inputs,
+                                 "cost_copper": cost}
+    alternatives, costs = [], []
+    for mat in mats:
+        direct = mat["total_copper"]
+        sub = cheaper.get(mat["item_id"])
+        if sub and (direct is None or sub["cost_copper"] < direct):
+            alternatives.append(sub)
+            costs.append(sub["cost_copper"])
+        else:
+            costs.append(direct)
+    return alternatives, sum(costs) if alternatives and None not in costs else None
+
+
+def craft_quote(r: dict, who: Who, target: int) -> dict:
+    """One craft at direct reagent prices. Owned stacks reduce the shopping bill only."""
+    mats, full = _material_quotes(r["r"], who)
+    alternatives, made = _subcraft_quotes(r, who, mats)
+    led = Ledger(who)
+    shopping = [led.row(iid, qty)["cost_copper"] for iid, qty in r["r"]]
+    cash = sum(shopping) if None not in shopping else None
+    iid, count = r["i"], r["n"]
+    sale = ah_price(iid, who) if iid not in reference()["_bop"] else None
+    gross = sale["price_copper"] * count if sale else None
+    # Auctionator's faction-house crafting estimate (AfterAHCut = 0.95), in whole copper.
+    proceeds = gross * 95 // 100 if gross is not None and who.auction_faction in ("Alliance", "Horde") else None
+    rank, cap = who.ranks[r["p"]], who.caps.get(r["p"])
+    yellow, grey = r["y"], r["g"]
+    stop = min(target, grey, cap or target)
+    exp = crafts_between(rank, stop, yellow, grey) if rank < stop else None
+    pct = round(100 * chance(rank, yellow, grey), 1) if cap is None or rank < cap else 0
+    quote = {"output_count": count, "materials": mats, "materials_copper": full, "cash_for_materials_copper": cash,
+            "ask_unit_copper": sale["price_copper"] if sale else None, "ask_seen_day": (sale or {}).get("seen_day"),
+            "in_recent_scan": iid in who.listings, "after_cut_copper": proceeds,
+            "gross_margin_copper": gross - full if gross is not None and full is not None else None,
+            "margin_after_cut_copper": proceeds - full if proceeds is not None and full is not None else None,
+            "yellow": yellow, "grey": grey, "skill_up_pct_now": pct, "skill_to": stop if exp else None,
+            "expected_crafts": math.ceil(exp) if exp else None}
+    if alternatives:
+        quote.update(make_reagents=alternatives, materials_with_subcrafts_copper=made,
+                     gross_margin_with_subcrafts_copper=gross - made if None not in (gross, made) else None,
+                     margin_with_subcrafts_after_cut_copper=proceeds - made if None not in (proceeds, made) else None)
+    return quote
 
 
 def _book_recipe(spell: int, crafts: int, led: Ledger, made_here: dict[int, int] | None = None) -> list[dict]:
@@ -670,7 +749,8 @@ def recipe_state(line: int, spell: int, who: Who) -> dict:
         drop = (observed.get("pattern_drop") or {}).get(str(p))
         if drop:
             paths.append({**pattern, "kind": "drop", **drop})
-        merchant = (observed.get("pattern_merchant", {}).get(str(p)) or {}).get(who.side)
+        merchant = (observed.get("pattern_merchant", {}).get(str(p)) or {}).get(who.side) or ref["_favor"].get(
+            (p, who.side))
         if merchant:
             paths.append({**pattern, "kind": "currency_vendor", **merchant})
     if trainer:
@@ -932,7 +1012,7 @@ def action_text(p: dict, who: Who) -> str:
         if kind in ("ah", "vendor"):
             return f"Buy {rs['pattern']} from " + ("the auction house." if kind == "ah" else "its vendor.")
         if rs.get("pattern_bop"):
-            return f"Look for {rs['pattern']} in game. Its drop source is unverified."
+            return f"The available sources haven't identified where to obtain {rs['pattern']}."
         if rs.get("pattern"):
             return f"Check the auction house for {rs['pattern']}."
     return "Check the recipe in your profession window."
