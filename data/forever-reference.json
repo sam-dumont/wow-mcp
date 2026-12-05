@@ -16,7 +16,7 @@
   "client_tables": {
    "via": "wago.tools",
    "product": "wowf",
-   "build": "1.60.1.71139",
+   "build": "1.60.1.71309",
    "tables": [
     "AreaTable",
     "Map",
