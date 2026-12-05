@@ -118,9 +118,13 @@ def test_verdicts_weigh_more_than_xp(priest):
         assert b["value"] in ("high", "some", "none") and b["verdict"] and b["why"]
         assert "questing" not in b["verdict"]
     bfd = v["Blackfathom Deeps"]
-    # The current drop rates give this priest 6.8 expected points per clear.
-    assert bfd["gain"]["known_gain_per_clear"] >= priest["gear_score"] * V.HIGH_GAIN_SHARE / 100
-    assert bfd["verdict"] == "worth a loop for gear" and "missing drop upgrade" in bfd["why"]
+    # Its drops decide, not its XP: a loop for gear when a clear is expected to bring HIGH_GAIN_SHARE of what
+    # the priest wears, else only with a group. Which side it falls on moves with ForeverDB.net's drop rates
+    # (2.4 points a clear on 2026-12-03's data, 6.8 on 12-04's), so it is read from the panel's own figure.
+    loop = bfd["gain"]["known_gain_per_clear"] >= priest["gear_score"] * V.HIGH_GAIN_SHARE / 100
+    assert (bfd["verdict"], bfd["value"]) == (("worth a loop for gear", "high") if loop
+                                              else ("only if a group is going", "some"))
+    assert "missing drop upgrade" in bfd["why"]
     # Nothing left: the plain "done".
     g = copy.deepcopy(priest)
     g["dungeon_loot"] = {}
@@ -197,8 +201,12 @@ def test_places_come_from_the_guides_not_a_guess(priest):
     # Gershala Nightwhisper in Auberdine (the Darkshore guide's point): the
     # Felwood map's rectangle holds that spot too, and isn't the answer.
     assert q["starts"][0]["zone"] == "Darkshore"
-    # Gear makes the trip worthwhile. Pick up the open quest before entering.
-    assert bfd["next"] == {"do": "pickup", "quest_id": q["quest_id"], "name": q["name"]}
+    # Worth a loop for gear (test_verdicts_weigh_more_than_xp): pick up the open quest before entering. Only if
+    # a group is going: join one, at the guides' entrance.
+    if bfd["value"] == "high":
+        assert bfd["next"] == {"do": "pickup", "quest_id": q["quest_id"], "name": q["name"]}
+    else:
+        assert bfd["next"] == {"do": "join", "where": bfd["entrance"]["zone"]}
 
 
 def test_unmet_prerequisites_block_a_quest(priest):
