@@ -352,30 +352,38 @@ class KB:
         return " ".join('"' + w.replace('"', "") + '"' for w in words[:12])
 
     def search(self, query: str, kind: str | None = None, limit: int = 8, scope: str | None = None) -> list[dict]:
+        return self.search_page(query, kind, limit, scope)["results"]
+
+    def search_page(self, query: str, kind: str | None = None, limit: int = 8, scope: str | None = None,
+                    offset: int = 0) -> dict:
         m = self._match(query)
         if not m:
-            return []
-        limit = max(1, min(int(limit or 8), 20))
+            return {"results": [], "total": 0, "matched_terms": "all"}
+        limit = max(1, min(int(limit or 8), 25))
         with self.lock:
-            sql = ("SELECT d.id, d.kind, d.title, snippet(fts, 1, '[', ']', ' ... ', 24), d.source, d.label, d.url, "
-                   "d.source_type, d.date, d.confidence, d.scope, d.last_verified FROM fts "
-                   "JOIN docs d ON d.rowid = fts.rowid WHERE fts MATCH ?")
+            source = " FROM fts JOIN docs d ON d.rowid = fts.rowid WHERE fts MATCH ?"
             args: list = [m]
             if kind:
-                sql += " AND d.kind = ?"
+                source += " AND d.kind = ?"
                 args.append(kind)
             if scope:
-                sql += " AND d.scope = ?"
+                source += " AND d.scope = ?"
                 args.append(scope)
-            sql += " ORDER BY bm25(fts, 4.0, 1.0) LIMIT ?"
-            args.append(limit)
-            rows = self.db.execute(sql, args).fetchall()
-            if not rows and " " in m:  # nothing with every word: any word
+            count = "SELECT COUNT(*)" + source
+            total = self.db.execute(count, args).fetchone()[0]
+            matched_terms = "all"
+            if not total and " " in m:
                 args[0] = " OR ".join(m.split(" "))
-                rows = self.db.execute(sql, args).fetchall()
-        return [{"id": r[0], "kind": r[1], "title": r[2], "snippet": r[3], "source": r[4], "label": r[5],
-                 "url": r[6], "source_type": r[7], "date": r[8], "confidence": r[9], "scope": r[10],
-                 "last_verified": r[11]} for r in rows]
+                matched_terms = "any"
+                total = self.db.execute(count, args).fetchone()[0]
+            sql = ("SELECT d.id, d.kind, d.title, snippet(fts, 1, '[', ']', ' ... ', 24), d.source, d.label, d.url, "
+                   "d.source_type, d.date, d.confidence, d.scope, d.last_verified" + source
+                   + " ORDER BY (d.title = ? COLLATE NOCASE) DESC, bm25(fts, 4.0, 1.0), d.id LIMIT ? OFFSET ?")
+            rows = self.db.execute(sql, [*args, query.strip(), limit, offset]).fetchall()
+        return {"results": [{"id": r[0], "kind": r[1], "title": r[2], "snippet": r[3], "source": r[4],
+                             "label": r[5], "url": r[6], "source_type": r[7], "date": r[8], "confidence": r[9],
+                             "scope": r[10], "last_verified": r[11]} for r in rows],
+                "total": total, "matched_terms": matched_terms}
 
     def get(self, ids: list[str], cap: int = 4000) -> list[dict]:
         out = []
@@ -418,6 +426,55 @@ def packaged() -> tuple[list[dict], dict]:
     meta = {"polestar": d.get("polestar"), "forever_db": d.get("forever_db"),
             "ui_map": {int(k): tuple(v) for k, v in (d.get("ui_map") or {}).items()}}
     return d.get("docs") or [], meta
+
+
+def with_craft_docs(items: list[dict]) -> list[dict]:
+    """Index the craft reference alongside the short item entries, even with live DB2 downloads off."""
+    from wowstats import crafting
+
+    ref = crafting.reference()
+    build = ref.get("source", {}).get("client_tables", {}).get("build")
+    if not build:
+        return items
+    related = {}
+    docs = []
+    for spell, r in ref["recipes"].items():
+        ident = f"recipe:{spell}"
+        title = r.get("name") or f"Spell {spell}"
+        profession = crafting.NAMES[r["p"]]
+        mats = ", ".join(f"{n} × {crafting.name(i)} ({i})" for i, n in r["r"])
+        parts = [f"{profession} spell {spell}.", f"Yellow at {r['y']}, grey at {r['g']}.", f"Reagents: {mats}."]
+        if iid := r.get("i"):
+            parts.append(f"Creates {r['n']} × {crafting.name(iid)} (item {iid}).")
+            related.setdefault(iid, []).append(ident)
+        for pattern in ref["_teaches"].get(int(spell), []):
+            rank = ref["patterns"][str(pattern)][1]
+            need = f" requires {profession} {rank}" if rank else ""
+            parts.append(f"{crafting.name(pattern)} (item {pattern}){need}.")
+            related.setdefault(pattern, []).append(ident)
+            if (pattern, "Alliance") in ref["_favor"] or (pattern, "Horde") in ref["_favor"]:
+                parts.append(f"Recorded Merchant's Favor vendors: favor:{pattern}.")
+        docs.append({"id": ident, "kind": "recipe", "title": title, "body": " ".join(parts),
+                     "source": f"Forever client tables {build} (SkillLineAbility, SpellReagents, SpellEffect, "
+                               "ItemSparse)",
+                     "label": "game data", "url": f"https://wago.tools/db2/SkillLineAbility?build={build}",
+                     "source_type": "Forever client tables", "scope": "forever", "confidence": "high"})
+    # A lookup by item ID can go straight to the recipe, including when this item teaches it.
+    indexed = []
+    for d in items:
+        if d["kind"] == "item" and (key := d["id"].removeprefix("item:")).isdecimal() and int(key) in related:
+            d = {**d, "body": d["body"] + " Craft reference: " + ", ".join(related[int(key)]) + "."}
+        indexed.append(d)
+    offers = {}
+    for (iid, side), w in ref["_favor"].items():
+        offers.setdefault(iid, []).append(f"{side}: {w['npc']} in {w['area']} ({w['x']}, {w['y']}), {w['price']}.")
+    for iid, lines in offers.items():
+        source = next(ref["_favor"][iid, s]["source"] for s in ("Alliance", "Horde") if (iid, s) in ref["_favor"])
+        docs.append({"id": f"favor:{iid}", "kind": "vendor", "title": crafting.name(iid), "body": " ".join(lines),
+                     "source": "Data from ForeverDB.net (https://foreverdb.net)", "url": source,
+                     "source_type": "recorded vendor offers", "scope": "forever", "confidence": "high",
+                     "label": "vendor observation"})
+    return indexed + docs
 
 
 def notes() -> list[dict]:
@@ -664,7 +721,7 @@ def build(env: dict | None = None, game: GameTables | None = None) -> KB:
     research, refused = research_records()
     meta["rules"], meta["rules_refused"] = rules, bad + refused
     meta["research"] = research_summary()
-    docs = docs + notes() + rule_docs_of(rules) + research_docs() + research
+    docs = with_craft_docs(docs) + notes() + rule_docs_of(rules) + research_docs() + research
     if game is None:
         from wowstats.upstream import PRODUCT, WAGO_URL, allow
 

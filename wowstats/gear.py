@@ -1771,7 +1771,7 @@ def gates(at: int, level: int, sources: list[dict]) -> list[dict]:
                 kind = "trainer_recipe"
             out.append({"kind": kind,
                         "profession": s.get("profession"), "need": s.get("pattern_item_id"), "have": None})
-        elif s.get("known") is None and s.get("skill") is None:
+        elif s.get("known") is None and (s.get("skill") is None or s["your_rank"] >= s["skill"]):
             out.append({"kind": "check_recipe", "profession": s.get("profession"), "need": None, "have": None})
     return out
 

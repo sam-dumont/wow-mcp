@@ -66,3 +66,97 @@ def test_latest_keeps_an_old_price_with_its_day():
     assert got[4306]["price_copper"] == 120 and got[4306]["seen_day"] == "2026-11-20"
     assert got[2592]["days_ago"] >= 20  # gone from on_sale, still a price for a craft
     assert ahsource.latest(rows, "Horde", now) == {}
+
+
+def test_resale_at_226_values_owned_bolts_and_compares_actual_bag_variants(ctx, monkeypatch):
+    sheet = {"professions": [{"skill_id": 197, "rank": 226, "max_rank": 300, "max_rank_from": "sheet"}],
+             "recipes": [{"profession": "Tailoring", "known": [12079, 3865]}], "faction": "Alliance"}
+    prices = {i: {"price_copper": c, "seen_day": "2026-12-05", "days_ago": 0}
+              for i, c in ((10051, 18700), (4339, 2786), (4338, 500), (14468, 4503),
+                           (254074, 11300), (254073, 49500), (14048, 2783), (9210, 6467), (14227, 9696))}
+    g = {"early": None, "sheet": sheet, "held": {"counts": {"bags": {4339: 3}, "bank": {}}},
+         "market": {"scan": {"day": "2026-12-05", "faction": "Alliance", "ruleset": "PvE"},
+                    "latest": prices, "items": prices}}
+    monkeypatch.setattr(tools, "_gear_inputs", lambda *args: g)
+
+    def call(item):
+        out = tools.call(ctx, "professions", {"char": fakes.CHAR, "profession": "Tailoring", "target": 240,
+                                              "compare_sales": True, "item": item})
+        return out["professions"][0]
+
+    red = call("10051")
+    q = red["item"]["quote"]
+    assert q["cash_for_materials_copper"] == 2 * 2786 + 4100
+    assert (q["materials_copper"], q["after_cut_copper"], q["margin_after_cut_copper"]) == (18030, 17765, -265)
+    assert (q["materials_with_subcrafts_copper"], q["margin_with_subcrafts_after_cut_copper"]) == (16600, 1165)
+    assert (q["yellow"], q["grey"], q["skill_up_pct_now"], q["expected_crafts"]) == (210, 240, 46.7, 98)
+    assert red["sale_comparison"]["known"][0]["spell_id"] == 12079
+    cord = red["sale_comparison"]["to_learn"][0]
+    assert (cord["item"], cord["learning"]["copper"], cord["margin_after_cut_copper"],
+            cord["expected_crafts"]) == ("Ghostweave Cord", 11300, 14730, 16)
+    plain = call("Mageweave Bag")["item"]
+    assert plain["item_id"] == 10050 and {m["item_id"] for m in plain["matches"]} >= {10050, 10051, 254035}
+    assert "matches" in call("mageweave")["item"]
+    search = {"char": fakes.CHAR, "profession": "Tailoring", "target": 240, "compare_sales": True,
+              "item": "mage weave bags", "limit": 1}
+    first = tools.call(ctx, "professions", search)["professions"][0]
+    later = tools.call(ctx, "professions", {**search, "offset": 1})["professions"][0]
+    assert first["item"]["next_offset"] == 1 and later["item"]["matches"] != first["item"]["matches"]
+    assert first["sale_comparison"]["pages"]["to_learn"]["next_offset"] == 1
+    assert first["sale_comparison"]["to_learn"] != later["sale_comparison"]["to_learn"]
+    assert first["sale_comparison"]["counts"]["unverified_access"] > 0
+    rune = call("Runecloth Bag")["item"]
+    assert (rune["needs_skill"], rune["quote"]["yellow"], rune["quote"]["grey"]) == (215, 230, 260)
+    assert rune["quote"]["margin_after_cut_copper"] is None
+    pattern = call("Runecloth Reagent Bag")["item"]["recipe"]["selected"]
+    assert (pattern["npc"], pattern["price"], pattern["kind"]) == (
+        "Mivin Shadowweave", "60 Merchant's Favor", "currency_vendor")
+    assert pattern["source"].startswith("https://foreverdb.net/")
+    from wowstats.mcp import proftools
+
+    monkeypatch.setattr(proftools, "_crafted_gear", lambda *args: [])
+    route_args = {"char": fakes.CHAR, "profession": "Tailoring", "target": 240}
+    route = tools.call(ctx, "professions", route_args)["professions"][0]
+    assert route["route"]["crafts"] and route["sale_comparison"]["to_learn"][0]["item"] == "Ghostweave Cord"
+    resume = route["sale_comparison"]["continue_with"]
+    more = tools.call(ctx, "professions", resume)["professions"][0]["sale_comparison"]
+    assert more["pages"]["to_learn"]["offset"] == len(route["sale_comparison"]["to_learn"])
+    g["market"] = None
+    outage = tools.call(ctx, "professions", {**route_args, "compare_sales": True})["auction_house"]
+    assert outage["state"] == "unavailable" and "Retry" in outage["unlock"]
+
+
+def test_quote_respects_yield_soulbinding_and_unknown_house():
+    from wowstats import crafting
+
+    who = crafting.Who(ranks={197: 200}, prices={10051: {"price_copper": 1000}})
+    r = {"p": 197, "r": [[2604, 2]], "i": 10051, "n": 3, "y": 205, "g": 215}
+    q = crafting.craft_quote(r, who, 240)
+    assert q["gross_margin_copper"] == 2900 and q["after_cut_copper"] is None
+    assert q["skill_to"] == 215 and q["cash_for_materials_copper"] is None
+    who.prices[253981] = {"price_copper": 1500}
+    assert crafting.craft_quote({**r, "i": 253981}, who, 240)["gross_margin_copper"] is None
+
+
+def test_price_pages_reach_every_variant_and_exact_name_ranks_first(ctx, monkeypatch):
+    from wowstats import ahshared
+
+    def scan(name, item):
+        return {"item_name": name, "item_id": item, "item_key": str(item), "scan_day": "2026-12-05",
+                "ruleset": "PvE", "faction": "Alliance", "t": "2026-12-05T00:00:00Z", "price_copper": 100}
+
+    rows = [scan("Mageweave Bag", 10050), scan("Red Mageweave Bag", 10051), scan("Mageweave Reagent Bag", 254035)]
+    rows[1]["price_copper"] = 18700
+    rows += [scan(f"Another Mageweave Bag {i}", 300000 + i) for i in range(35)]
+    monkeypatch.setattr(ahshared, "scans", lambda *a, **kw: rows)
+    args = {"ruleset": "PvE", "faction": "Alliance", "limit": 30, "item": "mageweave bag"}
+    page = tools.call(ctx, "prices", args)
+    assert page["total"] == 38 and page["items"][0]["item_id"] == 10050 and page["next_offset"] == 30
+    rest = tools.call(ctx, "prices", {**args, "offset": page["next_offset"]})
+    assert rest["next_offset"] is None and 10051 in [i["item_id"] for i in rest["items"]]
+    assert len({i["item_id"] for i in page["items"] + rest["items"]}) == 38
+    args.pop("limit")
+    all_bags = tools.call(ctx, "prices", {**args, "item": "mage weave bags"})
+    assert all_bags["returned"] == all_bags["total"] == 38 and all_bags["next_offset"] is None
+    best = tools.call(ctx, "prices", {**args, "sort": "highest_price", "limit": 1})
+    assert best["items"][0]["item_id"] == 10051 and best["next_offset"] == 1 and best["page_note"]

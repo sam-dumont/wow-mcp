@@ -10,7 +10,8 @@ character knows, its bags and bank, and scans of its auction house. Don't search
 guide and don't write SQL for it.
 
 1. `professions` with `profession` (e.g. Tailoring) and `target` (the skill to reach; default the next
-   cap). Without `profession`: every crafting profession on the character sheet.
+   cap). When prices are available, a requested target includes a preview of resale alternatives.
+   Without `profession`: every crafting profession on the character sheet.
 2. Say the answer from its fields:
    - `gold`: quote its `line` as is (the total, against the purse); name what `unpriced` lists as having no
      price in our data.
@@ -19,10 +20,21 @@ guide and don't write SQL for it.
    - `mats`: per material what is held (bags, bank), what to buy, and where the price comes from.
    - `trainer_ranks`: the next rank to train, its cost and the trainers (with their `wowhead` links).
    - `crafted_gear`: the gear the skill opens, best gain first, craft or buy.
-3. One item, craft or buy: `professions` with `profession` and `item`.
-4. A material in detail: `inventory` with `item` for the counts, `prices` with `item` for the price
+3. For resale, profitable skill-ups or recovering material costs, call `professions` with
+   `compare_sales: true`, the profession and the requested target. Compare known recipes and recipes
+   to learn. Quote the one-time acquisition cost separately, including any Merchant's Favor.
+   The scan provides asking prices. `margin_after_cut_copper` assumes a faction-house sale and values
+   every direct reagent. `cash_for_materials_copper` is the shopping bill after using held stacks.
+   When a known intermediate recipe saves money, quote the margin with subcrafts as a second option.
+   Use the dated quotes and expected craft counts for the requested stretch. Check the per-group totals,
+   price gaps and `unverified_access` before calling a recipe the only option. Page with `offset` when needed.
+4. For one item, pass its exact name or item ID. A broad name can match several bags. Inspect
+   `matches` for variants. The item's quote gives yellow and grey skill thresholds from the Forever client.
+   For reference facts independent of a character sheet, use `kb_search` with `kind: recipe`, then
+   `kb_get` on its recipe or linked vendor ID.
+5. A material in detail: `inventory` with `item` for the counts, `prices` with `item` for the price
    history. Crafted gear against the other ways to the same slot: `gear` with `options` set to true.
-5. An `unlock` field says what the player does to fill a gap (counts, recipes, scans): say it as the next
+6. An `unlock` field says what the player does to fill a gap (counts, recipes, scans): say it as the next
    step. Gold against the riding goal: `mount_goal`.
 
 For a why, a change or an open question, the wow-analyst skill holds the method: load it too.

@@ -405,12 +405,13 @@ def t_kb_search(ctx: T.Ctx, args: dict) -> dict:
     if not q:
         raise T.ToolError("query is required")
     k = kb.shared(_env(ctx))
-    rows = k.search(q, args.get("kind") or None, limit=T.limit_arg(args, 8, 25), scope=args.get("scope") or None)
+    offset = T.offset_arg(args)
+    page = k.search_page(q, args.get("kind") or None, T.limit_arg(args, 8, 25), args.get("scope") or None, offset)
     if args.get("char"):  # an analysis lane: counted in its coverage
         from wowstats.analysis import drive
 
         drive.note_kb(_env(ctx), str(args["char"]).replace(" ", "-"))
-    return {"query": q, "results": rows,
+    return {"query": q, **page, **T.page_info(offset, len(page["results"]), page["total"]),
             "note": "Each result carries its source (url, source_type, date, confidence, scope: forever or "
                     "classic_fallback). Cite it; a Classic fallback is said to be one. kb_rule gives a static rule."}
 
@@ -539,11 +540,12 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "and scope (forever or classic_fallback).",
            S({"query": {"type": "string", "maxLength": 200, "description": "Words to search for."},
               "kind": {"type": "string", "maxLength": 20,
-                       "description": "One kind of document (spell, item, quest, npc, zone, talent, note...)."},
+                       "description": "One kind of document (recipe for reagents and skill thresholds, vendor for "
+                                      "Favor offers, spell, item, quest, npc, zone, talent, note...)."},
               "scope": {"type": "string", "enum": ["forever", "classic_fallback"],
                         "description": "Only Forever's own sources, or only the Classic ones used where Forever "
                                        "has none."},
-              "limit": T.lim(8, 25),
+              "limit": T.lim(8, 25), "offset": T.OFFSET,
               "char": {**CHAR, "description": "During an analysis run: the character, so the call counts in its "
                                               "coverage."}},
              ("query",)), t_kb_search, writes="counts"),
