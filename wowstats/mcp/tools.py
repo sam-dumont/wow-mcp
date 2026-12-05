@@ -2083,7 +2083,8 @@ def mcp_tools(ctx: Ctx) -> tuple[Tool, ...]:
 
 # The tools that answer from the knowledge base: each answer is a slice
 # (by query, class, spec, level, lane, week), and never more than KB_CHARS
-# characters of JSON (about 6,000 tokens), whatever the KB grows to. Past
+# characters of JSON (about 6,000 tokens), whatever the KB grows to, plus
+# the footnotes past their share (FOOTNOTE_CHARS). Past
 # it, fit() cuts lists, the side lists (TRIM_FIRST) before the answer's
 # own, and says what it cut. Citations and contradictions (TRIM_LAST) go
 # last of all: a statement's source ids and what the sources disagree on
@@ -2095,6 +2096,11 @@ KB_CHARS = 24_000
 # coverage) may take of KB_CHARS: the answer itself is cut to the rest
 # first, so what it says doesn't move with them (a coverage that reads
 # "unknown" when the store can't be read whole is shorter than "complete").
+# Footnotes longer than this ride on top rather than cutting the answer
+# again: measured 1,147 to 3,545 characters on class_meta across the
+# degraded setups (tests/degraded.py, 2026-12-05), so a second cut made an
+# unreadable ForeverDB change which news class_meta kept once the KB grew
+# (the refresh PR #535 failed on it).
 FOOTNOTE_CHARS = 1_500
 TRIM_FIRST = ("open_questions", "coming_up", "upcoming", "known", "weeks")
 TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides")
@@ -2233,8 +2239,6 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
             out = {**out, "coverage": cov}
     if name in KB_TEXT_TOOLS and isinstance(out, dict):
         out = {KB_TEXT_FIELD: KB_TEXT_NOTE, **out}
-    if name in KB_TOOLS and isinstance(out, dict):
-        out = fit(out)  # footnotes over their share: the whole answer still stays under KB_CHARS
     if name in OUTSIDER_TEXT_TOOLS and isinstance(out, dict):
         out = {OUTSIDER_FIELD: OUTSIDER_NOTE, **out}
     # Attach the shared scoring model to every answer that shows a score.

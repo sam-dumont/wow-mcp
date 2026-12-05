@@ -35,6 +35,7 @@ on:
       - data/gear-reference.json
       - data/forever-reference.json
       - data/class-reference.json
+      - data/spell-cooldowns.json
       - data/trainers-reference.json
       - data/craft-reference.json
       - data/kb-reference.json.gz
@@ -64,6 +65,7 @@ on:
       - data/gear-reference.json
       - data/forever-reference.json
       - data/class-reference.json
+      - data/spell-cooldowns.json
       - data/trainers-reference.json
       - data/craft-reference.json
       - data/kb-reference.json.gz

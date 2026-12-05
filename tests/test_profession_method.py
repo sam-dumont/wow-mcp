@@ -45,13 +45,15 @@ def crafts(a, b, y, g):
 
 
 def test_deposit_and_cut_follow_the_client_table():
-    # Red Mageweave Bag sells to a vendor for 25s: a 24 h listing at a faction house holds 12 two-hour spans at 5%.
-    assert crafting.vendor_sell(10051) == 2500
-    assert crafting.deposit(10051) == 2500 * 12 * 5 // 100 == 1500
-    assert crafting.deposit(10051, 2, "neutral", 2) == 2500 * 2 * 25 // 100
+    # Red Mageweave Bag at its vendor price (the client's SellPrice in the craft data): a 24 h listing at a
+    # faction house holds 12 two-hour spans at 5%.
+    v = crafting.vendor_sell(10051)
+    assert v == crafting.reference()["sell"]["10051"] > 0
+    assert crafting.deposit(10051) == v * 12 * 5 // 100
+    assert crafting.deposit(10051, 2, "neutral", 2) == v * 2 * 25 // 100
     who = crafting.Who(prices={10051: {"median_copper": 18700, "listed": 25}}, auction_faction="Alliance")
     sale = crafting.sale_value(10051, who)
-    assert (sale["proceeds_copper"], sale["ah_room"]) == (18700 - 935 - 1500, 7)  # 30% of 25 listed
+    assert (sale["proceeds_copper"], sale["ah_room"]) == (18700 - 935 - v * 12 * 5 // 100, 7)  # 30% of 25 listed
 
 
 def test_the_auction_house_takes_ten_at_most_and_a_vendor_the_rest():
@@ -59,8 +61,9 @@ def test_the_auction_house_takes_ten_at_most_and_a_vendor_the_rest():
     assert crafting.ah_room(10051, who) == 10
     back = crafting.resale(10051, who, 14)
     assert (back["ah"], back["vendor"]) == (10, 4)
-    assert back["copper"] == 10 * (18700 - 935 - 1500) + 4 * 2500
-    assert crafting.resale(10051, who, 3, already=10)["copper"] == 3 * 2500
+    v = crafting.vendor_sell(10051)
+    assert back["copper"] == 10 * (18700 - 935 - crafting.deposit(10051)) + 4 * v
+    assert crafting.resale(10051, who, 3, already=10)["copper"] == 3 * v
     # Unknown units listed: nothing goes to the auction house.
     assert crafting.ah_room(10051, crafting.Who(prices={10051: {"median_copper": 18700}})) == 0
 
@@ -76,8 +79,10 @@ def test_polestars_patterns_are_recipes_to_learn_with_their_price():
     w = who(listings={14504: {"price_copper": 11000, "seen_day": "2026-12-05"}})
     rt = crafting.route(TAILORING, 226, 300, w)
     got = {e["pattern_item_id"]: (e["copper"], e["kind"]) for e in rt["learn"] if e.get("pattern_item_id")}
-    # Runecloth Gloves and Cuffs from Polestar's vendors (1g 60s, 10g), Runecloth Shoulders on the auction house.
-    assert got == {14481: (16000, "vendor"), 254124: (100000, "vendor"), 14504: (11000, "ah")}
+    # Runecloth Gloves and Cuffs at Polestar's vendor prices, Runecloth Shoulders on the auction house.
+    pv = crafting.reference()["pattern_vendor"]
+    assert got == {14481: (pv["14481"]["copper"], "vendor"), 254124: (pv["254124"]["copper"], "vendor"),
+                   14504: (11000, "ah")}
     shoulders = rt["steps"][-1]
     assert shoulders["name"] == "Runecloth Shoulders" and shoulders["crafts"] > shoulders["crafts_expected"]
 
@@ -95,7 +100,7 @@ def test_the_route_takes_a_recipe_that_pays_for_itself():
     (learn,) = rt["learn"]
     assert (learn["pattern_item_id"], learn["copper"], learn["kind"]) == (254074, 11300, "ah")
     step = rt["steps"][0]
-    assert step["sell_ah"] == 4 and step["resale_copper"] == 4 * (49500 - 2475 - 3215)
+    assert step["sell_ah"] == 4 and step["resale_copper"] == 4 * (49500 - 2475 - crafting.deposit(254073))
 
 
 def test_a_pattern_that_costs_more_than_it_saves_is_dropped():
@@ -124,11 +129,14 @@ def test_a_profit_counts_in_full_up_to_five_crafts_a_point():
 
 
 def test_a_craft_costs_its_cast_time_at_the_players_gold_per_hour():
-    """The Runecloth Belt casts for 60 s (SpellMisc / SpellCastTimes): at 36s an hour a craft's time is worth
-    6 copper; without a measured rate, nothing."""
-    assert crafting.craft_s(BELT) == 60
-    assert crafting.time_copper(BELT, crafting.Who(gold_per_hour=3600)) == 60
+    """A craft's cast time (SpellMisc / SpellCastTimes, in the craft data) at the player's gold per hour; a
+    transmute waits for its cooldown; without a measured rate, nothing."""
+    cast = crafting.recipe(BELT)["c"] / 1000
+    assert crafting.craft_s(BELT) == cast > 0
+    assert crafting.time_copper(BELT, crafting.Who(gold_per_hour=3600)) == cast
     assert crafting.time_copper(BELT, crafting.Who()) == 0
+    iron_to_gold = crafting.recipe(11479)
+    assert crafting.craft_s(11479) == max(iron_to_gold["c"], iron_to_gold["cd"]) / 1000
     r = {"p": TAILORING, "y": 0, "g": 100, "r": [[14047, 1]], "i": 13856, "n": 1}
     cand = crafting._Cand(BELT, r, 0, 0, 100, {}, None, vendor=0, tc=60)
     cost, crafts = crafting._point_cost(cand, 90, crafting.Who(), 0)  # chance 1/10: 10 crafts
@@ -142,7 +150,8 @@ def test_the_route_says_its_hours_and_the_cash_it_needs():
                     {"spell": BELT, "crafts": 1, "materials_copper": 2000, "resale_copper": 0, "to": 250}],
           "learn": [{"spell": CORD, "copper": 300}], "train": [{"from": 235, "copper": 50}]}
     bolt = crafting.craft_s(18401)
-    assert crafting.route_seconds(rt) == 4 * 60 + 3 * bolt + 2 * crafting.craft_s(CORD) + 60
+    belt = crafting.craft_s(BELT)
+    assert crafting.route_seconds(rt) == 5 * belt + 3 * bolt + 2 * crafting.craft_s(CORD)
     # Before the first sale: 1000, then the cord's pattern, the rank due at 235 and its 500. Worst point: the
     # last step's 2000 on top of the 1850 out, less the 1200 the cords brought back.
     assert crafting.cash_needed(rt) == {"cash_before_first_sale_copper": 1850, "cash_peak_copper": 2650}

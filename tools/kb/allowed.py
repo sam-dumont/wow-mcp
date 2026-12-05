@@ -53,6 +53,7 @@ DATA = (
     "data/gear-reference.json",
     "data/kb-reference.json.gz",
     "data/class-reference.json",
+    "data/spell-cooldowns.json",
     "data/trainers-reference.json",
     "data/craft-reference.json",
     "data/dungeons/wings.json",
@@ -108,6 +109,12 @@ def is_data(path: str) -> bool:
     # A glob's * stays inside its folder: tests/data/deep/x.json is not on the list.
     return path in DATA or any(fnmatch.fnmatchcase(path, g) and path.count("/") == g.count("/")
                                for g in DATA_GLOBS)
+
+
+def may_change(path: str) -> bool:
+    """Whether the job may change `path` at all (its content rules apply after): every file any mode writes
+    is here (tests/test_kb_watch_stops.py checks each mode's writers)."""
+    return is_data(path) or path in LINES or path in VERSION_LINES or path in JSON_RULES
 
 
 def _same_but(pattern: str, a: str, b: str) -> bool:

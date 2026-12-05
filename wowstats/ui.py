@@ -1212,6 +1212,7 @@ class App:
             out = record.answers
         self._building.answers = out
         failed: list = []
+        scope = contextlib.ExitStack()
 
         def ask(what, *a):
             from wowstats.analysis import copies
@@ -1245,6 +1246,9 @@ class App:
             if only:
                 return out
             self.views.expire()  # nothing read before this build is reused in it
+            # The scans and each character's gear inputs read once for the
+            # whole build, let go when it ends (Views.build_scope).
+            scope.enter_context(self.views.build_scope())
             ask(self.api_chars)
             rows = self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]
             names = [c.get("char") for c in rows]
@@ -1318,6 +1322,7 @@ class App:
                             ask(self.model3d_answer, name, lv)
             return out
         finally:
+            scope.close()
             self._building.answers = None
             if not only:
                 self.prebuilt.failed = failed

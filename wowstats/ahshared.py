@@ -54,6 +54,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -261,7 +262,58 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
         confirmed = f'(house_from:="auctionator_key" or faction:="{NEUTRAL}")'
         rows += store(loc).vl_direct(f'feed:="{FEED}" {confirmed} ({house_filter(pairs)}) | '
                                      f'stats by ({", ".join(BY)}) {agg}', BY, ops, limit=limit, start=start, end=end)
-    return merge_rows(rows, BY, ops)
+    return compact(merge_rows(rows, BY, ops))
+
+
+class Row(Mapping):
+    """One scans row, read-only, in a fraction of a dict's memory: the
+    field names are shared by every row of the same shape and the values
+    sit in a tuple. A full house is a few hundred thousand rows (one per
+    item, house and scan day), which as dicts held about 3 KB each
+    (memory profile, 2026-12-05). Reads like the dict it replaces
+    (get, [], in, keys, items, {**row}, == a dict)."""
+
+    __slots__ = ("_at", "_values")
+
+    def __init__(self, at: dict, values: tuple):
+        self._at, self._values = at, values
+
+    def __getitem__(self, key):
+        return self._values[self._at[key]]
+
+    def get(self, key, default=None):
+        i = self._at.get(key)
+        return default if i is None else self._values[i]
+
+    def __contains__(self, key) -> bool:
+        return key in self._at
+
+    def __iter__(self):
+        return iter(self._at)
+
+    def __len__(self) -> int:
+        return len(self._at)
+
+    def __repr__(self) -> str:
+        return f"Row({dict(self)!r})"
+
+
+_SHAPES: dict[tuple, dict] = {}
+
+
+def compact(rows: list[dict]) -> list[Row]:
+    """`rows` as Rows: one field index per shape, and each text value kept
+    once however many rows repeat it (scan days, houses, times, prices).
+    The dicts are let go: nothing keeps them past the call."""
+    texts: dict[str, str] = {}
+    out = []
+    for r in rows:
+        keys = tuple(r)
+        at = _SHAPES.get(keys)
+        if at is None:
+            at = _SHAPES.setdefault(keys, {k: i for i, k in enumerate(keys)})
+        out.append(Row(at, tuple(texts.setdefault(v, v) if type(v) is str else v for v in r.values())))
+    return out
 
 
 # The one read of the scans the price list, the gear advice's Auction House

@@ -20,12 +20,12 @@ next run of that mode that merges".
 1. `--prs`: every open PR of the job (label kb-watch, a `kb-*` branch of this
    repository); GitHub's auto-merge is turned off where an older run armed it
    (only land.shepherd merges, once every check on the head is green):
-   - the watch PR with a commit a person pushed: left alone, for that person;
-   - labelled kb-refused, or a check failed: a model's PR waits for a person;
-     the watch PR is rebuilt from main by the next watch run;
-   - BEHIND: rebased on main (`gh pr update-branch --rebase`);
-   - DIRTY: the watch PR waits for the next watch run, which rebuilds it from
-     main; a model's PR can't be made again for free, so it waits for a person.
+   - a PR with a commit a person pushed: left alone, for that person (any
+     mode: the job never merges or pushes over a person's work);
+   - labelled kb-refused, a check failed, or DIRTY: the next run of its mode
+     replaces it (land.py closes it and opens its own from the current main);
+     nothing waits for a person;
+   - BEHIND: rebased on main (`gh pr update-branch --rebase`).
 2. `--settle`: the job stays with every open PR until it merges (land.py
    shepherd, one deadline for all), then closes every open kb-watch issue
    whose condition holds on main, with a one-line why:
@@ -36,7 +36,12 @@ next run of that mode that merges".
    - `budget`: always: the KB has no size budget since #493, so a budget
      issue left open is closed.
    The sweep's issue stays the sweep's: its condition needs every cited page
-   fetched. Red while a PR still waits (the lab's scheduler reports it).
+   fetched.
+   Never red for what an earlier run left (2026-12-05: one refused sweep PR,
+   #488, and a person's commits on #484 turned every run red for days,
+   "Waits for a person or the next run"): a PR the next run of its mode
+   replaces is a warning, a person's PR a notice. A run is red for its own
+   PR only (land.py).
 """
 
 from __future__ import annotations
@@ -125,24 +130,34 @@ REBUILT = ("the next watch run makes it again from the current main (its issue \
            "says why it stopped)")
 
 
-def triage(gh, required: set[str]) -> dict:
-    """{'waiting': [why, one per PR a person or the next watch run must see]}.
+def replaced(branch: str) -> str:
+    if branch == REMAKE:
+        return REBUILT
+    mode = land.branch_mode(branch)
+    return f"the next {mode} run closes it and opens its own from the current main (issue \"KB {mode}: a change " \
+           "wasn't merged\" says why)"
 
-    The watch's PR is deterministic: refused, red or conflicting, it is never
-    left to a person, the next watch run rebuilds it from the current main
-    (land.py --check-open), unless a person pushed to its branch (2026-11-30: #430 waited all day labelled
-    kb-refused, "a person merges or closes it", after main had fixed the
-    cause)."""
+
+PERSON = "has commits a person pushed"
+
+
+def triage(gh, required: set[str]) -> dict:
+    """{'waiting': [why, one per PR this run leaves open]}.
+
+    No PR is left to a person unless a person pushed to it: refused, red or
+    conflicting, the next run of its mode replaces it with its own from the
+    current main (2026-11-30: #430 waited all day labelled kb-refused, "a
+    person merges or closes it", after main had fixed the cause; 2026-12-05:
+    #488 the same for days)."""
     waiting = []
     for p in gh.prs():
         n, branch = p["number"], p["headRefName"]
-        if branch == REMAKE and (mine := gh.foreign(n)):
-            waiting.append(f"PR #{n} ({branch}) has commits a person pushed ({', '.join(mine[:5])}): the job leaves "
-                           "it alone, a person merges or closes it")
+        if mine := gh.foreign(n):
+            waiting.append(f"PR #{n} ({branch}) {PERSON} ({', '.join(mine[:5])}): the job leaves "
+                           "it alone for them and pushes its own changes to a new branch")
             continue
         if refused(p):
-            waiting.append(f"PR #{n} ({branch}) is labelled {land.REFUSED}: "
-                           + (REBUILT if branch == REMAKE else "a person merges or closes it"))
+            waiting.append(f"PR #{n} ({branch}) is labelled {land.REFUSED}: {replaced(branch)}")
             continue
         v = gh.view(n)
         if v.get("state") != "OPEN":
@@ -152,17 +167,13 @@ def triage(gh, required: set[str]) -> dict:
         got, which = land.verdict(v, required)
         if got == "red":
             names = ", ".join(c.get("name") or "?" for c in which[:6])
-            waiting.append(f"PR #{n} ({branch}): checks failed: {names}; "
-                           + (REBUILT if branch == REMAKE else "a person fixes it"))
+            waiting.append(f"PR #{n} ({branch}): checks failed: {names}; {replaced(branch)}")
             continue
         state = v.get("mergeStateStatus")
         if state == "BEHIND":
             gh.update(n)
-        elif state == "DIRTY" and branch == REMAKE:
-            waiting.append(f"PR #{n} ({branch}) conflicts with main: {REBUILT}")
         elif state == "DIRTY":
-            waiting.append(f"PR #{n} ({branch}) conflicts with main: a model's change can't be made again for free, "
-                           "a person rebases it")
+            waiting.append(f"PR #{n} ({branch}) conflicts with main: {replaced(branch)}")
     return {"waiting": waiting}
 
 
@@ -188,7 +199,7 @@ def refused_settled(kind: str, issue: dict, gh, open_branches: set[str]) -> str 
     mode = kind.removeprefix("refused-")
     mode = "review" if mode == "meta" else mode
     branch = f"kb-{mode}"
-    if branch in open_branches:
+    if any(land.branch_mode(b) == mode for b in open_branches):
         return None
     m = re.search(r"PR #(\d+)", issue.get("body") or "")
     if m and gh.pr_state(int(m.group(1))) == "MERGED":
@@ -229,18 +240,17 @@ def settle(gh, required: set[str], main_state, deadline_s: int = land.SHEPHERD_S
     waiting, open_branches = [], set()
     for p in gh.prs():
         n, branch = p["number"], p["headRefName"]
-        if refused(p):
-            outcome, detail = "refused", f"PR #{n} is labelled {land.REFUSED}: " + (
-                REBUILT if branch == REMAKE else "a person merges or closes it")
-        elif branch == REMAKE and (who := gh.foreign(n)):
-            outcome, detail = "held", f"PR #{n} has commits a person pushed ({', '.join(who[:5])}): left to them"
+        if who := gh.foreign(n):
+            outcome, detail = "held", f"PR #{n} {PERSON} ({', '.join(who[:5])}): left to them"
+        elif refused(p):
+            outcome, detail = "refused", f"PR #{n} is labelled {land.REFUSED}: {replaced(branch)}"
         else:
             outcome, detail = land.shepherd(n, required, deadline_s=max(0, int(end - now())), view=gh.view,
                                             update=gh.update, merge=gh.merge, disarm=gh.disarm, sleep=sleep,
                                             now=now)
         if outcome != "merged":
             open_branches.add(branch)
-            waiting.append(f"{branch}: {detail}")
+            waiting.append(f"{branch}: {detail}" + ("" if outcome in ("held", "refused") else f"; {replaced(branch)}"))
     for line in close_settled(gh, main_state(), open_branches):
         print(f"closed {line}")
     return waiting
@@ -264,8 +274,10 @@ def main(argv: list[str] | None = None) -> int:
 
     waiting = settle(gh, land.required_checks(), main_state)
     for w in waiting:
-        print(f"::error::Waits for a person or the next run: {' '.join(w.split())[:400]}")
-    return 1 if waiting else 0
+        # Never red: nothing here blocks a run (module doc). A person's PR is theirs; the rest is replaced.
+        level = "notice" if PERSON in w else "warning"
+        print(f"::{level}::Left open: {' '.join(w.split())[:400]}")
+    return 0
 
 
 if __name__ == "__main__":
