@@ -318,6 +318,13 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
             # Another caller may have finished this same workspace while we waited.
             w = cached()
             if w is None:
+                # Short of the container's headroom for one more: the least
+                # recently used close first, as past the cap (budget's docstring).
+                from .duckproc import QUERY_MEMORY
+
+                lack = budget.to_close(budget.workspace_cost(QUERY_MEMORY))
+                if lack:
+                    sweep(more=lack)
                 t0 = time.monotonic()
                 w = Workspace(env, char, store)
                 with _LOCK:
@@ -391,16 +398,17 @@ def _close(w: Workspace, why: str = "closed") -> None:
             open=len(_WS))
 
 
-def sweep(now: float | None = None, keep=None) -> int:
+def sweep(now: float | None = None, keep=None, more: int = 0) -> int:
     """Close the idle workspaces, then the least recently used past the cap,
-    never one a request holds (nor `keep`, the one just handed out). Returns
-    how many it closed."""
+    and `more` of them besides (the container short of headroom for a new
+    one), never one a request holds (nor `keep`, the one just handed out).
+    Returns how many it closed."""
     cap, idle = _limits
     with _LOCK:
         now = time.monotonic() if now is None else now
         free = sorted(((w.used, k) for k, w in _WS.items() if w.users <= 0 and k != keep), key=lambda x: x[0])
         gone = [k for used, k in free if idle and now - used > idle]
-        over = len(_WS) - len(gone) - cap
+        over = max(len(_WS) - len(gone) - cap, more - len(gone))
         idled = set(gone)
         gone += [k for _, k in free if k not in gone][:max(0, over)]
         closing = [(_WS.pop(k), "idle" if k in idled else "cap") for k in gone]

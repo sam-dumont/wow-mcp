@@ -85,7 +85,9 @@ _soon: threading.Timer | None = None
 # Called with the App after each full rebuild (new data, a change, the daily
 # one): the server's own analysis checks the person's played-time timer
 # there (wowstats.analysis.auto, registered by ui.main). A hook must return
-# at once: the run itself goes to its own thread.
+# at once: the run itself goes to its own thread. The memory report
+# (wowstats.memreport, registered by ui.main) runs here, in the build thread
+# after the set is in: a bounded sample of the process' caches.
 ON_BUILD: list = []
 _soon_lock = threading.Lock()
 

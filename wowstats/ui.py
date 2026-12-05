@@ -2093,6 +2093,11 @@ def main() -> int:
         if tenancy is not None and tenancy.friends_vl:
             ahshared.prune_daily(tenancy.friends_vl, (tenancy.env.get("FRIENDS_VL_DELETE_KEY_FILE") or "").strip())
 
+    # After each rebuild, one `"event":"memory"` line: what the process holds
+    # (wowstats.memreport).
+    from wowstats import memreport
+
+    prebuilt.ON_BUILD.append(lambda a: memreport.after_build(lambda: prebuilt_apps(app, tenancy)))
     prebuilt.start(lambda: prebuilt_apps(app, tenancy), chore=chore)
     if app.mcp is not None:
         # FastMCP on its own port (wowstats.mcp): a bad OIDC issuer stops the

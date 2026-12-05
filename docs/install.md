@@ -242,9 +242,19 @@ another setting:
 
 | Share | What | At 1 GiB | At 2 GiB |
 |---|---|---|---|
-| The process | the app, the knowledge base, the page answers | 448 MiB | 448 MiB |
+| The process (planned) | the app, the knowledge base, the page answers | 448 MiB | 448 MiB |
 | Copies | one DuckDB copy per character asked for, shared by the page, the MCP and the planner; the least recently used closes past the cap | 2 (`memory_limit` 144 MB each) | 5 (256 MB each) |
 | Workspaces | one query process per character your AI's SQL reads | 1 (a query may add 128 MiB) | 2 (300 MiB) |
+
+The process's 448 MiB is a planning figure, measured on the demo. Real
+histories take more: three people took `ui` to 4.1-4.5 GiB at idle. So the
+counts above are upper bounds, and what is let in follows the memory left
+under the limit at that moment: before a new copy or workspace opens, the
+least recently used ones close until it fits, and a query process that
+doesn't fit isn't started (the AI's query is refused with "try again in a
+minute"). Without a limit nothing changes. After each rebuild of the page
+answers, `ui` logs one `"event":"memory"` line with its own memory, the
+container's, the allocator's and its caches' sizes.
 
 On the demo with three characters, the main tools, the page and four
 uploads, `ui` settled at 650-870 MiB at 1 GiB. Below 1 GiB the split can't

@@ -131,6 +131,25 @@ def test_past_the_cap_the_least_recently_used_closes_unless_a_request_holds_it(s
     assert mine.closed and len(copies.live()) == 1
 
 
+def test_short_of_headroom_the_least_recently_used_closes_first(seeded, monkeypatch):
+    """Under the cap but the container short of room for one more copy: the
+    least recently used closes before the build, as past the cap. With room,
+    both stay."""
+    seeded["fake"].rows.extend({**r, "char": "Copyone-Gearholt"} for r in seeded["rows"])
+    st = mstore()
+    room = [None]
+    monkeypatch.setattr(budget, "headroom", lambda: room[0])
+    first = copies.of(st, CHAR)
+    room[0] = budget.copy_cost()
+    second = copies.of(st, "Copyone-Gearholt")
+    assert not first.closed and len(copies.live()) == 2
+    copies.clear()
+    first = copies.of(st, CHAR)
+    room[0] = budget.copy_cost() - 1
+    second = copies.of(st, "Copyone-Gearholt")
+    assert first.closed and not second.closed and [cp.key for cp in copies.live()] == [second.key]
+
+
 def test_one_build_at_a_time(seeded, monkeypatch):
     """Two characters asked at once: their builds never overlap (a build's
     transient is the biggest thing the process allocates)."""
