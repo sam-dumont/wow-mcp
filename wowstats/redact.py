@@ -167,11 +167,15 @@ META_PARAGRAPH = {**_keys("class", "spec", "text", "checked", "stale", "soon"),
                   "evidence": [PresentFields({**_keys("source_url", "scope", "confidence", "last_verified"),
                                               "sources": [None]})]}
 
-DATA_VERSIONS = {"gear_weights": {"schema": None, "specs": None, "client_build": None, "revision": None},
-                 "foreverdb": {}, "forever_db": {}, "polestar": None, "client_build": {},
-                 "wowsims": {}, "checked_addons": {}, "checked": None, "watched_client_build": None,
-                 "spell_hotfix_push": None, "kb_digest_week": {}, "kb_statement_reviews": {}, "observations": {},
-                 "profession_file_versions": {}}
+# Only the versions the data has (wowstats.dataversions leaves out what it can't read): a key the data
+# lacks stays out rather than reading null, so the published config is the server's own
+# (2026-12-05: a client build without a hotfix pin dropped `spell_hotfix_push`, and the page said null).
+DATA_VERSIONS = PresentFields({
+    "gear_weights": {"schema": None, "specs": None, "client_build": None, "revision": None},
+    "foreverdb": {}, "forever_db": {}, "polestar": None, "client_build": {},
+    "wowsims": {}, "checked_addons": {}, "checked": None, "watched_client_build": None,
+    "spell_hotfix_push": None, "kb_digest_week": {}, "kb_statement_reviews": {}, "observations": {},
+    "profession_file_versions": {}})
 
 LEVEL_SPLIT = {k: None for k in ("level", "seconds", "partial", "route_s")}
 

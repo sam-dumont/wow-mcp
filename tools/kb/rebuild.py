@@ -98,10 +98,11 @@ EXPORTS: tuple[Export, ...] = (
            ("data/kb-reference.json.gz",), ("polestar", "forever-db"), "docs/kb.md"),
     Export("class-reference", (*PY, "tools/class_reference/export.py", "--polestar", "{polestar}"),
            ("data/class-reference.json",), ("polestar", "client-build"), "docs/kb.md"),
+    # The same wago.tools tables at the build class-reference read: daily, so a client build that moves
+    # class-reference moves it in the same PR (2026-12-05: #533 took build 71309 without it, and its
+    # --check, in the tests, refused the PR).
     Export("spell-cooldowns", (*PY, "tools/class_reference/cooldowns.py"), ("data/spell-cooldowns.json",),
-           ("client-build",), "docs/kb.md", reads=("data/class-reference.json",),
-           manual="moves with the client build: rerun it after class-reference takes a new one; its --check "
-                  "(offline, in the tests) fails until then"),
+           ("client-build",), "docs/kb.md", reads=("data/class-reference.json",)),
     # Both read the prices and levels Polestar v0.4.4's guides dropped from the pinned notes
     # (tools/polestar_notes.py, `notes`), behind the release's own; the craft export reads the
     # release's Codex (tools/polestar_codex.py, `codex`) before them, for what the guides buy.

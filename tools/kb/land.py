@@ -4,7 +4,6 @@ they refused (owner, 2026-11-20: "the goal is automated refreshes").
 
     uv run python tools/kb/land.py --mode watch --branch kb-watch --base <sha> \
         --title "..." --body-file body.md --gates gates.json [--kinds "official polestar"]
-    uv run python tools/kb/land.py --check-open --branch kb-watch   # an earlier run's PR still open?
 
 What earlier runs left open (their PRs, their issues) is not this script's:
 every run starts with tools/kb/reconcile.py, whatever its mode.
@@ -24,8 +23,15 @@ and reads no page. In order:
    2026-11-22: #140, Polestar v0.4.2.2, was refused because semantic wave 1
    had regenerated the same plan inputs meanwhile; Polestar's numbers are
    never a reason to refuse.
-3. Push the branch (one per mode, force-pushed), open or edit its PR, the
-   gates' verdict in the body.
+3. Push the branch (one per mode, force-pushed) and open a new PR, the
+   gates' verdict in the body. An earlier run's PR of the same mode still
+   open (refused, red, conflicting or stuck) never holds the run back: it is
+   closed, with a comment that names the new PR, before the branch is
+   pushed. A PR a person pushed commits to is never touched: it stays open
+   for them, the run pushes to a new branch next to it (`kb-<mode>--<run>`)
+   and opens its own PR, and the mode's issue says so (owner, 2026-12-05:
+   one refusal on #488 and a person's commits on #484 had blocked the job
+   for days: "Waits for a person or the next run").
 4. Gates passed: the job stays with the PR (`shepherd`) and merges it
    itself, `gh pr merge --squash --match-head-commit <sha>`, once every
    check run, commit status and workflow run on that head has read
@@ -38,10 +44,10 @@ and reads no page. In order:
    --rebase`, with the App's token, so its checks run again). Refused or
    red: in watch mode one issue (STOP_TITLE) says why and what a person
    decides; the kinds point at it (PR_STOP) instead of carrying a copy, and
-   the next watch run rebuilds the PR from main (`--check-open` never holds
-   it back), so a cause fixed on main heals it. With `--regen`, a PR that
+   the next watch run rebuilds the PR from main (nothing holds it back), so a
+   cause fixed on main heals it. With `--regen`, a PR that
    went DIRTY (main moved and conflicts) is `moved` too: made again and
-   force-pushed. A watch PR a person pushed to is left alone (`held`).
+   force-pushed.
    An empty rebuild with an open PR means main already holds the update:
    the PR and its issue are closed.
    The rebase and its gates run as their own step before the token is
@@ -53,9 +59,8 @@ and reads no page. In order:
    SHEPHERD_S. The lab's scheduler waits for the run and reports a red one
    (its CronJob fails: CronJobNotSucceeding). Before 2026-11-22 a red PR
    left the run green and nobody saw it (#99).
-6. An earlier run's PR still open (this run then committed nothing): nothing
-   to land here. The run's reconcile job already stayed with it, made it
-   again if it conflicted, and is red if it still waits.
+6. Nothing committed and an earlier run's PR still open: nothing to land
+   here, the PR is left as it is (the next run that commits replaces it).
 7. What the issues need: in watch mode, `--why-out` ({kind: why it isn't
    merged}) and `--state-out` (the watch.json the issues compare with: the
    merged one, else the base's), for `tools/kb/watch.py --github`; in the
@@ -107,6 +112,28 @@ def git(*args: str, check: bool = True) -> str:
 
 def gh(*args: str, check: bool = True, stdin: str | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(["gh", *args], cwd=ROOT, capture_output=True, text=True, check=check, input=stdin)
+
+
+# A new branch next to one a person pushed to: kb-<mode>--<run id>.
+ALT = "--"
+
+
+def branch_mode(branch: str) -> str:
+    """The mode of a job branch: kb-review and kb-review--123 are both review's."""
+    return branch.removeprefix("kb-").split(ALT, 1)[0]
+
+
+def job_prs(branch: str) -> list[dict]:
+    """This mode's open PRs ({number, headRefName}): its branch, and the branches a run opened next to one a
+    person pushed to. Only from this repository's own branches."""
+    out = json.loads(gh("pr", "list", "--state", "open", "--label", LABEL, "--limit", "50", "--json",
+                        "number,headRefName,isCrossRepository").stdout or "[]")
+    got = [p for p in out if p.get("isCrossRepository") is False
+           and (p.get("headRefName") == branch or str(p.get("headRefName") or "").startswith(branch + ALT))]
+    n = open_pr(branch)
+    if n and all(p["number"] != n for p in got):
+        got.append({"number": n, "headRefName": branch})
+    return sorted(got, key=lambda p: p["number"])
 
 
 def open_pr(branch: str) -> int | None:
@@ -373,8 +400,6 @@ def why_text(outcome: str, n: int | None, detail: str, gates_md: str) -> str:
     if outcome == "moved":
         return (f"{pr} wasn't merged: main kept moving and the change still conflicted after it was made again "
                 f"on it; the next watch run makes it again on the current main.")
-    if outcome == "held":
-        return f"{pr} wasn't touched: {detail}"
     return f"{pr} passed the gates but wasn't merged: {detail}"
 
 
@@ -393,9 +418,6 @@ REBUILT = ("The watch rebuilds PR #{n} from main on every run, so once main (or 
 
 def decide(outcome: str, n: int | None, refused: list[str]) -> str:
     """What a person decides or fixes, for a stop of the watch's PR."""
-    if outcome == "held":
-        return (f"A person pushed commits to the bot's branch `kb-watch` (PR #{n}), so the job no longer rewrites "
-                f"it. Merge or close PR #{n} yourself; the next run then rebuilds the update from main.")
     if outcome in ("red",):
         return ("Read the failing test above. If it pins a value this update moved for a good reason (a drop rate, "
                 "a kill count, a price, a pick), make it read the value from the data or assert an invariant, in a "
@@ -451,6 +473,47 @@ def close_superseded(n: int, main_sha: str) -> None:
        "holds everything this PR carried.", check=False)
 
 
+def held_by_a_person(prs: list[dict]) -> dict[int, list[str]]:
+    """{PR number: the commits a person pushed} for the job's PRs that have any: never closed or pushed over."""
+    return {p["number"]: mine for p in prs if (mine := foreign_commits(p["number"]))}
+
+
+def held_note(held: dict[int, list[str]], prs: list[dict], branch: str) -> str:
+    heads = {p["number"]: p["headRefName"] for p in prs}
+    return "".join(f"\n\nPR #{n} (`{heads.get(n, '?')}`) has commits a person pushed ({', '.join(c[:5])}): "
+                   f"the job leaves it open for them and never pushes to it; this run's change is on `{branch}`."
+                   for n, c in sorted(held.items()))
+
+
+def push_branch(branch: str, prs: list[dict], held: dict[int, list[str]]) -> str:
+    """Where this run pushes: the mode's branch, or a new one next to it when a person pushed to it."""
+    if not any(p["headRefName"] == branch and p["number"] in held for p in prs):
+        return branch
+    return f"{branch}{ALT}{os.environ.get('GITHUB_RUN_ID') or time.strftime('%Y%m%d%H%M%S', time.gmtime())}"
+
+
+def close_replaced(prs: list[dict], held: dict[int, list[str]], branch: str) -> list[int]:
+    """Close the job's earlier PRs of this mode a person didn't push to, before this run pushes its own; a
+    branch next to a person's goes with its PR. The numbers closed."""
+    done = []
+    for p in prs:
+        if p["number"] in held:
+            continue
+        extra = ["--delete-branch"] if p["headRefName"] != branch else []
+        gh("pr", "close", str(p["number"]), *extra, check=False)
+        done.append(p["number"])
+    return done
+
+
+def say_replaced(closed: list[int], n: int) -> None:
+    import watch
+
+    for old in closed:
+        gh("pr", "comment", str(old), "--body",
+           f"Closed by the refresh job ({watch.run_link()}): replaced by #{n}, made again from the current main. "
+           "A refused or stuck PR never holds the next run back.", check=False)
+
+
 # GitHub's API refuses (422) a PR or issue body over 65,536 characters.
 GITHUB_BODY_MAX = 65_536
 
@@ -494,7 +557,6 @@ def _main(argv: list[str] | None = None) -> int:
     ap.add_argument("--landed-out", help="watch: merge the kinds of a merged PR into this file ([kind]): "
                     "watch.py --landed tells a kind that moved upstream after the run from one never landed")
     ap.add_argument("--state-out", help="watch: write the watch.json the issues compare with here")
-    ap.add_argument("--check-open", action="store_true", help="only say whether the branch has an open PR")
     ap.add_argument("--failed", action="store_true", help="the run failed before landing: keep the mode's issue")
     ap.add_argument("--regen", action="store_true",
                     help="deterministic change (watch): a conflict with main is `moved`, made again, not refused")
@@ -519,14 +581,6 @@ def _main(argv: list[str] | None = None) -> int:
         Path(a.rebase_out).write_text(json.dumps(prep) + "\n", encoding="utf-8")
         print(json.dumps(prep))
         return 0
-    if a.check_open:
-        # The watch's change is deterministic: every watch run makes it again
-        # from the current main and replaces the open PR's branch, so an open
-        # PR (refused, red or conflicting) never holds the run back.
-        # 2026-11-30: #430 sat refused all day, and each run added nothing.
-        n = None if watching else open_pr(a.branch)
-        output(pr=n or "")
-        return 0
     if a.failed:
         import watch
 
@@ -539,6 +593,7 @@ def _main(argv: list[str] | None = None) -> int:
     kinds = a.kinds.split()
     state_rel = "data/kb/watch.json"
     seen = {"main": a.base}  # main as last fetched: what an issue compares with when nothing merged
+    notes = {"held": "", "replaced": ""}  # what the mode's issue says besides the outcome
 
     def finish(outcome: str, n: int | None = None, detail: str = "", gates_md: str = "",
                refused: list[str] | None = None) -> int:
@@ -551,7 +606,7 @@ def _main(argv: list[str] | None = None) -> int:
             text = git("show", f"{seen['main']}:{state_rel}")
             Path(a.state_out).write_text(text + ("" if text.endswith("\n") else "\n"), encoding="utf-8")
         # Nothing to say when it landed, or when main moved and it's made again.
-        reason = "" if not code else why_text(outcome, n, detail, gates_md)
+        reason = "" if not code else why_text(outcome, n, detail, gates_md) + notes["replaced"] + notes["held"]
         if a.why_out and reason:
             p = Path(a.why_out)
             why = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
@@ -565,12 +620,13 @@ def _main(argv: list[str] | None = None) -> int:
 
                 body = None if landed else stop_body(outcome, n, reason, refused or [], watch.run_link())
                 did = web.keep_issue(web.GitHub(web.repo()), STOP_KIND, LABEL, STOP_TITLE, body,
-                                     f"PR #{n} merged.")
+                                     f"PR #{n} merged.{notes['held']}")
             else:
                 did = web.keep_issue(web.GitHub(web.repo()), f"refused-{a.mode}", LABEL,
                                      f"KB {a.mode}: a change wasn't merged",
-                                     None if landed else f"{reason}\n\nThe next {a.mode} run that merges closes this.",
-                                     "The next run merged.")
+                                     None if landed else f"{reason}\n\nThe next {a.mode} run that merges closes this; "
+                                     f"it closes this run's PR first if it is still open.",
+                                     f"The next run merged.{notes['held']}")
             print(f"issue: {did}")
         if a.landed_out and landed:
             p = Path(a.landed_out)
@@ -583,16 +639,16 @@ def _main(argv: list[str] | None = None) -> int:
             print(f"main moved and the change conflicts with it ({detail}): the workflow makes it again on main")
         return code
 
-    earlier = open_pr(a.branch)
+    prs = job_prs(a.branch)
+    held = held_by_a_person(prs)
+    notes["held"] = held_note(held, prs, push_branch(a.branch, prs, held))
+    stale = [p for p in prs if p["number"] not in held]
+    earlier = stale[-1]["number"] if stale else (prs[-1]["number"] if prs else None)
     if a.stopped and Path(a.stopped).is_file():
         refused = [str(r) for r in json.loads(Path(a.stopped).read_text(encoding="utf-8")).get("refused") or []]
         safe = [SAFE.sub("", r)[:400] for r in refused[:20]]
         return finish("candidate", earlier, refused=safe,
                       gates_md="**Refused before anything was pushed.**\n\n" + "".join(f"- {r}\n" for r in safe))
-    mine = foreign_commits(earlier) if earlier and watching else []
-    if mine:
-        return finish("held", earlier, f"a person pushed {len(mine)} commit(s) to `kb-watch` ({', '.join(mine[:5])}): "
-                      "the job leaves the branch alone.")
     if not git("rev-list", f"{a.base}..HEAD"):
         why_now = json.loads(Path(a.why_out).read_text(encoding="utf-8") or "{}") \
             if a.why_out and Path(a.why_out).exists() else {}
@@ -601,11 +657,11 @@ def _main(argv: list[str] | None = None) -> int:
             # merged the same update by hand: #452 and #457 on 2026-12-01), so
             # nothing is stopped any more. Not when a kind was refused or a step
             # failed (a reason in --why-out): an empty lane then proves nothing.
-            if earlier:
-                close_superseded(earlier, a.base)
+            for p in stale:
+                close_superseded(p["number"], a.base)
             print("issue:", web.keep_issue(web.GitHub(web.repo()), STOP_KIND, LABEL, STOP_TITLE, None,
                                            "Rebuilt on main, the update changes nothing: main already holds it."))
-            print(f"nothing committed{f': PR #{earlier} closed, main already holds it' if earlier else ''}")
+            print(f"nothing committed{f': PR #{earlier} closed, main already holds it' if stale else ''}")
             return finish("nothing")
         print(f"nothing committed; PR #{earlier} from an earlier run is open: the run's reconcile job keeps it "
               "(tools/kb/reconcile.py, red while it waits)" if earlier else "nothing committed: nothing to land")
@@ -623,16 +679,21 @@ def _main(argv: list[str] | None = None) -> int:
     elif prep["state"] == "rebased":
         result = json.loads(Path(prep["gates"]).read_text(encoding="utf-8"))
         gates_md = Path(prep["gates_md"]).read_text(encoding="utf-8")
-    git("push", "-f", "origin", f"HEAD:refs/heads/{a.branch}")
+    # An earlier PR of this mode is replaced, never waited for; a person's stays open and the run pushes
+    # next to it.
+    target = push_branch(a.branch, prs, held)
+    closed = close_replaced(prs, held, a.branch)
+    git("push", "-f", "origin", f"HEAD:refs/heads/{target}")
     body = (Path(a.body_file).read_text(encoding="utf-8") if a.body_file else "") + "\n\n" + gates_md
-    body = body[:GITHUB_BODY_MAX]
-    n = earlier or open_pr(a.branch)
-    if n:
-        gh("pr", "edit", str(n), "--title", a.title, "--body-file", "-", stdin=body)
-    else:
-        url = gh("pr", "create", "--base", "main", "--head", a.branch, "--title", a.title, "--body-file", "-",
-                 "--label", LABEL, stdin=body).stdout.strip()
-        n = int(url.rstrip("/").rsplit("/", 1)[-1])
+    if closed:
+        body = f"Replaces {', '.join(f'#{x}' for x in closed)}, closed by this run.\n\n" + body
+    body = (body + notes["held"])[:GITHUB_BODY_MAX]
+    url = gh("pr", "create", "--base", "main", "--head", target, "--title", a.title, "--body-file", "-",
+             "--label", LABEL, stdin=body).stdout.strip()
+    n = int(url.rstrip("/").rsplit("/", 1)[-1])
+    say_replaced(closed, n)
+    if closed:
+        notes["replaced"] = f"\n\nThis run closed {', '.join(f'PR #{x}' for x in closed)} and replaced it with PR #{n}."
     if not result["ok"]:
         gh("label", "create", REFUSED, "--color", "b60205", "--force",
            "--description", "KB refresh job: the gates refused it, a person decides", check=False)
@@ -643,7 +704,7 @@ def _main(argv: list[str] | None = None) -> int:
     gh("pr", "edit", str(n), "--remove-label", REFUSED, check=False)
     outcome, detail = shepherd(n, required_checks(), regen=a.regen)
     if outcome == "merged":
-        gh("api", "-X", "DELETE", f"repos/{web.repo() or ''}/git/refs/heads/{a.branch}",
+        gh("api", "-X", "DELETE", f"repos/{web.repo() or ''}/git/refs/heads/{target}",
            check=False)
     return finish(outcome, n, detail)
 

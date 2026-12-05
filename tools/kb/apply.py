@@ -225,7 +225,7 @@ def manifest(blobs: dict[str, bytes], mode: str, main: str) -> dict:
             raise Refused(f"commit {i} of the manifest is malformed")
         for p in c["files"] + c["deleted"]:
             p = safe_path(p)
-            if not (allowed.is_data(p) or p in allowed.LINES or p in allowed.VERSION_LINES or p in allowed.JSON_RULES):
+            if not allowed.may_change(p):
                 raise Refused(f"`{allowed.SAFE.sub('', p)}`: not on the list the job may merge alone "
                               "(tools/kb/allowed.py)")
         for p in c["deleted"]:

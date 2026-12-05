@@ -3,6 +3,9 @@
 ## Unreleased
 
 - A rebuild of the page's answers reads the auction scans once and works out each character's gear inputs once, for every gear variant. The scans are held compactly during the build and let go after it, so they no longer stay in memory between builds.
+- The daily knowledge-base refresh no longer stops on an earlier run's PR. Each run replaces a refused or stuck PR of its mode, and leaves a PR a person pushed to open for them while it lands its own change on a new branch. Spell cooldowns now move with the client build.
+- Tests that pinned values from the refreshed data now read them from the data, so a correct data update merges on its own.
+- Knowledge-base answers keep what they say when an addon is missing or unreadable: longer coverage notes no longer cut the answer. The published data versions leave out a version the data doesn't have instead of showing it empty.
 
 ## 0.15.6 (2026-12-05)
 

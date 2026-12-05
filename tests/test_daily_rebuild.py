@@ -318,7 +318,9 @@ def test_the_server_says_what_its_data_was_built_from():
     assert v["watched_client_build"] == state()["client_build"]["known"]
     classes = json.loads((ROOT / "data/class-reference.json").read_text())["source"]
     weights = json.loads((ROOT / "data/foreverdb-weights.json").read_text())["source"]
-    assert v["spell_hotfix_push"] == classes["client"]["hotfix"]["push"]
+    # The hotfix pin is written only at the build it was read for (tools/class_reference/export.py): a newer
+    # client build drops it, and the server then says none (2026-12-05, #533 at build 71309).
+    assert v.get("spell_hotfix_push") == (classes["client"].get("hotfix") or {}).get("push")
     assert v["foreverdb"]["weights_fetched"] == weights["fetched"]
     for name, group in (("news", "digests"), ("community", "weeks")):
         digests = json.loads((ROOT / f"data/kb/{name}.json").read_text())[group]

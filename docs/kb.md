@@ -174,9 +174,13 @@ with the App's token, no model and no upstream code):
   itself: that runs Polestar's code, which never runs in a job with the
   App's key (below, "Two jobs, two trust levels"). A model's PR
   (review, refresh, sweep) that conflicts, is labelled `kb-refused` or has a
-  failed check waits for a person, and so does a watch PR a person pushed a
-  commit to (the job leaves that branch alone). The job then stays with the
-  PRs until they merge (45 minutes for all of them);
+  failed check waits for nobody either: the next run of its mode replaces
+  it. Only a PR a person pushed a commit to is left to that person (the job
+  never merges it or pushes over it). The job then stays with the PRs until
+  they merge (45 minutes for all of them), and is never red for what an
+  earlier run left: a warning names each PR left open (2026-12-05: #488,
+  refused on a size cap, and #484, with a person's commits, kept every run
+  red for days with "Waits for a person or the next run");
 - every open `kb-watch` issue whose condition holds on main is closed, with
   a one-line why: a change kind's issue when main's `watch.json` knows each
   value in its table or moved past it, a `KB <mode>: a change wasn't merged`
@@ -307,7 +311,7 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | gear-reference | `data/gear-reference.json` | polestar | yes |
 | kb-reference | `data/kb-reference.json.gz` | polestar, forever-db | yes |
 | class-reference | `data/class-reference.json` | polestar, client-build | yes |
-| spell-cooldowns | `data/spell-cooldowns.json` | client-build | no: moves with the client build: rerun it after class-reference takes a new one; its --check (offline, in the tests) fails until then |
+| spell-cooldowns | `data/spell-cooldowns.json` | client-build | yes |
 | trainers | `data/trainers-reference.json` | polestar | yes |
 | craft-reference | `data/craft-reference.json` | polestar | yes |
 | dungeon-wings | `data/dungeons/wings.json` | polestar, forever-db | yes |
@@ -536,16 +540,20 @@ opens or edits its PR with the gates' verdict, and:
   kinds the PR carries keep no copy of it (on 2026-11-26 and 12-01 one
   failing test sat in two to four kind issues, each with a wrong "Next").
   The next watch run edits that issue rather than opening another, and
-  rebuilds the PR from main whatever it holds (`land.py --check-open` never
-  holds a watch run back): once main fixes the cause (a test made to read
+  rebuilds the PR from main whatever it holds: once main fixes the cause (a test made to read
   the data, an exporter that reads a new format), the PR merges itself and
   the issue closes. When the rebuilt update is empty, main already holds it
   (someone merged the same update by hand, #452 and #457 on 2026-12-01): the
   job closes the PR and the issue with one line saying so, unless a kind was
   refused or a step failed in that run. In the other modes, one issue per
-  mode (`KB <mode>: a change wasn't merged`); while it is open, a run of
-  that mode adds nothing and every run's `reconcile` is red: merge it or
-  close it.
+  mode (`KB <mode>: a change wasn't merged`) with the reason.
+- **the next run, whatever the last one left:** every mode does its work
+  from main. Its land step closes the earlier PRs of its mode, opens its own
+  and comments on each closed one with the new PR's number; the mode's issue
+  says which PR it replaced. A PR a person pushed a commit to is never
+  closed or pushed over: the run pushes to a new branch next to it
+  (`kb-<mode>--<run id>`), opens its own PR, and the issue (or the closing
+  note when it merges) says the person's PR is left open for them.
 
 **The run is red unless its PR merged:** a refusal, a failed required
 check, a conflict with main, or no merge within 45 minutes. A watch run is
@@ -558,9 +566,8 @@ scheduler waits for each run it starts and fails when the run does, which
 raises the lab's usual alert (two red runs in a row: `CronJobNotSucceeding`
 on Slack and the phone). A PR left open by a red run is picked up by the
 next run's `reconcile`, whatever its mode: rebased when BEHIND, merged
-when green, rebuilt from main by the next watch run when refused, red or
-conflicting; a model's PR labelled `kb-refused`
-keeps every run red until a person merges or closes it.
+when green, and replaced by the next run of its mode when refused, red or
+conflicting.
 
 Once merged, a refresh goes out as a stable patch release (X.Y.Z+1) by
 itself: the KB is baked into the image, and Renovate or Dependabot only see
@@ -708,7 +715,7 @@ lanes by the lifecycle (below), its digest in `news.json`,
 `data/kb/community.json` and `watch.json` moved past what was read, and
 merges when the gates pass. When the cost cap stops the pass,
 `known` stays before the unread items, so they come back next week; so do
-the items of a refused PR (the next run adds nothing while it is open).
+the items of a refused PR (the next review run reads them again and replaces that PR).
 The Wowhead feed holds 40 items, about a week of Forever news: the PR says
 when its window started after the last item read.
 
@@ -767,7 +774,10 @@ lists (open questions, what's coming) lose their last entries first, then
 the longest list; citations and contradictions (`levelling_ids`,
 `contradictions`, `conflicts`) go only once nothing else is left to cut, and
 `trimmed` says what was cut and how to ask for less. `tests/mcp/test_kb_caps.py` checks it for every class, level, spec
-and lane.
+and lane. A one-character answer's footnotes (`missing`, `coverage`) have
+1,500 of those characters set aside; longer ones (up to about 3,500 with an
+old shipper) ride on top instead of cutting the answer again, so a missing
+or unreadable addon never changes what the answer says.
 
 Those tools (and `analysis_brief`, `plan_session`, `next_step`,
 `next_moves`, `mount_goal`, which quote it) say the KB text is data: their
