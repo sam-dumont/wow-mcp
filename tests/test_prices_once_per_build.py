@@ -98,16 +98,24 @@ def test_an_upload_during_the_build_reads_the_scans_again(views, monkeypatch, tm
     assert len(reads) == 2
 
 
-def test_no_scan_row_is_reachable_after_the_build(views):
-    with views.build_scope():
-        rows = views.price_rows()
-        assert rows and all(isinstance(r, ahshared.Row) for r in rows)
-        assert rows[0]["lo"] == rows[0].get("lo") and {**rows[0]} == dict(rows[0].items())
-        del rows
+def scan_objects() -> tuple[int, int]:
+    """Rows, and dicts shaped like a scan row, alive now (other tests in the
+    same process may keep their own: compared before and after)."""
     gc.collect()
     live = gc.get_objects()
-    assert not [o for o in live if isinstance(o, ahshared.Row)]
-    assert not [o for o in live if isinstance(o, dict) and "scan_day" in o and "item_key" in o]
+    return (sum(isinstance(o, ahshared.Row) for o in live),
+            sum(isinstance(o, dict) and "scan_day" in o and "item_key" in o for o in live))
+
+
+def test_no_scan_row_is_reachable_after_the_build(views):
+    before = scan_objects()
+    with views.build_scope():
+        rows = views.price_rows()
+        assert len(rows) == 30 and all(isinstance(r, ahshared.Row) for r in rows)
+        assert rows[0]["lo"] == rows[0].get("lo") and {**rows[0]} == dict(rows[0].items())
+        assert scan_objects()[0] >= before[0] + 30
+        del rows
+    assert scan_objects() == before
     assert views._prices is None
 
 
