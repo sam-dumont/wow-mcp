@@ -5,7 +5,7 @@
   "forever_db": "2026.11.2",
   "client_build": "1.60.1.70888",
   "contact_sides": {
-   "client_build": "1.60.1.71139",
+   "client_build": "1.60.1.71309",
    "table": "FactionTemplate",
    "via": "wago.tools",
    "note": "Game data © Blizzard Entertainment, used as facts"
@@ -1014,11 +1014,6 @@
    0
   ],
   "95810": [
-   1,
-   4294967373,
-   0
-  ],
-  "95924": [
    1,
    4294967373,
    0
