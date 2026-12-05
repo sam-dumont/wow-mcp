@@ -30,7 +30,7 @@ guide and don't write SQL for it.
    price gaps and `unverified_access` before calling a recipe the only option. Page with `offset` when needed.
 4. For one item, pass its exact name or item ID. A broad name can match several bags. Inspect
    `matches` for variants. The item's quote gives yellow and grey skill thresholds from the Forever client.
-   For reference facts independent of a character sheet, use `kb_search` with kind `recipe`, then
+   For reference facts independent of a character sheet, use `kb_search` with `kind: recipe`, then
    `kb_get` on its recipe or linked vendor ID.
 5. A material in detail: `inventory` with `item` for the counts, `prices` with `item` for the price
    history. Crafted gear against the other ways to the same slot: `gear` with `options` set to true.
