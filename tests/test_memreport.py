@@ -105,6 +105,32 @@ def test_the_report_has_numbers_and_no_names(monkeypatch, capsys):
         assert word not in out[-1]
 
 
+def test_a_copy_in_use_is_not_waited_for():
+    import duckdb
+
+    con = duckdb.connect()
+    con.execute("CREATE TABLE t AS SELECT range AS x FROM range(100000)")
+    cp = type("Cp", (), {"lock": threading.RLock(), "closed": False, "con": con})()
+    assert memreport._duckdb(cp) > 0
+    held = threading.Event()
+    done = threading.Event()
+
+    def reader():
+        with cp.lock:
+            held.set()
+            done.wait(5)
+
+    t = threading.Thread(target=reader)
+    t.start()
+    held.wait(5)
+    try:
+        assert memreport._duckdb(cp) == 0
+    finally:
+        done.set()
+        t.join()
+        con.close()
+
+
 def test_a_failing_part_never_raises(monkeypatch, capsys):
     monkeypatch.setattr(memreport, "process", lambda: 1 / 0)
     memreport.after_build(lambda: [])

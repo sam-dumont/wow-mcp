@@ -105,6 +105,19 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
         return inp
 
 
+def prune(now: float | None = None) -> int:
+    """Drop the inputs past CACHE_S (the builder's pass, wowstats.ui.main):
+    `inputs` drops them only when it keeps another, so a rebuild's last
+    gathers stayed at idle until the next one, though nobody reads them
+    again (11 MiB for one demo character, 2026-12-05). Returns how many."""
+    now = time.time() if now is None else now
+    with _LOCK:
+        gone = [k for k, v in _CACHE.items() if now - v[0] >= CACHE_S]
+        for k in gone:
+            del _CACHE[k]
+    return len(gone)
+
+
 def compute(env: dict, char: str | None = None, hours: float | None = None, constraints: str = "",
             context: str | None = None, store=None, battlenet=None) -> dict:
     return est_mod.estimate(inputs(env, char, store, battlenet), hours, constraints, context)

@@ -2086,8 +2086,11 @@ def main() -> int:
     # The answers a plain open asks for, built in the background once per new
     # data (wowstats.prebuilt): each person's, the owner first.
     from wowstats import ahshared, itemsuffix
+    from wowstats import plan as planner
 
     def chore():
+        # The plan's inputs past their two minutes: nobody reads them again.
+        planner.prune()
         itemsuffix.refresh(env)
         # The shared auction scans keep PRICE_DAYS days (wowstats.ahshared).
         if tenancy is not None and tenancy.friends_vl:

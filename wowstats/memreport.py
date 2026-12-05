@@ -16,7 +16,10 @@ report is one JSON log line, `"event":"memory"`, kept in LAST too:
   blocks;
 - caches: an estimate of each large in-process holder's size and its entry
   counts: the per-person event caches, the prepared answer sets, the
-  analysis copies and workspaces, and the module caches in HOLDERS. Per
+  analysis copies (their Python side, and DuckDB's own bytes from
+  duckdb_memory()) and workspaces, and the module caches in HOLDERS. An
+  answer set shares its equal parts (prebuilt.deduplicated), which a
+  sample can't see whole: its figure is an upper bound. Per
   person entries are numbered, never named.
 
 Not on /healthz: that answers anyone who reaches the server, without a
@@ -237,12 +240,27 @@ def _analysis() -> dict:
         from wowstats.analysis import copies
 
         live = copies.live()
-        out["copies"] = {"open": len(live), "bytes": sum(deep_size(cp._kept) + deep_size(cp._own) for cp in live)}
+        out["copies"] = {"open": len(live), "bytes": sum(deep_size(cp._kept) + deep_size(cp._own) for cp in live),
+                         "duckdb": sum(_duckdb(cp) for cp in live)}
     if "wowstats.analysis.drive" in sys.modules:
         from wowstats.analysis import drive
 
         out["workspaces"] = {"open": len(drive._WS)}
     return out
+
+
+def _duckdb(cp) -> int:
+    """The bytes DuckDB's buffer manager holds for one copy (duckdb_memory()),
+    0 while a reader holds the copy: the report never waits for a query."""
+    if not cp.lock.acquire(blocking=False):
+        return 0
+    try:
+        if cp.closed:
+            return 0
+        got = cp.con.cursor().execute("SELECT sum(memory_usage_bytes) FROM duckdb_memory()").fetchone()
+        return int(got[0] or 0) if got else 0
+    finally:
+        cp.lock.release()
 
 
 def _holders() -> dict:
