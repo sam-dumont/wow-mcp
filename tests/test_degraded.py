@@ -105,7 +105,7 @@ NO_WORN = (("page:gear", "estimated", True), ("page:gear", "unlock", says("Altoh
            ("gear", "gear_score", UNKNOWN),
            ("gear", "unlock", TICK_ALTOHOLIC))
 NO_PRICES = (("prices", "items", NOTHING), ("prices", "house", UNKNOWN), ("prices", "total", UNKNOWN),
-             ("prices", "note", says("No matching Auctionator prices")), ("gear", "buy_now", NOTHING),
+             ("prices", "note", says("No scan available", "selected house and time range")), ("gear", "buy_now", NOTHING),
              ("mount_goal", "gold_options", NOTHING), ("next_step", "town_errands", NOTHING))
 # What only the Recorder gives: deaths, zones, guide steps, sessions, the time in the level.
 # The gear score's part the combat log gives: an effect priced from your own fights (wowstats.itemeffects;
