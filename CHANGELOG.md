@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A rebuild of the page's answers reads the auction scans once and works out each character's gear inputs once, for every gear variant. The scans are held compactly during the build and let go after it, so they no longer stay in memory between builds.
+
 ## 0.15.6 (2026-12-05)
 
 - Profession resale comparisons price every reagent, including bolts in the bank, and show what changes when the character makes the bolts. Each recipe has an estimated skill-up chance and a dated asking price. The MCP can page through matching auctions and find faction vendors for 312 Merchant's Favor patterns.

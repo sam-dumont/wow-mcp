@@ -1,0 +1,120 @@
+"""One build of the page's answers reads the auction scans once and works
+out each character's gear inputs once, for every gear variant, and keeps
+neither once it ends (wowstats.views.Views.build_scope; memory profile of
+2026-12-05: the scans were read 26 times a build, held 723 MiB at idle as
+dicts, and gear_inputs ran again for each of the 50 gear variants).
+Made-up characters and prices only."""
+
+from __future__ import annotations
+
+import gc
+import json
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from wowstats import ahshared, eventstore
+from wowstats.stores import Store
+from wowstats.views import Settings, Views
+
+DAY = (datetime.now(UTC) - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+T = DAY.isoformat().replace("+00:00", "Z")
+CHAR = "Ada-Normal"
+
+
+def scans(n: int = 30) -> list[bytes]:
+    evs = [{"_time": T, "feed": "wow-character", "char": CHAR, "realm": "Normal", "faction": "Alliance",
+            "source_id": f"character:{CHAR}:1"}]
+    evs += [{"_time": T, "feed": "wow-prices", "char": CHAR, "source_id": f"price:{i}:1", "rev": 1,
+             "item_id": 1000 + i, "item_key": str(1000 + i), "item_name": f"Item {i}", "price_copper": 100 + i,
+             "price_high_copper": 200 + i, "available": 3, "scan_day": DAY.strftime("%Y-%m-%d"),
+             "realm": "Normal", "faction": "Alliance"} for i in range(n)]
+    return [json.dumps(e).encode() for e in evs]
+
+
+@pytest.fixture
+def views(tmp_path):
+    loc = f"sqlite:{tmp_path}"
+    eventstore.get(loc).append(0, scans())
+    return Views(Store(loc, account_id=0), Settings())
+
+
+def counting(monkeypatch, module, name):
+    calls = []
+    orig = getattr(module, name)
+
+    def wrapped(*a, **k):
+        calls.append(a)
+        return orig(*a, **k)
+
+    monkeypatch.setattr(module, name, wrapped)
+    return calls
+
+
+def test_a_build_reads_the_scans_once_for_every_answer_and_variant(views, monkeypatch):
+    reads = counting(monkeypatch, ahshared, "price_rows")
+    now = [1000.0]
+    monkeypatch.setattr("wowstats.views.time.monotonic", lambda: now[0])
+    with views.build_scope():
+        first = views.price_rows()
+        for _ in range(50):  # every gear variant and the price list, minutes apart
+            now[0] += 120
+            assert views.price_rows() is first
+            assert views.character_price_rows(CHAR)
+    assert len(reads) == 1
+    assert len(first) == 30
+    # Outside a build the minute rule stays: a read per FRESH_S.
+    views.price_rows()
+    views.price_rows()
+    assert len(reads) == 2
+    now[0] += 120
+    views.price_rows()
+    assert len(reads) == 3
+
+
+def test_gear_inputs_are_worked_out_once_per_character_and_build(views, monkeypatch):
+    worked = []
+
+    def inputs(self, char):
+        worked.append(char)
+        return {"available": False, "why": "made up", "char": char}
+
+    monkeypatch.setattr(Views, "_gear_inputs", inputs)
+    with views.build_scope():
+        got = [views.gear_inputs(CHAR) for _ in range(50)]
+        views.gear_inputs("Bram-Normal")
+    assert worked == [CHAR, "Bram-Normal"]
+    assert all(g is got[0] for g in got)
+    views.gear_inputs(CHAR)  # a request after the build works it out again
+    assert worked == [CHAR, "Bram-Normal", CHAR]
+
+
+def test_an_upload_during_the_build_reads_the_scans_again(views, monkeypatch, tmp_path):
+    reads = counting(monkeypatch, ahshared, "price_rows")
+    with views.build_scope():
+        views.price_rows()
+        eventstore.changed(f"sqlite:{tmp_path}", 0)  # what an upload does
+        views.price_rows()
+    assert len(reads) == 2
+
+
+def test_no_scan_row_is_reachable_after_the_build(views):
+    with views.build_scope():
+        rows = views.price_rows()
+        assert rows and all(isinstance(r, ahshared.Row) for r in rows)
+        assert rows[0]["lo"] == rows[0].get("lo") and {**rows[0]} == dict(rows[0].items())
+        del rows
+    gc.collect()
+    live = gc.get_objects()
+    assert not [o for o in live if isinstance(o, ahshared.Row)]
+    assert not [o for o in live if isinstance(o, dict) and "scan_day" in o and "item_key" in o]
+    assert views._prices is None
+
+
+def test_a_row_reads_like_the_dict_it_replaces():
+    d = {"item_key": "7", "lo": "12", "name": None}
+    (row,) = ahshared.compact([d])
+    assert row == d and d == row and [row] == [d]
+    assert row.get("missing", 3) == 3 and "lo" in row and list(row) == list(d)
+    with pytest.raises(KeyError):
+        row["missing"]
