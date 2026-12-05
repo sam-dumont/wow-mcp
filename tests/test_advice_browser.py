@@ -180,7 +180,8 @@ def test_a_crafted_piece_shows_its_real_gate(site, pw, engine):
         assert m, pill.get_attribute("title")
         assert 0 < int(m[1]) < sk["need"] and int(m[1]) + int(m[2]) == sk["need"]
         handwraps = pg.locator("#advice .cand", has_text="Black Handwraps")
-        assert handwraps.locator(".pill:not(.effort)").inner_text() == "Level 35 + Check recipe"
+        # The Favor vendor sells pattern 254028, which requires Tailoring 165.
+        assert handwraps.locator(".pill:not(.effort)").inner_text() == "Level 35 + Tailoring 165"
     finally:
         b.close()
 
