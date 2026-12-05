@@ -14,7 +14,10 @@
 # BEHIND; the job then stays with the PRs until they merge (45 minutes for
 # all). A watch PR that conflicts with main waits for the next watch run,
 # which rebuilds it from main. Every open kb-watch issue whose condition holds
-# on main is closed with a one-line why. Red while a PR waits. 2026-11-25:
+# on main is closed with a one-line why. Never red for what an earlier run
+# left: a refused, red or stuck PR is replaced by the next run of its mode,
+# and a PR a person pushed to stays theirs (2026-12-05: #488 refused and
+# #484 with a person's commits turned every run red for days). 2026-11-25:
 # #249 sat CONFLICTING for hours and #212 and #171 stayed open a day after
 # their PRs merged: only the same mode's next run looked again.
 #
@@ -99,15 +102,17 @@
 # main's ruleset wants a branch up to date, so whenever the
 # PR goes BEHIND it is rebased on main (`gh pr update-branch --rebase`, the
 # App's token, so the checks run again). Refused or red: one issue says what
-# a person decides, and the next watch run rebuilds the PR from main. A watch
+# went wrong, and the next run of the mode replaces the PR from main. A watch
 # change that conflicts with a main that moved is made again by the next
 # watch run, never in `land`: making it again runs Polestar's code.
 # The run ends red unless its PR merged: a refusal, a failed required check,
 # a conflict, or no merge within 45 minutes. The lab's
 # scheduler waits for the run and fails its CronJob on red
-# (CronJobNotSucceeding), so a stuck PR reaches the owner. While a model's PR
-# is still open after `reconcile`, the run of its mode adds nothing; a watch
-# run rebuilds the watch PR from main whatever it holds.
+# (CronJobNotSucceeding), so a stuck PR reaches the owner. A PR an earlier
+# run left open never holds a run back: every run does its work from main,
+# closes the earlier PR of its mode (a comment names the new one) and opens
+# its own; a PR a person pushed to stays open for them and the run pushes to
+# a new branch next to it (tools/kb/land.py).
 #
 # Manual only: no `schedule:`, since GitHub's cron runs hours late or not at
 # all. The owner's scheduler dispatches it on time (watch daily, review
@@ -389,11 +394,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-      - name: An earlier run's PR still open?
-        id: open
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: uv run --frozen python tools/kb/land.py --check-open --branch "$BRANCH"
 
       # Free: versions in watch mode, the official pages' hashes in review mode.
       - name: Watch
@@ -402,20 +402,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run --frozen python tools/kb/watch.py --kinds official
-      - name: Nothing new while the last PR is open
-        if: (env.MODE == 'official' || env.MODE == 'review') && steps.open.outputs.pr != ''
-        env:
-          KINDS: ${{ steps.watch.outputs.kinds }}
-          PR: ${{ steps.open.outputs.pr }}
-        run: |
-          set -eu
-          why="PR #$PR from an earlier run is still open: the reconcile job keeps it moving (its log says why it hasn't merged; one labelled kb-refused waits for a person), and the next run lands this change."
-          for k in $KINDS; do jq --arg k "$k" --arg w "$why" '.[$k] = $w' "$WHY" > "$WHY.new" && mv "$WHY.new" "$WHY"; done
 
       # --- The model passes.
       - name: Pages for the model pass
         id: pages
-        if: (env.MODE == 'official' || env.MODE == 'review' || env.MODE == 'refresh') && steps.open.outputs.pr == ''
+        if: (env.MODE == 'official' || env.MODE == 'review' || env.MODE == 'refresh')
         env:
           CHANGED: ${{ steps.watch.outputs.changed_official }}
           ASKED: ${{ inputs.pages }}
@@ -426,7 +417,7 @@ jobs:
 
       - name: Meta, what's new (no model)
         id: collect
-        if: (env.MODE == 'official' || env.MODE == 'review') && steps.open.outputs.pr == ''
+        if: (env.MODE == 'official' || env.MODE == 'review')
         run: |
           args=()
           if [ "$MODE" = official ]; then args+=(--staff-only); fi
@@ -527,7 +518,7 @@ jobs:
       # Forum titles only, no Reddit, without the ANTHROPIC_* variables.
       - name: Community, what players are saying
         id: community
-        if: env.MODE == 'review' && steps.open.outputs.pr == ''
+        if: env.MODE == 'review'
         env:
           COMMUNITY_MAX_USD: "1"
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID != '' && format('{0}/anthropic-oidc', runner.temp) || '' }}
@@ -541,7 +532,7 @@ jobs:
       # gone sources, the rest listed in the PR.
       - name: Lifecycle (fold, expire, merge, re-verify, digests)
         id: lifecycle
-        if: env.MODE == 'review' && steps.open.outputs.pr == ''
+        if: env.MODE == 'review'
         env:
           KB_LIFECYCLE_MAX_USD: "1"
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID != '' && format('{0}/anthropic-oidc', runner.temp) || '' }}
@@ -558,7 +549,7 @@ jobs:
             "$RUNNER_TEMP/kb-handoff-foreverdb.json"
 
       - name: Sweep
-        if: env.MODE == 'sweep' && steps.open.outputs.pr == ''
+        if: env.MODE == 'sweep'
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run --frozen python tools/kb/sweep.py --github

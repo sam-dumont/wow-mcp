@@ -255,15 +255,32 @@ def test_same_gain_different_fit_different_order():
 
 
 def test_the_suggested_dungeon_follows_the_spec(ref):
-    """At 36 the same gear gives Shadow and Holy different first dungeons."""
-    def first(spec):
+    """At 36 the same gear ranks the dungeons on each spec's own upgrades: the same drop is worth a different
+    amount to Shadow and to Holy, and each list leads with the dungeon its spec gains most from per clear.
+    Which dungeon that is moves with ForeverDB.net's drop rates (2026-12-05, #533: Arcanist Doan's looted kills
+    went from 15 to 19 and Razorfen Kraul passed the Library for Shadow), so it is read from the advice here."""
+    def advice(spec):
         # Leave the cloak free so the healer's cloak drops can be compared.
         s = sheet()
         s["items"] = [i for i in s["items"] if i["slot"] != 15]
         a = gear.advise(ref, s, level=36, spec=spec, every=True, mode="pve")
-        return [c["title"] for c in insights.dungeon_claims(36, [(u, {}) for u in a["upgrades_all"] if u["now"]])]
-    assert first("shadow")[0] == "Scarlet Monastery: Library"
-    assert first("holy")[0] == "Razorfen Kraul"
+        reach = [(u, {}) for u in a["upgrades_all"] if u["now"]]
+        return reach, insights.dungeon_claims(36, reach)
+
+    def per_clear(reach, zone):
+        return insights._per_clear([(u, src.get("chance_pct")) for u, _ in reach for src in u.get("sources") or []
+                                    if src.get("kind") == "drop" and src.get("zone") == zone])
+
+    values = {}
+    for spec in ("shadow", "holy"):
+        reach, claims = advice(spec)
+        titles = [c["title"] for c in claims]
+        assert len(titles) == 2, (spec, titles)
+        if not any(c.get("text", "").count("from level") for c in claims):
+            assert per_clear(reach, titles[0]) >= per_clear(reach, titles[1]), (spec, titles)
+        values[spec] = {u["item_id"]: u["value"] for u, _ in reach}
+    both = set(values["shadow"]) & set(values["holy"])
+    assert both and any(values["shadow"][i] != values["holy"][i] for i in both)
 
 
 def test_a_dungeon_of_someone_elses_drops_ranks_below_one_of_mine():

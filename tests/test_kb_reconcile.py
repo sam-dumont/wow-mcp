@@ -30,6 +30,7 @@ def load(name: str):
 
 
 reconcile, watch, land = load("reconcile"), load("watch"), load("land")
+SETTLE = reconcile.settle
 REQUIRED = {"test", "windows", "image"}
 
 
@@ -124,16 +125,34 @@ def test_a_dirty_watch_pr_waits_for_the_next_watch_run_and_nothing_here_makes_it
     assert "conflicts with main" in got["waiting"][0] and "next watch run makes it again" in got["waiting"][0]
 
 
-def test_open_prs_are_rebased_or_left_to_a_person_and_the_watch_pr_never_waits_for_one():
+def test_open_prs_are_rebased_or_replaced_by_their_modes_next_run_never_left_to_a_person():
+    """2026-11-30 to 12-05: "PR #488 is labelled kb-refused: a person merges or closes it" kept every run red."""
     failed = {"checks": [{"name": "test", "status": "completed", "conclusion": "failure"}]}
-    gh = GH(prs=[pr(1, "kb-watch"), pr(2, "kb-review"), pr(3, "kb-sweep", "kb-refused"), pr(4, "kb-review")],
+    gh = GH(prs=[pr(1, "kb-watch"), pr(2, "kb-review"), pr(3, "kb-sweep", "kb-refused"), pr(4, "kb-review--8")],
             views={1: {"mergeStateStatus": "BEHIND", "autoMergeRequest": {"m": 1}},
                    2: {"mergeStateStatus": "DIRTY"}, 4: failed})
     got = reconcile.triage(gh, REQUIRED)
     # Only land.shepherd merges: an older run's auto-merge goes off, nothing arms it again.
     assert gh.calls == [("disarm", 1), ("update", 1)]
     assert [w.split(" ")[1] for w in got["waiting"]] == ["#2", "#3", "#4"]
-    assert all("a person" in w for w in got["waiting"])
+    assert not any("a person" in w for w in got["waiting"])
+    assert [re.search(r"the next (\w+) run closes it", w)[1] for w in got["waiting"]] == ["review", "sweep", "review"]
+
+
+def test_reconcile_is_never_red_for_what_an_earlier_run_left(state, monkeypatch, capsys):
+    """A refused PR, a stuck one and a person's: warnings and a notice, exit 0. The run is red for its own PR only
+    (land.py); 2026-12-03 to 12-05 every run was red on "Waits for a person or the next run"."""
+    gh = GH(prs=[pr(3, "kb-sweep", "kb-refused"), pr(5, "kb-official"), pr(6, "kb-review")],
+            foreign={6: ["abc12345"]})
+    monkeypatch.setattr(reconcile, "Live", lambda: gh)
+    monkeypatch.setattr(reconcile.land, "required_checks", lambda: REQUIRED)
+    # main's watch.json from the fixture, not a fetch; no time to wait on the PRs.
+    monkeypatch.setattr(reconcile, "settle", lambda g, r, _main: SETTLE(g, r, lambda: state, deadline_s=0))
+    assert reconcile.main(["--settle"]) == 0
+    out = capsys.readouterr().out
+    assert "::error::" not in out and "Waits for a person" not in out
+    assert out.count("::warning::") == 2 and out.count("::notice::") == 1 and "abc12345" in out
+    assert ("merge", 6) not in gh.calls  # a person's PR, in any mode, is never merged by the job
 
 
 def test_a_refused_or_red_watch_pr_is_rebuilt_by_the_next_watch_run_not_left_to_a_person():

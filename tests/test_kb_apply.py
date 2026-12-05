@@ -375,7 +375,7 @@ def test_a_check_that_crashes_is_the_one_stop_issue_with_its_message(repo, tmp_p
     res = run(repo, tmp_path, cand, licences=boom)
     refused(repo, res, "the check itself failed (RuntimeError: GitHub answered 502)")
     calls = []
-    monkeypatch.setattr(land, "open_pr", lambda branch: None)
+    monkeypatch.setattr(land, "job_prs", lambda branch: [])
     monkeypatch.setattr(land.web, "keep_issue", lambda gh, kind, label, title, body, closing="":
                         calls.append((kind, title, body)) or "opened")
     monkeypatch.setattr(land.web, "GitHub", lambda repo=None: None)
@@ -386,7 +386,7 @@ def test_a_check_that_crashes_is_the_one_stop_issue_with_its_message(repo, tmp_p
 
 def test_a_land_step_that_crashes_keeps_the_one_stop_issue(monkeypatch, capsys):
     calls = []
-    monkeypatch.setattr(land, "open_pr", lambda branch: (_ for _ in ()).throw(OSError("gh: not found")))
+    monkeypatch.setattr(land, "job_prs", lambda branch: (_ for _ in ()).throw(OSError("gh: not found")))
     monkeypatch.setattr(land.web, "keep_issue", lambda gh, kind, label, title, body, closing="":
                         calls.append((kind, title, body)) or "opened")
     monkeypatch.setattr(land.web, "GitHub", lambda repo=None: None)

@@ -145,7 +145,11 @@ def test_library_ring_names_the_guide_and_checks_the_documented_side(ref):
     assert len(sources) == 1
     ring = sources[0]
     assert (ring["quest_id"], ring["choices"], ring["effort"]) == (79536, 2, "hard")
-    assert ring["basis"] == "Polestar's Library Books guide"
+    # Polestar's Library Books guide names it until ForeverDB.net sees the reward in Forever, which then
+    # credits it (2026-12-05, #533: "seen in Forever"): the basis is the one the bundled source gives.
+    [raw] = [x for x in ref.data["sources"]["281635"] if x.get("quest") == 79536]
+    assert ring["via"] == raw["via"] and ring["basis"] == gear._basis(raw)["basis"]
+    assert ring["basis"] in ("Polestar's Library Books guide", gear.BASIS.get(raw.get("label") or ""))
     assert ring["work"]["chain"]["next"]["quest_id"] == 78150
     assert not _sources(ref, 281635, replace(ally, side=2, pos=replace(ally.pos, side="Horde")))
 

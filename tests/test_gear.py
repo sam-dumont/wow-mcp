@@ -892,11 +892,18 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
     # waist, feet, hands, and the trinkets count their stats.
     assert bis == {1: 250498, 2: 20442, 3: 13131, 5: 2870, 6: 14755, 7: 250523, 8: 273842, 9: 4438, 10: 273810,
                    11: 6414, 12: 13097, 13: 274152, 14: 273298, 15: 6314, 16: 1976, 17: None, 18: 274092}
-    # Ranged: Sharpened Cutlery's "+1 Weapon Damage" counts at the DPS weights over a usual
-    # speed, as the addon counts it (2026-12-02); before, Double-barreled Shotgun (2098), Dull Sawblade (285292) now.
-    # Windsong Cinch is a guaranteed Horde quest reward at 25. Witherfang’s girdle is now a 22.22% drop.
-    assert best == {1: 250498, 2: 20442, 3: 4835, 5: 2870, 6: 15469, 7: 250523, 8: 271211, 9: 4438, 10: 6906,
-                    11: 6414, 12: 13097, 13: 274152, 14: 273298, 15: 6314, 16: 273817, 17: None, 18: 285292}
+    # Each slot's best now is the reachable piece worth most once its effort counts: a drop rate ForeverDB.net
+    # moves changes which one that is (2026-12-03: Windsong Cinch, a sure Horde quest reward, passed Witherfang's
+    # girdle at 22.22%), so the picks are read from the answer's own candidates, not pinned. Rings and trinkets
+    # share their two slots.
+    every = gear.advise(ref, sh, level=25, spec="arms", every=True)["upgrades_all"]
+    picked = {s["slot"]: s["best"] for s in a["slots"] if s.get("best")}
+    assert set(picked) == {k for k, v in best.items() if v} and set(picked) >= {k for k, v in bis.items() if v}
+    for group in ((11, 12), (13, 14), *((x,) for x in picked if x not in (11, 12, 13, 14))):
+        values = sorted({u["item_id"]: u["value"] for u in every if u["slot"] in group and u["now"]}.values(),
+                        reverse=True)
+        mine = sorted((picked[x]["value"] for x in group if x in picked), reverse=True)
+        assert mine == values[:len(mine)], (group, mine, values[:3])
     # The weapons as setups, an off hand at half its DPS weight.
     setups = {x["setup"]: x for x in a["weapon_setups"]}
     off = setups["main hand + off hand"]["parts"][1]

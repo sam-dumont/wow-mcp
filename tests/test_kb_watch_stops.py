@@ -10,9 +10,11 @@ checked here, without the scheduler:
   opened again, and closed by the job when main no longer has the cause
   (tools/kb/land.py); the change kinds it holds back keep no copy of it
   (tools/kb/watch.py);
-- the watch's PR is never left to a person: the next run rebuilds it from
-  main, closes it when main already holds the update, and leaves it alone
-  only when a person pushed to it.
+- no PR is left to a person: the next run rebuilds it from main, closes it
+  when main already holds the update, and leaves it alone only when a
+  person pushed to it, then lands its own change on a new branch next to
+  it (2026-12-05: #484, a person's commits, and #488, refused, had stopped
+  the job for days).
 
 2026-11-30 and 12-01: #430 and #455 sat refused on tests that pinned
 ForeverDB.net's values, the same failure was copied into two kind issues
@@ -123,6 +125,31 @@ def test_every_export_the_job_runs_writes_on_the_list():
     assert written and not [o for o in written if not allowed.is_data(o)]
 
 
+def test_every_file_a_model_mode_writes_is_on_the_list(tmp_path):
+    """2026-12-04: the official run's candidate was refused before its push, `data/kb/forum-staff.json` "not on
+    the list the job may merge alone", while that mode writes it. Each writer of the official, review, refresh
+    and sweep modes is run into an empty folder here, and every path it writes must be one the job may change."""
+    from wowstats.analysis import kbschema
+
+    lifecycle, community, sweep = load("lifecycle"), load("community"), load("sweep")
+    kb = ROOT / "data" / "kb"
+    tree = lifecycle.load(kb)
+    tree["history"]["weeks"] = tree["history"].get("weeks") or [{"week": "2026-01-05", "titles": ["x"]}]
+    tree["community"] = tree["community"] or {"weeks": []}
+    tree["endgame"] = tree["endgame"] or {"sections": []}
+    out = tmp_path / "kb"
+    (out / "research").mkdir(parents=True)
+    written = {f"data/kb/{p}" for p in lifecycle.write(tree, out)}  # official, review: the lanes and digests
+    assert {"data/kb/news.json", "data/kb/endgame.json", "data/kb/community.json"} <= written
+    (out / "sources.json").write_text((kb / "sources.json").read_text())
+    kbschema.save_staff_posts(out / "sources.json", ["https://us.forums.blizzard.com/en/wow/t/2403040/18"])
+    assert (out / "forum-staff.json").is_file()  # official and refresh: a staff post the model cited
+    written |= {"data/kb/forum-staff.json"}
+    for writer in (community.OUT, sweep.KB / "sweep.json", lifecycle.STATE, watch.STATE):  # review, sweep, all
+        written.add(writer.relative_to(ROOT).as_posix())
+    assert [p for p in sorted(written) if not allowed.may_change(p)] == []
+
+
 def test_every_file_whose_clone_line_the_bump_moves_is_line_pinned():
     """tools/kb/bump.py move_tag rewrites each clone line that names the tag: each such file is in LINES, so
     the bump never stops on its own files, and only that line may move."""
@@ -195,23 +222,37 @@ class Issues:
 
 
 class Hub:
-    """The PR calls land.py makes through gh, in memory: one PR at most."""
+    """The PR calls land.py makes through gh, in memory: PRs numbered from 9, each on its branch."""
 
     def __init__(self):
-        self.pr, self.calls, self.commits = None, [], []
+        self.prs, self.calls, self.commits, self.next = {}, [], {}, 9
+
+    @property
+    def pr(self):
+        """The newest PR's state, None before any."""
+        return self.prs[max(self.prs)]["state"] if self.prs else None
+
+    def open_ones(self, branch=None):
+        return [n for n, p in sorted(self.prs.items()) if p["state"] == "open" and branch in (None, p["branch"])]
 
     def __call__(self, *args, check=True, stdin=None):
         self.calls.append(args)
         out = ""
         if args[:2] == ("pr", "list"):
-            out = json.dumps([{"number": 9, "isCrossRepository": False}] if self.pr == "open" else [])
+            if "--head" in args:
+                out = json.dumps([{"number": n, "isCrossRepository": False}
+                                  for n in self.open_ones(args[args.index("--head") + 1])])
+            else:
+                out = json.dumps([{"number": n, "headRefName": self.prs[n]["branch"], "isCrossRepository": False}
+                                  for n in self.open_ones()])
         elif args[:2] == ("pr", "create"):
-            self.pr = "open"
-            out = "https://github.com/o/r/pull/9"
+            n, self.next = self.next, self.next + 1
+            self.prs[n] = {"branch": args[args.index("--head") + 1], "state": "open"}
+            out = f"https://github.com/o/r/pull/{n}"
         elif args[:2] == ("pr", "close"):
-            self.pr = "closed"
+            self.prs[int(args[2])]["state"] = "closed"
         elif args[:2] == ("pr", "view") and "commits" in args:
-            out = json.dumps({"commits": self.commits})
+            out = json.dumps({"commits": self.commits.get(int(args[2]), [])})
         return subprocess.CompletedProcess(["gh", *args], 0, out, "")
 
 
@@ -316,26 +357,66 @@ def test_an_empty_lane_closes_nothing_when_a_kind_was_refused(lane):
     assert lane["hub"].pr == "open" and len(lane["issues"].open()) == 1
 
 
-def test_a_pr_a_person_pushed_to_is_left_alone_and_the_issue_says_so(lane):
+PERSON = [{"oid": "1a2b3c4d5e", "authors": [{"email": land.BOT_EMAIL}]},
+          {"oid": "9f8e7d6c5b", "authors": [{"email": "someone@example.org"}]}]
+
+
+def test_a_pr_a_person_pushed_to_stays_theirs_and_the_run_lands_next_to_it(lane):
+    """2026-12-03 and 12-04: "PR #484 has commits a person pushed: left to them" stopped every watch run."""
     lane["run"](gates_ok=False, refused=["size: x"])
     pushed = _git(lane["origin"], "rev-parse", "kb-watch")
-    lane["hub"].commits = [{"oid": "1a2b3c4d5e", "authors": [{"email": land.BOT_EMAIL}]},
-                           {"oid": "9f8e7d6c5b", "authors": [{"email": "someone@example.org"}]}]
-    assert lane["run"]() == 1
+    lane["hub"].commits = {9: PERSON}
+    assert lane["run"](gates_ok=False, refused=["size: y"]) == 1  # this run's own refusal: red, and said
     assert _git(lane["origin"], "rev-parse", "kb-watch") == pushed  # nothing force-pushed over it
+    assert lane["hub"].prs[9]["state"] == "open"  # nor closed
+    assert lane["hub"].prs[10] == {"branch": "kb-watch--77", "state": "open"}
+    assert _git(lane["origin"], "rev-parse", "kb-watch--77") == _git(lane["work"], "rev-parse", "HEAD")
     (n, i), = lane["issues"].issues.items()
-    assert "9f8e7d6c" in i["body"] and "Merge or close PR #9 yourself" in i["body"]
+    assert "9f8e7d6c" in i["body"] and "PR #9" in i["body"] and "leaves it open for them" in i["body"]
+    assert "size: y" in i["body"]
+    # The next run replaces its own PR next to the person's, and merges.
+    lane["hub"].commits = {9: PERSON}
+    assert lane["run"]() == 0
+    assert lane["hub"].prs[9]["state"] == "open" and lane["hub"].prs[10]["state"] == "closed"
+    assert lane["hub"].prs[11]["branch"] == "kb-watch--77"
+    assert not lane["issues"].open() and "leaves it open for them" in lane["issues"].issues[n]["closing"]
 
 
-def test_the_watch_run_never_waits_on_its_own_open_pr(lane, capsys, monkeypatch):
-    """2026-11-30: with #430 open, each run added nothing ("Nothing new while the last PR is open")."""
-    lane["hub"].pr = "open"
-    out = lane["tmp"] / "out"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
-    assert land.main(["--check-open", "--branch", "kb-watch"]) == 0
-    assert out.read_text() == "pr=\n"
-    assert land.main(["--check-open", "--branch", "kb-review"]) == 0
-    assert out.read_text().endswith("pr=9\n")
+def test_a_refused_pr_is_replaced_by_the_next_run_of_its_mode(lane, monkeypatch):
+    """2026-11-30 to 12-05: "PR #488 is labelled kb-refused: a person merges or closes it" kept every run red and
+    no sweep landed. Each mode's next run closes the earlier PR, says which replaces it, and opens its own."""
+    work, hub = lane["work"], lane["hub"]
+    monkeypatch.setattr(land, "shepherd", lambda *a, **k: ("merged", ""))
+
+    def run(ok, refused=()):
+        _git(work, "checkout", "-q", "-B", "kb-sweep", lane["base"])
+        (work / "data/foreverdb/item-sources.json").write_text(f'{{"rows": {len(hub.prs)}}}\n')
+        _git(work, "commit", "-qam", "kb-refresh sweep")
+        lane["gates"].write_text(json.dumps({"ok": ok, "refused": list(refused)}))
+        return land.main(["--mode", "sweep", "--branch", "kb-sweep", "--base", lane["base"], "--title", "KB sweep",
+                          "--gates", str(lane["gates"])])
+
+    assert run(False, ["churn: x"]) == 1
+    (n, i), = lane["issues"].open().items()
+    assert "churn: x" in i["body"] and i["title"] == "KB sweep: a change wasn't merged"
+    assert run(False, ["churn: y"]) == 1
+    assert hub.prs[9]["state"] == "closed" and hub.open_ones() == [10]
+    close = next(c for c in hub.calls if c[:3] == ("pr", "close", "9"))
+    assert "--delete-branch" not in close  # its branch is the one this run pushes
+    said = next(c for c in hub.calls if c[:3] == ("pr", "comment", "9"))
+    assert "replaced by #10" in " ".join(said)
+    body = lane["issues"].issues[n]["body"]  # the same issue, edited
+    assert "churn: y" in body and "closed PR #9 and replaced it with PR #10" in body
+    assert run(True) == 0
+    assert hub.open_ones() == [11]  # (the merge itself is shepherd's, faked here)
+    assert not lane["issues"].open()
+
+
+def test_no_run_waits_for_an_earlier_pr():
+    """The run job no longer asks whether an earlier PR is open: every mode does its work from main."""
+    text = (ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text()
+    assert "--check-open" not in text and "steps.open" not in text
+    assert "--check-open" not in (ROOT / "tools" / "kb" / "land.py").read_text()
 
 
 # ---------------------------------------------------------------- the kinds' own issues
