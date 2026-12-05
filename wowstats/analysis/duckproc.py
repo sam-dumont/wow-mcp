@@ -58,6 +58,7 @@ QUERY_MEMORY = budget.current()["query"]
 GRACE_SECONDS = 5.0  # on top of the query's own timeout, before the parent kills the child
 START_SECONDS = 120.0  # loading a long history into the child
 REPLY_MAX = 32 << 20  # bytes of JSON an answer may take
+NOT_STARTED = "the query engine didn't start: try again in a minute"
 WATCH_EVERY = 0.01
 _HEAD = struct.Struct(">I")
 
@@ -257,6 +258,10 @@ class Worker:
         if proc is not None and proc.poll() is None:
             return proc
         _stop(self._cell)
+        if budget.short(budget.workspace_cost(self.memory)):
+            # The container hasn't the headroom for one more query process
+            # (wowstats.analysis.budget): refused as a start that failed.
+            raise QueryError(NOT_STARTED)
         proc = subprocess.Popen([sys.executable, "-m", "wowstats.analysis.duckproc"], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, env=self._env(), cwd="/")
         self._cell[0] = proc
@@ -270,7 +275,7 @@ class Worker:
                 raise EOFError
         except (OSError, EOFError, TimeoutError, ValueError):
             _stop(self._cell)
-            raise QueryError("the query engine didn't start: try again in a minute") from None
+            raise QueryError(NOT_STARTED) from None
         return proc
 
     def run(self, sql: str, max_rows: int, params: dict | None, tables) -> tuple[list[str], list[tuple], bool]:

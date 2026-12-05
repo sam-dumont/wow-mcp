@@ -85,7 +85,9 @@ _soon: threading.Timer | None = None
 # Called with the App after each full rebuild (new data, a change, the daily
 # one): the server's own analysis checks the person's played-time timer
 # there (wowstats.analysis.auto, registered by ui.main). A hook must return
-# at once: the run itself goes to its own thread.
+# at once: the run itself goes to its own thread. The memory report
+# (wowstats.memreport, registered by ui.main) runs here, in the build thread
+# after the set is in: a bounded sample of the process' caches.
 ON_BUILD: list = []
 _soon_lock = threading.Lock()
 
@@ -253,6 +255,50 @@ def store_views() -> None:
             sem.store_views()
         except Exception as e:  # noqa: BLE001 - a cache the next process can rebuild never fails the build
             log(f"the semantic views weren't stored: {e!r}")
+
+
+def deduplicated(answers: dict) -> dict:
+    """The set with every equal part held once: equal strings, numbers,
+    lists and dicts, within an answer and across answers, become one object.
+    A set repeats itself: each gear mode, PvP toggle and spec is a whole
+    answer, most of them alike. On the demo the set's Python objects went
+    from 16 MiB to 2 MiB in 0.06 s, against a 29 s build (2026-12-05).
+
+    Safe because nothing changes an answer in place: a request copies what
+    it changes (Prebuilt.get, on_top's copy on write). An object kept is
+    one of the set's own: nothing is copied that was already the shared one."""
+    memo: dict = {}
+
+    def one(x):
+        if isinstance(x, str):
+            return sys.intern(x)
+        if isinstance(x, dict):
+            items = [(sys.intern(k) if isinstance(k, str) else k, one(v)) for k, v in x.items()]
+            key = (dict, tuple((k, id(v)) for k, v in items))
+            got = memo.get(key)
+            if got is None:
+                same = all(v is x[k] for k, v in items)
+                got = memo[key] = (x if same else dict(items), items)  # items: the ids in the key stay alive
+            return got[0]
+        if isinstance(x, list):
+            items = [one(v) for v in x]
+            key = (list, tuple(id(v) for v in items))
+            got = memo.get(key)
+            if got is None:
+                got = memo[key] = (x if all(a is b for a, b in zip(items, x, strict=True)) else items, items)
+            return got[0]
+        if type(x) in (int, float):
+            key = (type(x), repr(x))  # repr: -0.0 and 0.0 stay apart
+            got = memo.get(key)
+            if got is None:
+                got = memo[key] = (x, None)
+            return got[0]
+        return x
+
+    try:
+        return {k: one(v) for k, v in answers.items()}
+    finally:
+        memo.clear()
 
 
 def log(*a) -> None:
@@ -450,7 +496,7 @@ class Prebuilt:
                 with contextlib.suppress(OSError):
                     p.unlink()
                 return
-            self.answers = doc["answers"]
+            self.answers = deduplicated(doc["answers"])
             self.mark = tuple(doc["mark"])
             self.built_at = float(doc["built_at"])
             self.checked_at = doc.get("checked_at") or ""
@@ -725,16 +771,16 @@ class Prebuilt:
                 self.replacing = "new data"
             try:
                 if why == "market":
-                    self.answers = self.app.page_answers(only="market:", keep=self.answers)
+                    self.answers = deduplicated(self.app.page_answers(only="market:", keep=self.answers))
                 elif why == "retry":
-                    self.answers = self.app.page_answers(retry=self.failed, keep=self.answers)
+                    self.answers = deduplicated(self.app.page_answers(retry=self.failed, keep=self.answers))
                 else:
                     self.build = Build(stamp, BUILD_LINE.get(why, "changed"), why)  # one assignment: a new record
                     with timebounds.windows() as edge:
                         answers = self.app.page_answers()
                     if gen != self.app.generation():
                         raise Superseded
-                    self.answers = answers
+                    self.answers = deduplicated(answers)
                     self.mark, self.built_at, self.gen, self.inputs, self.hide = mark, now, gen, inputs, hide
                     self.stamp, self.expected = stamp, len(self.answers)
                     self._since = None  # the next upload starts its own wait, even if nobody polled this set
@@ -766,9 +812,21 @@ class Prebuilt:
                 self.build_s, self.replacing = self.seconds, None
                 self.save()
                 store_views()
-                size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
+                # The file save() just wrote is the set's size: no second serialization.
+                p = self.path()
+                try:
+                    size = p.stat().st_size / 2**20 if p is not None else None
+                except OSError:
+                    size = None
+                if size is None:
+                    size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
                 log(f"{why}: {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s"
                     + (f", {len(self.failed)} failed (retried at the next pass)" if self.failed else ""))
+                # What the build worked with and let go goes back to the system
+                # (glibc's malloc_trim; a no-op elsewhere), the set already served.
+                from wowstats.analysis import budget
+
+                budget.trim()
                 for hook in ON_BUILD:
                     try:
                         hook(self.app)

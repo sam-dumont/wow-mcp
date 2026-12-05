@@ -120,6 +120,16 @@ docker stats --no-stream
 The first lists each volume's size (`wow-stats_vl-data` holds the events); the second each
 container's memory against its limit. What's normal: [Sizing](sizing.md).
 
+`ui` says what it holds after each rebuild of the page answers, in bytes and counts, no names:
+
+```sh
+docker compose logs ui | grep '"event":"memory"' | tail -1
+```
+
+`process` (resident, anonymous, file-backed, threads), `container` (working set, limit,
+headroom), `allocator` (glibc's heap, in use, free and mmapped bytes over every arena) and
+`caches` (an estimated size per event cache, answer set and module cache).
+
 ## The exporter
 
 The exporter's `/metrics` gives its own health: `wow_api_up` (1 when Blizzard's API answers),

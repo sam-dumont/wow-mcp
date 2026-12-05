@@ -53,6 +53,14 @@ def test_the_lock_maps_stay_bounded(monkeypatch):
     plan._CACHE.clear()
 
 
+def test_the_plan_s_old_inputs_go_at_the_builder_s_pass(monkeypatch):
+    """A rebuild's last gathers stay only CACHE_S: the builder's pass drops
+    them though nothing else is gathered after."""
+    monkeypatch.setattr(plan, "_CACHE", {"old": (100.0, {"x": 1}, None, 0), "new": (200.0, {"y": 1}, None, 0)})
+    assert plan.prune(now=100.0 + plan.CACHE_S) == 1
+    assert list(plan._CACHE) == ["new"]
+
+
 def test_two_stores_never_share_a_character_s_inputs(monkeypatch):
     """Each store's inputs are its own, whoever asked first: the write
     generation counts per location, so two stores of one process can both be

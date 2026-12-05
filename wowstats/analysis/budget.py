@@ -11,12 +11,13 @@ the defaults are the ones the code had before it read a limit: 4 copies,
 
 The split, for a limit L (docs/install.md, "Memory"):
 
-- PROCESS: the interpreter, the KB, the item tables, the event cache, the
-  page answers and what the heap keeps after the builds. Measured in the
-  image on the demo (25,655 events, three characters, two copies open):
-  `ui` at 550-600 MiB once every page and tool ran, the copies' data about
-  20 MiB each of that. Under 1 GiB the split can't fit a query process
-  beside it: 1 GiB is the floor.
+- PROCESS: a planning figure, measured once in the image on the demo
+  (25,655 events, three characters, two copies open): `ui` at 550-600 MiB
+  once every page and tool ran, the copies' data about 20 MiB each of that.
+  It is not what the process uses on real data: three people's histories
+  took `ui` to 4.1-4.5 GiB at idle under a 5 GiB limit (0.15.5,
+  2026-12-05). Under 1 GiB the split can't fit a query process beside it:
+  1 GiB is the floor.
 - The copies: one DuckDB copy per character the page or the MCP asked for,
   each under `memory_limit` = COPY_SHARE of what's left, at most
   COPY_LIMIT_MAX. A copy holds the prep's tables (about 20 MiB on the demo:
@@ -28,6 +29,15 @@ The split, for a limit L (docs/install.md, "Memory"):
   of what's left, at least 128 and at most 512 MiB; measured 190-210 MiB
   each after the 11 tools). 1 GiB: 2 copies, 1 workspace; 2 GiB: 5 copies,
   2 workspaces.
+
+The split's counts are upper bounds, read once at the start. What is let in
+follows the container's live headroom (`headroom`: the limit less the
+cgroup's working set), read when memory is committed: a new copy
+(copies.of) or workspace (drive.workspace) first closes the least recently
+used ones, as past their cap, until what it may take (`copy_cost`,
+`workspace_cost`) fits; a query process (duckproc.Worker) that doesn't fit
+isn't started, and the query is refused as when one fails to start.
+Without a limit nothing changes.
 
 Everything here is a default: ANALYSIS_WORKSPACES_MAX still sets the cap
 of workspaces, ANALYSIS_COPIES_MAX the cap of copies.
@@ -95,6 +105,73 @@ def split(limit: int | None) -> dict:
 def current() -> dict:
     """This process' budget, from its container's limit (read once)."""
     return split(cgroup_limit())
+
+
+CGROUP = "/sys/fs/cgroup"
+# (limit, usage, stat file, the stat's inactive file line) for cgroup v2,
+# then v1: the working set is usage less inactive file pages, as the
+# kubelet counts it for an eviction or the OOM killer's view.
+CGROUP_USAGE = (("memory.max", "memory.current", "memory.stat", "inactive_file"),
+                ("memory/memory.limit_in_bytes", "memory/memory.usage_in_bytes", "memory/memory.stat",
+                 "total_inactive_file"))
+
+
+def _stat(path: Path, key: str) -> int:
+    try:
+        for line in path.read_text().splitlines():
+            k, _, v = line.partition(" ")
+            if k == key:
+                return int(v)
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def container(root: str = CGROUP) -> dict:
+    """{limit, working_set, headroom} of this container now, in bytes, each
+    None when unknown (no cgroup file, no limit). Read each time: a few
+    small files."""
+    base = Path(root)
+    for limit_f, usage_f, stat_f, key in CGROUP_USAGE:
+        if not (base / limit_f).exists():
+            continue
+        limit = cgroup_limit([str(base / limit_f)])
+        try:
+            used = int((base / usage_f).read_text().strip())
+        except (OSError, ValueError):
+            return {"limit": limit, "working_set": None, "headroom": None}
+        ws = max(used - _stat(base / stat_f, key), 0)
+        return {"limit": limit, "working_set": ws, "headroom": None if limit is None else max(limit - ws, 0)}
+    return {"limit": None, "working_set": None, "headroom": None}
+
+
+def headroom(root: str = CGROUP) -> int | None:
+    """Bytes left under the container's limit now (limit less working set);
+    None without a limit."""
+    return container(root)["headroom"]
+
+
+def copy_cost(b: dict | None = None) -> int:
+    """What one more copy may take, as `split` counts it."""
+    b = current() if b is None else b
+    return b["copy_limit"] // 4 + COPY_OVERHEAD
+
+
+def workspace_cost(query: int | None = None) -> int:
+    """What one more query process may take, as `split` counts it."""
+    return WORKSPACE_BASE + (current()["query"] if query is None else query)
+
+
+def short(need: int) -> int:
+    """Bytes `need` lacks under the limit now: 0 when it fits or there is no limit."""
+    room = headroom()
+    return 0 if room is None else max(need - room, 0)
+
+
+def to_close(need: int) -> int:
+    """How many things that each take `need` must close for one more to fit now."""
+    lack = short(need)
+    return -(-lack // need) if lack and need > 0 else 0
 
 
 def duckdb_size(n: int) -> str:

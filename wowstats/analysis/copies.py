@@ -19,7 +19,8 @@ Now one manager holds them:
   room for both, else the old one closed first;
 - at most `cap()` open (wowstats.analysis.budget: from the container's
   memory limit; ANALYSIS_COPIES_MAX), the least recently used closed past
-  it;
+  it, and before a build while the container's headroom is short of what
+  one more copy may take (budget.copy_cost);
 - one build at a time in the process: a build's transient (the rows as
   JSON for DuckDB to parse) is the biggest thing the process allocates,
   and two at once doubled the high-water mark. Each build ends with
@@ -163,6 +164,20 @@ class Copy:
                 for t in SCORED:
                     duck.replace(self.con, t, self._own[t])
 
+    def memory(self) -> int:
+        """The bytes DuckDB's buffer manager holds for this copy
+        (duckdb_memory()), for the memory report; 0 while a reader holds it:
+        the report never waits for a question."""
+        if not self.lock.acquire(blocking=False):
+            return 0
+        try:
+            if self.closed:
+                return 0
+            got = self.con.cursor().execute("SELECT sum(memory_usage_bytes) FROM duckdb_memory()").fetchone()
+            return int(got[0] or 0) if got else 0
+        finally:
+            self.lock.release()
+
     def close(self) -> None:
         """Close now (waits for a question running on it)."""
         with self.lock:
@@ -273,6 +288,11 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             return _hand_out(key, cp)
         klock = _KEY_LOCKS.setdefault(key, threading.Lock())
     with klock:  # one build per character: the page's parallel requests wait for it
+        from . import budget
+
+        # The container's headroom now: past the cap or short of room, the
+        # same way out (budget's docstring).
+        lack = budget.to_close(budget.copy_cost())
         with _LOCK:
             cp = _COPIES.get(key)
             if cp is not None and cp.probe == probe and not cp.closed:
@@ -280,9 +300,13 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
                 return _hand_out(key, cp)
             old = _COPIES.get(key)
             # Room for the new one beside the old one? Else the old one goes first.
-            if old is not None and len(_COPIES) + 1 > cap():
+            if old is not None and (len(_COPIES) + 1 > cap() or lack):
                 _evict(key)
                 old = None
+                lack -= 1
+            # Short of headroom still: the least recently used close, as past the cap.
+            for k in [k for k in _COPIES if k != key][:max(0, lack)]:
+                _evict(k)
         new = _build(key, probe, rows, as_of)
         new.snap = snap
         with _LOCK:
