@@ -36,6 +36,9 @@ def test_the_skill_up_follows_polestars_guide_and_says_what_it_lacks(ctx):
     assert out["auction_house"]["prices_known"] is False
     assert "Wool Cloth" in p["gold"]["unpriced"]
     assert p["gold"]["line"].startswith("Tailoring 60 → 100: ~")
+    # The fake character has no purse moves with online time: hours said, the route weighs gold only.
+    assert p["gold"]["craft_hours"] > 0 and p["gold"]["time_ignored"]
+    assert "route by gold only" in p["gold"]["line"]
     assert "Bolt of Woolen Cloth (60 → 80)" in p["next_step"]
 
 

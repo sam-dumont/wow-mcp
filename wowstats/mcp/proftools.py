@@ -173,6 +173,46 @@ def _inventory(who: crafting.Who) -> dict:
     return out
 
 
+def _gold_rate(ctx: T.Ctx, char: str) -> dict | None:
+    """The player's income per online hour, the rate character_summary shows as play.gold income_per_hour
+    (wowstats.spending.flow: the semantic layer's gold_income_per_online_hour): the recent window when there
+    is one, else all time. None without a measured rate (no purse move with online time)."""
+    from wowstats import spending
+
+    m = T.metrics(ctx, char)
+    if m is None:
+        return None
+    f = spending.flow(m.ask)
+    for window in ("recent", "all_time"):
+        w = f.get(window) or {}
+        if w.get("income_copper_per_hour") and w["income_copper_per_hour"] > 0:
+            return {"copper_per_hour": w["income_copper_per_hour"], "window": window,
+                    "online_s": w.get("online_s"), "metric": "gold_income_per_online_hour"}
+    return None
+
+
+def _time_words(rt: dict, rate: dict | None) -> tuple[dict, str]:
+    secs = crafting.route_seconds(rt)
+    hours = round(secs / 3600, 1)
+    out = {"craft_hours": hours}
+    if rate:
+        out.update(gold_per_hour_copper=round(rate["copper_per_hour"]), gold_per_hour_window=rate["window"],
+                   time_copper=round(secs * rate["copper_per_hour"] / 3600))
+        words = (f"; the crafts take ~{hours} h of casting, worth ~{ahsource.price_text(out['time_copper'])} at "
+                 f"your {ahsource.price_text(out['gold_per_hour_copper'])} an hour "
+                 f"({'recent' if rate['window'] == 'recent' else 'all-time'} income per online hour)")
+    else:
+        out["time_ignored"] = "no measured gold per hour: the route weighs gold only"
+        words = f"; the crafts take ~{hours} h of casting (no measured gold per hour: route by gold only)"
+    if rt.get("cash_peak_copper") is not None:
+        out.update(cash_before_first_sale_copper=rt["cash_before_first_sale_copper"],
+                   cash_peak_copper=rt["cash_peak_copper"])
+        words += (f"; cash up front ~{ahsource.price_text(rt['cash_before_first_sale_copper'])} before the first "
+                  f"sale, ~{ahsource.price_text(rt['cash_peak_copper'])} out at the worst point if you sell each "
+                  f"step before the next (materials as bought)")
+    return out, words
+
+
 def t_professions(ctx: T.Ctx, args: dict) -> dict:
     char = T.resolve_char(ctx, args)
     want = _profession_arg(args.get("profession"))
@@ -183,6 +223,8 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
         return {**g["early"], "reference_lookup": "kb_search with kind recipe can still find the Forever "
                                                   "reagents, skill thresholds and pattern IDs."}
     who = crafting.who_from(g["sheet"], g["held"], g["market"])
+    rate = _gold_rate(ctx, char)
+    who.gold_per_hour = rate["copper_per_hour"] if rate else None
     lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
     if not lines:
         return {"char": char, "professions": [], "why": "no crafting profession on the character sheet",
@@ -232,6 +274,7 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
         back_words = (f"; selling what you make brings back ~{ahsource.price_text(back)} (net "
                       f"~{ahsource.price_text(max(0, total - back))}: the auction house at its median price for "
                       f"what it can take, a vendor for the rest)" if back else "")
+        tm, time_words = _time_words(rt, rate)
         known = who.known.get(line)
         p = {"profession": crafting.NAMES[line], "skill": rank, "cap": cap, "target": target,
              "recipes_known": len(known) if known is not None else None,
@@ -242,9 +285,9 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
              "route": _route_out(rt), "mats": _mats_out(rows),
              "gold": {"mats_copper": mats["cost_copper"], "recipes_copper": learn_c, "training_copper": train_c,
                       "total_copper": total, "unpriced": unpriced or None, "quantities_known": mats["counts_known"],
-                      **({"resale_copper": back, "net_copper": max(0, total - back)} if back else {}),
+                      **({"resale_copper": back, "net_copper": max(0, total - back)} if back else {}), **tm,
                       "line": f"{crafting.NAMES[line]} {rank} → {target}: {crafting.gold_words(total, who)}"
-                              + back_words
+                              + back_words + time_words
                               + crafting.caveat_words(crafting.price_caveats(rt["learn"], rt["train"]))
                               + (f" (without {', '.join(unpriced[:5])}: no price in our data)" if unpriced else "")
                               + (" (upper estimate for priced supplies; saved quantities incomplete)"
@@ -288,7 +331,8 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     if compare or preview_sales
                     else "Quote each `gold.line` and `next_step` as is; list `route.crafts` in order with their "
                     "counts and `mats` with what is held and what to buy, and `route.learn` with where to buy "
-                    "each recipe. route.chosen_by cost: the cheapest recipes by gold net of resale; guide: "
+                    "each recipe. route.chosen_by cost: the cheapest recipes by gold net of resale and the crafting "
+                    "time at gold.gold_per_hour_copper (time_ignored: no measured rate, gold only); guide: "
                     "Polestar's route. A craft count covers bad luck: the expected count plus half a standard "
                     "deviation (count_expected is the mean).")}
 
@@ -396,10 +440,11 @@ def _item_plan(line: int, item: str, who: crafting.Who, target: int, offset: int
 PROF_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("professions", "Professions: skill-up cost",
            "Use this first for any profession question (cost to level Tailoring, what to craft, recipes known, "
-           "make or buy an item). The cheapest route to `target` (default the cap) by gold net of resale, "
-           "Polestar's where nothing is priced: crafts with counts, the recipes to buy or train and the trainer "
-           "ranks; mats against the bags and bank with vendor and auction prices; what selling the crafts brings "
-           "back; the gold against the character's gold and riding goal; the crafted gear it opens, craft or buy. "
+           "make or buy an item). The cheapest route to `target` (default the cap) by gold net of resale, with "
+           "the crafting time at the player's measured gold per hour, Polestar's where nothing is priced: crafts "
+           "with counts, the recipes to buy or train and the trainer ranks; mats against the bags and bank with "
+           "vendor and auction prices; what selling the crafts brings back; the gold against the "
+           "character's gold and riding goal; the crafted gear it opens, craft or buy. "
            "A priced target route includes a resale comparison. Use compare_sales to explore all priced and "
            "unpriced alternatives, including off-guide recipes.",
            T.schema({"char": T.CHAR,

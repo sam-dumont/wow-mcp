@@ -37,7 +37,8 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "gold", "unpriced", "route", "why_incomplete", "mats", "trainer_ranks", "crafted_gear", "unlock",
           "margin_after_cut_copper", "cash_for_materials_copper", "unverified_access", "matches",
           "ah_can_take", "buy_at", "count_expected", "deposit_copper", "median_unit_copper", "resale_copper",
-          "sell_ah", "sell_vendor", "vendor_unit_copper",
+          "sell_ah", "sell_vendor", "vendor_unit_copper", "craft_hours", "time_copper", "gold_per_hour_copper",
+          "gold_per_hour_window", "time_ignored", "cash_before_first_sale_copper", "cash_peak_copper",
           # pagination
           "next_offset",
           # gear, class_guide, analysis_progress

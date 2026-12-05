@@ -121,3 +121,28 @@ def test_a_profit_counts_in_full_up_to_five_crafts_a_point():
     assert crafts == pytest.approx(10)
     risk = 0.5 * (0.9 ** 0.5) / 0.1 * 100
     assert cost == pytest.approx(10 * (100 - 300) * 5 / 10 + 5 * 5 + risk)
+
+
+def test_a_craft_costs_its_cast_time_at_the_players_gold_per_hour():
+    """The Runecloth Belt casts for 60 s (SpellMisc / SpellCastTimes): at 36s an hour a craft's time is worth
+    6 copper; without a measured rate, nothing."""
+    assert crafting.craft_s(BELT) == 60
+    assert crafting.time_copper(BELT, crafting.Who(gold_per_hour=3600)) == 60
+    assert crafting.time_copper(BELT, crafting.Who()) == 0
+    r = {"p": TAILORING, "y": 0, "g": 100, "r": [[14047, 1]], "i": 13856, "n": 1}
+    cand = crafting._Cand(BELT, r, 0, 0, 100, {}, None, vendor=0, tc=60)
+    cost, crafts = crafting._point_cost(cand, 90, crafting.Who(), 0)  # chance 1/10: 10 crafts
+    assert cost == pytest.approx(10 * 100 + 10 * 60 + 0.5 * (0.9 ** 0.5) / 0.1 * (100 + 60))
+
+
+def test_the_route_says_its_hours_and_the_cash_it_needs():
+    rt = {"steps": [{"spell": BELT, "crafts": 4, "materials_copper": 1000, "resale_copper": 0, "to": 230,
+                     "also": [{"spell": 18401, "count": 3}]},
+                    {"spell": CORD, "crafts": 2, "materials_copper": 500, "resale_copper": 1200, "to": 240},
+                    {"spell": BELT, "crafts": 1, "materials_copper": 2000, "resale_copper": 0, "to": 250}],
+          "learn": [{"spell": CORD, "copper": 300}], "train": [{"from": 235, "copper": 50}]}
+    bolt = crafting.craft_s(18401)
+    assert crafting.route_seconds(rt) == 4 * 60 + 3 * bolt + 2 * crafting.craft_s(CORD) + 60
+    # Before the first sale: 1000, then the cord's pattern, the rank due at 235 and its 500. Worst point: the
+    # last step's 2000 on top of the 1850 out, less the 1200 the cords brought back.
+    assert crafting.cash_needed(rt) == {"cash_before_first_sale_copper": 1850, "cash_peak_copper": 2650}

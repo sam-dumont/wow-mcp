@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Profession advice picks the cheapest recipes to level by gold net of what the crafts sell for, among the recipes the character knows or can buy, and lists every pattern to buy with its price. Sales use the median daily price, less the auction cut and deposit, at most 30% of the units listed (10 at most), the rest to a vendor. Craft counts cover bad luck: the expected count plus half a standard deviation.
+- Profession advice picks the cheapest recipes to level by gold net of what the crafts sell for, among the recipes the character knows or can buy, and lists every pattern to buy with its price. Sales use the median daily price, less the auction cut and deposit, at most 30% of the units listed (10 at most), the rest to a vendor. Craft counts cover bad luck: the expected count plus half a standard deviation. The route also weighs the crafting time (cast times and a transmute's cooldown from the client data) at the player's own income per online hour, and says the hours and the cash needed before the first sale. Without a measured rate it weighs gold only and says so.
 
 ## 0.15.6 (2026-12-05)
 

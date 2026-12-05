@@ -158,6 +158,9 @@ class Who:
     money: int | None = None
     goal: dict | None = None  # ahsource.mount_left
     auction_faction: str | None = None
+    # The player's income per online hour, copper (wowstats.spending.flow: gold_income_per_online_hour); None:
+    # no measured rate, the route weighs gold only.
+    gold_per_hour: float | None = None
 
     def knows(self, line: int, spell) -> bool | None:
         got = self.known.get(line)
@@ -818,7 +821,10 @@ class _Cand:
     ah: int = 0  # proceeds of one made item on the auction house (0: not sold there)
     room: int = 0  # how many the auction house takes
     vendor: int = 0  # a vendor's price for one
-    guide_from: int | None = None  # Polestar's step: used only at a point no priced recipe covers, from there
+    guide_from: int | None = None  # Polestar's step: from there on (its recipe when our data has no learn skill)
+    last_resort: bool = False  # a reagent or the learn price unpriced: only where no other recipe gives a point
+    tc: float = 0  # one craft's cast time at the player's gold per hour
+    cash: int | None = None  # the gold of one craft's reagents (unit less the time of in-between crafts)
 
     def back(self, n: float, already: float) -> float:
         """What n more made items bring back after `already` (resale's rule, with this recipe's numbers)."""
@@ -837,19 +843,34 @@ def _makers(line: int, who: Who) -> dict[int, list[int]]:
     return out
 
 
-def _reagent_unit(item: int, who: Who, makers: dict) -> tuple[int | None, int | None]:
-    """(copper for one, the spell that makes it when making is cheaper)."""
+def craft_s(spell) -> float:
+    """A craft's time in seconds: its cast time from the client's SpellMisc / SpellCastTimes (craft-reference
+    `c`), or its cooldown from SpellCooldowns (`cd`, a transmute's hour) when longer, since the next craft waits
+    for it; 0 when the data has neither."""
+    r = recipe(spell) or {}
+    return max(r.get("c") or 0, r.get("cd") or 0) / 1000
+
+
+def time_copper(spell, who: Who) -> float:
+    """What one craft's cast time is worth at the player's income per online hour (0: no measured rate)."""
+    return craft_s(spell) * (who.gold_per_hour or 0) / 3600
+
+
+def _reagent_unit(item: int, who: Who, makers: dict) -> tuple[int | None, int | None, int | None]:
+    """(cost of one, the spell that makes it when making is cheaper, the gold it takes): making counts its cast
+    time in the cost, not in the gold."""
     buy = (unit_price(item, who) or {}).get("copper")
-    best, via = buy, None
+    best, via, cash = buy, None, buy
     for sp in makers.get(item, ()):
         r = recipe(sp) or {}
         costs = [(unit_price(i, who) or {}).get("copper") for i, _n in r.get("r") or []]
         if not costs or None in costs:
             continue
-        made = math.ceil(sum(c * n for c, (_i, n) in zip(costs, r["r"], strict=True)) / (r.get("n") or 1))
+        gold = sum(c * n for c, (_i, n) in zip(costs, r["r"], strict=True))
+        made = math.ceil((gold + time_copper(sp, who)) / (r.get("n") or 1))
         if best is None or made < best:
-            best, via = made, sp
-    return best, via
+            best, via, cash = made, sp, math.ceil(gold / (r.get("n") or 1))
+    return best, via, cash
 
 
 def _candidates(line: int, rank: int, who: Who) -> list[_Cand]:
@@ -867,19 +888,20 @@ def _candidates(line: int, rank: int, who: Who) -> list[_Cand]:
             if path.get("kind") not in _ACCESS or not isinstance(path.get("skill"), int) or path.get("copper") is None:
                 continue  # no way to learn it with gold in our data (a drop, Merchant's Favor, unknown)
             frm, fee, learn = path["skill"], int(path["copper"]), path
-        unit, makes = 0, {}
+        unit, cash, makes = 0, 0, {}
         for item, n in r["r"]:
-            c, via = _reagent_unit(item, who, makers)
+            c, via, g = _reagent_unit(item, who, makers)
             if c is None:
                 unit = None
                 break
-            unit += c * n
+            unit, cash = unit + c * n, cash + g * n
             if via:
                 makes[item] = via
         if unit is not None:
             sale = sale_value(r["i"], who) if r.get("i") else None
             out.append(_Cand(spell, r, frm, fee, unit, makes, learn, ah=(sale or {}).get("proceeds_copper", 0),
-                             room=(sale or {}).get("ah_room", 0), vendor=vendor_sell(r["i"]) if r.get("i") else 0))
+                             room=(sale or {}).get("ah_room", 0), vendor=vendor_sell(r["i"]) if r.get("i") else 0,
+                             tc=time_copper(spell, who), cash=cash))
     return out
 
 
@@ -894,8 +916,9 @@ def _point_cost(c: _Cand, s: int, who: Who, made: float) -> tuple[float, float] 
     net = n * c.unit - c.back(n * out_n, made * out_n)
     if net < 0 and n > PROFIT_FULL_CRAFTS:
         net = net * PROFIT_FULL_CRAFTS / n + CRAFT_COST * (n - PROFIT_FULL_CRAFTS)
-    # Bad luck on a yellow or green point: the extra crafts it may take, at their materials.
-    return net + GREEN_RISK * math.sqrt(1 - p) / p * max(0, c.unit), n
+    # The time the crafts take, at the player's gold per hour; bad luck on a yellow or green point: the extra
+    # crafts it may take, at their materials and time.
+    return net + n * c.tc + GREEN_RISK * math.sqrt(1 - p) / p * (max(0, c.unit) + c.tc), n
 
 
 def _evaluate(assign: list[_Cand], rank: int, who: Who) -> float:
@@ -915,8 +938,8 @@ def _greedy(cands: list[_Cand], rank: int, target: int, who: Who, banned: set) -
     out = []
     for s in range(rank, target):
         best = None
-        for c in sorted(cands, key=lambda c: c.guide_from is not None):
-            if c.spell in banned or (c.guide_from is not None and (best is not None or s < c.guide_from)):
+        for c in sorted(cands, key=lambda c: c.last_resort):
+            if c.spell in banned or (c.guide_from is not None and s < c.guide_from) or (c.last_resort and best):
                 continue
             pc = _point_cost(c, s, who, made.get(c.spell, 0))
             if pc is not None and (best is None or pc[0] < best[1]):
@@ -968,19 +991,22 @@ def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | No
     if target <= rank or not who.prices or who.known.get(line) is None:
         return {**route(line, rank, target, who, led), "chosen_by": "guide"}
     cands = _candidates(line, rank, who)
-    # Polestar's own crafts stay as the fallback where no priced recipe the character can learn gives a point
-    # (a pattern nobody lists today): its recipe at its price, what is unpriced said in the materials.
+    # Polestar's own crafts our data has no learn skill for (a trainer recipe, a pattern nobody lists today):
+    # each from the guide's step on, at its price; one with a reagent or learn price unpriced only where no
+    # other recipe gives a point, what is unpriced said in the materials.
     have = {c.spell for c in cands}
     for st in base["steps"]:
         r = recipe(st["spell"]) or {}
         if st["spell"] in have or not r.get("r"):
             continue
-        unit = sum(((unit_price(i, who) or {}).get("copper") or 0) * n for i, n in r["r"])
+        prices = [(unit_price(i, who) or {}).get("copper") for i, _n in r["r"]]
+        unit = sum((c or 0) * n for c, (_i, n) in zip(prices, r["r"], strict=True))
         pat = next((_pattern_entry(p, who) for p in reference()["_teaches"].get(st["spell"], [])), None)
         fee = 0 if who.knows(line, st["spell"]) else int((pat or _trainer_recipe(st["spell"])).get("copper") or 0)
         learn = None if who.knows(line, st["spell"]) else (pat or {**_trainer_recipe(st["spell"]), "kind": "trainer"})
         cands.append(_Cand(st["spell"], r, 0, fee, unit, {}, learn, vendor=vendor_sell(r.get("i") or 0),
-                           guide_from=st["from"]))
+                           guide_from=st["from"], tc=time_copper(st["spell"], who),
+                           last_resort=None in prices or (learn is not None and learn.get("copper") is None)))
         have.add(st["spell"])
     banned: set[int] = set()
     assign = _greedy(cands, rank, target, who, banned)
@@ -1023,7 +1049,8 @@ def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | No
                              "crafts_expected": round(crafts_between(a, b, y, g), 1), "yellow": y, "grey": g,
                              "known": who.knows(line, c.spell),
                              "also": [{**x, "name": name(x["item"])} for x in extra], "note": None,
-                             "materials_copper": c.unit * n, "resale_copper": round(back["copper"]),
+                             "materials_copper": (c.unit if c.cash is None else c.cash) * n,
+                             "resale_copper": round(back["copper"]),
                              "sell_ah": math.floor(back["ah"]), "sell_vendor": math.ceil(back["vendor"])})
         k = j
     for c in {c.spell: c for c in assign if c.learn}.values():
@@ -1039,7 +1066,33 @@ def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | No
                                       if c.learn.get("copper_source") else {}))
         out["learn"].append(e)
     out["resale_copper"] = sum(s["resale_copper"] for s in out["steps"])
+    out.update(cash_needed(out))
     return out
+
+
+def route_seconds(rt: dict) -> float:
+    """The cast time of every craft on a route, the in-between ones (bolts) included, seconds."""
+    return sum(s["crafts"] * craft_s(s["spell"]) + sum(a["count"] * craft_s(a["spell"]) for a in s.get("also") or ())
+               for s in rt["steps"])
+
+
+def cash_needed(rt: dict) -> dict:
+    """Gold out before the first resale and at the worst point, if each step's makes are sold before the next
+    step: materials priced as bought (what is held lowers it), a recipe when its first step starts, a trainer
+    rank when a step reaches its skill."""
+    fees = {e["spell"]: e.get("copper") or 0 for e in rt["learn"] if not e.get("held")}
+    ranks = sorted(rt["train"], key=lambda t: t["from"])
+    spent = back = peak = 0
+    first = None
+    for s in rt["steps"]:
+        while ranks and ranks[0]["from"] < s["to"]:
+            spent += ranks.pop(0).get("copper") or 0
+        spent += fees.pop(s["spell"], 0) + s.get("materials_copper", 0)
+        peak = max(peak, spent - back)
+        if first is None and s.get("resale_copper"):
+            first = spent
+        back += s.get("resale_copper", 0)
+    return {"cash_before_first_sale_copper": spent if first is None else first, "cash_peak_copper": peak}
 
 
 def _pattern_entry(item: int, who: Who) -> dict:

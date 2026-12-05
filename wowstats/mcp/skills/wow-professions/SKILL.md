@@ -15,7 +15,10 @@ guide and don't write SQL for it.
    Without `profession`: every crafting profession on the character sheet.
 2. Say the answer from its fields:
    - `gold`: quote its `line` as is (the total, against the purse); name what `unpriced` lists as having no
-     price in our data.
+     price in our data. `craft_hours` is the casting time of the route (a transmute's cooldown counts), worth
+     `time_copper` at `gold_per_hour_copper`, the player's income per online hour (`gold_per_hour_window`
+     recent or all_time); `time_ignored` says the route weighs gold only. `cash_before_first_sale_copper` is
+     what to buy before the first sale, `cash_peak_copper` the most out at once.
    - `next_step`: the first thing to do, as is.
    - `route`: the crafts in order with their counts and skill ranges. A count covers bad luck (the expected
      count plus half a standard deviation; `count_expected` is the mean). `sell_ah` of them go to the auction
