@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.6 (2026-12-05)
+
 - Profession resale comparisons price every reagent, including bolts in the bank, and show what changes when the character makes the bolts. Each recipe has an estimated skill-up chance and a dated asking price. The MCP can page through matching auctions and find faction vendors for 312 Merchant's Favor patterns.
 - Named auction searches return up to 100 matches by default. Sorting by price ranks the full search before paging. Inventory, recipe and knowledge-base searches now identify partial pages and let clients continue. The knowledge base links item records to their recipes and recorded Favor vendors.
 
