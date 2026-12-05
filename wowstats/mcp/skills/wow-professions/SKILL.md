@@ -1,11 +1,12 @@
 ---
 name: wow-professions
-description: 'What levelling a WoW Forever profession costs this character, from the wow-stats tools: Polestar''s skill-up route, the materials against the bags and bank, the gold at the player''s own auction house prices, the trainer ranks, the gear it opens. Use when the player asks how much a profession costs to level, what to craft next, which recipes they know, or whether to craft or buy an item.'
+description: 'What levelling a WoW Forever profession costs this character, from the wow-stats tools: the cheapest skill-up route by gold net of resale, the materials against the bags and bank, the gold at the player''s own auction house prices, the trainer ranks, the gear it opens. Use when the player asks how much a profession costs to level, what to craft next, which recipes they know, or whether to craft or buy an item.'
 ---
 
 # Professions: what it costs to level
 
-The `professions` tool answers this alone, from Polestar's profession guide (the route), the recipes the
+The `professions` tool answers this alone: the cheapest route by gold net of what the crafts sell for
+(`route.chosen_by` cost; guide: Polestar's route, used without prices or a recipe list), the recipes the
 character knows, its bags and bank, and scans of its auction house. Don't search the web for a levelling
 guide and don't write SQL for it.
 
@@ -14,17 +15,24 @@ guide and don't write SQL for it.
    Without `profession`: every crafting profession on the character sheet.
 2. Say the answer from its fields:
    - `gold`: quote its `line` as is (the total, against the purse); name what `unpriced` lists as having no
-     price in our data.
+     price in our data. `craft_hours` is the casting time of the route (a transmute's cooldown counts), worth
+     `time_copper` at `gold_per_hour_copper`, the player's income per online hour (`gold_per_hour_window`
+     recent or all_time); `time_ignored` says the route weighs gold only. `cash_before_first_sale_copper` is
+     what to buy before the first sale, `cash_peak_copper` the most out at once.
    - `next_step`: the first thing to do, as is.
-   - `route`: the crafts in order with their counts and skill ranges. `why_incomplete` says where it stops.
+   - `route`: the crafts in order with their counts and skill ranges. A count covers bad luck (the expected
+     count plus half a standard deviation; `count_expected` is the mean). `sell_ah` of them go to the auction
+     house, `sell_vendor` to a vendor, for `resale_copper`. `why_incomplete` says where it stops.
+   - `route.learn`: every recipe to buy or train on the way, with where (`buy_at` vendor or ah) and its price.
    - `mats`: per material what is held (bags, bank), what to buy, and where the price comes from.
    - `trainer_ranks`: the next rank to train, its cost and the trainers (with their `wowhead` links).
    - `crafted_gear`: the gear the skill opens, best gain first, craft or buy.
 3. For resale, profitable skill-ups or recovering material costs, call `professions` with
    `compare_sales: true`, the profession and the requested target. Compare known recipes and recipes
    to learn. Quote the one-time acquisition cost separately, including any Merchant's Favor.
-   The scan provides asking prices. `margin_after_cut_copper` assumes a faction-house sale and values
-   every direct reagent. `cash_for_materials_copper` is the shopping bill after using held stacks.
+   A sale is at `median_unit_copper` (the median daily price, one-day dips and spikes left out), less the
+   house's cut and `deposit_copper`; the auction house takes `ah_can_take`, a vendor the rest at
+   `vendor_unit_copper`. `margin_after_cut_copper` values every direct reagent. `cash_for_materials_copper` is the shopping bill after using held stacks.
    When a known intermediate recipe saves money, quote the margin with subcrafts as a second option.
    Use the dated quotes and expected craft counts for the requested stretch. Check the per-group totals,
    price gaps and `unverified_access` before calling a recipe the only option. Page with `offset` when needed.

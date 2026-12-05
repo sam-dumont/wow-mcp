@@ -64,7 +64,7 @@ GAME_ITEMS = ROOT / "data" / "game-items.json"
 CRAFTING = {129: "First Aid", 164: "Blacksmithing", 165: "Leatherworking", 171: "Alchemy", 185: "Cooking",
             186: "Mining", 197: "Tailoring", 202: "Engineering", 333: "Enchanting"}
 TABLES = ("SkillLineAbility", "SpellReagents", "SpellEffect", "ItemEffect", "ItemXItemEffect", "ItemSparse",
-          "SpellName")
+          "SpellName", "SpellMisc", "SpellCastTimes", "SpellCooldowns")
 CREATE_ITEM = "24"  # SpellEffect.Effect: create an item
 LEARN_TRIGGER = "6"  # ItemEffect.TriggerType: on learn (a recipe item)
 BIND_ON_PICKUP = 1
@@ -245,6 +245,13 @@ def client(build: str) -> dict:
         if e["Effect"] == CREATE_ITEM and i(e["EffectItemType"]) and e["SpellID"] not in makes:
             makes[e["SpellID"]] = [i(e["EffectItemType"]), max(1, i(e["EffectBasePointsF"]))]
     names = {r["ID"]: r["Name_lang"] for r in t["SpellName"]}
+    # A craft's cast time, milliseconds: SpellMisc's CastingTimeIndex (the base difficulty row) into
+    # SpellCastTimes' Base, the time the client's spell tooltip shows (wowstats.crafting: the time a route takes).
+    cast_ms = {r["ID"]: i(r["Base"]) for r in t["SpellCastTimes"]}
+    casts = {r["SpellID"]: cast_ms.get(r["CastingTimeIndex"]) for r in t["SpellMisc"] if i(r.get("DifficultyID")) == 0}
+    # A craft's cooldown, milliseconds (a transmute's): SpellCooldowns' own or category recovery time.
+    cooldowns = {r["SpellID"]: max(i(r["RecoveryTime"]), i(r["CategoryRecoveryTime"]))
+                 for r in t["SpellCooldowns"] if i(r.get("DifficultyID")) == 0}
     recipes = {}
     for r in t["SkillLineAbility"]:
         line = i(r["SkillLine"])
@@ -254,6 +261,10 @@ def client(build: str) -> dict:
              "g": i(r["TrivialSkillLineRankHigh"]), "r": reagents[r["Spell"]]}
         if r["Spell"] in makes:
             e["i"], e["n"] = makes[r["Spell"]]
+        if casts.get(r["Spell"]):
+            e["c"] = casts[r["Spell"]]
+        if cooldowns.get(r["Spell"]):
+            e["cd"] = cooldowns[r["Spell"]]
         if r["AcquireMethod"] == "1":
             e["auto"] = True  # learned with the skill itself
         recipes[r["Spell"]] = e
@@ -267,10 +278,15 @@ def client(build: str) -> dict:
             teaches[x["ItemID"]] = [i(e["SpellID"]), i(s.get("RequiredSkillRank"))]
     made = {str(e["i"]) for e in recipes.values() if e.get("i")}
     bop = sorted(int(k) for k in made | teaches.keys() if i((sparse.get(k) or {}).get("Bonding")) == BIND_ON_PICKUP)
+    # SellPrice: what a vendor pays for one made item (copper): the value of a craft past what the auction
+    # house can take (wowstats.crafting.resale), and the base of an auction's deposit.
+    sell = {k: i((sparse.get(k) or {}).get("SellPrice")) for k in sorted(made, key=int)
+            if i((sparse.get(k) or {}).get("SellPrice"))}
     # VendorStackCount: how many one vendor price buys (Codex prices are per stack); popped by main.
     stack = {i(k): i(r.get("VendorStackCount")) for k, r in sparse.items() if i(r.get("VendorStackCount")) > 1}
     return {"recipes": dict(sorted(recipes.items(), key=lambda kv: int(kv[0]))),
-            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))), "bop": bop, "_stack": stack}
+            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))), "bop": bop, "sell": sell,
+            "_stack": stack}
 
 
 def check(path: Path) -> list[str]:
