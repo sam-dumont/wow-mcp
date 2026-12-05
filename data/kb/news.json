@@ -2,6 +2,14 @@
  "about":"The weekly pass's news digests (tools/kb/meta.py, read by wowstats.news), newest first: the newest 8 weeks in full; an older week keeps only its items announcing an event still to come. tools/kb/lifecycle.py compacts the rest into digest-history.json.",
  "digests":[
   {
+   "week":"2026-12-05",
+   "from":"2026-12-04",
+   "items":[
+    {"id":"digest-2026-12-05:1","category":"class","title":"December class tuning round","text":"Blizzard is tuning outliers in hotfixes on 4 and 7 Dec: bear tanks get more dodge and armour but less threat, hunters lose damage, and protection paladins, Holy, Shadow, rogues and shamans are buffed.","date":"2026-12-04","source_url":"https://us.forums.blizzard.com/en/wow/t/2438971/1","source_type":"official","confidence":"high","scope":"forever","last_verified":"2026-12-05","classes":["DRUID","HUNTER","PALADIN","PRIEST","ROGUE","SHAMAN"],"roles":[],"author":"Blizzard staff"},
+    {"id":"digest-2026-12-05:2","category":"hotfix","title":"Hotfixes of December 4","text":"Hunter damage is cut across all specs: Arcane Shot about -30%, Lone Wolf down to 15%, Volley gets a 30s cooldown. Bloodmane's Purge in Blackmaw Hold no longer strips player buffs.","date":"2026-12-05","source_url":"https://us.forums.blizzard.com/en/wow/t/2403040/19","source_type":"official","confidence":"high","scope":"forever","last_verified":"2026-12-05","classes":["HUNTER"],"roles":[],"author":"Blizzard staff"}
+   ]
+  },
+  {
    "week":"2026-12-04",
    "from":"2026-12-03",
    "items":[
