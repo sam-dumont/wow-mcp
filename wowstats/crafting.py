@@ -111,6 +111,33 @@ def crafts_between(a: int, b: int, yellow: int, grey: int) -> float | None:
     return total
 
 
+# Crafter's Journal Planner.lua (GREEN_RISK 0.5): counts with half a standard
+# deviation of bad luck on top of the expected crafts, so the materials bought
+# cover the run more often than half the time. Here the deviation is the whole
+# stretch's: each point is a geometric draw (variance (1 - p) / p^2), and the
+# stretch's variance is their sum.
+GREEN_RISK = 0.5
+
+
+def crafts_spread(a: int, b: int, yellow: int, grey: int) -> float | None:
+    """The standard deviation of the crafts from skill a to b; None when it goes grey first."""
+    var = 0.0
+    for s in range(a, b):
+        p = chance(s, yellow, grey)
+        if p <= 0:
+            return None
+        var += (1 - p) / (p * p)
+    return math.sqrt(var)
+
+
+def crafts_to_buy(a: int, b: int, yellow: int, grey: int) -> int | None:
+    """The crafts to buy materials for: expected plus GREEN_RISK deviations, whole."""
+    exp, sd = crafts_between(a, b, yellow, grey), crafts_spread(a, b, yellow, grey)
+    if exp is None or sd is None:
+        return None
+    return math.ceil(exp + GREEN_RISK * sd - 1e-9)
+
+
 @dataclass
 class Who:
     """What the character brings: its rank and cap in each profession,
@@ -415,17 +442,22 @@ def craft_quote(r: dict, who: Who, target: int) -> dict:
     shopping = [led.row(iid, qty)["cost_copper"] for iid, qty in r["r"]]
     cash = sum(shopping) if None not in shopping else None
     iid, count = r["i"], r["n"]
-    sale = ah_price(iid, who) if iid not in reference()["_bop"] else None
-    gross = sale["price_copper"] * count if sale else None
-    # Auctionator's faction-house crafting estimate (AfterAHCut = 0.95), in whole copper.
-    proceeds = gross * 95 // 100 if gross is not None and who.auction_faction in ("Alliance", "Horde") else None
+    ask = ah_price(iid, who) if iid not in reference()["_bop"] else None
+    # The sale: the median of the item's daily prices, not one day's lowest ask (a single auction), less the
+    # house's cut and the deposit (sale_value); the auction house takes ah_room of them, a vendor the rest.
+    value = sale_value(iid, who)
+    gross = value["median_copper"] * count if value else None
+    proceeds = value["proceeds_copper"] * count if value else None
     rank, cap = who.ranks[r["p"]], who.caps.get(r["p"])
     yellow, grey = r["y"], r["g"]
     stop = min(target, grey, cap or target)
     exp = crafts_between(rank, stop, yellow, grey) if rank < stop else None
     pct = round(100 * chance(rank, yellow, grey), 1) if cap is None or rank < cap else 0
     quote = {"output_count": count, "materials": mats, "materials_copper": full, "cash_for_materials_copper": cash,
-            "ask_unit_copper": sale["price_copper"] if sale else None, "ask_seen_day": (sale or {}).get("seen_day"),
+            "ask_unit_copper": ask["price_copper"] if ask else None, "ask_seen_day": (ask or {}).get("seen_day"),
+            "median_unit_copper": (value or {}).get("median_copper"), "median_days": (value or {}).get("median_days"),
+            "deposit_copper": (value or {}).get("deposit_copper"), "ah_can_take": (value or {}).get("ah_room"),
+            "vendor_unit_copper": vendor_sell(iid) or None,
             "in_recent_scan": iid in who.listings, "after_cut_copper": proceeds,
             "gross_margin_copper": gross - full if gross is not None and full is not None else None,
             "margin_after_cut_copper": proceeds - full if proceeds is not None and full is not None else None,
@@ -588,6 +620,7 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
                if x["t"] == "craft" and not x.get("until") and x.get("item")}
     until_sections = {st.get("section") for st in g["steps"] for x in st.get("goals") or []
                       if x["t"] == "craft" and x.get("until")}
+    patterns = reference().get("patterns") or {}
     for st in g["steps"]:
         if s >= target:
             break
@@ -607,7 +640,7 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
                 exp = crafts_between(s, stop, y, gr)
                 if exp is None:
                     continue
-                n = math.ceil(exp)
+                n = crafts_to_buy(s, stop, y, gr)
                 extra = _book_recipe(x["spell"], n, led, between)
                 if x.get("item"):
                     led.produce(x["item"], n * ((recipe(x["spell"]) or {}).get("n") or 1))
@@ -615,6 +648,7 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
                                      "item_id": x.get("item"), "name": (recipe(x["spell"]) or {}).get("name")
                                      or name(x.get("item")), "from": s, "to": stop, "crafts": n,
                                      "yellow": y, "grey": gr, "known": who.knows(line, x["spell"]),
+                                     "crafts_expected": round(exp, 1),
                                      "also": [{**e, "name": name(e["item"])} for e in extra], "note": st.get("note")})
                 s = stop
         for tr in (x for x in goals if x["t"] == "train" and not x.get("optional")):
@@ -635,6 +669,11 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
             only = (le.get("only") or {}).get("factions")
             if not (only and who.side and who.side not in only):
                 pending.append((st, le))
+        # A pattern the guide buys ("Buy Pattern: Runecloth Gloves", from a vendor or the auction house) is a
+        # recipe to learn too: its goal is the pattern item, the client's tables say what it teaches.
+        for x in (x for x in goals if x["t"] in ("buy", "auction") and str(x.get("item")) in patterns):
+            pending.append((st, {"t": "learn", "spell": patterns[str(x["item"])][0], "item": x["item"],
+                                 "via": x["t"]}))
         for m in mains:
             if s >= target or m["until"] <= s:
                 continue
@@ -644,7 +683,7 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
             exp = crafts_between(s, stop, y, gr)
             if exp is None:
                 continue  # grey before the stretch ends: the guide's next craft takes over
-            n = math.ceil(exp)
+            n = crafts_to_buy(s, stop, y, gr)
             # The in-between crafts (bolts): the step's own, else the guide's. Polestar v0.4.4 gives them their
             # own step ahead of the craft that uses them ("Craft 37 Bolts of Woolen Cloth", then the capes).
             made = {**between, **{x["item"]: x["spell"] for x in goals
@@ -654,6 +693,7 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
                                  "item_id": m.get("item"), "name": (recipe(m["spell"]) or {}).get("name")
                                  or name(m.get("item")), "from": s, "to": stop, "crafts": n,
                                  "yellow": y, "grey": gr, "known": who.knows(line, m["spell"]),
+                                 "crafts_expected": round(exp, 1),
                                  "also": [{**x, "name": name(x["item"])} for x in extra], "note": st.get("note")})
             s = stop
     # A recipe is learnt when the route crafts it (a main craft or a bolt in
@@ -667,9 +707,7 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
         seen.add(sp)
         entry = {"spell": sp, "name": (recipe(sp) or {}).get("name"), "step": st["n"], "known": who.knows(line, sp)}
         if item := le.get("item"):
-            pv = (reference().get("pattern_vendor") or {}).get(str(item)) or {}
-            entry.update(pattern_item_id=item, pattern=name(item), held=who.has(item), copper=pv.get("copper"),
-                         skill=pv.get("skill"))
+            entry.update(_pattern_entry(item, who))
         else:
             tr = _trainer_recipe(sp)
             entry.update(trainer=True, copper=tr.get("copper"), skill=tr.get("skill"),
@@ -677,6 +715,344 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
         out["learn"].append(entry)
     if s < target:
         out.update(complete=False, reached=s, why=f"Polestar's guide stops at {s}")
+    return out
+
+
+# --- selling what a craft makes ---------------------------------------------------
+
+# The game's auction rule, from Forever's own client table AuctionHouse (build
+# 1.60.1.71139 on wago.tools): DepositRate 5 and ConsignmentRate 5 at a faction
+# house, 25 and 15 at the neutral one (Blackwater). The deposit is the made item's
+# vendor sell price times the stack, times the listing's hours over 2, times the
+# rate, in percent (CMaNGOS mangos-classic AuctionHouseMgr::GetAuctionDeposit,
+# MIN_AUCTION_TIME 2 h; Crafter's Journal Planner.lua AuctionCosts says the same).
+# The cut is the rate's share of the sale. A deposit comes back with the sale and
+# is lost when it doesn't sell: counted here as a cost of selling, as Crafter's
+# Journal does, since nothing says how much sells.
+AH_RATES = {"faction": {"deposit": 5, "cut": 5}, "neutral": {"deposit": 25, "cut": 15}}
+LIST_HOURS = 24  # the longest listing (2, 8 or 24 h in this client), Crafter's Journal's default
+# Crafter's Journal Earn.lua: list at most AH_SHARE 0.3 of the units already for
+# sale, MAX_BATCH 10 at most, so a batch doesn't flood the market. The rest goes
+# to a vendor at its sell price.
+AH_SHARE, MAX_BATCH = 0.3, 10
+
+
+def house_of(who: Who) -> str | None:
+    if who.auction_faction in ("Alliance", "Horde"):
+        return "faction"
+    return "neutral" if who.auction_faction == "Neutral" else None
+
+
+def vendor_sell(item_id) -> int:
+    """What a vendor pays for one (copper, Forever's ItemSparse SellPrice); 0 when the data has none."""
+    return int((reference().get("sell") or {}).get(str(item_id)) or 0)
+
+
+def deposit(item_id, n: int = 1, house: str = "faction", hours: int = LIST_HOURS) -> int:
+    return vendor_sell(item_id) * n * hours * AH_RATES[house]["deposit"] // (2 * 100)
+
+
+def ah_room(item_id, who: Who) -> int:
+    """How many of an item to list: AH_SHARE of the units seen listed on the newest scan day, MAX_BATCH at
+    most; 0 when nothing says how many are listed."""
+    p = (who.prices or {}).get(item_id) or (who.prices or {}).get(str(item_id)) or {}
+    listed = (who.listings.get(int(item_id)) or {}).get("listed")
+    if listed is None:
+        listed = p.get("listed")
+    return min(MAX_BATCH, int(AH_SHARE * listed)) if listed else 0
+
+
+def sale_value(item_id, who: Who) -> dict | None:
+    """One made item sold on the character's auction house: the median of its daily prices
+    (ahsource.market_value), less the house's cut and the deposit; None without a median, a house, or for an
+    item that binds when picked up."""
+    p = (who.prices or {}).get(item_id) or (who.prices or {}).get(str(item_id)) or {}
+    house = house_of(who)
+    if not p.get("median_copper") or house is None or int(item_id) in reference()["_bop"]:
+        return None
+    med = int(p["median_copper"])
+    dep = deposit(item_id, 1, house)
+    return {"median_copper": med, "median_days": p.get("median_days"), "deposit_copper": dep,
+            "cut_copper": med * AH_RATES[house]["cut"] // 100,
+            "proceeds_copper": med - med * AH_RATES[house]["cut"] // 100 - dep, "ah_room": ah_room(item_id, who)}
+
+
+def resale(item_id, who: Who, n: float, already: float = 0) -> dict:
+    """What n more of an item bring back when `already` were made before: the auction house's proceeds for
+    the units its room still takes (when they beat the vendor), the vendor's price for the rest."""
+    if not item_id or n <= 0:
+        return {"copper": 0.0, "ah": 0.0, "vendor": max(0.0, n)}
+    sale, vend = sale_value(item_id, who), vendor_sell(item_id)
+    ah = 0.0
+    if sale and sale["proceeds_copper"] > vend:
+        ah = max(0.0, min(n, sale["ah_room"] - already))
+    return {"copper": ah * (sale or {}).get("proceeds_copper", 0) + (n - ah) * vend, "ah": ah, "vendor": n - ah}
+
+
+# --- the cheapest route ------------------------------------------------------------
+
+# Crafter's Journal Planner.lua: a paid recipe is dropped and the route made again
+# when it doesn't pay for itself (FEE_PASSES 4 at most); a stretch of fewer than
+# SMOOTH_MIN 3 points goes to the recipe beside it when that costs at most
+# SMOOTH_TOLERANCE 100 copper or SMOOTH_PCT 0.5% of the materials more
+# (SMOOTH_PASSES 4), so the route doesn't zigzag.
+FEE_PASSES = 4
+# Crafter's Journal Planner.lua: when choosing, a craft's profit counts in full up
+# to PROFIT_FULL_CRAFTS 5 crafts a point and is scaled down past it, each craft
+# past it weighing CRAFT_COST 5 copper; else a recipe that sells at a profit wins
+# a point at any chance, however close to grey (thousands of crafts for a point).
+PROFIT_FULL_CRAFTS, CRAFT_COST = 5, 5
+SMOOTH_MIN, SMOOTH_TOLERANCE, SMOOTH_PCT, SMOOTH_PASSES = 3, 100, 0.005, 4
+_ACCESS = ("held", "vendor", "ah", "trainer", "skill")
+
+
+@dataclass
+class _Cand:
+    spell: int
+    r: dict
+    from_skill: int  # the skill it can be learnt at (0: known)
+    fee: int  # 0: known or a pattern held
+    unit: int  # the reagents of one craft, at the cheaper of buying or making each
+    makes: dict  # reagent item -> the spell that makes it cheaper than buying
+    learn: dict | None  # recipe_state's selected path, when it is to learn
+    ah: int = 0  # proceeds of one made item on the auction house (0: not sold there)
+    room: int = 0  # how many the auction house takes
+    vendor: int = 0  # a vendor's price for one
+    guide_from: int | None = None  # Polestar's step: used only at a point no priced recipe covers, from there
+
+    def back(self, n: float, already: float) -> float:
+        """What n more made items bring back after `already` (resale's rule, with this recipe's numbers)."""
+        ah = max(0.0, min(n, self.room - already)) if self.ah > self.vendor else 0.0
+        return ah * self.ah + (n - ah) * self.vendor
+
+
+def _makers(line: int, who: Who) -> dict[int, list[int]]:
+    """Reagent item -> the recipes of this profession that make it and the character can use: known, or
+    taught by a trainer."""
+    out: dict[int, list[int]] = {}
+    known = who.known.get(line) or set()
+    for sp, r in (reference().get("recipes") or {}).items():
+        if r.get("p") == line and r.get("i") and (int(sp) in known or _trainer_recipe(int(sp))):
+            out.setdefault(r["i"], []).append(int(sp))
+    return out
+
+
+def _reagent_unit(item: int, who: Who, makers: dict) -> tuple[int | None, int | None]:
+    """(copper for one, the spell that makes it when making is cheaper)."""
+    buy = (unit_price(item, who) or {}).get("copper")
+    best, via = buy, None
+    for sp in makers.get(item, ()):
+        r = recipe(sp) or {}
+        costs = [(unit_price(i, who) or {}).get("copper") for i, _n in r.get("r") or []]
+        if not costs or None in costs:
+            continue
+        made = math.ceil(sum(c * n for c, (_i, n) in zip(costs, r["r"], strict=True)) / (r.get("n") or 1))
+        if best is None or made < best:
+            best, via = made, sp
+    return best, via
+
+
+def _candidates(line: int, rank: int, who: Who) -> list[_Cand]:
+    out = []
+    makers = _makers(line, who)
+    for sp, r in (reference().get("recipes") or {}).items():
+        if r.get("p") != line or r["g"] <= rank or not r.get("r"):
+            continue
+        spell = int(sp)
+        learn = None
+        if who.knows(line, spell):
+            frm, fee = 0, 0
+        else:
+            path = recipe_state(line, spell, who)["selected"]
+            if path.get("kind") not in _ACCESS or not isinstance(path.get("skill"), int) or path.get("copper") is None:
+                continue  # no way to learn it with gold in our data (a drop, Merchant's Favor, unknown)
+            frm, fee, learn = path["skill"], int(path["copper"]), path
+        unit, makes = 0, {}
+        for item, n in r["r"]:
+            c, via = _reagent_unit(item, who, makers)
+            if c is None:
+                unit = None
+                break
+            unit += c * n
+            if via:
+                makes[item] = via
+        if unit is not None:
+            sale = sale_value(r["i"], who) if r.get("i") else None
+            out.append(_Cand(spell, r, frm, fee, unit, makes, learn, ah=(sale or {}).get("proceeds_copper", 0),
+                             room=(sale or {}).get("ah_room", 0), vendor=vendor_sell(r["i"]) if r.get("i") else 0))
+    return out
+
+
+def _point_cost(c: _Cand, s: int, who: Who, made: float) -> tuple[float, float] | None:
+    """(cost of one point at skill s with this recipe, the crafts it takes) with GREEN_RISK, net of what the
+    crafts bring back; None when it gives no point."""
+    p = chance(s, c.r["y"], c.r["g"])
+    if p <= 0 or c.from_skill > s:
+        return None
+    n = 1 / p
+    out_n = c.r.get("n") or 1
+    net = n * c.unit - c.back(n * out_n, made * out_n)
+    if net < 0 and n > PROFIT_FULL_CRAFTS:
+        net = net * PROFIT_FULL_CRAFTS / n + CRAFT_COST * (n - PROFIT_FULL_CRAFTS)
+    # Bad luck on a yellow or green point: the extra crafts it may take, at their materials.
+    return net + GREEN_RISK * math.sqrt(1 - p) / p * max(0, c.unit), n
+
+
+def _evaluate(assign: list[_Cand], rank: int, who: Who) -> float:
+    made: dict[int, float] = {}
+    total = 0.0
+    for k, c in enumerate(assign):
+        pc = _point_cost(c, rank + k, who, made.get(c.spell, 0))
+        if pc is None:
+            return math.inf
+        total += pc[0]
+        made[c.spell] = made.get(c.spell, 0) + pc[1]
+    return total + sum(c.fee for c in {c.spell: c for c in assign}.values())
+
+
+def _greedy(cands: list[_Cand], rank: int, target: int, who: Who, banned: set) -> list[_Cand] | None:
+    made: dict[int, float] = {}
+    out = []
+    for s in range(rank, target):
+        best = None
+        for c in sorted(cands, key=lambda c: c.guide_from is not None):
+            if c.spell in banned or (c.guide_from is not None and (best is not None or s < c.guide_from)):
+                continue
+            pc = _point_cost(c, s, who, made.get(c.spell, 0))
+            if pc is not None and (best is None or pc[0] < best[1]):
+                best = (c, pc[0], pc[1])
+        if best is None:
+            return None
+        out.append(best[0])
+        made[best[0].spell] = made.get(best[0].spell, 0) + best[2]
+    return out
+
+
+def _smooth(assign: list[_Cand], rank: int, who: Who) -> list[_Cand]:
+    for _ in range(SMOOTH_PASSES):
+        runs, k = [], 0
+        while k < len(assign):
+            j = k
+            while j < len(assign) and assign[j].spell == assign[k].spell:
+                j += 1
+            runs.append((k, j))
+            k = j
+        base = _evaluate(assign, rank, who)
+        mats = sum(c.unit for c in assign)
+        changed = False
+        for i, (a, b) in enumerate(runs):
+            if b - a >= SMOOTH_MIN or len(runs) == 1:
+                continue
+            for nb in (runs[i - 1] if i else None, runs[i + 1] if i + 1 < len(runs) else None):
+                if nb is None:
+                    continue
+                trial = assign[:a] + [assign[nb[0]]] * (b - a) + assign[b:]
+                if _evaluate(trial, rank, who) - base <= max(SMOOTH_TOLERANCE, SMOOTH_PCT * mats):
+                    assign, changed = trial, True
+                    break
+            if changed:
+                break
+        if not changed:
+            return assign
+    return assign
+
+
+def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None) -> dict:
+    """The route that costs the least gold, net of selling what it makes: at each point the recipe with the
+    lowest expected cost per point (its reagents over the chance of a point, with GREEN_RISK, less the resale
+    of what it makes), among the recipes the character knows or can learn with gold (trainer, a pattern from
+    a vendor or the auction house). Polestar's guide gives the trainer ranks and the fallback: without
+    prices, a recipe list or a priced recipe for every point, the answer is Polestar's route."""
+    led = led or Ledger(who)
+    base = route(line, rank, target, who, Ledger(who))
+    if target <= rank or not who.prices or who.known.get(line) is None:
+        return {**route(line, rank, target, who, led), "chosen_by": "guide"}
+    cands = _candidates(line, rank, who)
+    # Polestar's own crafts stay as the fallback where no priced recipe the character can learn gives a point
+    # (a pattern nobody lists today): its recipe at its price, what is unpriced said in the materials.
+    have = {c.spell for c in cands}
+    for st in base["steps"]:
+        r = recipe(st["spell"]) or {}
+        if st["spell"] in have or not r.get("r"):
+            continue
+        unit = sum(((unit_price(i, who) or {}).get("copper") or 0) * n for i, n in r["r"])
+        pat = next((_pattern_entry(p, who) for p in reference()["_teaches"].get(st["spell"], [])), None)
+        fee = 0 if who.knows(line, st["spell"]) else int((pat or _trainer_recipe(st["spell"])).get("copper") or 0)
+        learn = None if who.knows(line, st["spell"]) else (pat or {**_trainer_recipe(st["spell"]), "kind": "trainer"})
+        cands.append(_Cand(st["spell"], r, 0, fee, unit, {}, learn, vendor=vendor_sell(r.get("i") or 0),
+                           guide_from=st["from"]))
+        have.add(st["spell"])
+    banned: set[int] = set()
+    assign = _greedy(cands, rank, target, who, banned)
+    if assign is None:
+        return {**route(line, rank, target, who, led), "chosen_by": "guide",
+                "why_guide": "no priced recipe for every point"}
+    # Drop a paid recipe that doesn't pay for itself, one at a time.
+    for _ in range(FEE_PASSES):
+        total = _evaluate(assign, rank, who)
+        best = None
+        for sp in {c.spell for c in assign if c.fee}:
+            trial = _greedy(cands, rank, target, who, banned | {sp})
+            if trial is not None and (t := _evaluate(trial, rank, who)) < total and (best is None or t < best[1]):
+                best = (sp, t, trial)
+        if best is None:
+            break
+        banned.add(best[0])
+        assign = best[2]
+    assign = _smooth(assign, rank, who)
+    guide_steps = {s["spell"]: s["step"] for s in base["steps"]}
+    out = {"profession": NAMES.get(line), "from": rank, "to": target, "guide": base.get("guide"),
+           "steps": [], "learn": [], "train": base["train"], "complete": True, "chosen_by": "cost"}
+    made_items: dict[int, float] = {}
+    k = 0
+    while k < len(assign):
+        c = assign[k]
+        j = k
+        while j < len(assign) and assign[j].spell == c.spell:
+            j += 1
+        a, b = rank + k, rank + j
+        y, g = c.r["y"], c.r["g"]
+        n = crafts_to_buy(a, b, y, g)
+        extra = _book_recipe(c.spell, n, led, c.makes)
+        item, per = c.r.get("i"), c.r.get("n") or 1
+        back = resale(item, who, n * per, made_items.get(item, 0))
+        if item:
+            made_items[item] = made_items.get(item, 0) + n * per
+        out["steps"].append({"step": guide_steps.get(c.spell), "title": None, "spell": c.spell, "item_id": item,
+                             "name": c.r.get("name") or name(item), "from": a, "to": b, "crafts": n,
+                             "crafts_expected": round(crafts_between(a, b, y, g), 1), "yellow": y, "grey": g,
+                             "known": who.knows(line, c.spell),
+                             "also": [{**x, "name": name(x["item"])} for x in extra], "note": None,
+                             "materials_copper": c.unit * n, "resale_copper": round(back["copper"]),
+                             "sell_ah": math.floor(back["ah"]), "sell_vendor": math.ceil(back["vendor"])})
+        k = j
+    for c in {c.spell: c for c in assign if c.learn}.values():
+        e = {"spell": c.spell, "name": c.r.get("name"), "step": guide_steps.get(c.spell), "known": False,
+             "skill": c.from_skill if c.guide_from is None else c.learn.get("skill"),
+             "copper": c.fee if c.guide_from is None else c.learn.get("copper"), "kind": c.learn.get("kind")}
+        if c.learn.get("pattern_item_id"):
+            e.update(pattern_item_id=c.learn["pattern_item_id"], pattern=c.learn.get("pattern"),
+                     held=c.learn.get("kind") == "held", **({"seen_day": c.learn["seen_day"]}
+                                                            if c.learn.get("seen_day") else {}))
+        else:
+            e.update(trainer=True, **({"copper_source": c.learn["copper_source"]}
+                                      if c.learn.get("copper_source") else {}))
+        out["learn"].append(e)
+    out["resale_copper"] = sum(s["resale_copper"] for s in out["steps"])
+    return out
+
+
+def _pattern_entry(item: int, who: Who) -> dict:
+    """A pattern to get: held, else Polestar's vendor price, else today's cheapest auction listing."""
+    pv = (reference().get("pattern_vendor") or {}).get(str(item)) or {}
+    skill = pv.get("skill") or ((reference().get("patterns") or {}).get(str(item)) or [None, None])[1]
+    out = {"pattern_item_id": item, "pattern": name(item), "held": who.has(item), "copper": pv.get("copper"),
+           "skill": skill, "kind": "vendor" if pv.get("copper") is not None else None}
+    listing = who.listings.get(int(item)) or {}
+    if out["copper"] is None and listing.get("price_copper") and int(item) not in reference()["_bop"]:
+        out.update(copper=listing["price_copper"], kind="ah", seen_day=listing.get("seen_day"))
+    if out["held"]:
+        out["kind"] = "held"
     return out
 
 

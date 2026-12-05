@@ -160,15 +160,61 @@ def latest(items: list[dict], faction: str | None, now: float | None = None,
         return {}
     key = (house.get("ruleset") or "", house.get("faction") or "")
     out: dict[int, dict] = {}
+    days: dict[int, dict[str, tuple[int, int | None]]] = {}
     for r in items:
         k, day, lo = str(r.get("item_key") or ""), r.get("scan_day") or "", r.get("lo")
         if (r.get("ruleset") or "", r.get("faction") or "") != key or not _ID.match(k) or lo in (None, ""):
             continue
         iid, cur = int(k), out.get(int(k))
+        age = _age_days(r.get("t"), now)
         if cur is None or day > cur["seen_day"] or (day == cur["seen_day"] and num(lo) < cur["price_copper"]):
-            out[iid] = {"price_copper": int(num(lo)), "seen_day": day, "days_ago": _age_days(r.get("t"), now),
-                        "seen_t": r.get("t")}
+            out[iid] = {"price_copper": int(num(lo)), "seen_day": day, "days_ago": age, "seen_t": r.get("t")}
+        if age is not None and age < HISTORY_DAYS:
+            av = r.get("av")
+            old = days.setdefault(iid, {}).get(day)
+            if old is None or num(lo) < old[0]:
+                days[iid][day] = (int(num(lo)), int(num(av)) if av not in (None, "") else None)
+    for iid, by_day in days.items():
+        value = market_value([(d, *by_day[d]) for d in sorted(by_day)])
+        if value:
+            out[iid].update(value)
     return out
+
+
+# How many days of an item's daily prices its market value reads: Auctionator's
+# own price history keeps 21 days by default (Crafter's Journal PriceHistory.lua
+# reads the same history and says so).
+HISTORY_DAYS = 21
+# A single day's lowest price is one auction: Crafter's Journal PriceHistory.lua
+# drops a day below half of both its neighbours (DIP 0.5) or above double both
+# (SPIKE 2), and a newest day over three times the day before (LAST_SPIKE 3)
+# unless at least SPIKE_UNITS 20 were listed that day.
+DIP, SPIKE, LAST_SPIKE, SPIKE_UNITS = 0.5, 2, 3, 20
+
+
+def market_value(days: list[tuple[str, int, int | None]]) -> dict | None:
+    """An item's market value from its daily lowest prices [(day, copper,
+    units listed)], oldest first: the median of the days that are not a
+    one-day dip or spike, with the units listed on the newest day."""
+    if not days:
+        return None
+    keep = []
+    for i, (_d, p, av) in enumerate(days):
+        before = days[i - 1][1] if i > 0 else None
+        after = days[i + 1][1] if i + 1 < len(days) else None
+        if before is not None and after is not None and (
+                (p < before * DIP and p < after * DIP) or (p > before * SPIKE and p > after * SPIKE)):
+            continue
+        if after is None and before is not None and p > before * LAST_SPIKE and (av or 0) < SPIKE_UNITS:
+            continue
+        keep.append(p)
+    if not keep:
+        return None
+    keep.sort()
+    mid = len(keep) // 2
+    median = keep[mid] if len(keep) % 2 else (keep[mid - 1] + keep[mid]) // 2
+    return {"median_copper": median, "median_days": len(keep), "days_dropped": len(days) - len(keep),
+            "listed": days[-1][2], "listed_day": days[-1][0]}
 
 
 def gold_per_level(snaps: list[dict], now: float | None = None) -> int | None:

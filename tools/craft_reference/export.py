@@ -267,10 +267,15 @@ def client(build: str) -> dict:
             teaches[x["ItemID"]] = [i(e["SpellID"]), i(s.get("RequiredSkillRank"))]
     made = {str(e["i"]) for e in recipes.values() if e.get("i")}
     bop = sorted(int(k) for k in made | teaches.keys() if i((sparse.get(k) or {}).get("Bonding")) == BIND_ON_PICKUP)
+    # SellPrice: what a vendor pays for one made item (copper): the value of a craft past what the auction
+    # house can take (wowstats.crafting.resale), and the base of an auction's deposit.
+    sell = {k: i((sparse.get(k) or {}).get("SellPrice")) for k in sorted(made, key=int)
+            if i((sparse.get(k) or {}).get("SellPrice"))}
     # VendorStackCount: how many one vendor price buys (Codex prices are per stack); popped by main.
     stack = {i(k): i(r.get("VendorStackCount")) for k, r in sparse.items() if i(r.get("VendorStackCount")) > 1}
     return {"recipes": dict(sorted(recipes.items(), key=lambda kv: int(kv[0]))),
-            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))), "bop": bop, "_stack": stack}
+            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))), "bop": bop, "sell": sell,
+            "_stack": stack}
 
 
 def check(path: Path) -> list[str]:

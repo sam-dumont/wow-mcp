@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Profession advice picks the cheapest recipes to level by gold net of what the crafts sell for, among the recipes the character knows or can buy, and lists every pattern to buy with its price. Sales use the median daily price, less the auction cut and deposit, at most 30% of the units listed (10 at most), the rest to a vendor. Craft counts cover bad luck: the expected count plus half a standard deviation.
+
 ## 0.15.6 (2026-12-05)
 
 - Profession resale comparisons price every reagent, including bolts in the bank, and show what changes when the character makes the bolts. Each recipe has an estimated skill-up chance and a dated asking price. The MCP can page through matching auctions and find faction vendors for 312 Merchant's Favor patterns.

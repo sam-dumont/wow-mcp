@@ -71,7 +71,7 @@ def test_latest_keeps_an_old_price_with_its_day():
 def test_resale_at_226_values_owned_bolts_and_compares_actual_bag_variants(ctx, monkeypatch):
     sheet = {"professions": [{"skill_id": 197, "rank": 226, "max_rank": 300, "max_rank_from": "sheet"}],
              "recipes": [{"profession": "Tailoring", "known": [12079, 3865]}], "faction": "Alliance"}
-    prices = {i: {"price_copper": c, "seen_day": "2026-12-05", "days_ago": 0}
+    prices = {i: {"price_copper": c, "median_copper": c, "seen_day": "2026-12-05", "days_ago": 0}
               for i, c in ((10051, 18700), (4339, 2786), (4338, 500), (14468, 4503),
                            (254074, 11300), (254073, 49500), (14048, 2783), (9210, 6467), (14227, 9696))}
     g = {"early": None, "sheet": sheet, "held": {"counts": {"bags": {4339: 3}, "bank": {}}},
@@ -87,13 +87,17 @@ def test_resale_at_226_values_owned_bolts_and_compares_actual_bag_variants(ctx, 
     red = call("10051")
     q = red["item"]["quote"]
     assert q["cash_for_materials_copper"] == 2 * 2786 + 4100
-    assert (q["materials_copper"], q["after_cut_copper"], q["margin_after_cut_copper"]) == (18030, 17765, -265)
-    assert (q["materials_with_subcrafts_copper"], q["margin_with_subcrafts_after_cut_copper"]) == (16600, 1165)
+    # The bag sells at its median 1g 87s less the 5% cut (935c) and the 24 h deposit: its vendor price 25s
+    # times 12 two-hour spans times 5% (1500c).
+    assert (q["median_unit_copper"], q["deposit_copper"], q["vendor_unit_copper"]) == (18700, 1500, 2500)
+    assert (q["materials_copper"], q["after_cut_copper"], q["margin_after_cut_copper"]) == (18030, 16265, -1765)
+    assert (q["materials_with_subcrafts_copper"], q["margin_with_subcrafts_after_cut_copper"]) == (16600, -335)
+    assert q["ah_can_take"] == 0  # nothing says how many are listed: none to the auction house
     assert (q["yellow"], q["grey"], q["skill_up_pct_now"], q["expected_crafts"]) == (210, 240, 46.7, 98)
     assert red["sale_comparison"]["known"][0]["spell_id"] == 12079
     cord = red["sale_comparison"]["to_learn"][0]
     assert (cord["item"], cord["learning"]["copper"], cord["margin_after_cut_copper"],
-            cord["expected_crafts"]) == ("Ghostweave Cord", 11300, 14730, 16)
+            cord["expected_crafts"]) == ("Ghostweave Cord", 11300, 49500 - 2475 - 3215 - 32295, 16)
     plain = call("Mageweave Bag")["item"]
     assert plain["item_id"] == 10050 and {m["item_id"] for m in plain["matches"]} >= {10050, 10051, 254035}
     assert "matches" in call("mageweave")["item"]
@@ -129,12 +133,14 @@ def test_resale_at_226_values_owned_bolts_and_compares_actual_bag_variants(ctx, 
 def test_quote_respects_yield_soulbinding_and_unknown_house():
     from wowstats import crafting
 
-    who = crafting.Who(ranks={197: 200}, prices={10051: {"price_copper": 1000}})
+    who = crafting.Who(ranks={197: 200}, prices={10051: {"price_copper": 1000, "median_copper": 1000}},
+                       auction_faction="Alliance")
     r = {"p": 197, "r": [[2604, 2]], "i": 10051, "n": 3, "y": 205, "g": 215}
     q = crafting.craft_quote(r, who, 240)
-    assert q["gross_margin_copper"] == 2900 and q["after_cut_copper"] is None
+    assert q["gross_margin_copper"] == 2900 and q["after_cut_copper"] == 3 * (1000 - 50 - 1500)
     assert q["skill_to"] == 215 and q["cash_for_materials_copper"] is None
-    who.prices[253981] = {"price_copper": 1500}
+    assert crafting.craft_quote(r, crafting.Who(ranks={197: 200}, prices=who.prices), 240)["after_cut_copper"] is None
+    who.prices[253981] = {"price_copper": 1500, "median_copper": 1500}
     assert crafting.craft_quote({**r, "i": 253981}, who, 240)["gross_margin_copper"] is None
 
 
