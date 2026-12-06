@@ -103,7 +103,7 @@ On top, two optional layers:
 Everything is on the [docs site](https://sam-dumont.github.io/wow-mcp/), by reader: Play,
 Your AI, Host it, then the game data and what's under the hood. The same pages in this
 repository: [the manual](docs/README.md). What changed in each version:
-[CHANGELOG.md](CHANGELOG.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md),
+[the releases](https://github.com/sam-dumont/wow-mcp/releases). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md),
 [Development](docs/development.md), [SECURITY.md](SECURITY.md).
 
 ## Similar projects

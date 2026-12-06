@@ -21,7 +21,7 @@ promise (the GPL-3.0's sections 15 and 16): security fixes are best effort.
 I aim to acknowledge a report within 7 days and to agree on a disclosure
 date with you once the fix is understood. Players on someone's server trust
 whoever runs it: that person holds their data and serves their installer.
-Credit goes in the advisory and the CHANGELOG, unless you'd rather not.
+Credit goes in the advisory and the release notes, unless you'd rather not.
 
 ## Supported versions
 
@@ -31,7 +31,7 @@ fix ships in a new release, and the advisory says which one.
 | Version | Supported |
 |---|---|
 | latest release | yes |
-| anything older | no: upgrade first (the CHANGELOG's "Upgrading" sections list what changes) |
+| anything older | no: upgrade first (the [releases](https://github.com/sam-dumont/wow-mcp/releases)' "Upgrading" parts list what changes) |
 
 ## In scope
 

@@ -5,7 +5,7 @@ column with no declared unit and declared a constant. Reading the state
 (load_state -> migrate -> verify.unbound -> constant_why) rendered the
 placeholder without its unit, the strict renderer of #246 raised UnitError,
 and the character's overview, dungeons and plan answers and the analysis
-share endpoint all failed on every rebuild. The CHANGELOG of 0.11.1 says
+share endpoint all failed on every rebuild. The 0.11.1 release notes say
 such a finding is refused and fades at the nightly recheck: these tests hold
 the code to that, on every path that reads or judges a kept finding."""
 

@@ -162,7 +162,7 @@ shipped all of it that afternoon.
 
 Then this rewrite of the docs, for 1.0. 1.0 means stable-ish: the tools your AI calls and the
 settings you put in `.env` stay put, and anything that does change gets an upgrade note in the
-[changelog](../CHANGELOG.md). It's a hobby project, so that's an intention, not a guarantee. It
+[release notes](https://github.com/sam-dumont/wow-mcp/releases). It's a hobby project, so that's an intention, not a guarantee. It
 ships when it's ready.
 
 ## Why it ended up like this

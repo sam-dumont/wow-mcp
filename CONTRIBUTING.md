@@ -23,9 +23,11 @@ version:
 4. **Dependencies**: change `pyproject.toml`, run `uv lock`, commit both.
    CI fails when `uv.lock` is out of step or a locked package has a known
    vulnerability.
-5. **One change per pull request**, with a CHANGELOG line when a player or
-   an operator would notice it (and an "Upgrading" note for any changed
-   variable, port, volume or route).
+5. **One change per pull request**, with a "Release note" section in its
+   description when a player or an operator would notice it (one to three
+   lines, else "none"), and an "Upgrading" section for any changed variable,
+   port, volume or route. The template has both; the release's notes on
+   GitHub are built from them.
 
 Optional: `pre-commit install` runs ruff, the fixture check and actionlint
 on each commit (`.pre-commit-config.yaml`).
