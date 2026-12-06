@@ -502,8 +502,11 @@ def t_kb_rule(ctx: T.Ctx, args: dict) -> dict:
     name = str(args.get("name") or "").strip()
     r = k.rule(name) if name else None
     if r is None:
-        return {"name": name or None, "rule": None, "known": sorted(k.rules()),
-                "why": "no sourced rule of that name: unknown" if name else "give a name from `known`"}
+        near = k.nearest_rules(name) if name else []
+        return {"name": name or None, "rule": None, **({"nearest": near} if near else {}),
+                "known": sorted(k.rules()),
+                "why": ("no sourced rule of that name; `nearest` lists the closest names" if near
+                        else "no sourced rule of that name: unknown") if name else "give a name from `known`"}
     return {"name": name, "rule": r}
 
 
@@ -645,7 +648,8 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "research catalogue, static rules). Every result has its source: url, source_type, date, confidence "
            "and scope (forever or classic_fallback); a sourced statement or rule also its `label` from its "
            "sources together ('official', '3 guides agree', 'disputed: ...'), `agree`, `sources` with their "
-           "quotes, and `now` when its truth changes on a day.",
+           "quotes, and `now` when its truth changes on a day. Statements, rules and guides rank above item, "
+           "NPC and quest rows; rows with every word come first.",
            S({"query": {"type": "string", "maxLength": 200, "description": "Words to search for."},
               "kind": {"type": "string", "maxLength": 20,
                        "description": "One kind of document (recipe for reagents and skill thresholds, vendor for "
@@ -661,10 +665,11 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "One static rule the code uses (e.g. riding.apprentice, rested.accrual), with its value as of today "
            "(a dated rule says its next change: 'raids open 9 Dec 2026, in 3 days'), its `label` from its sources "
            "together, `agree`, `sources` with their quotes, `disagree` and `outranked`, and last_verified; "
-           "`conflicts` holds any other lane's differing version. Lists the known names when the name is unknown.",
+           "`conflicts` holds any other lane's differing version. An unknown name gets the `nearest` names "
+           "and the known ones.",
            S({"name": {"type": "string", "maxLength": 80,
                        "description": "The rule's name, e.g. riding.apprentice. Unknown: the answer lists the "
-                                      "names."}}), t_kb_rule),
+                                      "nearest names."}}), t_kb_rule),
     T.Tool("rules_in_force", "Balance changes in force",
            "Every balance change Blizzard published for Forever (patch notes, hotfixes): date, who it affects "
            "(classes, specs, levels, PvE or PvP), the mechanic, old and new value, the effect and its source. "
