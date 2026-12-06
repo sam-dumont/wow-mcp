@@ -213,6 +213,7 @@ def check(rec: dict, allow: dict, strict_type: bool = True) -> list[str]:
         if k in rec and not (isinstance(rec[k], str) and rec[k].strip()):
             errs.append(f"{k} is not a statement id")
     errs += source_objects(rec)
+    errs += hunt_problems(rec)
     from .kbfacts import dated_problems
 
     errs += dated_problems(rec)
@@ -223,6 +224,28 @@ def check(rec: dict, allow: dict, strict_type: bool = True) -> list[str]:
 
 
 QUOTE_WORDS = 15  # the licence rule's longest quote (wowstats.analysis.verbatim.QUOTE_MAX)
+
+
+HUNT_KEYS = ("date", "build", "searched", "found")
+
+
+def hunt_problems(rec: dict) -> list[str]:
+    """Why a record's `hunt` (tools/kb/hunt.py: when another source was last looked for, at which
+    client build, what was searched, what kinds were found) is malformed."""
+    h = rec.get("hunt")
+    if h is None:
+        return []
+    if not isinstance(h, dict) or set(h) != set(HUNT_KEYS):
+        return [f"hunt is not {{{', '.join(HUNT_KEYS)}}}"]
+    errs = []
+    if not DAY.match(str(h["date"])):
+        errs.append(f"hunt.date {h['date']!r} is not YYYY-MM-DD")
+    if not isinstance(h["build"], str):
+        errs.append("hunt.build is not text")
+    for k in ("searched", "found"):
+        if not (isinstance(h[k], list) and all(isinstance(x, str) for x in h[k])):
+            errs.append(f"hunt.{k} is not a list of text")
+    return errs
 
 
 def source_objects(rec: dict) -> list[str]:
@@ -251,8 +274,9 @@ def source_objects(rec: dict) -> list[str]:
             errs.append(f"sources[{i}].unquoted {s['unquoted']!r} is not one of {list(UNQUOTED)}")
         if s.get("stance", "agree") not in ("agree", "disagree"):
             errs.append(f"sources[{i}].stance {s['stance']!r} is not agree or disagree")
-        if s.get("stance") == "disagree" and not (s.get("says") and s.get("quote")):
-            errs.append(f"sources[{i}] disagrees without saying what (says) and quoting it (quote)")
+        if s.get("stance") == "disagree" and not (s.get("says") and (s.get("quote") or s.get("result"))):
+            errs.append(f"sources[{i}] disagrees without saying what (says) and quoting it (quote, or a client "
+                        "table's result)")
     return errs
 
 
