@@ -411,16 +411,17 @@ class KB:
     def rule(self, name: str) -> dict | None:
         """A static rule by name (rules.json, or the research's rules), with
         its source; None when the KB has no sourced rule of that name. When
-        another lane says otherwise (`<name>@<lane>`), the other versions
-        come under `conflicts`: a contradiction stays explicit."""
+        another lane says otherwise (`<name>@<lane>`), the versions are
+        resolved by source authority (kbfacts.resolve): the winner, the
+        lower versions under `outranked` with their quote, a dispute at the
+        same authority under `conflicts`."""
         rules = self.meta.get("rules") or {}
         r = rules.get(name)
         if r is None:
             return None
         allow = _allow()
-        others = [kbfacts.serve(v, allow) for k, v in sorted(rules.items()) if k.startswith(name + "@")]
-        r = kbfacts.serve(r, allow)
-        return {**r, "conflicts": others} if others else r
+        others = [v for k, v in sorted(rules.items()) if k.startswith(name + "@")]
+        return kbfacts.resolve([r, *others], allow) if others else kbfacts.serve(r, allow)
 
     def rules(self) -> dict:
         return dict(self.meta.get("rules") or {})
@@ -744,8 +745,8 @@ _SHARED_LOCK = threading.Lock()
 def static_rule(name: str) -> dict | None:
     """One sourced rule without building the index (the Overview, the
     Dungeons panel and the gear advice read a few rules on every request):
-    rules.json and the research rules, loaded once per process, with any
-    other lane's version under `conflicts`. None: unknown."""
+    rules.json and the research rules, loaded once per process, other
+    lanes' versions resolved by authority (kbfacts.resolve). None: unknown."""
     with _SHARED_LOCK:
         if "rules" not in _RULES:
             _RULES["rules"] = load_rules(rules_paths())[0]
@@ -764,13 +765,17 @@ def static_rule(name: str) -> dict | None:
         allow = _allow()
         others = [{**v, **kbfacts.corroborate(v, allow)} for k, v in sorted(rules.items()) if k.startswith(name + "@")]
         whole = {**r, **kbfacts.corroborate(r, allow)}
-        lanes[name] = ({**whole, "conflicts": others} if others else whole,
-                       bool(r.get("dated")) or any(v.get("dated") for v in others))
-    whole, dated = lanes[name]
+        dated = bool(r.get("dated")) or any(v.get("dated") for v in others)
+        # Versions from other lanes: resolved by authority (kbfacts.resolve),
+        # once here when nothing in them is dated.
+        lanes[name] = ((kbfacts.resolve([whole, *others], allow) if others and not dated else whole), others,
+                       dated)
+    whole, others, dated = lanes[name]
     if not dated:
         return whole
-    return {**kbfacts.in_force(whole), **({"conflicts": [kbfacts.in_force(v) for v in whole["conflicts"]]}
-                                         if "conflicts" in whole else {})}
+    if others:
+        return kbfacts.resolve([whole, *others], _allow())
+    return kbfacts.in_force(whole)
 
 
 _SHARED: dict = {}

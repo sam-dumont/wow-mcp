@@ -15,6 +15,7 @@ no Battle.net data and needs no 30-day expiry.
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import math
 import re
@@ -970,6 +971,12 @@ def dungeon_quests(knowledge, side: str | None, runs: dict) -> dict[str, dict]:
         for qid, why in (r.get("left_out") or {}).items():
             if str(qid).isdigit() and int(qid) in want[aid]:
                 want[aid][int(qid)] = f"left out of Polestar's route: {why}"
+    # A dungeon quest no zone or run places (forever-db's type 81, zone empty: the Sunken Temple class
+    # quests such as Blood of Morphaz) belongs to the dungeon whose creatures include its objective's foe.
+    placed = {q for qs in want.values() for q in qs}
+    for qid, aid in objective_dungeons().items():
+        if qid not in placed and aid in want:
+            want[aid][qid] = None
     pre = (forever.data() or {}).get("pre") or {}
 
     def prereqs(qid: int) -> list[int]:
@@ -1031,6 +1038,36 @@ def dungeon_quests(knowledge, side: str | None, runs: dict) -> dict[str, dict]:
                          "route": note, "pre": {str(p): how(p) for p in prereqs(qid)}})
         if rows or other:
             out[aid] = {"quests": _one_per_title(rows), "other_side": other}
+    return out
+
+
+DUNGEON_QUEST = 81  # forever-db's quest type for a dungeon quest (QuestInfo 81)
+
+
+@functools.cache
+def objective_dungeons() -> dict[int, str]:
+    """{quest id: dungeon area id} for the dungeon quests (forever-reference `quest_work` type 81) with no
+    zone whose foe is one of a dungeon's creatures (data/dungeons/kill-xp.json): the quest's work is done
+    inside that dungeon. A foe in two dungeons places the quest in neither."""
+    from wowstats import forever
+
+    from . import dungeonxp
+    from .estimate import dkey
+
+    d = forever.data() or {}
+    areas = {dkey(a["name"]): aid for aid, a in (d.get("areas") or {}).items() if a.get("instance") == "dungeon"}
+    where: dict[int, set[str]] = {}
+    for name, e in ((dungeonxp._load()[0] or {}).get("dungeons") or {}).items():
+        aid = areas.get(dkey(name))
+        for mob in e.get("mobs") or [] if aid else []:
+            where.setdefault(int(mob[0]), set()).add(aid)
+    quests = d.get("quests") or {}
+    out = {}
+    for qid, row in (d.get("quest_work") or {}).items():
+        kind, foe = row[0], row[1]
+        zone = (quests.get(qid) or [None] * 4)[3]
+        if kind == DUNGEON_QUEST and foe and not zone and len(where.get(int(foe), ())) == 1:
+            out[int(qid)] = next(iter(where[int(foe)]))
     return out
 
 

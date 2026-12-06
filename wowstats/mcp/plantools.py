@@ -661,7 +661,10 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "One static rule the code uses (e.g. riding.apprentice, rested.accrual), with its value as of today "
            "(a dated rule says its next change: 'raids open 9 Dec 2026, in 3 days'), its `label` from its sources "
            "together, `agree`, `sources` with their quotes, `disagree` and `outranked`, and last_verified; "
-           "`conflicts` holds any other lane's differing version. Lists the known names when the name is unknown.",
+           "another lane's version is resolved by source authority (client tables, official, datamined, guide, "
+           "community, commercial): the higher one is served, a lower one that says otherwise is under "
+           "`outranked` with its quote and `says`, one of the same authority under `conflicts`. Lists the known "
+           "names when the name is unknown.",
            S({"name": {"type": "string", "maxLength": 80,
                        "description": "The rule's name, e.g. riding.apprentice. Unknown: the answer lists the "
                                       "names."}}), t_kb_rule),

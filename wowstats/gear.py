@@ -674,6 +674,14 @@ def mode_at_level(mode: str | None, level: int | None) -> str:
     return "pvp" if mode == "pvp" else "pve"
 
 
+def _bank_mode(scoring: dict | None) -> dict | None:
+    """The mode an answer scored with bank_scoring carries: PvE, said to be the endgame weights before 60."""
+    if not (scoring or {}).get("bank"):
+        return None
+    return {"key": "pve", "label": f"{MODES['pve']} (level-60 weights before 60)", "bank": scoring["note"],
+            "choices": [{"key": k, "label": MODES[k]} for k in ("lvl", "pve")]}
+
+
 def modes_out(mode: str, level: int | None = None) -> dict:
     """The mode as an answer carries it: its key, its name and the choices."""
     selected = mode_at_level(mode, level)
@@ -698,6 +706,19 @@ def weights_for(ref: Reference, cls: str, key: str, mode: str,
             "model": {"levels": [model["from"], model["to"]], "estimate": model["estimate"],
                       "stats": sorted(model["weights"])}}
     info["note"] = score_source(info)["text"]
+    return w, info
+
+
+def bank_scoring(ref: Reference, cls: str, key: str) -> tuple[dict | None, dict | None]:
+    """PvE asked before 60: the spec's level-60 PvE weights (a healer's
+    healing, a tank's mitigation), to see which items to keep for the
+    endgame set while levelling; labelled as such (`bank`)."""
+    w, info = weights_for(ref, cls, key, "pve", ENDGAME_LEVEL)
+    if info is None:
+        return w, info
+    info = {**info, "bank": True,
+            "note": f"{info['note']}, asked before 60: what to keep for the level-60 {key} set, not a levelling "
+                    "score"}
     return w, info
 
 
@@ -2024,9 +2045,11 @@ class _Ctx:
 
 def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: str | None,
              weights: str | None, mode: str | None = None, pvp: bool = False, log=None,
-             route: dict | None = None, fights: dict | None = None) -> _Ctx:
+             route: dict | None = None, fights: dict | None = None, bank: bool = False) -> _Ctx:
     """What advise() and instance_loot() score with: the class, the spec's
-    weights in the mode, what is worn."""
+    weights in the mode, what is worn. bank: PvE asked before 60 scores with
+    the spec's level-60 PvE weights (bank_scoring), the items still the ones
+    the character can use now and soon."""
     if not ref.available:
         raise GearError(ref.why)
     cls = class_token(sheet.get("class"))
@@ -2036,8 +2059,10 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
         raise GearError("no level for this character yet")
     level = int(level)
     key, how = resolve_spec(ref, cls, sheet, spec, weights)
+    asked = mode_key(mode)
     mode = mode_at_level(mode, level)
-    w, scoring = weights_for(ref, cls, key, mode, level)
+    w, scoring = (bank_scoring(ref, cls, key) if bank and asked == "pve" and level < ENDGAME_LEVEL
+                  else weights_for(ref, cls, key, mode, level))
     if w is None:
         raise GearError(f"no stat weights for {cls} {key}")
     # The character's own fights (wowstats.itemeffects.measures), for the
@@ -2274,7 +2299,8 @@ def unsourced(ref: Reference) -> list[tuple[int, dict]]:
 def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, done: set | None = None,
            spec: str | None = None, limit: int = 25, weights: str | None = None, every: bool = False,
            held: dict | None = None, market: dict | None = None, mode: str | None = None,
-           pvp: bool = False, log=None, route: dict | None = None, fights: dict | None = None) -> dict:
+           pvp: bool = False, log=None, route: dict | None = None, fights: dict | None = None,
+           bank: bool = False) -> dict:
     """The gear advice for one character.
 
     sheet: the newest wow-gear event (items, class, race, faction, spec,
@@ -2294,7 +2320,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     Recorder's newest step): a quest source's work reads both
     (wowstats.questwork). fights: wowstats.itemeffects.measures(), what
     the effects that depend on hits taken are priced with."""
-    cx = _context(ref, sheet, level, zone, done, spec, weights, mode, pvp, log, route, fights)
+    cx = _context(ref, sheet, level, zone, done, spec, weights, mode, pvp, log, route, fights, bank)
     cls, level, key, how, w, scoring = cx.cls, cx.level, cx.key, cx.how, cx.w, cx.scoring
     dual, min_upgrade, who, worn = cx.dual, MIN_UPGRADE, cx.who, cx.worn
     worn_names = cx.worn_names
@@ -2805,7 +2831,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         "export": _export(cls, key, cx.mode, level),
         # Leveling, PvP or PvE (owner, 2026-11-23), and whose weights they are:
         # every score shown credits ForeverDB.net.
-        "mode": modes_out(cx.mode, level), "scoring": scoring, "source": score_source(scoring),
+        "mode": _bank_mode(scoring) or modes_out(cx.mode, level), "scoring": scoring, "source": score_source(scoring),
         # The model and bracket that supplied this score.
         "score_source": score_source(scoring),
         # Whether PvP rewards count (the gear page's toggle, the MCP's `pvp`):
