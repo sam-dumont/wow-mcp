@@ -107,6 +107,11 @@ def test_skills_ask_for_prescriptions():
         if p.name != "wow-analyst":
             assert "wow-analyst skill" in text, p.name
     assert "formula" in server.INSTRUCTIONS and "check_plan" in server.INSTRUCTIONS
+    # The MCP prompts say the same rule.
+    from wowstats.mcp import prompts
+    said = prompts.PHONE + " ".join(str(c) for c in prompts.COMMANDS.values())
+    assert "never compute" not in said and "formula" in prompts.PHONE and "`derived`" in said
+    assert not re.search(r"\b(at most|up to) (three|five)\b", said)
 
 
 def test_skills_keep_the_servers_rules():
