@@ -49,7 +49,11 @@ SAMPLE = 4096
 # when the module is already loaded.
 HOLDERS = (("wowstats.analysis.pages", "_memo"), ("wowstats.plan", "_CACHE"), ("wowstats.mcp.tools", "_VIEWS"),
            ("wowstats.mcp.tools", "_MISSING"), ("wowstats.character3d", "_CACHE"), ("wowstats.gear", "_CACHE"),
-           ("wowstats.itemfacts", "_READERS"), ("wowstats.analysis.kb", "_SHARED"))
+           ("wowstats.itemfacts", "_READERS"), ("wowstats.analysis.kb", "_SHARED"),
+           # The client tables' catalogs and icons the publisher's bundles read
+           # (publish.put_items, copy_icons), kept for the process.
+           ("wowstats.items", "_shared"), ("wowstats.itemcard", "_shared"), ("wowstats.talents", "_shared"),
+           ("wowstats.talents", "_icons"))
 LAST: dict = {}
 _LOCK = threading.Lock()  # one report at a time
 
@@ -256,7 +260,9 @@ def _holders() -> dict:
         x = getattr(m, attr, None) if m is not None else None
         if x is None:
             continue
-        out[f"{mod.removeprefix('wowstats.')}.{attr}"] = {"entries": len(x), "bytes": deep_size(x)}
+        # A catalog object is one entry; a dict or list, its length.
+        n = len(x) if hasattr(x, "__len__") else 1
+        out[f"{mod.removeprefix('wowstats.')}.{attr}"] = {"entries": n, "bytes": deep_size(x)}
     return out
 
 

@@ -141,3 +141,14 @@ def test_a_failing_part_never_raises(monkeypatch, capsys):
     assert line["process"] == {"error": "ZeroDivisionError"}
     memreport.after_build(lambda: 1 / 0)  # the apps unreadable: a warning line, no exception
     assert json.loads(capsys.readouterr().out.strip())["level"] == "warning"
+
+
+def test_a_catalog_holder_is_one_entry(monkeypatch):
+    """A module holder that is one object, not a dict (the client tables'
+    catalogs the publisher reads): counted as one entry, sized."""
+    from wowstats import itemcard
+
+    held = eventcache._Entry(rows=history(2_000))  # one of our objects, as a catalog is
+    monkeypatch.setattr(itemcard, "_shared", held)
+    got = memreport._holders()["itemcard._shared"]
+    assert got["entries"] == 1 and got["bytes"] > 0.9 * exact(held.rows)

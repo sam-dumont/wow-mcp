@@ -245,6 +245,30 @@ def events_of(mark) -> tuple:
     return (*m[:-3], m[-2]) if len(m) >= 3 else m
 
 
+# The parts of a data mark (ui.App.data_mark), in its order, by name.
+MARK_PARTS = ("newest event", "event count", "Battle.net", "item facts", "day")
+
+
+def moved(before, after, gen_moved: bool = False) -> list[str]:
+    """The names of the parts of a data mark that differ between two marks
+    (the build's log line says why it ran): never a value, a name or a time.
+    The item facts' suffix tables (itemsuffix.mark) are named on their own."""
+    b, a = tuple(before or ()), tuple(after or ())
+    if len(b) != len(a) or len(a) != len(MARK_PARTS):
+        return ["mark shape"] if b != a else []
+    out = []
+    for name, x, y in zip(MARK_PARTS, b, a, strict=True):
+        if x == y:
+            continue
+        if name == "item facts":
+            xf, _, xs = str(x).partition(":suffixes-")
+            yf, _, ys = str(y).partition(":suffixes-")
+            out += [n for n, p, q in (("item facts", xf, yf), ("suffix tables", xs, ys)) if p != q]
+        else:
+            out.append(name)
+    return out + (["upload"] if gen_moved else [])
+
+
 def store_views() -> None:
     """The semantic views this process compiled, stored for the next one
     (semantic.store_views): the builder is the one place that writes them, a
@@ -762,6 +786,8 @@ class Prebuilt:
             t0 = time.monotonic()
             stamp = (gen, inputs, hide)
             self.dirty = False
+            # Which parts of the mark moved, by name: the build's log line says it.
+            parts = moved(self.mark, mark, gen != self.gen) if why == "new data" else []
             if why == "new data" and (gen != self.gen or events_of(mark) != events_of(self.mark)):
                 # New events: the set no longer says what the store holds, and
                 # the page waits for the next one (decision 2026-12-01). A move
@@ -820,7 +846,8 @@ class Prebuilt:
                     size = None
                 if size is None:
                     size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
-                log(f"{why}: {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s"
+                log(f"{why}" + (f" ({', '.join(parts)})" if parts else "")
+                    + f": {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s"
                     + (f", {len(self.failed)} failed (retried at the next pass)" if self.failed else ""))
                 # What the build worked with and let go goes back to the system
                 # (glibc's malloc_trim; a no-op elsewhere), the set already served.
@@ -874,6 +901,15 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
     def loop():
         while True:
             WAKE.clear()
+            # The chore first: it fetches what the answers read (the suffix
+            # tables, itemsuffix.refresh), and run after the pass it fetched
+            # them after a start's first builds, whose marks then moved at the
+            # next pass: every person's set built a second time (2026-12-05).
+            if chore is not None:
+                try:
+                    chore()
+                except Exception as e:  # noqa: BLE001 - housekeeping never stops the builds
+                    log(f"chore failed: {e!r}")
             try:
                 todo = list(apps())
             except Exception as e:  # noqa: BLE001 - the list comes back at the next pass
@@ -884,11 +920,6 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
                     app.prebuilt.check()
                 except Exception as e:  # noqa: BLE001 - one person's bug doesn't stop the others
                     log(f"build failed: {e!r}")
-            if chore is not None:
-                try:
-                    chore()
-                except Exception as e:  # noqa: BLE001 - housekeeping never stops the builds
-                    log(f"chore failed: {e!r}")
             # Woken at the next window edge too, not up to CHECK_S after it.
             due = min((a.prebuilt.until for a in todo), default=math.inf) - time.time()
             WAKE.wait(max(1.0, min(every, due)))
