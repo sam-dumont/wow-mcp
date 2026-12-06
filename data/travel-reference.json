@@ -23,7 +23,7 @@
     "Polestar_Codex/Factions*.lua",
     "Polestar/Nav/TravelData.lua"
    ],
-   "note": "recipe vendors (copper per vendor stack, limited flag, reputation asked), the vendors' spots, and each taxi node's map spot"
+   "note": "recipe vendors (copper per vendor stack, limited flag, recorded on Forever by Polestar or only in Classic's databases, reputation asked), the vendors' spots, and each taxi node's map spot"
   }
  },
  "flight_time": "not in the client tables: TaxiPath carries the fare only. A flight's time is the character's own measured one (the Recorder's taxi and land records), with its count.",
@@ -2416,7 +2416,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     }
    ]
   },
@@ -2427,7 +2428,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -2438,7 +2440,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -2449,7 +2452,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     }
    ]
   },
@@ -2460,7 +2464,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -2471,7 +2476,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     }
    ]
   },
@@ -2482,7 +2488,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 240
+     "copper": 240,
+     "recorded": true
     }
    ]
   },
@@ -2493,7 +2500,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -2504,7 +2512,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -2515,7 +2524,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     }
    ]
   },
@@ -2526,7 +2536,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     }
    ]
   },
@@ -2537,15 +2548,18 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     },
     {
      "npc": 1148,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     },
     {
      "npc": 2821,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     }
    ]
   },
@@ -2556,7 +2570,8 @@
    "vendors": [
     {
      "npc": 340,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     }
    ]
   },
@@ -2567,11 +2582,13 @@
    "vendors": [
     {
      "npc": 3960,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     },
     {
      "npc": 12246,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     }
    ]
   },
@@ -2582,11 +2599,13 @@
    "vendors": [
     {
      "npc": 3489,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     }
    ]
   },
@@ -2612,11 +2631,13 @@
    "vendors": [
     {
      "npc": 2814,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     },
     {
      "npc": 12246,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     }
    ]
   },
@@ -2627,11 +2648,13 @@
    "vendors": [
     {
      "npc": 3881,
-     "copper": 140
+     "copper": 140,
+     "recorded": true
     },
     {
      "npc": 261313,
-     "copper": 140
+     "copper": 140,
+     "recorded": true
     }
    ]
   },
@@ -2642,7 +2665,8 @@
    "vendors": [
     {
      "npc": 3081,
-     "copper": 240
+     "copper": 240,
+     "recorded": true
     }
    ]
   },
@@ -2653,7 +2677,8 @@
    "vendors": [
     {
      "npc": 4200,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -2664,7 +2689,8 @@
    "vendors": [
     {
      "npc": 3482,
-     "copper": 440
+     "copper": 440,
+     "recorded": true
     }
    ]
   },
@@ -2675,7 +2701,8 @@
    "vendors": [
     {
      "npc": 3482,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -2686,11 +2713,13 @@
    "vendors": [
     {
      "npc": 3960,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     }
    ]
   },
@@ -2701,11 +2730,13 @@
    "vendors": [
     {
      "npc": 4305,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     },
     {
      "npc": 4307,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     }
    ]
   },
@@ -2716,19 +2747,23 @@
    "vendors": [
     {
      "npc": 1669,
-     "copper": 100
+     "copper": 100,
+     "recorded": true
     },
     {
      "npc": 1685,
-     "copper": 100
+     "copper": 100,
+     "recorded": true
     },
     {
      "npc": 3335,
-     "copper": 100
+     "copper": 100,
+     "recorded": true
     },
     {
      "npc": 3499,
-     "copper": 100
+     "copper": 100,
+     "recorded": true
     }
    ]
   },
@@ -2739,19 +2774,23 @@
    "vendors": [
     {
      "npc": 3348,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     },
     {
      "npc": 4226,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     },
     {
      "npc": 5178,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     }
    ]
   },
@@ -2762,15 +2801,18 @@
    "vendors": [
     {
      "npc": 3335,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 4226,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -2781,19 +2823,23 @@
    "vendors": [
     {
      "npc": 843,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     },
     {
      "npc": 3005,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     },
     {
      "npc": 3556,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     },
     {
      "npc": 4189,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     }
    ]
   },
@@ -2804,47 +2850,58 @@
    "vendors": [
     {
      "npc": 777,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 1454,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 1474,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3005,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3364,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3485,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3537,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3683,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4189,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4577,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5944,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     }
    ]
   },
@@ -2855,15 +2912,18 @@
    "vendors": [
     {
      "npc": 843,
-     "copper": 550
+     "copper": 550,
+     "recorded": true
     },
     {
      "npc": 3556,
-     "copper": 550
+     "copper": 550,
+     "recorded": true
     },
     {
      "npc": 4186,
-     "copper": 550
+     "copper": 550,
+     "recorded": true
     }
    ]
   },
@@ -2874,15 +2934,18 @@
    "vendors": [
     {
      "npc": 843,
-     "copper": 600
+     "copper": 600,
+     "recorded": true
     },
     {
      "npc": 3556,
-     "copper": 600
+     "copper": 600,
+     "recorded": true
     },
     {
      "npc": 4186,
-     "copper": 600
+     "copper": 600,
+     "recorded": true
     }
    ]
   },
@@ -2893,15 +2956,18 @@
    "vendors": [
     {
      "npc": 2381,
-     "copper": 650
+     "copper": 650,
+     "recorded": true
     },
     {
      "npc": 2393,
-     "copper": 650
+     "copper": 650,
+     "recorded": true
     },
     {
      "npc": 2846,
-     "copper": 650
+     "copper": 650,
+     "recorded": true
     }
    ]
   },
@@ -2912,11 +2978,13 @@
    "vendors": [
     {
      "npc": 2846,
-     "copper": 2800
+     "copper": 2800,
+     "recorded": true
     },
     {
      "npc": 4897,
-     "copper": 2800
+     "copper": 2800,
+     "recorded": true
     }
    ]
   },
@@ -2927,23 +2995,28 @@
    "vendors": [
     {
      "npc": 2810,
-     "copper": 650
+     "copper": 650,
+     "recorded": true
     },
     {
      "npc": 2821,
-     "copper": 650
+     "copper": 650,
+     "recorded": true
     },
     {
      "npc": 3958,
-     "copper": 650
+     "copper": 650,
+     "recorded": true
     },
     {
      "npc": 4877,
-     "copper": 650
+     "copper": 650,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 650
+     "copper": 650,
+     "recorded": true
     }
    ]
   },
@@ -2954,7 +3027,8 @@
    "vendors": [
     {
      "npc": 2664,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -2965,7 +3039,8 @@
    "vendors": [
     {
      "npc": 5411,
-     "copper": 4400
+     "copper": 4400,
+     "recorded": true
     }
    ]
   },
@@ -2976,15 +3051,18 @@
    "vendors": [
     {
      "npc": 1685,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     },
     {
      "npc": 3134,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     },
     {
      "npc": 3490,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     }
    ]
   },
@@ -2995,11 +3073,13 @@
    "vendors": [
     {
      "npc": 2393,
-     "copper": 900
+     "copper": 900,
+     "recorded": true
     },
     {
      "npc": 3956,
-     "copper": 900
+     "copper": 900,
+     "recorded": true
     }
    ]
   },
@@ -3010,11 +3090,13 @@
    "vendors": [
     {
      "npc": 2380,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 4083,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -3025,11 +3107,13 @@
    "vendors": [
     {
      "npc": 2812,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 2848,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -3040,19 +3124,23 @@
    "vendors": [
     {
      "npc": 2848,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 5594,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 8157,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 8158,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -3063,15 +3151,18 @@
    "vendors": [
     {
      "npc": 2481,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 4878,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -3082,23 +3173,28 @@
    "vendors": [
     {
      "npc": 66,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     },
     {
      "npc": 3364,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     },
     {
      "npc": 3485,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     },
     {
      "npc": 3522,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     },
     {
      "npc": 4189,
-     "copper": 200
+     "copper": 200,
+     "recorded": true
     }
    ]
   },
@@ -3109,23 +3205,28 @@
    "vendors": [
     {
      "npc": 1250,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 3485,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 3499,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 3556,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 4168,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     }
    ]
   },
@@ -3136,23 +3237,28 @@
    "vendors": [
     {
      "npc": 843,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 1347,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 2394,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 3364,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 5944,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -3163,27 +3269,33 @@
    "vendors": [
     {
      "npc": 1454,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     },
     {
      "npc": 1474,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     },
     {
      "npc": 2669,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     },
     {
      "npc": 3499,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     },
     {
      "npc": 4168,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     },
     {
      "npc": 4577,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     }
    ]
   },
@@ -3194,43 +3306,53 @@
    "vendors": [
     {
      "npc": 66,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 1684,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 3029,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 3550,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 4265,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 4574,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 5494,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 5940,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 8508,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 257006,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     }
    ]
   },
@@ -3241,27 +3363,33 @@
    "vendors": [
     {
      "npc": 3550,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 4305,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 5162,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 5942,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 10118,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     },
     {
      "npc": 257006,
-     "copper": 40
+     "copper": 40,
+     "recorded": true
     }
    ]
   },
@@ -3272,39 +3400,48 @@
    "vendors": [
     {
      "npc": 66,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 1684,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 3027,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 4265,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 4574,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 5162,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 5748,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 5940,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 257006,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -3315,7 +3452,8 @@
    "vendors": [
     {
      "npc": 1684,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -3326,35 +3464,43 @@
    "vendors": [
     {
      "npc": 2383,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 2397,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 3027,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 3029,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 3497,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 4553,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 5494,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 260487,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     }
    ]
   },
@@ -3365,58 +3511,71 @@
    "vendors": [
     {
      "npc": 1318,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 3012,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 3346,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 4228,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 4617,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 5158,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 5695,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 5757,
-     "copper": 300
-    },
-    {
-     "npc": 5758,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 15419,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 256573,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 256740,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 257004,
-     "copper": 300
+     "copper": 300,
+     "recorded": true
     },
     {
      "npc": 257020,
+     "copper": 300,
+     "recorded": true
+    },
+    {
+     "npc": 5758,
      "copper": 300
     }
    ]
@@ -3443,15 +3602,18 @@
    "vendors": [
     {
      "npc": 3012,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3346,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5158,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5758,
@@ -3466,47 +3628,58 @@
    "vendors": [
     {
      "npc": 3178,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 3333,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 3497,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 4305,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 4307,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 4553,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 5494,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 5748,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 5942,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 10118,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     },
     {
      "npc": 260487,
-     "copper": 400
+     "copper": 400,
+     "recorded": true
     }
    ]
   },
@@ -3517,39 +3690,48 @@
    "vendors": [
     {
      "npc": 2383,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 2664,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 3178,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 3333,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 4307,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 4574,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 5162,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 12033,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 12962,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     }
    ]
   },
@@ -3560,11 +3742,13 @@
    "vendors": [
     {
      "npc": 3012,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     },
     {
      "npc": 3537,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     }
    ]
   },
@@ -3575,15 +3759,18 @@
    "vendors": [
     {
      "npc": 2394,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     },
     {
      "npc": 2669,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     },
     {
      "npc": 12246,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ]
   },
@@ -3594,7 +3781,8 @@
    "vendors": [
     {
      "npc": 5783,
-     "copper": 550
+     "copper": 550,
+     "recorded": true
     }
    ]
   },
@@ -3605,7 +3793,8 @@
    "vendors": [
     {
      "npc": 5783,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -3616,11 +3805,13 @@
    "vendors": [
     {
      "npc": 1465,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 3556,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     }
    ]
   },
@@ -3631,15 +3822,18 @@
    "vendors": [
     {
      "npc": 2670,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 12246,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 251997,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     }
    ]
   },
@@ -3650,11 +3844,13 @@
    "vendors": [
     {
      "npc": 6568,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 260570,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -3665,15 +3861,18 @@
    "vendors": [
     {
      "npc": 6574,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 6576,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 251997,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -3684,11 +3883,13 @@
    "vendors": [
     {
      "npc": 2679,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     },
     {
      "npc": 9636,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     }
    ]
   },
@@ -3732,7 +3933,8 @@
    "vendors": [
     {
      "npc": 3537,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -3743,23 +3945,28 @@
    "vendors": [
     {
      "npc": 4225,
-     "copper": 2800
+     "copper": 2800,
+     "recorded": true
     },
     {
      "npc": 4589,
-     "copper": 2800
+     "copper": 2800,
+     "recorded": true
     },
     {
      "npc": 7852,
-     "copper": 2800
+     "copper": 2800,
+     "recorded": true
     },
     {
      "npc": 7854,
-     "copper": 2800
+     "copper": 2800,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 2800
+     "copper": 2800,
+     "recorded": true
     }
    ]
   },
@@ -3770,11 +3977,13 @@
    "vendors": [
     {
      "npc": 5175,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     },
     {
      "npc": 6730,
-     "copper": 1200
+     "copper": 1200,
+     "recorded": true
     }
    ]
   },
@@ -3783,6 +3992,11 @@
    "line": 202,
    "skill": 165,
    "vendors": [
+    {
+     "npc": 12246,
+     "copper": 2000,
+     "recorded": true
+    },
     {
      "npc": 3134,
      "copper": 2000
@@ -3794,10 +4008,6 @@
     {
      "npc": 4086,
      "copper": 2000
-    },
-    {
-     "npc": 12246,
-     "copper": 2000
     }
    ]
   },
@@ -3808,15 +4018,18 @@
    "vendors": [
     {
      "npc": 2679,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 2698,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -3827,7 +4040,8 @@
    "vendors": [
     {
      "npc": 6777,
-     "copper": 2400
+     "copper": 2400,
+     "recorded": true
     }
    ]
   },
@@ -3838,11 +4052,13 @@
    "vendors": [
     {
      "npc": 8161,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 8176,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     }
    ]
   },
@@ -3864,11 +4080,13 @@
    "vendors": [
     {
      "npc": 7852,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 7854,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -3879,11 +4097,13 @@
    "vendors": [
     {
      "npc": 7854,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 8160,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     }
    ]
   },
@@ -3894,11 +4114,13 @@
    "vendors": [
     {
      "npc": 8177,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     },
     {
      "npc": 8178,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     }
    ]
   },
@@ -3909,11 +4131,13 @@
    "vendors": [
     {
      "npc": 1313,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     },
     {
      "npc": 4610,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     }
    ]
   },
@@ -3924,11 +4148,13 @@
    "vendors": [
     {
      "npc": 8157,
-     "copper": 9000
+     "copper": 9000,
+     "recorded": true
     },
     {
      "npc": 8158,
-     "copper": 9000
+     "copper": 9000,
+     "recorded": true
     }
    ]
   },
@@ -3939,7 +4165,8 @@
    "vendors": [
     {
      "npc": 5594,
-     "copper": 8000
+     "copper": 8000,
+     "recorded": true
     }
    ]
   },
@@ -3950,7 +4177,8 @@
    "vendors": [
     {
      "npc": 5594,
-     "copper": 8000
+     "copper": 8000,
+     "recorded": true
     }
    ]
   },
@@ -3961,7 +4189,8 @@
    "vendors": [
     {
      "npc": 5594,
-     "copper": 8000
+     "copper": 8000,
+     "recorded": true
     }
    ]
   },
@@ -3972,11 +4201,13 @@
    "vendors": [
     {
      "npc": 3005,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 4168,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -3987,11 +4218,13 @@
    "vendors": [
     {
      "npc": 3364,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 8681,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     }
    ]
   },
@@ -4002,11 +4235,13 @@
    "vendors": [
     {
      "npc": 3364,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 8681,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     }
    ]
   },
@@ -4028,11 +4263,13 @@
    "vendors": [
     {
      "npc": 4577,
-     "copper": 4500
+     "copper": 4500,
+     "recorded": true
     },
     {
      "npc": 8681,
-     "copper": 4500
+     "copper": 4500,
+     "recorded": true
     }
    ]
   },
@@ -4043,11 +4280,13 @@
    "vendors": [
     {
      "npc": 4577,
-     "copper": 4500
+     "copper": 4500,
+     "recorded": true
     },
     {
      "npc": 8681,
-     "copper": 4500
+     "copper": 4500,
+     "recorded": true
     }
    ]
   },
@@ -4058,11 +4297,13 @@
    "vendors": [
     {
      "npc": 1347,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     },
     {
      "npc": 3005,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     }
    ]
   },
@@ -4073,11 +4314,13 @@
    "vendors": [
     {
      "npc": 4577,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 8681,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -4088,11 +4331,13 @@
    "vendors": [
     {
      "npc": 8679,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 9544,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -4125,7 +4370,8 @@
    "vendors": [
     {
      "npc": 2663,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -4136,15 +4382,18 @@
    "vendors": [
     {
      "npc": 1471,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 8878,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 9179,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -4155,11 +4404,13 @@
    "vendors": [
     {
      "npc": 3954,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     },
     {
      "npc": 12043,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     }
    ]
   },
@@ -4170,11 +4421,13 @@
    "vendors": [
     {
      "npc": 3954,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 12043,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -4185,11 +4438,13 @@
    "vendors": [
     {
      "npc": 2381,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 2821,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -4200,11 +4455,13 @@
    "vendors": [
     {
      "npc": 989,
-     "copper": 5800
+     "copper": 5800,
+     "recorded": true
     },
     {
      "npc": 4229,
-     "copper": 5800
+     "copper": 5800,
+     "recorded": true
     }
    ]
   },
@@ -4215,15 +4472,18 @@
    "vendors": [
     {
      "npc": 2843,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 3356,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 5512,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -4234,7 +4494,8 @@
    "vendors": [
     {
      "npc": 2482,
-     "copper": 4400
+     "copper": 4400,
+     "recorded": true
     }
    ]
   },
@@ -4245,11 +4506,13 @@
    "vendors": [
     {
      "npc": 1146,
-     "copper": 4400
+     "copper": 4400,
+     "recorded": true
     },
     {
      "npc": 2483,
-     "copper": 4400
+     "copper": 4400,
+     "recorded": true
     }
    ]
   },
@@ -4260,7 +4523,8 @@
    "vendors": [
     {
      "npc": 2118,
-     "copper": 25
+     "copper": 25,
+     "recorded": true
     }
    ]
   },
@@ -4271,7 +4535,8 @@
    "vendors": [
     {
      "npc": 12246,
-     "copper": 1600
+     "copper": 1600,
+     "recorded": true
     }
    ]
   },
@@ -4282,31 +4547,38 @@
    "vendors": [
     {
      "npc": 734,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 1148,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 2810,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 2821,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 4879,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 4897,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -4317,15 +4589,18 @@
    "vendors": [
     {
      "npc": 7947,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 8145,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 12246,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -4336,15 +4611,18 @@
    "vendors": [
     {
      "npc": 734,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 1148,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -4355,19 +4633,23 @@
    "vendors": [
     {
      "npc": 989,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 4879,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 9636,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -4378,15 +4660,18 @@
    "vendors": [
     {
      "npc": 4897,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 8150,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 12246,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -4416,15 +4701,18 @@
    "vendors": [
     {
      "npc": 8150,
-     "copper": 7000
+     "copper": 7000,
+     "recorded": true
     },
     {
      "npc": 9636,
-     "copper": 7000
+     "copper": 7000,
+     "recorded": true
     },
     {
      "npc": 12245,
-     "copper": 7000
+     "copper": 7000,
+     "recorded": true
     }
    ]
   },
@@ -4468,7 +4756,8 @@
    "vendors": [
     {
      "npc": 5594,
-     "copper": 50000
+     "copper": 50000,
+     "recorded": true
     }
    ]
   },
@@ -4501,11 +4790,13 @@
    "vendors": [
     {
      "npc": 2684,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     },
     {
      "npc": 12246,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     }
    ]
   },
@@ -4516,11 +4807,13 @@
    "vendors": [
     {
      "npc": 2682,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     },
     {
      "npc": 6730,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     }
    ]
   },
@@ -4531,11 +4824,13 @@
    "vendors": [
     {
      "npc": 2685,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 12246,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -4557,11 +4852,13 @@
    "vendors": [
     {
      "npc": 4226,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 4610,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -4572,11 +4869,13 @@
    "vendors": [
     {
      "npc": 3348,
-     "copper": 13000
+     "copper": 13000,
+     "recorded": true
     },
     {
      "npc": 5178,
-     "copper": 13000
+     "copper": 13000,
+     "recorded": true
     }
    ]
   },
@@ -4597,15 +4896,17 @@
    "skill": 275,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 15000
-    },
-    {
      "npc": 10857,
-     "copper": 15000
+     "copper": 15000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 15000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 15000
     }
    ],
@@ -4660,7 +4961,8 @@
    "vendors": [
     {
      "npc": 256629,
-     "copper": 40000
+     "copper": 40000,
+     "recorded": true
     }
    ]
   },
@@ -4671,7 +4973,8 @@
    "vendors": [
     {
      "npc": 8137,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -4682,7 +4985,8 @@
    "vendors": [
     {
      "npc": 2664,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -4693,7 +4997,8 @@
    "vendors": [
     {
      "npc": 2664,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -4704,7 +5009,8 @@
    "vendors": [
     {
      "npc": 8137,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -4715,7 +5021,8 @@
    "vendors": [
     {
      "npc": 2664,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -4726,7 +5033,8 @@
    "vendors": [
     {
      "npc": 8137,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -4737,7 +5045,8 @@
    "vendors": [
     {
      "npc": 8137,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -4748,11 +5057,13 @@
    "vendors": [
     {
      "npc": 7947,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     },
     {
      "npc": 8145,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -4763,11 +5074,13 @@
    "vendors": [
     {
      "npc": 7947,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     },
     {
      "npc": 8145,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -4778,11 +5091,13 @@
    "vendors": [
     {
      "npc": 7947,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     },
     {
      "npc": 8145,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -4804,7 +5119,8 @@
    "vendors": [
     {
      "npc": 7940,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -4815,7 +5131,8 @@
    "vendors": [
     {
      "npc": 7940,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -4826,7 +5143,8 @@
    "vendors": [
     {
      "npc": 11189,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -4837,7 +5155,8 @@
    "vendors": [
     {
      "npc": 12022,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -4848,7 +5167,8 @@
    "vendors": [
     {
      "npc": 7940,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -4858,11 +5178,12 @@
    "skill": 230,
    "vendors": [
     {
-     "npc": 11188,
-     "copper": 20000
+     "npc": 11189,
+     "copper": 20000,
+     "recorded": true
     },
     {
-     "npc": 11189,
+     "npc": 11188,
      "copper": 20000
     }
    ]
@@ -4874,7 +5195,8 @@
    "vendors": [
     {
      "npc": 2668,
-     "copper": 800
+     "copper": 800,
+     "recorded": true
     }
    ]
   },
@@ -4885,11 +5207,13 @@
    "vendors": [
     {
      "npc": 2670,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     },
     {
      "npc": 12246,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     }
    ]
   },
@@ -4900,7 +5224,8 @@
    "vendors": [
     {
      "npc": 2480,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -4941,7 +5266,8 @@
    "vendors": [
     {
      "npc": 12956,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -4952,11 +5278,13 @@
    "vendors": [
     {
      "npc": 12942,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 12943,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -5015,7 +5343,8 @@
    "vendors": [
     {
      "npc": 11189,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -5074,7 +5403,8 @@
    "vendors": [
     {
      "npc": 12941,
-     "copper": 22000
+     "copper": 22000,
+     "recorded": true
     }
    ]
   },
@@ -5096,7 +5426,8 @@
    "vendors": [
     {
      "npc": 12956,
-     "copper": 25000
+     "copper": 25000,
+     "recorded": true
     }
    ]
   },
@@ -5107,11 +5438,13 @@
    "vendors": [
     {
      "npc": 3413,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 5175,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -5122,11 +5455,13 @@
    "vendors": [
     {
      "npc": 3413,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 5175,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -5137,11 +5472,13 @@
    "vendors": [
     {
      "npc": 11185,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     },
     {
      "npc": 260565,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -5152,11 +5489,13 @@
    "vendors": [
     {
      "npc": 11185,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     },
     {
      "npc": 260565,
-     "copper": 16000
+     "copper": 16000,
+     "recorded": true
     }
    ]
   },
@@ -5167,7 +5506,8 @@
    "vendors": [
     {
      "npc": 11185,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -5178,11 +5518,13 @@
    "vendors": [
     {
      "npc": 3955,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     },
     {
      "npc": 12033,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     }
    ]
   },
@@ -5193,7 +5535,8 @@
    "vendors": [
     {
      "npc": 2626,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     }
    ]
   },
@@ -5204,11 +5547,13 @@
    "vendors": [
     {
      "npc": 2805,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     },
     {
      "npc": 13476,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     }
    ]
   },
@@ -5219,15 +5564,18 @@
    "vendors": [
     {
      "npc": 2803,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 2806,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 11187,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -5238,15 +5586,18 @@
    "vendors": [
     {
      "npc": 989,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 1149,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 4305,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -5257,11 +5608,13 @@
    "vendors": [
     {
      "npc": 2805,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 13476,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     }
    ]
   },
@@ -5272,11 +5625,13 @@
    "vendors": [
     {
      "npc": 2805,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 13476,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -5287,11 +5642,13 @@
    "vendors": [
     {
      "npc": 4229,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 4561,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -5324,7 +5681,8 @@
    "vendors": [
     {
      "npc": 12022,
-     "copper": 22000
+     "copper": 22000,
+     "recorded": true
     }
    ]
   },
@@ -5335,11 +5693,13 @@
    "vendors": [
     {
      "npc": 8139,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 255895,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -5350,39 +5710,48 @@
    "vendors": [
     {
      "npc": 2383,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 2664,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 3178,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 3333,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 4307,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 4574,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 5162,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 12033,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     },
     {
      "npc": 12962,
-     "copper": 2200
+     "copper": 2200,
+     "recorded": true
     }
    ]
   },
@@ -5393,19 +5762,23 @@
    "vendors": [
     {
      "npc": 4782,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 7733,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 8125,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 255894,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -5438,7 +5811,8 @@
    "vendors": [
     {
      "npc": 3413,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     }
    ]
   },
@@ -5449,11 +5823,13 @@
    "vendors": [
     {
      "npc": 2838,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     },
     {
      "npc": 3495,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     }
    ]
   },
@@ -5464,11 +5840,13 @@
    "vendors": [
     {
      "npc": 1304,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     },
     {
      "npc": 5175,
-     "copper": 1800
+     "copper": 1800,
+     "recorded": true
     }
    ]
   },
@@ -5479,11 +5857,13 @@
    "vendors": [
     {
      "npc": 8131,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 260566,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -5494,7 +5874,8 @@
    "vendors": [
     {
      "npc": 2685,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -5527,11 +5908,13 @@
    "vendors": [
     {
      "npc": 3366,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 5128,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -5557,7 +5940,8 @@
    "vendors": [
     {
      "npc": 14637,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -5583,15 +5967,17 @@
    "skill": 265,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 22000
-    },
-    {
      "npc": 10857,
-     "copper": 22000
+     "copper": 22000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 22000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 22000
     }
    ],
@@ -5623,15 +6009,17 @@
    "skill": 300,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 40000
-    },
-    {
      "npc": 10857,
-     "copper": 40000
+     "copper": 40000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 40000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 40000
     }
    ],
@@ -5663,15 +6051,17 @@
    "skill": 255,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 22000
-    },
-    {
      "npc": 10857,
-     "copper": 22000
+     "copper": 22000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 22000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 22000
     }
    ],
@@ -5687,15 +6077,17 @@
    "skill": 290,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 40000
-    },
-    {
      "npc": 10857,
-     "copper": 40000
+     "copper": 40000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 40000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 40000
     }
    ],
@@ -5759,15 +6151,17 @@
    "skill": 265,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 22000
-    },
-    {
      "npc": 10857,
-     "copper": 22000
+     "copper": 22000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 22000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 22000
     }
    ],
@@ -5783,15 +6177,17 @@
    "skill": 295,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 40000
-    },
-    {
      "npc": 10857,
-     "copper": 40000
+     "copper": 40000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 40000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 40000
     }
    ],
@@ -5807,15 +6203,17 @@
    "skill": 300,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 100000
-    },
-    {
      "npc": 10857,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 100000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 100000
     }
    ],
@@ -5847,15 +6245,17 @@
    "skill": 290,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 30000
-    },
-    {
      "npc": 10857,
-     "copper": 30000
+     "copper": 30000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 30000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 30000
     }
    ],
@@ -5871,15 +6271,17 @@
    "skill": 300,
    "vendors": [
     {
-     "npc": 10856,
-     "copper": 60000
-    },
-    {
      "npc": 10857,
-     "copper": 60000
+     "copper": 60000,
+     "recorded": true
     },
     {
      "npc": 11536,
+     "copper": 60000,
+     "recorded": true
+    },
+    {
+     "npc": 10856,
      "copper": 60000
     }
    ],
@@ -6216,7 +6618,8 @@
    "vendors": [
     {
      "npc": 4879,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -6382,7 +6785,8 @@
    "vendors": [
     {
      "npc": 15419,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -6398,7 +6802,8 @@
    "vendors": [
     {
      "npc": 15419,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -6414,50 +6819,61 @@
    "vendors": [
     {
      "npc": 1318,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 3012,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 3346,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 4228,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 4617,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 5158,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 5757,
-     "copper": 3000
-    },
-    {
-     "npc": 5758,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 15419,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 256573,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 256740,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 257020,
+     "copper": 3000,
+     "recorded": true
+    },
+    {
+     "npc": 5758,
      "copper": 3000
     }
    ]
@@ -6469,50 +6885,61 @@
    "vendors": [
     {
      "npc": 1318,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 3012,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 3346,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 4228,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 4617,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 5158,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 5757,
-     "copper": 4000
-    },
-    {
-     "npc": 5758,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 15419,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 256573,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 256740,
-     "copper": 4000
+     "copper": 4000,
+     "recorded": true
     },
     {
      "npc": 257020,
+     "copper": 4000,
+     "recorded": true
+    },
+    {
+     "npc": 5758,
      "copper": 4000
     }
    ]
@@ -6524,7 +6951,8 @@
    "vendors": [
     {
      "npc": 15419,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     }
    ]
   },
@@ -6535,7 +6963,8 @@
    "vendors": [
     {
      "npc": 15419,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -6578,50 +7007,61 @@
    "vendors": [
     {
      "npc": 1318,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3012,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3346,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4228,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4617,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5158,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5757,
-     "copper": 500
-    },
-    {
-     "npc": 5758,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 15419,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 256573,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 256740,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 257020,
+     "copper": 500,
+     "recorded": true
+    },
+    {
+     "npc": 5758,
      "copper": 500
     }
    ]
@@ -6633,95 +7073,118 @@
    "vendors": [
     {
      "npc": 2381,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 2397,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 2664,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3027,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3085,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3400,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4223,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4265,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4553,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5160,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5483,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 8307,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 12033,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 14738,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 248198,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 251905,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 252083,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 256731,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 257006,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 259962,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 267000,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 270780,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 272646,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     }
    ]
   },
@@ -6732,95 +7195,118 @@
    "vendors": [
     {
      "npc": 2381,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 2397,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 2664,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 3027,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 3085,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 3400,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 4223,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 4265,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 4553,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 5160,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 5483,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 8307,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 12033,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 14738,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 248198,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 251905,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 252083,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256731,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 257006,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 259962,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 267000,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 270780,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 272646,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -6831,11 +7317,13 @@
    "vendors": [
     {
      "npc": 6568,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     },
     {
      "npc": 260570,
-     "copper": 12000
+     "copper": 12000,
+     "recorded": true
     }
    ]
   },
@@ -6878,50 +7366,61 @@
    "vendors": [
     {
      "npc": 1318,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 3012,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 3346,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 4228,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 4617,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 5158,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 5757,
-     "copper": 6000
-    },
-    {
-     "npc": 5758,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 15419,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 256573,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 256740,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 257020,
+     "copper": 6000,
+     "recorded": true
+    },
+    {
+     "npc": 5758,
      "copper": 6000
     }
    ]
@@ -6933,7 +7432,8 @@
    "vendors": [
     {
      "npc": 15419,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -7008,7 +7508,8 @@
    "vendors": [
     {
      "npc": 14828,
-     "copper": 8000
+     "copper": 8000,
+     "recorded": true
     }
    ]
   },
@@ -7598,11 +8099,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     }
    ]
   },
@@ -7613,11 +8116,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     }
    ]
   },
@@ -7628,11 +8133,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     }
    ]
   },
@@ -7643,11 +8150,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -7658,11 +8167,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -7673,11 +8184,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -7688,11 +8201,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -7703,11 +8218,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -7718,11 +8235,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -7733,11 +8252,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -7748,11 +8269,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     }
    ]
   },
@@ -7763,11 +8286,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 10000
+     "copper": 10000,
+     "recorded": true
     }
    ]
   },
@@ -7778,11 +8303,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -7793,11 +8320,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -7808,11 +8337,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -7823,11 +8354,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -7838,11 +8371,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -7853,11 +8388,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -7868,11 +8405,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -7883,11 +8422,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -7898,11 +8439,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     }
    ]
   },
@@ -7913,11 +8456,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     }
    ]
   },
@@ -7928,11 +8473,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     }
    ]
   },
@@ -7943,11 +8490,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     }
    ]
   },
@@ -7958,11 +8507,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     }
    ]
   },
@@ -7973,11 +8524,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -7988,11 +8541,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8003,11 +8558,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8018,11 +8575,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8033,11 +8592,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8048,11 +8609,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8063,11 +8626,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8078,11 +8643,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8093,11 +8660,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     }
    ]
   },
@@ -8108,11 +8677,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8123,11 +8694,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8138,11 +8711,13 @@
    "vendors": [
     {
      "npc": 248198,
-     "copper": 625
+     "copper": 625,
+     "recorded": true
     },
     {
      "npc": 256731,
-     "copper": 625
+     "copper": 625,
+     "recorded": true
     }
    ]
   },
@@ -8153,11 +8728,13 @@
    "vendors": [
     {
      "npc": 248198,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256731,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -8168,11 +8745,13 @@
    "vendors": [
     {
      "npc": 248198,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256731,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -8183,11 +8762,13 @@
    "vendors": [
     {
      "npc": 248198,
-     "copper": 4500
+     "copper": 4500,
+     "recorded": true
     },
     {
      "npc": 256731,
-     "copper": 4500
+     "copper": 4500,
+     "recorded": true
     }
    ]
   },
@@ -8198,11 +8779,13 @@
    "vendors": [
     {
      "npc": 248198,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256731,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -8213,11 +8796,13 @@
    "vendors": [
     {
      "npc": 248198,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256731,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -8228,7 +8813,8 @@
    "vendors": [
     {
      "npc": 11189,
-     "copper": 20000
+     "copper": 20000,
+     "recorded": true
     }
    ]
   },
@@ -8239,11 +8825,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     }
    ]
   },
@@ -8254,11 +8842,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -8269,11 +8859,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     }
    ]
   },
@@ -8284,11 +8876,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     }
    ]
   },
@@ -8299,11 +8893,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -8314,11 +8910,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 7125
+     "copper": 7125,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 7125
+     "copper": 7125,
+     "recorded": true
     }
    ]
   },
@@ -8329,11 +8927,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 7000
+     "copper": 7000,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 7000
+     "copper": 7000,
+     "recorded": true
     }
    ]
   },
@@ -8344,11 +8944,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     }
    ]
   },
@@ -8359,11 +8961,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -8374,11 +8978,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -8389,11 +8995,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -8404,11 +9012,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 7125
+     "copper": 7125,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 7125
+     "copper": 7125,
+     "recorded": true
     }
    ]
   },
@@ -8419,11 +9029,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 1625
+     "copper": 1625,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 1625
+     "copper": 1625,
+     "recorded": true
     }
    ]
   },
@@ -8434,11 +9046,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     }
    ]
   },
@@ -8449,11 +9063,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     }
    ]
   },
@@ -8464,11 +9080,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     }
    ]
   },
@@ -8479,11 +9097,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -8494,11 +9114,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     }
    ]
   },
@@ -8509,11 +9131,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 3375
+     "copper": 3375,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 3375
+     "copper": 3375,
+     "recorded": true
     }
    ]
   },
@@ -8523,10 +9147,12 @@
    "skill": 185,
    "vendors": [
     {
-     "npc": 253139
+     "npc": 253139,
+     "recorded": true
     },
     {
-     "npc": 253140
+     "npc": 253140,
+     "recorded": true
     }
    ]
   },
@@ -8537,11 +9163,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 7125
+     "copper": 7125,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 7125
+     "copper": 7125,
+     "recorded": true
     }
    ]
   },
@@ -8552,11 +9180,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -8566,10 +9196,12 @@
    "skill": 190,
    "vendors": [
     {
-     "npc": 253139
+     "npc": 253139,
+     "recorded": true
     },
     {
-     "npc": 253140
+     "npc": 253140,
+     "recorded": true
     }
    ]
   },
@@ -8580,11 +9212,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 7250
+     "copper": 7250,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 7250
+     "copper": 7250,
+     "recorded": true
     }
    ]
   },
@@ -8595,11 +9229,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     }
    ]
   },
@@ -8610,11 +9246,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 7000
+     "copper": 7000,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 7000
+     "copper": 7000,
+     "recorded": true
     }
    ]
   },
@@ -8625,11 +9263,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     }
    ]
   },
@@ -8640,11 +9280,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 6625
+     "copper": 6625,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 6625
+     "copper": 6625,
+     "recorded": true
     }
    ]
   },
@@ -8655,11 +9297,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 6125
+     "copper": 6125,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 6125
+     "copper": 6125,
+     "recorded": true
     }
    ]
   },
@@ -8670,11 +9314,13 @@
    "vendors": [
     {
      "npc": 248196,
-     "copper": 7000
+     "copper": 7000,
+     "recorded": true
     },
     {
      "npc": 256729,
-     "copper": 7000
+     "copper": 7000,
+     "recorded": true
     }
    ]
   },
@@ -8685,11 +9331,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -8700,11 +9348,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -8715,11 +9365,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -8730,11 +9382,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -8745,11 +9399,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -8760,11 +9416,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -8775,11 +9433,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -8790,11 +9450,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -8805,11 +9467,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -8820,11 +9484,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -8835,11 +9501,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     }
    ]
   },
@@ -8850,11 +9518,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     }
    ]
   },
@@ -8865,11 +9535,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     }
    ]
   },
@@ -8880,11 +9552,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     }
    ]
   },
@@ -8895,11 +9569,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 1125
+     "copper": 1125,
+     "recorded": true
     }
    ]
   },
@@ -8910,11 +9586,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -8925,11 +9603,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -8940,11 +9620,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -8955,11 +9637,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -8970,11 +9654,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -8985,11 +9671,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -9000,11 +9688,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -9015,11 +9705,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -9030,11 +9722,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -9045,11 +9739,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -9060,11 +9756,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     }
    ]
   },
@@ -9075,11 +9773,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     }
    ]
   },
@@ -9090,11 +9790,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     }
    ]
   },
@@ -9105,11 +9807,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     }
    ]
   },
@@ -9120,11 +9824,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 2375
+     "copper": 2375,
+     "recorded": true
     }
    ]
   },
@@ -9135,11 +9841,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -9150,11 +9858,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     }
    ]
   },
@@ -9165,11 +9875,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     }
    ]
   },
@@ -9180,11 +9892,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     }
    ]
   },
@@ -9195,11 +9909,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     }
    ]
   },
@@ -9210,11 +9926,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     }
    ]
   },
@@ -9225,11 +9943,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -9240,11 +9960,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -9255,11 +9977,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -9270,11 +9994,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -9285,11 +10011,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -9300,11 +10028,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -9315,11 +10045,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -9330,11 +10062,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -9345,11 +10079,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -9360,11 +10096,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -9375,11 +10113,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -9390,11 +10130,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -9405,11 +10147,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -9420,11 +10164,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -9435,11 +10181,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -9450,11 +10198,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -9465,11 +10215,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -9480,11 +10232,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -9495,11 +10249,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -9510,11 +10266,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -9525,11 +10283,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -9540,11 +10300,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -9555,11 +10317,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -9570,11 +10334,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 6000
+     "copper": 6000,
+     "recorded": true
     }
    ]
   },
@@ -9585,7 +10351,8 @@
    "vendors": [
     {
      "npc": 259860,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -9596,11 +10363,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -9611,11 +10380,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -9626,7 +10397,8 @@
    "vendors": [
     {
      "npc": 266901,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ]
   },
@@ -9637,11 +10409,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -9652,7 +10426,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     }
    ]
   },
@@ -9663,7 +10438,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     }
    ]
   },
@@ -9674,7 +10450,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     }
    ]
   },
@@ -9685,7 +10462,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     }
    ]
   },
@@ -9696,11 +10474,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -9711,11 +10491,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -9726,11 +10508,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -9741,11 +10525,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -9756,11 +10542,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -9771,11 +10559,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -9786,11 +10576,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -9801,11 +10593,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -9816,11 +10610,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -9831,11 +10627,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -9846,11 +10644,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -9861,11 +10661,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -9876,35 +10678,43 @@
    "vendors": [
     {
      "npc": 3005,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3366,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4225,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4589,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5128,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5565,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 7854,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 8160,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     }
    ]
   },
@@ -9915,35 +10725,43 @@
    "vendors": [
     {
      "npc": 3005,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 3366,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4225,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 4589,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5128,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 5565,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 7854,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     },
     {
      "npc": 8160,
-     "copper": 500
+     "copper": 500,
+     "recorded": true
     }
    ]
   },
@@ -9954,11 +10772,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -9969,11 +10789,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -9984,11 +10806,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -9999,11 +10823,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -10014,11 +10840,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -10029,11 +10857,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -10044,11 +10874,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -10059,11 +10891,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -10074,11 +10908,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -10089,11 +10925,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -10104,11 +10942,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -10119,11 +10959,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -10134,11 +10976,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -10149,11 +10993,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -10164,11 +11010,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -10179,11 +11027,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -10194,11 +11044,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -10209,11 +11061,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -10224,19 +11078,23 @@
    "vendors": [
     {
      "npc": 3005,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 4225,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 7854,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 8160,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -10247,19 +11105,23 @@
    "vendors": [
     {
      "npc": 3005,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 4225,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 7854,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     },
     {
      "npc": 8160,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -10270,11 +11132,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -10285,11 +11149,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -10300,11 +11166,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -10315,11 +11183,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -10330,11 +11200,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -10345,11 +11217,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -10360,7 +11234,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -10371,7 +11246,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -10382,7 +11258,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -10393,7 +11270,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -10404,7 +11282,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -10415,7 +11294,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -10426,7 +11306,8 @@
    "vendors": [
     {
      "npc": 258306,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -10437,11 +11318,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 3500
+     "copper": 3500,
+     "recorded": true
     }
    ]
   },
@@ -10452,11 +11335,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 4625
+     "copper": 4625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 4625
+     "copper": 4625,
+     "recorded": true
     }
    ]
   },
@@ -10467,11 +11352,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -10482,11 +11369,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -10497,11 +11386,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -10512,11 +11403,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -10527,11 +11420,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -10542,11 +11437,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -10557,11 +11454,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -10572,11 +11471,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -10587,11 +11488,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -10602,11 +11505,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -10617,11 +11522,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -10632,11 +11539,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -10647,11 +11556,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -10662,11 +11573,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -10677,11 +11590,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -10692,11 +11607,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -10707,11 +11624,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -10722,11 +11641,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -10737,11 +11658,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -10752,11 +11675,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -10767,11 +11692,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -10782,11 +11709,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -10797,11 +11726,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -10812,11 +11743,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -10827,11 +11760,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -10842,11 +11777,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -10857,11 +11794,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -10872,7 +11811,8 @@
    "vendors": [
     {
      "npc": 266901,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ]
   },
@@ -10883,11 +11823,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -10898,11 +11840,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -10913,11 +11857,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -10928,11 +11874,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5250
+     "copper": 5250,
+     "recorded": true
     }
    ]
   },
@@ -10943,11 +11891,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -10958,11 +11908,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -10973,11 +11925,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -10988,11 +11942,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -11003,11 +11959,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -11018,11 +11976,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -11033,11 +11993,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -11048,11 +12010,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -11063,11 +12027,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -11078,11 +12044,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -11093,11 +12061,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -11108,11 +12078,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -11123,7 +12095,8 @@
    "vendors": [
     {
      "npc": 266901,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ]
   },
@@ -11134,11 +12107,13 @@
    "vendors": [
     {
      "npc": 248201,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256734,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -11149,11 +12124,13 @@
    "vendors": [
     {
      "npc": 7854,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     },
     {
      "npc": 8160,
-     "copper": 5500
+     "copper": 5500,
+     "recorded": true
     }
    ]
   },
@@ -11164,147 +12141,183 @@
    "vendors": [
     {
      "npc": 1347,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 1454,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 1474,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 1672,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 2394,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 2668,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 2669,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 2670,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 2672,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 3005,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 3091,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 3096,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 3364,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 3485,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 4168,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 4189,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 4577,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 5154,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 5944,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 6567,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 6568,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 6574,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 6576,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 7940,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 8681,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 251973,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 251991,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 252380,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 256575,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 258415,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 258463,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 258466,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 258548,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 258568,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 258572,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     },
     {
      "npc": 260570,
-     "copper": 150
+     "copper": 150,
+     "recorded": true
     }
    ]
   },
@@ -11315,147 +12328,183 @@
    "vendors": [
     {
      "npc": 1347,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 1454,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 1474,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 1672,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 2394,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 2668,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 2669,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 2670,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 2672,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 3005,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 3091,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 3096,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 3364,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 3485,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 4168,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 4189,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 4577,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 5154,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 5944,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 6567,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 6568,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 6574,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 6576,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 7940,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 8681,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 251973,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 251991,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 252380,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 256575,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 258415,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 258463,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 258466,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 258548,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 258568,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 258572,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     },
     {
      "npc": 260570,
-     "copper": 250
+     "copper": 250,
+     "recorded": true
     }
    ]
   },
@@ -11466,11 +12515,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -11481,11 +12532,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -11496,11 +12549,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -11511,11 +12566,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -11526,11 +12583,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -11541,11 +12600,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1500
+     "copper": 1500,
+     "recorded": true
     }
    ]
   },
@@ -11556,11 +12617,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -11571,11 +12634,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -11586,11 +12651,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -11601,11 +12668,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -11616,11 +12685,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -11631,11 +12702,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 1875
+     "copper": 1875,
+     "recorded": true
     }
    ]
   },
@@ -11646,11 +12719,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -11661,11 +12736,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -11676,11 +12753,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -11691,11 +12770,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -11706,11 +12787,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -11721,11 +12804,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2125
+     "copper": 2125,
+     "recorded": true
     }
    ]
   },
@@ -11736,11 +12821,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -11751,11 +12838,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -11766,11 +12855,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -11781,11 +12872,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -11796,11 +12889,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -11811,11 +12906,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -11826,11 +12923,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -11841,11 +12940,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -11856,11 +12957,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -11871,11 +12974,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -11886,11 +12991,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -11901,11 +13008,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 2750
+     "copper": 2750,
+     "recorded": true
     }
    ]
   },
@@ -11916,11 +13025,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 1000
+     "copper": 1000,
+     "recorded": true
     }
    ]
   },
@@ -11931,11 +13042,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -11946,11 +13059,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -11961,11 +13076,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -11976,11 +13093,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -11991,11 +13110,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -12006,11 +13127,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 3125
+     "copper": 3125,
+     "recorded": true
     }
    ]
   },
@@ -12021,11 +13144,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     }
    ]
   },
@@ -12036,11 +13161,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     }
    ]
   },
@@ -12051,11 +13178,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     }
    ]
   },
@@ -12066,11 +13195,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     }
    ]
   },
@@ -12081,11 +13212,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4125
+     "copper": 4125,
+     "recorded": true
     }
    ]
   },
@@ -12096,11 +13229,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4750
+     "copper": 4750,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4750
+     "copper": 4750,
+     "recorded": true
     }
    ]
   },
@@ -12111,11 +13246,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     }
    ]
   },
@@ -12126,11 +13263,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     }
    ]
   },
@@ -12141,11 +13280,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     }
    ]
   },
@@ -12156,11 +13297,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     }
    ]
   },
@@ -12171,11 +13314,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     }
    ]
   },
@@ -12186,11 +13331,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 4875
+     "copper": 4875,
+     "recorded": true
     }
    ]
   },
@@ -12201,11 +13348,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     }
    ]
   },
@@ -12216,11 +13365,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     }
    ]
   },
@@ -12231,11 +13382,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     }
    ]
   },
@@ -12246,11 +13399,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     }
    ]
   },
@@ -12261,11 +13416,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     }
    ]
   },
@@ -12276,11 +13433,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5125
+     "copper": 5125,
+     "recorded": true
     }
    ]
   },
@@ -12291,11 +13450,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     }
    ]
   },
@@ -12306,11 +13467,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     }
    ]
   },
@@ -12321,11 +13484,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     }
    ]
   },
@@ -12336,11 +13501,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     }
    ]
   },
@@ -12351,11 +13518,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     }
    ]
   },
@@ -12366,11 +13535,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     }
    ]
   },
@@ -12381,11 +13552,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5375
+     "copper": 5375,
+     "recorded": true
     }
    ]
   },
@@ -12396,11 +13569,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -12411,11 +13586,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -12426,11 +13603,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -12441,11 +13620,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -12456,11 +13637,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -12471,11 +13654,13 @@
    "vendors": [
     {
      "npc": 248202,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     },
     {
      "npc": 256735,
-     "copper": 5875
+     "copper": 5875,
+     "recorded": true
     }
    ]
   },
@@ -12486,7 +13671,8 @@
    "vendors": [
     {
      "npc": 266901,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ]
   },
@@ -12496,7 +13682,8 @@
    "skill": 255,
    "vendors": [
     {
-     "npc": 256629
+     "npc": 256629,
+     "recorded": true
     }
    ]
   },
@@ -12507,11 +13694,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 6875
+     "copper": 6875,
+     "recorded": true
     }
    ]
   },
@@ -12522,7 +13711,8 @@
    "vendors": [
     {
      "npc": 266901,
-     "copper": 80000
+     "copper": 80000,
+     "recorded": true
     }
    ]
   },
@@ -12533,11 +13723,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 625
+     "copper": 625,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 625
+     "copper": 625,
+     "recorded": true
     }
    ]
   },
@@ -12548,11 +13740,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 625
+     "copper": 625,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 625
+     "copper": 625,
+     "recorded": true
     }
    ]
   },
@@ -12563,11 +13757,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 1375
+     "copper": 1375,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 1375
+     "copper": 1375,
+     "recorded": true
     }
    ]
   },
@@ -12578,11 +13774,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 2500
+     "copper": 2500,
+     "recorded": true
     }
    ]
   },
@@ -12593,11 +13791,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 3250
+     "copper": 3250,
+     "recorded": true
     }
    ]
   },
@@ -12608,11 +13808,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 3625
+     "copper": 3625,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 3625
+     "copper": 3625,
+     "recorded": true
     }
    ]
   },
@@ -12623,11 +13825,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -12638,11 +13842,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 4750
+     "copper": 4750,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 4750
+     "copper": 4750,
+     "recorded": true
     }
    ]
   },
@@ -12653,11 +13859,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -12668,11 +13876,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5625
+     "copper": 5625,
+     "recorded": true
     }
    ]
   },
@@ -12683,11 +13893,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 6250
+     "copper": 6250,
+     "recorded": true
     }
    ]
   },
@@ -12728,11 +13940,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -12743,7 +13957,8 @@
    "vendors": [
     {
      "npc": 266901,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ]
   },
@@ -12754,11 +13969,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -12769,11 +13986,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -12784,11 +14003,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -12799,11 +14020,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -12814,11 +14037,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 3000
+     "copper": 3000,
+     "recorded": true
     }
    ]
   },
@@ -13509,11 +14734,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -13524,11 +14751,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -13539,11 +14768,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -13554,11 +14785,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -13569,11 +14802,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 7500
+     "copper": 7500,
+     "recorded": true
     }
    ]
   },
@@ -13584,7 +14819,8 @@
    "vendors": [
     {
      "npc": 256629,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -13595,7 +14831,8 @@
    "vendors": [
     {
      "npc": 256629,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -13606,11 +14843,13 @@
    "vendors": [
     {
      "npc": 253139,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 253140,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -13621,7 +14860,8 @@
    "vendors": [
     {
      "npc": 259962,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -13632,7 +14872,8 @@
    "vendors": [
     {
      "npc": 259860,
-     "copper": 2000
+     "copper": 2000,
+     "recorded": true
     }
    ]
   },
@@ -13643,7 +14884,8 @@
    "vendors": [
     {
      "npc": 15179,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13659,7 +14901,8 @@
    "vendors": [
     {
      "npc": 15179,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13675,7 +14918,8 @@
    "vendors": [
     {
      "npc": 15179,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13691,7 +14935,8 @@
    "vendors": [
     {
      "npc": 15179,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13707,7 +14952,8 @@
    "vendors": [
     {
      "npc": 15179,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13723,7 +14969,8 @@
    "vendors": [
     {
      "npc": 15179,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13739,7 +14986,8 @@
    "vendors": [
     {
      "npc": 15176,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13755,7 +15003,8 @@
    "vendors": [
     {
      "npc": 15176,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13771,7 +15020,8 @@
    "vendors": [
     {
      "npc": 15176,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13787,7 +15037,8 @@
    "vendors": [
     {
      "npc": 15176,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13803,7 +15054,8 @@
    "vendors": [
     {
      "npc": 15176,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13819,7 +15071,8 @@
    "vendors": [
     {
      "npc": 15176,
-     "copper": 75000
+     "copper": 75000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13875,7 +15128,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13891,7 +15145,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13907,7 +15162,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13923,7 +15179,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13939,7 +15196,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13955,7 +15213,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13971,7 +15230,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -13987,7 +15247,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14003,7 +15264,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14019,7 +15281,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14035,7 +15298,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14051,7 +15315,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14067,7 +15332,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14083,7 +15349,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14099,7 +15366,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14115,7 +15383,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14131,7 +15400,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14147,7 +15417,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14163,7 +15434,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14179,7 +15451,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14195,7 +15468,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14211,7 +15485,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14227,7 +15502,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14243,7 +15519,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14259,7 +15536,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14275,7 +15553,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14291,7 +15570,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14307,7 +15587,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14323,7 +15604,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14339,7 +15621,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14355,7 +15638,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14371,7 +15655,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14387,7 +15672,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14403,7 +15689,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14419,7 +15706,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14435,7 +15723,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14451,7 +15740,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14467,7 +15757,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14483,7 +15774,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14499,7 +15791,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14515,7 +15808,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14531,7 +15825,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14547,7 +15842,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14563,7 +15859,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14579,7 +15876,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14595,7 +15893,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 950
+     "copper": 950,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14611,7 +15910,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1250
+     "copper": 1250,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14627,7 +15927,8 @@
    "vendors": [
     {
      "npc": 254151,
-     "copper": 1100
+     "copper": 1100,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14643,7 +15944,8 @@
    "vendors": [
     {
      "npc": 264078,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14659,7 +15961,8 @@
    "vendors": [
     {
      "npc": 264078,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14675,7 +15978,8 @@
    "vendors": [
     {
      "npc": 264078,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14691,7 +15995,8 @@
    "vendors": [
     {
      "npc": 264078,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14707,7 +16012,8 @@
    "vendors": [
     {
      "npc": 264078,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14723,7 +16029,8 @@
    "vendors": [
     {
      "npc": 264078,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14739,7 +16046,8 @@
    "vendors": [
     {
      "npc": 264078,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14755,7 +16063,8 @@
    "vendors": [
     {
      "npc": 264078,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14771,7 +16080,8 @@
    "vendors": [
     {
      "npc": 32287,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14787,7 +16097,8 @@
    "vendors": [
     {
      "npc": 32287,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14803,7 +16114,8 @@
    "vendors": [
     {
      "npc": 32287,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14819,7 +16131,8 @@
    "vendors": [
     {
      "npc": 32287,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14835,7 +16148,8 @@
    "vendors": [
     {
      "npc": 32287,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14851,7 +16165,8 @@
    "vendors": [
     {
      "npc": 32287,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14867,7 +16182,8 @@
    "vendors": [
     {
      "npc": 32287,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14883,7 +16199,8 @@
    "vendors": [
     {
      "npc": 32287,
-     "copper": 100000
+     "copper": 100000,
+     "recorded": true
     }
    ],
    "rep": {
@@ -14898,11 +16215,12 @@
    "skill": 30,
    "vendors": [
     {
-     "npc": 3168,
-     "copper": 150
+     "npc": 4225,
+     "copper": 150,
+     "recorded": true
     },
     {
-     "npc": 4225,
+     "npc": 3168,
      "copper": 150
     }
    ]
@@ -14914,11 +16232,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -14929,11 +16249,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -14944,11 +16266,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 4375
+     "copper": 4375,
+     "recorded": true
     }
    ]
   },
@@ -14959,11 +16283,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -14974,11 +16300,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -14989,11 +16317,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -15004,11 +16334,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -15019,11 +16351,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -15034,11 +16368,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -15049,11 +16385,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -15064,11 +16402,13 @@
    "vendors": [
     {
      "npc": 248200,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256733,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -15079,11 +16419,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -15094,11 +16436,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -15109,11 +16453,13 @@
    "vendors": [
     {
      "npc": 248197,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     },
     {
      "npc": 256730,
-     "copper": 5000
+     "copper": 5000,
+     "recorded": true
     }
    ]
   },
@@ -15124,11 +16470,13 @@
    "vendors": [
     {
      "npc": 248199,
-     "copper": 6200
+     "copper": 6200,
+     "recorded": true
     },
     {
      "npc": 256732,
-     "copper": 6200
+     "copper": 6200,
+     "recorded": true
     }
    ]
   }

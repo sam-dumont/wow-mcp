@@ -27,6 +27,9 @@ BUNDLED = (_HERE / "data" / "travel-reference.json", _HERE.parent / "data" / "tr
 SRC_TAXI = "client tables (TaxiNodes, TaxiPath)"
 SRC_VENDOR = "polestar codex (Recipes1.lua)"
 STANDINGS = ("", "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted")
+# A vendor Polestar's recordings saw sell the pattern on Forever, listed first; one only Classic's databases list.
+RECORDED = "recorded selling it on Forever (Polestar's recordings)"
+UNRECORDED = "uncorroborated: only Classic's databases (Questie, pfQuest) list it; not in Polestar's Forever recordings"
 FARE_NOTE = "the sum of the client's TaxiPath fares along the cheapest chain of known flight paths"
 
 _lock = threading.Lock()
@@ -137,7 +140,8 @@ def route(map_id, x, y, side: str | None, known: set[int] | None, times: dict | 
 def pattern_vendors(item, side: str | None, known: set[int] | None = None, times: dict | None = None
                     ) -> list[dict]:
     """Who sells pattern `item` to a character of `side` (a vendor of the other side only is left out), with
-    where it stands and the route there, cheapest first."""
+    where it stands and the route there: the vendors Polestar's recordings saw on Forever first, then the
+    cheapest."""
     ref = reference()
     r = (ref.get("recipe_vendors") or {}).get(str(item))
     if not r:
@@ -150,7 +154,8 @@ def pattern_vendors(item, side: str | None, known: set[int] | None = None, times
         row = {"npc": npc.get("name"), "npc_id": v["npc"], "copper": v.get("copper"),
                "limited_stock": "flagged" if v.get("limited") else "not flagged by the Codex",
                "zone": npc.get("zone"), "x": npc.get("x"), "y": npc.get("y"),
-               "side": npc.get("side") or "not in the data", "src": SRC_VENDOR}
+               "side": npc.get("side") or "not in the data", "src": SRC_VENDOR,
+               "seen": RECORDED if v.get("recorded") else UNRECORDED}
         if npc.get("title"):
             row["title"] = npc["title"]
         if r.get("rep"):

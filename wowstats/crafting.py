@@ -1294,8 +1294,9 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
         sellers = [s for s in travel.pattern_vendors(p, who.side, who.flight_nodes, who.flight_times)
                    if not merchant or s["npc_id"] != merchant.get("npc_id")] if codex else []
         if vendor or sellers:
-            copper = vendor.get("copper") if vendor else min(
-                (s["copper"] for s in sellers if s.get("copper") is not None), default=None)
+            # The first seller's price: a vendor recorded on Forever comes first (wowstats.travel.pattern_vendors).
+            copper = vendor.get("copper") if vendor else next(
+                (s["copper"] for s in sellers if s.get("copper") is not None), None)
             source = (vendor or {}).get("source") or (None if vendor else travel.SRC_VENDOR)
             paths.append({**pattern, "kind": "vendor", "copper": copper, **({"source": source} if source else {}),
                           **({"vendors": sellers} if sellers else {})})

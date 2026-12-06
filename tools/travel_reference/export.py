@@ -137,12 +137,16 @@ def vendors(zip_path: Path) -> tuple[dict, dict, dict, dict]:
                 continue
             # A vendor the Codex names without a price: still where the pattern is, its price unknown.
             sold.append({"npc": int(f[0]), **({"copper": int(f[1])} if len(f) > 1 and f[1].isdigit() else {}),
-                         **({"limited": True} if len(f) > 2 and f[2] == "1" else {})})
+                         **({"limited": True} if len(f) > 2 and f[2] == "1" else {}),
+                         # Provenance letter l: Polestar's own recordings saw this vendor sell it on Forever (the
+                         # others come from Classic's databases, Questie and pfQuest, which Forever may have moved).
+                         **({"recorded": True} if len(f) > 3 and "l" in f[3] else {})})
             want.add(int(f[0]))
         if not sold:
             continue
         row = {"name": items.get(item), "line": int(r[5]), **({"skill": int(r[6])} if r[6].isdigit() else {}),
-               "vendors": sorted(sold, key=lambda v: (v.get("copper") is None, v.get("copper") or 0, v["npc"]))}
+               "vendors": sorted(sold, key=lambda v: (not v.get("recorded"), v.get("copper") is None,
+                                                      v.get("copper") or 0, v["npc"]))}
         if r[3].isdigit() and r[4].isdigit():
             row["rep"] = {"faction": int(r[3]), "name": factions.get(int(r[3])), "standing": int(r[4])}
         out[str(item)] = row
@@ -214,7 +218,8 @@ def main(argv: list[str]) -> int:
                                "notice": "Polestar_Codex/LICENSE-DATA.txt",
                                "files": ["Polestar_Codex/Recipes*.lua", "Polestar_Codex/Npcs*.lua",
                                          "Polestar_Codex/Zones*.lua", "Polestar_Codex/Factions*.lua", TRAVEL],
-                               "note": "recipe vendors (copper per vendor stack, limited flag, reputation asked), "
+                               "note": "recipe vendors (copper per vendor stack, limited flag, recorded on Forever by "
+                                       "Polestar or only in Classic's databases, reputation asked), "
                                        "the vendors' spots, and each taxi node's map spot"},
         },
         "flight_time": "not in the client tables: TaxiPath carries the fare only. A flight's time is the "

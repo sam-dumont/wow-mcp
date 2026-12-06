@@ -15,7 +15,7 @@ from wowstats import crafting, travel
 CODEX = {
     "Polestar_Codex/Recipes1.lua": r'C.Register("recipe", "\n500\t1\tPattern: Fixture Cloth\n501\t1\tTome of X'
                                    r'\n502\t1\tPattern: Unpriced\n503\t1\tPattern: Friendly", '
-                                   r'"\n500\t1;;9000;;;197;230;v900,20000,,qp;v901,15000,1,lqp'
+                                   r'"\n500\t1;;9000;;;197;230;v900,20000,,lqp;v901,15000,1,qp'
                                    r'\n501\t1;;9001;;;;;v900,100,,q\n502\t1;;9002;;;197;100;v902,,,q'
                                    r'\n503\t1;;9003;77;5;165;250;v903,5000,,q", 500, 503)',
     "Polestar_Codex/Npcs1.lua": r'C.Register("npc", "\n900\t\tNeutral Seller\n901\t\tAlly Seller\n902\t\tHorde '
@@ -61,7 +61,9 @@ def test_the_export_reads_vendors_their_spots_and_the_taxi_tables(ref):
     rv = ref["recipe_vendors"]
     # A class book (no skill line) is no pattern; a vendor without a price stays, its price unknown.
     assert set(rv) == {"500", "502", "503"}
-    assert rv["500"]["vendors"] == [{"npc": 901, "copper": 15000, "limited": True}, {"npc": 900, "copper": 20000}]
+    # The vendor Polestar's recordings saw on Forever (provenance l) comes first, even at a higher price.
+    assert rv["500"]["vendors"] == [{"npc": 900, "copper": 20000, "recorded": True},
+                                    {"npc": 901, "copper": 15000, "limited": True}]
     assert rv["502"]["vendors"] == [{"npc": 902}]
     assert rv["503"]["rep"] == {"faction": 77, "name": "Fixture Kin", "standing": 5}
     assert ref["npcs"]["900"] == {"name": "Neutral Seller", "title": "Trade Goods", "map": 1452, "zone": "Snowland",
@@ -90,21 +92,22 @@ def test_the_committed_file_is_whole():
 def test_the_vendor_route_flies_only_through_known_paths(ref):
     # Known: the city and the hub. The cheapest known chain to Snowtown goes through the hub.
     got = travel.pattern_vendors(500, "Alliance", {2, 9, 52}, {(2, 52): {"median_s": 240, "n": 3}})
-    assert [v["npc"] for v in got] == ["Ally Seller", "Neutral Seller"]
-    r = got[1]["route"]
+    assert [v["npc"] for v in got] == ["Neutral Seller", "Ally Seller"]
+    assert got[0]["seen"] == travel.RECORDED and got[1]["seen"] == travel.UNRECORDED
+    r = got[0]["route"]
     assert r["flight_path"] == {"id": 52, "name": "Snowtown, Snowland", "zone": "Snowland", "known": True}
     assert r["fly_from"][0] == {"from": "Hub, Middle", "from_id": 9, "copper": 200, "legs": 1}
     assert r["fly_from"][1] == {"from": "Ally City", "from_id": 2, "copper": 500, "legs": 2, "measured_s": 240,
                                 "flights": 3}
     # Without the hub known, the direct flight is the only way.
-    assert travel.pattern_vendors(500, "Alliance", {2, 52})[1]["route"]["fly_from"][0]["copper"] == 900
+    assert travel.pattern_vendors(500, "Alliance", {2, 52})[0]["route"]["fly_from"][0]["copper"] == 900
 
 
 def test_the_route_says_what_isnt_known(ref):
     horde = travel.pattern_vendors(500, "Horde", None)
     assert [v["npc"] for v in horde] == ["Neutral Seller"]  # the Alliance seller is left out
     assert horde[0]["route"]["flight_path"]["id"] == 53 and horde[0]["route"]["unknown"]
-    learn = travel.pattern_vendors(500, "Alliance", {2})[1]["route"]
+    learn = travel.pattern_vendors(500, "Alliance", {2})[0]["route"]
     assert learn["flight_path"]["known"] is False and "Snowtown" in learn["learn"]
     assert travel.pattern_vendors(502, "Horde", {2})[0]["route"]["flight_path"] is None  # no node in that zone
     assert travel.pattern_vendors(503, "Horde", None)[0]["needs"] == {"faction": "Fixture Kin",
