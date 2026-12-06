@@ -342,7 +342,7 @@ def pvp_session(ctx: T.Ctx, char: str) -> dict:
     cap = static_rule("honor.cap")
     if cap:
         out["honor"] = {"cap": cap.get("value"), "source": cap.get("source_url"), "date": cap.get("date")}
-    block = balance.block(who.get("class"), tal.get("spec"), level, ("pvp",))
+    block = balance.block(who.get("class"), tal.get("spec"), level, ("pvp",), build=balance.build_of(tal))
     if block:
         out["rules_in_force"] = block
     # Gear: the gear tool's own PvP mode (forced to levelling weights below 60, PvP rewards counted).

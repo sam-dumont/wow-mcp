@@ -168,7 +168,8 @@ def digest(chars: list[dict] | None = None, since: str | None = None, week: str 
 
     chars: header-like dicts (class, level, spec, faction); cls/level/role
     filter instead, keeping only what concerns them. category: only that
-    category ("community": only what players said). only_mine: keep only what
+    category ("community": only what players said; "pvp": the PvP items and
+    every class change, the class filter ranking them, never dropping one). only_mine: keep only what
     concerns the first of `chars` (the one the page is for; the others rank
     what is left); an item another class or level range is the subject of goes.
     An item another one `supersedes` (names by its id) is never
@@ -195,7 +196,10 @@ def digest(chars: list[dict] | None = None, since: str | None = None, week: str 
         f = {"class": classguide.token(cls), "level": level, "role": role, "faction": None}
         if cls and not f["class"]:
             raise ValueError(f"unknown class {cls!r}")
-        items = [it for it in items if _filter(it, f)]
+        # PvP is fought against every class: the class asked ranks the changes, it doesn't drop the others'.
+        keep = {**f, "class": None} if category == "pvp" else f
+        if any(v is not None for v in keep.values()):
+            items = [it for it in items if _filter(it, keep)]
         whos = whos or [f]
     # `supersedes`: the id of the item replaced (the key the KB's statements use).
     replaced = {it["supersedes"] for w in ws for it in w["items"] if it.get("supersedes")}
@@ -220,6 +224,8 @@ def digest(chars: list[dict] | None = None, since: str | None = None, week: str 
         if category in (None, "community") else []
     if category == "community":
         rows, said = said, []
+    elif category == "pvp":
+        rows = [r for r in rows if pvp_relevant(r)]
     elif category:
         rows = [r for r in rows if r.get("category") == category]
     return {"available": True, **shown, "weeks": [{"week": x["week"], "from": x.get("from"), "n": len(x["items"])}
@@ -275,6 +281,16 @@ def community(week: str | None = None, since: str | None = None, chars: list[dic
         out.append(row)
     out.sort(key=lambda r: -int(bool(r.get("for_you"))))
     return out[:COMMUNITY_MAX]
+
+
+# The categories that carry class changes: in PvP each is a change to a class the player fights or plays.
+CLASS_CHANGES = ("class", "hotfix", "patch")
+
+
+def pvp_relevant(it: dict) -> bool:
+    """An item a PvP question needs: a PvP item, or a change to a class (the player's own or one it fights;
+    exam q7 lost the rogue buffs and the hunter cut to a pvp-only filter)."""
+    return it.get("category") == "pvp" or (it.get("category") in CLASS_CHANGES and bool(it.get("classes")))
 
 
 def _filter(it: dict, f: dict) -> bool:

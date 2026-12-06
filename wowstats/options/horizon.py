@@ -46,6 +46,19 @@ def pick(built: dict) -> list[dict]:
     return out
 
 
+def _worth(t: dict, opts: dict) -> tuple[float, float]:
+    """What a task's gold buys toward the goals, most first (a sort key): the income it adds a day per copper
+    it costs (the dual spec's earners), then the skill points per copper. A task that costs nothing ranks
+    by what it serves at one copper."""
+    serves = [s for m in t["members"] for s in opts[m].get("serves") or []]
+    def total(k):
+        return sum(v for s in serves if isinstance(v := val(s.get(k)), (int, float)))
+
+    per_day, points = total("copper_per_day"), total("points")
+    cost = max(1, t["cost"] or 0)
+    return -per_day / cost, -points / cost
+
+
 def _task(o: dict) -> dict:
     """One option as a task: its own hours (what isn't timed apart) and its cost."""
     h, unknown = 0.0, []
@@ -56,10 +69,19 @@ def _task(o: dict) -> dict:
             h += val(v)
         else:
             unknown.append(f"{o['id']}.{k}")
-    cost = sum(val(v) for k, v in (o.get("cost") or {}).items()
-               if isinstance(val(v), (int, float)) and o["kind"] != "purchase")
+    parts = {k: val(v) for k, v in (o.get("cost") or {}).items()
+             if isinstance(val(v), (int, float)) and o["kind"] != "purchase"}
+    # The parts said apart when there are several: a pattern's own price is not the price of the skill points
+    # it waits on (exam q2 read 2 g for Pattern: Mooncloth plus 3.5 g of skill route as "5 g 50 s").
     return {"ref": o["id"], "what": o["what"], "h": round(h, 1), "members": [o["id"]], "unknown": unknown,
-            "cost": cost}
+            "cost": sum(parts.values()), **({"cost_parts": parts} if len(parts) > 1 else {})}
+
+
+def _paid(t: dict) -> dict:
+    """What a placed task spends, and of what, for the day it starts."""
+    if not t["cost"]:
+        return {}
+    return {"copper": -t["cost"], **({"of": t["cost_parts"]} if t.get("cost_parts") else {})}
 
 
 def _attach(t: dict, opts: dict) -> dict:
@@ -95,7 +117,9 @@ def spread(built: dict, block: dict, start: date, end: date, hours_per_day: floa
             return True
         return purse + (net or 0) * hours_per_day * i - spent >= cost
 
-    for t in tasks:
+    queue = sorted(tasks, key=lambda t: _worth(t, opts))
+    while queue:
+        t = queue.pop(0)
         if t["buys"] and t["h"] == 0:
             continue  # placed with the gold, below
         need = t["h"] or 0.0
@@ -104,8 +128,12 @@ def spread(built: dict, block: dict, start: date, end: date, hours_per_day: floa
             # A trip short of gold as a whole: each of its options on its own, the ones the purse covers placed
             # (the 2 g Mooncloth pattern is not held back by a 200 g skill route sharing its flight path).
             t["placed"] = f"split: together short of gold before the date ({int(t['cost'])} copper)"
-            tasks += [_attach(_task(opts[m]), opts) for m in t["members"]
-                      if opts[m]["kind"] != "purchase" and not any(m in x["members"] for x in tasks if x is not t)]
+            alone = [_attach(_task(opts[m]), opts) for m in t["members"]
+                     if opts[m]["kind"] != "purchase" and not any(m in x["members"] for x in tasks if x is not t)]
+            tasks += alone
+            # Back in the queue by worth, not after everything else: the earner the trip carried is bought
+            # before patterns that only add skill points spend the purse (exam q2).
+            queue = sorted(queue + alone, key=lambda x: _worth(x, opts))
             continue
         if d is None:
             t["placed"] = ("no room before the date" if afford(days - 1, t["cost"]) else
@@ -116,13 +144,13 @@ def spread(built: dict, block: dict, start: date, end: date, hours_per_day: floa
         while need > 0 and d < days:
             take = min(free[d], need)
             plan[d]["do"].append({"ref": t["ref"], "what": t["what"], "h": round(take, 1),
-                                  **({"copper": -t["cost"]} if t["cost"] and d == first else {})})
+                                  **(_paid(t) if d == first else {})})
             free[d] -= take
             need -= take
             d += 1 if need > 0 else 0
         if not t["h"]:
             plan[first]["do"].append({"ref": t["ref"], "what": t["what"], "h": "unknown", "untimed": t["unknown"],
-                                      **({"copper": -t["cost"]} if t["cost"] else {})})
+                                      **_paid(t)})
         elif t["unknown"]:
             plan[d if d < days else days - 1]["do"][-1]["untimed"] = t["unknown"]
         for o in t["cooldowns"]:
@@ -180,7 +208,9 @@ def spread(built: dict, block: dict, start: date, end: date, hours_per_day: floa
         if raid and bought:
             summary["dual_spec_before_raid"] = bought <= raid["on"]
     return {"from": start.isoformat(), "to": end.isoformat(), "summary": summary, "days": _compress(out_days),
-            "unplaced": [{"ref": t["ref"], "what": t["what"], "why": t["placed"]} for t in tasks if t.get("placed")]}
+            "unplaced": [{"ref": t["ref"], "what": t["what"], "why": t["placed"],
+                          **({"of": t["cost_parts"]} if t.get("cost_parts") else {})}
+                         for t in tasks if t.get("placed")]}
 
 
 def _ready_h(ready, start: date) -> float:
