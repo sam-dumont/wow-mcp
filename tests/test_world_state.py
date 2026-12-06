@@ -60,7 +60,7 @@ def test_the_calendar_holds_every_dated_event_and_every_dated_kb_fact(monkeypatc
     monkeypatch.setattr(news, "events", lambda day=None: [
         {"name": "Raids open", "starts": ahead, "levels": [60, 60], "source_url": "https://example.org/a",
          "date": "2026-11-04", "source_type": "official"},
-        {"name": "Some update", "starts": None, "when": "announced, no date", "source_url": "https://x.org/b"}])
+        {"name": "Some update", "starts": None, "when": "announced, no date", "source_url": "https://example.org/b"}])
     rule = {"name": "raids_open", "source_url": "https://example.org/a", "date": "2026-11-04",
             "dated": [{"until": ahead, "value": False}, {"from": ahead, "value": True, "event": "raids open"}]}
     monkeypatch.setattr(kb, "static_rules", lambda: {"raids_open": rule})
