@@ -58,6 +58,7 @@ OPENS_WITHIN = 5   # levels: a dungeon that opens this close is shown, "opens at
 NEXT_UP = 3        # below every dungeon: the first ones that open for his side
 SHOWN = 3          # drops a block shows before "N more" (the page's rule)
 HIGH_GAIN_SHARE = 2.0  # percent of everything worn: a clear expected to bring this much is worth a loop
+SLOWER = 0.9  # a whole trip under this share of his questing pace loses to questing (judge, trip_order)
 
 
 def key(name: str) -> str:
@@ -318,10 +319,15 @@ def build(inp: dict) -> dict:
 
 
 def trip_order(b: dict) -> tuple:
-    """At this level, rank worthwhile trips before tag-alongs. The whole trip's
-    XP/h already includes its quests. Gear breaks ties, including at the level cap."""
+    """At this level, rank worthwhile trips before tag-alongs. A trip whose
+    whole-trip XP/h (its quests included) is known and loses to his questing
+    pace goes after the ones that don't, whatever else it holds: questing
+    beats it for levels. Gear breaks ties, including at the level cap (no
+    pace there, so nothing loses)."""
     gain = b["gain"]
-    return (not b["fits_now"], b["state"] == "soon", {"high": 0, "some": 1, "none": 2}[b["value"]],
+    vs = gain.get("vs_pace")
+    return (not b["fits_now"], b["state"] == "soon", vs is not None and vs < SLOWER,
+            {"high": 0, "some": 1, "none": 2}[b["value"]],
             -(gain.get("vs_pace") or 0), -(b.get("known_gain_per_clear") or b.get("expected_gain_per_clear") or 0),
             b["name"])
 
@@ -996,7 +1002,7 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0):
         return (f"opens at {lo}", ("waiting there: " + " and ".join(waiting)) if waiting
                 else "nothing in it for you yet", "some" if waiting else "none", [])
     xph = gain["xp_per_hour"] if not gain["kills_unknown"] else None
-    good_xp = bool(xph and pace_xph and xph >= 0.9 * pace_xph)
+    good_xp = bool(xph and pace_xph and xph >= SLOWER * pace_xph)
     loop_gold = None
     if trip.get("measured") and trip.get("inside_s"):
         loop_gold = max(trip.get("vendor_copper") or 0, trip.get("ah_copper") or 0) / trip["inside_s"] * 3600
@@ -1015,7 +1021,11 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0):
             attainable.append({**d, "drops": sources})
     points = G.drop_value(drop_items(attainable))["known_gain_per_clear"] or 0
     good_gear = points > 0 and points >= (inp.get("gear_score") or 0) * HIGH_GAIN_SHARE / 100
-    worth_quests = bool(q_up or (quest_xp and (not pace_xph or quest_xp >= pace_xph / 4)))
+    # The quests' XP is a reason only when the whole trip that earns it
+    # (pickups, travel, the run, hand-ins) keeps up with his questing, as far
+    # as it is known: 47k XP over a 3h50 trip is slower than questing.
+    slow_trip = bool(xph and pace_xph and not good_xp)
+    worth_quests = bool(q_up or (quest_xp and not slow_trip and (not pace_xph or quest_xp >= pace_xph / 4)))
     goals = [name for name, met in (("xp", good_xp), ("gear", good_gear or bool(q_up)),
                                     ("quests", worth_quests), ("gold", gold)) if met]
     if good_gear and worth_quests:

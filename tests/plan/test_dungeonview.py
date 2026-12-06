@@ -218,16 +218,18 @@ def test_unmet_prerequisites_block_a_quest(priest):
 def test_forevers_new_dungeons_come_from_the_client(priest):
     """The Drowned City was missing from the client tables we read (forever-db's
     build, 1.60.1.70532) and came from the KB's dungeon.forever_new; the
-    newest build lists it, so its range is the Group Finder's (35-42) and its
-    way in Polestar's recording, with the KB's "what to bring" on top. A level
-    32 sees it opening at 35."""
+    newest build lists it, so its way in is Polestar's recording, with the
+    KB's "what to bring" on top, and its range the KB's curated one
+    (tools/forever_reference/export.py curated_ranges). A level 32 sees it
+    opening at its bottom."""
     names = by_name(V.build(priest))
     d = names["The Drowned City"]
-    assert (d["min"], d["max"], d["state"], d["opens_at"], d["area_id"]) == (35, 42, "soon", 35, 16550)
+    lo, hi = kb.static_rule("dungeon.forever_new")["value"]["The Drowned City"]["levels"]
+    assert (d["min"], d["max"], d["state"], d["opens_at"], d["area_id"]) == (lo, hi, "soon", lo, 16550)
     assert d["entrance"]["zone"] == "Stranglethorn Vale" and (d["entrance"]["x"], d["entrance"]["y"]) == (21.6, 27.7)
     assert d["entrance"]["flight"]["name"] == "Booty Bay"  # Testpriest is Alliance
     assert "underwater" in d["entrance"]["prep"]
-    assert d["next"] == {"do": "level", "level": 35, "to_go": 3, "meanwhile": None}
+    assert d["next"] == {"do": "level", "level": lo, "to_go": lo - 32, "meanwhile": None}
     # Every dungeon of the KB's list is the client's now: no "kb:" row left.
     assert V.kb_areas() == {}
 
@@ -541,3 +543,88 @@ def test_unknown_contacts_do_not_supply_pickup_or_handin_directions():
     who["faction"] = None
     shown, = V.quests_for(inp, "other", [])
     assert shown["blocked"] and shown["prerequisite_unavailable"] and not shown["needs"]
+
+
+def test_a_curated_range_is_the_dungeons_range():
+    """Forever's new dungeons the client lists take the KB's curated range,
+    not the Group Finder's MaxLevelSuggestion, and open at its bottom, not
+    at players' recorded entry level (Alcaz Prison read "from level 51" for
+    a 48). A Codex exception (an in-game floor) still holds."""
+    from wowstats.plan import vsguide
+
+    curated = kb.static_rule("dungeon.forever_new")["value"]
+    known = {V.key(a["name"]): a for a in V.areas().values()}
+    checked = 0
+    for name, row in curated.items():
+        a = known.get(V.key(name))
+        if not a:
+            continue
+        checked += 1
+        assert a["levels"] == row["levels"], name
+        assert row["levels"][0] <= vsguide.floor(a) <= row["levels"][1], name
+    assert checked, "no curated dungeon is in the client's tables"
+
+
+def test_curated_ranges_win_by_map_name():
+    from tools.forever_reference.export import curated_for, curated_ranges
+
+    rules = {"rules": {"dungeon.forever_new": {"value": {
+        "Alpha Prison": {"levels": [48, 53]}, "Shaper's Rise": {"levels": [58, 60]}, "Odd": {"levels": [1]}}}}}
+    cur = curated_ranges(rules)
+    assert cur == {"Alpha Prison": [48, 53], "Shaper's Rise": [58, 60]}
+    assert curated_for(cur, "The Shaper's Rise") == [58, 60]  # "The" aside, as the client names it
+    assert curated_for(cur, "Beta Keep") is None
+    assert curated_ranges({}) == {}
+
+
+def test_each_dungeon_once_per_instance():
+    """Every room of an instance is an area with the instance's range
+    (Sunken Temple's map also holds The Temple of Atal'Hakkar): the
+    planner's dungeon list names each instance map once."""
+    from wowstats import forever
+
+    for level in range(1, 61):
+        rows = [r for r in facts.dungeons_near(level) if r["area_id"] is not None]
+        maps = [forever.area(r["area_id"])["map"] for r in rows]
+        assert len(maps) == len(set(maps)), level
+        assert all(forever.area_of_map(m) == r["area_id"] for m, r in zip(maps, rows, strict=True))
+
+
+def _gain(xph, **kw):
+    return {"drop_upgrades": 0, "quests": [{"quest_id": 1}], "xp_quests": 47000,
+            "handins": [{"quest_id": 1, "prerequisite": False, "xp": 47000}], "unknown_handin_xp": 0,
+            "xp_per_hour": xph, "kills_unknown": xph is None, "known_gain_per_clear": None,
+            "expected_gain_per_clear": None, "drop_chance_pct": None, "unknown_drop_rates": 0,
+            "pace_from": "last_3_levels", **kw}
+
+
+def test_quest_xp_counts_only_when_the_whole_trip_keeps_up_with_questing():
+    """A trip's quests are a reason to go when the trip that earns them
+    (pickups, travel, the run, hand-ins) is at least SLOWER of his questing
+    pace; with its kills unknown its XP per hour can't say, the quests count."""
+    pace = 18000
+    quests = [{"quest_id": 1, "rewards": [], "state": "new"}]
+
+    def judged(xph):
+        return V.judge({"level": 48, "gear_score": 100}, "now", 37, [], quests, _gain(xph), pace, {}, {})
+
+    slow, fast, unknown = judged(pace * V.SLOWER * 0.7), judged(pace * 1.5), judged(None)
+    assert slow[2] != "high" and "quests" not in slow[3]
+    assert fast[2] == "high" and "quests" in fast[3]
+    assert unknown[2] == "high" and "quests" in unknown[3]
+
+
+def test_a_trip_slower_than_questing_ranks_after_the_ones_that_are_not():
+    def block(name, value, vs, fits=False):
+        return {"name": name, "fits_now": fits, "state": "now", "value": value,
+                "gain": {"vs_pace": vs}, "known_gain_per_clear": 5.0}
+
+    slow_gear = block("Slow but geared", "high", V.SLOWER * 0.7)
+    faster = block("Faster, waits a level", "some", 1.4)
+    unknown = block("Kills unknown", "high", None)
+    fits = block("Fits now, slow", "some", 0.5, fits=True)
+    order = [b["name"] for b in sorted([slow_gear, faster, unknown, fits], key=V.trip_order)]
+    assert order == ["Fits now, slow", "Kills unknown", "Faster, waits a level", "Slow but geared"]
+    # At the level cap there is no pace: the value and the gear decide.
+    capped = [block("Gear", "high", None), block("Tag-along", "some", None)]
+    assert [b["name"] for b in sorted(capped, key=V.trip_order)] == ["Gear", "Tag-along"]
