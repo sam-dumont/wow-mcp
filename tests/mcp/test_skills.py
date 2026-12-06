@@ -44,7 +44,9 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           # pagination
           "next_offset",
           # gear, class_guide, analysis_progress
-          "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank"}
+          "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank",
+          # the state block (wowstats.state), rules_in_force's coming, the KB's corroboration
+          "state", "calendar", "cap_lands", "in_days", "cooldowns", "coming", "label", "conflicts"}
 
 
 def frontmatter(path) -> dict:
@@ -89,6 +91,27 @@ def test_skills_name_only_what_the_server_has():
         assert views <= set(semantic.views()), f"{p.name}: {sorted(views - set(semantic.views()))}"
         others = set(re.findall(r"\b(wow-[a-z0-9-]+) skill\b", text))
         assert others <= skill_names, p.name
+
+
+def test_skills_ask_for_prescriptions():
+    """Coaching design, section 4: no skill forbids a derived number or caps
+    the answer at a count of our own; each asks for the formula, the state
+    first and the source's authority, and routes a why to the analyst."""
+    for p in SKILLS:
+        text = body(p)
+        assert "never compute" not in text and "never to make a new one" not in text, p.name
+        assert not re.search(r"\b(at most|up to) (three|five)\b", text), p.name
+        assert "formula" in text and "`derived`" in text and "`check_plan`" in text, p.name
+        assert "`state`" in text and "`rules_in_force`" in text and "`coming`" in text, p.name
+        assert "authority" in text and "not in the data" in text and "every ruleset" in text, p.name
+        if p.name != "wow-analyst":
+            assert "wow-analyst skill" in text, p.name
+    assert "formula" in server.INSTRUCTIONS and "check_plan" in server.INSTRUCTIONS
+    # The MCP prompts say the same rule.
+    from wowstats.mcp import prompts
+    said = prompts.PHONE + " ".join(str(c) for c in prompts.COMMANDS.values())
+    assert "never compute" not in said and "formula" in prompts.PHONE and "`derived`" in said
+    assert not re.search(r"\b(at most|up to) (three|five)\b", said)
 
 
 def test_skills_keep_the_servers_rules():
