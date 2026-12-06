@@ -9,9 +9,9 @@ a dungeon opening is not the level to go (owner, 2026-12-06: "DM opening
 early but ideal around 20"):
 
 - `can_enter`: the Group Finder's minimum, the client's own table;
-- `levels`: the recommended range, the knowledge base's official one for
-  Forever's new dungeons, else the Group Finder's minimum to its suggested
-  maximum;
+- `levels`: the recommended range, the knowledge base's one for Forever's
+  new dungeons (labelled from its own sources: official or client data),
+  else the Group Finder's minimum to its suggested maximum;
 - `ideal`: when players actually go, the 25th percentile of the entry
   levels Polestar recorded (with the 90th and the number of people), or a
   Codex exception. Unknown when too few were recorded.
@@ -75,6 +75,24 @@ def can_enter(area: dict) -> int:
     return int(c) if isinstance(c, int | float) else int((area.get("levels") or [0, 0])[0])
 
 
+KB_RANGES = "dungeon.forever_new"
+
+
+def kb_range_label(name: str | None) -> dict:
+    """Where a KB range comes from, from its own sources (wowstats.analysis.kbfacts): the label for that
+    dungeon when a source covers only some of them (the client's Group Finder for three, the announcement
+    for six), else the record's. {from, label}: `from` official only when the label says so (#578)."""
+    from wowstats.analysis import kb
+
+    r = kb.static_rule(KB_RANGES) or {}
+    label = (r.get("labels") or {}).get(name or "") or r.get("label")
+    if not label:
+        return {}
+    low = str(label).lower()
+    kind = "group_finder" if low.startswith("client") else "official" if low.startswith("official") else "guide"
+    return {"from": kind, "label": label}
+
+
 def levels(area: dict) -> dict:
     """The three levels, each with its source, and the one line answers
     show: "opens at 48, recommended 48-53, players usually go from 51 (30
@@ -84,6 +102,8 @@ def levels(area: dict) -> dict:
     enter = can_enter(area)
     rec = {"levels": list(lv), "from": {"kb": "official", "client": "group_finder"}.get(area.get("levels_from") or "",
                                                                                      "guide")}
+    if area.get("levels_from") == "kb":
+        rec.update(kb_range_label(area.get("name")))
     line = f"opens at {enter}, recommended {lv[0]}-{lv[1]}"
     if i and i.get("codex"):
         go = {"from_level": from_level(area), "source": "polestar_codex",
