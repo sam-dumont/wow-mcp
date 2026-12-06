@@ -56,7 +56,12 @@ on the computer you play on:
   realm, pets or mounts, and no other player's record.
 - **ForeverDB_Helper** (optional): the players its journal names when they join your group,
   each once a day: name, level, class, race, role, and the zone or dungeon. Never their realm
-  or guild, and nothing else of its journal.
+  or guild. And its money ledger: each change of your money, the window open then (vendor,
+  trainer, auction house, mail, flight master, loot, quest) and your level. Nothing else of
+  its journal (notes, sessions).
+- **ForeverDB's auction mail ledger**, only when its "Keep a profit and loss ledger from my
+  mail" setting is on: each sale, win, expired or cancelled auction with the item, count,
+  price, deposit and the house's cut. Never the buyer or seller, never the house's realm.
 - **WoWSims Exporter**, when you have it (no longer suggested): your own characters' talent builds, each time one is saved (by itself at the level cap only). Never the
   other players it keeps in its file (the people you inspected or grouped with).
 - **Polestar Client's `sent.jsonl`**, read only: the Recorder chunks it uploaded in the last 8

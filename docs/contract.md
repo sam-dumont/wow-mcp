@@ -587,6 +587,21 @@ named (`Unknown`). The shipper leaves such a sighting out and its log says
 how many and why; `/ingest` leaves it out too, counted in its reply
 (`names_dropped`), without refusing the upload.
 
+**`wow-gold`** (optional, shippers after 0.15.6; `shipper/wow_stats.py`
+`GOLD_KEYS`, screened again at `/ingest`): kind `move`, one per change of
+money ForeverDB_Helper's journal ledger saw (`source: foreverdb-helper`):
+`delta_copper`, `before_copper`, `after_copper`, `where` (the window open
+then: `vendor`, `trainer`, `ah`, `mail`, `flight`, `loot`, `quest`, `other`),
+`source_known` (false when no window was open) and `level`. Sent once each,
+newer than the last one sent. Kind `auction`, one per row of ForeverDB's
+auction mail ledger (`ForeverDB_DB.myLedger`, only with its "Keep a profit
+and loss ledger from my mail" setting on; `source: foreverdb`): `outcome`
+(`sale`, `buy`, `expired`, `cancelled`, `outbid`), `item_id`, `item_name`,
+`qty`, `price_copper`, `deposit_copper`, `cut_copper`. The ledger is the
+account's: it goes to the roster's highest-level character of the house's
+faction. Never the buyer, the seller or the house's realm. A server before
+this feed stores it unread.
+
 **`wow-prices`** (the account's `Auctionator.lua`,
 `AUCTIONATOR_PRICE_DATABASE`): one event per item and scan day, from the
 player's own auction house scans.
