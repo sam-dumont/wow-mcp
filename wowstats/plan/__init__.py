@@ -142,7 +142,7 @@ def plan(env: dict, char: str | None = None, hours: float | None = None, constra
     e["made_t"] = time.time()
     priced = options(inp, e) if options else None
     if priced:
-        e["option_facts"] = price.texts(priced["options"])
+        e["option_facts"] = {**price.texts(priced["options"]), **(priced.get("coach_facts") or {})}
     at = eventcache.as_of(seen, inp["who"]["char"])
     plan_store.save(env, inp["who"]["char"], {**e, "as_of": at} if at else e, inp)
     return {"markdown": writer.fallback(e), "writer": "estimator", "checked": True, "estimate": e,

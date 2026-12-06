@@ -124,6 +124,39 @@ def constraint_checks(text: str, facts: dict, cons: dict, hours: float | None) -
     return out
 
 
+def derived_check(asked: list, facts: dict) -> list[dict]:
+    """A write-up's own derived numbers, [{value, formula}]: each formula
+    recomputed (wowstats.options.formula) and each of its numbers held by the
+    plan (or by a derived number before it); ok when both hold."""
+    from wowstats.options import formula
+
+    allowed: set[str] = set()
+    for v in facts.values():
+        allowed |= numbers(str(v))
+    out = []
+    for d in asked[:40]:
+        if not isinstance(d, dict):
+            continue
+        value, f = str(d.get("value") or "").strip(), str(d.get("formula") or "").strip()
+        row = {"value": value, "formula": f, "ok": False}
+        stray = sorted(numbers(f) - allowed)
+        try:
+            got = formula.evaluate(f)
+        except ValueError as e:
+            out.append({**row, "why": str(e)})
+            continue
+        row["got"] = round(got, 4)
+        if stray:
+            row["why"] = "numbers in the formula that the plan doesn't hold: " + ", ".join(stray[:5])
+        elif not formula.close(value, got):
+            row["why"] = f"the formula gives {round(got, 4)}"
+        else:
+            row["ok"] = True
+            allowed |= numbers(value)
+        out.append(row)
+    return out
+
+
 def numbers(s: str) -> set[str]:
     return {n.replace(",", "") for n in NUM.findall(s or "")}
 

@@ -272,19 +272,28 @@ def _time_words(rt: dict, rate: dict | None) -> tuple[dict, str]:
     return out, words
 
 
+def who_for(ctx: T.Ctx, char: str) -> tuple[dict, crafting.Who | None, dict | None]:
+    """(the gear inputs, the character's crafting.Who with its income per hour and flight paths, the rate):
+    what the professions answer and the options (wowstats.options) read. Who is None with no sheet yet."""
+    g = T._gear_inputs(ctx, char)
+    if g["early"]:
+        return g, None, None
+    who = crafting.who_from(g["sheet"], g["held"], g["market"])
+    rate = _gold_rate(ctx, char)
+    who.gold_per_hour = rate["copper_per_hour"] if rate else None
+    _flights(ctx, char, who)
+    return g, who, rate
+
+
 def t_professions(ctx: T.Ctx, args: dict) -> dict:
     char = T.resolve_char(ctx, args)
     want = _profession_arg(args.get("profession"))
     if not crafting.reference().get("recipes"):
         raise T.ToolError("the craft data (data/craft-reference.json) isn't installed")
-    g = T._gear_inputs(ctx, char)
+    g, who, rate = who_for(ctx, char)
     if g["early"]:
         return {**g["early"], "reference_lookup": "kb_search with kind recipe can still find the Forever "
                                                   "reagents, skill thresholds and pattern IDs."}
-    who = crafting.who_from(g["sheet"], g["held"], g["market"])
-    rate = _gold_rate(ctx, char)
-    who.gold_per_hour = rate["copper_per_hour"] if rate else None
-    _flights(ctx, char, who)
     lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
     if not lines:
         return {"char": char, "professions": [], "why": "no crafting profession on the character sheet",
