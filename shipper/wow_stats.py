@@ -6891,7 +6891,7 @@ ADDONS = [
              "the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character"},
     {"id": "foreverdb", "name": "ForeverDB", "dir": "ForeverDB", "required": False,
      "url": "https://foreverdb.net",
-     "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, what your class trainer asks per spell, your talents and worn gear, and your PvP rank"},
+     "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, what your class trainer asks per spell, your talents and worn gear, your PvP rank, where your gold came from and went (ForeverDB Helper), and what sold at the auction house"},
 ]
 SETUP_FEED = "wow-setup"
 HARD = 2  # the preflight's exit code when the install can't work as it is

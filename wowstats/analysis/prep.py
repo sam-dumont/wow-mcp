@@ -629,8 +629,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "place": "the helper's window: vendor, trainer, ah, mail, flight, loot, quest, other",
         "known": "1 when a window was open", "delta_copper": "the change, copper",
         "before_copper": "money before", "after_copper": "money after"}),
-    "auction_ledger": ("The auction house's mail as ForeverDB read it (optional addon, its 'Keep a profit and loss "
-                       "ledger from my mail' setting): sales with price and cut, wins, expired and cancelled "
+    "auction_ledger": ("The auction house's mail as ForeverDB read it (optional addon, its mail ledger "
+                       "setting, mkLedger): sales with price and cut, wins, expired and cancelled "
                        "auctions. Never who bought or sold.", {
         "t": "when the mail was sent, unix s", "time_local": "t, local", "level": "level then",
         "outcome": "sale, buy, expired, cancelled or outbid", "item_id": "the item, NULL when unnamed",
