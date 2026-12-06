@@ -821,6 +821,49 @@ and its changes go in the same PR (its section of the PR body lists them):
 already what the job would make of it (no dated file, no duplicate, nothing
 expired, every file in its format).
 
+### The source hunt
+
+A page that stops saying a fact doesn't make the fact false: "Wand
+Specialization costs 2 points" lost its Blizzard page but not its truth.
+`tools/kb/hunt.py` looks for another source for every statement or lane
+rule whose label is weaker than one official source, or that cites a page
+marked "page no longer says this" or "page unreachable". Dead sources first,
+then "official, unquoted", then "no source agrees", then the weakest label.
+The daily `official` run does its free part (step 1, and stored quotes
+re-checked), no model; the weekly `review` run does both steps, after the
+lifecycle, in the same PR (a model reads prose once a week, as everywhere
+else in the job).
+
+1. **Client tables** (free, no model): Forever's own tables on wago.tools at
+   the build `watch.json` knows. A talent's max ranks (`TraitNodeEntry.MaxRanks`
+   through its `TraitDefinition` and `Talent` row) where the statement gives
+   its points or ranks; a class spell's level (`SpellLevels`, first rank, the
+   spell on a class skill line) where it says "at N"; a class mount named by
+   its class ("a free level-40 mount" for Warlocks) through the class's
+   mount spells. The record gets a `client` source with the rows and values
+   as `query` and `result`, and `covers` naming the part it decides (the
+   label is then given per part, the statement's other claims still rest on
+   their pages). A cap stated otherwise, with no Classic or beta wording
+   around it, is a disagreeing client source.
+2. **Pages**, in authority order: the record's own sources, then for each
+   type above its best one (official, datamined, guide) the page of that
+   type the most related KB records cite. A page that can't be fetched counts
+   for nothing. The model reads each page once with every target that lists
+   it and answers supports (a quote), contradicts (a quote and what the page
+   says) or silent; code checks every quote on the fetched text. A stored
+   quote still on its page needs no call.
+
+The result is the record's new `sources`: new pages with their quotes, its
+own pages re-quoted or marked, a contradicting page as `stance: "disagree"`
+(the label reads "disputed" with both quoted). Every hunted record carries
+`hunt: {date, build, searched, found}`; one with nothing better found keeps
+its label and isn't hunted again until 120 days have passed (the
+re-verification's `STALE_DAYS`) or the client build moved. A record is only
+changed once all its sources were read in the run, so a cost-cap stop leaves
+it whole for the next day. Cost: `KB_REFRESH_MAX_USD` like the model pass;
+without the `ANTHROPIC_*` variables only the client step and quote
+re-checks run. `tests/test_kb_hunt.py` checks it on fixture tables and pages.
+
 ### What the MCP sends
 
 Every MCP tool that answers from the KB (`kb_search`, `kb_get`,

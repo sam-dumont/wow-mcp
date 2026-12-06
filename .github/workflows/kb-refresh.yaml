@@ -75,7 +75,11 @@
 #   * the Community corner (tools/kb/community.py): new forum threads;
 #   * the lifecycle (tools/kb/lifecycle.py: fold, expire, merge, digests,
 #     and re-verify, which asks the model only about a page changed since
-#     it last held).
+#     it last held);
+#   * the source hunt (tools/kb/hunt.py): another source for a fact its own
+#     no longer back, client tables first, then pages under the model pass's
+#     cap. The daily official run does its free part (client tables, stored
+#     quotes), no model.
 #   `meta` is the old name of this mode, still accepted.
 # - refresh: the model pass alone, on the pages named in `pages`.
 # - sweep (monthly, no model): every cited URL fetched once; gone and changed
@@ -504,6 +508,14 @@ jobs:
       - name: Fold new staff statements
         if: env.MODE == 'official' && steps.meta.outcome == 'success'
         run: uv run --frozen python tools/kb/lifecycle.py --no-fetch --summary "$RUNNER_TEMP/meta-summary.md"
+      # Another source for a fact its own no longer back (tools/kb/hunt.py,
+      # docs/kb.md "The source hunt"). Daily: the client tables and the
+      # stored quotes only, no model. A failure writes nothing (the tree is
+      # written at the end) and the rest lands.
+      - name: Source hunt, client tables
+        if: env.MODE == 'official'
+        continue-on-error: true
+        run: uv run --frozen python tools/kb/hunt.py --no-model --summary "$RUNNER_TEMP/meta-summary.md"
       - name: Report what the daily pass accepted
         if: always() && env.MODE == 'official'
         env:
@@ -541,6 +553,19 @@ jobs:
           ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
         run: tools/kb/with-oidc.sh uv run --frozen python tools/kb/lifecycle.py --summary "$RUNNER_TEMP/meta-summary.md"
+      # The weekly source hunt: the pages too, the model under the same cap
+      # as the model pass (KB_REFRESH_MAX_USD), after the lifecycle folded
+      # the week's files.
+      - name: Source hunt
+        if: env.MODE == 'review'
+        continue-on-error: true
+        env:
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID != '' && format('{0}/anthropic-oidc', runner.temp) || '' }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+        run: tools/kb/with-oidc.sh uv run --frozen python tools/kb/hunt.py --summary "$RUNNER_TEMP/meta-summary.md"
       - name: Remove the token and the collected text
         if: always()
         run: |
