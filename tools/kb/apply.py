@@ -407,6 +407,48 @@ def side_files(blobs: dict[str, bytes], out: Path, mode: str = "watch") -> dict[
     return got
 
 
+# The state every mode moves (watch: the versions; official, review: the pages and posts read). The land jobs of
+# one run go one after the other, so the second's build saw the main before the first merged (2026-12-06: the
+# watch's #548 moved `client_build`, then the official candidate was refused on this file alone). Its moves are
+# put onto main's copy instead, value by value; only a value both moved differently is refused.
+SHARED_STATE = ("data/kb/watch.json",)
+
+
+class _Conflict(Exception):
+    pass
+
+
+def merge3(base, head, new):
+    """`new`'s changes from `base`, onto `head`: a value only the build moved takes the build's, one only main
+    moved keeps main's, one both moved to the same is that; both moved differently is _Conflict."""
+    if new == base or head == new:
+        return head
+    if head == base:
+        return new
+    if all(isinstance(x, dict) for x in (base, head, new)) and set(base) == set(head) == set(new):
+        return {k: merge3(base[k], head[k], new[k]) for k in new}
+    if all(isinstance(x, list) for x in (base, head, new)) and len(base) == len(head) == len(new):
+        return [merge3(b, h, n) for b, h, n in zip(base, head, new, strict=True)]
+    raise _Conflict
+
+
+def rebase_state(path: str, built_on: str, head: str, man: dict, blobs: dict[str, bytes]) -> None:
+    """Each commit's copy of a SHARED_STATE file, made again on main's head (in place in `blobs`); Refused on a
+    value both moved differently."""
+    prev, mine = json.loads(_show(built_on, path) or b"null"), json.loads(_show(head, path) or b"null")
+    for i, c in enumerate(man["commits"]):
+        if path not in c["files"]:
+            continue
+        new = json.loads(blobs[f"blobs/{i}/{path}"])
+        try:
+            mine = merge3(prev, mine, new)
+        except _Conflict:
+            raise Refused(f"`{path}`: main moved a value this build moved too, differently (built on "
+                          f"{built_on[:12]}, main is {head[:12]}); the next run makes it from main") from None
+        prev = new
+        blobs[f"blobs/{i}/{path}"] = (json.dumps(mine, indent=2) + "\n").encode()
+
+
 def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origin/main",
           licences=licence_problems, tables=_guarded_tables) -> dict:
     """{'base', 'title', 'kinds', 'committed', 'stopped': [reasons]}; the branch made in the checkout.
@@ -415,8 +457,10 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
     shrink guard, bump.py, and every later step: the gates, the rebase, land.py) is main's head, never a
     tree the candidate names. The candidate's base is data only: a file main changed since the build
     started can't be judged against what the build saw, so it is refused and the next watch run rebuilds
-    from main; every other file is whole and goes onto main's head as it is. `base` in the result is that
-    head. Any exception is a stop too, with its one-line message: a broken check is never silent."""
+    from main, except the state all modes move (SHARED_STATE), whose moves go onto main's copy (rebase_state)
+    and are judged there like any other; every other file is whole and goes onto main's head as it is.
+    `base` in the result is that head. Any exception is a stop too, with its one-line message: a broken
+    check is never silent."""
     out.mkdir(parents=True, exist_ok=True)
     head = git("rev-parse", "HEAD").strip()
     res = {"base": head, "title": "", "kinds": "", "committed": 0, "stopped": []}
@@ -431,6 +475,9 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
         side_files(blobs, out, mode)
         touched = sorted({p for c in man["commits"] for p in c["files"] + c["deleted"]})
         moved = [p for p in touched if _show(built_on, p) != _show(head, p)]
+        for p in [p for p in moved if p in SHARED_STATE]:
+            rebase_state(p, built_on, head, man, blobs)
+        moved = [p for p in moved if p not in SHARED_STATE]
         if moved:
             raise Refused(*(f"`{p}`: main changed it after the build started (built on {built_on[:12]}, main is "
                             f"{head[:12]}); the next watch run rebuilds the update from main" for p in moved))

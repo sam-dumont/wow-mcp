@@ -955,24 +955,53 @@ def test_landed_then_moved_upstream_is_green_and_says_the_next_run_lands_it(stat
     assert "stopped before it could land" not in body
 
 
-def test_a_refused_or_failed_landing_is_red_even_when_the_kind_landed_earlier(state, monkeypatch):
+def _twice(state, monkeypatch, **kw):
+    """Two runs on the same state: the second finds the first's issue still open."""
+    out, gh = _moved_upstream(state, monkeypatch, **kw)
+    first = out["red"]
+    fetch, _ = recorded(state, page=PAGE.encode(), polestar=later(state["polestar"]["known"]))
+    return first, watch.run(state, fetch, gh, github=True, **kw), gh
+
+
+def test_a_refused_or_failed_landing_is_red_when_it_repeats_even_when_the_kind_landed_earlier(state, monkeypatch):
     why = {"polestar": "The gates refused PR #9: tests failed."}
-    out, gh = _moved_upstream(state, monkeypatch, why=why, landed=["polestar"])
-    assert out["red"] == ["polestar"]
+    first, out, gh = _twice(state, monkeypatch, why=why, landed=["polestar"])
+    assert first == [] and out["did"]["polestar"] == "edited" and out["red"] == ["polestar"]
     assert "The gates refused PR #9" in next(iter(gh.issues.values()))["body"]
 
 
-def test_a_change_never_landed_is_red_and_keeps_the_old_text(state, monkeypatch):
+def test_a_change_never_landed_is_red_on_the_second_run_and_keeps_the_old_text(state, monkeypatch):
     """2026-11-22: Polestar v0.4.2.1 sat in an issue nobody read."""
-    out, gh = _moved_upstream(state, monkeypatch)
-    assert out["red"] == ["polestar"]
+    first, out, gh = _twice(state, monkeypatch)
+    assert first == [] and out["red"] == ["polestar"]
     assert "The run stopped before it could land this change" in next(iter(gh.issues.values()))["body"]
 
 
-def test_red_kinds_only_counts_issues_left_open():
+def test_a_first_scoped_refusal_is_green_and_its_issue_says_why(state, monkeypatch):
+    """2026-12-06: bump.py refused one ForeverDB.net download (Recipes.lua didn't match its manifest) while
+    the rest of the watch (#548) landed; the run went red on that issue alone."""
+    why = {"polestar": "the download wasn't usable (Data/Recipes.lua: its SHA-256 isnt the manifests)"}
+    out, gh = _moved_upstream(state, monkeypatch, why=why)
+    assert out["did"]["polestar"] == "opened" and out["red"] == []
+    assert "wasn't usable" in next(iter(gh.issues.values()))["body"]
+
+
+def test_a_stale_issue_closes_once_main_matches(state, monkeypatch):
+    """The issue an earlier refusal opened closes on the run that finds main matching upstream."""
+    out, gh = _moved_upstream(state, monkeypatch, why={"polestar": "refused"})
+    assert [i["open"] for i in gh.issues.values()] == [True]
+    state["polestar"]["known"] = later(state["polestar"]["known"])
+    fetch, _ = recorded(state, page=PAGE.encode(), polestar=state["polestar"]["known"])
+    out = watch.run(state, fetch, gh, github=True)
+    assert out["did"]["polestar"] == "closed" and out["red"] == []
+    assert [i["open"] for i in gh.issues.values()] == [False]
+
+
+def test_red_kinds_only_counts_issues_a_run_left_open_twice():
     did = {"polestar": "opened", "addons": "none", "official": "closed", "client-build": "edited"}
-    assert watch.red_kinds(did) == ["polestar", "client-build"]
-    assert watch.red_kinds(did, landed=["polestar"]) == ["client-build"]
+    assert watch.red_kinds(did) == ["client-build"]
+    assert watch.red_kinds(did, landed=["client-build"]) == []
+    assert watch.red_kinds(did, why={"client-build": "refused"}, landed=["client-build"]) == ["client-build"]
 
 def test_only_confirmed_official_changes_become_dated_rules():
     import mechanics

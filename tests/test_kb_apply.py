@@ -336,6 +336,64 @@ def test_a_file_main_changed_since_the_build_started_is_refused_never_overwritte
     assert (repo / "data/route-reference.json").read_text() == '{"steps": 2}\n'
 
 
+WATCH = "data/kb/watch.json"
+
+
+def _state(**known) -> str:
+    st = {"client_build": {"url": "u", "known": "1.0"}, "official": [{"url": "p", "known": "a"}, {"url": "q", "known": "b"}]}
+    for k, v in known.items():
+        if k == "build":
+            st["client_build"]["known"] = v
+        else:
+            st["official"][int(k[1:])]["known"] = v
+    return json.dumps(st, indent=2) + "\n"
+
+
+def _two_modes(repo, tmp_path, watch_moves: dict, official_moves: dict) -> dict:
+    """One run: both modes built on the same main; the watch landed first, then the official mode applies."""
+    (repo / WATCH).parent.mkdir(parents=True, exist_ok=True)
+    (repo / WATCH).write_text(_state())
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "state")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    cand = candidate(repo, tmp_path, [("official", {WATCH: _state(**official_moves),
+                                                   "data/route-reference.json": '{"steps": 1}\n'})])
+    (repo / WATCH).write_text(_state(**watch_moves))
+    _git(repo, "commit", "-qam", "the watch's PR merged")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return run(repo, tmp_path, cand)
+
+
+def test_two_modes_of_one_run_both_land_their_moves_of_the_shared_state(repo, tmp_path):
+    """2026-12-06: the watch's #548 moved `client_build` in watch.json; the official candidate, built on the
+    main before it, was refused on that file alone. Each mode's moves now go onto main's copy."""
+    res = _two_modes(repo, tmp_path, {"build": "2.0"}, {"o0": "a2"})
+    assert res["stopped"] == [] and res["committed"] == 1
+    assert json.loads((repo / WATCH).read_text()) == json.loads(_state(build="2.0", o0="a2"))
+    assert (repo / "data/route-reference.json").read_text() == '{"steps": 1}\n'
+
+
+def test_both_modes_moving_one_value_differently_is_refused(repo, tmp_path):
+    res = _two_modes(repo, tmp_path, {"o0": "a3"}, {"o0": "a2"})
+    refused(repo, res, f"`{WATCH}`: main moved a value this build moved too")
+    assert json.loads((repo / WATCH).read_text())["official"][0]["known"] == "a3"
+
+
+def test_the_shared_state_is_still_judged_after_the_merge(repo, tmp_path):
+    """The merged file goes through the same checks: a key the job may not move is refused."""
+    (repo / WATCH).parent.mkdir(parents=True, exist_ok=True)
+    (repo / WATCH).write_text(_state())
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "state")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    cand = candidate(repo, tmp_path, [("official", {WATCH: _state().replace('"url": "p"', '"url": "evil"')})])
+    (repo / WATCH).write_text(_state(build="2.0"))
+    _git(repo, "commit", "-qam", "the watch's PR merged")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    res = run(repo, tmp_path, cand)
+    refused(repo, res, "url")
+
+
 # ---------------------------------------------------------------- the build job's texts, made inert
 
 
