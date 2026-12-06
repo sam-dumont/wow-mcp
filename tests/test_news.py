@@ -419,7 +419,10 @@ def test_a_level_45_tank_scores_against_the_levelling_build(weeks):
     a = cm.adherence(char("Warrior", "Protection", 45, want), None, TODAY)
     t = next(p for p in a["parts"] if p["key"] == "talents")
     assert t["target"] == "levelling" and t["score"] == 1.0 and t["of"] == 36
-    assert cm.describe("Warrior", "Protection", 45, today=TODAY)["build"]["target"] is None
+    # Asked by spec before 60, the level-60 tank build shows beside the levelling one it scores
+    # against (coaching step 5, F31); without a role spec asked, none (tests/test_tools_carry_kb.py).
+    target = cm.describe("Warrior", "Protection", 45, today=TODAY)["build"]["target"]
+    assert target["level"] == 60 and target["role"] == "tank" and target["beside_levelling"]
 
 
 def test_a_role_spec_without_a_sourced_build_has_no_target_yet(weeks):
