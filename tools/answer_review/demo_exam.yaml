@@ -1,0 +1,562 @@
+# The demo validation (docs/evaluation.md, "The demo validation"): the questions a player of each of the eight
+# demo characters asks, answered with the MCP (one stack on the roster) and without it (an agent with only that
+# character's raw events and the web), graded side by side on coach_exam.yaml's rubric. Run with demo_exam.py;
+# never in CI: it needs models.
+#
+# The roster is tools/fixtures/generate.py demo_roster shifted so the last evening is `end_day` (what
+# site/scripts/build-demo.sh builds; the pinned archive it downloads is the 3D art, which no question needs).
+# `clock` is the stack's now and the date both sides answer at.
+#
+# Per question: `topic` (leveling, endgame, gear, talents, professions, gold, dungeons, pvp, raid, alts), `q`
+# (the player's words), `expect` (what a good answer covers; a yardstick for the grader, not a fact: the sources
+# win), `calls` (what the MCP side runs, in order; the runner adds `char` to every tool that takes one).
+# The level, class, spec, professions and zone of each character are the roster's (tools/fixtures/roster.py)
+# at end_day.
+
+end_day: "2026-12-05"
+clock: "2026-12-06T10:00:00+00:00"
+
+characters:
+  - name: Sleetpin-Rimefang
+    short: Sleetpin
+    level: 10
+    class: MAGE
+    spec: Frost
+    race: Troll
+    faction: Horde
+    professions: [Tailoring 50, Enchanting 50]
+    zone: Durotar
+    questions:
+      - id: sleetpin.leveling
+        topic: leveling
+        q: "I'm level 10 in Durotar. Where do I quest next, and how long to 20 at my pace?"
+        expect: "Next zone for a level 10 Horde character, the route order, the time to 20 from the character's own pace and rested XP."
+        calls:
+          - {tool: character_summary}
+          - {tool: next_step}
+          - {tool: plan_session, args: {hours: 2}}
+          - {tool: levels}
+          - {tool: route_reference, args: {level: 10}}
+      - id: sleetpin.talents
+        topic: talents
+        q: "Where do my first talent points go as a Frost mage, and which spells do I train next?"
+        expect: "First Frost talents in order, the next trainer spells and their cost and level, said for Forever's talent rules."
+        calls:
+          - {tool: class_guide}
+          - {tool: talent_changes}
+          - {tool: rules_in_force, args: {class: MAGE, spec: Frost, level: 10}}
+      - id: sleetpin.gear
+        topic: gear
+        q: "Is my gear OK, and is a wand worth buying now?"
+        expect: "What is worn against what is in reach at 10-15, a wand (made by Enchanting or bought), with price and place."
+        calls:
+          - {tool: gear}
+          - {tool: gear, args: {options: true}}
+          - {tool: inventory, args: {limit: 50}}
+      - id: sleetpin.professions
+        topic: professions
+        q: "I have Tailoring and Enchanting at 50. Is that a good pair for a mage, and what do I do with them?"
+        expect: "Fit of the pair for a mage, the next recipes, where to get cloth, what they cost in gold and time."
+        calls:
+          - {tool: professions}
+          - {tool: professions, args: {profession: Tailoring}}
+          - {tool: professions, args: {profession: Enchanting}}
+      - id: sleetpin.dungeons
+        topic: dungeons
+        q: "When can I run my first dungeon, and which one?"
+        expect: "The first Horde dungeon in reach, its level range, where its entrance is, the quests to take."
+        calls:
+          - {tool: dungeons, args: {options: true}}
+          - {tool: kb_search, args: {query: "Ragefire Chasm level quests"}}
+      - id: sleetpin.pvp
+        topic: pvp
+        q: "Can I do battlegrounds at 10? Is it worth it while levelling?"
+        expect: "Whether a level 10-19 bracket exists on Forever, what it gives (honor, XP), against questing time."
+        calls:
+          - {tool: plan_session, args: {hours: 2, context: pvp}}
+          - {tool: news, args: {category: pvp}}
+          - {tool: kb_search, args: {query: "battleground level bracket 10 19"}}
+      - id: sleetpin.gold
+        topic: gold
+        q: "How do I make some gold at level 10?"
+        expect: "Gold from the character's own play and professions, what to sell or keep, with amounts."
+        calls:
+          - {tool: mount_goal}
+          - {tool: prices, args: {sort: highest_price, limit: 20}}
+          - {tool: kb_search, args: {query: "make gold low level"}}
+
+  - name: Valeleaf-Quickwing
+    short: Valeleaf
+    level: 16
+    class: ROGUE
+    spec: Combat
+    race: Skyborne
+    faction: Alliance
+    professions: [Skinning 80, Leatherworking 80]
+    zone: Loch Modan
+    questions:
+      - id: valeleaf.leveling
+        topic: leveling
+        q: "I'm 16 in Loch Modan. What should I do with two hours tonight?"
+        expect: "A two-hour plan from the character's pace and quest state: zone, quests, a dungeon if in reach, the XP it gives."
+        calls:
+          - {tool: character_summary}
+          - {tool: next_step}
+          - {tool: plan_session, args: {hours: 2}}
+          - {tool: next_moves}
+      - id: valeleaf.race
+        topic: talents
+        q: "I'm a Skyborne rogue. What does my race change, and is Combat right for levelling?"
+        expect: "Forever's Skyborne race and its racials as sources state them, the Combat leveling build, Forever balance changes in force."
+        calls:
+          - {tool: class_guide}
+          - {tool: class_meta, args: {spec: Combat}}
+          - {tool: kb_search, args: {query: "Skyborne racial"}}
+          - {tool: rules_in_force, args: {class: ROGUE, spec: Combat, level: 16}}
+      - id: valeleaf.gear
+        topic: gear
+        q: "Which weapon upgrades should I chase before 20?"
+        expect: "Weapon upgrades in reach (quest rewards, Deadmines, crafted, auction house), with where, price or drop."
+        calls:
+          - {tool: gear}
+          - {tool: gear, args: {options: true}}
+          - {tool: inventory, args: {limit: 50}}
+      - id: valeleaf.dungeons
+        topic: dungeons
+        q: "I ran the Deadmines once. Should I run it again or go to the next dungeon?"
+        expect: "Its own runs from the data, the drops still worth having, the next dungeon by level and travel, against questing XP."
+        calls:
+          - {tool: dungeons}
+          - {tool: dungeons, args: {options: true}}
+          - {tool: deaths, args: {limit: 20}}
+      - id: valeleaf.professions
+        topic: professions
+        q: "Skinning and Leatherworking at 80: keep going or switch?"
+        expect: "What the pair gives a rogue, the next recipes, where to skin at this level, the gold side."
+        calls:
+          - {tool: professions}
+          - {tool: professions, args: {profession: Leatherworking}}
+          - {tool: kb_search, args: {query: "skinning leather farm level 15 20"}}
+      - id: valeleaf.gold
+        topic: gold
+        q: "How much gold should I save before 20, and what for?"
+        expect: "The costs ahead (trainer spells, skills), the character's gold and income, what to sell."
+        calls:
+          - {tool: mount_goal}
+          - {tool: character_summary}
+          - {tool: prices, args: {sort: highest_price, limit: 20}}
+      - id: valeleaf.pvp
+        topic: pvp
+        q: "Is a rogue twink at 19 a thing here, and would you do it?"
+        expect: "The 10-19 bracket on Forever, what a twink needs, the cost, against levelling on."
+        calls:
+          - {tool: gear, args: {mode: pvp}}
+          - {tool: news, args: {category: pvp}}
+          - {tool: kb_search, args: {query: "battleground bracket twink"}}
+
+  - name: Duskwick-Cinderbell
+    short: Duskwick
+    level: 23
+    class: WARLOCK
+    spec: Affliction
+    race: Undead
+    faction: Horde
+    professions: [Tailoring 115, Enchanting 115]
+    zone: Hillsbrad Foothills
+    questions:
+      - id: duskwick.leveling
+        topic: leveling
+        q: "I'm 23 in Hillsbrad. Plan my next three hours."
+        expect: "A three-hour plan: zone, quests, travel, the XP it gives from the character's pace."
+        calls:
+          - {tool: character_summary}
+          - {tool: next_step}
+          - {tool: plan_session, args: {hours: 3}}
+          - {tool: zones, args: {limit: 10}}
+      - id: duskwick.talents
+        topic: talents
+        q: "Affliction or Demonology for levelling, and which pet should I use?"
+        expect: "The levelling build, the pet for each situation, the Forever balance changes in force for warlocks."
+        calls:
+          - {tool: class_guide}
+          - {tool: class_meta, args: {spec: Affliction}}
+          - {tool: talent_changes}
+          - {tool: rules_in_force, args: {class: WARLOCK, spec: Affliction, level: 23}}
+      - id: duskwick.gear
+        topic: gear
+        q: "What should I wear next, and can I make it myself with Tailoring?"
+        expect: "Upgrades in reach, which ones Tailoring makes at 115-150, the materials and their price."
+        calls:
+          - {tool: gear}
+          - {tool: gear, args: {options: true}}
+          - {tool: professions, args: {profession: Tailoring}}
+      - id: duskwick.dungeons
+        topic: dungeons
+        q: "Which dungeons should I run between 23 and 30?"
+        expect: "The Horde dungeons in reach, with level ranges, travel, quests and the drops for a warlock."
+        calls:
+          - {tool: dungeons}
+          - {tool: dungeons, args: {options: true}}
+      - id: duskwick.professions
+        topic: professions
+        q: "How do I level Enchanting without going broke?"
+        expect: "The next Enchanting steps, the materials, disenchanting own drops, what it costs."
+        calls:
+          - {tool: professions, args: {profession: Enchanting}}
+          - {tool: professions, args: {profession: Enchanting, compare_sales: true}}
+          - {tool: prices, args: {item: "Strange Dust"}}
+      - id: duskwick.deaths
+        topic: leveling
+        q: "Why do I keep dying?"
+        expect: "The character's own deaths (where, what killed it, how many), the cause, a change to make."
+        calls:
+          - {tool: deaths}
+          - {tool: kb_rule, args: {name: mobs.outdoor_damage}}
+      - id: duskwick.alts
+        topic: alts
+        q: "Which of my other characters should feed this one with materials?"
+        expect: "The account's other characters and their professions, what each could send."
+        calls:
+          - {tool: character_summary}
+          - {tool: kb_search, args: {query: "alt professions support main"}}
+
+  - name: Flintstep-Thunderhoof
+    short: Flintstep
+    level: 29
+    class: SHAMAN
+    spec: Enhancement
+    race: Tauren
+    faction: Horde
+    professions: [Herbalism 145, Alchemy 145]
+    zone: Thousand Needles
+    questions:
+      - id: flintstep.leveling
+        topic: leveling
+        q: "I'm 29 in Thousand Needles. What do I do tonight to level fastest?"
+        expect: "A plan from the character's pace and quest state, the zone after Thousand Needles, XP numbers."
+        calls:
+          - {tool: character_summary}
+          - {tool: next_step}
+          - {tool: plan_session, args: {hours: 2}}
+          - {tool: next_moves}
+      - id: flintstep.talents
+        topic: talents
+        q: "When do I get Stormstrike, and what should my weapon be until then?"
+        expect: "The talent path to Stormstrike, the two-hand weapon question, the Forever shaman changes in force."
+        calls:
+          - {tool: class_guide}
+          - {tool: class_meta, args: {spec: Enhancement}}
+          - {tool: rules_in_force, args: {class: SHAMAN, spec: Enhancement, level: 29}}
+          - {tool: gear, args: {setup: twohand}}
+      - id: flintstep.gear
+        topic: gear
+        q: "What is my weakest piece and how do I replace it?"
+        expect: "The weakest slot from the character's gear, the replacement with where and what it costs."
+        calls:
+          - {tool: gear}
+          - {tool: gear, args: {options: true}}
+          - {tool: inventory, args: {limit: 50}}
+      - id: flintstep.professions
+        topic: professions
+        q: "Herbalism and Alchemy at 145: what should I make, and where do I pick herbs at my level?"
+        expect: "Next Alchemy recipes, the herbs for them, where to pick at 29, what to keep for leveling."
+        calls:
+          - {tool: professions}
+          - {tool: professions, args: {profession: Alchemy}}
+          - {tool: professions, args: {profession: Herbalism}}
+      - id: flintstep.gold
+        topic: gold
+        q: "Will I have the gold for my mount at 40?"
+        expect: "The mount and riding cost on Forever, the character's gold and rate, the gap and how to close it."
+        calls:
+          - {tool: mount_goal}
+          - {tool: kb_rule, args: {name: riding.apprentice}}
+          - {tool: prices, args: {sort: highest_price, limit: 20}}
+      - id: flintstep.dungeons
+        topic: dungeons
+        q: "Should I go back to Razorfen Kraul or move on to Scarlet Monastery?"
+        expect: "The character's own runs, the level fit, travel from Thousand Needles, the drops for an Enhancement shaman."
+        calls:
+          - {tool: dungeons}
+          - {tool: dungeons, args: {options: true}}
+      - id: flintstep.pvp
+        topic: pvp
+        q: "Is Warsong Gulch at 29 worth my time?"
+        expect: "The 20-29 bracket on Forever, what it gives (honor, XP, rewards), against questing."
+        calls:
+          - {tool: plan_session, args: {hours: 2, context: pvp}}
+          - {tool: news, args: {category: pvp}}
+
+  - name: Flintwick-Bearhide
+    short: Flintwick
+    level: 34
+    class: HUNTER
+    spec: Beast Mastery
+    race: Dwarf
+    faction: Alliance
+    professions: [Skinning 170, Leatherworking 170]
+    zone: Stranglethorn Vale
+    questions:
+      - id: flintwick.leveling
+        topic: leveling
+        q: "I'm 34 in Stranglethorn. Plan my next two hours."
+        expect: "A two-hour plan from the character's pace: quests, travel, the XP it gives."
+        calls:
+          - {tool: character_summary}
+          - {tool: next_step}
+          - {tool: plan_session, args: {hours: 2}}
+      - id: flintwick.pet
+        topic: talents
+        q: "Is my bear the right pet for levelling, or should I tame something else?"
+        expect: "The pet's role, the better pets in reach, where to tame them, the Forever hunter changes in force."
+        calls:
+          - {tool: class_guide}
+          - {tool: class_meta, args: {spec: "Beast Mastery"}}
+          - {tool: rules_in_force, args: {class: HUNTER, spec: "Beast Mastery", level: 34}}
+      - id: flintwick.gear
+        topic: gear
+        q: "Which bow or gun should I aim for before 40?"
+        expect: "Ranged upgrades in reach, with where, drop or price, against what is worn."
+        calls:
+          - {tool: gear}
+          - {tool: gear, args: {options: true}}
+          - {tool: inventory, args: {limit: 50}}
+      - id: flintwick.mount
+        topic: gold
+        q: "I want my mount at 40. Can I afford it, and what should I sell?"
+        expect: "Mount and riding cost on Forever, the character's gold, its rate, leather to sell with prices."
+        calls:
+          - {tool: mount_goal}
+          - {tool: professions, args: {profession: Leatherworking, compare_sales: true}}
+          - {tool: prices, args: {sort: highest_price, limit: 20}}
+      - id: flintwick.professions
+        topic: professions
+        q: "Leatherworking at 170: what can I make for myself, and where do I skin?"
+        expect: "Mail and leather recipes a hunter wears, materials, where to skin at 34."
+        calls:
+          - {tool: professions, args: {profession: Leatherworking}}
+          - {tool: professions, args: {profession: Skinning}}
+      - id: flintwick.dungeons
+        topic: dungeons
+        q: "Which Scarlet Monastery wings should I run, and in which order?"
+        expect: "The wings' level ranges, the character's own runs, the drops for a hunter, the travel."
+        calls:
+          - {tool: dungeons}
+          - {tool: dungeons, args: {options: true}}
+      - id: flintwick.alts
+        topic: alts
+        q: "My other characters: who should make what for whom?"
+        expect: "The account's characters and professions, the trades between them that help this one."
+        calls:
+          - {tool: character_summary}
+          - {tool: kb_search, args: {query: "alt professions support main"}}
+
+  - name: Mossbranch-Fernshade
+    short: Mossbranch
+    level: 39
+    class: DRUID
+    spec: Feral Combat
+    race: Night Elf
+    faction: Alliance
+    professions: [Skinning 195, Leatherworking 195]
+    zone: Dustwallow Marsh
+    questions:
+      - id: mossbranch.leveling
+        topic: leveling
+        q: "I'm 39 in Dustwallow. What gets me to 40 tonight, and what changes at 40?"
+        expect: "The XP left to 40, the plan, what level 40 opens (mount, spells, gear types) on Forever."
+        calls:
+          - {tool: character_summary}
+          - {tool: next_step}
+          - {tool: plan_session, args: {hours: 2}}
+          - {tool: levels, args: {from_level: 30}}
+      - id: mossbranch.mount
+        topic: gold
+        q: "Can I buy my riding skill at 40, and how much will it cost?"
+        expect: "Forever's riding rule and price, the character's gold, the gap, Travel Form as the druid's alternative."
+        calls:
+          - {tool: mount_goal}
+          - {tool: kb_rule, args: {name: riding.apprentice}}
+      - id: mossbranch.talents
+        topic: talents
+        q: "Cat or bear for levelling, and which talents next?"
+        expect: "The form for solo levelling, the next talents, the Forever druid changes in force."
+        calls:
+          - {tool: class_guide}
+          - {tool: class_meta, args: {spec: "Feral Combat"}}
+          - {tool: talent_changes}
+          - {tool: rules_in_force, args: {class: DRUID, spec: "Feral Combat", level: 39}}
+      - id: mossbranch.gear
+        topic: gear
+        q: "What gear upgrades should I chase for feral before 45?"
+        expect: "Agility and strength upgrades in reach, with where, drop or price."
+        calls:
+          - {tool: gear}
+          - {tool: gear, args: {options: true}}
+      - id: mossbranch.dungeons
+        topic: dungeons
+        q: "Uldaman, Scarlet Monastery or Zul'Farrak next?"
+        expect: "Level fit, the character's own runs, travel from Dustwallow, the drops and quests."
+        calls:
+          - {tool: dungeons}
+          - {tool: dungeons, args: {options: true}}
+      - id: mossbranch.professions
+        topic: professions
+        q: "Is Leatherworking worth keeping on a feral druid, or should I swap for gold?"
+        expect: "What Leatherworking makes for a feral druid, the gold from Skinning, the cost of a swap."
+        calls:
+          - {tool: professions}
+          - {tool: professions, args: {profession: Leatherworking, compare_sales: true}}
+      - id: mossbranch.pvp
+        topic: pvp
+        q: "Should I try Arathi Basin or Warsong at 39?"
+        expect: "The battlegrounds open at 39 on Forever and their brackets, what they give, against questing to 40."
+        calls:
+          - {tool: plan_session, args: {hours: 2, context: pvp}}
+          - {tool: gear, args: {mode: pvp}}
+          - {tool: news, args: {category: pvp}}
+
+  - name: Hesta-Bellforge
+    short: Hesta
+    level: 53
+    class: PALADIN
+    spec: Retribution
+    race: Human
+    faction: Alliance
+    professions: [Mining 265, Blacksmithing 265]
+    zone: Un'Goro Crater
+    questions:
+      - id: hesta.leveling
+        topic: leveling
+        q: "I'm 53 in Un'Goro. Plan my way to 60 this week, about three hours a night."
+        expect: "A day-by-day plan from the character's pace, zones after Un'Goro, dungeons that fit, the hours to 60."
+        calls:
+          - {tool: character_summary}
+          - {tool: next_step}
+          - {tool: plan_session, args: {hours: 15, constraints: "about three hours a night for five nights; reach 60"}}
+          - {tool: levels, args: {from_level: 45}}
+      - id: hesta.talents
+        topic: talents
+        q: "Retribution until 60, then what for raids?"
+        expect: "The Ret build, the raid role a paladin takes, the dual spec rule and cost on Forever, balance changes in force."
+        calls:
+          - {tool: class_guide}
+          - {tool: class_meta, args: {spec: Retribution}}
+          - {tool: rules_in_force, args: {class: PALADIN, spec: Retribution, level: 53}}
+          - {tool: kb_search, args: {query: "dual specialization cost"}}
+      - id: hesta.gear
+        topic: gear
+        q: "Which two-handers should I aim for at 55 to 60?"
+        expect: "Two-handed weapons in reach (dungeon drops, Blacksmithing, quests), with where and odds or price."
+        calls:
+          - {tool: gear, args: {setup: twohand}}
+          - {tool: gear, args: {options: true}}
+          - {tool: professions, args: {profession: Blacksmithing}}
+      - id: hesta.professions
+        topic: professions
+        q: "Blacksmithing at 265: weaponsmith or armorsmith, and how do I reach 300?"
+        expect: "The specialisation choice and its quest, the recipes to 300, materials and their cost."
+        calls:
+          - {tool: professions, args: {profession: Blacksmithing, target: 300}}
+          - {tool: professions, args: {profession: Mining}}
+          - {tool: kb_search, args: {query: "weaponsmith armorsmith specialization quest"}}
+      - id: hesta.dungeons
+        topic: dungeons
+        q: "Which dungeons between 53 and 60, and which ones start attunements?"
+        expect: "Dungeons in reach, the character's own runs, which carry attunement or key quests, travel."
+        calls:
+          - {tool: dungeons}
+          - {tool: dungeons, args: {options: true}}
+          - {tool: kb_search, args: {query: "attunement quest start before 60"}}
+      - id: hesta.gold
+        topic: gold
+        q: "I need gold for my epic mount at 60. How far am I?"
+        expect: "The epic mount cost on Forever (and the paladin charger quest), the character's gold and rate, the plan."
+        calls:
+          - {tool: mount_goal}
+          - {tool: kb_search, args: {query: "paladin charger epic mount quest"}}
+          - {tool: prices, args: {sort: highest_price, limit: 20}}
+      - id: hesta.pvp
+        topic: pvp
+        q: "Should I start battlegrounds now or wait for 60?"
+        expect: "The 50-59 bracket on Forever, honor and reputation, against levelling time."
+        calls:
+          - {tool: plan_session, args: {hours: 3, context: pvp}}
+          - {tool: news, args: {category: pvp}}
+
+  - name: Brakka-Ironvale
+    short: Brakka
+    level: 60
+    class: WARRIOR
+    spec: Arms
+    race: Orc
+    faction: Horde
+    professions: [Mining 300, Blacksmithing 300]
+    zone: Eastern Plaguelands
+    questions:
+      - id: brakka.endgame
+        topic: endgame
+        q: "I'm 60. What should I do with three hours tonight?"
+        expect: "A max-level plan from the character's state: dungeons, gear, attunements, gold, in order with time."
+        calls:
+          - {tool: character_summary}
+          - {tool: next_moves}
+          - {tool: plan_session, args: {hours: 3, context: max-level-pve}}
+      - id: brakka.raid
+        topic: raid
+        q: "How do I get ready for the raids? Attunements, gear, consumables."
+        expect: "The raids open on Forever and their dates, attunements to start, pre-raid gear, consumables, Forever rules in force."
+        calls:
+          - {tool: gear, args: {mode: pve}}
+          - {tool: rules_in_force, args: {class: WARRIOR, spec: Arms, level: 60, mode: pve}}
+          - {tool: kb_search, args: {query: "raid attunement Onyxia Molten Core"}}
+          - {tool: news, args: {since: "2026-11-15"}}
+      - id: brakka.talents
+        topic: talents
+        q: "Arms or Fury for raids, and do I need a tank spec?"
+        expect: "The raid spec for a warrior on Forever, dual spec rule and cost, balance changes in force."
+        calls:
+          - {tool: class_meta, args: {spec: Arms}}
+          - {tool: class_meta, args: {spec: Fury}}
+          - {tool: talent_changes}
+          - {tool: kb_search, args: {query: "dual specialization cost"}}
+      - id: brakka.gear
+        topic: gear
+        q: "Which dungeon drops give me the biggest gear jump?"
+        expect: "The weakest slots and the drops that fill them, with dungeon, boss and odds."
+        calls:
+          - {tool: gear, args: {mode: pve, options: true}}
+          - {tool: dungeons}
+          - {tool: dungeons, args: {options: true}}
+      - id: brakka.professions
+        topic: professions
+        q: "Mining and Blacksmithing at 300: what pays now, and what should I craft for myself?"
+        expect: "Crafts that sell with prices, recipes for the character's own gear, Thorium and Dark Iron sources."
+        calls:
+          - {tool: professions, args: {profession: Blacksmithing, compare_sales: true}}
+          - {tool: professions, args: {profession: Mining}}
+          - {tool: prices, args: {sort: highest_price, limit: 20}}
+      - id: brakka.pvp
+        topic: pvp
+        q: "I want to do battlegrounds at 60. How do I get ready?"
+        expect: "The 60 bracket, honor and rank rules on Forever, PvP gear, a plan."
+        calls:
+          - {tool: plan_session, args: {hours: 3, context: pvp}}
+          - {tool: gear, args: {mode: pvp, pvp: true}}
+          - {tool: kb_search, args: {query: "battleground honor rank level 60"}}
+          - {tool: news, args: {category: pvp}}
+      - id: brakka.gold
+        topic: gold
+        q: "How do I make gold at 60 for my epic mount and consumables?"
+        expect: "The character's gold and rate, the mount cost, gold sources that fit a Mining and Blacksmithing warrior."
+        calls:
+          - {tool: mount_goal}
+          - {tool: professions, args: {profession: Mining, compare_sales: true}}
+          - {tool: kb_search, args: {query: "make gold level 60 warrior"}}
+      - id: brakka.alts
+        topic: alts
+        q: "Which of my alts should I level next to help this warrior raid?"
+        expect: "The account's characters, their levels and professions, the one that helps most (flasks, enchants), the time it takes."
+        calls:
+          - {tool: character_summary}
+          - {tool: kb_search, args: {query: "Herbalism Alchemy flasks raid"}}

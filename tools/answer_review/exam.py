@@ -63,7 +63,7 @@ def start(stack: Path, a) -> subprocess.Popen:
     return proc
 
 
-async def ask(stack: Path, questions: list[dict], names: dict, wait_s: float) -> None:
+async def ask(stack: Path, questions: list[dict], names: dict, wait_s: float, prefix: str = "exam-") -> None:
     sys.path.insert(0, str(KIT))
     import call
     from fastmcp import Client
@@ -71,7 +71,7 @@ async def ask(stack: Path, questions: list[dict], names: dict, wait_s: float) ->
     info = json.loads((stack / "stack.json").read_text(encoding="utf-8"))
     async with Client(info["mcp"]) as c:
         for q in questions:
-            agent = f"exam-{q['id']}"
+            agent = f"{prefix}{q['id']}"
             call.log(stack, agent, {"kind": "question", "qid": q["id"], "text": q["q"]})
             for step in q.get("calls") or []:
                 args = fill(step.get("args") or {}, names)
