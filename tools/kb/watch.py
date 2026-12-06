@@ -289,14 +289,18 @@ MOVED = ("This run landed the value it sampled; upstream published a newer one a
 
 
 def red_kinds(did: dict, why: dict | None = None, landed: list[str] | None = None) -> list[str]:
-    """The kinds left with an issue that waits for a person: opened or edited,
-    unless this run landed the kind and nothing refused it (`why` empty), where
-    upstream only moved after the run's sample (2026-11-28: ForeverDB.net
-    published again during the run, #370, a false red). A kind never landed,
-    or refused or failed (a reason in `why`), stays red: Polestar v0.4.2.1
-    sat unread in an issue on 2026-11-22."""
+    """The kinds whose refusal repeats: an issue an earlier run opened and this
+    run still couldn't close (`edited`), unless this run landed the kind and
+    nothing refused it (`why` empty), where upstream only moved after the run's
+    sample (2026-11-28: ForeverDB.net published again during the run, #370, a
+    false red). A refused kind stays out of the PR either way (the rest of the
+    PR lands) and its issue says why; a first refusal (`opened`) is not red:
+    the next run tries again, and only a second one asks a person (2026-12-06:
+    one ForeverDB.net download whose Recipes.lua didn't match its manifest,
+    while ForeverDB published, turned the run red although #548 landed).
+    Polestar v0.4.2.1 sat unread in an issue on 2026-11-22: a repeat is red."""
     why, landed = why or {}, landed or []
-    return [k for k, v in did.items() if v in ("opened", "edited") and (k in why or k not in landed)]
+    return [k for k, v in did.items() if v == "edited" and (k in why or k not in landed)]
 
 
 def report(state: dict, now: dict, was: dict, why: dict | None = None,
