@@ -21,6 +21,7 @@ _spec.loader.exec_module(refresh)
 
 SOURCE = ("Dungeon mobs now give no experience once they are trivial to the highest level player in the party, "
           "which stops boosting low characters through dungeons they could not survive alone.")
+QUOTE = "Dungeon mobs now give no experience once they are trivial"
 # Provenance, not KB text: `origin` names the cited item by its own title.
 NOT_TEXT = {"origin", "source_url", "sources", "url", "source_type", "date", "last_verified", "id"}
 
@@ -110,8 +111,9 @@ def test_the_refresh_pass_rewrites_a_copy_once_then_drops_it():
     copy_a = "Dungeon mobs now give no experience once they are trivial to the highest level player in the party."
     copy_b = "Fixed: dungeon mobs now give no experience once they are trivial to the highest level player."
     answers = [
-        {"statements": [{"topic": "xp", "text": copy_a, "confidence": "high", "supersedes": ""},
-                        {"topic": "xp", "text": copy_b, "confidence": "high", "supersedes": ""}]},
+        # Each with the page's own words: the refresh drops a proposal without them (kbfacts labels).
+        {"statements": [{"topic": "xp", "text": copy_a, "confidence": "high", "supersedes": "", "quote": QUOTE},
+                        {"topic": "xp", "text": copy_b, "confidence": "high", "supersedes": "", "quote": QUOTE}]},
         # The rewrite: the first restated, the second copied again.
         {"texts": [{"n": 0, "text": "A grey mob for the party's top level gives no XP to anyone."},
                    {"n": 1, "text": copy_b}]}]

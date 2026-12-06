@@ -275,7 +275,8 @@ def test_the_meta_pass_keeps_an_expiry_only_when_it_is_a_real_day():
 
     def rec(expires):
         p = {"item": 1, "topic": "levelling", "text": "Bonus experience runs this weekend.", "class": "",
-             "aspect": "", "spec": "", "confidence": "medium", "contradicts": "", "why": "", "expires": expires}
+             "aspect": "", "spec": "", "confidence": "medium", "contradicts": "", "why": "", "expires": expires,
+             "quote": "a weekend bonus"}
         return meta.to_records([p], [it], ALLOW, "2026-11-23", {}, {"n": 0})[0][0]
 
     assert rec("2026-11-24")["expires"] == "2026-11-24"

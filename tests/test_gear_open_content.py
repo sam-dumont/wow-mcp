@@ -102,14 +102,14 @@ def test_endgame_is_shut_unless_the_section_opens_it(ref):
 def test_an_announced_day_reopens_by_itself(ref):
     ony = {"kind": "drop", "instance_map": 249, "zone": 2159, "zone_name": "Onyxia's Lair", "npc": 10184,
            "label": "k"}
-    assert gear.closed_content(ony, "2026-12-08") == "Onyxia's Lair (raid, opens 2026-12-09)"
+    assert gear.closed_content(ony, "2026-12-08") == "Onyxia's Lair (raid, opens 9 Dec 2026, tomorrow)"
     assert gear.closed_content(ony, OPENING) is None
     q = {"kind": "quest", "quest": ONY_HEAD, "label": "k"}
     assert gear.closed_content(q, TODAY, zone(q)) and gear.closed_content(q, OPENING, zone(q)) is None
     # Forever's new raids: no loot in our data yet, so a drop shaped like one.
     for raid in ("Barrow Deeps", "Hyjal Summit"):
         drop = {"kind": "drop", "zone_name": raid, "npc": 1, "label": "k"}
-        assert gear.closed_content(drop, TODAY) == f"{raid} (raid, opens 2026-12-09)"
+        assert gear.closed_content(drop, TODAY).startswith(f"{raid} (raid, opens 9 Dec 2026, in ")
         assert gear.closed_content(drop, OPENING) is None
     # A raid nobody announced stays shut after the 9th.
     assert all(shut(ref, MC, OPENING)) and all(shut(ref, HEROISM, OPENING))

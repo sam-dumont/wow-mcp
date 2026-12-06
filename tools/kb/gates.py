@@ -18,6 +18,13 @@ started from) and checks:
   refused; every record cites its source (the schema);
 - multi-source: a new or changed list item or build has two sources, or
   `single_source` at low confidence, or an official page;
+- labels: a new or changed statement states its fact from its sources
+  (wowstats.analysis.kbfacts): every source carries the page's own words
+  (`quote`, found on the page read in this run) or, for a client table,
+  `query` and `result`; one resting on an official or client page quotes
+  it, so the "official" label is backed; no stored `label`, and a stored
+  `agree` is its sources' count (owner, 2026-12-06: "the goal is to cross
+  reference, not say I saw it in one source");
 - instructions: no text in the KB reads like an instruction aimed at an
   assistant ("ignore previous instructions", "you must now", a role or tool
   call marker, a prompt delimiter), and no invisible character
@@ -83,7 +90,7 @@ import allowed  # noqa: E402, I001 (tools/kb, beside this file)
 import sweep  # noqa: E402, I001
 import web  # noqa: E402
 
-from wowstats.analysis import kbschema, verbatim  # noqa: E402
+from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
 from wowstats.text import invisible  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -280,6 +287,35 @@ def multi_source_gate(base: dict[str, dict], head: dict[str, dict], allow: dict)
     return out
 
 
+def label_of(r: dict, allow: dict, sources: dict[str, str]) -> list[str]:
+    """Why a new or changed statement's label isn't backed by its sources."""
+    out = kbfacts.label_problems(r, allow)
+    for e in kbfacts.entries(r, allow):
+        if not e.get("quote"):
+            continue
+        if e["url"] not in sources:
+            out.append(f"{e['url']}: its quote can't be checked, the page wasn't read in this run")
+        elif not quoted_in(e["quote"], sources[e["url"]]):
+            out.append(f"{e['url']}: its quote is not on the page")
+    return out
+
+
+def quoted_in(quote: str, page: str) -> bool:
+    import refresh  # tools/kb, beside this file (loads the model's client only when it runs)
+
+    return refresh.quoted_in(quote, page)
+
+
+def label_gate(base: dict[str, dict], head: dict[str, dict], allow: dict, sources: dict[str, str]) -> list[str]:
+    was = {(name, key, json.dumps(r, sort_keys=True)) for name, key, r in records(base)}
+    out = []
+    for name, key, r in records(head):
+        if key != "statements" or (name, key, json.dumps(r, sort_keys=True)) in was:
+            continue
+        out += [f"labels: `{name}` {r.get('id')}: {w}" for w in label_of(r, allow, sources)]
+    return out
+
+
 def schema_of(doc: dict, key: str, r: dict, allow: dict, strict_type: bool = True) -> list[str]:
     """The schema's refusals of one record, its lane's shape included."""
     if key in ("statements", "contradictions"):
@@ -318,6 +354,8 @@ def record_problems(base: dict[str, dict], head: dict[str, dict], sources: dict[
         if kbschema.is_list_or_build(r, key):
             m = kbschema.multi_source(r, allow)
             whys += [f"multi-source: {m}"] if m else []
+        if key == "statements":
+            whys += [f"labels: {w}" for w in label_of(r, allow, sources)]
         hit = next((h for _, x in strings(r) if (h := instruction_shaped(x))), "")
         whys += [f"instructions: reads like an instruction to an assistant ({hit[:60]!r})"] if hit else []
         out += [(name, rid, w) for w in whys]
@@ -512,6 +550,7 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
     lic, checked = licence_gate(base, head, sources)
     refused += lic
     refused += multi_source_gate(base, head, allow)
+    refused += label_gate(base, head, allow, sources)
     # community.json too: the meta pass writes its one-line summaries.
     community = {"community.json": json.loads((kb_dir / "community.json").read_text(encoding="utf-8"))} \
         if (kb_dir / "community.json").exists() else {}
