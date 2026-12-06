@@ -17,12 +17,18 @@ guide and don't write SQL for it.
    - `gold`: quote its `line` as is (the total, against the purse); name what `unpriced` lists as having no
      price in our data. `craft_hours` is the casting time of the route (a transmute's cooldown counts), worth
      `time_copper` at `gold_per_hour_copper`, the player's income per online hour (`gold_per_hour_window`
-     recent or all_time); `time_ignored` says the route weighs gold only. `cash_before_first_sale_copper` is
-     what to buy before the first sale, `cash_peak_copper` the most out at once.
+     recent or all_time); `time_ignored` says the route weighs gold only. `cash_first_step_copper` is what the
+     first step costs, `cash_peak_copper` the most out at once; `cash_fit` names a recipe skipped to fit the
+     purse, `cash_short_copper` what is missing when no route fits.
    - `next_step`: the first thing to do, as is.
    - `route`: the crafts in order with their counts and skill ranges. A count covers bad luck (the expected
-     count plus half a standard deviation; `count_expected` is the mean). `sell_ah` of them go to the auction
-     house, `sell_vendor` to a vendor, for `resale_copper`. `why_incomplete` says where it stops.
+     count plus half a standard deviation; `count_expected` is the mean). The route counts `vendor_copper`, what
+     a vendor pays for the crafts; `ah_note` (`ah_could_copper`) is what the auction house could pay,
+     information only. `why_incomplete` says where it stops.
+   - `money_picks`: crafts to sell, apart from the route: `profit_per_craft_copper`, `crafts_per_day` (what
+     leaves the house a day, sold or expired, so at most, under `ah_can_take` and the purse) and
+     `gold_per_day_copper`; say each pick's `demand_from` (how many scan days its demand rests on);
+     `dropped_sparse` items had no two scans a day apart.
    - `route.learn`: every recipe to buy or train on the way, with where (`buy_at` vendor or ah) and its price.
    - `mats`: per material what is held (bags, bank), what to buy, and where the price comes from.
    - `trainer_ranks`: the next rank to train, its cost and the trainers (with their `wowhead` links).
