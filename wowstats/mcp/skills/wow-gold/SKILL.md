@@ -22,8 +22,14 @@ Use Auctionator scans for the character's ruleset and faction. Shared installs p
 5. Where the gold went: `character_summary`'s play has net, spent, income and the unexplained part, recent
    against earlier. By level or session: `query_metric` with `gold_moved_copper` (net), `gold_spent_copper`
    (training: measured on the purse, else the trainer's own price), `gold_income_copper`, `gold_quest_copper` and
-   `unexplained_gold_delta`; `spend_copper` by spend kind and basis splits the spending. Repairs, purchases, sales and
-   fares have no record: they are in the unexplained part, never a category.
+   `unexplained_gold_delta`; `spend_copper` by spend kind and basis splits the spending.
+   With ForeverDB_Helper installed, each window's by_source splits the purse by where the money came from or went
+   (vendor sales, vendor purchases and repairs, auction purchases and deposits, mail in, which holds auction sales,
+   training, flights, quest rewards, looted coin, no window open), with in, out, net and net per hour, and
+   by_source_adds_up says what the ledger missed. By level, week or session: `query_metric` with `ledger_copper`
+   by gold_source. What sold at the auction house, by item: auction_mail (ForeverDB's mail ledger, only with its
+   "Keep a profit and loss ledger from my mail" setting on; empty: say to turn it on). Without the helper,
+   repairs, purchases, sales and fares sit in the unexplained part, never a category.
 6. Training costs: `class_guide`'s `train` prices each rank and says whose price it is (`cost_from`,
    `cost_basis`: the trainer's window, Forever's list, or Classic's table as an upper bound).
 7. The WoW Token and whether a realm is up: `market`, only when the server lists it.
