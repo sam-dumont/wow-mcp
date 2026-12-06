@@ -1,13 +1,11 @@
 """tools/release/kb.py: whether a knowledge base refresh merged on main makes a
 stable patch release, which PRs count, and the line the release notes get;
-plus release.py's --kb-note on a copy of the real version files."""
+plus release.py's --kb-note."""
 
 from __future__ import annotations
 
-import datetime as dt
 import importlib.util
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -195,7 +193,7 @@ def test_the_note_counts_as_an_entry():
     p = release.decide(current=V("0.7.0"), pending="", tags={"v0.7.0"}, channel="stable", bump="patch",
                        kb_note="Knowledge base refresh (#12 watch).")
     assert (p.mode, str(p.version)) == ("prepare", "0.7.1")
-    with pytest.raises(release.Refused, match="nothing under"):
+    with pytest.raises(release.Refused, match="nothing merged"):
         release.decide(current=V("0.7.0"), pending="", tags={"v0.7.0"}, channel="stable", bump="patch")
 
 
@@ -205,25 +203,12 @@ def test_the_note_never_turns_a_tag_run_into_a_new_version():
     assert (p.mode, str(p.version)) == ("tag", "0.7.1")
 
 
-@pytest.fixture
-def tree(tmp_path):
-    for rel, *_ in release.TARGETS:
-        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / rel, tmp_path / rel)
-    (tmp_path / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n\n### Fixed\n\n- A bug.\n\n"
-                                           "## 0.7.0 (2026-11-20)\n\nOld.\n")
-    return tmp_path
+def test_the_notes_put_the_note_under_knowledge_base():
+    got = release.compose([("a" * 40, release.PR(7, "## Release note\n\nA fix."))],
+                          kb_note="Knowledge base refresh (#12 watch).\nmore")
+    assert got == "- A fix.\n\n### Knowledge base\n\n- Knowledge base refresh (#12 watch). more"
 
 
-def test_apply_puts_the_note_under_knowledge_base(tree):
-    release.apply(tree, V("0.7.1"), dt.date(2026, 11, 21), kb_note="Knowledge base refresh (#12 watch).\nmore")
-    text = (tree / "CHANGELOG.md").read_text()
-    assert release.body(text, "Unreleased") == ""
-    assert release.notes(tree, V("0.7.1")) == (
-        "### Fixed\n\n- A bug.\n\n### Knowledge base\n\n- Knowledge base refresh (#12 watch). more\n")
-
-
-def test_apply_with_the_note_alone(tree):
-    (tree / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n\n## 0.7.0 (2026-11-20)\n\nOld.\n")
-    release.apply(tree, V("0.7.1"), dt.date(2026, 11, 21), kb_note="Knowledge base refresh (#12 watch).")
-    assert release.notes(tree, V("0.7.1")) == "### Knowledge base\n\n- Knowledge base refresh (#12 watch).\n"
+def test_the_notes_with_the_note_alone():
+    assert release.compose([], kb_note="Knowledge base refresh (#12 watch).") == (
+        "### Knowledge base\n\n- Knowledge base refresh (#12 watch).")

@@ -139,7 +139,6 @@ const SECTIONS = [
     { src: "docs/security.md", label: "Security notes" },
   ] },
   { dir: "project", label: "Project", pages: [
-    { src: "CHANGELOG.md", slug: "changelog", label: "Changelog", meta: { description: "What changed in each version of wow-stats, and what to do when you upgrade." } },
     { src: "SECURITY.md", slug: "security", label: "Security policy", meta: { description: "How to report a security problem in wow-stats privately, which versions get fixes, and how to check what you run." } },
   ] },
   { dir: "contribute", label: "Contributing", pages: [

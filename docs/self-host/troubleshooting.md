@@ -8,7 +8,7 @@ A player on your server with an empty page or a missing part: send them
 off, or the game not having saved yet.
 
 **Help, in four steps:** find your message in the tables below; read the
-[changelog](../../CHANGELOG.md)'s "Upgrading" notes for the version you moved to;
+"Upgrading" part of the [release notes](https://github.com/sam-dumont/wow-mcp/releases) for the version you moved to;
 [search the issues](https://github.com/sam-dumont/wow-mcp/issues?q=is%3Aissue); then open one
 with the bug form. A security problem goes through [the security policy](../../SECURITY.md),
 never an issue.

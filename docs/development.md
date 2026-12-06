@@ -313,7 +313,7 @@ The manual's screenshots come from that demo, never from a real player:
 A value that has a source is never typed in a page: write its name in double curly braces
 (the names and the syntax are in `tools/docs_values.py`: the Polestar version, the app's
 version, the route hours), and the build fills it from `tools/polestar-tag`, `pyproject.toml` and `data/route-reference.json`.
-`release.py apply` freezes them in the CHANGELOG's section, so a release's notes keep its own.
+`release.py notes` fills them in a pull request's release note, so a release's notes keep its own values.
 `tests/test_docs_values.py` (in `make test`) fails on a typed Polestar version, route-hours
 figure, image version or seed count. GitHub shows the braces as they are: the site is the
 manual, the README carries no such value.
@@ -471,7 +471,7 @@ So a minor release goes like this, from `0.6.1`:
 A real run (`.github/workflows/release.yml`, its header has the detail):
 
 1. `tools/release/release.py plan` picks the version and refuses what makes
-   no sense, saying what to press instead: nothing under "Unreleased", a
+   no sense, saying what to press instead: nothing merged since the last version, a
    `bump` while a candidate series is open, a `channel` that doesn't match a
    version already prepared.
 2. `ci.yml` runs in full, and next to it the whole browser suite
@@ -482,8 +482,7 @@ A real run (`.github/workflows/release.yml`, its header has the detail):
    and each install step have their own timeout, and the browsers are cached
    per Playwright version. A dry run runs it too.
 3. The release commit: the version in `pyproject.toml`, `wowstats/__init__.py`,
-   `shipper/wow_stats.py`, `uv.lock` and the bug template, CHANGELOG.md's
-   "Unreleased" under `## X.Y.Z (date)`, and the shipper's signature in
+   `shipper/wow_stats.py`, `uv.lock` and the bug template, and the shipper's signature in
    `shipper/update-signature.json`. The `sign` job makes that one: it runs
    `tools/release/shipper_sign.py sign` on the same tree with the release key,
    the secret `SHIPPER_SIGNING_KEY` of the environment `shipper-signing`
@@ -499,7 +498,6 @@ A real run (`.github/workflows/release.yml`, its header has the detail):
    through a pull request,
    `Release X.Y.Z`, opened by the CI GitHub App so its checks run, and
    auto-merge squashes it when they pass. Its body is short: the version,
-   a link to CHANGELOG.md at that commit and the opening paragraph if the section starts with short prose,
    never the notes (0.7.0's were 108 kB; GitHub refuses a PR body over
    65,536 characters). A `release/vX.Y.Z` branch left by an interrupted run is
    replaced when it holds only that run's `Release X.Y.Z` commit; anything
@@ -507,10 +505,10 @@ A real run (`.github/workflows/release.yml`, its header has the detail):
 4. Both images for linux/amd64 and linux/arm64, from the merged commit:
    `ghcr.io/<owner>/wow-mcp:<version>` and `ghcr.io/<owner>/wow-mcp-render:<version>`,
    checked, attested and signed (below). No `latest` tag.
-5. The `v<version>` tag on that commit and the GitHub release: the
-   CHANGELOG section (a final also carries its candidates' sections; past
-   120,000 bytes it stops at a paragraph and links the rest) and each
-   image's `tag@digest` to pin.
+5. The `v<version>` tag on that commit and the GitHub release: the notes
+   (`release.py notes`, below; a final also carries its candidates' notes,
+   newest first; past 120,000 bytes they stop at a paragraph and link the
+   commits) and each image's `tag@digest` to pin.
 
 What an rc changes for the people running it: the shipper on their PCs
 updates itself to any higher version, candidates included, and a candidate
@@ -530,12 +528,19 @@ change since the last one made wrong, in one docs PR: the screenshots
 the recorded MCP session (`site/scripts/build-demo.sh --mcp-session`) and the videos
 (`demo/record.sh`, then `npm --prefix demo/video run render -- --publish`).
 
-Write the CHANGELOG as you merge, under
-"Unreleased": what changed for a player, then "Upgrading" with every
-changed variable, port, volume or route.
+The release notes live in [GitHub Releases](https://github.com/sam-dumont/wow-mcp/releases),
+written from each pull request's description (the template has both sections):
+"## Release note", one to three lines on what changed for a player or an operator, or "none";
+"## Upgrading", only when a variable, port, volume or route changes. At release time
+`release.py notes` reads those sections from every pull request merged since the previous `v*`
+tag (GitHub's API, the commits' associated pull requests), in merge order: the release note
+lines as bullets, the "Upgrading" parts under "### Upgrading". A pull request with "none" or no
+section is listed by number in a collapsed "Other changes" line, so nothing disappears
+silently. There was a CHANGELOG.md until 0.15.6: every pull request edited its "Unreleased"
+section, so the ones in flight conflicted on it constantly.
 
 An interrupted run (a build failed after the release PR merged) leaves main
-carrying an untagged version with an empty "Unreleased". Press again with
+carrying an untagged version with nothing merged after it. Press again with
 the same `channel` and `bump=auto`: it tags and publishes that version as
 it is. The same goes for a release PR made by hand
 (`uv run python tools/release/release.py apply X.Y.Z`, then a PR).
@@ -562,7 +567,7 @@ waits for that run and goes red when it fails.
   `kb.py note` builds it from the repository (`data/kb/watch.json` before
   and after, the changed lane files, a Polestar tag that is a plain
   version), never from a PR's title or body or a page's text. Whatever else
-  sits under "Unreleased" goes out in the same patch release.
+  merged since the last release goes out in the same patch release.
 - One kb-release run at a time, the newest waiting: a burst of merges makes
   one release per run that finds something unreleased on main as it is when
   it starts. A merge that lands while a release runs fails that run's "main
