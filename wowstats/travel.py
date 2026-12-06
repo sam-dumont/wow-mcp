@@ -62,19 +62,16 @@ def named(ids) -> list[dict]:
     return sorted(out, key=lambda r: (r["zone"] or "~", r["name"] or "~", r["id"]))
 
 
-def measured(ro) -> dict[tuple[int, int], dict]:
-    """(from node, to node) -> {median_s, n}: the character's own flights, taxi to land (the prep's spans,
-    detail "from>to"). A flight with a node missing is left out."""
-    if ro is None:
+def measured(ask) -> dict[tuple[int, int], dict]:
+    """(from node, to node) -> {median_s, n}: the character's own flights, taxi to land (the semantic
+    layer's flights). A flight with a node missing is left out."""
+    if ask is None:
         return {}
-    _, rows, _ = ro.run("SELECT detail, count(*) AS n, median(dur_s) AS s FROM spans "
-                        "WHERE kind = 'taxi' AND dur_s > 0 GROUP BY detail", 10_000)
-    out = {}
-    for detail, n, s in rows:
-        a, _, b = str(detail or "").partition(">")
-        if a.isdigit() and b.isdigit() and s is not None:
-            out[int(a), int(b)] = {"median_s": round(float(s)), "n": int(n)}
-    return out
+    rows = ask(metrics=["flights_landed", "flight_s_median"], group_by=["from_node", "to_node"])
+    return {(int(r["from_node"]), int(r["to_node"])): {"median_s": round(float(r["flight_s_median"])),
+                                                       "n": int(r["flights_landed"])}
+            for r in rows if r.get("from_node") is not None and r.get("to_node") is not None
+            and r.get("flight_s_median") is not None and r.get("flights_landed")}
 
 
 def nearest(map_id, x, y, side: str | None) -> dict | None:

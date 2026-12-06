@@ -201,3 +201,9 @@ def test_flight_paths_known_carry_their_client_names(demo):
     assert fp["known"] == len(ids) and sorted(n["id"] for n in fp["nodes"]) == ids
     assert all(n["name"] == travel.node(n["id"])["name"] for n in fp["nodes"])
     assert "flight_times" not in fp
+    # The measured times (the professions route's) are the layer's flights: the prep's taxi spans.
+    _, rows, _ = sem[1].run("SELECT detail, count(*), median(dur_s) FROM spans WHERE kind = 'taxi' AND dur_s > 0 "
+                            "GROUP BY detail", 10_000)
+    want = {tuple(int(x) for x in d.split(">")): {"median_s": round(s), "n": n} for d, n, s in rows
+            if all(x.isdigit() for x in d.split(">"))}
+    assert travel.measured(lambda **q: facts.ask(sem, **q)) == want

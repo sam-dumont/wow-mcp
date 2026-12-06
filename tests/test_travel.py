@@ -112,12 +112,13 @@ def test_the_route_says_what_isnt_known(ref):
 
 
 def test_measured_times_come_from_the_characters_flights():
-    class Ro:
-        def run(self, sql, n):
-            assert "spans" in sql and "taxi" in sql
-            return ["detail", "n", "s"], [("2>52", 3, 240.4), (">52", 1, 9.0), ("9>2", 1, None)], False
+    def ask(**q):
+        assert q == {"metrics": ["flights_landed", "flight_s_median"], "group_by": ["from_node", "to_node"]}
+        return [{"from_node": 2, "to_node": 52, "flights_landed": 3, "flight_s_median": 240.4},
+                {"from_node": None, "to_node": 52, "flights_landed": 1, "flight_s_median": 9.0},
+                {"from_node": 9, "to_node": 2, "flights_landed": 1, "flight_s_median": None}]
 
-    assert travel.measured(Ro()) == {(2, 52): {"median_s": 240, "n": 3}}
+    assert travel.measured(ask) == {(2, 52): {"median_s": 240, "n": 3}}
     assert travel.measured(None) == {}
 
 

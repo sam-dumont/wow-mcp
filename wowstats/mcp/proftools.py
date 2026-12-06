@@ -202,7 +202,7 @@ def _flights(ctx: T.Ctx, char: str, who: crafting.Who) -> None:
         return
     try:
         who.flight_nodes = set(state.known_nodes(m.ask))
-        who.flight_times = travel.measured(m.ro)
+        who.flight_times = travel.measured(m.ask)
     except Exception:  # noqa: BLE001 - the answer stands without the route; the log keeps the bug
         import logging  # noqa: PLC0415
 
