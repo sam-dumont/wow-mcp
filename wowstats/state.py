@@ -272,8 +272,11 @@ def known_nodes(ask) -> list[int]:
     return sorted(int(r["node_id"]) for r in rows if r.get("node_id") is not None and r.get("known_flight_nodes"))
 
 
-def flight_paths(ask, ro, data_on: str | None) -> dict:
-    """The flight paths known, by name (the client's TaxiNodes), and the character's measured flight times."""
+def flight_paths(ask, data_on: str | None) -> dict:
+    """The flight paths known, by name (the client's TaxiNodes). The measured flight times stay out: one
+    row per route flown grows with the play, and this block is never cut (docs/design/coaching.md,
+    decision 2), so they squeezed every advice answer (class_guide kept one talent pick of ten). A route
+    carries its own time where flown (the professions answer; the options' `travel` in step 4)."""
     from wowstats import travel
 
     ids = known_nodes(ask)
@@ -282,20 +285,17 @@ def flight_paths(ask, ro, data_on: str | None) -> dict:
         return {**out, "names": "unknown: data/travel-reference.json isn't installed"}
     out["nodes"] = travel.named(ids)
     out["names_src"] = travel.SRC_TAXI
-    times = travel.flight_times(travel.measured(ro))
-    out["flight_times"] = times or "none measured: no flight with its take-off and landing recorded"
-    out["time_src"] = "recorder (taxi to land): the median of the character's own flights, n = flights"
     return out
 
 
-def unlocks(ask, data_on: str | None, today: date, ro=None) -> dict:
+def unlocks(ask, data_on: str | None, today: date) -> dict:
     from wowstats.analysis import kb, kbfacts
 
     att = ask(metrics=["attunement_steps", "attunement_steps_done", "attunement_next_quest",
                        "attunement_next_min_level"], group_by=["attunement"])
     riding = _one(ask, metrics=["riding_rank"])
     dual = kb.static_rule("talents.dual_spec") or kb.static_rule("econ.dual_spec")
-    out = {"flight_paths": _part("flight_paths", flight_paths, ask, ro, data_on),
+    out = {"flight_paths": _part("flight_paths", flight_paths, ask, data_on),
            "attunements": [{"chain": a["attunement"], "done": a["attunement_steps_done"],
                             "steps": a["attunement_steps"],
                             **({"next_quest_id": a["attunement_next_quest"],
@@ -435,7 +435,7 @@ def build(sem, head: dict, today: date | None = None, now: float | None = None) 
             "calendar": _part("calendar", calendar, today, reset),
             "pace": _part("pace", pace, ask, sem, today, now, data_on),
             "reputations": _part("reputations", reputations, ask, data_on),
-            "unlocks": _part("unlocks", unlocks, ask, data_on, today, sem[1]),
+            "unlocks": _part("unlocks", unlocks, ask, data_on, today),
             "professions": _part("professions", professions, ask, data_on, now),
             "gold": _part("gold", gold, ask, sem, now, data_on)}
 

@@ -77,13 +77,6 @@ def measured(ro) -> dict[tuple[int, int], dict]:
     return out
 
 
-def flight_times(times: dict[tuple[int, int], dict]) -> list[dict]:
-    """The measured flights as rows with the nodes' names, most flown first."""
-    rows = [{"from": (node(a) or {}).get("name") or a, "to": (node(b) or {}).get("name") or b,
-             "from_id": a, "to_id": b, **t} for (a, b), t in times.items()]
-    return sorted(rows, key=lambda r: (-r["n"], str(r["from"]), str(r["to"])))
-
-
 def nearest(map_id, x, y, side: str | None) -> dict | None:
     """The flight path of `side` nearest to a spot (uiMap, map coordinates) in the same zone, else None."""
     best = None
