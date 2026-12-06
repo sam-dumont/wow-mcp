@@ -413,7 +413,8 @@ def t_kb_search(ctx: T.Ctx, args: dict) -> dict:
         drive.note_kb(_env(ctx), str(args["char"]).replace(" ", "-"))
     return {"query": q, **page, **T.page_info(offset, len(page["results"]), page["total"]),
             "note": "Each result carries its source (url, source_type, date, confidence, scope: forever or "
-                    "classic_fallback). Cite it; a Classic fallback is said to be one. kb_rule gives a static rule."}
+                    "classic_fallback). Cite it; a Classic fallback is said to be one. Say a fact's `label` (how "
+                    "its sources back it) and, for a dated one, `now` with its day. kb_rule gives a static rule."}
 
 
 def t_kb_rule(ctx: T.Ctx, args: dict) -> dict:
@@ -537,7 +538,9 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("kb_search", "Search the knowledge base",
            "Full-text search of the knowledge base (Forever client tables, Polestar's data and guides, the "
            "research catalogue, static rules). Every result has its source: url, source_type, date, confidence "
-           "and scope (forever or classic_fallback).",
+           "and scope (forever or classic_fallback); a sourced statement or rule also its `label` from its "
+           "sources together ('official', '3 guides agree', 'disputed: ...'), `agree`, `sources` with their "
+           "quotes, and `now` when its truth changes on a day.",
            S({"query": {"type": "string", "maxLength": 200, "description": "Words to search for."},
               "kind": {"type": "string", "maxLength": 20,
                        "description": "One kind of document (recipe for reagents and skill thresholds, vendor for "
@@ -550,9 +553,10 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
                                               "coverage."}},
              ("query",)), t_kb_search, writes="counts"),
     T.Tool("kb_rule", "A static game rule",
-           "One static rule the code uses (e.g. riding.apprentice, rested.accrual), with its value, source and "
-           "last_verified; `conflicts` holds any other lane's differing version. Lists the known names when the "
-           "name is unknown.",
+           "One static rule the code uses (e.g. riding.apprentice, rested.accrual), with its value as of today "
+           "(a dated rule says its next change: 'raids open 9 Dec 2026, in 3 days'), its `label` from its sources "
+           "together, `agree`, `sources` with their quotes, `disagree` and `outranked`, and last_verified; "
+           "`conflicts` holds any other lane's differing version. Lists the known names when the name is unknown.",
            S({"name": {"type": "string", "maxLength": 80,
                        "description": "The rule's name, e.g. riding.apprentice. Unknown: the answer lists the "
                                       "names."}}), t_kb_rule),

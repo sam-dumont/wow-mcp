@@ -245,10 +245,12 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
     answers = [{"statements": [
         {"item": 1, "topic": "priest", "text": "Shadowform gives 5% more shadow damage since the hotfix.",
          "class": "Priest", "aspect": "shift", "spec": "shadow", "confidence": "high", "contradicts": target["id"],
-         "why": "the KB says 0%."},
+         "why": "the KB says 0%.", "quote": "Shadow priests gain 5% more damage from Shadowform"},
         {"item": 2, "topic": "dungeons", "text": "Trivial dungeon mobs give no experience to the party.",
-         "class": "", "aspect": "standing", "spec": "Frost", "confidence": "high", "contradicts": "", "why": ""},
-        {"item": 2, "topic": "copy", "text": BODY, "class": "", "confidence": "high", "contradicts": "", "why": ""},
+         "class": "", "aspect": "standing", "spec": "Frost", "confidence": "high", "contradicts": "", "why": "",
+         "quote": "Dungeon mobs now give no experience once they are trivial"},
+        {"item": 2, "topic": "copy", "text": BODY, "class": "", "confidence": "high", "contradicts": "", "why": "",
+         "quote": "Dungeon mobs now give no experience"},
         {"item": 9, "topic": "x", "text": "From nowhere.", "class": "", "confidence": "low", "contradicts": "",
          "why": ""},
         {"item": 1, "topic": "x", "text": "Points at nothing.", "class": "", "confidence": "low",
@@ -256,7 +258,8 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
         # The copy gets one rewrite (wowstats.analysis.verbatim), checked again.
         {"texts": [{"n": 0, "text": "Mobs too low for the party's highest level grant no XP to anyone."}]},
         {"statements": [{"item": 1, "topic": "levelling", "text": "Open with the damage over time spell, finish "
-                         "with the wand.", "class": "", "confidence": "high", "contradicts": "", "why": ""}]}]
+                         "with the wand.", "class": "", "confidence": "high", "contradicts": "", "why": "",
+                         "quote": "Shadow Word: Pain first, then wand."}]}]
     client = Client(answers)
     out = meta.run(batch_news + [guide], client, cap=3.0, day="2026-11-23")
     doc = out["doc"]

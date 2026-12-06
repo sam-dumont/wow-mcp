@@ -44,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mechanics  # noqa: E402
 
 import web  # noqa: E402
-from wowstats.analysis import kbschema, verbatim  # noqa: E402
+from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 KB = ROOT / "data" / "kb"
@@ -77,7 +77,9 @@ one. If an existing statement is now wrong or incomplete because of the page, pr
 `supersedes` set to its id; otherwise `supersedes` is "". Skip what the knowledge base already says. Skip \
 cosmetic changes, store items, events without a rule, and anything the page only hints at. confidence: "high" \
 when the page states it plainly, "medium" when it needs reading between two lines of the page, never more. \
-For a numbered forum post, set `post_number` to its number; use 0 on other pages.
+For a numbered forum post, set `post_number` to its number; use 0 on other pages. \
+`quote`: the page's own words that state the fact, copied exactly, 15 words at most (the knowledge base checks \
+them against the page and refuses a statement whose quote is not there).
 scope: "forever". An empty list is a fine answer."""
 
 SCHEMA = {
@@ -93,8 +95,9 @@ SCHEMA = {
                     "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
                     "supersedes": {"type": "string"},
                     "post_number": {"type": "integer"},
+                    "quote": {"type": "string"},
                 },
-                "required": ["topic", "text", "confidence", "supersedes", "post_number"],
+                "required": ["topic", "text", "confidence", "supersedes", "post_number", "quote"],
                 "additionalProperties": False,
             },
         },
@@ -285,6 +288,16 @@ def refused_note(r: dict) -> str:
     return f"Refused proposal: {r['text']} ({r['why']})"
 
 
+def quoted_in(quote: str, page: str) -> bool:
+    """Whether `quote` is the page's own words: the same words in the same
+    order, case, spacing and curly quotes aside."""
+    def norm(t: str) -> str:
+        t = t.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+        return " ".join(t.lower().split())
+
+    return bool(quote.strip()) and norm(quote) in norm(page or "")
+
+
 def to_records(props: list[dict], page_url: str, page_key: str, allow: dict, day: str,
                known_ids: set[str], source: str = "", start: int = 0,
                posts: dict[int, str] | None = None) -> tuple[list[dict], list[dict]]:
@@ -302,10 +315,17 @@ def to_records(props: list[dict], page_url: str, page_key: str, allow: dict, day
             url, evidence = f"{page_url}/{post}", posts[post]
         text = " ".join(str(p.get("text") or "").split())[:600]
         conf = p.get("confidence") if p.get("confidence") in kbschema.CONFIDENCE else "low"
+        quote = " ".join(str(p.get("quote") or "").split())
         rec = {"id": f"refresh-{day}:{page_key}-{n}", "topic": str(p.get("topic") or "")[:80], "text": text,
-               "source_url": url, "source_type": kbschema.source_type(url, allow) or "", "date": day,
+               "source_url": url, "sources": [{"url": url, "date": day, "quote": quote}],
+               "source_type": kbschema.source_type(url, allow) or "", "date": day,
                "confidence": kbschema.cap(conf, kbschema.source_cap(url, allow)), "scope": "forever",
                "last_verified": day, "origin": "model proposal from the official page"}
+        rec["agree"] = kbfacts.corroborate(rec, allow)["agree"]
+        # The label "official" rests on this quote: it must be the page's own words (owner, 2026-12-06).
+        if not quote or not quoted_in(quote, evidence):
+            refused.append({**rec, "why": "its quote is not on the page" if quote else "no quote from the page"})
+            continue
         sup = str(p.get("supersedes") or "").strip()
         if sup:
             if sup not in known_ids:

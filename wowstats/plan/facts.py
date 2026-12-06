@@ -501,7 +501,7 @@ def mount_facts(knowledge) -> dict:
 
 
 def cite(r: dict) -> dict:
-    return {k: r.get(k) for k in ("name", "source_url", "source_type", "date", "confidence", "scope")}
+    return {k: r.get(k) for k in ("name", "source_url", "source_type", "date", "confidence", "scope", "label")}
 
 
 def metric_row(sem: tuple, q: dict) -> dict:

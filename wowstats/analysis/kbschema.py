@@ -126,7 +126,9 @@ def source_type(url: str, allow: dict) -> str | None:
 
 
 def urls(rec: dict) -> list[str]:
-    out = [rec.get("source_url")] + list(rec.get("sources") or [])
+    """Every URL a record cites: its source_url, then its `sources`, each a
+    URL or an object with `url` (wowstats.analysis.kbfacts)."""
+    out = [rec.get("source_url")] + [s.get("url") if isinstance(s, dict) else s for s in rec.get("sources") or []]
     seen, keep = set(), []
     for u in out:
         if isinstance(u, str) and u and u not in seen:
@@ -188,7 +190,7 @@ def check(rec: dict, allow: dict, strict_type: bool = True) -> list[str]:
         elif domain(u) not in allow:
             errs.append(f"{domain(u)} is not on the source allow-list (data/kb/sources.json)")
     if strict_type and rec.get("source_type"):
-        types = {v["type"] for v in allow.values()}
+        types = {v["type"] for v in allow.values()} | {p["type"] for v in allow.values() for p in v.get("paths") or []}
         want = source_type(rec.get("source_url") or "", allow)
         if rec["source_type"] not in types:
             errs.append(f"source_type {rec['source_type']!r} is not one of {', '.join(sorted(types))}")
@@ -210,9 +212,45 @@ def check(rec: dict, allow: dict, strict_type: bool = True) -> list[str]:
     for k in ("superseded_by", "supersedes"):
         if k in rec and not (isinstance(rec[k], str) and rec[k].strip()):
             errs.append(f"{k} is not a statement id")
+    errs += source_objects(rec)
+    from .kbfacts import dated_problems
+
+    errs += dated_problems(rec)
     top = best_cap(rec, allow)
     if top and rec.get("confidence") in CONFIDENCE and CONFIDENCE.index(rec["confidence"]) > CONFIDENCE.index(top):
         errs.append(f"confidence {rec['confidence']} is above what its sources allow ({top})")
+    return errs
+
+
+QUOTE_WORDS = 15  # the licence rule's longest quote (wowstats.analysis.verbatim.QUOTE_MAX)
+
+
+def source_objects(rec: dict) -> list[str]:
+    """Why a record's source objects are malformed: each is {url, date?,
+    quote?, query?, result?, covers?, stance?, says?} (wowstats.analysis.kbfacts)."""
+    from .kbfacts import SOURCE_KEYS
+
+    errs = []
+    for i, s in enumerate(rec.get("sources") or []):
+        if isinstance(s, str):
+            continue
+        if not isinstance(s, dict) or not isinstance(s.get("url"), str):
+            errs.append(f"sources[{i}] is neither a URL nor an object with a url")
+            continue
+        if extra := sorted(set(s) - set(SOURCE_KEYS)):
+            errs.append(f"sources[{i}] has unknown keys {extra} (type comes from the URL, never written)")
+        for k in ("quote", "says", "query", "result", "date"):
+            if k in s and not isinstance(s[k], str):
+                errs.append(f"sources[{i}].{k} is not text")
+        if isinstance(s.get("quote"), str) and len(s["quote"].split()) > QUOTE_WORDS:
+            errs.append(f"sources[{i}].quote is {len(s['quote'].split())} words ({QUOTE_WORDS} at most)")
+        if "covers" in s and not (isinstance(s["covers"], list) and s["covers"]
+                                  and all(isinstance(k, str) for k in s["covers"])):
+            errs.append(f"sources[{i}].covers is not a list of value keys")
+        if s.get("stance", "agree") not in ("agree", "disagree"):
+            errs.append(f"sources[{i}].stance {s['stance']!r} is not agree or disagree")
+        if s.get("stance") == "disagree" and not (s.get("says") and s.get("quote")):
+            errs.append(f"sources[{i}] disagrees without saying what (says) and quoting it (quote)")
     return errs
 
 

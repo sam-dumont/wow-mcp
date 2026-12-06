@@ -32,8 +32,10 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import web  # noqa: E402
+from wowstats.analysis import kbschema  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 KB = ROOT / "data" / "kb"
@@ -47,7 +49,7 @@ def cited(kb_dir: Path = KB) -> dict[str, list[str]]:
     out: dict[str, list[str]] = defaultdict(list)
 
     def add(rec: dict, rid: str) -> None:
-        for u in [rec.get("source_url")] + list(rec.get("sources") or []):
+        for u in kbschema.urls(rec):
             if isinstance(u, str) and u.startswith("https://") and rid not in out[u]:
                 out[u].append(rid)
 

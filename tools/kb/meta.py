@@ -71,7 +71,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import refresh  # noqa: E402, I001 (both tools/kb, beside this file)
 import web  # noqa: E402
 from wowstats import classmeta, endgame  # noqa: E402
-from wowstats.analysis import kbschema, verbatim  # noqa: E402
+from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 KB = ROOT / "data" / "kb"
@@ -113,6 +113,8 @@ If it contradicts an existing statement, set `contradicts` to that statement's i
 short sentence); otherwise both are "". `expires` (YYYY-MM-DD) is the last day the statement holds when the \
 item gives it one: a limited-time event or offer, a known issue with an announced fix day, something said to \
 hold "this week" (two weeks after the item's day); "" for a lasting rule. \
+`quote`: the item's own words that state the fact, copied exactly, 15 words at most (checked against the item; \
+a statement whose quote is not there is refused). \
 A tier list or ranking (specs for raids or dungeons, classes, dungeons, raids) is \
 the site's judgment: one statement per class it ranks, naming each spec's tier and role, with `class`, `aspect` \
 "standing" and `spec` "" when it covers the whole class, `topic` "class-meta"; a ranking of the dungeons or the \
@@ -218,9 +220,10 @@ SCHEMA = {
                     "contradicts": {"type": "string"},
                     "why": {"type": "string"},
                     "expires": {"type": "string"},
+                    "quote": {"type": "string"},
                 },
                 "required": ["item", "topic", "text", "class", "aspect", "spec", "confidence", "contradicts",
-                             "why", "expires"],
+                             "why", "expires", "quote"],
                 "additionalProperties": False,
             },
         },
@@ -526,10 +529,17 @@ def to_records(props: list[dict], batch: list[dict], allow: dict, day: str, know
         conf = kbschema.cap(conf, it["max_confidence"])
         conf = kbschema.cap(conf, kbschema.source_cap(it["url"], allow))
         counter["n"] += 1
+        quote = " ".join(str(p.get("quote") or "").split())
         rec = {"id": f"meta-{day}:{it['source']}-{counter['n']}", "topic": str(p.get("topic") or "")[:80],
-               "text": text, "source_url": it["url"], "source_type": it["source_type"], "date": it["date"],
+               "text": text, "source_url": it["url"],
+               "sources": [{"url": it["url"], "date": it["date"], "quote": quote}],
+               "source_type": it["source_type"], "date": it["date"],
                "confidence": conf, "scope": "forever", "last_verified": day,
                "origin": f"model proposal from {it['title'][:120]!r}"}
+        rec["agree"] = kbfacts.corroborate(rec, allow)["agree"]
+        if not quote or not refresh.quoted_in(quote, it["text"]):
+            refused.append({**rec, "why": "its quote is not in the item" if quote else "no quote from the item"})
+            continue
         # A lifetime (tools/kb/lifecycle.py drops it a week after): a real
         # day from the item's own day to a year on, else none.
         exp = str(p.get("expires") or "").strip()
@@ -568,8 +578,8 @@ def to_records(props: list[dict], batch: list[dict], allow: dict, day: str, know
             refused.append({**rec, "why": f"contradicts {cid!r}, which the knowledge base doesn't hold"})
             continue
         why = " ".join(str(p.get("why") or "").split())[:300]
-        against.append({**rec, "id": f"{rec['id']}:contradiction", "topic": rec["topic"],
-                        "text": f"{text} This contradicts {cid}" + (f": {why}" if why else "."),
+        against.append({**{k: v for k, v in rec.items() if k != "agree"}, "id": f"{rec['id']}:contradiction",
+                        "topic": rec["topic"], "text": f"{text} This contradicts {cid}" + (f": {why}" if why else "."),
                         "sources": [it["url"], known_src[cid]], "contradicts": cid})
     return kept, against, refused
 
