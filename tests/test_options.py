@@ -244,3 +244,22 @@ def test_a_vendor_pattern_the_house_takes_none_of_is_no_option(world, monkeypatc
     assert spell not in {o.get("spell_id") for o in options.recipes(world["inp"], {})}
     monkeypatch.setattr(options, "_line_profit", profit(2))
     assert spell in {o.get("spell_id") for o in options.recipes(world["inp"], {})}
+
+
+def test_the_purse_buys_the_earner_before_patterns_that_only_add_skill(world):
+    # Exam q2: the split trip's members went in after everything else, so day 1 spent the purse on patterns that
+    # only add skill points and left the one dual-spec earner "short of gold".
+    earner = _opt("o1", "Learn the earner", SNOW, {"skill_copper": 300, "pattern_copper": 200}, ["skill:T"], "T",
+                  h=1.0)
+    earner["serves"].append({"goal": "dual_spec", "copper_per_day": 5000})
+    dear = _opt("o2", "Learn the dear one", SNOW, {"skill_copper": 10**7}, ["skill:T"], "T", h=1.0)
+    filler = _opt("o3", "Learn a skill pattern", GLADE, {"pattern_copper": 800}, ["skill:K"], "K", h=1.0)
+    goals = [{"id": "skill:K"}]
+    built = {"options": [earner, dear, filler], "goals": goals, "joins": options.joins([earner, dear], {})}
+    block = {**world["inp"].block, "gold": {"purse_copper": 1000, "net_per_hour_copper": 0}}
+    h = horizon.spread(built, block, TODAY, TODAY + timedelta(days=2), 3.0, "said")
+    done = {x["ref"]: x for d in h["days"] if "date" in d for x in d["do"]}
+    assert "o1" in done and "o3" not in done
+    # The pattern's own price is said apart from the skill points it waits on.
+    assert done["o1"]["of"] == {"skill_copper": 300, "pattern_copper": 200}
+    assert -done["o1"]["copper"] == sum(done["o1"]["of"].values())

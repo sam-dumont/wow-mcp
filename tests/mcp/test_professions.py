@@ -175,3 +175,35 @@ def test_price_pages_reach_every_variant_and_exact_name_ranks_first(ctx, monkeyp
     assert all_bags["returned"] == all_bags["total"] == 38 and all_bags["next_offset"] is None
     best = tools.call(ctx, "prices", {**args, "sort": "highest_price", "limit": 1})
     assert best["items"][0]["item_id"] == 10051 and best["next_offset"] == 1 and best["page_note"]
+
+
+@pytest.mark.parametrize("asked", ["Herbalism", "Skinning", "Fishing"])
+def test_a_gathering_profession_is_answered_not_refused(ctx, monkeypatch, asked):
+    # The demo validation: professions with Herbalism errored "profession is one of ...". The nodes the skill
+    # gathers come from the knowledge base's rule (read here, never pinned), priced at the house.
+    from wowstats import gathering
+    from wowstats.analysis import kb
+
+    rule = kb.static_rule(gathering.NODE_RULES[gathering.HERBALISM])
+    nodes = sorted(rule["value"].items(), key=lambda kv: kv[1])
+    rank = nodes[len(nodes) // 2][1]  # a mid-table skill: something now, something next
+    herb = next(n for n, need in nodes if need <= rank and gathering.colour(rank, need, rule["colour_offsets"])
+                in ("orange", "yellow", "green") and gathering.item_id(n))
+    prices = {gathering.item_id(herb): {"price_copper": 777, "seen_day": "2026-12-05", "days_ago": 0}}
+    sheet = {"professions": [{"skill_id": 182, "name": "Herbalism", "rank": rank, "max_rank": 300},
+                             {"name": "Skinning", "rank": 100, "max_rank": 150}], "faction": "Alliance"}
+    g = {"early": None, "sheet": sheet, "held": None,
+         "market": {"scan": {"day": "2026-12-05"}, "latest": prices, "items": prices}}
+    monkeypatch.setattr(tools, "_gear_inputs", lambda *args: g)
+    (p,) = tools.call(ctx, "professions", {"char": fakes.CHAR, "profession": asked})["professions"]
+    assert p["profession"] == asked and p["gathering"] and p["trainer_ranks"] and p["where"]
+    if asked == "Herbalism":
+        assert p["skill"] == rank and p["nodes"]["rule"] == gathering.NODE_RULES[gathering.HERBALISM]
+        now = {x["node"]: x for x in p["nodes"]["now"]}
+        assert now[herb]["price"]["unit_copper"] == 777
+        assert all(x["skill"] > rank for x in p["nodes"]["next"])
+    elif asked == "Skinning":
+        top = p["creatures"]["skins_up_to_level"]
+        assert gathering.skin_skill(top) <= 100 < gathering.skin_skill(top + 1)
+    else:
+        assert p["skill"] is None and p["why_no_rule"]

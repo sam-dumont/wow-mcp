@@ -475,3 +475,11 @@ def test_the_shipped_digest_retires_the_sentinel_loot_removal():
     assert links and set(links) <= set(items)
     assert all(str(items[i]["date"]) <= str(links[i]["date"]) for i in links)
     assert "Uldaman Sentinel loot removed" in {items[i]["title"] for i in links}
+
+
+def test_a_pvp_question_keeps_the_changes_to_the_classes_it_fights(weeks):
+    # Exam q7: category=pvp kept only pvp-tagged items, so a priest asking about battlegrounds lost the other
+    # classes' changes. Every class change stays, for any class asked; the non-class news stays out.
+    for cls in (None, "PRIEST"):
+        got = {r["id"] for r in news.digest(week="2026-11-19", cls=cls, category="pvp", today=TODAY)["items"]}
+        assert {"d:1", "d:4"} <= got and not got & {"d:2", "d:3"}

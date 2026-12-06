@@ -26,6 +26,7 @@ tools/level_weights/export.py --check fails when the two disagree (D-369).
 from __future__ import annotations
 
 import json
+import re
 import threading
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -148,9 +149,73 @@ def when(day: str, today: date | None = None) -> str:
     return said + (", tomorrow" if n == 1 else f", in {n} days" if n > 1 else "")
 
 
-def row(r: dict, today: date | None = None) -> dict:
+# What a change asks of the player, by its mechanic (coaching exam q8: "which ones change how I
+# play"): said of the talent or spell the change names when the character's build has it. Code picks the
+# line from the record's own fields; nothing here restates a number the record doesn't give.
+DO = {"damage": "weigh it at its new damage in your rotation and your talent choices",
+      "healing": "weigh it at its new healing in your rotation and your talent choices",
+      "mana": "budget your mana by its new cost or return",
+      "cooldowns": "use it on its new cooldown",
+      "crit": "count its crit as it is now",
+      "procs": "count its procs at the new rate",
+      "talents": "check your points in it",
+      "pets": "count your pet's new numbers",
+      "crowd_control": "plan your control and your escapes around the change",
+      "armor": "count the new armor when you compare gear",
+      "other": "play it by the new rule"}
+# A change for every class, by its mechanic: what to do differently whatever the build.
+DO_ALL = {"health": "weigh Stamina by its new health when you compare gear",
+          "healing": "count the larger restore before you stop to eat or bandage",
+          "mana": "count the larger return before you stop to drink",
+          "enemy_damage": "pull fewer at once and start each pull nearer full health",
+          "enemy_health": "plan longer fights and a full group",
+          "lockouts": "plan your dungeon resets by the new limit",
+          "honor": "plan where you earn Honor by the new rewards",
+          "reputation": "plan where you earn reputation by the new rewards"}
+
+
+def build_of(talents: dict | None) -> dict[str, tuple[int, int]]:
+    """{talent name: (rank, max)} for every talent of the class, learned or not, from a talents answer
+    (wowstats.talents.answer: its sections' nodes). {} when no build is known."""
+    if not isinstance(talents, dict) or not talents.get("available"):
+        return {}
+    out: dict[str, tuple[int, int]] = {}
+    for sec in talents.get("sections") or []:
+        for nd in sec.get("nodes") or []:
+            if nd.get("name") and isinstance(nd.get("max"), int):
+                out[nd["name"]] = (int(nd.get("rank") or 0), nd["max"])
+    return out
+
+
+def _named(effect: str, build: dict) -> str | None:
+    """The talent of the build a change's effect is about: the one named first, the longest name when two
+    start at the same place ("Improved Mind Flay" over "Mind Flay")."""
+    hits = [(m.start(), -len(n), n) for n in build
+            if (m := re.search(r"(?<![\w'])" + re.escape(n) + r"(?![\w'])", effect))]
+    return min(hits)[2] if hits else None
+
+
+def consequence(r: dict, w: dict, build: dict | None = None) -> str | None:
+    """What the change asks of this character, in one line derived from the record and the build: the talent it
+    names and the character's points in it, the verb its mechanic asks. None when there is nothing to do."""
+    mech = r.get("mechanic")
+    if not r.get("classes"):
+        return DO_ALL.get(mech)
+    talent = _named(r.get("effect") or "", build or {})
+    verb = DO.get(mech) or DO["other"]
+    if talent:
+        rank, top = build[talent]
+        if rank <= 0:
+            return f"{talent} is not in your build (0/{top}): it changes nothing for you unless you take it"
+        return f"{talent} is in your build ({rank}/{top}): {verb}"
+    if r.get("specs") and w.get("spec") in r["specs"]:
+        return f"for your {w['spec']} spec: {verb}"
+    return None
+
+
+def row(r: dict, today: date | None = None, w: dict | None = None, build: dict | None = None) -> dict:
     """A record as an answer shows it: short. A coming one says its day in
-    words (`when`)."""
+    words (`when`). With the character (`w`): `do`, what the change asks of it."""
     out = {"date": r["date"], "effect": r["effect"]}
     if r["date"] > _today(today):
         out["when"] = when(r["date"], today)
@@ -160,6 +225,8 @@ def row(r: dict, today: date | None = None) -> dict:
         out["change"] = r["new"]
     if set(r["modes"]) != set(MODES):
         out["mode"] = r["modes"][0]
+    if w is not None and (do := consequence(r, w, build)):
+        out["do"] = do
     out["source"] = r["source_url"]
     return out
 
@@ -179,18 +246,49 @@ def coming(w: dict, modes=MODES, today: date | None = None, rows: list[dict] | N
     return sorted(got, key=lambda r: (r["date"], r["id"]))
 
 
-def block(cls=None, spec=None, level=None, modes=MODES, today: date | None = None) -> dict | None:
+OPPONENTS_HOW = ("`opponents`: a PvP answer's changes to the other classes, the ones the character fights, by "
+                 "class, newest first, a coming one with its day in words (`when`). Weigh the matchups by them. "
+                 "Values and sources: the rules_in_force tool with that class.")
+
+
+def opponents(own: str | None, today: date | None = None) -> dict[str, list[dict]]:
+    """Every class change in force or announced that counts in PvP, for the classes other than `own`: the ones a
+    PvP player fights (standing rule: balance changes are rules in force, PvP shown on every realm). By class,
+    newest first; each its effect, its change when the notes give one, its day (a coming one in words)."""
+    day = _today(today)
+    out: dict[str, list[dict]] = {}
+    for r in records():
+        if "pvp" not in (r.get("modes") or MODES) or not r.get("classes"):
+            continue
+        short = {"when": when(r["date"], today)} if r["date"] > day else {"date": r["date"]}
+        short["effect"] = r["effect"]
+        if r.get("old") and r.get("new"):
+            short["change"] = f"{r['old']} -> {r['new']}"
+        for c in r["classes"]:
+            token = classguide.token(c)
+            if token and token != own:
+                out.setdefault(token, []).append(short)
+    return out
+
+
+def block(cls=None, spec=None, level=None, modes=MODES, today: date | None = None,
+          build: dict | None = None) -> dict | None:
     """The compact block an advice answer carries: the changes in force for
     this character in these modes, the ones announced for a later day
-    (`coming`), and what to do with them. None when the data has none (no
-    file, or nothing applies)."""
+    (`coming`), and what to do with them; each with what it asks of the
+    character (`do`, from `build`: build_of's talents). A PvP-only answer
+    also carries `opponents`, the other classes' changes. None when the data
+    has none (no file, or nothing applies)."""
     w = who(cls, spec, level)
     got, ahead = in_force(w, modes, today), coming(w, modes, today)
-    if not got and not ahead:
+    opp = opponents(w["class"], today) if set(modes) == {"pvp"} else {}
+    if not got and not ahead and not opp:
         return None
-    return {"for": {k: v for k, v in {**w, "modes": list(modes)}.items() if v is not None}, "how": HOW,
-            "untrusted_reference_data": UNTRUSTED, "rules": [row(r, today) for r in got],
-            **({"coming": [row(r, today) for r in ahead]} if ahead else {})}
+    return {"for": {k: v for k, v in {**w, "modes": list(modes)}.items() if v is not None},
+            "how": HOW + (" " + OPPONENTS_HOW if opp else ""),
+            "untrusted_reference_data": UNTRUSTED, "rules": [row(r, today, w, build) for r in got],
+            **({"coming": [row(r, today, w, build) for r in ahead]} if ahead else {}),
+            **({"opponents": opp} if opp else {})}
 
 
 def listing(cls=None, spec=None, level=None, modes=MODES, mechanic: str | None = None,

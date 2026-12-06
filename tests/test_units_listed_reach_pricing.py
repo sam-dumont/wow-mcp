@@ -13,7 +13,7 @@ BAG = 10051  # Red Mageweave Bag
 
 def test_a_crafted_items_units_listed_reach_the_auction_cap():
     day = "2026-12-05"
-    ev = {"_time": f"{day}T00:00:00Z", "feed": "wow-prices", "realm": "Rockbow", "faction": "Alliance",
+    ev = {"_time": f"{day}T00:00:00Z", "feed": "wow-prices", "realm": "Fixture", "faction": "Alliance",
           "item_id": BAG, "item_key": str(BAG), "item_name": "Red Mageweave Bag", "price_copper": 18000,
           "price_high_copper": 19000, "available": 40, "scan_day": day}
     s = ahshared.shared_event(ev)
@@ -32,7 +32,7 @@ def test_a_crafted_items_units_listed_reach_the_auction_cap():
 
 def test_an_event_without_units_listed_is_still_priced():
     """An older shipper's event without `available`: kept, priced, and sold to a vendor only."""
-    ev = {"_time": "2026-12-05T00:00:00Z", "feed": "wow-prices", "realm": "Rockbow", "faction": "Alliance",
+    ev = {"_time": "2026-12-05T00:00:00Z", "feed": "wow-prices", "realm": "Fixture", "faction": "Alliance",
           "item_key": str(BAG), "price_copper": 18000, "scan_day": "2026-12-05"}
     s = ahshared.shared_event(ev)
     assert s is not None and "available" not in s

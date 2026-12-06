@@ -2477,6 +2477,11 @@ def _pve(args: dict, out: dict) -> tuple[str, ...]:
     return ("pve",)
 
 
+def _news_modes(args: dict, out: dict) -> tuple[str, ...]:
+    """News asked for PvP is a PvP answer: its rules carry the classes the character fights (exam q7)."""
+    return ("pvp",) if str(args.get("category") or "").strip().lower() == "pvp" else _both(args, out)
+
+
 def _gear_modes(args: dict, out: dict) -> tuple[str, ...]:
     mode = (out.get("mode") or {}).get("key") if isinstance(out.get("mode"), dict) else out.get("mode")
     return ("pvp",) if (mode or args.get("mode")) == "pvp" else ("pve",)
@@ -2494,7 +2499,7 @@ RULES_TOOLS: dict[str, Callable[[dict, dict], tuple[str, ...]]] = {
     "next_moves": _both, "gear": _gear_modes, "plan_session": _plan_modes, "next_step": _pve,
     "check_plan": _pve, "how_did_my_plan_go": _pve, "mount_goal": _pve, "dungeons": _pve, "professions": _pve,
     # News is where "what is coming" is asked: the announced balance changes ride on it too (exam q8).
-    "news": _both, "whats_new": _both,
+    "news": _news_modes, "whats_new": _both,
     # price_options stays out: it prices the options plan_session already gave, with the rules in force on
     # that answer, under a 6,000-byte budget (tests/plan/test_price.py) the state block alone would triple.
 }
@@ -2503,13 +2508,14 @@ RULES_TOOLS: dict[str, Callable[[dict, dict], tuple[str, ...]]] = {
 def rules_who(ctx: Ctx, char: str, out: dict | None = None) -> dict:
     """The character's class, spec and level for the rules in force: the
     answer's own when it says them (gear), else the class guide's read
-    (classtools._who, kept 60 s like the other footnotes' reads)."""
+    (classtools._who, kept 60 s like the other footnotes' reads), with its
+    `build` (balance.build_of: what each change asks of it)."""
     out = out or {}
     got = {"class": out.get("class"), "spec": out.get("spec") if isinstance(out.get("spec"), str) else None,
            "level": out.get("level") if isinstance(out.get("level"), int | float) else None}
     if got["class"] and got["level"] is not None:
         return got
-    from wowstats import eventcache
+    from wowstats import balance, eventcache
 
     from .classtools import _who
 
@@ -2519,7 +2525,7 @@ def rules_who(ctx: Ctx, char: str, out: dict | None = None) -> dict:
                 ttl=max(60.0, eventcache.FRESH_S))
     tal = w.get("talents") if isinstance(w.get("talents"), dict) else {}
     return {"class": got["class"] or w.get("class"), "spec": got["spec"] or tal.get("spec"),
-            "level": got["level"] if got["level"] is not None else w.get("level")}
+            "level": got["level"] if got["level"] is not None else w.get("level"), "build": balance.build_of(tal)}
 
 
 def rules_for(ctx: Ctx, char: str, out: dict, modes: tuple[str, ...]) -> dict | None:
@@ -2541,7 +2547,7 @@ def rules_for(ctx: Ctx, char: str, out: dict, modes: tuple[str, ...]) -> dict | 
     except Exception:  # noqa: BLE001 - the log keeps the bug; the change list still goes out, unfiltered by class
         logging.getLogger(__name__).exception("rules_in_force: no class read for %s", char)
         w = {}
-    block = balance.block(w.get("class"), w.get("spec"), w.get("level"), modes)
+    block = balance.block(w.get("class"), w.get("spec"), w.get("level"), modes, build=w.get("build"))
     return {**block, "unread": unread} if block and unread else block
 
 
@@ -2556,20 +2562,28 @@ def rules_unnamed(ctx: Ctx, args: dict, modes: tuple[str, ...]) -> dict | None:
     class the call asked for (with its level), else the character the call
     resolves to (its `char`, or the default one). None when neither is known."""
     from wowstats import balance, classguide
-
-    cls = str(args.get("class") or "").strip()
-    if cls and classguide.token(cls):
-        level = opt_num(args.get("level"))
-        return balance.block(cls, None, int(level) if level else None, modes)
     from wowstats.stores import SourceError as ViewsSourceError
 
     try:
         char = resolve_char(ctx, args)
     except (ToolError, SourceError, ViewsSourceError):
-        return None
+        char = None
     except Exception:  # noqa: BLE001 - the answer matters more than its footnote; the log keeps the bug
         logging.getLogger(__name__).exception("rules_in_force: no character to read")
-        return None
+        char = None
+    cls = str(args.get("class") or "").strip()
+    if cls and classguide.token(cls):
+        # The class asked is the character's own (news class=PRIEST for a priest, exam q8): its build says
+        # what each change asks of it. Another class: that class's rules, no build.
+        if char and not args.get("level"):
+            try:
+                mine = classguide.token(rules_who(ctx, char).get("class")) == classguide.token(cls)
+            except Exception:  # noqa: BLE001 - unread: the class's rules without a build
+                mine = False
+            if mine:
+                return rules_for(ctx, char, {}, modes)
+        level = opt_num(args.get("level"))
+        return balance.block(cls, None, int(level) if level else None, modes)
     return rules_for(ctx, char, {}, modes) if char else None
 
 

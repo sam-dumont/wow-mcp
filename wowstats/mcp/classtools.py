@@ -211,7 +211,10 @@ NEWS_HOW = ("Each item is one line in our own words from the weekly knowledge-ba
             "announced day, null when none was announced ('announced, no date'): never guess one. Past events "
             "are left out. community: what players are saying that week on the official forums and "
             "r/wowforever, each thread a title, a link, a day, its counts and one line in our own words: opinions, "
-            "never a fact or a date; cite them as what players say. category=community returns only those.")
+            "never a fact or a date; cite them as what players say. category=community returns only those. "
+            "category=pvp: the PvP items and every class change (the classes the character fights). `do` on an "
+            "item: what each balance change it reports asks of the character, from its build (talent and "
+            "points) and the change's mechanic; rules_in_force has each change with its own `do`.")
 
 
 def t_news(ctx: T.Ctx, args: dict) -> dict:
@@ -235,18 +238,48 @@ def t_news(ctx: T.Ctx, args: dict) -> dict:
         raise T.ToolError(f"unknown category {category!r}: one of {', '.join((*news.CATEGORIES, 'community'))}")
     chars = []
     char = None
-    if not (cls or level or role) and (args.get("char") or ctx.default_char):
+    who = None
+    if not (level or role) and (args.get("char") or ctx.default_char):
         try:
             char = T.resolve_char(ctx, args)
         except T.ToolError:
             char = None
         if char:
             who = _who(ctx, char)
-            spec = (who.get("talents") or {}).get("spec") if isinstance(who.get("talents"), dict) else None
-            chars = [{**who, "spec": spec}]
-    out = news.digest(chars=chars, since=since, week=week, cls=cls, level=int(level) if level else None,
-                      role=role, cite=True, category=category)
-    return {"char": char, **out, "how": NEWS_HOW}
+            # A class filter for another class than the character's: that class's news, nothing of the build.
+            if cls and classguide.token(who.get("class")) != classguide.token(cls):
+                char, who = None, None
+            else:
+                spec = (who.get("talents") or {}).get("spec") if isinstance(who.get("talents"), dict) else None
+                chars = [{**who, "spec": spec}]
+    out = news.digest(chars=chars if not cls else [], since=since, week=week, cls=cls,
+                      level=int(level) if level else None, role=role, cite=True, category=category)
+    if who:
+        _news_do(out["items"], who)
+    # A class-filtered answer stays the class's (no character block): its rules carry the build when the class is
+    # the character's own (tools.rules_unnamed).
+    return {"char": None if cls else char, **out, "how": NEWS_HOW}
+
+
+def _news_do(rows: list[dict], who: dict) -> None:
+    """Each item for the character that reports balance changes (the records citing the same notes): what each
+    asks of it (balance.consequence: its build's talent and points, the change's mechanic), in place."""
+    from wowstats import balance
+
+    tal = who.get("talents") if isinstance(who.get("talents"), dict) else {}
+    w = balance.who(who.get("class"), tal.get("spec"), who.get("level"))
+    build = balance.build_of(tal)
+    by_url: dict[str, list[dict]] = {}
+    for r in balance.records():
+        by_url.setdefault(str(r["source_url"]).rstrip("/"), []).append(r)
+    for row in rows:
+        if row.get("for_you") is False:
+            continue
+        recs = by_url.get(str(row.get("source_url") or "").rstrip("/")) or []
+        do = [f"{d} ({r['effect']})" for r in recs if balance.applies(r, w)
+              and (d := balance.consequence(r, w, build))]
+        if do:
+            row["do"] = do
 
 
 TALENT_HOW = ("Every source of the talent history, none hidden (sources): what each can and can't show, its "

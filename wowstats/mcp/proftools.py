@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import time
 
-from wowstats import ahsource, crafting, forever, spending, state, travel
+from wowstats import ahsource, crafting, forever, gathering, spending, state, travel
 from wowstats import gear as gearmod
 from wowstats.views import gear_args
 
@@ -26,10 +26,18 @@ MAX_GEAR = 8
 def _profession_arg(v) -> int | None:
     if v in (None, ""):
         return None
-    line = crafting.line_of(v)
+    line = crafting.line_of(v) or gathering.line_of(v)
     if line is None:
-        raise T.ToolError("profession is one of " + ", ".join(sorted(crafting.NAMES.values())))
+        raise T.ToolError("profession is one of " + ", ".join(sorted({*crafting.NAMES.values(),
+                                                                     *gathering.NAMES.values()})))
     return line
+
+
+def _gathering(line: int, sheet: dict, who: crafting.Who) -> dict:
+    """A gathering line's answer (wowstats.gathering): what the skill gathers now and next, priced at the house,
+    with the trainer ranks."""
+    rank, cap = gathering.rank_of(sheet, line)
+    return {**gathering.answer(line, rank, cap, who), "trainer_ranks": _trainers(line, who.side)}
 
 
 def _guide_step(ctx: T.Ctx, char: str, gid: str | None) -> dict | None:
@@ -352,6 +360,10 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
     if g["early"]:
         return {**g["early"], "reference_lookup": "kb_search with kind recipe can still find the Forever "
                                                   "reagents, skill thresholds and pattern IDs."}
+    if want in gathering.NAMES and want not in crafting.NAMES:
+        # Herbalism, Skinning, Fishing: no crafts, so no route; what the skill gathers, its worth, the trainers.
+        # `farm` too: the Codex has no loot window for gathering, the answer says where that leaves it.
+        return {"char": char, "professions": [_gathering(want, g["sheet"], who)], "say": GATHER_SAY}
     if T.truthy(args.get("farm")) or args.get("zone"):
         from wowstats import farm
 
@@ -362,6 +374,10 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
         return {"char": char, "farm": farm.spots(want, g["level"], args.get("zone") or None, T.offset_arg(args),
                                                  T.limit_arg(args, 3, 25), who.side)}
     lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
+    gathered = [] if want else [_gathering(ln, g["sheet"], who) for ln in gathering.NAMES
+                                if ln not in crafting.NAMES and gathering.rank_of(g["sheet"], ln)[0] is not None]
+    if not lines and gathered:
+        return {"char": char, "professions": gathered, "say": GATHER_SAY}
     if not lines:
         return {"char": char, "professions": [], "why": "no crafting profession on the character sheet",
                 "unlock": "Log in once with Polestar on, then log out: the sheet carries the professions."}
@@ -454,6 +470,12 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
             p["sale_comparison"] = sales
         p["crafted_gear"] = _crafted_gear(ctx, char, g, line, rank, target)
         out.append(p)
+    for p in out:
+        if p.get("profession") == gathering.NAMES[gathering.MINING]:
+            # Mining gathers before it smelts: its veins answered as Herbalism's nodes are.
+            p["gathering"] = {k: v for k, v in gathering.answer(gathering.MINING, p.get("skill"), p.get("cap"),
+                                                                who).items() if k in ("nodes", "scarce", "where")}
+    out += gathered
     mk = g["market"] or {}
     scan = mk.get("scan") or {}
     ah = {"prices_known": bool(who.prices), "newest_scan_day": scan.get("day"),
@@ -490,6 +512,13 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     "A mat's `farm`: where it drops, from the knowledge "
                     "base with its label. A trainer rank with `from_kb`: the trainer comes from the knowledge base "
                     "(its label), not the trainer table.")}
+
+
+GATHER_SAY = ("A gathering profession (`gathering` true): `nodes.now` are the nodes the skill gathers with a "
+              "chance of a skill point (colour from the knowledge base's rule, cited), each with the good it gives "
+              "and its price at the house's latest scan; `nodes.next` the next ones the skill opens; Skinning: the "
+              "highest creature level the skill skins (`creatures`); `scarce`: the rare extra materials; "
+              "`trainer_ranks`: where to train. `where`: no zone for nodes is in our data, say so, never guess one.")
 
 
 def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, limit: int) -> dict:
@@ -605,8 +634,10 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
            "A priced target route includes a resale comparison. Use compare_sales to explore all priced and "
            "unpriced alternatives, including off-guide recipes.",
            T.schema({"char": T.CHAR, "alt": T.ALT,
-                     "profession": {"type": "string", "description": "E.g. Tailoring. Default: every crafting "
-                                                                     "profession the character has."},
+                     "profession": {"type": "string", "description": "E.g. Tailoring, or a gathering one "
+                                                                     "(Herbalism, Skinning, Fishing, Mining). "
+                                                                     "Default: every profession the character "
+                                                                     "has."},
                      "farm": {"type": "boolean", "description": "With `profession`: where its reagents drop, "
                                                                 "zones with creatures nearest the level first."},
                      "zone": {"type": "string", "maxLength": 60,

@@ -277,3 +277,57 @@ def test_a_pvp_session_is_planned_not_refused(records):
             str(out["rank"]["next"]["rank"])]
     finally:
         fake.close()
+
+
+def build_answer(**ranks):
+    """A talents answer (wowstats.talents.answer's shape) with these ranks of max 2, plus one unlearned."""
+    nodes = [{"name": n.replace("_", " "), "rank": r, "max": 2} for n, r in ranks.items()]
+    return {"available": True, "sections": [{"name": "Tree", "nodes": nodes}]}
+
+
+def test_each_change_says_what_it_asks_of_the_build(records):
+    # Exam q8: news said for_you yes/no and nothing about how to play. The line comes from the record's mechanic and
+    # the talent it names, with the character's points in it; a talent the build lacks says so.
+    records(rec("mine", ["PRIEST"], mechanic="damage", effect="Improved Mind Flay adds more per tick."),
+            rec("lacked", ["PRIEST"], mechanic="cooldowns", effect="Silence has a shorter cooldown."),
+            rec("everyone", mechanic="enemy_damage", effect="Outdoor enemies deal more damage."),
+            rec("nothing", mechanic="other", effect="A fix to something else."))
+    build = balance.build_of(build_answer(Mind_Flay=1, Improved_Mind_Flay=2, Silence=0))
+    rows = {r["effect"]: r.get("do") for r in balance.block("PRIEST", "Shadow", 50, build=build)["rules"]}
+    mine = rows["Improved Mind Flay adds more per tick."]
+    assert mine.startswith("Improved Mind Flay is in your build (2/2)") and balance.DO["damage"] in mine
+    assert rows["Silence has a shorter cooldown."].startswith("Silence is not in your build (0/2)")
+    assert rows["Outdoor enemies deal more damage."] == balance.DO_ALL["enemy_damage"]
+    assert rows["A fix to something else."] is None
+
+
+def test_a_pvp_answer_carries_the_classes_it_fights(records):
+    # Exam q7: the rules were the asking class's only, so a priest's PvP answer missed the rogue buffs.
+    records(rec("rogue", ["ROGUE"], day="2026-12-07", effect="Poisons hit harder."),
+            rec("hunter", ["HUNTER"], effect="Hunters hit softer."),
+            rec("hunter-pve", ["HUNTER"], modes=["pve"], effect="A PvE-only hunter change."),
+            rec("own", ["PRIEST"], effect="A priest change."))
+    pvp = balance.block("PRIEST", None, 60, ("pvp",), today=date(2026, 12, 6))
+    opp = pvp["opponents"]
+    assert set(opp) == {"ROGUE", "HUNTER"} and [r["effect"] for r in opp["HUNTER"]] == ["Hunters hit softer."]
+    assert "when" in opp["ROGUE"][0] and "date" not in opp["ROGUE"][0]
+    assert "opponents" not in balance.block("PRIEST", None, 60, today=date(2026, 12, 6))
+
+
+def test_news_for_pvp_or_for_the_characters_own_class_carries_its_rules(records):
+    records(rec("priest", ["PRIEST"], mechanic="damage"), rec("warrior", ["WARRIOR"]),
+            rec("everyone", mechanic="enemy_damage", modes=("pve",)))
+    fake = fakes.FakeStores(logs=fakes.PREP + fakes.LOGS)
+    try:
+        dctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url), default_char=fakes.CHAR)
+        # Exam q7: a PvP question carries the classes the priest fights, beside its own rules.
+        pvp = tools.call(dctx, "news", {"category": "pvp"})["rules_in_force"]
+        assert pvp["for"]["modes"] == ["pvp"] and set(pvp["opponents"]) == {"WARRIOR"}
+        # Exam q8: news filtered by the character's own class is still that character's: each change says
+        # what it asks of it (a change for everyone by its mechanic, no build needed).
+        own = tools.call(dctx, "news", {"class": "PRIEST"})
+        assert own["char"] is None and own["rules_in_force"]["for"]["class"] == "PRIEST"
+        full = tools.call(dctx, "news", {"char": fakes.CHAR})["rules_in_force"]["rules"]
+        assert next(r for r in full if r["effect"] == "Effect of everyone.")["do"] == balance.DO_ALL["enemy_damage"]
+    finally:
+        fake.close()
