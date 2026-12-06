@@ -593,11 +593,16 @@ money ForeverDB_Helper's journal ledger saw (`source: foreverdb-helper`):
 `delta_copper`, `before_copper`, `after_copper`, `where` (the window open
 then: `vendor`, `trainer`, `ah`, `mail`, `flight`, `loot`, `quest`, `other`),
 `source_known` (false when no window was open) and `level`. Sent once each,
-newer than the last one sent. Kind `auction`, one per row of ForeverDB's
+newer than the last one sent; every journal of a character is one ledger.
+A shipper whose state predates the gold reader's current version
+(`GOLD_READER`) sends both ledgers once more from their oldest row, under
+the same ids (the server keeps each id once). Kind `auction`, one per row of ForeverDB's
 auction mail ledger (`ForeverDB_DB.myLedger`, only with its "Keep a profit
 and loss ledger from my mail" setting on; `source: foreverdb`): `outcome`
 (`sale`, `buy`, `expired`, `cancelled`, `outbid`), `item_id`, `item_name`,
-`qty`, `price_copper`, `deposit_copper`, `cut_copper`. The ledger is the
+`qty`, `price_copper`, `deposit_copper`, `cut_copper`. Rows alike to the
+second are separate events (the second and later carry `:<rank>` in the
+id). The ledger is the
 account's: it goes to the roster's highest-level character of the house's
 faction. Never the buyer, the seller or the house's realm. A server before
 this feed stores it unread.

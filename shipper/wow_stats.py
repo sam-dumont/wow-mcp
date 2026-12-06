@@ -3237,6 +3237,10 @@ GOLD_KEYS = {
 GOLD_WHERE = frozenset({"vendor", "trainer", "ah", "mail", "flight", "loot", "quest", "other"})
 AUCTION_OUTCOMES = frozenset({"sale", "buy", "expired", "cancelled", "outbid"})
 AUCTION_SENT_KEEP = 4000  # ids remembered: ForeverDB keeps 2000 rows, 90 days
+# The gold ledgers' reader. 2: a character's journals read as one ledger, and
+# auction rows alike to the second each sent; a state below it reads both
+# ledgers once more from their oldest row (extract_foreverdb_gold).
+GOLD_READER = 2
 
 
 def _copper(v) -> int | None:
@@ -3250,7 +3254,23 @@ def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out:
     characters with that first name: skipped). Then one wow-gold `auction`
     per row of ForeverDB's mail ledger, for the roster's highest-level
     character of that house's realm and faction (the ledger is the
-    account's; it doesn't say which character's mail it read)."""
+    account's; it doesn't say which character's mail it read).
+
+    A character can have several journals (the Helper keys a book
+    "<first name>-<realm>" and kept the older "<first name>-" one): their
+    rows are read as one ledger under one mark, so the older book's rows
+    are not hidden behind the newer book's mark (2026-12-06: 989 rows of
+    24-26 Nov never sent). Two rows of the auction ledger
+    alike to the second (two of the same item sold for the same price) are
+    two events: the second and later ones carry their rank in the id.
+
+    A shipper whose state predates GOLD_READER reads both ledgers once
+    more from their oldest row (no flag needed): the ids are the rows', so
+    the server keeps each row once (wowstats.analysis.prep _gold_ledger)."""
+    if state.get("gold_reader", 0) < GOLD_READER:
+        state.pop("fdbh_gold", None)
+        state.pop("fdb_auctions", None)
+        state["gold_reader"] = GOLD_READER
     marks = state.setdefault("fdbh_gold", {})
     by_first: dict[str, list[str]] = {}
     for c in chars:
@@ -3260,15 +3280,17 @@ def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out:
         lay, _ = foreverdb_layout(db) if isinstance(db, dict) else (None, None)
         if not lay:
             continue
+        books: dict[str, list[dict]] = {}
         for key, book in db[lay["journal"]].items():
             mine = by_first.get(char_of(str(key).split("-")[0]), [])
             if len(mine) != 1 or not isinstance(book, dict):
                 continue
-            char = mine[0]
+            books.setdefault(mine[0], []).extend(
+                r for r in _lua_list(book.get("ledger")) if isinstance(r, dict) and r.get("k", "gold") == "gold"
+                and isinstance(r.get("t"), (int, float)) and not isinstance(r.get("t"), bool)
+                and _copper(r.get("delta")) is not None)
+        for char, rows in books.items():
             last = tuple(marks.get(char) or (0, 0))
-            rows = [r for r in _lua_list(book.get("ledger")) if isinstance(r, dict) and r.get("k", "gold") == "gold"
-                    and isinstance(r.get("t"), (int, float)) and not isinstance(r.get("t"), bool)
-                    and _copper(r.get("delta")) is not None]
             for r in sorted(rows, key=lambda r: (r["t"], _copper(r.get("id")) or 0)):
                 at = (int(r["t"]), _copper(r.get("id")) or 0)
                 if at <= last:
@@ -3286,6 +3308,7 @@ def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out:
                 marks[char] = list(last)
     sent = state.setdefault("fdb_auctions", [])
     done = set(sent)
+    alike: dict[str, int] = {}
     for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")[:1]:
         led = _lua_list((db.get("ForeverDB_DB") or {}).get("myLedger")) if isinstance(db, dict) else []
         for r in led:
@@ -3304,6 +3327,9 @@ def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out:
             item, q = _copper(r.get("item")) or 0, max(1, _copper(r.get("q")) or 1)
             price = _copper(r.get("price")) or 0
             sid = f"auction:foreverdb:{int(t)}:{r['type']}:{item or r.get('name')}:{q}:{price}"
+            alike[sid] = alike.get(sid, 0) + 1
+            if alike[sid] > 1:
+                sid += f":{alike[sid]}"
             if sid in done:
                 continue
             done.add(sid)
