@@ -294,6 +294,15 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
     if g["early"]:
         return {**g["early"], "reference_lookup": "kb_search with kind recipe can still find the Forever "
                                                   "reagents, skill thresholds and pattern IDs."}
+    if T.truthy(args.get("farm")) or args.get("zone"):
+        from wowstats import farm
+
+        if not want:
+            raise T.ToolError("farm works with `profession`")
+        if not isinstance(g.get("level"), int):
+            raise T.ToolError("the character's level isn't read yet: farm needs it")
+        return {"char": char, "farm": farm.spots(want, g["level"], args.get("zone") or None, T.offset_arg(args),
+                                                 T.limit_arg(args, 3, 25), who.side)}
     lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
     if not lines:
         return {"char": char, "professions": [], "why": "no crafting profession on the character sheet",
@@ -527,9 +536,13 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
            "house, by gold a day; the crafted gear it opens, craft or buy. "
            "A priced target route includes a resale comparison. Use compare_sales to explore all priced and "
            "unpriced alternatives, including off-guide recipes.",
-           T.schema({"char": T.CHAR,
+           T.schema({"char": T.CHAR, "alt": T.ALT,
                      "profession": {"type": "string", "description": "E.g. Tailoring. Default: every crafting "
                                                                      "profession the character has."},
+                     "farm": {"type": "boolean", "description": "With `profession`: where its reagents drop, "
+                                                                "zones with creatures nearest the level first."},
+                     "zone": {"type": "string", "maxLength": 60,
+                              "description": "With farm: only this zone's creatures."},
                      "compare_sales": {"type": "boolean", "description": "Rank skill-up alternatives by resale "
                                        "margin per craft, with asks, all reagent costs, skill chances and unlocks."},
                      "offset": T.OFFSET,
