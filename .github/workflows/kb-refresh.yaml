@@ -804,11 +804,13 @@ jobs:
           uv run --frozen python tools/kb/watch.py --github --kinds "$WATCH" --state "$state" --why "$WHY" \
             --landed "$RUNNER_TEMP/kb-landed.json" \
             | tee "$RUNNER_TEMP/issues.json"
-      # Green only when everything the watch saw landed: a kind left with an
-      # open issue (a refused Polestar bump, an addon whose contract moved)
-      # waits for a person, and only a red run reaches the owner (the lab's
-      # scheduler waits for it). 2026-11-22: Polestar v0.4.2.1 sat in an issue
-      # nobody read.
+      # Red when a kind's refusal repeats: an issue an earlier run opened that
+      # this run still couldn't close (a refused Polestar bump, an addon whose
+      # contract moved) waits for a person, and only a red run reaches the
+      # owner (the lab's scheduler waits for it). 2026-11-22: Polestar v0.4.2.1
+      # sat in an issue nobody read. A first refusal is green: the rest of the
+      # mode landed, its issue says why and the next run tries again
+      # (2026-12-06: one ForeverDB.net download that didn't match its manifest).
       - name: Red when a change waits for a person
         if: (env.MODE == 'watch' || env.MODE == 'official' || env.MODE == 'review') && steps.land.outcome == 'success'
         run: |
