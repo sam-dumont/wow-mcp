@@ -2255,8 +2255,8 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         block = rules_for(ctx, out["char"], out, RULES_TOOLS[name](args, out))
         if block is not None:
             out = {**out, "rules_in_force": block}
-    if world is not None:
-        out = {**out, "state": world}
+    if world is not None:  # first: an answer too long for a client is truncated at its end, never the block
+        out = {"state": world, **out}
     if name in KB_TEXT_TOOLS and isinstance(out, dict):
         out = {KB_TEXT_FIELD: KB_TEXT_NOTE, **out}
     if name in OUTSIDER_TEXT_TOOLS and isinstance(out, dict):

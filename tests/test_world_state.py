@@ -134,6 +134,8 @@ def test_advice_answers_carry_the_block_and_a_cut_answer_makes_room_for_it(monke
         ctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url))
         summary = tools.call(ctx, "character_summary", {"char": fakes.CHAR})
         assert summary["state"] == big
+        # First, after the reference-data notes: a client truncating a long answer cuts its end, not the block.
+        assert [k for k in summary if k not in (tools.KB_TEXT_FIELD, tools.OUTSIDER_FIELD)][0] == "state"
         meta = tools.call(ctx, "class_meta", {"char": fakes.CHAR})
         assert meta["state"] == big
         body = {k: v for k, v in meta.items() if k not in ("state", "rules_in_force", "coverage", "missing",
@@ -166,3 +168,23 @@ def test_the_shared_copy_computes_it_once(monkeypatch):
     monkeypatch.setattr(state, "build", lambda sem, head, day: calls.append(head) or {"for": head})
     cp = Copy()
     assert state.of_copy(cp) == state.of_copy(cp) and len(calls) == 1
+
+
+def test_a_pattern_taught_cooldown_recipe_has_its_learn_skill(monkeypatch):
+    """The skill comes from the pattern item that teaches it (the client's
+    RequiredSkillRank), read from the bundled data, not pinned."""
+    from wowstats import crafting
+
+    ref = crafting.reference()
+    spell, (item, skill) = next((int(sp), (p, ref["patterns"][str(p)][1])) for sp, r in ref["recipes"].items()
+                                if (r.get("cd") or 0) >= state.LONG_COOLDOWN_MS
+                                for p in ref["_teaches"].get(int(sp), []))
+    line = ref["recipes"][str(spell)]["p"]
+    rows = state._cooldowns(lambda **q: [], line, ref["recipes"], {spell: skill}, 0.0)
+    row = next(r for r in rows if r["spell_id"] == spell)
+    assert row["learn_skill"] == skill and row["last_craft"] == "none recorded"
+    # And professions() builds that map from the patterns.
+    monkeypatch.setattr(state, "_cooldowns", lambda ask, ln, recipes, skill_of, now: [skill_of.get(spell)])
+    got = state.professions(lambda **q: [{"profession": crafting.NAMES[line], "profession_rank": 1,
+                                          "profession_max_rank": 75}] if "group_by" in q else [], None, 0.0)
+    assert got["professions"][0]["cooldowns"] == [skill]

@@ -351,8 +351,12 @@ def _cooldowns(ask, line: int, recipes: dict, skill_of: dict[int, int], now: flo
     out = []
     for item, (spell, r) in sorted(cds.items(), key=lambda kv: kv[1][1].get("name") or ""):
         row = {"recipe": r.get("name"), "spell_id": spell, "cooldown_h": round(r["cd"] / 3_600_000, 1),
-               "src": "client SpellCooldowns",
-               "learn_skill": skill_of.get(spell, "not in the data yet: the Codex pattern vendors come in step 3")}
+               "src": "client SpellCooldowns"}
+        # A trainer's skill (Polestar's notes) or a pattern's (the client's ItemSparse RequiredSkillRank:
+        # Pattern: Mooncloth teaches it at 230). SkillLineAbility's MinSkillLineRank is 1 on nearly every craft.
+        row["learn_skill"] = skill_of.get(spell, "not in the data")
+        if spell in skill_of:
+            row["learn_skill_src"] = "trainer (polestar notes) or pattern (client ItemSparse)"
         t = last.get(item)
         if t:
             ready = float(t) + r["cd"] / 1000
