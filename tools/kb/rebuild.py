@@ -114,6 +114,10 @@ EXPORTS: tuple[Export, ...] = (
     Export("craft-reference", (*PY, "tools/craft_reference/export.py", "--polestar", "{polestar}", "--lua", "{lua}",
                                "--codex", "{codex}", "--notes", "{notes}"),
            ("data/craft-reference.json",), ("polestar",), "docs/architecture.md", needs=("codex", "notes")),
+    # The flight paths (client TaxiNodes, TaxiPath) and the profession patterns' vendors (the release's Codex):
+    # docs/design/coaching.md decision 4.
+    Export("travel-reference", (*PY, "tools/travel_reference/export.py", "--codex", "{codex}"),
+           ("data/travel-reference.json",), ("polestar", "client-build"), "docs/kb.md", needs=("codex",)),
     Export("dungeon-wings",
            (*PY, "tools/dungeon_wings/export.py", "--cmangos", "{cmangos}", "--polestar", "{latest}"),
            ("data/dungeons/wings.json",), ("polestar", "forever-db"), "docs/dungeon-xp.md", needs=("cmangos",),

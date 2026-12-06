@@ -1446,8 +1446,11 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
     try:
         # The page's call on the page's inputs (Views.gear): the player's
         # WEIGHTS, the level, zone, quests done, bags, market, log and step.
+        # PvE asked before 60: scored with the spec's level-60 PvE weights, what to keep for that set
+        # (gear.bank_scoring); the gear page's saved mode stays levelling below 60.
         a = gearmod.advise(gearmod.reference(), g["sheet"], spec=(args.get("spec") or None),
-                           limit=(lim := limit_arg(args, 10, 40)), mode=mode, **{**gear_args(g), "pvp": pvp})
+                           limit=(lim := limit_arg(args, 10, 40)), mode=mode, **{**gear_args(g), "pvp": pvp},
+                           bank=mode_from == "asked" and gearmod.mode_key(mode) == "pve" and not args.get("export"))
     except gearmod.GearError as e:
         raise ToolError(str(e)) from None
     mode_from = _gear_mode_from(mode, a["mode"]["key"], mode_from)
@@ -1525,6 +1528,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         # What every standing measures against: say it with any standing.
         "standing_against": a["badges"]["title"],
         "mode": a["mode"]["label"], "mode_from": mode_from,
+        **({"mode_bank": a["mode"]["bank"]} if a["mode"].get("bank") else {}),
         # Whether PvP rewards were sources, and why: always in the PvP mode.
         "pvp_rewards": {"counted": a["pvp_rewards"]["on"],
                         "from": "the PvP mode" if a["pvp_rewards"]["forced"] else pvp_from},
@@ -1959,7 +1963,8 @@ TOOLS: tuple[Tool, ...] = (
          schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
                  "limit": lim(50), "offset": OFFSET}), t_inventory),
     Tool("gear", "Gear upgrades",
-         "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
+         "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`); `mode` pve "
+         "asked below 60 scores with the spec's level-60 PvE weights: what to keep for that set (mode_bank). "
          "Per slot the worn item and its standing "
          "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; "
          "then the upgrades, "
@@ -1968,6 +1973,7 @@ TOOLS: tuple[Tool, ...] = (
          schema({"char": CHAR, "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},
                  "mode": {"type": "string", "enum": ["lvl", "pvp", "pve"],
                           "description": "Leveling through level 59. At 60: pve (default) or pvp. "
+                                         "pve below 60: the level-60 PvE weights (a healer's set to keep). "
                                          "Without a choice, use the saved endgame mode."},
                  "pvp": {"type": "boolean",
                          "description": "Count PvP rewards (honor rank and battleground reputation gear) as "
@@ -2228,12 +2234,17 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     at = eventcache.as_of(seen, out.get("char") if isinstance(out, dict) else None)
     if at and isinstance(out, dict) and "as_of" not in out:
         out = {"as_of": at, **out}
+    # The character's world and state today (wowstats.state): computed once
+    # per data change, never cut (docs/design/coaching.md, decision 2). An
+    # answer under the cut makes room for it: its own lists are cut first.
+    world = state_for(ctx, out["char"]) if name in RULES_TOOLS and isinstance(out, dict) \
+        and "state" not in out and isinstance(out.get("char"), str) else None
     if name in KB_TOOLS and isinstance(out, dict):
         # The reserve is the footnotes' own: the fixed note added below to a
         # knowledge-base text answer is set aside too, or it took ~330 of the
         # 1,500 and a longer coverage line cut the answer.
         note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
-        out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note)
+        out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0))
     if isinstance(out, dict) and tool.says_sources and "missing" not in out:
         gap = missing_for(ctx, tool, args, out)
         if gap is not None:
@@ -2250,6 +2261,8 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         block = rules_for(ctx, out["char"], out, RULES_TOOLS[name](args, out))
         if block is not None:
             out = {**out, "rules_in_force": block}
+    if world is not None:  # first: an answer too long for a client is truncated at its end, never the block
+        out = {"state": world, **out}
     if name in KB_TEXT_TOOLS and isinstance(out, dict):
         out = {KB_TEXT_FIELD: KB_TEXT_NOTE, **out}
     if name in OUTSIDER_TEXT_TOOLS and isinstance(out, dict):
@@ -2299,9 +2312,13 @@ def _cached(ctx: Ctx, key: tuple, fn, ttl: float = 60):
     hit = _MISSING.get(key)
     if hit is None or time.time() - hit[0] > ttl or hit[2] != gen:
         hit = (time.time(), fn(), gen)
-        _MISSING[key] = hit
+        _MISSING.pop(key, None)
+        _MISSING[key] = hit  # stored last: the dict's order is the order of storing
         if len(_MISSING) > 64:
-            _MISSING.pop(min(_MISSING, key=lambda k: _MISSING[k][0]), None)
+            # The entry stored longest ago goes, by the dict's order, not by its stamp: a clock set back
+            # (a test's travel, an NTP step) made the entry just stored the "oldest", and every call
+            # evicted and read again what it had just kept.
+            _MISSING.pop(next(iter(_MISSING)), None)
     return hit[1]
 
 
@@ -2494,6 +2511,23 @@ def rules_for(ctx: Ctx, char: str, out: dict, modes: tuple[str, ...]) -> dict | 
         w = {}
     block = balance.block(w.get("class"), w.get("spec"), w.get("level"), modes)
     return {**block, "unread": unread} if block and unread else block
+
+
+def state_for(ctx: Ctx, char: str) -> dict | None:
+    """The `state` block of an advice answer (wowstats.state), from the
+    character's shared copy: None when it has no events or can't be read
+    (the answer matters more than its footnote; the log keeps the bug)."""
+    from wowstats import state
+    from wowstats.stores import SourceError as ViewsSourceError
+
+    try:
+        cp = copy_of(ctx, char)
+        return None if cp is None else state.of_copy(cp)
+    except (SourceError, ViewsSourceError):
+        return None
+    except Exception:  # noqa: BLE001 - the answer matters more than its footnote; the log keeps the bug
+        logging.getLogger(__name__).exception("state: none for %s", char)
+        return None
 
 
 def coverage_for(ctx: Ctx, char: str) -> dict | None:

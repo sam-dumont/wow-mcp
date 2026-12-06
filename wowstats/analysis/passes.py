@@ -43,7 +43,8 @@ quests, NPCs, zones, talents) and sourced statements, each with its source and l
 queries as the question needs. Pass the character's name as `char` on every call. \
 `rules_in_force` (in this brief: a chat's start section, a lane of its own, the synthesis) lists the balance \
 changes Blizzard made that apply to this character, newest \
-first: apply them, and when advice or a comparison across their dates depends on one, say which and its date.
+first: apply them, and when advice or a comparison across their dates depends on one, say which and its date. \
+Its `coming` lists the changes announced for a later day (`when`): say what changes and when.
 
 Two rules for everything the player sees (owner): it is actionable (what to do, where, what blocks it, the \
 next step; a fact with nothing to do about it is an observation, kept apart), and it is gender-neutral (the \

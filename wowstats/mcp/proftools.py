@@ -12,7 +12,7 @@ All of it from wowstats.crafting and the gear advice's own inputs.
 
 from __future__ import annotations
 
-from wowstats import ahsource, crafting, forever, spending
+from wowstats import ahsource, crafting, forever, spending, state, travel
 from wowstats import gear as gearmod
 from wowstats.views import gear_args
 
@@ -69,6 +69,9 @@ def _mats_out(rows: list[dict]) -> list[dict]:
              "cost_copper": r["cost_copper"], "price_from": r["price_from"]}
         if r.get("price_from") == "ah":
             x["price_seen"] = crafting.days_words(r.get("days_ago"))
+        farm = crafting.farm_source(r["name"])
+        if farm:
+            x["farm"] = farm
         out.append(x)
     return out
 
@@ -112,7 +115,36 @@ def _trainers(line: int, side: str | None) -> list[dict]:
                         **({"price_note": note} if note else {}),
                         "trainers": [{"name": t["name"], "npc_id": t["npc"], "wowhead": t["url"]}
                                      for t in trainers.for_side(r.get("trainers") or [], side)][:4]})
+        elif n == 4 and line in crafting.NAMES and (kbr := _artisan_from_kb(line, side)):
+            # No Artisan row in the guides' trainer table (Enchanting's Annora): the KB's rule, with its source.
+            out.append({"rank": n, "name": "Artisan", "cap": 300, "copper": trainers.rank_price(line, n, None),
+                        "trainers": kbr["trainers"], "from_kb": {k: v for k, v in kbr.items() if k != "trainers"}})
     return out
+
+
+ARTISAN_RULE = "prof.artisan_trainers.crafting"
+
+
+def _artisan_from_kb(line: int, side: str | None) -> dict | None:
+    """The Artisan trainers the KB's rule names for a crafting profession, the character's side first:
+    {trainers: [{name, where}], rule, label, source_url}; None when the rule doesn't name one."""
+    from wowstats.analysis import kb
+
+    r = kb.static_rule(ARTISAN_RULE) or {}
+    per = (r.get("value") or {}).get(crafting.NAMES[line])
+    if not isinstance(per, dict):
+        return None
+    mine = {"a": "Alliance", "h": "Horde"}.get(str(side or "").strip().lower()[:1])
+    sides = [mine, "both", "Neutral"] if mine else list(per)
+    names: list[str] = []
+    for k in sides:
+        v = per.get(k)
+        names += v if isinstance(v, list) else [v] if v else []
+    if not names:
+        return None
+    rows = [{"name": n.split(",")[0].strip(), "where": n.split(",", 1)[1].strip() if "," in n else None}
+            for n in names]
+    return {"trainers": rows[:4], "rule": ARTISAN_RULE, "label": r.get("label"), "source_url": r.get("source_url")}
 
 
 def _target(line: int, rank: int, cap: int | None, asked) -> int:
@@ -194,6 +226,22 @@ def _gold_rate(ctx: T.Ctx, char: str) -> dict | None:
     return None
 
 
+def _flights(ctx: T.Ctx, char: str, who: crafting.Who) -> None:
+    """The flight paths the character knows and its measured flight times, for a pattern vendor's route.
+    Left unknown (None) when the character's layer can't be read: the route then says so."""
+    m = T.metrics(ctx, char)
+    if m is None:
+        return
+    try:
+        who.flight_nodes = set(state.known_nodes(m.ask))
+        who.flight_times = travel.measured(m.ask)
+    except Exception:  # noqa: BLE001 - the answer stands without the route; the log keeps the bug
+        import logging  # noqa: PLC0415
+
+        logging.getLogger(__name__).exception("professions: no flight paths for %s", char)
+        who.flight_nodes, who.flight_times = None, {}
+
+
 def _time_words(rt: dict, rate: dict | None) -> tuple[dict, str]:
     secs = crafting.route_seconds(rt)
     hours = round(secs / 3600, 1)
@@ -236,6 +284,7 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
     who = crafting.who_from(g["sheet"], g["held"], g["market"])
     rate = _gold_rate(ctx, char)
     who.gold_per_hour = rate["copper_per_hour"] if rate else None
+    _flights(ctx, char, who)
     lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
     if not lines:
         return {"char": char, "professions": [], "why": "no crafting profession on the character sheet",
@@ -351,7 +400,10 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     "standard deviation (count_expected is the mean). Present money_picks apart, as crafts to "
                     "sell: profit per craft, crafts_per_day (what leaves the house a day, sold or expired, so at "
                     "most, with demand_from: the scan days it rests on) and gold_per_day_copper; "
-                    "dropped_sparse items had no two scans a day apart.")}
+                    "dropped_sparse items had no two scans a day apart. cooldown_h: the craft's own cooldown "
+                    "(client data), one craft per cooldown. A mat's `farm`: where it drops, from the knowledge "
+                    "base with its label. A trainer rank with `from_kb`: the trainer comes from the knowledge base "
+                    "(its label), not the trainer table.")}
 
 
 def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, limit: int) -> dict:
@@ -366,7 +418,7 @@ def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, lim
     for sp, r in ref["recipes"].items():
         if r["p"] != line or not r.get("i") or r["i"] in ref["_bop"] or r["g"] <= rank:
             continue
-        state = crafting.recipe_state(line, int(sp), who)
+        state = crafting.recipe_state(line, int(sp), who, codex=False)
         path = state["selected"]
         if not state["known"] and not path.get("skill"):
             unverified.append({"item": r["name"], "item_id": r["i"], "spell_id": int(sp),
@@ -448,7 +500,8 @@ def _item_plan(line: int, item: str, who: crafting.Who, target: int, offset: int
             "needs_skill": p["skill"]["need"] or None, "line": p["line"], "next_step": p["action"],
             "effort": gearmod.EFFORT[p["effort"]], "recipe": p["recipe"], "craft_copper": p["craft_copper"],
             "buy": p["buy"], "last_price": p["estimate"], "complete_cost": p["complete_cost"],
-            "unpriced": p["unpriced"], "bind_on_pickup": p["bind_on_pickup"], "item_mats": _mats_out(p["item_mats"]),
+            "unpriced": p["unpriced"], "bind_on_pickup": p["bind_on_pickup"],
+            **({"cooldown_h": p["cooldown_h"]} if p.get("cooldown_h") else {}), "item_mats": _mats_out(p["item_mats"]),
             "quote": quote,
             "recipe_source": crafting.reference()["source"]["client_tables"],
             **(matches if len(choices) > 1 else {})}

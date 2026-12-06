@@ -146,7 +146,9 @@ META_HOW = ("score: 0-100, the weighted mean of the parts measured (talents 40, 
             "confidence and scope; checked is the newest day they were checked or changed, stale past 21 days. "
             "Consumables and professions are described, not measured. A tank or healer spec's talents score against "
             "the levelling build before 60 and against the role's endgame build at 60 (meta.build.target); with no "
-            "sourced build the part is 'no target yet' and left out. meta.coming_up: what is coming on Forever "
+            "sourced build the part is 'no target yet' and left out; before 60, a tank or healer spec asked (or worn) "
+            "still gets meta.build.target, its level-60 build marked beside_levelling: the build to plan a second "
+            "spec for, not the one scored. meta.coming_up: what is coming on Forever "
             "(raid or dungeon openings, phases, rulesets) with its day, or 'announced, no date' when none was "
             "announced (never guess one), what it changes for this class, its source; adherence.prep: what to "
             "get ready for an event within 4 weeks that concerns the character (advice, not part of the score).")

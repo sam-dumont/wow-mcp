@@ -58,6 +58,9 @@ def test_recall_does_not_drop_below_the_baseline(index, capsys):
     assert len(hits) >= DATA["baseline"] - len(gone), (
         f"recall@{DATA['k']} fell to {len(hits)} below the baseline {DATA['baseline']}; "
         f"missed: {[i for i, r in found.items() if not r]}")
+    # A change that finds new facts may not lose one it found before, even when the count holds.
+    lost = [f["id"] for f in IN_KB if f["at_baseline"] == "hit" and not found[f["id"]] and f["id"] not in gone]
+    assert not lost, f"found at the baseline, missed now: {lost}"
 
 
 @pytest.mark.parametrize("f", ABSENT, ids=[f["id"] for f in ABSENT])

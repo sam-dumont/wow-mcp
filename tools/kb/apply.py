@@ -95,7 +95,8 @@ ISSUE_KINDS = ("sweep", "budget")  # the issues a build job may keep (web.keep_i
 LABEL = "kb-watch"
 # The exports whose tables the shrink guard counts: {data file: the exporter that names its tables}.
 GUARDED = {"data/trainers-reference.json": "tools/trainers/export.py",
-           "data/craft-reference.json": "tools/craft_reference/export.py"}
+           "data/craft-reference.json": "tools/craft_reference/export.py",
+           "data/travel-reference.json": "tools/travel_reference/export.py"}
 FDB_LICENCES = "data/foreverdb"
 POLESTAR_TAG, FDB_TAG = "tools/polestar-tag", "tools/forever-db-tag"
 

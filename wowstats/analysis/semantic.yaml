@@ -2078,6 +2078,29 @@ loot_value:
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: items,
                  caveats: "A quest item sells for nothing; an item missing from the item catalog reads here too. The catalog loads with the dashboard pages: refresh the dashboard (dashboard_refresh) for more prices."}
 
+flights:
+  table: sem_flights
+  description: "The character's flights, taxi to land: one row per flight, from its take-off node to its landing node."
+  dimensions:
+    from_node: {expr: _.from_node, description: "The game's taxi node id the flight left from (flight_nodes' node_id). NULL: the take-off node wasn't recorded."}
+    to_node: {expr: _.to_node, description: "The game's taxi node id the flight landed at. NULL: the destination wasn't recorded."}
+    session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "When the flight took off, local time."}
+  measures:
+    flights_landed:
+      expr: _.t0.count()
+      description: "Flights flown to their landing. Group by from_node and to_node for a route's count."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: flights,
+                 caveats: "Only flights whose land record came: a flight cut by a logout or a crash isn't counted (records' flights counts every take-off)."}
+    flight_s_median:
+      expr: _.dur_s.median()
+      description: "Median seconds in the air per flight, take-off to landing. Group by from_node and to_node: a route's own time."
+      metadata: {decimals: 0, kind: simple, aggregation: median, time_meaning: event, evidence_basis: observed, unit: seconds,
+                 caveats: "The character's own flights only: a route never flown has none, and nothing is estimated from a speed."}
+
 flight_nodes:
   table: sem_flight_nodes
   description: "The flight paths the character knows: each taxi node the flight map listed (flightmaster records), with the flights from and to it."

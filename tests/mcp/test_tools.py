@@ -204,10 +204,17 @@ class GearToolTest(unittest.TestCase):
         out = tools.call(self.ctx, "gear", {"char": fakes.CHAR})
         self.assertEqual((out["level"], out["class"], out["spec"]), (14, "PRIEST", "Shadow"))
         self.assertEqual(out["source"]["name"], "wow-stats gear weights")
+        # The default and PvP below 60 score with the levelling weights; PvE asked below 60 with the
+        # spec's level-60 PvE weights, said to be the set to keep (coaching step 5, F41).
+        self.assertNotIn("mode_bank", out)
         for mode in ("pve", "pvp"):
             result = tools.call(self.ctx, "gear", {"char": fakes.CHAR, "mode": mode})
-            self.assertEqual(result["source"], out["source"])
             self.assertEqual(result["score_source"], result["source"])
+            if mode == "pvp":
+                self.assertEqual(result["source"], out["source"])
+            else:
+                self.assertNotEqual(result["source"], out["source"])
+                self.assertTrue(result["mode_bank"])
         self.assertIn("because you picked Shadow in", out["spec_from"])
         self.assertEqual(len(out["slots"]), 17)
         chest = next(s for s in out["slots"] if s["slot"] == "Chest")

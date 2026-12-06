@@ -932,15 +932,28 @@ def lane_brief(run: dict | None, lid: str | None, data: dict | None = None, rule
 
 
 def lane_rules(rules: dict | None) -> dict | None:
-    """The rules in force as each lane reads them: every change, by its day
-    and effect (the effect states the numbers); the old -> new values and the
-    sources stay in the synthesis' full block. Every lane is a conversation of
-    its own, so each carries them, and the list grows with every hotfix."""
+    """The rules in force, and those coming, as each lane reads them: every
+    change's effect (it states the numbers), grouped by its day (a coming
+    day only in words, `when`), a change for one mode only under `pve_only`
+    / `pvp_only`; the old -> new values and the sources stay in the
+    synthesis' full block. Every lane is a conversation of its own, so
+    each carries them, and the list grows with every hotfix. What to do with
+    them is said once, in the intro every lane reads (passes.INTRO), so the
+    block's `how` stays out."""
     if not rules:
         return None
-    keep = ("date", "effect", "mode")
-    return {**{k: v for k, v in rules.items() if k != "rules"},
-            "rules": [{k: r[k] for k in keep if k in r} for r in rules.get("rules") or []]}
+
+    def by_day(rows: list[dict]) -> list[dict]:
+        days: dict[str, dict] = {}
+        for r in rows:
+            # A coming day is said in words (its year when not this one): the ISO date would say it twice.
+            d = days.setdefault(r["date"], {"when": r["when"]} if r.get("when") else {"date": r["date"]})
+            d.setdefault(f"{r['mode']}_only" if r.get("mode") else "effects", []).append(r["effect"])
+        return list(days.values())
+
+    return {**{k: v for k, v in rules.items() if k not in ("rules", "coming", "how")},
+            **{part: by_day(rules.get(part) or [])
+               for part in ("rules", "coming") if part == "rules" or rules.get(part)}}
 
 
 def lane_data(run: dict, lid: str, rules: bool = True) -> dict:
@@ -989,7 +1002,9 @@ def aggregate_data(run: dict) -> dict:
                                  for key in keys if key in run["verified"]]})
     note = next((m for m in map(names_mark, run["verified"].values()) if m), {})
     rules = (run.get("pack") or {}).get("rules_in_force")
-    return {**note, **({"rules_in_force": rules} if rules else {}), "lanes": out}
+    world = (run.get("pack") or {}).get("state")
+    return {**note, **({"rules_in_force": rules} if rules else {}), **({"state": world} if world else {}),
+            "lanes": out}
 
 
 DISTILLED = ("key", "title", "text", "fact", "action", "observation")
@@ -1139,6 +1154,8 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
                 **shared(run.get("goals")), "procedure": passes.PROCEDURE,
                 # The balance changes in force, once for the whole chat (its lanes don't repeat them).
                 **({"rules_in_force": r} if (r := (run.get("pack") or {}).get("rules_in_force")) else {}),
+                # The character's world and state today (wowstats.state), once for the whole chat too.
+                **({"state": st} if (st := (run.get("pack") or {}).get("state")) else {}),
                 # Why the order is what it is: each lane's time at stake as a share of the time its data covers.
                 "lanes": [f"{x['id']}: {x['title']}" + _share_said(run, x["id"])
                           + (" (handed in)" if x.get("done") else "") for x in run["lanes"]],
