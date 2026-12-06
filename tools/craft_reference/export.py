@@ -381,7 +381,9 @@ def main(argv: list[str]) -> int:
         doc = json.loads(a.out.read_text(encoding="utf-8"))
         tables = client(doc["source"]["client_tables"]["build"])
         tables.pop("_stack")
-        doc.update(tables)
+        # The full build writes the client tables last, in client()'s order: a new table appended by
+        # doc.update() landed after "tools" and failed the daily rebuild's --check (#588).
+        doc = {k: v for k, v in doc.items() if k not in tables} | tables
         a.out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"{a.out}: client tables at {doc['source']['client_tables']['build']}, "
               f"{len(doc['pattern_gates'])} patterns behind a reputation")
