@@ -704,10 +704,24 @@ def _judged(run: dict, char: str, finding, got: dict | None, why: str) -> None:
         message=why[:MESSAGE_CHARS] if got is None else None)
 
 
-def _new_run(goals: str) -> dict:
+def _new_run(goals: str, only: list[str] | None = None) -> dict:
     return {"id": datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ"), "started": _now(), "goals": goals,
             "pass": "lanes", "lanes": [], "submits": 0, "queries": 0, "lane_queries": 0, "kb_calls": 0,
-            "proposed": 0, "verified": {}, "new_keys": [], "refused": []}
+            "proposed": 0, "verified": {}, "new_keys": [], "refused": [], **({"only": only} if only else {})}
+
+
+def only_lanes(lanes) -> list[str] | None:
+    """The lanes a focused run holds, as asked (`lanes` on analysis_brief):
+    known ids, each once, in the order given. ValueError on an unknown id."""
+    from .lanes import LANE_IDS
+
+    if not lanes:
+        return None
+    asked = [str(x).strip() for x in (lanes if isinstance(lanes, list | tuple) else [lanes])]
+    bad = [x for x in asked if x not in LANE_IDS]
+    if bad:
+        raise ValueError(f"no lane {', '.join(map(repr, bad))}: the lanes are {', '.join(LANE_IDS)}")
+    return list(dict.fromkeys(asked))
 
 
 def _goals(env: dict, char: str, given: str | None) -> str:
@@ -733,17 +747,24 @@ def _keep_goals(env: dict, char: str, goals: str) -> None:
         save_state(env, char, {"schema": SCHEMA, "char": char, "findings": {}, **state, "goals": goals})
 
 
-def current(env: dict, char: str, goals: str | None = None, restart: bool = False) -> dict:
+def current(env: dict, char: str, goals: str | None = None, restart: bool = False,
+            only: list[str] | None = None) -> dict:
     """The caller's run: the open one, or a new one (none yet, the last one
     finished, `restart`, or the open one sat for ACTIVE_S with nothing
     handed in). The caller drives it from here (_claim); SecondDriver when
     the other kind of driver holds it. Goals given now replace the run's
     and the character's. A lane's call (LANE) never opens a run: its lane
-    is in the open one or nowhere (LaneRefused)."""
+    is in the open one or nowhere (LaneRefused). `only`: the lanes of a
+    focused run, for a new run; the open run covering others is a
+    ValueError naming restart."""
     with _LOCK:
         run = _load_run(env, char)
         _only_driver(env, char, run)
         fresh = run is None or restart or run.get("pass") == "done" or (_stale(run) and not _kept(run))
+        if only and not fresh and (run.get("only") or None) != only:
+            raise ValueError(f"the open run {run['id']} covers "
+                             + (", ".join(run["only"]) if run.get("only") else "every lane")
+                             + f", not only {', '.join(only)}: pass restart=true to start a run on those")
         if fresh and LANE.get():
             raise LaneRefused(f"lane {LANE.get()}: {char} has no open run to hand it in to"
                               + (" (restart is the whole run's, never a lane's)" if restart else
@@ -756,7 +777,7 @@ def current(env: dict, char: str, goals: str | None = None, restart: bool = Fals
             if run is not None and run.get("pass") != "done":
                 say("analysis_run", "run left", run=run["id"], char=char, pass_=run["pass"],
                     why="restart" if restart else "sat idle", **_tally(run))
-            run, changed = _new_run(_goals(env, char, goals)), True
+            run, changed = _new_run(_goals(env, char, goals), only), True
         elif goals and goals.strip() and goals.strip()[:600] != run.get("goals"):
             run["goals"], changed = goals.strip()[:600], True
         if _claim(run, char) or changed:
@@ -884,9 +905,15 @@ def _with_lanes(env: dict, w: Workspace, run: dict) -> bool:
     if got is None:
         p = lanes.pack(w.db, w.layer(), w.metrics)
         got = {"pack": p, "hash": lanes.digest(p)}
+    from . import routing
+
     run["pack"], run["pack_hash"] = got["pack"], got["hash"]
+    # The lanes the goals name first (routing); a focused run holds only the lanes it was opened on.
+    picked = routing.order(run["pack"]["lanes"], run.get("goals"))
+    if run.get("only"):
+        picked = [ln for ln in picked if ln["id"] in run["only"]]
     run["lanes"] = [{"id": ln["id"], "title": ln["title"], "done": "error" in ln,
-                     **({"error": ln["error"]} if "error" in ln else {})} for ln in run["pack"]["lanes"]]
+                     **({"error": ln["error"]} if "error" in ln else {})} for ln in picked]
     # The log names a failed lane and its error's kind, never the error's words (they may quote data).
     say("analysis_run", "lanes computed", run=run["id"], char=w.char, seconds=round(time.monotonic() - t0, 1),
         lanes=len(run["lanes"]), failed=[x["id"] for x in run["lanes"] if x.get("error")] or None,
@@ -967,18 +994,76 @@ def lane_data(run: dict, lid: str, rules: bool = True) -> dict:
                         **({"share": ln["share"], "window_s": ln["window_s"], "window": ln["window"]}
                            if ln.get("share") is not None else {})}} if ln.get("stake_s")
              else {"stake": {"unknown": ln.get("stake_unknown")}})
+    world = lane_state((run.get("pack") or {}).get("state"), lid) if rules else None
     rules = lane_rules((run.get("pack") or {}).get("rules_in_force")) if rules else None
     return {"lane": lid, "title": ln["title"], "position": f"{order.index(lid) + 1} of {len(order)}",
             "question": ln["question"], **stake, **({"rules_in_force": rules} if rules else {}),
-            "facts": [lanes.compact(f) for f in ln.get("facts") or []]}
+            **({"state": world} if world else {}), "facts": [lanes.compact(f) for f in ln.get("facts") or []]}
+
+
+# The parts of the state block (wowstats.state) each lane reads, as paths:
+# the whole block is the start's and the synthesis' (about 5 KB on the demo),
+# a lane's share is what its question turns on, under the lane budget.
+LANE_STATE = {
+    "kill_speed": ("pace.level",),
+    "pulls": ("pace.level",),
+    "deaths": ("pace.level", "calendar"),
+    "gear": ("pace.level", "gold.purse_copper", "calendar"),
+    "talents": ("pace.level", "unlocks.dual_spec", "calendar"),
+    "route": ("pace", "calendar"),
+    "zones": ("pace.level", "unlocks.flight_paths.known"),
+    "dungeons": ("pace.level", "reputations.gates", "unlocks.attunements", "calendar"),
+    "sessions": ("pace.hours_per_day", "pace.hours_per_day_basis", "pace.cap_lands"),
+    "gold": ("gold", "professions", "unlocks.dual_spec", "unlocks.riding_rank", "calendar"),
+}
+# Parts whose words a model wrote from web pages: the block's untrusted note goes with them.
+_WEB_TEXT = ("calendar", "reputations", "unlocks.dual_spec")
+
+
+def lane_state(state: dict | None, lid: str) -> dict | None:
+    """The lane's share of the state block (LANE_STATE), with the block's
+    as_of and, when web text is in it, its untrusted note. What to do with
+    it is said in the block's `how`, which the start and the synthesis
+    carry; a lane of its own reads it here."""
+    if not state or lid not in LANE_STATE:
+        return None
+    out: dict = {"as_of": state.get("as_of")}
+    for path in LANE_STATE[lid]:
+        keys = path.split(".")
+        v = state
+        for k in keys:
+            v = v.get(k) if isinstance(v, dict) else None
+        if v is None or v == []:
+            continue
+        at = out
+        for k in keys[:-1]:
+            at = at.setdefault(k, {})
+        at[keys[-1]] = v
+    profs = (out.get("professions") or {}).get("professions")
+    if isinstance(profs, list):
+        # The skill that opens the next recipes, not their names (the professions tool lists them): the gold
+        # lane went 516 bytes over the budget with the lists, for a druid, on the demo (6 Dec 2026).
+        out["professions"] = {"src": "polestar sheet", "professions": [
+            {**{k: v for k, v in p.items() if k not in ("src", "on", "next_recipes")},
+             **({"next_recipes_at": p["next_recipes"].get("skill")} if isinstance(p.get("next_recipes"), dict)
+                else {})} for p in profs]}
+    if any(p.startswith(_WEB_TEXT) for p in LANE_STATE[lid]) and set(out) - {"as_of", "pace", "gold"}:
+        out["untrusted_reference_data"] = state.get("untrusted_reference_data")
+    return out if len(out) > 1 else None
 
 
 def aggregate(run: dict, data: dict | None = None) -> dict:
     """The synthesis' part: what the lanes handed in (aggregate_data, or
     `data` in its place: auto.judge_key's stand-in), the goals, the task and
     the answer's shape."""
+    from . import synthesis
+
+    # The plan section: its task and shape, and the computed numbers a dated prescription is made of
+    # (synthesis.items, `plan_items`), which are the pack's: a stand-in (`data`) has none.
+    items = {"plan_items": synthesis.items(run.get("pack") or {})} if data is None else {}
     return {**(aggregate_data(run) if data is None else data), "goals": run.get("goals") or None,
-            "task": passes.SYNTH_TASK, "answer_shape": passes.SYNTH_SCHEMA}
+            "task": passes.SYNTH_TASK, "answer_shape": passes.SYNTH_SCHEMA,
+            "plan": synthesis.section(run.get("goals")), **items}
 
 
 def aggregate_data(run: dict) -> dict:
@@ -1121,11 +1206,18 @@ SECTIONS = {
 
 
 def brief(env: dict, char: str, section: str | None = "start", page: int = 1, goals: str | None = None,
-          restart: bool = False, store=None, *, run_id: str | None = None) -> dict:
+          restart: bool = False, store=None, *, run_id: str | None = None, lanes=None) -> dict:
+    """The brief's `section`. `lanes`: a focused run on those lanes only
+    (a new run; the open one covering others asks for restart)."""
+    from . import routing
+
     lid = LANE.get()
     if lid and str(section or "lane").strip().lower() not in ("lane", "schema"):
         raise ValueError(f"with a lane, the brief is section lane (or schema): {section} is the whole run's, "
                          "asked without a lane")
+    if lid and lanes:
+        raise ValueError("lanes opens a focused run: the whole run's, asked without a lane")
+    only = only_lanes(lanes)
     _gate(env, char)
     w = workspace(env, char, store)
     section = (section or ("lane" if lid else "start")).strip().lower()
@@ -1134,7 +1226,7 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
     with _LOCK:
         if lid and run_id and (shut := _lane_refusal(env, w.char, run_id)):
             raise LaneRefused(shut)
-        run = current(env, w.char, goals, restart)
+        run = current(env, w.char, goals, restart, only)
         if section == "schema":
             return {"char": w.char, **_paged(section, w.text(section), page)}
         if _with_lanes(env, w, run):
@@ -1160,6 +1252,10 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
                 "lanes": [f"{x['id']}: {x['title']}" + _share_said(run, x["id"])
                           + (" (handed in)" if x.get("done") else "") for x in run["lanes"]],
                 **({"failed_lanes": failed} if failed else {}),
+                # The lanes the goals name, and the call that runs only them (routing).
+                **({"routing": rt} if (rt := routing.said(run.get("goals"), [x["id"] for x in run["lanes"]]))
+                   and not run.get("only") else {}),
+                **({"focused_on": run["only"]} if run.get("only") else {}),
                 "sections": {k: v for k, v in SECTIONS.items() if k != "start"}, **now, "next": next_step(run)}
     if section == "lane" and run["pass"] != "lanes":
         return {"char": w.char, "why": f"the run is at {run['pass']}: no lane is open", "next": next_step(run)}
@@ -1896,8 +1992,18 @@ def _submit_synthesis(env, w, run, answer):
     # Only here: a run that never reaches its synthesis, and the nightly
     # recheck, retire nothing. Then the cap, on what is left, before the
     # record is written: its counts are of the list as it is kept.
-    first = not state.get("lanes_run")
-    retired = sorted(k for k, f in kept.items() if k not in verified and (first or awaits_analysis(f)))
+    first = not state.get("lanes_run") and not run.get("only")
+    # A focused run measured its own lanes only: a kept finding on another lane's facts stays.
+    ours = {x["id"] for x in run["lanes"]}
+
+    def in_run(f: dict) -> bool:
+        if not run.get("only"):
+            return True
+        ids = str(f.get("sql") or "").removeprefix("fact:").split("+") if str(f.get("sql") or "").startswith(
+            "fact:") else []
+        return bool(ids) and all(i.split(".")[0] in ours for i in ids)
+    retired = sorted(k for k, f in kept.items() if k not in verified and in_run(f)
+                     and (first or awaits_analysis(f)))
     for k in retired:
         kept.pop(k)
     kept, cut = capped(kept)
@@ -1915,6 +2021,12 @@ def _submit_synthesis(env, w, run, answer):
         raw.append({**n, "findings": cites(n)})
     lvl = current_level(w.db, w.layer(), w.metrics)
     nudges, feas = feasible(raw, lvl, w.kb_has, dropped)
+    # The prescription: each step's numbers rendered from the plan's computed items, a typed one refused.
+    from . import synthesis
+
+    steps, wrong = synthesis.check(answer.get("prescription"), synthesis.items(run.get("pack") or {}),
+                                   set(verified) | set(kept))
+    dropped += [f"prescription {w_}" for w_ in wrong]
     patterns = [{"text": str(p.get("text") or "")[:240], "findings": cites(p)}
                 for p in (answer.get("patterns") or [])[:6] if isinstance(p, dict)]
     nudges = bind(nudges, kept, lvl, dropped, "nudge")
@@ -1944,8 +2056,14 @@ def _submit_synthesis(env, w, run, answer):
             "seconds_total": round((datetime.now(UTC) - datetime.fromisoformat(run["started"])).total_seconds())}
     if run.get("resumed"):  # a run someone went on with after it sat: on its record, with what it kept from then
         info["resumed"] = run["resumed"]
+    if run.get("only"):
+        info["focused_on"] = run["only"]
+    if steps:
+        info["prescription"] = steps
+    # A focused run isn't the first run on lanes: the next whole run still retires what is left before.
+    lanes_run = state.get("lanes_run") if run.get("only") else run["id"]
     out = finish(env, w.char, {**state, "goals": run.get("goals") or state.get("goals") or "",
-                               "lanes_run": run["id"]}, kept, nudges,
+                               **({"lanes_run": lanes_run} if lanes_run else {})}, kept, nudges,
                  patterns, w.db, w.kb, other_players(w.store, w.store.stream, w.char), info, info["at"],
                  w.manifest, (w.layer(), w.metrics), w.as_of)
     run["pass"] = "done"
@@ -1955,7 +2073,8 @@ def _submit_synthesis(env, w, run, answer):
                        for n in out["nudges"]],
             "patterns": [{k: p.get(k) for k in ("text", "shareable", "why_not")} for p in out["patterns"]],
             "clashes": clashes, "feasibility": feas, "dropped": out["runs"][-1]["dropped"],
-            "retired": retired, "cut": cut, "kept_unlisted": unlisted, "refused": _refusals(run)[-20:]}
+            "retired": retired, "cut": cut, "kept_unlisted": unlisted, "refused": _refusals(run)[-20:],
+            **({"prescription": steps} if steps else {}), **({"prescription_refused": wrong} if wrong else {})}
 
 
 # ---------------------------------------------------------------- the server's lanes

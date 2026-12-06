@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import json
 
+from wowstats.analysis.lanes import LANE_IDS
+
 from . import tools as T
 
 CHAR = T.CHAR
@@ -46,13 +48,15 @@ def _run_char(ctx: T.Ctx, args: dict) -> str:
 
 
 def t_analyse(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import drive
+    from wowstats.analysis import drive, routing
 
     from . import prompts
 
     char = _char(ctx, args)
-    return {"char": char, "instructions": prompts.analyse_text(char, str(args.get("goals") or "")),
-            "progress": drive.progress(_env(ctx), char, ctx.store)}
+    goals = str(args.get("goals") or "")
+    rt = routing.said(goals, LANE_IDS)
+    return {"char": char, "instructions": prompts.analyse_text(char, goals),
+            **({"routing": rt} if rt else {}), "progress": drive.progress(_env(ctx), char, ctx.store)}
 
 
 def t_analysis_brief(ctx: T.Ctx, args: dict) -> dict:
@@ -62,7 +66,8 @@ def t_analysis_brief(ctx: T.Ctx, args: dict) -> dict:
         with drive.lane_scope(args.get("lane")):
             return drive.brief(_env(ctx), _char(ctx, args), str(args.get("section") or "") or None,
                                int(args.get("page") or 1), str(args.get("goals") or "") or None,
-                               bool(args.get("restart")), ctx.store, run_id=_run_id(args))
+                               bool(args.get("restart")), ctx.store, run_id=_run_id(args),
+                               lanes=args.get("lanes"))
     except ValueError as e:
         raise T.ToolError(str(e)) from None
 
@@ -419,12 +424,19 @@ MISSING = {"type": "string",
                           "error), in a few words. The lane is then missing: the synthesis, the page and "
                           "play_analysis say so, as for a lane the server couldn't finish. A lane done whose facts "
                           "hold nothing worth saying is handed in with findings [] instead."}
-CLIENT_ONLY = ("lane", "run", "missing")
+CLIENT_ONLY = ("lane", "run", "missing", "lanes")
+# A focused run: only the lanes a question needs (routing in analyse and the start brief names them).
+LANES = {"type": "array", "items": {"type": "string", "enum": list(LANE_IDS)}, "minItems": 1,
+         "maxItems": len(LANE_IDS),
+         "description": "Run only these lanes (a focused run, e.g. [\"deaths\", \"pulls\"] for \"why do I "
+                        "die\"): `routing` in analyse's and the start's answer names them for the goals. A new "
+                        "run; with a run open on other lanes, add restart."}
 ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("analyse", "Analyse my play",
            "Start the play analysis of a character, or go on with the open run: you (the model) run it lane by "
-           "lane with the tools below, the server judges every finding. Returns the procedure and where the run "
-           "stands. The same as the `analyse` prompt, for clients without prompts; dashboard_refresh returns it "
+           "lane with the tools below, the server judges every finding. Returns the procedure, where the run "
+           "stands, and with goals (\"why do I die\", \"gold for dual spec\") the lanes that answer them "
+           "(`routing`). The same as the `analyse` prompt, for clients without prompts; dashboard_refresh returns it "
            "for the character whose analysis is most out of date.",
            S({"char": CHAR, "goals": GOALS}), _guard(t_analyse)),
     T.Tool("analysis_brief", "Analysis brief",
@@ -438,7 +450,8 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "lane": BRIEF_LANE, "run": RUN,
               "page": {"type": "integer", "minimum": 1,
                        "description": "The page of the schema, lane facts or synthesis."}, "goals": GOALS,
-              "restart": {"type": "boolean", "description": "Drop the open run and start a new one."}}),
+              "restart": {"type": "boolean", "description": "Drop the open run and start a new one."},
+              "lanes": LANES}),
            _guard(t_analysis_brief), writes="replaces", task=True),
     T.Tool("play_sql", "Query the play database",
            "One read-only DuckDB SELECT on the character's analysis database. Governed views first: per_level, "

@@ -28,6 +28,8 @@ on in a new chat.
 
 from __future__ import annotations
 
+from .synthesis import PRESCRIPTION
+
 INTRO = """\
 You are looking at one World of Warcraft: Forever character's play history, recorded in game by the Polestar \
 addon and prepared by the server. The player wants to understand how they play and what to do about it. You \
@@ -170,7 +172,9 @@ SYNTH_SCHEMA = {"type": "object", "properties": {
         "query": {"type": "string", "description": "the SQL you ran to reconcile them"},
         "outcome": {"type": "string", "enum": ["merged", "doubtful"]},
         "merged_key": {"type": "string", "description": "merged: the key of the new finding in `findings`"}},
-        "required": ["subject", "findings", "query", "outcome"], "additionalProperties": False}}},
+        "required": ["subject", "findings", "query", "outcome"], "additionalProperties": False}},
+    # The dated prescription over the plan's computed items (wowstats.analysis.synthesis, plan.task).
+    "prescription": PRESCRIPTION},
     "required": ["keep", "drop", "nudges", "patterns", "clashes"], "additionalProperties": False}
 
 LANE_TASK = """\
@@ -231,10 +235,11 @@ nudges for the shared page.
 
 PROCEDURE = """\
 How a run goes (`next` in every answer says what to do):
-1. lanes: the brief brings the first lane; each analysis_submit(pass="lane") brings the next, kill speed \
-first, then the others by hours at stake, until all ten are handed in.
-2. synthesis: the last lane's answer brings every lane distilled and the synthesis task; hand it in with \
-analysis_submit(pass="synthesis").
+1. lanes: the brief brings the first lane; each analysis_submit(pass="lane") brings the next: the lanes the \
+goals name first (`routing`), then kill speed, then the others by hours at stake, until every lane of the run \
+is handed in. A focused run (analysis_brief with `lanes`) holds only the lanes it names.
+2. synthesis: the last lane's answer brings every lane distilled, the synthesis task and the plan (computed \
+numbers for a dated prescription); hand it in with analysis_submit(pass="synthesis").
 Then tell the player in a few lines what was kept, what the nudges say, and what was refused and why."""
 
 GOALS_UNKNOWN = ("not given: if you can, ask the player in one line what they want from the game (pace, gear, "
