@@ -2,10 +2,10 @@
 // The version these docs describe, next to the GitHub link: a reader with an
 // older install sees at once that a page may say more than theirs does.
 import Default from "@astrojs/starlight/components/SocialIcons.astro";
-import { BASE } from "../../scripts/site.mjs";
+import { REPO_URL } from "../../scripts/site.mjs";
 ---
 
-<a class="docs-version" href={`${BASE}project/changelog/`} title="What changed in each version">v{__WOW_VERSION__}</a>
+<a class="docs-version" href={`${REPO_URL}/releases`} title="What changed in each version">v{__WOW_VERSION__}</a>
 <Default />
 
 <style>

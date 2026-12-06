@@ -56,7 +56,7 @@ locked down already, and the few things that are on you.
 8. **On Kubernetes**, add network policies: the static pod has no route out at all, the
    publisher reaches the stores and the static pod's upload port, the renderer nothing out
    ([Deploy without compose](../deploy.md)).
-9. **Update.** Read the [changelog](../../CHANGELOG.md) and [upgrade](upgrade.md) when a
+9. **Update.** Read the [release notes](https://github.com/sam-dumont/wow-mcp/releases) and [upgrade](upgrade.md) when a
    release comes out.
 
 What the security review left open on purpose: [Security notes](../security.md). A security

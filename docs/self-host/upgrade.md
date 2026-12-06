@@ -9,9 +9,10 @@ change only when you take a new version of this repository.
 
 ## Before you start
 
-1. Read the [changelog](../../CHANGELOG.md) for every version between yours and the new one.
-   Each entry ends with what you must change, under "Upgrading" when there's
-   something: a renamed variable, a new volume, a route to add to your proxy. Your version:
+1. Read the [release notes](https://github.com/sam-dumont/wow-mcp/releases) of every version between yours and the new one,
+   yours excluded, the new one included. Each one's "Upgrading" part, when it has one, says
+   what you must change: a renamed variable, a new volume, a route to add to your proxy.
+   Releases up to 0.15.6 took theirs from CHANGELOG.md, which the git history keeps. Your version:
    `docker compose exec ui wow-stats --version`.
 2. [Back up](backup.md) the events volume (`vl-data`, or `events` with the SQLite files) and
    `ui-state`.
@@ -156,7 +157,7 @@ Nothing to change for a one-person install: back up, check out `v0.7.0`, `docker
   sent. [The event contract](../contract.md), "Stored before 0.7.0", has the LogsQL filters
   that find it, if you want it gone: read what they select before deleting anything.
 
-The full list: the [changelog](../../CHANGELOG.md).
+The full list: the [release notes](https://github.com/sam-dumont/wow-mcp/releases).
 
 ## The shipper
 
@@ -195,6 +196,6 @@ PC, and from then on they follow your key.
 
 Put the old `tag@digest` back in `WOW_STATS_IMAGE` and run `docker compose up -d` (built from
 source: check out the old version and `docker compose up -d --build`). The events stay readable: their format, VictoriaLogs' version and the
-SQLite files' layout only change with a note in the changelog. A version without the SQLite
+SQLite files' layout only change with a note in the release notes. A version without the SQLite
 store can't read the `events` volume: go back to one that has it, or restore VictoriaLogs. Plans and findings written by the newer version may
 not read in the older one: restore your `ui-state` backup if they don't.
