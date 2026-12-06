@@ -114,3 +114,25 @@ def test_the_profile_shows_the_sources_and_what_sold(a):
     assert g["all_time"]["by_source_adds_up"]["ledger_missed"] == T.gold(led["unseen_copper"])
     assert {r["item"] for r in g["auction_mail"]} == {x[3] for x in AUCTIONS}
     assert "which item a sale" in g["cannot_see"]
+
+
+def test_without_the_helper_or_the_mail_ledger_the_answer_says_so():
+    """The required set alone: net change between snapshots, labelled, and how to get sources and items."""
+    from wowstats.mcp import playstyle
+    from wowstats.mcp import tools as T
+
+    bare = Asked(play())
+    g = playstyle.profile(T.Metrics(bare.layer, bare.ro), True, T.dur, T.gold)["gold"]
+    assert g["all_time"]["by_source"] is None and g["all_time"]["by_source_is"] == playstyle.NO_LEDGER
+    assert "net change between purse snapshots" in g["all_time"]["by_source_is"]
+    assert g["auction_mail"] is None and "from then on" in g["auction_mail_is"]
+    assert g["all_time"]["net"] == T.gold(spending.flow(ask(bare))["all_time"]["net_copper"])
+
+
+def test_moves_before_the_ledger_are_named(a):
+    from wowstats.mcp import playstyle
+    from wowstats.mcp import tools as T
+
+    g = playstyle.profile(T.Metrics(a.layer, a.ro), True, T.dur, T.gold)["gold"]["all_time"]
+    f = spending.flow(ask(a))["all_time"]
+    assert g["by_source_adds_up"]["before_ledger"] == T.gold(f["net_copper"] - f["ledger"]["moved_copper"])
