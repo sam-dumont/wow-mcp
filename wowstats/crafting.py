@@ -36,7 +36,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from wowstats import ahsource, forever, profcaps
+from wowstats import ahsource, forever, profcaps, travel
 
 _HERE = Path(__file__).resolve().parent
 BUNDLED = (_HERE / "data" / "craft-reference.json", _HERE.parent / "data" / "craft-reference.json")
@@ -161,6 +161,10 @@ class Who:
     # The player's income per online hour, copper (wowstats.spending.flow: gold_income_per_online_hour); None:
     # no measured rate, the route weighs gold only.
     gold_per_hour: float | None = None
+    # The taxi nodes the character knows (wowstats.state.known_nodes; None: not read) and its measured flight
+    # times (wowstats.travel.measured): a pattern vendor's route.
+    flight_nodes: set | None = None
+    flight_times: dict = field(default_factory=dict)
 
     def knows(self, line: int, spell) -> bool | None:
         got = self.known.get(line)
@@ -918,7 +922,7 @@ def _candidates(line: int, rank: int, who: Who) -> list[_Cand]:
         if who.knows(line, spell):
             frm, fee = 0, 0
         else:
-            path = recipe_state(line, spell, who)["selected"]
+            path = recipe_state(line, spell, who, codex=False)["selected"]
             if path.get("kind") not in _ACCESS or not isinstance(path.get("skill"), int) or path.get("copper") is None:
                 continue  # no way to learn it with gold in our data (a drop, Merchant's Favor, unknown)
             frm, fee, learn = path["skill"], int(path["copper"]), path
@@ -1168,7 +1172,7 @@ def money_picks(line: int, rank: int, who: Who, limit: int = 5) -> dict:
             continue
         spell, fee, learn = int(sp), 0, None
         if not who.knows(line, spell):
-            path = recipe_state(line, spell, who)["selected"]
+            path = recipe_state(line, spell, who, codex=False)["selected"]
             if (path.get("kind") not in _ACCESS or not isinstance(path.get("skill"), int) or path["skill"] > rank
                     or path.get("copper") is None):
                 continue
@@ -1304,8 +1308,10 @@ def _learn_cost(entries: list[dict]) -> tuple[int, list[str]]:
 # --- one crafted item ------------------------------------------------------------
 
 
-def recipe_state(line: int, spell: int, who: Who) -> dict:
-    """Known, a pattern held, or where a pattern comes from."""
+def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
+    """Known, a pattern held, or where a pattern comes from. `codex`: the pattern vendors of Polestar's Codex
+    with the route to each (wowstats.travel); the route and money-pick builders leave them out, so the
+    learning paths they weigh stay the guides' (a far vendor isn't a step a route takes on price alone)."""
     known = who.knows(line, spell)
     pats = reference().get("_teaches", {}).get(int(spell), [])
     ref = reference()
@@ -1320,17 +1326,26 @@ def recipe_state(line: int, spell: int, who: Who) -> dict:
             paths.append({**pattern, "kind": "held", "location": next(
                 (k for k in ("bags", "bank") if who.minimum(k, p)), None), "copper": 0})
         vendor = (ref.get("pattern_vendor") or {}).get(str(p))
-        if vendor:
-            paths.append({**pattern, "kind": "vendor", "copper": vendor.get("copper"),
-                          **({"source": vendor["source"]} if vendor.get("source") else {})})
+        merchant = (observed.get("pattern_merchant", {}).get(str(p)) or {}).get(who.side) or ref["_favor"].get(
+            (p, who.side))
+        # Who sells it, where, and the way there (Polestar's Codex, the client's taxi tables). A merchant who
+        # asks a currency for it (Merchant's Favor) is that path's: the Codex's copper there is the client's
+        # BuyPrice, not what the merchant asks.
+        sellers = [s for s in travel.pattern_vendors(p, who.side, who.flight_nodes, who.flight_times)
+                   if not merchant or s["npc_id"] != merchant.get("npc_id")] if codex else []
+        if vendor or sellers:
+            # The first seller's price: a vendor recorded on Forever comes first (wowstats.travel.pattern_vendors).
+            copper = vendor.get("copper") if vendor else next(
+                (s["copper"] for s in sellers if s.get("copper") is not None), None)
+            source = (vendor or {}).get("source") or (None if vendor else travel.SRC_VENDOR)
+            paths.append({**pattern, "kind": "vendor", "copper": copper, **({"source": source} if source else {}),
+                          **({"vendors": sellers} if sellers else {})})
         listing = who.listings.get(p)
         if not bop and listing and listing.get("price_copper"):
             paths.append({**pattern, "kind": "ah", "copper": listing["price_copper"], "seen_day": listing["seen_day"]})
         drop = (observed.get("pattern_drop") or {}).get(str(p))
         if drop:
             paths.append({**pattern, "kind": "drop", **drop})
-        merchant = (observed.get("pattern_merchant", {}).get(str(p)) or {}).get(who.side) or ref["_favor"].get(
-            (p, who.side))
         if merchant:
             paths.append({**pattern, "kind": "currency_vendor", **merchant})
     if trainer:
@@ -1592,6 +1607,8 @@ def action_text(p: dict, who: Who) -> str:
             if selected.get("skill") is None:
                 return f"Check the skill requirement at a {p['skill']['profession']} trainer."
             return f"Learn the recipe from a {p['skill']['profession']} trainer."
+        if kind == "vendor" and selected.get("vendors"):
+            return f"Buy {rs['pattern']} from {vendor_words(selected['vendors'][0])}."
         if kind in ("ah", "vendor"):
             return f"Buy {rs['pattern']} from " + ("the auction house." if kind == "ah" else "its vendor.")
         if rs.get("pattern_bop"):
@@ -1600,6 +1617,20 @@ def action_text(p: dict, who: Who) -> str:
         if rs.get("pattern"):
             return f"Check the auction house for {rs['pattern']}."
     return "Check the recipe in your profession window."
+
+
+def vendor_words(v: dict) -> str:
+    """'Qia in Winterspring (61.2, 37.2) for 2g; fly to Everlook, Winterspring (known)'."""
+    t = f"{v['npc']}" + (f" in {v['zone']}" if v.get("zone") else "") + (
+        f" ({v['x']}, {v['y']})" if v.get("x") is not None else "")
+    if v.get("copper") is not None:
+        t += f" for {ahsource.price_text(v['copper'])}"
+    if v.get("needs"):
+        t += f" at {v['needs']['standing']} with {v['needs']['faction']}"
+    fly = (v.get("route") or {}).get("flight_path")
+    if fly:
+        t += f"; fly to {fly['name']}" + {True: " (known)", False: " (not known yet)"}.get(fly.get("known"), "")
+    return t
 
 
 def brief(p: dict | None) -> dict | None:

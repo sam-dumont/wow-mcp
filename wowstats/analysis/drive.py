@@ -1002,7 +1002,9 @@ def aggregate_data(run: dict) -> dict:
                                  for key in keys if key in run["verified"]]})
     note = next((m for m in map(names_mark, run["verified"].values()) if m), {})
     rules = (run.get("pack") or {}).get("rules_in_force")
-    return {**note, **({"rules_in_force": rules} if rules else {}), "lanes": out}
+    world = (run.get("pack") or {}).get("state")
+    return {**note, **({"rules_in_force": rules} if rules else {}), **({"state": world} if world else {}),
+            "lanes": out}
 
 
 DISTILLED = ("key", "title", "text", "fact", "action", "observation")
@@ -1152,6 +1154,8 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
                 **shared(run.get("goals")), "procedure": passes.PROCEDURE,
                 # The balance changes in force, once for the whole chat (its lanes don't repeat them).
                 **({"rules_in_force": r} if (r := (run.get("pack") or {}).get("rules_in_force")) else {}),
+                # The character's world and state today (wowstats.state), once for the whole chat too.
+                **({"state": st} if (st := (run.get("pack") or {}).get("state")) else {}),
                 # Why the order is what it is: each lane's time at stake as a share of the time its data covers.
                 "lanes": [f"{x['id']}: {x['title']}" + _share_said(run, x["id"])
                           + (" (handed in)" if x.get("done") else "") for x in run["lanes"]],

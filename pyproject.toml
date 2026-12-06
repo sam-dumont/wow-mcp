@@ -122,6 +122,9 @@ packages = ["wowstats"]
 # tools/trainers/export.py), read by wowstats/trainers.py.
 "data/trainers-reference.json" = "wowstats/data/trainers-reference.json"
 "data/craft-reference.json" = "wowstats/data/craft-reference.json"
+# The flight paths and the patterns' vendors (client tables as facts; Polestar Codex GPL-3.0:
+# tools/travel_reference/export.py), read by wowstats/travel.py.
+"data/travel-reference.json" = "wowstats/data/travel-reference.json"
 # The class trainers, what they teach per level and Forever's talent names (Polestar GPL-3.0, client tables:
 # tools/class_reference/export.py), read by wowstats/classguide.py.
 "data/class-reference.json" = "wowstats/data/class-reference.json"
