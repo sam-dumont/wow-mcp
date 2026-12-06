@@ -148,14 +148,16 @@ def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
         stake = sum(r.get("kill_speed_combat_seconds") or 0 for r in rec.get("rows") or []) or None
         return facts, stake, "seconds in combat"
 
-    def lfl(x: dict | None, mix: dict) -> dict:
+    def lfl(x: dict | None, mix: dict, fights) -> dict:
         x = x or {}
+        # The row says its fights already: the mix line doesn't say them again.
+        line = playstyle._mix_line({**mix, "n": None} if mix.get("n") == fights else mix)
         used = x.get("fights_used") or [None, None]
         return {"index": x.get("index"), "index_says": x.get("word"), "dps_index": x.get("dps_index"),
                 "fights_used_before": used[0], "fights_used_after": used[1],
                 # Said with every finding on the row, in the player's words: a kill speed is never read
                 # bare. The whole mix stays in `mix`, for the model.
-                "caveat": said(x, used, mix), "mix": playstyle._mix_line(mix)}
+                "caveat": said(x, used, mix), "mix": line}
 
     def said(x: dict, used: list, mix: dict) -> str:
         if x.get("index") is not None:
@@ -172,7 +174,7 @@ def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
 
     lv_rows = [{"level": lv["level"], "against_level": lv["against"], "fights": lv["fights"], "kills": lv["kills"],
                 "s_per_kill": lv["s_per_kill"], "dps": lv["dps"],
-                "level_gap": lv["mix"].get("level_gap"), **lfl(lv["like_for_like"], lv["mix"])}
+                "level_gap": lv["mix"].get("level_gap"), **lfl(lv["like_for_like"], lv["mix"], lv["fights"])}
                for lv in reversed(k["by_level"])]
     units = {"s_per_kill": "seconds", "dps": "damage/second", "level_gap": "levels", "creature_hp": "health",
              "fights": "fights", "kills": "kills", "index": "index", "dps_index": "index",
@@ -182,7 +184,9 @@ def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
            "player's words; mix: the whole mix of fights, for you (" + fightmix.__name__ + ")")
     facts.append(fact("kill_speed.by_level", "seconds a kill and damage a second at each level, the mix of its "
                       "fights, and the like-for-like index against the level before", lv_rows, units, n=k["n"],
-                      n_of=k["n_of"], source=k["source"], basis=k["basis"] + "; " + how, cannot_see=k["cannot_see"],
+                      n_of=k["n_of"], source=k["source"],
+                      # Its own basis; a change's sides are kill_speed.changes' basis, said there.
+                      basis="fight seconds over kills, every logged fight; " + how, cannot_see=k["cannot_see"],
                       reads=reads))
     ch_rows = []
     for c in k["changes"]:
@@ -192,7 +196,7 @@ def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
                         "s_per_kill_before": b["s_per_kill"], "s_per_kill_after": a["s_per_kill"],
                         "dps_before": b["dps"], "dps_after": a["dps"],
                         "level_gap_before": b["mix"].get("level_gap"), "level_gap_after": a["mix"].get("level_gap"),
-                        **lfl(c["like_for_like"], a["mix"])})
+                        **lfl(c["like_for_like"], a["mix"], a["fights"])})
     cu = {"changes": "changes", "s_per_kill_before": "seconds", "s_per_kill_after": "seconds",
           "dps_before": "damage/second", "dps_after": "damage/second", "level_gap_before": "levels",
           "level_gap_after": "levels",
@@ -611,11 +615,27 @@ def facts_of(p: dict) -> dict[str, dict]:
 
 
 def compact(f: dict) -> dict:
-    """A fact as a lane's brief shows it: rows as lists under `columns`."""
+    """A fact as a lane's brief shows it: rows as lists under `columns`. A
+    column with one value on every row (a caveat said ten times, a column
+    of nulls) is said once, under `every_row`, and a unit that says nothing
+    goes: the same table, fewer bytes for a lane's budget. The judge still
+    reads the full rows."""
     if "unknown" in f:
         return f
     out = {k: v for k, v in f.items() if k not in ("rows", "query", "reads")}
-    out["rows"] = [[r.get(c) for c in f["columns"]] for r in f["rows"]]
+    rows = f["rows"]
+    same = {c: rows[0].get(c) for c in f["columns"]
+            if len(rows) > 1 and all(r.get(c) == rows[0].get(c) for r in rows)}
+    cols = [c for c in f["columns"] if c not in same]
+    if same and cols:
+        out["columns"], out["every_row"] = cols, same
+    else:
+        cols = f["columns"]
+    out["rows"] = [[r.get(c) for c in cols] for r in rows]
+    # A unit that only repeats its column's name (fights: fights) says nothing; one of a column said once
+    # under `every_row` (a null, a 0 of everything) is no number to read.
+    if isinstance(f.get("units"), dict):
+        out["units"] = {c: u for c, u in f["units"].items() if u != c and c not in same}
     if f.get("query"):
         out["query"] = json.dumps(f["query"], separators=(",", ":"))
     return out
